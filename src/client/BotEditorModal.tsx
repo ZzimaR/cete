@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
-import type { AvailableModelInfo, PublicBotRecord } from '../shared/types.ts'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import type { AvailableModelInfo, PublicBotRecord, RoomMode } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
 import { AVATAR_PRESETS, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
 import { Icon } from './icons.tsx'
@@ -7,12 +7,195 @@ import { Icon } from './icons.tsx'
 /** Tile colours: every preset's own ocean tone plus DeepSeek blue. */
 const SWATCHES = Array.from(new Set(['#4d6bfe', ...AVATAR_PRESETS.map(p => p.color)]))
 
+const CUSTOM_EFFORTS = [
+  { id: 'low', name: '低', description: '轻量思考，响应更快' },
+  { id: 'medium', name: '中', description: '平衡思考深度与速度' },
+  { id: 'high', name: '高', description: '深度推理，适合复杂问题' },
+] as const
+
+interface ModelSelectProps {
+  value: string
+  models: AvailableModelInfo[]
+  defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
+  onChange: (next: string) => void
+}
+
+function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectProps) {
+  const [open, setOpen] = useState(false)
+  const [focusIdx, setFocusIdx] = useState(-1)
+  const wrapRef = useRef<HTMLDivElement | null>(null)
+
+  const options = useMemo(() => [
+    { key: '', model: null as AvailableModelInfo | null },
+    ...models.map(m => ({ key: `${m.provider}::${m.id}`, model: m })),
+  ], [models])
+
+  const selectedModel = value ? models.find(m => `${m.provider}::${m.id}` === value) ?? null : null
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [open])
+
+  const toggle = () => {
+    setOpen(prev => {
+      const next = !prev
+      if (next) {
+        const idx = options.findIndex(o => o.key === value)
+        setFocusIdx(idx >= 0 ? idx : 0)
+      }
+      return next
+    })
+  }
+
+  const pick = (key: string) => {
+    onChange(key)
+    setOpen(false)
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        toggle()
+      }
+      return
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setFocusIdx(i => (i + 1) % options.length)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setFocusIdx(i => (i - 1 + options.length) % options.length)
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const opt = options[focusIdx]
+      if (opt) pick(opt.key)
+    }
+  }
+
+  return (
+    <div className="cete_select" ref={wrapRef} data-open={open}>
+      <button
+        type="button"
+        className="cete_select_trigger"
+        role="combobox"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        onClick={toggle}
+        onKeyDown={handleKeyDown}
+      >
+        <span className="cete_select_val">
+          {selectedModel ? (
+            <>
+              <span className="cete_select_dot" data-ok={selectedModel.available} />
+              <span className="cete_select_name">{selectedModel.name}</span>
+              <span className="cete_select_tag">{selectedModel.providerName}</span>
+              {!selectedModel.available ? <span className="cete_select_warn">未配置凭据</span> : null}
+            </>
+          ) : (
+            <>
+              <span className="cete_select_name">跟随默认模型</span>
+              {defaultSelection ? (
+                <span className="cete_select_tag">{defaultSelection.model}</span>
+              ) : null}
+            </>
+          )}
+        </span>
+        <span className="cete_select_chev"><Icon name="chevronDown" size={14} /></span>
+      </button>
+
+      {open ? (
+        <div className="cete_select_menu" role="listbox">
+          {options.map((opt, idx) => {
+            const active = opt.key === value
+            const focused = idx === focusIdx
+            if (!opt.model) {
+              return (
+                <React.Fragment key="__default__">
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    className="cete_select_opt"
+                    data-active={active}
+                    data-focused={focused}
+                    onMouseEnter={() => setFocusIdx(idx)}
+                    onClick={() => pick('')}
+                  >
+                    <div className="cete_select_opt_main">
+                      <span className="cete_select_opt_title">跟随默认模型</span>
+                      {defaultSelection ? (
+                        <span className="cete_select_opt_sub">
+                          {defaultSelection.provider} / {defaultSelection.model}
+                        </span>
+                      ) : (
+                        <span className="cete_select_opt_sub">自动使用 DSH 当前默认模型</span>
+                      )}
+                    </div>
+                    {active ? <span className="cete_select_check"><Icon name="check" size={14} strokeWidth={2.2} /></span> : null}
+                  </button>
+                  {models.length > 0 ? <div className="cete_select_sep" /> : null}
+                </React.Fragment>
+              )
+            }
+            const m = opt.model
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                role="option"
+                aria-selected={active}
+                className="cete_select_opt"
+                data-active={active}
+                data-focused={focused}
+                data-unavailable={!m.available}
+                onMouseEnter={() => setFocusIdx(idx)}
+                onClick={() => pick(opt.key)}
+              >
+                <div className="cete_select_opt_main">
+                  <div className="cete_select_opt_row">
+                    <span className="cete_select_dot" data-ok={m.available} />
+                    <span className="cete_select_opt_title">{m.name}</span>
+                    {m.reasoning?.efforts.length ? (
+                      <span className="cete_select_pill"><Icon name="brain" size={10} /> 可调思考</span>
+                    ) : null}
+                    {!m.available ? <span className="cete_select_warn">未配置凭据</span> : null}
+                  </div>
+                  <span className="cete_select_opt_sub">
+                    {m.providerName}{m.description ? ` · ${m.description}` : ''}
+                  </span>
+                </div>
+                {active ? <span className="cete_select_check"><Icon name="check" size={14} strokeWidth={2.2} /></span> : null}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export interface BotEditorModalProps {
   initial?: PublicBotRecord | null
   defaultKind?: 'bot' | 'room'
   allBots: PublicBotRecord[]
   models: AvailableModelInfo[]
-  defaultSelection: { provider: string; model: string } | null
+  defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
   onSave: (payload: BotSavePayload) => Promise<void>
   onDelete?: (id: string) => Promise<void>
   onClose: () => void
@@ -59,6 +242,7 @@ export function BotEditorModal({
     ? `${initial.modelConfig.provider}::${initial.modelConfig.model}`
     : ''
   const [dshRouteKey, setDshRouteKey] = useState(initialRouteKey)
+  const [reasoningEffort, setReasoningEffort] = useState(initial?.modelConfig.reasoningEffort ?? '')
   const [customBaseUrl, setCustomBaseUrl] = useState(initial?.modelConfig.baseUrl ?? '')
   const [customModel, setCustomModel] = useState(initial?.modelConfig.model ?? '')
   const [customApiKeyEnv, setCustomApiKeyEnv] = useState(initial?.modelConfig.apiKeyEnv ?? '')
@@ -71,6 +255,8 @@ export function BotEditorModal({
     initial?.modelConfig.maxTokens !== undefined ? String(initial.modelConfig.maxTokens) : '',
   )
   const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? [])
+  const [roomMode, setRoomMode] = useState<RoomMode>(initial?.roomMode ?? 'relay')
+  const [maxTurns, setMaxTurns] = useState<number>(initial?.maxTurns ?? 8)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
@@ -78,6 +264,32 @@ export function BotEditorModal({
 
   const soloBots = allBots.filter(b => b.kind === 'bot' && b.id !== initial?.id)
   const letter = (avatarEmoji.trim() || name.trim().slice(0, 1) || 'A').toUpperCase()
+
+  const activeDshModel = useMemo(() => {
+    if (dshRouteKey) {
+      return models.find(m => `${m.provider}::${m.id}` === dshRouteKey) ?? null
+    }
+    if (defaultSelection) {
+      return models.find(m => m.provider === defaultSelection.provider && m.id === defaultSelection.model) ?? null
+    }
+    return null
+  }, [dshRouteKey, models, defaultSelection])
+
+  const effortOptions = modelSource === 'dsh'
+    ? (activeDshModel?.reasoning?.efforts ?? [])
+    : CUSTOM_EFFORTS
+
+  const handleSelectDshRoute = (nextKey: string) => {
+    setDshRouteKey(nextKey)
+    if (!reasoningEffort) return
+    const nextModel = nextKey
+      ? models.find(m => `${m.provider}::${m.id}` === nextKey)
+      : (defaultSelection ? models.find(m => m.provider === defaultSelection.provider && m.id === defaultSelection.model) : undefined)
+    const nextEfforts = nextModel?.reasoning?.efforts ?? []
+    if (!nextEfforts.some(e => e.id === reasoningEffort)) {
+      setReasoningEffort('')
+    }
+  }
 
   useEffect(() => {
     nameRef.current?.focus()
@@ -158,10 +370,13 @@ export function BotEditorModal({
             } : {}),
             ...(tempNum !== undefined && Number.isFinite(tempNum) ? { temperature: tempNum } : {}),
             ...(maxTokNum !== undefined && Number.isFinite(maxTokNum) && maxTokNum > 0 ? { maxTokens: maxTokNum } : {}),
+            reasoningEffort: effortOptions.some(e => e.id === reasoningEffort) ? reasoningEffort : '',
           },
           cwd: mode === 'agent' ? cwd.trim() : '',
         } : {
           memberIds,
+          roomMode,
+          maxTurns: Math.min(Math.max(Math.round(maxTurns) || 8, 1), 16),
         }),
       })
       onClose()
@@ -316,27 +531,68 @@ export function BotEditorModal({
           <div className="cete_divider" />
 
           {kind === 'room' ? (
-            <div className="cete_field">
-              <span className="cete_label">成员 · 已选 {memberIds.length}</span>
-              {soloBots.length === 0 ? (
-                <div className="cete_hint">请先创建至少一个智能体，再把它们拉进团队。</div>
-              ) : (
-                <div className="cete_member_list">
-                  {soloBots.map(bot => {
-                    const order = memberIds.indexOf(bot.id)
-                    const on = order >= 0
-                    return (
-                      <button key={bot.id} type="button" className="cete_member_pick" data-active={on} onClick={() => toggleMember(bot.id)} title={on ? `第 ${order + 1} 位发言` : undefined}>
-                        <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} animate={on} />
-                        <span>{bot.name}</span>
-                        <span className="cete_check">{on ? order + 1 : null}</span>
-                      </button>
-                    )
-                  })}
+            <>
+              <div className="cete_field">
+                <span className="cete_label">成员 · 已选 {memberIds.length}</span>
+                {soloBots.length === 0 ? (
+                  <div className="cete_hint">请先创建至少一个智能体，再把它们拉进团队。</div>
+                ) : (
+                  <div className="cete_member_list">
+                    {soloBots.map(bot => {
+                      const order = memberIds.indexOf(bot.id)
+                      const on = order >= 0
+                      return (
+                        <button key={bot.id} type="button" className="cete_member_pick" data-active={on} onClick={() => toggleMember(bot.id)} title={on ? `第 ${order + 1} 位发言` : undefined}>
+                          <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} animate={on} />
+                          <span>{bot.name}</span>
+                          <span className="cete_check">{on ? order + 1 : null}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+                <div className="cete_hint">成员之间彼此可见且知晓各自专长；勾选顺序即首轮发言顺序。</div>
+              </div>
+
+              <div className="cete_field_grid">
+                <div className="cete_field">
+                  <span className="cete_label">协作模式</span>
+                  <div className="cete_segment">
+                    <button type="button" className="cete_segment_opt" data-active={roomMode === 'relay'} onClick={() => setRoomMode('relay')}>
+                      <Icon name="relay" size={12} /> @接力
+                    </button>
+                    <button type="button" className="cete_segment_opt" data-active={roomMode === 'roundtable'} onClick={() => setRoomMode('roundtable')}>
+                      <Icon name="repeat" size={12} /> 圆桌
+                    </button>
+                    <button type="button" className="cete_segment_opt" data-active={roomMode === 'once'} onClick={() => setRoomMode('once')}>
+                      单轮
+                    </button>
+                  </div>
+                  <span className="cete_hint">
+                    {roomMode === 'relay'
+                      ? '组员可在回复中 @同事 自动接力讨论，Agent 成员还可发私信。'
+                      : roomMode === 'roundtable'
+                        ? '全员连续多轮碰撞，无补充的成员自动跳过并结束。'
+                        : '仅首轮依次发言一次，不触发后续接力。'}
+                  </span>
                 </div>
-              )}
-              <div className="cete_hint">发言顺序与勾选顺序一致；在对话里用 @名字 可以单独点名。</div>
-            </div>
+
+                {roomMode !== 'once' ? (
+                  <label className="cete_field">
+                    <span className="cete_label">单次最大发言数（1 – 16）</span>
+                    <input
+                      className="cete_input"
+                      type="number"
+                      min={1}
+                      max={16}
+                      value={maxTurns}
+                      onChange={e => setMaxTurns(Math.min(Math.max(Number(e.target.value) || 1, 1), 16))}
+                    />
+                    <span className="cete_hint">防止成员无限互聊，达到上限时自动收尾。</span>
+                  </label>
+                ) : null}
+              </div>
+            </>
           ) : (
             <>
               <div className="cete_field_grid">
@@ -359,19 +615,15 @@ export function BotEditorModal({
               </div>
 
               {modelSource === 'dsh' ? (
-                <label className="cete_field">
+                <div className="cete_field">
                   <span className="cete_label">模型</span>
-                  <select className="cete_input" value={dshRouteKey} onChange={e => setDshRouteKey(e.target.value)}>
-                    <option value="">
-                      跟随默认模型{defaultSelection ? `（${defaultSelection.provider}/${defaultSelection.model}）` : ''}
-                    </option>
-                    {models.map(m => (
-                      <option key={`${m.provider}::${m.id}`} value={`${m.provider}::${m.id}`}>
-                        {m.providerName} / {m.name}{m.available ? '' : '（未配置凭据）'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  <ModelSelect
+                    value={dshRouteKey}
+                    models={models}
+                    defaultSelection={defaultSelection}
+                    onChange={handleSelectDshRoute}
+                  />
+                </div>
               ) : (
                 <>
                   <div className="cete_field_grid">
@@ -409,6 +661,51 @@ export function BotEditorModal({
                   ) : null}
                 </>
               )}
+
+              {effortOptions.length > 0 ? (
+                <div className="cete_field">
+                  <span className="cete_label cete_label_icon">
+                    <Icon name="brain" size={12} /> 思考程度
+                  </span>
+                  <div className="cete_segment cete_segment_wrap" role="radiogroup" aria-label="思考程度">
+                    <button
+                      type="button"
+                      className="cete_segment_opt"
+                      data-active={reasoningEffort === ''}
+                      onClick={() => setReasoningEffort('')}
+                    >
+                      默认
+                    </button>
+                    {effortOptions.map(opt => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className="cete_segment_opt"
+                        data-active={reasoningEffort === opt.id}
+                        onClick={() => setReasoningEffort(opt.id)}
+                        title={opt.description}
+                      >
+                        {opt.name}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="cete_hint">
+                    {(() => {
+                      const picked = effortOptions.find(e => e.id === reasoningEffort)
+                      if (picked?.description) return picked.description
+                      if (modelSource === 'dsh' && activeDshModel?.reasoning?.defaultEffort) {
+                        const defName = effortOptions.find(e => e.id === activeDshModel.reasoning?.defaultEffort)?.name ?? activeDshModel.reasoning.defaultEffort
+                        return `留空跟随模型默认（当前默认：${defName}）。`
+                      }
+                      return modelSource === 'custom'
+                        ? '通过 OpenAI 兼容参数 reasoning_effort 传递，默认不传。'
+                        : '控制模型的推理思考深度；更高程度通常更准确但耗时更长。'
+                    })()}
+                  </span>
+                </div>
+              ) : modelSource === 'dsh' && models.length > 0 ? (
+                <div className="cete_hint">当前所选模型未提供可调节的思考程度。</div>
+              ) : null}
 
               {mode === 'agent' ? (
                 <label className="cete_field">

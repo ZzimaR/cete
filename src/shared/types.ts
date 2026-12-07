@@ -2,6 +2,8 @@ export type BotKind = 'bot' | 'room'
 
 export type BotMode = 'chat' | 'agent'
 
+export type RoomMode = 'once' | 'relay' | 'roundtable'
+
 export type ModelSource = 'dsh' | 'custom'
 
 export interface BotModelConfig {
@@ -21,6 +23,8 @@ export interface BotModelConfig {
   temperature?: number
   /** Max output tokens. */
   maxTokens?: number
+  /** Adapter-owned reasoning / thinking effort id (empty = follow model/provider default). */
+  reasoningEffort?: string
 }
 
 export interface PublicBotModelConfig extends Omit<BotModelConfig, 'apiKey'> {
@@ -41,6 +45,10 @@ export interface BotRecord {
   modelConfig: BotModelConfig
   /** Member bot IDs when kind === 'room'. */
   memberIds: string[]
+  /** Room collaboration mode when kind === 'room' (default: 'relay'). */
+  roomMode?: RoomMode
+  /** Maximum bot replies per user prompt in a room (default: 8, range 1..16). */
+  maxTurns?: number
   /** Working directory for mode === 'agent'. Empty uses process.cwd(). */
   cwd?: string
   createdAtMs: number
@@ -96,6 +104,18 @@ export interface MessageRecord {
   senderName?: string
   senderColor?: string
   senderAvatar?: string
+  /** In a room, which teammate's @mention triggered this reply. */
+  replyToBotId?: string
+  replyToBotName?: string
+  /** Teammates explicitly @mentioned in this message. */
+  mentionedBotNames?: string[]
+  /** Discussion round index (1-based) in room relay/roundtable runs. */
+  round?: number
+  /** When role === 'user' in a bot's DM thread was actually sent by another bot via cete_dm. */
+  dmFromBotId?: string
+  dmFromBotName?: string
+  dmFromColor?: string
+  dmFromAvatar?: string
   text: string
   reasoning?: string
   /** Agent-mode tool steps performed during this reply. */
@@ -113,6 +133,17 @@ export interface MessageRecord {
   timestampMs: number
 }
 
+export interface ReasoningEffortOption {
+  id: string
+  name: string
+  description?: string
+}
+
+export interface ModelReasoningInfo {
+  efforts: ReasoningEffortOption[]
+  defaultEffort?: string
+}
+
 export interface AvailableModelInfo {
   provider: string
   providerName: string
@@ -120,6 +151,7 @@ export interface AvailableModelInfo {
   name: string
   description?: string
   supportsImages?: boolean
+  reasoning?: ModelReasoningInfo
   available: boolean
   unavailableReason?: string
 }
@@ -134,13 +166,33 @@ export interface CeteStatusSnapshot {
   hasLlm: boolean
   hasAgents: boolean
   hasJobs: boolean
-  defaultSelection: { provider: string; model: string } | null
+  defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
   models: AvailableModelInfo[]
 }
 
 export type CeteStreamEvent =
   | { type: 'run-start'; runId: string; botId: string; userMessage: MessageRecord }
-  | { type: 'bot-start'; runId: string; botId: string; botName: string; botColor: string; botAvatar?: string; mode: BotMode; modelUsed: string }
+  | {
+      type: 'bot-start'
+      runId: string
+      botId: string
+      botName: string
+      botColor: string
+      botAvatar?: string
+      mode: BotMode
+      modelUsed: string
+      replyToBotName?: string
+      turnIndex?: number
+      maxTurns?: number
+    }
+  | {
+      type: 'queue-update'
+      runId: string
+      currentBotId: string
+      queuedBotIds: string[]
+      turnIndex: number
+      maxTurns: number
+    }
   | { type: 'tool-call'; runId: string; botId: string; step: ToolStep }
   | { type: 'tool-result'; runId: string; botId: string; step: ToolStep }
   | { type: 'reasoning-delta'; runId: string; botId: string; delta: string }

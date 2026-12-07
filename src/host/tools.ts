@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { BotKind, BotMode } from '../shared/types.ts'
+import type { BotKind, BotMode, RoomMode } from '../shared/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
 import { toPublicAttachment, toPublicBot } from './store.ts'
@@ -187,6 +187,8 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       provider: { type: 'string', description: 'Optional DSH provider id (leave empty to inherit DSH default).' },
       model: { type: 'string', description: 'Optional model id (leave empty to inherit DSH default).' },
       memberIds: { type: 'array', items: { type: 'string' }, description: 'Member Bot IDs when kind is "room".' },
+      roomMode: { type: 'string', enum: ['once', 'relay', 'roundtable'], description: 'Collaboration mode for a room: relay (default, bots @mention each other to hand off), roundtable (multi-round discussion), or once (single pass).' },
+      maxTurns: { type: 'integer', description: 'Maximum bot replies per prompt in a room (1..16, default 8).' },
       cwd: { type: 'string', description: 'Working directory when mode is "agent".' },
     },
     timeoutMs: 15_000,
@@ -240,6 +242,8 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
             }
           : {}),
         ...(args.memberIds !== undefined ? { memberIds: args.memberIds } : {}),
+        ...(args.roomMode !== undefined ? { roomMode: args.roomMode as RoomMode } : {}),
+        ...(args.maxTurns !== undefined ? { maxTurns: args.maxTurns } : {}),
         ...(args.cwd !== undefined ? { cwd: args.cwd } : {}),
       })
       const pub = toPublicBot(saved)
@@ -330,6 +334,8 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       files: { type: 'array', items: { type: 'string' }, description: 'Optional local file paths to attach and send.' },
       attachmentIds: { type: 'array', items: { type: 'string' }, description: 'Optional already-uploaded Cete attachment IDs.' },
       wait: { type: 'boolean', description: 'Wait synchronously for replies (default true). Set false to dispatch as a DSH background job.' },
+      roomMode: { type: 'string', enum: ['once', 'relay', 'roundtable'], description: 'Optional override for room collaboration mode (relay, roundtable, or once).' },
+      maxTurns: { type: 'integer', description: 'Optional override for maximum bot replies in a room (1..16).' },
       timeoutSec: { type: 'number', description: 'Maximum seconds to wait (10..600).' },
     },
     timeoutMs: 300_000,
@@ -400,6 +406,8 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
           text: args.text || '',
           files: args.files,
           attachmentIds: args.attachmentIds,
+          roomMode: args.roomMode as RoomMode | undefined,
+          maxTurns: args.maxTurns,
           timeoutSec: args.timeoutSec,
           owner,
         })
@@ -419,6 +427,8 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
         text: args.text || '',
         files: args.files,
         attachmentIds: args.attachmentIds,
+        roomMode: args.roomMode as RoomMode | undefined,
+        maxTurns: args.maxTurns,
         timeoutSec: args.timeoutSec,
         signal: exec.signal,
       })

@@ -5,11 +5,13 @@ import type { JobRegistry, JobId } from '@deepseek-ai/dsh-jobs'
 import {
   createAssistantMessage,
   createUserMessage,
+  ReasoningEffortId,
   type ContentBlock,
   type LlmRuntime,
   type RequestMessage,
 } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
+import { defineTool } from '@deepseek-ai/dsh-tools'
 import type {
   CeteStatusSnapshot,
   CeteStreamEvent,
@@ -18,6 +20,7 @@ import type {
   MessageRecord,
   MessageUsage,
   PublicAttachment,
+  RoomMode,
   ToolStep,
 } from '../shared/types.ts'
 import { type RawCeteConfig, readCeteConfig, type ResolvedCeteConfig } from './config.ts'
@@ -34,6 +37,7 @@ interface ResolvedRoute {
   apiKey?: string
   temperature?: number
   maxTokens?: number
+  reasoningEffort?: string
 }
 
 interface TurnStreamCallbacks {
@@ -82,8 +86,14 @@ export interface AskOptions {
   attachmentIds?: string[]
   files?: string[]
   timeoutSec?: number
+  roomMode?: RoomMode
+  maxTurns?: number
   signal?: AbortSignal
   onEvent?: (event: CeteStreamEvent) => void
+  /** Internal: attribution when a message is sent by another Bot via cete_dm. */
+  dmFrom?: { id: string; name: string; color: string; avatar?: string }
+  /** Internal: active DM call stack for cycle/depth prevention. */
+  dmCallStack?: string[]
 }
 
 export interface AskResult {
@@ -95,6 +105,7 @@ export interface AskResult {
 
 const MAX_INLINE_TEXT_ATTACHMENT_CHARS = 24_000
 const AGENT_DENIED_TOOLS = ['cete_ask', 'cete_ask_team', 'cete_bot_manage'] as const
+const MAX_DM_DEPTH = 2
 
 const ACCOUNT_PROVIDER_ROUTE = 'deepseek-account'
 const OFFICIAL_PROVIDER_ROUTE = 'deepseek-official'
@@ -159,15 +170,19 @@ async function checkProviderAvailability(ctx: Context, providerId: string): Prom
  */
 export async function listDshModels(ctx: Context): Promise<{
   models: AvailableModelInfo[]
-  defaultSelection: { provider: string; model: string } | null
+  defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
 }> {
   const llm = safeGetService<LlmRuntime>(ctx, 'llm')
-  const defaultMod = safeGetService<{ currentSelection?: () => { provider: string; model: string } }>(ctx, 'agentDefaultModel')
-  let defaultSelection: { provider: string; model: string } | null = null
+  const defaultMod = safeGetService<{ currentSelection?: () => { provider: string; model: string; reasoningEffort?: string } }>(ctx, 'agentDefaultModel')
+  let defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null = null
   try {
     const sel = defaultMod?.currentSelection?.()
     if (sel?.provider && sel?.model) {
-      defaultSelection = { provider: sel.provider, model: sel.model }
+      defaultSelection = {
+        provider: sel.provider,
+        model: sel.model,
+        ...(sel.reasoningEffort ? { reasoningEffort: String(sel.reasoningEffort) } : {}),
+      }
     }
   } catch {
     // Ignore unconfigured default selection
@@ -175,6 +190,27 @@ export async function listDshModels(ctx: Context): Promise<{
 
   if (!llm || typeof llm.listProviders !== 'function') {
     return { models: [], defaultSelection }
+  }
+
+  const resolveReasoning = async (providerId: string, modelId: string): Promise<AvailableModelInfo['reasoning']> => {
+    if (typeof llm.resolveModelInfo !== 'function') return undefined
+    try {
+      const info = await llm.resolveModelInfo(providerId, modelId)
+      const efforts = info?.reasoning?.efforts
+      if (Array.isArray(efforts) && efforts.length > 0) {
+        return {
+          efforts: efforts.map(e => ({
+            id: String(e.id),
+            name: e.name,
+            ...(e.description ? { description: e.description } : {}),
+          })),
+          ...(info.reasoning?.defaultEffort ? { defaultEffort: String(info.reasoning.defaultEffort) } : {}),
+        }
+      }
+    } catch {
+      // Adapter does not expose extended model metadata
+    }
+    return undefined
   }
 
   const providers = llm.listProviders()
@@ -185,6 +221,7 @@ export async function listDshModels(ctx: Context): Promise<{
     try {
       const list = await llm.listModels(p.id)
       for (const m of list) {
+        const reasoning = await resolveReasoning(m.provider, m.id)
         models.push({
           provider: m.provider,
           providerName: friendlyProviderName(p.id, p.name),
@@ -192,6 +229,7 @@ export async function listDshModels(ctx: Context): Promise<{
           name: m.name,
           ...(m.description ? { description: m.description } : {}),
           supportsImages: Array.isArray(m.inputModalities) ? m.inputModalities.includes('image') : undefined,
+          ...(reasoning ? { reasoning } : {}),
           available: availability.available,
           ...(availability.unavailableReason ? { unavailableReason: availability.unavailableReason } : {}),
         })
@@ -202,6 +240,7 @@ export async function listDshModels(ctx: Context): Promise<{
     }
     if (added === 0 && (p.id === OFFICIAL_PROVIDER_ROUTE || p.id === ACCOUNT_PROVIDER_ROUTE)) {
       for (const fb of DEEPSEEK_FALLBACK_CATALOG) {
+        const reasoning = await resolveReasoning(p.id, fb.id)
         models.push({
           provider: p.id,
           providerName: friendlyProviderName(p.id, p.name),
@@ -209,6 +248,7 @@ export async function listDshModels(ctx: Context): Promise<{
           name: fb.name,
           description: fb.description,
           supportsImages: fb.supportsImages,
+          ...(reasoning ? { reasoning } : {}),
           available: availability.available,
           ...(availability.unavailableReason ? { unavailableReason: availability.unavailableReason } : {}),
         })
@@ -242,23 +282,82 @@ export async function listDshModels(ctx: Context): Promise<{
 }
 
 /**
+ * Extract only explicitly `@Name`-mentioned members in order of first appearance.
+ * Unlike `resolveRoomMentionedMembers`, returns `[]` when no member is explicitly mentioned,
+ * and optionally excludes a bot (e.g. the speaker itself) to prevent self-pings.
+ */
+export function extractExplicitRoomMentions(
+  text: string,
+  members: BotRecord[],
+  excludeBotId?: string,
+): BotRecord[] {
+  if (!text || members.length === 0) return []
+  const candidates = excludeBotId ? members.filter(m => m.id !== excludeBotId) : members
+  if (candidates.length === 0) return []
+  // Match longest name first so `@Architect Pro` is not shadowed by `@Architect`
+  const sorted = [...candidates].sort((a, b) => b.name.length - a.name.length)
+  const hits: Array<{ member: BotRecord; index: number }> = []
+  const seen = new Set<string>()
+  const occupied: Array<[number, number]> = []
+
+  for (const member of sorted) {
+    const escaped = member.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const re = new RegExp(`@${escaped}(?=$|[\\s,，。.:：;；!?！？)）\\]])`, 'giu')
+    let match: RegExpExecArray | null
+    while ((match = re.exec(text)) !== null) {
+      const start = match.index
+      const end = start + match[0].length
+      if (occupied.some(([s, e]) => start < e && end > s)) continue
+      occupied.push([start, end])
+      if (!seen.has(member.id)) {
+        seen.add(member.id)
+        hits.push({ member, index: start })
+      }
+      break
+    }
+  }
+  hits.sort((a, b) => a.index - b.index)
+  return hits.map(h => h.member)
+}
+
+/**
  * Extract `@Name` mentions from a room prompt and match them against member bots.
+ * Falls back to all members when no member is explicitly mentioned.
  */
 export function resolveRoomMentionedMembers(text: string, members: BotRecord[]): BotRecord[] {
   if (!text || members.length === 0) return members
-  const mentioned: BotRecord[] = []
-  const seen = new Set<string>()
-  // Sort longest name first so `@Architect Pro` matches before `@Architect`
-  const sorted = [...members].sort((a, b) => b.name.length - a.name.length)
-  for (const member of sorted) {
-    const escaped = member.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const re = new RegExp(`@${escaped}(?=$|[\\s,，。.:：;；!?！？)）\\]])`, 'iu')
-    if (re.test(text) && !seen.has(member.id)) {
-      seen.add(member.id)
-      mentioned.push(member)
-    }
-  }
+  const mentioned = extractExplicitRoomMentions(text, members)
   return mentioned.length > 0 ? mentioned : members
+}
+
+function buildRoomContextHint(
+  speaker: BotRecord,
+  room: BotRecord,
+  allMembers: BotRecord[],
+  roomMode: RoomMode,
+  turnsRemaining: number,
+): string {
+  const rosterLines = allMembers.map((m) => {
+    const roleTag = m.mode === 'agent' ? 'Agent' : 'Chat'
+    const selfTag = m.id === speaker.id ? ', you' : ''
+    const desc = m.description ? `: ${m.description}` : ''
+    return `- ${m.name} (${roleTag}${selfTag})${desc}`
+  }).join('\n')
+
+  let modeRule: string
+  if (roomMode === 'relay') {
+    modeRule = turnsRemaining <= 1
+      ? 'This is the final turn of the current discussion. Wrap up concisely from your own perspective without @mentioning other teammates.'
+      : 'Respond concisely from your own perspective without speaking on behalf of others. To hand off a follow-up, ask for a review, or bring a specific teammate into the conversation, mention them explicitly with @Name (e.g. @Orca). Only @mention a teammate when you genuinely need their input; if the question is settled, conclude cleanly without @mentioning anyone.'
+  } else if (roomMode === 'roundtable') {
+    modeRule = turnsRemaining <= 1
+      ? 'This is the final turn of the roundtable. Give your concise concluding take.'
+      : 'This is a multi-round team discussion. Build on, critique, or synthesize previous teammates\' points concisely. If you agree and have nothing substantive to add, reply with exactly [PASS].'
+  } else {
+    modeRule = 'Respond concisely from your own perspective without speaking on behalf of other members.'
+  }
+
+  return `\n\n[Room Context]\nYou are "${speaker.name}" in team room "${room.name}".\nTeam members:\n${rosterLines}\n\nCollaboration rules: ${modeRule}`
 }
 
 /**
@@ -387,6 +486,7 @@ export class CeteRuntime {
         ...(apiKey ? { apiKey } : {}),
         ...(mc.temperature !== undefined ? { temperature: mc.temperature } : {}),
         ...(mc.maxTokens !== undefined ? { maxTokens: mc.maxTokens } : {}),
+        ...(mc.reasoningEffort ? { reasoningEffort: mc.reasoningEffort } : {}),
       }
     }
 
@@ -424,6 +524,7 @@ export class CeteRuntime {
       model,
       ...(mc.temperature !== undefined ? { temperature: mc.temperature } : {}),
       ...(mc.maxTokens !== undefined ? { maxTokens: mc.maxTokens } : {}),
+      ...(mc.reasoningEffort ? { reasoningEffort: mc.reasoningEffort } : {}),
     }
   }
 
@@ -456,6 +557,7 @@ export class CeteRuntime {
       stream: true,
       ...(route.temperature !== undefined ? { temperature: route.temperature } : {}),
       ...(route.maxTokens !== undefined ? { max_tokens: route.maxTokens } : {}),
+      ...(route.reasoningEffort ? { reasoning_effort: route.reasoningEffort } : {}),
     }
 
     const res = await fetch(endpoint, {
@@ -598,6 +700,7 @@ export class CeteRuntime {
       for await (const chunk of llm.stream({
         provider: activeProvider,
         model: route.model,
+        ...(route.reasoningEffort ? { reasoningEffort: ReasoningEffortId(route.reasoningEffort) } : {}),
         ...(systemPrompt ? { system: systemPrompt } : {}),
         messages: requestMessages,
         ...(route.temperature !== undefined ? { temperature: route.temperature } : {}),
@@ -649,9 +752,11 @@ export class CeteRuntime {
   private async runDshAgentTurn(
     bot: BotRecord,
     route: ResolvedRoute,
+    effectiveSystem: string,
     promptText: string,
     signal: AbortSignal,
     callbacks?: TurnStreamCallbacks,
+    dmCallStack: string[] = [bot.id],
   ): Promise<TurnOutput> {
     const cfg = this.getConfig()
     if (!cfg.enableAgentMode) {
@@ -709,27 +814,100 @@ export class CeteRuntime {
         agentOptions: {
           provider: route.provider,
           model: route.model,
+          ...(route.reasoningEffort ? { reasoningEffort: ReasoningEffortId(route.reasoningEffort) } : {}),
           ...(route.maxTokens !== undefined ? { maxTokens: route.maxTokens } : {}),
         },
         signal,
         setup: async (agentCtx: Context) => {
           if (agentPreset && presets?.mount) await presets.mount(agentCtx, agentPreset)
           // Cete's own tools are global; without this an Agent bot can cete_ask itself and deadlock/recurse.
-          const tools = agentCtx.get('tools') as { restrict?: (f: { deny: string[] }) => () => void } | undefined
+          const tools = agentCtx.get('tools') as {
+            restrict?: (f: { deny: string[] }) => () => void
+            register?: (tool: unknown) => () => void
+          } | undefined
           if (tools && typeof tools.restrict === 'function') {
             try {
               tools.restrict({ deny: [...AGENT_DENIED_TOOLS] })
             } catch {}
           }
+
+          // Mount a scoped, cycle-safe `cete_dm` tool so Agent-mode teammates can privately consult other Bots.
+          let dmEnabled = false
+          const peerBots = this.store.listBots().filter(b => b.kind === 'bot' && b.id !== bot.id && !dmCallStack.includes(b.id))
+          if (tools && typeof tools.register === 'function' && dmCallStack.length <= MAX_DM_DEPTH && peerBots.length > 0) {
+            try {
+              tools.register(defineTool({
+                name: 'cete_dm',
+                description: 'Send a private direct message (DM) to another Cete teammate Bot and receive their reply. Use this for private sub-task delegation or quick consultations without cluttering the group room.',
+                parameters: {
+                  bot: { type: 'string', required: true, description: 'Target teammate Bot name or ID (cannot be yourself or a room).' },
+                  message: { type: 'string', required: true, description: 'Private message or question to send to the teammate.' },
+                },
+                timeoutMs: 120_000,
+                output: {
+                  schema: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                      targetId: { type: 'string', required: true },
+                      targetName: { type: 'string', required: true },
+                      reply: { type: 'string', required: true },
+                    },
+                  },
+                  render(_args, value) {
+                    const v = value as { targetName: string; reply: string }
+                    return [{ type: 'text', text: `[私信回复 · ${v.targetName}]:\n${v.reply}` }]
+                  },
+                },
+                execute: async (args, exec) => {
+                  const target = this.store.requireBot(String(args.bot || '').trim())
+                  if (target.kind !== 'bot') {
+                    throw new CeteError(`Cannot DM "${target.name}" because it is a room. Mention teammates in the room or DM an individual Bot.`, 'CETE_INVALID_ARGS')
+                  }
+                  if (target.id === bot.id) {
+                    throw new CeteError('Cannot send a DM to yourself.', 'CETE_INVALID_ARGS')
+                  }
+                  if (dmCallStack.includes(target.id)) {
+                    throw new CeteError(`DM cycle detected: "${target.name}" is already waiting in the current DM chain.`, 'CETE_INVALID_ARGS')
+                  }
+                  const dmText = String(args.message || '').trim()
+                  if (!dmText) {
+                    throw new CeteError('DM message cannot be empty.', 'CETE_INVALID_ARGS')
+                  }
+                  const dmRes = await this.ask({
+                    botIdOrName: target.id,
+                    text: dmText,
+                    timeoutSec: Math.min(cfg.defaultTimeoutSec, 90),
+                    signal: exec.signal ?? signal,
+                    dmFrom: {
+                      id: bot.id,
+                      name: bot.name,
+                      color: bot.avatarColor,
+                      ...(bot.avatarPreset ? { avatar: bot.avatarPreset } : {}),
+                    },
+                    dmCallStack: [...dmCallStack, target.id],
+                  })
+                  const reply = dmRes.replies.map(r => r.text).filter(Boolean).join('\n\n') || '(empty reply)'
+                  return { targetId: target.id, targetName: target.name, reply }
+                },
+              }))
+              dmEnabled = true
+            } catch {}
+          }
+
+          const dmHint = dmEnabled
+            ? `\n\n[Private DM Tool]\nYou can privately consult other Bots via the \`cete_dm\` tool when you want a teammate to check something or help with a sub-task without cluttering the main thread. Available teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`
+            : ''
+          const fullSystem = `${effectiveSystem}${dmHint}`.trim()
           const sp = agentCtx.get('systemPrompt') as {
             section?: (def: { name: string; order: number; interpolate: boolean; text: string }) => () => void
           } | undefined
-          if (bot.systemPrompt && sp && typeof sp.section === 'function') {
+          if (fullSystem && sp && typeof sp.section === 'function') {
             sp.section({
               name: `cete:bot:${bot.id}`,
               order: 15,
               interpolate: false,
-              text: bot.systemPrompt,
+              text: fullSystem,
             })
           }
         },
@@ -851,7 +1029,8 @@ export class CeteRuntime {
       if (!combined) continue
 
       if (msg.role === 'user') {
-        out.push({ role: 'user', content: combined })
+        const prefix = msg.dmFromBotName ? `[来自同事 ${msg.dmFromBotName} 的私信]: ` : ''
+        out.push({ role: 'user', content: `${prefix}${combined}` })
       } else if (speakerBotId && msg.senderId && msg.senderId !== speakerBotId) {
         // In a room, another bot's message is presented as attributed user context so the LLM knows who said what
         out.push({ role: 'user', content: `[${msg.senderName || msg.senderId}]: ${combined}` })
@@ -918,13 +1097,19 @@ export class CeteRuntime {
       role: 'user',
       text,
       attachments,
+      ...(options.dmFrom ? {
+        dmFromBotId: options.dmFrom.id,
+        dmFromBotName: options.dmFrom.name,
+        dmFromColor: options.dmFrom.color,
+        ...(options.dmFrom.avatar ? { dmFromAvatar: options.dmFrom.avatar } : {}),
+      } : {}),
       status: 'done',
     })
     options.onEvent?.({ type: 'run-start', runId, botId: target.id, userMessage })
 
     const replies: MessageRecord[] = []
     try {
-      const speakers: BotRecord[] = target.kind === 'room'
+      const allMembers: BotRecord[] = target.kind === 'room'
         ? (() => {
             const members = target.memberIds
               .map(id => this.store.getBot(id))
@@ -935,14 +1120,49 @@ export class CeteRuntime {
                 'CETE_INVALID_ARGS',
               )
             }
-            return resolveRoomMentionedMembers(text, members)
+            return members
           })()
         : [target]
 
-      for (const speaker of speakers) {
+      const roomMode: RoomMode = target.kind === 'room'
+        ? (options.roomMode ?? target.roomMode ?? 'relay')
+        : 'once'
+      const maxTurns = target.kind === 'room'
+        ? Math.min(Math.max(Math.round(Number(options.maxTurns ?? target.maxTurns ?? 8) || 8), 1), 16)
+        : 1
+
+      const initialSpeakers = target.kind === 'room'
+        ? resolveRoomMentionedMembers(text, allMembers)
+        : [target]
+
+      interface QueueItem {
+        bot: BotRecord
+        replyTo?: { id: string; name: string }
+        round: number
+      }
+      const queue: QueueItem[] = initialSpeakers.map(bot => ({ bot, round: 1 }))
+      let turnsExecuted = 0
+      let consecutivePasses = 0
+
+      while (queue.length > 0 && turnsExecuted < maxTurns) {
         if (controller.signal.aborted) {
           throw new CeteError('Run cancelled.', 'CETE_ABORTED')
         }
+        const item = queue.shift()!
+        const speaker = item.bot
+        turnsExecuted += 1
+
+        if (target.kind === 'room') {
+          options.onEvent?.({
+            type: 'queue-update',
+            runId,
+            currentBotId: speaker.id,
+            queuedBotIds: queue.map(q => q.bot.id),
+            turnIndex: turnsExecuted,
+            maxTurns,
+          })
+        }
+
         const route = await this.resolveRoute(speaker, cfg)
         const modelLabel = route.source === 'custom' ? `custom/${route.model}` : `${route.provider}/${route.model}`
         options.onEvent?.({
@@ -954,11 +1174,14 @@ export class CeteRuntime {
           ...(speaker.avatarPreset ? { botAvatar: speaker.avatarPreset } : {}),
           mode: speaker.mode,
           modelUsed: modelLabel,
+          ...(item.replyTo ? { replyToBotName: item.replyTo.name } : {}),
+          ...(target.kind === 'room' ? { turnIndex: turnsExecuted, maxTurns } : {}),
         })
 
         try {
+          const turnsRemaining = maxTurns - turnsExecuted + 1
           const roomHint = target.kind === 'room'
-            ? `\n\n[Room Context: You are "${speaker.name}" participating in team room "${target.name}" alongside ${speakers.map(s => s.name).join(', ')}. Respond from your own perspective concisely without speaking on behalf of other members.]`
+            ? buildRoomContextHint(speaker, target, allMembers, roomMode, turnsRemaining)
             : ''
           const effectiveSystem = `${speaker.systemPrompt}${roomHint}`.trim()
 
@@ -984,7 +1207,9 @@ export class CeteRuntime {
             const promptWithHistory = history.length > 1
               ? `Recent conversation context:\n${history.slice(0, -1).map(m => `${m.role === 'user' ? 'User' : speaker.name}: ${m.content}`).join('\n\n')}\n\nLatest request:\n${history.at(-1)?.content ?? text}`
               : (history[0]?.content ?? text)
-            output = await this.runDshAgentTurn(speaker, route, promptWithHistory, controller.signal, callbacks)
+            const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
+            if (!stack.includes(speaker.id)) stack.push(speaker.id)
+            output = await this.runDshAgentTurn(speaker, route, effectiveSystem, promptWithHistory, controller.signal, callbacks, stack)
           } else if (route.source === 'custom') {
             const history = this.buildConversationWindow(target.id, cfg.maxHistoryMessages, speaker.id)
             output = await this.runCustomOpenAiTurn(route, effectiveSystem, history, controller.signal, callbacks)
@@ -993,12 +1218,33 @@ export class CeteRuntime {
             output = await this.runDshChatTurn(route, effectiveSystem, history, controller.signal, callbacks)
           }
 
+          // In roundtable mode, a member can reply `[PASS]` to yield without cluttering the thread.
+          if (target.kind === 'room' && roomMode === 'roundtable' && /^\[PASS\]$/i.test(output.text.trim())) {
+            consecutivePasses += 1
+            if (consecutivePasses >= initialSpeakers.length) break
+            if (queue.length === 0 && turnsExecuted < maxTurns) {
+              for (const m of initialSpeakers) {
+                if (turnsExecuted + queue.length >= maxTurns) break
+                queue.push({ bot: m, round: item.round + 1 })
+              }
+            }
+            continue
+          }
+          consecutivePasses = 0
+
+          const mentionedMembers = target.kind === 'room'
+            ? extractExplicitRoomMentions(output.text, allMembers, speaker.id)
+            : []
+
           const saved = this.store.appendMessage(target.id, {
             role: 'bot',
             senderId: speaker.id,
             senderName: speaker.name,
             senderColor: speaker.avatarColor,
             ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
+            ...(item.replyTo ? { replyToBotId: item.replyTo.id, replyToBotName: item.replyTo.name } : {}),
+            ...(mentionedMembers.length > 0 ? { mentionedBotNames: mentionedMembers.map(m => m.name) } : {}),
+            ...(target.kind === 'room' ? { round: item.round } : {}),
             text: output.text,
             ...(output.reasoning ? { reasoning: output.reasoning } : {}),
             ...(output.steps ? { steps: output.steps } : {}),
@@ -1011,6 +1257,40 @@ export class CeteRuntime {
           })
           replies.push(saved)
           options.onEvent?.({ type: 'bot-done', runId, botId: speaker.id, message: saved })
+
+          // Queue follow-up speakers in relay / roundtable modes
+          if (target.kind === 'room' && turnsExecuted < maxTurns) {
+            let queueChanged = false
+            if (roomMode === 'relay' && mentionedMembers.length > 0) {
+              for (const mentioned of mentionedMembers) {
+                if (turnsExecuted + queue.length >= maxTurns) break
+                if (!queue.some(q => q.bot.id === mentioned.id)) {
+                  queue.push({
+                    bot: mentioned,
+                    replyTo: { id: speaker.id, name: speaker.name },
+                    round: item.round + 1,
+                  })
+                  queueChanged = true
+                }
+              }
+            } else if (roomMode === 'roundtable' && queue.length === 0) {
+              for (const m of initialSpeakers) {
+                if (turnsExecuted + queue.length >= maxTurns) break
+                queue.push({ bot: m, round: item.round + 1 })
+                queueChanged = true
+              }
+            }
+            if (queueChanged) {
+              options.onEvent?.({
+                type: 'queue-update',
+                runId,
+                currentBotId: speaker.id,
+                queuedBotIds: queue.map(q => q.bot.id),
+                turnIndex: turnsExecuted,
+                maxTurns,
+              })
+            }
+          }
         } catch (err) {
           const aborted = isAbortError(err) || controller.signal.aborted
           const msg = errorMessage(err)
@@ -1020,6 +1300,7 @@ export class CeteRuntime {
             senderName: speaker.name,
             senderColor: speaker.avatarColor,
             ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
+            ...(item.replyTo ? { replyToBotId: item.replyTo.id, replyToBotName: item.replyTo.name } : {}),
             text: '',
             modeUsed: speaker.mode,
             status: aborted ? 'aborted' : 'error',

@@ -8,7 +8,7 @@ import { registerCeteTools } from './tools.ts'
 
 export { Config }
 export { CeteError } from './errors.ts'
-export { CeteRuntime, listDshModels, resolveRoomMentionedMembers } from './engine.ts'
+export { CeteRuntime, extractExplicitRoomMentions, listDshModels, resolveRoomMentionedMembers } from './engine.ts'
 export { CeteStore, resolveCeteDataDir } from './store.ts'
 export { createCeteFetchRoutes, registerCeteRoutes } from './routes.ts'
 export { registerCeteTools } from './tools.ts'

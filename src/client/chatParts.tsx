@@ -111,6 +111,38 @@ export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean })
       {steps.map((step, i) => {
         const isOpen = expanded === step.callId
         const dur = (step.endedAtMs ?? now) - step.startedAtMs
+        const isDm = step.name === 'cete_dm'
+        const dmArgs = isDm ? parseArgs(step.argsPreview) : undefined
+        const dmTarget = typeof dmArgs?.bot === 'string' ? dmArgs.bot.trim() : ''
+        const dmMsg = typeof dmArgs?.message === 'string' ? dmArgs.message.trim() : ''
+
+        if (isDm) {
+          return (
+            <div key={`${step.callId}-${i}`} className="cete_step cete_dm_step" data-status={step.status}>
+              <button type="button" className="cete_step_head" onClick={() => setExpanded(isOpen ? null : step.callId)}>
+                <span className="cete_dm_icon">
+                  {step.status === 'running' ? <span className="cete_spinner" /> : <Icon name="mail" size={12} strokeWidth={2} />}
+                </span>
+                <span className="cete_dm_title">私信 → {dmTarget || '队友'}</span>
+                <span className="cete_step_args" title={dmMsg}>{dmMsg || summarizeArgs(step.argsPreview)}</span>
+                <span className="cete_step_dur">{formatDuration(dur)}</span>
+              </button>
+              {isOpen ? (
+                <div className="cete_step_body cete_dm_body">
+                  <div className="cete_step_label">发出私信</div>
+                  <div className="cete_dm_quote">{dmMsg || prettyArgs(step.argsPreview)}</div>
+                  {step.resultPreview !== undefined ? (
+                    <>
+                      <div className="cete_step_label">{dmTarget || '队友'} 回复</div>
+                      <div className="cete_dm_reply">{step.resultPreview.replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '') || '(空)'}</div>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          )
+        }
+
         return (
           <div key={`${step.callId}-${i}`} className="cete_step" data-status={step.status}>
             <button type="button" className="cete_step_head" onClick={() => setExpanded(isOpen ? null : step.callId)}>

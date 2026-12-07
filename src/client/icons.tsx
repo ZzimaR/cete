@@ -4,6 +4,7 @@ type IconName =
   | 'plus' | 'search' | 'edit' | 'trash' | 'refresh' | 'copy' | 'check' | 'thumbUp' | 'thumbDown'
   | 'paperclip' | 'arrowUp' | 'stop' | 'chevronDown' | 'chevronRight' | 'sidebar' | 'close'
   | 'wrench' | 'x' | 'sparkle' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'brain' | 'clock' | 'terminal'
+  | 'relay' | 'repeat' | 'mail' | 'cornerDownRight' | 'arrowRight'
 
 const PATHS: Record<IconName, React.ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -33,6 +34,11 @@ const PATHS: Record<IconName, React.ReactNode> = {
   brain: <><path d="M9.5 4.5a3 3 0 0 0-3 3 3 3 0 0 0-2 5.2A3.2 3.2 0 0 0 7.5 18a2.5 2.5 0 0 0 4.5 1V6.5a2 2 0 0 0-2.5-2Z" /><path d="M14.5 4.5a3 3 0 0 1 3 3 3 3 0 0 1 2 5.2 3.2 3.2 0 0 1-3 5.3 2.5 2.5 0 0 1-4.5 1V6.5a2 2 0 0 1 2.5-2Z" /></>,
   terminal: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><path d="m7.5 9.5 2.5 2.5-2.5 2.5M12.5 15h4" /></>,
   clock: <><circle cx="12" cy="12" r="8" /><path d="M12 7.5V12l3 2" /></>,
+  relay: <><path d="M4 8h13l-3-3M20 16H7l3 3" /></>,
+  repeat: <><path d="M17 2.5 20.5 6 17 9.5" /><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13" /><path d="M7 21.5 3.5 18 7 14.5" /><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13" /></>,
+  mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7 7.5 5.5L19.5 7" /></>,
+  cornerDownRight: <><path d="m15 10 5 5-5 5" /><path d="M4 4v7a4 4 0 0 0 4 4h12" /></>,
+  arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
 }
 
 export function Icon({ name, size = 16, strokeWidth = 1.7, className }: { name: IconName; size?: number; strokeWidth?: number; className?: string }) {

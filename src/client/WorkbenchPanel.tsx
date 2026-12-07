@@ -5,10 +5,11 @@ import type {
   MessageRecord,
   PublicAttachment,
   PublicBotRecord,
+  RoomMode,
   ToolStep,
 } from '../shared/types.ts'
 import { ceteApi, type BotSavePayload } from './api.ts'
-import { BotAvatar, type AvatarState } from './avatars.tsx'
+import { BotAvatar, CeteLogo, type AvatarState } from './avatars.tsx'
 import { BotEditorModal } from './BotEditorModal.tsx'
 import { DivingIndicator, formatDuration, MessageActions, ThinkingBlock, ToolSteps } from './chatParts.tsx'
 import { Icon } from './icons.tsx'
@@ -22,12 +23,20 @@ interface StreamingDraft {
   botAvatar?: string
   mode: 'chat' | 'agent'
   modelUsed: string
+  replyToBotName?: string
   reasoning: string
   text: string
   steps: ToolStep[]
   startedAt: number
   reasoningStartedAt?: number
   textStartedAt?: number
+}
+
+interface RelayQueueState {
+  currentBotId: string
+  queuedBotIds: string[]
+  turnIndex: number
+  maxTurns: number
 }
 
 interface RunState {
@@ -42,7 +51,13 @@ interface RunState {
 const SUGGESTIONS: Record<'chat' | 'agent' | 'room', string[]> = {
   chat: ['帮我评审这段设计的边界条件', '用三句话解释 CAP 定理', '把下面这段话改得更简洁'],
   agent: ['看看当前目录有哪些文件', '帮我找出项目里所有 TODO', '检查 package.json 里的依赖版本'],
-  room: ['大家怎么看微服务 vs 单体？', '给这个功能起 5 个名字', '各自从你的角度评审这个方案'],
+  room: ['大家围绕「单体 vs 微服务」互相讨论并收敛结论', '请 @Moby 先评审方案，再 @Lumi 总结要点', '给这个新功能起 5 个名字并互相挑刺'],
+}
+
+const ROOM_MODE_META: Record<RoomMode, { label: string; short: string; desc: string; icon: 'relay' | 'repeat' | 'users' }> = {
+  relay: { label: '@接力互聊', short: '@接力', desc: '组员可用 @名字 互相接力讨论', icon: 'relay' },
+  roundtable: { label: '多轮圆桌', short: '圆桌', desc: '全员多轮碰撞，无补充自动跳过', icon: 'repeat' },
+  once: { label: '单轮发言', short: '单轮', desc: '每人依次回答一次', icon: 'users' },
 }
 
 function formatTime(ts: number): string {
@@ -125,8 +140,11 @@ export function WorkbenchPanel() {
   const [sending, setSending] = useState(false)
   const [activeRunId, setActiveRunId] = useState('')
   const [run, setRun] = useState<RunState | null>(null)
+  const [relayQueue, setRelayQueue] = useState<RelayQueueState | null>(null)
   const [draft, setDraft] = useState<StreamingDraft | null>(null)
   const [bannerError, setBannerError] = useState('')
+  const [rosterOpen, setRosterOpen] = useState(false)
+  const [modeMenuOpen, setModeMenuOpen] = useState(false)
 
   const [editorMode, setEditorMode] = useState<{ open: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }>({ open: false })
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
@@ -205,11 +223,44 @@ export function WorkbenchPanel() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightboxUrl(null)
+      if (e.key === 'Escape') {
+        setLightboxUrl(null)
+        setRosterOpen(false)
+        setModeMenuOpen(false)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  useEffect(() => {
+    setRosterOpen(false)
+    setModeMenuOpen(false)
+  }, [selectedId])
+
+  const handleQuickRoomMode = async (nextMode: RoomMode) => {
+    if (!selectedBot || selectedBot.kind !== 'room' || sending) return
+    setModeMenuOpen(false)
+    if ((selectedBot.roomMode ?? 'relay') === nextMode) return
+    try {
+      await ceteApi.saveBot({
+        id: selectedBot.id,
+        name: selectedBot.name,
+        kind: 'room',
+        roomMode: nextMode,
+        maxTurns: selectedBot.maxTurns ?? 8,
+      })
+      await refreshAll(selectedBot.id)
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const insertMention = (name: string) => {
+    setComposerText(t => `${t}${t && !/\s$/.test(t) ? ' ' : ''}@${name} `)
+    setRosterOpen(false)
+    textareaRef.current?.focus()
+  }
 
   const handleScroll = () => {
     const el = scrollRef.current
@@ -278,6 +329,7 @@ export function WorkbenchPanel() {
     setSending(true)
     setBannerError('')
     setDraft(null)
+    setRelayQueue(null)
     setAtBottom(true)
     setRun({ targetId: target.id, speakerId: target.id, phase: 'thinking', label: '准备中…' })
 
@@ -291,6 +343,13 @@ export function WorkbenchPanel() {
           if (ev.type === 'run-start') {
             setActiveRunId(ev.runId)
             setMessages(prev => [...prev, ev.userMessage])
+          } else if (ev.type === 'queue-update') {
+            setRelayQueue({
+              currentBotId: ev.currentBotId,
+              queuedBotIds: ev.queuedBotIds,
+              turnIndex: ev.turnIndex,
+              maxTurns: ev.maxTurns,
+            })
           } else if (ev.type === 'bot-start') {
             setDraft({
               botId: ev.botId,
@@ -299,12 +358,13 @@ export function WorkbenchPanel() {
               ...(ev.botAvatar ? { botAvatar: ev.botAvatar } : {}),
               mode: ev.mode,
               modelUsed: ev.modelUsed,
+              ...(ev.replyToBotName ? { replyToBotName: ev.replyToBotName } : {}),
               reasoning: '',
               text: '',
               steps: [],
               startedAt: Date.now(),
             })
-            setRun({ targetId: target.id, speakerId: ev.botId, phase: 'thinking', label: '正在下潜…' })
+            setRun({ targetId: target.id, speakerId: ev.botId, phase: 'thinking', label: ev.replyToBotName ? `回应 @${ev.replyToBotName}…` : '正在下潜…' })
           } else if (ev.type === 'reasoning-delta') {
             setDraft(prev => prev ? { ...prev, reasoning: prev.reasoning + ev.delta, reasoningStartedAt: prev.reasoningStartedAt ?? Date.now() } : prev)
             setRun(prev => prev && prev.label !== '深度思考中…' ? { ...prev, phase: 'thinking', label: '深度思考中…' } : prev)
@@ -313,7 +373,7 @@ export function WorkbenchPanel() {
             setRun(prev => prev && prev.label !== '正在回复…' ? { ...prev, phase: 'working', label: '正在回复…' } : prev)
           } else if (ev.type === 'tool-call') {
             setDraft(prev => prev ? { ...prev, steps: [...prev.steps, ev.step] } : prev)
-            setRun(prev => prev ? { ...prev, phase: 'working', label: `调用 ${ev.step.name}` } : prev)
+            setRun(prev => prev ? { ...prev, phase: 'working', label: ev.step.name === 'cete_dm' ? '私信同事中…' : `调用 ${ev.step.name}` } : prev)
           } else if (ev.type === 'tool-result') {
             setDraft(prev => prev ? { ...prev, steps: prev.steps.map(s => s.callId === ev.step.callId ? ev.step : s) } : prev)
             setRun(prev => prev ? { ...prev, phase: 'thinking', label: '整理结果…' } : prev)
@@ -325,9 +385,11 @@ export function WorkbenchPanel() {
             if (ev.message) setMessages(prev => [...prev, ev.message!])
           } else if (ev.type === 'run-error') {
             setDraft(null)
+            setRelayQueue(null)
             if (!/abort|cancel/i.test(ev.error)) setBannerError(ev.error)
           } else if (ev.type === 'run-done') {
             setDraft(null)
+            setRelayQueue(null)
           }
         },
         ctrl.signal,
@@ -342,6 +404,7 @@ export function WorkbenchPanel() {
       setSending(false)
       setActiveRunId('')
       setDraft(null)
+      setRelayQueue(null)
       setRun(null)
       abortRef.current = null
     }
@@ -464,7 +527,7 @@ export function WorkbenchPanel() {
       msg.usage?.outputTokens ? `${msg.usage.outputTokens} tokens` : '',
     ].filter(Boolean).join(' · ')
     return (
-      <div key={msg.id} className="cete_turn" data-role="bot">
+      <div key={msg.id} className="cete_turn" data-role="bot" data-relay={Boolean(msg.replyToBotName)}>
         <div className="cete_turn_head">
           <BotAvatar
             preset={msg.senderAvatar ?? sender?.avatarPreset}
@@ -476,6 +539,12 @@ export function WorkbenchPanel() {
           />
           <span className="cete_turn_name">{senderName}</span>
           {msg.modeUsed === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
+          {msg.replyToBotName ? (
+            <span className="cete_handoff_pill" title={`由 @${msg.replyToBotName} 点名接力`}>
+              <Icon name="cornerDownRight" size={11} strokeWidth={2} />
+              <span>接力 @{msg.replyToBotName}</span>
+            </span>
+          ) : null}
           <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
         </div>
         <div className="cete_turn_body">
@@ -489,40 +558,101 @@ export function WorkbenchPanel() {
           ) : (
             <SafeMarkdown text={msg.text} />
           )}
+          {!failed && msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? (
+            <div className="cete_mentions_bar">
+              <span className="cete_mentions_label"><Icon name="relay" size={11} /> 传递给</span>
+              {msg.mentionedBotNames.map((name) => {
+                const target = bots.find(b => b.kind === 'bot' && b.name.toLowerCase() === name.toLowerCase())
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    className="cete_mention_pill"
+                    style={target ? { '--cete-pill-c': target.avatarColor } as React.CSSProperties : undefined}
+                    title={target ? `点击私信 ${target.name}` : `@${name}`}
+                    onClick={() => { if (target) selectItem(target.id) }}
+                  >
+                    @{name}
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
         </div>
         {!failed ? <MessageActions messageId={msg.id} text={msg.text} meta={meta} /> : null}
       </div>
     )
   }
 
-  const renderUserMessage = (msg: MessageRecord) => (
-    <div key={msg.id} className="cete_turn" data-role="user">
-      <div className="cete_user_bubble">
-        {msg.text ? <div className="cete_user_text">{msg.text}</div> : null}
-        {msg.attachments && msg.attachments.length > 0 ? (
-          <div className="cete_att_list">
-            {msg.attachments.map(att => att.isImage ? (
-              <img key={att.id} src={att.url} alt={att.fileName} className="cete_att_img" onClick={() => setLightboxUrl(att.url)} />
-            ) : (
-              <a key={att.id} href={`${att.url}&download=1`} className="cete_att_chip" download={att.fileName}>
-                <Icon name="file" size={13} /> {att.fileName}
-              </a>
-            ))}
+  const renderUserMessage = (msg: MessageRecord) => {
+    if (msg.dmFromBotName) {
+      const fromBot = msg.dmFromBotId ? botById.get(msg.dmFromBotId) : undefined
+      return (
+        <div key={msg.id} className="cete_turn cete_dm_incoming" data-role="dm">
+          <div className="cete_dm_in_card">
+            <div className="cete_dm_in_head">
+              <BotAvatar
+                preset={msg.dmFromAvatar ?? fromBot?.avatarPreset}
+                seed={msg.dmFromBotId || msg.dmFromBotName}
+                color={msg.dmFromColor || fromBot?.avatarColor || '#4d6bfe'}
+                letter={msg.dmFromBotName.slice(0, 1).toUpperCase()}
+                size={18}
+                animate={false}
+              />
+              <Icon name="mail" size={12} />
+              <span className="cete_dm_in_from">来自同事 <strong>{msg.dmFromBotName}</strong> 的私信</span>
+              <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
+              {fromBot ? (
+                <button
+                  type="button"
+                  className="cete_dm_jump"
+                  onClick={() => selectItem(fromBot.id)}
+                  title={`切换到 ${fromBot.name} 的对话`}
+                >
+                  查看对话 <Icon name="arrowRight" size={11} />
+                </button>
+              ) : null}
+            </div>
+            {msg.text ? <div className="cete_dm_in_text">{msg.text}</div> : null}
           </div>
-        ) : null}
+        </div>
+      )
+    }
+    return (
+      <div key={msg.id} className="cete_turn" data-role="user">
+        <div className="cete_user_bubble">
+          {msg.text ? <div className="cete_user_text">{msg.text}</div> : null}
+          {msg.attachments && msg.attachments.length > 0 ? (
+            <div className="cete_att_list">
+              {msg.attachments.map(att => att.isImage ? (
+                <img key={att.id} src={att.url} alt={att.fileName} className="cete_att_img" onClick={() => setLightboxUrl(att.url)} />
+              ) : (
+                <a key={att.id} href={`${att.url}&download=1`} className="cete_att_chip" download={att.fileName}>
+                  <Icon name="file" size={13} /> {att.fileName}
+                </a>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
 
   const renderDraft = (d: StreamingDraft) => {
     const speaker = botById.get(d.botId)
     const phase: AvatarState = d.text ? 'working' : 'thinking'
     return (
-      <div className="cete_turn" data-role="bot" data-live="true">
+      <div className="cete_turn" data-role="bot" data-live="true" data-relay={Boolean(d.replyToBotName)}>
         <div className="cete_turn_head">
           <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor} letter={d.botName.slice(0, 1)} size={22} state={phase} />
           <span className="cete_turn_name">{d.botName}</span>
           {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
+          {d.replyToBotName ? (
+            <span className="cete_handoff_pill">
+              <Icon name="cornerDownRight" size={11} strokeWidth={2} />
+              <span>接力 @{d.replyToBotName}</span>
+            </span>
+          ) : null}
           <span className="cete_turn_time">{d.modelUsed.split('/').pop()}</span>
         </div>
         <div className="cete_turn_body">
@@ -549,7 +679,7 @@ export function WorkbenchPanel() {
       {/* ── Sidebar ── */}
       <aside className="cete_sidebar">
         <div className="cete_brand" data-window-drag="">
-          <span className="cete_brand_logo"><BotAvatar preset="pod" seed="cete" color="#1e3a8a" letter="C" size={26} state={run ? 'thinking' : 'idle'} /></span>
+          <span className="cete_brand_logo"><CeteLogo size={26} active={Boolean(run)} /></span>
           <span className="cete_brand_name">Cete</span>
           <span className="cete_brand_tag">鲸群</span>
         </div>
@@ -594,17 +724,112 @@ export function WorkbenchPanel() {
                 <span className="cete_chip" data-tone={selectedBot.kind === 'room' ? 'room' : selectedBot.mode === 'agent' ? 'agent' : undefined}>
                   {modeLabel(selectedBot)}
                 </span>
-                {modelBadgeText ? <span className="cete_chip" data-tone="model">{modelBadgeText}</span> : null}
+                {selectedBot.kind === 'room' ? (() => {
+                  const activeMode: RoomMode = selectedBot.roomMode ?? 'relay'
+                  const meta = ROOM_MODE_META[activeMode]
+                  return (
+                    <div className="cete_pop_anchor">
+                      <button
+                        type="button"
+                        className="cete_mode_pill"
+                        data-mode={activeMode}
+                        disabled={sending}
+                        title="切换团队协作模式"
+                        onClick={() => { setModeMenuOpen(v => !v); setRosterOpen(false) }}
+                      >
+                        <Icon name={meta.icon} size={12} />
+                        <span>{meta.short}</span>
+                        <Icon name="chevronDown" size={11} />
+                      </button>
+                      {modeMenuOpen ? (
+                        <div className="cete_pop_menu">
+                          {(['relay', 'roundtable', 'once'] as RoomMode[]).map((m) => {
+                            const info = ROOM_MODE_META[m]
+                            return (
+                              <button
+                                key={m}
+                                type="button"
+                                className="cete_pop_opt"
+                                data-active={activeMode === m}
+                                onClick={() => void handleQuickRoomMode(m)}
+                              >
+                                <span className="cete_pop_opt_title">
+                                  <Icon name={info.icon} size={13} />
+                                  <span>{info.label}</span>
+                                </span>
+                                <span className="cete_pop_opt_desc">{info.desc}</span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      ) : null}
+                    </div>
+                  )
+                })() : (
+                  <>
+                    {modelBadgeText ? <span className="cete_chip" data-tone="model">{modelBadgeText}</span> : null}
+                    {selectedBot.modelConfig.reasoningEffort ? (() => {
+                      const effId = selectedBot.modelConfig.reasoningEffort!
+                      const matchedModel = status?.models.find(m =>
+                        selectedBot.modelConfig.provider && selectedBot.modelConfig.model
+                          ? m.provider === selectedBot.modelConfig.provider && m.id === selectedBot.modelConfig.model
+                          : status.defaultSelection && m.provider === status.defaultSelection.provider && m.id === status.defaultSelection.model,
+                      )
+                      const effLabel = matchedModel?.reasoning?.efforts.find(e => e.id === effId)?.name ?? effId
+                      return (
+                        <span className="cete_chip" title={`思考程度：${effLabel}`}>
+                          <Icon name="brain" size={11} /> {effLabel}
+                        </span>
+                      )
+                    })() : null}
+                  </>
+                )}
               </>
             ) : <span className="cete_header_title">Cete</span>}
           </div>
           {selectedBot ? (
             <div className="cete_header_actions" data-window-drag-controls="">
               {selectedBot.kind === 'room' ? (
-                <div className="cete_member_stack" title={roomMembers.map(m => m.name).join('、')}>
-                  {roomMembers.slice(0, 5).map(m => (
-                    <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 22, botStateFor(m.id).state)}</span>
-                  ))}
+                <div className="cete_pop_anchor">
+                  <button
+                    type="button"
+                    className="cete_member_stack_btn"
+                    title="查看成员 · @点名或发起私信"
+                    onClick={() => { setRosterOpen(v => !v); setModeMenuOpen(false) }}
+                  >
+                    <div className="cete_member_stack">
+                      {roomMembers.slice(0, 5).map(m => (
+                        <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 22, botStateFor(m.id).state)}</span>
+                      ))}
+                    </div>
+                    <span className="cete_member_count">{roomMembers.length}</span>
+                  </button>
+                  {rosterOpen ? (
+                    <div className="cete_roster_pop">
+                      <div className="cete_roster_pop_head">
+                        <span>团队成员 · {roomMembers.length}</span>
+                        <span className="cete_roster_pop_sub">可 @点名 或 直接私信</span>
+                      </div>
+                      {roomMembers.map(m => (
+                        <div key={m.id} className="cete_roster_pop_row">
+                          {avatarFor(m, 26, botStateFor(m.id).state)}
+                          <div className="cete_roster_pop_info">
+                            <div className="cete_roster_pop_name">
+                              <span>{m.name}</span>
+                              {m.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
+                            </div>
+                            <div className="cete_roster_pop_desc">{m.description || '团队成员'}</div>
+                          </div>
+                          <div className="cete_roster_pop_acts">
+                            <button type="button" className="cete_mini_btn" title={`在群里 @${m.name}`} onClick={() => insertMention(m.name)}>@</button>
+                            <button type="button" className="cete_mini_btn" title={`私信 ${m.name}`} onClick={() => { setRosterOpen(false); selectItem(m.id) }}>
+                              <Icon name="mail" size={12} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
               <button type="button" className="cete_icon_btn" title="编辑" onClick={() => setEditorMode({ open: true, target: selectedBot })}>
@@ -616,6 +841,46 @@ export function WorkbenchPanel() {
             </div>
           ) : null}
         </header>
+
+        {selectedBot?.kind === 'room' && sending && relayQueue ? (() => {
+          const curBot = botById.get(relayQueue.currentBotId)
+          const queuedBots = relayQueue.queuedBotIds.map(id => botById.get(id)).filter((b): b is PublicBotRecord => Boolean(b))
+          return (
+            <div className="cete_relay_ribbon">
+              <div className="cete_relay_chain">
+                <span className="cete_relay_pulse" />
+                {curBot ? (
+                  <span className="cete_relay_active">
+                    {avatarFor(curBot, 20, run?.phase ?? 'thinking')}
+                    <strong>{curBot.name}</strong>
+                    <span className="cete_relay_phase">{run?.label ?? '发言中…'}</span>
+                  </span>
+                ) : null}
+                {queuedBots.length > 0 ? (
+                  <>
+                    <Icon name="arrowRight" size={12} className="cete_relay_sep" />
+                    <span className="cete_relay_queue">
+                      <span className="cete_relay_next_label">待接力</span>
+                      {queuedBots.slice(0, 4).map(qb => (
+                        <span key={qb.id} className="cete_relay_queued_chip" title={`排队中：${qb.name}`}>
+                          {avatarFor(qb, 18, 'idle')}
+                          <span>{qb.name}</span>
+                        </span>
+                      ))}
+                      {queuedBots.length > 4 ? <span className="cete_relay_more">+{queuedBots.length - 4}</span> : null}
+                    </span>
+                  </>
+                ) : null}
+              </div>
+              <div className="cete_relay_meta">
+                <span className="cete_relay_counter">第 {relayQueue.turnIndex} / {relayQueue.maxTurns} 次</span>
+                <button type="button" className="cete_relay_stop" onClick={handleStop} title="停止讨论">
+                  <Icon name="stop" size={11} /> 停止
+                </button>
+              </div>
+            </div>
+          )
+        })() : null}
 
         {bannerError ? (
           <div className="cete_banner">
@@ -649,7 +914,15 @@ export function WorkbenchPanel() {
                 {selectedBot.kind === 'room' && roomMembers.length > 0 ? (
                   <div className="cete_hero_members">
                     {roomMembers.map(m => (
-                      <span key={m.id} className="cete_hero_member">{avatarFor(m, 20)}{m.name}</span>
+                      <div key={m.id} className="cete_hero_member_card">
+                        <button type="button" className="cete_hero_member_btn" title={`点击在输入框 @${m.name}`} onClick={() => insertMention(m.name)}>
+                          {avatarFor(m, 20)}
+                          <span>{m.name}</span>
+                        </button>
+                        <button type="button" className="cete_hero_dm_btn" title={`私信 ${m.name}`} onClick={() => selectItem(m.id)}>
+                          <Icon name="mail" size={12} />
+                        </button>
+                      </div>
                     ))}
                   </div>
                 ) : null}

@@ -26,6 +26,8 @@ export interface AvatarPreset {
   palette: Record<string, string>
   /** Whether T pixels should sway (tentacles) rather than stay still (tusk). */
   sway?: boolean
+  /** Whether the creature's body is very dark and needs extra contrast on dark tiles. */
+  darkBody?: boolean
   sprite: string[]
 }
 
@@ -84,16 +86,17 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
   {
     id: 'orca',
     name: '虎鲸',
-    color: '#0f766e',
-    palette: { K: OUTLINE, B: '#232a3d', W: '#f4f7fb', E: '#000000', P: '#ff9ec7', ...SPOUT },
+    color: '#0891b2',
+    darkBody: true,
+    palette: { K: OUTLINE, B: '#1e2638', D: '#3d4f73', W: '#f8fafc', E: '#050810', P: '#ff9ec7', ...SPOUT },
     sprite: [
       '................',
       '.......K....s.s.',
-      '......KBK....S..',
-      '......KBBK..SS..',
-      '.....KKBBKKKK...',
-      '...KKBBBBBBBBKK.',
-      'K.KBBBBBBBBBBBBK',
+      '......KDK....S..',
+      '......KDBK..SS..',
+      '.....KKDBKKKK...',
+      '...KKDDBBBBBKK..',
+      'K.KDBBBBBBBBBBBK',
       'KKBBBBBBBWWBBBBK',
       'KBBBBBBBBWWBEBBK',
       'KBBBBBBBBBBBBBBK',
@@ -254,25 +257,25 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
   {
     id: 'pod',
     name: '鲸群',
-    color: '#4c1d95',
-    palette: { K: OUTLINE, B: '#5b8def', L: '#d3e2ff', W: '#ffffff', E: OUTLINE, ...SPOUT },
+    color: '#3730a3',
+    palette: { K: OUTLINE, B: '#4d6bfe', D: '#22d3ee', L: '#dbeafe', G: '#cffafe', W: '#ffffff', E: OUTLINE, ...SPOUT },
     sprite: [
       '................',
-      '.........s.s....',
-      '..........S.....',
-      '.....KKKKKK.....',
-      '...KKBBBBBBKK...',
-      'K.KBBBBBBBWEBK..',
-      'KKBBBBBBBBEEBBK.',
-      'KBKBBBBBBBBBBBK.',
-      'KBBLLLLLLLLLLK..',
-      '.KKKLLLLLLLKK...',
-      '....KKKKKKK.....',
-      '........KKKK....',
-      '.....K.KBBBBK...',
-      '.....KKBBBWEBK..',
-      '.....KBLLLLLK...',
+      '.....s..s.......',
+      '......SS........',
+      '...KKKKKK.......',
+      '..KBBBBBBKK.....',
+      'K.KBBBBBWEK.....',
+      'KKBLLLLLLEK.....',
+      '.KKLLLLLLK......',
+      '...KKKKKK.......',
       '......KKKKKK....',
+      '.....KDDDDDDK.K.',
+      '....KEWDDDDDDKK.',
+      '....KEGGGGGGDK..',
+      '.....KGGGGGGK...',
+      '......KKKKKK....',
+      '................',
     ],
   },
 ]
@@ -390,9 +393,22 @@ export interface BotAvatarProps {
   className?: string
 }
 
+/** Rough relative luminance for hex colors so dark sprites can lift dark tiles. */
+function isVeryDarkHex(color: string): boolean {
+  const m = /^#([0-9a-f]{6})$/i.exec(color.trim())
+  if (!m) return false
+  const n = parseInt(m[1]!, 16)
+  const r = ((n >> 16) & 255) / 255
+  const g = ((n >> 8) & 255) / 255
+  const b = (n & 255) / 255
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.14
+}
+
 /** Rounded pixel tile with the bot's sea creature (or a letter badge fallback). */
 export function BotAvatar({ preset, seed, color, letter, size = 32, state = 'idle', animate = true, className }: BotAvatarProps) {
   const presetId = resolvePresetId(preset, seed)
+  const presetObj = getPreset(presetId)
+  const needsContrastLift = Boolean(presetObj?.darkBody && color !== 'transparent' && isVeryDarkHex(color))
   const radius = Math.max(4, Math.round(size * 0.26))
   // Desynchronise idle loops so a roster of creatures doesn't blink in unison.
   const delay = `-${(hashSeed(seed) % 4000) / 1000}s`
@@ -401,6 +417,7 @@ export function BotAvatar({ preset, seed, color, letter, size = 32, state = 'idl
       className={`cete_av${className ? ` ${className}` : ''}`}
       data-state={state}
       data-plain={color === 'transparent' ? 'true' : undefined}
+      data-contrast={needsContrastLift ? 'lift' : undefined}
       style={{
         width: size,
         height: size,
@@ -415,5 +432,171 @@ export function BotAvatar({ preset, seed, color, letter, size = 32, state = 'idl
         <span className="cete_av_letter" style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }}>{letter}</span>
       )}
     </span>
+  )
+}
+
+interface ColorPath { c: string; d: string; o?: number }
+
+let ceteLogoPaths: ColorPath[] | null = null
+
+function getCeteLogoPaths(): ColorPath[] {
+  if (ceteLogoPaths) return ceteLogoPaths
+  const N = 48
+  const ZOOM = 1.15
+  const cubic = (p0: [number, number], p1: [number, number], p2: [number, number], p3: [number, number], t: number): [number, number] => {
+    const u = 1 - t
+    return [
+      u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+      u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
+    ]
+  }
+  const addC = (arr: Array<[number, number]>, p0: [number, number], p1: [number, number], p2: [number, number], p3: [number, number], steps = 28) => {
+    for (let i = 0; i < steps; i++) arr.push(cubic(p0, p1, p2, p3, i / steps))
+  }
+
+  const bodyPts: Array<[number, number]> = []
+  addC(bodyPts, [97, 46], [95, 33], [83, 24], [65, 24])
+  addC(bodyPts, [65, 24], [49, 24], [38, 33], [32, 46])
+  bodyPts.push([32, 46], [19, 41])
+  addC(bodyPts, [19, 41], [21, 48], [25, 52], [27, 53])
+  addC(bodyPts, [27, 53], [23, 56], [21, 61], [21, 66])
+  addC(bodyPts, [21, 66], [28, 63], [34, 58], [37, 54])
+  addC(bodyPts, [37, 54], [46, 46], [58, 43], [72, 46])
+  addC(bodyPts, [72, 46], [81, 48], [89, 51], [95, 49])
+  addC(bodyPts, [95, 49], [96.5, 48.5], [97.3, 47.4], [97, 46], 10)
+
+  const bellyPts: Array<[number, number]> = []
+  addC(bellyPts, [40, 51], [49, 44], [61, 42], [74, 45])
+  addC(bellyPts, [74, 45], [82, 47], [89, 49.5], [94, 48.2])
+  addC(bellyPts, [94, 48.2], [89, 51.8], [79, 52], [68, 49.5])
+  addC(bellyPts, [68, 49.5], [57, 47], [47, 48.5], [40, 51])
+
+  const inPoly = (x: number, y: number, poly: Array<[number, number]>) => {
+    let inside = false
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i]!
+      const [xj, yj] = poly[j]!
+      if (((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi)) inside = !inside
+    }
+    return inside
+  }
+
+  const W1 = ['#38bdf8', '#3b82f6', '#4d6bfe', '#6366f1', '#818cf8']
+  const W2 = ['#a78bfa', '#818cf8', '#38bdf8', '#22d3ee', '#06b6d4']
+  const pickGrad = (arr: string[], cx: number) => arr[Math.floor(Math.max(0, Math.min(0.999, (cx - 20) / 77)) * arr.length)]!
+
+  const outerSegs: string[] = []
+  const innerSegs: string[] = []
+  const grid: Array<Array<string | null>> = Array.from({ length: N }, () => Array<string | null>(N).fill(null))
+
+  for (let py = 0; py < N; py++) {
+    for (let px = 0; px < N; px++) {
+      const dx = px + 0.5 - N / 2
+      const dy = py + 0.5 - N / 2
+      const r = Math.hypot(dx, dy)
+      if (Math.abs(r - 18.6) < 0.48) {
+        const ang = Math.atan2(dy, dx)
+        if (Math.floor(((ang + Math.PI) / (2 * Math.PI)) * 28) % 2 === 0) outerSegs.push(`M${px} ${py}h1v1h-1z`)
+      } else if (Math.abs(r - 9.3) < 0.45) {
+        innerSegs.push(`M${px} ${py}h1v1h-1z`)
+      }
+      const sx = (dx / ZOOM) * (128 / N) + 64
+      const sy = (dy / ZOOM) * (128 / N) + 64
+      if (inPoly(sx, sy, bodyPts)) {
+        const isBelly = inPoly(sx, sy, bellyPts)
+        grid[py]![px] = isBelly ? (sx > 68 ? '#e0f2fe' : '#bae6fd') : pickGrad(W1, sx)
+        grid[N - 1 - py]![N - 1 - px] = isBelly ? (sx > 68 ? '#f0f9ff' : '#cffafe') : pickGrad(W2, sx)
+      }
+    }
+  }
+
+  const ex1 = Math.round(((84.5 - 64) * ZOOM) * (N / 128) + N / 2 - 0.5)
+  const ey1 = Math.round(((39 - 64) * ZOOM) * (N / 128) + N / 2 - 0.5)
+  for (const [ex, ey] of [[ex1, ey1], [N - 2 - ex1, N - 2 - ey1]] as Array<[number, number]>) {
+    grid[ey]![ex] = '#ffffff'
+    grid[ey]![ex + 1] = '#0b1538'
+    grid[ey + 1]![ex] = '#0b1538'
+    grid[ey + 1]![ex + 1] = '#0b1538'
+  }
+
+  const starPts: Array<[number, number, string]> = [
+    [23, 20, '#7dd3fc'], [24, 20, '#7dd3fc'],
+    [23, 21, '#bae6fd'], [24, 21, '#bae6fd'],
+    [22, 22, '#bae6fd'], [23, 22, '#e0f2fe'], [24, 22, '#e0f2fe'], [25, 22, '#bae6fd'],
+    [20, 23, '#7dd3fc'], [21, 23, '#bae6fd'], [22, 23, '#e0f2fe'], [23, 23, '#ffffff'], [24, 23, '#ffffff'], [25, 23, '#e0f2fe'], [26, 23, '#bae6fd'], [27, 23, '#7dd3fc'],
+    [20, 24, '#7dd3fc'], [21, 24, '#bae6fd'], [22, 24, '#e0f2fe'], [23, 24, '#ffffff'], [24, 24, '#ffffff'], [25, 24, '#e0f2fe'], [26, 24, '#bae6fd'], [27, 24, '#7dd3fc'],
+    [22, 25, '#bae6fd'], [23, 25, '#e0f2fe'], [24, 25, '#e0f2fe'], [25, 25, '#bae6fd'],
+    [23, 26, '#bae6fd'], [24, 26, '#bae6fd'],
+    [23, 27, '#7dd3fc'], [24, 27, '#7dd3fc'],
+  ]
+  for (const [x, y, c] of starPts) grid[y]![x] = c
+
+  const byColor = new Map<string, string[]>()
+  for (let y = 0; y < N; y++) {
+    let x = 0
+    while (x < N) {
+      const c = grid[y]![x]
+      if (!c) { x++; continue }
+      let w = 1
+      while (x + w < N && grid[y]![x + w] === c) w++
+      let arr = byColor.get(c)
+      if (!arr) { arr = []; byColor.set(c, arr) }
+      arr.push(`M${x} ${y}h${w}v1h-${w}z`)
+      x += w
+    }
+  }
+
+  ceteLogoPaths = [
+    { c: '#38bdf8', o: 0.22, d: outerSegs.join('') },
+    { c: '#7dd3fc', o: 0.24, d: innerSegs.join('') },
+    { c: '#7dd3fc', o: 0.85, d: 'M39 10h1v1h-1zM8 37h1v1h-1z' },
+    { c: '#c4b5fd', o: 0.6, d: 'M41 13h1v1h-1z' },
+    { c: '#67e8f9', o: 0.6, d: 'M6 34h1v1h-1z' },
+    ...Array.from(byColor.entries()).map(([c, segs]) => ({ c, d: segs.join('') })),
+  ]
+  return ceteLogoPaths
+}
+
+/** Luminous 48×48 outline-free pixel-art brand mark matching `icon.svg`. */
+export function CeteLogo({ size = 26, active = false }: { size?: number; active?: boolean }) {
+  const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const bg = `cl-bg-${uid}`
+  const aura = `cl-au-${uid}`
+  const core = `cl-co-${uid}`
+  const paths = getCeteLogoPaths()
+  return (
+    <svg
+      className="cete_logo_svg"
+      data-active={active ? 'true' : undefined}
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={bg} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#0b1538" />
+          <stop offset="0.52" stopColor="#142866" />
+          <stop offset="1" stopColor="#09102b" />
+        </linearGradient>
+        <radialGradient id={aura} cx="0.5" cy="0.5" r="0.48">
+          <stop offset="0" stopColor="#38bdf8" stopOpacity="0.38" />
+          <stop offset="0.55" stopColor="#4d6bfe" stopOpacity="0.14" />
+          <stop offset="1" stopColor="#09102b" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={core} cx="0.5" cy="0.5" r="0.16">
+          <stop offset="0" stopColor="#e0f2fe" stopOpacity="0.65" />
+          <stop offset="0.5" stopColor="#38bdf8" stopOpacity="0.22" />
+          <stop offset="1" stopColor="#38bdf8" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="48" height="48" rx="11" fill={`url(#${bg})`} />
+      <rect width="48" height="48" rx="11" fill={`url(#${aura})`} />
+      <rect width="48" height="48" rx="11" fill={`url(#${core})`} />
+      <rect x="0.5" y="0.5" width="47" height="47" rx="10.5" fill="none" stroke="#7dd3fc" strokeOpacity="0.24" strokeWidth="1" />
+      <g shapeRendering="crispEdges">
+        {paths.map((p, i) => <path key={i} fill={p.c} opacity={p.o} d={p.d} />)}
+      </g>
+    </svg>
   )
 }

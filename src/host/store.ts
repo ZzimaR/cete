@@ -11,6 +11,7 @@ import type {
   MessageRecord,
   PublicAttachment,
   PublicBotRecord,
+  RoomMode,
 } from '../shared/types.ts'
 import { CeteError } from './errors.ts'
 
@@ -194,6 +195,10 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
       hasApiKey: Boolean(apiKey && apiKey.trim().length > 0),
     },
     memberIds: [...bot.memberIds],
+    ...(bot.kind === 'room' ? {
+      roomMode: bot.roomMode ?? 'relay',
+      maxTurns: bot.maxTurns ?? 8,
+    } : {}),
     ...(bot.cwd ? { cwd: bot.cwd } : {}),
     createdAtMs: bot.createdAtMs,
     updatedAtMs: bot.updatedAtMs,
@@ -245,7 +250,7 @@ function createStarterBots(now: number): BotRecord[] {
       mode: 'agent',
       description: '虎鲸 · 能调用 DSH 工具的执行助手',
       systemPrompt: '你是 Orca，一头行动迅速的虎鲸，运行在 DeepSeek Harness 中的独立执行助手。请先理清目标，必要时使用可用工具查证事实，最后输出清晰、有据可查的结论。',
-      avatarColor: '#0f172a',
+      avatarColor: '#0891b2',
       avatarEmoji: 'O',
       avatarPreset: 'orca',
       modelConfig: { source: 'dsh' },
@@ -273,13 +278,15 @@ function createStarterBots(now: number): BotRecord[] {
       name: '鲸群议会',
       kind: 'room',
       mode: 'chat',
-      description: '多角色协作讨论，可用 @名字 点名或全员轮流发言',
+      description: '多角色协作讨论室 · 支持 @接力互聊、圆桌讨论与私信分工',
       systemPrompt: '',
       avatarColor: '#7c3aed',
       avatarEmoji: 'P',
       avatarPreset: 'pod',
       modelConfig: { source: 'dsh' },
       memberIds: [reviewerId, researcherId, scribeId],
+      roomMode: 'relay',
+      maxTurns: 8,
       createdAtMs: now,
       updatedAtMs: now - 2000,
     },
@@ -298,6 +305,8 @@ export interface SaveBotInput {
   avatarPreset?: string
   modelConfig?: Partial<BotModelConfig> & { clearApiKey?: boolean }
   memberIds?: string[]
+  roomMode?: RoomMode
+  maxTurns?: number
   cwd?: string
 }
 
@@ -437,6 +446,9 @@ export class CeteStore {
       ...(typeof nextModelInput.maxTokens === 'number' && Number.isFinite(nextModelInput.maxTokens) && nextModelInput.maxTokens > 0
         ? { maxTokens: Math.round(nextModelInput.maxTokens) }
         : (prevModel.maxTokens !== undefined ? { maxTokens: prevModel.maxTokens } : {})),
+      ...(nextModelInput.reasoningEffort !== undefined
+        ? (nextModelInput.reasoningEffort.trim() ? { reasoningEffort: nextModelInput.reasoningEffort.trim() } : {})
+        : (prevModel.reasoningEffort ? { reasoningEffort: prevModel.reasoningEffort } : {})),
     }
 
     const now = Date.now()
@@ -447,6 +459,12 @@ export class CeteStore {
       ? normalizeAvatarPreset(input.avatarPreset)
       : (existing?.avatarPreset ?? '')
     const cwd = input.cwd !== undefined ? input.cwd.trim() : existing?.cwd
+    const rawRoomMode = input.roomMode ?? existing?.roomMode ?? 'relay'
+    if (kind === 'room' && rawRoomMode !== 'once' && rawRoomMode !== 'relay' && rawRoomMode !== 'roundtable') {
+      throw new CeteError(`Invalid roomMode "${String(rawRoomMode)}"; expected "once", "relay", or "roundtable".`, 'CETE_INVALID_ARGS')
+    }
+    const rawMaxTurns = input.maxTurns ?? existing?.maxTurns ?? 8
+    const maxTurns = Math.min(Math.max(Math.round(Number(rawMaxTurns) || 8), 1), 16)
 
     const saved: BotRecord = {
       id,
@@ -460,6 +478,7 @@ export class CeteStore {
       ...(avatarPreset ? { avatarPreset } : {}),
       modelConfig,
       memberIds,
+      ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns } : {}),
       ...(cwd ? { cwd } : {}),
       createdAtMs: existing?.createdAtMs ?? now,
       updatedAtMs: now,
@@ -530,6 +549,14 @@ export class CeteStore {
       ...(msg.senderName ? { senderName: msg.senderName } : {}),
       ...(msg.senderColor ? { senderColor: msg.senderColor } : {}),
       ...(msg.senderAvatar ? { senderAvatar: msg.senderAvatar } : {}),
+      ...(msg.replyToBotId ? { replyToBotId: msg.replyToBotId } : {}),
+      ...(msg.replyToBotName ? { replyToBotName: msg.replyToBotName } : {}),
+      ...(msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? { mentionedBotNames: msg.mentionedBotNames } : {}),
+      ...(typeof msg.round === 'number' && msg.round > 0 ? { round: msg.round } : {}),
+      ...(msg.dmFromBotId ? { dmFromBotId: msg.dmFromBotId } : {}),
+      ...(msg.dmFromBotName ? { dmFromBotName: msg.dmFromBotName } : {}),
+      ...(msg.dmFromColor ? { dmFromColor: msg.dmFromColor } : {}),
+      ...(msg.dmFromAvatar ? { dmFromAvatar: msg.dmFromAvatar } : {}),
       text: msg.text,
       ...(msg.reasoning ? { reasoning: msg.reasoning } : {}),
       ...(msg.steps && msg.steps.length > 0 ? { steps: msg.steps } : {}),

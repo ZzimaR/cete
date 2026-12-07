@@ -16,7 +16,7 @@ Cete is a standalone DeepSeek Harness plugin storing all Bots, Team Rooms, histo
 - \`cete_ask\`: Send a message (and optional local files / attachmentIds) to a Bot or Room.
   - Set \`wait: true\` (default) to receive the reply inline in the same tool call.
   - Set \`wait: false\` to run in the background via DSH native \`ctx.jobs\` — you receive a \`jobId\` immediately and DSH automatically notifies you upon completion (use \`job_output\` / \`job_kill\` to inspect or cancel).
-  - In a Team Room, include \`@BotName\` in \`text\` to target specific members, or omit \`@\` to ask all room members.
+  - In a Team Room, include \`@BotName\` in \`text\` to target specific members, or omit \`@\` to ask all room members. Rooms support \`roomMode: "relay"\` (default, teammates can \`@mention\` each other to hand off), \`"roundtable"\` (multi-round discussion), and \`"once"\` (single pass), capped by \`maxTurns\`. Agent-mode bots can also privately consult teammates via \`cete_dm\`.
 - \`cete_ask_team\`: Fan out one prompt in parallel to up to 8 Bots.
 - \`cete_attachment_upload\` / \`cete_attachment_download\`: Store a local file into Cete or read/save an attachment back to disk.
 

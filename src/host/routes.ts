@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
-import type { CeteStreamEvent } from '../shared/types.ts'
+import type { CeteStreamEvent, RoomMode } from '../shared/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
 import { type SaveBotInput, toPublicAttachment, toPublicBot } from './store.ts'
@@ -136,6 +136,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           attachmentIds?: string[]
           stream?: boolean
           timeoutSec?: number
+          roomMode?: RoomMode
+          maxTurns?: number
         }>(req)
         if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
 
@@ -146,6 +148,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             text: body.text || '',
             attachmentIds: body.attachmentIds,
             timeoutSec: body.timeoutSec,
+            roomMode: body.roomMode,
+            maxTurns: body.maxTurns,
             signal: req.signal,
           })
           return jsonResponse({
@@ -181,6 +185,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
               text: body.text || '',
               attachmentIds: body.attachmentIds,
               timeoutSec: body.timeoutSec,
+              roomMode: body.roomMode,
+              maxTurns: body.maxTurns,
               signal: req.signal,
               onEvent: emit,
             }).catch((err) => {

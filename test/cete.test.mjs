@@ -13,6 +13,7 @@ import {
   CeteStore,
   Config,
   createCeteFetchRoutes,
+  extractExplicitRoomMentions,
   registerCeteTools,
   resolveRoomMentionedMembers,
 } from '../lib/index.js'
@@ -496,4 +497,257 @@ test('lib/client.js loads via window.__ModuleLoader__ and registers all DSH UI s
   assert.ok(slotRegistrations.some(r => r.name === 'plugins.bundle.config' && r.key === 'dsh-cete'))
   const toolViews = slotRegistrations.filter(r => r.name === 'tool.call.toolview')
   assert.equal(toolViews.length, 8)
+})
+
+test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm with cycle guard', async () => {
+  const dir = createTempDir()
+  try {
+    const store = new CeteStore(dir, { seedDefaults: false })
+    const botA = store.saveBot({ name: 'Alpha', kind: 'bot', mode: 'chat', description: '架构师', systemPrompt: 'You are Alpha.' })
+    const botB = store.saveBot({ name: 'Beta', kind: 'bot', mode: 'chat', description: '评审员', systemPrompt: 'You are Beta.' })
+    const botAgent = store.saveBot({ name: 'Worker', kind: 'bot', mode: 'agent', description: '执行者', systemPrompt: 'You are Worker.' })
+
+    // 1. extractExplicitRoomMentions ordering & self-exclusion
+    assert.deepEqual(extractExplicitRoomMentions('hi everyone', [botA, botB]), [])
+    assert.deepEqual(
+      extractExplicitRoomMentions('@Beta 请看，然后 @Alpha 总结', [botA, botB]).map(b => b.name),
+      ['Beta', 'Alpha'],
+    )
+    assert.deepEqual(
+      extractExplicitRoomMentions('@Alpha 自己问自己 @Beta', [botA, botB], botA.id).map(b => b.name),
+      ['Beta'],
+    )
+
+    // 2. Relay mode: Alpha -> @Beta -> @Alpha ping-pong capped by maxTurns=3
+    let turnCount = 0
+    const systemsSeen = []
+    const relayCtx = createMockCtx({
+      llm: {
+        listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
+        async *stream(opts) {
+          turnCount += 1
+          systemsSeen.push(opts.system || '')
+          const isAlpha = (opts.system || '').includes('You are Alpha.')
+          const reply = isAlpha ? `Alpha turn ${turnCount}, over to @Beta` : `Beta turn ${turnCount}, back to @Alpha`
+          yield { type: 'text-delta', index: 0, text: reply }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      },
+    })
+    const relayRuntime = new CeteRuntime(relayCtx, store)
+    const relayRoom = store.saveBot({
+      name: 'Relay Room',
+      kind: 'room',
+      memberIds: [botA.id, botB.id],
+      roomMode: 'relay',
+      maxTurns: 3,
+    })
+
+    const events = []
+    const relayRes = await relayRuntime.ask({
+      botIdOrName: relayRoom.id,
+      text: '@Alpha 开始讨论',
+      onEvent: ev => events.push(ev),
+    })
+    assert.equal(relayRes.replies.length, 3, 'relay should stop at maxTurns=3')
+    assert.equal(relayRes.replies[0].senderName, 'Alpha')
+    assert.deepEqual(relayRes.replies[0].mentionedBotNames, ['Beta'])
+    assert.equal(relayRes.replies[1].senderName, 'Beta')
+    assert.equal(relayRes.replies[1].replyToBotName, 'Alpha')
+    assert.equal(relayRes.replies[2].senderName, 'Alpha')
+    assert.equal(relayRes.replies[2].replyToBotName, 'Beta')
+    assert.ok(events.some(e => e.type === 'queue-update'), 'should emit queue-update events')
+    assert.match(systemsSeen[0], /Alpha \(Chat, you\): 架构师/, 'roomHint should include full roster & descriptions')
+    assert.match(systemsSeen[0], /Beta \(Chat\): 评审员/)
+
+    // 3. Roundtable mode with [PASS] early termination
+    let rtStep = 0
+    const rtCtx = createMockCtx({
+      llm: {
+        listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
+        async *stream() {
+          rtStep += 1
+          const text = rtStep <= 2 ? `Round 1 point ${rtStep}` : '[PASS]'
+          yield { type: 'text-delta', index: 0, text }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      },
+    })
+    const rtRuntime = new CeteRuntime(rtCtx, store)
+    const rtRoom = store.saveBot({
+      name: 'Roundtable Room',
+      kind: 'room',
+      memberIds: [botA.id, botB.id],
+      roomMode: 'roundtable',
+      maxTurns: 6,
+    })
+    const rtRes = await rtRuntime.ask({ botIdOrName: rtRoom.id, text: '讨论架构' })
+    assert.equal(rtRes.replies.length, 2, 'roundtable should stop cleanly after all members [PASS]')
+
+    // 4. Agent mode receives roomHint + scoped cete_dm tool with cycle/self/room guards
+    let capturedSystem = ''
+    let registeredDmTool = null
+    const dmCtx = createMockCtx({
+      agents: {
+        async create(opts) {
+          const listeners = new Map()
+          const agent = {
+            id: opts.sessionId,
+            ctx: {
+              on(event, fn) { listeners.set(event, fn); return () => listeners.delete(event) },
+              get(k) {
+                if (k === 'systemPrompt') return { section: (def) => { capturedSystem = def.text; return () => {} } }
+                if (k === 'tools') return {
+                  restrict: () => () => {},
+                  register: (tool) => { if (tool.name === 'cete_dm') registeredDmTool = tool; return () => {} },
+                }
+                return undefined
+              },
+            },
+            followup() {},
+            async whenIdle() {
+              const onEvent = listeners.get('session/event')
+              onEvent?.(null, {
+                type: 'assistant/message',
+                data: { message: { content: [{ type: 'text', text: 'Agent checked with team.' }] } },
+              })
+            },
+            cancel() {},
+          }
+          await opts.setup?.(agent.ctx, agent)
+          return { agent, async dispose() {} }
+        },
+      },
+    })
+    const dmRuntime = new CeteRuntime(dmCtx, store)
+    const agentRoom = store.saveBot({
+      name: 'Agent Room',
+      kind: 'room',
+      memberIds: [botAgent.id, botA.id],
+      roomMode: 'relay',
+    })
+    await dmRuntime.ask({ botIdOrName: agentRoom.id, text: '@Worker 请先私下问下 Alpha' })
+    assert.match(capturedSystem, /\[Room Context\]/, 'Agent mode in a room must receive roomHint')
+    assert.match(capturedSystem, /Alpha \(Chat\): 架构师/)
+    assert.ok(registeredDmTool, 'Agent mode should have scoped cete_dm tool mounted')
+
+    // Execute cete_dm to Alpha
+    const dmReply = await registeredDmTool.execute({ bot: 'Alpha', message: '帮我确认一下接口' }, { signal: new AbortController().signal })
+    assert.equal(dmReply.targetName, 'Alpha')
+    assert.match(dmReply.reply, /来自同事 Worker 的私信/)
+
+    // Verify Alpha's persisted history records dmFromBotName
+    const alphaMsgs = store.getMessages(botA.id, { limit: 10 })
+    assert.ok(alphaMsgs.some(m => m.dmFromBotName === 'Worker'), 'DM should be attributed to Worker in Alpha history')
+
+    // Self-DM and room-DM must be rejected
+    await assert.rejects(
+      () => registeredDmTool.execute({ bot: 'Worker', message: 'self' }, { signal: new AbortController().signal }),
+      (err) => err instanceof CeteError && err.code === 'CETE_INVALID_ARGS',
+    )
+    await assert.rejects(
+      () => registeredDmTool.execute({ bot: agentRoom.id, message: 'room' }, { signal: new AbortController().signal }),
+      (err) => err instanceof CeteError && err.code === 'CETE_INVALID_ARGS',
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('reasoningEffort metadata is resolved, persisted, and forwarded to DSH chat & agent calls', async () => {
+  const dir = createTempDir()
+  try {
+    const seenStreamEfforts = []
+    const seenAgentEfforts = []
+    const ctx = createMockCtx({
+      llm: {
+        listProviders: () => [{ id: 'mock-provider', name: 'Mock Provider' }],
+        listModels: async () => [{ provider: 'mock-provider', id: 'mock-r1', name: 'Mock R1', inputModalities: ['text'] }],
+        resolveModelInfo: async (provider, id) => ({
+          provider,
+          id,
+          name: 'Mock R1',
+          reasoning: {
+            efforts: [
+              { id: 'low', name: '低' },
+              { id: 'medium', name: '中' },
+              { id: 'high', name: '高', description: '深度思考' },
+            ],
+            defaultEffort: 'medium',
+          },
+        }),
+        async *stream(opts) {
+          seenStreamEfforts.push(opts.reasoningEffort)
+          yield { type: 'text-delta', index: 0, text: `effort=${opts.reasoningEffort ?? 'default'}` }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      },
+      agents: {
+        async create(opts) {
+          seenAgentEfforts.push(opts.agentOptions?.reasoningEffort)
+          const listeners = new Map()
+          const agent = {
+            id: opts.sessionId,
+            ctx: {
+              on(event, fn) { listeners.set(event, fn); return () => listeners.delete(event) },
+              get(k) {
+                if (k === 'systemPrompt') return { section: () => () => {} }
+                if (k === 'tools') return { restrict: () => () => {}, register: () => () => {} }
+                return undefined
+              },
+            },
+            followup() {},
+            async whenIdle() {
+              const onEvent = listeners.get('session/event')
+              onEvent?.(null, {
+                type: 'assistant/message',
+                data: { message: { content: [{ type: 'text', text: 'agent ok' }] } },
+              })
+            },
+            cancel() {},
+          }
+          await opts.setup?.(agent.ctx, agent)
+          return { agent, async dispose() {} }
+        },
+      },
+    })
+
+    const store = new CeteStore(dir, { seedDefaults: false })
+    const runtime = new CeteRuntime(ctx, store)
+
+    const status = await runtime.getStatus()
+    assert.equal(status.models[0].reasoning?.defaultEffort, 'medium')
+    assert.deepEqual(status.models[0].reasoning?.efforts.map(e => e.id), ['low', 'medium', 'high'])
+
+    const chatBot = store.saveBot({
+      name: 'DeepChat',
+      kind: 'bot',
+      mode: 'chat',
+      modelConfig: { source: 'dsh', provider: 'mock-provider', model: 'mock-r1', reasoningEffort: 'high' },
+    })
+    assert.equal(chatBot.modelConfig.reasoningEffort, 'high')
+    await runtime.ask({ botIdOrName: chatBot.id, text: 'think hard' })
+    assert.deepEqual(seenStreamEfforts, ['high'])
+
+    const agentBot = store.saveBot({
+      name: 'DeepAgent',
+      kind: 'bot',
+      mode: 'agent',
+      modelConfig: { source: 'dsh', provider: 'mock-provider', model: 'mock-r1', reasoningEffort: 'low' },
+    })
+    await runtime.ask({ botIdOrName: agentBot.id, text: 'quick check' })
+    assert.deepEqual(seenAgentEfforts, ['low'])
+
+    // Clearing reasoningEffort back to empty removes it from persisted config
+    const cleared = store.saveBot({
+      id: chatBot.id,
+      name: 'DeepChat',
+      modelConfig: { source: 'dsh', provider: 'mock-provider', model: 'mock-r1', reasoningEffort: '' },
+    })
+    assert.equal(cleared.modelConfig.reasoningEffort, undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

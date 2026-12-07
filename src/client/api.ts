@@ -4,6 +4,7 @@ import type {
   MessageRecord,
   PublicAttachment,
   PublicBotRecord,
+  RoomMode,
 } from '../shared/types.ts'
 
 export interface BotSavePayload {
@@ -26,8 +27,11 @@ export interface BotSavePayload {
     clearApiKey?: boolean
     temperature?: number
     maxTokens?: number
+    reasoningEffort?: string
   }
   memberIds?: string[]
+  roomMode?: RoomMode
+  maxTurns?: number
   cwd?: string
 }
 
@@ -111,7 +115,7 @@ export const ceteApi = {
   },
 
   async sendStream(
-    params: { botId: string; text: string; attachmentIds?: string[] },
+    params: { botId: string; text: string; attachmentIds?: string[]; roomMode?: RoomMode; maxTurns?: number },
     onEvent: (event: CeteStreamEvent) => void,
     signal?: AbortSignal,
   ): Promise<void> {
