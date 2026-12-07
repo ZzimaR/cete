@@ -1,0 +1,61 @@
+import type { Volatile } from '@deepseek-ai/cordis'
+import z from '@deepseek-ai/schemastery'
+
+export interface RawCeteConfig {
+  defaultProvider?: Volatile<string> | string
+  defaultModel?: Volatile<string> | string
+  defaultTimeoutSec?: Volatile<number> | number
+  maxHistoryMessages?: Volatile<number> | number
+  maxAttachmentMb?: Volatile<number> | number
+  enableAgentMode?: Volatile<boolean> | boolean
+  dataDir?: Volatile<string> | string
+}
+
+export interface ResolvedCeteConfig {
+  defaultProvider: string
+  defaultModel: string
+  defaultTimeoutSec: number
+  maxHistoryMessages: number
+  maxAttachmentMb: number
+  enableAgentMode: boolean
+  dataDir: string
+}
+
+/**
+ * Schemastery configuration schema for `dsh-cete`.
+ * Every user-editable field is marked `.volatile()` so DSH's `ctx.settings` /
+ * `plugins.bundle.config` form can live-edit and persist changes without restarting Host.
+ */
+export const Config = z.object({
+  defaultProvider: z.string().default('').volatile().description('Default DSH LLM provider id (empty = follow DSH default model)'),
+  defaultModel: z.string().default('').volatile().description('Default DSH model id (empty = follow DSH default model)'),
+  defaultTimeoutSec: z.number().min(10).max(600).default(120).volatile().description('Default timeout in seconds for a single Bot turn'),
+  maxHistoryMessages: z.number().min(4).max(200).default(40).volatile().description('Maximum historical messages included in LLM context'),
+  maxAttachmentMb: z.number().min(1).max(100).default(25).volatile().description('Maximum single attachment upload size in MiB'),
+  enableAgentMode: z.boolean().default(true).volatile().description('Allow Bots configured in Agent mode to run via DSH ctx.agents with tools'),
+  dataDir: z.string().default('').volatile().description('Custom storage directory (empty = $DSH_HOME/cete)'),
+})
+
+function unwrap<T>(value: Volatile<T> | T | undefined, fallback: T): T {
+  if (value === undefined || value === null) return fallback
+  if (typeof value === 'object' && 'get' in (value as object) && typeof (value as Volatile<T>).get === 'function') {
+    const resolved = (value as Volatile<T>).get()
+    return resolved === undefined || resolved === null ? fallback : (resolved as unknown as T)
+  }
+  return value as T
+}
+
+export function readCeteConfig(raw?: RawCeteConfig): ResolvedCeteConfig {
+  const defaultTimeoutSec = Number(unwrap(raw?.defaultTimeoutSec, 120))
+  const maxHistoryMessages = Number(unwrap(raw?.maxHistoryMessages, 40))
+  const maxAttachmentMb = Number(unwrap(raw?.maxAttachmentMb, 25))
+  return {
+    defaultProvider: String(unwrap(raw?.defaultProvider, '')).trim(),
+    defaultModel: String(unwrap(raw?.defaultModel, '')).trim(),
+    defaultTimeoutSec: Number.isFinite(defaultTimeoutSec) ? Math.min(Math.max(Math.round(defaultTimeoutSec), 10), 600) : 120,
+    maxHistoryMessages: Number.isFinite(maxHistoryMessages) ? Math.min(Math.max(Math.round(maxHistoryMessages), 4), 200) : 40,
+    maxAttachmentMb: Number.isFinite(maxAttachmentMb) ? Math.min(Math.max(Math.round(maxAttachmentMb), 1), 100) : 25,
+    enableAgentMode: Boolean(unwrap(raw?.enableAgentMode, true)),
+    dataDir: String(unwrap(raw?.dataDir, '')).trim(),
+  }
+}

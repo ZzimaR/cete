@@ -1,0 +1,151 @@
+export type BotKind = 'bot' | 'room'
+
+export type BotMode = 'chat' | 'agent'
+
+export type ModelSource = 'dsh' | 'custom'
+
+export interface BotModelConfig {
+  /** 'dsh' uses DSH's configured ctx.llm providers; 'custom' calls an OpenAI-compatible HTTP endpoint. */
+  source: ModelSource
+  /** DSH provider id (e.g. 'deepseek-official', 'openai', ...). Empty means inherit default. */
+  provider?: string
+  /** Model id. Empty means inherit default. */
+  model?: string
+  /** Custom OpenAI-compatible base URL (e.g. 'https://api.openai.com/v1'). */
+  baseUrl?: string
+  /** Environment variable name holding the API key for custom endpoints. */
+  apiKeyEnv?: string
+  /** Optional direct API key (stored locally in $DSH_HOME/cete/bots.json, never sent back to browser). */
+  apiKey?: string
+  /** Sampling temperature (0..2). */
+  temperature?: number
+  /** Max output tokens. */
+  maxTokens?: number
+}
+
+export interface PublicBotModelConfig extends Omit<BotModelConfig, 'apiKey'> {
+  hasApiKey: boolean
+}
+
+export interface BotRecord {
+  id: string
+  name: string
+  kind: BotKind
+  mode: BotMode
+  description: string
+  systemPrompt: string
+  avatarColor: string
+  avatarEmoji: string
+  /** Pixel-art sea-creature avatar preset id (see client/avatars). Empty = letter badge. */
+  avatarPreset?: string
+  modelConfig: BotModelConfig
+  /** Member bot IDs when kind === 'room'. */
+  memberIds: string[]
+  /** Working directory for mode === 'agent'. Empty uses process.cwd(). */
+  cwd?: string
+  createdAtMs: number
+  updatedAtMs: number
+}
+
+export interface PublicBotRecord extends Omit<BotRecord, 'modelConfig'> {
+  modelConfig: PublicBotModelConfig
+  messageCount?: number
+  lastMessagePreview?: string
+  lastMessageAtMs?: number
+}
+
+export interface AttachmentRecord {
+  id: string
+  fileName: string
+  mime: string
+  size: number
+  isImage: boolean
+  isText: boolean
+  storedName: string
+  createdAtMs: number
+}
+
+export interface PublicAttachment extends Omit<AttachmentRecord, 'storedName'> {
+  url: string
+}
+
+export interface MessageUsage {
+  inputTokens?: number
+  outputTokens?: number
+}
+
+/** One tool invocation performed by an Agent-mode bot during a turn. */
+export interface ToolStep {
+  callId: string
+  name: string
+  /** Short, truncated preview of the raw JSON arguments. */
+  argsPreview: string
+  status: 'running' | 'done' | 'error'
+  /** Short, truncated preview of the tool result text. */
+  resultPreview?: string
+  startedAtMs: number
+  endedAtMs?: number
+}
+
+export interface MessageRecord {
+  seq: number
+  id: string
+  role: 'user' | 'bot'
+  /** For room replies or bot attribution. */
+  senderId?: string
+  senderName?: string
+  senderColor?: string
+  senderAvatar?: string
+  text: string
+  reasoning?: string
+  /** Agent-mode tool steps performed during this reply. */
+  steps?: ToolStep[]
+  /** Milliseconds spent in the reasoning phase (first reasoning token → first answer token). */
+  thinkingMs?: number
+  /** Total wall-clock milliseconds for this reply. */
+  durationMs?: number
+  attachments?: PublicAttachment[]
+  modelUsed?: string
+  modeUsed?: BotMode
+  usage?: MessageUsage
+  status: 'done' | 'error' | 'aborted'
+  error?: string
+  timestampMs: number
+}
+
+export interface AvailableModelInfo {
+  provider: string
+  providerName: string
+  id: string
+  name: string
+  description?: string
+  supportsImages?: boolean
+  available: boolean
+  unavailableReason?: string
+}
+
+export interface CeteStatusSnapshot {
+  ok: true
+  version: string
+  dataDir: string
+  botsCount: number
+  roomsCount: number
+  activeRunsCount: number
+  hasLlm: boolean
+  hasAgents: boolean
+  hasJobs: boolean
+  defaultSelection: { provider: string; model: string } | null
+  models: AvailableModelInfo[]
+}
+
+export type CeteStreamEvent =
+  | { type: 'run-start'; runId: string; botId: string; userMessage: MessageRecord }
+  | { type: 'bot-start'; runId: string; botId: string; botName: string; botColor: string; botAvatar?: string; mode: BotMode; modelUsed: string }
+  | { type: 'tool-call'; runId: string; botId: string; step: ToolStep }
+  | { type: 'tool-result'; runId: string; botId: string; step: ToolStep }
+  | { type: 'reasoning-delta'; runId: string; botId: string; delta: string }
+  | { type: 'text-delta'; runId: string; botId: string; delta: string }
+  | { type: 'bot-done'; runId: string; botId: string; message: MessageRecord }
+  | { type: 'bot-error'; runId: string; botId: string; error: string; message?: MessageRecord }
+  | { type: 'run-done'; runId: string; replies: MessageRecord[] }
+  | { type: 'run-error'; runId: string; error: string }

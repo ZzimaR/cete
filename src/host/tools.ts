@@ -1,0 +1,657 @@
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import type { BotKind, BotMode } from '../shared/types.ts'
+import type { CeteRuntime } from './engine.ts'
+import { CeteError, errorMessage } from './errors.ts'
+import { toPublicAttachment, toPublicBot } from './store.ts'
+
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
+
+function textBlock(text: string): Array<{ type: 'text'; text: string }> {
+  return [{ type: 'text', text }]
+}
+
+function clip(text: string, max = 280): string {
+  const s = String(text || '').trim()
+  return s.length <= max ? s : `${s.slice(0, max)}…`
+}
+
+export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() => void> {
+  const disposers: Array<() => void> = []
+  const store = runtime.getStore()
+
+  // 1. cete_status
+  disposers.push(ctx.tools.register(defineTool({
+    name: 'cete_status',
+    description: 'Check Cete plugin health, available DSH models, storage directory, and Bot/Room counts.',
+    parameters: {},
+    isConcurrencySafe: () => true,
+    timeoutMs: 15_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean', required: true },
+          version: { type: 'string', required: true },
+          dataDir: { type: 'string', required: true },
+          botsCount: { type: 'integer', required: true },
+          roomsCount: { type: 'integer', required: true },
+          activeRunsCount: { type: 'integer', required: true },
+          hasLlm: { type: 'boolean', required: true },
+          hasAgents: { type: 'boolean', required: true },
+          hasJobs: { type: 'boolean', required: true },
+          defaultModel: { type: 'string', required: true },
+          modelCount: { type: 'integer', required: true },
+          models: {
+            type: 'array',
+            required: true,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                provider: { type: 'string', required: true },
+                id: { type: 'string', required: true },
+                name: { type: 'string', required: true },
+              },
+            },
+          },
+        },
+      },
+      render(_args, value) {
+        const v = value as {
+          botsCount: number; roomsCount: number; activeRunsCount: number
+          defaultModel: string; modelCount: number; dataDir: string; hasAgents: boolean; hasJobs: boolean
+        }
+        return textBlock(
+          `Cete OK · ${v.botsCount} bots, ${v.roomsCount} rooms, ${v.activeRunsCount} active runs\n`
+          + `Default model: ${v.defaultModel || '(none)'} (${v.modelCount} DSH models available)\n`
+          + `Capabilities: agents=${v.hasAgents}, jobs=${v.hasJobs} · Data: ${v.dataDir}`,
+        )
+      },
+      presentationMeta(_args, value) {
+        const v = value as Record<string, JsonValue>
+        return {
+          card: 'cete_status',
+          botsCount: v.botsCount ?? 0,
+          roomsCount: v.roomsCount ?? 0,
+          defaultModel: v.defaultModel ?? '',
+          modelCount: v.modelCount ?? 0,
+        }
+      },
+    },
+    async execute() {
+      const st = await runtime.getStatus()
+      return {
+        ok: true,
+        version: st.version,
+        dataDir: st.dataDir,
+        botsCount: st.botsCount,
+        roomsCount: st.roomsCount,
+        activeRunsCount: st.activeRunsCount,
+        hasLlm: st.hasLlm,
+        hasAgents: st.hasAgents,
+        hasJobs: st.hasJobs,
+        defaultModel: st.defaultSelection ? `${st.defaultSelection.provider}/${st.defaultSelection.model}` : '',
+        modelCount: st.models.length,
+        models: st.models.map(m => ({ provider: m.provider, id: m.id, name: m.name })),
+      }
+    },
+  })))
+
+  // 2. cete_bot_list
+  disposers.push(ctx.tools.register(defineTool({
+    name: 'cete_bot_list',
+    description: 'List all Cete Bots and Team Rooms with their mode, model config, description, and message count.',
+    parameters: {
+      kind: { type: 'string', enum: ['all', 'bot', 'room'], description: 'Filter by kind: all (default), bot, or room.' },
+    },
+    isConcurrencySafe: () => true,
+    timeoutMs: 10_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          bots: {
+            type: 'array',
+            required: true,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                id: { type: 'string', required: true },
+                name: { type: 'string', required: true },
+                kind: { type: 'string', required: true },
+                mode: { type: 'string', required: true },
+                description: { type: 'string', required: true },
+                model: { type: 'string', required: true },
+                memberIds: { type: 'array', required: true, items: { type: 'string' } },
+                messageCount: { type: 'integer', required: true },
+              },
+            },
+          },
+        },
+      },
+      render(_args, value) {
+        const { bots } = value as { bots: Array<{ id: string; name: string; kind: string; mode: string; description: string; model: string; messageCount: number }> }
+        if (bots.length === 0) return textBlock('No Bots or Rooms exist yet. Use cete_bot_manage to create one.')
+        const lines = bots.map(b =>
+          `- **${b.name}** (\`${b.id}\`, ${b.kind}/${b.mode}, model: ${b.model}, ${b.messageCount} msgs)${b.description ? ` — ${b.description}` : ''}`,
+        )
+        return textBlock(lines.join('\n'))
+      },
+      presentationMeta(_args, value) {
+        const { bots } = value as { bots: Array<{ id: string; name: string; kind: string; mode: string; messageCount: number }> }
+        return {
+          card: 'cete_bot_list',
+          count: bots.length,
+          items: bots.slice(0, 8).map(b => ({ id: b.id, name: b.name, kind: b.kind, mode: b.mode, messageCount: b.messageCount })),
+        }
+      },
+    },
+    async execute(args) {
+      const filter = args.kind || 'all'
+      const all = store.listPublicBots().filter(b => filter === 'all' || b.kind === filter)
+      return {
+        bots: all.map(b => ({
+          id: b.id,
+          name: b.name,
+          kind: b.kind,
+          mode: b.mode,
+          description: b.description,
+          model: b.modelConfig.source === 'custom'
+            ? `custom/${b.modelConfig.model || '(unset)'}`
+            : (b.modelConfig.provider && b.modelConfig.model ? `${b.modelConfig.provider}/${b.modelConfig.model}` : 'dsh-default'),
+          memberIds: b.memberIds,
+          messageCount: b.messageCount ?? 0,
+        })),
+      }
+    },
+  })))
+
+  // 3. cete_bot_manage
+  disposers.push(ctx.tools.register(defineTool({
+    name: 'cete_bot_manage',
+    description: 'Create, update, or delete an Cete Bot or Team Room.',
+    parameters: {
+      action: { type: 'string', required: true, enum: ['create', 'update', 'delete'], description: 'Operation: create, update, or delete.' },
+      id: { type: 'string', description: 'Bot or Room id (required for update/delete; optional for create).' },
+      name: { type: 'string', description: 'Display name (required for create; optional for update).' },
+      kind: { type: 'string', enum: ['bot', 'room'], description: 'Entity kind: bot (default) or room.' },
+      mode: { type: 'string', enum: ['chat', 'agent'], description: 'Execution mode for bots: chat (fast LLM) or agent (DSH native agent with tools).' },
+      description: { type: 'string', description: 'Short role description.' },
+      systemPrompt: { type: 'string', description: 'System prompt / persona for the Bot.' },
+      provider: { type: 'string', description: 'Optional DSH provider id (leave empty to inherit DSH default).' },
+      model: { type: 'string', description: 'Optional model id (leave empty to inherit DSH default).' },
+      memberIds: { type: 'array', items: { type: 'string' }, description: 'Member Bot IDs when kind is "room".' },
+      cwd: { type: 'string', description: 'Working directory when mode is "agent".' },
+    },
+    timeoutMs: 15_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          action: { type: 'string', required: true },
+          id: { type: 'string', required: true },
+          name: { type: 'string', required: true },
+          kind: { type: 'string', required: true },
+          mode: { type: 'string', required: true },
+        },
+      },
+      render(_args, value) {
+        const v = value as { action: string; id: string; name: string; kind: string; mode: string }
+        return textBlock(`cete_bot_manage(${v.action}): ${v.name} (${v.id}, ${v.kind}/${v.mode})`)
+      },
+      presentationMeta(_args, value) {
+        const v = value as Record<string, JsonValue>
+        return { card: 'cete_bot_manage', ...v }
+      },
+    },
+    async execute(args) {
+      if (args.action === 'delete') {
+        const targetId = String(args.id || args.name || '').trim()
+        if (!targetId) throw new CeteError('id or name is required to delete.', 'CETE_INVALID_ARGS')
+        const { deleted } = store.deleteBot(targetId)
+        return { action: 'delete', id: deleted.id, name: deleted.name, kind: deleted.kind, mode: deleted.mode }
+      }
+
+      const existing = args.action === 'update'
+        ? store.requireBot(String(args.id || args.name || '').trim())
+        : undefined
+
+      const saved = store.saveBot({
+        ...(existing ? { id: existing.id } : {}),
+        name: String(args.name || existing?.name || '').trim(),
+        ...(args.kind ? { kind: args.kind as BotKind } : {}),
+        ...(args.mode ? { mode: args.mode as BotMode } : {}),
+        ...(args.description !== undefined ? { description: args.description } : {}),
+        ...(args.systemPrompt !== undefined ? { systemPrompt: args.systemPrompt } : {}),
+        ...(args.provider !== undefined || args.model !== undefined
+          ? {
+              modelConfig: {
+                source: 'dsh',
+                ...(args.provider !== undefined ? { provider: args.provider } : {}),
+                ...(args.model !== undefined ? { model: args.model } : {}),
+              },
+            }
+          : {}),
+        ...(args.memberIds !== undefined ? { memberIds: args.memberIds } : {}),
+        ...(args.cwd !== undefined ? { cwd: args.cwd } : {}),
+      })
+      const pub = toPublicBot(saved)
+      return { action: args.action, id: pub.id, name: pub.name, kind: pub.kind, mode: pub.mode }
+    },
+  })))
+
+  // 4. cete_history
+  disposers.push(ctx.tools.register(defineTool({
+    name: 'cete_history',
+    description: 'Read recent conversation history of an Cete Bot or Team Room without sending a new message.',
+    parameters: {
+      bot: { type: 'string', required: true, description: 'Bot or Room name or id.' },
+      limit: { type: 'integer', description: 'Number of recent messages to return (default 12, max 100).' },
+      afterSeq: { type: 'integer', description: 'Only return messages with seq greater than this value.' },
+      full: { type: 'boolean', description: 'Return full untruncated messages when true (default false clips at 1500 chars).' },
+    },
+    isConcurrencySafe: () => true,
+    timeoutMs: 10_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          id: { type: 'string', required: true },
+          name: { type: 'string', required: true },
+          kind: { type: 'string', required: true },
+          messages: {
+            type: 'array',
+            required: true,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                seq: { type: 'integer', required: true },
+                role: { type: 'string', required: true },
+                senderName: { type: 'string', required: true },
+                text: { type: 'string', required: true },
+                status: { type: 'string', required: true },
+                timestampMs: { type: 'integer', required: true },
+              },
+            },
+          },
+        },
+      },
+      render(_args, value) {
+        const v = value as { name: string; messages: Array<{ seq: number; role: string; senderName: string; text: string; status: string }> }
+        if (v.messages.length === 0) return textBlock(`No messages yet in "${v.name}".`)
+        const lines = v.messages.map(m => `[#${m.seq}] ${m.role === 'user' ? 'User' : (m.senderName || v.name)}: ${m.text || `(${m.status})`}`)
+        return textBlock(lines.join('\n\n'))
+      },
+      presentationMeta(_args, value) {
+        const v = value as { id: string; name: string; kind: string; messages: Array<{ seq: number }> }
+        return { card: 'cete_history', id: v.id, name: v.name, kind: v.kind, count: v.messages.length }
+      },
+    },
+    async execute(args) {
+      const bot = store.requireBot(args.bot)
+      const limit = Math.min(Math.max(Number(args.limit || 12), 1), 100)
+      const messages = store.getMessages(bot.id, {
+        limit,
+        afterSeq: Number(args.afterSeq || 0),
+        maxChars: args.full === true ? 0 : 1500,
+      })
+      return {
+        id: bot.id,
+        name: bot.name,
+        kind: bot.kind,
+        messages: messages.map(m => ({
+          seq: m.seq,
+          role: m.role,
+          senderName: m.senderName || (m.role === 'user' ? 'User' : bot.name),
+          text: m.text,
+          status: m.status,
+          timestampMs: m.timestampMs,
+        })),
+      }
+    },
+  })))
+
+  // 5. cete_ask
+  disposers.push(ctx.tools.register(defineTool({
+    name: 'cete_ask',
+    description: 'Send a prompt (with optional local files or attachmentIds) to an Cete Bot or Team Room. Set wait=false to run asynchronously via DSH native ctx.jobs (auto completion notice).',
+    parameters: {
+      bot: { type: 'string', required: true, description: 'Target Bot or Team Room name or id.' },
+      text: { type: 'string', description: 'Message text to send. In a Room, use @BotName to target specific members.' },
+      files: { type: 'array', items: { type: 'string' }, description: 'Optional local file paths to attach and send.' },
+      attachmentIds: { type: 'array', items: { type: 'string' }, description: 'Optional already-uploaded Cete attachment IDs.' },
+      wait: { type: 'boolean', description: 'Wait synchronously for replies (default true). Set false to dispatch as a DSH background job.' },
+      timeoutSec: { type: 'number', description: 'Maximum seconds to wait (10..600).' },
+    },
+    timeoutMs: 300_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          status: { type: 'string', required: true, enum: ['done', 'background'] },
+          botId: { type: 'string', required: true },
+          botName: { type: 'string', required: true },
+          kind: { type: 'string', required: true },
+          jobId: { type: 'string' },
+          reply: { type: 'string' },
+          replies: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                senderName: { type: 'string', required: true },
+                text: { type: 'string', required: true },
+                modelUsed: { type: 'string', required: true },
+                status: { type: 'string', required: true },
+              },
+            },
+          },
+        },
+      },
+      render(_args, value) {
+        const v = value as {
+          status: string; botName: string; jobId?: string; reply?: string
+          replies?: Array<{ senderName: string; text: string; status: string }>
+        }
+        if (v.status === 'background' && v.jobId) {
+          return textBlock(`Dispatched to **${v.botName}** in background (jobId: \`${v.jobId}\`). DSH will notify you when it finishes; use \`job_output\` or \`job_kill\` to manage it.`)
+        }
+        if (v.replies && v.replies.length > 1) {
+          return textBlock(v.replies.map(r => `### ${r.senderName}\n${r.text}`).join('\n\n'))
+        }
+        return textBlock(v.reply || '(empty reply)')
+      },
+      presentationMeta(args, value) {
+        const a = (args || {}) as { text?: string }
+        const v = value as {
+          status: string; botId: string; botName: string; kind: string; jobId?: string; reply?: string
+          replies?: Array<{ senderName: string; text: string; modelUsed: string; status: string }>
+        }
+        return {
+          card: 'cete_ask',
+          status: v.status,
+          botId: v.botId,
+          botName: v.botName,
+          kind: v.kind,
+          promptPreview: clip(a.text || '', 160),
+          ...(v.jobId ? { jobId: v.jobId } : {}),
+          replyPreview: clip(v.reply || '', 360),
+          replyCount: v.replies?.length ?? 0,
+        }
+      },
+    },
+    async execute(args, exec) {
+      const wait = args.wait !== false
+      if (!wait) {
+        const owner = exec.agent?.id
+        const started = runtime.tryStartBackgroundJob({
+          botIdOrName: args.bot,
+          text: args.text || '',
+          files: args.files,
+          attachmentIds: args.attachmentIds,
+          timeoutSec: args.timeoutSec,
+          owner,
+        })
+        if (started) {
+          return {
+            status: 'background' as const,
+            botId: started.target.id,
+            botName: started.target.name,
+            kind: started.target.kind,
+            jobId: String(started.jobId),
+          }
+        }
+      }
+
+      const res = await runtime.ask({
+        botIdOrName: args.bot,
+        text: args.text || '',
+        files: args.files,
+        attachmentIds: args.attachmentIds,
+        timeoutSec: args.timeoutSec,
+        signal: exec.signal,
+      })
+
+      const combinedReply = res.replies
+        .map(r => (res.target.kind === 'room' ? `[${r.senderName}]: ${r.text}` : r.text))
+        .filter(Boolean)
+        .join('\n\n')
+
+      return {
+        status: 'done' as const,
+        botId: res.target.id,
+        botName: res.target.name,
+        kind: res.target.kind,
+        reply: combinedReply,
+        replies: res.replies.map(r => ({
+          senderName: r.senderName || res.target.name,
+          text: r.text,
+          modelUsed: r.modelUsed || '',
+          status: r.status,
+        })),
+      }
+    },
+  })))
+
+  // 6. cete_ask_team
+  disposers.push(ctx.tools.register(defineTool({
+    name: 'cete_ask_team',
+    description: 'Send the same prompt in parallel to up to 8 Cete Bots. Set wait=false to dispatch each Bot as a DSH background job.',
+    parameters: {
+      bots: { type: 'array', required: true, items: { type: 'string' }, description: 'List of Bot names or IDs (1..8).' },
+      text: { type: 'string', required: true, description: 'Prompt text to send to every listed Bot.' },
+      wait: { type: 'boolean', description: 'Wait for all Bots in parallel (default true), or dispatch as background jobs (false).' },
+      timeoutSec: { type: 'number', description: 'Timeout in seconds per Bot.' },
+    },
+    timeoutMs: 300_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          results: {
+            type: 'array',
+            required: true,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                botId: { type: 'string', required: true },
+                botName: { type: 'string', required: true },
+                status: { type: 'string', required: true },
+                jobId: { type: 'string' },
+                reply: { type: 'string' },
+                error: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+      render(_args, value) {
+        const { results } = value as { results: Array<{ botName: string; status: string; jobId?: string; reply?: string; error?: string }> }
+        return textBlock(results.map((r) => {
+          if (r.status === 'background') return `- **${r.botName}**: background job \`${r.jobId}\``
+          if (r.status === 'error') return `- **${r.botName}**: error — ${r.error}`
+          return `### ${r.botName}\n${r.reply || '(empty)'}`
+        }).join('\n\n'))
+      },
+      presentationMeta(_args, value) {
+        const { results } = value as { results: Array<{ botName: string; status: string; jobId?: string }> }
+        return {
+          card: 'cete_ask_team',
+          count: results.length,
+          items: results.map(r => ({ botName: r.botName, status: r.status, ...(r.jobId ? { jobId: r.jobId } : {}) })),
+        }
+      },
+    },
+    async execute(args, exec) {
+      const names = args.bots.map(s => String(s).trim()).filter(Boolean)
+      if (names.length === 0) throw new CeteError('bots must include at least one Bot name or id.', 'CETE_INVALID_ARGS')
+      if (names.length > 8) throw new CeteError('cete_ask_team accepts at most 8 Bots at once.', 'CETE_INVALID_ARGS')
+
+      const targets = names.map(name => store.requireBot(name))
+      const wait = args.wait !== false
+      const owner = exec.agent?.id
+
+      const results = await Promise.all(targets.map(async (target) => {
+        try {
+          if (!wait) {
+            const started = runtime.tryStartBackgroundJob({
+              botIdOrName: target.id,
+              text: args.text,
+              timeoutSec: args.timeoutSec,
+              owner,
+            })
+            if (started) {
+              return { botId: target.id, botName: target.name, status: 'background', jobId: String(started.jobId) }
+            }
+          }
+          const res = await runtime.ask({
+            botIdOrName: target.id,
+            text: args.text,
+            timeoutSec: args.timeoutSec,
+            signal: exec.signal,
+          })
+          return {
+            botId: target.id,
+            botName: target.name,
+            status: 'done',
+            reply: res.replies.map(r => r.text).filter(Boolean).join('\n\n'),
+          }
+        } catch (err) {
+          return {
+            botId: target.id,
+            botName: target.name,
+            status: 'error',
+            error: errorMessage(err),
+          }
+        }
+      }))
+
+      return { results }
+    },
+  })))
+
+  // 7. cete_attachment_upload
+  disposers.push(ctx.tools.register(defineTool({
+    name: 'cete_attachment_upload',
+    description: 'Upload a local file into Cete storage ($DSH_HOME/cete/attachments/) and return its attachmentId.',
+    parameters: {
+      filePath: { type: 'string', required: true, description: 'Path to the local file to store in Cete.' },
+    },
+    timeoutMs: 30_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          id: { type: 'string', required: true },
+          fileName: { type: 'string', required: true },
+          mime: { type: 'string', required: true },
+          size: { type: 'integer', required: true },
+          isImage: { type: 'boolean', required: true },
+          url: { type: 'string', required: true },
+        },
+      },
+      render(_args, value) {
+        const v = value as { id: string; fileName: string; mime: string; size: number }
+        return textBlock(`Uploaded attachment \`${v.id}\`: ${v.fileName} (${v.mime}, ${v.size} bytes)`)
+      },
+      presentationMeta(_args, value) {
+        const v = value as Record<string, JsonValue>
+        return { card: 'cete_attachment', action: 'upload', ...v }
+      },
+    },
+    async execute(args) {
+      const cfg = runtime.getConfig()
+      const saved = store.saveAttachmentFromLocalFile(args.filePath, cfg.maxAttachmentMb * 1024 * 1024)
+      const pub = toPublicAttachment(saved)
+      return {
+        id: pub.id,
+        fileName: pub.fileName,
+        mime: pub.mime,
+        size: pub.size,
+        isImage: pub.isImage,
+        url: pub.url,
+      }
+    },
+  })))
+
+  // 8. cete_attachment_download
+  disposers.push(ctx.tools.register(defineTool({
+    name: 'cete_attachment_download',
+    description: 'Inspect an Cete attachment or save it to a target local file path.',
+    parameters: {
+      attachmentId: { type: 'string', required: true, description: 'Cete attachment id.' },
+      saveTo: { type: 'string', description: 'Optional local destination path to write the attachment bytes.' },
+    },
+    isConcurrencySafe: (args) => !((args as { saveTo?: string })?.saveTo),
+    timeoutMs: 30_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          id: { type: 'string', required: true },
+          fileName: { type: 'string', required: true },
+          mime: { type: 'string', required: true },
+          size: { type: 'integer', required: true },
+          savedTo: { type: 'string' },
+          previewText: { type: 'string' },
+        },
+      },
+      render(_args, value) {
+        const v = value as { id: string; fileName: string; size: number; savedTo?: string; previewText?: string }
+        const parts = [`Attachment \`${v.id}\` (${v.fileName}, ${v.size} bytes)`]
+        if (v.savedTo) parts.push(`Saved to: ${v.savedTo}`)
+        if (v.previewText) parts.push(`\n${v.previewText}`)
+        return textBlock(parts.join('\n'))
+      },
+      presentationMeta(_args, value) {
+        const v = value as { id: string; fileName: string; mime: string; size: number; savedTo?: string }
+        return {
+          card: 'cete_attachment',
+          action: 'download',
+          id: v.id,
+          fileName: v.fileName,
+          mime: v.mime,
+          size: v.size,
+          ...(v.savedTo ? { savedTo: v.savedTo } : {}),
+        }
+      },
+    },
+    async execute(args) {
+      const { record, buffer } = store.readAttachmentBytes(args.attachmentId)
+      let savedTo: string | undefined
+      if (args.saveTo) {
+        const dest = resolve(String(args.saveTo).trim())
+        const parent = dirname(dest)
+        if (!existsSync(parent)) mkdirSync(parent, { recursive: true })
+        writeFileSync(dest, buffer)
+        savedTo = dest
+      }
+      const previewText = record.isText ? clip(buffer.toString('utf8'), 4000) : undefined
+      return {
+        id: record.id,
+        fileName: record.fileName,
+        mime: record.mime,
+        size: record.size,
+        ...(savedTo ? { savedTo } : {}),
+        ...(previewText ? { previewText } : {}),
+      }
+    },
+  })))
+
+  return disposers
+}

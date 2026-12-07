@@ -1,0 +1,252 @@
+import React, { useState } from 'react'
+import { copyText } from './chatParts.tsx'
+
+function CodeBlock({ lang, code }: { lang: string; code: string }) {
+  const [copied, setCopied] = useState(false)
+  const onCopy = () => {
+    void copyText(code).then((ok) => {
+      if (!ok) return
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    })
+  }
+  return (
+    <div className="cete_code_block">
+      <div className="cete_code_head">
+        <span>{lang || 'text'}</span>
+        <button type="button" className="cete_code_copy" onClick={onCopy}>
+          {copied ? '已复制' : '复制'}
+        </button>
+      </div>
+      <pre className="cete_code_pre">
+        <code>{code}</code>
+      </pre>
+    </div>
+  )
+}
+
+// Order matters: code spans first so markup inside them stays literal.
+const INLINE_RE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\((<[^>]*>|[^)\s]+)\)|(https?:\/\/[^\s<>()\u3000-\u303f\uff00-\uffef]+[^\s<>().,;:!?'"\u3000-\u303f\uff00-\uffef])/
+
+function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = []
+  let rest = text
+  let idx = 0
+  while (rest.length > 0) {
+    const m = INLINE_RE.exec(rest)
+    if (!m) {
+      nodes.push(rest)
+      break
+    }
+    if (m.index > 0) nodes.push(rest.slice(0, m.index))
+    const k = `${keyPrefix}-${idx++}`
+    if (m[1] !== undefined) {
+      nodes.push(<code key={k}>{m[2]!.replace(/^ (.*) $/, '$1')}</code>)
+    } else if (m[3] !== undefined || m[4] !== undefined) {
+      nodes.push(<strong key={k}>{renderInline(m[3] ?? m[4]!, k)}</strong>)
+    } else if (m[5] !== undefined) {
+      nodes.push(<del key={k}>{renderInline(m[5], k)}</del>)
+    } else if (m[6] !== undefined) {
+      nodes.push(<em key={k}>{renderInline(m[6], k)}</em>)
+    } else if (m[7] !== undefined) {
+      const href = m[8]!.replace(/^<|>$/g, '')
+      if (/^https?:\/\//i.test(href)) {
+        nodes.push(<a key={k} href={href} target="_blank" rel="noreferrer">{renderInline(m[7], k)}</a>)
+      } else {
+        // Local paths can't be opened from the web client; show them as a file reference.
+        nodes.push(<span key={k} className="cete_md_ref" title={href}>{renderInline(m[7], k)}</span>)
+      }
+    } else if (m[9] !== undefined) {
+      nodes.push(<a key={k} href={m[9]} target="_blank" rel="noreferrer">{m[9]}</a>)
+    }
+    rest = rest.slice(m.index + m[0].length)
+  }
+  return nodes
+}
+
+const LIST_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
+const TABLE_SEP_RE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/
+
+function splitRow(line: string): string[] {
+  let s = line.trim()
+  if (s.startsWith('|')) s = s.slice(1)
+  if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1)
+  return s.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'))
+}
+
+type ListItem = { text: string; children: ListNode | null }
+type ListNode = { ordered: boolean; start: number; items: ListItem[] }
+
+function parseList(lines: string[], start: number): { node: ListNode; next: number } {
+  const first = LIST_RE.exec(lines[start] ?? '')!
+  const baseIndent = first[1]!.length
+  const ordered = /\d/.test(first[2]!)
+  const node: ListNode = { ordered, start: ordered ? parseInt(first[2]!, 10) : 1, items: [] }
+  let i = start
+  while (i < lines.length) {
+    const line = lines[i] ?? ''
+    const m = LIST_RE.exec(line)
+    if (m) {
+      const indent = m[1]!.length
+      if (indent < baseIndent) break
+      if (indent > baseIndent && node.items.length > 0) {
+        const sub = parseList(lines, i)
+        node.items[node.items.length - 1]!.children = sub.node
+        i = sub.next
+        continue
+      }
+      if (/\d/.test(m[2]!) !== ordered && indent === baseIndent) break
+      node.items.push({ text: m[3]!, children: null })
+      i += 1
+      continue
+    }
+    // Lazy continuation line of the previous item.
+    if (line.trim() !== '' && /^\s{2,}\S/.test(line) && node.items.length > 0) {
+      node.items[node.items.length - 1]!.text += `\n${line.trim()}`
+      i += 1
+      continue
+    }
+    break
+  }
+  return { node, next: i }
+}
+
+function renderMultiline(text: string, key: string): React.ReactNode[] {
+  return text.split('\n').map((ln, idx) => (
+    <React.Fragment key={idx}>
+      {idx > 0 ? <br /> : null}
+      {renderInline(ln, `${key}-${idx}`)}
+    </React.Fragment>
+  ))
+}
+
+function renderList(node: ListNode, key: string): React.ReactNode {
+  const items = node.items.map((item, idx) => (
+    <li key={idx}>
+      {renderMultiline(item.text, `${key}-${idx}`)}
+      {item.children ? renderList(item.children, `${key}-${idx}-c`) : null}
+    </li>
+  ))
+  return node.ordered
+    ? <ol key={key} start={node.start !== 1 ? node.start : undefined}>{items}</ol>
+    : <ul key={key}>{items}</ul>
+}
+
+function isBlockStart(line: string, nextLine: string | undefined): boolean {
+  const t = line.trim()
+  return /^```/.test(t)
+    || /^#{1,6}\s+/.test(line)
+    || /^>\s?/.test(line)
+    || LIST_RE.test(line)
+    || /^(-{3,}|\*{3,}|_{3,})$/.test(t)
+    || (t.includes('|') && nextLine !== undefined && TABLE_SEP_RE.test(nextLine))
+}
+
+/**
+ * Lightweight, XSS-safe Markdown renderer (pure React elements, zero HTML injection).
+ */
+export function SafeMarkdown({ text }: { text: string }) {
+  const blocks: React.ReactNode[] = []
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n')
+  let i = 0
+  let key = 0
+
+  while (i < lines.length) {
+    const line = lines[i] ?? ''
+    const trimmed = line.trim()
+
+    const fence = /^(```+|~~~+)\s*([A-Za-z0-9_+.#-]*)/.exec(trimmed)
+    if (fence) {
+      const marker = fence[1]!
+      const codeLines: string[] = []
+      i += 1
+      while (i < lines.length && !(lines[i] ?? '').trim().startsWith(marker)) {
+        codeLines.push(lines[i] ?? '')
+        i += 1
+      }
+      if (i < lines.length) i += 1
+      blocks.push(<CodeBlock key={`b-${key++}`} lang={fence[2] || ''} code={codeLines.join('\n')} />)
+      continue
+    }
+
+    if (trimmed === '') {
+      i += 1
+      continue
+    }
+
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      blocks.push(<hr key={`b-${key++}`} />)
+      i += 1
+      continue
+    }
+
+    const heading = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line)
+    if (heading) {
+      const level = Math.min(heading[1]!.length, 4)
+      const content = renderInline(heading[2]!, `h-${key}`)
+      const Tag = (`h${level}`) as 'h1' | 'h2' | 'h3' | 'h4'
+      blocks.push(<Tag key={`b-${key++}`}>{content}</Tag>)
+      i += 1
+      continue
+    }
+
+    if (/^>\s?/.test(line)) {
+      const qLines: string[] = []
+      while (i < lines.length && /^>\s?/.test(lines[i] ?? '')) {
+        qLines.push((lines[i] ?? '').replace(/^>\s?/, ''))
+        i += 1
+      }
+      blocks.push(<blockquote key={`b-${key++}`}><SafeMarkdown text={qLines.join('\n')} /></blockquote>)
+      continue
+    }
+
+    if (trimmed.includes('|') && i + 1 < lines.length && TABLE_SEP_RE.test(lines[i + 1] ?? '')) {
+      const header = splitRow(line)
+      const aligns = splitRow(lines[i + 1] ?? '').map((c) => {
+        const l = c.startsWith(':'), r = c.endsWith(':')
+        return l && r ? 'center' : r ? 'right' : l ? 'left' : undefined
+      })
+      i += 2
+      const rows: string[][] = []
+      while (i < lines.length && (lines[i] ?? '').trim() !== '' && (lines[i] ?? '').includes('|')) {
+        rows.push(splitRow(lines[i] ?? ''))
+        i += 1
+      }
+      const k = key++
+      blocks.push(
+        <div key={`b-${k}`} className="cete_md_table">
+          <table>
+            <thead>
+              <tr>{header.map((c, ci) => <th key={ci} style={{ textAlign: aligns[ci] }}>{renderInline(c, `t-${k}-h-${ci}`)}</th>)}</tr>
+            </thead>
+            <tbody>
+              {rows.map((r, ri) => (
+                <tr key={ri}>
+                  {header.map((_, ci) => <td key={ci} style={{ textAlign: aligns[ci] }}>{renderInline(r[ci] ?? '', `t-${k}-${ri}-${ci}`)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      )
+      continue
+    }
+
+    if (LIST_RE.test(line)) {
+      const { node, next } = parseList(lines, i)
+      blocks.push(renderList(node, `b-${key++}`))
+      i = next
+      continue
+    }
+
+    const para: string[] = [line]
+    i += 1
+    while (i < lines.length && (lines[i] ?? '').trim() !== '' && !isBlockStart(lines[i] ?? '', lines[i + 1])) {
+      para.push(lines[i] ?? '')
+      i += 1
+    }
+    blocks.push(<p key={`b-${key++}`}>{renderMultiline(para.join('\n'), `p-${key}`)}</p>)
+  }
+
+  return <div className="cete_md">{blocks}</div>
+}
