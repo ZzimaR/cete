@@ -1,20 +1,44 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
+  BotTeamActivityItem,
   CeteStatusSnapshot,
   CeteStreamEvent,
   MessageRecord,
+  ProjectRecord,
   PublicAttachment,
   PublicBotRecord,
   RoomMode,
+  SkillRecord,
   ToolStep,
 } from '../shared/types.ts'
-import { ceteApi, type BotSavePayload } from './api.ts'
+import { ceteApi, type BotSavePayload, type ProjectCreatePayload } from './api.ts'
 import { BotAvatar, CeteLogo, type AvatarState } from './avatars.tsx'
 import { BotEditorModal } from './BotEditorModal.tsx'
 import { DivingIndicator, formatDuration, MessageActions, ThinkingBlock, ToolSteps } from './chatParts.tsx'
+import { ConfigPage, type ConfigPageForm } from './ConfigPage.tsx'
 import { Icon } from './icons.tsx'
 import { SafeMarkdown } from './markdown.tsx'
+import { ProjectCreateModal, ProjectPanel, projectStatusMeta } from './ProjectPanel.tsx'
 import { ensureCeteStyles } from './styles.ts'
+
+function useConversationState<T>(id: string, initial: T) {
+  const [values, setValues] = useState(new Map<string, T>())
+  const setValue = useCallback((update: React.SetStateAction<T>) => {
+    setValues(previous => {
+      const next = new Map(previous)
+      const value = typeof update === 'function'
+        ? (update as (value: T) => T)(previous.get(id) ?? initial)
+        : update
+      if (value === initial) next.delete(id)
+      else next.set(id, value)
+      return next
+    })
+  }, [id, initial])
+  return [values.get(id) ?? initial, setValue, values] as const
+}
+
+const EMPTY_ATTACHMENTS: PublicAttachment[] = []
+const EMPTY_HISTORY: MessageRecord[] = []
 
 interface StreamingDraft {
   botId: string
@@ -89,7 +113,7 @@ function writeLastSeen(id: string, ts: number): void {
 }
 
 function modeLabel(bot: PublicBotRecord): string {
-  return bot.kind === 'room' ? '团队' : bot.mode === 'agent' ? 'Agent' : 'Chat'
+  return bot.kind === 'room' ? '团队' : bot.mode === 'agent' ? 'Agent · 执行' : 'Chat · 对话'
 }
 
 // Keep in sync with the `@media (max-width: 767px)` block in styles.ts.
@@ -112,88 +136,262 @@ function useNarrowViewport(): boolean {
   return narrow
 }
 
-export function WorkbenchPanel() {
+function appendUniqueMessage(prev: MessageRecord[], next: MessageRecord): MessageRecord[] {
+  const idx = prev.findIndex(m => m.id === next.id)
+  if (idx >= 0) {
+    const copy = [...prev]
+    copy[idx] = next
+    return copy
+  }
+  return [...prev, next]
+}
+
+export interface WorkbenchPanelProps {
+  configForm?: ConfigPageForm
+}
+
+export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   ensureCeteStyles()
 
   const [status, setStatus] = useState<CeteStatusSnapshot | null>(null)
   const [bots, setBots] = useState<PublicBotRecord[]>([])
+  const [skills, setSkills] = useState<SkillRecord[]>([])
+  const [projects, setProjects] = useState<ProjectRecord[]>([])
   const [loaded, setLoaded] = useState(false)
   const [selectedId, setSelectedId] = useState<string>('')
-  const [messages, setMessages] = useState<MessageRecord[]>([])
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  const [projectCreateOpen, setProjectCreateOpen] = useState(false)
+  const [messages, setMessages] = useConversationState(selectedId, EMPTY_HISTORY)
+  const [historyReady, setHistoryReady] = useConversationState(selectedId, false)
+  const [hasEarlier, setHasEarlier] = useConversationState(selectedId, false)
+  const [loadingEarlier, setLoadingEarlier] = useConversationState(selectedId, false)
+  const [historyError, setHistoryError] = useConversationState(selectedId, '')
   const [search, setSearch] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(() => !isNarrowViewport())
   const narrow = useNarrowViewport()
   useEffect(() => { setSidebarOpen(!narrow) }, [narrow])
   const selectItem = (id: string) => {
+    setAtBottom(true)
+    setSelectedProjectId('')
     setSelectedId(id)
+    if (narrow) setSidebarOpen(false)
+  }
+  const selectProject = (id: string) => {
+    setSelectedProjectId(id)
     if (narrow) setSidebarOpen(false)
   }
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [, forceSeen] = useState(0)
 
-  const [composerText, setComposerText] = useState('')
-  const [pendingAtts, setPendingAtts] = useState<PublicAttachment[]>([])
-  const [uploading, setUploading] = useState(false)
+  const [composerText, setComposerText] = useConversationState(selectedId, '')
+  const [pendingAtts, setPendingAtts] = useConversationState(selectedId, EMPTY_ATTACHMENTS)
+  const uploadTargets = useRef(new Set<string>())
+  const [uploading, setUploading] = useConversationState(selectedId, false)
   const [dragging, setDragging] = useState(false)
   const [mentionIdx, setMentionIdx] = useState(0)
 
-  const [sending, setSending] = useState(false)
-  const [activeRunId, setActiveRunId] = useState('')
-  const [run, setRun] = useState<RunState | null>(null)
-  const [relayQueue, setRelayQueue] = useState<RelayQueueState | null>(null)
-  const [draft, setDraft] = useState<StreamingDraft | null>(null)
-  const [bannerError, setBannerError] = useState('')
+  const [sending, setSending] = useConversationState(selectedId, false)
+  const activeRequests = useRef(new Map<string, { controller: AbortController; runId?: string }>())
+  const [run, setRun, runs] = useConversationState<RunState | null>(selectedId, null)
+  const [relayQueue, setRelayQueue] = useConversationState<RelayQueueState | null>(selectedId, null)
+  const [draft, setDraft] = useConversationState<StreamingDraft | null>(selectedId, null)
+  const [globalError, setGlobalError] = useState('')
+  const [bannerError, setBannerError] = useConversationState(selectedId, '')
   const [rosterOpen, setRosterOpen] = useState(false)
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
 
   const [editorMode, setEditorMode] = useState<{ open: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }>({ open: false })
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
   const [atBottom, setAtBottom] = useState(true)
 
-  const abortRef = useRef<AbortController | null>(null)
+  const [botTab, setBotTab] = useState<'messages' | 'activity'>('messages')
+  const [teamActivity, setTeamActivity] = useState<{
+    botId: string
+    items: BotTeamActivityItem[]
+    total: number
+    hasMore: boolean
+  } | null>(null)
+  const [activityLoading, setActivityLoading] = useState(false)
+  const [activityError, setActivityError] = useState('')
+
+  const selectedIdRef = useRef<string>('')
+  const botTabRef = useRef<'messages' | 'activity'>('messages')
+  const loadSeqRef = useRef(new Map<string, number>())
+  const scrollAnchor = useRef<{ id: string; element: Element; top: number } | null>(null)
+  const activitySeqRef = useRef<number>(0)
+  const statusRefreshSeqRef = useRef<number>(0)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const settingsTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const settingsCloseBtnRef = useRef<HTMLButtonElement | null>(null)
 
-  const selectedBot = bots.find(b => b.id === selectedId) ?? null
+  selectedIdRef.current = selectedId
+  botTabRef.current = botTab
+  const selectedProject = selectedProjectId ? projects.find(p => p.id === selectedProjectId) ?? null : null
+  const selectedBot = selectedProject ? null : (bots.find(b => b.id === selectedId) ?? null)
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
   const refreshAll = useCallback(async (keepSelection?: string) => {
     try {
-      const [st, list] = await Promise.all([ceteApi.getStatus(), ceteApi.listBots()])
+      const [st, list, skillList, projectList] = await Promise.all([
+        ceteApi.getStatus(),
+        ceteApi.listBots(),
+        ceteApi.listSkills().catch(() => [] as SkillRecord[]),
+        ceteApi.listProjects().catch(() => [] as ProjectRecord[]),
+      ])
       setStatus(st)
       setBots(list)
+      setSkills(skillList)
+      setProjects(projectList)
       setSelectedId((prev) => {
-        const wanted = keepSelection ?? prev
+        const wanted = keepSelection !== undefined ? keepSelection : prev
         if (wanted && list.some(b => b.id === wanted)) return wanted
         return list[0]?.id ?? ''
       })
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : String(err))
+      setGlobalError(err instanceof Error ? err.message : String(err))
     } finally {
       setLoaded(true)
     }
   }, [])
 
-  const loadMessages = useCallback(async (botId: string) => {
+  const refreshSingleProject = useCallback(async (projectId: string) => {
+    try {
+      const latest = await ceteApi.getProject(projectId)
+      setProjects(prev => prev.some(p => p.id === latest.id)
+        ? prev.map(p => p.id === latest.id ? latest : p)
+        : [latest, ...prev])
+    } catch {
+      // Ignore transient poll errors
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!selectedProject) return
+    if (selectedProject.status !== 'running' && selectedProject.status !== 'queued') return
+    const timer = window.setInterval(() => {
+      void refreshSingleProject(selectedProject.id)
+    }, 1500)
+    return () => window.clearInterval(timer)
+  }, [selectedProject?.id, selectedProject?.status, refreshSingleProject])
+
+  const handleCreateProject = useCallback(async (payload: ProjectCreatePayload) => {
+    const created = await ceteApi.createProject(payload)
+    setProjects(prev => [created, ...prev.filter(p => p.id !== created.id)])
+    setSelectedProjectId(created.id)
+    if (narrow) setSidebarOpen(false)
+  }, [narrow])
+
+  const refreshStatusAndSkills = useCallback(async () => {
+    const seq = ++statusRefreshSeqRef.current
+    try {
+      const [st, skillList, botList] = await Promise.all([
+        ceteApi.getStatus(),
+        ceteApi.listSkills().catch(() => null),
+        ceteApi.listBots().catch(() => null),
+      ])
+      if (statusRefreshSeqRef.current !== seq) return
+      setStatus(st)
+      if (skillList) setSkills(skillList)
+      if (botList) setBots(botList)
+    } catch {
+      // Non-fatal background refresh after leaving settings; never disrupt active runs
+    }
+  }, [])
+
+  const openSettings = useCallback(() => {
+    setRosterOpen(false)
+    setModeMenuOpen(false)
+    if (narrow) setSidebarOpen(false)
+    setSettingsOpen(true)
+  }, [narrow])
+
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false)
+    void refreshStatusAndSkills()
+    requestAnimationFrame(() => {
+      settingsTriggerRef.current?.focus()
+    })
+  }, [refreshStatusAndSkills])
+
+  const loadMessages = useCallback(async (botId: string, beforeSeq?: number) => {
+    const seq = (loadSeqRef.current.get(botId) ?? 0) + 1
+    loadSeqRef.current.set(botId, seq)
+    const isCurrent = () => loadSeqRef.current.get(botId) === seq
+    setHistoryError('')
+    setLoadingEarlier(beforeSeq !== undefined)
+    try {
+      const res = await ceteApi.getMessages(botId, 100, beforeSeq)
+      if (!isCurrent()) return
+      if (beforeSeq !== undefined && selectedIdRef.current === botId) {
+        const element = scrollRef.current?.querySelector('[data-cete-message]')
+        if (element) {
+          scrollAnchor.current = { id: botId, element, top: element.getBoundingClientRect().top }
+          setAtBottom(false)
+        }
+      }
+      setMessages(previous => {
+        const byId = new Map(previous.map(message => [message.id, message]))
+        for (const message of res.messages) byId.set(message.id, message)
+        return [...byId.values()].sort((a, b) => a.seq - b.seq)
+      })
+      if (beforeSeq !== undefined || !historyReady) setHasEarlier(res.hasMore)
+      setHistoryReady(true)
+    } catch (err) {
+      if (isCurrent()) setHistoryError(err instanceof Error ? err.message : String(err))
+    } finally {
+      if (isCurrent()) setLoadingEarlier(false)
+    }
+  }, [setHistoryError, setLoadingEarlier, setMessages, setHasEarlier, setHistoryReady, historyReady])
+
+  const loadTeamActivity = useCallback(async (botId: string) => {
+    const seq = ++activitySeqRef.current
     if (!botId) {
-      setMessages([])
+      setTeamActivity(null)
+      setActivityLoading(false)
+      setActivityError('')
       return
     }
+    setActivityLoading(true)
+    setActivityError('')
     try {
-      const res = await ceteApi.getMessages(botId, 100)
-      setMessages(res.messages)
+      const res = await ceteApi.getBotTeamActivity(botId, 50)
+      if (activitySeqRef.current === seq && selectedIdRef.current === botId && botTabRef.current === 'activity') {
+        setTeamActivity({
+          botId,
+          items: res.items,
+          total: res.total,
+          hasMore: res.hasMore,
+        })
+        setActivityLoading(false)
+      }
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : String(err))
+      if (activitySeqRef.current === seq && selectedIdRef.current === botId && botTabRef.current === 'activity') {
+        setActivityError(err instanceof Error ? err.message : String(err))
+        setActivityLoading(false)
+      }
     }
   }, [])
 
   useEffect(() => { void refreshAll() }, [refreshAll])
 
   useEffect(() => {
-    if (selectedId) void loadMessages(selectedId)
-    else setMessages([])
-  }, [selectedId, loadMessages])
+    if (selectedId && !historyReady) void loadMessages(selectedId)
+  }, [selectedId, loadMessages, historyReady])
+
+  useEffect(() => {
+    if (botTab === 'activity' && selectedBot?.kind === 'bot') {
+      void loadTeamActivity(selectedBot.id)
+    }
+  }, [botTab, selectedBot?.id, selectedBot?.kind, loadTeamActivity])
+
+  useEffect(() => {
+    if (settingsOpen) {
+      settingsCloseBtnRef.current?.focus()
+    }
+  }, [settingsOpen])
 
   // Mark the open conversation as seen.
   useEffect(() => {
@@ -208,8 +406,14 @@ export function WorkbenchPanel() {
   // Stick to bottom while streaming unless the user scrolled up.
   useLayoutEffect(() => {
     const el = scrollRef.current
-    if (el && atBottom) el.scrollTop = el.scrollHeight
-  }, [messages.length, draft?.text, draft?.reasoning, draft?.steps.length, atBottom])
+    const anchor = scrollAnchor.current
+    if (anchor?.id === selectedId && el?.contains(anchor.element)) {
+      el.scrollTop += anchor.element.getBoundingClientRect().top - anchor.top
+    } else if (el && atBottom) {
+      el.scrollTop = el.scrollHeight
+    }
+    scrollAnchor.current = null
+  }, [selectedId, messages.length, draft?.text, draft?.reasoning, draft?.steps.length, atBottom])
 
   // Autosize composer.
   useLayoutEffect(() => {
@@ -224,18 +428,31 @@ export function WorkbenchPanel() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setLightboxUrl(null)
+        if (lightboxUrl) {
+          setLightboxUrl(null)
+          return
+        }
+        if (settingsOpen) {
+          e.preventDefault()
+          closeSettings()
+          return
+        }
         setRosterOpen(false)
         setModeMenuOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [lightboxUrl, settingsOpen, closeSettings])
 
   useEffect(() => {
     setRosterOpen(false)
     setModeMenuOpen(false)
+    setBotTab('messages')
+    activitySeqRef.current += 1
+    setTeamActivity(null)
+    setActivityLoading(false)
+    setActivityError('')
   }, [selectedId])
 
   const handleQuickRoomMode = async (nextMode: RoomMode) => {
@@ -285,12 +502,15 @@ export function WorkbenchPanel() {
   }
 
   const handleClearMessages = async () => {
-    if (!selectedBot) return
+    if (!selectedBot || sending || loadingEarlier) return
     if (!window.confirm(`清空「${selectedBot.name}」的全部对话记录？`)) return
     try {
       await ceteApi.clearMessages(selectedBot.id)
-      setMessages([])
-      await refreshAll(selectedBot.id)
+      loadSeqRef.current.set(selectedId, (loadSeqRef.current.get(selectedId) ?? 0) + 1)
+      setMessages(EMPTY_HISTORY)
+      setHasEarlier(false)
+      setHistoryError('')
+      await refreshAll()
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }
@@ -298,7 +518,8 @@ export function WorkbenchPanel() {
 
   const uploadFiles = async (files: FileList | File[]) => {
     const arr = Array.from(files)
-    if (arr.length === 0) return
+    if (!selectedBot || arr.length === 0 || uploadTargets.current.has(selectedId) || activeRequests.current.has(selectedId)) return
+    uploadTargets.current.add(selectedId)
     setUploading(true)
     try {
       for (const file of arr) {
@@ -308,24 +529,27 @@ export function WorkbenchPanel() {
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     } finally {
+      uploadTargets.current.delete(selectedId)
       setUploading(false)
     }
   }
 
   const handleStop = () => {
-    abortRef.current?.abort()
-    if (activeRunId) void ceteApi.cancelRun(activeRunId).catch(() => {})
+    const request = activeRequests.current.get(selectedId)
+    if (request?.runId) void ceteApi.cancelRun(request.runId).catch(() => {})
+    request?.controller.abort()
   }
 
   const handleSend = async (overrideText?: string) => {
-    if (!selectedBot || sending) return
+    if (!selectedBot || activeRequests.current.has(selectedId) || uploadTargets.current.has(selectedId)) return
     const text = (overrideText ?? composerText).trim()
     if (!text && pendingAtts.length === 0) return
 
     const target = selectedBot
     const attIds = pendingAtts.map(a => a.id)
-    setComposerText('')
-    setPendingAtts([])
+    // Starter suggestions are drafts too until the host confirms receipt.
+    const submittedText = overrideText ?? composerText
+    if (overrideText !== undefined) setComposerText(overrideText)
     setSending(true)
     setBannerError('')
     setDraft(null)
@@ -333,16 +557,18 @@ export function WorkbenchPanel() {
     setAtBottom(true)
     setRun({ targetId: target.id, speakerId: target.id, phase: 'thinking', label: '准备中…' })
 
-    const ctrl = new AbortController()
-    abortRef.current = ctrl
+    const request: { controller: AbortController; runId?: string } = { controller: new AbortController() }
+    activeRequests.current.set(target.id, request)
 
     try {
       await ceteApi.sendStream(
         { botId: target.id, text, attachmentIds: attIds },
         (ev: CeteStreamEvent) => {
           if (ev.type === 'run-start') {
-            setActiveRunId(ev.runId)
-            setMessages(prev => [...prev, ev.userMessage])
+            request.runId = ev.runId
+            setComposerText(previous => previous === submittedText ? '' : previous)
+            setPendingAtts(previous => previous.filter(att => !attIds.includes(att.id)))
+            setMessages(prev => appendUniqueMessage(prev, ev.userMessage))
           } else if (ev.type === 'queue-update') {
             setRelayQueue({
               currentBotId: ev.currentBotId,
@@ -377,36 +603,44 @@ export function WorkbenchPanel() {
           } else if (ev.type === 'tool-result') {
             setDraft(prev => prev ? { ...prev, steps: prev.steps.map(s => s.callId === ev.step.callId ? ev.step : s) } : prev)
             setRun(prev => prev ? { ...prev, phase: 'thinking', label: '整理结果…' } : prev)
+          } else if (ev.type === 'bot-pass') {
+            setDraft(null)
+            setRun(prev => prev ? { ...prev, phase: 'thinking', label: `${ev.botName} 无补充，跳过…` } : prev)
           } else if (ev.type === 'bot-done') {
             setDraft(null)
-            setMessages(prev => [...prev, ev.message])
+            setMessages(prev => appendUniqueMessage(prev, ev.message))
           } else if (ev.type === 'bot-error') {
             setDraft(null)
-            if (ev.message) setMessages(prev => [...prev, ev.message!])
+            if (ev.message) {
+              setMessages(prev => appendUniqueMessage(prev, ev.message!))
+            }
           } else if (ev.type === 'run-error') {
             setDraft(null)
             setRelayQueue(null)
-            if (!/abort|cancel/i.test(ev.error)) setBannerError(ev.error)
+            setBannerError(request.runId ? ev.error : `发送未确认，请先检查对话记录。 ${ev.error}`)
           } else if (ev.type === 'run-done') {
             setDraft(null)
             setRelayQueue(null)
           }
         },
-        ctrl.signal,
+        request.controller.signal,
       )
-      await refreshAll(target.id)
+      if (!request.runId) setBannerError(previous => previous || '发送未确认，请先检查对话记录。')
     } catch (err) {
-      if ((err as { name?: string })?.name !== 'AbortError') {
-        setBannerError(err instanceof Error ? err.message : String(err))
-      }
-      await loadMessages(target.id)
+      const message = err instanceof Error ? err.message : String(err)
+      if (!request.runId) setBannerError(`发送未确认，请先检查对话记录。 ${message}`)
+      else if (!request.controller.signal.aborted) setBannerError(message)
     } finally {
+      activeRequests.current.delete(target.id)
       setSending(false)
-      setActiveRunId('')
       setDraft(null)
       setRelayQueue(null)
       setRun(null)
-      abortRef.current = null
+      await refreshAll()
+      if (!request.runId) await loadMessages(target.id)
+      if (target.kind === 'room' && botTabRef.current === 'activity' && selectedIdRef.current !== target.id) {
+        await loadTeamActivity(selectedIdRef.current)
+      }
     }
   }
 
@@ -444,8 +678,8 @@ export function WorkbenchPanel() {
   }
 
   const botStateFor = (id: string): { state: AvatarState; label?: string } => {
-    if (!run) return { state: 'idle' }
-    if (run.speakerId === id || run.targetId === id) return { state: run.phase, label: run.label }
+    const live = runs.get(id) ?? [...runs.values()].find(other => other?.speakerId === id)
+    if (live) return { state: live.phase, label: live.label }
     return { state: 'idle' }
   }
 
@@ -527,7 +761,7 @@ export function WorkbenchPanel() {
       msg.usage?.outputTokens ? `${msg.usage.outputTokens} tokens` : '',
     ].filter(Boolean).join(' · ')
     return (
-      <div key={msg.id} className="cete_turn" data-role="bot" data-relay={Boolean(msg.replyToBotName)}>
+      <div key={msg.id} data-cete-message="" className="cete_turn" data-role="bot" data-relay={Boolean(msg.replyToBotName)}>
         <div className="cete_turn_head">
           <BotAvatar
             preset={msg.senderAvatar ?? sender?.avatarPreset}
@@ -550,14 +784,13 @@ export function WorkbenchPanel() {
         <div className="cete_turn_body">
           {msg.reasoning ? <ThinkingBlock text={msg.reasoning} live={false} thinkingMs={msg.thinkingMs} /> : null}
           {msg.steps && msg.steps.length > 0 ? <ToolSteps steps={msg.steps} live={false} /> : null}
+          {msg.text ? <SafeMarkdown text={msg.text} /> : null}
           {failed ? (
             <div className="cete_err_line">
               <Icon name="x" size={14} strokeWidth={2.2} />
               <span>{msg.status === 'aborted' ? '已中止' : msg.error || '执行失败'}</span>
             </div>
-          ) : (
-            <SafeMarkdown text={msg.text} />
-          )}
+          ) : null}
           {!failed && msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? (
             <div className="cete_mentions_bar">
               <span className="cete_mentions_label"><Icon name="relay" size={11} /> 传递给</span>
@@ -588,7 +821,7 @@ export function WorkbenchPanel() {
     if (msg.dmFromBotName) {
       const fromBot = msg.dmFromBotId ? botById.get(msg.dmFromBotId) : undefined
       return (
-        <div key={msg.id} className="cete_turn cete_dm_incoming" data-role="dm">
+        <div key={msg.id} data-cete-message="" className="cete_turn cete_dm_incoming" data-role="dm">
           <div className="cete_dm_in_card">
             <div className="cete_dm_in_head">
               <BotAvatar
@@ -619,7 +852,7 @@ export function WorkbenchPanel() {
       )
     }
     return (
-      <div key={msg.id} className="cete_turn" data-role="user">
+      <div key={msg.id} data-cete-message="" className="cete_turn" data-role="user">
         <div className="cete_user_bubble">
           {msg.text ? <div className="cete_user_text">{msg.text}</div> : null}
           {msg.attachments && msg.attachments.length > 0 ? (
@@ -672,6 +905,124 @@ export function WorkbenchPanel() {
 
   const kindKey: 'chat' | 'agent' | 'room' = selectedBot?.kind === 'room' ? 'room' : selectedBot?.mode === 'agent' ? 'agent' : 'chat'
   const showMention = mentionOptions.length > 0
+  const isBotActivityTab = Boolean(selectedBot?.kind === 'bot' && botTab === 'activity')
+  const activeTeamActivity = teamActivity && selectedBot && teamActivity.botId === selectedBot.id ? teamActivity : null
+
+  const defaultModelValue = !status
+    ? '连接中…'
+    : status.defaultSelection?.model
+      ? status.defaultSelection.model
+      : status.hasLlm
+        ? 'DSH 默认'
+        : '未连接'
+  const defaultModelTitle = status?.defaultSelection
+    ? `默认模型（DSH 默认）：${status.defaultSelection.provider}/${status.defaultSelection.model}`
+    : status?.hasLlm
+      ? '默认模型：跟随 DSH 默认'
+      : 'DSH LLM 未连接'
+
+  const renderTeamActivity = (bot: PublicBotRecord) => {
+    const items = activeTeamActivity?.items ?? []
+    return (
+      <div className="cete_activity_wrap" role="tabpanel" aria-label={`${bot.name} 的团队动态`}>
+        <div className="cete_activity_bar">
+          <div className="cete_activity_note">
+            <span className="cete_chip">只读</span>
+            <span>
+              「{bot.name}」在团队里的回复，按时间倒序排列。点开来源房间可查看上下文。
+            </span>
+          </div>
+          <button
+            type="button"
+            className="cete_btn"
+            disabled={activityLoading}
+            onClick={() => void loadTeamActivity(bot.id)}
+          >
+            <Icon name="refresh" size={13} />
+            <span>{activityLoading ? '刷新中…' : '刷新'}</span>
+          </button>
+        </div>
+
+        {activityError ? (
+          <div className="cete_banner" style={{ width: '100%', margin: 0 }}>
+            <span>{activityError}</span>
+            <button type="button" className="cete_btn" onClick={() => void loadTeamActivity(bot.id)}>重试</button>
+          </div>
+        ) : activityLoading && !activeTeamActivity ? (
+          <div className="cete_hero"><DivingIndicator label="正在读取团队动态…" /></div>
+        ) : items.length === 0 ? (
+          <div className="cete_hero cete_activity_empty">
+            {avatarFor(bot, 64, 'idle')}
+            <div className="cete_hero_title">暂无团队动态</div>
+            <div className="cete_hero_desc">
+              {bot.name} 在团队房间发言后，回复会出现在这里。
+            </div>
+          </div>
+        ) : (
+          <div className="cete_activity_list">
+            {items.map((item) => {
+              const failed = item.status === 'error' || item.status === 'aborted'
+              const meta = [
+                item.modelUsed ? item.modelUsed.split('/').pop() : '',
+                item.durationMs ? formatDuration(item.durationMs) : '',
+              ].filter(Boolean).join(' · ')
+              return (
+                <article key={`${item.roomId}:${item.messageId}`} className="cete_activity_card">
+                  <div className="cete_activity_head">
+                    <div className="cete_activity_room">
+                      <BotAvatar
+                        preset={item.roomAvatar}
+                        seed={item.roomId}
+                        color={item.roomColor}
+                        letter={item.roomName.slice(0, 1).toUpperCase()}
+                        size={20}
+                        animate={false}
+                      />
+                      <span className="cete_activity_room_name">{item.roomName}</span>
+                      {!item.isCurrentMember ? (
+                        <span className="cete_chip" title="该角色已不在当前房间成员列表中">曾参与</span>
+                      ) : null}
+                      {item.replyToBotName ? (
+                        <span className="cete_handoff_pill" title={`由 @${item.replyToBotName} 点名接力`}>
+                          <Icon name="cornerDownRight" size={11} strokeWidth={2} />
+                          <span>接力 @{item.replyToBotName}</span>
+                        </span>
+                      ) : null}
+                      <span className="cete_turn_time">{formatTime(item.timestampMs)}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="cete_activity_open_btn"
+                      onClick={() => selectItem(item.roomId)}
+                      title={`打开来源房间「${item.roomName}」`}
+                    >
+                      <span>打开来源房间</span>
+                      <Icon name="arrowRight" size={12} />
+                    </button>
+                  </div>
+                  <div className="cete_activity_body">
+                    {item.text ? <SafeMarkdown text={item.text} /> : null}
+                    {failed ? (
+                      <div className="cete_err_line">
+                        <Icon name="x" size={14} strokeWidth={2.2} />
+                        <span>{item.status === 'aborted' ? '已中止' : item.error || '执行失败'}</span>
+                      </div>
+                    ) : null}
+                  </div>
+                  {meta ? <div className="cete_activity_meta">{meta}</div> : null}
+                </article>
+              )
+            })}
+            {activeTeamActivity?.hasMore ? (
+              <div className="cete_activity_more">
+                已展示最近 {items.length} 条（共 {activeTeamActivity.total} 条），更早内容请打开对应团队房间查看。
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="cete_shell" data-sidebar={sidebarOpen}>
@@ -680,8 +1031,8 @@ export function WorkbenchPanel() {
       <aside className="cete_sidebar">
         <div className="cete_brand" data-window-drag="">
           <span className="cete_brand_logo"><CeteLogo size={26} active={Boolean(run)} /></span>
-          <span className="cete_brand_name">Cete</span>
-          <span className="cete_brand_tag">鲸群</span>
+          <span className="cete_brand_name">鲸集</span>
+          <span className="cete_brand_tag">Cete</span>
         </div>
 
         <button type="button" className="cete_new_btn" onClick={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })}>
@@ -698,16 +1049,82 @@ export function WorkbenchPanel() {
         <div className="cete_sidebar_scroll">
           {renderSection('bots', '智能体', soloBots, 'bot')}
           {renderSection('rooms', '团队', rooms, 'room')}
+          <div className="cete_section">
+            <div className="cete_section_head">
+              <button type="button" className="cete_section_toggle" onClick={() => setCollapsed(c => ({ ...c, projects: !c.projects }))}>
+                <Icon name={collapsed.projects ? 'chevronRight' : 'chevronDown'} size={12} />
+                <span>项目</span>
+                <span className="cete_section_count">{projects.length}</span>
+              </button>
+              <button
+                type="button"
+                className="cete_icon_btn"
+                title="新建本地项目"
+                onClick={() => setProjectCreateOpen(true)}
+              >
+                <Icon name="plus" size={14} />
+              </button>
+            </div>
+            {!collapsed.projects ? (
+              <div className="cete_section_list">
+                {projects.filter(p => !q || p.name.toLowerCase().includes(q) || p.goal.toLowerCase().includes(q)).length === 0 ? (
+                  <div className="cete_section_empty">{q ? '没有匹配项目' : '还没有项目'}</div>
+                ) : projects
+                  .filter(p => !q || p.name.toLowerCase().includes(q) || p.goal.toLowerCase().includes(q))
+                  .map((proj) => {
+                    const stMeta = projectStatusMeta(proj.status)
+                    const active = selectedProjectId === proj.id
+                    return (
+                      <div
+                        key={proj.id}
+                        className="cete_item"
+                        data-active={active}
+                        onClick={() => selectProject(proj.id)}
+                      >
+                        <div className="cete_item_meta">
+                          <div className="cete_item_name">
+                            <span>{proj.name}</span>
+                            <span className="cete_chip" data-tone={stMeta.tone}>{stMeta.label}</span>
+                          </div>
+                          <div className="cete_item_sub">
+                            {proj.rdBotName && proj.qaBotName
+                              ? `RD ${proj.rdBotName} · QA ${proj.qaBotName}`
+                              : (proj.pauseMessage || proj.goal)}
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+              </div>
+            ) : null}
+          </div>
         </div>
 
         <div className="cete_sidebar_foot">
-          <span className="cete_status_dot" data-ok={Boolean(status?.hasLlm)} />
-          <span className="cete_foot_text">
-            {status ? (status.defaultSelection ? status.defaultSelection.model : '未配置默认模型') : '连接中…'}
-          </span>
-          <button type="button" className="cete_icon_btn" title="刷新" onClick={() => void refreshAll(selectedId)}>
-            <Icon name="refresh" size={14} />
-          </button>
+          <div className="cete_foot_model_row" title={defaultModelTitle}>
+            <span className="cete_status_dot" data-ok={Boolean(status?.hasLlm)} />
+            <div className="cete_foot_model_info">
+              <span className="cete_foot_label">默认模型</span>
+              <span className="cete_foot_text">{defaultModelValue}</span>
+            </div>
+          </div>
+          <div className="cete_foot_actions">
+            <button
+              ref={settingsTriggerRef}
+              type="button"
+              className="cete_foot_settings_btn"
+              title="打开鲸集设置"
+              aria-haspopup="dialog"
+              aria-expanded={settingsOpen}
+              onClick={openSettings}
+            >
+              <Icon name="settings" size={14} />
+              <span>设置</span>
+            </button>
+            <button type="button" className="cete_icon_btn" title="刷新" onClick={() => { void refreshAll(); if (selectedId) void loadMessages(selectedId) }}>
+              <Icon name="refresh" size={14} />
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -718,74 +1135,84 @@ export function WorkbenchPanel() {
             <button type="button" className="cete_icon_btn" title={sidebarOpen ? '收起侧栏' : '展开侧栏'} onClick={() => setSidebarOpen(v => !v)}>
               <Icon name="sidebar" size={16} />
             </button>
-            {selectedBot ? (
+            {selectedProject ? (
               <>
-                <span className="cete_header_title">{selectedBot.name}</span>
-                <span className="cete_chip" data-tone={selectedBot.kind === 'room' ? 'room' : selectedBot.mode === 'agent' ? 'agent' : undefined}>
-                  {modeLabel(selectedBot)}
+                <span className="cete_header_title">{selectedProject.name}</span>
+                <span className="cete_chip" data-tone={projectStatusMeta(selectedProject.status).tone}>
+                  {projectStatusMeta(selectedProject.status).label}
                 </span>
-                {selectedBot.kind === 'room' ? (() => {
-                  const activeMode: RoomMode = selectedBot.roomMode ?? 'relay'
-                  const meta = ROOM_MODE_META[activeMode]
-                  return (
-                    <div className="cete_pop_anchor">
-                      <button
-                        type="button"
-                        className="cete_mode_pill"
-                        data-mode={activeMode}
-                        disabled={sending}
-                        title="切换团队协作模式"
-                        onClick={() => { setModeMenuOpen(v => !v); setRosterOpen(false) }}
-                      >
-                        <Icon name={meta.icon} size={12} />
-                        <span>{meta.short}</span>
-                        <Icon name="chevronDown" size={11} />
-                      </button>
-                      {modeMenuOpen ? (
-                        <div className="cete_pop_menu">
-                          {(['relay', 'roundtable', 'once'] as RoomMode[]).map((m) => {
-                            const info = ROOM_MODE_META[m]
-                            return (
-                              <button
-                                key={m}
-                                type="button"
-                                className="cete_pop_opt"
-                                data-active={activeMode === m}
-                                onClick={() => void handleQuickRoomMode(m)}
-                              >
-                                <span className="cete_pop_opt_title">
-                                  <Icon name={info.icon} size={13} />
-                                  <span>{info.label}</span>
-                                </span>
-                                <span className="cete_pop_opt_desc">{info.desc}</span>
-                              </button>
-                            )
-                          })}
-                        </div>
-                      ) : null}
-                    </div>
-                  )
-                })() : (
-                  <>
-                    {modelBadgeText ? <span className="cete_chip" data-tone="model">{modelBadgeText}</span> : null}
-                    {selectedBot.modelConfig.reasoningEffort ? (() => {
-                      const effId = selectedBot.modelConfig.reasoningEffort!
-                      const matchedModel = status?.models.find(m =>
-                        selectedBot.modelConfig.provider && selectedBot.modelConfig.model
-                          ? m.provider === selectedBot.modelConfig.provider && m.id === selectedBot.modelConfig.model
-                          : status.defaultSelection && m.provider === status.defaultSelection.provider && m.id === status.defaultSelection.model,
-                      )
-                      const effLabel = matchedModel?.reasoning?.efforts.find(e => e.id === effId)?.name ?? effId
-                      return (
-                        <span className="cete_chip" title={`思考程度：${effLabel}`}>
-                          <Icon name="brain" size={11} /> {effLabel}
-                        </span>
-                      )
-                    })() : null}
-                  </>
-                )}
               </>
-            ) : <span className="cete_header_title">Cete</span>}
+            ) : selectedBot ? (
+              <>
+                <span className="cete_header_title" title={selectedBot.name}>{selectedBot.name}</span>
+                <div className="cete_header_meta">
+                  <span className="cete_chip" data-tone={selectedBot.kind === 'room' ? 'room' : selectedBot.mode === 'agent' ? 'agent' : undefined}>
+                    {modeLabel(selectedBot)}
+                  </span>
+                  {selectedBot.kind === 'room' ? (() => {
+                    const activeMode: RoomMode = selectedBot.roomMode ?? 'relay'
+                    const meta = ROOM_MODE_META[activeMode]
+                    return (
+                      <div className="cete_pop_anchor">
+                        <button
+                          type="button"
+                          className="cete_mode_pill"
+                          data-mode={activeMode}
+                          disabled={sending}
+                          title="切换团队协作模式"
+                          onClick={() => { setModeMenuOpen(v => !v); setRosterOpen(false) }}
+                        >
+                          <Icon name={meta.icon} size={12} />
+                          <span>{meta.short}</span>
+                          <Icon name="chevronDown" size={11} />
+                        </button>
+                        {modeMenuOpen ? (
+                          <div className="cete_pop_menu">
+                            {(['relay', 'roundtable', 'once'] as RoomMode[]).map((m) => {
+                              const info = ROOM_MODE_META[m]
+                              return (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  className="cete_pop_opt"
+                                  data-active={activeMode === m}
+                                  onClick={() => void handleQuickRoomMode(m)}
+                                >
+                                  <span className="cete_pop_opt_title">
+                                    <Icon name={info.icon} size={13} />
+                                    <span>{info.label}</span>
+                                  </span>
+                                  <span className="cete_pop_opt_desc">{info.desc}</span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        ) : null}
+                      </div>
+                    )
+                  })() : (
+                    <>
+                      {modelBadgeText ? <span className="cete_chip" data-tone="model">{modelBadgeText}</span> : null}
+                      {selectedBot.modelConfig.reasoningEffort ? (() => {
+                        const effId = selectedBot.modelConfig.reasoningEffort!
+                        const matchedModel = status?.models.find(m =>
+                          selectedBot.modelConfig.provider && selectedBot.modelConfig.model
+                            ? m.provider === selectedBot.modelConfig.provider && m.id === selectedBot.modelConfig.model
+                            : status.defaultSelection && m.provider === status.defaultSelection.provider && m.id === status.defaultSelection.model,
+                        )
+                        const effLabel = matchedModel?.reasoning?.efforts.find(e => e.id === effId)?.name ?? effId
+                        return (
+                          <span className="cete_chip" title={`思考程度：${effLabel}`}>
+                            <Icon name="brain" size={11} /> {effLabel}
+                          </span>
+                        )
+                      })() : null}
+                    </>
+                  )}
+                  {run ? <span className="cete_chip cete_header_status" role="status">{run.label}</span> : null}
+                </div>
+              </>
+            ) : <span className="cete_header_title">鲸集</span>}
           </div>
           {selectedBot ? (
             <div className="cete_header_actions" data-window-drag-controls="">
@@ -832,17 +1259,71 @@ export function WorkbenchPanel() {
                   ) : null}
                 </div>
               ) : null}
-              <button type="button" className="cete_icon_btn" title="编辑" onClick={() => setEditorMode({ open: true, target: selectedBot })}>
-                <Icon name="edit" size={15} />
-              </button>
-              <button type="button" className="cete_icon_btn" title="清空记录" disabled={sending || messages.length === 0} onClick={() => void handleClearMessages()}>
-                <Icon name="trash" size={15} />
-              </button>
+              <details key={selectedBot.id} className="cete_header_more">
+                <summary className="cete_icon_btn" aria-label="更多会话操作">⋯</summary>
+                <div className="cete_pop_menu">
+                  <button type="button" className="cete_pop_opt" onClick={event => {
+                    event.currentTarget.closest('details')?.removeAttribute('open')
+                    setEditorMode({ open: true, target: selectedBot })
+                  }}>编辑</button>
+                  <button type="button" className="cete_pop_opt" disabled={sending || loadingEarlier || isBotActivityTab || messages.length === 0} onClick={event => {
+                    event.currentTarget.closest('details')?.removeAttribute('open')
+                    void handleClearMessages()
+                  }}>清空记录</button>
+                </div>
+              </details>
             </div>
           ) : null}
         </header>
 
-        {selectedBot?.kind === 'room' && sending && relayQueue ? (() => {
+        {selectedProject ? (
+          <ProjectPanel
+            key={selectedProject.id}
+            project={selectedProject}
+            onUpdated={(updated) => setProjects(prev => prev.map(p => p.id === updated.id ? updated : p))}
+            onDeleted={(deletedId) => {
+              setProjects(prev => prev.filter(p => p.id !== deletedId))
+              setSelectedProjectId('')
+            }}
+            onRefresh={refreshSingleProject}
+          />
+        ) : null}
+
+        {!selectedProject && selectedBot?.kind === 'bot' ? (
+          <div className="cete_thread_tabs" role="tablist" aria-label="智能体视图切换">
+            <div className="cete_segment">
+              <button
+                type="button"
+                role="tab"
+                className="cete_segment_opt"
+                aria-selected={botTab === 'messages'}
+                data-active={botTab === 'messages'}
+                onClick={() => {
+                  activitySeqRef.current += 1
+                  setActivityLoading(false)
+                  setBotTab('messages')
+                }}
+              >
+                <span>消息</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                className="cete_segment_opt"
+                aria-selected={botTab === 'activity'}
+                data-active={botTab === 'activity'}
+                onClick={() => setBotTab('activity')}
+              >
+                <span>团队动态</span>
+                {activeTeamActivity && activeTeamActivity.total > 0 ? (
+                  <span className="cete_tab_count">{activeTeamActivity.total}</span>
+                ) : null}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {selectedBot?.kind === 'room' && sending && run?.targetId === selectedBot.id && relayQueue ? (() => {
           const curBot = botById.get(relayQueue.currentBotId)
           const queuedBots = relayQueue.queuedBotIds.map(id => botById.get(id)).filter((b): b is PublicBotRecord => Boolean(b))
           return (
@@ -882,13 +1363,14 @@ export function WorkbenchPanel() {
           )
         })() : null}
 
-        {bannerError ? (
+        {(bannerError || globalError) ? (
           <div className="cete_banner">
-            <span>{bannerError}</span>
-            <button type="button" className="cete_icon_btn" onClick={() => setBannerError('')}><Icon name="close" size={13} /></button>
+            <span>{bannerError || globalError}</span>
+            <button type="button" className="cete_icon_btn" onClick={() => { if (bannerError) setBannerError(''); else setGlobalError('') }}><Icon name="close" size={13} /></button>
           </div>
         ) : null}
 
+        {!selectedProject ? (
         <div className="cete_scroll" ref={scrollRef} onScroll={handleScroll}>
           <div className="cete_thread">
             {!loaded ? (
@@ -896,20 +1378,28 @@ export function WorkbenchPanel() {
             ) : !selectedBot ? (
               <div className="cete_hero">
                 <BotAvatar preset="pod" seed="pod" color="#1e3a8a" letter="C" size={88} />
-                <div className="cete_hero_title">欢迎来到 Cete 鲸群</div>
+                <div className="cete_hero_title">欢迎来到鲸集</div>
                 <div className="cete_hero_desc">创建你的第一个智能体或团队，自由指定系统提示词、DSH 模型或自定义端点。</div>
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })}>
                   <Icon name="plus" size={14} /> 创建智能体
                 </button>
               </div>
-            ) : messages.length === 0 && !draft ? (
+            ) : isBotActivityTab && selectedBot ? (
+              renderTeamActivity(selectedBot)
+            ) : !historyReady && messages.length === 0 ? (
+              <div className="cete_hero">
+                {historyError ? (
+                  <><div role="alert">{historyError}</div><button type="button" className="cete_btn" onClick={() => void loadMessages(selectedId)}>重试加载对话</button></>
+                ) : <DivingIndicator label="正在加载对话…" />}
+              </div>
+            ) : messages.length === 0 && !sending ? (
               <div className="cete_hero">
                 {avatarFor(selectedBot, 88, run ? 'thinking' : 'idle')}
                 <div className="cete_hero_title">{selectedBot.name}</div>
                 <div className="cete_hero_desc">
                   {selectedBot.description || (selectedBot.kind === 'room'
                     ? '输入消息让成员轮流发言，或用 @名字 点名。'
-                    : '在下方输入消息，或拖拽 / 粘贴文件开始对话。')}
+                    : (selectedBot.mode === 'agent' ? 'Agent 可以读取和修改工作目录中的文件，也能调用宿主工具。' : 'Chat 可以分析材料并给出建议。需要修改文件时，请选择 Agent。'))}
                 </div>
                 {selectedBot.kind === 'room' && roomMembers.length > 0 ? (
                   <div className="cete_hero_members">
@@ -937,22 +1427,29 @@ export function WorkbenchPanel() {
               </div>
             ) : (
               <>
+                {hasEarlier ? (
+                  <button type="button" className="cete_btn" disabled={loadingEarlier} onClick={() => void loadMessages(selectedId, messages[0]?.seq)}>
+                    {loadingEarlier ? '正在加载…' : '加载更早的消息'}
+                  </button>
+                ) : null}
+                {historyError ? <div role="alert" className="cete_hint">{historyError}</div> : null}
                 {messages.map(msg => msg.role === 'user' ? renderUserMessage(msg) : renderBotMessage(msg))}
-                {draft ? renderDraft(draft) : sending ? (
+                {run?.targetId === selectedBot.id && draft ? renderDraft(draft) : sending && run?.targetId === selectedBot.id ? (
                   <div className="cete_turn" data-role="bot"><DivingIndicator label="正在连接…" /></div>
                 ) : null}
               </>
             )}
           </div>
         </div>
+        ) : null}
 
-        {!atBottom && (messages.length > 0 || draft) ? (
+        {!selectedProject && !isBotActivityTab && !atBottom && (messages.length > 0 || draft) ? (
           <button type="button" className="cete_jump" onClick={scrollToBottom} title="回到底部">
             <Icon name="arrowDown" size={15} />
           </button>
         ) : null}
 
-        {selectedBot ? (
+        {selectedBot && !isBotActivityTab ? (
           <div className="cete_composer_wrap">
             <div
               className="cete_composer"
@@ -989,7 +1486,7 @@ export function WorkbenchPanel() {
                     <span key={att.id} className="cete_att_chip">
                       <Icon name={att.isImage ? 'image' : 'file'} size={13} />
                       <span>{att.fileName}</span>
-                      <button type="button" className="cete_icon_btn cete_icon_btn_xs" onClick={() => setPendingAtts(prev => prev.filter(x => x.id !== att.id))}>
+                      <button type="button" className="cete_icon_btn cete_icon_btn_xs" disabled={sending} onClick={() => setPendingAtts(prev => prev.filter(x => x.id !== att.id))}>
                         <Icon name="close" size={11} />
                       </button>
                     </span>
@@ -1072,17 +1569,70 @@ export function WorkbenchPanel() {
         ) : null}
       </section>
 
+      {projectCreateOpen ? (
+        <ProjectCreateModal
+          bots={bots}
+          defaultMaxQaReturns={typeof configForm?.state.value?.projectDefaultMaxQaReturns === 'number' ? configForm.state.value.projectDefaultMaxQaReturns : undefined}
+          defaultMaxTotalStages={typeof configForm?.state.value?.projectDefaultMaxTotalStages === 'number' ? configForm.state.value.projectDefaultMaxTotalStages : undefined}
+          onClose={() => setProjectCreateOpen(false)}
+          onCreate={handleCreateProject}
+        />
+      ) : null}
+
       {editorMode.open ? (
         <BotEditorModal
           initial={editorMode.target}
           defaultKind={editorMode.defaultKind}
           allBots={bots}
+          skills={skills}
           models={status?.models ?? []}
           defaultSelection={status?.defaultSelection ?? null}
           onSave={handleSaveBot}
           onDelete={editorMode.target ? handleDeleteBot : undefined}
           onClose={() => setEditorMode({ open: false })}
         />
+      ) : null}
+
+      {settingsOpen ? (
+        <div
+          className="cete_backdrop"
+          onClick={(e) => { if (e.target === e.currentTarget) closeSettings() }}
+        >
+          <div
+            className="cete_modal cete_settings_modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cete-settings-title"
+          >
+            <div className="cete_modal_head">
+              <div className="cete_modal_title_wrap">
+                <span id="cete-settings-title" className="cete_modal_title">鲸集设置</span>
+                <span className="cete_modal_sub">运行诊断、共享技能库与插件默认参数</span>
+              </div>
+              <button
+                ref={settingsCloseBtnRef}
+                type="button"
+                className="cete_btn"
+                onClick={closeSettings}
+              >
+                <Icon name="arrowLeft" size={14} />
+                <span>返回工作台</span>
+              </button>
+              <button
+                type="button"
+                className="cete_icon_btn"
+                aria-label="关闭设置"
+                title="关闭（Esc）"
+                onClick={closeSettings}
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+            <div className="cete_modal_body">
+              <ConfigPage view="page" form={configForm} />
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {lightboxUrl ? (

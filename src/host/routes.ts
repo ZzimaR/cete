@@ -3,7 +3,8 @@ import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/ds
 import type { CeteStreamEvent, RoomMode } from '../shared/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
-import { type SaveBotInput, toPublicAttachment, toPublicBot } from './store.ts'
+import type { CreateProjectInput, UpdateProjectInput } from './projects.ts'
+import { type SaveBotInput, type SaveSkillInput, toPublicAttachment, toPublicBot } from './store.ts'
 
 const DANGEROUS_MIME_RE = /(?:svg|html|xhtml|xml|javascript|ecmascript)/i
 
@@ -23,6 +24,7 @@ function errorToStatus(err: unknown): number {
       case 'CETE_NOT_FOUND': return 404
       case 'CETE_INVALID_ARGS':
       case 'CETE_ATTACHMENT_ERROR': return 400
+      case 'CETE_RUN_ACTIVE': return 409
       case 'CETE_MODEL_UNAVAILABLE':
       case 'CETE_AGENT_UNAVAILABLE': return 503
       case 'CETE_ABORTED': return 499
@@ -100,6 +102,35 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
+      path: '/api/cete/skills',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async () => {
+        return jsonResponse({ ok: true, skills: store.listSkills() })
+      }),
+    },
+    {
+      path: '/api/cete/skills-save',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<SaveSkillInput>(req)
+        const saved = store.saveSkill(body)
+        return jsonResponse({ ok: true, skill: saved })
+      }),
+    },
+    {
+      path: '/api/cete/skills-delete',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<{ id?: string }>(req)
+        if (!body?.id) throw new CeteError('Missing skill id.', 'CETE_INVALID_ARGS')
+        const { deleted } = store.deleteSkill(body.id)
+        return jsonResponse({ ok: true, deletedId: deleted.id })
+      }),
+    },
+    {
       path: '/api/cete/messages',
       methods: ['GET'],
       requestBody: 'buffered',
@@ -110,8 +141,23 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const bot = store.requireBot(botId)
         const limit = Number(url.searchParams.get('limit') || 60)
         const afterSeq = Number(url.searchParams.get('afterSeq') || 0)
-        const messages = store.getMessages(bot.id, { limit, afterSeq })
-        return jsonResponse({ ok: true, bot: toPublicBot(bot), messages })
+        const beforeSeq = Number(url.searchParams.get('beforeSeq') || 0)
+        const page = store.getMessagePage(bot.id, { limit, afterSeq, beforeSeq })
+        return jsonResponse({ ok: true, bot: toPublicBot(bot), ...page })
+      }),
+    },
+    {
+      path: '/api/cete/bot-team-activity',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const url = new URL(req.url)
+        const botId = url.searchParams.get('botId') || ''
+        if (!botId) throw new CeteError('Query parameter "botId" is required.', 'CETE_INVALID_ARGS')
+        const limitParam = url.searchParams.get('limit')
+        const limit = limitParam ? Number(limitParam) : 50
+        const { bot, items, total, hasMore } = store.getBotTeamActivity(botId, { limit })
+        return jsonResponse({ ok: true, bot: toPublicBot(bot), items, total, hasMore })
       }),
     },
     {
@@ -160,14 +206,33 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           })
         }
 
-        // Validate bot existence before opening the SSE stream so 404/400 returns clean JSON
-        store.requireBot(body.botId)
+        // Validate bot existence and target availability before opening the SSE stream so 404/400/409 returns clean JSON
+        const target = store.requireBot(body.botId)
+        const activeRunId = runtime.getActiveRunIdForTarget(target.id)
+        if (activeRunId) {
+          throw new CeteError(
+            `A run is already active for "${target.name}" (${activeRunId}). Wait for it to finish or cancel it first.`,
+            'CETE_RUN_ACTIVE',
+          )
+        }
         const encoder = new TextEncoder()
+        const streamController = new AbortController()
+        const onReqAbort = (): void => {
+          streamController.abort(new CeteError('Stream aborted by client.', 'CETE_ABORTED'))
+        }
+        if (req.signal.aborted) {
+          onReqAbort()
+        } else {
+          req.signal.addEventListener('abort', onReqAbort, { once: true })
+        }
+
         const stream = new ReadableStream<Uint8Array>({
           start(controller) {
             let closed = false
+            let sawTerminalEvent = false
             const emit = (ev: CeteStreamEvent): void => {
               if (closed) return
+              if (ev.type === 'run-done' || ev.type === 'run-error') sawTerminalEvent = true
               try {
                 controller.enqueue(encoder.encode(`data: ${JSON.stringify(ev)}\n\n`))
               } catch {
@@ -175,6 +240,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
               }
             }
             const close = (): void => {
+              req.signal.removeEventListener('abort', onReqAbort)
               if (closed) return
               closed = true
               try { controller.close() } catch {}
@@ -187,16 +253,19 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
               timeoutSec: body.timeoutSec,
               roomMode: body.roomMode,
               maxTurns: body.maxTurns,
-              signal: req.signal,
+              signal: streamController.signal,
               onEvent: emit,
             }).catch((err) => {
-              // run-error is normally already emitted by runtime.ask; ensure client gets closure
-              if (!closed) {
+              // Avoid duplicate run-error if runtime.ask already emitted one
+              if (!closed && !sawTerminalEvent) {
                 emit({ type: 'run-error', runId: '', error: errorMessage(err) })
               }
             }).finally(() => {
               close()
             })
+          },
+          cancel() {
+            streamController.abort(new CeteError('Stream cancelled by client.', 'CETE_ABORTED'))
           },
         })
 
@@ -283,6 +352,80 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           status: 200,
           headers,
         })
+      }),
+    },
+    {
+      path: '/api/cete/projects',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async () => {
+        const projects = runtime.getProjectRunner().listProjects()
+        return jsonResponse({ ok: true, projects })
+      }),
+    },
+    {
+      path: '/api/cete/project',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const url = new URL(req.url)
+        const id = url.searchParams.get('id') || ''
+        if (!id) throw new CeteError('Query parameter "id" is required.', 'CETE_INVALID_ARGS')
+        const project = runtime.getProjectRunner().requireProject(id)
+        return jsonResponse({ ok: true, project })
+      }),
+    },
+    {
+      path: '/api/cete/projects-create',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<CreateProjectInput>(req)
+        const project = runtime.getProjectRunner().createProject(body)
+        return jsonResponse({ ok: true, project })
+      }),
+    },
+    {
+      path: '/api/cete/projects-update',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<UpdateProjectInput>(req)
+        if (!body?.id) throw new CeteError('Missing project id.', 'CETE_INVALID_ARGS')
+        const project = runtime.getProjectRunner().updateProject(body)
+        return jsonResponse({ ok: true, project })
+      }),
+    },
+    {
+      path: '/api/cete/projects-action',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<{ id?: string; action?: 'pause' | 'resume' | 'stop' }>(req)
+        if (!body?.id) throw new CeteError('Missing project id.', 'CETE_INVALID_ARGS')
+        const runner = runtime.getProjectRunner()
+        let project
+        if (body.action === 'pause') {
+          project = runner.pauseProject(body.id)
+        } else if (body.action === 'resume') {
+          project = runner.resumeProject(body.id)
+        } else if (body.action === 'stop') {
+          project = runner.stopProject(body.id)
+        } else {
+          throw new CeteError(`Invalid project action "${String(body.action ?? '')}"; expected pause, resume, or stop.`, 'CETE_INVALID_ARGS')
+        }
+        return jsonResponse({ ok: true, project })
+      }),
+    },
+    {
+      path: '/api/cete/projects-delete',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<{ id?: string }>(req)
+        if (!body?.id) throw new CeteError('Missing project id.', 'CETE_INVALID_ARGS')
+        const { deleted } = runtime.getProjectRunner().deleteProject(body.id)
+        return jsonResponse({ ok: true, deletedId: deleted.id })
       }),
     },
   ]

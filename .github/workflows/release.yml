@@ -1,0 +1,59 @@
+name: Package Cete
+
+on:
+  pull_request:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run verify
+      - name: Pack and verify the installation bundle
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          archive="$RUNNER_TEMP/dsh-cete.tgz"
+          mv "$RUNNER_TEMP/dsh-cete-$version.tgz" "$archive"
+          for entry in package.json cordis.patch.yml lib/index.js lib/client.js icon.svg LICENSE; do
+            tar -xOf "$archive" "package/$entry" > /dev/null
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dsh-cete
+          path: ${{ runner.temp }}/dsh-cete.tgz
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: dsh-cete
+      - name: Attach the bundle to its tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dsh-cete.tgz --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

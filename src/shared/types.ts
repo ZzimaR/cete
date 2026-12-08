@@ -6,6 +6,15 @@ export type RoomMode = 'once' | 'relay' | 'roundtable'
 
 export type ModelSource = 'dsh' | 'custom'
 
+export type ProjectRole = 'rd' | 'qa'
+
+export interface RoleMemoryConfig {
+  /** Opt-in switch (default false). When enabled, content is injected only into this bot's own project stage turns. */
+  enabled: boolean
+  /** Manual editable private instruction memory for this role. Never auto-learned across projects. */
+  content: string
+}
+
 export interface BotModelConfig {
   /** 'dsh' uses DSH's configured ctx.llm providers; 'custom' calls an OpenAI-compatible HTTP endpoint. */
   source: ModelSource
@@ -31,6 +40,15 @@ export interface PublicBotModelConfig extends Omit<BotModelConfig, 'apiKey'> {
   hasApiKey: boolean
 }
 
+export interface SkillRecord {
+  id: string
+  name: string
+  description: string
+  instructions: string
+  createdAtMs: number
+  updatedAtMs: number
+}
+
 export interface BotRecord {
   id: string
   name: string
@@ -45,11 +63,17 @@ export interface BotRecord {
   modelConfig: BotModelConfig
   /** Member bot IDs when kind === 'room'. */
   memberIds: string[]
+  /** Assigned private skill IDs from the shared Cete skill library (opt-in, bots only). */
+  skillIds?: string[]
+  /** Explicitly configured opt-in project runner role capabilities (bots only). */
+  projectRoles?: ProjectRole[]
+  /** Per-role private manual editable instruction memory (opt-in, default disabled, bots only). */
+  roleMemory?: RoleMemoryConfig
   /** Room collaboration mode when kind === 'room' (default: 'relay'). */
   roomMode?: RoomMode
   /** Maximum bot replies per user prompt in a room (default: 8, range 1..16). */
   maxTurns?: number
-  /** Working directory for mode === 'agent'. Empty uses process.cwd(). */
+  /** Working directory for mode === 'agent' bots, or explicit shared working directory for kind === 'room' (overrides member bot cwd; empty falls back to managed Cete workspace dir). Not a security sandbox. */
   cwd?: string
   createdAtMs: number
   updatedAtMs: number
@@ -133,6 +157,34 @@ export interface MessageRecord {
   timestampMs: number
 }
 
+export interface BotTeamActivityItem {
+  roomId: string
+  roomName: string
+  roomColor: string
+  roomAvatar?: string
+  /** Whether this bot is still currently a member of the source room. */
+  isCurrentMember: boolean
+  messageId: string
+  seq: number
+  text: string
+  replyToBotName?: string
+  mentionedBotNames?: string[]
+  round?: number
+  modelUsed?: string
+  modeUsed?: BotMode
+  durationMs?: number
+  status: 'done' | 'error' | 'aborted'
+  error?: string
+  timestampMs: number
+}
+
+export interface BotTeamActivityResult {
+  bot: PublicBotRecord
+  items: BotTeamActivityItem[]
+  total: number
+  hasMore: boolean
+}
+
 export interface ReasoningEffortOption {
   id: string
   name: string
@@ -162,10 +214,14 @@ export interface CeteStatusSnapshot {
   dataDir: string
   botsCount: number
   roomsCount: number
+  skillsCount: number
+  projectsCount?: number
   activeRunsCount: number
+  activeProjectRunsCount?: number
   hasLlm: boolean
   hasAgents: boolean
   hasJobs: boolean
+  hasApproval: boolean
   defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
   models: AvailableModelInfo[]
 }
@@ -198,6 +254,116 @@ export type CeteStreamEvent =
   | { type: 'reasoning-delta'; runId: string; botId: string; delta: string }
   | { type: 'text-delta'; runId: string; botId: string; delta: string }
   | { type: 'bot-done'; runId: string; botId: string; message: MessageRecord }
+  | { type: 'bot-pass'; runId: string; botId: string; botName: string; round?: number }
   | { type: 'bot-error'; runId: string; botId: string; error: string; message?: MessageRecord }
   | { type: 'run-done'; runId: string; replies: MessageRecord[] }
   | { type: 'run-error'; runId: string; error: string }
+
+export type ProjectStatus =
+  | 'queued'
+  | 'running'
+  | 'paused'
+  | 'interrupted'
+  | 'completed'
+  | 'stopped'
+  | 'failed'
+
+export type ProjectStageKind = 'rd_implement' | 'qa_review' | 'rd_fix'
+
+export type ProjectPauseReason =
+  | 'user_paused'
+  | 'no_eligible_role'
+  | 'validation_failed'
+  | 'fix_cap_exhausted'
+  | 'total_limit_exhausted'
+  | 'unsupported_host'
+  | 'stage_error'
+  | 'interrupted'
+
+export interface WorkspaceSnapshot {
+  hash: string
+  fileCount: number
+  totalBytes: number
+  files: string[]
+  truncated: boolean
+  symlinksSkipped: number
+}
+
+export interface QaVerdict {
+  verdict: 'pass' | 'fail'
+  reviewedRevision: string
+  summary: string
+  evidence: string[]
+  issues?: string[]
+  memorySuggestion?: string
+}
+
+export interface ProjectStageRecord {
+  id: string
+  attempt: number
+  stage: ProjectStageKind
+  role: ProjectRole
+  botId: string
+  botName: string
+  status: 'running' | 'passed' | 'returned' | 'failed' | 'interrupted' | 'aborted'
+  startedAtMs: number
+  endedAtMs?: number
+  workspaceBeforeHash: string
+  workspaceAfterHash?: string
+  deliverableFiles?: string[]
+  expectedRevisionHash?: string
+  verdict?: QaVerdict
+  summary?: string
+  evidence?: string[]
+  rawOutputPreview?: string
+  steps?: ToolStep[]
+  modelUsed?: string
+  error?: string
+}
+
+export interface ProjectActiveAttempt {
+  attemptId: string
+  stageId: string
+  stage: ProjectStageKind
+  role: ProjectRole
+  botId: string
+  botName: string
+  startedAtMs: number
+  workspaceBeforeHash: string
+}
+
+export interface ProjectRecord {
+  id: string
+  name: string
+  goal: string
+  acceptance: string
+  plan: string
+  /** Optional team room ID restricting eligible RD/QA candidates to that room's member pool. */
+  teamRoomId?: string
+  /** Managed isolated workspace directory under Cete storage. */
+  workspaceDir: string
+  status: ProjectStatus
+  nextStage: ProjectStageKind
+  pauseReason?: ProjectPauseReason
+  pauseMessage?: string
+  rdBotId?: string
+  rdBotName?: string
+  qaBotId?: string
+  qaBotName?: string
+  waitingForBotId?: string
+  deliverableRevisionHash?: string
+  lastQaIssues?: string[]
+  qaReturnCount: number
+  maxQaReturns: number
+  totalStagesExecuted: number
+  maxTotalStages: number
+  /** Manual editable project-scoped notes. Never auto-copied across projects. */
+  projectMemory: string
+  useRoleMemory?: boolean
+  suggestMemory?: boolean
+  /** Durable in-flight attempt marker used to detect mid-stage restarts conservatively. */
+  activeAttempt?: ProjectActiveAttempt | null
+  timeline: ProjectStageRecord[]
+  createdAtMs: number
+  updatedAtMs: number
+}

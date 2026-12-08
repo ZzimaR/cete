@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import type { AvailableModelInfo, PublicBotRecord, RoomMode } from '../shared/types.ts'
+import type { AvailableModelInfo, ProjectRole, PublicBotRecord, RoomMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
 import { AVATAR_PRESETS, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
 import { Icon } from './icons.tsx'
@@ -194,6 +194,7 @@ export interface BotEditorModalProps {
   initial?: PublicBotRecord | null
   defaultKind?: 'bot' | 'room'
   allBots: PublicBotRecord[]
+  skills: SkillRecord[]
   models: AvailableModelInfo[]
   defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
   onSave: (payload: BotSavePayload) => Promise<void>
@@ -215,6 +216,7 @@ export function BotEditorModal({
   initial,
   defaultKind = 'bot',
   allBots,
+  skills,
   models,
   defaultSelection,
   onSave,
@@ -255,6 +257,10 @@ export function BotEditorModal({
     initial?.modelConfig.maxTokens !== undefined ? String(initial.modelConfig.maxTokens) : '',
   )
   const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? [])
+  const [skillIds, setSkillIds] = useState<string[]>(initial?.skillIds ?? [])
+  const [projectRoles, setProjectRoles] = useState<ProjectRole[]>(initial?.projectRoles ?? [])
+  const [roleMemoryEnabled, setRoleMemoryEnabled] = useState<boolean>(Boolean(initial?.roleMemory?.enabled))
+  const [roleMemoryContent, setRoleMemoryContent] = useState<string>(initial?.roleMemory?.content ?? '')
   const [roomMode, setRoomMode] = useState<RoomMode>(initial?.roomMode ?? 'relay')
   const [maxTurns, setMaxTurns] = useState<number>(initial?.maxTurns ?? 8)
   const [saving, setSaving] = useState(false)
@@ -318,6 +324,14 @@ export function BotEditorModal({
     setMemberIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
   }
 
+  const toggleSkill = (id: string) => {
+    setSkillIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  }
+
+  const toggleProjectRole = (role: ProjectRole) => {
+    setProjectRoles(prev => prev.includes(role) ? prev.filter(x => x !== role) : [...prev, role])
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) {
@@ -372,11 +386,18 @@ export function BotEditorModal({
             ...(maxTokNum !== undefined && Number.isFinite(maxTokNum) && maxTokNum > 0 ? { maxTokens: maxTokNum } : {}),
             reasoningEffort: effortOptions.some(e => e.id === reasoningEffort) ? reasoningEffort : '',
           },
+          skillIds,
+          projectRoles,
+          roleMemory: {
+            enabled: roleMemoryEnabled,
+            content: roleMemoryContent.trim(),
+          },
           cwd: mode === 'agent' ? cwd.trim() : '',
         } : {
           memberIds,
           roomMode,
           maxTurns: Math.min(Math.max(Math.round(maxTurns) || 8, 1), 16),
+          cwd: cwd.trim(),
         }),
       })
       onClose()
@@ -592,6 +613,19 @@ export function BotEditorModal({
                   </label>
                 ) : null}
               </div>
+
+              <label className="cete_field">
+                <span className="cete_label">共享工作目录（可选）</span>
+                <input
+                  className="cete_input"
+                  value={cwd}
+                  onChange={e => setCwd(e.target.value)}
+                  placeholder="留空使用鲸集托管的共享目录（需填绝对路径或 ~/...）"
+                />
+                <span className="cete_hint">
+                  设置后将覆盖房间内 Agent 成员各自的目录；仅作为 DSH 原生工具默认工作路径，非文件系统沙箱，权限仍由 DSH 原生审批控制。
+                </span>
+              </label>
             </>
           ) : (
             <>
@@ -638,11 +672,11 @@ export function BotEditorModal({
                   </div>
                   <div className="cete_field_grid">
                     <label className="cete_field">
-                      <span className="cete_label">API Key 环境变量（推荐）</span>
+                      <span className="cete_label">宿主授权的 API Key 环境变量</span>
                       <input className="cete_input" value={customApiKeyEnv} onChange={e => setCustomApiKeyEnv(e.target.value)} placeholder="OPENAI_API_KEY" />
                     </label>
                     <label className="cete_field">
-                      <span className="cete_label">或直接填写 Key{initial?.modelConfig.hasApiKey ? '（已保存，留空不变）' : ''}</span>
+                      <span className="cete_label">或直接填写 Key{initial?.modelConfig.hasApiKey ? '（服务地址不变时可留空）' : ''}</span>
                       <input
                         type="password"
                         className="cete_input"
@@ -709,10 +743,39 @@ export function BotEditorModal({
 
               {mode === 'agent' ? (
                 <label className="cete_field">
-                  <span className="cete_label">工作目录</span>
-                  <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder="留空使用 DSH 当前目录" />
+                  <span className="cete_label">工作目录（可选）</span>
+                  <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder="留空使用鲸集托管的工作目录（需填绝对路径或 ~/...）" />
+                  <span className="cete_hint">仅作 DSH 原生工具默认工作路径，非安全沙箱；在团队房间中会被房间共享工作目录覆盖。</span>
                 </label>
               ) : null}
+
+              <div className="cete_field">
+                <span className="cete_label">专属技能（按角色勾选 · 已选 {skillIds.length}）</span>
+                {skills.length === 0 ? (
+                  <div className="cete_hint">尚未配置共享技能。可在鲸集设置中添加技能，再在此勾选。</div>
+                ) : (
+                  <div className="cete_member_list">
+                    {skills.map(sk => {
+                      const on = skillIds.includes(sk.id)
+                      return (
+                        <button
+                          key={sk.id}
+                          type="button"
+                          className="cete_member_pick"
+                          data-active={on}
+                          onClick={() => toggleSkill(sk.id)}
+                          title={sk.description || sk.instructions.slice(0, 120)}
+                        >
+                          <Icon name="sparkle" size={13} />
+                          <span>{sk.name}</span>
+                          <span className="cete_check">{on ? '✓' : null}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+                <div className="cete_hint">仅勾选的技能指令会注入该角色的系统提示词；未勾选技能默认隔离不可见。</div>
+              </div>
 
               <label className="cete_field">
                 <span className="cete_label">系统提示词</span>
@@ -723,6 +786,50 @@ export function BotEditorModal({
                   placeholder="定义它的角色、语气、约束与输出格式…"
                 />
               </label>
+
+              <div className="cete_field">
+                <span className="cete_label">项目执行角色能力（显式声明，默认不参与）</span>
+                <div className="cete_member_list">
+                  {([
+                    { id: 'rd' as ProjectRole, label: 'RD（研发实现与修复）' },
+                    { id: 'qa' as ProjectRole, label: 'QA（独立验收与评审）' },
+                  ]).map(item => {
+                    const on = projectRoles.includes(item.id)
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="cete_member_pick"
+                        data-active={on}
+                        onClick={() => toggleProjectRole(item.id)}
+                      >
+                        <span>{item.label}</span>
+                        <span className="cete_check">{on ? '✓' : null}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <span className="cete_hint">
+                  仅同时启用 Agent 模式与 DSH 模型并显式勾选能力的智能体会被自动调度为项目 RD 或独立 QA。
+                </span>
+              </div>
+
+              <div className="cete_field">
+                <label className="cete_member_row">
+                  <input
+                    type="checkbox"
+                    checked={roleMemoryEnabled}
+                    onChange={e => setRoleMemoryEnabled(e.target.checked)}
+                  />
+                  <span>启用角色私有指令记忆（默认关闭，仅注入本角色项目阶段）</span>
+                </label>
+                <textarea
+                  className="cete_textarea"
+                  value={roleMemoryContent}
+                  onChange={e => setRoleMemoryContent(e.target.value)}
+                  placeholder="手动维护该角色私有的工程规范、验收清单或编码习惯（不会自动跨项目学习）…"
+                />
+              </div>
 
               {mode === 'chat' ? (
                 <details className="cete_details" open={Boolean(temperature || maxTokens)}>

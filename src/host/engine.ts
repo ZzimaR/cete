@@ -1,3 +1,4 @@
+import { customModelEndpoint, customModelEnvironmentKey } from './custom-model.ts'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { AgentHandle } from '@deepseek-ai/dsh-agent'
@@ -25,7 +26,8 @@ import type {
 } from '../shared/types.ts'
 import { type RawCeteConfig, readCeteConfig, type ResolvedCeteConfig } from './config.ts'
 import { CeteError, errorMessage, isAbortError } from './errors.ts'
-import { CeteStore, toPublicAttachment } from './store.ts'
+import { ProjectRunner } from './projects.ts'
+import { CeteStore, normalizeAndValidateCwd, toPublicAttachment } from './store.ts'
 
 export const CETE_VERSION = '0.1.0'
 
@@ -90,6 +92,10 @@ export interface AskOptions {
   maxTurns?: number
   signal?: AbortSignal
   onEvent?: (event: CeteStreamEvent) => void
+  /** Optional parent DSH session id for native approval routing when invoked from a DSH agent tool. */
+  parentSessionId?: SessionId
+  /** Optional delegation depth when invoked from a DSH agent tool. */
+  delegationDepth?: number
   /** Internal: attribution when a message is sent by another Bot via cete_dm. */
   dmFrom?: { id: string; name: string; color: string; avatar?: string }
   /** Internal: active DM call stack for cycle/depth prevention. */
@@ -103,9 +109,25 @@ export interface AskResult {
   replies: MessageRecord[]
 }
 
+interface RoomExecutionContext {
+  room: BotRecord
+  allMembers: BotRecord[]
+  dmBudget: { remaining: number }
+}
+
+interface ConversationEntry {
+  kind: 'user' | 'self' | 'peer'
+  authorName: string
+  content: string
+  isCurrentUserTask: boolean
+}
+
 const MAX_INLINE_TEXT_ATTACHMENT_CHARS = 24_000
 const AGENT_DENIED_TOOLS = ['cete_ask', 'cete_ask_team', 'cete_bot_manage'] as const
 const MAX_DM_DEPTH = 2
+const MAX_DM_CALLS_PER_RUN = 4
+const MAX_DM_MESSAGE_CHARS = 8_000
+const ROUNDTABLE_PASS_RE = /^`?\[PASS\]`?[.。!！]?$/i
 
 const ACCOUNT_PROVIDER_ROUTE = 'deepseek-account'
 const OFFICIAL_PROVIDER_ROUTE = 'deepseek-official'
@@ -360,6 +382,25 @@ function buildRoomContextHint(
   return `\n\n[Room Context]\nYou are "${speaker.name}" in team room "${room.name}".\nTeam members:\n${rosterLines}\n\nCollaboration rules: ${modeRule}`
 }
 
+function buildPrivateSkillsHint(store: CeteStore, speaker: BotRecord): string {
+  if (!speaker.skillIds || speaker.skillIds.length === 0) return ''
+  const byId = new Map(store.listSkills().map(s => [s.id, s]))
+  const assigned = speaker.skillIds
+    .map(id => byId.get(id))
+    .filter((s): s is NonNullable<typeof s> => Boolean(s))
+  if (assigned.length === 0) return ''
+  const blocks = assigned.map((s) => {
+    const header = s.description ? `### ${s.name} — ${s.description}` : `### ${s.name}`
+    return `${header}\n${s.instructions}`
+  })
+  return `\n\n[Assigned Private Skills (Instruction-Only)]\nFollow these explicitly assigned skill instructions when relevant. These skills are instruction-only and do not bypass native DSH tool or approval policies.\n\n${blocks.join('\n\n')}`
+}
+
+function buildWorkspaceHint(cwd: string, isRoomShared: boolean): string {
+  const scope = isRoomShared ? 'shared room working directory' : 'working directory'
+  return `\n\n[Working Directory]\nActive ${scope}: ${cwd}\nUse native DSH tools subject to DSH's native approval policy. This working directory is a default path, not a security sandbox.`
+}
+
 /**
  * Format text & binary attachment context for a prompt so both Chat and Agent modes can read attached files.
  */
@@ -414,12 +455,76 @@ function combineSignals(parent: AbortSignal | undefined, timeoutMs: number): { c
 
 export class CeteRuntime {
   private readonly activeRuns = new Map<string, ActiveRun>()
+  private readonly busyAgentIds = new Set<string>()
+  private readonly projectRunner: ProjectRunner
 
   constructor(
     private readonly ctx: Context,
     private readonly store: CeteStore,
     private readonly rawConfig?: RawCeteConfig,
-  ) {}
+  ) {
+    this.projectRunner = new ProjectRunner(this.store, {
+      isHostSupported: () => this.isProjectHostSupported(),
+      isBotBusy: botId => this.busyAgentIds.has(botId),
+      getProjectDefaults: () => {
+        const cfg = this.getConfig()
+        return {
+          maxQaReturns: cfg.projectDefaultMaxQaReturns,
+          maxTotalStages: cfg.projectDefaultMaxTotalStages,
+        }
+      },
+      runStageTurn: async ({ bot, role, workspaceDir, systemPrompt, promptText, signal }) => {
+        const cfg = this.getConfig()
+        const route = await this.resolveRoute(bot, cfg)
+        const { controller, cleanup } = combineSignals(signal, cfg.defaultTimeoutSec * 1000)
+        try {
+          const out = await this.runDshAgentTurn(
+            bot,
+            route,
+            systemPrompt,
+            promptText,
+            controller.signal,
+            undefined,
+            [bot.id],
+            undefined,
+            undefined,
+            undefined,
+            workspaceDir,
+          )
+          const reviewedWithTool = out.steps?.some(step =>
+            step.status === 'done' && !step.name.startsWith('cete_') &&
+            step.name !== 'skill' && step.name !== 'tool_search',
+          )
+          if (role === 'qa' && !reviewedWithTool) {
+            throw new CeteError('QA did not record any successful native inspection or test tool call.', 'CETE_RUN_FAILED')
+          }
+          return {
+            text: out.text,
+            ...(out.steps ? { steps: out.steps } : {}),
+            modelUsed: out.modelUsed,
+          }
+        } finally {
+          cleanup()
+        }
+      },
+    }, { autoStart: false })
+  }
+
+  getProjectRunner(): ProjectRunner {
+    return this.projectRunner
+  }
+
+  private isProjectHostSupported(): { ok: boolean; reason?: string } {
+    const cfg = this.getConfig()
+    if (!cfg.enableAgentMode) {
+      return { ok: false, reason: 'Agent mode is disabled in Cete plugin settings.' }
+    }
+    const agents = safeGetService<{ create?: unknown }>(this.ctx, 'agents')
+    if (!agents || typeof agents.create !== 'function') {
+      return { ok: false, reason: 'DSH native Agent runtime (ctx.agents) is unavailable in this host profile.' }
+    }
+    return { ok: true }
+  }
 
   getConfig(): ResolvedCeteConfig {
     return readCeteConfig(this.rawConfig)
@@ -433,6 +538,17 @@ export class CeteRuntime {
     return this.activeRuns.size
   }
 
+  private findActiveRunForTarget(botId: string): ActiveRun | undefined {
+    for (const run of this.activeRuns.values()) {
+      if (run.botId === botId) return run
+    }
+    return undefined
+  }
+
+  getActiveRunIdForTarget(botId: string): string | undefined {
+    return this.findActiveRunForTarget(botId)?.runId
+  }
+
   cancelRun(runId: string): boolean {
     const run = this.activeRuns.get(runId)
     if (!run) return false
@@ -441,6 +557,7 @@ export class CeteRuntime {
   }
 
   dispose(): void {
+    this.projectRunner.dispose()
     for (const run of this.activeRuns.values()) {
       run.controller.abort(new CeteError('Plugin unloaded.', 'CETE_ABORTED'))
     }
@@ -449,6 +566,8 @@ export class CeteRuntime {
 
   async getStatus(): Promise<CeteStatusSnapshot> {
     const bots = this.store.listBots()
+    const skills = this.store.listSkills()
+    const projects = this.store.listProjects()
     const { models, defaultSelection } = await listDshModels(this.ctx)
     return {
       ok: true,
@@ -456,27 +575,45 @@ export class CeteRuntime {
       dataDir: this.store.dataDir,
       botsCount: bots.filter(b => b.kind === 'bot').length,
       roomsCount: bots.filter(b => b.kind === 'room').length,
+      skillsCount: skills.length,
+      projectsCount: projects.length,
       activeRunsCount: this.activeRuns.size,
-      hasLlm: Boolean(this.ctx.get('llm')),
-      hasAgents: Boolean(this.ctx.get('agents')),
-      hasJobs: Boolean(this.ctx.get('jobs')),
+      activeProjectRunsCount: this.projectRunner.getActiveRunsCount(),
+      hasLlm: Boolean(safeGetService(this.ctx, 'llm')),
+      hasAgents: Boolean(safeGetService(this.ctx, 'agents')),
+      hasJobs: Boolean(safeGetService(this.ctx, 'jobs')),
+      hasApproval: Boolean(safeGetService(this.ctx, 'approval')),
       defaultSelection,
       models,
     }
   }
 
+  private resolveWorkingDirectory(speaker: BotRecord, room?: BotRecord): { cwd: string; isRoomShared: boolean } {
+    if (room) {
+      const explicitRoomCwd = normalizeAndValidateCwd(room.cwd)
+      if (explicitRoomCwd) return { cwd: explicitRoomCwd, isRoomShared: true }
+      return { cwd: this.store.ensureManagedWorkspaceDir('room', room.id), isRoomShared: true }
+    }
+    const explicitBotCwd = normalizeAndValidateCwd(speaker.cwd)
+    if (explicitBotCwd) return { cwd: explicitBotCwd, isRoomShared: false }
+    return { cwd: this.store.ensureManagedWorkspaceDir('bot', speaker.id), isRoomShared: false }
+  }
+
   private async resolveRoute(bot: BotRecord, cfg: ResolvedCeteConfig): Promise<ResolvedRoute> {
     const mc = bot.modelConfig
     if (mc.source === 'custom') {
-      const baseUrl = (mc.baseUrl || '').trim().replace(/\/+$/, '')
+      const baseUrl = customModelEndpoint(mc.baseUrl)
       const model = (mc.model || '').trim()
       if (!baseUrl) {
-        throw new CeteError(`Bot "${bot.name}" uses custom model source but has no baseUrl configured.`, 'CETE_MODEL_UNAVAILABLE')
+        throw new CeteError(`Bot "${bot.name}" needs a valid custom model URL.`, 'CETE_MODEL_UNAVAILABLE')
       }
       if (!model) {
         throw new CeteError(`Bot "${bot.name}" uses custom model source but has no model configured.`, 'CETE_MODEL_UNAVAILABLE')
       }
-      const envKey = mc.apiKeyEnv ? (process.env[mc.apiKeyEnv] || '').trim() : ''
+      const envKey = mc.apiKeyEnv ? customModelEnvironmentKey(mc.apiKeyEnv, baseUrl) : ''
+      if (!mc.apiKey && mc.apiKeyEnv && !envKey) {
+        throw new CeteError('The custom model credential reference is missing or not bound to this endpoint.', 'CETE_MODEL_UNAVAILABLE')
+      }
       const apiKey = (mc.apiKey || '').trim() || envKey
       return {
         source: 'custom',
@@ -535,9 +672,7 @@ export class CeteRuntime {
     signal: AbortSignal,
     callbacks?: TurnStreamCallbacks,
   ): Promise<TurnOutput> {
-    const endpoint = route.baseUrl!.endsWith('/chat/completions')
-      ? route.baseUrl!
-      : `${route.baseUrl!}/chat/completions`
+    const endpoint = route.baseUrl!
 
     const messages: Array<{ role: string; content: string }> = []
     if (systemPrompt) messages.push({ role: 'system', content: systemPrompt })
@@ -562,6 +697,7 @@ export class CeteRuntime {
 
     const res = await fetch(endpoint, {
       method: 'POST',
+      redirect: 'error',
       headers,
       body: JSON.stringify(body),
       signal,
@@ -749,6 +885,60 @@ export class CeteRuntime {
     throw lastError instanceof Error ? lastError : new CeteError('DSH LLM call failed.', 'CETE_RUN_FAILED')
   }
 
+  private async runRoomDmTurn(
+    senderBot: BotRecord,
+    targetBot: BotRecord,
+    dmText: string,
+    roomContext: RoomExecutionContext,
+    cfg: ResolvedCeteConfig,
+    signal: AbortSignal,
+    dmCallStack: string[],
+    parentSessionId?: SessionId,
+    delegationDepth?: number,
+  ): Promise<string> {
+    const { controller, cleanup } = combineSignals(signal, Math.min(cfg.defaultTimeoutSec, 60) * 1000)
+    try {
+      const route = await this.resolveRoute(targetBot, cfg)
+      const privateSkillsHint = buildPrivateSkillsHint(this.store, targetBot)
+      const dmSystemHint = `\n\n[Private Room DM Context]\nYou are "${targetBot.name}" receiving a private direct message from room teammate "${senderBot.name}" inside team room "${roomContext.room.name}".\nThis consultation is ephemeral and isolated from your standalone 1:1 conversation history. Reply concisely and directly to your teammate.`
+      const effectiveSystem = `${targetBot.systemPrompt}${privateSkillsHint}${dmSystemHint}`.trim()
+      const dmPrompt = `[来自同事 ${senderBot.name} 在房间「${roomContext.room.name}」的私信]:\n${dmText}`
+
+      let output: TurnOutput
+      if (targetBot.mode === 'agent' && route.source === 'dsh') {
+        output = await this.runDshAgentTurn(
+          targetBot,
+          route,
+          effectiveSystem,
+          dmPrompt,
+          controller.signal,
+          undefined,
+          dmCallStack,
+          roomContext,
+          parentSessionId,
+          delegationDepth,
+        )
+      } else if (route.source === 'custom') {
+        output = await this.runCustomOpenAiTurn(
+          route,
+          effectiveSystem,
+          [{ role: 'user', content: dmPrompt }],
+          controller.signal,
+        )
+      } else {
+        output = await this.runDshChatTurn(
+          route,
+          effectiveSystem,
+          [{ role: 'user', content: dmPrompt }],
+          controller.signal,
+        )
+      }
+      return output.text || '(empty reply)'
+    } finally {
+      cleanup()
+    }
+  }
+
   private async runDshAgentTurn(
     bot: BotRecord,
     route: ResolvedRoute,
@@ -757,6 +947,10 @@ export class CeteRuntime {
     signal: AbortSignal,
     callbacks?: TurnStreamCallbacks,
     dmCallStack: string[] = [bot.id],
+    roomContext?: RoomExecutionContext,
+    parentSessionId?: SessionId,
+    delegationDepth?: number,
+    overrideCwd?: string,
   ): Promise<TurnOutput> {
     const cfg = this.getConfig()
     if (!cfg.enableAgentMode) {
@@ -769,11 +963,25 @@ export class CeteRuntime {
       )
     }
 
-    const agents = this.ctx.get('agents') as {
+    const agents = safeGetService<{
       create?: (opts: Record<string, unknown>) => Promise<AgentHandle>
-    } | undefined
+      currentInitiator?: () => { id?: SessionId } | undefined
+    }>(this.ctx, 'agents')
     if (!agents || typeof agents.create !== 'function') {
       throw new CeteError('DSH Agent runtime (ctx.agents) is unavailable in this profile.', 'CETE_AGENT_UNAVAILABLE')
+    }
+
+    const workspace = overrideCwd
+      ? { cwd: overrideCwd, isRoomShared: false }
+      : this.resolveWorkingDirectory(bot, roomContext?.room)
+
+    let inheritedParent: SessionId | undefined = parentSessionId
+    if (!inheritedParent && typeof agents.currentInitiator === 'function') {
+      try {
+        inheritedParent = agents.currentInitiator()?.id
+      } catch {
+        // Initiator registry may be outside an active driver chain
+      }
     }
 
     const sessionId = `cete-${bot.id}-${randomUUID().slice(0, 8)}` as SessionId
@@ -788,27 +996,34 @@ export class CeteRuntime {
     if (signal.aborted) {
       throw new CeteError('Agent turn cancelled before start.', 'CETE_ABORTED')
     }
+    if (this.busyAgentIds.has(bot.id) || (!overrideCwd && this.projectRunner.isBotBusy(bot.id))) {
+      throw new CeteError(`Agent "${bot.name}" is already working.`, 'CETE_RUN_ACTIVE')
+    }
+    this.busyAgentIds.add(bot.id)
     signal.addEventListener('abort', onAbort, { once: true })
 
-    // DSH's file/shell tools live in agent presets, not globals; mount the default preset like DSH's own sessions do.
-    const presets = this.ctx.get('agentPresets') as {
-      resolve?: (id?: string) => Promise<{ id: string; broken?: unknown }>
-      mount?: (ctx: Context, id?: string) => Promise<unknown>
-    } | undefined
-    let agentPreset: string | undefined
-    if (presets && typeof presets.resolve === 'function' && typeof presets.mount === 'function') {
-      try {
-        const resolved = await presets.resolve()
-        if (resolved.broken === undefined) agentPreset = resolved.id
-      } catch {}
-    }
-
     try {
+      // DSH's file/shell tools live in agent presets.
+      const presets = safeGetService<{
+        resolve?: (id?: string) => Promise<{ id: string; broken?: unknown }>
+        mount?: (ctx: Context, id?: string) => Promise<unknown>
+      }>(this.ctx, 'agentPresets')
+      let agentPreset: string | undefined
+      if (presets && typeof presets.resolve === 'function' && typeof presets.mount === 'function') {
+        try {
+          const resolved = await presets.resolve()
+          if (resolved.broken === undefined) agentPreset = resolved.id
+        } catch {}
+      }
+
+      const nextDepth = delegationDepth ?? (inheritedParent ? 1 : undefined)
       handle = await agents.create({
         sessionId,
         meta: {
-          cwd: bot.cwd || process.cwd(),
+          cwd: workspace.cwd,
           origin: 'subagent' as const,
+          ...(inheritedParent ? { parentSession: inheritedParent } : {}),
+          ...(nextDepth !== undefined ? { delegationDepth: nextDepth } : {}),
           ...(agentPreset ? { agentPreset } : {}),
         },
         agentOptions: {
@@ -831,19 +1046,28 @@ export class CeteRuntime {
             } catch {}
           }
 
-          // Mount a scoped, cycle-safe `cete_dm` tool so Agent-mode teammates can privately consult other Bots.
+          // Mount a room-scoped, non-mutating, depth- and budget-bounded `cete_dm` tool for room Agent teammates.
           let dmEnabled = false
-          const peerBots = this.store.listBots().filter(b => b.kind === 'bot' && b.id !== bot.id && !dmCallStack.includes(b.id))
-          if (tools && typeof tools.register === 'function' && dmCallStack.length <= MAX_DM_DEPTH && peerBots.length > 0) {
+          const peerBots = roomContext
+            ? roomContext.allMembers.filter(b => b.kind === 'bot' && b.id !== bot.id && !dmCallStack.includes(b.id))
+            : []
+          if (
+            roomContext
+            && tools
+            && typeof tools.register === 'function'
+            && dmCallStack.length < MAX_DM_DEPTH
+            && roomContext.dmBudget.remaining > 0
+            && peerBots.length > 0
+          ) {
             try {
               tools.register(defineTool({
                 name: 'cete_dm',
-                description: 'Send a private direct message (DM) to another Cete teammate Bot and receive their reply. Use this for private sub-task delegation or quick consultations without cluttering the group room.',
+                description: 'Send an ephemeral private direct message (DM) to another teammate Bot in the current team room and receive their reply without polluting standalone histories.',
                 parameters: {
-                  bot: { type: 'string', required: true, description: 'Target teammate Bot name or ID (cannot be yourself or a room).' },
-                  message: { type: 'string', required: true, description: 'Private message or question to send to the teammate.' },
+                  bot: { type: 'string', required: true, description: 'Target room teammate Bot name or ID (must be in the current room, cannot be yourself or a room).' },
+                  message: { type: 'string', required: true, description: 'Private message or question to send to the room teammate.' },
                 },
-                timeoutMs: 120_000,
+                timeoutMs: 90_000,
                 output: {
                   schema: {
                     type: 'object',
@@ -860,45 +1084,72 @@ export class CeteRuntime {
                   },
                 },
                 execute: async (args, exec) => {
-                  const target = this.store.requireBot(String(args.bot || '').trim())
-                  if (target.kind !== 'bot') {
-                    throw new CeteError(`Cannot DM "${target.name}" because it is a room. Mention teammates in the room or DM an individual Bot.`, 'CETE_INVALID_ARGS')
+                  const rawTarget = String(args.bot || '').trim()
+                  if (!rawTarget) {
+                    throw new CeteError('Target teammate bot is required.', 'CETE_INVALID_ARGS')
                   }
-                  if (target.id === bot.id) {
+                  if (dmCallStack.length >= MAX_DM_DEPTH) {
+                    throw new CeteError('DM recursion depth limit reached.', 'CETE_INVALID_ARGS')
+                  }
+                  if (roomContext.dmBudget.remaining <= 0) {
+                    throw new CeteError('DM call budget exhausted for this room run.', 'CETE_INVALID_ARGS')
+                  }
+
+                  const lower = rawTarget.toLowerCase()
+                  const inRoomTarget = roomContext.allMembers.find(
+                    m => m.id === rawTarget || m.name === rawTarget || m.name.toLowerCase() === lower,
+                  )
+                  if (!inRoomTarget) {
+                    if (rawTarget === roomContext.room.id || lower === roomContext.room.name.toLowerCase()) {
+                      throw new CeteError(
+                        `Cannot DM "${roomContext.room.name}" because it is a room. Mention teammates in the room or DM a room member.`,
+                        'CETE_INVALID_ARGS',
+                      )
+                    }
+                    throw new CeteError(
+                      `Cannot DM "${rawTarget}": only teammate bots in room "${roomContext.room.name}" can be DMed.`,
+                      'CETE_INVALID_ARGS',
+                    )
+                  }
+                  if (inRoomTarget.id === bot.id) {
                     throw new CeteError('Cannot send a DM to yourself.', 'CETE_INVALID_ARGS')
                   }
-                  if (dmCallStack.includes(target.id)) {
-                    throw new CeteError(`DM cycle detected: "${target.name}" is already waiting in the current DM chain.`, 'CETE_INVALID_ARGS')
+                  if (dmCallStack.includes(inRoomTarget.id)) {
+                    throw new CeteError(`DM cycle detected: "${inRoomTarget.name}" is already waiting in the current DM chain.`, 'CETE_INVALID_ARGS')
                   }
+
                   const dmText = String(args.message || '').trim()
                   if (!dmText) {
                     throw new CeteError('DM message cannot be empty.', 'CETE_INVALID_ARGS')
                   }
-                  const dmRes = await this.ask({
-                    botIdOrName: target.id,
-                    text: dmText,
-                    timeoutSec: Math.min(cfg.defaultTimeoutSec, 90),
-                    signal: exec.signal ?? signal,
-                    dmFrom: {
-                      id: bot.id,
-                      name: bot.name,
-                      color: bot.avatarColor,
-                      ...(bot.avatarPreset ? { avatar: bot.avatarPreset } : {}),
-                    },
-                    dmCallStack: [...dmCallStack, target.id],
-                  })
-                  const reply = dmRes.replies.map(r => r.text).filter(Boolean).join('\n\n') || '(empty reply)'
-                  return { targetId: target.id, targetName: target.name, reply }
+                  if (dmText.length > MAX_DM_MESSAGE_CHARS) {
+                    throw new CeteError(`DM message exceeds ${MAX_DM_MESSAGE_CHARS} character limit.`, 'CETE_INVALID_ARGS')
+                  }
+
+                  roomContext.dmBudget.remaining -= 1
+                  const reply = await this.runRoomDmTurn(
+                    bot,
+                    inRoomTarget,
+                    dmText,
+                    roomContext,
+                    cfg,
+                    exec.signal ?? signal,
+                    [...dmCallStack, inRoomTarget.id],
+                    sessionId,
+                    (nextDepth ?? 0) + 1,
+                  )
+                  return { targetId: inRoomTarget.id, targetName: inRoomTarget.name, reply }
                 },
               }))
               dmEnabled = true
             } catch {}
           }
 
+          const workspaceHint = buildWorkspaceHint(workspace.cwd, workspace.isRoomShared)
           const dmHint = dmEnabled
-            ? `\n\n[Private DM Tool]\nYou can privately consult other Bots via the \`cete_dm\` tool when you want a teammate to check something or help with a sub-task without cluttering the main thread. Available teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`
+            ? `\n\n[Private Room DM Tool]\nYou can privately consult teammates in room "${roomContext!.room.name}" via the \`cete_dm\` tool without cluttering the room or mutating standalone histories (remaining room DM budget: ${roomContext!.dmBudget.remaining}). Available room teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`
             : ''
-          const fullSystem = `${effectiveSystem}${dmHint}`.trim()
+          const fullSystem = `${effectiveSystem}${workspaceHint}${dmHint}`.trim()
           const sp = agentCtx.get('systemPrompt') as {
             section?: (def: { name: string; order: number; interpolate: boolean; text: string }) => () => void
           } | undefined
@@ -913,14 +1164,26 @@ export class CeteRuntime {
         },
       })
 
+      if (signal.aborted) {
+        throw new CeteError('Agent turn cancelled.', 'CETE_ABORTED')
+      }
+
       const agent = handle.agent
       const steps: ToolStep[] = []
       let lastAssistantText = ''
       let lastAssistantReasoning = ''
+      let agentError: unknown = null
+      let turnErrorMessage = ''
+      let turnAborted = false
+      let totalInputTokens = 0
+      let totalOutputTokens = 0
+      let hasUsage = false
 
-      const offStream = (agent.ctx as unknown as {
+      const agentBus = agent.ctx as unknown as {
         on?: (event: string, listener: (...args: unknown[]) => void) => () => void
-      }).on?.('agent/assistant-stream', (rawPayload) => {
+      }
+
+      const offStream = agentBus.on?.('agent/assistant-stream', (rawPayload) => {
         // DSH emits a single `{ agent, frame }` payload (see dsh-agent runtime-types); dispatch is agent-scoped.
         const payload = rawPayload as { frame?: { type?: string; chunk?: { type?: string; text?: string } } } | undefined
         const frame = payload?.frame
@@ -942,10 +1205,22 @@ export class CeteRuntime {
         }
       })
 
-      const offSessionEvent = (agent.ctx as unknown as {
-        on?: (event: string, listener: (...args: unknown[]) => void) => () => void
-      }).on?.('session/event', (_session, rawEvent) => {
+      const offAgentError = agentBus.on?.('agent/error', (rawPayload) => {
+        const payload = rawPayload as { error?: unknown } | undefined
+        if (payload?.error !== undefined) agentError = payload.error
+      })
+
+      const offSessionEvent = agentBus.on?.('session/event', (_session, rawEvent) => {
         const anyEv = rawEvent as { type?: string; data?: Record<string, unknown> } | undefined
+        if (anyEv?.type === 'turn/end' && anyEv.data) {
+          const reason = anyEv.data.reason as { kind?: string; error?: { message?: string } } | undefined
+          if (reason?.kind === 'aborted') {
+            turnAborted = true
+          } else if (reason?.kind === 'error') {
+            turnErrorMessage = reason.error?.message || 'Agent turn failed.'
+          }
+          return
+        }
         if (anyEv?.type === 'tool/call' && anyEv.data) {
           const callId = String(anyEv.data.callId ?? '')
           const step: ToolStep = {
@@ -961,18 +1236,34 @@ export class CeteRuntime {
         }
         if (anyEv?.type === 'tool/result' && anyEv.data) {
           const message = anyEv.data.message as { toolCallId?: string; isError?: boolean } | undefined
+          const errDetail = anyEv.data.error as { name?: string; code?: string; reason?: string } | undefined
           const callId = String(message?.toolCallId ?? '')
           const step = steps.find(st => st.callId === callId) ?? steps.findLast(st => st.status === 'running')
           if (step) {
             step.status = message?.isError ? 'error' : 'done'
-            step.resultPreview = clip(toolResultText(message), 400)
+            const rawResult = toolResultText(message)
+            const fallbackErr = errDetail
+              ? [errDetail.code, errDetail.reason].filter(Boolean).join(': ')
+              : ''
+            step.resultPreview = clip(rawResult || fallbackErr, 400)
             step.endedAtMs = Date.now()
             callbacks?.onToolResult?.({ ...step })
           }
           return
         }
-        const ev = rawEvent as { type?: string; data?: { message?: { content?: ContentBlock[] } } } | undefined
+        const ev = rawEvent as {
+          type?: string
+          data?: {
+            message?: { content?: ContentBlock[] }
+            usage?: { inputTokens?: number; outputTokens?: number }
+          }
+        } | undefined
         if (ev?.type !== 'assistant/message') return
+        if (ev.data?.usage) {
+          hasUsage = true
+          totalInputTokens += Number(ev.data.usage.inputTokens || 0)
+          totalOutputTokens += Number(ev.data.usage.outputTokens || 0)
+        }
         const blocks = ev.data?.message?.content ?? []
         const textParts = blocks
           .filter((b): b is { type: 'text'; text: string } => b.type === 'text' && Boolean(b.text))
@@ -992,11 +1283,15 @@ export class CeteRuntime {
         await agent.whenIdle()
       } finally {
         try { offStream?.() } catch {}
+        try { offAgentError?.() } catch {}
         try { offSessionEvent?.() } catch {}
       }
 
-      if (signal.aborted) {
+      if (signal.aborted || turnAborted) {
         throw new CeteError('Agent turn cancelled.', 'CETE_ABORTED')
+      }
+      if (turnErrorMessage || agentError) {
+        throw new CeteError(turnErrorMessage || errorMessage(agentError), 'CETE_RUN_FAILED')
       }
 
       const finalReasoning = (lastAssistantReasoning || streamedReasoning).trim()
@@ -1005,6 +1300,7 @@ export class CeteRuntime {
         text: text || '(Agent completed without text output.)',
         ...(finalReasoning ? { reasoning: finalReasoning } : {}),
         ...(steps.length > 0 ? { steps } : {}),
+        ...(hasUsage ? { usage: { inputTokens: totalInputTokens, outputTokens: totalOutputTokens } } : {}),
         modelUsed: `${route.provider}/${route.model}`,
       }
     } finally {
@@ -1012,33 +1308,123 @@ export class CeteRuntime {
       if (handle) {
         try { await handle.dispose() } catch {}
       }
+      this.busyAgentIds.delete(bot.id)
+      this.projectRunner.scheduleTick()
     }
   }
 
-  private buildConversationWindow(
-    botId: string,
+  private buildConversationEntries(
+    targetId: string,
     maxMessages: number,
-    speakerBotId?: string,
-  ): Array<{ role: 'user' | 'assistant'; content: string }> {
-    const recent = this.store.getMessages(botId, { limit: maxMessages })
-    const out: Array<{ role: 'user' | 'assistant'; content: string }> = []
+    speaker: BotRecord,
+    isRoom: boolean,
+    currentUserMessageId: string,
+  ): ConversationEntry[] {
+    const recent = this.store.getMessages(targetId, { limit: maxMessages })
+    const out: ConversationEntry[] = []
     for (const msg of recent) {
-      if (msg.status === 'error' && !msg.text) continue
+      if ((msg.status === 'error' || msg.status === 'aborted') && !msg.text) continue
       const attContext = msg.attachments?.length ? buildAttachmentContext(this.store, msg.attachments) : ''
       const combined = [msg.text, attContext].filter(Boolean).join('\n\n')
       if (!combined) continue
 
       if (msg.role === 'user') {
         const prefix = msg.dmFromBotName ? `[来自同事 ${msg.dmFromBotName} 的私信]: ` : ''
-        out.push({ role: 'user', content: `${prefix}${combined}` })
-      } else if (speakerBotId && msg.senderId && msg.senderId !== speakerBotId) {
-        // In a room, another bot's message is presented as attributed user context so the LLM knows who said what
-        out.push({ role: 'user', content: `[${msg.senderName || msg.senderId}]: ${combined}` })
+        out.push({
+          kind: 'user',
+          authorName: msg.dmFromBotName ? `Teammate ${msg.dmFromBotName}` : 'User',
+          content: `${prefix}${combined}`,
+          isCurrentUserTask: msg.id === currentUserMessageId,
+        })
+      } else if (!isRoom || (msg.senderId !== undefined && msg.senderId === speaker.id)) {
+        out.push({
+          kind: 'self',
+          authorName: speaker.name,
+          content: combined,
+          isCurrentUserTask: false,
+        })
       } else {
-        out.push({ role: 'assistant', content: combined })
+        out.push({
+          kind: 'peer',
+          authorName: msg.senderName || msg.senderId || 'Teammate',
+          content: combined,
+          isCurrentUserTask: false,
+        })
       }
     }
     return out
+  }
+
+  private buildChatHistory(
+    entries: ConversationEntry[],
+    speaker: BotRecord,
+    isRoom: boolean,
+    originalTaskContent: string,
+    replyToBotName?: string,
+  ): Array<{ role: 'user' | 'assistant'; content: string }> {
+    if (!isRoom) {
+      return entries.map(e => ({
+        role: e.kind === 'self' ? 'assistant' : 'user',
+        content: e.content,
+      }))
+    }
+
+    const out: Array<{ role: 'user' | 'assistant'; content: string }> = entries.map((e) => {
+      if (e.kind === 'self') return { role: 'assistant', content: e.content }
+      if (e.kind === 'peer') return { role: 'user', content: `[Teammate ${e.authorName}]: ${e.content}` }
+      return { role: 'user', content: `[User]: ${e.content}` }
+    })
+
+    const last = entries.at(-1)
+    if (last && last.kind === 'peer') {
+      const handoff = replyToBotName ? ` (@${replyToBotName} handed off to you.)` : ''
+      out.push({
+        role: 'user',
+        content: `[Turn cue for ${speaker.name}]: Respond to the User's original request while accounting for the teammate replies above.${handoff}\nOriginal user request:\n${originalTaskContent}`,
+      })
+    }
+    return out
+  }
+
+  private buildAgentPrompt(
+    entries: ConversationEntry[],
+    speaker: BotRecord,
+    isRoom: boolean,
+    originalTaskContent: string,
+    replyToBotName?: string,
+  ): string {
+    if (!isRoom && entries.length <= 1) {
+      return entries[0]?.content ?? originalTaskContent
+    }
+
+    const currentIdx = entries.findLastIndex(e => e.isCurrentUserTask)
+    const priorEntries = currentIdx >= 0 ? entries.slice(0, currentIdx) : entries.slice(0, -1)
+    const currentTask = currentIdx >= 0 ? entries[currentIdx]!.content : originalTaskContent
+    const turnPeerEntries = currentIdx >= 0 ? entries.slice(currentIdx + 1) : []
+
+    const sections: string[] = []
+    if (priorEntries.length > 0) {
+      const lines = priorEntries.map(e =>
+        e.kind === 'peer'
+          ? `[Teammate ${e.authorName}]: ${e.content}`
+          : `${e.authorName}: ${e.content}`,
+      )
+      sections.push(`Prior conversation history:\n${lines.join('\n\n')}`)
+    }
+
+    sections.push(`Original user request:\n${currentTask}`)
+
+    if (turnPeerEntries.length > 0) {
+      const peerLines = turnPeerEntries.map(e =>
+        e.kind === 'self'
+          ? `[${speaker.name} (you)]: ${e.content}`
+          : `[Teammate ${e.authorName}]: ${e.content}`,
+      )
+      const handoff = replyToBotName ? `\n\nNote: @${replyToBotName} handed off to you.` : ''
+      sections.push(`Teammate replies so far in this turn:\n${peerLines.join('\n\n')}${handoff}`)
+    }
+
+    return sections.join('\n\n')
   }
 
   private resolveAttachments(attachmentIds?: string[], files?: string[], maxAttachmentMb = 25): PublicAttachment[] {
@@ -1074,8 +1460,18 @@ export class CeteRuntime {
   }
 
   async ask(options: AskOptions): Promise<AskResult> {
+    if (options.signal?.aborted) {
+      throw new CeteError('Run cancelled.', 'CETE_ABORTED')
+    }
     const cfg = this.getConfig()
     const target = this.store.requireBot(options.botIdOrName)
+    const existingRun = this.findActiveRunForTarget(target.id)
+    if (existingRun) {
+      throw new CeteError(
+        `A run is already active for "${target.name}" (${existingRun.runId}). Wait for it to finish or cancel it first.`,
+        'CETE_RUN_ACTIVE',
+      )
+    }
     const text = String(options.text || '').trim()
     const attachments = this.resolveAttachments(options.attachmentIds, options.files, cfg.maxAttachmentMb)
     if (!text && attachments.length === 0) {
@@ -1093,22 +1489,23 @@ export class CeteRuntime {
       startedAtMs: Date.now(),
     })
 
-    const userMessage = this.store.appendMessage(target.id, {
-      role: 'user',
-      text,
-      attachments,
-      ...(options.dmFrom ? {
-        dmFromBotId: options.dmFrom.id,
-        dmFromBotName: options.dmFrom.name,
-        dmFromColor: options.dmFrom.color,
-        ...(options.dmFrom.avatar ? { dmFromAvatar: options.dmFrom.avatar } : {}),
-      } : {}),
-      status: 'done',
-    })
-    options.onEvent?.({ type: 'run-start', runId, botId: target.id, userMessage })
-
+    let emitRunErrorOnThrow = false
     const replies: MessageRecord[] = []
     try {
+      const userMessage = this.store.appendMessage(target.id, {
+        role: 'user',
+        text,
+        attachments,
+        ...(options.dmFrom ? {
+          dmFromBotId: options.dmFrom.id,
+          dmFromBotName: options.dmFrom.name,
+          dmFromColor: options.dmFrom.color,
+          ...(options.dmFrom.avatar ? { dmFromAvatar: options.dmFrom.avatar } : {}),
+        } : {}),
+        status: 'done',
+      })
+      options.onEvent?.({ type: 'run-start', runId, botId: target.id, userMessage })
+      emitRunErrorOnThrow = true
       const allMembers: BotRecord[] = target.kind === 'room'
         ? (() => {
             const members = target.memberIds
@@ -1134,6 +1531,19 @@ export class CeteRuntime {
       const initialSpeakers = target.kind === 'room'
         ? resolveRoomMentionedMembers(text, allMembers)
         : [target]
+
+      const roomContext: RoomExecutionContext | undefined = target.kind === 'room'
+        ? {
+            room: target,
+            allMembers,
+            dmBudget: { remaining: MAX_DM_CALLS_PER_RUN },
+          }
+        : undefined
+
+      const originalTaskContent = [
+        text,
+        attachments.length ? buildAttachmentContext(this.store, attachments) : '',
+      ].filter(Boolean).join('\n\n')
 
       interface QueueItem {
         bot: BotRecord
@@ -1163,69 +1573,139 @@ export class CeteRuntime {
           })
         }
 
-        const route = await this.resolveRoute(speaker, cfg)
-        const modelLabel = route.source === 'custom' ? `custom/${route.model}` : `${route.provider}/${route.model}`
-        options.onEvent?.({
-          type: 'bot-start',
-          runId,
-          botId: speaker.id,
-          botName: speaker.name,
-          botColor: speaker.avatarColor,
-          ...(speaker.avatarPreset ? { botAvatar: speaker.avatarPreset } : {}),
-          mode: speaker.mode,
-          modelUsed: modelLabel,
-          ...(item.replyTo ? { replyToBotName: item.replyTo.name } : {}),
-          ...(target.kind === 'room' ? { turnIndex: turnsExecuted, maxTurns } : {}),
-        })
+        const turnStartedAt = Date.now()
+        let firstReasoningAt = 0
+        let firstTextAt = 0
+        let partialText = ''
+        let partialReasoning = ''
+        const partialSteps: ToolStep[] = []
+        let modelUsedForErr = ''
 
         try {
+          const route = await this.resolveRoute(speaker, cfg)
+          const modelLabel = route.source === 'custom' ? `custom/${route.model}` : `${route.provider}/${route.model}`
+          modelUsedForErr = modelLabel
+
+          options.onEvent?.({
+            type: 'bot-start',
+            runId,
+            botId: speaker.id,
+            botName: speaker.name,
+            botColor: speaker.avatarColor,
+            ...(speaker.avatarPreset ? { botAvatar: speaker.avatarPreset } : {}),
+            mode: speaker.mode,
+            modelUsed: modelLabel,
+            ...(item.replyTo ? { replyToBotName: item.replyTo.name } : {}),
+            ...(target.kind === 'room' ? { turnIndex: turnsExecuted, maxTurns } : {}),
+          })
+
           const turnsRemaining = maxTurns - turnsExecuted + 1
           const roomHint = target.kind === 'room'
             ? buildRoomContextHint(speaker, target, allMembers, roomMode, turnsRemaining)
             : ''
-          const effectiveSystem = `${speaker.systemPrompt}${roomHint}`.trim()
+          const privateSkillsHint = buildPrivateSkillsHint(this.store, speaker)
+          const effectiveSystem = `${speaker.systemPrompt}${privateSkillsHint}${roomHint}`.trim()
 
-          const turnStartedAt = Date.now()
-          let firstReasoningAt = 0
-          let firstTextAt = 0
           const callbacks: TurnStreamCallbacks = {
             onReasoningDelta: (delta) => {
               if (!firstReasoningAt) firstReasoningAt = Date.now()
+              partialReasoning += delta
               options.onEvent?.({ type: 'reasoning-delta', runId, botId: speaker.id, delta })
             },
             onTextDelta: (delta) => {
               if (!firstTextAt) firstTextAt = Date.now()
+              partialText += delta
               options.onEvent?.({ type: 'text-delta', runId, botId: speaker.id, delta })
             },
-            onToolCall: (step) => options.onEvent?.({ type: 'tool-call', runId, botId: speaker.id, step }),
-            onToolResult: (step) => options.onEvent?.({ type: 'tool-result', runId, botId: speaker.id, step }),
+            onToolCall: (step) => {
+              partialSteps.push({ ...step })
+              options.onEvent?.({ type: 'tool-call', runId, botId: speaker.id, step })
+            },
+            onToolResult: (step) => {
+              const idx = partialSteps.findIndex(s => s.callId === step.callId)
+              if (idx >= 0) partialSteps[idx] = { ...step }
+              else partialSteps.push({ ...step })
+              options.onEvent?.({ type: 'tool-result', runId, botId: speaker.id, step })
+            },
           }
 
           let output: TurnOutput
           if (speaker.mode === 'agent' && route.source === 'dsh') {
-            const history = this.buildConversationWindow(target.id, Math.min(cfg.maxHistoryMessages, 16), speaker.id)
-            const promptWithHistory = history.length > 1
-              ? `Recent conversation context:\n${history.slice(0, -1).map(m => `${m.role === 'user' ? 'User' : speaker.name}: ${m.content}`).join('\n\n')}\n\nLatest request:\n${history.at(-1)?.content ?? text}`
-              : (history[0]?.content ?? text)
+            const entries = this.buildConversationEntries(
+              target.id,
+              Math.min(cfg.maxHistoryMessages, 16),
+              speaker,
+              target.kind === 'room',
+              userMessage.id,
+            )
+            const promptWithHistory = this.buildAgentPrompt(
+              entries,
+              speaker,
+              target.kind === 'room',
+              originalTaskContent,
+              item.replyTo?.name,
+            )
             const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
             if (!stack.includes(speaker.id)) stack.push(speaker.id)
-            output = await this.runDshAgentTurn(speaker, route, effectiveSystem, promptWithHistory, controller.signal, callbacks, stack)
-          } else if (route.source === 'custom') {
-            const history = this.buildConversationWindow(target.id, cfg.maxHistoryMessages, speaker.id)
-            output = await this.runCustomOpenAiTurn(route, effectiveSystem, history, controller.signal, callbacks)
+            output = await this.runDshAgentTurn(
+              speaker,
+              route,
+              effectiveSystem,
+              promptWithHistory,
+              controller.signal,
+              callbacks,
+              stack,
+              roomContext,
+              options.parentSessionId,
+              options.delegationDepth,
+            )
           } else {
-            const history = this.buildConversationWindow(target.id, cfg.maxHistoryMessages, speaker.id)
-            output = await this.runDshChatTurn(route, effectiveSystem, history, controller.signal, callbacks)
+            const entries = this.buildConversationEntries(
+              target.id,
+              cfg.maxHistoryMessages,
+              speaker,
+              target.kind === 'room',
+              userMessage.id,
+            )
+            const history = this.buildChatHistory(
+              entries,
+              speaker,
+              target.kind === 'room',
+              originalTaskContent,
+              item.replyTo?.name,
+            )
+            if (route.source === 'custom') {
+              output = await this.runCustomOpenAiTurn(route, effectiveSystem, history, controller.signal, callbacks)
+            } else {
+              output = await this.runDshChatTurn(route, effectiveSystem, history, controller.signal, callbacks)
+            }
           }
 
           // In roundtable mode, a member can reply `[PASS]` to yield without cluttering the thread.
-          if (target.kind === 'room' && roomMode === 'roundtable' && /^\[PASS\]$/i.test(output.text.trim())) {
+          if (target.kind === 'room' && roomMode === 'roundtable' && ROUNDTABLE_PASS_RE.test(output.text.trim())) {
             consecutivePasses += 1
+            options.onEvent?.({
+              type: 'bot-pass',
+              runId,
+              botId: speaker.id,
+              botName: speaker.name,
+              round: item.round,
+            })
             if (consecutivePasses >= initialSpeakers.length) break
             if (queue.length === 0 && turnsExecuted < maxTurns) {
               for (const m of initialSpeakers) {
                 if (turnsExecuted + queue.length >= maxTurns) break
                 queue.push({ bot: m, round: item.round + 1 })
+              }
+              if (queue.length > 0) {
+                options.onEvent?.({
+                  type: 'queue-update',
+                  runId,
+                  currentBotId: speaker.id,
+                  queuedBotIds: queue.map(q => q.bot.id),
+                  turnIndex: turnsExecuted,
+                  maxTurns,
+                })
               }
             }
             continue
@@ -1301,7 +1781,13 @@ export class CeteRuntime {
             senderColor: speaker.avatarColor,
             ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
             ...(item.replyTo ? { replyToBotId: item.replyTo.id, replyToBotName: item.replyTo.name } : {}),
-            text: '',
+            ...(target.kind === 'room' ? { round: item.round } : {}),
+            text: partialText.trim(),
+            ...(partialReasoning.trim() ? { reasoning: partialReasoning.trim() } : {}),
+            ...(partialSteps.length > 0 ? { steps: partialSteps } : {}),
+            ...(firstReasoningAt ? { thinkingMs: (firstTextAt || Date.now()) - firstReasoningAt } : {}),
+            durationMs: Date.now() - turnStartedAt,
+            ...(modelUsedForErr ? { modelUsed: modelUsedForErr } : {}),
             modeUsed: speaker.mode,
             status: aborted ? 'aborted' : 'error',
             error: msg,
@@ -1314,11 +1800,16 @@ export class CeteRuntime {
         }
       }
 
+      emitRunErrorOnThrow = false
       options.onEvent?.({ type: 'run-done', runId, replies })
       return { runId, target, userMessage, replies }
     } catch (err) {
-      const msg = errorMessage(err)
-      options.onEvent?.({ type: 'run-error', runId, error: msg })
+      if (emitRunErrorOnThrow) {
+        const msg = errorMessage(err)
+        try {
+          options.onEvent?.({ type: 'run-error', runId, error: msg })
+        } catch {}
+      }
       throw err
     } finally {
       cleanup()
@@ -1366,8 +1857,12 @@ export class CeteRuntime {
                   }
                 },
               })
-              const summaryText = result.replies
-                .filter(r => r.status === 'done')
+              const doneReplies = result.replies.filter(r => r.status === 'done')
+              if (result.replies.length > 0 && doneReplies.length === 0) {
+                const detail = result.replies.map(r => r.error).filter(Boolean).join('; ') || 'All speakers failed.'
+                return { status: 'failed' as const, detail }
+              }
+              const summaryText = doneReplies
                 .map(r => (target.kind === 'room' ? `[${r.senderName}]: ${r.text}` : r.text))
                 .join('\n\n')
               return {

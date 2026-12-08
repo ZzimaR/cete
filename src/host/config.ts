@@ -9,6 +9,8 @@ export interface RawCeteConfig {
   maxAttachmentMb?: Volatile<number> | number
   enableAgentMode?: Volatile<boolean> | boolean
   dataDir?: Volatile<string> | string
+  projectDefaultMaxQaReturns?: Volatile<number> | number
+  projectDefaultMaxTotalStages?: Volatile<number> | number
 }
 
 export interface ResolvedCeteConfig {
@@ -19,6 +21,8 @@ export interface ResolvedCeteConfig {
   maxAttachmentMb: number
   enableAgentMode: boolean
   dataDir: string
+  projectDefaultMaxQaReturns: number
+  projectDefaultMaxTotalStages: number
 }
 
 /**
@@ -34,6 +38,8 @@ export const Config = z.object({
   maxAttachmentMb: z.number().min(1).max(100).default(25).volatile().description('Maximum single attachment upload size in MiB'),
   enableAgentMode: z.boolean().default(true).volatile().description('Allow Bots configured in Agent mode to run via DSH ctx.agents with tools'),
   dataDir: z.string().default('').volatile().description('Custom storage directory (empty = $DSH_HOME/cete)'),
+  projectDefaultMaxQaReturns: z.number().min(0).max(10).default(2).volatile().description('Default max QA return attempts per local project'),
+  projectDefaultMaxTotalStages: z.number().min(2).max(20).default(8).volatile().description('Default max total executed stages per local project'),
 })
 
 function unwrap<T>(value: Volatile<T> | T | undefined, fallback: T): T {
@@ -49,6 +55,8 @@ export function readCeteConfig(raw?: RawCeteConfig): ResolvedCeteConfig {
   const defaultTimeoutSec = Number(unwrap(raw?.defaultTimeoutSec, 120))
   const maxHistoryMessages = Number(unwrap(raw?.maxHistoryMessages, 40))
   const maxAttachmentMb = Number(unwrap(raw?.maxAttachmentMb, 25))
+  const projectDefaultMaxQaReturns = Number(unwrap(raw?.projectDefaultMaxQaReturns, 2))
+  const projectDefaultMaxTotalStages = Number(unwrap(raw?.projectDefaultMaxTotalStages, 8))
   return {
     defaultProvider: String(unwrap(raw?.defaultProvider, '')).trim(),
     defaultModel: String(unwrap(raw?.defaultModel, '')).trim(),
@@ -57,5 +65,7 @@ export function readCeteConfig(raw?: RawCeteConfig): ResolvedCeteConfig {
     maxAttachmentMb: Number.isFinite(maxAttachmentMb) ? Math.min(Math.max(Math.round(maxAttachmentMb), 1), 100) : 25,
     enableAgentMode: Boolean(unwrap(raw?.enableAgentMode, true)),
     dataDir: String(unwrap(raw?.dataDir, '')).trim(),
+    projectDefaultMaxQaReturns: Number.isFinite(projectDefaultMaxQaReturns) ? Math.min(Math.max(Math.round(projectDefaultMaxQaReturns), 0), 10) : 2,
+    projectDefaultMaxTotalStages: Number.isFinite(projectDefaultMaxTotalStages) ? Math.min(Math.max(Math.round(projectDefaultMaxTotalStages), 2), 20) : 8,
   }
 }

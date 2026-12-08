@@ -1,13 +1,289 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { BotKind, BotMode, RoomMode } from '../shared/types.ts'
+import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
+import type { AttachmentRecord, BotKind, BotMode, RoomMode } from '../shared/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
-import { toPublicAttachment, toPublicBot } from './store.ts'
+import { type CeteStore, toPublicAttachment, toPublicBot } from './store.ts'
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
+
+type DshSandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access'
+
+interface DshSandboxExecutionPolicy {
+  mode: DshSandboxMode
+  workspaceRoot: string
+  additionalWritableRoots?: readonly string[]
+  sessionId?: unknown
+}
+
+interface DshSandboxPolicyService {
+  resolve(request?: { session?: unknown; mode?: DshSandboxMode }): DshSandboxExecutionPolicy
+}
+
+interface DshFsTarget {
+  targetKey: string
+  displayPath: string
+}
+
+interface DshFsInfo {
+  version: string
+  type: 'file' | 'directory' | 'other'
+  size?: number
+}
+
+type DshFsWriteIntent =
+  | { kind: 'createIfAbsent' }
+  | { kind: 'replaceIfVersion'; version: string }
+
+interface DshFsWriteOutcome {
+  operation: 'create' | 'update'
+  version: string
+  before: string | null
+  after: string
+}
+
+interface DshFileSystem {
+  readonly sandboxMode?: DshSandboxMode
+  resolve(path: string, opts?: { cwd?: string; signal?: AbortSignal }): Promise<DshFsTarget>
+  stat(target: DshFsTarget, signal?: AbortSignal): Promise<DshFsInfo | undefined>
+  readBytes(target: DshFsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array>
+  writeText(
+    target: DshFsTarget,
+    content: string,
+    expected?: DshFsWriteIntent,
+    signal?: AbortSignal,
+    sandboxPolicy?: DshSandboxExecutionPolicy,
+  ): Promise<DshFsWriteOutcome>
+}
+
+interface DshWorkingDirectoryService {
+  ensure?(agent: NonNullable<ToolRunContext['agent']>, signal?: AbortSignal): Promise<string>
+  get?(session: unknown): string
+}
+
+const STRICT_UTF8_DECODER = new TextDecoder('utf-8', { fatal: true })
+
+function getToolService<T>(ctx: Context, exec: ToolRunContext | undefined, key: string): T | undefined {
+  const agentCtx = exec?.agent?.ctx as { get?: (k: never) => unknown } | undefined
+  if (agentCtx && typeof agentCtx.get === 'function') {
+    const scoped = agentCtx.get(key as never) as T | undefined
+    if (scoped !== undefined) return scoped
+  }
+  const rootCtx = ctx as { get?: (k: never) => unknown }
+  return typeof rootCtx.get === 'function' ? (rootCtx.get(key as never) as T | undefined) : undefined
+}
+
+function requireAgentFileSystem(
+  ctx: Context,
+  exec: ToolRunContext,
+  operation: 'read' | 'writeText',
+): DshFileSystem {
+  const fs = getToolService<DshFileSystem>(ctx, exec, 'fs')
+  const hasRequiredMethods = operation === 'read'
+    ? Boolean(fs && typeof fs.resolve === 'function' && typeof fs.stat === 'function' && typeof fs.readBytes === 'function')
+    : Boolean(fs && typeof fs.resolve === 'function' && typeof fs.writeText === 'function')
+  if (!fs || !hasRequiredMethods) {
+    throw new CeteError(
+      'DSH native filesystem service (ctx.fs) is unavailable for this agent session.',
+      'CETE_ATTACHMENT_ERROR',
+    )
+  }
+  return fs
+}
+
+async function resolveAgentWorkingDirectory(ctx: Context, exec: ToolRunContext): Promise<string> {
+  const agent = exec.agent
+  if (!agent) {
+    throw new CeteError('Missing agent context for scoped working directory resolution.', 'CETE_ATTACHMENT_ERROR')
+  }
+  const wd = getToolService<DshWorkingDirectoryService>(ctx, exec, 'workingDirectory')
+  if (wd && typeof wd.ensure === 'function') {
+    return await wd.ensure(agent, exec.signal)
+  }
+  if (wd && typeof wd.get === 'function' && agent.session) {
+    return wd.get(agent.session)
+  }
+  const sessionCwd = (agent.session as { meta?: { cwd?: unknown } } | undefined)?.meta?.cwd
+  if (typeof sessionCwd === 'string' && sessionCwd.trim().length > 0) {
+    return sessionCwd
+  }
+  throw new CeteError(
+    'DSH working directory service (ctx.workingDirectory) is unavailable for this agent session.',
+    'CETE_ATTACHMENT_ERROR',
+  )
+}
+
+function resolveAgentSandboxPolicy(
+  ctx: Context,
+  exec: ToolRunContext,
+  fs: DshFileSystem,
+): DshSandboxExecutionPolicy | undefined {
+  const policyService = getToolService<DshSandboxPolicyService>(ctx, exec, 'sandboxPolicy')
+  if (fs.sandboxMode !== undefined && (!policyService || typeof policyService.resolve !== 'function')) {
+    throw new CeteError(
+      'DSH sandbox policy service (ctx.sandboxPolicy) is unavailable while filesystem confinement is active.',
+      'CETE_ATTACHMENT_ERROR',
+    )
+  }
+  if (!policyService || typeof policyService.resolve !== 'function') {
+    return undefined
+  }
+  return policyService.resolve(exec.agent?.session ? { session: exec.agent.session } : {})
+}
+
+function emitFsObserved(
+  ctx: Context,
+  target: DshFsTarget,
+  observation: { kind: 'present'; version: string } | { kind: 'absent' },
+  exec: ToolRunContext,
+): void {
+  const bus = ctx as unknown as {
+    emit?: (name: string, target: DshFsTarget, observation: { kind: 'present'; version: string } | { kind: 'absent' }, actor: unknown) => void
+  }
+  if (typeof bus.emit === 'function') {
+    bus.emit('fs/observed', target, observation, exec)
+  }
+}
+
+async function resolveFsWriteIntent(
+  ctx: Context,
+  target: DshFsTarget,
+  exec: ToolRunContext,
+): Promise<DshFsWriteIntent | undefined> {
+  const bus = ctx as unknown as {
+    waterfall?: (name: string, target: DshFsTarget, actor: unknown, fallback: () => undefined) => Promise<DshFsWriteIntent | undefined>
+  }
+  if (typeof bus.waterfall === 'function') {
+    return await bus.waterfall('fs/write-intent', target, exec, () => undefined)
+  }
+  return undefined
+}
+
+function decodeUtf8TextForSave(record: AttachmentRecord, buffer: Buffer): string | undefined {
+  if (!record.isText) return undefined
+  if (buffer.includes(0)) return undefined
+  try {
+    return STRICT_UTF8_DECODER.decode(buffer)
+  } catch {
+    return undefined
+  }
+}
+
+async function readAgentFileAsAttachment(
+  ctx: Context,
+  store: CeteStore,
+  exec: ToolRunContext,
+  rawFilePath: string,
+  maxBytes: number,
+): Promise<AttachmentRecord> {
+  const cleanPath = String(rawFilePath || '').trim()
+  if (!cleanPath) {
+    throw new CeteError('File path must be a non-empty string.', 'CETE_INVALID_ARGS')
+  }
+  const fs = requireAgentFileSystem(ctx, exec, 'read')
+  const cwd = await resolveAgentWorkingDirectory(ctx, exec)
+  const target = await fs.resolve(cleanPath, { cwd, signal: exec.signal })
+  const info = await fs.stat(target, exec.signal)
+  if (!info) {
+    emitFsObserved(ctx, target, { kind: 'absent' }, exec)
+    throw new CeteError(`Local file does not exist: ${target.displayPath}`, 'CETE_ATTACHMENT_ERROR')
+  }
+  if (info.type !== 'file') {
+    throw new CeteError(`Path is not a regular file: ${target.displayPath}`, 'CETE_ATTACHMENT_ERROR')
+  }
+  if (typeof info.size === 'number' && info.size > maxBytes) {
+    throw new CeteError(
+      `File too large (${(info.size / (1024 * 1024)).toFixed(1)} MiB); limit is ${(maxBytes / (1024 * 1024)).toFixed(0)} MiB.`,
+      'CETE_ATTACHMENT_ERROR',
+    )
+  }
+  const bytes = await fs.readBytes(target, exec.signal, maxBytes)
+  if (info.version) {
+    emitFsObserved(ctx, target, { kind: 'present', version: info.version }, exec)
+  }
+  const fileName = basename(target.displayPath.replace(/\\/g, '/')) || basename(cleanPath.replace(/\\/g, '/')) || 'attachment.bin'
+  return store.saveAttachmentBuffer(
+    fileName,
+    Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+    maxBytes,
+  )
+}
+
+async function resolveToolAttachmentInputs(
+  ctx: Context,
+  store: CeteStore,
+  runtime: CeteRuntime,
+  exec: ToolRunContext | undefined,
+  files?: string[],
+  attachmentIds?: string[],
+): Promise<{ files?: string[]; attachmentIds?: string[] }> {
+  if (!exec?.agent) {
+    return { files, attachmentIds }
+  }
+  const cleanedFiles = Array.isArray(files)
+    ? files.map(fp => String(fp || '').trim()).filter(Boolean)
+    : []
+  if (cleanedFiles.length === 0) {
+    return { files: undefined, attachmentIds }
+  }
+  const maxBytes = runtime.getConfig().maxAttachmentMb * 1024 * 1024
+  const mergedIds: string[] = []
+  const seen = new Set<string>()
+  if (Array.isArray(attachmentIds)) {
+    for (const id of attachmentIds) {
+      const cleanId = String(id || '').trim()
+      if (!cleanId || seen.has(cleanId)) continue
+      seen.add(cleanId)
+      mergedIds.push(cleanId)
+    }
+  }
+  for (const fp of cleanedFiles) {
+    const saved = await readAgentFileAsAttachment(ctx, store, exec, fp, maxBytes)
+    if (!seen.has(saved.id)) {
+      seen.add(saved.id)
+      mergedIds.push(saved.id)
+    }
+  }
+  return { files: undefined, attachmentIds: mergedIds }
+}
+
+async function saveAttachmentForTool(
+  ctx: Context,
+  exec: ToolRunContext | undefined,
+  record: AttachmentRecord,
+  buffer: Buffer,
+  rawSaveTo: string,
+): Promise<string> {
+  if (!exec?.agent) {
+    const dest = resolve(rawSaveTo)
+    const parent = dirname(dest)
+    if (!existsSync(parent)) mkdirSync(parent, { recursive: true })
+    writeFileSync(dest, buffer)
+    return dest
+  }
+
+  const textContent = decodeUtf8TextForSave(record, buffer)
+  if (textContent === undefined) {
+    const downloadUrl = `${toPublicAttachment(record).url}&download=1`
+    throw new CeteError(
+      `Cannot save binary attachment "${record.fileName}" (${record.mime}) to "${rawSaveTo}" from an agent tool call because DSH native filesystem (ctx.fs) does not support sandboxed binary writes (no writeBytes method). Download it in the Cete UI instead (${downloadUrl}), or inspect metadata by calling cete_attachment_download without saveTo.`,
+      'CETE_ATTACHMENT_ERROR',
+    )
+  }
+
+  const fs = requireAgentFileSystem(ctx, exec, 'writeText')
+  const cwd = await resolveAgentWorkingDirectory(ctx, exec)
+  const sandboxPolicy = resolveAgentSandboxPolicy(ctx, exec, fs)
+  const target = await fs.resolve(rawSaveTo, { cwd, signal: exec.signal })
+  const intent = await resolveFsWriteIntent(ctx, target, exec)
+  const outcome = await fs.writeText(target, textContent, intent, exec.signal, sandboxPolicy)
+  if (outcome?.version) {
+    emitFsObserved(ctx, target, { kind: 'present', version: outcome.version }, exec)
+  }
+  return target.displayPath
+}
 
 function textBlock(text: string): Array<{ type: 'text'; text: string }> {
   return [{ type: 'text', text }]
@@ -39,10 +315,12 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
           dataDir: { type: 'string', required: true },
           botsCount: { type: 'integer', required: true },
           roomsCount: { type: 'integer', required: true },
+          skillsCount: { type: 'integer', required: true },
           activeRunsCount: { type: 'integer', required: true },
           hasLlm: { type: 'boolean', required: true },
           hasAgents: { type: 'boolean', required: true },
           hasJobs: { type: 'boolean', required: true },
+          hasApproval: { type: 'boolean', required: true },
           defaultModel: { type: 'string', required: true },
           modelCount: { type: 'integer', required: true },
           models: {
@@ -62,13 +340,13 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       },
       render(_args, value) {
         const v = value as {
-          botsCount: number; roomsCount: number; activeRunsCount: number
-          defaultModel: string; modelCount: number; dataDir: string; hasAgents: boolean; hasJobs: boolean
+          botsCount: number; roomsCount: number; skillsCount: number; activeRunsCount: number
+          defaultModel: string; modelCount: number; dataDir: string; hasAgents: boolean; hasJobs: boolean; hasApproval: boolean
         }
         return textBlock(
-          `Cete OK · ${v.botsCount} bots, ${v.roomsCount} rooms, ${v.activeRunsCount} active runs\n`
+          `Cete OK · ${v.botsCount} bots, ${v.roomsCount} rooms, ${v.skillsCount} skills, ${v.activeRunsCount} active runs\n`
           + `Default model: ${v.defaultModel || '(none)'} (${v.modelCount} DSH models available)\n`
-          + `Capabilities: agents=${v.hasAgents}, jobs=${v.hasJobs} · Data: ${v.dataDir}`,
+          + `Capabilities: agents=${v.hasAgents}, jobs=${v.hasJobs}, approval=${v.hasApproval} · Data: ${v.dataDir}`,
         )
       },
       presentationMeta(_args, value) {
@@ -90,10 +368,12 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
         dataDir: st.dataDir,
         botsCount: st.botsCount,
         roomsCount: st.roomsCount,
+        skillsCount: st.skillsCount,
         activeRunsCount: st.activeRunsCount,
         hasLlm: st.hasLlm,
         hasAgents: st.hasAgents,
         hasJobs: st.hasJobs,
+        hasApproval: st.hasApproval,
         defaultModel: st.defaultSelection ? `${st.defaultSelection.provider}/${st.defaultSelection.model}` : '',
         modelCount: st.models.length,
         models: st.models.map(m => ({ provider: m.provider, id: m.id, name: m.name })),
@@ -187,9 +467,10 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       provider: { type: 'string', description: 'Optional DSH provider id (leave empty to inherit DSH default).' },
       model: { type: 'string', description: 'Optional model id (leave empty to inherit DSH default).' },
       memberIds: { type: 'array', items: { type: 'string' }, description: 'Member Bot IDs when kind is "room".' },
+      skillIds: { type: 'array', items: { type: 'string' }, description: 'Opt-in private skill IDs from the Cete shared skill library (bots only).' },
       roomMode: { type: 'string', enum: ['once', 'relay', 'roundtable'], description: 'Collaboration mode for a room: relay (default, bots @mention each other to hand off), roundtable (multi-round discussion), or once (single pass).' },
       maxTurns: { type: 'integer', description: 'Maximum bot replies per prompt in a room (1..16, default 8).' },
-      cwd: { type: 'string', description: 'Working directory when mode is "agent".' },
+      cwd: { type: 'string', description: 'Working directory for Agent bots, or explicit shared working directory for Rooms (overrides member bot cwd; empty falls back to managed Cete dir; must be an absolute path; not a security sandbox).' },
     },
     timeoutMs: 15_000,
     output: {
@@ -242,6 +523,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
             }
           : {}),
         ...(args.memberIds !== undefined ? { memberIds: args.memberIds } : {}),
+        ...(args.skillIds !== undefined ? { skillIds: args.skillIds } : {}),
         ...(args.roomMode !== undefined ? { roomMode: args.roomMode as RoomMode } : {}),
         ...(args.maxTurns !== undefined ? { maxTurns: args.maxTurns } : {}),
         ...(args.cwd !== undefined ? { cwd: args.cwd } : {}),
@@ -398,18 +680,27 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       },
     },
     async execute(args, exec) {
+      const resolvedAttachments = await resolveToolAttachmentInputs(
+        ctx,
+        store,
+        runtime,
+        exec,
+        args.files,
+        args.attachmentIds,
+      )
       const wait = args.wait !== false
       if (!wait) {
         const owner = exec.agent?.id
         const started = runtime.tryStartBackgroundJob({
           botIdOrName: args.bot,
           text: args.text || '',
-          files: args.files,
-          attachmentIds: args.attachmentIds,
+          files: resolvedAttachments.files,
+          attachmentIds: resolvedAttachments.attachmentIds,
           roomMode: args.roomMode as RoomMode | undefined,
           maxTurns: args.maxTurns,
           timeoutSec: args.timeoutSec,
           owner,
+          parentSessionId: owner,
         })
         if (started) {
           return {
@@ -425,11 +716,12 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       const res = await runtime.ask({
         botIdOrName: args.bot,
         text: args.text || '',
-        files: args.files,
-        attachmentIds: args.attachmentIds,
+        files: resolvedAttachments.files,
+        attachmentIds: resolvedAttachments.attachmentIds,
         roomMode: args.roomMode as RoomMode | undefined,
         maxTurns: args.maxTurns,
         timeoutSec: args.timeoutSec,
+        parentSessionId: exec.agent?.id,
         signal: exec.signal,
       })
 
@@ -522,6 +814,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
               text: args.text,
               timeoutSec: args.timeoutSec,
               owner,
+              parentSessionId: owner,
             })
             if (started) {
               return { botId: target.id, botName: target.name, status: 'background', jobId: String(started.jobId) }
@@ -531,6 +824,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
             botIdOrName: target.id,
             text: args.text,
             timeoutSec: args.timeoutSec,
+            parentSessionId: owner,
             signal: exec.signal,
           })
           return {
@@ -583,9 +877,11 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
         return { card: 'cete_attachment', action: 'upload', ...v }
       },
     },
-    async execute(args) {
-      const cfg = runtime.getConfig()
-      const saved = store.saveAttachmentFromLocalFile(args.filePath, cfg.maxAttachmentMb * 1024 * 1024)
+    async execute(args, exec) {
+      const maxBytes = runtime.getConfig().maxAttachmentMb * 1024 * 1024
+      const saved = exec?.agent
+        ? await readAgentFileAsAttachment(ctx, store, exec, args.filePath, maxBytes)
+        : store.saveAttachmentFromLocalFile(args.filePath, maxBytes)
       const pub = toPublicAttachment(saved)
       return {
         id: pub.id,
@@ -641,16 +937,12 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
         }
       },
     },
-    async execute(args) {
+    async execute(args, exec) {
       const { record, buffer } = store.readAttachmentBytes(args.attachmentId)
-      let savedTo: string | undefined
-      if (args.saveTo) {
-        const dest = resolve(String(args.saveTo).trim())
-        const parent = dirname(dest)
-        if (!existsSync(parent)) mkdirSync(parent, { recursive: true })
-        writeFileSync(dest, buffer)
-        savedTo = dest
-      }
+      const rawSaveTo = args.saveTo ? String(args.saveTo).trim() : ''
+      const savedTo = rawSaveTo
+        ? await saveAttachmentForTool(ctx, exec, record, buffer, rawSaveTo)
+        : undefined
       const previewText = record.isText ? clip(buffer.toString('utf8'), 4000) : undefined
       return {
         id: record.id,

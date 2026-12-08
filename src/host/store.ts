@@ -1,17 +1,23 @@
+import { customModelEndpoint } from './custom-model.ts'
 import { randomUUID } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, extname, join, resolve } from 'node:path'
+import { basename, extname, isAbsolute, join, resolve } from 'node:path'
 import type {
   AttachmentRecord,
   BotKind,
   BotMode,
   BotModelConfig,
   BotRecord,
+  BotTeamActivityItem,
   MessageRecord,
+  ProjectRecord,
+  ProjectRole,
   PublicAttachment,
   PublicBotRecord,
+  RoleMemoryConfig,
   RoomMode,
+  SkillRecord,
 } from '../shared/types.ts'
 import { CeteError } from './errors.ts'
 
@@ -134,6 +140,35 @@ export function normalizeAvatarPreset(raw: unknown): string {
   return /^[a-z0-9-]{1,32}$/.test(v) ? v : ''
 }
 
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/
+
+/**
+ * Validate and normalize an explicit working directory path syntax.
+ * Only validates path syntax (no control characters, must be absolute or ~/...);
+ * does NOT claim or enforce a filesystem sandbox.
+ */
+export function normalizeAndValidateCwd(raw?: string): string | undefined {
+  if (raw === undefined || raw === null) return undefined
+  const trimmed = String(raw).trim()
+  if (!trimmed) return undefined
+  if (CONTROL_CHAR_RE.test(trimmed)) {
+    throw new CeteError('Working directory contains invalid control characters.', 'CETE_INVALID_ARGS')
+  }
+  let expanded = trimmed
+  if (trimmed === '~') {
+    expanded = homedir()
+  } else if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) {
+    expanded = join(homedir(), trimmed.slice(2))
+  }
+  if (!isAbsolute(expanded)) {
+    throw new CeteError(
+      `Working directory "${trimmed}" must be an absolute path (or start with ~/ ).`,
+      'CETE_INVALID_ARGS',
+    )
+  }
+  return resolve(expanded)
+}
+
 function atomicWriteJson(filePath: string, data: unknown): void {
   mkdirSync(resolve(filePath, '..'), { recursive: true })
   const tmpPath = `${filePath}.${randomUUID().slice(0, 8)}.tmp`
@@ -195,6 +230,14 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
       hasApiKey: Boolean(apiKey && apiKey.trim().length > 0),
     },
     memberIds: [...bot.memberIds],
+    ...(bot.kind === 'bot' ? {
+      skillIds: [...(bot.skillIds ?? [])],
+      projectRoles: [...(bot.projectRoles ?? [])],
+      roleMemory: {
+        enabled: Boolean(bot.roleMemory?.enabled),
+        content: String(bot.roleMemory?.content ?? ''),
+      },
+    } : {}),
     ...(bot.kind === 'room' ? {
       roomMode: bot.roomMode ?? 'relay',
       maxTurns: bot.maxTurns ?? 8,
@@ -293,6 +336,13 @@ function createStarterBots(now: number): BotRecord[] {
   ]
 }
 
+export interface SaveSkillInput {
+  id?: string
+  name: string
+  description?: string
+  instructions: string
+}
+
 export interface SaveBotInput {
   id?: string
   name: string
@@ -305,26 +355,63 @@ export interface SaveBotInput {
   avatarPreset?: string
   modelConfig?: Partial<BotModelConfig> & { clearApiKey?: boolean }
   memberIds?: string[]
+  skillIds?: string[]
+  projectRoles?: ProjectRole[]
+  roleMemory?: Partial<RoleMemoryConfig>
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
 }
 
+const MAX_SKILL_INSTRUCTIONS_CHARS = 24_000
+const MAX_ROLE_MEMORY_CHARS = 16_000
+
+function normalizeProjectRoles(raw?: unknown): ProjectRole[] {
+  if (!Array.isArray(raw)) return []
+  const out: ProjectRole[] = []
+  for (const item of raw) {
+    const v = String(item || '').trim().toLowerCase()
+    if (v !== 'rd' && v !== 'qa') {
+      throw new CeteError(`Invalid project role "${String(item)}"; expected "rd" or "qa".`, 'CETE_INVALID_ARGS')
+    }
+    if (!out.includes(v)) out.push(v)
+  }
+  return out
+}
+
+function normalizeRoleMemory(raw?: Partial<RoleMemoryConfig>, prev?: RoleMemoryConfig): RoleMemoryConfig | undefined {
+  if (raw === undefined) return prev
+  const enabled = raw.enabled !== undefined ? Boolean(raw.enabled) : Boolean(prev?.enabled ?? false)
+  const content = raw.content !== undefined ? String(raw.content).trim() : String(prev?.content ?? '').trim()
+  if (content.length > MAX_ROLE_MEMORY_CHARS) {
+    throw new CeteError(`Role memory must be ${MAX_ROLE_MEMORY_CHARS} characters or fewer.`, 'CETE_INVALID_ARGS')
+  }
+  if (!enabled && !content) return undefined
+  return { enabled, content }
+}
+
 export class CeteStore {
   private readonly dir: string
   private readonly botsFile: string
+  private readonly skillsFile: string
   private readonly historyDir: string
   private readonly attachmentsDir: string
   private readonly attachmentsIndexFile: string
+  private readonly workspacesDir: string
+  private readonly projectsDir: string
 
   constructor(dataDir: string, options?: { seedDefaults?: boolean }) {
     this.dir = resolve(dataDir)
     this.botsFile = join(this.dir, 'bots.json')
+    this.skillsFile = join(this.dir, 'skills.json')
     this.historyDir = join(this.dir, 'history')
     this.attachmentsDir = join(this.dir, 'attachments')
     this.attachmentsIndexFile = join(this.attachmentsDir, 'index.json')
+    this.workspacesDir = join(this.dir, 'workspaces')
+    this.projectsDir = join(this.dir, 'projects')
     mkdirSync(this.historyDir, { recursive: true })
     mkdirSync(this.attachmentsDir, { recursive: true })
+    mkdirSync(this.projectsDir, { recursive: true })
 
     if (options?.seedDefaults !== false && !existsSync(this.botsFile)) {
       atomicWriteJson(this.botsFile, createStarterBots(Date.now()))
@@ -335,6 +422,110 @@ export class CeteStore {
     return this.dir
   }
 
+  /**
+   * Ensure and return the managed Cete working directory for a Bot or Room.
+   * Used as the fallback working directory when no explicit `cwd` is configured.
+   */
+  ensureManagedWorkspaceDir(kind: BotKind, id: string): string {
+    const safeId = id.replace(/[^A-Za-z0-9._-]/g, '_')
+    const workspaceDir = join(this.workspacesDir, kind === 'room' ? 'rooms' : 'bots', safeId)
+    mkdirSync(workspaceDir, { recursive: true })
+    return workspaceDir
+  }
+
+  listSkills(): SkillRecord[] {
+    const raw = readJsonFile<SkillRecord[]>(this.skillsFile, [])
+    return (Array.isArray(raw) ? raw : []).sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
+  }
+
+  getSkill(idOrName: string): SkillRecord | undefined {
+    const wanted = String(idOrName || '').trim()
+    if (!wanted) return undefined
+    const skills = this.listSkills()
+    const exact = skills.find(s => s.id === wanted || s.name === wanted)
+    if (exact) return exact
+    const lower = wanted.toLowerCase()
+    return skills.find(s => s.name.toLowerCase() === lower)
+  }
+
+  requireSkill(idOrName: string): SkillRecord {
+    const skill = this.getSkill(idOrName)
+    if (!skill) {
+      throw new CeteError(`Skill "${idOrName}" not found.`, 'CETE_NOT_FOUND')
+    }
+    return skill
+  }
+
+  saveSkill(input: SaveSkillInput): SkillRecord {
+    const name = String(input.name || '').trim()
+    if (!name) throw new CeteError('Skill name is required.', 'CETE_INVALID_ARGS')
+    if (name.length > 80) throw new CeteError('Skill name must be 80 characters or fewer.', 'CETE_INVALID_ARGS')
+
+    const description = String(input.description ?? '').trim()
+    if (description.length > 200) {
+      throw new CeteError('Skill description must be 200 characters or fewer.', 'CETE_INVALID_ARGS')
+    }
+
+    const instructions = String(input.instructions ?? '').trim()
+    if (!instructions) throw new CeteError('Skill instructions are required.', 'CETE_INVALID_ARGS')
+    if (instructions.length > MAX_SKILL_INSTRUCTIONS_CHARS) {
+      throw new CeteError(
+        `Skill instructions must be ${MAX_SKILL_INSTRUCTIONS_CHARS} characters or fewer.`,
+        'CETE_INVALID_ARGS',
+      )
+    }
+
+    const skills = this.listSkills()
+    const existingIdx = input.id ? skills.findIndex(s => s.id === input.id) : -1
+    const existing = existingIdx >= 0 ? skills[existingIdx] : undefined
+
+    const duplicate = skills.find(s => s.name.toLowerCase() === name.toLowerCase() && s.id !== existing?.id)
+    if (duplicate) {
+      throw new CeteError(`A skill named "${name}" already exists.`, 'CETE_INVALID_ARGS')
+    }
+
+    const now = Date.now()
+    const saved: SkillRecord = {
+      id: existing?.id ?? `skill-${randomUUID().slice(0, 8)}`,
+      name,
+      description,
+      instructions,
+      createdAtMs: existing?.createdAtMs ?? now,
+      updatedAtMs: now,
+    }
+
+    if (existingIdx >= 0) {
+      skills[existingIdx] = saved
+    } else {
+      skills.unshift(saved)
+    }
+    atomicWriteJson(this.skillsFile, skills)
+    return saved
+  }
+
+  deleteSkill(idOrName: string): { deleted: SkillRecord } {
+    const target = this.requireSkill(idOrName)
+    const remaining = this.listSkills().filter(s => s.id !== target.id)
+    atomicWriteJson(this.skillsFile, remaining)
+
+    // Remove deleted skill from all bots' opt-in skillIds
+    const bots = this.listBots()
+    let botsChanged = false
+    const updatedBots = bots.map((b) => {
+      if (b.skillIds && b.skillIds.includes(target.id)) {
+        botsChanged = true
+        const nextIds = b.skillIds.filter(sid => sid !== target.id)
+        const next: BotRecord = { ...b }
+        if (nextIds.length > 0) next.skillIds = nextIds
+        else delete next.skillIds
+        return next
+      }
+      return b
+    })
+    if (botsChanged) atomicWriteJson(this.botsFile, updatedBots)
+    return { deleted: target }
+  }
+
   listBots(): BotRecord[] {
     const raw = readJsonFile<BotRecord[]>(this.botsFile, [])
     return (Array.isArray(raw) ? raw : []).sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
@@ -342,11 +533,10 @@ export class CeteStore {
 
   listPublicBots(): PublicBotRecord[] {
     return this.listBots().map((bot) => {
-      const msgs = this.getMessages(bot.id, { limit: 1 })
-      const allCount = this.getMessageCount(bot.id)
+      const msgs = this.readAllMessages(bot.id)
       const last = msgs.at(-1)
       return toPublicBot(bot, {
-        count: allCount,
+        count: msgs.length,
         lastPreview: last?.text ? markdownPreview(last.text) || undefined : undefined,
         lastAtMs: last?.timestampMs,
       })
@@ -418,10 +608,21 @@ export class CeteStore {
       throw new CeteError(`Invalid model source "${String(source)}".`, 'CETE_INVALID_ARGS')
     }
 
-    let apiKey = prevModel.apiKey
+    const baseUrl = (nextModelInput.baseUrl ?? prevModel.baseUrl ?? '').trim()
+    const endpoint = customModelEndpoint(baseUrl)
+    if (source === 'custom' && baseUrl && !endpoint) {
+      throw new CeteError('Custom model URL must be a valid HTTP(S) URL without credentials or a fragment.', 'CETE_INVALID_ARGS')
+    }
+    const sameEndpoint = Boolean(endpoint) && endpoint === customModelEndpoint(prevModel.baseUrl)
+      && source === 'custom' && prevModel.source === 'custom'
+    let apiKey = sameEndpoint ? prevModel.apiKey : undefined
+    const providedEnv = nextModelInput.apiKeyEnv?.trim()
+    const apiKeyEnv = source === 'custom' && endpoint
+      ? (sameEndpoint ? providedEnv ?? prevModel.apiKeyEnv : providedEnv === prevModel.apiKeyEnv ? undefined : providedEnv)
+      : undefined
     if (nextModelInput.clearApiKey) {
       apiKey = undefined
-    } else if (typeof nextModelInput.apiKey === 'string' && nextModelInput.apiKey.trim().length > 0) {
+    } else if (source === 'custom' && endpoint && typeof nextModelInput.apiKey === 'string' && nextModelInput.apiKey.trim().length > 0) {
       apiKey = nextModelInput.apiKey.trim()
     }
 
@@ -433,12 +634,8 @@ export class CeteStore {
       ...(nextModelInput.model !== undefined
         ? (nextModelInput.model.trim() ? { model: nextModelInput.model.trim() } : {})
         : (prevModel.model ? { model: prevModel.model } : {})),
-      ...(nextModelInput.baseUrl !== undefined
-        ? (nextModelInput.baseUrl.trim() ? { baseUrl: nextModelInput.baseUrl.trim() } : {})
-        : (prevModel.baseUrl ? { baseUrl: prevModel.baseUrl } : {})),
-      ...(nextModelInput.apiKeyEnv !== undefined
-        ? (nextModelInput.apiKeyEnv.trim() ? { apiKeyEnv: nextModelInput.apiKeyEnv.trim() } : {})
-        : (prevModel.apiKeyEnv ? { apiKeyEnv: prevModel.apiKeyEnv } : {})),
+      ...(baseUrl ? { baseUrl } : {}),
+      ...(apiKeyEnv ? { apiKeyEnv } : {}),
       ...(apiKey ? { apiKey } : {}),
       ...(typeof nextModelInput.temperature === 'number' && Number.isFinite(nextModelInput.temperature)
         ? { temperature: Math.min(Math.max(nextModelInput.temperature, 0), 2) }
@@ -458,7 +655,28 @@ export class CeteStore {
     const avatarPreset = input.avatarPreset !== undefined
       ? normalizeAvatarPreset(input.avatarPreset)
       : (existing?.avatarPreset ?? '')
-    const cwd = input.cwd !== undefined ? input.cwd.trim() : existing?.cwd
+    const skillIds = kind === 'bot'
+      ? [...new Set((input.skillIds ?? existing?.skillIds ?? []).map(s => String(s).trim()).filter(Boolean))]
+      : []
+
+    if (kind === 'bot' && skillIds.length > 0) {
+      const knownSkills = new Set(this.listSkills().map(s => s.id))
+      for (const sid of skillIds) {
+        if (!knownSkills.has(sid)) {
+          throw new CeteError(`Assigned skill "${sid}" does not exist in the Cete skill library.`, 'CETE_INVALID_ARGS')
+        }
+      }
+    }
+
+    const cwd = input.cwd !== undefined
+      ? normalizeAndValidateCwd(input.cwd)
+      : existing?.cwd
+    const projectRoles = kind === 'bot'
+      ? (input.projectRoles !== undefined ? normalizeProjectRoles(input.projectRoles) : (existing?.projectRoles ?? []))
+      : []
+    const roleMemory = kind === 'bot'
+      ? normalizeRoleMemory(input.roleMemory, existing?.roleMemory)
+      : undefined
     const rawRoomMode = input.roomMode ?? existing?.roomMode ?? 'relay'
     if (kind === 'room' && rawRoomMode !== 'once' && rawRoomMode !== 'relay' && rawRoomMode !== 'roundtable') {
       throw new CeteError(`Invalid roomMode "${String(rawRoomMode)}"; expected "once", "relay", or "roundtable".`, 'CETE_INVALID_ARGS')
@@ -478,6 +696,9 @@ export class CeteStore {
       ...(avatarPreset ? { avatarPreset } : {}),
       modelConfig,
       memberIds,
+      ...(kind === 'bot' && skillIds.length > 0 ? { skillIds } : {}),
+      ...(kind === 'bot' && projectRoles.length > 0 ? { projectRoles } : {}),
+      ...(kind === 'bot' && roleMemory ? { roleMemory } : {}),
       ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns } : {}),
       ...(cwd ? { cwd } : {}),
       createdAtMs: existing?.createdAtMs ?? now,
@@ -522,20 +743,28 @@ export class CeteStore {
     return this.readAllMessages(botId).length
   }
 
-  getMessages(botId: string, options?: { limit?: number; afterSeq?: number; maxChars?: number }): MessageRecord[] {
+  getMessages(botId: string, options?: { limit?: number; afterSeq?: number; beforeSeq?: number; maxChars?: number }): MessageRecord[] {
+    return this.getMessagePage(botId, options).messages
+  }
+
+  getMessagePage(botId: string, options?: { limit?: number; afterSeq?: number; beforeSeq?: number; maxChars?: number }) {
     const all = this.readAllMessages(botId)
     const afterSeq = Number(options?.afterSeq || 0)
-    const filtered = afterSeq > 0 ? all.filter(m => m.seq > afterSeq) : all
-    const limit = Math.min(Math.max(Number(options?.limit || 50), 1), 200)
+    const beforeSeq = options?.beforeSeq || Infinity
+    const filtered = afterSeq > 0 || beforeSeq < Infinity
+      ? all.filter(m => m.seq > afterSeq && m.seq < beforeSeq)
+      : all
+    const limit = Math.min(Math.max(Math.trunc(Number(options?.limit || 50)), 1), 200)
+    const hasMore = filtered.length > limit
     const sliced = filtered.slice(-limit)
     const maxChars = Number(options?.maxChars || 0)
     if (maxChars > 0) {
-      return sliced.map(m => ({
+      return { hasMore, messages: sliced.map(m => ({
         ...m,
         text: m.text.length > maxChars ? `${m.text.slice(0, maxChars)}…` : m.text,
-      }))
+      })) }
     }
-    return sliced
+    return { messages: sliced, hasMore }
   }
 
   appendMessage(botId: string, msg: Omit<MessageRecord, 'seq' | 'id' | 'timestampMs'> & { id?: string; timestampMs?: number }): MessageRecord {
@@ -590,6 +819,70 @@ export class CeteStore {
     const count = this.getMessageCount(botId)
     atomicWriteJson(this.historyPath(botId), [])
     return { cleared: count }
+  }
+
+  /**
+   * Read-only projection of a bot's own durable replies across existing team rooms.
+   * Canonical messages remain in each room's history; never includes internal DMs or tool steps.
+   */
+  getBotTeamActivity(
+    botId: string,
+    options?: { limit?: number },
+  ): { bot: BotRecord; items: BotTeamActivityItem[]; total: number; hasMore: boolean } {
+    const bot = this.requireBot(botId)
+    if (bot.kind !== 'bot') {
+      throw new CeteError('Team activity is only available for bots, not rooms.', 'CETE_INVALID_ARGS')
+    }
+    const rawLimit = Number(options?.limit)
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.max(Math.floor(rawLimit), 1), 100) : 50
+    const rooms = this.listBots().filter(b => b.kind === 'room')
+
+    const collected: BotTeamActivityItem[] = []
+    for (const room of rooms) {
+      const isCurrentMember = room.memberIds.includes(bot.id)
+      const roomMessages = this.readAllMessages(room.id)
+      for (const msg of roomMessages) {
+        if (msg.role !== 'bot' || msg.senderId !== bot.id) continue
+        if (msg.dmFromBotId || msg.dmFromBotName) continue
+
+        collected.push({
+          roomId: room.id,
+          roomName: room.name,
+          roomColor: room.avatarColor,
+          ...(room.avatarPreset ? { roomAvatar: room.avatarPreset } : {}),
+          isCurrentMember,
+          messageId: msg.id,
+          seq: msg.seq,
+          text: msg.text,
+          ...(msg.replyToBotName ? { replyToBotName: msg.replyToBotName } : {}),
+          ...(msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? { mentionedBotNames: [...msg.mentionedBotNames] } : {}),
+          ...(typeof msg.round === 'number' && msg.round > 0 ? { round: msg.round } : {}),
+          ...(msg.modelUsed ? { modelUsed: msg.modelUsed } : {}),
+          ...(msg.modeUsed ? { modeUsed: msg.modeUsed } : {}),
+          ...(typeof msg.durationMs === 'number' && msg.durationMs > 0 ? { durationMs: msg.durationMs } : {}),
+          status: msg.status,
+          ...(msg.error ? { error: msg.error } : {}),
+          timestampMs: msg.timestampMs,
+        })
+      }
+    }
+
+    collected.sort((a, b) => {
+      if (b.timestampMs !== a.timestampMs) return b.timestampMs - a.timestampMs
+      if (b.seq !== a.seq) return b.seq - a.seq
+      const roomCmp = a.roomId.localeCompare(b.roomId)
+      if (roomCmp !== 0) return roomCmp
+      return a.messageId.localeCompare(b.messageId)
+    })
+
+    const total = collected.length
+    const items = collected.slice(0, limit)
+    return {
+      bot,
+      items,
+      total,
+      hasMore: total > items.length,
+    }
   }
 
   private readAttachmentIndex(): Record<string, AttachmentRecord> {
@@ -666,6 +959,65 @@ export class CeteStore {
       throw new CeteError(`Attachment "${id}" not found.`, 'CETE_ATTACHMENT_ERROR')
     }
     return { record: found.record, buffer: readFileSync(found.filePath) }
+  }
+
+  private projectDir(projectId: string): string {
+    const safeId = String(projectId || '').replace(/[^A-Za-z0-9._-]/g, '_')
+    if (!safeId) throw new CeteError('Project id is required.', 'CETE_INVALID_ARGS')
+    return join(this.projectsDir, safeId)
+  }
+
+  private projectStateFile(projectId: string): string {
+    return join(this.projectDir(projectId), 'project.json')
+  }
+
+  ensureProjectWorkspaceDir(projectId: string): string {
+    const dir = join(this.projectDir(projectId), 'workspace')
+    mkdirSync(dir, { recursive: true })
+    return dir
+  }
+
+  listProjects(): ProjectRecord[] {
+    if (!existsSync(this.projectsDir)) return []
+    const projects: ProjectRecord[] = []
+    for (const entry of readdirSync(this.projectsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      const stateFile = join(this.projectsDir, entry.name, 'project.json')
+      const parsed = readJsonFile<ProjectRecord | null>(stateFile, null)
+      if (parsed && typeof parsed.id === 'string' && parsed.id.trim()) {
+        projects.push(parsed)
+      }
+    }
+    return projects.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
+  }
+
+  getProject(id: string): ProjectRecord | undefined {
+    const cleanId = String(id || '').trim()
+    if (!cleanId) return undefined
+    const file = this.projectStateFile(cleanId)
+    const parsed = readJsonFile<ProjectRecord | null>(file, null)
+    if (!parsed || parsed.id !== cleanId) return undefined
+    return parsed
+  }
+
+  requireProject(id: string): ProjectRecord {
+    const project = this.getProject(id)
+    if (!project) {
+      throw new CeteError(`Project "${id}" not found.`, 'CETE_NOT_FOUND')
+    }
+    return project
+  }
+
+  saveProject(record: ProjectRecord): ProjectRecord {
+    const file = this.projectStateFile(record.id)
+    atomicWriteJson(file, record)
+    return record
+  }
+
+  deleteProject(id: string): { deleted: ProjectRecord } {
+    const target = this.requireProject(id)
+    unlinkSync(this.projectStateFile(target.id))
+    return { deleted: target }
   }
 
   removeAllForTest(): void {

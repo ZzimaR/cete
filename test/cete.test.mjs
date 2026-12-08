@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -14,6 +14,7 @@ import {
   Config,
   createCeteFetchRoutes,
   extractExplicitRoomMentions,
+  normalizeAndValidateCwd,
   registerCeteTools,
   resolveRoomMentionedMembers,
 } from '../lib/index.js'
@@ -337,7 +338,7 @@ test('Connection Fetch routes serve JSON, SSE streaming, and safe SVG attachment
     const routes = createCeteFetchRoutes(runtime)
     const byPath = new Map(routes.map(r => [r.path, r]))
 
-    assert.equal(routes.length, 10)
+    assert.equal(routes.length, 20)
 
     const statusRes = await byPath.get('/api/cete/status').fetch(new Request('http://127.0.0.1/api/cete/status'))
     assert.equal(statusRes.status, 200)
@@ -633,14 +634,21 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
     assert.match(capturedSystem, /Alpha \(Chat\): 架构师/)
     assert.ok(registeredDmTool, 'Agent mode should have scoped cete_dm tool mounted')
 
-    // Execute cete_dm to Alpha
+    // Execute cete_dm to Alpha (in-room teammate)
     const dmReply = await registeredDmTool.execute({ bot: 'Alpha', message: '帮我确认一下接口' }, { signal: new AbortController().signal })
     assert.equal(dmReply.targetName, 'Alpha')
-    assert.match(dmReply.reply, /来自同事 Worker 的私信/)
+    assert.match(dmReply.reply, /来自同事 Worker/)
 
-    // Verify Alpha's persisted history records dmFromBotName
+    // Verify Alpha's standalone persisted history was NOT polluted by the room DM
     const alphaMsgs = store.getMessages(botA.id, { limit: 10 })
-    assert.ok(alphaMsgs.some(m => m.dmFromBotName === 'Worker'), 'DM should be attributed to Worker in Alpha history')
+    assert.equal(alphaMsgs.length, 0, 'room DM must not mutate target bot standalone history')
+
+    // Out-of-room bot Beta must NOT be exposed in dmHint and must be rejected by cete_dm
+    assert.doesNotMatch(capturedSystem, /Available room teammates for DM:.*Beta/)
+    await assert.rejects(
+      () => registeredDmTool.execute({ bot: 'Beta', message: 'out of room' }, { signal: new AbortController().signal }),
+      (err) => err instanceof CeteError && err.code === 'CETE_INVALID_ARGS',
+    )
 
     // Self-DM and room-DM must be rejected
     await assert.rejects(
@@ -750,4 +758,850 @@ test('reasoningEffort metadata is resolved, persisted, and forwarded to DSH chat
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('shared instruction-only skill library, opt-in per-role assignment, and skill routes', async () => {
+  const dir = createTempDir()
+  try {
+    const seenSystems = []
+    const ctx = createMockCtx({
+      llm: {
+        listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
+        async *stream(opts) {
+          seenSystems.push(opts.system || '')
+          yield { type: 'text-delta', index: 0, text: 'ok' }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      },
+    })
+    const store = new CeteStore(dir, { seedDefaults: false })
+    const runtime = new CeteRuntime(ctx, store)
+    const routes = createCeteFetchRoutes(runtime)
+    const byPath = new Map(routes.map(r => [r.path, r]))
+
+    // Create skill via HTTP route
+    const saveRes = await byPath.get('/api/cete/skills-save').fetch(new Request('http://127.0.0.1/api/cete/skills-save', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Security Checklist',
+        description: 'OWASP review rules',
+        instructions: 'Always check input validation and auth boundaries.',
+      }),
+    }))
+    assert.equal(saveRes.status, 200)
+    const { skill } = await saveRes.json()
+    assert.equal(skill.name, 'Security Checklist')
+
+    const listRes = await byPath.get('/api/cete/skills').fetch(new Request('http://127.0.0.1/api/cete/skills'))
+    const listJson = await listRes.json()
+    assert.equal(listJson.skills.length, 1)
+
+    // Bot A opts into the skill; Bot B does not
+    const botA = store.saveBot({ name: 'Reviewer', kind: 'bot', mode: 'chat', skillIds: [skill.id] })
+    const botB = store.saveBot({ name: 'Generalist', kind: 'bot', mode: 'chat' })
+
+    // Assigning unknown skill ID is rejected
+    assert.throws(
+      () => store.saveBot({ name: 'BadBot', kind: 'bot', skillIds: ['skill-nonexistent'] }),
+      (err) => err instanceof CeteError && err.code === 'CETE_INVALID_ARGS',
+    )
+
+    await runtime.ask({ botIdOrName: botA.id, text: 'review this' })
+    await runtime.ask({ botIdOrName: botB.id, text: 'review this' })
+
+    assert.match(seenSystems[0], /\[Assigned Private Skills \(Instruction-Only\)\]/)
+    assert.match(seenSystems[0], /Always check input validation and auth boundaries\./)
+    assert.doesNotMatch(seenSystems[1], /Security Checklist/, 'unassigned bot must not receive private skill')
+
+    // Deleting skill cleans up bot.skillIds
+    const delRes = await byPath.get('/api/cete/skills-delete').fetch(new Request('http://127.0.0.1/api/cete/skills-delete', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: skill.id }),
+    }))
+    assert.equal(delRes.status, 200)
+    assert.deepEqual(store.getBot(botA.id)?.skillIds ?? [], [])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('room explicit shared cwd overrides bot cwd, managed Cete dir fallback, and cwd syntax validation', async () => {
+  const dir = createTempDir()
+  try {
+    // CWD syntax validation
+    assert.equal(normalizeAndValidateCwd(''), undefined)
+    assert.equal(normalizeAndValidateCwd('   '), undefined)
+    assert.throws(() => normalizeAndValidateCwd('relative/path'), (err) => err instanceof CeteError && err.code === 'CETE_INVALID_ARGS')
+    assert.throws(() => normalizeAndValidateCwd('./here'), (err) => err instanceof CeteError && err.code === 'CETE_INVALID_ARGS')
+    assert.throws(() => normalizeAndValidateCwd('/tmp/bad\0path'), (err) => err instanceof CeteError && err.code === 'CETE_INVALID_ARGS')
+    assert.throws(() => normalizeAndValidateCwd('/tmp/bad\npath'), (err) => err instanceof CeteError && err.code === 'CETE_INVALID_ARGS')
+
+    const botCwd = join(dir, 'bot-explicit')
+    const roomCwd = join(dir, 'room-explicit')
+    const seenMetas = []
+    const seenSystems = []
+    const ctx = createMockCtx({
+      agents: {
+        async create(opts) {
+          seenMetas.push(opts.meta)
+          const listeners = new Map()
+          const agent = {
+            id: opts.sessionId,
+            ctx: {
+              on(event, fn) { listeners.set(event, fn); return () => listeners.delete(event) },
+              get(k) {
+                if (k === 'systemPrompt') return { section: (def) => { seenSystems.push(def.text); return () => {} } }
+                if (k === 'tools') return { restrict: () => () => {}, register: () => () => {} }
+                return undefined
+              },
+            },
+            followup() {},
+            async whenIdle() {
+              listeners.get('session/event')?.(null, {
+                type: 'assistant/message',
+                data: { message: { content: [{ type: 'text', text: 'ok' }] } },
+              })
+            },
+            cancel() {},
+          }
+          await opts.setup?.(agent.ctx, agent)
+          return { agent, async dispose() {} }
+        },
+      },
+    })
+    const store = new CeteStore(dir, { seedDefaults: false })
+    const runtime = new CeteRuntime(ctx, store)
+
+    const botWithCwd = store.saveBot({ name: 'AgentA', kind: 'bot', mode: 'agent', cwd: botCwd })
+    const botNoCwd = store.saveBot({ name: 'AgentB', kind: 'bot', mode: 'agent' })
+    const roomWithCwd = store.saveBot({ name: 'SharedRoom', kind: 'room', memberIds: [botWithCwd.id], cwd: roomCwd })
+    const roomManaged = store.saveBot({ name: 'ManagedRoom', kind: 'room', memberIds: [botWithCwd.id] })
+
+    // 1. Standalone bot with explicit cwd uses its own cwd
+    await runtime.ask({ botIdOrName: botWithCwd.id, text: 'hi' })
+    assert.equal(seenMetas[0].cwd, resolve(botCwd))
+
+    // 2. Standalone bot without cwd falls back to managed Cete bot dir
+    await runtime.ask({ botIdOrName: botNoCwd.id, text: 'hi' })
+    assert.equal(seenMetas[1].cwd, join(resolve(dir), 'workspaces', 'bots', botNoCwd.id))
+
+    // 3. Room with explicit cwd overrides bot's own cwd
+    await runtime.ask({ botIdOrName: roomWithCwd.id, text: 'hi' })
+    assert.equal(seenMetas[2].cwd, resolve(roomCwd))
+    assert.match(seenSystems[2], /not a security sandbox/i)
+
+    // 4. Room without explicit cwd falls back to managed Cete room dir (overrides bot cwd)
+    await runtime.ask({ botIdOrName: roomManaged.id, text: 'hi' })
+    assert.equal(seenMetas[3].cwd, join(resolve(dir), 'workspaces', 'rooms', roomManaged.id))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('room author attribution preserves peer authors and original user task across Chat and Agent turns', async () => {
+  const dir = createTempDir()
+  try {
+    const chatRequests = []
+    const agentPrompts = []
+    const ctx = createMockCtx({
+      llm: {
+        listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
+        async *stream(opts) {
+          chatRequests.push(opts.messages)
+          yield { type: 'text-delta', index: 0, text: 'Alpha initial analysis' }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      },
+      agents: {
+        async create(opts) {
+          const listeners = new Map()
+          const agent = {
+            id: opts.sessionId,
+            ctx: {
+              on(event, fn) { listeners.set(event, fn); return () => listeners.delete(event) },
+              get(k) {
+                if (k === 'systemPrompt') return { section: () => () => {} }
+                if (k === 'tools') return { restrict: () => () => {}, register: () => () => {} }
+                return undefined
+              },
+            },
+            followup(msg) {
+              agentPrompts.push(msg.content.map(b => b.text).join(''))
+            },
+            async whenIdle() {
+              listeners.get('session/event')?.(null, {
+                type: 'assistant/message',
+                data: { message: { content: [{ type: 'text', text: 'Worker checked code.' }] } },
+              })
+            },
+            cancel() {},
+          }
+          await opts.setup?.(agent.ctx, agent)
+          return { agent, async dispose() {} }
+        },
+      },
+    })
+
+    const store = new CeteStore(dir, { seedDefaults: false })
+    const runtime = new CeteRuntime(ctx, store)
+    const botAlpha = store.saveBot({ name: 'Alpha', kind: 'bot', mode: 'chat' })
+    const botBeta = store.saveBot({ name: 'Beta', kind: 'bot', mode: 'chat' })
+    const botWorker = store.saveBot({ name: 'Worker', kind: 'bot', mode: 'agent' })
+    const room = store.saveBot({
+      name: 'Attribution Room',
+      kind: 'room',
+      memberIds: [botAlpha.id, botBeta.id, botWorker.id],
+      roomMode: 'once',
+    })
+
+    // Seed an older bot message without senderId to ensure it is NOT mislabeled as self
+    store.appendMessage(room.id, { role: 'bot', senderName: 'LegacyPeer', text: 'old note', status: 'done' })
+
+    await runtime.ask({ botIdOrName: room.id, text: 'Audit the payment flow' })
+
+    // Beta (2nd chat speaker) must NOT see Alpha or LegacyPeer as assistant/self, and must see original user task
+    const betaMsgs = chatRequests[1]
+    assert.ok(betaMsgs.every(m => m.role !== 'assistant'), 'peer replies must never be labeled as assistant/self')
+    const betaJoined = betaMsgs.map(m => m.content.map(b => b.text).join('')).join('\n')
+    assert.match(betaJoined, /\[Teammate LegacyPeer\]: old note/)
+    assert.match(betaJoined, /\[Teammate Alpha\]: Alpha initial analysis/)
+    assert.match(betaJoined, /Original user request:\nAudit the payment flow/)
+
+    // Worker (3rd agent speaker) must see Original user request AND attributed peer replies
+    assert.equal(agentPrompts.length, 1)
+    assert.match(agentPrompts[0], /Original user request:\nAudit the payment flow/)
+    assert.match(agentPrompts[0], /\[Teammate Alpha\]: Alpha initial analysis/)
+    assert.doesNotMatch(agentPrompts[0], /User: \[Alpha\]/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('route errors stay per-speaker in rooms, DM budget & depth are bounded, cancellation & roundtable [PASS] emit clean events', async () => {
+  const dir = createTempDir()
+  try {
+    const store = new CeteStore(dir, { seedDefaults: false })
+    const brokenBot = store.saveBot({
+      name: 'Broken',
+      kind: 'bot',
+      mode: 'chat',
+      modelConfig: { source: 'custom', baseUrl: '', model: '' },
+    })
+    const healthyBot = store.saveBot({ name: 'Healthy', kind: 'bot', mode: 'chat' })
+    const room = store.saveBot({
+      name: 'Resilient Room',
+      kind: 'room',
+      memberIds: [brokenBot.id, healthyBot.id],
+      roomMode: 'once',
+    })
+
+    const ctx = createMockCtx()
+    const runtime = new CeteRuntime(ctx, store)
+
+    // 1. Route error on speaker 1 must not abort speaker 2 in a room
+    const roomEvents = []
+    const res = await runtime.ask({
+      botIdOrName: room.id,
+      text: 'check resilience',
+      onEvent: ev => roomEvents.push(ev),
+    })
+    assert.equal(res.replies.length, 2)
+    assert.equal(res.replies[0].senderName, 'Broken')
+    assert.equal(res.replies[0].status, 'error')
+    assert.equal(res.replies[1].senderName, 'Healthy')
+    assert.equal(res.replies[1].status, 'done')
+    assert.ok(roomEvents.some(e => e.type === 'bot-error' && e.botId === brokenBot.id))
+    assert.ok(roomEvents.some(e => e.type === 'bot-done' && e.botId === healthyBot.id))
+    assert.ok(roomEvents.some(e => e.type === 'run-done'))
+
+    // 2. SSE route emits exactly one run-error on standalone failure (no duplicate)
+    const routes = createCeteFetchRoutes(runtime)
+    const sendRoute = routes.find(r => r.path === '/api/cete/send')
+    const errRes = await sendRoute.fetch(new Request('http://127.0.0.1/api/cete/send', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ botId: brokenBot.id, text: 'fail once', stream: true }),
+    }))
+    const errSse = await errRes.text()
+    const runErrorMatches = errSse.match(/"type":"run-error"/g) ?? []
+    assert.equal(runErrorMatches.length, 1, 'SSE must emit exactly one run-error event')
+
+    // 3. Cancellation preserves partial streamed text and marks message aborted
+    let cancelRuntime
+    const cancelCtx = createMockCtx({
+      llm: {
+        listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
+        async *stream(opts) {
+          yield { type: 'text-delta', index: 0, text: 'Partial output ' }
+          await new Promise((resolvePromise) => {
+            if (opts.signal?.aborted) return resolvePromise()
+            opts.signal?.addEventListener('abort', () => resolvePromise(), { once: true })
+          })
+          yield { type: 'finish', reason: { kind: 'aborted', failure: { message: 'cancelled' } } }
+        },
+      },
+    })
+    cancelRuntime = new CeteRuntime(cancelCtx, store)
+    let activeRunId = ''
+    await assert.rejects(
+      () => cancelRuntime.ask({
+        botIdOrName: healthyBot.id,
+        text: 'long task',
+        onEvent: (ev) => {
+          if (ev.type === 'run-start') activeRunId = ev.runId
+          if (ev.type === 'text-delta' && activeRunId) cancelRuntime.cancelRun(activeRunId)
+        },
+      }),
+      (err) => err instanceof CeteError && err.code === 'CETE_ABORTED',
+    )
+    const lastHealthyMsg = store.getMessages(healthyBot.id, { limit: 5 }).at(-1)
+    assert.equal(lastHealthyMsg?.status, 'aborted')
+    assert.equal(lastHealthyMsg?.text, 'Partial output')
+
+    // 4. Roundtable [PASS] emits bot-pass for live UI draft clearing
+    let step = 0
+    const passCtx = createMockCtx({
+      llm: {
+        listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
+        async *stream() {
+          step += 1
+          yield { type: 'text-delta', index: 0, text: step === 1 ? 'Point 1' : '[PASS]' }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      },
+    })
+    const passRuntime = new CeteRuntime(passCtx, store)
+    const bot2 = store.saveBot({ name: 'Peer2', kind: 'bot', mode: 'chat' })
+    const passRoom = store.saveBot({ name: 'PassRoom', kind: 'room', memberIds: [healthyBot.id, bot2.id], roomMode: 'roundtable', maxTurns: 6 })
+    const passEvents = []
+    await passRuntime.ask({ botIdOrName: passRoom.id, text: 'discuss', onEvent: ev => passEvents.push(ev) })
+    assert.ok(passEvents.some(e => e.type === 'bot-pass'), 'roundtable [PASS] must emit bot-pass event')
+
+    // 5. DM budget cap & recursion depth limit
+    const dmAgent1 = store.saveBot({ name: 'DmAgent1', kind: 'bot', mode: 'agent' })
+    const dmAgent2 = store.saveBot({ name: 'DmAgent2', kind: 'bot', mode: 'agent' })
+    const dmRoom = store.saveBot({ name: 'DmRoom', kind: 'room', memberIds: [dmAgent1.id, dmAgent2.id], roomMode: 'once' })
+    const registeredDmToolsByBot = new Map()
+    const dmBudgetCtx = createMockCtx({
+      agents: {
+        async create(opts) {
+          const listeners = new Map()
+          const agent = {
+            id: opts.sessionId,
+            ctx: {
+              on(event, fn) { listeners.set(event, fn); return () => listeners.delete(event) },
+              get(k) {
+                if (k === 'systemPrompt') return { section: () => () => {} }
+                if (k === 'tools') return {
+                  restrict: () => () => {},
+                  register: (tool) => {
+                    if (tool.name === 'cete_dm') registeredDmToolsByBot.set(opts.sessionId, tool)
+                    return () => {}
+                  },
+                }
+                return undefined
+              },
+            },
+            followup() {},
+            async whenIdle() {
+              listeners.get('session/event')?.(null, {
+                type: 'assistant/message',
+                data: { message: { content: [{ type: 'text', text: 'dm ok' }] } },
+              })
+            },
+            cancel() {},
+          }
+          await opts.setup?.(agent.ctx, agent)
+          return { agent, async dispose() {} }
+        },
+      },
+    })
+    const dmBudgetRuntime = new CeteRuntime(dmBudgetCtx, store)
+    await dmBudgetRuntime.ask({ botIdOrName: dmRoom.id, text: '@DmAgent1 start' })
+    const rootDmTool = [...registeredDmToolsByBot.values()][0]
+    assert.ok(rootDmTool)
+    const beforeCount = registeredDmToolsByBot.size
+    // Execute 4 DMs (exhausts MAX_DM_CALLS_PER_RUN = 4); nested DmAgent2 must NOT get cete_dm (depth bound)
+    for (let i = 0; i < 4; i++) {
+      const r = await rootDmTool.execute({ bot: 'DmAgent2', message: `ping ${i}` }, { signal: new AbortController().signal })
+      assert.equal(r.reply, 'dm ok')
+    }
+    assert.equal(registeredDmToolsByBot.size, beforeCount, 'nested DM target must not receive cete_dm at max depth')
+    // 5th DM must be rejected by budget guard
+    await assert.rejects(
+      () => rootDmTool.execute({ bot: 'DmAgent2', message: 'over budget' }, { signal: new AbortController().signal }),
+      (err) => err instanceof CeteError && err.code === 'CETE_INVALID_ARGS',
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('native DSH approval compatibility: parentSession forwarding, agent/error surfacing, and ApprovalError step detail', async () => {
+  const dir = createTempDir()
+  try {
+    const seenMetas = []
+    let mode = 'approval-denied'
+    const ctx = createMockCtx({
+      agents: {
+        async create(opts) {
+          seenMetas.push(opts.meta)
+          const listeners = new Map()
+          const agent = {
+            id: opts.sessionId,
+            ctx: {
+              on(event, fn) { listeners.set(event, fn); return () => listeners.delete(event) },
+              get(k) {
+                if (k === 'systemPrompt') return { section: () => () => {} }
+                if (k === 'tools') return { restrict: () => () => {}, register: () => () => {} }
+                return undefined
+              },
+            },
+            followup() {},
+            async whenIdle() {
+              const onEvent = listeners.get('session/event')
+              if (mode === 'approval-denied') {
+                onEvent?.(null, { type: 'tool/call', data: { callId: 'c1', name: 'bash', arguments: '{"cmd":"rm -rf"}' } })
+                onEvent?.(null, {
+                  type: 'tool/result',
+                  data: {
+                    message: { toolCallId: 'c1', isError: true, content: [] },
+                    error: { name: 'ApprovalError', code: 'APPROVAL_REJECTED', reason: 'the user rejected tool "bash"' },
+                  },
+                })
+                onEvent?.(null, {
+                  type: 'assistant/message',
+                  data: { message: { content: [{ type: 'text', text: 'Stopped because user rejected approval.' }] } },
+                })
+              } else if (mode === 'turn-error') {
+                onEvent?.(null, {
+                  type: 'turn/end',
+                  data: { turn: 1, reason: { kind: 'error', error: { message: 'Upstream 503' } } },
+                })
+              }
+            },
+            cancel() {},
+          }
+          await opts.setup?.(agent.ctx, agent)
+          return { agent, async dispose() {} }
+        },
+      },
+    })
+    const store = new CeteStore(dir, { seedDefaults: false })
+    const runtime = new CeteRuntime(ctx, store)
+    registerCeteTools(ctx, runtime)
+    const bot = store.saveBot({ name: 'OpsBot', kind: 'bot', mode: 'agent' })
+
+    // 1. cete_ask forwards exec.agent.id as parentSession for DSH native approval routing
+    const askTool = ctx.registeredTools.find(t => t.name === 'cete_ask')
+    const out = await askTool.execute(
+      { bot: 'OpsBot', text: 'run task', wait: true },
+      { signal: new AbortController().signal, agent: { id: 'parent-session-42' } },
+    )
+    assert.equal(out.status, 'done')
+    assert.equal(seenMetas[0].parentSession, 'parent-session-42')
+    assert.equal(seenMetas[0].delegationDepth, 1)
+    const savedMsg = store.getMessages(bot.id, { limit: 5 }).at(-1)
+    assert.equal(savedMsg?.steps?.[0]?.status, 'error')
+    assert.match(savedMsg?.steps?.[0]?.resultPreview || '', /APPROVAL_REJECTED/)
+
+    // 2. turn/end error must throw CETE_RUN_FAILED instead of silently returning empty completion
+    mode = 'turn-error'
+    await assert.rejects(
+      () => runtime.ask({ botIdOrName: bot.id, text: 'trigger turn error' }),
+      (err) => err instanceof CeteError && err.code === 'CETE_RUN_FAILED' && /Upstream 503/.test(err.message),
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('concurrent ask guard rejects same-target overlap with 409, preserves distinct-target concurrency, and prevents run-state leaks', async () => {
+  const dir = createTempDir()
+  try {
+    const gates = new Map()
+    const streamStarted = new Map()
+    const createGate = (key) => {
+      let release
+      const promise = new Promise((r) => { release = r })
+      gates.set(key, { promise, release })
+      let markStarted
+      const started = new Promise((r) => { markStarted = r })
+      streamStarted.set(key, { started, markStarted })
+    }
+
+    createGate('botA-1')
+    createGate('botB-1')
+
+    const ctx = createMockCtx({
+      llm: {
+        listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
+        async *stream(opts) {
+          const lastMsg = opts.messages.at(-1)
+          const lastText = Array.isArray(lastMsg?.content)
+            ? lastMsg.content.filter(b => b.type === 'text').map(b => b.text).join('')
+            : ''
+          const gate = gates.get(lastText)
+          if (gate) {
+            streamStarted.get(lastText)?.markStarted()
+            await gate.promise
+          }
+          yield { type: 'text-delta', index: 0, text: `Reply: ${lastText}` }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      },
+    })
+
+    const store = new CeteStore(dir, { seedDefaults: false })
+    const runtime = new CeteRuntime(ctx, store)
+    const routes = createCeteFetchRoutes(runtime)
+    const sendRoute = routes.find(r => r.path === '/api/cete/send')
+
+    const botA = store.saveBot({ name: 'Alpha', kind: 'bot', mode: 'chat' })
+    const botB = store.saveBot({ name: 'Beta', kind: 'bot', mode: 'chat' })
+
+    // 1. Start a run on Bot A and wait until it is mid-flight
+    const runAPromise = runtime.ask({ botIdOrName: botA.id, text: 'botA-1' })
+    await streamStarted.get('botA-1').started
+    assert.equal(runtime.getActiveRunsCount(), 1)
+    assert.equal(store.getMessages(botA.id, { limit: 10 }).length, 1)
+
+    // 2. Concurrent ask for the same target (by ID and by name) is rejected before any writes or events
+    const tmpFile = join(dir, 'should-not-save.txt')
+    writeFileSync(tmpFile, 'unwritten', 'utf8')
+    const rejectedEvents = []
+    await assert.rejects(
+      () => runtime.ask({
+        botIdOrName: botA.name,
+        text: 'botA-conflict',
+        files: [tmpFile],
+        onEvent: ev => rejectedEvents.push(ev),
+      }),
+      (err) => err instanceof CeteError && err.code === 'CETE_RUN_ACTIVE',
+    )
+    assert.deepEqual(rejectedEvents, [], 'rejected concurrent ask must not emit events')
+    assert.equal(store.getMessages(botA.id, { limit: 10 }).length, 1, 'rejected concurrent ask must not append user message')
+    assert.deepEqual(readdirSync(join(dir, 'attachments')), [], 'rejected concurrent ask must not persist file attachments')
+
+    // 3. HTTP /api/cete/send returns 409 JSON for both stream:false and stream:true
+    for (const stream of [false, true]) {
+      const res = await sendRoute.fetch(new Request('http://127.0.0.1/api/cete/send', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ botId: botA.id, text: `http-conflict-${stream}`, stream }),
+      }))
+      assert.equal(res.status, 409, `expected HTTP 409 for stream=${stream}`)
+      const body = await res.json()
+      assert.equal(body.ok, false)
+      assert.equal(body.code, 'CETE_RUN_ACTIVE')
+    }
+    assert.equal(store.getMessages(botA.id, { limit: 10 }).length, 1)
+
+    // 4. Distinct-target concurrency is preserved (Bot B runs concurrently while Bot A is active)
+    const runBPromise = runtime.ask({ botIdOrName: botB.id, text: 'botB-1' })
+    await streamStarted.get('botB-1').started
+    assert.equal(runtime.getActiveRunsCount(), 2)
+
+    gates.get('botB-1').release()
+    const resB = await runBPromise
+    assert.equal(resB.replies[0].text, 'Reply: botB-1')
+    assert.equal(runtime.getActiveRunsCount(), 1)
+
+    gates.get('botA-1').release()
+    const resA = await runAPromise
+    assert.equal(resA.replies[0].text, 'Reply: botA-1')
+    assert.equal(runtime.getActiveRunsCount(), 0)
+
+    // 5. After Bot A finishes, a subsequent run on Bot A succeeds
+    const resA2 = await runtime.ask({ botIdOrName: botA.id, text: 'botA-2' })
+    assert.equal(resA2.replies[0].text, 'Reply: botA-2')
+    assert.equal(runtime.getActiveRunsCount(), 0)
+
+    // 6. Already-aborted signal rejects before side effects
+    const abortedCtrl = new AbortController()
+    abortedCtrl.abort(new Error('already cancelled'))
+    const abortedEvents = []
+    const beforeAbortCount = store.getMessages(botB.id, { limit: 20 }).length
+    await assert.rejects(
+      () => runtime.ask({
+        botIdOrName: botB.id,
+        text: 'should-not-write',
+        files: [tmpFile],
+        signal: abortedCtrl.signal,
+        onEvent: ev => abortedEvents.push(ev),
+      }),
+      (err) => err instanceof CeteError && err.code === 'CETE_ABORTED',
+    )
+    assert.deepEqual(abortedEvents, [])
+    assert.equal(store.getMessages(botB.id, { limit: 20 }).length, beforeAbortCount)
+    assert.equal(runtime.getActiveRunsCount(), 0)
+
+    // 7. Persistence failure (appendMessage throws) must not leak activeRuns or emit run-error
+    const origAppend = store.appendMessage.bind(store)
+    const persistErrEvents = []
+    store.appendMessage = () => {
+      throw new Error('disk full')
+    }
+    try {
+      await assert.rejects(
+        () => runtime.ask({
+          botIdOrName: botB.id,
+          text: 'persist-fail',
+          onEvent: ev => persistErrEvents.push(ev),
+        }),
+        /disk full/,
+      )
+    } finally {
+      store.appendMessage = origAppend
+    }
+    assert.deepEqual(persistErrEvents, [], 'no run-error should be emitted when run-start never fired')
+    assert.equal(runtime.getActiveRunsCount(), 0, 'activeRuns must not leak when appendMessage throws')
+
+    // 8. Throwing inside run-start onEvent must not leak activeRuns or emit a second run-error
+    const startThrowEvents = []
+    await assert.rejects(
+      () => runtime.ask({
+        botIdOrName: botB.id,
+        text: 'start-throw',
+        onEvent: (ev) => {
+          startThrowEvents.push(ev.type)
+          if (ev.type === 'run-start') throw new Error('listener crashed')
+        },
+      }),
+      /listener crashed/,
+    )
+    assert.deepEqual(startThrowEvents, ['run-start'])
+    assert.equal(runtime.getActiveRunsCount(), 0, 'activeRuns must not leak when run-start throws')
+
+    // Target remains usable after both error cases
+    const recovered = await runtime.ask({ botIdOrName: botB.id, text: 'recovered' })
+    assert.equal(recovered.replies[0].text, 'Reply: recovered')
+    assert.equal(runtime.getActiveRunsCount(), 0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('bot team activity route returns bounded, deterministic, read-only room replies with deleted membership safety', async () => {
+  const dir = createTempDir()
+  try {
+    const ctx = createMockCtx()
+    const store = new CeteStore(dir, { seedDefaults: false })
+    const runtime = new CeteRuntime(ctx, store)
+    const routes = createCeteFetchRoutes(runtime)
+    const activityRoute = routes.find(r => r.path === '/api/cete/bot-team-activity')
+    assert.ok(activityRoute, 'bot-team-activity route must be registered')
+
+    const alpha = store.saveBot({ name: 'Alpha', kind: 'bot', mode: 'chat' })
+    const beta = store.saveBot({ name: 'Beta', kind: 'bot', mode: 'chat' })
+    const ghostOld = store.saveBot({ name: 'Ghost', kind: 'bot', mode: 'chat' })
+
+    const roomA = store.saveBot({ name: 'Room A', kind: 'room', memberIds: [alpha.id, beta.id, ghostOld.id] })
+    const roomB = store.saveBot({ name: 'Room B', kind: 'room', memberIds: [alpha.id, beta.id] })
+    const roomDeleted = store.saveBot({ name: 'Room Deleted', kind: 'room', memberIds: [alpha.id] })
+
+    // Seed room histories (including legacy message without senderId, tool steps with cete_dm, and same-timestamp tie)
+    store.appendMessage(roomA.id, { role: 'user', text: 'user prompt', status: 'done', timestampMs: 1000 })
+    store.appendMessage(roomA.id, {
+      role: 'bot',
+      senderId: alpha.id,
+      senderName: alpha.name,
+      text: 'Alpha in Room A (with dm step)',
+      steps: [{ callId: 'c1', name: 'cete_dm', argsPreview: '{"bot":"Beta","message":"secret"}', status: 'done', resultPreview: 'private', startedAtMs: 1010 }],
+      status: 'done',
+      timestampMs: 2000,
+    })
+    store.appendMessage(roomA.id, {
+      role: 'bot',
+      senderName: 'Ghost', // A legacy reply cannot be attributed by display name alone.
+      text: 'Old Ghost reply without senderId',
+      status: 'done',
+      timestampMs: 1500,
+    })
+    store.appendMessage(roomA.id, {
+      role: 'bot',
+      senderId: beta.id,
+      senderName: beta.name,
+      text: 'Beta in Room A',
+      status: 'done',
+      timestampMs: 2500,
+    })
+    store.appendMessage(roomA.id, {
+      role: 'bot',
+      senderId: ghostOld.id,
+      senderName: ghostOld.name,
+      text: 'Old Ghost reply',
+      status: 'done',
+      timestampMs: 2600,
+    })
+    store.appendMessage(roomB.id, {
+      role: 'bot',
+      senderId: alpha.id,
+      senderName: alpha.name,
+      text: 'Alpha in Room B (newest)',
+      replyToBotName: 'Beta',
+      status: 'done',
+      timestampMs: 3000,
+    })
+    store.appendMessage(roomDeleted.id, {
+      role: 'bot',
+      senderId: alpha.id,
+      senderName: alpha.name,
+      text: 'Alpha in deleted room',
+      status: 'done',
+      timestampMs: 4000,
+    })
+
+    // Direct 1:1 DM history on Alpha must never appear in team activity
+    store.appendMessage(alpha.id, {
+      role: 'user',
+      dmFromBotId: beta.id,
+      dmFromBotName: beta.name,
+      text: 'internal DM',
+      status: 'done',
+      timestampMs: 5000,
+    })
+
+    // Delete roomDeleted, remove alpha from roomA membership, and delete ghostOld then recreate a new bot named Ghost
+    store.deleteBot(roomDeleted.id)
+    store.saveBot({ id: roomA.id, name: roomA.name, kind: 'room', memberIds: [beta.id, ghostOld.id] })
+    store.deleteBot(ghostOld.id)
+    const ghostNew = store.saveBot({ name: 'Ghost', kind: 'bot', mode: 'chat' })
+    store.saveBot({ id: roomA.id, name: roomA.name, kind: 'room', memberIds: [beta.id, ghostNew.id] })
+
+    // 1. Alpha sees its own replies newest first, including replies from rooms it has left.
+    const alphaRes = await activityRoute.fetch(
+      new Request(`http://127.0.0.1/api/cete/bot-team-activity?botId=${encodeURIComponent(alpha.id)}&limit=10`),
+    )
+    assert.equal(alphaRes.status, 200)
+    const alphaJson = await alphaRes.json()
+    assert.equal(alphaJson.ok, true)
+    assert.equal(alphaJson.total, 2)
+    assert.equal(alphaJson.hasMore, false)
+    assert.deepEqual(
+      alphaJson.items.map(i => ({ roomId: i.roomId, text: i.text, isCurrentMember: i.isCurrentMember })),
+      [
+        { roomId: roomB.id, text: 'Alpha in Room B (newest)', isCurrentMember: true },
+        { roomId: roomA.id, text: 'Alpha in Room A (with dm step)', isCurrentMember: false },
+      ],
+    )
+    assert.equal('steps' in alphaJson.items[1], false, 'internal tool/DM steps must not be exposed')
+
+    // 2. Bounded limit works and sets hasMore accurately
+    const boundedRes = await activityRoute.fetch(
+      new Request(`http://127.0.0.1/api/cete/bot-team-activity?botId=${encodeURIComponent(alpha.id)}&limit=1`),
+    )
+    const boundedJson = await boundedRes.json()
+    assert.equal(boundedJson.items.length, 1)
+    assert.equal(boundedJson.total, 2)
+    assert.equal(boundedJson.hasMore, true)
+    assert.equal(boundedJson.items[0].roomId, roomB.id)
+
+    // 3. Re-created bot with same name must NOT inherit deleted member's replies
+    const ghostRes = await activityRoute.fetch(
+      new Request(`http://127.0.0.1/api/cete/bot-team-activity?botId=${encodeURIComponent(ghostNew.id)}`),
+    )
+    const ghostJson = await ghostRes.json()
+    assert.equal(ghostJson.items.length, 0)
+
+    // 4. Rejects room targets (no aggregation in room view) and missing/deleted bots
+    const roomErr = await activityRoute.fetch(
+      new Request(`http://127.0.0.1/api/cete/bot-team-activity?botId=${encodeURIComponent(roomA.id)}`),
+    )
+    assert.equal(roomErr.status, 400)
+    const notFoundErr = await activityRoute.fetch(
+      new Request(`http://127.0.0.1/api/cete/bot-team-activity?botId=${encodeURIComponent(ghostOld.id)}`),
+    )
+    assert.equal(notFoundErr.status, 404)
+
+    // 5. Canonical bot 1:1 history was never mutated
+    const alphaDirect = store.getMessages(alpha.id, { limit: 20 })
+    assert.equal(alphaDirect.length, 1)
+    assert.equal(alphaDirect[0].text, 'internal DM')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('custom model credentials are scoped to their configured endpoint', async t => {
+  const dir = createTempDir()
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const seen = []
+  const server = createServer((req, res) => {
+    seen.push({ url: req.url, authorization: req.headers.authorization })
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    res.end('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n')
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const origin = 'http://127.0.0.1:' + server.address().port
+  const authorized = origin + '/first'
+  const other = origin + '/second'
+  const bindingName = 'CETE_TEST_PROVIDER_KEY'
+  const savedEnv = { CETE_MODEL_ENV_BINDINGS: process.env.CETE_MODEL_ENV_BINDINGS, [bindingName]: process.env[bindingName] }
+  t.after(() => {
+    for (const [key, value] of Object.entries(savedEnv)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  })
+  process.env[bindingName] = 'test-host-key'
+  process.env.CETE_MODEL_ENV_BINDINGS = JSON.stringify({ [bindingName]: authorized })
+
+  const store = new CeteStore(dir)
+  const runtime = new CeteRuntime(createMockCtx(), store)
+  let bot = store.saveBot({
+    name: 'Credential Test',
+    modelConfig: { source: 'custom', model: 'fixture', baseUrl: authorized, apiKey: 'test-local-key', apiKeyEnv: bindingName },
+  })
+  const save = modelConfig => {
+    bot = store.saveBot({ id: bot.id, name: bot.name, modelConfig })
+    return bot.modelConfig
+  }
+  const ask = () => runtime.ask({ botIdOrName: bot.id, text: 'test' })
+
+  assert.equal(save({ baseUrl: authorized + '/' }).apiKey, 'test-local-key')
+  await ask()
+  assert.deepEqual(seen.at(-1), { url: '/first/chat/completions', authorization: 'Bearer test-local-key' })
+  assert.equal(save({ clearApiKey: true }).apiKey, undefined)
+  await ask()
+  assert.equal(seen.at(-1).authorization, 'Bearer test-host-key')
+
+  assert.equal(save({ baseUrl: other, apiKeyEnv: bindingName }).apiKeyEnv, undefined)
+  await ask()
+  assert.deepEqual(seen.at(-1), { url: '/second/chat/completions', authorization: undefined })
+  save({ apiKeyEnv: bindingName })
+  const count = seen.length
+  await assert.rejects(ask, /not bound to this endpoint/)
+  assert.equal(seen.length, count, 'unauthorized environment reference must fail before network I/O')
+
+  save({ baseUrl: authorized, apiKey: 'replacement' })
+  assert.equal(save({ baseUrl: other }).apiKey, undefined)
+  await ask()
+  assert.equal(seen.at(-1).authorization, undefined)
+})
+
+test('history cursor pages are exclusive and remain stable when a message arrives', t => {
+  const dir = createTempDir()
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const store = new CeteStore(dir)
+  const bot = store.saveBot({ name: 'Paging test' })
+  for (let i = 1; i <= 8; i++) store.appendMessage(bot.id, { role: 'user', text: String(i) })
+  const last = store.getMessagePage(bot.id, { limit: 3 })
+  assert.deepEqual(last.messages.map(m => m.seq), [6, 7, 8])
+  assert.equal(last.hasMore, true)
+  store.appendMessage(bot.id, { role: 'user', text: 'new' })
+  const previous = store.getMessagePage(bot.id, { limit: 3, beforeSeq: last.messages[0].seq })
+  assert.deepEqual(previous.messages.map(m => m.seq), [3, 4, 5])
+  assert.equal(previous.hasMore, true)
+  const first = store.getMessagePage(bot.id, { limit: 3, beforeSeq: previous.messages[0].seq })
+  assert.deepEqual(first.messages.map(m => m.seq), [1, 2])
+  assert.equal(first.hasMore, false)
 })
