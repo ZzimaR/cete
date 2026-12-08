@@ -1,11 +1,23 @@
 import type {
+  BotTeamActivityResult,
   CeteStatusSnapshot,
   CeteStreamEvent,
   MessageRecord,
+  ProjectRecord,
+  ProjectRole,
   PublicAttachment,
   PublicBotRecord,
+  RoleMemoryConfig,
   RoomMode,
+  SkillRecord,
 } from '../shared/types.ts'
+
+export interface SkillSavePayload {
+  id?: string
+  name: string
+  description?: string
+  instructions: string
+}
 
 export interface BotSavePayload {
   id?: string
@@ -30,9 +42,39 @@ export interface BotSavePayload {
     reasoningEffort?: string
   }
   memberIds?: string[]
+  skillIds?: string[]
+  projectRoles?: ProjectRole[]
+  roleMemory?: Partial<RoleMemoryConfig>
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
+}
+
+export interface ProjectCreatePayload {
+  name: string
+  goal: string
+  acceptance: string
+  plan?: string
+  teamRoomId?: string
+  projectMemory?: string
+  useRoleMemory?: boolean
+  suggestMemory?: boolean
+  maxQaReturns?: number
+  maxTotalStages?: number
+}
+
+export interface ProjectUpdatePayload {
+  id: string
+  name?: string
+  goal?: string
+  acceptance?: string
+  plan?: string
+  teamRoomId?: string
+  projectMemory?: string
+  useRoleMemory?: boolean
+  suggestMemory?: boolean
+  maxQaReturns?: number
+  maxTotalStages?: number
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -83,11 +125,44 @@ export const ceteApi = {
     })
   },
 
-  async getMessages(botId: string, limit = 80): Promise<{ bot: PublicBotRecord; messages: MessageRecord[] }> {
-    const res = await fetchJson<{ ok: true; bot: PublicBotRecord; messages: MessageRecord[] }>(
-      `/api/cete/messages?botId=${encodeURIComponent(botId)}&limit=${limit}`,
+  async listSkills(): Promise<SkillRecord[]> {
+    const res = await fetchJson<{ ok: true; skills: SkillRecord[] }>('/api/cete/skills')
+    return res.skills
+  },
+
+  async saveSkill(payload: SkillSavePayload): Promise<SkillRecord> {
+    const res = await fetchJson<{ ok: true; skill: SkillRecord }>('/api/cete/skills-save', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+    return res.skill
+  },
+
+  async deleteSkill(id: string): Promise<void> {
+    await fetchJson<{ ok: true }>('/api/cete/skills-delete', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
+    })
+  },
+
+  async getMessages(botId: string, limit = 80, beforeSeq?: number) {
+    const params = new URLSearchParams({ botId, limit: String(limit) })
+    if (beforeSeq !== undefined) params.set('beforeSeq', String(beforeSeq))
+    return fetchJson<{ ok: true; bot: PublicBotRecord; messages: MessageRecord[]; hasMore: boolean }>(
+      `/api/cete/messages?${params}`,
     )
-    return { bot: res.bot, messages: res.messages }
+  },
+
+  async getBotTeamActivity(botId: string, limit = 50): Promise<BotTeamActivityResult> {
+    const res = await fetchJson<{ ok: true } & BotTeamActivityResult>(
+      `/api/cete/bot-team-activity?botId=${encodeURIComponent(botId)}&limit=${limit}`,
+    )
+    return {
+      bot: res.bot,
+      items: res.items,
+      total: res.total,
+      hasMore: res.hasMore,
+    }
   },
 
   async clearMessages(botId: string): Promise<void> {
@@ -112,6 +187,49 @@ export const ceteApi = {
       body: form,
     })
     return res.attachment
+  },
+
+  async listProjects(): Promise<ProjectRecord[]> {
+    const res = await fetchJson<{ ok: true; projects: ProjectRecord[] }>('/api/cete/projects')
+    return res.projects
+  },
+
+  async getProject(id: string): Promise<ProjectRecord> {
+    const res = await fetchJson<{ ok: true; project: ProjectRecord }>(
+      `/api/cete/project?id=${encodeURIComponent(id)}`,
+    )
+    return res.project
+  },
+
+  async createProject(payload: ProjectCreatePayload): Promise<ProjectRecord> {
+    const res = await fetchJson<{ ok: true; project: ProjectRecord }>('/api/cete/projects-create', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+    return res.project
+  },
+
+  async updateProject(payload: ProjectUpdatePayload): Promise<ProjectRecord> {
+    const res = await fetchJson<{ ok: true; project: ProjectRecord }>('/api/cete/projects-update', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+    return res.project
+  },
+
+  async projectAction(id: string, action: 'pause' | 'resume' | 'stop'): Promise<ProjectRecord> {
+    const res = await fetchJson<{ ok: true; project: ProjectRecord }>('/api/cete/projects-action', {
+      method: 'POST',
+      body: JSON.stringify({ id, action }),
+    })
+    return res.project
+  },
+
+  async deleteProject(id: string): Promise<void> {
+    await fetchJson<{ ok: true }>('/api/cete/projects-delete', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
+    })
   },
 
   async sendStream(

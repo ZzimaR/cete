@@ -1,0 +1,8 @@
+url: https://github.com/ZzimaR/dsh-cete
+name: ZzimaR/dsh-cete
+category: workflow
+description:
+  en: A team-room workbench for DeepSeek Harness with configurable roles, agent tools, and turn-by-turn handoffs.
+  zh: 鲸集是 DeepSeek Harness 原生团队工作台，支持自定义角色、Agent 工具和接力协作。
+icon: https://raw.githubusercontent.com/ZzimaR/dsh-cete/main/docs/screenshots/market-icon.png
+tarball: https://github.com/ZzimaR/dsh-cete/releases/latest/download/dsh-cete.tgz

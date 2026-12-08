@@ -16,7 +16,9 @@ Cete is a standalone DeepSeek Harness plugin storing all Bots, Team Rooms, histo
 - \`cete_ask\`: Send a message (and optional local files / attachmentIds) to a Bot or Room.
   - Set \`wait: true\` (default) to receive the reply inline in the same tool call.
   - Set \`wait: false\` to run in the background via DSH native \`ctx.jobs\` — you receive a \`jobId\` immediately and DSH automatically notifies you upon completion (use \`job_output\` / \`job_kill\` to inspect or cancel).
-  - In a Team Room, include \`@BotName\` in \`text\` to target specific members, or omit \`@\` to ask all room members. Rooms support \`roomMode: "relay"\` (default, teammates can \`@mention\` each other to hand off), \`"roundtable"\` (multi-round discussion), and \`"once"\` (single pass), capped by \`maxTurns\`. Agent-mode bots can also privately consult teammates via \`cete_dm\`.
+  - In a Team Room, include \`@BotName\` in \`text\` to target specific members, or omit \`@\` to ask all room members. Rooms support \`roomMode: "relay"\` (default, teammates can \`@mention\` each other to hand off), \`"roundtable"\` (multi-round discussion), and \`"once"\` (single pass), capped by \`maxTurns\`. Agent-mode bots in a room can also privately consult in-room teammates via ephemeral \`cete_dm\` without mutating standalone histories.
+  - Rooms may set an explicit shared working directory (\`cwd\`) that overrides individual bot \`cwd\` (or fall back to managed Cete workspace directories). Tool calls use native DSH tools and DSH's native approval policy; \`cwd\` is a working directory, not a security sandbox.
+  - Shared instruction-only skills can be managed in Cete settings and assigned opt-in per Bot via \`skillIds\`.
 - \`cete_ask_team\`: Fan out one prompt in parallel to up to 8 Bots.
 - \`cete_attachment_upload\` / \`cete_attachment_download\`: Store a local file into Cete or read/save an attachment back to disk.
 
