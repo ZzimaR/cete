@@ -3789,18 +3789,19 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   text-decoration: underline;
 }
 
-/* ─── Inline Memory Suggestion Cards ─── */
+/* ─── Inline Memory Suggestion Cards (inside chat thread) ─── */
 .cete_mem_suggest_list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 8px;
+  margin: 4px 0 12px;
+  max-width: 540px;
 }
 .cete_mem_suggest {
   border-radius: 12px;
-  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 30%, var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.12)));
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 5%, var(--dsw-alias-bg-base, #ffffff));
-  padding: 10px 12px;
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.22));
+  background: var(--dsw-alias-bg-secondary, rgba(128, 128, 128, 0.06));
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3817,19 +3818,26 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--dsw-alias-label-secondary, #9ca3af);
+}
+.cete_mem_suggest_title strong {
+  color: var(--dsw-alias-label-primary, inherit);
+  font-weight: 600;
 }
 .cete_mem_suggest_body {
   line-height: 1.5;
   white-space: pre-wrap;
+  color: var(--dsw-alias-label-primary, inherit);
 }
 .cete_mem_suggest_diff {
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 12.5px;
-  padding: 6px 8px;
+  padding: 6px 9px;
   border-radius: 8px;
-  background: var(--dsw-alias-bg-secondary, rgba(128, 128, 128, 0.06));
+  background: var(--dsw-alias-bg-base, rgba(0, 0, 0, 0.12));
 }
 .cete_mem_diff_old {
   color: var(--dsw-alias-label-tertiary, #6b7280);
@@ -3843,6 +3851,12 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   display: flex;
   justify-content: flex-end;
   gap: 6px;
+  margin-top: 2px;
+}
+.cete_mem_suggest_acts .cete_btn {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
 }
 `
 

@@ -2420,8 +2420,15 @@ export class CeteRuntime {
 
       emitRunErrorOnThrow = false
       options.onEvent?.({ type: 'run-done', runId, replies })
-      // Fire-and-forget async memory extraction (aggregated once per run, never blocks reply delivery)
-      if (!options.dmFrom && replies.some(r => r.status === 'done')) {
+      // Fire-and-forget async memory extraction (aggregated once per run, never blocks reply delivery).
+      // Skip if an Agent speaker already invoked a cete_memory_* write tool during this run to avoid duplicate suggestions.
+      const agentHandledMemory = replies.some(r =>
+        r.steps?.some(st =>
+          st.status === 'done'
+          && (st.name === 'cete_memory_save' || st.name === 'cete_memory_update' || st.name === 'cete_memory_forget'),
+        ),
+      )
+      if (!options.dmFrom && !agentHandledMemory && replies.some(r => r.status === 'done')) {
         void this.extractMemoriesForRun(target, userMessage, replies)
       }
       return { runId, target, userMessage, replies }

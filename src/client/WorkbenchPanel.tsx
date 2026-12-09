@@ -1537,10 +1537,39 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   for (let i = 0; i < messages.length; i += 1) {
                     const msg = messages[i]!
                     rendered.push(msg.role === 'user' ? renderUserMessage(msg) : renderBotMessage(msg))
+                    const anchoredSuggestions = pendingSuggestions.filter(s => s.sourceMessageId === msg.id)
+                    if (anchoredSuggestions.length > 0) {
+                      rendered.push(
+                        <MemorySuggestionList
+                          key={`mem-sug-${msg.id}`}
+                          suggestions={anchoredSuggestions}
+                          bots={bots}
+                          onResolved={() => {
+                            void refreshPendingSuggestions(selectedId)
+                            void refreshStatusAndSkills()
+                          }}
+                        />,
+                      )
+                    }
                     if (dividerBar && !inserted && msg.seq <= compaction!.upToSeq && (i === messages.length - 1 || messages[i + 1]!.seq > compaction!.upToSeq)) {
                       rendered.push(dividerBar)
                       inserted = true
                     }
+                  }
+                  const msgIds = new Set(messages.map(m => m.id))
+                  const unanchored = pendingSuggestions.filter(s => !s.sourceMessageId || !msgIds.has(s.sourceMessageId))
+                  if (unanchored.length > 0) {
+                    rendered.push(
+                      <MemorySuggestionList
+                        key="mem-sug-tail"
+                        suggestions={unanchored}
+                        bots={bots}
+                        onResolved={() => {
+                          void refreshPendingSuggestions(selectedId)
+                          void refreshStatusAndSkills()
+                        }}
+                      />,
+                    )
                   }
                   return rendered
                 })()}
@@ -1660,14 +1689,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                 })}
               </div>
             ) : null}
-            <MemorySuggestionList
-              suggestions={pendingSuggestions}
-              bots={bots}
-              onResolved={() => {
-                void refreshPendingSuggestions(selectedId)
-                void refreshStatusAndSkills()
-              }}
-            />
             <div
               className="cete_composer"
               data-drag={dragging}

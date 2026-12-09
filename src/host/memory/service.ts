@@ -540,19 +540,36 @@ export class CeteMemoryService {
   }
 
   /**
-   * Check whether an active or pending memory with identical normalized content already exists in the same scope.
+   * Check whether an active or pending memory with identical or highly similar content already exists in the same scope.
    */
   hasSimilarPendingOrActive(scope: MemoryScope, scopeId: string | undefined, content: string): boolean {
-    const norm = content.replace(/\s+/g, ' ').trim().toLowerCase()
+    const normalize = (s: string) => s.replace(/[\s，。！？、；：“”‘’（）()\[\]【】,.!?;:'"-]+/g, '').toLowerCase()
+    const bigrams = (s: string): Set<string> => {
+      const set = new Set<string>()
+      for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2))
+      return set
+    }
+    const norm = normalize(content)
     if (!norm) return false
+    const normGrams = bigrams(norm)
     const db = this.database()
     const rows = (scope === 'user'
       ? db.prepare(`SELECT content FROM memories WHERE scope = 'user' AND status IN ('active', 'pending') LIMIT 200`).all()
       : db.prepare(`SELECT content FROM memories WHERE scope = ? AND scope_id = ? AND status IN ('active', 'pending') LIMIT 200`).all(scope, scopeId ?? '')
     ) as Array<{ content: string }>
     return rows.some(r => {
-      const existing = r.content.replace(/\s+/g, ' ').trim().toLowerCase()
-      return existing === norm || (norm.length >= 12 && (existing.includes(norm) || norm.includes(existing)))
+      const existing = normalize(r.content)
+      if (!existing) return false
+      if (existing === norm) return true
+      if (norm.length >= 8 && (existing.includes(norm) || norm.includes(existing))) return true
+      if (normGrams.size >= 4) {
+        const exGrams = bigrams(existing)
+        let overlap = 0
+        for (const g of normGrams) if (exGrams.has(g)) overlap++
+        const union = normGrams.size + exGrams.size - overlap
+        if (union > 0 && overlap / union >= 0.55) return true
+      }
+      return false
     })
   }
 
