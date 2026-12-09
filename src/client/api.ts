@@ -13,6 +13,7 @@ import type {
   RoleMemoryConfig,
   RoomMode,
   SkillRecord,
+  WorkspaceFilesSnapshot,
 } from '../shared/types.ts'
 
 export interface SkillSavePayload {
@@ -49,6 +50,7 @@ export interface BotSavePayload {
   deniedTools?: string[]
   projectRoles?: ProjectRole[]
   roleMemory?: Partial<RoleMemoryConfig>
+  channelMemory?: string
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
@@ -124,6 +126,10 @@ export const ceteApi = {
       body: JSON.stringify(payload),
     })
     return res.bot
+  },
+
+  async listWorkspaceFiles(botId: string): Promise<WorkspaceFilesSnapshot> {
+    return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(`/api/cete/workspace-files?botId=${encodeURIComponent(botId)}`)
   },
 
   async deleteBot(id: string, deleteWorkspace = false): Promise<{ workspaceRemoved?: boolean }> {

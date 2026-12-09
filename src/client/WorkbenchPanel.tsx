@@ -20,7 +20,8 @@ import { DivingIndicator, formatDuration, MessageActions, ThinkingBlock, ToolSte
 import { ConfigPage, type ConfigPageForm } from './ConfigPage.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
-import { SafeMarkdown } from './markdown.tsx'
+import { BotMentionProvider, SafeMarkdown } from './markdown.tsx'
+import { ProjectDrawer } from './ProjectDrawer.tsx'
 import { ProjectCreateModal, ProjectPanel, projectStatusMeta } from './ProjectPanel.tsx'
 import { ensureCeteStyles } from './styles.ts'
 
@@ -73,7 +74,7 @@ function writeLastSeen(id: string, ts: number): void {
 }
 
 function modeLabel(bot: PublicBotRecord): string {
-  return bot.kind === 'room' ? '团队' : bot.mode === 'agent' ? 'Agent · 执行' : 'Chat · 对话'
+  return bot.kind === 'room' ? '项目' : bot.mode === 'agent' ? 'Agent · 执行' : 'Chat · 对话'
 }
 
 // Keep in sync with the `@media (max-width: 767px)` block in styles.ts.
@@ -134,6 +135,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
   const [globalError, setGlobalError] = useState('')
   const [rosterOpen, setRosterOpen] = useState(false)
+  const [projectDrawerOpen, setProjectDrawerOpen] = useState(false)
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
 
   const [editorMode, setEditorMode] = useState<{ open: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }>({ open: false })
@@ -583,7 +585,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         <button
           type="button"
           className="cete_icon_btn"
-          title={kind === 'room' ? '新建团队' : '新建智能体'}
+          title={kind === 'room' ? '新建项目' : '新建智能体'}
           onClick={() => setEditorMode({ open: true, target: null, defaultKind: kind })}
         >
           <Icon name="plus" size={14} />
@@ -1019,6 +1021,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   }
 
   return (
+    <BotMentionProvider bots={bots} onSelectBot={selectItem}>
     <div className="cete_shell" data-sidebar={sidebarOpen}>
       {narrow && sidebarOpen ? <div className="cete_scrim" onClick={() => setSidebarOpen(false)} /> : null}
       {/* ── Sidebar ── */}
@@ -1036,7 +1039,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
         <div className="cete_search">
           <Icon name="search" size={14} />
-          <input placeholder="筛选角色、团队和项目" value={search} onChange={e => setSearch(e.target.value)} />
+          <input placeholder="筛选智能体和项目" value={search} onChange={e => setSearch(e.target.value)} />
           {search ? <button type="button" className="cete_icon_btn" onClick={() => setSearch('')}><Icon name="close" size={12} /></button> : null}
         </div>
 
@@ -1050,56 +1053,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
         <div className="cete_sidebar_scroll">
           {renderSection('bots', '智能体', soloBots, 'bot')}
-          {renderSection('rooms', '团队', rooms, 'room')}
-          <div className="cete_section">
-            <div className="cete_section_head">
-              <button type="button" className="cete_section_toggle" onClick={() => setCollapsed(c => ({ ...c, projects: !c.projects }))}>
-                <Icon name={collapsed.projects ? 'chevronRight' : 'chevronDown'} size={12} />
-                <span>项目</span>
-                <span className="cete_section_count">{projects.length}</span>
-              </button>
-              <button
-                type="button"
-                className="cete_icon_btn"
-                title="新建本地项目"
-                onClick={() => setProjectCreateOpen(true)}
-              >
-                <Icon name="plus" size={14} />
-              </button>
-            </div>
-            {!collapsed.projects ? (
-              <div className="cete_section_list">
-                {projects.filter(p => !q || p.name.toLowerCase().includes(q) || p.goal.toLowerCase().includes(q)).length === 0 ? (
-                  <div className="cete_section_empty">{q ? '没有匹配项目' : '还没有项目'}</div>
-                ) : projects
-                  .filter(p => !q || p.name.toLowerCase().includes(q) || p.goal.toLowerCase().includes(q))
-                  .map((proj) => {
-                    const stMeta = projectStatusMeta(proj.status)
-                    const active = selectedProjectId === proj.id
-                    return (
-                      <div
-                        key={proj.id}
-                        className="cete_item"
-                        data-active={active}
-                        onClick={() => selectProject(proj.id)}
-                      >
-                        <div className="cete_item_meta">
-                          <div className="cete_item_name">
-                            <span>{proj.name}</span>
-                            <span className="cete_chip" data-tone={stMeta.tone}>{stMeta.label}</span>
-                          </div>
-                          <div className="cete_item_sub">
-                            {proj.rdBotName && proj.qaBotName
-                              ? `RD ${proj.rdBotName} · QA ${proj.qaBotName}`
-                              : (proj.pauseMessage || proj.goal)}
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })}
-              </div>
-            ) : null}
-          </div>
+          {renderSection('rooms', '项目', rooms, 'room')}
         </div>
 
         <div className="cete_sidebar_foot">
@@ -1211,7 +1165,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                       })() : null}
                     </>
                   )}
-                  {selectedBot.projectRoles?.map(role => <span key={role} className="cete_chip" data-tone="agent">{role === 'rd' ? '研发' : '独立验收'}</span>)}
                 {run ? <span className="cete_chip cete_header_status" role="status">{run.label}</span> : null}
                 </div>
               </>
@@ -1262,6 +1215,18 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   ) : null}
                 </div>
               ) : null}
+              {selectedBot.kind === 'room' ? (
+                <button
+                  type="button"
+                  className="cete_proj_drawer_toggle"
+                  data-active={projectDrawerOpen}
+                  title="项目面板（备忘、共享目录与成员）"
+                  onClick={() => { setProjectDrawerOpen(v => !v); setRosterOpen(false); setModeMenuOpen(false) }}
+                >
+                  <Icon name="book" size={13} />
+                  <span>项目面板</span>
+                </button>
+              ) : null}
               <details key={selectedBot.id} className="cete_header_more">
                 <summary className="cete_icon_btn" aria-label="更多会话操作">⋯</summary>
                 <div className="cete_pop_menu">
@@ -1306,6 +1271,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           />
         ) : null}
 
+        <div className="cete_main_split">
+        <div className="cete_main_chat_col">
         {!selectedProject && selectedBot?.kind === 'bot' ? (
           <div className="cete_thread_tabs" role="tablist" aria-label="智能体视图切换">
             <div className="cete_segment">
@@ -1764,6 +1731,19 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             </div>
           </div>
         ) : null}
+        </div>
+        {!selectedProject && selectedBot?.kind === 'room' && projectDrawerOpen ? (
+          <ProjectDrawer
+            room={selectedBot}
+            members={roomMembers}
+            onSaved={updated => setBots(prev => prev.map(b => b.id === updated.id ? updated : b))}
+            onEditRoom={() => setEditorMode({ open: true, target: selectedBot })}
+            onMention={name => insertMention(name)}
+            onOpenBot={id => selectItem(id)}
+            onClose={() => setProjectDrawerOpen(false)}
+          />
+        ) : null}
+        </div>
       </section>
 
       {workspaceTool ? (
@@ -1777,7 +1757,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           onEditBot={bot => { setWorkspaceTool(null); setEditorMode({ open: true, target: bot }) }}
           onSelect={id => { setWorkspaceTool(null); selectItem(id); setHistoryRefresh(value => value + 1) }}
           onSelectProject={id => { setWorkspaceTool(null); selectProject(id) }}
-          onNewProject={() => { setWorkspaceTool(null); setProjectCreateOpen(true) }}
+          onNewProject={() => { setWorkspaceTool(null); setEditorMode({ open: true, target: null, defaultKind: 'room' }) }}
           onOpenAssistant={() => void openAssistantChat()}
           onOpen={setWorkspaceTool}
         />
@@ -1845,5 +1825,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         </div>
       ) : null}
     </div>
+    </BotMentionProvider>
   )
 }

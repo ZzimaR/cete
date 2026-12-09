@@ -149,6 +149,17 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
+      path: '/api/cete/workspace-files',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const url = new URL(req.url, 'http://localhost')
+        const botId = url.searchParams.get('botId')?.trim()
+        if (!botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
+        return jsonResponse({ ok: true, ...store.listWorkspaceFiles(botId) })
+      }),
+    },
+    {
       path: '/api/cete/bots-delete',
       methods: ['POST'],
       requestBody: 'buffered',

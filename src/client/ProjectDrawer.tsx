@@ -1,0 +1,210 @@
+import React, { useCallback, useEffect, useState } from 'react'
+import type { PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
+import { ceteApi } from './api.ts'
+import { BotAvatar } from './avatars.tsx'
+import { copyText } from './chatParts.tsx'
+import { Icon } from './icons.tsx'
+
+function formatSize(bytes?: number): string {
+  if (bytes === undefined) return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function ProjectDrawer({
+  room,
+  members,
+  onSaved,
+  onEditRoom,
+  onMention,
+  onOpenBot,
+  onClose,
+}: {
+  room: PublicBotRecord
+  members: readonly PublicBotRecord[]
+  onSaved: (updated: PublicBotRecord) => void
+  onEditRoom: () => void
+  onMention: (name: string) => void
+  onOpenBot: (id: string) => void
+  onClose: () => void
+}) {
+  const [memory, setMemory] = useState(room.channelMemory ?? '')
+  const [saving, setSaving] = useState(false)
+  const [saveNotice, setSaveNotice] = useState('')
+  const [workspace, setWorkspace] = useState<WorkspaceFilesSnapshot | null>(null)
+  const [loadingFiles, setLoadingFiles] = useState(false)
+  const [copiedPath, setCopiedPath] = useState(false)
+
+  useEffect(() => {
+    setMemory(room.channelMemory ?? '')
+  }, [room.id, room.channelMemory])
+
+  useEffect(() => {
+    setSaveNotice('')
+  }, [room.id])
+
+  const loadFiles = useCallback(async () => {
+    setLoadingFiles(true)
+    try {
+      const snap = await ceteApi.listWorkspaceFiles(room.id)
+      setWorkspace(snap)
+    } catch {
+      setWorkspace(null)
+    } finally {
+      setLoadingFiles(false)
+    }
+  }, [room.id])
+
+  useEffect(() => {
+    void loadFiles()
+  }, [loadFiles])
+
+  const handleSaveMemory = async () => {
+    setSaving(true)
+    setSaveNotice('')
+    try {
+      const updated = await ceteApi.saveBot({
+        id: room.id,
+        name: room.name,
+        kind: 'room',
+        channelMemory: memory,
+      })
+      onSaved(updated)
+      setSaveNotice('已保存，本频道所有成员可见')
+      setTimeout(() => setSaveNotice(''), 2500)
+    } catch (err) {
+      setSaveNotice(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const dirty = memory.trim() !== (room.channelMemory ?? '').trim()
+
+  return (
+    <aside className="cete_proj_drawer" aria-label="项目面板">
+      <div className="cete_proj_drawer_head">
+        <span className="cete_proj_drawer_title">项目面板</span>
+        <div className="cete_proj_drawer_head_acts">
+          <button type="button" className="cete_mini_btn" onClick={onEditRoom} title="编辑项目设置">编辑</button>
+          <button type="button" className="cete_icon_btn" onClick={onClose} aria-label="关闭项目面板">
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      </div>
+
+      <div className="cete_proj_drawer_body">
+        <section className="cete_proj_drawer_sec">
+          <div className="cete_proj_drawer_sec_head">
+            <span>项目备忘（频道共享记忆）</span>
+          </div>
+          <p className="cete_hint">记录项目目标、约定或已确认结论，本频道每位成员回复时都会自动参考。</p>
+          <textarea
+            className="cete_textarea"
+            style={{ minHeight: 96 }}
+            value={memory}
+            onChange={e => setMemory(e.target.value)}
+            placeholder="例如：目标、背景资料、技术栈、输出规范或已拍板的决策…"
+            maxLength={8000}
+          />
+          <div className="cete_proj_drawer_row">
+            <span className="cete_hint">{saveNotice}</span>
+            <button
+              type="button"
+              className="cete_btn cete_btn_primary"
+              disabled={saving || !dirty}
+              onClick={() => void handleSaveMemory()}
+            >
+              {saving ? '保存中…' : '保存备忘'}
+            </button>
+          </div>
+        </section>
+
+        <section className="cete_proj_drawer_sec">
+          <div className="cete_proj_drawer_sec_head">
+            <span>共享工作区与文件</span>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {workspace?.workspaceDir ? (
+                <button
+                  type="button"
+                  className="cete_mini_btn"
+                  onClick={() => {
+                    void copyText(workspace.workspaceDir).then(ok => {
+                      if (!ok) return
+                      setCopiedPath(true)
+                      setTimeout(() => setCopiedPath(false), 1500)
+                    })
+                  }}
+                >
+                  {copiedPath ? '已复制' : '复制路径'}
+                </button>
+              ) : null}
+              <button type="button" className="cete_mini_btn" disabled={loadingFiles} onClick={() => void loadFiles()}>
+                {loadingFiles ? '…' : '刷新'}
+              </button>
+            </div>
+          </div>
+          {workspace ? (
+            <>
+              <div className="cete_proj_drawer_path" title={workspace.workspaceDir}>
+                <span className="cete_chip">{workspace.isCustomCwd ? '绑定目录' : '托管目录'}</span>
+                <code>{workspace.workspaceDir}</code>
+              </div>
+              {!workspace.exists || workspace.files.length === 0 ? (
+                <div className="cete_hint">目录中还没有文件。Agent 成员在此频道创建或修改的文件会显示在这里。</div>
+              ) : (
+                <ul className="cete_proj_file_list">
+                  {workspace.files.map(f => (
+                    <li key={f.name} className="cete_proj_file_item">
+                      <span className="cete_proj_file_name" title={f.name}>
+                        {f.kind === 'dir' ? '📁' : '📄'} {f.name}
+                      </span>
+                      {f.size !== undefined ? <span className="cete_proj_file_size">{formatSize(f.size)}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <div className="cete_hint">{loadingFiles ? '正在读取目录…' : '未能读取工作区目录。'}</div>
+          )}
+        </section>
+
+        <section className="cete_proj_drawer_sec">
+          <div className="cete_proj_drawer_sec_head">
+            <span>项目成员 · {members.length}</span>
+            <button type="button" className="cete_mini_btn" onClick={onEditRoom}>增减成员</button>
+          </div>
+          <div className="cete_proj_member_list">
+            {members.map(m => (
+              <div key={m.id} className="cete_roster_pop_row">
+                <BotAvatar
+                  preset={m.avatarPreset}
+                  seed={m.id}
+                  color={m.avatarColor}
+                  letter={m.avatarEmoji || m.name.slice(0, 1)}
+                  size={24}
+                  animate={false}
+                />
+                <div className="cete_roster_pop_info">
+                  <div className="cete_roster_pop_name">
+                    <span>{m.name}</span>
+                    {m.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
+                  </div>
+                  <div className="cete_roster_pop_desc">{m.description || '项目成员'}</div>
+                </div>
+                <div className="cete_roster_pop_acts">
+                  <button type="button" className="cete_mini_btn" title={`在频道里 @${m.name}`} onClick={() => onMention(m.name)}>@</button>
+                  <button type="button" className="cete_mini_btn" title={`私信 ${m.name}`} onClick={() => onOpenBot(m.id)}>
+                    <Icon name="mail" size={12} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </aside>
+  )
+}

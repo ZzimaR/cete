@@ -428,6 +428,18 @@ function buildRoomContextHint(
   return `\n\n[Room Context]\nYou are "${speaker.name}" in team room "${room.name}".\nTeam members:\n${rosterLines}\n\nCollaboration rules: ${modeRule}`
 }
 
+function buildRoleMemoryHint(speaker: BotRecord): string {
+  const content = speaker.roleMemory?.enabled ? speaker.roleMemory.content.trim() : ''
+  if (!content) return ''
+  return `\n\n[角色长期记忆（仅对你生效）]\n${content}`
+}
+
+function buildChannelMemoryHint(room: BotRecord): string {
+  const content = room.channelMemory?.trim() ?? ''
+  if (!content) return ''
+  return `\n\n[项目备忘（本频道所有成员共享）]\n${content}`
+}
+
 function buildPrivateSkillsHint(store: CeteStore, speaker: BotRecord): string {
   if (!speaker.skillIds || speaker.skillIds.length === 0) return ''
   const byId = new Map(store.listSkills().map(s => [s.id, s]))
@@ -2087,10 +2099,12 @@ export class CeteRuntime {
             ? buildRoomContextHint(speaker, target, allMembers, roomMode, turnsRemaining, item.isSynthesis === true)
             : ''
           const privateSkillsHint = buildPrivateSkillsHint(this.store, speaker)
+          const roleMemoryHint = buildRoleMemoryHint(speaker)
+          const channelMemoryHint = target.kind === 'room' ? buildChannelMemoryHint(target) : ''
           const basePrompt = speaker.canManageBots && (!speaker.systemPrompt.trim() || speaker.systemPrompt.trim() === LEGACY_BUTLER_PROMPT)
             ? BUTLER_SYSTEM_PROMPT
             : speaker.systemPrompt
-          const effectiveSystem = `${basePrompt}${privateSkillsHint}${roomHint}`.trim()
+          const effectiveSystem = `${basePrompt}${roleMemoryHint}${channelMemoryHint}${privateSkillsHint}${roomHint}`.trim()
 
           const callbacks: TurnStreamCallbacks = {
             onReasoningDelta: (delta) => {

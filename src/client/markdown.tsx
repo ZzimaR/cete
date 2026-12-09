@@ -1,5 +1,68 @@
-import React, { useMemo, useState } from 'react'
+import React, { createContext, useContext, useMemo, useState } from 'react'
+import type { PublicBotRecord } from '../shared/types.ts'
+import { BotAvatar } from './avatars.tsx'
 import { copyText } from './chatParts.tsx'
+
+interface BotMentionCtxValue {
+  byId: ReadonlyMap<string, PublicBotRecord>
+  onSelect?: (id: string) => void
+}
+
+const EMPTY_BOT_MAP: ReadonlyMap<string, PublicBotRecord> = new Map()
+const EMPTY_MENTION: BotMentionCtxValue = { byId: EMPTY_BOT_MAP }
+const BotMentionContext = typeof createContext === 'function'
+  ? createContext<BotMentionCtxValue>(EMPTY_MENTION)
+  : null
+
+export function BotMentionProvider({
+  bots,
+  onSelectBot,
+  children,
+}: {
+  bots: readonly PublicBotRecord[]
+  onSelectBot?: (id: string) => void
+  children: React.ReactNode
+}) {
+  const value = useMemo<BotMentionCtxValue>(() => {
+    const byId = new Map<string, PublicBotRecord>()
+    for (const b of bots) byId.set(b.id, b)
+    return { byId, onSelect: onSelectBot }
+  }, [bots, onSelectBot])
+  if (!BotMentionContext) return <>{children}</>
+  return <BotMentionContext.Provider value={value}>{children}</BotMentionContext.Provider>
+}
+
+function BotInlineChip({ bot, onSelect }: { bot: PublicBotRecord; onSelect?: (id: string) => void }) {
+  const kindLabel = bot.kind === 'room' ? '团队' : bot.mode === 'agent' ? 'Agent' : 'Chat'
+  const title = `${bot.name}（${kindLabel} · ${bot.id}）${onSelect ? ' — 点击打开' : ''}`
+  const content = (
+    <>
+      <BotAvatar
+        preset={bot.avatarPreset}
+        seed={bot.id}
+        color={bot.avatarColor}
+        letter={bot.avatarEmoji || bot.name.slice(0, 1)}
+        size={16}
+        animate={false}
+        className="cete_md_bot_avatar"
+      />
+      <span className="cete_md_bot_name">{bot.name}</span>
+    </>
+  )
+  if (onSelect) {
+    return (
+      <button
+        type="button"
+        className="cete_md_bot_chip cete_md_bot_chip_btn"
+        title={title}
+        onClick={() => onSelect(bot.id)}
+      >
+        {content}
+      </button>
+    )
+  }
+  return <span className="cete_md_bot_chip" title={title}>{content}</span>
+}
 
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false)
@@ -26,9 +89,9 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
 }
 
 // Order matters: code spans first so markup inside them stays literal.
-const INLINE_RE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\((<[^>]*>|[^)\s]+)\)|(https?:\/\/[^\s<>()\u3000-\u303f\uff00-\uffef]+[^\s<>().,;:!?'"\u3000-\u303f\uff00-\uffef])/
+const INLINE_RE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\((<[^>]*>|[^)\s]+)\)|(https?:\/\/[^\s<>()\u3000-\u303f\uff00-\uffef]+[^\s<>().,;:!?'"\u3000-\u303f\uff00-\uffef])|(?<![A-Za-z0-9_-])((?:bot|room)-[a-z0-9]{6,20})(?![A-Za-z0-9_-])/
 
-function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
+function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxValue): React.ReactNode[] {
   const nodes: React.ReactNode[] = []
   let rest = text
   let idx = 0
@@ -41,23 +104,36 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
     if (m.index > 0) nodes.push(rest.slice(0, m.index))
     const k = `${keyPrefix}-${idx++}`
     if (m[1] !== undefined) {
-      nodes.push(<code key={k}>{m[2]!.replace(/^ (.*) $/, '$1')}</code>)
+      const codeText = m[2]!.replace(/^ (.*) $/, '$1')
+      const matchedBot = mention.byId.get(codeText.trim())
+      if (matchedBot) {
+        nodes.push(<BotInlineChip key={k} bot={matchedBot} onSelect={mention.onSelect} />)
+      } else {
+        nodes.push(<code key={k}>{codeText}</code>)
+      }
     } else if (m[3] !== undefined || m[4] !== undefined) {
-      nodes.push(<strong key={k}>{renderInline(m[3] ?? m[4]!, k)}</strong>)
+      nodes.push(<strong key={k}>{renderInline(m[3] ?? m[4]!, k, mention)}</strong>)
     } else if (m[5] !== undefined) {
-      nodes.push(<del key={k}>{renderInline(m[5], k)}</del>)
+      nodes.push(<del key={k}>{renderInline(m[5], k, mention)}</del>)
     } else if (m[6] !== undefined) {
-      nodes.push(<em key={k}>{renderInline(m[6], k)}</em>)
+      nodes.push(<em key={k}>{renderInline(m[6], k, mention)}</em>)
     } else if (m[7] !== undefined) {
       const href = m[8]!.replace(/^<|>$/g, '')
       if (/^https?:\/\//i.test(href)) {
-        nodes.push(<a key={k} href={href} target="_blank" rel="noreferrer">{renderInline(m[7], k)}</a>)
+        nodes.push(<a key={k} href={href} target="_blank" rel="noreferrer">{renderInline(m[7], k, mention)}</a>)
       } else {
         // Local paths can't be opened from the web client; show them as a file reference.
-        nodes.push(<span key={k} className="cete_md_ref" title={href}>{renderInline(m[7], k)}</span>)
+        nodes.push(<span key={k} className="cete_md_ref" title={href}>{renderInline(m[7], k, mention)}</span>)
       }
     } else if (m[9] !== undefined) {
       nodes.push(<a key={k} href={m[9]} target="_blank" rel="noreferrer">{m[9]}</a>)
+    } else if (m[10] !== undefined) {
+      const matchedBot = mention.byId.get(m[10])
+      if (matchedBot) {
+        nodes.push(<BotInlineChip key={k} bot={matchedBot} onSelect={mention.onSelect} />)
+      } else {
+        nodes.push(m[10])
+      }
     }
     rest = rest.slice(m.index + m[0].length)
   }
@@ -111,16 +187,16 @@ function parseList(lines: string[], start: number): { node: ListNode; next: numb
   return { node, next: i }
 }
 
-function renderMultiline(text: string, key: string): React.ReactNode[] {
+function renderMultiline(text: string, key: string, mention: BotMentionCtxValue): React.ReactNode[] {
   return text.split('\n').map((ln, idx) => (
     <React.Fragment key={idx}>
       {idx > 0 ? <br /> : null}
-      {renderInline(ln, `${key}-${idx}`)}
+      {renderInline(ln, `${key}-${idx}`, mention)}
     </React.Fragment>
   ))
 }
 
-function renderList(node: ListNode, key: string): React.ReactNode {
+function renderList(node: ListNode, key: string, mention: BotMentionCtxValue): React.ReactNode {
   const items = node.items.map((item, idx) => {
     const task = !node.ordered ? /^\[([ xX])\]\s+([\s\S]*)$/.exec(item.text) : null
     if (task) {
@@ -128,15 +204,15 @@ function renderList(node: ListNode, key: string): React.ReactNode {
       return (
         <li key={idx} className="cete_md_task">
           <input type="checkbox" checked={checked} readOnly tabIndex={-1} aria-hidden="true" />
-          <span>{renderMultiline(task[2]!, `${key}-${idx}`)}</span>
-          {item.children ? renderList(item.children, `${key}-${idx}-c`) : null}
+          <span>{renderMultiline(task[2]!, `${key}-${idx}`, mention)}</span>
+          {item.children ? renderList(item.children, `${key}-${idx}-c`, mention) : null}
         </li>
       )
     }
     return (
       <li key={idx}>
-        {renderMultiline(item.text, `${key}-${idx}`)}
-        {item.children ? renderList(item.children, `${key}-${idx}-c`) : null}
+        {renderMultiline(item.text, `${key}-${idx}`, mention)}
+        {item.children ? renderList(item.children, `${key}-${idx}-c`, mention) : null}
       </li>
     )
   })
@@ -159,6 +235,7 @@ function isBlockStart(line: string, nextLine: string | undefined): boolean {
  * Lightweight, XSS-safe Markdown renderer (pure React elements, zero HTML injection).
  */
 export function SafeMarkdown({ text }: { text: string }) {
+  const mention = BotMentionContext ? useContext(BotMentionContext) : EMPTY_MENTION
   const blocks = useMemo(() => {
     const out: React.ReactNode[] = []
     const lines = String(text || '').replace(/\r\n/g, '\n').split('\n')
@@ -197,7 +274,7 @@ export function SafeMarkdown({ text }: { text: string }) {
       const heading = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line)
       if (heading) {
         const level = Math.min(heading[1]!.length, 4)
-        const content = renderInline(heading[2]!, `h-${key}`)
+        const content = renderInline(heading[2]!, `h-${key}`, mention)
         const Tag = (`h${level}`) as 'h1' | 'h2' | 'h3' | 'h4'
         out.push(<Tag key={`b-${key++}`}>{content}</Tag>)
         i += 1
@@ -231,12 +308,12 @@ export function SafeMarkdown({ text }: { text: string }) {
           <div key={`b-${k}`} className="cete_md_table">
             <table>
               <thead>
-                <tr>{header.map((c, ci) => <th key={ci} style={{ textAlign: aligns[ci] }}>{renderInline(c, `t-${k}-h-${ci}`)}</th>)}</tr>
+                <tr>{header.map((c, ci) => <th key={ci} style={{ textAlign: aligns[ci] }}>{renderInline(c, `t-${k}-h-${ci}`, mention)}</th>)}</tr>
               </thead>
               <tbody>
                 {rows.map((r, ri) => (
                   <tr key={ri}>
-                    {header.map((_, ci) => <td key={ci} style={{ textAlign: aligns[ci] }}>{renderInline(r[ci] ?? '', `t-${k}-${ri}-${ci}`)}</td>)}
+                    {header.map((_, ci) => <td key={ci} style={{ textAlign: aligns[ci] }}>{renderInline(r[ci] ?? '', `t-${k}-${ri}-${ci}`, mention)}</td>)}
                   </tr>
                 ))}
               </tbody>
@@ -248,7 +325,7 @@ export function SafeMarkdown({ text }: { text: string }) {
 
       if (LIST_RE.test(line)) {
         const { node, next } = parseList(lines, i)
-        out.push(renderList(node, `b-${key++}`))
+        out.push(renderList(node, `b-${key++}`, mention))
         i = next
         continue
       }
@@ -259,10 +336,10 @@ export function SafeMarkdown({ text }: { text: string }) {
         para.push(lines[i] ?? '')
         i += 1
       }
-      out.push(<p key={`b-${key++}`}>{renderMultiline(para.join('\n'), `p-${key}`)}</p>)
+      out.push(<p key={`b-${key++}`}>{renderMultiline(para.join('\n'), `p-${key}`, mention)}</p>)
     }
     return out
-  }, [text])
+  }, [text, mention])
 
   return <div className="cete_md">{blocks}</div>
 }

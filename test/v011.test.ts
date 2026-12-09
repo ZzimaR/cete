@@ -299,3 +299,65 @@ test('an overdue live schedule stays claimed across hosts until it finishes', as
     contender.dispose()
   }
 })
+
+test('channelMemory and roleMemory inject into DM and project channel turns, and listWorkspaceFiles lists files', async t => {
+  const { store } = fixture(t)
+  const seenSystems: string[] = []
+  const ctx = {
+    get(key: string) {
+      if (key === 'llm') {
+        return {
+          listProviders: () => [{ id: 'mock', name: 'Mock' }],
+          listModels: async () => [{ provider: 'mock', id: 'm1', name: 'M1', inputModalities: ['text'] }],
+          stream: async function* (req: { system?: string }) {
+            seenSystems.push(req.system ?? '')
+            yield { type: 'text-delta', index: 0, text: 'ok' }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+          },
+        }
+      }
+      if (key === 'agentDefaultModel') {
+        return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
+      }
+      return undefined
+    },
+  } as never
+  const runtime = new CeteRuntime(ctx, store)
+  try {
+    const bot = store.saveBot({
+      name: '记忆测试角色',
+      kind: 'bot',
+      mode: 'chat',
+      systemPrompt: '基础人设',
+      roleMemory: { enabled: true, content: '回答务必使用中文要点' },
+    })
+    const room = store.saveBot({
+      name: '示例项目频道',
+      kind: 'room',
+      mode: 'chat',
+      roomMode: 'once',
+      memberIds: [bot.id],
+      channelMemory: '本项目目标：交付清爽的频道体验',
+    })
+
+    // DM turn receives roleMemory
+    await runtime.ask({ botIdOrName: bot.id, text: '你好' })
+    assert.match(seenSystems[0] ?? '', /回答务必使用中文要点/)
+    assert.doesNotMatch(seenSystems[0] ?? '', /交付清爽的频道体验/)
+
+    // Project channel turn receives BOTH roleMemory and channelMemory
+    await runtime.ask({ botIdOrName: room.id, text: '同步一下进展' })
+    assert.match(seenSystems[1] ?? '', /回答务必使用中文要点/)
+    assert.match(seenSystems[1] ?? '', /交付清爽的频道体验/)
+
+    // Workspace file listing works cleanly for managed room workspace
+    const wsDir = store.ensureManagedWorkspaceDir('room', room.id)
+    writeFileSync(join(wsDir, 'notes.md'), '# hello\n')
+    const snap = store.listWorkspaceFiles(room.id)
+    assert.equal(snap.exists, true)
+    assert.equal(snap.isCustomCwd, false)
+    assert.ok(snap.files.some(f => f.name === 'notes.md' && f.kind === 'file'))
+  } finally {
+    runtime.dispose()
+  }
+})

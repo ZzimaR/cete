@@ -297,6 +297,7 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
     ...(bot.kind === 'room' ? {
       roomMode: bot.roomMode ?? 'relay',
       maxTurns: bot.maxTurns ?? 8,
+      ...(bot.channelMemory ? { channelMemory: bot.channelMemory } : {}),
     } : {}),
     ...(bot.cwd ? { cwd: bot.cwd } : {}),
     ...(typeof bot.timeoutSec === 'number' && bot.timeoutSec > 0 ? { timeoutSec: bot.timeoutSec } : {}),
@@ -434,6 +435,7 @@ export interface SaveBotInput {
   canManageBots?: boolean
   projectRoles?: ProjectRole[]
   roleMemory?: Partial<RoleMemoryConfig>
+  channelMemory?: string
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
@@ -542,6 +544,36 @@ export class CeteStore {
     const workspaceDir = join(this.workspacesDir, kind === 'room' ? 'rooms' : 'bots', safeId)
     mkdirSync(workspaceDir, { recursive: true })
     return workspaceDir
+  }
+
+  listWorkspaceFiles(botId: string): { workspaceDir: string; isCustomCwd: boolean; exists: boolean; files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> } {
+    const bot = this.requireBot(botId)
+    const isCustomCwd = Boolean(bot.cwd?.trim())
+    const workspaceDir = isCustomCwd
+      ? resolve(bot.cwd!.startsWith('~/') ? join(homedir(), bot.cwd!.slice(2)) : bot.cwd!)
+      : join(this.workspacesDir, bot.kind === 'room' ? 'rooms' : 'bots', bot.id.replace(/[^A-Za-z0-9._-]/g, '_'))
+    if (!existsSync(workspaceDir)) {
+      return { workspaceDir, isCustomCwd, exists: false, files: [] }
+    }
+    const IGNORED = new Set(['.git', 'node_modules', '.DS_Store', '.next', 'dist', '.cache'])
+    let entries: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> = []
+    try {
+      const raw = readdirSync(workspaceDir, { withFileTypes: true })
+      for (const dirent of raw) {
+        if (IGNORED.has(dirent.name)) continue
+        const kind = dirent.isDirectory() ? 'dir' : 'file'
+        let size: number | undefined
+        if (kind === 'file') {
+          try { size = statSync(join(workspaceDir, dirent.name)).size } catch {}
+        }
+        entries.push({ name: dirent.name, kind, ...(size !== undefined ? { size } : {}) })
+      }
+      entries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'dir' ? -1 : 1))
+      if (entries.length > 60) entries = entries.slice(0, 60)
+    } catch {
+      entries = []
+    }
+    return { workspaceDir, isCustomCwd, exists: true, files: entries }
   }
 
   listSkills(): SkillRecord[] {
@@ -823,6 +855,9 @@ export class CeteStore {
     const roleMemory = kind === 'bot'
       ? normalizeRoleMemory(input.roleMemory, existing?.roleMemory)
       : undefined
+    const channelMemory = kind === 'room'
+      ? String(input.channelMemory !== undefined ? input.channelMemory : (existing?.channelMemory ?? '')).trim().slice(0, 8000)
+      : ''
     const rawRoomMode = input.roomMode ?? existing?.roomMode ?? 'relay'
     if (kind === 'room' && rawRoomMode !== 'once' && rawRoomMode !== 'relay' && rawRoomMode !== 'roundtable' && rawRoomMode !== 'coordinator') {
       throw new CeteError(`Invalid roomMode "${String(rawRoomMode)}"; expected "once", "relay", "roundtable", or "coordinator".`, 'CETE_INVALID_ARGS')
@@ -853,7 +888,7 @@ export class CeteStore {
       ...(kind === 'bot' && (input.canManageBots ?? existing?.canManageBots) ? { canManageBots: true } : {}),
       ...(kind === 'bot' && projectRoles.length > 0 ? { projectRoles } : {}),
       ...(kind === 'bot' && roleMemory ? { roleMemory } : {}),
-      ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns } : {}),
+      ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns, ...(channelMemory ? { channelMemory } : {}) } : {}),
       ...(cwd ? { cwd } : {}),
       ...(timeoutSec !== undefined ? { timeoutSec } : {}),
       createdAtMs: existing?.createdAtMs ?? now,

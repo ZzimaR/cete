@@ -4,6 +4,7 @@ import type { CeteStatusSnapshot, SkillRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
+import { SmoothCollapse } from './ui.tsx'
 import { ensureCeteStyles } from './styles.ts'
 
 export interface ConfigPageForm {
@@ -497,9 +498,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
               <span>允许智能体启用 Agent 模式（调用宿主工具与文件）</span>
             </label>
 
-            <details className="cete_details">
-              <summary><Icon name="chevronRight" size={12} /> 高级参数</summary>
-              <div className="cete_details_body">
+            <SmoothCollapse title="高级参数">
                 <div className="cete_field_grid">
                   <label className="cete_field">
                     <span className="cete_label">单轮超时（秒，10~1800，默认 300）</span>
@@ -520,18 +519,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
                     <input className="cete_input" value={dataDir} onChange={e => setDataDir(e.target.value)} placeholder="~/.dsh/cete" />
                   </label>
                 </div>
-                <div className="cete_field_grid">
-                  <label className="cete_field">
-                    <span className="cete_label">项目默认最大复核退回（0~10）</span>
-                    <input className="cete_input" type="number" min={0} max={10} value={projectDefaultMaxQaReturns} onChange={e => setProjectDefaultMaxQaReturns(e.target.value)} />
-                  </label>
-                  <label className="cete_field">
-                    <span className="cete_label">项目默认最大阶段数（2~20）</span>
-                    <input className="cete_input" type="number" min={2} max={20} value={projectDefaultMaxTotalStages} onChange={e => setProjectDefaultMaxTotalStages(e.target.value)} />
-                  </label>
-                </div>
-              </div>
-            </details>
+            </SmoothCollapse>
 
             <div className="cete_cfg_head" style={{ marginTop: 4 }}>
               <span className="cete_topbar_sub">{savedNotice || (form.state.writable ? '' : '当前配置不可写')}</span>

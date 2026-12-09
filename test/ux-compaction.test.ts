@@ -63,7 +63,8 @@ test('unique avatars for AI-created team bots and rooms, plus 300s default timeo
     const butler = store.getBot('bot-assistant')
     assert.ok(butler, 'Seeded 鲸集管家 must exist')
     assert.equal(butler.systemPrompt, BUTLER_SYSTEM_PROMPT)
-    assert.match(butler.systemPrompt, /cete_project_manage/)
+    assert.match(butler.systemPrompt, /cete_bot_manage/)
+    assert.match(butler.systemPrompt, /项目频道/)
     assert.match(butler.systemPrompt, /ask_user_question/)
   } finally {
     rmSync(dir, { recursive: true, force: true })

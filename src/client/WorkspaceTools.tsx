@@ -4,6 +4,7 @@ import { TEAM_TEMPLATES } from '../shared/templates.ts'
 import { ceteApi } from './api.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
+import { CeteSelect } from './ui.tsx'
 
 export type WorkspaceTool = 'guide' | 'draft' | 'search' | 'memory' | 'schedule' | 'host'
 
@@ -52,11 +53,12 @@ export function WorkspaceTools(props: Props) {
         <div className="cete_modal_body">
           {tool === 'guide' ? (
             <>
+              <p>每个<strong>智能体</strong>都能 1 对 1 私信；把多位角色拉进同一个<strong>项目频道</strong>，就能在聊天界面里用 <code>@名字</code> 或总管模式协同工作，共享目录文件与项目备忘。</p>
               <p>Chat 适合讨论和分析；Agent 可在宿主授权范围内操作文件、运行检查和使用工具。</p>
-              <p>直接和「鲸集管家」对话，就能用自然语言按需创建任意数量的智能体或协作团队。</p>
+              <p>直接和「鲸集管家」对话，就能用自然语言按需创建任意数量的智能体或项目频道。</p>
               <div className="cete_workspace_actions">
                 <button type="button" className="cete_btn cete_btn_primary" onClick={props.onOpenAssistant}>找鲸集管家对话创建</button>
-                <button type="button" className="cete_btn" onClick={props.onNewProject}>新建项目</button>
+                <button type="button" className="cete_btn" onClick={props.onNewProject}>新建项目频道</button>
               </div>
             </>
           ) : null}
@@ -135,12 +137,18 @@ function DraftEditor({ onSaved }: { onSaved: Props['onDraftSaved'] }) {
               <legend>角色 {index + 1}</legend>
               <div className="cete_field_grid">
                 <label className="cete_field">名称<input className="cete_input" maxLength={80} value={role.name} onChange={event => updateRole(index, { name: event.target.value })} /></label>
-                <label className="cete_field">
-                  模式
-                  <select className="cete_input" value={role.mode} onChange={event => updateRole(index, { mode: event.target.value === 'agent' ? 'agent' : 'chat', projectRoles: [] })}>
-                    <option value="chat">Chat · 对话</option><option value="agent">Agent · 工具</option>
-                  </select>
-                </label>
+                <div className="cete_field">
+                  <span className="cete_label">模式</span>
+                  <CeteSelect
+                    ariaLabel="模式"
+                    value={role.mode}
+                    onChange={val => updateRole(index, { mode: val === 'agent' ? 'agent' : 'chat', projectRoles: [] })}
+                    options={[
+                      { value: 'chat', label: 'Chat · 对话' },
+                      { value: 'agent', label: 'Agent · 工具' },
+                    ]}
+                  />
+                </div>
               </div>
               <label className="cete_field">角色说明<textarea className="cete_textarea" maxLength={4000} value={role.systemPrompt} onChange={event => updateRole(index, { systemPrompt: event.target.value })} /></label>
               {draft.roles.length > 1 ? (
@@ -232,20 +240,21 @@ function HistorySearch({ onSelect }: Pick<Props, 'onSelect'>) {
   )
 }
 
-function MemoryIndex({ bots, projects, onEditBot, onSelectProject }: Pick<Props, 'bots' | 'projects' | 'onEditBot' | 'onSelectProject'>) {
+function MemoryIndex({ bots, onEditBot }: Pick<Props, 'bots' | 'projects' | 'onEditBot' | 'onSelectProject'>) {
+  const rooms = bots.filter(bot => bot.kind === 'room')
   return (
     <>
-      <h3>角色记忆</h3>
+      <h3>角色记忆（单聊与项目均生效）</h3>
       {bots.filter(bot => bot.kind === 'bot').map(bot => (
         <button type="button" className="cete_workspace_result" key={bot.id} onClick={() => onEditBot(bot)}>
           <strong>{bot.name}</strong><span>{bot.roleMemory?.enabled ? '已启用' : '已关闭'}{bot.roleMemory?.content ? ' · 已保存说明' : ''}</span>
         </button>
       ))}
-      <h3>项目备忘与 QA 草稿</h3>
-      {projects.length === 0 ? <p className="cete_hint">还没有项目。</p> : null}
-      {projects.map(project => (
-        <button type="button" className="cete_workspace_result" key={project.id} onClick={() => onSelectProject(project.id)}>
-          <strong>{project.name}</strong><span>{project.projectMemory ? '有项目备忘' : '暂无备忘'}{project.timeline.some(stage => stage.verdict?.memorySuggestion) ? ' · 有 QA 草稿' : ''}</span>
+      <h3>项目备忘（频道共享记忆）</h3>
+      {rooms.length === 0 ? <p className="cete_hint">还没有项目频道。</p> : null}
+      {rooms.map(room => (
+        <button type="button" className="cete_workspace_result" key={room.id} onClick={() => onEditBot(room)}>
+          <strong>{room.name}</strong><span>{room.channelMemory?.trim() ? '有项目备忘' : '暂无备忘'}</span>
         </button>
       ))}
     </>
@@ -280,13 +289,16 @@ function ScheduleEditor({ bots, onSelect }: Pick<Props, 'bots' | 'onSelect'>) {
       <p className="cete_hint">宿主运行期间按分钟间隔或 Cron 表达式定时执行（支持最多 4 路并发），错过的多次执行会合并。</p>
       <form className="cete_cfg_card" onSubmit={event => { event.preventDefault(); void run({ action: 'save', task: { ...draft, cron: draft.cron?.trim() || undefined } }) }}>
         <label className="cete_field">任务名称<input className="cete_input" required maxLength={80} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
-        <label className="cete_field">
-          目标会话
-          <select className="cete_input" required value={draft.botId} onChange={event => setDraft({ ...draft, botId: event.target.value })}>
-            <option value="">选择角色或团队</option>
-            {bots.map(bot => <option key={bot.id} value={bot.id}>{bot.name}</option>)}
-          </select>
-        </label>
+        <div className="cete_field">
+          <span className="cete_label">目标会话</span>
+          <CeteSelect
+            ariaLabel="目标会话"
+            placeholder="选择角色或团队"
+            value={draft.botId}
+            onChange={val => setDraft({ ...draft, botId: val })}
+            options={bots.map(bot => ({ value: bot.id, label: bot.name, hint: bot.kind === 'room' ? '团队' : bot.mode === 'agent' ? 'Agent' : 'Chat' }))}
+          />
+        </div>
         <label className="cete_field">任务内容<textarea className="cete_textarea" required maxLength={8000} value={draft.prompt} onChange={event => setDraft({ ...draft, prompt: event.target.value })} /></label>
         <div className="cete_field_grid">
           <label className="cete_field">间隔（分钟，未填 Cron 时生效）<input className="cete_input" type="number" min={5} max={43200} disabled={Boolean(draft.cron?.trim())} value={draft.intervalMinutes} onChange={event => setDraft({ ...draft, intervalMinutes: Number(event.target.value) })} /></label>

@@ -232,6 +232,7 @@ export function BotEditorModal({
 }: BotEditorModalProps) {
   const isEdit = Boolean(initial)
   const [kind, setKind] = useState<'bot' | 'room'>(initial?.kind ?? defaultKind)
+  const [activeTab, setActiveTab] = useState<'basic' | 'model' | 'advanced'>('basic')
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [mode, setMode] = useState<'chat' | 'agent'>(initial?.mode ?? 'chat')
@@ -244,6 +245,7 @@ export function BotEditorModal({
   const [avatarColor, setAvatarColor] = useState(initial?.avatarColor ?? presetColor(initialPreset))
   const [avatarEmoji, setAvatarEmoji] = useState(initial?.avatarEmoji ?? '')
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
+  const [channelMemory, setChannelMemory] = useState(initial?.channelMemory ?? '')
   const [cwd, setCwd] = useState(initial?.cwd ?? '')
   const [timeoutSecText, setTimeoutSecText] = useState(initial?.timeoutSec ? String(initial.timeoutSec) : '')
 
@@ -411,6 +413,7 @@ export function BotEditorModal({
           roomMode,
           maxTurns: Math.min(Math.max(Math.round(maxTurns) || 8, 1), 16),
           cwd: cwd.trim(),
+          channelMemory: channelMemory.trim(),
         }),
         timeoutSec: timeoutSecText.trim() ? Math.min(Math.max(Number(timeoutSecText) || 300, 10), 1800) : null,
       })
@@ -437,14 +440,21 @@ export function BotEditorModal({
     }
   }
 
-  const kindWord = kind === 'room' ? '团队' : '智能体'
+  const kindWord = kind === 'room' ? '项目' : '智能体'
   const previewSub = description.trim()
     || (kind === 'room' ? `${memberIds.length} 名成员` : mode === 'agent' ? 'Agent · 可调用 DSH 工具' : 'Chat · 轻量流式对话')
+  const advancedCount = [
+    mode === 'agent' && cwd.trim(),
+    mode === 'agent' && deniedToolsText.trim(),
+    timeoutSecText.trim(),
+    roleMemoryEnabled || roleMemoryContent.trim(),
+    temperature.trim() || maxTokens.trim(),
+  ].filter(Boolean).length
 
   return (
     <>
     <div className="cete_backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) onClose() }}>
-      <form className="cete_modal" onMouseDown={e => e.stopPropagation()} onSubmit={handleSubmit}>
+      <form className="cete_modal cete_editor_modal" onMouseDown={e => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="cete_modal_head">
           <BotAvatar
             preset={avatarPreset}
@@ -465,105 +475,156 @@ export function BotEditorModal({
           </button>
         </div>
 
+        <div className="cete_modal_tabs" role="tablist" aria-label="编辑分区">
+          <button
+            type="button"
+            role="tab"
+            className="cete_modal_tab"
+            aria-selected={activeTab === 'basic'}
+            data-active={activeTab === 'basic'}
+            onClick={() => setActiveTab('basic')}
+          >
+            {kind === 'room' ? '基础信息' : '基础与人设'}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="cete_modal_tab"
+            aria-selected={activeTab === 'model'}
+            data-active={activeTab === 'model'}
+            onClick={() => setActiveTab('model')}
+          >
+            {kind === 'room' ? `成员与协作（${memberIds.length}）` : '模型与技能'}
+          </button>
+          {kind === 'bot' ? (
+            <button
+              type="button"
+              role="tab"
+              className="cete_modal_tab"
+              aria-selected={activeTab === 'advanced'}
+              data-active={activeTab === 'advanced'}
+              onClick={() => setActiveTab('advanced')}
+            >
+              <span>高级设置</span>
+              {advancedCount > 0 ? <span className="cete_modal_tab_badge">{advancedCount}</span> : null}
+            </button>
+          ) : null}
+        </div>
+
         <div className="cete_modal_body">
-          {!isEdit ? (
-            <div className="cete_segment" role="tablist">
-              <button type="button" className="cete_segment_opt" data-active={kind === 'bot'} onClick={() => switchKind('bot')}>
-                <Icon name="sparkle" size={13} /> 智能体
-              </button>
-              <button type="button" className="cete_segment_opt" data-active={kind === 'room'} onClick={() => switchKind('room')}>
-                <Icon name="users" size={13} /> 团队
-              </button>
-            </div>
+          {activeTab === 'basic' ? (
+            <>
+              {!isEdit ? (
+                <div className="cete_segment" role="tablist">
+                  <button type="button" className="cete_segment_opt" data-active={kind === 'bot'} onClick={() => { switchKind('bot'); setActiveTab('basic') }}>
+                    <Icon name="sparkle" size={13} /> 智能体
+                  </button>
+                  <button type="button" className="cete_segment_opt" data-active={kind === 'room'} onClick={() => { switchKind('room'); setActiveTab('basic') }}>
+                    <Icon name="users" size={13} /> 项目
+                  </button>
+                </div>
+              ) : null}
+
+              <div className="cete_field_grid">
+                <label className="cete_field">
+                  <span className="cete_label">名称</span>
+                  <input
+                    ref={nameRef}
+                    className="cete_input"
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    placeholder={kind === 'room' ? '例如：架构评审室' : '例如：Moby'}
+                    maxLength={80}
+                  />
+                </label>
+                <label className="cete_field">
+                  <span className="cete_label">简介</span>
+                  <input
+                    className="cete_input"
+                    value={description}
+                    onChange={e => setDescription(e.target.value)}
+                    placeholder="一句话说明专长或用途"
+                    maxLength={160}
+                  />
+                </label>
+              </div>
+
+              <div className="cete_field">
+                <span className="cete_label">形象</span>
+                <div className="cete_av_grid">
+                  {AVATAR_PRESETS.map(p => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className="cete_av_pick"
+                      data-active={avatarPreset === p.id}
+                      onClick={() => choosePreset(p.id)}
+                      title={p.name}
+                    >
+                      <BotAvatar preset={p.id} seed={p.id} color={avatarPreset === p.id ? avatarColor : p.color} letter="" size={38} state={avatarPreset === p.id ? 'thinking' : 'idle'} />
+                      <span>{p.name}</span>
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="cete_av_pick"
+                    data-active={avatarPreset === LETTER_PRESET}
+                    onClick={() => choosePreset(LETTER_PRESET)}
+                    title="字母徽章"
+                  >
+                    <BotAvatar preset={LETTER_PRESET} seed="letter" color={avatarColor} letter={letter} size={38} />
+                    <span>字母</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className={avatarPreset === LETTER_PRESET ? 'cete_field_grid' : undefined}>
+                <div className="cete_field">
+                  <span className="cete_label">底色</span>
+                  <div className="cete_swatch_row">
+                    {SWATCHES.map(hex => (
+                      <button
+                        key={hex}
+                        type="button"
+                        className="cete_swatch"
+                        style={{ background: hex }}
+                        data-active={avatarColor.toLowerCase() === hex.toLowerCase()}
+                        onClick={() => setAvatarColor(hex)}
+                        aria-label={hex}
+                      />
+                    ))}
+                  </div>
+                </div>
+                {avatarPreset === LETTER_PRESET ? (
+                  <label className="cete_field">
+                    <span className="cete_label">徽章字符</span>
+                    <input
+                      className="cete_input"
+                      value={avatarEmoji}
+                      onChange={e => setAvatarEmoji(e.target.value)}
+                      placeholder="默认取名称首字"
+                      maxLength={4}
+                    />
+                  </label>
+                ) : null}
+              </div>
+
+              {kind === 'bot' ? (
+                <label className="cete_field">
+                  <span className="cete_label">系统提示词</span>
+                  <textarea
+                    className="cete_textarea"
+                    style={{ minHeight: 110 }}
+                    value={systemPrompt}
+                    onChange={e => setSystemPrompt(e.target.value)}
+                    placeholder="定义它的角色、语气与工作方式…"
+                  />
+                </label>
+              ) : null}
+            </>
           ) : null}
 
-          <div className="cete_field_grid">
-            <label className="cete_field">
-              <span className="cete_label">名称</span>
-              <input
-                ref={nameRef}
-                className="cete_input"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder={kind === 'room' ? '例如：架构评审室' : '例如：Moby'}
-                maxLength={80}
-              />
-            </label>
-            <label className="cete_field">
-              <span className="cete_label">简介</span>
-              <input
-                className="cete_input"
-                value={description}
-                onChange={e => setDescription(e.target.value)}
-                placeholder="一句话说明专长或用途"
-                maxLength={160}
-              />
-            </label>
-          </div>
-
-          <div className="cete_field">
-            <span className="cete_label">形象</span>
-            <div className="cete_av_grid">
-              {AVATAR_PRESETS.map(p => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="cete_av_pick"
-                  data-active={avatarPreset === p.id}
-                  onClick={() => choosePreset(p.id)}
-                  title={p.name}
-                >
-                  <BotAvatar preset={p.id} seed={p.id} color={avatarPreset === p.id ? avatarColor : p.color} letter="" size={38} state={avatarPreset === p.id ? 'thinking' : 'idle'} />
-                  <span>{p.name}</span>
-                </button>
-              ))}
-              <button
-                type="button"
-                className="cete_av_pick"
-                data-active={avatarPreset === LETTER_PRESET}
-                onClick={() => choosePreset(LETTER_PRESET)}
-                title="字母徽章"
-              >
-                <BotAvatar preset={LETTER_PRESET} seed="letter" color={avatarColor} letter={letter} size={38} />
-                <span>字母</span>
-              </button>
-            </div>
-          </div>
-
-          <div className={avatarPreset === LETTER_PRESET ? 'cete_field_grid' : undefined}>
-            <div className="cete_field">
-              <span className="cete_label">底色</span>
-              <div className="cete_swatch_row">
-                {SWATCHES.map(hex => (
-                  <button
-                    key={hex}
-                    type="button"
-                    className="cete_swatch"
-                    style={{ background: hex }}
-                    data-active={avatarColor.toLowerCase() === hex.toLowerCase()}
-                    onClick={() => setAvatarColor(hex)}
-                    aria-label={hex}
-                  />
-                ))}
-              </div>
-            </div>
-            {avatarPreset === LETTER_PRESET ? (
-              <label className="cete_field">
-                <span className="cete_label">徽章字符</span>
-                <input
-                  className="cete_input"
-                  value={avatarEmoji}
-                  onChange={e => setAvatarEmoji(e.target.value)}
-                  placeholder="默认取名称首字"
-                  maxLength={4}
-                />
-              </label>
-            ) : null}
-          </div>
-
-          <div className="cete_divider" />
-
-          {kind === 'room' ? (
+          {activeTab === 'model' && kind === 'room' ? (
             <>
               <div className="cete_field">
                 <span className="cete_label">成员 · 已选 {memberIds.length}</span>
@@ -651,11 +712,24 @@ export function BotEditorModal({
                   placeholder="留空使用鲸集托管的共享目录（需填绝对路径或 ~/...）"
                 />
                 <span className="cete_hint">
-                  设置后将覆盖房间内 Agent 成员各自的目录；仅作为 DSH 原生工具默认工作路径，非文件系统沙箱，权限仍由 DSH 原生审批控制。
+                  设置后将覆盖频道内 Agent 成员各自的目录；仅作为 DSH 原生工具默认工作路径，权限仍由 DSH 原生审批控制。
                 </span>
               </label>
+
+              <label className="cete_field">
+                <span className="cete_label">项目备忘（可选，本频道所有成员共享）</span>
+                <textarea
+                  className="cete_textarea"
+                  value={channelMemory}
+                  onChange={e => setChannelMemory(e.target.value)}
+                  placeholder="记录项目目标、背景约束、技术栈或输出规范，频道内每位成员回复时都会自动参考…"
+                  maxLength={8000}
+                />
+              </label>
             </>
-          ) : (
+          ) : null}
+
+          {activeTab === 'model' && kind === 'bot' ? (
             <>
               <div className="cete_field_grid">
                 <div className="cete_field">
@@ -795,111 +869,73 @@ export function BotEditorModal({
                   </div>
                 )}
               </div>
+            </>
+          ) : null}
+
+          {activeTab === 'advanced' && kind === 'bot' ? (
+            <>
+              {mode === 'agent' ? (
+                <div className="cete_field_grid">
+                  <label className="cete_field">
+                    <span className="cete_label">工作目录（可选）</span>
+                    <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder="留空使用鲸集托管目录（绝对路径或 ~/...）" />
+                  </label>
+                  <label className="cete_field">
+                    <span className="cete_label">禁用宿主工具（可选）</span>
+                    <input
+                      className="cete_input"
+                      value={deniedToolsText}
+                      onChange={e => setDeniedToolsText(e.target.value)}
+                      placeholder="逗号分隔工具名，例如：bash, write, edit"
+                    />
+                  </label>
+                </div>
+              ) : null}
 
               <label className="cete_field">
-                <span className="cete_label">系统提示词</span>
-                <textarea
-                  className="cete_textarea"
-                  value={systemPrompt}
-                  onChange={e => setSystemPrompt(e.target.value)}
-                  placeholder="定义它的角色、语气与工作方式…"
+                <span className="cete_label">单轮思考超时（秒，可选，10 – 1800）</span>
+                <input
+                  className="cete_input"
+                  type="number"
+                  min={10}
+                  max={1800}
+                  value={timeoutSecText}
+                  onChange={e => setTimeoutSecText(e.target.value)}
+                  placeholder="留空跟随项目或全局默认（300 秒）"
                 />
               </label>
 
-              <details className="cete_details" open={Boolean(deniedToolsText || cwd || projectRoles.length || roleMemoryEnabled || temperature || maxTokens)}>
-                <summary><Icon name="chevronRight" size={12} /> 高级与项目选项</summary>
-                <div className="cete_details_body">
-                  {mode === 'agent' ? (
-                    <>
-                      <label className="cete_field">
-                        <span className="cete_label">工作目录（可选）</span>
-                        <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder="留空使用鲸集托管目录（绝对路径或 ~/...）" />
-                      </label>
-                      <label className="cete_field">
-                        <span className="cete_label">禁用宿主工具（可选）</span>
-                        <input
-                          className="cete_input"
-                          value={deniedToolsText}
-                          onChange={e => setDeniedToolsText(e.target.value)}
-                          placeholder="逗号分隔工具名，例如：bash, write, edit"
-                        />
-                      </label>
-                    </>
-                  ) : null}
+              <div className="cete_field">
+                <label className="cete_member_row">
+                  <input
+                    type="checkbox"
+                    checked={roleMemoryEnabled}
+                    onChange={e => setRoleMemoryEnabled(e.target.checked)}
+                  />
+                  <span>启用角色记忆（在单聊与项目中均生效）</span>
+                </label>
+                {roleMemoryEnabled || roleMemoryContent ? (
+                  <textarea
+                    className="cete_textarea"
+                    value={roleMemoryContent}
+                    onChange={e => setRoleMemoryContent(e.target.value)}
+                    placeholder="填写仅对该角色生效的长期约束或规范…"
+                  />
+                ) : null}
+              </div>
 
-                  <div className="cete_field">
-                    <span className="cete_label">自动项目交付角色（可选）</span>
-                    <div className="cete_role_cards">
-                      {([
-                        { id: 'rd' as ProjectRole, title: '执行者（RD）', desc: '负责实现代码、改文件与产出交付物' },
-                        { id: 'qa' as ProjectRole, title: '独立复核（QA）', desc: '只读核验验收标准并输出证据' },
-                      ]).map(item => {
-                        const on = projectRoles.includes(item.id)
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            className="cete_role_card"
-                            data-active={on}
-                            onClick={() => toggleProjectRole(item.id)}
-                          >
-                            <div className="cete_role_card_text">
-                              <span className="cete_role_card_title">{item.title}</span>
-                              <span className="cete_role_card_desc">{item.desc}</span>
-                            </div>
-                            <span className="cete_role_card_check" aria-hidden="true">{on ? '✓' : ''}</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  <label className="cete_field">
-                    <span className="cete_label">单轮思考超时（秒，可选，10 – 1800）</span>
-                    <input
-                      className="cete_input"
-                      type="number"
-                      min={10}
-                      max={1800}
-                      value={timeoutSecText}
-                      onChange={e => setTimeoutSecText(e.target.value)}
-                      placeholder="留空跟随群组或全局默认（300 秒）"
-                    />
-                  </label>
-
-                  <div className="cete_field">
-                    <label className="cete_member_row">
-                      <input
-                        type="checkbox"
-                        checked={roleMemoryEnabled}
-                        onChange={e => setRoleMemoryEnabled(e.target.checked)}
-                      />
-                      <span>启用角色私有记忆</span>
-                    </label>
-                    {roleMemoryEnabled || roleMemoryContent ? (
-                      <textarea
-                        className="cete_textarea"
-                        value={roleMemoryContent}
-                        onChange={e => setRoleMemoryContent(e.target.value)}
-                        placeholder="填写仅对该角色生效的长期约束或规范…"
-                      />
-                    ) : null}
-                  </div>
-
-                  <div className="cete_field_grid">
-                    <label className="cete_field">
-                      <span className="cete_label">Temperature（0 – 2）</span>
-                      <input className="cete_input" type="number" step="0.1" min="0" max="2" value={temperature} onChange={e => setTemperature(e.target.value)} placeholder="模型默认" />
-                    </label>
-                    <label className="cete_field">
-                      <span className="cete_label">Max Tokens</span>
-                      <input className="cete_input" type="number" min="64" step="64" value={maxTokens} onChange={e => setMaxTokens(e.target.value)} placeholder="模型默认" />
-                    </label>
-                  </div>
-                </div>
-              </details>
+              <div className="cete_field_grid">
+                <label className="cete_field">
+                  <span className="cete_label">Temperature（0 – 2）</span>
+                  <input className="cete_input" type="number" step="0.1" min="0" max="2" value={temperature} onChange={e => setTemperature(e.target.value)} placeholder="模型默认" />
+                </label>
+                <label className="cete_field">
+                  <span className="cete_label">Max Tokens</span>
+                  <input className="cete_input" type="number" min="64" step="64" value={maxTokens} onChange={e => setMaxTokens(e.target.value)} placeholder="模型默认" />
+                </label>
+              </div>
             </>
-          )}
+          ) : null}
 
           {error ? <div className="cete_modal_error">{error}</div> : null}
         </div>
