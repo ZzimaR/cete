@@ -185,6 +185,17 @@ export class CeteSchedules {
       throw new CeteError('Provide a name, a prompt, and a recurring interval between 5 and 43,200 minutes.', 'CETE_INVALID_ARGS')
     }
     const target = this.runtime.getStore().requireBot(input.botId)
+    const rawSkillIds = Array.isArray(input.skillIds)
+      ? [...new Set(input.skillIds.map(s => String(s ?? '').trim()).filter(Boolean))]
+      : []
+    if (rawSkillIds.length > 0) {
+      const known = new Set(this.runtime.getStore().listSkills().map(s => s.id))
+      for (const sid of rawSkillIds) {
+        if (!known.has(sid)) {
+          throw new CeteError(`Scheduled task references unknown skill "${sid}".`, 'CETE_INVALID_ARGS')
+        }
+      }
+    }
     const db = this.database()
     const id = input.id || randomUUID()
     let existing: ScheduledTask | undefined
@@ -204,6 +215,7 @@ export class CeteSchedules {
       name,
       prompt,
       botId: target.id,
+      ...(rawSkillIds.length > 0 ? { skillIds: rawSkillIds } : {}),
       intervalMinutes: Number.isInteger(intervalMinutes) && intervalMinutes >= 5 ? intervalMinutes : 60,
       ...(cron ? { cron } : {}),
       enabled,
@@ -311,12 +323,44 @@ export class CeteSchedules {
   private async execute(task: ScheduledTask, run: ScheduledRun, signal: AbortSignal): Promise<void> {
     const result: ScheduledRun = { ...run }
     try {
-      const reply = await this.runtime.ask({ botIdOrName: task.botId, text: task.prompt, signal, onEvent: event => {
-        if (event.type === 'run-start') {
-          result.conversationRunId = event.runId
-          this.finish(result)
+      const store = this.runtime.getStore()
+      const boundSkillIds = task.skillIds ?? []
+      let skillVersionSummary = ''
+      if (boundSkillIds.length > 0) {
+        const byId = new Map(store.listSkills().map(s => [s.id, s]))
+        const missing = boundSkillIds.filter(sid => !byId.has(sid))
+        if (missing.length > 0) {
+          throw new CeteError(`绑定技能已不存在：${missing.join('、')}，请更新定时任务配置。`, 'CETE_NOT_FOUND')
         }
-      } })
+        const resolvedSkills = boundSkillIds.map(sid => byId.get(sid)!)
+        const target = store.getBot(task.botId)
+        if (target?.kind === 'bot' && target.deniedTools && target.deniedTools.length > 0) {
+          const denied = new Set(target.deniedTools)
+          for (const sk of resolvedSkills) {
+            const blocked = (sk.requiredTools ?? []).filter(tool => denied.has(tool))
+            if (blocked.length > 0) {
+              throw new CeteError(
+                `技能「${sk.name}」所需工具被智能体「${target.name}」禁用：${blocked.join('、')}。`,
+                'CETE_INVALID_ARGS',
+              )
+            }
+          }
+        }
+        skillVersionSummary = resolvedSkills.map(s => `${s.name}@v${s.version ?? 1}`).join('、')
+      }
+
+      const reply = await this.runtime.ask({
+        botIdOrName: task.botId,
+        text: task.prompt,
+        ...(boundSkillIds.length > 0 ? { explicitSkillIds: boundSkillIds } : {}),
+        signal,
+        onEvent: event => {
+          if (event.type === 'run-start') {
+            result.conversationRunId = event.runId
+            this.finish(result)
+          }
+        },
+      })
       const completed = reply.replies.filter(message => message.status === 'done').length
       const failed = reply.replies.filter(message => message.status === 'error')
       const aborted = reply.replies.length - completed - failed.length
@@ -326,6 +370,7 @@ export class CeteSchedules {
         : completed ? 'completed' : aborted ? 'interrupted' : 'failed'
       result.detail = reply.replies.length
         ? `成功 ${completed} 条，失败 ${failed.length} 条，中断 ${aborted} 条` +
+          (skillVersionSummary ? `。使用技能：${skillVersionSummary}` : '') +
           (names.length ? `。失败角色：${names.join('、')}` : '') +
           (failed[0]?.error ? `。原因：${failed[0].error.slice(0, 300)}` : '')
         : '未收到任何回复'

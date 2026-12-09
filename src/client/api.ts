@@ -325,6 +325,28 @@ export const ceteApi = {
     return res.draft
   },
 
+  async rollbackSkill(id: string, version: number): Promise<SkillRecord> {
+    const res = await fetchJson<{ ok: true; skill: SkillRecord }>('/api/cete/skills-rollback', {
+      method: 'POST',
+      body: JSON.stringify({ id, version }),
+    })
+    return res.skill
+  },
+
+  async importSkillMarkdown(markdown: string, overwrite = false): Promise<SkillRecord> {
+    const res = await fetchJson<{ ok: true; skill: SkillRecord }>('/api/cete/skills-import', {
+      method: 'POST',
+      body: JSON.stringify({ markdown, overwrite }),
+    })
+    return res.skill
+  },
+
+  async exportSkillMarkdown(id: string): Promise<{ fileName: string; markdown: string }> {
+    return fetchJson<{ fileName: string; markdown: string }>(
+      `/api/cete/skills-export?id=${encodeURIComponent(id)}`,
+    )
+  },
+
   async sendStream(
     params: { botId: string; text: string; attachmentIds?: string[]; explicitSkillIds?: string[]; roomMode?: RoomMode; maxTurns?: number; resumeFromMessageId?: string },
     onEvent: (event: CeteStreamEvent) => void,

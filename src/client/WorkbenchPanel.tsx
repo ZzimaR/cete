@@ -1865,6 +1865,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           key={workspaceTool}
           tool={workspaceTool}
           bots={bots}
+          skills={skills}
           onClose={() => setWorkspaceTool(null)}
           onEditBot={bot => { setWorkspaceTool(null); setEditorMode({ open: true, target: bot }) }}
           onSelect={id => { setWorkspaceTool(null); selectItem(id); setHistoryRefresh(value => value + 1) }}

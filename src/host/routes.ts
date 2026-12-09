@@ -4,6 +4,7 @@ import type { CeteStreamEvent, MemoryScope, MemoryStatus, MemoryType, RoomMode, 
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
 import type { ConfirmPendingInput, CreateMemoryInput, UpdateMemoryInput } from './memory/service.ts'
+import { exportSkillToMarkdown, parseSkillMarkdown } from './skills/importer.ts'
 import { type SaveBotInput, type SaveSkillInput, toPublicAttachment, toPublicBot } from './store.ts'
 
 const DANGEROUS_MIME_RE = /(?:svg|html|xhtml|xml|javascript|ecmascript)/i
@@ -558,6 +559,49 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           signal: req.signal,
         })
         return jsonResponse({ ok: true, draft })
+      }),
+    },
+    {
+      path: '/api/cete/skills-rollback',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<{ id?: string; version?: number }>(req)
+        if (!body?.id || typeof body.version !== 'number') {
+          throw new CeteError('Missing skill id or target version.', 'CETE_INVALID_ARGS')
+        }
+        const skill = store.rollbackSkill(body.id, body.version)
+        return jsonResponse({ ok: true, skill })
+      }),
+    },
+    {
+      path: '/api/cete/skills-import',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<{ markdown?: string; overwrite?: boolean }>(req)
+        if (!body?.markdown?.trim()) throw new CeteError('SKILL.md content is required.', 'CETE_INVALID_ARGS')
+        const parsed = parseSkillMarkdown(body.markdown)
+        const existing = store.getSkill(parsed.name)
+        const skill = store.saveSkill({
+          ...parsed,
+          ...(existing && body.overwrite ? { id: existing.id } : {}),
+        })
+        return jsonResponse({ ok: true, skill })
+      }),
+    },
+    {
+      path: '/api/cete/skills-export',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const url = new URL(req.url, 'http://localhost')
+        const id = url.searchParams.get('id') || ''
+        if (!id) throw new CeteError('Query parameter "id" is required.', 'CETE_INVALID_ARGS')
+        const skill = store.requireSkill(id)
+        const markdown = exportSkillToMarkdown(skill)
+        const safeName = skill.name.replace(/[/\\:*?"<>|\s]+/g, '-').slice(0, 60) || skill.id
+        return jsonResponse({ ok: true, fileName: `${safeName}.SKILL.md`, markdown })
       }),
     },
   ]

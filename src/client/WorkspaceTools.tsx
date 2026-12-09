@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { HistorySearchHit, MessageRecord, PublicBotRecord, ScheduledTask } from '../shared/types.ts'
+import type { HistorySearchHit, MessageRecord, PublicBotRecord, ScheduledTask, SkillRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
@@ -17,6 +17,7 @@ const TITLES: Record<WorkspaceTool, string> = {
 type Props = {
   tool: WorkspaceTool
   bots: PublicBotRecord[]
+  skills?: SkillRecord[]
   onClose: () => void
   onEditBot: (bot: PublicBotRecord) => void
   onSelect: (botId: string) => void
@@ -44,7 +45,7 @@ export function WorkspaceTools(props: Props) {
         <div className="cete_modal_body">
           {tool === 'search' ? <HistorySearch onSelect={props.onSelect} /> : null}
           {tool === 'memory' ? <MemoryIndex {...props} /> : null}
-          {tool === 'schedule' ? <ScheduleEditor bots={props.bots} onSelect={props.onSelect} /> : null}
+          {tool === 'schedule' ? <ScheduleEditor bots={props.bots} skills={props.skills ?? []} onSelect={props.onSelect} /> : null}
           {tool === 'host' ? <HostTools /> : null}
         </div>
       </section>
@@ -123,11 +124,15 @@ function MemoryIndex({ bots, onEditBot }: Pick<Props, 'bots' | 'onEditBot'>) {
   )
 }
 
-function ScheduleEditor({ bots, onSelect }: Pick<Props, 'bots' | 'onSelect'>) {
+function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSelect'> & { skills: SkillRecord[] }) {
   const [state, setState] = useState<Awaited<ReturnType<typeof ceteApi.schedules>>>({ tasks: [], runs: [] })
   const [draft, setDraft] = useState<Omit<ScheduledTask, 'id' | 'nextAtMs'> & { id?: string }>({
-    name: '', botId: '', prompt: '', intervalMinutes: 60, cron: '', enabled: true,
+    name: '', botId: '', prompt: '', skillIds: [], intervalMinutes: 60, cron: '', enabled: true,
   })
+  const toggleDraftSkill = (sid: string) => {
+    const prev = draft.skillIds ?? []
+    setDraft({ ...draft, skillIds: prev.includes(sid) ? prev.filter(x => x !== sid) : [...prev, sid] })
+  }
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [removeTarget, setRemoveTarget] = useState<ScheduledTask | null>(null)
@@ -162,6 +167,28 @@ function ScheduleEditor({ bots, onSelect }: Pick<Props, 'bots' | 'onSelect'>) {
           />
         </div>
         <label className="cete_field">任务内容<textarea className="cete_textarea" required maxLength={8000} value={draft.prompt} onChange={event => setDraft({ ...draft, prompt: event.target.value })} /></label>
+        {skills.length > 0 ? (
+          <div className="cete_field">
+            <span className="cete_label">绑定技能（可选，运行时强制加载并校验权限）</span>
+            <div className="cete_memory_badges">
+              {skills.map(sk => {
+                const active = (draft.skillIds ?? []).includes(sk.id)
+                return (
+                  <button
+                    key={sk.id}
+                    type="button"
+                    className="cete_member_pick"
+                    data-active={active}
+                    onClick={() => toggleDraftSkill(sk.id)}
+                  >
+                    <Icon name="sparkle" size={12} />
+                    <span>{sk.name}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
         <div className="cete_field_grid">
           <label className="cete_field">间隔（分钟，未填 Cron 时生效）<input className="cete_input" type="number" min={5} max={43200} disabled={Boolean(draft.cron?.trim())} value={draft.intervalMinutes} onChange={event => setDraft({ ...draft, intervalMinutes: Number(event.target.value) })} /></label>
           <label className="cete_field">Cron 表达式（可选，如 0 9 * * *）<input className="cete_input" placeholder="留空则按分钟间隔执行" value={draft.cron ?? ''} onChange={event => setDraft({ ...draft, cron: event.target.value })} /></label>
@@ -169,16 +196,24 @@ function ScheduleEditor({ bots, onSelect }: Pick<Props, 'bots' | 'onSelect'>) {
         <label className="cete_member_row"><input type="checkbox" checked={draft.enabled} onChange={event => setDraft({ ...draft, enabled: event.target.checked })} />启用定时执行</label>
         <div className="cete_workspace_actions">
           <button className="cete_btn cete_btn_primary" disabled={pending}>{draft.id ? '保存更改' : '创建定时任务'}</button>
-          {draft.id ? <button type="button" className="cete_btn" onClick={() => setDraft({ name: '', botId: '', prompt: '', enabled: true, intervalMinutes: 60, cron: '' })}>新建</button> : null}
+          {draft.id ? <button type="button" className="cete_btn" onClick={() => setDraft({ name: '', botId: '', prompt: '', skillIds: [], enabled: true, intervalMinutes: 60, cron: '' })}>新建</button> : null}
         </div>
       </form>
       {error ? <div className="cete_modal_error" role="alert">{error}</div> : null}
       {state.tasks.map(task => (
         <div className="cete_cfg_card" key={task.id}>
           <strong>{task.name}{task.cron ? ` · Cron ${task.cron}` : ''}</strong>
+          {task.skillIds && task.skillIds.length > 0 ? (
+            <div className="cete_memory_badges">
+              {task.skillIds.map(sid => {
+                const sk = skills.find(s => s.id === sid)
+                return <span className="cete_chip" key={sid}>✨ {sk ? `${sk.name} (v${sk.version ?? 1})` : `已删除技能(${sid})`}</span>
+              })}
+            </div>
+          ) : null}
           <span className="cete_hint">{task.enabled ? `下次执行 ${new Date(task.nextAtMs).toLocaleString()}` : '已停用'}</span>
           <div className="cete_workspace_actions">
-            <button type="button" className="cete_btn" disabled={pending} onClick={() => setDraft({ ...task, cron: task.cron ?? '' })}>编辑</button>
+            <button type="button" className="cete_btn" disabled={pending} onClick={() => setDraft({ ...task, skillIds: task.skillIds ?? [], cron: task.cron ?? '' })}>编辑</button>
             <button className="cete_btn" disabled={pending} onClick={() => void run({ action: 'run', id: task.id })}>现在运行</button>
             <button type="button" className="cete_btn" disabled={pending} onClick={() => setRemoveTarget(task)}>移除</button>
           </div>

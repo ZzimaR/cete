@@ -18,6 +18,7 @@ export {
   shouldAttemptMemoryExtraction,
 } from './memory/extraction.ts'
 export { normalizeSkillBindings, resolveSkillsForTurn } from './skills/resolver.ts'
+export { exportSkillToMarkdown, parseSkillMarkdown } from './skills/importer.ts'
 export { buildTurnContext } from './context/builder.ts'
 export { estimateTokens } from './context/budget.ts'
 export { CeteStore, normalizeAndValidateCwd, resolveCeteDataDir } from './store.ts'

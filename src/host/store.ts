@@ -23,6 +23,7 @@ import type {
   SkillInput,
   SkillRecord,
   SkillSource,
+  SkillVersionSnapshot,
 } from '../shared/types.ts'
 import { CeteError } from './errors.ts'
 import { normalizeSkillBindings } from './skills/resolver.ts'
@@ -646,6 +647,23 @@ export class CeteStore {
       const requiredTools = input.requiredTools !== undefined ? cleanList(input.requiredTools, 16, 80) : existing?.requiredTools
       const source: SkillSource = input.source ?? existing?.source ?? 'manual'
       const version = existing ? (existing.version ?? 1) + 1 : 1
+      let history: SkillVersionSnapshot[] | undefined = existing?.history ? [...existing.history] : undefined
+      if (existing) {
+        const snapshot: SkillVersionSnapshot = {
+          version: existing.version ?? 1,
+          name: existing.name,
+          description: existing.description,
+          instructions: existing.instructions,
+          ...(existing.triggers ? { triggers: existing.triggers } : {}),
+          ...(existing.tags ? { tags: existing.tags } : {}),
+          ...(existing.inputs ? { inputs: existing.inputs } : {}),
+          ...(existing.outputFormat ? { outputFormat: existing.outputFormat } : {}),
+          ...(existing.validation ? { validation: existing.validation } : {}),
+          ...(existing.requiredTools ? { requiredTools: existing.requiredTools } : {}),
+          savedAtMs: existing.updatedAtMs,
+        }
+        history = [snapshot, ...(history ?? [])].slice(0, 10)
+      }
 
       const saved: SkillRecord = {
         id: existing?.id ?? `skill-${randomUUID().slice(0, 8)}`,
@@ -660,6 +678,7 @@ export class CeteStore {
         ...(requiredTools ? { requiredTools } : {}),
         version,
         source,
+        ...(history && history.length > 0 ? { history } : {}),
         createdAtMs: existing?.createdAtMs ?? now,
         updatedAtMs: now,
       }
@@ -671,6 +690,27 @@ export class CeteStore {
       }
       atomicWriteJson(this.skillsFile, skills)
       return saved
+    })
+  }
+
+  rollbackSkill(idOrName: string, targetVersion: number): SkillRecord {
+    const existing = this.requireSkill(idOrName)
+    const snap = (existing.history ?? []).find(h => h.version === targetVersion)
+    if (!snap) {
+      throw new CeteError(`Skill "${existing.name}" does not have saved version v${targetVersion}.`, 'CETE_NOT_FOUND')
+    }
+    return this.saveSkill({
+      id: existing.id,
+      name: snap.name,
+      description: snap.description,
+      instructions: snap.instructions,
+      triggers: snap.triggers ?? [],
+      tags: snap.tags ?? [],
+      inputs: snap.inputs ?? [],
+      outputFormat: snap.outputFormat ?? '',
+      validation: snap.validation ?? [],
+      requiredTools: snap.requiredTools ?? [],
+      source: existing.source ?? 'manual',
     })
   }
 

@@ -11,7 +11,9 @@ import {
   containsSecretPattern,
   createCeteFetchRoutes,
   estimateTokens,
+  exportSkillToMarkdown,
   normalizeSkillBindings,
+  parseSkillMarkdown,
   recallMemories,
   resolveSkillsForTurn,
   shouldAttemptMemoryExtraction,
@@ -643,4 +645,159 @@ test('Agent mounts scoped cete_memory_* and cete_skill_read tools, respects deni
   const reply = res.replies[0]!
   assert.deepEqual(reply.contextTrace?.invokedSkillIds, [manualSkill.id])
   assert.ok(reply.contextTrace?.loadedSkills.some(s => s.id === manualSkill.id && s.reason === 'invoked'))
+})
+
+test('Skill versioning, rollback, and SKILL.md import/export roundtrip work via store and HTTP routes', async t => {
+  const { store } = makeFixture(t)
+  const runtime = new CeteRuntime({ get: () => undefined } as never, store)
+  t.after(() => runtime.dispose())
+  const routes = createCeteFetchRoutes(runtime)
+
+  const v1 = store.saveSkill({
+    name: '竞品分析',
+    description: '分析竞争产品功能差异',
+    triggers: ['竞品', '竞品分析'],
+    tags: ['产品', '调研'],
+    inputs: [{ name: '产品名称', description: '目标产品', required: true }],
+    instructions: '1. 列出核心竞品\n2. 制作对比表',
+    outputFormat: '核心结论 + 对比表',
+    validation: ['注明信息来源', '不编造数据'],
+    requiredTools: ['web_search'],
+  })
+  assert.equal(v1.version, 1)
+
+  const v2 = store.saveSkill({
+    id: v1.id,
+    name: '竞品分析',
+    description: '分析竞争产品功能差异与定价策略',
+    instructions: '1. 列出核心竞品\n2. 制作功能与定价对比表\n3. 给出差异化建议',
+  })
+  assert.equal(v2.version, 2)
+  assert.equal(v2.history?.length, 1)
+  assert.equal(v2.history?.[0]?.version, 1)
+
+  // Export to SKILL.md and parse back
+  const md = exportSkillToMarkdown(v2)
+  assert.ok(md.includes('name: 竞品分析'))
+  assert.ok(md.includes('## 执行步骤'))
+  assert.ok(md.includes('## 验证要求'))
+  const parsed = parseSkillMarkdown(md)
+  assert.equal(parsed.name, '竞品分析')
+  assert.deepEqual(parsed.triggers, ['竞品', '竞品分析'])
+  assert.deepEqual(parsed.requiredTools, ['web_search'])
+  assert.equal(parsed.validation?.length, 2)
+
+  // Rollback via HTTP route to v1 -> produces v3 with v1 instructions and preserves v2 in history
+  const rollbackRoute = routes.find(r => r.path === '/api/cete/skills-rollback')!
+  const rbRes = await rollbackRoute.fetch(new Request('http://localhost/api/cete/skills-rollback', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: v1.id, version: 1 }),
+  }))
+  assert.equal(rbRes.status, 200)
+  const { skill: v3 } = await rbRes.json() as { skill: { version: number; instructions: string; history: Array<{ version: number }> } }
+  assert.equal(v3.version, 3)
+  assert.equal(v3.instructions, v1.instructions)
+  assert.equal(v3.history[0]?.version, 2)
+
+  // Import via HTTP route with overwrite=true -> produces v4
+  const importRoute = routes.find(r => r.path === '/api/cete/skills-import')!
+  const impRes = await importRoute.fetch(new Request('http://localhost/api/cete/skills-import', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ markdown: md, overwrite: true }),
+  }))
+  assert.equal(impRes.status, 200)
+  const { skill: v4 } = await impRes.json() as { skill: { id: string; version: number; source: string } }
+  assert.equal(v4.id, v1.id)
+  assert.equal(v4.version, 4)
+  assert.equal(v4.source, 'imported')
+})
+
+test('Scheduled tasks bind explicit skills, record versions, and fail cleanly on deleted skills or deniedTools conflicts', async t => {
+  const { store } = makeFixture(t)
+  const capturedSystems: string[] = []
+  const ctx = {
+    get(key: string) {
+      if (key === 'llm') {
+        return {
+          listProviders: () => [{ id: 'mock', name: 'Mock', models: [{ id: 'm1', name: 'M1' }], available: true }],
+          async *stream(req: { system?: string }) {
+            capturedSystems.push(req.system ?? '')
+            yield { type: 'text-delta', text: '定时任务已完成。' }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+          },
+        }
+      }
+      return undefined
+    },
+  }
+  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off' })
+  t.after(() => runtime.dispose())
+
+  const skill = store.saveSkill({
+    name: '巡检报告',
+    description: '每日系统巡检',
+    instructions: '检查错误率与延迟指标并输出巡检表。',
+    requiredTools: ['bash'],
+  })
+  const okBot = store.saveBot({
+    name: '运维助手',
+    kind: 'bot',
+    mode: 'chat',
+    modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' },
+  })
+  const restrictedBot = store.saveBot({
+    name: '受限助手',
+    kind: 'bot',
+    mode: 'agent',
+    deniedTools: ['bash'],
+    modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' },
+  })
+
+  // 1. Happy path: bound skill is explicitly loaded and version recorded in run.detail
+  const tOk = runtime.schedules.save({
+    name: '每日巡检',
+    botId: okBot.id,
+    prompt: '执行今日巡检',
+    skillIds: [skill.id],
+    intervalMinutes: 60,
+    enabled: false,
+  })
+  runtime.schedules.tick(tOk.id)
+  const waitRun = async (taskId: string) => {
+    const deadline = Date.now() + 3000
+    while (Date.now() < deadline) {
+      const r = runtime.schedules.list().runs.find(x => x.taskId === taskId)
+      if (r && r.status !== 'running') return r
+      await new Promise(res => setTimeout(res, 20))
+    }
+    return undefined
+  }
+  const runOk = await waitRun(tOk.id)
+  assert.equal(runOk?.status, 'completed')
+  assert.ok(runOk?.detail?.includes('巡检报告@v1'))
+  assert.ok(capturedSystems[0]?.includes('检查错误率与延迟指标'))
+
+  // 2. Permission conflict: requiredTools vs deniedTools fails cleanly before execution
+  const tBlocked = runtime.schedules.save({
+    name: '受限巡检',
+    botId: restrictedBot.id,
+    prompt: '执行受限巡检',
+    skillIds: [skill.id],
+    intervalMinutes: 60,
+    enabled: false,
+  })
+  runtime.schedules.tick(tBlocked.id)
+  const runBlocked = await waitRun(tBlocked.id)
+  assert.equal(runBlocked?.status, 'failed')
+  assert.ok(runBlocked?.detail?.includes('禁用') && runBlocked?.detail?.includes('bash'))
+
+  // 3. Deleted skill: fails cleanly with actionable error message
+  store.deleteSkill(skill.id)
+  runtime.schedules.tick(tOk.id)
+  await new Promise(res => setTimeout(res, 80))
+  const latestOkRuns = runtime.schedules.list().runs.filter(x => x.taskId === tOk.id)
+  assert.equal(latestOkRuns[0]?.status, 'failed')
+  assert.ok(latestOkRuns[0]?.detail?.includes('已不存在'))
 })

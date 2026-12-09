@@ -83,6 +83,20 @@ export interface SkillBinding {
   mode: SkillLoadMode
 }
 
+export interface SkillVersionSnapshot {
+  version: number
+  name: string
+  description: string
+  instructions: string
+  triggers?: string[]
+  tags?: string[]
+  inputs?: SkillInput[]
+  outputFormat?: string
+  validation?: string[]
+  requiredTools?: string[]
+  savedAtMs: number
+}
+
 export interface SkillRecord {
   id: string
   name: string
@@ -96,6 +110,7 @@ export interface SkillRecord {
   requiredTools?: string[]
   version?: number
   source?: SkillSource
+  history?: SkillVersionSnapshot[]
   createdAtMs: number
   updatedAtMs: number
 }
@@ -408,6 +423,8 @@ export interface ScheduledTask {
   name: string
   botId: string
   prompt: string
+  /** Optional explicit skill IDs bound to this scheduled routine. */
+  skillIds?: string[]
   intervalMinutes: number
   /** Optional 5-field cron expression (min hour dom month dow), e.g. "0 9 * * *". Takes precedence over intervalMinutes when set. */
   cron?: string

@@ -25,6 +25,9 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
   const [filter, setFilter] = useState<SourceFilter>('all')
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<SkillSavePayload | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
+  const [importText, setImportText] = useState('')
+  const [importOverwrite, setImportOverwrite] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [removeTarget, setRemoveTarget] = useState<SkillRecord | null>(null)
@@ -117,6 +120,54 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
     }
   }
 
+  const handleImport = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!importText.trim()) return
+    setSaving(true)
+    setError('')
+    try {
+      await ceteApi.importSkillMarkdown(importText, importOverwrite)
+      setImportOpen(false)
+      setImportText('')
+      await onChanged()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleExport = async (skill: SkillRecord) => {
+    setError('')
+    try {
+      const { fileName, markdown } = await ceteApi.exportSkillMarkdown(skill.id)
+      const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const handleRollback = async (skill: SkillRecord, targetVersion: number) => {
+    setSaving(true)
+    setError('')
+    try {
+      await ceteApi.rollbackSkill(skill.id, targetVersion)
+      await onChanged()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const existingNames = useMemo(() => new Set(skills.map(s => s.name.toLowerCase())), [skills])
 
   return (
@@ -127,7 +178,10 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
           <p className="cete_hint">沉淀可复用的工作方法。技能支持「始终启用 / 智能匹配 / 手动调用」，也可以在输入框输入 <code>/</code> 直接调用。</p>
         </div>
         <div className="cete_center_actions">
-          <button type="button" className="cete_btn cete_btn_primary" onClick={openNew}>
+          <button type="button" className="cete_btn" onClick={() => { setImportOpen(v => !v); setEditing(null) }}>
+            导入 SKILL.md
+          </button>
+          <button type="button" className="cete_btn cete_btn_primary" onClick={() => { setImportOpen(false); openNew() }}>
             <Icon name="plus" size={14} /> 创建技能
           </button>
           {onClose ? (
@@ -170,6 +224,47 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
       </div>
 
       {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}
+
+      {importOpen ? (
+        <form className="cete_cfg_card cete_center_editor" onSubmit={handleImport}>
+          <div className="cete_cfg_head">
+            <strong>导入 SKILL.md</strong>
+            <button type="button" className="cete_icon_btn" onClick={() => setImportOpen(false)} title="取消">
+              <Icon name="close" size={15} />
+            </button>
+          </div>
+          <label className="cete_field">
+            选择本地 .md 文件或直接粘贴内容
+            <input
+              type="file"
+              accept=".md,.markdown,.txt"
+              onChange={e => {
+                const file = e.target.files?.[0]
+                if (!file) return
+                void file.text().then(text => setImportText(text))
+              }}
+            />
+          </label>
+          <textarea
+            className="cete_textarea"
+            rows={7}
+            required
+            placeholder={'---\nname: 竞品分析\ndescription: 对比产品功能与市场定位\ntriggers:\n  - 竞品\n---\n\n## 执行步骤\n1. 确认分析目标\n2. 制作对比表'}
+            value={importText}
+            onChange={e => setImportText(e.target.value)}
+          />
+          <label className="cete_member_row">
+            <input type="checkbox" checked={importOverwrite} onChange={e => setImportOverwrite(e.target.checked)} />
+            若存在同名技能，直接更新为新版本（保留旧版本历史）
+          </label>
+          <div className="cete_workspace_actions">
+            <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || !importText.trim()}>
+              {saving ? '导入中...' : '确认导入'}
+            </button>
+            <button type="button" className="cete_btn" onClick={() => setImportOpen(false)}>取消</button>
+          </div>
+        </form>
+      ) : null}
 
       {editing ? (
         <form className="cete_cfg_card cete_center_editor" onSubmit={handleSave}>
@@ -306,14 +401,40 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
                   tags: skill.tags ?? [],
                   outputFormat: skill.outputFormat ?? '',
                   validation: skill.validation ?? [],
+                  requiredTools: skill.requiredTools ?? [],
                   source: skill.source ?? 'manual',
                 })}>
                   编辑
+                </button>
+                <button type="button" className="cete_btn" onClick={() => void handleExport(skill)}>
+                  导出
                 </button>
                 <button type="button" className="cete_btn" onClick={() => setRemoveTarget(skill)}>
                   删除
                 </button>
               </div>
+              {skill.history && skill.history.length > 0 ? (
+                <details style={{ marginTop: 8 }}>
+                  <summary className="cete_hint" style={{ cursor: 'pointer' }}>
+                    版本历史（当前 v{skill.version ?? 1}，共 {skill.history.length} 个历史版本）
+                  </summary>
+                  <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {skill.history.map(snap => (
+                      <div key={snap.version} className="cete_trace_item" style={{ justifyContent: 'space-between' }}>
+                        <span className="cete_hint">v{snap.version} · {new Date(snap.savedAtMs).toLocaleString()}</span>
+                        <button
+                          type="button"
+                          className="cete_link_btn"
+                          disabled={saving}
+                          onClick={() => void handleRollback(skill, snap.version)}
+                        >
+                          恢复此版本
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
             </div>
           )
         })}
