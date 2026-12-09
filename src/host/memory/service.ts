@@ -1,0 +1,515 @@
+import { randomUUID } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
+import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType } from '../../shared/types.ts'
+import { CeteError } from '../errors.ts'
+
+const MAX_MEMORY_CONTENT_CHARS = 4_000
+const MAX_TAGS = 16
+
+export interface CreateMemoryInput {
+  scope: MemoryScope
+  scopeId?: string
+  type?: MemoryType
+  content: string
+  tags?: string[]
+  sourceMessageId?: string
+  sourceConversationId?: string
+  importance?: number
+  pinned?: boolean
+  dmOnly?: boolean
+  status?: MemoryStatus
+  expiresAtMs?: number
+}
+
+export interface UpdateMemoryInput {
+  scope?: MemoryScope
+  scopeId?: string
+  type?: MemoryType
+  content?: string
+  tags?: string[]
+  importance?: number
+  pinned?: boolean
+  dmOnly?: boolean
+  status?: MemoryStatus
+  expiresAtMs?: number | null
+}
+
+export interface ListMemoryFilter {
+  scope?: MemoryScope
+  scopeId?: string
+  status?: MemoryStatus | 'all'
+  type?: MemoryType
+  query?: string
+  limit?: number
+}
+
+interface MemoryRow {
+  id: string
+  scope: string
+  scope_id: string | null
+  type: string
+  content: string
+  tags_json: string | null
+  source_message_id: string | null
+  source_conversation_id: string | null
+  importance: number
+  pinned: number
+  dm_only: number
+  status: string
+  created_at_ms: number
+  updated_at_ms: number
+  last_used_at_ms: number | null
+  expires_at_ms: number | null
+}
+
+function normalizeScope(raw: unknown): MemoryScope {
+  if (raw === 'user' || raw === 'bot' || raw === 'room') return raw
+  throw new CeteError(`Invalid memory scope "${String(raw)}"; expected "user", "bot", or "room".`, 'CETE_INVALID_ARGS')
+}
+
+function normalizeType(raw: unknown): MemoryType {
+  if (raw === 'preference' || raw === 'fact' || raw === 'decision' || raw === 'constraint' || raw === 'summary') {
+    return raw
+  }
+  return 'fact'
+}
+
+function normalizeStatus(raw: unknown): MemoryStatus {
+  if (raw === 'pending' || raw === 'active' || raw === 'archived') return raw
+  return 'active'
+}
+
+function normalizeTags(raw?: string[]): string[] {
+  if (!Array.isArray(raw)) return []
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    const clean = String(item ?? '').trim().slice(0, 40)
+    if (!clean) continue
+    const key = clean.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(clean)
+    if (out.length >= MAX_TAGS) break
+  }
+  return out
+}
+
+function normalizeImportance(raw?: number): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 3
+  return Math.min(Math.max(Math.round(raw), 1), 5)
+}
+
+function rowToRecord(row: MemoryRow): MemoryRecord {
+  let tags: string[] = []
+  if (row.tags_json) {
+    try {
+      const parsed = JSON.parse(row.tags_json)
+      if (Array.isArray(parsed)) tags = parsed.map(String).filter(Boolean)
+    } catch {}
+  }
+  return {
+    id: row.id,
+    scope: row.scope as MemoryScope,
+    ...(row.scope_id ? { scopeId: row.scope_id } : {}),
+    type: row.type as MemoryType,
+    content: row.content,
+    ...(tags.length > 0 ? { tags } : {}),
+    ...(row.source_message_id ? { sourceMessageId: row.source_message_id } : {}),
+    ...(row.source_conversation_id ? { sourceConversationId: row.source_conversation_id } : {}),
+    importance: row.importance,
+    pinned: Boolean(row.pinned),
+    ...(row.dm_only ? { dmOnly: true } : {}),
+    status: row.status as MemoryStatus,
+    createdAtMs: row.created_at_ms,
+    updatedAtMs: row.updated_at_ms,
+    ...(row.last_used_at_ms ? { lastUsedAtMs: row.last_used_at_ms } : {}),
+    ...(row.expires_at_ms ? { expiresAtMs: row.expires_at_ms } : {}),
+  }
+}
+
+export function escapeFts5Term(term: string): string {
+  return `"${term.replace(/"/g, '""')}"`
+}
+
+export class CeteMemoryService {
+  private db?: DatabaseSync
+  private disposed = false
+
+  constructor(private readonly dataDir: string) {}
+
+  private filename(): string {
+    return join(this.dataDir, 'memory.sqlite')
+  }
+
+  private database(): DatabaseSync {
+    if (this.disposed) throw new CeteError('Memory service is disposed.', 'CETE_ABORTED')
+    if (this.db) return this.db
+    const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
+    if (!sqlite) throw new CeteError('Cete memory requires SQLite in the DSH runtime.', 'CETE_AGENT_UNAVAILABLE')
+    mkdirSync(this.dataDir, { recursive: true })
+    const db = new sqlite.DatabaseSync(this.filename())
+    db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS memories (
+        id TEXT PRIMARY KEY,
+        scope TEXT NOT NULL,
+        scope_id TEXT,
+        type TEXT NOT NULL DEFAULT 'fact',
+        content TEXT NOT NULL,
+        tags_json TEXT,
+        source_message_id TEXT,
+        source_conversation_id TEXT,
+        importance INTEGER NOT NULL DEFAULT 3,
+        pinned INTEGER NOT NULL DEFAULT 0,
+        dm_only INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at_ms INTEGER NOT NULL,
+        updated_at_ms INTEGER NOT NULL,
+        last_used_at_ms INTEGER,
+        expires_at_ms INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS idx_memories_scope_status ON memories(scope, scope_id, status);
+      CREATE INDEX IF NOT EXISTS idx_memories_updated ON memories(updated_at_ms DESC);
+      CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
+        id UNINDEXED,
+        content,
+        tags,
+        tokenize = 'trigram'
+      );
+    `)
+    this.db = db
+    return db
+  }
+
+  private syncFts(db: DatabaseSync, record: MemoryRecord): void {
+    db.prepare('DELETE FROM memories_fts WHERE id = ?').run(record.id)
+    if (record.status !== 'archived') {
+      db.prepare('INSERT INTO memories_fts (id, content, tags) VALUES (?, ?, ?)').run(
+        record.id,
+        record.content,
+        (record.tags ?? []).join(' '),
+      )
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true
+    if (this.db) {
+      try { this.db.close() } catch {}
+      this.db = undefined
+    }
+  }
+
+  get(id: string): MemoryRecord | undefined {
+    const cleanId = String(id ?? '').trim()
+    if (!cleanId) return undefined
+    const db = this.database()
+    const row = db.prepare('SELECT * FROM memories WHERE id = ?').get(cleanId) as unknown as MemoryRow | undefined
+    return row ? rowToRecord(row) : undefined
+  }
+
+  require(id: string): MemoryRecord {
+    const found = this.get(id)
+    if (!found) throw new CeteError(`Memory "${id}" not found.`, 'CETE_NOT_FOUND')
+    return found
+  }
+
+  create(input: CreateMemoryInput): MemoryRecord {
+    const scope = normalizeScope(input.scope)
+    const scopeId = scope === 'user' ? undefined : String(input.scopeId ?? '').trim()
+    if (scope !== 'user' && !scopeId) {
+      throw new CeteError(`scopeId is required for memory scope "${scope}".`, 'CETE_INVALID_ARGS')
+    }
+    const content = String(input.content ?? '').trim()
+    if (!content) throw new CeteError('Memory content is required.', 'CETE_INVALID_ARGS')
+    if (content.length > MAX_MEMORY_CONTENT_CHARS) {
+      throw new CeteError(`Memory content must be ${MAX_MEMORY_CONTENT_CHARS} characters or fewer.`, 'CETE_INVALID_ARGS')
+    }
+
+    const now = Date.now()
+    const record: MemoryRecord = {
+      id: `mem-${randomUUID().slice(0, 8)}`,
+      scope,
+      ...(scopeId ? { scopeId } : {}),
+      type: normalizeType(input.type),
+      content,
+      tags: normalizeTags(input.tags),
+      ...(input.sourceMessageId ? { sourceMessageId: String(input.sourceMessageId).trim() } : {}),
+      ...(input.sourceConversationId ? { sourceConversationId: String(input.sourceConversationId).trim() } : {}),
+      importance: normalizeImportance(input.importance),
+      pinned: Boolean(input.pinned),
+      ...(scope === 'bot' && input.dmOnly ? { dmOnly: true } : {}),
+      status: normalizeStatus(input.status),
+      createdAtMs: now,
+      updatedAtMs: now,
+      ...(typeof input.expiresAtMs === 'number' && Number.isFinite(input.expiresAtMs) ? { expiresAtMs: Math.round(input.expiresAtMs) } : {}),
+    }
+
+    const db = this.database()
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      db.prepare(`
+        INSERT INTO memories (
+          id, scope, scope_id, type, content, tags_json,
+          source_message_id, source_conversation_id,
+          importance, pinned, dm_only, status,
+          created_at_ms, updated_at_ms, last_used_at_ms, expires_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        record.id,
+        record.scope,
+        record.scopeId ?? null,
+        record.type,
+        record.content,
+        record.tags && record.tags.length > 0 ? JSON.stringify(record.tags) : null,
+        record.sourceMessageId ?? null,
+        record.sourceConversationId ?? null,
+        record.importance,
+        record.pinned ? 1 : 0,
+        record.dmOnly ? 1 : 0,
+        record.status,
+        record.createdAtMs,
+        record.updatedAtMs,
+        null,
+        record.expiresAtMs ?? null,
+      )
+      this.syncFts(db, record)
+      db.exec('COMMIT')
+    } catch (err) {
+      try { db.exec('ROLLBACK') } catch {}
+      throw err
+    }
+    return record
+  }
+
+  update(id: string, patch: UpdateMemoryInput): MemoryRecord {
+    const existing = this.require(id)
+    const scope = patch.scope !== undefined ? normalizeScope(patch.scope) : existing.scope
+    const scopeId = scope === 'user'
+      ? undefined
+      : String(patch.scopeId !== undefined ? patch.scopeId : (existing.scopeId ?? '')).trim()
+    if (scope !== 'user' && !scopeId) {
+      throw new CeteError(`scopeId is required for memory scope "${scope}".`, 'CETE_INVALID_ARGS')
+    }
+    const content = patch.content !== undefined ? String(patch.content).trim() : existing.content
+    if (!content) throw new CeteError('Memory content cannot be empty.', 'CETE_INVALID_ARGS')
+    if (content.length > MAX_MEMORY_CONTENT_CHARS) {
+      throw new CeteError(`Memory content must be ${MAX_MEMORY_CONTENT_CHARS} characters or fewer.`, 'CETE_INVALID_ARGS')
+    }
+
+    const tags = patch.tags !== undefined ? normalizeTags(patch.tags) : (existing.tags ?? [])
+    const updated: MemoryRecord = {
+      ...existing,
+      scope,
+      ...(scopeId ? { scopeId } : {}),
+      type: patch.type !== undefined ? normalizeType(patch.type) : existing.type,
+      content,
+      tags,
+      importance: patch.importance !== undefined ? normalizeImportance(patch.importance) : existing.importance,
+      pinned: patch.pinned !== undefined ? Boolean(patch.pinned) : existing.pinned,
+      dmOnly: scope === 'bot' ? (patch.dmOnly !== undefined ? Boolean(patch.dmOnly) : Boolean(existing.dmOnly)) : false,
+      status: patch.status !== undefined ? normalizeStatus(patch.status) : existing.status,
+      updatedAtMs: Date.now(),
+      expiresAtMs: patch.expiresAtMs === null
+        ? undefined
+        : (typeof patch.expiresAtMs === 'number' && Number.isFinite(patch.expiresAtMs)
+          ? Math.round(patch.expiresAtMs)
+          : existing.expiresAtMs),
+    }
+    if (scope === 'user') delete updated.scopeId
+    if (!updated.dmOnly) delete updated.dmOnly
+    if (!updated.tags || updated.tags.length === 0) delete updated.tags
+
+    const db = this.database()
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      db.prepare(`
+        UPDATE memories SET
+          scope = ?, scope_id = ?, type = ?, content = ?, tags_json = ?,
+          importance = ?, pinned = ?, dm_only = ?, status = ?,
+          updated_at_ms = ?, expires_at_ms = ?
+        WHERE id = ?
+      `).run(
+        updated.scope,
+        updated.scopeId ?? null,
+        updated.type,
+        updated.content,
+        updated.tags && updated.tags.length > 0 ? JSON.stringify(updated.tags) : null,
+        updated.importance,
+        updated.pinned ? 1 : 0,
+        updated.dmOnly ? 1 : 0,
+        updated.status,
+        updated.updatedAtMs,
+        updated.expiresAtMs ?? null,
+        updated.id,
+      )
+      this.syncFts(db, updated)
+      db.exec('COMMIT')
+    } catch (err) {
+      try { db.exec('ROLLBACK') } catch {}
+      throw err
+    }
+    return updated
+  }
+
+  archive(id: string): MemoryRecord {
+    return this.update(id, { status: 'archived' })
+  }
+
+  restore(id: string): MemoryRecord {
+    return this.update(id, { status: 'active' })
+  }
+
+  remove(id: string): boolean {
+    const cleanId = String(id ?? '').trim()
+    if (!cleanId) return false
+    const db = this.database()
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      db.prepare('DELETE FROM memories_fts WHERE id = ?').run(cleanId)
+      const res = db.prepare('DELETE FROM memories WHERE id = ?').run(cleanId)
+      db.exec('COMMIT')
+      return Number(res.changes) > 0
+    } catch (err) {
+      try { db.exec('ROLLBACK') } catch {}
+      throw err
+    }
+  }
+
+  markUsed(ids: string[]): void {
+    if (ids.length === 0) return
+    const db = this.database()
+    const now = Date.now()
+    const stmt = db.prepare('UPDATE memories SET last_used_at_ms = ? WHERE id = ?')
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      for (const id of ids) stmt.run(now, id)
+      db.exec('COMMIT')
+    } catch {
+      try { db.exec('ROLLBACK') } catch {}
+    }
+  }
+
+  counts(): { active: number; pending: number; archived: number } {
+    const db = this.database()
+    const rows = db.prepare('SELECT status, COUNT(*) AS cnt FROM memories GROUP BY status').all() as Array<{ status: string; cnt: number }>
+    const out = { active: 0, pending: 0, archived: 0 }
+    for (const r of rows) {
+      if (r.status === 'active') out.active = Number(r.cnt)
+      else if (r.status === 'pending') out.pending = Number(r.cnt)
+      else if (r.status === 'archived') out.archived = Number(r.cnt)
+    }
+    return out
+  }
+
+  list(filter?: ListMemoryFilter): MemoryRecord[] {
+    const db = this.database()
+    const where: string[] = []
+    const params: Array<string | number> = []
+
+    const status = filter?.status ?? 'active'
+    if (status !== 'all') {
+      where.push('status = ?')
+      params.push(status)
+    }
+    if (filter?.scope) {
+      where.push('scope = ?')
+      params.push(filter.scope)
+    }
+    if (filter?.scopeId) {
+      where.push('scope_id = ?')
+      params.push(filter.scopeId)
+    }
+    if (filter?.type) {
+      where.push('type = ?')
+      params.push(filter.type)
+    }
+    const query = filter?.query?.trim()
+    if (query) {
+      // Hybrid: for short queries (< 3 chars), use LIKE substring; for 3+ chars, use FTS5 trigram OR LIKE fallback
+      if (query.length < 3) {
+        where.push('(content LIKE ? OR COALESCE(tags_json, \'\') LIKE ?)')
+        const like = `%${query}%`
+        params.push(like, like)
+      } else {
+        where.push('(id IN (SELECT id FROM memories_fts WHERE memories_fts MATCH ?) OR content LIKE ?)')
+        params.push(escapeFts5Term(query), `%${query}%`)
+      }
+    }
+
+    const limit = Math.min(Math.max(Math.round(filter?.limit ?? 200), 1), 1000)
+    const sql = `
+      SELECT * FROM memories
+      ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY pinned DESC, updated_at_ms DESC
+      LIMIT ?
+    `
+    params.push(limit)
+    const rows = db.prepare(sql).all(...params) as unknown as MemoryRow[]
+    return rows.map(rowToRecord)
+  }
+
+  /**
+   * Low-level scoped candidate query used by memory retrieval.
+   * Scope filtering happens strictly BEFORE matching so cross-room memories are never leaked.
+   */
+  queryScopedActive(options: {
+    botId: string
+    roomId?: string
+    includeBotMemory: boolean
+    nowMs?: number
+  }): MemoryRecord[] {
+    const db = this.database()
+    const now = options.nowMs ?? Date.now()
+    const clauses: string[] = [`scope = 'user'`]
+    const params: Array<string | number> = []
+
+    if (options.includeBotMemory) {
+      if (options.roomId) {
+        clauses.push(`(scope = 'bot' AND scope_id = ? AND dm_only = 0)`)
+      } else {
+        clauses.push(`(scope = 'bot' AND scope_id = ?)`)
+      }
+      params.push(options.botId)
+    }
+    if (options.roomId) {
+      clauses.push(`(scope = 'room' AND scope_id = ?)`)
+      params.push(options.roomId)
+    }
+
+    const sql = `
+      SELECT * FROM memories
+      WHERE status = 'active'
+        AND (expires_at_ms IS NULL OR expires_at_ms > ?)
+        AND (${clauses.join(' OR ')})
+      ORDER BY pinned DESC, updated_at_ms DESC
+      LIMIT 400
+    `
+    const rows = db.prepare(sql).all(now, ...params) as unknown as MemoryRow[]
+    return rows.map(rowToRecord)
+  }
+
+  /**
+   * FTS5 trigram match IDs for terms >= 3 characters.
+   */
+  matchFtsIds(terms: string[]): Set<string> {
+    const longTerms = terms.filter(t => t.length >= 3)
+    if (longTerms.length === 0) return new Set()
+    const db = this.database()
+    const out = new Set<string>()
+    const stmt = db.prepare('SELECT id FROM memories_fts WHERE memories_fts MATCH ? LIMIT 200')
+    for (const term of longTerms.slice(0, 12)) {
+      try {
+        const rows = stmt.all(escapeFts5Term(term)) as Array<{ id: string }>
+        for (const r of rows) out.add(r.id)
+      } catch {
+        // Ignore malformed FTS queries
+      }
+    }
+    return out
+  }
+}

@@ -19,9 +19,13 @@ import type {
   PublicBotRecord,
   RoleMemoryConfig,
   RoomMode,
+  SkillBinding,
+  SkillInput,
   SkillRecord,
+  SkillSource,
 } from '../shared/types.ts'
 import { CeteError } from './errors.ts'
+import { normalizeSkillBindings } from './skills/resolver.ts'
 import { GROUP_AVATAR_PRESETS, SEA_CREATURE_PRESETS, namedCreaturePreset } from '../shared/avatars.ts'
 import { BUTLER_DESCRIPTION, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_DESCRIPTION } from '../shared/butler.ts'
 
@@ -274,7 +278,8 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
     },
     memberIds: [...bot.memberIds],
     ...(bot.kind === 'bot' ? {
-      skillIds: [...(bot.skillIds ?? [])],
+      skillIds: normalizeSkillBindings(bot).map(b => b.skillId),
+      skillBindings: normalizeSkillBindings(bot),
       ...(bot.deniedTools && bot.deniedTools.length > 0 ? { deniedTools: [...bot.deniedTools] } : {}),
       ...(bot.canManageBots ? { canManageBots: true } : {}),
       roleMemory: {
@@ -285,6 +290,7 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
     ...(bot.kind === 'room' ? {
       roomMode: bot.roomMode ?? 'relay',
       maxTurns: bot.maxTurns ?? 8,
+      useRoleMemory: bot.useRoleMemory !== false,
       ...(bot.channelMemory ? { channelMemory: bot.channelMemory } : {}),
     } : {}),
     ...(bot.cwd ? { cwd: bot.cwd } : {}),
@@ -404,6 +410,13 @@ export interface SaveSkillInput {
   name: string
   description?: string
   instructions: string
+  triggers?: string[]
+  tags?: string[]
+  inputs?: SkillInput[]
+  outputFormat?: string
+  validation?: string[]
+  requiredTools?: string[]
+  source?: SkillSource
 }
 
 export interface SaveBotInput {
@@ -419,10 +432,12 @@ export interface SaveBotInput {
   modelConfig?: Partial<BotModelConfig> & { clearApiKey?: boolean }
   memberIds?: string[]
   skillIds?: string[]
+  skillBindings?: SkillBinding[]
   deniedTools?: string[]
   canManageBots?: boolean
   roleMemory?: Partial<RoleMemoryConfig>
   channelMemory?: string
+  useRoleMemory?: boolean
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
@@ -599,11 +614,52 @@ export class CeteStore {
       }
 
       const now = Date.now()
+      const cleanList = (arr: unknown, maxItems = 24, maxLen = 120): string[] | undefined => {
+        if (!Array.isArray(arr)) return undefined
+        const out = [...new Set(arr.map(x => String(x ?? '').trim().slice(0, maxLen)).filter(Boolean))].slice(0, maxItems)
+        return out.length > 0 ? out : undefined
+      }
+      const cleanInputs = (arr: unknown): SkillInput[] | undefined => {
+        if (!Array.isArray(arr)) return undefined
+        const out: SkillInput[] = []
+        for (const item of arr) {
+          if (!item || typeof item !== 'object') continue
+          const nameVal = String((item as SkillInput).name ?? '').trim().slice(0, 80)
+          if (!nameVal) continue
+          const descVal = String((item as SkillInput).description ?? '').trim().slice(0, 200)
+          out.push({
+            name: nameVal,
+            ...(descVal ? { description: descVal } : {}),
+            ...((item as SkillInput).required ? { required: true } : {}),
+          })
+          if (out.length >= 16) break
+        }
+        return out.length > 0 ? out : undefined
+      }
+      const triggers = input.triggers !== undefined ? cleanList(input.triggers) : existing?.triggers
+      const tags = input.tags !== undefined ? cleanList(input.tags, 16, 40) : existing?.tags
+      const inputs = input.inputs !== undefined ? cleanInputs(input.inputs) : existing?.inputs
+      const outputFormat = input.outputFormat !== undefined
+        ? (String(input.outputFormat).trim().slice(0, 4000) || undefined)
+        : existing?.outputFormat
+      const validation = input.validation !== undefined ? cleanList(input.validation, 16, 240) : existing?.validation
+      const requiredTools = input.requiredTools !== undefined ? cleanList(input.requiredTools, 16, 80) : existing?.requiredTools
+      const source: SkillSource = input.source ?? existing?.source ?? 'manual'
+      const version = existing ? (existing.version ?? 1) + 1 : 1
+
       const saved: SkillRecord = {
         id: existing?.id ?? `skill-${randomUUID().slice(0, 8)}`,
         name,
         description,
         instructions,
+        ...(triggers ? { triggers } : {}),
+        ...(tags ? { tags } : {}),
+        ...(inputs ? { inputs } : {}),
+        ...(outputFormat ? { outputFormat } : {}),
+        ...(validation ? { validation } : {}),
+        ...(requiredTools ? { requiredTools } : {}),
+        version,
+        source,
         createdAtMs: existing?.createdAtMs ?? now,
         updatedAtMs: now,
       }
@@ -624,16 +680,21 @@ export class CeteStore {
       const remaining = this.listSkills().filter(s => s.id !== target.id)
       atomicWriteJson(this.skillsFile, remaining)
 
-      // Remove deleted skill from all bots' opt-in skillIds
+      // Remove deleted skill from all bots' skillIds and skillBindings
       const bots = this.listBots()
       let botsChanged = false
       const updatedBots = bots.map((b) => {
-        if (b.skillIds && b.skillIds.includes(target.id)) {
+        const hasInIds = Boolean(b.skillIds?.includes(target.id))
+        const hasInBindings = Boolean(b.skillBindings?.some(sb => sb.skillId === target.id))
+        if (hasInIds || hasInBindings) {
           botsChanged = true
-          const nextIds = b.skillIds.filter(sid => sid !== target.id)
           const next: BotRecord = { ...b }
+          const nextIds = (b.skillIds ?? []).filter(sid => sid !== target.id)
           if (nextIds.length > 0) next.skillIds = nextIds
           else delete next.skillIds
+          const nextBindings = (b.skillBindings ?? []).filter(sb => sb.skillId !== target.id)
+          if (nextBindings.length > 0) next.skillBindings = nextBindings
+          else delete next.skillBindings
           return next
         }
         return b
@@ -804,9 +865,27 @@ export class CeteStore {
       const namedPreset = kind === 'bot' ? namedCreaturePreset(name) : undefined
       avatarPreset = namedPreset ?? pickFreshAvatarPreset(kind, bots)
     }
-    const skillIds = kind === 'bot'
-      ? [...new Set((input.skillIds ?? existing?.skillIds ?? []).map(s => String(s).trim()).filter(Boolean))]
-      : []
+    let skillBindings: SkillBinding[] = []
+    if (kind === 'bot') {
+      if (input.skillBindings !== undefined) {
+        const seen = new Set<string>()
+        for (const sb of input.skillBindings) {
+          const sid = String(sb?.skillId ?? '').trim()
+          if (!sid || seen.has(sid)) continue
+          seen.add(sid)
+          const modeVal = sb.mode === 'always' || sb.mode === 'manual' ? sb.mode : 'auto'
+          skillBindings.push({ skillId: sid, mode: modeVal })
+        }
+      } else if (input.skillIds !== undefined) {
+        // Legacy callers passing skillIds preserve existing binding mode or default to 'always' for backward compatibility
+        const prevModes = new Map(normalizeSkillBindings(existing ?? {}).map(b => [b.skillId, b.mode]))
+        const ids = [...new Set(input.skillIds.map(s => String(s).trim()).filter(Boolean))]
+        skillBindings = ids.map(sid => ({ skillId: sid, mode: prevModes.get(sid) ?? 'always' }))
+      } else if (existing) {
+        skillBindings = normalizeSkillBindings(existing)
+      }
+    }
+    const skillIds = skillBindings.map(b => b.skillId)
 
     if (kind === 'bot' && skillIds.length > 0) {
       const knownSkills = new Set(this.listSkills().map(s => s.id))
@@ -829,6 +908,9 @@ export class CeteStore {
     const channelMemory = kind === 'room'
       ? String(input.channelMemory !== undefined ? input.channelMemory : (existing?.channelMemory ?? '')).trim().slice(0, 8000)
       : ''
+    const useRoleMemory = kind === 'room'
+      ? (input.useRoleMemory !== undefined ? Boolean(input.useRoleMemory) : (existing?.useRoleMemory !== false))
+      : undefined
     const rawRoomMode = input.roomMode ?? existing?.roomMode ?? 'relay'
     if (kind === 'room' && rawRoomMode !== 'once' && rawRoomMode !== 'relay' && rawRoomMode !== 'roundtable' && rawRoomMode !== 'coordinator') {
       throw new CeteError(`Invalid roomMode "${String(rawRoomMode)}"; expected "once", "relay", "roundtable", or "coordinator".`, 'CETE_INVALID_ARGS')
@@ -854,11 +936,11 @@ export class CeteStore {
       ...(avatarPreset ? { avatarPreset } : {}),
       modelConfig,
       memberIds,
-      ...(kind === 'bot' && skillIds.length > 0 ? { skillIds } : {}),
+      ...(kind === 'bot' && skillIds.length > 0 ? { skillIds, skillBindings } : {}),
       ...(kind === 'bot' && deniedTools.length > 0 ? { deniedTools } : {}),
       ...(kind === 'bot' && (input.canManageBots ?? existing?.canManageBots) ? { canManageBots: true } : {}),
       ...(kind === 'bot' && roleMemory ? { roleMemory } : {}),
-      ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns, ...(channelMemory ? { channelMemory } : {}) } : {}),
+      ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns, useRoleMemory, ...(channelMemory ? { channelMemory } : {}) } : {}),
       ...(cwd ? { cwd } : {}),
       ...(timeoutSec !== undefined ? { timeoutSec } : {}),
       createdAtMs: existing?.createdAtMs ?? now,
@@ -1107,6 +1189,8 @@ export class CeteStore {
         ...(msg.modelUsed ? { modelUsed: msg.modelUsed } : {}),
         ...(msg.modeUsed ? { modeUsed: msg.modeUsed } : {}),
         ...(msg.usage ? { usage: msg.usage } : {}),
+        ...(msg.explicitSkillIds && msg.explicitSkillIds.length > 0 ? { explicitSkillIds: msg.explicitSkillIds } : {}),
+        ...(msg.contextTrace ? { contextTrace: msg.contextTrace } : {}),
         status: msg.status,
         ...(msg.abortedReason ? { abortedReason: msg.abortedReason } : {}),
         ...(msg.error ? { error: msg.error } : {}),

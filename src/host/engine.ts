@@ -31,6 +31,9 @@ import { type RawCeteConfig, readCeteConfig, type ResolvedCeteConfig } from './c
 import { CeteError, errorMessage, isAbortError } from './errors.ts'
 import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
 import { CeteSchedules } from './schedules.ts'
+import { CeteMemoryService } from './memory/service.ts'
+import { buildTurnContext } from './context/builder.ts'
+import { buildSkillDraftPrompt, parseSkillDraft, SKILL_DRAFT_SYSTEM_PROMPT, type SkillDraft } from './skills/generator.ts'
 import { CeteStore, normalizeAndValidateCwd, toPublicAttachment } from './store.ts'
 
 export const CETE_VERSION = manifest.version
@@ -100,6 +103,8 @@ export interface AskOptions {
   parentSessionId?: SessionId
   /** Optional delegation depth when invoked from a DSH agent tool. */
   delegationDepth?: number
+  /** Explicit skill IDs invoked by the user via /skill picker. */
+  explicitSkillIds?: string[]
   /** Breakpoint resume: retry/continue starting from this aborted or failed bot message without re-running earlier speakers. */
   resumeFromMessageId?: string
   /** Internal: attribution when a message is sent by another Bot via cete_dm. */
@@ -425,32 +430,6 @@ function buildRoomContextHint(
   return `\n\n[Room Context]\nYou are "${speaker.name}" in team room "${room.name}".\nTeam members:\n${rosterLines}\n\nCollaboration rules: ${modeRule}`
 }
 
-function buildRoleMemoryHint(speaker: BotRecord): string {
-  const content = speaker.roleMemory?.enabled ? speaker.roleMemory.content.trim() : ''
-  if (!content) return ''
-  return `\n\n[角色长期记忆（仅对你生效）]\n${content}`
-}
-
-function buildChannelMemoryHint(room: BotRecord): string {
-  const content = room.channelMemory?.trim() ?? ''
-  if (!content) return ''
-  return `\n\n[项目备忘（本频道所有成员共享）]\n${content}`
-}
-
-function buildPrivateSkillsHint(store: CeteStore, speaker: BotRecord): string {
-  if (!speaker.skillIds || speaker.skillIds.length === 0) return ''
-  const byId = new Map(store.listSkills().map(s => [s.id, s]))
-  const assigned = speaker.skillIds
-    .map(id => byId.get(id))
-    .filter((s): s is NonNullable<typeof s> => Boolean(s))
-  if (assigned.length === 0) return ''
-  const blocks = assigned.map((s) => {
-    const header = s.description ? `### ${s.name} — ${s.description}` : `### ${s.name}`
-    return `${header}\n${s.instructions}`
-  })
-  return `\n\n[Assigned Private Skills (Instruction-Only)]\nFollow these explicitly assigned skill instructions when relevant. These skills are instruction-only and do not bypass native DSH tool or approval policies.\n\n${blocks.join('\n\n')}`
-}
-
 function buildWorkspaceHint(cwd: string, isRoomShared: boolean): string {
   const scope = isRoomShared ? 'shared room working directory' : 'working directory'
   return `\n\n[Working Directory]\nActive ${scope}: ${cwd}\nUse native DSH tools subject to DSH's native approval policy. This working directory is a default path, not a security sandbox.`
@@ -513,12 +492,15 @@ export class CeteRuntime {
   private readonly busyAgentIds = new Set<string>()
   private readonly admittedImageRefs = new Map<string, DshImageRef>()
   readonly schedules = new CeteSchedules(this)
+  readonly memory: CeteMemoryService
 
   constructor(
     private readonly ctx: Context,
     private readonly store: CeteStore,
     private readonly rawConfig?: RawCeteConfig,
-  ) {}
+  ) {
+    this.memory = new CeteMemoryService(this.store.dataDir)
+  }
 
   listHostTools(): Array<{ name: string; description: string }> {
     const tools = safeGetService<{ definitions?: () => readonly { name: string; description?: string }[] }>(this.ctx, 'tools')
@@ -596,15 +578,56 @@ export class CeteRuntime {
 
   dispose(): void {
     this.schedules.dispose()
+    this.memory.dispose()
     for (const run of this.activeRuns.values()) {
       run.controller.abort(new CeteError('Plugin unloaded.', 'CETE_ABORTED'))
     }
     this.activeRuns.clear()
   }
 
+  async draftSkillFromConversation(
+    botId: string,
+    options?: { messageId?: string; hint?: string; signal?: AbortSignal },
+  ): Promise<SkillDraft> {
+    const target = this.store.requireBot(botId)
+    const cfg = this.getConfig()
+    if (cfg.backgroundModelMode === 'off') {
+      throw new CeteError('后台生成功能已关闭，请在设置中调整「后台模型策略」后再试。', 'CETE_INVALID_ARGS')
+    }
+    const messages = this.store.getMessages(target.id, { limit: 30 })
+    if (messages.length === 0) {
+      throw new CeteError('当前会话暂无消息，无法生成技能草稿。', 'CETE_INVALID_ARGS')
+    }
+    let slice = messages
+    if (options?.messageId) {
+      const idx = messages.findIndex(m => m.id === options.messageId)
+      if (idx >= 0) {
+        slice = messages.slice(Math.max(0, idx - 7), idx + 1)
+      }
+    }
+    const routeBot: Pick<BotRecord, 'modelConfig'> = cfg.backgroundModelMode === 'dsh_default'
+      ? { modelConfig: { source: 'dsh', maxTokens: 2000 } }
+      : cfg.backgroundModelMode === 'custom' && (cfg.backgroundProvider || cfg.backgroundModel)
+        ? { modelConfig: { source: 'dsh', provider: cfg.backgroundProvider, model: cfg.backgroundModel, maxTokens: 2000 } }
+        : (target.kind === 'bot' ? target : { modelConfig: { source: 'dsh', maxTokens: 2000 } })
+
+    const route = await this.resolveRoute(routeBot, cfg)
+    const { controller, cleanup } = combineSignals(options?.signal, Math.min(cfg.defaultTimeoutSec, 120) * 1000)
+    try {
+      const prompt = buildSkillDraftPrompt(slice, options?.hint)
+      const out = route.source === 'custom'
+        ? await this.runCustomOpenAiTurn(route, SKILL_DRAFT_SYSTEM_PROMPT, [{ role: 'user', content: prompt }], controller.signal)
+        : await this.runDshChatTurn(route, SKILL_DRAFT_SYSTEM_PROMPT, [{ role: 'user', content: prompt }], controller.signal)
+      return parseSkillDraft(out.text)
+    } finally {
+      cleanup()
+    }
+  }
+
   async getStatus(): Promise<CeteStatusSnapshot> {
     const bots = this.store.listBots()
     const skills = this.store.listSkills()
+    const memCounts = this.memory.counts()
     const { models, defaultSelection } = await listDshModels(this.ctx)
     return {
       ok: true,
@@ -613,6 +636,8 @@ export class CeteRuntime {
       botsCount: bots.filter(b => b.kind === 'bot').length,
       roomsCount: bots.filter(b => b.kind === 'room').length,
       skillsCount: skills.length,
+      memoriesCount: memCounts.active,
+      pendingMemoriesCount: memCounts.pending,
       activeRunsCount: this.activeRuns.size,
       hasLlm: Boolean(safeGetService(this.ctx, 'llm')),
       hasAgents: Boolean(safeGetService(this.ctx, 'agents')),
@@ -988,11 +1013,17 @@ export class CeteRuntime {
     const { controller, cleanup } = combineSignals(signal, dmTimeoutSec * 1000)
     try {
       const route = await this.resolveRoute(targetBot, cfg)
-      const privateSkillsHint = buildPrivateSkillsHint(this.store, targetBot)
-      const roleMemoryHint = buildRoleMemoryHint(targetBot)
-      const channelMemoryHint = buildChannelMemoryHint(roomContext.room)
       const dmSystemHint = `\n\n[Private Room DM Context]\nYou are "${targetBot.name}" receiving a private direct message from room teammate "${senderBot.name}" inside project channel "${roomContext.room.name}".\nThis consultation is ephemeral and isolated from your standalone 1:1 conversation history. Reply concisely and directly to your teammate.`
-      const effectiveSystem = `${targetBot.systemPrompt}${roleMemoryHint}${channelMemoryHint}${privateSkillsHint}${dmSystemHint}`.trim()
+      const built = buildTurnContext({
+        speaker: targetBot,
+        room: roomContext.room,
+        baseSystemPrompt: targetBot.systemPrompt,
+        userText: dmText,
+        allSkills: this.store.listSkills(),
+        memoryService: this.memory,
+        roomContextHint: dmSystemHint,
+      })
+      const effectiveSystem = built.systemPrompt.trim()
       const dmPrompt = `[来自同事 ${senderBot.name} 在房间「${roomContext.room.name}」的私信]:\n${dmText}`
 
       let output: TurnOutput
@@ -1809,10 +1840,12 @@ export class CeteRuntime {
         options.onEvent?.({ type: 'run-start', runId, botId: target.id, userMessage })
         emitRunErrorOnThrow = true
       } else {
+        const cleanExplicitSkills = [...new Set((options.explicitSkillIds ?? []).map(s => String(s).trim()).filter(Boolean))]
         userMessage = this.store.appendMessage(target.id, {
           role: 'user',
           text,
           attachments,
+          ...(cleanExplicitSkills.length > 0 ? { explicitSkillIds: cleanExplicitSkills } : {}),
           ...(options.dmFrom ? {
             dmFromBotId: options.dmFrom.id,
             dmFromBotName: options.dmFrom.name,
@@ -1903,15 +1936,22 @@ export class CeteRuntime {
           const roomHint = target.kind === 'room'
             ? buildRoomContextHint(speaker, target, allMembers, roomMode, turnsRemaining, item.isSynthesis === true)
             : ''
-          const privateSkillsHint = buildPrivateSkillsHint(this.store, speaker)
-          const roleMemoryHint = buildRoleMemoryHint(speaker)
-          const channelMemoryHint = target.kind === 'room' ? buildChannelMemoryHint(target) : ''
           const basePrompt = speaker.canManageBots && (!speaker.systemPrompt.trim() || speaker.systemPrompt.trim() === LEGACY_BUTLER_PROMPT)
             ? BUTLER_SYSTEM_PROMPT
             : speaker.systemPrompt
           // Apply naming guidance to existing Butler records as well as newly seeded ones.
           const creationGuidance = speaker.canManageBots ? `\n\n${BUTLER_CREATION_GUIDANCE}` : ''
-          const effectiveSystem = `${basePrompt}${creationGuidance}${roleMemoryHint}${channelMemoryHint}${privateSkillsHint}${roomHint}`.trim()
+          const builtContext = buildTurnContext({
+            speaker,
+            room: target.kind === 'room' ? target : undefined,
+            baseSystemPrompt: `${basePrompt}${creationGuidance}`,
+            userText: originalTaskContent || userMessage.text,
+            explicitSkillIds: userMessage.explicitSkillIds ?? options.explicitSkillIds,
+            allSkills: this.store.listSkills(),
+            memoryService: this.memory,
+            roomContextHint: roomHint || undefined,
+          })
+          const effectiveSystem = builtContext.systemPrompt.trim()
 
           const callbacks: TurnStreamCallbacks = {
             onReasoningDelta: (delta) => {
@@ -2046,6 +2086,9 @@ export class CeteRuntime {
             modelUsed: output.modelUsed,
             modeUsed: speaker.mode,
             ...(output.usage ? { usage: output.usage } : {}),
+            ...(builtContext.trace.loadedMemories.length > 0 || builtContext.trace.loadedSkills.length > 0
+              ? { contextTrace: builtContext.trace }
+              : {}),
             status: 'done',
           })
           replies.push(saved)

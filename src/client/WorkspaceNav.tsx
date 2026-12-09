@@ -2,22 +2,25 @@ import React, { useRef } from 'react'
 import type { WorkspaceTool } from './WorkspaceTools.tsx'
 import { Icon } from './icons.tsx'
 
+export type MainView = 'chat' | 'memory' | 'skills'
+
 type Props = {
   assistantActive: boolean
   assistantMissing: boolean
   openingAssistant: boolean
   openAssistantChat: () => Promise<void>
+  mainView: MainView
+  setMainView: (view: MainView) => void
   workspaceTool: WorkspaceTool | null
   setWorkspaceTool: (tool: WorkspaceTool) => void
 }
 
 const MORE_TOOLS = [
-  { tool: 'memory', label: '记忆', icon: 'brain' },
   { tool: 'schedule', label: '定时任务', icon: 'clock' },
   { tool: 'host', label: '宿主工具', icon: 'wrench' },
 ] as const
 
-export function WorkspaceNav({ assistantActive, assistantMissing, openingAssistant, openAssistantChat, workspaceTool, setWorkspaceTool }: Props) {
+export function WorkspaceNav({ assistantActive, assistantMissing, openingAssistant, openAssistantChat, mainView, setMainView, workspaceTool, setWorkspaceTool }: Props) {
   const more = useRef<HTMLDetailsElement>(null)
   const moreTrigger = useRef<HTMLElement>(null)
   return (
@@ -26,12 +29,30 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
         type="button"
         aria-label={assistantMissing ? '创建鲸集管家' : '鲸集管家 · 对话创建'}
         title={assistantMissing ? '创建新的鲸集管家' : '鲸集管家（对话创建智能体与项目频道）'}
-        data-active={assistantActive && !workspaceTool}
+        data-active={mainView === 'chat' && assistantActive && !workspaceTool}
         disabled={openingAssistant}
         onClick={() => void openAssistantChat()}
       >
         <Icon name={assistantMissing ? 'plus' : 'sparkle'} size={15} />
         <span>{assistantMissing ? '创建鲸集管家' : '鲸集管家'}</span>
+      </button>
+      <button
+        type="button"
+        aria-label="记忆中心"
+        title="记忆中心"
+        data-active={mainView === 'memory' && !workspaceTool}
+        onClick={() => setMainView(mainView === 'memory' ? 'chat' : 'memory')}
+      >
+        <Icon name="brain" size={15} />
+      </button>
+      <button
+        type="button"
+        aria-label="技能中心"
+        title="技能中心"
+        data-active={mainView === 'skills' && !workspaceTool}
+        onClick={() => setMainView(mainView === 'skills' ? 'chat' : 'skills')}
+      >
+        <Icon name="layers" size={15} />
       </button>
       <button type="button" aria-label="历史搜索" title="搜索历史消息" data-active={workspaceTool === 'search'} onClick={() => setWorkspaceTool('search')}>
         <Icon name="search" size={15} />

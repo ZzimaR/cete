@@ -25,6 +25,7 @@ export interface QueuedMessage {
   text: string
   attachmentIds: string[]
   fileNames: string[]
+  explicitSkillIds?: string[]
 }
 
 interface RelayQueueState {
@@ -111,6 +112,7 @@ export function useRunStream(
     attIds: string[],
     submittedText?: string,
     resumeFromMessageId?: string,
+    explicitSkillIds?: string[],
   ) => {
     const targetId = target.id
     setSendingForId(targetId, true)
@@ -135,6 +137,7 @@ export function useRunStream(
           botId: targetId,
           text,
           attachmentIds: attIds,
+          ...(explicitSkillIds && explicitSkillIds.length > 0 ? { explicitSkillIds } : {}),
           ...(resumeFromMessageId ? { resumeFromMessageId } : {}),
         },
         (ev: CeteStreamEvent) => {
@@ -225,13 +228,13 @@ export function useRunStream(
         const [next, ...rest] = queued
         syncQueue(targetId, rest)
         if (next) {
-          void executeRun(target, next.text, next.attachmentIds)
+          void executeRun(target, next.text, next.attachmentIds, undefined, undefined, next.explicitSkillIds)
         }
       }
     }
   }
 
-  const handleSend = async (overrideText?: string) => {
+  const handleSend = async (overrideText?: string, explicitSkillIds?: string[]) => {
     if (!selectedBot || uploadTargets.current.has(selectedId)) return
     const text = (overrideText ?? composerText).trim()
     if (!text && pendingAtts.length === 0) return
@@ -239,6 +242,7 @@ export function useRunStream(
     const target = selectedBot
     const attIds = pendingAtts.map(a => a.id)
     const fileNames = pendingAtts.map(a => a.fileName)
+    const cleanSkills = explicitSkillIds && explicitSkillIds.length > 0 ? [...new Set(explicitSkillIds)] : undefined
 
     // If a run is currently active, enqueue the message instead of blocking the user
     if (activeRequests.current.has(target.id)) {
@@ -248,6 +252,7 @@ export function useRunStream(
         text,
         attachmentIds: attIds,
         fileNames,
+        ...(cleanSkills ? { explicitSkillIds: cleanSkills } : {}),
       }
       syncQueue(target.id, [...current, item])
       if (overrideText === undefined) setComposerText('')
@@ -257,7 +262,7 @@ export function useRunStream(
 
     const submittedText = overrideText ?? composerText
     if (overrideText !== undefined) setComposerText(overrideText)
-    await executeRun(target, text, attIds, submittedText)
+    await executeRun(target, text, attIds, submittedText, undefined, cleanSkills)
   }
 
   const sendQueuedNow = (id: string) => {

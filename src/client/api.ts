@@ -5,11 +5,18 @@ import type {
   CeteStreamEvent,
   CompactionSummary,
   MessageRecord,
+  MemoryRecord,
+  MemoryScope,
+  MemoryStatus,
+  MemoryType,
   PublicAttachment,
   PublicBotRecord,
   RoleMemoryConfig,
   RoomMode,
+  SkillBinding,
+  SkillInput,
   SkillRecord,
+  SkillSource,
   WorkspaceFilesSnapshot,
 } from '../shared/types.ts'
 
@@ -18,6 +25,40 @@ export interface SkillSavePayload {
   name: string
   description?: string
   instructions: string
+  triggers?: string[]
+  tags?: string[]
+  inputs?: SkillInput[]
+  outputFormat?: string
+  validation?: string[]
+  requiredTools?: string[]
+  source?: SkillSource
+}
+
+export interface SkillDraftPayload {
+  name: string
+  description: string
+  triggers: string[]
+  tags: string[]
+  instructions: string
+  inputs: SkillInput[]
+  outputFormat: string
+  validation: string[]
+}
+
+export interface MemorySavePayload {
+  id?: string
+  scope: MemoryScope
+  scopeId?: string
+  type?: MemoryType
+  content: string
+  tags?: string[]
+  sourceMessageId?: string
+  sourceConversationId?: string
+  importance?: number
+  pinned?: boolean
+  dmOnly?: boolean
+  status?: MemoryStatus
+  expiresAtMs?: number | null
 }
 
 export interface BotSavePayload {
@@ -44,9 +85,11 @@ export interface BotSavePayload {
   }
   memberIds?: string[]
   skillIds?: string[]
+  skillBindings?: SkillBinding[]
   deniedTools?: string[]
   roleMemory?: Partial<RoleMemoryConfig>
   channelMemory?: string
+  useRoleMemory?: boolean
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
@@ -221,8 +264,52 @@ export const ceteApi = {
     )
   },
 
+  async listMemories(filter?: {
+    scope?: MemoryScope
+    scopeId?: string
+    status?: MemoryStatus | 'all'
+    type?: MemoryType
+    query?: string
+    limit?: number
+  }): Promise<{ memories: MemoryRecord[]; counts: { active: number; pending: number; archived: number } }> {
+    const qs = new URLSearchParams()
+    if (filter?.scope) qs.set('scope', filter.scope)
+    if (filter?.scopeId) qs.set('scopeId', filter.scopeId)
+    if (filter?.status) qs.set('status', filter.status)
+    if (filter?.type) qs.set('type', filter.type)
+    if (filter?.query) qs.set('query', filter.query)
+    if (filter?.limit) qs.set('limit', String(filter.limit))
+    const queryStr = qs.toString()
+    return fetchJson<{ memories: MemoryRecord[]; counts: { active: number; pending: number; archived: number } }>(
+      `/api/cete/memories${queryStr ? `?${queryStr}` : ''}`,
+    )
+  },
+
+  async saveMemory(payload: MemorySavePayload): Promise<{ memory: MemoryRecord; counts: { active: number; pending: number; archived: number } }> {
+    return fetchJson<{ memory: MemoryRecord; counts: { active: number; pending: number; archived: number } }>(
+      '/api/cete/memories-save',
+      { method: 'POST', body: JSON.stringify(payload) },
+    )
+  },
+
+  async memoryAction(id: string, action: 'archive' | 'restore' | 'remove' = 'archive'): Promise<{ counts: { active: number; pending: number; archived: number } }> {
+    return fetchJson<{ counts: { active: number; pending: number; archived: number } }>(
+      '/api/cete/memories-delete',
+      { method: 'POST', body: JSON.stringify({ id, action }) },
+    )
+  },
+
+  async draftSkill(payload: { botId: string; messageId?: string; hint?: string }, signal?: AbortSignal): Promise<SkillDraftPayload> {
+    const res = await fetchJson<{ ok: true; draft: SkillDraftPayload }>('/api/cete/skills-draft', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      signal,
+    })
+    return res.draft
+  },
+
   async sendStream(
-    params: { botId: string; text: string; attachmentIds?: string[]; roomMode?: RoomMode; maxTurns?: number; resumeFromMessageId?: string },
+    params: { botId: string; text: string; attachmentIds?: string[]; explicitSkillIds?: string[]; roomMode?: RoomMode; maxTurns?: number; resumeFromMessageId?: string },
     onEvent: (event: CeteStreamEvent) => void,
     signal?: AbortSignal,
   ): Promise<void> {

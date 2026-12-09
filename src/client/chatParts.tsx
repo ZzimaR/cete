@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import type { ToolStep } from '../shared/types.ts'
+import type { ContextTrace, ToolStep } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
 
 export function formatDuration(ms: number): string {
@@ -227,11 +227,87 @@ export async function copyText(text: string): Promise<boolean> {
   return copyViaSelection(text)
 }
 
+const TRACE_SCOPE_LABEL: Record<'user' | 'bot' | 'room', string> = {
+  user: '全局',
+  bot: '角色',
+  room: '项目',
+}
+
+const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', string> = {
+  always: '始终启用',
+  explicit: '手动调用',
+  matched: '智能匹配',
+  invoked: '主动调用',
+}
+
+export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }: {
+  trace: ContextTrace
+  onOpenMemoryCenter?: () => void
+  onOpenSkillCenter?: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const memCount = trace.loadedMemories.length
+  const skillCount = trace.loadedSkills.length
+  if (memCount === 0 && skillCount === 0) return null
+  return (
+    <div className="cete_trace_wrap" data-open={open}>
+      <button type="button" className="cete_trace_toggle" onClick={() => setOpen(v => !v)}>
+        {memCount > 0 ? <span className="cete_trace_pill"><Icon name="brain" size={12} /> 已加载 {memCount} 条记忆</span> : null}
+        {skillCount > 0 ? (
+          <span className="cete_trace_pill">
+            <Icon name="sparkle" size={12} />
+            {skillCount === 1 ? trace.loadedSkills[0]!.name : `已加载 ${skillCount} 个技能`}
+          </span>
+        ) : null}
+        <Icon name="chevronDown" size={13} className="cete_trace_chev" />
+      </button>
+      {open ? (
+        <div className="cete_trace_panel">
+          {memCount > 0 ? (
+            <div className="cete_trace_section">
+              <div className="cete_trace_sec_head">
+                <strong>本轮已加载记忆</strong>
+                {onOpenMemoryCenter ? (
+                  <button type="button" className="cete_link_btn" onClick={onOpenMemoryCenter}>管理记忆</button>
+                ) : null}
+              </div>
+              {trace.loadedMemories.map(m => (
+                <div className="cete_trace_item" key={m.id}>
+                  <span className="cete_chip">{TRACE_SCOPE_LABEL[m.scope]}</span>
+                  <span>{m.preview}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {skillCount > 0 ? (
+            <div className="cete_trace_section">
+              <div className="cete_trace_sec_head">
+                <strong>本轮已加载技能</strong>
+                {onOpenSkillCenter ? (
+                  <button type="button" className="cete_link_btn" onClick={onOpenSkillCenter}>管理技能</button>
+                ) : null}
+              </div>
+              {trace.loadedSkills.map(s => (
+                <div className="cete_trace_item" key={s.id}>
+                  <span className="cete_chip">{TRACE_REASON_LABEL[s.reason]}</span>
+                  <span>{s.name}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function MessageActions({
   text,
   meta,
   disabled,
   onRegenerate,
+  onSaveMemory,
+  onSaveSkill,
   onDelete,
 }: {
   messageId: string
@@ -239,6 +315,8 @@ export function MessageActions({
   meta?: React.ReactNode
   disabled?: boolean
   onRegenerate?: () => void
+  onSaveMemory?: () => void
+  onSaveSkill?: () => void
   onDelete?: () => void
 }) {
   const [copied, setCopied] = useState(false)
@@ -262,6 +340,16 @@ export function MessageActions({
       {onRegenerate ? (
         <button type="button" className="cete_icon_btn" title="重新生成" aria-label="重新生成" disabled={disabled} onClick={onRegenerate}>
           <Icon name="refresh" size={14} />
+        </button>
+      ) : null}
+      {onSaveMemory ? (
+        <button type="button" className="cete_icon_btn" title="保存为记忆" aria-label="保存为记忆" disabled={disabled} onClick={onSaveMemory}>
+          <Icon name="brain" size={14} />
+        </button>
+      ) : null}
+      {onSaveSkill ? (
+        <button type="button" className="cete_icon_btn" title="从对话沉淀为技能" aria-label="保存为技能" disabled={disabled} onClick={onSaveSkill}>
+          <Icon name="sparkle" size={14} />
         </button>
       ) : null}
       {onDelete ? (

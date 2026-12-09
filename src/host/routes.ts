@@ -1,8 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
-import type { CeteStreamEvent, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
+import type { CeteStreamEvent, MemoryScope, MemoryStatus, MemoryType, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
+import type { CreateMemoryInput, UpdateMemoryInput } from './memory/service.ts'
 import { type SaveBotInput, type SaveSkillInput, toPublicAttachment, toPublicBot } from './store.ts'
 
 const DANGEROUS_MIME_RE = /(?:svg|html|xhtml|xml|javascript|ecmascript)/i
@@ -293,6 +294,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           botId?: string
           text?: string
           attachmentIds?: string[]
+          explicitSkillIds?: string[]
           stream?: boolean
           timeoutSec?: number
           roomMode?: RoomMode
@@ -307,6 +309,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             botIdOrName: body.botId,
             text: body.text || '',
             attachmentIds: body.attachmentIds,
+            explicitSkillIds: body.explicitSkillIds,
             timeoutSec: body.timeoutSec,
             roomMode: body.roomMode,
             maxTurns: body.maxTurns,
@@ -365,6 +368,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
               botIdOrName: body.botId!,
               text: body.text || '',
               attachmentIds: body.attachmentIds,
+              explicitSkillIds: body.explicitSkillIds,
               timeoutSec: body.timeoutSec,
               roomMode: body.roomMode,
               maxTurns: body.maxTurns,
@@ -468,6 +472,75 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           status: 200,
           headers,
         })
+      }),
+    },
+    {
+      path: '/api/cete/memories',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const url = new URL(req.url, 'http://localhost')
+        const scope = url.searchParams.get('scope') as MemoryScope | null
+        const scopeId = url.searchParams.get('scopeId') || undefined
+        const status = (url.searchParams.get('status') || 'active') as MemoryStatus | 'all'
+        const type = url.searchParams.get('type') as MemoryType | null
+        const query = url.searchParams.get('query') || undefined
+        const limitRaw = Number(url.searchParams.get('limit') || 200)
+        const memories = runtime.memory.list({
+          ...(scope ? { scope } : {}),
+          ...(scopeId ? { scopeId } : {}),
+          status,
+          ...(type ? { type } : {}),
+          ...(query ? { query } : {}),
+          limit: Number.isFinite(limitRaw) ? limitRaw : 200,
+        })
+        return jsonResponse({ ok: true, memories, counts: runtime.memory.counts() })
+      }),
+    },
+    {
+      path: '/api/cete/memories-save',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<(CreateMemoryInput & { id?: string }) | (UpdateMemoryInput & { id: string })>(req)
+        const memory = body?.id
+          ? runtime.memory.update(body.id, body as UpdateMemoryInput)
+          : runtime.memory.create(body as CreateMemoryInput)
+        return jsonResponse({ ok: true, memory, counts: runtime.memory.counts() })
+      }),
+    },
+    {
+      path: '/api/cete/memories-delete',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<{ id?: string; action?: 'archive' | 'restore' | 'remove' }>(req)
+        if (!body?.id) throw new CeteError('Missing memory id.', 'CETE_INVALID_ARGS')
+        if (body.action === 'restore') {
+          const memory = runtime.memory.restore(body.id)
+          return jsonResponse({ ok: true, memory, counts: runtime.memory.counts() })
+        }
+        if (body.action === 'remove') {
+          const removed = runtime.memory.remove(body.id)
+          return jsonResponse({ ok: true, removed, counts: runtime.memory.counts() })
+        }
+        const memory = runtime.memory.archive(body.id)
+        return jsonResponse({ ok: true, memory, counts: runtime.memory.counts() })
+      }),
+    },
+    {
+      path: '/api/cete/skills-draft',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<{ botId?: string; messageId?: string; hint?: string }>(req)
+        if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
+        const draft = await runtime.draftSkillFromConversation(body.botId, {
+          messageId: body.messageId,
+          hint: body.hint,
+          signal: req.signal,
+        })
+        return jsonResponse({ ok: true, draft })
       }),
     },
   ]

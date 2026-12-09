@@ -38,13 +38,83 @@ export interface PublicBotModelConfig extends Omit<BotModelConfig, 'apiKey'> {
   hasApiKey: boolean
 }
 
+export type MemoryScope = 'user' | 'bot' | 'room'
+
+export type MemoryType = 'preference' | 'fact' | 'decision' | 'constraint' | 'summary'
+
+export type MemoryStatus = 'pending' | 'active' | 'archived'
+
+export interface MemoryRecord {
+  id: string
+  scope: MemoryScope
+  scopeId?: string
+  type: MemoryType
+  content: string
+  tags?: string[]
+  sourceMessageId?: string
+  sourceConversationId?: string
+  importance: number
+  pinned: boolean
+  dmOnly?: boolean
+  status: MemoryStatus
+  createdAtMs: number
+  updatedAtMs: number
+  lastUsedAtMs?: number
+  expiresAtMs?: number
+}
+
+export type SkillLoadMode = 'always' | 'auto' | 'manual'
+
+export type SkillSource = 'builtin' | 'manual' | 'learned' | 'imported'
+
+export interface SkillInput {
+  name: string
+  description?: string
+  required?: boolean
+}
+
+export interface SkillBinding {
+  skillId: string
+  mode: SkillLoadMode
+}
+
 export interface SkillRecord {
   id: string
   name: string
   description: string
   instructions: string
+  triggers?: string[]
+  tags?: string[]
+  inputs?: SkillInput[]
+  outputFormat?: string
+  validation?: string[]
+  requiredTools?: string[]
+  version?: number
+  source?: SkillSource
   createdAtMs: number
   updatedAtMs: number
+}
+
+export interface ContextTraceMemoryItem {
+  id: string
+  scope: MemoryScope
+  type: MemoryType
+  preview: string
+  pinned?: boolean
+}
+
+export interface ContextTraceSkillItem {
+  id: string
+  name: string
+  mode: SkillLoadMode
+  reason: 'always' | 'explicit' | 'matched' | 'invoked'
+}
+
+export interface ContextTrace {
+  loadedMemories: ContextTraceMemoryItem[]
+  loadedSkills: ContextTraceSkillItem[]
+  invokedSkillIds?: string[]
+  estimatedTokens: number
 }
 
 export interface BotRecord {
@@ -61,8 +131,10 @@ export interface BotRecord {
   modelConfig: BotModelConfig
   /** Member bot IDs when kind === 'room'. */
   memberIds: string[]
-  /** Assigned private skill IDs from the shared Cete skill library (opt-in, bots only). */
+  /** Assigned private skill IDs from the shared Cete skill library (opt-in, bots only, kept in sync with skillBindings). */
   skillIds?: string[]
+  /** Per-skill loading strategy bindings (always / auto / manual, bots only). */
+  skillBindings?: SkillBinding[]
   /** Optional list of host/MCP tool names explicitly denied for this Agent role (bots only). */
   deniedTools?: string[]
   /** When true, this Agent bot is allowed to invoke `cete_bot_manage` to create/edit bots and teams on user request. */
@@ -71,6 +143,8 @@ export interface BotRecord {
   roleMemory?: RoleMemoryConfig
   /** Shared project/channel memory & notes (rooms only), injected for every teammate in the channel. */
   channelMemory?: string
+  /** Whether a room injects member bots' role memory (rooms only, default true). */
+  useRoleMemory?: boolean
   /** Room collaboration mode when kind === 'room' (default: 'relay'). */
   roomMode?: RoomMode
   /** Maximum bot replies per user prompt in a room (default: 8, range 1..16). */
@@ -172,6 +246,10 @@ export interface MessageRecord {
   modelUsed?: string
   modeUsed?: BotMode
   usage?: MessageUsage
+  /** Explicit skills invoked by the user via /skill menu on this message. */
+  explicitSkillIds?: string[]
+  /** Context trace recording loaded memories and skills for this bot reply. */
+  contextTrace?: ContextTrace
   status: 'done' | 'error' | 'aborted'
   /** Distinguishes a per-turn timeout abort from a user cancellation. */
   abortedReason?: 'timeout' | 'user'
@@ -241,6 +319,8 @@ export interface CeteStatusSnapshot {
   botsCount: number
   roomsCount: number
   skillsCount: number
+  memoriesCount?: number
+  pendingMemoriesCount?: number
   activeRunsCount: number
   hasLlm: boolean
   hasAgents: boolean

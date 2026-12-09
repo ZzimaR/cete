@@ -1,6 +1,10 @@
-import { WorkspaceNav } from './WorkspaceNav.tsx'
+import { WorkspaceNav, type MainView } from './WorkspaceNav.tsx'
 import { useRunStream, type StreamingDraft } from './useRunStream.ts'
 import { WorkspaceTools, type WorkspaceTool } from './WorkspaceTools.tsx'
+import { MemoryCenter } from './memory/MemoryCenter.tsx'
+import { SaveMemoryModal } from './memory/SaveMemoryModal.tsx'
+import { SkillCenter } from './skills/SkillCenter.tsx'
+import { SaveSkillModal } from './skills/SaveSkillModal.tsx'
 import { BUTLER_DESCRIPTION, BUTLER_QUICK_PROMPTS, BUTLER_SYSTEM_PROMPT } from '../shared/butler.ts'
 import { RelayRibbon } from './RelayRibbon.tsx'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -15,7 +19,7 @@ import type {
 import { ceteApi, type BotSavePayload } from './api.ts'
 import { BotAvatar, CeteLogo, type AvatarState } from './avatars.tsx'
 import { BotEditorModal } from './BotEditorModal.tsx'
-import { DivingIndicator, formatDuration, MessageActions, ThinkingBlock, ToolSteps } from './chatParts.tsx'
+import { ContextTraceBar, DivingIndicator, formatDuration, MessageActions, ThinkingBlock, ToolSteps } from './chatParts.tsx'
 import { ConfigPage, type ConfigPageForm } from './ConfigPage.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
@@ -107,7 +111,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [skills, setSkills] = useState<SkillRecord[]>([])
   const [loaded, setLoaded] = useState(false)
   const [selectedId, setSelectedId] = useState<string>('')
+  const [mainView, setMainView] = useState<MainView>('chat')
   const [workspaceTool, setWorkspaceTool] = useState<WorkspaceTool | null>(null)
+  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([])
+  const [saveMemoryTarget, setSaveMemoryTarget] = useState<{ messageId?: string; text: string } | null>(null)
+  const [saveSkillTarget, setSaveSkillTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const [search, setSearch] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(() => !isNarrowViewport())
   const narrow = useNarrowViewport()
@@ -140,7 +148,9 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   }, [])
   const selectItem = useCallback((id: string) => {
     setAtBottom(true)
+    setMainView('chat')
     setSelectedId(id)
+    setSelectedSkillIds([])
     if (narrow) setSidebarOpen(false)
   }, [narrow, setAtBottom])
 
@@ -218,6 +228,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const assistant = bots.find(bot => bot.kind === 'bot' && (bot.id === 'bot-assistant' || bot.canManageBots))
   const openAssistantChat = async () => {
     if (!loaded || openingAssistant) return
+    setMainView('chat')
     setWorkspaceTool(null)
     setBotTab('messages')
     if (assistant) {
@@ -507,14 +518,24 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     textareaRef.current?.focus()
   }
 
-  const slashMatch = !mentionOptions.length ? /^\/([^\s]*)$/.exec(composerText) : null
+  const slashMatch = !mentionOptions.length ? /(?:^|\s)\/([^\s]*)$/.exec(composerText) : null
   const slashOptions = slashMatch
-    ? skills.filter(s => s.name.toLowerCase().includes((slashMatch[1] ?? '').toLowerCase()))
+    ? skills.filter(s =>
+        !selectedSkillIds.includes(s.id)
+        && (s.name.toLowerCase().includes((slashMatch[1] ?? '').toLowerCase())
+          || (s.tags ?? []).some(t => t.toLowerCase().includes((slashMatch[1] ?? '').toLowerCase()))),
+      )
     : []
   const applySlashSkill = (skill: SkillRecord) => {
-    setComposerText(`请按技能「${skill.name}」执行：\n${skill.instructions}\n\n---\n`)
+    setSelectedSkillIds(prev => prev.includes(skill.id) ? prev : [...prev, skill.id])
+    setComposerText(prev => prev.replace(/(?:^|\s)\/([^\s]*)$/, '').trimStart())
     setMentionIdx(0)
     textareaRef.current?.focus()
+  }
+  const sendComposer = async () => {
+    const skillsToSend = selectedSkillIds.length > 0 ? [...selectedSkillIds] : undefined
+    if (skillsToSend) setSelectedSkillIds([])
+    await handleSend(undefined, skillsToSend)
   }
 
   const botStateFor = (id: string): { state: AvatarState; label?: string } => {
@@ -736,12 +757,21 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             </div>
           ) : null}
         </div>
+        {msg.contextTrace ? (
+          <ContextTraceBar
+            trace={msg.contextTrace}
+            onOpenMemoryCenter={() => setMainView('memory')}
+            onOpenSkillCenter={() => setMainView('skills')}
+          />
+        ) : null}
         <MessageActions
           messageId={msg.id}
           text={msg.text}
           meta={meta}
           disabled={sending}
           onRegenerate={() => void handleRegenerateMessage(msg)}
+          onSaveMemory={() => setSaveMemoryTarget({ messageId: msg.id, text: msg.text })}
+          onSaveSkill={() => setSaveSkillTarget({ messageId: msg.id, text: msg.text })}
           onDelete={() => void handleDeleteMessage(msg.id)}
         />
       </div>
@@ -1040,6 +1070,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           assistantMissing={loaded && !assistant}
           openingAssistant={!loaded || openingAssistant}
           openAssistantChat={openAssistantChat}
+          mainView={mainView}
+          setMainView={v => { setMainView(v); setWorkspaceTool(null); if (narrow) setSidebarOpen(false) }}
           workspaceTool={workspaceTool}
           setWorkspaceTool={setWorkspaceTool}
         />
@@ -1244,6 +1276,21 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           ) : null}
         </header>
 
+        {mainView === 'memory' ? (
+          <MemoryCenter
+            bots={bots}
+            onEditBot={bot => setEditorMode({ open: true, target: bot })}
+            onClose={() => setMainView('chat')}
+            onChanged={() => void refreshStatusAndSkills()}
+          />
+        ) : mainView === 'skills' ? (
+          <SkillCenter
+            skills={skills}
+            bots={bots}
+            onChanged={() => void refreshStatusAndSkills()}
+            onClose={() => setMainView('chat')}
+          />
+        ) : (
         <div className="cete_main_split">
         <div className="cete_main_chat_col">
         {selectedBot?.kind === 'bot' ? (
@@ -1577,6 +1624,24 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                 </div>
               ) : null}
 
+              {selectedSkillIds.length > 0 ? (
+                <div className="cete_att_list">
+                  {selectedSkillIds.map(sid => {
+                    const sk = skills.find(s => s.id === sid)
+                    if (!sk) return null
+                    return (
+                      <span key={sid} className="cete_skill_tag">
+                        <Icon name="sparkle" size={12} />
+                        <span>{sk.name}</span>
+                        <button type="button" className="cete_icon_btn cete_icon_btn_xs" onClick={() => setSelectedSkillIds(prev => prev.filter(x => x !== sid))}>
+                          <Icon name="close" size={11} />
+                        </button>
+                      </span>
+                    )
+                  })}
+                </div>
+              ) : null}
+
               {pendingAtts.length > 0 ? (
                 <div className="cete_att_list">
                   {pendingAtts.map(att => (
@@ -1627,7 +1692,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   }
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault()
-                    void handleSend()
+                    void sendComposer()
                   }
                 }}
                 placeholder={selectedBot.kind === 'room' ? `给「${selectedBot.name}」发消息（@ 点名，/ 调用技能）…` : `给 ${selectedBot.name} 发消息（/ 调用技能）…`}
@@ -1666,7 +1731,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                       type="button"
                       className="cete_btn"
                       disabled={uploading}
-                      onClick={() => void handleSend()}
+                      onClick={() => void sendComposer()}
                       title="加入发送队列"
                     >
                       排队发送
@@ -1681,7 +1746,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                       type="button"
                       className="cete_send"
                       disabled={uploading || (!composerText.trim() && pendingAtts.length === 0)}
-                      onClick={() => void handleSend()}
+                      onClick={() => void sendComposer()}
                       title="发送"
                     >
                       <Icon name="arrowUp" size={16} strokeWidth={2.2} />
@@ -1705,7 +1770,28 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           />
         ) : null}
         </div>
+        )}
       </section>
+
+      {saveMemoryTarget && selectedBot ? (
+        <SaveMemoryModal
+          initialContent={saveMemoryTarget.text}
+          conversation={selectedBot}
+          sourceMessageId={saveMemoryTarget.messageId}
+          bots={bots}
+          onClose={() => setSaveMemoryTarget(null)}
+          onSaved={() => void refreshStatusAndSkills()}
+        />
+      ) : null}
+      {saveSkillTarget && selectedBot ? (
+        <SaveSkillModal
+          conversation={selectedBot}
+          messageId={saveSkillTarget.messageId}
+          fallbackText={saveSkillTarget.text}
+          onClose={() => setSaveSkillTarget(null)}
+          onSaved={() => void refreshAll(selectedId)}
+        />
+      ) : null}
 
       {workspaceTool ? (
         <WorkspaceTools

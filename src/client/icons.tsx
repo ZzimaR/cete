@@ -3,7 +3,7 @@ import React from 'react'
 type IconName =
   | 'plus' | 'search' | 'edit' | 'trash' | 'refresh' | 'copy' | 'check' | 'thumbUp' | 'thumbDown'
   | 'paperclip' | 'arrowUp' | 'stop' | 'chevronDown' | 'chevronRight' | 'sidebar' | 'close'
-  | 'wrench' | 'x' | 'sparkle' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'brain' | 'clock' | 'terminal'
+  | 'wrench' | 'x' | 'sparkle' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'brain' | 'clock' | 'terminal' | 'layers'
   | 'relay' | 'repeat' | 'mail' | 'cornerDownRight' | 'arrowRight' | 'settings' | 'arrowLeft' | 'book' | 'history'
   | 'dshQueue' | 'dshEdit' | 'dshTrash' | 'dshSend'
 
@@ -64,6 +64,7 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   image: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="m4 17 5-4.5 4 3.5 3-2.5 4.5 3.5" /></>,
   file: <><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8L14 3.5Z" /><path d="M14 3.5V8h4.5" /></>,
   brain: <><path d="M9.5 4.5a3 3 0 0 0-3 3 3 3 0 0 0-2 5.2A3.2 3.2 0 0 0 7.5 18a2.5 2.5 0 0 0 4.5 1V6.5a2 2 0 0 0-2.5-2Z" /><path d="M14.5 4.5a3 3 0 0 1 3 3 3 3 0 0 1 2 5.2 3.2 3.2 0 0 1-3 5.3 2.5 2.5 0 0 1-4.5 1V6.5a2 2 0 0 1 2.5-2Z" /></>,
+  layers: <><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z" /><path d="m3 12 9 4.5 9-4.5" /><path d="m3 16.5 9 4.5 9-4.5" /></>,
   terminal: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><path d="m7.5 9.5 2.5 2.5-2.5 2.5M12.5 15h4" /></>,
   clock: <><circle cx="12" cy="12" r="8" /><path d="M12 7.5V12l3 2" /></>,
   relay: <><path d="M4 8h13l-3-3M20 16H7l3 3" /></>,

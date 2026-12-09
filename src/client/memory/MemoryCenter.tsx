@@ -1,0 +1,404 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType, PublicBotRecord } from '../../shared/types.ts'
+import { ceteApi, type MemorySavePayload } from '../api.ts'
+import { Icon } from '../icons.tsx'
+import { CeteSelect } from '../ui.tsx'
+
+export interface MemoryCenterProps {
+  bots: PublicBotRecord[]
+  onEditBot: (bot: PublicBotRecord) => void
+  onClose?: () => void
+  onChanged?: () => void
+}
+
+type TabKey = 'all' | 'user' | 'bot' | 'room' | 'archived'
+
+const SCOPE_LABELS: Record<MemoryScope, string> = {
+  user: '全局偏好',
+  bot: '角色记忆',
+  room: '项目记忆',
+}
+
+const TYPE_LABELS: Record<MemoryType, string> = {
+  preference: '偏好',
+  fact: '事实',
+  decision: '决策',
+  constraint: '约束',
+  summary: '摘要',
+}
+
+export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCenterProps) {
+  const [tab, setTab] = useState<TabKey>('all')
+  const [query, setQuery] = useState('')
+  const [typeFilter, setTypeFilter] = useState<MemoryType | ''>('')
+  const [memories, setMemories] = useState<MemoryRecord[]>([])
+  const [counts, setCounts] = useState({ active: 0, pending: 0, archived: 0 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [editing, setEditing] = useState<MemorySavePayload | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const soloBots = useMemo(() => bots.filter(b => b.kind === 'bot'), [bots])
+  const rooms = useMemo(() => bots.filter(b => b.kind === 'room'), [bots])
+  const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const status: MemoryStatus = tab === 'archived' ? 'archived' : 'active'
+      const scope: MemoryScope | undefined = tab === 'user' || tab === 'bot' || tab === 'room' ? tab : undefined
+      const res = await ceteApi.listMemories({
+        status,
+        ...(scope ? { scope } : {}),
+        ...(typeFilter ? { type: typeFilter } : {}),
+        ...(query.trim() ? { query: query.trim() } : {}),
+      })
+      setMemories(res.memories)
+      setCounts(res.counts)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setLoading(false)
+    }
+  }, [tab, typeFilter, query])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load() }, query ? 180 : 0)
+    return () => window.clearTimeout(timer)
+  }, [load, query])
+
+  const openNew = () => {
+    const defaultScope: MemoryScope = tab === 'bot' ? 'bot' : tab === 'room' ? 'room' : 'user'
+    const defaultScopeId = defaultScope === 'bot' ? soloBots[0]?.id : defaultScope === 'room' ? rooms[0]?.id : undefined
+    setEditing({
+      scope: defaultScope,
+      ...(defaultScopeId ? { scopeId: defaultScopeId } : {}),
+      type: defaultScope === 'user' ? 'preference' : 'fact',
+      content: '',
+      tags: [],
+      importance: 3,
+      pinned: false,
+    })
+  }
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editing || !editing.content.trim()) return
+    setSaving(true)
+    setError('')
+    try {
+      await ceteApi.saveMemory({
+        ...editing,
+        content: editing.content.trim(),
+        scopeId: editing.scope === 'user' ? undefined : editing.scopeId,
+      })
+      setEditing(null)
+      await load()
+      onChanged?.()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const togglePin = async (mem: MemoryRecord) => {
+    try {
+      await ceteApi.saveMemory({
+        id: mem.id,
+        scope: mem.scope,
+        scopeId: mem.scopeId,
+        content: mem.content,
+        pinned: !mem.pinned,
+      })
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const handleArchiveAction = async (mem: MemoryRecord, action: 'archive' | 'restore' | 'remove') => {
+    try {
+      await ceteApi.memoryAction(mem.id, action)
+      await load()
+      onChanged?.()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const scopeTargetName = (mem: MemoryRecord): string => {
+    if (mem.scope === 'user') return '全部智能体'
+    return (mem.scopeId && botById.get(mem.scopeId)?.name) || mem.scopeId || SCOPE_LABELS[mem.scope]
+  }
+
+  return (
+    <div className="cete_center_view">
+      <div className="cete_center_head">
+        <div>
+          <h2 className="cete_center_title"><Icon name="brain" size={18} /> 记忆中心</h2>
+          <p className="cete_hint">管理跨智能体用户偏好、角色经验与项目共享记忆。所有记忆按作用域隔离，并按相关性自动召回。</p>
+        </div>
+        <div className="cete_center_actions">
+          <button type="button" className="cete_btn cete_btn_primary" onClick={openNew}>
+            <Icon name="plus" size={14} /> 新增记忆
+          </button>
+          {onClose ? (
+            <button type="button" className="cete_btn" onClick={onClose}>返回对话</button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="cete_center_toolbar">
+        <div className="cete_segment" role="tablist" aria-label="记忆作用域筛选">
+          {([
+            ['all', `全部 (${counts.active})`],
+            ['user', '全局偏好'],
+            ['bot', '角色记忆'],
+            ['room', '项目记忆'],
+            ['archived', `已归档 (${counts.archived})`],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              className="cete_segment_opt"
+              aria-selected={tab === key}
+              data-active={tab === key}
+              onClick={() => setTab(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="cete_center_filters">
+          <input
+            className="cete_input"
+            type="search"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="搜索记忆内容或标签..."
+            aria-label="搜索记忆"
+          />
+          <CeteSelect
+            ariaLabel="按类型筛选"
+            value={typeFilter}
+            onChange={v => setTypeFilter(v as MemoryType | '')}
+            options={[
+              { value: '', label: '全部类型' },
+              { value: 'preference', label: '偏好' },
+              { value: 'fact', label: '事实' },
+              { value: 'decision', label: '决策' },
+              { value: 'constraint', label: '约束' },
+              { value: 'summary', label: '摘要' },
+            ]}
+          />
+        </div>
+      </div>
+
+      {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}
+
+      {editing ? (
+        <form className="cete_cfg_card cete_center_editor" onSubmit={handleSave}>
+          <div className="cete_cfg_head">
+            <strong>{editing.id ? '编辑记忆' : '新增记忆'}</strong>
+            <button type="button" className="cete_icon_btn" onClick={() => setEditing(null)} title="取消">
+              <Icon name="close" size={15} />
+            </button>
+          </div>
+          <div className="cete_field_grid">
+            <div className="cete_field">
+              <span className="cete_label">作用域</span>
+              <CeteSelect
+                ariaLabel="记忆作用域"
+                value={editing.scope}
+                onChange={v => {
+                  const nextScope = v as MemoryScope
+                  const nextScopeId = nextScope === 'bot' ? soloBots[0]?.id : nextScope === 'room' ? rooms[0]?.id : undefined
+                  setEditing({ ...editing, scope: nextScope, scopeId: nextScopeId })
+                }}
+                options={[
+                  { value: 'user', label: '全局偏好（所有智能体）' },
+                  { value: 'bot', label: '角色记忆（单个智能体）' },
+                  { value: 'room', label: '项目记忆（单个项目频道）' },
+                ]}
+              />
+            </div>
+            {editing.scope !== 'user' ? (
+              <div className="cete_field">
+                <span className="cete_label">{editing.scope === 'bot' ? '目标智能体' : '目标项目频道'}</span>
+                <CeteSelect
+                  ariaLabel="选择目标"
+                  value={editing.scopeId ?? ''}
+                  onChange={v => setEditing({ ...editing, scopeId: v })}
+                  placeholder={editing.scope === 'bot' ? '选择智能体' : '选择项目频道'}
+                  options={(editing.scope === 'bot' ? soloBots : rooms).map(b => ({ value: b.id, label: b.name }))}
+                />
+              </div>
+            ) : null}
+            <div className="cete_field">
+              <span className="cete_label">类型</span>
+              <CeteSelect
+                ariaLabel="记忆类型"
+                value={editing.type ?? 'fact'}
+                onChange={v => setEditing({ ...editing, type: v as MemoryType })}
+                options={Object.entries(TYPE_LABELS).map(([k, v]) => ({ value: k, label: v }))}
+              />
+            </div>
+            <div className="cete_field">
+              <span className="cete_label">重要度 (1-5)</span>
+              <CeteSelect
+                ariaLabel="重要度"
+                value={String(editing.importance ?? 3)}
+                onChange={v => setEditing({ ...editing, importance: Number(v) })}
+                options={[
+                  { value: '5', label: '5 · 核心' },
+                  { value: '4', label: '4 · 重要' },
+                  { value: '3', label: '3 · 普通' },
+                  { value: '2', label: '2 · 较低' },
+                  { value: '1', label: '1 · 参考' },
+                ]}
+              />
+            </div>
+          </div>
+          <label className="cete_field">
+            记忆内容
+            <textarea
+              className="cete_textarea"
+              required
+              rows={3}
+              maxLength={4000}
+              placeholder="例如：默认使用简体中文回复，先给结论再展开细节。"
+              value={editing.content}
+              onChange={e => setEditing({ ...editing, content: e.target.value })}
+            />
+          </label>
+          <label className="cete_field">
+            标签（逗号分隔，可选）
+            <input
+              className="cete_input"
+              placeholder="例如：写作风格, 中文, 报告"
+              value={(editing.tags ?? []).join(', ')}
+              onChange={e => setEditing({
+                ...editing,
+                tags: e.target.value.split(/[,，]/).map(s => s.trim()).filter(Boolean),
+              })}
+            />
+          </label>
+          <div className="cete_center_checks">
+            <label className="cete_member_row">
+              <input
+                type="checkbox"
+                checked={Boolean(editing.pinned)}
+                onChange={e => setEditing({ ...editing, pinned: e.target.checked })}
+              />
+              置顶（每次优先加载）
+            </label>
+            {editing.scope === 'bot' ? (
+              <label className="cete_member_row">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editing.dmOnly)}
+                  onChange={e => setEditing({ ...editing, dmOnly: e.target.checked })}
+                />
+                仅在单聊生效（不在项目群聊加载）
+              </label>
+            ) : null}
+          </div>
+          <div className="cete_workspace_actions">
+            <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || !editing.content.trim() || (editing.scope !== 'user' && !editing.scopeId)}>
+              {saving ? '保存中...' : '保存记忆'}
+            </button>
+            <button type="button" className="cete_btn" onClick={() => setEditing(null)}>取消</button>
+          </div>
+        </form>
+      ) : null}
+
+      <div className="cete_center_list">
+        {loading ? <p className="cete_hint">加载中...</p> : null}
+        {!loading && memories.length === 0 ? (
+          <div className="cete_cfg_card">
+            <p className="cete_hint">
+              {query.trim() ? '没有匹配的记忆条目。' : '还没有结构化记忆。点击右上角「新增记忆」，或在任意对话消息下点击「保存为记忆」。'}
+            </p>
+          </div>
+        ) : null}
+        {memories.map(mem => (
+          <div className="cete_cfg_card cete_memory_card" key={mem.id}>
+            <div className="cete_memory_card_head">
+              <div className="cete_memory_badges">
+                {mem.pinned ? <span className="cete_chip" data-tone="agent">置顶</span> : null}
+                <span className="cete_chip" data-tone={mem.scope === 'room' ? 'room' : undefined}>
+                  {SCOPE_LABELS[mem.scope]} · {scopeTargetName(mem)}
+                </span>
+                <span className="cete_chip">{TYPE_LABELS[mem.type]}</span>
+                {mem.dmOnly ? <span className="cete_chip">仅单聊</span> : null}
+                {(mem.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
+              </div>
+              <div className="cete_memory_actions">
+                {mem.status !== 'archived' ? (
+                  <>
+                    <button type="button" className="cete_btn" onClick={() => void togglePin(mem)}>
+                      {mem.pinned ? '取消置顶' : '置顶'}
+                    </button>
+                    <button type="button" className="cete_btn" onClick={() => setEditing({
+                      id: mem.id,
+                      scope: mem.scope,
+                      scopeId: mem.scopeId,
+                      type: mem.type,
+                      content: mem.content,
+                      tags: mem.tags ?? [],
+                      importance: mem.importance,
+                      pinned: mem.pinned,
+                      dmOnly: mem.dmOnly,
+                    })}>
+                      编辑
+                    </button>
+                    <button type="button" className="cete_btn" onClick={() => void handleArchiveAction(mem, 'archive')}>
+                      归档
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className="cete_btn" onClick={() => void handleArchiveAction(mem, 'restore')}>
+                      恢复
+                    </button>
+                    <button type="button" className="cete_btn" onClick={() => void handleArchiveAction(mem, 'remove')}>
+                      永久删除
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="cete_memory_content">{mem.content}</div>
+            <div className="cete_hint">
+              重要度 {mem.importance}/5 · 更新于 {new Date(mem.updatedAtMs).toLocaleString()}
+              {mem.lastUsedAtMs ? ` · 最近加载 ${new Date(mem.lastUsedAtMs).toLocaleString()}` : ''}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {tab !== 'archived' && (soloBots.some(b => b.roleMemory?.content?.trim()) || rooms.some(r => r.channelMemory?.trim())) ? (
+        <details className="cete_cfg_card">
+          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>固定角色说明与频道备忘（兼容旧版配置）</summary>
+          <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {soloBots.filter(b => b.roleMemory?.content?.trim()).map(bot => (
+              <button type="button" className="cete_workspace_result" key={bot.id} onClick={() => onEditBot(bot)}>
+                <strong>{bot.name}（角色说明）</strong>
+                <span>{bot.roleMemory?.enabled ? '已启用' : '已关闭'} · 点击编辑</span>
+              </button>
+            ))}
+            {rooms.filter(r => r.channelMemory?.trim()).map(room => (
+              <button type="button" className="cete_workspace_result" key={room.id} onClick={() => onEditBot(room)}>
+                <strong>{room.name}（项目备忘）</strong>
+                <span>点击编辑</span>
+              </button>
+            ))}
+          </div>
+        </details>
+      ) : null}
+    </div>
+  )
+}

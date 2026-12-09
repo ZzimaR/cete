@@ -1,0 +1,184 @@
+import type { MemoryRecord } from '../../shared/types.ts'
+import { estimateTokens } from '../context/budget.ts'
+import type { CeteMemoryService } from './service.ts'
+
+export interface RecallMemoriesOptions {
+  botId: string
+  roomId?: string
+  includeBotMemory?: boolean
+  queryText: string
+  maxRegular?: number
+  maxPinned?: number
+  tokenBudget?: number
+}
+
+export interface RecallMemoriesResult {
+  memories: MemoryRecord[]
+  estimatedTokens: number
+}
+
+const STOP_WORDS = new Set([
+  '的', '了', '在', '是', '我', '你', '他', '她', '它', '们', '这', '那', '和', '与', '或',
+  '吗', '呢', '吧', '啊', '把', '被', '让', '给', '用', '做', '一个', '一下', '帮我', '请问',
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'have', 'what', 'how', 'please',
+])
+
+/**
+ * Extract search terms from mixed Chinese/English text:
+ * - ASCII/alphanumeric words (>= 2 chars)
+ * - Continuous CJK runs plus 2-char and 3-char sliding tokens so 2-char Chinese words ("记忆", "周报", "需求") match reliably.
+ */
+export function extractSearchTerms(text: string): { shortTerms: string[]; longTerms: string[]; allTerms: string[] } {
+  const clean = String(text ?? '').trim().toLowerCase()
+  if (!clean) return { shortTerms: [], longTerms: [], allTerms: [] }
+
+  const shortSet = new Set<string>()
+  const longSet = new Set<string>()
+
+  // 1. Latin / numeric tokens
+  const latinMatches = clean.match(/[a-z0-9_.-]{2,32}/g) ?? []
+  for (const token of latinMatches) {
+    if (STOP_WORDS.has(token)) continue
+    if (token.length >= 3) longSet.add(token)
+    else shortSet.add(token)
+  }
+
+  // 2. CJK runs
+  const cjkRuns = clean.match(/[\u4e00-\u9fff]{2,}/g) ?? []
+  for (const run of cjkRuns) {
+    if (run.length === 2) {
+      if (!STOP_WORDS.has(run)) shortSet.add(run)
+    } else if (run.length <= 6) {
+      longSet.add(run)
+      // Also emit 2-char bigrams for partial keyword hits
+      for (let i = 0; i <= run.length - 2; i++) {
+        const bg = run.slice(i, i + 2)
+        if (!STOP_WORDS.has(bg)) shortSet.add(bg)
+      }
+    } else {
+      // Longer Chinese clause: emit 3-char trigrams (for FTS5) and 2-char bigrams (bounded)
+      for (let i = 0; i <= Math.min(run.length - 3, 18); i++) {
+        longSet.add(run.slice(i, i + 3))
+      }
+      for (let i = 0; i <= Math.min(run.length - 2, 16); i += 2) {
+        const bg = run.slice(i, i + 2)
+        if (!STOP_WORDS.has(bg)) shortSet.add(bg)
+      }
+    }
+  }
+
+  const shortTerms = [...shortSet].slice(0, 24)
+  const longTerms = [...longSet].slice(0, 16)
+  return { shortTerms, longTerms, allTerms: [...longTerms, ...shortTerms] }
+}
+
+function recencyScore(timestampMs: number | undefined, nowMs: number): number {
+  if (!timestampMs) return 0.2
+  const ageDays = Math.max(0, (nowMs - timestampMs) / 86_400_000)
+  return 1 / (1 + ageDays / 14)
+}
+
+function scopePriority(scope: MemoryRecord['scope']): number {
+  if (scope === 'room') return 3
+  if (scope === 'bot') return 2
+  return 1
+}
+
+/**
+ * Scope-filtered hybrid memory recall:
+ * 1. Strictly filter by allowed scopes (user + optional bot + optional room).
+ * 2. Always include pinned memories first (up to maxPinned).
+ * 3. Score remaining memories by relevance (50%), importance (20%), recency (15%), usage (15%).
+ * 4. Enforce token budget.
+ */
+export function recallMemories(service: CeteMemoryService, options: RecallMemoriesOptions): RecallMemoriesResult {
+  const now = Date.now()
+  const maxRegular = options.maxRegular ?? 8
+  const maxPinned = options.maxPinned ?? 6
+  const tokenBudget = options.tokenBudget ?? 1500
+
+  const scoped = service.queryScopedActive({
+    botId: options.botId,
+    roomId: options.roomId,
+    includeBotMemory: options.includeBotMemory !== false,
+    nowMs: now,
+  })
+  if (scoped.length === 0) return { memories: [], estimatedTokens: 0 }
+
+  const pinned = scoped
+    .filter(m => m.pinned)
+    .sort((a, b) => scopePriority(b.scope) - scopePriority(a.scope) || b.importance - a.importance || b.updatedAtMs - a.updatedAtMs)
+    .slice(0, maxPinned)
+
+  const regularPool = scoped.filter(m => !m.pinned)
+  const { shortTerms, longTerms, allTerms } = extractSearchTerms(options.queryText)
+  const ftsHits = service.matchFtsIds(longTerms)
+
+  const scored = regularPool.map(record => {
+    const lowerContent = record.content.toLowerCase()
+    const lowerTags = (record.tags ?? []).map(t => t.toLowerCase())
+
+    let relevance = 0
+    if (allTerms.length > 0) {
+      let hits = 0
+      if (ftsHits.has(record.id)) hits += 2
+      for (const term of longTerms) {
+        if (lowerContent.includes(term)) hits += 1.5
+        if (lowerTags.some(tag => tag === term || tag.includes(term))) hits += 2
+      }
+      for (const term of shortTerms) {
+        if (lowerContent.includes(term)) hits += 1
+        if (lowerTags.some(tag => tag === term)) hits += 2
+      }
+      relevance = Math.min(1, hits / Math.max(2, Math.min(allTerms.length, 6)))
+    }
+
+    const importanceNorm = (record.importance - 1) / 4
+    const updatedNorm = recencyScore(record.updatedAtMs, now)
+    const usedNorm = recencyScore(record.lastUsedAtMs, now)
+
+    const score =
+      relevance * 0.50
+      + importanceNorm * 0.20
+      + updatedNorm * 0.15
+      + usedNorm * 0.15
+
+    return { record, relevance, score }
+  })
+
+  // Prefer memories with positive relevance when query has terms; always allow high-importance preferences
+  const eligible = allTerms.length > 0
+    ? scored.filter(item => item.relevance > 0 || (item.record.type === 'preference' && item.record.importance >= 4))
+    : scored
+
+  eligible.sort((a, b) =>
+    b.score - a.score
+    || scopePriority(b.record.scope) - scopePriority(a.record.scope)
+    || b.record.updatedAtMs - a.record.updatedAtMs,
+  )
+
+  const selected: MemoryRecord[] = []
+  let usedTokens = 0
+
+  const tryAdd = (rec: MemoryRecord): boolean => {
+    const cost = estimateTokens(rec.content) + 12
+    if (selected.length > 0 && usedTokens + cost > tokenBudget) return false
+    selected.push(rec)
+    usedTokens += cost
+    return true
+  }
+
+  for (const rec of pinned) {
+    tryAdd(rec)
+  }
+
+  let regularCount = 0
+  for (const item of eligible) {
+    if (regularCount >= maxRegular) break
+    if (tryAdd(item.record)) {
+      regularCount++
+    }
+  }
+
+  return { memories: selected, estimatedTokens: usedTokens }
+}

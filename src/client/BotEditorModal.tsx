@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import type { AvailableModelInfo, PublicBotRecord, RoomMode, SkillRecord } from '../shared/types.ts'
+import type { AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
 import { namedCreaturePreset } from '../shared/avatars.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
@@ -269,10 +269,15 @@ export function BotEditorModal({
     initial?.modelConfig.maxTokens !== undefined ? String(initial.modelConfig.maxTokens) : '',
   )
   const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? [])
-  const [skillIds, setSkillIds] = useState<string[]>(initial?.skillIds ?? [])
+  const [skillBindings, setSkillBindings] = useState<SkillBinding[]>(() =>
+    initial?.skillBindings && initial.skillBindings.length > 0
+      ? initial.skillBindings
+      : (initial?.skillIds ?? []).map(skillId => ({ skillId, mode: 'always' as const })),
+  )
   const [deniedToolsText, setDeniedToolsText] = useState<string>((initial?.deniedTools ?? []).join(', '))
   const [roleMemoryEnabled, setRoleMemoryEnabled] = useState<boolean>(Boolean(initial?.roleMemory?.enabled))
   const [roleMemoryContent, setRoleMemoryContent] = useState<string>(initial?.roleMemory?.content ?? '')
+  const [useRoleMemory, setUseRoleMemory] = useState<boolean>(initial?.useRoleMemory !== false)
   const [roomMode, setRoomMode] = useState<RoomMode>(initial?.roomMode ?? 'relay')
   const [maxTurns, setMaxTurns] = useState<number>(initial?.maxTurns ?? 8)
   const [saving, setSaving] = useState(false)
@@ -337,7 +342,13 @@ export function BotEditorModal({
   }
 
   const toggleSkill = (id: string) => {
-    setSkillIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+    setSkillBindings(prev => prev.some(b => b.skillId === id)
+      ? prev.filter(b => b.skillId !== id)
+      : [...prev, { skillId: id, mode: 'auto' }])
+  }
+
+  const setSkillMode = (id: string, nextMode: SkillLoadMode) => {
+    setSkillBindings(prev => prev.map(b => b.skillId === id ? { ...b, mode: nextMode } : b))
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -394,7 +405,8 @@ export function BotEditorModal({
             ...(maxTokNum !== undefined && Number.isFinite(maxTokNum) && maxTokNum > 0 ? { maxTokens: maxTokNum } : {}),
             reasoningEffort: effortOptions.some(e => e.id === reasoningEffort) ? reasoningEffort : '',
           },
-          skillIds,
+          skillIds: skillBindings.map(b => b.skillId),
+          skillBindings,
           deniedTools: mode === 'agent'
             ? deniedToolsText.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)
             : [],
@@ -409,6 +421,7 @@ export function BotEditorModal({
           maxTurns: Math.min(Math.max(Math.round(maxTurns) || 8, 1), 16),
           cwd: cwd.trim(),
           channelMemory: channelMemory.trim(),
+          useRoleMemory,
         }),
         timeoutSec: timeoutSecText.trim() ? Math.min(Math.max(Number(timeoutSecText) || 300, 10), 1800) : null,
       })
@@ -758,6 +771,15 @@ export function BotEditorModal({
                   maxLength={8000}
                 />
               </label>
+
+              <label className="cete_member_row">
+                <input
+                  type="checkbox"
+                  checked={useRoleMemory}
+                  onChange={e => setUseRoleMemory(e.target.checked)}
+                />
+                <span>允许频道内成员参考各自的角色记忆</span>
+              </label>
             </>
           ) : null}
 
@@ -876,26 +898,40 @@ export function BotEditorModal({
               ) : null}
 
               <div className="cete_field">
-                <span className="cete_label">专属技能（已选 {skillIds.length}）</span>
+                <span className="cete_label">专属技能（已选 {skillBindings.length}）</span>
                 {skills.length === 0 ? (
-                  <div className="cete_hint">可在「设置 → 技能中心」一键安装技能模板。</div>
+                  <div className="cete_hint">可在工作台「技能」中心创建技能或一键添加模板。</div>
                 ) : (
-                  <div className="cete_member_list">
+                  <div className="cete_skill_bind_list">
                     {skills.map(sk => {
-                      const on = skillIds.includes(sk.id)
+                      const binding = skillBindings.find(b => b.skillId === sk.id)
+                      const on = Boolean(binding)
                       return (
-                        <button
-                          key={sk.id}
-                          type="button"
-                          className="cete_member_pick"
-                          data-active={on}
-                          onClick={() => toggleSkill(sk.id)}
-                          title={sk.description || sk.instructions.slice(0, 120)}
-                        >
-                          <Icon name="sparkle" size={13} />
-                          <span>{sk.name}</span>
-                          <span className="cete_check">{on ? '✓' : null}</span>
-                        </button>
+                        <div key={sk.id} className="cete_skill_bind_row" data-active={on}>
+                          <button
+                            type="button"
+                            className="cete_member_pick"
+                            data-active={on}
+                            onClick={() => toggleSkill(sk.id)}
+                            title={sk.description || sk.instructions.slice(0, 120)}
+                          >
+                            <Icon name="sparkle" size={13} />
+                            <span>{sk.name}</span>
+                            <span className="cete_check">{on ? '✓' : null}</span>
+                          </button>
+                          {binding ? (
+                            <select
+                              className="cete_skill_mode_select"
+                              aria-label={`${sk.name} 加载模式`}
+                              value={binding.mode}
+                              onChange={e => setSkillMode(sk.id, e.target.value as SkillLoadMode)}
+                            >
+                              <option value="auto">智能匹配</option>
+                              <option value="always">始终启用</option>
+                              <option value="manual">手动调用</option>
+                            </select>
+                          ) : null}
+                        </div>
                       )
                     })}
                   </div>
