@@ -651,10 +651,10 @@ export class CeteRuntime {
     const { controller, cleanup } = combineSignals(signal, cfg.defaultTimeoutSec * 1000)
     try {
       const output = await this.runDshChatTurn(route, [
-        'Draft a Cete role or team in the language of the user. Output only a JSON object.',
-        'Schema: { "name": string, "description": string, "roles": [{ "name": string, "description": string, "mode": "chat" or "agent", "systemPrompt": string, "projectRoles": ["rd" or "qa"] }] }.',
-        singleRole ? 'Return exactly one role and an empty team name.' : 'Return 2 to 8 distinct roles and a team name.',
-        'Use agent only for jobs that need files or native tools. Set rd/qa only for appropriate Agent roles. Never include credentials, a custom endpoint, or file locations.',
+        'Draft a Cete role or project channel in the language of the user. Output only a JSON object.',
+        'Schema: { "name": string, "description": string, "roles": [{ "name": string, "description": string, "mode": "chat" or "agent", "systemPrompt": string }] }.',
+        singleRole ? 'Return exactly one role and an empty team name.' : 'Return 2 to 8 distinct roles and a project name.',
+        'Use agent only for jobs that need files or native tools. Never include credentials, a custom endpoint, or file locations.',
       ].join(' '), [{ role: 'user', content: instruction.trim() }], controller.signal)
       try {
         const draft = JSON.parse(output.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')) as TeamDraft
@@ -665,7 +665,6 @@ export class CeteRuntime {
           return {
             name: role.name.trim().slice(0, 80), description: String(role.description ?? '').slice(0, 200),
             systemPrompt: role.systemPrompt.trim().slice(0, 4000), mode,
-            projectRoles: mode === 'agent' && Array.isArray(role.projectRoles) ? role.projectRoles.filter(value => value === 'rd' || value === 'qa') : [],
           } as const
         })
         const name = singleRole ? '' : String(draft.name ?? '').trim().slice(0, 80)
@@ -1124,8 +1123,10 @@ export class CeteRuntime {
     try {
       const route = await this.resolveRoute(targetBot, cfg)
       const privateSkillsHint = buildPrivateSkillsHint(this.store, targetBot)
-      const dmSystemHint = `\n\n[Private Room DM Context]\nYou are "${targetBot.name}" receiving a private direct message from room teammate "${senderBot.name}" inside team room "${roomContext.room.name}".\nThis consultation is ephemeral and isolated from your standalone 1:1 conversation history. Reply concisely and directly to your teammate.`
-      const effectiveSystem = `${targetBot.systemPrompt}${privateSkillsHint}${dmSystemHint}`.trim()
+      const roleMemoryHint = buildRoleMemoryHint(targetBot)
+      const channelMemoryHint = buildChannelMemoryHint(roomContext.room)
+      const dmSystemHint = `\n\n[Private Room DM Context]\nYou are "${targetBot.name}" receiving a private direct message from room teammate "${senderBot.name}" inside project channel "${roomContext.room.name}".\nThis consultation is ephemeral and isolated from your standalone 1:1 conversation history. Reply concisely and directly to your teammate.`
+      const effectiveSystem = `${targetBot.systemPrompt}${roleMemoryHint}${channelMemoryHint}${privateSkillsHint}${dmSystemHint}`.trim()
       const dmPrompt = `[来自同事 ${senderBot.name} 在房间「${roomContext.room.name}」的私信]:\n${dmText}`
 
       let output: TurnOutput
@@ -1287,60 +1288,9 @@ export class CeteRuntime {
             } catch {}
           }
 
-          // Mount butler-only workspace tools (projects & skills) directly on the Butler's agentCtx.
+          // Mount butler-only workspace tools (skills catalog) directly on the Butler's agentCtx.
           if (bot.canManageBots && tools && typeof tools.register === 'function') {
             try {
-              tools.register(defineTool({
-                name: 'cete_project_manage',
-                description: 'List existing Cete local delivery projects or create a new local project (RD -> QA -> fix loop).',
-                parameters: {
-                  action: { type: 'string', required: true, enum: ['list', 'create'], description: 'Operation: list or create.' },
-                  name: { type: 'string', description: 'Project name (required for create).' },
-                  goal: { type: 'string', description: 'Project goal (required for create).' },
-                  acceptance: { type: 'string', description: 'Optional acceptance criteria (defaults to verifying the goal).' },
-                  plan: { type: 'string', description: 'Optional execution plan.' },
-                  teamRoomId: { type: 'string', description: 'Optional team room id to restrict RD/QA candidates.' },
-                },
-                timeoutMs: 15_000,
-                output: {
-                  schema: {
-                    type: 'object',
-                    additionalProperties: false,
-                    properties: {
-                      action: { type: 'string', required: true },
-                      summary: { type: 'string', required: true },
-                    },
-                  },
-                  render(_args, value) {
-                    const v = value as { summary: string }
-                    return [{ type: 'text', text: v.summary }]
-                  },
-                },
-                execute: async (args) => {
-                  if (args.action === 'list') {
-                    const list = this.store.listProjects()
-                    const summary = list.length === 0
-                      ? '当前还没有本地项目。'
-                      : list.map(p => `- ${p.name} (${p.id}) · 状态: ${p.status} · 目标: ${p.goal.slice(0, 80)}`).join('\n')
-                    return { action: 'list', summary }
-                  }
-                  const pName = String(args.name || '').trim()
-                  const pGoal = String(args.goal || '').trim()
-                  if (!pName || !pGoal) throw new CeteError('name and goal are required to create a project.', 'CETE_INVALID_ARGS')
-                  const pAcceptance = String(args.acceptance || '').trim() || `完成「${pName}」的目标要求，并通过独立复核检查。`
-                  const created = this.projectRunner.createProject({
-                    name: pName,
-                    goal: pGoal,
-                    acceptance: pAcceptance,
-                    ...(args.plan ? { plan: String(args.plan).trim() } : {}),
-                    ...(args.teamRoomId ? { teamRoomId: String(args.teamRoomId).trim() } : {}),
-                  })
-                  return {
-                    action: 'create',
-                    summary: `已创建本地项目「${created.name}」(${created.id})，当前状态：${created.status}${created.pauseReason ? `（${created.pauseReason}）` : ''}。`,
-                  }
-                },
-              }))
               tools.register(defineTool({
                 name: 'cete_skill_list',
                 description: 'List all shared skills in the Cete skill library so you can recommend or attach them to bots.',

@@ -357,6 +357,50 @@ test('channelMemory and roleMemory inject into DM and project channel turns, and
     assert.equal(snap.exists, true)
     assert.equal(snap.isCustomCwd, false)
     assert.ok(snap.files.some(f => f.name === 'notes.md' && f.kind === 'file'))
+
+    // In-room private DM consultation (cete_dm) also receives BOTH roleMemory and channelMemory
+    const dmSystems: string[] = []
+    const dmRuntime = new CeteRuntime({
+      get(key: string) {
+        if (key === 'llm') {
+          return {
+            listProviders: () => [{ id: 'mock', name: 'Mock' }],
+            listModels: async () => [{ provider: 'mock', id: 'm1', name: 'M1', inputModalities: ['text'] }],
+            stream: async function* (req: { system?: string }) {
+              dmSystems.push(req.system ?? '')
+              yield { type: 'text-delta', index: 0, text: 'checked' }
+              yield { type: 'finish', reason: { kind: 'stop' } }
+            },
+          }
+        }
+        if (key === 'agentDefaultModel') {
+          return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
+        }
+        return undefined
+      },
+    } as never, store)
+    try {
+      const dmCaller = store.saveBot({ name: '总管测试', kind: 'bot', mode: 'agent' })
+      await (dmRuntime as unknown as {
+        runRoomDmTurn: (
+          sender: unknown, target: unknown, text: string,
+          roomCtx: { room: unknown; members: unknown[]; sharedCwd: string; roomMode: string; remainingBudget: { count: number } },
+          cfg: ReturnType<typeof dmRuntime['getConfig']>, signal: AbortSignal, stack: string[],
+        ) => Promise<{ text: string }>
+      }).runRoomDmTurn(
+        dmCaller,
+        bot,
+        '帮我核对数据',
+        { room, members: [dmCaller, bot], sharedCwd: wsDir, roomMode: 'coordinator', remainingBudget: { count: 2 } },
+        dmRuntime.getConfig(),
+        new AbortController().signal,
+        [dmCaller.id],
+      )
+      assert.match(dmSystems[0] ?? '', /回答务必使用中文要点/)
+      assert.match(dmSystems[0] ?? '', /交付清爽的频道体验/)
+    } finally {
+      dmRuntime.dispose()
+    }
   } finally {
     runtime.dispose()
   }
