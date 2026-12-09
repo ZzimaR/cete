@@ -34,6 +34,8 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
   const [memories, setMemories] = useState<MemoryRecord[]>([])
   const [counts, setCounts] = useState({ active: 0, pending: 0, archived: 0 })
   const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const loadSeqRef = React.useRef(0)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<MemorySavePayload | null>(null)
   const [saving, setSaving] = useState(false)
@@ -43,7 +45,8 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
   const load = useCallback(async () => {
-    setLoading(true)
+    const seq = ++loadSeqRef.current
+    if (!hasLoaded) setLoading(true)
     setError('')
     try {
       const status: MemoryStatus = tab === 'archived' ? 'archived' : tab === 'pending' ? 'pending' : 'active'
@@ -54,14 +57,17 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
         ...(typeFilter ? { type: typeFilter } : {}),
         ...(query.trim() ? { query: query.trim() } : {}),
       })
+      if (loadSeqRef.current !== seq) return
       setMemories(res.memories)
       setCounts(res.counts)
+      setHasLoaded(true)
     } catch (err) {
+      if (loadSeqRef.current !== seq) return
       setError(err instanceof Error ? err.message : String(err))
     } finally {
-      setLoading(false)
+      if (loadSeqRef.current === seq) setLoading(false)
     }
-  }, [tab, typeFilter, query])
+  }, [tab, typeFilter, query, hasLoaded])
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void load() }, query ? 180 : 0)
@@ -331,8 +337,8 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
       ) : null}
 
       <div className="cete_center_list">
-        {loading ? <p className="cete_hint">加载中...</p> : null}
-        {!loading && memories.length === 0 ? (
+        {!hasLoaded && loading ? <p className="cete_hint">加载中...</p> : null}
+        {hasLoaded && memories.length === 0 ? (
           <div className="cete_cfg_card">
             <p className="cete_hint">
               {query.trim() ? '没有匹配的记忆条目。' : '还没有结构化记忆。点击右上角「新增记忆」，或在任意对话消息下点击「保存为记忆」。'}

@@ -3133,7 +3133,7 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   gap: 8px;
   min-height: 36px;
   padding: 7px 10px;
-  border-radius: var(--cete-r-sm);
+  border-radius: var(--cete-r-sm, 9px);
   border: 1px solid var(--cete-line-strong);
   background: var(--cete-surface-2);
   color: var(--cete-fg);
@@ -3179,7 +3179,7 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   max-height: 240px;
   overflow-y: auto;
   padding: 4px;
-  border-radius: var(--cete-r-md);
+  border-radius: var(--cete-r-md, 12px);
   border: 1px solid var(--cete-line-strong);
   background: var(--cete-surface);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
@@ -3201,7 +3201,7 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   gap: 8px;
   padding: 7px 9px;
   border: none;
-  border-radius: var(--cete-r-sm);
+  border-radius: var(--cete-r-sm, 8px);
   background: transparent;
   color: var(--cete-fg);
   font-size: 13px;
