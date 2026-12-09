@@ -269,6 +269,7 @@ export const ceteApi = {
     scopeId?: string
     status?: MemoryStatus | 'all'
     type?: MemoryType
+    sourceConversationId?: string
     query?: string
     limit?: number
   }): Promise<{ memories: MemoryRecord[]; counts: { active: number; pending: number; archived: number } }> {
@@ -277,6 +278,7 @@ export const ceteApi = {
     if (filter?.scopeId) qs.set('scopeId', filter.scopeId)
     if (filter?.status) qs.set('status', filter.status)
     if (filter?.type) qs.set('type', filter.type)
+    if (filter?.sourceConversationId) qs.set('sourceConversationId', filter.sourceConversationId)
     if (filter?.query) qs.set('query', filter.query)
     if (filter?.limit) qs.set('limit', String(filter.limit))
     const queryStr = qs.toString()
@@ -296,6 +298,21 @@ export const ceteApi = {
     return fetchJson<{ counts: { active: number; pending: number; archived: number } }>(
       '/api/cete/memories-delete',
       { method: 'POST', body: JSON.stringify({ id, action }) },
+    )
+  },
+
+  async confirmMemory(payload: {
+    id: string
+    action: 'approve' | 'dismiss'
+    scope?: MemoryScope
+    scopeId?: string
+    type?: MemoryType
+    content?: string
+    pinned?: boolean
+  }): Promise<{ applied?: MemoryRecord; dismissed?: boolean; counts: { active: number; pending: number; archived: number } }> {
+    return fetchJson<{ applied?: MemoryRecord; dismissed?: boolean; counts: { active: number; pending: number; archived: number } }>(
+      '/api/cete/memories-confirm',
+      { method: 'POST', body: JSON.stringify(payload) },
     )
   },
 

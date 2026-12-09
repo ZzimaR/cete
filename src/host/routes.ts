@@ -3,7 +3,7 @@ import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/ds
 import type { CeteStreamEvent, MemoryScope, MemoryStatus, MemoryType, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
-import type { CreateMemoryInput, UpdateMemoryInput } from './memory/service.ts'
+import type { ConfirmPendingInput, CreateMemoryInput, UpdateMemoryInput } from './memory/service.ts'
 import { type SaveBotInput, type SaveSkillInput, toPublicAttachment, toPublicBot } from './store.ts'
 
 const DANGEROUS_MIME_RE = /(?:svg|html|xhtml|xml|javascript|ecmascript)/i
@@ -485,6 +485,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const scopeId = url.searchParams.get('scopeId') || undefined
         const status = (url.searchParams.get('status') || 'active') as MemoryStatus | 'all'
         const type = url.searchParams.get('type') as MemoryType | null
+        const sourceConversationId = url.searchParams.get('sourceConversationId') || undefined
         const query = url.searchParams.get('query') || undefined
         const limitRaw = Number(url.searchParams.get('limit') || 200)
         const memories = runtime.memory.list({
@@ -492,6 +493,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           ...(scopeId ? { scopeId } : {}),
           status,
           ...(type ? { type } : {}),
+          ...(sourceConversationId ? { sourceConversationId } : {}),
           ...(query ? { query } : {}),
           limit: Number.isFinite(limitRaw) ? limitRaw : 200,
         })
@@ -527,6 +529,20 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         }
         const memory = runtime.memory.archive(body.id)
         return jsonResponse({ ok: true, memory, counts: runtime.memory.counts() })
+      }),
+    },
+    {
+      path: '/api/cete/memories-confirm',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<ConfirmPendingInput & { id?: string }>(req)
+        if (!body?.id) throw new CeteError('Missing memory id.', 'CETE_INVALID_ARGS')
+        if (body.action !== 'approve' && body.action !== 'dismiss') {
+          throw new CeteError('action must be "approve" or "dismiss".', 'CETE_INVALID_ARGS')
+        }
+        const result = runtime.memory.confirmPending(body.id, body)
+        return jsonResponse({ ok: true, ...result, counts: runtime.memory.counts() })
       }),
     },
     {

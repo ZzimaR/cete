@@ -3788,6 +3788,62 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
 .cete_link_btn:hover {
   text-decoration: underline;
 }
+
+/* ─── Inline Memory Suggestion Cards ─── */
+.cete_mem_suggest_list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cete_mem_suggest {
+  border-radius: 12px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 30%, var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.12)));
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 5%, var(--dsw-alias-bg-base, #ffffff));
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.cete_mem_suggest_head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cete_mem_suggest_title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cete_mem_suggest_body {
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.cete_mem_suggest_diff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-secondary, rgba(128, 128, 128, 0.06));
+}
+.cete_mem_diff_old {
+  color: var(--dsw-alias-label-tertiary, #6b7280);
+  text-decoration: line-through;
+}
+.cete_mem_diff_new {
+  color: var(--dsw-alias-label-primary, inherit);
+  font-weight: 500;
+}
+.cete_mem_suggest_acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
 `
 
 export function ensureCeteStyles(): void {

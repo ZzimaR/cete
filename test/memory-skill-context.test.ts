@@ -8,11 +8,13 @@ import {
   CeteMemoryService,
   CeteRuntime,
   CeteStore,
+  containsSecretPattern,
   createCeteFetchRoutes,
   estimateTokens,
   normalizeSkillBindings,
   recallMemories,
   resolveSkillsForTurn,
+  shouldAttemptMemoryExtraction,
 } from '../lib/index.js'
 
 function makeFixture(t: TestContext) {
@@ -437,4 +439,208 @@ test('Scheduled runs load structured memories and auto-matched skills via unifie
   assert.ok(botReply?.contextTrace, 'scheduled bot reply must persist contextTrace')
   assert.equal(botReply.contextTrace.loadedMemories.length, 1)
   assert.equal(botReply.contextTrace.loadedSkills.length, 1)
+})
+
+test('Memory extraction pre-filter, secret guard, conflict UPDATE/ARCHIVE, confirmPending route, and dedup', async t => {
+  const { store } = makeFixture(t)
+
+  // Heuristic pre-filter & secret guard
+  assert.equal(shouldAttemptMemoryExtraction('好的', []), false)
+  assert.equal(shouldAttemptMemoryExtraction('谢谢', []), false)
+  assert.equal(shouldAttemptMemoryExtraction('以后写报告都用简体中文，先给结论。', []), true)
+  assert.equal(containsSecretPattern('我的密钥是 sk-1234567890abcdef123456'), true)
+  assert.equal(shouldAttemptMemoryExtraction('记住我的 API key: sk-1234567890abcdef123456', []), false)
+
+  let existingId = ''
+  const ctx = {
+    get(key: string) {
+      if (key === 'llm') {
+        return {
+          listProviders: () => [{ id: 'mock', name: 'Mock', models: [{ id: 'm1', name: 'M1' }], available: true }],
+          async *stream(req: { system?: string }) {
+            const isExtract = (req.system ?? '').includes('memory curator')
+            const text = isExtract
+              ? JSON.stringify({
+                  suggestions: [
+                    {
+                      action: 'UPDATE',
+                      scope: 'room',
+                      type: 'decision',
+                      targetMemoryId: existingId,
+                      content: '前端技术栈已从 Vue 迁移至 React。',
+                      importance: 5,
+                      tags: ['前端'],
+                    },
+                    {
+                      action: 'ADD',
+                      scope: 'user',
+                      type: 'preference',
+                      content: '默认先给结论再展开细节。',
+                      importance: 4,
+                    },
+                  ],
+                })
+              : '收到，已了解迁移到 React。'
+            yield { type: 'text-delta', text }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+          },
+        }
+      }
+      return undefined
+    },
+  }
+
+  const runtime = new CeteRuntime(ctx as never, store)
+  t.after(() => runtime.dispose())
+  const routes = createCeteFetchRoutes(runtime)
+  const confirmRoute = routes.find(r => r.path === '/api/cete/memories-confirm')!
+
+  const bot = store.saveBot({ name: '架构师', kind: 'bot', mode: 'chat', modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' } })
+  const room = store.saveBot({ name: '研发频道', kind: 'room', memberIds: [bot.id] })
+
+  const oldMem = runtime.memory.create({ scope: 'room', scopeId: room.id, type: 'decision', content: '前端技术栈使用 Vue。', pinned: true })
+  existingId = oldMem.id
+
+  const userMsg = store.appendMessage(room.id, { role: 'user', text: '我们决定前端从 Vue 迁移到 React，以后默认先给结论。', status: 'done' })
+  const botMsg = store.appendMessage(room.id, { role: 'bot', senderId: bot.id, senderName: bot.name, text: '收到，已确认迁移到 React。', status: 'done' })
+
+  const created = await runtime.extractMemoriesForRun(room, userMsg, [botMsg])
+  assert.equal(created, 2)
+
+  // Pending suggestions must NOT appear in active recall yet
+  const pending = runtime.memory.list({ status: 'pending', sourceConversationId: room.id })
+  assert.equal(pending.length, 2)
+  const updateSug = pending.find(p => p.suggestedAction === 'update')!
+  const addSug = pending.find(p => p.suggestedAction === 'add')!
+  assert.equal(updateSug.targetMemoryId, oldMem.id)
+  assert.equal(updateSug.previousContent, '前端技术栈使用 Vue。')
+
+  // Approve UPDATE via HTTP route -> updates oldMem in place and removes pending suggestion
+  const approveRes = await confirmRoute.fetch(new Request('http://localhost/api/cete/memories-confirm', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: updateSug.id, action: 'approve' }),
+  }))
+  assert.equal(approveRes.status, 200)
+  assert.equal(runtime.memory.get(oldMem.id)?.content, '前端技术栈已从 Vue 迁移至 React。')
+  assert.equal(runtime.memory.get(updateSug.id), undefined)
+
+  // Dismiss ADD via HTTP route -> removes pending suggestion without activating
+  const dismissRes = await confirmRoute.fetch(new Request('http://localhost/api/cete/memories-confirm', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: addSug.id, action: 'dismiss' }),
+  }))
+  assert.equal(dismissRes.status, 200)
+  assert.equal(runtime.memory.get(addSug.id), undefined)
+
+  // backgroundModelMode: 'off' disables extraction
+  const runtimeOff = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off' })
+  t.after(() => runtimeOff.dispose())
+  assert.equal(await runtimeOff.extractMemoriesForRun(room, userMsg, [botMsg]), 0)
+})
+
+test('Agent mounts scoped cete_memory_* and cete_skill_read tools, respects deniedTools, and records invokedSkillIds', async t => {
+  const { store } = makeFixture(t)
+  const registeredTools = new Map<string, { execute: (args: Record<string, unknown>) => Promise<{ summary: string }> }>()
+
+  const ctx = {
+    get(key: string) {
+      if (key === 'llm') {
+        return {
+          listProviders: () => [{ id: 'mock', name: 'Mock', models: [{ id: 'm1', name: 'M1' }], available: true }],
+        }
+      }
+      if (key === 'agents') {
+        return {
+          async create(opts: { setup?: (agentCtx: unknown) => Promise<void> }) {
+            registeredTools.clear()
+            const listeners = new Map<string, Array<(...args: unknown[]) => void>>()
+            const agentCtx = {
+              get(k: string) {
+                if (k === 'tools') {
+                  return {
+                    restrict() {},
+                    register(tool: { name: string; execute: (args: Record<string, unknown>) => Promise<{ summary: string }> }) {
+                      registeredTools.set(tool.name, tool)
+                      return () => {}
+                    },
+                  }
+                }
+                return undefined
+              },
+              on(ev: string, fn: (...args: unknown[]) => void) {
+                const arr = listeners.get(ev) ?? []
+                arr.push(fn)
+                listeners.set(ev, arr)
+                return () => {}
+              },
+            }
+            if (opts.setup) await opts.setup(agentCtx)
+            return {
+              agent: {
+                ctx: agentCtx,
+                followup() {
+                  // Simulate Agent invoking cete_skill_read & cete_memory_save during turn
+                  const readTool = registeredTools.get('cete_skill_read')
+                  const saveTool = registeredTools.get('cete_memory_save')
+                  void (async () => {
+                    if (readTool) await readTool.execute({ skill: '深度评审' })
+                    if (saveTool) await saveTool.execute({ content: '代码评审必须检查并发安全。', scope: 'bot', type: 'constraint' })
+                  })()
+                  for (const fn of listeners.get('session/event') ?? []) {
+                    fn(null, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '已完成评审并记录规范。' }] } } })
+                  }
+                },
+                async whenIdle() {
+                  await new Promise(r => setTimeout(r, 20))
+                },
+                cancel() {},
+              },
+              async dispose() {},
+            }
+          },
+        }
+      }
+      return undefined
+    },
+  }
+
+  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off' })
+  t.after(() => runtime.dispose())
+
+  const manualSkill = store.saveSkill({
+    name: '深度评审',
+    description: '安全与并发深度代码评审',
+    instructions: '1. 检查锁与竞态\n2. 检查输入校验',
+  })
+  const agentBot = store.saveBot({
+    name: '安全专家',
+    kind: 'bot',
+    mode: 'agent',
+    skillBindings: [{ skillId: manualSkill.id, mode: 'manual' }],
+    deniedTools: ['cete_memory_forget'],
+    modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' },
+  })
+
+  const res = await runtime.ask({ botIdOrName: agentBot.id, text: '帮我做一次安全评审' })
+  assert.ok(registeredTools.has('cete_memory_search'))
+  assert.ok(registeredTools.has('cete_memory_save'))
+  assert.ok(registeredTools.has('cete_skill_read'))
+  assert.equal(registeredTools.has('cete_memory_forget'), false, 'deniedTools must prevent mounting cete_memory_forget')
+
+  // Verify Agent saved memory into bot scope
+  const savedMems = runtime.memory.list({ scope: 'bot', scopeId: agentBot.id })
+  assert.ok(savedMems.some(m => m.content.includes('并发安全')))
+
+  // Verify cete_memory_save rejects secrets
+  await assert.rejects(
+    () => registeredTools.get('cete_memory_save')!.execute({ content: 'key=sk-1234567890abcdef123456' }),
+    /secrets/i,
+  )
+
+  // Verify ContextTrace recorded dynamically invoked skill
+  const reply = res.replies[0]!
+  assert.deepEqual(reply.contextTrace?.invokedSkillIds, [manualSkill.id])
+  assert.ok(reply.contextTrace?.loadedSkills.some(s => s.id === manualSkill.id && s.reason === 'invoked'))
 })

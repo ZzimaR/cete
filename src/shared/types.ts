@@ -44,6 +44,8 @@ export type MemoryType = 'preference' | 'fact' | 'decision' | 'constraint' | 'su
 
 export type MemoryStatus = 'pending' | 'active' | 'archived'
 
+export type MemorySuggestionAction = 'add' | 'update' | 'merge' | 'archive'
+
 export interface MemoryRecord {
   id: string
   scope: MemoryScope
@@ -57,6 +59,9 @@ export interface MemoryRecord {
   pinned: boolean
   dmOnly?: boolean
   status: MemoryStatus
+  suggestedAction?: MemorySuggestionAction
+  targetMemoryId?: string
+  previousContent?: string
   createdAtMs: number
   updatedAtMs: number
   lastUsedAtMs?: number

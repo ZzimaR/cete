@@ -32,6 +32,14 @@ import { CeteError, errorMessage, isAbortError } from './errors.ts'
 import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
 import { CeteSchedules } from './schedules.ts'
 import { CeteMemoryService } from './memory/service.ts'
+import { recallMemories } from './memory/retrieval.ts'
+import {
+  buildMemoryExtractionPrompt,
+  MEMORY_EXTRACTION_SYSTEM_PROMPT,
+  parseExtractionSuggestions,
+  shouldAttemptMemoryExtraction,
+} from './memory/extraction.ts'
+import { registerAgentExperienceTools } from './agent-tools.ts'
 import { buildTurnContext } from './context/builder.ts'
 import { buildSkillDraftPrompt, parseSkillDraft, SKILL_DRAFT_SYSTEM_PROMPT, type SkillDraft } from './skills/generator.ts'
 import { CeteStore, normalizeAndValidateCwd, toPublicAttachment } from './store.ts'
@@ -78,6 +86,7 @@ interface TurnOutput {
   text: string
   reasoning?: string
   steps?: ToolStep[]
+  invokedSkillIds?: string[]
   modelUsed: string
   usage?: MessageUsage
 }
@@ -491,6 +500,7 @@ export class CeteRuntime {
   private readonly activeRuns = new Map<string, ActiveRun>()
   private readonly busyAgentIds = new Set<string>()
   private readonly admittedImageRefs = new Map<string, DshImageRef>()
+  private disposed = false
   readonly schedules = new CeteSchedules(this)
   readonly memory: CeteMemoryService
 
@@ -577,12 +587,115 @@ export class CeteRuntime {
   }
 
   dispose(): void {
+    this.disposed = true
     this.schedules.dispose()
     this.memory.dispose()
     for (const run of this.activeRuns.values()) {
       run.controller.abort(new CeteError('Plugin unloaded.', 'CETE_ABORTED'))
     }
     this.activeRuns.clear()
+  }
+
+  /**
+   * Asynchronously extract durable memory suggestions (ADD / UPDATE / MERGE / ARCHIVE)
+   * after a conversation run finishes. Runs once per run (aggregated for rooms),
+   * respects backgroundModelMode, and never throws to callers.
+   */
+  async extractMemoriesForRun(
+    target: BotRecord,
+    userMessage: MessageRecord,
+    replies: MessageRecord[],
+    options?: { force?: boolean; signal?: AbortSignal },
+  ): Promise<number> {
+    if (this.disposed) return 0
+    const cfg = this.getConfig()
+    if (cfg.backgroundModelMode === 'off') return 0
+    const doneReplies = replies.filter(r => r.status === 'done' && r.text.trim())
+    if (doneReplies.length === 0) return 0
+    if (!options?.force && !shouldAttemptMemoryExtraction(userMessage.text, doneReplies)) return 0
+
+    try {
+      const primaryBot = target.kind === 'bot'
+        ? target
+        : (this.store.getBot(doneReplies[0]!.senderId ?? '') ?? { modelConfig: { source: 'dsh' as const } })
+      const routeBot: Pick<BotRecord, 'modelConfig'> = cfg.backgroundModelMode === 'dsh_default'
+        ? { modelConfig: { source: 'dsh', maxTokens: 1200 } }
+        : cfg.backgroundModelMode === 'custom' && (cfg.backgroundProvider || cfg.backgroundModel)
+          ? { modelConfig: { source: 'dsh', provider: cfg.backgroundProvider, model: cfg.backgroundModel, maxTokens: 1200 } }
+          : { modelConfig: { ...primaryBot.modelConfig, maxTokens: 1200 } }
+
+      const route = await this.resolveRoute(routeBot, cfg)
+      if (this.disposed) return 0
+
+      const botIdForScope = target.kind === 'bot' ? target.id : (doneReplies[0]!.senderId ?? target.id)
+      const existing = recallMemories(this.memory, {
+        botId: botIdForScope,
+        roomId: target.kind === 'room' ? target.id : undefined,
+        includeBotMemory: target.kind === 'room' ? target.useRoleMemory !== false : true,
+        queryText: userMessage.text,
+        maxRegular: 16,
+        maxPinned: 8,
+        tokenBudget: 2400,
+      }).memories
+      const existingById = new Map(existing.map(m => [m.id, m]))
+
+      const prompt = buildMemoryExtractionPrompt({
+        isRoom: target.kind === 'room',
+        conversationName: target.name,
+        userText: userMessage.text,
+        replies: doneReplies,
+        existingMemories: existing,
+      })
+
+      const { controller, cleanup } = combineSignals(options?.signal, 45_000)
+      let rawText = ''
+      try {
+        const out = route.source === 'custom'
+          ? await this.runCustomOpenAiTurn(route, MEMORY_EXTRACTION_SYSTEM_PROMPT, [{ role: 'user', content: prompt }], controller.signal)
+          : await this.runDshChatTurn(route, MEMORY_EXTRACTION_SYSTEM_PROMPT, [{ role: 'user', content: prompt }], controller.signal)
+        rawText = out.text
+      } finally {
+        cleanup()
+      }
+
+      if (this.disposed || !rawText.trim()) return 0
+
+      const allowedScopes = new Set<'user' | 'bot' | 'room'>(
+        target.kind === 'room' ? ['user', 'room', 'bot'] : ['user', 'bot'],
+      )
+      const suggestions = parseExtractionSuggestions(rawText, existingById, allowedScopes)
+      let createdCount = 0
+      for (const s of suggestions) {
+        if (this.disposed) break
+        const scopeId = s.scope === 'user'
+          ? undefined
+          : s.scope === 'room'
+            ? target.id
+            : botIdForScope
+        if (s.action === 'add' && this.memory.hasSimilarPendingOrActive(s.scope, scopeId, s.content)) {
+          continue
+        }
+        this.memory.create({
+          scope: s.scope,
+          scopeId,
+          type: s.type,
+          content: s.content,
+          tags: s.tags,
+          importance: s.importance,
+          status: 'pending',
+          suggestedAction: s.action,
+          targetMemoryId: s.targetMemoryId,
+          previousContent: s.previousContent,
+          sourceMessageId: doneReplies.at(-1)?.id ?? userMessage.id,
+          sourceConversationId: target.id,
+        })
+        createdCount++
+      }
+      return createdCount
+    } catch {
+      // Background extraction must never disrupt the main conversation
+      return 0
+    }
   }
 
   async draftSkillFromConversation(
@@ -1142,6 +1255,7 @@ export class CeteRuntime {
 
       const nextDepth = delegationDepth ?? (inheritedParent ? 1 : undefined)
       const dmMetaQueue: Array<{ targetId: string; targetName: string; reasoning?: string; steps?: ToolStep[] }> = []
+      const invokedSkillIds = new Set<string>()
       handle = await agents.create({
         sessionId,
         meta: {
@@ -1178,6 +1292,20 @@ export class CeteRuntime {
             try {
               tools.restrict({ deny })
             } catch {}
+          }
+
+          // Mount scoped native memory & on-demand skill reader tools on every Agent session
+          if (tools && typeof tools.register === 'function') {
+            registerAgentExperienceTools({
+              tools: { register: tools.register.bind(tools) },
+              bot,
+              room: roomContext?.room,
+              deniedTools: new Set(bot.deniedTools ?? []),
+              memoryService: this.memory,
+              allSkills: this.store.listSkills(),
+              conversationId: roomContext?.room.id ?? bot.id,
+              onSkillInvoked: (skillId) => { invokedSkillIds.add(skillId) },
+            })
           }
 
           // Mount butler-only workspace tools (skills catalog) directly on the Butler's agentCtx.
@@ -1483,6 +1611,7 @@ export class CeteRuntime {
         text: text || '(Agent completed without text output.)',
         ...(finalReasoning ? { reasoning: finalReasoning } : {}),
         ...(steps.length > 0 ? { steps } : {}),
+        ...(invokedSkillIds.size > 0 ? { invokedSkillIds: [...invokedSkillIds] } : {}),
         ...(hasUsage ? { usage: { inputTokens: totalInputTokens, outputTokens: totalOutputTokens } } : {}),
         modelUsed: `${route.provider}/${route.model}`,
       }
@@ -2069,6 +2198,25 @@ export class CeteRuntime {
             ? extractExplicitRoomMentions(output.text, allMembers, speaker.id)
             : []
 
+          // Merge dynamically invoked Agent skills (via cete_skill_read) into ContextTrace
+          if (output.invokedSkillIds && output.invokedSkillIds.length > 0) {
+            builtContext.trace.invokedSkillIds = [...output.invokedSkillIds]
+            const allSkillMap = new Map(this.store.listSkills().map(s => [s.id, s]))
+            for (const sid of output.invokedSkillIds) {
+              if (!builtContext.trace.loadedSkills.some(ls => ls.id === sid)) {
+                const sk = allSkillMap.get(sid)
+                if (sk) {
+                  builtContext.trace.loadedSkills.push({
+                    id: sk.id,
+                    name: sk.name,
+                    mode: 'manual',
+                    reason: 'invoked',
+                  })
+                }
+              }
+            }
+          }
+
           const saved = this.store.appendMessage(target.id, {
             role: 'bot',
             senderId: speaker.id,
@@ -2216,6 +2364,10 @@ export class CeteRuntime {
 
       emitRunErrorOnThrow = false
       options.onEvent?.({ type: 'run-done', runId, replies })
+      // Fire-and-forget async memory extraction (aggregated once per run, never blocks reply delivery)
+      if (!options.dmFrom && replies.some(r => r.status === 'done')) {
+        void this.extractMemoriesForRun(target, userMessage, replies)
+      }
       return { runId, target, userMessage, replies }
     } catch (err) {
       if (emitRunErrorOnThrow) {

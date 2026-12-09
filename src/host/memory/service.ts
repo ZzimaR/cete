@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType } from '../../shared/types.ts'
+import type { MemoryRecord, MemoryScope, MemoryStatus, MemorySuggestionAction, MemoryType } from '../../shared/types.ts'
 import { CeteError } from '../errors.ts'
 
 const MAX_MEMORY_CONTENT_CHARS = 4_000
@@ -20,7 +20,19 @@ export interface CreateMemoryInput {
   pinned?: boolean
   dmOnly?: boolean
   status?: MemoryStatus
+  suggestedAction?: MemorySuggestionAction
+  targetMemoryId?: string
+  previousContent?: string
   expiresAtMs?: number
+}
+
+export interface ConfirmPendingInput {
+  action: 'approve' | 'dismiss'
+  scope?: MemoryScope
+  scopeId?: string
+  type?: MemoryType
+  content?: string
+  pinned?: boolean
 }
 
 export interface UpdateMemoryInput {
@@ -41,6 +53,7 @@ export interface ListMemoryFilter {
   scopeId?: string
   status?: MemoryStatus | 'all'
   type?: MemoryType
+  sourceConversationId?: string
   query?: string
   limit?: number
 }
@@ -58,6 +71,9 @@ interface MemoryRow {
   pinned: number
   dm_only: number
   status: string
+  suggested_action: string | null
+  target_memory_id: string | null
+  previous_content: string | null
   created_at_ms: number
   updated_at_ms: number
   last_used_at_ms: number | null
@@ -123,6 +139,9 @@ function rowToRecord(row: MemoryRow): MemoryRecord {
     pinned: Boolean(row.pinned),
     ...(row.dm_only ? { dmOnly: true } : {}),
     status: row.status as MemoryStatus,
+    ...(row.suggested_action ? { suggestedAction: row.suggested_action as MemorySuggestionAction } : {}),
+    ...(row.target_memory_id ? { targetMemoryId: row.target_memory_id } : {}),
+    ...(row.previous_content ? { previousContent: row.previous_content } : {}),
     createdAtMs: row.created_at_ms,
     updatedAtMs: row.updated_at_ms,
     ...(row.last_used_at_ms ? { lastUsedAtMs: row.last_used_at_ms } : {}),
@@ -167,6 +186,9 @@ export class CeteMemoryService {
         pinned INTEGER NOT NULL DEFAULT 0,
         dm_only INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT 'active',
+        suggested_action TEXT,
+        target_memory_id TEXT,
+        previous_content TEXT,
         created_at_ms INTEGER NOT NULL,
         updated_at_ms INTEGER NOT NULL,
         last_used_at_ms INTEGER,
@@ -181,13 +203,20 @@ export class CeteMemoryService {
         tokenize = 'trigram'
       );
     `)
+    // Forward-compatible column migration for existing memory.sqlite files
+    const cols = new Set(
+      (db.prepare('PRAGMA table_info(memories)').all() as Array<{ name: string }>).map(c => c.name),
+    )
+    if (!cols.has('suggested_action')) db.exec('ALTER TABLE memories ADD COLUMN suggested_action TEXT')
+    if (!cols.has('target_memory_id')) db.exec('ALTER TABLE memories ADD COLUMN target_memory_id TEXT')
+    if (!cols.has('previous_content')) db.exec('ALTER TABLE memories ADD COLUMN previous_content TEXT')
     this.db = db
     return db
   }
 
   private syncFts(db: DatabaseSync, record: MemoryRecord): void {
     db.prepare('DELETE FROM memories_fts WHERE id = ?').run(record.id)
-    if (record.status !== 'archived') {
+    if (record.status === 'active') {
       db.prepare('INSERT INTO memories_fts (id, content, tags) VALUES (?, ?, ?)').run(
         record.id,
         record.content,
@@ -244,6 +273,9 @@ export class CeteMemoryService {
       pinned: Boolean(input.pinned),
       ...(scope === 'bot' && input.dmOnly ? { dmOnly: true } : {}),
       status: normalizeStatus(input.status),
+      ...(input.suggestedAction ? { suggestedAction: input.suggestedAction } : {}),
+      ...(input.targetMemoryId ? { targetMemoryId: String(input.targetMemoryId).trim() } : {}),
+      ...(input.previousContent ? { previousContent: String(input.previousContent).trim().slice(0, MAX_MEMORY_CONTENT_CHARS) } : {}),
       createdAtMs: now,
       updatedAtMs: now,
       ...(typeof input.expiresAtMs === 'number' && Number.isFinite(input.expiresAtMs) ? { expiresAtMs: Math.round(input.expiresAtMs) } : {}),
@@ -257,8 +289,9 @@ export class CeteMemoryService {
           id, scope, scope_id, type, content, tags_json,
           source_message_id, source_conversation_id,
           importance, pinned, dm_only, status,
+          suggested_action, target_memory_id, previous_content,
           created_at_ms, updated_at_ms, last_used_at_ms, expires_at_ms
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.id,
         record.scope,
@@ -272,6 +305,9 @@ export class CeteMemoryService {
         record.pinned ? 1 : 0,
         record.dmOnly ? 1 : 0,
         record.status,
+        record.suggestedAction ?? null,
+        record.targetMemoryId ?? null,
+        record.previousContent ?? null,
         record.createdAtMs,
         record.updatedAtMs,
         null,
@@ -364,6 +400,73 @@ export class CeteMemoryService {
     return this.update(id, { status: 'active' })
   }
 
+  /**
+   * Approve or dismiss a pending memory suggestion (supporting ADD / UPDATE / MERGE / ARCHIVE).
+   */
+  confirmPending(id: string, input: ConfirmPendingInput): { applied?: MemoryRecord; dismissed?: boolean } {
+    const pending = this.require(id)
+    if (input.action === 'dismiss') {
+      this.remove(pending.id)
+      return { dismissed: true }
+    }
+
+    const action = pending.suggestedAction ?? 'add'
+    if ((action === 'update' || action === 'merge') && pending.targetMemoryId) {
+      const target = this.get(pending.targetMemoryId)
+      if (target) {
+        const updated = this.update(target.id, {
+          content: input.content !== undefined ? input.content : pending.content,
+          ...(input.type !== undefined ? { type: input.type } : {}),
+          ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
+          status: 'active',
+        })
+        this.remove(pending.id)
+        return { applied: updated }
+      }
+    }
+
+    if (action === 'archive' && pending.targetMemoryId) {
+      const target = this.get(pending.targetMemoryId)
+      if (target) {
+        const archived = this.archive(target.id)
+        this.remove(pending.id)
+        return { applied: archived }
+      }
+      this.remove(pending.id)
+      return { dismissed: true }
+    }
+
+    // Default ADD: promote pending suggestion to active memory
+    const promoted = this.update(pending.id, {
+      ...(input.scope !== undefined ? { scope: input.scope } : {}),
+      ...(input.scopeId !== undefined ? { scopeId: input.scopeId } : {}),
+      ...(input.type !== undefined ? { type: input.type } : {}),
+      ...(input.content !== undefined ? { content: input.content } : {}),
+      ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
+      status: 'active',
+    })
+    const db = this.database()
+    db.prepare('UPDATE memories SET suggested_action = NULL, target_memory_id = NULL, previous_content = NULL WHERE id = ?').run(promoted.id)
+    return { applied: this.require(promoted.id) }
+  }
+
+  /**
+   * Check whether an active or pending memory with identical normalized content already exists in the same scope.
+   */
+  hasSimilarPendingOrActive(scope: MemoryScope, scopeId: string | undefined, content: string): boolean {
+    const norm = content.replace(/\s+/g, ' ').trim().toLowerCase()
+    if (!norm) return false
+    const db = this.database()
+    const rows = (scope === 'user'
+      ? db.prepare(`SELECT content FROM memories WHERE scope = 'user' AND status IN ('active', 'pending') LIMIT 200`).all()
+      : db.prepare(`SELECT content FROM memories WHERE scope = ? AND scope_id = ? AND status IN ('active', 'pending') LIMIT 200`).all(scope, scopeId ?? '')
+    ) as Array<{ content: string }>
+    return rows.some(r => {
+      const existing = r.content.replace(/\s+/g, ' ').trim().toLowerCase()
+      return existing === norm || (norm.length >= 12 && (existing.includes(norm) || norm.includes(existing)))
+    })
+  }
+
   remove(id: string): boolean {
     const cleanId = String(id ?? '').trim()
     if (!cleanId) return false
@@ -427,6 +530,10 @@ export class CeteMemoryService {
     if (filter?.type) {
       where.push('type = ?')
       params.push(filter.type)
+    }
+    if (filter?.sourceConversationId) {
+      where.push('source_conversation_id = ?')
+      params.push(filter.sourceConversationId)
     }
     const query = filter?.query?.trim()
     if (query) {

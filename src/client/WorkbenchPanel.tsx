@@ -2,6 +2,7 @@ import { WorkspaceNav, type MainView } from './WorkspaceNav.tsx'
 import { useRunStream, type StreamingDraft } from './useRunStream.ts'
 import { WorkspaceTools, type WorkspaceTool } from './WorkspaceTools.tsx'
 import { MemoryCenter } from './memory/MemoryCenter.tsx'
+import { MemorySuggestionList } from './memory/MemorySuggestion.tsx'
 import { SaveMemoryModal } from './memory/SaveMemoryModal.tsx'
 import { SkillCenter } from './skills/SkillCenter.tsx'
 import { SaveSkillModal } from './skills/SaveSkillModal.tsx'
@@ -11,6 +12,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import type {
   BotTeamActivityItem,
   CeteStatusSnapshot,
+  MemoryRecord,
   MessageRecord,
   PublicBotRecord,
   RoomMode,
@@ -116,6 +118,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([])
   const [saveMemoryTarget, setSaveMemoryTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const [saveSkillTarget, setSaveSkillTarget] = useState<{ messageId?: string; text: string } | null>(null)
+  const [pendingSuggestions, setPendingSuggestions] = useState<MemoryRecord[]>([])
   const [search, setSearch] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(() => !isNarrowViewport())
   const narrow = useNarrowViewport()
@@ -179,6 +182,21 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const selectedBot = bots.find(b => b.id === selectedId) ?? null
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
+  const refreshPendingSuggestions = useCallback(async (convId: string) => {
+    if (!convId) {
+      setPendingSuggestions([])
+      return
+    }
+    try {
+      const res = await ceteApi.listMemories({ status: 'pending', sourceConversationId: convId, limit: 5 })
+      if (selectedIdRef.current === convId) setPendingSuggestions(res.memories)
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    void refreshPendingSuggestions(selectedId)
+  }, [selectedId, refreshPendingSuggestions])
+
   const { messages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh, composerText, setComposerText, pendingAtts,
     setPendingAtts, uploading, uploadFiles, sending, run, runs, relayQueue, draft, bannerError,
@@ -186,6 +204,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     handleSend, handleResumeFromMessage, handleStop } = useRunStream(selectedId, selectedBot, scrollRef,
     setAtBottom, true, async target => {
       await refreshAll()
+      void refreshPendingSuggestions(target.id)
+      window.setTimeout(() => { void refreshPendingSuggestions(target.id) }, 2500)
       if (target.kind === 'room' && botTabRef.current === 'activity' && selectedIdRef.current !== target.id) {
         await loadTeamActivity(selectedIdRef.current)
       }
@@ -1618,6 +1638,14 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                 })}
               </div>
             ) : null}
+            <MemorySuggestionList
+              suggestions={pendingSuggestions}
+              bots={bots}
+              onResolved={() => {
+                void refreshPendingSuggestions(selectedId)
+                void refreshStatusAndSkills()
+              }}
+            />
             <div
               className="cete_composer"
               data-drag={dragging}

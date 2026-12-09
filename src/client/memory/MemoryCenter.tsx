@@ -11,7 +11,7 @@ export interface MemoryCenterProps {
   onChanged?: () => void
 }
 
-type TabKey = 'all' | 'user' | 'bot' | 'room' | 'archived'
+type TabKey = 'all' | 'user' | 'bot' | 'room' | 'pending' | 'archived'
 
 const SCOPE_LABELS: Record<MemoryScope, string> = {
   user: '全局偏好',
@@ -46,7 +46,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
     setLoading(true)
     setError('')
     try {
-      const status: MemoryStatus = tab === 'archived' ? 'archived' : 'active'
+      const status: MemoryStatus = tab === 'archived' ? 'archived' : tab === 'pending' ? 'pending' : 'active'
       const scope: MemoryScope | undefined = tab === 'user' || tab === 'bot' || tab === 'room' ? tab : undefined
       const res = await ceteApi.listMemories({
         status,
@@ -128,6 +128,16 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
     }
   }
 
+  const handlePendingConfirm = async (mem: MemoryRecord, action: 'approve' | 'dismiss') => {
+    try {
+      await ceteApi.confirmMemory({ id: mem.id, action })
+      await load()
+      onChanged?.()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
   const scopeTargetName = (mem: MemoryRecord): string => {
     if (mem.scope === 'user') return '全部智能体'
     return (mem.scopeId && botById.get(mem.scopeId)?.name) || mem.scopeId || SCOPE_LABELS[mem.scope]
@@ -157,6 +167,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
             ['user', '全局偏好'],
             ['bot', '角色记忆'],
             ['room', '项目记忆'],
+            ['pending', `待确认 (${counts.pending})`],
             ['archived', `已归档 (${counts.archived})`],
           ] as const).map(([key, label]) => (
             <button
@@ -337,7 +348,20 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
                 {(mem.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
               </div>
               <div className="cete_memory_actions">
-                {mem.status !== 'archived' ? (
+                {mem.status === 'pending' ? (
+                  <>
+                    <button type="button" className="cete_btn cete_btn_primary" onClick={() => void handlePendingConfirm(mem, 'approve')}>
+                      {mem.suggestedAction === 'update' || mem.suggestedAction === 'merge'
+                        ? '确认更新'
+                        : mem.suggestedAction === 'archive'
+                          ? '确认归档'
+                          : '确认记住'}
+                    </button>
+                    <button type="button" className="cete_btn" onClick={() => void handlePendingConfirm(mem, 'dismiss')}>
+                      忽略
+                    </button>
+                  </>
+                ) : mem.status !== 'archived' ? (
                   <>
                     <button type="button" className="cete_btn" onClick={() => void togglePin(mem)}>
                       {mem.pinned ? '取消置顶' : '置顶'}
@@ -371,7 +395,14 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
                 )}
               </div>
             </div>
-            <div className="cete_memory_content">{mem.content}</div>
+            {mem.previousContent ? (
+              <div className="cete_mem_suggest_diff">
+                <div className="cete_mem_diff_old">原有：{mem.previousContent}</div>
+                {mem.suggestedAction !== 'archive' ? <div className="cete_mem_diff_new">建议：{mem.content}</div> : null}
+              </div>
+            ) : (
+              <div className="cete_memory_content">{mem.content}</div>
+            )}
             <div className="cete_hint">
               重要度 {mem.importance}/5 · 更新于 {new Date(mem.updatedAtMs).toLocaleString()}
               {mem.lastUsedAtMs ? ` · 最近加载 ${new Date(mem.lastUsedAtMs).toLocaleString()}` : ''}

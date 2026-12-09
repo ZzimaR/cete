@@ -1,0 +1,282 @@
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import type { BotRecord, MemoryRecord, MemoryScope, MemoryType, SkillRecord } from '../shared/types.ts'
+import { CeteError } from './errors.ts'
+import { containsSecretPattern } from './memory/extraction.ts'
+import { recallMemories } from './memory/retrieval.ts'
+import type { CeteMemoryService } from './memory/service.ts'
+import { formatSkillBlock, normalizeSkillBindings } from './skills/resolver.ts'
+
+export interface RegisterAgentExperienceToolsOptions {
+  tools: { register: (tool: unknown) => () => void }
+  bot: BotRecord
+  room?: BotRecord
+  deniedTools: Set<string>
+  memoryService: CeteMemoryService
+  allSkills: SkillRecord[]
+  conversationId: string
+  onSkillInvoked?: (skillId: string) => void
+}
+
+function isMemoryAccessible(mem: MemoryRecord, bot: BotRecord, room: BotRecord | undefined, allowBotMemory: boolean): boolean {
+  if (mem.scope === 'user') return true
+  if (mem.scope === 'bot') {
+    if (!allowBotMemory || mem.scopeId !== bot.id) return false
+    if (room && mem.dmOnly) return false
+    return true
+  }
+  if (mem.scope === 'room') {
+    return Boolean(room && mem.scopeId === room.id)
+  }
+  return false
+}
+
+/**
+ * Mount scoped native memory tools (`cete_memory_*`) and on-demand skill reader (`cete_skill_read`)
+ * onto a DSH Agent session. Strictly respects `deniedTools`, scope isolation, and secret filtering.
+ */
+export function registerAgentExperienceTools(options: RegisterAgentExperienceToolsOptions): void {
+  const { tools, bot, room, deniedTools, memoryService, allSkills, conversationId, onSkillInvoked } = options
+  const allowBotMemory = room ? room.useRoleMemory !== false : true
+
+  const registerIfAllowed = (name: string, toolDef: unknown) => {
+    if (deniedTools.has(name)) return
+    try {
+      tools.register(toolDef)
+    } catch {}
+  }
+
+  // 1. cete_memory_search
+  registerIfAllowed('cete_memory_search', defineTool({
+    name: 'cete_memory_search',
+    description: 'Search long-term memories (user preferences, role experience, and current project channel memories) relevant to a query.',
+    parameters: {
+      query: { type: 'string', required: true, description: 'Keywords or question to search in memories.' },
+      limit: { type: 'integer', description: 'Maximum number of memories to return (1..20, default 8).' },
+    },
+    timeoutMs: 10_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { summary: { type: 'string', required: true } },
+      },
+      render(_args, value) {
+        return [{ type: 'text', text: (value as { summary: string }).summary }]
+      },
+    },
+    execute: async (args) => {
+      const query = String(args.query ?? '').trim()
+      const maxRegular = Math.min(Math.max(Number(args.limit) || 8, 1), 20)
+      const recalled = recallMemories(memoryService, {
+        botId: bot.id,
+        roomId: room?.id,
+        includeBotMemory: allowBotMemory,
+        queryText: query,
+        maxRegular,
+      })
+      if (recalled.items.length === 0) {
+        return { summary: '未找到相关记忆。' }
+      }
+      memoryService.markUsed(recalled.memories.map(m => m.id))
+      const summary = recalled.items
+        .map(item => `- [${item.record.id}] (${item.record.scope}/${item.record.type}${item.record.pinned ? ', 置顶' : ''}) ${item.content}`)
+        .join('\n')
+      return { summary }
+    },
+  }))
+
+  // 2. cete_memory_list
+  registerIfAllowed('cete_memory_list', defineTool({
+    name: 'cete_memory_list',
+    description: 'List active long-term memories accessible in the current conversation scope.',
+    parameters: {
+      scope: { type: 'string', enum: ['user', 'bot', 'room'], description: 'Optional scope filter.' },
+      limit: { type: 'integer', description: 'Maximum records to return (default 20, max 50).' },
+    },
+    timeoutMs: 10_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { summary: { type: 'string', required: true } },
+      },
+      render(_args, value) {
+        return [{ type: 'text', text: (value as { summary: string }).summary }]
+      },
+    },
+    execute: async (args) => {
+      const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 50)
+      const reqScope = args.scope as MemoryScope | undefined
+      const items: MemoryRecord[] = []
+      if (!reqScope || reqScope === 'user') {
+        items.push(...memoryService.list({ scope: 'user', status: 'active', limit }))
+      }
+      if ((!reqScope || reqScope === 'bot') && allowBotMemory) {
+        items.push(...memoryService.list({ scope: 'bot', scopeId: bot.id, status: 'active', limit })
+          .filter(m => !(room && m.dmOnly)))
+      }
+      if ((!reqScope || reqScope === 'room') && room) {
+        items.push(...memoryService.list({ scope: 'room', scopeId: room.id, status: 'active', limit }))
+      }
+      const clipped = items.slice(0, limit)
+      if (clipped.length === 0) return { summary: '当前作用域暂无活跃记忆。' }
+      return {
+        summary: clipped
+          .map(m => `- [${m.id}] (${m.scope}/${m.type}${m.pinned ? ', 置顶' : ''}) ${m.content}`)
+          .join('\n'),
+      }
+    },
+  }))
+
+  // 3. cete_memory_save
+  registerIfAllowed('cete_memory_save', defineTool({
+    name: 'cete_memory_save',
+    description: 'Save a durable user preference, project decision, constraint, or fact to long-term memory. Never save passwords, API keys, or secrets.',
+    parameters: {
+      content: { type: 'string', required: true, description: 'Concise, self-contained memory statement.' },
+      scope: { type: 'string', enum: ['user', 'bot', 'room'], description: 'Target scope: "user" (global), "bot" (this role), or "room" (current project channel).' },
+      type: { type: 'string', enum: ['preference', 'fact', 'decision', 'constraint', 'summary'], description: 'Memory category.' },
+      importance: { type: 'integer', description: 'Importance from 1 to 5 (default 3).' },
+      pinned: { type: 'boolean', description: 'Pin memory for priority recall (default false).' },
+      tags: { type: 'array', items: { type: 'string' }, description: 'Optional short tags.' },
+    },
+    timeoutMs: 10_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { summary: { type: 'string', required: true } },
+      },
+      render(_args, value) {
+        return [{ type: 'text', text: (value as { summary: string }).summary }]
+      },
+    },
+    execute: async (args) => {
+      const content = String(args.content ?? '').trim()
+      if (!content) throw new CeteError('Memory content is required.', 'CETE_INVALID_ARGS')
+      if (containsSecretPattern(content)) {
+        throw new CeteError('Refused to save memory containing potential credentials or secrets.', 'CETE_INVALID_ARGS')
+      }
+      const requestedScope = (args.scope as MemoryScope | undefined) ?? (room ? 'room' : 'bot')
+      if (requestedScope === 'room' && !room) {
+        throw new CeteError('Cannot save room-scoped memory outside a project channel.', 'CETE_INVALID_ARGS')
+      }
+      const scopeId = requestedScope === 'user' ? undefined : requestedScope === 'room' ? room!.id : bot.id
+      const saved = memoryService.create({
+        scope: requestedScope,
+        scopeId,
+        type: (args.type as MemoryType | undefined) ?? 'fact',
+        content,
+        importance: typeof args.importance === 'number' ? args.importance : 3,
+        pinned: Boolean(args.pinned),
+        tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
+        sourceConversationId: conversationId,
+      })
+      return { summary: `已保存记忆 [${saved.id}] (${saved.scope}/${saved.type}): ${saved.content}` }
+    },
+  }))
+
+  // 4. cete_memory_update
+  registerIfAllowed('cete_memory_update', defineTool({
+    name: 'cete_memory_update',
+    description: 'Update an existing accessible long-term memory by id when facts or preferences change.',
+    parameters: {
+      id: { type: 'string', required: true, description: 'Memory id (e.g. mem-xxxxxxxx).' },
+      content: { type: 'string', required: true, description: 'Updated memory content.' },
+      pinned: { type: 'boolean', description: 'Optional pinned state.' },
+    },
+    timeoutMs: 10_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { summary: { type: 'string', required: true } },
+      },
+      render(_args, value) {
+        return [{ type: 'text', text: (value as { summary: string }).summary }]
+      },
+    },
+    execute: async (args) => {
+      const id = String(args.id ?? '').trim()
+      const content = String(args.content ?? '').trim()
+      if (containsSecretPattern(content)) {
+        throw new CeteError('Refused to store potential credentials or secrets in memory.', 'CETE_INVALID_ARGS')
+      }
+      const existing = memoryService.require(id)
+      if (!isMemoryAccessible(existing, bot, room, allowBotMemory)) {
+        throw new CeteError(`Memory "${id}" is outside the current allowed scope.`, 'CETE_INVALID_ARGS')
+      }
+      const updated = memoryService.update(id, {
+        content,
+        ...(typeof args.pinned === 'boolean' ? { pinned: args.pinned } : {}),
+      })
+      return { summary: `已更新记忆 [${updated.id}]: ${updated.content}` }
+    },
+  }))
+
+  // 5. cete_memory_forget
+  registerIfAllowed('cete_memory_forget', defineTool({
+    name: 'cete_memory_forget',
+    description: 'Archive (forget) an outdated or incorrect accessible long-term memory by id.',
+    parameters: {
+      id: { type: 'string', required: true, description: 'Memory id to archive.' },
+    },
+    timeoutMs: 10_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { summary: { type: 'string', required: true } },
+      },
+      render(_args, value) {
+        return [{ type: 'text', text: (value as { summary: string }).summary }]
+      },
+    },
+    execute: async (args) => {
+      const id = String(args.id ?? '').trim()
+      const existing = memoryService.require(id)
+      if (!isMemoryAccessible(existing, bot, room, allowBotMemory)) {
+        throw new CeteError(`Memory "${id}" is outside the current allowed scope.`, 'CETE_INVALID_ARGS')
+      }
+      memoryService.archive(id)
+      return { summary: `已归档（遗忘）记忆 [${id}]。` }
+    },
+  }))
+
+  // 6. cete_skill_read (on-demand progressive loading for Agent mode)
+  const boundIds = new Set(normalizeSkillBindings(bot).map(b => b.skillId))
+  const boundSkills = allSkills.filter(s => boundIds.has(s.id))
+  if (boundSkills.length > 0) {
+    registerIfAllowed('cete_skill_read', defineTool({
+      name: 'cete_skill_read',
+      description: 'Read the full step-by-step instructions of one of your bound skills on demand.',
+      parameters: {
+        skill: { type: 'string', required: true, description: 'Bound skill name or id.' },
+      },
+      timeoutMs: 10_000,
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { summary: { type: 'string', required: true } },
+        },
+        render(_args, value) {
+          return [{ type: 'text', text: (value as { summary: string }).summary }]
+        },
+      },
+      execute: async (args) => {
+        const wanted = String(args.skill ?? '').trim().toLowerCase()
+        const found = boundSkills.find(s => s.id.toLowerCase() === wanted || s.name.toLowerCase() === wanted)
+          ?? boundSkills.find(s => s.name.toLowerCase().includes(wanted))
+        if (!found) {
+          throw new CeteError(
+            `Bound skill "${String(args.skill ?? '')}" not found. Available bound skills: ${boundSkills.map(s => s.name).join(', ')}`,
+            'CETE_NOT_FOUND',
+          )
+        }
+        onSkillInvoked?.(found.id)
+        return { summary: formatSkillBlock(found) }
+      },
+    }))
+  }
+}
