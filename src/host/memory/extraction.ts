@@ -113,7 +113,7 @@ export function buildMemoryExtractionPrompt(options: {
   const replyExcerpt = options.replies
     .filter(r => r.status === 'done' && r.text.trim())
     .slice(0, 6)
-    .map(r => `[${r.senderName || 'Bot'}]: ${r.text.slice(0, 800)}`)
+    .map(r => `[${r.senderName || 'Bot'}]: ${redactSecrets(r.text).slice(0, 800)}`)
     .join('\n\n')
 
   const roomScopes = options.allowBotScope === false ? 'user, room' : 'user, room, bot'
@@ -124,7 +124,7 @@ export function buildMemoryExtractionPrompt(options: {
     existingBlock,
     '',
     '## 本轮用户输入',
-    options.userText.slice(0, 1500),
+    redactSecrets(options.userText).slice(0, 1500),
     '',
     '## 本轮智能体回复摘要',
     replyExcerpt || '(无)',
@@ -175,23 +175,18 @@ export function parseExtractionSuggestions(
     let previousContent: string | undefined
     let scope = String(rec.scope ?? '').trim() as MemoryScope
 
+    // Never widen a rejected suggestion into a shared scope.
+    if (scope && !allowedScopes.has(scope)) continue
     if (action === 'update' || action === 'merge' || action === 'archive') {
       const tid = String(rec.targetMemoryId ?? '').trim()
       const target = tid ? existingById.get(tid) : undefined
-      if (!target) {
-        if (action === 'archive') continue
-        // Fallback to ADD if target memory does not exist
-        targetMemoryId = undefined
-      } else {
-        targetMemoryId = target.id
-        previousContent = target.content
-        scope = target.scope
-      }
+      if (!target || (scope && scope !== target.scope)) continue
+      targetMemoryId = target.id
+      previousContent = target.content
+      scope = target.scope
     }
 
-    if (!allowedScopes.has(scope)) {
-      scope = allowedScopes.has('room') ? 'room' : allowedScopes.has('bot') ? 'bot' : 'user'
-    }
+    if (!allowedScopes.has(scope)) continue
 
     const rawType = String(rec.type ?? 'fact').trim()
     const type: MemoryType =

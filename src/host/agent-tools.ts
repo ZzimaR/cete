@@ -228,11 +228,12 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           type: existing.type,
           content,
           importance: existing.importance,
-          pinned: typeof args.pinned === 'boolean' ? args.pinned : existing.pinned,
+          pinned: typeof args.pinned === 'boolean' ? args.pinned : undefined,
           status: 'pending',
           suggestedAction: 'update',
           targetMemoryId: existing.id,
           previousContent: existing.content,
+          dmOnly: existing.dmOnly,
           sourceConversationId: conversationId,
         })
         return { summary: `已提交记忆更新建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效: ${content}` }
@@ -273,6 +274,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           suggestedAction: 'archive',
           targetMemoryId: existing.id,
           previousContent: existing.content,
+          dmOnly: existing.dmOnly,
           sourceConversationId: conversationId,
         })
         return { summary: `已提交归档记忆建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效。` }

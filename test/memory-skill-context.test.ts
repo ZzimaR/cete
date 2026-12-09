@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite'
+import { buildSkillDraftPrompt } from '../src/host/skills/generator.ts'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,6 +17,7 @@ import {
   exportSkillToMarkdown,
   normalizeSkillBindings,
   parseSkillMarkdown,
+  parseExtractionSuggestions,
   recallMemories,
   redactSecrets,
   resolveSkillsForTurn,
@@ -1009,4 +1012,63 @@ test('Lifecycle hardening: stale UPDATE cannot reactivate archived or overwrite 
     () => runtime.draftSkillFromConversation(bot.id, { messageId: 'msg-nonexistent-999' }),
     /未找到指定的历史消息/,
   )
+})
+
+test('Redact long credentials before clipping both background prompts', () => {
+  const text = '-----BEGIN PRIVATE KEY-----\n' + 'FAKE_KEY_BODY'.repeat(160) + '\n-----END PRIVATE KEY-----'
+  const replies = [{ role: 'assistant', status: 'done', text }] as Parameters<typeof buildSkillDraftPrompt>[0]
+  const prompt = buildMemoryExtractionPrompt({ isRoom: false, conversationName: 'test', userText: text, replies, existingMemories: [] })
+  for (const output of [prompt, buildSkillDraftPrompt(replies)]) {
+    assert.ok(output.includes('[REDACTED_PRIVATE_KEY]'))
+    assert.ok(!output.includes('FAKE_KEY_BODY'))
+  }
+})
+
+test('Rejected scopes and unknown update targets never become shared additions', () => {
+  const raw = JSON.stringify([
+    { action: 'ADD', scope: 'bot', content: 'private' },
+    { action: 'ADD', scope: 'unknown', content: 'invalid' },
+    { action: 'UPDATE', scope: 'room', targetMemoryId: 'missing', content: 'obsolete' },
+    { action: 'ADD', scope: 'room', content: 'shared' },
+  ])
+  assert.deepEqual(parseExtractionSuggestions(raw, new Map(), new Set(['user', 'room'])).map(s => s.content), ['shared'])
+})
+
+test('Stale suggestions cannot cross owners, scopes or DM boundaries', t => {
+  const mem = new CeteMemoryService(makeFixture(t).dir)
+  t.after(() => mem.dispose())
+  for (const patch of [{ scope: 'user' as const }, { scopeId: 'other' }, { dmOnly: true }]) {
+    const base = { scope: 'bot' as const, scopeId: 'original', type: 'fact' as const }
+    const target = mem.create({ ...base, content: 'before' })
+    const suggestions = (['update', 'archive', 'merge'] as const).map(suggestedAction =>
+      mem.create({ ...base, content: 'after', previousContent: target.content, status: 'pending', suggestedAction, targetMemoryId: target.id }))
+    mem.update(target.id, patch)
+    for (const s of suggestions) assert.equal(mem.confirmPending(s.id, { action: 'approve' }).stale, true)
+    assert.equal(mem.get(target.id)?.content, 'before')
+    assert.equal(mem.get(target.id)?.status, 'active')
+  }
+})
+
+test('Pin changes survive reload and legacy suggestions preserve current pin state', t => {
+  const { dir } = makeFixture(t)
+  let mem = new CeteMemoryService(dir)
+  t.after(() => mem.dispose())
+  const base = { scope: 'user' as const, type: 'fact' as const, content: 'fact' }
+  const target = mem.create({ ...base, pinned: true })
+  const suggest = (pinned?: boolean) => mem.create({ ...base, pinned, status: 'pending', suggestedAction: 'update', targetMemoryId: target.id })
+  const old = suggest()
+  mem.dispose()
+  const db = new DatabaseSync(join(dir, 'memory.sqlite'))
+  db.exec('ALTER TABLE memories DROP COLUMN suggested_pinned')
+  db.close()
+  mem = new CeteMemoryService(dir)
+  assert.equal(mem.confirmPending(old.id, { action: 'approve' }).applied?.pinned, true)
+  for (const pinned of [false, true]) {
+    const s = suggest(pinned)
+    mem.dispose()
+    mem = new CeteMemoryService(dir)
+    assert.equal(mem.get(s.id)?.suggestedPinned, pinned)
+    assert.equal(mem.confirmPending(s.id, { action: 'approve' }).applied?.pinned, pinned)
+  }
+  assert.equal(mem.confirmPending(suggest(true).id, { action: 'approve', pinned: false }).applied?.pinned, false)
 })

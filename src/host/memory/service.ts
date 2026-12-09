@@ -74,6 +74,7 @@ interface MemoryRow {
   suggested_action: string | null
   target_memory_id: string | null
   previous_content: string | null
+  suggested_pinned: number | null
   created_at_ms: number
   updated_at_ms: number
   last_used_at_ms: number | null
@@ -141,6 +142,7 @@ function rowToRecord(row: MemoryRow): MemoryRecord {
     status: row.status as MemoryStatus,
     ...(row.suggested_action ? { suggestedAction: row.suggested_action as MemorySuggestionAction } : {}),
     ...(row.target_memory_id ? { targetMemoryId: row.target_memory_id } : {}),
+    ...(row.suggested_pinned != null ? { suggestedPinned: Boolean(row.suggested_pinned) } : {}),
     ...(row.previous_content ? { previousContent: row.previous_content } : {}),
     createdAtMs: row.created_at_ms,
     updatedAtMs: row.updated_at_ms,
@@ -189,6 +191,7 @@ export class CeteMemoryService {
         suggested_action TEXT,
         target_memory_id TEXT,
         previous_content TEXT,
+        suggested_pinned INTEGER,
         created_at_ms INTEGER NOT NULL,
         updated_at_ms INTEGER NOT NULL,
         last_used_at_ms INTEGER,
@@ -210,6 +213,7 @@ export class CeteMemoryService {
     if (!cols.has('suggested_action')) db.exec('ALTER TABLE memories ADD COLUMN suggested_action TEXT')
     if (!cols.has('target_memory_id')) db.exec('ALTER TABLE memories ADD COLUMN target_memory_id TEXT')
     if (!cols.has('previous_content')) db.exec('ALTER TABLE memories ADD COLUMN previous_content TEXT')
+    if (!cols.has('suggested_pinned')) db.exec('ALTER TABLE memories ADD COLUMN suggested_pinned INTEGER')
     this.db = db
     return db
   }
@@ -273,6 +277,9 @@ export class CeteMemoryService {
       pinned: Boolean(input.pinned),
       ...(scope === 'bot' && input.dmOnly ? { dmOnly: true } : {}),
       status: normalizeStatus(input.status),
+      // NULL means no requested pin change, including suggestions created before migration.
+      ...((input.suggestedAction === 'update' || input.suggestedAction === 'merge') && typeof input.pinned === 'boolean'
+        ? { suggestedPinned: input.pinned } : {}),
       ...(input.suggestedAction ? { suggestedAction: input.suggestedAction } : {}),
       ...(input.targetMemoryId ? { targetMemoryId: String(input.targetMemoryId).trim() } : {}),
       ...(input.previousContent ? { previousContent: String(input.previousContent).trim().slice(0, MAX_MEMORY_CONTENT_CHARS) } : {}),
@@ -289,9 +296,9 @@ export class CeteMemoryService {
           id, scope, scope_id, type, content, tags_json,
           source_message_id, source_conversation_id,
           importance, pinned, dm_only, status,
-          suggested_action, target_memory_id, previous_content,
+          suggested_action, target_memory_id, previous_content, suggested_pinned,
           created_at_ms, updated_at_ms, last_used_at_ms, expires_at_ms
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.id,
         record.scope,
@@ -308,6 +315,7 @@ export class CeteMemoryService {
         record.suggestedAction ?? null,
         record.targetMemoryId ?? null,
         record.previousContent ?? null,
+        record.suggestedPinned === undefined ? null : Number(record.suggestedPinned),
         record.createdAtMs,
         record.updatedAtMs,
         null,
@@ -455,6 +463,10 @@ export class CeteMemoryService {
             reason: '目标记忆已被归档，建议已过期。如需恢复请前往记忆中心查看已归档记录。',
           }
         }
+        if (target.scope !== pending.scope || target.scopeId !== pending.scopeId || Boolean(target.dmOnly) !== Boolean(pending.dmOnly)) {
+          db.exec('COMMIT')
+          return { stale: true, reason: '目标记忆的归属或可见范围已改变，建议已过期。请忽略此建议。' }
+        }
         if (pending.previousContent && target.content.trim() !== pending.previousContent.trim()) {
           db.exec('COMMIT')
           return {
@@ -480,7 +492,7 @@ export class CeteMemoryService {
           throw new CeteError(`Memory content must be ${MAX_MEMORY_CONTENT_CHARS} characters or fewer.`, 'CETE_INVALID_ARGS')
         }
         const nextType = input.type !== undefined ? normalizeType(input.type) : target.type
-        const nextPinned = input.pinned !== undefined ? Boolean(input.pinned) : target.pinned
+        const nextPinned = input.pinned !== undefined ? Boolean(input.pinned) : (pending.suggestedPinned ?? target.pinned)
         db.prepare(`
           UPDATE memories SET content = ?, type = ?, pinned = ?, updated_at_ms = ?
           WHERE id = ? AND status = 'active'

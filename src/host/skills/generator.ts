@@ -36,7 +36,8 @@ export function buildSkillDraftPrompt(messages: MessageRecord[], hint?: string):
     .slice(-12)
     .map(m => {
       const who = m.role === 'user' ? 'User' : (m.senderName || 'Bot')
-      const clipped = m.text.length > 1500 ? `${m.text.slice(0, 1500)}…` : m.text
+      const safe = redactSecrets(m.text)
+      const clipped = safe.length > 1500 ? `${safe.slice(0, 1500)}…` : safe
       return `[${who}]: ${clipped}`
     })
     .join('\n\n')

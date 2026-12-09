@@ -73,6 +73,7 @@ function SuggestionCard({ item, bots, onResolved }: {
         </span>
       </div>
 
+      {item.suggestedPinned !== undefined ? <div className="cete_hint">确认后将{item.suggestedPinned ? '置顶' : '取消置顶'}此记忆</div> : null}
       {item.previousContent ? (
         <div className="cete_mem_suggest_diff">
           <div className="cete_mem_diff_old">原有：{item.previousContent}</div>

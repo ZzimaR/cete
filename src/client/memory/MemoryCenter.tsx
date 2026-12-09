@@ -399,6 +399,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
                 )}
               </div>
             </div>
+            {mem.suggestedPinned !== undefined ? <div className="cete_hint">确认后将{mem.suggestedPinned ? '置顶' : '取消置顶'}此记忆</div> : null}
             {mem.previousContent ? (
               <div className="cete_mem_suggest_diff">
                 <div className="cete_mem_diff_old">原有：{mem.previousContent}</div>

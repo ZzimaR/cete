@@ -698,6 +698,7 @@ export class CeteRuntime {
             suggestedAction: s.action,
             targetMemoryId: s.targetMemoryId,
             previousContent: s.previousContent,
+            dmOnly: s.targetMemoryId ? existingById.get(s.targetMemoryId)?.dmOnly : undefined,
           } : {}),
           sourceMessageId: doneReplies.at(-1)?.id ?? userMessage.id,
           sourceConversationId: target.id,

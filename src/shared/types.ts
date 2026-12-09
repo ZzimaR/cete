@@ -62,6 +62,7 @@ export interface MemoryRecord {
   suggestedAction?: MemorySuggestionAction
   targetMemoryId?: string
   previousContent?: string
+  suggestedPinned?: boolean
   createdAtMs: number
   updatedAtMs: number
   lastUsedAtMs?: number
