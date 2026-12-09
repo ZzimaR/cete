@@ -547,39 +547,39 @@ export function BotEditorModal({
                 </div>
               ) : null}
 
-              <div className="cete_field_grid">
-                <label className="cete_field">
-                  <span className="cete_label">名称</span>
-                  <input
-                    ref={nameRef}
-                    className="cete_input"
-                    value={name}
-                    onChange={e => {
-                      const nextName = e.target.value
-                      setName(nextName)
-                      if (kind === 'bot' && !presetTouched) {
-                        const preset = namedCreaturePreset(nextName) ?? initialPreset
-                        if (preset !== avatarPreset) {
-                          setAvatarPreset(preset)
-                          setAvatarColor(presetColor(preset))
-                        }
+              <label className="cete_field">
+                <span className="cete_label">名称</span>
+                <input
+                  ref={nameRef}
+                  className="cete_input"
+                  value={name}
+                  onChange={e => {
+                    const nextName = e.target.value
+                    setName(nextName)
+                    if (kind === 'bot' && !presetTouched) {
+                      const preset = namedCreaturePreset(nextName) ?? initialPreset
+                      if (preset !== avatarPreset) {
+                        setAvatarPreset(preset)
+                        setAvatarColor(presetColor(preset))
                       }
-                    }}
-                    placeholder={kind === 'room' ? '例如：架构评审室' : '例如：Moby'}
-                    maxLength={80}
-                  />
-                </label>
-                <label className="cete_field">
-                  <span className="cete_label">简介</span>
-                  <input
-                    className="cete_input"
-                    value={description}
-                    onChange={e => setDescription(e.target.value)}
-                    placeholder="一句话说明专长或用途"
-                    maxLength={160}
-                  />
-                </label>
-              </div>
+                    }
+                  }}
+                  placeholder={kind === 'room' ? '例如：架构评审室' : '例如：Moby'}
+                  maxLength={80}
+                />
+              </label>
+              <label className="cete_field">
+                <span className="cete_label">简介</span>
+                <textarea
+                  className="cete_textarea"
+                  rows={2}
+                  style={{ minHeight: 56 }}
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  placeholder="说明该智能体或项目的专长、目标或用途"
+                  maxLength={200}
+                />
+              </label>
 
               <div className="cete_field">
                 <span className="cete_label">{kind === 'room' ? '群组头像' : '智能体头像'}</span>

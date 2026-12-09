@@ -2049,6 +2049,42 @@ select.cete_input { padding-right: 28px; }
   font-weight: 600;
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
+.cete_proj_btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--cete-line);
+  background: var(--cete-surface);
+  color: var(--cete-fg-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+@media (hover: hover) {
+  .cete_proj_btn:hover:not(:disabled) {
+    background: var(--cete-hover);
+    color: var(--cete-fg);
+  }
+}
+.cete_proj_btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.cete_proj_drawer_sec_acts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.cete_proj_cwd_form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 @media (hover: hover) {
   .cete_mini_btn:hover {
     background: var(--cete-accent-soft);

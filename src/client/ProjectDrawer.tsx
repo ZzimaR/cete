@@ -35,10 +35,20 @@ export function ProjectDrawer({
   const [workspace, setWorkspace] = useState<WorkspaceFilesSnapshot | null>(null)
   const [loadingFiles, setLoadingFiles] = useState(false)
   const [copiedPath, setCopiedPath] = useState(false)
+  const [editingCwd, setEditingCwd] = useState(false)
+  const [cwdDraft, setCwdDraft] = useState(room.cwd ?? '')
+  const [savingCwd, setSavingCwd] = useState(false)
+  const [cwdError, setCwdError] = useState('')
 
   useEffect(() => {
     setMemory(room.channelMemory ?? '')
   }, [room.id, room.channelMemory])
+
+  useEffect(() => {
+    setCwdDraft(room.cwd ?? '')
+    setEditingCwd(false)
+    setCwdError('')
+  }, [room.id, room.cwd])
 
   useEffect(() => {
     setSaveNotice('')
@@ -86,6 +96,26 @@ export function ProjectDrawer({
     }
   }
 
+  const handleSaveCwd = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSavingCwd(true)
+    setCwdError('')
+    try {
+      const updated = await ceteApi.saveBot({
+        id: room.id,
+        name: room.name,
+        kind: 'room',
+        cwd: cwdDraft.trim(),
+      })
+      onSaved(updated)
+      setEditingCwd(false)
+    } catch (err) {
+      setCwdError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSavingCwd(false)
+    }
+  }
+
   const dirty = memory.trim() !== (room.channelMemory ?? '').trim()
 
   return (
@@ -93,7 +123,7 @@ export function ProjectDrawer({
       <div className="cete_proj_drawer_head">
         <span className="cete_proj_drawer_title">项目面板</span>
         <div className="cete_proj_drawer_head_acts">
-          <button type="button" className="cete_mini_btn" onClick={onEditRoom} title="编辑项目设置">编辑</button>
+          <button type="button" className="cete_proj_btn" onClick={onEditRoom} title="编辑项目设置">编辑</button>
           <button type="button" className="cete_icon_btn" onClick={onClose} aria-label="关闭项目面板">
             <Icon name="close" size={14} />
           </button>
@@ -130,11 +160,18 @@ export function ProjectDrawer({
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
             <span>共享工作区与文件</span>
-            <div style={{ display: 'flex', gap: 4 }}>
+            <div className="cete_proj_drawer_sec_acts">
+              <button
+                type="button"
+                className="cete_proj_btn"
+                onClick={() => { setEditingCwd(v => !v); setCwdError('') }}
+              >
+                {editingCwd ? '取消' : (workspace?.isCustomCwd ? '更换目录' : '绑定目录')}
+              </button>
               {workspace?.workspaceDir ? (
                 <button
                   type="button"
-                  className="cete_mini_btn"
+                  className="cete_proj_btn"
                   onClick={() => {
                     void copyText(workspace.workspaceDir).then(ok => {
                       if (!ok) return
@@ -146,11 +183,29 @@ export function ProjectDrawer({
                   {copiedPath ? '已复制' : '复制路径'}
                 </button>
               ) : null}
-              <button type="button" className="cete_mini_btn" disabled={loadingFiles} onClick={() => void loadFiles()}>
+              <button type="button" className="cete_proj_btn" disabled={loadingFiles} onClick={() => void loadFiles()}>
                 {loadingFiles ? '…' : '刷新'}
               </button>
             </div>
           </div>
+          {editingCwd ? (
+            <form className="cete_proj_cwd_form" onSubmit={handleSaveCwd}>
+              <input
+                className="cete_input"
+                value={cwdDraft}
+                onChange={e => setCwdDraft(e.target.value)}
+                placeholder="例如 ~/work/dsh-yanfield（留空恢复托管目录）"
+                autoFocus
+              />
+              {cwdError ? <div className="cete_modal_error">{cwdError}</div> : null}
+              <div className="cete_proj_drawer_row">
+                <span className="cete_hint">频道内所有 Agent 成员共用此目录</span>
+                <button type="submit" className="cete_btn cete_btn_primary" disabled={savingCwd}>
+                  {savingCwd ? '保存中…' : '保存目录'}
+                </button>
+              </div>
+            </form>
+          ) : null}
           {workspace ? (
             <>
               <div className="cete_proj_drawer_path" title={workspace.workspaceDir}>
@@ -180,7 +235,7 @@ export function ProjectDrawer({
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
             <span>项目成员 · {members.length}</span>
-            <button type="button" className="cete_mini_btn" onClick={onEditRoom}>增减成员</button>
+            <button type="button" className="cete_proj_btn" onClick={onEditRoom}>增减成员</button>
           </div>
           <div className="cete_proj_member_list">
             {members.map(m => (
