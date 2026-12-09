@@ -192,12 +192,10 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       },
     }))
 
-    // 4. cete_memory_update
+    // 4. cete_memory_update (always proposes a pending update for user confirmation, consistent with background extraction)
     registerIfAllowed('cete_memory_update', defineTool({
       name: 'cete_memory_update',
-      description: writePolicy === 'suggest'
-        ? 'Propose an update to an existing accessible long-term memory by id for user confirmation.'
-        : 'Update an existing accessible long-term memory by id when facts or preferences change.',
+      description: 'Propose an update to an existing accessible long-term memory by id for user confirmation.',
       parameters: {
         id: { type: 'string', required: true, description: 'Memory id (e.g. mem-xxxxxxxx).' },
         content: { type: 'string', required: true, description: 'Updated memory content.' },
@@ -224,36 +222,27 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         if (!isMemoryAccessible(existing, bot, room, allowBotMemory)) {
           throw new CeteError(`Memory "${id}" is outside the current allowed scope.`, 'CETE_INVALID_ARGS')
         }
-        if (writePolicy === 'suggest') {
-          const sug = memoryService.create({
-            scope: existing.scope,
-            scopeId: existing.scopeId,
-            type: existing.type,
-            content,
-            importance: existing.importance,
-            pinned: typeof args.pinned === 'boolean' ? args.pinned : existing.pinned,
-            status: 'pending',
-            suggestedAction: 'update',
-            targetMemoryId: existing.id,
-            previousContent: existing.content,
-            sourceConversationId: conversationId,
-          })
-          return { summary: `已提交记忆更新建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效: ${content}` }
-        }
-        const updated = memoryService.update(id, {
+        const sug = memoryService.create({
+          scope: existing.scope,
+          scopeId: existing.scopeId,
+          type: existing.type,
           content,
-          ...(typeof args.pinned === 'boolean' ? { pinned: args.pinned } : {}),
+          importance: existing.importance,
+          pinned: typeof args.pinned === 'boolean' ? args.pinned : existing.pinned,
+          status: 'pending',
+          suggestedAction: 'update',
+          targetMemoryId: existing.id,
+          previousContent: existing.content,
+          sourceConversationId: conversationId,
         })
-        return { summary: `已更新记忆 [${updated.id}]: ${updated.content}` }
+        return { summary: `已提交记忆更新建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效: ${content}` }
       },
     }))
 
-    // 5. cete_memory_forget
+    // 5. cete_memory_forget (always proposes a pending archive for user confirmation, consistent with background extraction)
     registerIfAllowed('cete_memory_forget', defineTool({
       name: 'cete_memory_forget',
-      description: writePolicy === 'suggest'
-        ? 'Propose archiving (forgetting) an outdated or incorrect accessible memory by id for user confirmation.'
-        : 'Archive (forget) an outdated or incorrect accessible long-term memory by id.',
+      description: 'Propose archiving (forgetting) an outdated or incorrect accessible memory by id for user confirmation.',
       parameters: {
         id: { type: 'string', required: true, description: 'Memory id to archive.' },
       },
@@ -274,23 +263,19 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         if (!isMemoryAccessible(existing, bot, room, allowBotMemory)) {
           throw new CeteError(`Memory "${id}" is outside the current allowed scope.`, 'CETE_INVALID_ARGS')
         }
-        if (writePolicy === 'suggest') {
-          const sug = memoryService.create({
-            scope: existing.scope,
-            scopeId: existing.scopeId,
-            type: existing.type,
-            content: `归档记忆：${existing.content}`,
-            importance: existing.importance,
-            status: 'pending',
-            suggestedAction: 'archive',
-            targetMemoryId: existing.id,
-            previousContent: existing.content,
-            sourceConversationId: conversationId,
-          })
-          return { summary: `已提交归档记忆建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效。` }
-        }
-        memoryService.archive(id)
-        return { summary: `已归档（遗忘）记忆 [${id}]。` }
+        const sug = memoryService.create({
+          scope: existing.scope,
+          scopeId: existing.scopeId,
+          type: existing.type,
+          content: `归档记忆：${existing.content}`,
+          importance: existing.importance,
+          status: 'pending',
+          suggestedAction: 'archive',
+          targetMemoryId: existing.id,
+          previousContent: existing.content,
+          sourceConversationId: conversationId,
+        })
+        return { summary: `已提交归档记忆建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效。` }
       },
     }))
   }

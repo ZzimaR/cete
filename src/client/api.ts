@@ -309,8 +309,8 @@ export const ceteApi = {
     type?: MemoryType
     content?: string
     pinned?: boolean
-  }): Promise<{ applied?: MemoryRecord; dismissed?: boolean; counts: { active: number; pending: number; archived: number } }> {
-    return fetchJson<{ applied?: MemoryRecord; dismissed?: boolean; counts: { active: number; pending: number; archived: number } }>(
+  }): Promise<{ applied?: MemoryRecord; dismissed?: boolean; alreadyHandled?: boolean; stale?: boolean; reason?: string; counts: { active: number; pending: number; archived: number } }> {
+    return fetchJson<{ applied?: MemoryRecord; dismissed?: boolean; alreadyHandled?: boolean; stale?: boolean; reason?: string; counts: { active: number; pending: number; archived: number } }>(
       '/api/cete/memories-confirm',
       { method: 'POST', body: JSON.stringify(payload) },
     )

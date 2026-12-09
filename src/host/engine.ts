@@ -500,7 +500,7 @@ export class CeteRuntime {
   private readonly activeRuns = new Map<string, ActiveRun>()
   private readonly busyAgentIds = new Set<string>()
   private readonly admittedImageRefs = new Map<string, DshImageRef>()
-  private readonly extractingConversations = new Set<string>()
+  private readonly extractingCounts = new Map<string, number>()
   private disposed = false
   readonly schedules = new CeteSchedules(this)
   readonly memory: CeteMemoryService
@@ -598,7 +598,7 @@ export class CeteRuntime {
   }
 
   isExtractingMemories(conversationId: string): boolean {
-    return this.extractingConversations.has(conversationId)
+    return (this.extractingCounts.get(conversationId) ?? 0) > 0
   }
 
   /**
@@ -619,7 +619,7 @@ export class CeteRuntime {
     if (doneReplies.length === 0) return 0
     if (!options?.force && !shouldAttemptMemoryExtraction(userMessage.text, doneReplies)) return 0
 
-    this.extractingConversations.add(target.id)
+    this.extractingCounts.set(target.id, (this.extractingCounts.get(target.id) ?? 0) + 1)
     try {
       const primaryBot = target.kind === 'bot'
         ? target
@@ -634,10 +634,11 @@ export class CeteRuntime {
       if (this.disposed) return 0
 
       const botIdForScope = target.kind === 'bot' ? target.id : (doneReplies[0]!.senderId ?? target.id)
+      const allowBotScope = target.kind === 'room' ? target.useRoleMemory !== false : true
       const existing = recallMemories(this.memory, {
         botId: botIdForScope,
         roomId: target.kind === 'room' ? target.id : undefined,
-        includeBotMemory: target.kind === 'room' ? target.useRoleMemory !== false : true,
+        includeBotMemory: allowBotScope,
         queryText: userMessage.text,
         maxRegular: 16,
         maxPinned: 8,
@@ -647,6 +648,7 @@ export class CeteRuntime {
 
       const prompt = buildMemoryExtractionPrompt({
         isRoom: target.kind === 'room',
+        allowBotScope,
         conversationName: target.name,
         userText: userMessage.text,
         replies: doneReplies,
@@ -667,7 +669,9 @@ export class CeteRuntime {
       if (this.disposed || !rawText.trim()) return 0
 
       const allowedScopes = new Set<'user' | 'bot' | 'room'>(
-        target.kind === 'room' ? ['user', 'room', 'bot'] : ['user', 'bot'],
+        target.kind === 'room'
+          ? (allowBotScope ? ['user', 'room', 'bot'] : ['user', 'room'])
+          : ['user', 'bot'],
       )
       const suggestions = parseExtractionSuggestions(rawText, existingById, allowedScopes)
       let createdCount = 0
@@ -705,7 +709,9 @@ export class CeteRuntime {
       // Background extraction must never disrupt the main conversation
       return 0
     } finally {
-      this.extractingConversations.delete(target.id)
+      const next = (this.extractingCounts.get(target.id) ?? 1) - 1
+      if (next <= 0) this.extractingCounts.delete(target.id)
+      else this.extractingCounts.set(target.id, next)
     }
   }
 
@@ -718,16 +724,23 @@ export class CeteRuntime {
     if (cfg.backgroundModelMode === 'off') {
       throw new CeteError('后台生成功能已关闭，请在设置中调整「后台模型策略」后再试。', 'CETE_INVALID_ARGS')
     }
-    const messages = this.store.getMessages(target.id, { limit: 200 })
-    if (messages.length === 0) {
-      throw new CeteError('当前会话暂无消息，无法生成技能草稿。', 'CETE_INVALID_ARGS')
+
+    let messages: MessageRecord[]
+    if (options?.messageId) {
+      const around = this.store.getMessagesAround(target.id, options.messageId, 60)
+      if (!around || around.length === 0) {
+        throw new CeteError('未找到指定的历史消息（可能已被删除或清理），请刷新后重试。', 'CETE_NOT_FOUND')
+      }
+      messages = around
+    } else {
+      messages = this.store.getMessages(target.id, { limit: 60 })
+      if (messages.length === 0) {
+        throw new CeteError('当前会话暂无消息，无法生成技能草稿。', 'CETE_INVALID_ARGS')
+      }
     }
 
     const scope = options?.scope === 'recent3' ? 'recent3' : 'turn'
-    const endIdx = options?.messageId
-      ? messages.findIndex(m => m.id === options.messageId)
-      : messages.length - 1
-    const safeEnd = endIdx >= 0 ? endIdx : messages.length - 1
+    const safeEnd = messages.length - 1
 
     // Walk back 1 user turn (scope === 'turn') or 3 user turns (scope === 'recent3')
     const neededUserTurns = scope === 'recent3' ? 3 : 1

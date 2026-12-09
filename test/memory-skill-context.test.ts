@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import {
+  buildMemoryExtractionPrompt,
   buildTurnContext,
   CeteMemoryService,
   CeteRuntime,
@@ -892,4 +893,120 @@ test('P0/P1/P2 regressions: stale dismiss cannot delete active memory, exact sea
   const roomRun = runtime.schedules.list().runs.find(r => r.taskId === tRoom.id)
   assert.equal(roomRun?.status, 'failed')
   assert.ok(roomRun?.detail?.includes('所有成员均禁用') && roomRun?.detail?.includes('bash'))
+})
+
+test('Lifecycle hardening: stale UPDATE cannot reactivate archived or overwrite edited memory, full-prompt redaction covers existing memories, Room disables bot extraction scope, and skill draft requires exact messageId', async t => {
+  const { dir, store } = makeFixture(t)
+  const mem = new CeteMemoryService(dir)
+  t.after(() => mem.dispose())
+
+  // 1. Stale UPDATE cannot reactivate an archived memory
+  const v1 = mem.create({ scope: 'user', type: 'preference', content: '使用 Vue 3 开发。' })
+  const sugArchived = mem.create({
+    scope: 'user',
+    type: 'preference',
+    content: '迁移到 React 19。',
+    status: 'pending',
+    suggestedAction: 'update',
+    targetMemoryId: v1.id,
+    previousContent: v1.content,
+  })
+  mem.archive(v1.id)
+  const resArchived = mem.confirmPending(sugArchived.id, { action: 'approve' })
+  assert.equal(resArchived.stale, true)
+  assert.equal(mem.get(v1.id)?.status, 'archived', 'archived memory MUST NOT be reactivated by stale update suggestion')
+  assert.equal(mem.get(v1.id)?.content, '使用 Vue 3 开发。')
+
+  // 2. Stale UPDATE cannot overwrite a manually edited memory
+  const mEdit = mem.create({ scope: 'user', type: 'preference', content: '版本 V1' })
+  const sugEdit = mem.create({
+    scope: 'user',
+    type: 'preference',
+    content: '版本 V2',
+    status: 'pending',
+    suggestedAction: 'update',
+    targetMemoryId: mEdit.id,
+    previousContent: '版本 V1',
+  })
+  mem.update(mEdit.id, { content: '版本 V3（手动更新）' })
+  const resEdit = mem.confirmPending(sugEdit.id, { action: 'approve' })
+  assert.equal(resEdit.stale, true)
+  assert.equal(mem.get(mEdit.id)?.content, '版本 V3（手动更新）', 'manually edited memory MUST NOT be overwritten by stale update suggestion')
+
+  // 3. Stale UPDATE whose target was hard-deleted does NOT fall back to ADD
+  const mDel = mem.create({ scope: 'user', type: 'fact', content: '旧事实' })
+  const sugDel = mem.create({
+    scope: 'user',
+    type: 'fact',
+    content: '新事实',
+    status: 'pending',
+    suggestedAction: 'update',
+    targetMemoryId: mDel.id,
+    previousContent: '旧事实',
+  })
+  mem.remove(mDel.id)
+  const resDel = mem.confirmPending(sugDel.id, { action: 'approve' })
+  assert.equal(resDel.stale, true)
+  assert.equal(mem.list({ status: 'active', query: '新事实' }).length, 0)
+
+  // 4. Full-prompt redaction strips secrets inside existing memories and conversation names
+  const existingWithSecret = mem.create({ scope: 'user', type: 'fact', content: '旧配置 token: sk-abcdef1234567890abcdef' })
+  const fullPrompt = buildMemoryExtractionPrompt({
+    isRoom: true,
+    allowBotScope: false,
+    conversationName: '项目通道 password=mysecretpass99',
+    userText: '请保持简洁',
+    replies: [],
+    existingMemories: [existingWithSecret],
+  })
+  assert.ok(!fullPrompt.includes('sk-abcdef1234567890abcdef'), 'existing memory secret must be redacted')
+  assert.ok(!fullPrompt.includes('mysecretpass99'), 'conversation name secret must be redacted')
+  assert.ok(fullPrompt.includes('可用作用域: user, room）'), 'prompt must omit bot scope when allowBotScope is false')
+
+  // 5. Exact messageId lookup in draftSkillFromConversation works beyond 200 messages and throws on nonexistent id
+  const captured: string[] = []
+  const ctx = {
+    get(key: string) {
+      if (key === 'llm') {
+        return {
+          listProviders: () => [{ id: 'mock', name: 'Mock', models: [{ id: 'm1', name: 'M1' }], available: true }],
+          async *stream(req: { messages?: Array<{ content: unknown }> }) {
+            captured.push(JSON.stringify(req.messages ?? []))
+            yield {
+              type: 'text-delta',
+              text: JSON.stringify({
+                name: '历史方法',
+                description: '从早期消息提取',
+                triggers: ['早期'],
+                tags: ['测试'],
+                inputs: [],
+                instructions: '按早期方法执行。',
+                outputFormat: '纯文本',
+                validation: ['准确'],
+              }),
+            }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+          },
+        }
+      }
+      return undefined
+    },
+  }
+  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'follow_bot' })
+  t.after(() => runtime.dispose())
+  const bot = store.saveBot({ name: 'LongBot', kind: 'bot', mode: 'chat', modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' } })
+  store.appendMessage(bot.id, { role: 'user', text: '早期任务：生成海豚标语', status: 'done' })
+  const earlyReply = store.appendMessage(bot.id, { role: 'bot', senderId: bot.id, senderName: bot.name, text: '海豚标语完成', status: 'done' })
+  for (let i = 0; i < 210; i++) {
+    store.appendMessage(bot.id, { role: 'user', text: `后续消息 ${i}`, status: 'done' })
+  }
+
+  await runtime.draftSkillFromConversation(bot.id, { messageId: earlyReply.id, scope: 'turn' })
+  assert.ok(captured[0]?.includes('海豚标语完成'), 'must locate messageId older than last 200 messages')
+  assert.ok(!captured[0]?.includes('后续消息 209'), 'must NOT fall back to latest unrelated message')
+
+  await assert.rejects(
+    () => runtime.draftSkillFromConversation(bot.id, { messageId: 'msg-nonexistent-999' }),
+    /未找到指定的历史消息/,
+  )
 })

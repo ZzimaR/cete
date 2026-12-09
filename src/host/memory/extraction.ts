@@ -97,6 +97,7 @@ export const MEMORY_EXTRACTION_SYSTEM_PROMPT = [
 
 export function buildMemoryExtractionPrompt(options: {
   isRoom: boolean
+  allowBotScope?: boolean
   conversationName: string
   userText: string
   replies: MessageRecord[]
@@ -112,21 +113,25 @@ export function buildMemoryExtractionPrompt(options: {
   const replyExcerpt = options.replies
     .filter(r => r.status === 'done' && r.text.trim())
     .slice(0, 6)
-    .map(r => `[${r.senderName || 'Bot'}]: ${redactSecrets(r.text).slice(0, 800)}`)
+    .map(r => `[${r.senderName || 'Bot'}]: ${r.text.slice(0, 800)}`)
     .join('\n\n')
 
-  return [
-    `会话类型：${options.isRoom ? `项目频道「${options.conversationName}」（可用作用域: user, room, bot）` : `单聊「${options.conversationName}」（可用作用域: user, bot）`}`,
+  const roomScopes = options.allowBotScope === false ? 'user, room' : 'user, room, bot'
+  const prompt = [
+    `会话类型：${options.isRoom ? `项目频道「${options.conversationName}」（可用作用域: ${roomScopes}）` : `单聊「${options.conversationName}」（可用作用域: user, bot）`}`,
     '',
     '## 已有相关记忆',
     existingBlock,
     '',
     '## 本轮用户输入',
-    redactSecrets(options.userText).slice(0, 1500),
+    options.userText.slice(0, 1500),
     '',
     '## 本轮智能体回复摘要',
     replyExcerpt || '(无)',
   ].join('\n')
+
+  // Final unified local redaction pass across the ENTIRE prompt (existing memories, names, user text, replies)
+  return redactSecrets(prompt)
 }
 
 export function parseExtractionSuggestions(

@@ -196,8 +196,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       const res = await ceteApi.listMemories({ status: 'pending', sourceConversationId: convId, limit: 5 })
       if (selectedIdRef.current !== convId) return
       setPendingSuggestions(res.memories)
-      // Keep polling while background extraction is actively running (up to ~30s)
-      if (res.extracting && pollAttempt < 20) {
+      // Keep polling while background extraction is actively running (up to 48s, matching 45s backend timeout)
+      if (res.extracting && pollAttempt < 32) {
         extractPollTimerRef.current = window.setTimeout(() => {
           void refreshPendingSuggestions(convId, pollAttempt + 1)
         }, 1500)

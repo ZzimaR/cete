@@ -130,7 +130,11 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
 
   const handlePendingConfirm = async (mem: MemoryRecord, action: 'approve' | 'dismiss') => {
     try {
-      await ceteApi.confirmMemory({ id: mem.id, action })
+      const res = await ceteApi.confirmMemory({ id: mem.id, action })
+      if (res.stale) {
+        setError(res.reason || '这条记忆在建议生成后已被修改或归档，请检查最新内容或忽略此建议。')
+        return
+      }
       await load()
       onChanged?.()
     } catch (err) {

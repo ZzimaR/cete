@@ -1165,6 +1165,21 @@ export class CeteStore {
     return this.historySummary(botId).count
   }
 
+  /**
+   * Locate a specific messageId anywhere in a conversation's stored history and return
+   * a slice ending at that message (up to `maxBefore` preceding messages).
+   * Returns `undefined` when the messageId does not exist.
+   */
+  getMessagesAround(botId: string, messageId: string, maxBefore = 60): MessageRecord[] | undefined {
+    const cleanId = String(messageId ?? '').trim()
+    if (!cleanId) return undefined
+    const all = this.readAllMessages(botId)
+    const idx = all.findIndex(m => m.id === cleanId)
+    if (idx < 0) return undefined
+    const start = Math.max(0, idx - Math.max(0, maxBefore))
+    return all.slice(start, idx + 1)
+  }
+
   getMessages(botId: string, options?: { limit?: number; afterSeq?: number; beforeSeq?: number; maxChars?: number }): MessageRecord[] {
     return this.getMessagePage(botId, options).messages
   }

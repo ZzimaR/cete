@@ -46,11 +46,15 @@ function SuggestionCard({ item, bots, onResolved }: {
     setBusy(true)
     setError('')
     try {
-      await ceteApi.confirmMemory({
+      const res = await ceteApi.confirmMemory({
         id: item.id,
         action: decision,
         ...(decision === 'approve' && editing ? { content: content.trim() } : {}),
       })
+      if (res.stale) {
+        setError(res.reason || '这条记忆在建议生成后已被修改或归档，请检查最新内容或忽略此建议。')
+        return
+      }
       onResolved()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))

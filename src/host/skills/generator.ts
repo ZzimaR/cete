@@ -36,13 +36,13 @@ export function buildSkillDraftPrompt(messages: MessageRecord[], hint?: string):
     .slice(-12)
     .map(m => {
       const who = m.role === 'user' ? 'User' : (m.senderName || 'Bot')
-      const safe = redactSecrets(m.text)
-      const clipped = safe.length > 1500 ? `${safe.slice(0, 1500)}…` : safe
+      const clipped = m.text.length > 1500 ? `${m.text.slice(0, 1500)}…` : m.text
       return `[${who}]: ${clipped}`
     })
     .join('\n\n')
-  const hintBlock = hint?.trim() ? `\n\n用户补充要求：${redactSecrets(hint.trim())}` : ''
-  return `请将以下对话中验证有效的工作方法沉淀为一个可复用技能：\n\n${excerpt}${hintBlock}`
+  const hintBlock = hint?.trim() ? `\n\n用户补充要求：${hint.trim()}` : ''
+  // Final unified local redaction pass across the ENTIRE prompt
+  return redactSecrets(`请将以下对话中验证有效的工作方法沉淀为一个可复用技能：\n\n${excerpt}${hintBlock}`)
 }
 
 export function parseSkillDraft(rawText: string): SkillDraft {
