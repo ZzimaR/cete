@@ -1,5 +1,7 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -202,4 +204,98 @@ test('scheduled team run reports partial success with failed speaker', async t =
   const run = runtime.schedules.list().runs[0]!
   assert.equal(run.status, 'partial')
   assert.match(run.detail!, /成功 1 条，失败 1 条.*Moby.*review failed/)
+})
+
+test('disposing a host releases its active schedule claim for the next host', async t => {
+  const { store } = fixture(t)
+  const ctx = { get() { return undefined } } as never
+  const primary = new CeteRuntime(ctx, store)
+  const next = new CeteRuntime(ctx, store)
+  t.after(() => next.dispose())
+  t.mock.method(primary, 'ask', ({ signal }: { signal: AbortSignal }) =>
+    new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })),
+  )
+  const task = primary.schedules.save({ name: 'Restart', prompt: 'Check', botId: store.listBots()[0]!.id, intervalMinutes: 5, enabled: false })
+  assert.ok(primary.schedules.tick(task.id))
+  primary.dispose()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(next.schedules.list().runs[0]?.status, 'interrupted')
+  assert.ok(next.schedules.tick(task.id))
+})
+
+test('four independent writers retain all messages and allocate unique sequence numbers', async t => {
+  const { dir, store } = fixture(t)
+  const bot = store.listBots()[0]!
+  const worker = `
+    import { CeteStore } from ${JSON.stringify(new URL('../lib/index.js', import.meta.url).href)}
+    const [directory, botId, writer] = process.argv.slice(1)
+    const store = new CeteStore(directory)
+    for (let i = 0; i < 50; i++) {
+      store.appendMessage(botId, { role: 'user', text: writer + '-' + i, status: 'done' })
+    }
+  `
+  const run = promisify(execFile)
+  await Promise.all(Array.from({ length: 4 }, (_, index) =>
+    run(process.execPath, ['--input-type=module', '-e', worker, dir, bot.id, String(index)]),
+  ))
+  const history = store.readAllMessages(bot.id)
+  assert.deepEqual(history.map(message => message.seq), Array.from({ length: 200 }, (_, i) => i + 1))
+  assert.equal(new Set(history.map(message => message.text)).size, 200)
+})
+
+test('damaged history or roster remains untouched on attempted mutation', t => {
+  const { dir, store } = fixture(t)
+  const bot = store.listBots()[0]!
+  for (const [path, mutate] of [
+    [join(dir, 'history', bot.id + '.json'), () => store.appendMessage(bot.id, { role: 'user', text: 'new', status: 'done' })],
+    [join(dir, 'bots.json'), () => store.saveBot({ name: 'new' })],
+  ] as const) {
+    for (const damaged of ['[{"incomplete":', '{}']) {
+      writeFileSync(path, damaged)
+      assert.throws(mutate, /无法读取数据文件/)
+      assert.equal(readFileSync(path, 'utf8'), damaged)
+    }
+  }
+})
+
+test('a surviving cursor detects an earlier deletion across hosts, including while paging back', t => {
+  const { dir, store } = fixture(t)
+  const other = new CeteStore(dir)
+  const bot = store.listBots()[0]!
+  const messages = ['first', 'middle', 'last'].map(text =>
+    store.appendMessage(bot.id, { role: 'user', status: 'done', text }),
+  )
+  const initial = other.getMessagePage(bot.id)
+  const cursor = { cursorId: messages[2]!.id, prefix: initial.prefix }
+  assert.equal(other.getMessagePage(bot.id, cursor).reset, false)
+  store.deleteMessage(bot.id, messages[0]!.id)
+  for (const beforeSeq of [undefined, 2]) {
+    const page = other.getMessagePage(bot.id, { ...cursor, beforeSeq })
+    assert.equal(page.reset, true)
+    assert.deepEqual(page.messages.map(m => m.text), ['middle', 'last'])
+  }
+})
+
+test('an overdue live schedule stays claimed across hosts until it finishes', async t => {
+  const { dir, store } = fixture(t)
+  const ctx = { get() {} } as never
+  const primary = new CeteRuntime(ctx, store)
+  const contender = new CeteRuntime(ctx, new CeteStore(dir))
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  t.mock.method(primary, 'ask', ({ signal }: { signal: AbortSignal }) =>
+    new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })),
+  )
+  try {
+    const task = primary.schedules.save({ name: 'Long', prompt: 'Wait', botId: store.listBots()[0]!.id, intervalMinutes: 5, enabled: true })
+    primary.schedules.tick(task.id)
+    now += 16 * 60_000
+    assert.equal(contender.schedules.tick(), undefined)
+    assert.throws(() => contender.schedules.tick(task.id), /already active/)
+    assert.deepEqual(contender.schedules.list().runs.map(run => run.status), ['running'])
+  } finally {
+    primary.dispose()
+    await new Promise(resolve => setImmediate(resolve))
+    contender.dispose()
+  }
 })

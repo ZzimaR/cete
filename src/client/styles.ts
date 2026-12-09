@@ -2604,7 +2604,7 @@ select.cete_input { padding-right: 28px; }
 /* ── Reduced motion ─────────────────────────────────────────────────────────── */
 .cete_workspace_nav {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 3px;
   margin: 0 10px 6px;
   padding: 2px;

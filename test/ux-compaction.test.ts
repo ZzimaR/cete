@@ -189,3 +189,63 @@ test('long-context compaction summarizes older history, injects summary into LLM
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('compaction covers history beyond one page and invalidates summaries after deletion', async () => {
+  const dir = createTempDir()
+  try {
+    let prompt = ''
+    const store = new CeteStore(dir)
+    const runtime = new CeteRuntime(createMockCtx(input => {
+      prompt = JSON.stringify(input.messages)
+      return 'Earlier decisions'
+    }) as never, store)
+    const bot = store.saveBot({ name: 'Long history', mode: 'chat' })
+    const messages = Array.from({ length: 205 }, (_, index) =>
+      store.appendMessage(bot.id, { role: 'user', status: 'done', text: `decision-${index + 1}!` }),
+    )
+    const result = await runtime.compactHistory(bot.id, { keepRecent: 5 })
+    assert.equal(result.summarizedNow, 200)
+    assert.match(prompt, /decision-1!/)
+    assert.match(prompt, /decision-200!/)
+    assert.doesNotMatch(prompt, /decision-201!/)
+    store.deleteMessage(bot.id, messages[204]!.id)
+    assert.deepEqual(store.getCompaction(bot.id), result.compaction)
+    store.deleteMessage(bot.id, messages[99]!.id, { truncateAfter: true })
+    assert.equal(store.getCompaction(bot.id), null)
+
+    const pending = runtime.compactHistory(bot.id)
+    store.deleteMessage(bot.id, messages[0]!.id)
+    assert.equal((await pending).summarizedNow, 0)
+    assert.equal(store.getCompaction(bot.id), null)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('an old reply resumes with its original prompt and failed compaction preserves the checkpoint', async () => {
+  const dir = createTempDir()
+  try {
+    let lastPrompt = ''
+    const store = new CeteStore(dir)
+    const bot = store.saveBot({ name: 'Long thread', mode: 'chat' })
+    const runtime = new CeteRuntime(createMockCtx(input => {
+      lastPrompt = JSON.stringify(input.messages)
+      return 'Recovered'
+    }) as never, store)
+    const original = store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'original-question' })
+    const failure = store.appendMessage(bot.id, { role: 'bot', status: 'error', text: '', senderId: bot.id })
+    for (let i = 0; i < 201; i++) {
+      store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'later-question-' + i })
+    }
+    const checkpoint = await runtime.compactHistory(bot.id, { keepRecent: 8 })
+    const offline = new CeteRuntime({ get() {} } as never, store)
+    await assert.rejects(offline.compactHistory(bot.id, { keepRecent: 2 }))
+    assert.deepEqual(store.getCompaction(bot.id), checkpoint.compaction)
+    const result = await runtime.ask({ botIdOrName: bot.id, text: '', resumeFromMessageId: failure.id })
+    assert.equal(result.userMessage.id, original.id)
+    assert.match(lastPrompt, /original-question/)
+    assert.doesNotMatch(lastPrompt, /later-question/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

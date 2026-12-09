@@ -54,7 +54,7 @@ export function useConversationDraft(selectedId: string, activeRequests: React.R
 export function useConversationHistory(selectedId: string, scrollRef: React.RefObject<HTMLDivElement | null>, setAtBottom: (value: boolean) => void, visible: boolean) {
   const selectedIdRef = useRef(selectedId)
   selectedIdRef.current = selectedId
-  const cursors = useRef(new Map<string, string>())
+  const cursors = useRef(new Map<string, { id: string; prefix?: string }>())
   const pending = useRef(new Set<string>())
   const [messages, setMessages, , setMessagesForId] = useConversationState(selectedId, EMPTY_HISTORY)
   const [historyRefresh, setHistoryRefresh] = useState(0)
@@ -74,12 +74,12 @@ export function useConversationHistory(selectedId: string, scrollRef: React.RefO
     setLoadingEarlierForId(botId, beforeSeq !== undefined)
     try {
       const cursor = cursors.current.get(botId)
-      const res = await ceteApi.getMessages(botId, 100, beforeSeq, cursor)
+      const res = await ceteApi.getMessages(botId, 100, beforeSeq, cursor?.id, cursor?.prefix)
       if (!isCurrent()) return
       if (res.reset) cursors.current.delete(botId)
       if (res.reset || beforeSeq === undefined) {
         const latest = res.messages.at(-1)
-        if (latest) cursors.current.set(botId, latest.id)
+        if (latest) cursors.current.set(botId, { id: latest.id, prefix: res.prefix })
       }
       if (!res.reset && beforeSeq !== undefined && selectedIdRef.current === botId) {
         const element = scrollRef.current?.querySelector('[data-cete-message]')

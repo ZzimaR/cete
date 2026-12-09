@@ -164,11 +164,12 @@ export const ceteApi = {
     })
   },
 
-  async getMessages(botId: string, limit = 80, beforeSeq?: number, cursorId?: string) {
+  async getMessages(botId: string, limit = 80, beforeSeq?: number, cursorId?: string, prefix?: string) {
     const params = new URLSearchParams({ botId, limit: String(limit) })
+    if (prefix) params.set('prefix', prefix)
     if (cursorId) params.set('cursorId', cursorId)
     if (beforeSeq !== undefined) params.set('beforeSeq', String(beforeSeq))
-    return fetchJson<{ ok: true; bot: PublicBotRecord; messages: MessageRecord[]; hasMore: boolean; reset?: boolean; compaction?: CompactionSummary | null }>(
+    return fetchJson<{ ok: true; bot: PublicBotRecord; messages: MessageRecord[]; hasMore: boolean; prefix?: string; reset?: boolean; compaction?: CompactionSummary | null }>(
       `/api/cete/messages?${params}`,
     )
   },

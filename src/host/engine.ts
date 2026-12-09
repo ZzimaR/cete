@@ -1657,15 +1657,7 @@ export class CeteRuntime {
   ): Promise<{ compaction: CompactionSummary | null; summarizedNow: number }> {
     const target = this.store.requireBot(botIdOrName)
     const keepRecent = Math.min(Math.max(Math.round(Number(options?.keepRecent ?? 8) || 8), 2), 40)
-    const all = this.store.getMessages(target.id, { limit: 1000 })
-    const existing = this.store.getCompaction(target.id)
-    if (all.length <= keepRecent) {
-      return { compaction: existing, summarizedNow: 0 }
-    }
-    const cutoffIdx = all.length - keepRecent
-    const candidates = all.slice(0, cutoffIdx).filter(m =>
-      m.seq > (existing?.upToSeq ?? 0) && !(m.status !== 'done' && !m.text.trim()),
-    )
+    const { revision, existing, candidates } = this.store.getCompactionWindow(target.id, keepRecent)
     if (candidates.length === 0) {
       return { compaction: existing, summarizedNow: 0 }
     }
@@ -1687,41 +1679,30 @@ export class CeteRuntime {
       '不要编造未出现的事实，保留具体数字、路径与角色分工。',
     ].filter(Boolean).join('\n')
 
-    let summaryText = ''
+    let summaryText: string
+    const cfg = this.getConfig()
+    const routeBot = target.kind === 'room'
+      ? (this.store.getBot(target.memberIds[0] ?? '') ?? target)
+      : target
+    const route = await this.resolveRoute(routeBot, cfg)
+    const { controller, cleanup } = combineSignals(options?.signal, 45_000)
     try {
-      const cfg = this.getConfig()
-      const routeBot = target.kind === 'room'
-        ? (this.store.getBot(target.memberIds[0] ?? '') ?? target)
-        : target
-      const route = await this.resolveRoute(routeBot, cfg)
-      const { controller, cleanup } = combineSignals(options?.signal, 45_000)
-      try {
-        const out = route.source === 'custom'
-          ? await this.runCustomOpenAiTurn(route, '你是高精度上下文压缩助手，负责生成结构化对话摘要。', [{ role: 'user', content: compactPrompt }], controller.signal)
-          : await this.runDshChatTurn(route, '你是高精度上下文压缩助手，负责生成结构化对话摘要。', [{ role: 'user', content: compactPrompt }], controller.signal)
-        summaryText = out.text.trim()
-      } finally {
-        cleanup()
-      }
-    } catch {
-      const bulletLines = candidates.slice(-10).map((m) => {
-        const who = m.role === 'user' ? '用户' : (m.senderName || target.name)
-        return `- [${who}] ${clip(m.text.replace(/\s+/g, ' ').trim(), 140)}`
-      })
-      summaryText = [
-        existing?.summary ? existing.summary : '### 早期对话要点',
-        ...bulletLines,
-      ].join('\n').slice(0, 2400)
+      const out = route.source === 'custom'
+        ? await this.runCustomOpenAiTurn(route, '你是高精度上下文压缩助手，负责生成结构化对话摘要。', [{ role: 'user', content: compactPrompt }], controller.signal)
+        : await this.runDshChatTurn(route, '你是高精度上下文压缩助手，负责生成结构化对话摘要。', [{ role: 'user', content: compactPrompt }], controller.signal)
+      summaryText = out.text.trim()
+    } finally {
+      cleanup()
     }
+    if (!summaryText) throw new CeteError('上下文摘要为空，请重试。', 'CETE_RUN_FAILED')
 
     const lastSeq = candidates.at(-1)!.seq
-    const saved = this.store.saveCompaction(target.id, {
+    return this.store.commitCompaction(target.id, revision, {
       upToSeq: lastSeq,
       summarizedCount: (existing?.summarizedCount ?? 0) + candidates.length,
-      summary: summaryText || '（已压缩早期对话）',
+      summary: summaryText,
       updatedAtMs: Date.now(),
-    })
-    return { compaction: saved, summarizedNow: candidates.length }
+    }, candidates.length)
   }
 
   private buildConversationEntries(
@@ -1731,8 +1712,9 @@ export class CeteRuntime {
     isRoom: boolean,
     currentUserMessageId: string,
     compaction?: CompactionSummary | null,
+    resumeHistory?: MessageRecord[],
   ): ConversationEntry[] {
-    const rawRecent = this.store.getMessages(targetId, { limit: maxMessages })
+    const rawRecent = resumeHistory?.slice(-maxMessages) ?? this.store.getMessages(targetId, { limit: maxMessages })
     const recent = compaction && compaction.upToSeq > 0
       ? (() => {
           const after = rawRecent.filter(m => m.seq > compaction.upToSeq)
@@ -1971,6 +1953,7 @@ export class CeteRuntime {
         isSynthesis?: boolean
       }
 
+      let resumeHistory: MessageRecord[] | undefined
       let userMessage: MessageRecord
       let originalTaskContent: string
       let queue: QueueItem[]
@@ -1979,25 +1962,7 @@ export class CeteRuntime {
       const coordinatorBot = target.kind === 'room' && roomMode === 'coordinator' ? allMembers[0] : undefined
 
       if (resumeMessageId) {
-        const history = this.store.getMessages(target.id, { limit: 1000 })
-        const targetIdx = history.findIndex(m => m.id === resumeMessageId)
-        if (targetIdx < 0) {
-          throw new CeteError(`Message "${resumeMessageId}" not found for resume.`, 'CETE_NOT_FOUND')
-        }
-        const failedMsg = history[targetIdx]!
-        if (failedMsg.role !== 'bot') {
-          throw new CeteError('Can only resume from a bot reply message.', 'CETE_INVALID_ARGS')
-        }
-        let prevUser: MessageRecord | undefined
-        for (let i = targetIdx - 1; i >= 0; i -= 1) {
-          if (history[i]!.role === 'user') {
-            prevUser = history[i]!
-            break
-          }
-        }
-        if (!prevUser) {
-          throw new CeteError('No preceding user message found for resume.', 'CETE_INVALID_ARGS')
-        }
+        const { failedMsg, prevUser, preceding } = this.store.getResumeContext(target.id, resumeMessageId)
         const resumeSpeaker = target.kind === 'room'
           ? (allMembers.find(m => m.id === failedMsg.senderId) ?? (failedMsg.senderId ? this.store.getBot(failedMsg.senderId) : undefined))
           : target
@@ -2006,6 +1971,7 @@ export class CeteRuntime {
         }
         // Remove only the failed/aborted reply so all earlier completed teammates stay intact
         this.store.deleteMessage(target.id, failedMsg.id, { truncateAfter: false })
+        resumeHistory = preceding
         userMessage = prevUser
         const userAtts = userMessage.attachments ?? []
         originalTaskContent = [
@@ -2152,25 +2118,21 @@ export class CeteRuntime {
           let output: TurnOutput
           // Auto-compact older history when unsummarized overflow grows beyond the active window
           const activeWindow = speaker.mode === 'agent' ? Math.min(cfg.maxHistoryMessages, 16) : cfg.maxHistoryMessages
-          let compaction = this.store.getCompaction(target.id)
+          let compaction = resumeHistory ? null : this.store.getCompaction(target.id)
           const totalCount = this.store.getMessageCount(target.id)
-          if (totalCount > activeWindow + 6) {
+          if (!resumeHistory && totalCount > activeWindow + 6) {
             const compacted = await this.compactHistory(target.id, {
               keepRecent: Math.max(8, Math.min(activeWindow - 4, 14)),
               signal: turnController.signal,
             }).catch(() => null)
-            if (compacted?.compaction) compaction = compacted.compaction
+            if (compacted) compaction = compacted.compaction
           }
 
+          const entries = this.buildConversationEntries(
+            target.id, activeWindow, speaker, target.kind === 'room', userMessage.id, compaction,
+            resumeHistory ? [...resumeHistory, ...replies] : undefined,
+          )
           if (speaker.mode === 'agent' && route.source === 'dsh') {
-            const entries = this.buildConversationEntries(
-              target.id,
-              Math.min(cfg.maxHistoryMessages, 16),
-              speaker,
-              target.kind === 'room',
-              userMessage.id,
-              compaction,
-            )
             const promptWithHistory = this.buildAgentPrompt(
               entries,
               speaker,
@@ -2181,7 +2143,7 @@ export class CeteRuntime {
             )
             const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
             if (!stack.includes(speaker.id)) stack.push(speaker.id)
-            const turnImages = attachments.filter(a => a.isImage)
+            const turnImages = (resumeHistory ? userMessage.attachments ?? [] : attachments).filter(a => a.isImage)
             output = await this.runDshAgentTurn(
               speaker,
               route,
@@ -2197,14 +2159,6 @@ export class CeteRuntime {
               turnImages.length > 0 ? turnImages : undefined,
             )
           } else {
-            const entries = this.buildConversationEntries(
-              target.id,
-              cfg.maxHistoryMessages,
-              speaker,
-              target.kind === 'room',
-              userMessage.id,
-              compaction,
-            )
             const history = this.buildChatHistory(
               entries,
               speaker,
