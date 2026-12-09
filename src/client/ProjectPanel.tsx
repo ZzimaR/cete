@@ -1,8 +1,12 @@
+import { PROJECT_TEMPLATES } from '../shared/templates.ts'
+import { ProjectUsage, SaveProjectSkill, VersionChanges } from './ProjectEvidence.tsx'
 import React, { useEffect, useMemo, useState } from 'react'
-import type { ProjectRecord, ProjectStageRecord, PublicBotRecord } from '../shared/types.ts'
+import type { ProjectRecord, ProjectStageRecord, PublicBotRecord, ToolStep } from '../shared/types.ts'
 import { ceteApi, type ProjectCreatePayload, type ProjectUpdatePayload } from './api.ts'
-import { copyText, formatDuration, ToolSteps } from './chatParts.tsx'
+import { copyText, DivingIndicator, formatDuration, ThinkingBlock, ToolSteps } from './chatParts.tsx'
+import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
+import { SafeMarkdown } from './markdown.tsx'
 
 export function projectStatusMeta(status: ProjectRecord['status']): { label: string; tone?: string } {
   switch (status) {
@@ -35,19 +39,25 @@ function stageStatusLabel(status: ProjectStageRecord['status']): string {
   }
 }
 
+function splitPaths(input: string): string[] {
+  return input.split(/\r?\n/).map(path => path.trim()).filter(Boolean)
+}
+
 export interface ProjectCreateModalProps {
   bots: PublicBotRecord[]
   defaultMaxQaReturns?: number
   defaultMaxTotalStages?: number
   onClose: () => void
   onCreate: (payload: ProjectCreatePayload) => Promise<void>
+  onBotsChanged?: () => void
 }
 
-export function ProjectCreateModal({ bots, defaultMaxQaReturns = 2, defaultMaxTotalStages = 8, onClose, onCreate }: ProjectCreateModalProps) {
+export function ProjectCreateModal({ bots, defaultMaxQaReturns = 2, defaultMaxTotalStages = 8, onClose, onCreate, onBotsChanged }: ProjectCreateModalProps) {
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
   const [acceptance, setAcceptance] = useState('')
   const [plan, setPlan] = useState('')
+  const [exclusions, setExclusions] = useState('')
   const [teamRoomId, setTeamRoomId] = useState('')
   const [projectMemory, setProjectMemory] = useState('')
   const [useRoleMemory, setUseRoleMemory] = useState(true)
@@ -55,7 +65,41 @@ export function ProjectCreateModal({ bots, defaultMaxQaReturns = 2, defaultMaxTo
   const [maxQaReturns, setMaxQaReturns] = useState(String(defaultMaxQaReturns))
   const [maxTotalStages, setMaxTotalStages] = useState(String(defaultMaxTotalStages))
   const [saving, setSaving] = useState(false)
+  const [creatingPair, setCreatingPair] = useState(false)
   const [error, setError] = useState('')
+
+  const handleQuickCreateRdQa = async () => {
+    setCreatingPair(true)
+    setError('')
+    try {
+      const suffix = Date.now().toString(36).slice(-4)
+      await ceteApi.saveTeamDraft({
+        name: '',
+        description: '',
+        roles: [
+          {
+            name: `研发鱼-${suffix}`,
+            description: '负责在项目工作目录中编写实现与修复问题',
+            mode: 'agent',
+            systemPrompt: '你是项目研发工程师，负责在托管工作目录中落地高质量实现并根据 QA 反馈修复问题。',
+            projectRoles: ['rd'],
+          },
+          {
+            name: `验收鱼-${suffix}`,
+            description: '负责独立核验项目产物并输出结构化验收结论',
+            mode: 'agent',
+            systemPrompt: '你是独立 QA 验收官，严禁修改工作区文件，请逐条核验验收标准并输出结构化 JSON 结论。',
+            projectRoles: ['qa'],
+          },
+        ],
+      })
+      onBotsChanged?.()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setCreatingPair(false)
+    }
+  }
 
   const rooms = useMemo(() => bots.filter(b => b.kind === 'room'), [bots])
 
@@ -82,20 +126,22 @@ export function ProjectCreateModal({ bots, defaultMaxQaReturns = 2, defaultMaxTo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !goal.trim() || !acceptance.trim()) {
-      setError('项目名称、目标和验收标准不能为空。')
+    if (!name.trim() || !goal.trim()) {
+      setError('项目名称和目标不能为空。')
       return
     }
+    const effectiveAcceptance = acceptance.trim() || `完成「${name.trim()}」的目标要求，并通过独立复核检查。`
     setSaving(true)
     setError('')
     try {
       await onCreate({
         name: name.trim(),
         goal: goal.trim(),
-        acceptance: acceptance.trim(),
+        acceptance: effectiveAcceptance,
         useRoleMemory,
         suggestMemory,
         plan: plan.trim(),
+        excludedPaths: splitPaths(exclusions),
         ...(teamRoomId ? { teamRoomId } : {}),
         projectMemory: projectMemory.trim(),
         maxQaReturns: Math.min(Math.max(Number(maxQaReturns) || 0, 0), 10),
@@ -120,6 +166,17 @@ export function ProjectCreateModal({ bots, defaultMaxQaReturns = 2, defaultMaxTo
         </div>
 
         <div className="cete_modal_body">
+          <div className="cete_workspace_actions" aria-label="项目模板">
+            {PROJECT_TEMPLATES.map(template => (
+              <button className="cete_btn" key={template.name} type="button" onClick={() => {
+                setName(template.name)
+                setGoal(template.goal)
+                setAcceptance(template.acceptance)
+                setPlan(template.plan)
+              }}>{template.name}模板</button>
+            ))}
+          </div>
+
           <label className="cete_field">
             <span className="cete_label">项目名称</span>
             <input
@@ -138,34 +195,13 @@ export function ProjectCreateModal({ bots, defaultMaxQaReturns = 2, defaultMaxTo
               className="cete_textarea"
               value={goal}
               onChange={e => setGoal(e.target.value)}
-              placeholder="清晰描述要在独立托管工作目录中交付的功能或产物…"
-            />
-          </label>
-
-          <label className="cete_field">
-            <span className="cete_label">验收标准（Acceptance Criteria）</span>
-            <textarea
-              className="cete_textarea"
-              value={acceptance}
-              onChange={e => setAcceptance(e.target.value)}
-              placeholder="列出可验证的验收条件，供独立 QA 逐条核验并输出证据…"
-            />
-          </label>
-
-          <label className="cete_field">
-            <span className="cete_label">执行计划（Plan，可选）</span>
-            <textarea
-              className="cete_textarea"
-              style={{ minHeight: 54 }}
-              value={plan}
-              onChange={e => setPlan(e.target.value)}
-              placeholder="可选：拆分步骤或约束建议…"
+              placeholder="用一两句话描述要交付的功能或产物…"
             />
           </label>
 
           <div className="cete_field_grid">
             <label className="cete_field">
-              <span className="cete_label">候选团队池（可选）</span>
+              <span className="cete_label">负责团队（可选）</span>
               <select
                 className="cete_input"
                 value={teamRoomId}
@@ -182,40 +218,80 @@ export function ProjectCreateModal({ bots, defaultMaxQaReturns = 2, defaultMaxTo
               <div className="cete_hint" style={{ paddingTop: 6 }}>
                 RD: {eligibility.rd.length > 0 ? eligibility.rd.map(b => b.name).join(', ') : '无'} ·
                 QA: {eligibility.qa.length > 0 ? eligibility.qa.map(b => b.name).join(', ') : '无'}
-                {!eligibility.hasDistinctPair ? '（需至少两名不同 Agent 分别具备 RD 与 QA 能力，否则创建后自动暂停）' : ''}
+                {!eligibility.hasDistinctPair ? (
+                  <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <span>需至少两名不同 Agent 分别具备 RD 与 QA 能力，否则创建后自动暂停。</span>
+                    {!teamRoomId ? (
+                      <button type="button" className="cete_btn" disabled={creatingPair || saving} onClick={() => void handleQuickCreateRdQa()}>
+                        {creatingPair ? '创建中…' : '一键创建默认 RD + QA 角色'}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             </div>
           </div>
 
-          <div className="cete_field_grid">
-            <label className="cete_field">
-              <span className="cete_label">最大 QA 退回次数（0~10）</span>
-              <input className="cete_input" type="number" min={0} max={10} value={maxQaReturns} onChange={e => setMaxQaReturns(e.target.value)} />
-            </label>
-            <label className="cete_field">
-              <span className="cete_label">最大总执行阶段数（2~20）</span>
-              <input className="cete_input" type="number" min={2} max={20} value={maxTotalStages} onChange={e => setMaxTotalStages(e.target.value)} />
-            </label>
-          </div>
+          <details className="cete_details">
+            <summary><Icon name="chevronRight" size={12} /> 高级交付与验收选项（可选）</summary>
+            <div className="cete_details_body">
+              <label className="cete_field">
+                <span className="cete_label">验收标准（Acceptance Criteria，留空自动生成默认标准）</span>
+                <textarea
+                  className="cete_textarea"
+                  value={acceptance}
+                  onChange={e => setAcceptance(e.target.value)}
+                  placeholder="可选：列出可验证的验收条件，供独立 QA 逐条核验并输出证据…"
+                />
+              </label>
 
-          <label className="cete_field">
-            <span className="cete_label">项目备忘 / 记忆（可选，仅作用于本项目）</span>
-            <textarea
-              className="cete_textarea"
-              style={{ minHeight: 54 }}
-              value={projectMemory}
-              onChange={e => setProjectMemory(e.target.value)}
-              placeholder="手动记录本项目的上下文约束，不会跨项目传播…"
-            />
-          </label>
-          <label className="cete_member_row">
-            <input type="checkbox" checked={useRoleMemory} onChange={e => setUseRoleMemory(e.target.checked)} />
-            <span>允许角色使用自己已启用的记忆</span>
-          </label>
-          <label className="cete_member_row">
-            <input type="checkbox" checked={suggestMemory} onChange={e => setSuggestMemory(e.target.checked)} />
-            <span>让 QA 在通过验收后起草项目记忆，由我审核</span>
-          </label>
+              <label className="cete_field">
+                <span className="cete_label">执行计划（Plan，可选）</span>
+                <textarea
+                  className="cete_textarea"
+                  style={{ minHeight: 54 }}
+                  value={plan}
+                  onChange={e => setPlan(e.target.value)}
+                  placeholder="可选：拆分步骤或约束建议…"
+                />
+              </label>
+
+              <label className="cete_field">
+                <span className="cete_label">验收范围排除路径（每行一个相对路径）</span>
+                <textarea className="cete_textarea" style={{ minHeight: 54 }} placeholder={'node_modules\ndist'} value={exclusions} onChange={event => setExclusions(event.target.value)} />
+              </label>
+
+              <div className="cete_field_grid">
+                <label className="cete_field">
+                  <span className="cete_label">最大 QA 退回次数（0~10）</span>
+                  <input className="cete_input" type="number" min={0} max={10} value={maxQaReturns} onChange={e => setMaxQaReturns(e.target.value)} />
+                </label>
+                <label className="cete_field">
+                  <span className="cete_label">最大总执行阶段数（2~20）</span>
+                  <input className="cete_input" type="number" min={2} max={20} value={maxTotalStages} onChange={e => setMaxTotalStages(e.target.value)} />
+                </label>
+              </div>
+
+              <label className="cete_field">
+                <span className="cete_label">项目备忘 / 记忆（可选，仅作用于本项目）</span>
+                <textarea
+                  className="cete_textarea"
+                  style={{ minHeight: 54 }}
+                  value={projectMemory}
+                  onChange={e => setProjectMemory(e.target.value)}
+                  placeholder="手动记录本项目的上下文约束，不会跨项目传播…"
+                />
+              </label>
+              <label className="cete_member_row">
+                <input type="checkbox" checked={useRoleMemory} onChange={e => setUseRoleMemory(e.target.checked)} />
+                <span>允许角色使用自己已启用的记忆</span>
+              </label>
+              <label className="cete_member_row">
+                <input type="checkbox" checked={suggestMemory} onChange={e => setSuggestMemory(e.target.checked)} />
+                <span>让 QA 在通过验收后起草项目记忆，由我审核</span>
+              </label>
+            </div>
+          </details>
 
           {error ? <div className="cete_modal_error">{error}</div> : null}
         </div>
@@ -251,6 +327,43 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
   const [metaNotice, setMetaNotice] = useState('')
   const [actionBusy, setActionBusy] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [liveStream, setLiveStream] = useState<{ stageId: string; reasoning: string; text: string; steps: ToolStep[] } | null>(null)
+
+  useEffect(() => {
+    if (project.status !== 'running' && project.status !== 'queued') {
+      setLiveStream(null)
+      return
+    }
+    const ctrl = new AbortController()
+    void ceteApi.streamProject(
+      project.id,
+      (ev) => {
+        if (ev.type === 'project-update') {
+          onUpdated(ev.project)
+          if (ev.project.status !== 'running') setLiveStream(null)
+        } else if (ev.type === 'stage-reasoning-delta') {
+          setLiveStream(prev => prev && prev.stageId === ev.stageId
+            ? { ...prev, reasoning: prev.reasoning + ev.delta }
+            : { stageId: ev.stageId, reasoning: ev.delta, text: '', steps: [] })
+        } else if (ev.type === 'stage-text-delta') {
+          setLiveStream(prev => prev && prev.stageId === ev.stageId
+            ? { ...prev, text: prev.text + ev.delta }
+            : { stageId: ev.stageId, reasoning: '', text: ev.delta, steps: [] })
+        } else if (ev.type === 'stage-tool-call') {
+          setLiveStream(prev => prev && prev.stageId === ev.stageId
+            ? { ...prev, steps: [...prev.steps, ev.step] }
+            : { stageId: ev.stageId, reasoning: '', text: '', steps: [ev.step] })
+        } else if (ev.type === 'stage-tool-result') {
+          setLiveStream(prev => prev && prev.stageId === ev.stageId
+            ? { ...prev, steps: prev.steps.map(s => s.callId === ev.step.callId ? ev.step : s) }
+            : { stageId: ev.stageId, reasoning: '', text: '', steps: [ev.step] })
+        }
+      },
+      ctrl.signal,
+    ).catch(() => {})
+    return () => ctrl.abort()
+  }, [project.id, project.status, onUpdated])
 
   useEffect(() => {
     setMemoryDraft(project.projectMemory)
@@ -291,6 +404,7 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
         suggestMemory,
         maxQaReturns: Math.min(Math.max(Number(maxQaDraft) || 0, 0), 10),
         maxTotalStages: Math.min(Math.max(Number(maxTotalDraft) || 8, 2), 20),
+        ...(!project.deliverableRevisionHash && project.status !== 'running' ? { excludedPaths: splitPaths(exclusions) } : {}),
       }
       const updated = await ceteApi.updateProject(payload)
       onUpdated(updated)
@@ -303,12 +417,12 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
     }
   }
 
-  const handleDelete = async () => {
-    if (!window.confirm(`移除项目「${project.name}」的记录？交付文件会保留在工作目录中。`)) return
+  const confirmDelete = async () => {
     setActionBusy(true)
     setActionError('')
     try {
       await ceteApi.deleteProject(project.id)
+      setDeleteConfirmOpen(false)
       onDeleted(project.id)
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err))
@@ -321,8 +435,39 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
     ? project.timeline.findLast(stage => stage.role === 'rd' && stage.workspaceAfterHash === project.deliverableRevisionHash)
     : undefined
   const [workspaceCopyMessage, setWorkspaceCopyMessage] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [exclusions, setExclusions] = useState((project.excludedPaths ?? []).join('\n'))
+  const criteria = project.acceptance.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+  const confirmDelivery = async () => {
+    if (!project.deliverableRevisionHash) return
+    setConfirming(true)
+    setActionError('')
+    try {
+      onUpdated(await ceteApi.confirmProject(project.id, project.deliverableRevisionHash))
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error))
+    } finally { setConfirming(false) }
+  }
   return (
     <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {project.status === 'running' ? (
+        <section className="cete_cfg_card cete_live_stage" aria-label="实时阶段输出">
+          <div className="cete_cfg_head">
+            <strong>实时执行流 · {project.activeAttempt ? `${stageLabel(project.activeAttempt.stage)}（${project.activeAttempt.botName}）` : '运行中'}</strong>
+            <span className="cete_chip" data-tone="agent">实时 SSE</span>
+          </div>
+          {liveStream ? (
+            <div className="cete_turn_body">
+              {liveStream.reasoning ? <ThinkingBlock text={liveStream.reasoning} live={!liveStream.text} /> : null}
+              {liveStream.steps.length > 0 ? <ToolSteps steps={liveStream.steps} live /> : null}
+              {liveStream.text ? <SafeMarkdown text={liveStream.text} /> : !liveStream.reasoning && liveStream.steps.length === 0 ? <DivingIndicator label="阶段执行中…" /> : null}
+            </div>
+          ) : (
+            <DivingIndicator label="正在连接阶段实时流…" />
+          )}
+        </section>
+      ) : null}
+
       <div className="cete_cfg_card">
         <div className="cete_cfg_head">
           <div style={{ minWidth: 0 }}>
@@ -354,7 +499,7 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
             <button type="button" className="cete_btn" disabled={actionBusy} onClick={() => void onRefresh(project.id)}>
               <Icon name="refresh" size={13} /> 刷新
             </button>
-            <button type="button" className="cete_btn cete_btn_danger" disabled={actionBusy} onClick={() => void handleDelete()}>
+            <button type="button" className="cete_btn cete_btn_danger" disabled={actionBusy} onClick={() => setDeleteConfirmOpen(true)}>
               移除记录
             </button>
           </div>
@@ -378,9 +523,15 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
         {project.pauseMessage ? (
           <div className="cete_banner" style={{ margin: 0 }}>
             <span>
-              <strong>{project.pauseReason ? `[${project.pauseReason}] ` : ''}</strong>
+              <strong>{project.pauseReason === 'approval_required' ? '宿主审批阻止了当前阶段：' : project.pauseReason ? `[${project.pauseReason}] ` : ''}</strong>
               {project.pauseMessage}
+              {project.pauseReason === 'approval_required' ? ' 请在 DSH 宿主放行对应命令/路径权限后点击继续执行。' : ''}
             </span>
+            {project.pauseReason === 'approval_required' && canResume ? (
+              <button type="button" className="cete_btn cete_btn_primary" disabled={actionBusy} onClick={() => void runAction('resume')}>
+                已处理审批，继续执行
+              </button>
+            ) : null}
           </div>
         ) : null}
         {actionError ? <div className="cete_modal_error">{actionError}</div> : null}
@@ -407,7 +558,7 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
       {deliverable?.deliverableFiles ? (
         <section className="cete_cfg_card" aria-label="项目交付">
           <div className="cete_cfg_head">
-            <strong>交付文件 · {deliverable.deliverableFiles.length} 项</strong>
+            <strong>交付文件 · {Object.keys(deliverable.fileDigests ?? {}).length || deliverable.deliverableFiles.length} 项</strong>
             <button type="button" className="cete_btn" onClick={async () => {
               const copied = await copyText(project.workspaceDir)
               setWorkspaceCopyMessage(copied ? '已复制工作目录' : '复制失败，可选择上方的目录路径')
@@ -417,13 +568,21 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
           <details>
             <summary>查看版本 {deliverable.workspaceAfterHash?.slice(0, 12)} 的文件</summary>
             <ul>
-              {deliverable.deliverableFiles.map(file => <li key={file}><code>{file}</code></li>)}
+              {(deliverable.fileDigests ? Object.keys(deliverable.fileDigests) : deliverable.deliverableFiles).map(file => <li key={file}><code>{file}</code></li>)}
             </ul>
           </details>
+          <VersionChanges project={project} />
+          {project.status === 'completed' ? (
+            project.confirmedRevision?.hash === project.deliverableRevisionHash
+              ? <p className="cete_hint">已人工确认 · {new Date(project.confirmedRevision!.atMs).toLocaleString()}</p>
+              : <button className="cete_btn" disabled={confirming} onClick={() => void confirmDelivery()}>人工确认此版本</button>
+          ) : null}
           <div className="cete_hint">验收检查托管目录快照，最多 2,000 个文件、单文件 4 MiB、总计 32 MiB。存在符号链接或超限时暂停验收。</div>
         </section>
       ) : null}
 
+      <ProjectUsage project={project} />
+      {project.status === 'completed' ? <SaveProjectSkill project={project} /> : null}
       <form className="cete_cfg_card" onSubmit={handleSaveMeta}>
         <div style={{ fontWeight: 600, fontSize: 14 }}>项目记忆与限制（仅作用于本项目）</div>
         <label className="cete_field">
@@ -454,6 +613,10 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
             <input className="cete_input" type="number" min={2} max={20} value={maxTotalDraft} onChange={e => setMaxTotalDraft(e.target.value)} />
           </label>
         </div>
+        <label className="cete_field">
+          <span className="cete_label">验收范围排除路径（每行一个相对路径）</span>
+          <textarea className="cete_textarea" readOnly={!!project.deliverableRevisionHash || project.status === 'running'} value={exclusions} onChange={event => setExclusions(event.target.value)} />
+        </label>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span className="cete_topbar_sub">{metaNotice}</span>
           <button type="submit" className="cete_btn cete_btn_primary" disabled={savingMeta}>
@@ -461,6 +624,24 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
           </button>
         </div>
       </form>
+
+      {project.status === 'running' ? (
+        <section className="cete_cfg_card cete_live_stage" aria-label="实时阶段输出">
+          <div className="cete_cfg_head">
+            <strong>实时执行流 · {project.activeAttempt ? `${stageLabel(project.activeAttempt.stage)}（${project.activeAttempt.botName}）` : '运行中'}</strong>
+            <span className="cete_chip" data-tone="agent">实时 SSE</span>
+          </div>
+          {liveStream ? (
+            <div className="cete_turn_body">
+              {liveStream.reasoning ? <ThinkingBlock text={liveStream.reasoning} live={!liveStream.text} /> : null}
+              {liveStream.steps.length > 0 ? <ToolSteps steps={liveStream.steps} live /> : null}
+              {liveStream.text ? <SafeMarkdown text={liveStream.text} /> : !liveStream.reasoning && liveStream.steps.length === 0 ? <DivingIndicator label="阶段执行中…" /> : null}
+            </div>
+          ) : (
+            <DivingIndicator label="正在连接阶段实时流…" />
+          )}
+        </section>
+      ) : null}
 
       <div className="cete_cfg_card">
         <div className="cete_cfg_head">
@@ -516,6 +697,26 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
                     ) : null}
                   </div>
 
+                  {st.jobId || st.usage ? (
+                    <div className="cete_hint">
+                      {st.jobId ? <>宿主作业 <code>{st.jobId}</code>{st.jobStatus ? ` · ${st.jobStatus}` : ''} </> : null}
+                      {st.usage ? <>输入 {st.usage.inputTokens ?? '—'} · 输出 {st.usage.outputTokens ?? '—'} token</> : null}
+                    </div>
+                  ) : null}
+                  {st.verdict && !st.verdict.checks?.length ? (
+                    <div className="cete_hint">此轮 QA 尚未提供逐项检查依据。</div>
+                  ) : null}
+                  {st.verdict?.checks?.length ? (
+                    <ol className="cete_qa_checks">
+                      {st.verdict.checks.map(check => (
+                        <li key={check.criterion}>
+                          <strong>{criteria[check.criterion - 1] ?? `验收条件 ${check.criterion}`}</strong>
+                          <div>{({ pass: '通过', fail: '失败', unverified: '未验证' })[check.outcome]} · {check.evidence}</div>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : null}
+
                   {st.summary ? (
                     <div style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{st.summary}</div>
                   ) : null}
@@ -534,9 +735,6 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
                       <summary>实际工具调用记录（{st.steps.length}）</summary>
                       <ToolSteps steps={st.steps} live={false} />
                     </details>
-                  ) : null}
-                  {st.role === 'qa' && st.verdict?.verdict === 'pass' ? (
-                    <div className="cete_hint">可根据目录中的产物与工具记录进行人工确认。</div>
                   ) : null}
 
                   {st.verdict?.issues && st.verdict.issues.length > 0 ? (
@@ -573,6 +771,17 @@ export function ProjectPanel({ project, onUpdated, onDeleted, onRefresh }: Proje
           </div>
         )}
       </div>
+
+      {deleteConfirmOpen ? (
+        <ConfirmDialog
+          title="移除项目记录"
+          message={`确定移除项目「${project.name}」的记录吗？交付文件会保留在工作目录中。`}
+          confirmLabel="确认移除"
+          busy={actionBusy}
+          onConfirm={() => void confirmDelete()}
+          onCancel={() => setDeleteConfirmOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }

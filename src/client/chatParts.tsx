@@ -62,11 +62,13 @@ export function ThinkingBlock({ text, live, startedAt, thinkingMs }: {
         {live && elapsed > 0 ? <span className="cete_think_timer">{formatDuration(elapsed)}</span> : null}
         <Icon name="chevronDown" size={14} className="cete_think_chev" />
       </button>
-      {open ? (
-        <div ref={bodyRef} className="cete_think_body" data-live={live}>
-          {text}
+      <div className="cete_collapse" data-open={open}>
+        <div className="cete_collapse_inner">
+          <div ref={bodyRef} className="cete_think_body" data-live={live}>
+            {text}
+          </div>
         </div>
-      ) : null}
+      </div>
     </div>
   )
 }
@@ -117,28 +119,45 @@ export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean })
         const dmMsg = typeof dmArgs?.message === 'string' ? dmArgs.message.trim() : ''
 
         if (isDm) {
+          const subStepCount = step.subSteps?.length ?? 0
           return (
             <div key={`${step.callId}-${i}`} className="cete_step cete_dm_step" data-status={step.status}>
               <button type="button" className="cete_step_head" onClick={() => setExpanded(isOpen ? null : step.callId)}>
                 <span className="cete_dm_icon">
                   {step.status === 'running' ? <span className="cete_spinner" /> : <Icon name="mail" size={12} strokeWidth={2} />}
                 </span>
-                <span className="cete_dm_title">私信 → {dmTarget || '队友'}</span>
+                <span className="cete_dm_title">
+                  协作私信 → {step.dmTargetName || dmTarget || '队友'}
+                  {subStepCount > 0 ? ` · ${subStepCount} 步工具` : ''}
+                </span>
                 <span className="cete_step_args" title={dmMsg}>{dmMsg || summarizeArgs(step.argsPreview)}</span>
                 <span className="cete_step_dur">{formatDuration(dur)}</span>
               </button>
-              {isOpen ? (
-                <div className="cete_step_body cete_dm_body">
-                  <div className="cete_step_label">发出私信</div>
-                  <div className="cete_dm_quote">{dmMsg || prettyArgs(step.argsPreview)}</div>
-                  {step.resultPreview !== undefined ? (
-                    <>
-                      <div className="cete_step_label">{dmTarget || '队友'} 回复</div>
-                      <div className="cete_dm_reply">{step.resultPreview.replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '') || '(空)'}</div>
-                    </>
-                  ) : null}
+              <div className="cete_collapse" data-open={isOpen}>
+                <div className="cete_collapse_inner">
+                  <div className="cete_step_body cete_dm_body">
+                    <div className="cete_step_label">委派 / 咨询内容</div>
+                    <div className="cete_dm_quote">{dmMsg || prettyArgs(step.argsPreview)}</div>
+                    {step.subReasoning ? (
+                      <div className="cete_dm_sub">
+                        <ThinkingBlock text={step.subReasoning} live={false} />
+                      </div>
+                    ) : null}
+                    {step.subSteps && step.subSteps.length > 0 ? (
+                      <div className="cete_dm_sub">
+                        <div className="cete_dm_sub_label">{step.dmTargetName || dmTarget || '队友'} 的执行过程（{step.subSteps.length} 步）</div>
+                        <ToolSteps steps={step.subSteps} live={false} />
+                      </div>
+                    ) : null}
+                    {step.resultPreview !== undefined ? (
+                      <>
+                        <div className="cete_step_label">{step.dmTargetName || dmTarget || '队友'} 回复</div>
+                        <div className="cete_dm_reply">{step.resultPreview.replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '') || '(空)'}</div>
+                      </>
+                    ) : null}
+                  </div>
                 </div>
-              ) : null}
+              </div>
             </div>
           )
         }
@@ -153,18 +172,20 @@ export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean })
               <span className="cete_step_args" title={step.argsPreview}>{summarizeArgs(step.argsPreview)}</span>
               <span className="cete_step_dur">{formatDuration(dur)}</span>
             </button>
-            {isOpen ? (
-              <div className="cete_step_body">
-                <div className="cete_step_label">参数</div>
-                <pre>{prettyArgs(step.argsPreview) || '(无)'}</pre>
-                {step.resultPreview !== undefined ? (
-                  <>
-                    <div className="cete_step_label">结果</div>
-                    <pre>{step.resultPreview || '(空)'}</pre>
-                  </>
-                ) : null}
+            <div className="cete_collapse" data-open={isOpen}>
+              <div className="cete_collapse_inner">
+                <div className="cete_step_body">
+                  <div className="cete_step_label">参数</div>
+                  <pre>{prettyArgs(step.argsPreview) || '(无)'}</pre>
+                  {step.resultPreview !== undefined ? (
+                    <>
+                      <div className="cete_step_label">结果</div>
+                      <pre>{step.resultPreview || '(空)'}</pre>
+                    </>
+                  ) : null}
+                </div>
               </div>
-            ) : null}
+            </div>
           </div>
         )
       })}
@@ -180,17 +201,6 @@ export function DivingIndicator({ label }: { label: string }) {
       <span className="cete_shimmer">{label}</span>
     </div>
   )
-}
-
-type Feedback = 'up' | 'down' | undefined
-
-function readFeedback(id: string): Feedback {
-  try {
-    const v = localStorage.getItem(`cete:fb:${id}`)
-    return v === 'up' || v === 'down' ? v : undefined
-  } catch {
-    return undefined
-  }
 }
 
 function copyViaSelection(text: string): boolean {
@@ -217,23 +227,28 @@ export async function copyText(text: string): Promise<boolean> {
   return copyViaSelection(text)
 }
 
-export function MessageActions({ messageId, text, meta }: { messageId: string; text: string; meta?: React.ReactNode }) {
+export function MessageActions({
+  text,
+  meta,
+  disabled,
+  onRegenerate,
+  onDelete,
+}: {
+  messageId: string
+  text: string
+  meta?: React.ReactNode
+  disabled?: boolean
+  onRegenerate?: () => void
+  onDelete?: () => void
+}) {
   const [copied, setCopied] = useState(false)
-  const [fb, setFb] = useState<Feedback>(() => readFeedback(messageId))
-  const vote = (v: 'up' | 'down') => {
-    const next = fb === v ? undefined : v
-    setFb(next)
-    try {
-      if (next) localStorage.setItem(`cete:fb:${messageId}`, next)
-      else localStorage.removeItem(`cete:fb:${messageId}`)
-    } catch {}
-  }
   return (
     <div className="cete_msg_actions">
       <button
         type="button"
         className="cete_icon_btn"
         title="复制"
+        aria-label="复制"
         onClick={() => {
           void copyText(text).then((ok) => {
             if (!ok) return
@@ -244,12 +259,16 @@ export function MessageActions({ messageId, text, meta }: { messageId: string; t
       >
         <Icon name={copied ? 'check' : 'copy'} size={15} />
       </button>
-      <button type="button" className="cete_icon_btn" data-active={fb === 'up'} title="有帮助" onClick={() => vote('up')}>
-        <Icon name="thumbUp" size={15} />
-      </button>
-      <button type="button" className="cete_icon_btn" data-active={fb === 'down'} title="没帮助" onClick={() => vote('down')}>
-        <Icon name="thumbDown" size={15} />
-      </button>
+      {onRegenerate ? (
+        <button type="button" className="cete_icon_btn" title="重新生成" aria-label="重新生成" disabled={disabled} onClick={onRegenerate}>
+          <Icon name="refresh" size={14} />
+        </button>
+      ) : null}
+      {onDelete ? (
+        <button type="button" className="cete_icon_btn" title="删除消息" aria-label="删除消息" disabled={disabled} onClick={onDelete}>
+          <Icon name="trash" size={14} />
+        </button>
+      ) : null}
       {meta ? <span className="cete_msg_meta">{meta}</span> : null}
     </div>
   )

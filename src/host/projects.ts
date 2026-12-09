@@ -3,16 +3,19 @@ import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readd
 import { join, posix } from 'node:path'
 import type {
   BotRecord,
+  MessageUsage,
+  QaCheck,
   ProjectPauseReason,
   ProjectRecord,
   ProjectRole,
   ProjectStageKind,
   ProjectStageRecord,
+  ProjectStreamEvent,
   QaVerdict,
   ToolStep,
   WorkspaceSnapshot,
 } from '../shared/types.ts'
-import { CeteError, errorMessage, isAbortError } from './errors.ts'
+import { CeteError, errorMessage, isAbortError, isApprovalError } from './errors.ts'
 import { acquireProjectOwner } from './project-owner.ts'
 import type { CeteStore } from './store.ts'
 
@@ -46,6 +49,7 @@ export interface ProjectStageTurnOutput {
   text: string
   steps?: ToolStep[]
   modelUsed?: string
+  usage?: MessageUsage
 }
 
 export interface ProjectStageExecutor {
@@ -58,6 +62,11 @@ export interface ProjectStageExecutor {
     systemPrompt: string
     promptText: string
     signal: AbortSignal
+    onJob?: (id: string) => void
+    onReasoningDelta?: (delta: string) => void
+    onTextDelta?: (delta: string) => void
+    onToolCall?: (step: ToolStep) => void
+    onToolResult?: (step: ToolStep) => void
   }): Promise<ProjectStageTurnOutput>
   getProjectDefaults(): { maxQaReturns: number; maxTotalStages: number }
 }
@@ -67,6 +76,7 @@ export interface CreateProjectInput {
   goal: string
   acceptance: string
   plan?: string
+  excludedPaths?: string[]
   teamRoomId?: string
   projectMemory?: string
   useRoleMemory?: boolean
@@ -81,6 +91,7 @@ export interface UpdateProjectInput {
   goal?: string
   acceptance?: string
   plan?: string
+  excludedPaths?: string[]
   teamRoomId?: string
   projectMemory?: string
   useRoleMemory?: boolean
@@ -121,7 +132,23 @@ function readBoundedFileBytes(filePath: string, expected: Stats, limit: number):
  * Uses `lstatSync` exclusively and NEVER follows symlinks, so links pointing
  * outside the managed workspace are never traversed or read.
  */
-export function snapshotWorkspace(workspaceDir: string): WorkspaceSnapshot {
+function normalizeExcludedPaths(input: unknown): string[] {
+  if (input === undefined) return []
+  if (!Array.isArray(input) || input.length > 32) {
+    throw new CeteError('Provide up to 32 relative paths to exclude.', 'CETE_INVALID_ARGS')
+  }
+  return [...new Set(input.map(value => {
+    const path = typeof value === 'string' ? value.trim().replaceAll('\\', '/').replace(/\/$/, '') : ''
+    if (!path || path.length > 240 || /[:\x00-\x1f*?]/.test(path) || path.split('/').some(part => !part || part === '.' || part === '..')) {
+      throw new CeteError('Exclusions must be relative workspace paths without wildcards.', 'CETE_INVALID_ARGS')
+    }
+    return path
+  }))].sort()
+}
+
+export function snapshotWorkspace(workspaceDir: string, excludedPaths?: string[]): WorkspaceSnapshot {
+  const excluded = new Set(normalizeExcludedPaths(excludedPaths))
+  const fileDigests = Object.create(null) as Record<string, string>
   const hasher = createHash('sha256')
   const files: string[] = []
   let fileCount = 0
@@ -171,6 +198,7 @@ export function snapshotWorkspace(workspaceDir: string): WorkspaceSnapshot {
       if (name === '.DS_Store') continue
       const absPath = join(absDir, name)
       const relPath = relPrefix ? posix.join(relPrefix, name) : name
+      if (excluded.has(relPath)) continue
       let st
       try {
         st = lstatSync(absPath)
@@ -220,7 +248,9 @@ export function snapshotWorkspace(workspaceDir: string): WorkspaceSnapshot {
         truncated = true
       }
 
-      hasher.update(JSON.stringify(['file', relPath, st.size, fileHash.digest('hex')]) + '\n')
+      const digest = fileHash.digest('hex')
+      fileDigests[relPath] = digest
+      hasher.update(JSON.stringify(['file', relPath, st.size, digest]) + '\n')
     }
   }
 
@@ -230,6 +260,7 @@ export function snapshotWorkspace(workspaceDir: string): WorkspaceSnapshot {
     fileCount,
     totalBytes,
     files,
+    fileDigests,
     truncated,
     symlinksSkipped,
   }
@@ -265,6 +296,7 @@ function extractJsonCandidates(rawText: string): string[] {
 export function parseAndValidateQaVerdict(
   rawText: string,
   expectedRevisionHash: string,
+  criterionCount?: number,
 ): { ok: true; verdict: QaVerdict } | { ok: false; error: string } {
   const candidates = extractJsonCandidates(rawText)
   if (candidates.length === 0) {
@@ -348,6 +380,27 @@ export function parseAndValidateQaVerdict(
     }
   }
 
+  const checks: QaCheck[] = []
+  if (obj.checks !== undefined) {
+    if (!Array.isArray(obj.checks) || obj.checks.length > 100) {
+      return { ok: false, error: 'QA checks must be a list of criterion results.' }
+    }
+    for (const check of obj.checks) {
+      if (!check || !Number.isInteger(check.criterion) || check.criterion < 1 ||
+          (criterionCount !== undefined && check.criterion > criterionCount) ||
+          checks.some(item => item.criterion === check.criterion) ||
+          !['pass', 'fail', 'unverified'].includes(check.outcome) ||
+          typeof check.evidence !== 'string' || !check.evidence.trim()) {
+        return { ok: false, error: 'QA checks must reference unique criterion numbers and include an outcome and evidence.' }
+      }
+      checks.push({ criterion: check.criterion, outcome: check.outcome, evidence: check.evidence.trim().slice(0, 1000) })
+    }
+    if (verdictVal === 'pass' && (checks.some(check => check.outcome !== 'pass') ||
+        (criterionCount !== undefined && checks.length !== criterionCount))) {
+      return { ok: false, error: 'A passing QA verdict must cover and pass every acceptance criterion.' }
+    }
+  }
+
   const suggestion = verdictVal === 'pass' && typeof obj.memorySuggestion === 'string'
     ? obj.memorySuggestion.trim()
     : ''
@@ -359,6 +412,7 @@ export function parseAndValidateQaVerdict(
       reviewedRevision,
       summary,
       evidence,
+      ...(checks.length ? { checks } : {}),
       ...(issues.length > 0 ? { issues } : {}),
       ...(suggestion && suggestion.length <= MAX_MEMORY_SUGGESTION_CHARS ? { memorySuggestion: suggestion } : {}),
     },
@@ -513,6 +567,7 @@ export function buildProjectStageSystemPrompt(
       + '  "reviewedRevision": "<exact expected revision hash provided in the task>",\n'
       + '  "summary": "<concise review summary>",\n'
       + '  "evidence": ["<concrete file/command/check observation>"],\n'
+      + '  "checks": [{"criterion": 1, "outcome": "pass", "evidence": "<observed result>"}],\n'
       + '  "issues": ["<required non-empty actionable issue list when verdict is fail>"]\n'
       + '}\n'
       + '```',
@@ -564,6 +619,11 @@ export function buildProjectStagePrompt(
   if (stage === 'qa_review') {
     lines.push(
       '',
+      '## Numbered Acceptance Criteria',
+      ...acceptanceCriteria(project.acceptance).map((criterion, index) => `${index + 1}. ${criterion}`),
+      'Report one checks entry for each criterion, with outcome pass, fail, or unverified.',
+      ...(project.excludedPaths?.length ? [`Excluded from revision: ${project.excludedPaths.join(', ')}`] : []),
+      '',
       '## Revision Under Review',
       `expectedRevisionHash: ${project.deliverableRevisionHash ?? snapshot.hash}`,
       `fileCount: ${snapshot.fileCount}`,
@@ -576,6 +636,10 @@ export function buildProjectStagePrompt(
   return lines.join('\n')
 }
 
+export function acceptanceCriteria(input: string): string[] {
+  return input.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 100)
+}
+
 function clipPreview(text: string): string {
   const s = String(text || '').trim()
   return s.length <= MAX_STAGE_PREVIEW_CHARS ? s : `${s.slice(0, MAX_STAGE_PREVIEW_CHARS)}…`
@@ -585,9 +649,37 @@ export class ProjectRunner {
   private readonly activeProjects = new Map<string, AbortController>()
   private readonly busyBots = new Map<string, string>()
   private readonly pendingControl = new Map<string, 'pause' | 'stop'>()
+  private readonly listeners = new Map<string, Set<(event: ProjectStreamEvent) => void>>()
   private releaseOwner?: () => void
   private disposed = false
   private tickScheduled = false
+
+  subscribe(projectId: string, listener: (event: ProjectStreamEvent) => void): () => void {
+    let set = this.listeners.get(projectId)
+    if (!set) {
+      set = new Set()
+      this.listeners.set(projectId, set)
+    }
+    set.add(listener)
+    return () => {
+      set?.delete(listener)
+      if (set && set.size === 0) this.listeners.delete(projectId)
+    }
+  }
+
+  private emit(projectId: string, event: ProjectStreamEvent): void {
+    const set = this.listeners.get(projectId)
+    if (!set || set.size === 0) return
+    for (const listener of set) {
+      try { listener(event) } catch {}
+    }
+  }
+
+  private persist(project: ProjectRecord): ProjectRecord {
+    const saved = this.store.saveProject(project)
+    this.emit(saved.id, { type: 'project-update', project: saved })
+    return saved
+  }
 
   constructor(
     private readonly store: CeteStore,
@@ -676,9 +768,9 @@ export class ProjectRunner {
           timeline,
           updatedAtMs: now,
         }
-        this.store.saveProject(recovered)
+        this.persist(recovered)
       } else if (project.status === 'queued' && project.waitingForBotId) {
-        this.store.saveProject({
+        this.persist({
           ...project,
           waitingForBotId: undefined,
           updatedAtMs: now,
@@ -741,6 +833,7 @@ export class ProjectRunner {
       goal,
       acceptance,
       plan: String(input.plan ?? '').trim(),
+      excludedPaths: normalizeExcludedPaths(input.excludedPaths),
       ...(teamRoomId ? { teamRoomId } : {}),
       workspaceDir,
       status,
@@ -766,11 +859,26 @@ export class ProjectRunner {
       updatedAtMs: now,
     }
 
-    this.store.saveProject(record)
+    this.persist(record)
     if (record.status === 'queued') {
       this.scheduleTick()
     }
     return record
+  }
+
+  confirmProject(id: string, revision: string): ProjectRecord {
+    this.ensureOwner()
+    const project = this.store.requireProject(id)
+    if (project.status !== 'completed' || !revision || project.deliverableRevisionHash !== revision) {
+      throw new CeteError('Only the current completed delivery can be confirmed.', 'CETE_INVALID_ARGS')
+    }
+    const snapshot = snapshotWorkspace(project.workspaceDir, project.excludedPaths)
+    if (snapshot.hash !== revision || snapshot.truncated || snapshot.symlinksSkipped) {
+      throw new CeteError('Workspace files changed since QA. Confirmation was not recorded.', 'CETE_INVALID_ARGS')
+    }
+    const updated = { ...project, confirmedRevision: { hash: revision, atMs: Date.now() }, updatedAtMs: Date.now() }
+    this.persist(updated)
+    return updated
   }
 
   updateProject(input: UpdateProjectInput): ProjectRecord {
@@ -811,8 +919,14 @@ export class ProjectRunner {
     const maxTotalStages = readProjectLimit(input.maxTotalStages, existing.maxTotalStages, 2, 20)
 
     const plan = input.plan !== undefined ? String(input.plan).trim() : existing.plan
+    const excludedPaths = input.excludedPaths === undefined
+      ? existing.excludedPaths ?? [] : normalizeExcludedPaths(input.excludedPaths)
+    const exclusionsChanged = JSON.stringify(excludedPaths) !== JSON.stringify(existing.excludedPaths ?? [])
+    if (exclusionsChanged && existing.deliverableRevisionHash) {
+      throw new CeteError('A deliverable already exists. Start a project with a new acceptance scope.', 'CETE_INVALID_ARGS')
+    }
     const scopeChanged = goal !== existing.goal || acceptance !== existing.acceptance ||
-      plan !== existing.plan || teamRoomId !== existing.teamRoomId
+      plan !== existing.plan || teamRoomId !== existing.teamRoomId || exclusionsChanged
     if (scopeChanged && (this.activeProjects.has(existing.id) || existing.status === 'completed')) {
       throw new CeteError('Pause any active stage before changing its scope. Create a new project to change a completed brief.', 'CETE_RUN_ACTIVE')
     }
@@ -823,6 +937,7 @@ export class ProjectRunner {
       goal,
       acceptance,
       plan,
+      excludedPaths,
       ...(teamRoomId ? { teamRoomId } : { teamRoomId: undefined }),
       projectMemory,
       useRoleMemory: input.useRoleMemory === undefined ? existing.useRoleMemory : input.useRoleMemory === true,
@@ -831,7 +946,7 @@ export class ProjectRunner {
       maxTotalStages,
       updatedAtMs: Date.now(),
     }
-    this.store.saveProject(updated)
+    this.persist(updated)
     return updated
   }
 
@@ -856,7 +971,7 @@ export class ProjectRunner {
       activeAttempt: null,
       updatedAtMs: Date.now(),
     }
-    this.store.saveProject(updated)
+    this.persist(updated)
     return updated
   }
 
@@ -881,7 +996,7 @@ export class ProjectRunner {
       activeAttempt: null,
       updatedAtMs: Date.now(),
     }
-    this.store.saveProject(updated)
+    this.persist(updated)
     return updated
   }
 
@@ -909,7 +1024,7 @@ export class ProjectRunner {
           pauseMessage: `QA return limit reached (${project.qaReturnCount}/${project.maxQaReturns}). Increase maxQaReturns before resuming.`,
           updatedAtMs: Date.now(),
         }
-        this.store.saveProject(stillCapped)
+        this.persist(stillCapped)
         return stillCapped
       }
       qaReturnCount += 1
@@ -927,7 +1042,7 @@ export class ProjectRunner {
       activeAttempt: null,
       updatedAtMs: Date.now(),
     }
-    this.store.saveProject(updated)
+    this.persist(updated)
     this.scheduleTick()
     return updated
   }
@@ -956,7 +1071,7 @@ export class ProjectRunner {
           }
           return entry
         })
-        this.store.saveProject({
+        this.persist({
           ...current,
           status: 'interrupted',
           pauseReason: 'interrupted',
@@ -1032,7 +1147,7 @@ export class ProjectRunner {
       // Enforce one active worker per bot
       if (this.isBotBusy(requiredBot.id) || this.executor.isBotBusy?.(requiredBot.id)) {
         if (project.waitingForBotId !== requiredBot.id) {
-          this.store.saveProject({
+          this.persist({
             ...project,
             rdBotId: roleSelection.rdBot.id,
             rdBotName: roleSelection.rdBot.name,
@@ -1060,7 +1175,7 @@ export class ProjectRunner {
   }
 
   private pauseWithReason(project: ProjectRecord, reason: ProjectPauseReason, message: string): void {
-    this.store.saveProject({
+    this.persist({
       ...project,
       status: 'paused',
       pauseReason: reason,
@@ -1084,7 +1199,7 @@ export class ProjectRunner {
       if (!current || current.status !== 'queued' || this.disposed) return
 
       const stage = current.nextStage
-      const beforeSnapshot = snapshotWorkspace(current.workspaceDir)
+      const beforeSnapshot = snapshotWorkspace(current.workspaceDir, current.excludedPaths)
       if (beforeSnapshot.truncated || beforeSnapshot.symlinksSkipped > 0) {
         this.pauseWithReason(current, 'validation_failed', 'The workspace cannot be versioned completely. Remove symbolic links or reduce its size before resuming.')
         return
@@ -1151,7 +1266,7 @@ export class ProjectRunner {
         timeline: [...current.timeline, stageRecord],
         updatedAtMs: startedAtMs,
       }
-      this.store.saveProject(runningProject)
+      this.persist(runningProject)
 
       const systemPrompt = buildProjectStageSystemPrompt(this.store, bot, runningProject, stage)
       const promptText = buildProjectStagePrompt(runningProject, stage, beforeSnapshot)
@@ -1165,6 +1280,14 @@ export class ProjectRunner {
           systemPrompt,
           promptText,
           signal: controller.signal,
+          onJob: jobId => {
+            const latest = this.store.requireProject(projectId)
+            this.persist({ ...latest, timeline: latest.timeline.map(item => item.id === stageId ? { ...item, jobId } : item) })
+          },
+          onReasoningDelta: delta => this.emit(projectId, { type: 'stage-reasoning-delta', projectId, stageId, delta }),
+          onTextDelta: delta => this.emit(projectId, { type: 'stage-text-delta', projectId, stageId, delta }),
+          onToolCall: step => this.emit(projectId, { type: 'stage-tool-call', projectId, stageId, step }),
+          onToolResult: step => this.emit(projectId, { type: 'stage-tool-result', projectId, stageId, step }),
         })
       } catch (err) {
         if (this.disposed) return
@@ -1182,7 +1305,7 @@ export class ProjectRunner {
               ? { ...st, status: 'aborted' as const, endedAtMs, error: control === 'stop' ? 'Stopped by user.' : 'Paused by user.' }
               : st,
           )
-          this.store.saveProject({
+          this.persist({
             ...latest,
             status: control === 'stop' ? 'stopped' : 'paused',
             pauseReason: control === 'stop' ? undefined : 'user_paused',
@@ -1205,10 +1328,10 @@ export class ProjectRunner {
               }
             : st,
         )
-        this.store.saveProject({
+        this.persist({
           ...latest,
           status: 'paused',
-          pauseReason: 'stage_error',
+          pauseReason: isApprovalError(err) ? 'approval_required' : 'stage_error',
           pauseMessage: errMsg,
           activeAttempt: null,
           waitingForBotId: undefined,
@@ -1231,7 +1354,7 @@ export class ProjectRunner {
             ? { ...st, status: 'aborted' as const, endedAtMs, error: control === 'stop' ? 'Stopped by user.' : 'Paused by user.' }
             : st,
         )
-        this.store.saveProject({
+        this.persist({
           ...latest,
           status: control === 'stop' ? 'stopped' : 'paused',
           pauseReason: control === 'stop' ? undefined : 'user_paused',
@@ -1244,7 +1367,7 @@ export class ProjectRunner {
         return
       }
 
-      const afterSnapshot = snapshotWorkspace(latest.workspaceDir)
+      const afterSnapshot = snapshotWorkspace(latest.workspaceDir, latest.excludedPaths)
       const totalStagesExecuted = latest.totalStagesExecuted
       const incompleteSnapshot = afterSnapshot.truncated || afterSnapshot.symlinksSkipped > 0
 
@@ -1266,6 +1389,8 @@ export class ProjectRunner {
                   endedAtMs,
                   workspaceAfterHash: afterSnapshot.hash,
                   deliverableFiles: afterSnapshot.files,
+                  fileDigests: afterSnapshot.fileDigests,
+                  usage: output.usage,
                   rawOutputPreview: clipPreview(output.text),
                   ...(output.steps ? { steps: output.steps } : {}),
                   ...(output.modelUsed ? { modelUsed: output.modelUsed } : {}),
@@ -1273,7 +1398,7 @@ export class ProjectRunner {
                 }
               : st,
           )
-          this.store.saveProject({
+          this.persist({
             ...latest,
             status: 'paused',
             pauseReason: 'validation_failed',
@@ -1295,6 +1420,8 @@ export class ProjectRunner {
                 endedAtMs,
                 workspaceAfterHash: afterSnapshot.hash,
                 deliverableFiles: afterSnapshot.files,
+                fileDigests: afterSnapshot.fileDigests,
+                usage: output.usage,
                 summary: clipPreview(output.text),
                 rawOutputPreview: clipPreview(output.text),
                 ...(output.steps ? { steps: output.steps } : {}),
@@ -1302,7 +1429,7 @@ export class ProjectRunner {
               }
             : st,
         )
-        this.store.saveProject({
+        this.persist({
           ...latest,
           status: 'queued',
           nextStage: 'qa_review',
@@ -1329,6 +1456,8 @@ export class ProjectRunner {
                 endedAtMs,
                 workspaceAfterHash: afterSnapshot.hash,
                 deliverableFiles: afterSnapshot.files,
+                fileDigests: afterSnapshot.fileDigests,
+                usage: output.usage,
                 rawOutputPreview: clipPreview(output.text),
                 ...(output.steps ? { steps: output.steps } : {}),
                 ...(output.modelUsed ? { modelUsed: output.modelUsed } : {}),
@@ -1336,7 +1465,7 @@ export class ProjectRunner {
               }
             : st,
         )
-        this.store.saveProject({
+        this.persist({
           ...latest,
           status: 'paused',
           pauseReason: 'validation_failed',
@@ -1351,7 +1480,7 @@ export class ProjectRunner {
       }
 
       const expectedRevision = latest.deliverableRevisionHash || beforeSnapshot.hash
-      const validation = parseAndValidateQaVerdict(output.text, expectedRevision)
+      const validation = parseAndValidateQaVerdict(output.text, expectedRevision, acceptanceCriteria(latest.acceptance).length)
       if (!validation.ok) {
         const nextTimeline = latest.timeline.map(st =>
           st.id === stageId
@@ -1361,6 +1490,8 @@ export class ProjectRunner {
                 endedAtMs,
                 workspaceAfterHash: afterSnapshot.hash,
                 deliverableFiles: afterSnapshot.files,
+                fileDigests: afterSnapshot.fileDigests,
+                usage: output.usage,
                 rawOutputPreview: clipPreview(output.text),
                 ...(output.steps ? { steps: output.steps } : {}),
                 ...(output.modelUsed ? { modelUsed: output.modelUsed } : {}),
@@ -1368,7 +1499,7 @@ export class ProjectRunner {
               }
             : st,
         )
-        this.store.saveProject({
+        this.persist({
           ...latest,
           status: 'paused',
           pauseReason: 'validation_failed',
@@ -1393,6 +1524,8 @@ export class ProjectRunner {
                 endedAtMs,
                 workspaceAfterHash: afterSnapshot.hash,
                 deliverableFiles: afterSnapshot.files,
+                fileDigests: afterSnapshot.fileDigests,
+                usage: output.usage,
                 verdict,
                 summary: verdict.summary,
                 evidence: verdict.evidence,
@@ -1402,7 +1535,7 @@ export class ProjectRunner {
               }
             : st,
         )
-        this.store.saveProject({
+        this.persist({
           ...latest,
           status: 'completed',
           pauseReason: undefined,
@@ -1426,6 +1559,8 @@ export class ProjectRunner {
               endedAtMs,
               workspaceAfterHash: afterSnapshot.hash,
               deliverableFiles: afterSnapshot.files,
+              fileDigests: afterSnapshot.fileDigests,
+              usage: output.usage,
               verdict,
               summary: verdict.summary,
               evidence: verdict.evidence,
@@ -1437,7 +1572,7 @@ export class ProjectRunner {
       )
 
       if (latest.qaReturnCount >= latest.maxQaReturns) {
-        this.store.saveProject({
+        this.persist({
           ...latest,
           status: 'paused',
           pauseReason: 'fix_cap_exhausted',
@@ -1452,7 +1587,7 @@ export class ProjectRunner {
         return
       }
 
-      this.store.saveProject({
+      this.persist({
         ...latest,
         status: 'queued',
         nextStage: 'rd_fix',

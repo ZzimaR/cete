@@ -36,6 +36,7 @@ try {
     await uploads.promise
     await route.continue()
   })
+  let syncStage = 'original'
   await page.route('**/api/cete/messages?*', async route => {
     const query = new URL(route.request().url()).searchParams
     if (query.get('botId') === room.id) {
@@ -43,6 +44,16 @@ try {
       await history.promise
       await route.fulfill({ status: 503, json: { error: 'history temporarily unavailable' } })
     } else if (query.get('botId') === dm.id) {
+      if (syncStage === 'new') {
+        assert.equal(query.get('cursorId'), 'current-msg')
+        return route.fulfill({ json: { ok: true, hasMore: false, messages: [
+          { id: 'background', seq: 102, role: 'user', text: 'background reply', timestampMs: 2 },
+        ] } })
+      }
+      if (syncStage === 'clear') {
+        assert.equal(query.get('cursorId'), 'background')
+        return route.fulfill({ json: { ok: true, reset: true, hasMore: false, messages: [] } })
+      }
       const before = query.get('beforeSeq')
       await route.fulfill({
         json: {
@@ -62,8 +73,15 @@ try {
   })
   // The new-profile host welcome sheet can remain open over the workbench.
   const hostMask = page.locator('[role=presentation] > [aria-hidden=true]').first()
-  if (await hostMask.isVisible()) await hostMask.click({ position: { x: 4, y: 4 } })
+  // The preview notice and sign-in sheet can appear back to back with identical masks.
+  await page.addLocatorHandler(hostMask, async () => {
+    const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
+    if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
+    else await hostMask.click({ position: { x: 4, y: 4 } })
+  }, { noWaitAfter: true })
   await page.getByRole('button', { name: /^(鲸集|Cete)$/ }).first().click()
+
+
   const select = name => shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) }).click()
   const input = shell.locator('.cete_composer_input')
   await select(dm.name)
@@ -108,6 +126,15 @@ try {
   assert.equal(calls[0].attachmentIds.length, 1)
   assert.equal(await input.inputValue(), 'draft for Moby')
   await shell.getByText('private.txt', { exact: true }).waitFor()
+  syncStage = 'new'
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await shell.getByText('background reply', { exact: true }).waitFor()
+  await shell.getByText('older history entry', { exact: true }).waitFor()
+  syncStage = 'clear'
+  await shell.getByTitle('刷新', { exact: true }).click()
+  await shell.getByText('background reply', { exact: true }).waitFor({ state: 'detached' })
+  assert.equal(await shell.getByText('older history entry', { exact: true }).count(), 0)
+  assert.equal(await input.inputValue(), 'draft for Moby')
   await select(room.name)
   await page.setViewportSize({ width: 390, height: 844 })
   const title = shell.locator('.cete_header_title')

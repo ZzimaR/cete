@@ -1,0 +1,322 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
+import type { ScheduledRun, ScheduledTask } from '../shared/types.ts'
+import type { CeteRuntime } from './engine.ts'
+import { CeteError, errorMessage } from './errors.ts'
+
+type TaskInput = Omit<ScheduledTask, 'id' | 'nextAtMs'> & { id?: string }
+const RUN_LEASE_MS = 15 * 60_000
+const MAX_CONCURRENT_RUNS = 4
+
+function parseCronField(field: string, min: number, max: number, normalizeSeven = false): Set<number> {
+  const out = new Set<number>()
+  for (const part of field.split(',')) {
+    const trimmed = part.trim()
+    if (!trimmed) throw new CeteError(`Invalid cron field "${field}".`, 'CETE_INVALID_ARGS')
+    const [rangePart, stepPart] = trimmed.split('/')
+    if (trimmed.split('/').length > 2) throw new CeteError(`Invalid cron field "${field}".`, 'CETE_INVALID_ARGS')
+    const step = stepPart !== undefined ? Number(stepPart) : 1
+    if (!Number.isInteger(step) || step < 1) throw new CeteError(`Invalid cron step "${trimmed}".`, 'CETE_INVALID_ARGS')
+    let start: number
+    let end: number
+    if (rangePart === '*') {
+      start = min
+      end = max
+    } else if (rangePart!.includes('-')) {
+      const [a, b] = rangePart!.split('-').map(Number)
+      if (!Number.isInteger(a) || !Number.isInteger(b) || a! < min || b! > max || a! > b!) {
+        throw new CeteError(`Invalid cron range "${trimmed}".`, 'CETE_INVALID_ARGS')
+      }
+      start = a!
+      end = b!
+    } else {
+      const n = Number(rangePart)
+      if (!Number.isInteger(n) || n < min || n > max) {
+        throw new CeteError(`Invalid cron value "${trimmed}".`, 'CETE_INVALID_ARGS')
+      }
+      start = n
+      end = stepPart !== undefined ? max : n
+    }
+    for (let v = start; v <= end; v += step) {
+      out.add(normalizeSeven && v === 7 ? 0 : v)
+    }
+  }
+  if (out.size === 0) throw new CeteError(`Cron field "${field}" matched no values.`, 'CETE_INVALID_ARGS')
+  return out
+}
+
+export function nextCronMs(expr: string, fromMs: number): number {
+  const parts = String(expr || '').trim().split(/\s+/)
+  if (parts.length !== 5) {
+    throw new CeteError('Cron expression must have 5 fields: min hour dom month dow.', 'CETE_INVALID_ARGS')
+  }
+  const minutes = parseCronField(parts[0]!, 0, 59)
+  const hours = parseCronField(parts[1]!, 0, 23)
+  const doms = parseCronField(parts[2]!, 1, 31)
+  const months = parseCronField(parts[3]!, 1, 12)
+  const dows = parseCronField(parts[4]!, 0, 7, true)
+  const domWild = parts[2] === '*'
+  const dowWild = parts[4] === '*'
+
+  // Start at the next whole minute strictly after fromMs
+  const d = new Date(fromMs)
+  d.setSeconds(0, 0)
+  d.setMinutes(d.getMinutes() + 1)
+
+  const maxMinutes = 366 * 24 * 60
+  for (let i = 0; i < maxMinutes; i += 1) {
+    const mon = d.getMonth() + 1
+    if (!months.has(mon)) {
+      d.setMonth(d.getMonth() + 1, 1)
+      d.setHours(0, 0, 0, 0)
+      continue
+    }
+    const domMatch = doms.has(d.getDate())
+    const dowMatch = dows.has(d.getDay())
+    const dayOk = domWild && dowWild ? true
+      : domWild ? dowMatch
+      : dowWild ? domMatch
+      : (domMatch || dowMatch)
+    if (!dayOk) {
+      d.setDate(d.getDate() + 1)
+      d.setHours(0, 0, 0, 0)
+      continue
+    }
+    if (!hours.has(d.getHours())) {
+      d.setHours(d.getHours() + 1, 0, 0, 0)
+      continue
+    }
+    if (!minutes.has(d.getMinutes())) {
+      d.setMinutes(d.getMinutes() + 1, 0, 0)
+      continue
+    }
+    return d.getTime()
+  }
+  throw new CeteError(`Cron expression "${expr}" has no matching time within one year.`, 'CETE_INVALID_ARGS')
+}
+
+function computeNextAtMs(task: Pick<ScheduledTask, 'intervalMinutes' | 'cron'>, now: number): number {
+  if (task.cron && task.cron.trim()) {
+    return nextCronMs(task.cron.trim(), now)
+  }
+  return now + task.intervalMinutes * 60_000
+}
+
+export class CeteSchedules {
+  private db?: DatabaseSync
+  private timer?: ReturnType<typeof setInterval>
+  private disposed = false
+  private readonly activeRuns = new Map<string, { taskId: string; botId: string; controller: AbortController; done: Promise<void> }>()
+
+  constructor(private readonly runtime: CeteRuntime) {}
+
+  private filename(): string {
+    return join(this.runtime.getStore().dataDir, 'schedules.sqlite')
+  }
+
+  private database(): DatabaseSync {
+    if (this.disposed) throw new CeteError('Schedule service is disposed.', 'CETE_ABORTED')
+    if (this.db) return this.db
+    const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
+    if (!sqlite) throw new CeteError('Schedules require SQLite in the DSH Node runtime.', 'CETE_AGENT_UNAVAILABLE')
+    const db = new sqlite.DatabaseSync(this.filename())
+    db.exec(`
+      PRAGMA busy_timeout=1500;
+      CREATE TABLE IF NOT EXISTS scheduled_tasks (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS scheduled_runs (
+        id TEXT PRIMARY KEY, task_id TEXT NOT NULL, started_at INTEGER NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL
+      );
+    `)
+    this.db = db
+    return db
+  }
+
+  start(): void {
+    if (this.disposed || this.timer) return
+    this.timer = setInterval(() => {
+      try { if (this.db || existsSync(this.filename())) this.tick() } catch (error) { console.warn('[cete] unable to check schedules:', errorMessage(error)) }
+    }, 15_000)
+    this.timer.unref()
+  }
+
+  dispose(): void {
+    this.disposed = true
+    clearInterval(this.timer)
+    this.timer = undefined
+    const pending: Promise<void>[] = []
+    for (const active of this.activeRuns.values()) {
+      active.controller.abort()
+      pending.push(active.done)
+    }
+    if (pending.length > 0) {
+      void Promise.allSettled(pending).finally(() => this.close())
+    } else {
+      this.close()
+    }
+  }
+
+  private close(): void {
+    try { this.db?.close() } catch {}
+    this.db = undefined
+  }
+
+  list(): { tasks: ScheduledTask[]; runs: ScheduledRun[] } {
+    const db = this.database()
+    return {
+      tasks: db.prepare('SELECT data FROM scheduled_tasks ORDER BY rowid').all().map(row => JSON.parse(String(row.data))),
+      runs: db.prepare('SELECT data FROM scheduled_runs ORDER BY started_at DESC LIMIT 100').all().map(row => JSON.parse(String(row.data))),
+    }
+  }
+
+  save(input: TaskInput): ScheduledTask {
+    const name = String(input.name ?? '').trim()
+    const prompt = String(input.prompt ?? '').trim()
+    const cron = typeof input.cron === 'string' ? input.cron.trim() : ''
+    const intervalMinutes = Number(input.intervalMinutes || (cron ? 60 : 0))
+    if (!name || name.length > 80 || !prompt || prompt.length > 8000) {
+      throw new CeteError('Provide a name (<= 80 chars) and a prompt (<= 8,000 chars).', 'CETE_INVALID_ARGS')
+    }
+    if (cron) {
+      // Validate cron expression upfront
+      nextCronMs(cron, Date.now())
+    } else if (!Number.isInteger(intervalMinutes) || intervalMinutes < 5 || intervalMinutes > 43_200) {
+      throw new CeteError('Provide a name, a prompt, and a recurring interval between 5 and 43,200 minutes.', 'CETE_INVALID_ARGS')
+    }
+    const target = this.runtime.getStore().requireBot(input.botId)
+    const db = this.database()
+    const id = input.id || randomUUID()
+    let existing: ScheduledTask | undefined
+    if (input.id) {
+      const row = db.prepare('SELECT data FROM scheduled_tasks WHERE id = ?').get(input.id) as { data?: string } | undefined
+      if (!row?.data) throw new CeteError('Schedule does not exist.', 'CETE_NOT_FOUND')
+      existing = JSON.parse(String(row.data)) as ScheduledTask
+    }
+    const enabled = input.enabled === true
+    const cadenceChanged = !existing
+      || existing.intervalMinutes !== intervalMinutes
+      || (existing.cron ?? '') !== cron
+      || (!existing.enabled && enabled)
+    const now = Date.now()
+    const task: ScheduledTask = {
+      id,
+      name,
+      prompt,
+      botId: target.id,
+      intervalMinutes: Number.isInteger(intervalMinutes) && intervalMinutes >= 5 ? intervalMinutes : 60,
+      ...(cron ? { cron } : {}),
+      enabled,
+      nextAtMs: cadenceChanged ? computeNextAtMs({ intervalMinutes, cron: cron || undefined }, now) : existing!.nextAtMs,
+    }
+    db.prepare('INSERT INTO scheduled_tasks VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(id, JSON.stringify(task))
+    this.start()
+    return task
+  }
+
+  remove(id: string): void {
+    this.database().prepare('DELETE FROM scheduled_tasks WHERE id = ?').run(id)
+  }
+
+  tick(manualId?: string): ScheduledRun | undefined {
+    if (this.disposed) return undefined
+    if (this.activeRuns.size >= MAX_CONCURRENT_RUNS) {
+      if (manualId) throw new CeteError('Maximum concurrent scheduled runs reached.', 'CETE_RUN_ACTIVE')
+      return undefined
+    }
+    const db = this.database()
+    const now = Date.now()
+    db.exec('BEGIN IMMEDIATE')
+    let task: ScheduledTask | undefined
+    let run: ScheduledRun | undefined
+    try {
+      const stale = db.prepare("SELECT data FROM scheduled_runs WHERE status = 'running' AND started_at < ?").all(now - RUN_LEASE_MS)
+      for (const row of stale) {
+        const entry: ScheduledRun = JSON.parse(String(row.data))
+        this.finishRaw(db, { ...entry, status: 'interrupted', finishedAtMs: now, detail: 'Previous host stopped before recording an outcome.' })
+      }
+      const runningRows = db.prepare("SELECT data FROM scheduled_runs WHERE status = 'running'").all()
+      const runningEntries = runningRows.map(row => JSON.parse(String(row.data)) as ScheduledRun)
+      const runningTaskIds = new Set(runningEntries.map(r => r.taskId))
+      const runningBotIds = new Set(runningEntries.map(r => r.botId))
+
+      const tasks = db.prepare('SELECT data FROM scheduled_tasks').all().map(row => JSON.parse(String(row.data)) as ScheduledTask)
+      if (manualId) {
+        task = tasks.find(item => item.id === manualId)
+        if (!task) throw new CeteError('Schedule does not exist.', 'CETE_NOT_FOUND')
+        if (runningTaskIds.has(task.id) || runningBotIds.has(task.botId)) {
+          throw new CeteError('Another scheduled run is already active for this task or target.', 'CETE_RUN_ACTIVE')
+        }
+      } else {
+        if (runningEntries.length >= MAX_CONCURRENT_RUNS) {
+          task = undefined
+        } else {
+          task = tasks
+            .filter(item => item.enabled && item.nextAtMs <= now && !runningTaskIds.has(item.id) && !runningBotIds.has(item.botId))
+            .sort((a, b) => a.nextAtMs - b.nextAtMs)[0]
+        }
+      }
+
+      if (task) {
+        run = { id: randomUUID(), taskId: task.id, taskName: task.name, botId: task.botId, startedAtMs: now, status: 'running' }
+        db.prepare('INSERT INTO scheduled_runs VALUES (?, ?, ?, ?, ?)').run(run.id, task.id, now, run.status, JSON.stringify(run))
+        if (!manualId) {
+          const advanced = { ...task, nextAtMs: computeNextAtMs(task, now) }
+          db.prepare('UPDATE scheduled_tasks SET data = ? WHERE id = ?').run(JSON.stringify(advanced), task.id)
+        }
+        db.exec("DELETE FROM scheduled_runs WHERE status != 'running' AND id NOT IN (SELECT id FROM scheduled_runs ORDER BY started_at DESC LIMIT 100)")
+      }
+      db.exec('COMMIT')
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+    if (!task || !run) return undefined
+    const controller = new AbortController()
+    const runId = run.id
+    const done = this.execute(task, run, controller.signal)
+      .catch(error => console.warn('[cete] unable to record scheduled outcome:', errorMessage(error)))
+      .finally(() => { this.activeRuns.delete(runId) })
+    this.activeRuns.set(runId, { taskId: task.id, botId: task.botId, controller, done })
+    return run
+  }
+
+  private async execute(task: ScheduledTask, run: ScheduledRun, signal: AbortSignal): Promise<void> {
+    const result: ScheduledRun = { ...run }
+    try {
+      const reply = await this.runtime.ask({ botIdOrName: task.botId, text: task.prompt, signal, onEvent: event => {
+        if (event.type === 'run-start') {
+          result.conversationRunId = event.runId
+          this.finish(result)
+        }
+      } })
+      const completed = reply.replies.filter(message => message.status === 'done').length
+      const failed = reply.replies.filter(message => message.status === 'error')
+      const aborted = reply.replies.length - completed - failed.length
+      const names = [...new Set(failed.map(message => message.senderName || message.senderId).filter(Boolean))]
+      result.status = signal.aborted ? 'interrupted'
+        : completed && (failed.length || aborted) ? 'partial'
+        : completed ? 'completed' : aborted ? 'interrupted' : 'failed'
+      result.detail = reply.replies.length
+        ? `成功 ${completed} 条，失败 ${failed.length} 条，中断 ${aborted} 条` +
+          (names.length ? `。失败角色：${names.join('、')}` : '') +
+          (failed[0]?.error ? `。原因：${failed[0].error.slice(0, 300)}` : '')
+        : '未收到任何回复'
+    } catch (error) {
+      result.status = signal.aborted ? 'interrupted' : 'failed'
+      result.detail = errorMessage(error).slice(0, 500)
+    }
+    this.finish({ ...result, finishedAtMs: Date.now() })
+  }
+
+  private finishRaw(db: DatabaseSync, run: ScheduledRun): void {
+    db.prepare('UPDATE scheduled_runs SET status = ?, data = ? WHERE id = ?').run(run.status, JSON.stringify(run), run.id)
+  }
+
+  private finish(run: ScheduledRun): void {
+    if (this.disposed || !this.db) return
+    try {
+      this.finishRaw(this.db, run)
+    } catch {}
+  }
+}

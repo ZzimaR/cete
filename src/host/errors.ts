@@ -7,6 +7,7 @@ export type CeteErrorCode =
   | 'CETE_MODEL_UNAVAILABLE'
   | 'CETE_AGENT_UNAVAILABLE'
   | 'CETE_RUN_FAILED'
+  | 'CETE_APPROVAL_REQUIRED'
   | 'CETE_ABORTED'
   | 'CETE_ATTACHMENT_ERROR'
 
@@ -26,4 +27,10 @@ export function isAbortError(err: unknown): boolean {
 export function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message || err.name
   return String(err)
+}
+
+export function isApprovalError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const value = error as { name?: string; code?: string }
+  return value.name === 'ApprovalError' || value.code === 'CETE_APPROVAL_REQUIRED' || Boolean(value.code?.startsWith('APPROVAL_'))
 }

@@ -1,0 +1,99 @@
+// Browser E2E verification for P0 UI fixes (compact sidebar nav + built-in ConfirmDialog).
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+
+const url = process.env.CETE_WEB_URL
+assert.ok(url, 'Set CETE_WEB_URL to a disposable DSH Web profile with Cete installed.')
+
+const browser = await chromium.launch({
+  ...(process.env.CETE_BROWSER_CHANNEL ? { channel: process.env.CETE_BROWSER_CHANNEL } : {}),
+})
+
+try {
+  const page = await browser.newPage({ viewport: { width: 1360, height: 850 }, locale: 'zh-CN' })
+  page.setDefaultTimeout(10_000)
+  const errors = []
+  let nativeDialogFired = false
+  page.on('pageerror', err => errors.push(err.message))
+  page.on('dialog', async dialog => {
+    nativeDialogFired = true
+    await dialog.dismiss()
+  })
+
+  await page.goto(url)
+  await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
+  const hostMask = page.locator('[role=presentation] > [aria-hidden=true]').first()
+  await page.addLocatorHandler(hostMask, async () => {
+    const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
+    if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
+    else await hostMask.click({ position: { x: 4, y: 4 } })
+  }, { noWaitAfter: true })
+
+  const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
+  const dm = bots.find(b => b.name === 'Moby')
+  assert.ok(dm, 'Seeded bot Moby must exist')
+
+  let cleared = false
+  await page.route('**/api/cete/messages?*', async route => {
+    const q = new URL(route.request().url()).searchParams
+    if (q.get('botId') === dm.id) {
+      await route.fulfill({
+        json: {
+          ok: true,
+          hasMore: false,
+          messages: cleared ? [] : [{ id: 'msg-p0-1', seq: 1, role: 'user', text: 'hello p0', timestampMs: Date.now() }],
+        },
+      })
+    } else {
+      await route.continue()
+    }
+  })
+
+  let clearCalled = false
+  await page.route('**/api/cete/messages-clear', async route => {
+    clearCalled = true
+    cleared = true
+    await route.fulfill({ json: { ok: true, cleared: 1 } })
+  })
+
+  await page.getByRole('button', { name: /^(鲸集|Cete)$/ }).first().click()
+  const shell = page.locator('.cete_shell')
+  await shell.waitFor()
+
+  // 1. Verify compact single-row sidebar icon rail (<= 44px height) and accessible tool buttons
+  const nav = shell.getByRole('navigation', { name: '鲸集工作台' })
+  await nav.waitFor()
+  const navBox = await nav.boundingBox()
+  assert.ok(navBox && navBox.height <= 44, `Sidebar workspace nav should be a compact single row (got ${navBox?.height}px)`)
+
+  for (const label of ['模板与草稿', '历史搜索', '记忆', '定时任务', '宿主工具', '入门']) {
+    const btn = nav.getByRole('button', { name: label, exact: true })
+    assert.equal(await btn.isVisible(), true, `Nav button "${label}" should be visible`)
+  }
+
+  // Open and close a workspace tool from the compact icon rail
+  await nav.getByRole('button', { name: '模板与草稿', exact: true }).click()
+  const toolDialog = shell.getByRole('dialog')
+  await toolDialog.waitFor()
+  await toolDialog.getByRole('button', { name: '关闭' }).click()
+  await toolDialog.waitFor({ state: 'hidden' })
+
+  // 2. Verify Clear Messages uses built-in alertdialog instead of native window.confirm
+  await shell.locator('.cete_item').filter({ has: page.getByText('Moby', { exact: true }) }).click()
+  await shell.getByText('hello p0', { exact: true }).waitFor()
+  await shell.getByLabel('更多会话操作').click()
+  await shell.getByRole('button', { name: '清空记录', exact: true }).click()
+
+  const confirmDialog = shell.getByRole('alertdialog')
+  await confirmDialog.waitFor()
+  assert.equal(nativeDialogFired, false, 'Must NOT trigger native browser window.confirm()')
+  await confirmDialog.getByRole('button', { name: '确认清空', exact: true }).click()
+  await confirmDialog.waitFor({ state: 'hidden' })
+  assert.equal(clearCalled, true, 'Confirming alertdialog must call /api/cete/messages-clear')
+  await shell.getByText('hello p0', { exact: true }).waitFor({ state: 'detached' })
+
+  assert.deepEqual(errors, [], `Unexpected page errors: ${errors.join('; ')}`)
+  console.log('P0 browser E2E checks passed (compact nav height:', Math.round(navBox.height), 'px)')
+} finally {
+  await browser.close()
+}

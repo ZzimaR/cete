@@ -2,7 +2,7 @@ export type BotKind = 'bot' | 'room'
 
 export type BotMode = 'chat' | 'agent'
 
-export type RoomMode = 'once' | 'relay' | 'roundtable'
+export type RoomMode = 'once' | 'relay' | 'roundtable' | 'coordinator'
 
 export type ModelSource = 'dsh' | 'custom'
 
@@ -65,6 +65,10 @@ export interface BotRecord {
   memberIds: string[]
   /** Assigned private skill IDs from the shared Cete skill library (opt-in, bots only). */
   skillIds?: string[]
+  /** Optional list of host/MCP tool names explicitly denied for this Agent role (bots only). */
+  deniedTools?: string[]
+  /** When true, this Agent bot is allowed to invoke `cete_bot_manage` to create/edit bots and teams on user request. */
+  canManageBots?: boolean
   /** Explicitly configured opt-in project runner role capabilities (bots only). */
   projectRoles?: ProjectRole[]
   /** Per-role private manual editable instruction memory (opt-in, default disabled, bots only). */
@@ -75,6 +79,8 @@ export interface BotRecord {
   maxTurns?: number
   /** Working directory for mode === 'agent' bots, or explicit shared working directory for kind === 'room' (overrides member bot cwd; empty falls back to managed Cete workspace dir). Not a security sandbox. */
   cwd?: string
+  /** Optional per-turn timeout override in seconds (10..1800; empty inherits global defaultTimeoutSec). */
+  timeoutSec?: number
   createdAtMs: number
   updatedAtMs: number
 }
@@ -106,6 +112,17 @@ export interface MessageUsage {
   outputTokens?: number
 }
 
+/** Rolling structured checkpoint summary for compacted conversation history. */
+export interface CompactionSummary {
+  /** Last message seq covered by this summary (inclusive). */
+  upToSeq: number
+  /** Total historical messages folded into this summary. */
+  summarizedCount: number
+  /** Structured checkpoint summary text. */
+  summary: string
+  updatedAtMs: number
+}
+
 /** One tool invocation performed by an Agent-mode bot during a turn. */
 export interface ToolStep {
   callId: string
@@ -115,6 +132,11 @@ export interface ToolStep {
   status: 'running' | 'done' | 'error'
   /** Short, truncated preview of the tool result text. */
   resultPreview?: string
+  /** For transparent cete_dm delegation: target teammate identity, reasoning, and nested tool steps. */
+  dmTargetId?: string
+  dmTargetName?: string
+  subReasoning?: string
+  subSteps?: ToolStep[]
   startedAtMs: number
   endedAtMs?: number
 }
@@ -153,6 +175,8 @@ export interface MessageRecord {
   modeUsed?: BotMode
   usage?: MessageUsage
   status: 'done' | 'error' | 'aborted'
+  /** Distinguishes a per-turn timeout abort from a user cancellation. */
+  abortedReason?: 'timeout' | 'user'
   error?: string
   timestampMs: number
 }
@@ -168,12 +192,16 @@ export interface BotTeamActivityItem {
   seq: number
   text: string
   replyToBotName?: string
+  /** True when this activity item came from an in-room cete_dm consultation/delegation. */
+  viaDm?: boolean
+  dmPrompt?: string
   mentionedBotNames?: string[]
   round?: number
   modelUsed?: string
   modeUsed?: BotMode
   durationMs?: number
   status: 'done' | 'error' | 'aborted'
+  abortedReason?: 'timeout' | 'user'
   error?: string
   timestampMs: number
 }
@@ -278,6 +306,7 @@ export type ProjectPauseReason =
   | 'total_limit_exhausted'
   | 'unsupported_host'
   | 'stage_error'
+  | 'approval_required'
   | 'interrupted'
 
 export interface WorkspaceSnapshot {
@@ -287,6 +316,13 @@ export interface WorkspaceSnapshot {
   files: string[]
   truncated: boolean
   symlinksSkipped: number
+  fileDigests?: Record<string, string>
+}
+
+export interface QaCheck {
+  criterion: number
+  outcome: 'pass' | 'fail' | 'unverified'
+  evidence: string
 }
 
 export interface QaVerdict {
@@ -296,6 +332,7 @@ export interface QaVerdict {
   evidence: string[]
   issues?: string[]
   memorySuggestion?: string
+  checks?: QaCheck[]
 }
 
 export interface ProjectStageRecord {
@@ -311,6 +348,10 @@ export interface ProjectStageRecord {
   workspaceBeforeHash: string
   workspaceAfterHash?: string
   deliverableFiles?: string[]
+  fileDigests?: Record<string, string>
+  usage?: MessageUsage
+  jobId?: string
+  jobStatus?: string
   expectedRevisionHash?: string
   verdict?: QaVerdict
   summary?: string
@@ -352,6 +393,8 @@ export interface ProjectRecord {
   qaBotName?: string
   waitingForBotId?: string
   deliverableRevisionHash?: string
+  excludedPaths?: string[]
+  confirmedRevision?: { hash: string; atMs: number }
   lastQaIssues?: string[]
   qaReturnCount: number
   maxQaReturns: number
@@ -366,4 +409,56 @@ export interface ProjectRecord {
   timeline: ProjectStageRecord[]
   createdAtMs: number
   updatedAtMs: number
+}
+
+export type ProjectStreamEvent =
+  | { type: 'project-update'; project: ProjectRecord }
+  | { type: 'stage-reasoning-delta'; projectId: string; stageId: string; delta: string }
+  | { type: 'stage-text-delta'; projectId: string; stageId: string; delta: string }
+  | { type: 'stage-tool-call'; projectId: string; stageId: string; step: ToolStep }
+  | { type: 'stage-tool-result'; projectId: string; stageId: string; step: ToolStep }
+
+export interface HistorySearchHit {
+  botId: string
+  botName: string
+  messageId: string
+  seq: number
+  snippet: string
+  timestampMs: number
+}
+
+export interface TeamDraft {
+  name: string
+  description: string
+  roles: Array<{
+    name: string
+    description: string
+    systemPrompt: string
+    mode: BotMode
+    projectRoles?: ProjectRole[]
+  }>
+}
+
+export interface ScheduledTask {
+  id: string
+  name: string
+  botId: string
+  prompt: string
+  intervalMinutes: number
+  /** Optional 5-field cron expression (min hour dom month dow), e.g. "0 9 * * *". Takes precedence over intervalMinutes when set. */
+  cron?: string
+  enabled: boolean
+  nextAtMs: number
+}
+
+export interface ScheduledRun {
+  id: string
+  taskId: string
+  taskName: string
+  botId: string
+  status: 'running' | 'completed' | 'partial' | 'failed' | 'interrupted'
+  startedAtMs: number
+  finishedAtMs?: number
+  conversationRunId?: string
+  detail?: string
 }

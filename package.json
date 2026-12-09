@@ -1,6 +1,6 @@
 {
   "name": "dsh-cete",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A native multi-agent workbench and team rooms for DeepSeek Harness.",
   "repository": {
     "type": "git",
@@ -43,8 +43,8 @@
     "README.md",
     "LICENSE",
     "locale/*.json",
-    "docs/verification.md",
-    "docs/screenshots/*.gif"
+    "CHANGELOG.md",
+    "docs/verification.md"
   ],
   "engines": {
     "node": ">=22.0.0",
@@ -65,11 +65,12 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --experimental-strip-types --test test/*.test.mjs test/*.test.ts",
     "verify": "pnpm run typecheck && pnpm run build && pnpm run test",
     "prepack": "pnpm run build",
     "prepublishOnly": "pnpm run verify",
-    "test:browser": "node test/browser/workbench.mjs"
+    "test:browser": "node test/browser/workbench.mjs",
+    "test:browser:live": "node --experimental-strip-types test/browser/features.ts"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.0",

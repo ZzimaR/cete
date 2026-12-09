@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { AvailableModelInfo, ProjectRole, PublicBotRecord, RoomMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
 import { AVATAR_PRESETS, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
+import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 
 /** Tile colours: every preset's own ocean tone plus DeepSeek blue. */
@@ -198,14 +199,20 @@ export interface BotEditorModalProps {
   models: AvailableModelInfo[]
   defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
   onSave: (payload: BotSavePayload) => Promise<void>
-  onDelete?: (id: string) => Promise<void>
+  onDelete?: (id: string, deleteWorkspace?: boolean) => Promise<void>
   onClose: () => void
 }
 
 function pickFreshPreset(kind: 'bot' | 'room', allBots: PublicBotRecord[]): string {
   if (kind === 'room') return 'pod'
-  const used = new Set(allBots.map(b => b.avatarPreset))
-  return (AVATAR_PRESETS.find(p => p.id !== 'pod' && !used.has(p.id)) ?? AVATAR_PRESETS[0]!).id
+  const pool = AVATAR_PRESETS.filter(p => p.id !== 'pod')
+  const counts = new Map<string, number>(pool.map(p => [p.id, 0]))
+  for (const b of allBots) {
+    if (b.kind !== 'bot') continue
+    const pid = resolvePresetId(b.avatarPreset, b.id)
+    if (pid && counts.has(pid)) counts.set(pid, (counts.get(pid) ?? 0) + 1)
+  }
+  return pool.reduce((best, p) => ((counts.get(p.id) ?? 0) < (counts.get(best.id) ?? 0) ? p : best), pool[0]!).id
 }
 
 function presetColor(id: string): string {
@@ -238,6 +245,7 @@ export function BotEditorModal({
   const [avatarEmoji, setAvatarEmoji] = useState(initial?.avatarEmoji ?? '')
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
   const [cwd, setCwd] = useState(initial?.cwd ?? '')
+  const [timeoutSecText, setTimeoutSecText] = useState(initial?.timeoutSec ? String(initial.timeoutSec) : '')
 
   const [modelSource, setModelSource] = useState<'dsh' | 'custom'>(initial?.modelConfig.source ?? 'dsh')
   const initialRouteKey = initial?.modelConfig.provider && initial?.modelConfig.model
@@ -258,13 +266,15 @@ export function BotEditorModal({
   )
   const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? [])
   const [skillIds, setSkillIds] = useState<string[]>(initial?.skillIds ?? [])
+  const [deniedToolsText, setDeniedToolsText] = useState<string>((initial?.deniedTools ?? []).join(', '))
   const [projectRoles, setProjectRoles] = useState<ProjectRole[]>(initial?.projectRoles ?? [])
   const [roleMemoryEnabled, setRoleMemoryEnabled] = useState<boolean>(Boolean(initial?.roleMemory?.enabled))
   const [roleMemoryContent, setRoleMemoryContent] = useState<string>(initial?.roleMemory?.content ?? '')
   const [roomMode, setRoomMode] = useState<RoomMode>(initial?.roomMode ?? 'relay')
   const [maxTurns, setMaxTurns] = useState<number>(initial?.maxTurns ?? 8)
   const [saving, setSaving] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleteWorkspace, setDeleteWorkspace] = useState(false)
   const [error, setError] = useState('')
   const nameRef = useRef<HTMLInputElement | null>(null)
 
@@ -387,6 +397,9 @@ export function BotEditorModal({
             reasoningEffort: effortOptions.some(e => e.id === reasoningEffort) ? reasoningEffort : '',
           },
           skillIds,
+          deniedTools: mode === 'agent'
+            ? deniedToolsText.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)
+            : [],
           projectRoles,
           roleMemory: {
             enabled: roleMemoryEnabled,
@@ -399,6 +412,7 @@ export function BotEditorModal({
           maxTurns: Math.min(Math.max(Math.round(maxTurns) || 8, 1), 16),
           cwd: cwd.trim(),
         }),
+        timeoutSec: timeoutSecText.trim() ? Math.min(Math.max(Number(timeoutSecText) || 300, 10), 1800) : null,
       })
       onClose()
     } catch (err) {
@@ -410,14 +424,11 @@ export function BotEditorModal({
 
   const handleDelete = async () => {
     if (!initial || !onDelete) return
-    if (!confirmDelete) {
-      setConfirmDelete(true)
-      return
-    }
     setSaving(true)
     setError('')
     try {
-      await onDelete(initial.id)
+      await onDelete(initial.id, deleteWorkspace)
+      setDeleteDialogOpen(false)
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -431,7 +442,8 @@ export function BotEditorModal({
     || (kind === 'room' ? `${memberIds.length} 名成员` : mode === 'agent' ? 'Agent · 可调用 DSH 工具' : 'Chat · 轻量流式对话')
 
   return (
-    <div className="cete_backdrop" onMouseDown={onClose}>
+    <>
+    <div className="cete_backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) onClose() }}>
       <form className="cete_modal" onMouseDown={e => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="cete_modal_head">
           <BotAvatar
@@ -575,29 +587,34 @@ export function BotEditorModal({
                 <div className="cete_hint">成员之间彼此可见且知晓各自专长；勾选顺序即首轮发言顺序。</div>
               </div>
 
-              <div className="cete_field_grid">
-                <div className="cete_field">
-                  <span className="cete_label">协作模式</span>
-                  <div className="cete_segment">
-                    <button type="button" className="cete_segment_opt" data-active={roomMode === 'relay'} onClick={() => setRoomMode('relay')}>
-                      <Icon name="relay" size={12} /> @接力
-                    </button>
-                    <button type="button" className="cete_segment_opt" data-active={roomMode === 'roundtable'} onClick={() => setRoomMode('roundtable')}>
-                      <Icon name="repeat" size={12} /> 圆桌
-                    </button>
-                    <button type="button" className="cete_segment_opt" data-active={roomMode === 'once'} onClick={() => setRoomMode('once')}>
-                      单轮
-                    </button>
-                  </div>
-                  <span className="cete_hint">
-                    {roomMode === 'relay'
-                      ? '组员可在回复中 @同事 自动接力讨论，Agent 成员还可发私信。'
+              <div className="cete_field">
+                <span className="cete_label">协作模式</span>
+                <div className="cete_segment cete_segment_4">
+                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'relay'} onClick={() => setRoomMode('relay')}>
+                    <Icon name="relay" size={12} /> @接力
+                  </button>
+                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'coordinator'} onClick={() => setRoomMode('coordinator')}>
+                    <Icon name="sparkle" size={12} /> 总管
+                  </button>
+                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'roundtable'} onClick={() => setRoomMode('roundtable')}>
+                    <Icon name="repeat" size={12} /> 圆桌
+                  </button>
+                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'once'} onClick={() => setRoomMode('once')}>
+                    <Icon name="users" size={12} /> 单轮
+                  </button>
+                </div>
+                <span className="cete_hint">
+                  {roomMode === 'coordinator'
+                    ? '首位成员作为总管先接单，用 @同事 自动派工并在最后统一汇总。'
+                    : roomMode === 'relay'
+                      ? '不 @ 时全员依次发言；用 @同事 定向接力，Agent 成员还可发私信。'
                       : roomMode === 'roundtable'
                         ? '全员连续多轮碰撞，无补充的成员自动跳过并结束。'
                         : '仅首轮依次发言一次，不触发后续接力。'}
-                  </span>
-                </div>
+                </span>
+              </div>
 
+              <div className="cete_field_grid">
                 {roomMode !== 'once' ? (
                   <label className="cete_field">
                     <span className="cete_label">单次最大发言数（1 – 16）</span>
@@ -609,9 +626,20 @@ export function BotEditorModal({
                       value={maxTurns}
                       onChange={e => setMaxTurns(Math.min(Math.max(Number(e.target.value) || 1, 1), 16))}
                     />
-                    <span className="cete_hint">防止成员无限互聊，达到上限时自动收尾。</span>
                   </label>
                 ) : null}
+                <label className="cete_field">
+                  <span className="cete_label">单轮思考超时（秒，10 – 1800）</span>
+                  <input
+                    className="cete_input"
+                    type="number"
+                    min={10}
+                    max={1800}
+                    value={timeoutSecText}
+                    onChange={e => setTimeoutSecText(e.target.value)}
+                    placeholder="留空默认 300 秒（5 分钟）"
+                  />
+                </label>
               </div>
 
               <label className="cete_field">
@@ -741,18 +769,10 @@ export function BotEditorModal({
                 <div className="cete_hint">当前所选模型未提供可调节的思考程度。</div>
               ) : null}
 
-              {mode === 'agent' ? (
-                <label className="cete_field">
-                  <span className="cete_label">工作目录（可选）</span>
-                  <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder="留空使用鲸集托管的工作目录（需填绝对路径或 ~/...）" />
-                  <span className="cete_hint">仅作 DSH 原生工具默认工作路径，非安全沙箱；在团队房间中会被房间共享工作目录覆盖。</span>
-                </label>
-              ) : null}
-
               <div className="cete_field">
-                <span className="cete_label">专属技能（按角色勾选 · 已选 {skillIds.length}）</span>
+                <span className="cete_label">专属技能（已选 {skillIds.length}）</span>
                 {skills.length === 0 ? (
-                  <div className="cete_hint">尚未配置共享技能。可在鲸集设置中添加技能，再在此勾选。</div>
+                  <div className="cete_hint">可在「设置 → 技能中心」一键安装技能模板。</div>
                 ) : (
                   <div className="cete_member_list">
                     {skills.map(sk => {
@@ -774,7 +794,6 @@ export function BotEditorModal({
                     })}
                   </div>
                 )}
-                <div className="cete_hint">仅勾选的技能指令会注入该角色的系统提示词；未勾选技能默认隔离不可见。</div>
               </div>
 
               <label className="cete_field">
@@ -783,71 +802,102 @@ export function BotEditorModal({
                   className="cete_textarea"
                   value={systemPrompt}
                   onChange={e => setSystemPrompt(e.target.value)}
-                  placeholder="定义它的角色、语气、约束与输出格式…"
+                  placeholder="定义它的角色、语气与工作方式…"
                 />
               </label>
 
-              <div className="cete_field">
-                <span className="cete_label">项目执行角色能力（显式声明，默认不参与）</span>
-                <div className="cete_member_list">
-                  {([
-                    { id: 'rd' as ProjectRole, label: 'RD（研发实现与修复）' },
-                    { id: 'qa' as ProjectRole, label: 'QA（独立验收与评审）' },
-                  ]).map(item => {
-                    const on = projectRoles.includes(item.id)
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className="cete_member_pick"
-                        data-active={on}
-                        onClick={() => toggleProjectRole(item.id)}
-                      >
-                        <span>{item.label}</span>
-                        <span className="cete_check">{on ? '✓' : null}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-                <span className="cete_hint">
-                  仅同时启用 Agent 模式与 DSH 模型并显式勾选能力的智能体会被自动调度为项目 RD 或独立 QA。
-                </span>
-              </div>
-
-              <div className="cete_field">
-                <label className="cete_member_row">
-                  <input
-                    type="checkbox"
-                    checked={roleMemoryEnabled}
-                    onChange={e => setRoleMemoryEnabled(e.target.checked)}
-                  />
-                  <span>启用角色私有指令记忆（默认关闭，仅注入本角色项目阶段）</span>
-                </label>
-                <textarea
-                  className="cete_textarea"
-                  value={roleMemoryContent}
-                  onChange={e => setRoleMemoryContent(e.target.value)}
-                  placeholder="手动维护该角色私有的工程规范、验收清单或编码习惯（不会自动跨项目学习）…"
-                />
-              </div>
-
-              {mode === 'chat' ? (
-                <details className="cete_details" open={Boolean(temperature || maxTokens)}>
-                  <summary><Icon name="chevronRight" size={12} /> 高级参数</summary>
-                  <div className="cete_details_body">
-                    <div className="cete_field_grid">
+              <details className="cete_details" open={Boolean(deniedToolsText || cwd || projectRoles.length || roleMemoryEnabled || temperature || maxTokens)}>
+                <summary><Icon name="chevronRight" size={12} /> 高级与项目选项</summary>
+                <div className="cete_details_body">
+                  {mode === 'agent' ? (
+                    <>
                       <label className="cete_field">
-                        <span className="cete_label">Temperature（0 – 2）</span>
-                        <input className="cete_input" type="number" step="0.1" min="0" max="2" value={temperature} onChange={e => setTemperature(e.target.value)} placeholder="模型默认" />
+                        <span className="cete_label">工作目录（可选）</span>
+                        <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder="留空使用鲸集托管目录（绝对路径或 ~/...）" />
                       </label>
                       <label className="cete_field">
-                        <span className="cete_label">Max Tokens</span>
-                        <input className="cete_input" type="number" min="64" step="64" value={maxTokens} onChange={e => setMaxTokens(e.target.value)} placeholder="模型默认" />
+                        <span className="cete_label">禁用宿主工具（可选）</span>
+                        <input
+                          className="cete_input"
+                          value={deniedToolsText}
+                          onChange={e => setDeniedToolsText(e.target.value)}
+                          placeholder="逗号分隔工具名，例如：bash, write, edit"
+                        />
                       </label>
+                    </>
+                  ) : null}
+
+                  <div className="cete_field">
+                    <span className="cete_label">自动项目交付角色（可选）</span>
+                    <div className="cete_role_cards">
+                      {([
+                        { id: 'rd' as ProjectRole, title: '执行者（RD）', desc: '负责实现代码、改文件与产出交付物' },
+                        { id: 'qa' as ProjectRole, title: '独立复核（QA）', desc: '只读核验验收标准并输出证据' },
+                      ]).map(item => {
+                        const on = projectRoles.includes(item.id)
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className="cete_role_card"
+                            data-active={on}
+                            onClick={() => toggleProjectRole(item.id)}
+                          >
+                            <div className="cete_role_card_text">
+                              <span className="cete_role_card_title">{item.title}</span>
+                              <span className="cete_role_card_desc">{item.desc}</span>
+                            </div>
+                            <span className="cete_role_card_check" aria-hidden="true">{on ? '✓' : ''}</span>
+                          </button>
+                        )
+                      })}
                     </div>
                   </div>
-                </details>
-              ) : null}
+
+                  <label className="cete_field">
+                    <span className="cete_label">单轮思考超时（秒，可选，10 – 1800）</span>
+                    <input
+                      className="cete_input"
+                      type="number"
+                      min={10}
+                      max={1800}
+                      value={timeoutSecText}
+                      onChange={e => setTimeoutSecText(e.target.value)}
+                      placeholder="留空跟随群组或全局默认（300 秒）"
+                    />
+                  </label>
+
+                  <div className="cete_field">
+                    <label className="cete_member_row">
+                      <input
+                        type="checkbox"
+                        checked={roleMemoryEnabled}
+                        onChange={e => setRoleMemoryEnabled(e.target.checked)}
+                      />
+                      <span>启用角色私有记忆</span>
+                    </label>
+                    {roleMemoryEnabled || roleMemoryContent ? (
+                      <textarea
+                        className="cete_textarea"
+                        value={roleMemoryContent}
+                        onChange={e => setRoleMemoryContent(e.target.value)}
+                        placeholder="填写仅对该角色生效的长期约束或规范…"
+                      />
+                    ) : null}
+                  </div>
+
+                  <div className="cete_field_grid">
+                    <label className="cete_field">
+                      <span className="cete_label">Temperature（0 – 2）</span>
+                      <input className="cete_input" type="number" step="0.1" min="0" max="2" value={temperature} onChange={e => setTemperature(e.target.value)} placeholder="模型默认" />
+                    </label>
+                    <label className="cete_field">
+                      <span className="cete_label">Max Tokens</span>
+                      <input className="cete_input" type="number" min="64" step="64" value={maxTokens} onChange={e => setMaxTokens(e.target.value)} placeholder="模型默认" />
+                    </label>
+                  </div>
+                </div>
+              </details>
             </>
           )}
 
@@ -857,8 +907,13 @@ export function BotEditorModal({
         <div className="cete_modal_foot">
           <div>
             {isEdit && onDelete ? (
-              <button type="button" className="cete_btn cete_btn_danger" onClick={() => void handleDelete()} onBlur={() => setConfirmDelete(false)} disabled={saving}>
-                <Icon name="trash" size={14} /> {confirmDelete ? '确认删除？' : '删除'}
+              <button
+                type="button"
+                className="cete_btn cete_btn_danger"
+                onClick={() => { setDeleteWorkspace(false); setDeleteDialogOpen(true) }}
+                disabled={saving}
+              >
+                <Icon name="trash" size={14} /> 删除
               </button>
             ) : null}
           </div>
@@ -871,5 +926,19 @@ export function BotEditorModal({
         </div>
       </form>
     </div>
+      {deleteDialogOpen && initial ? (
+        <ConfirmDialog
+          title={`删除${kindWord}`}
+          message={`确定删除「${initial.name}」及其聊天记录吗？此操作无法撤销。`}
+          confirmLabel="确认删除"
+          busy={saving}
+          checkboxLabel="同时清理鲸集托管工作目录（workspace，不影响外部自定义路径）"
+          checkboxChecked={deleteWorkspace}
+          onCheckboxChange={setDeleteWorkspace}
+          onConfirm={() => void handleDelete()}
+          onCancel={() => setDeleteDialogOpen(false)}
+        />
+      ) : null}
+    </>
   )
 }

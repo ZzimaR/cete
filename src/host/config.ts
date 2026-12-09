@@ -27,17 +27,18 @@ export interface ResolvedCeteConfig {
 
 /**
  * Schemastery configuration schema for `dsh-cete`.
- * Every user-editable field is marked `.volatile()` so DSH's `ctx.settings` /
- * `plugins.bundle.config` form can live-edit and persist changes without restarting Host.
+ * Live-updatable fields are marked `.volatile()` so DSH's `ctx.settings` /
+ * `plugins.bundle.config` form can apply changes without restarting Host.
+ * `dataDir` is resolved once at plugin startup and therefore requires a Host restart.
  */
 export const Config = z.object({
   defaultProvider: z.string().default('').volatile().description('Default DSH LLM provider id (empty = follow DSH default model)'),
   defaultModel: z.string().default('').volatile().description('Default DSH model id (empty = follow DSH default model)'),
-  defaultTimeoutSec: z.number().min(10).max(600).default(120).volatile().description('Default timeout in seconds for a single Bot turn'),
+  defaultTimeoutSec: z.number().min(10).max(1800).default(300).volatile().description('Default timeout in seconds for a single Bot turn'),
   maxHistoryMessages: z.number().min(4).max(200).default(40).volatile().description('Maximum historical messages included in LLM context'),
   maxAttachmentMb: z.number().min(1).max(100).default(25).volatile().description('Maximum single attachment upload size in MiB'),
   enableAgentMode: z.boolean().default(true).volatile().description('Allow Bots configured in Agent mode to run via DSH ctx.agents with tools'),
-  dataDir: z.string().default('').volatile().description('Custom storage directory (empty = $DSH_HOME/cete)'),
+  dataDir: z.string().default('').description('Custom storage directory (empty = $DSH_HOME/cete; requires Host restart)'),
   projectDefaultMaxQaReturns: z.number().min(0).max(10).default(2).volatile().description('Default max QA return attempts per local project'),
   projectDefaultMaxTotalStages: z.number().min(2).max(20).default(8).volatile().description('Default max total executed stages per local project'),
 })
@@ -52,7 +53,7 @@ function unwrap<T>(value: Volatile<T> | T | undefined, fallback: T): T {
 }
 
 export function readCeteConfig(raw?: RawCeteConfig): ResolvedCeteConfig {
-  const defaultTimeoutSec = Number(unwrap(raw?.defaultTimeoutSec, 120))
+  const defaultTimeoutSec = Number(unwrap(raw?.defaultTimeoutSec, 300))
   const maxHistoryMessages = Number(unwrap(raw?.maxHistoryMessages, 40))
   const maxAttachmentMb = Number(unwrap(raw?.maxAttachmentMb, 25))
   const projectDefaultMaxQaReturns = Number(unwrap(raw?.projectDefaultMaxQaReturns, 2))
@@ -60,7 +61,7 @@ export function readCeteConfig(raw?: RawCeteConfig): ResolvedCeteConfig {
   return {
     defaultProvider: String(unwrap(raw?.defaultProvider, '')).trim(),
     defaultModel: String(unwrap(raw?.defaultModel, '')).trim(),
-    defaultTimeoutSec: Number.isFinite(defaultTimeoutSec) ? Math.min(Math.max(Math.round(defaultTimeoutSec), 10), 600) : 120,
+    defaultTimeoutSec: Number.isFinite(defaultTimeoutSec) ? Math.min(Math.max(Math.round(defaultTimeoutSec), 10), 1800) : 300,
     maxHistoryMessages: Number.isFinite(maxHistoryMessages) ? Math.min(Math.max(Math.round(maxHistoryMessages), 4), 200) : 40,
     maxAttachmentMb: Number.isFinite(maxAttachmentMb) ? Math.min(Math.max(Math.round(maxAttachmentMb), 1), 100) : 25,
     enableAgentMode: Boolean(unwrap(raw?.enableAgentMode, true)),

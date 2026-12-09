@@ -1,6 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react'
-import type { CeteStatusSnapshot, ProjectRole, PublicBotRecord, SkillRecord } from '../shared/types.ts'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { SKILL_TEMPLATES, type SkillTemplate } from '../shared/templates.ts'
+import type { CeteStatusSnapshot, SkillRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
+import { ConfirmDialog } from './ConfirmDialog.tsx'
+import { Icon } from './icons.tsx'
 import { ensureCeteStyles } from './styles.ts'
 
 export interface ConfigPageForm {
@@ -20,25 +23,61 @@ export interface ConfigPageProps {
   view?: 'summary' | 'page'
   form?: ConfigPageForm
   openWorkbench?: () => void
+  onClose?: () => void
+  closeBtnRef?: React.RefObject<HTMLButtonElement | null>
 }
 
-export function ConfigPage({ view = 'page', form, openWorkbench }: ConfigPageProps) {
+type SettingsTab = 'skills' | 'preferences' | 'storage'
+type CleanupTarget = 'history' | 'attachments' | 'workspaces'
+
+/** Parse a standard SKILL.md file (optional YAML frontmatter + markdown body). */
+function parseSkillMarkdown(raw: string, fallbackName: string): { name: string; description: string; instructions: string } {
+  const text = raw.replace(/\r\n/g, '\n').trim()
+  let name = fallbackName.replace(/\.(md|markdown|txt)$/i, '').trim() || '未命名技能'
+  let description = ''
+  let body = text
+
+  const fm = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text)
+  if (fm) {
+    const header = fm[1] ?? ''
+    body = (fm[2] ?? '').trim()
+    for (const line of header.split('\n')) {
+      const m = /^([A-Za-z0-9_-]+)\s*:\s*(.+)$/.exec(line.trim())
+      if (!m) continue
+      const key = m[1]!.toLowerCase()
+      const val = m[2]!.trim().replace(/^['"]|['"]$/g, '')
+      if (key === 'name' && val) name = val.slice(0, 80)
+      if (key === 'description' && val) description = val.slice(0, 200)
+    }
+  }
+  return { name, description, instructions: body || text }
+}
+
+export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
   ensureCeteStyles()
+  const [tab, setTab] = useState<SettingsTab>('skills')
   const [status, setStatus] = useState<CeteStatusSnapshot | null>(null)
   const [statusError, setStatusError] = useState('')
   const [saving, setSaving] = useState(false)
   const [savedNotice, setSavedNotice] = useState('')
 
   const [skills, setSkills] = useState<SkillRecord[]>([])
-  const [bots, setBots] = useState<PublicBotRecord[]>([])
-  const [roleEdits, setRoleEdits] = useState<Record<string, { roles: ProjectRole[]; memEnabled: boolean; memContent: string; saving?: boolean; notice?: string }>>({})
+  const [customEditorOpen, setCustomEditorOpen] = useState(false)
   const [editingSkillId, setEditingSkillId] = useState<string>('')
   const [skillName, setSkillName] = useState('')
   const [skillDesc, setSkillDesc] = useState('')
   const [skillInstructions, setSkillInstructions] = useState('')
   const [skillSaving, setSkillSaving] = useState(false)
+  const [installingId, setInstallingId] = useState('')
   const [skillError, setSkillError] = useState('')
   const [skillNotice, setSkillNotice] = useState('')
+  const [deleteSkillTarget, setDeleteSkillTarget] = useState<SkillRecord | null>(null)
+  const [deletingSkill, setDeletingSkill] = useState(false)
+  const skillFileRef = useRef<HTMLInputElement | null>(null)
+
+  const [cleanupConfirm, setCleanupConfirm] = useState<CleanupTarget | null>(null)
+  const [cleaningUp, setCleaningUp] = useState(false)
+  const [cleanupNotice, setCleanupNotice] = useState('')
 
   const currentVal = form?.state.value ?? {}
   const [defaultProvider, setDefaultProvider] = useState(String(currentVal.defaultProvider ?? ''))
@@ -68,27 +107,12 @@ export function ConfigPage({ view = 'page', form, openWorkbench }: ConfigPagePro
   const loadStatus = useCallback(async () => {
     setStatusError('')
     try {
-      const [s, skillList, botList] = await Promise.all([
+      const [s, skillList] = await Promise.all([
         ceteApi.getStatus(),
         ceteApi.listSkills(),
-        ceteApi.listBots(),
       ])
       setStatus(s)
       setSkills(skillList)
-      const solo = botList.filter(b => b.kind === 'bot')
-      setBots(solo)
-      setRoleEdits((prev) => {
-        const next: typeof prev = {}
-        for (const b of solo) {
-          next[b.id] = {
-            roles: [...(b.projectRoles ?? [])],
-            memEnabled: Boolean(b.roleMemory?.enabled),
-            memContent: b.roleMemory?.content ?? '',
-            notice: prev[b.id]?.notice,
-          }
-        }
-        return next
-      })
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : String(err))
     }
@@ -99,35 +123,9 @@ export function ConfigPage({ view = 'page', form, openWorkbench }: ConfigPagePro
   }, [loadStatus])
 
   if (view === 'summary') {
-    const handleSaveRoleMemory = async (bot: PublicBotRecord) => {
-    const draft = roleEdits[bot.id]
-    if (!draft) return
-    setRoleEdits(prev => ({ ...prev, [bot.id]: { ...draft, saving: true, notice: '' } }))
-    try {
-      await ceteApi.saveBot({
-        id: bot.id,
-        name: bot.name,
-        kind: 'bot',
-        projectRoles: draft.roles,
-        roleMemory: {
-          enabled: draft.memEnabled,
-          content: draft.memContent.trim(),
-        },
-      })
-      await loadStatus()
-      setRoleEdits(prev => ({ ...prev, [bot.id]: { ...(prev[bot.id] ?? draft), saving: false, notice: '已保存' } }))
-      setTimeout(() => {
-        setRoleEdits(prev => prev[bot.id] ? { ...prev, [bot.id]: { ...prev[bot.id]!, notice: '' } } : prev)
-      }, 2000)
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      setRoleEdits(prev => ({ ...prev, [bot.id]: { ...draft, saving: false, notice: msg } }))
-    }
-  }
-
-  return (
+    return (
       <span>
-        DSH 原生多 Bot 与团队房间工作台（独立本地存储，支持 Chat / Agent 双模式）。
+        DSH 原生多角色协作工作台（支持 Chat / Agent、技能中心与团队房间）。
       </span>
     )
   }
@@ -138,19 +136,22 @@ export function ConfigPage({ view = 'page', form, openWorkbench }: ConfigPagePro
     setSaving(true)
     setSavedNotice('')
     try {
+      const prevDataDir = String(form.state.value?.dataDir ?? '').trim()
+      const nextDataDir = dataDir.trim()
+      const dataDirChanged = prevDataDir !== nextDataDir
       const ok = await form.mutate([
         { op: 'set', path: ['defaultProvider'], value: defaultProvider.trim() },
         { op: 'set', path: ['defaultModel'], value: defaultModel.trim() },
-        { op: 'set', path: ['defaultTimeoutSec'], value: Math.min(Math.max(Number(defaultTimeoutSec) || 120, 10), 600) },
+        { op: 'set', path: ['defaultTimeoutSec'], value: Math.min(Math.max(Number(defaultTimeoutSec) || 300, 10), 1800) },
         { op: 'set', path: ['maxHistoryMessages'], value: Math.min(Math.max(Number(maxHistoryMessages) || 40, 4), 200) },
         { op: 'set', path: ['maxAttachmentMb'], value: Math.min(Math.max(Number(maxAttachmentMb) || 25, 1), 100) },
         { op: 'set', path: ['enableAgentMode'], value: enableAgentMode },
-        { op: 'set', path: ['dataDir'], value: dataDir.trim() },
+        { op: 'set', path: ['dataDir'], value: nextDataDir },
         { op: 'set', path: ['projectDefaultMaxQaReturns'], value: Math.min(Math.max(Number(projectDefaultMaxQaReturns.trim() || '2'), 0), 10) },
         { op: 'set', path: ['projectDefaultMaxTotalStages'], value: Math.min(Math.max(Number(projectDefaultMaxTotalStages) || 8, 2), 20) },
       ], form.state.revision)
       if (ok) void loadStatus()
-      setSavedNotice(ok ? '已保存并实时生效' : '保存被拒绝，已刷新最新配置')
+      setSavedNotice(ok ? (dataDirChanged ? '已保存（存储目录需重启宿主生效）' : '已保存') : '保存被拒绝，已刷新配置')
       setTimeout(() => setSavedNotice(''), 2500)
     } finally {
       setSaving(false)
@@ -163,6 +164,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench }: ConfigPagePro
     setSkillDesc('')
     setSkillInstructions('')
     setSkillError('')
+    setCustomEditorOpen(false)
   }
 
   const handleEditSkill = (skill: SkillRecord) => {
@@ -172,12 +174,50 @@ export function ConfigPage({ view = 'page', form, openWorkbench }: ConfigPagePro
     setSkillInstructions(skill.instructions)
     setSkillError('')
     setSkillNotice('')
+    setCustomEditorOpen(true)
+  }
+
+  const handleInstallTemplate = async (tpl: SkillTemplate) => {
+    setInstallingId(tpl.id)
+    setSkillError('')
+    setSkillNotice('')
+    try {
+      await ceteApi.saveSkill({
+        name: tpl.name,
+        description: tpl.description,
+        instructions: tpl.instructions,
+      })
+      await loadStatus()
+      setSkillNotice(`已安装技能「${tpl.name}」`)
+      setTimeout(() => setSkillNotice(''), 2500)
+    } catch (err) {
+      setSkillError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setInstallingId('')
+    }
+  }
+
+  const handleImportSkillFile = async (file: File) => {
+    setSkillError('')
+    setSkillNotice('')
+    try {
+      const raw = await file.text()
+      const parsed = parseSkillMarkdown(raw, file.name)
+      setEditingSkillId('')
+      setSkillName(parsed.name)
+      setSkillDesc(parsed.description)
+      setSkillInstructions(parsed.instructions)
+      setCustomEditorOpen(true)
+      setSkillNotice(`已解析 ${file.name}，核对后点击保存即可安装`)
+    } catch (err) {
+      setSkillError(err instanceof Error ? err.message : String(err))
+    }
   }
 
   const handleSaveSkill = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!skillName.trim() || !skillInstructions.trim()) {
-      setSkillError('技能名称和指令内容不能为空。')
+      setSkillError('技能名称和指令不能为空。')
       return
     }
     setSkillSaving(true)
@@ -192,7 +232,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench }: ConfigPagePro
       })
       resetSkillForm()
       await loadStatus()
-      setSkillNotice('已保存到共享技能库')
+      setSkillNotice('已保存到技能中心')
       setTimeout(() => setSkillNotice(''), 2500)
     } catch (err) {
       setSkillError(err instanceof Error ? err.message : String(err))
@@ -201,329 +241,401 @@ export function ConfigPage({ view = 'page', form, openWorkbench }: ConfigPagePro
     }
   }
 
-  const handleDeleteSkill = async (skill: SkillRecord) => {
-    if (!window.confirm(`删除技能「${skill.name}」？已分配该技能的 Bot 将自动解除绑定。`)) return
+  const confirmDeleteSkill = async () => {
+    if (!deleteSkillTarget) return
+    setDeletingSkill(true)
     setSkillError('')
     try {
-      await ceteApi.deleteSkill(skill.id)
-      if (editingSkillId === skill.id) resetSkillForm()
+      await ceteApi.deleteSkill(deleteSkillTarget.id)
+      if (editingSkillId === deleteSkillTarget.id) resetSkillForm()
+      setDeleteSkillTarget(null)
       await loadStatus()
     } catch (err) {
       setSkillError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setDeletingSkill(false)
     }
   }
 
-  const handleSaveRoleMemory = async (bot: PublicBotRecord) => {
-    const draft = roleEdits[bot.id]
-    if (!draft) return
-    setRoleEdits(prev => ({ ...prev, [bot.id]: { ...draft, saving: true, notice: '' } }))
+  const confirmCleanup = async () => {
+    if (!cleanupConfirm) return
+    setCleaningUp(true)
+    setCleanupNotice('')
     try {
-      await ceteApi.saveBot({
-        id: bot.id,
-        name: bot.name,
-        kind: 'bot',
-        projectRoles: draft.roles,
-        roleMemory: {
-          enabled: draft.memEnabled,
-          content: draft.memContent.trim(),
-        },
+      const res = await ceteApi.cleanupStorage({
+        clearHistory: cleanupConfirm === 'history',
+        clearAttachments: cleanupConfirm === 'attachments',
+        clearWorkspaces: cleanupConfirm === 'workspaces',
       })
+      setCleanupConfirm(null)
       await loadStatus()
-      setRoleEdits(prev => ({ ...prev, [bot.id]: { ...(prev[bot.id] ?? draft), saving: false, notice: '已保存' } }))
-      setTimeout(() => {
-        setRoleEdits(prev => prev[bot.id] ? { ...prev, [bot.id]: { ...prev[bot.id]!, notice: '' } } : prev)
-      }, 2000)
+      if (cleanupConfirm === 'history') setCleanupNotice(`已清理 ${res.historyCleared} 条对话记录`)
+      else if (cleanupConfirm === 'attachments') setCleanupNotice(`已清理 ${res.attachmentsCleared} 个附件缓存`)
+      else setCleanupNotice(`已清理 ${res.workspacesCleared} 个托管工作目录`)
+      setTimeout(() => setCleanupNotice(''), 3500)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      setRoleEdits(prev => ({ ...prev, [bot.id]: { ...draft, saving: false, notice: msg } }))
+      setCleanupConfirm(null)
+      setCleanupNotice(`清理失败：${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setCleaningUp(false)
     }
+  }
+
+  const installedNames = new Set(skills.map(s => s.name.toLowerCase()))
+
+  const CLEANUP_META: Record<CleanupTarget, { title: string; message: string; confirmLabel: string }> = {
+    history: {
+      title: '清理全部对话历史',
+      message: '将清空所有智能体与团队房间的历史对话记录（不会删除角色本身）。此操作无法撤销。',
+      confirmLabel: '确认清理历史',
+    },
+    attachments: {
+      title: '清理附件缓存',
+      message: '将删除所有已上传的图片与文件附件缓存。历史消息中的附件将无法再预览。',
+      confirmLabel: '确认清理附件',
+    },
+    workspaces: {
+      title: '清理全部托管工作目录',
+      message: '将清空鲸集托管的 workspaces 目录下的全部文件（不会影响你手动指定的外部项目目录）。此操作无法撤销。',
+      confirmLabel: '确认清理工作区',
+    },
+  }
+
+  const TAB_META: Record<SettingsTab, { label: string; title: string; subtitle: string; icon: 'sparkle' | 'settings' | 'trash' }> = {
+    skills: { label: '技能中心', title: '技能中心', subtitle: '一键安装常用技能或导入 SKILL.md，在聊天框输入 / 快捷调用', icon: 'sparkle' },
+    preferences: { label: '通用设置', title: '通用设置', subtitle: '配置默认模型、Agent 执行开关与高级运行参数', icon: 'settings' },
+    storage: { label: '存储与诊断', title: '存储与诊断', subtitle: '查看运行状态，按需清理历史记录、附件缓存或托管工作区', icon: 'trash' },
   }
 
   return (
-    <div className="cete_cfg_wrap">
-      <div className="cete_cfg_card">
-        <div className="cete_cfg_head">
-          <div>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>鲸集运行状态</div>
-            <div className="cete_topbar_sub" style={{ marginTop: 2 }}>
-              {status
-                ? `${status.botsCount} 个 Bot · ${status.roomsCount} 个团队房间 · ${status.skillsCount} 个共享技能 · ${status.models.length} 个可用 DSH 模型`
-                : (statusError || '正在读取状态…')}
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="cete_btn" onClick={() => void loadStatus()}>
-              刷新诊断
+    <div className="cete_cfg_shell">
+      <aside className="cete_cfg_nav" aria-label="设置分区">
+        <div id="cete-settings-title" className="cete_cfg_nav_title">鲸集设置</div>
+        <div className="cete_cfg_nav_list" role="tablist" aria-orientation="vertical" aria-label="设置分区">
+          {(['skills', 'preferences', 'storage'] as const).map(key => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              className="cete_cfg_nav_item"
+              aria-selected={tab === key}
+              data-active={tab === key}
+              onClick={() => setTab(key)}
+            >
+              <Icon name={TAB_META[key].icon} size={14} />
+              <span>{TAB_META[key].label}</span>
             </button>
-            {openWorkbench ? (
-              <button type="button" className="cete_btn cete_btn_primary" onClick={openWorkbench}>
-                打开鲸集工作台
-              </button>
-            ) : null}
-          </div>
+          ))}
         </div>
-        {status ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            <span className="cete_badge" data-tone="model">
-              默认模型：{status.defaultSelection ? `${status.defaultSelection.provider}/${status.defaultSelection.model}` : '未设置'}
-            </span>
-            <span className="cete_badge" data-tone={status.hasAgents ? 'agent' : undefined}>
-              Agent 模式：{status.hasAgents ? '可用' : '不可用'}
-            </span>
-            <span className="cete_badge" data-tone={status.hasApproval ? 'agent' : undefined}>
-              DSH 原生审批：{status.hasApproval ? '已接入' : '未挂载'}
-            </span>
-            <span className="cete_badge" data-tone={status.hasJobs ? 'agent' : undefined}>
-              后台任务（ctx.jobs）：{status.hasJobs ? '可用' : '降级同步'}
-            </span>
-            <span className="cete_badge">数据目录：{status.dataDir}</span>
+        {openWorkbench ? (
+          <div className="cete_cfg_nav_foot">
+            <button type="button" className="cete_btn cete_btn_primary" style={{ width: '100%', justifyContent: 'center' }} onClick={openWorkbench}>
+              打开工作台
+            </button>
+          </div>
+        ) : onClose ? (
+          <div className="cete_cfg_nav_foot">
+            <button type="button" className="cete_btn" style={{ width: '100%', justifyContent: 'center' }} onClick={onClose}>
+              <Icon name="arrowLeft" size={14} />
+              <span>返回工作台</span>
+            </button>
           </div>
         ) : null}
-      </div>
+      </aside>
 
-      <div className="cete_cfg_card">
-        <div className="cete_cfg_head">
+      <div className="cete_cfg_main">
+        <div className="cete_cfg_main_head">
           <div>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>共享技能库（仅指令）</div>
-            <div className="cete_topbar_sub" style={{ marginTop: 2 }}>
-              在此维护可复用的指令型技能，在智能体编辑器中按角色勾选启用；技能不包含可执行代码，也不绕过 DSH 原生工具与审批。
-            </div>
+            <div className="cete_cfg_main_title">{TAB_META[tab].title}</div>
+            <div className="cete_cfg_main_sub">{TAB_META[tab].subtitle}</div>
           </div>
-          {editingSkillId ? (
-            <button type="button" className="cete_btn" onClick={resetSkillForm}>
-              取消编辑
+          {onClose ? (
+            <button
+              ref={closeBtnRef}
+              type="button"
+              className="cete_icon_btn"
+              aria-label="关闭设置"
+              title="关闭（Esc）"
+              onClick={onClose}
+            >
+              <Icon name="close" size={16} />
             </button>
           ) : null}
         </div>
+        <div className="cete_cfg_main_body">
 
-        {skills.length > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {skills.map(sk => (
-              <div
-                key={sk.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  padding: '8px 10px',
-                  borderRadius: 8,
-                  border: '1px solid var(--cete-line)',
-                  background: editingSkillId === sk.id ? 'var(--cete-surface-2)' : 'transparent',
-                }}
-              >
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>{sk.name}</div>
-                  {sk.description ? (
-                    <div className="cete_topbar_sub" style={{ marginTop: 2 }}>{sk.description}</div>
-                  ) : null}
-                  <div className="cete_hint" style={{ marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {sk.instructions.slice(0, 120)}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                  <button type="button" className="cete_btn" onClick={() => handleEditSkill(sk)}>编辑</button>
-                  <button type="button" className="cete_btn cete_btn_danger" onClick={() => void handleDeleteSkill(sk)}>删除</button>
-                </div>
+      {tab === 'skills' ? (
+        <>
+          <div className="cete_cfg_card">
+            <div className="cete_cfg_head">
+              <div>
+                <div className="cete_card_title">精选技能</div>
+                <div className="cete_topbar_sub">一键安装，在聊天框输入 / 即可快捷调用，或在角色中勾选启用</div>
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="cete_hint">暂无共享技能。可在下方创建第一个指令型技能。</div>
-        )}
+              <div className="cete_workspace_actions">
+                <input
+                  ref={skillFileRef}
+                  type="file"
+                  accept=".md,.markdown,.txt"
+                  style={{ display: 'none' }}
+                  onChange={e => {
+                    const file = e.target.files?.[0]
+                    if (file) void handleImportSkillFile(file)
+                    e.target.value = ''
+                  }}
+                />
+                <button type="button" className="cete_btn" onClick={() => skillFileRef.current?.click()}>
+                  <Icon name="file" size={13} /> 导入 SKILL.md
+                </button>
+                <button type="button" className="cete_btn cete_btn_primary" onClick={() => { setEditingSkillId(''); setCustomEditorOpen(v => !v) }}>
+                  <Icon name="plus" size={13} /> {customEditorOpen ? '收起编辑器' : '自定义技能'}
+                </button>
+              </div>
+            </div>
 
-        <form onSubmit={handleSaveSkill} style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
-          <div className="cete_field_grid">
-            <label className="cete_field">
-              <span className="cete_label">{editingSkillId ? '编辑技能名称' : '新建技能名称'}</span>
-              <input
-                className="cete_input"
-                value={skillName}
-                onChange={e => setSkillName(e.target.value)}
-                placeholder="例如：安全评审清单"
-                maxLength={80}
-              />
-            </label>
-            <label className="cete_field">
-              <span className="cete_label">简介（可选）</span>
-              <input
-                className="cete_input"
-                value={skillDesc}
-                onChange={e => setSkillDesc(e.target.value)}
-                placeholder="一句话说明适用场景"
-                maxLength={200}
-              />
-            </label>
-          </div>
-          <label className="cete_field">
-            <span className="cete_label">技能指令（Markdown / 纯文本，仅指令）</span>
-            <textarea
-              className="cete_textarea"
-              value={skillInstructions}
-              onChange={e => setSkillInstructions(e.target.value)}
-              placeholder="编写该技能的审阅步骤、输出模板或领域规范…"
-            />
-          </label>
-          {skillError ? <div className="cete_modal_error">{skillError}</div> : null}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="cete_topbar_sub">{skillNotice}</span>
-            <button type="submit" className="cete_btn cete_btn_primary" disabled={skillSaving}>
-              {skillSaving ? '保存中…' : editingSkillId ? '更新技能' : '添加技能'}
-            </button>
-          </div>
-        </form>
-      </div>
+            {skillError ? <div className="cete_modal_error">{skillError}</div> : null}
+            {skillNotice ? <div className="cete_hint" role="status">{skillNotice}</div> : null}
 
-      <div className="cete_cfg_card">
-        <div className="cete_cfg_head">
-          <div>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>项目角色能力与私有记忆（手动维护）</div>
-            <div className="cete_topbar_sub" style={{ marginTop: 2 }}>
-              显式勾选智能体的 RD / QA 能力并管理其私有指令记忆（默认关闭，不会跨角色共享或自动跨项目学习）。
+            {customEditorOpen ? (
+              <form className="cete_skill_form" onSubmit={handleSaveSkill}>
+                <div className="cete_field_grid">
+                  <label className="cete_field">
+                    <span className="cete_label">技能名称</span>
+                    <input className="cete_input" value={skillName} onChange={e => setSkillName(e.target.value)} placeholder="例如：周报整理" maxLength={80} />
+                  </label>
+                  <label className="cete_field">
+                    <span className="cete_label">简介</span>
+                    <input className="cete_input" value={skillDesc} onChange={e => setSkillDesc(e.target.value)} placeholder="一句话说明用途" maxLength={200} />
+                  </label>
+                </div>
+                <label className="cete_field">
+                  <span className="cete_label">技能指令（Markdown）</span>
+                  <textarea className="cete_textarea" value={skillInstructions} onChange={e => setSkillInstructions(e.target.value)} placeholder="编写步骤、模板或输出规范…" />
+                </label>
+                <div className="cete_confirm_foot" style={{ display: 'flex' }}>
+                  <button type="button" className="cete_btn" onClick={resetSkillForm}>取消</button>
+                  <button type="submit" className="cete_btn cete_btn_primary" disabled={skillSaving}>
+                    {skillSaving ? '保存中…' : editingSkillId ? '更新技能' : '保存并安装'}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            <div className="cete_skill_grid">
+              {SKILL_TEMPLATES.map(tpl => {
+                const installed = installedNames.has(tpl.name.toLowerCase())
+                return (
+                  <div key={tpl.id} className="cete_skill_card">
+                    <div className="cete_skill_card_head">
+                      <span className="cete_skill_card_name">{tpl.name}</span>
+                      <span className="cete_chip">{tpl.category}</span>
+                    </div>
+                    <div className="cete_skill_card_desc">{tpl.description}</div>
+                    <div className="cete_skill_card_foot">
+                      {installed ? (
+                        <span className="cete_chip" data-tone="agent"><Icon name="check" size={11} /> 已安装</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="cete_btn"
+                          disabled={installingId === tpl.id}
+                          onClick={() => void handleInstallTemplate(tpl)}
+                        >
+                          {installingId === tpl.id ? '安装中…' : '安装'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
-        </div>
-        {bots.length === 0 ? (
-          <div className="cete_hint">暂无智能体。</div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {bots.map((bot) => {
-              const draft = roleEdits[bot.id] ?? {
-                roles: [...(bot.projectRoles ?? [])],
-                memEnabled: Boolean(bot.roleMemory?.enabled),
-                memContent: bot.roleMemory?.content ?? '',
-              }
-              const toggleRole = (role: ProjectRole) => {
-                const nextRoles = draft.roles.includes(role)
-                  ? draft.roles.filter(r => r !== role)
-                  : [...draft.roles, role]
-                setRoleEdits(prev => ({ ...prev, [bot.id]: { ...draft, roles: nextRoles } }))
-              }
-              return (
-                <div
-                  key={bot.id}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 8,
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    border: '1px solid var(--cete-line)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <strong style={{ fontSize: 13 }}>{bot.name}</strong>
-                      <span className="cete_chip" data-tone={bot.mode === 'agent' ? 'agent' : undefined}>
-                        {bot.mode === 'agent' ? 'Agent' : 'Chat'}
-                      </span>
-                      {bot.mode !== 'agent' || bot.modelConfig.source !== 'dsh' ? (
-                        <span className="cete_hint">需 Agent + DSH 模型才可参与项目执行</span>
-                      ) : null}
+
+          <div className="cete_cfg_card">
+            <div className="cete_cfg_head">
+              <div className="cete_card_title">已安装技能（{skills.length}）</div>
+            </div>
+            {skills.length === 0 ? (
+              <div className="cete_hint">还没有安装技能，可以从上方一键安装或导入 SKILL.md。</div>
+            ) : (
+              <div className="cete_skill_installed_list">
+                {skills.map(sk => (
+                  <div key={sk.id} className="cete_skill_row">
+                    <div className="cete_skill_row_info">
+                      <div className="cete_skill_card_name">{sk.name}</div>
+                      <div className="cete_topbar_sub">{sk.description || sk.instructions.slice(0, 80)}</div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <label className="cete_member_row" style={{ gap: 4 }}>
-                        <input type="checkbox" checked={draft.roles.includes('rd')} onChange={() => toggleRole('rd')} />
-                        <span>RD</span>
-                      </label>
-                      <label className="cete_member_row" style={{ gap: 4 }}>
-                        <input type="checkbox" checked={draft.roles.includes('qa')} onChange={() => toggleRole('qa')} />
-                        <span>QA</span>
-                      </label>
-                      <label className="cete_member_row" style={{ gap: 4 }}>
-                        <input
-                          type="checkbox"
-                          checked={draft.memEnabled}
-                          onChange={e => setRoleEdits(prev => ({ ...prev, [bot.id]: { ...draft, memEnabled: e.target.checked } }))}
-                        />
-                        <span>启用私有记忆</span>
-                      </label>
+                    <div className="cete_workspace_actions">
+                      <button type="button" className="cete_btn" onClick={() => handleEditSkill(sk)}>编辑</button>
+                      <button type="button" className="cete_btn cete_btn_danger" onClick={() => setDeleteSkillTarget(sk)}>移除</button>
                     </div>
                   </div>
-                  <textarea
-                    className="cete_textarea"
-                    style={{ minHeight: 54 }}
-                    value={draft.memContent}
-                    onChange={e => setRoleEdits(prev => ({ ...prev, [bot.id]: { ...draft, memContent: e.target.value } }))}
-                    placeholder={`${bot.name} 的手动私有指令记忆（仅在启用开关打开时注入）…`}
-                  />
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span className="cete_topbar_sub">{draft.notice || ''}</span>
-                    <button
-                      type="button"
-                      className="cete_btn"
-                      disabled={Boolean(draft.saving)}
-                      onClick={() => void handleSaveRoleMemory(bot)}
-                    >
-                      {draft.saving ? '保存中…' : '保存角色配置'}
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
+                ))}
+              </div>
+            )}
           </div>
-        )}
+        </>
+      ) : null}
+
+      {tab === 'preferences' ? (
+        form ? (
+          <form className="cete_cfg_card" onSubmit={handleSave}>
+            <div className="cete_card_title">模型与执行偏好</div>
+            <div className="cete_field_grid">
+              <label className="cete_field">
+                <span className="cete_label">默认 Provider</span>
+                <input className="cete_input" value={defaultProvider} onChange={e => setDefaultProvider(e.target.value)} placeholder="留空跟随 DSH 默认" />
+              </label>
+              <label className="cete_field">
+                <span className="cete_label">默认模型</span>
+                <input className="cete_input" value={defaultModel} onChange={e => setDefaultModel(e.target.value)} placeholder="留空跟随 DSH 默认" />
+              </label>
+            </div>
+
+            <label className="cete_member_row">
+              <input type="checkbox" checked={enableAgentMode} onChange={e => setEnableAgentMode(e.target.checked)} />
+              <span>允许智能体启用 Agent 模式（调用宿主工具与文件）</span>
+            </label>
+
+            <details className="cete_details">
+              <summary><Icon name="chevronRight" size={12} /> 高级参数</summary>
+              <div className="cete_details_body">
+                <div className="cete_field_grid">
+                  <label className="cete_field">
+                    <span className="cete_label">单轮超时（秒，10~1800，默认 300）</span>
+                    <input className="cete_input" type="number" min={10} max={1800} value={defaultTimeoutSec} onChange={e => setDefaultTimeoutSec(e.target.value)} />
+                  </label>
+                  <label className="cete_field">
+                    <span className="cete_label">上下文条数上限（4~200）</span>
+                    <input className="cete_input" type="number" min={4} max={200} value={maxHistoryMessages} onChange={e => setMaxHistoryMessages(e.target.value)} />
+                  </label>
+                </div>
+                <div className="cete_field_grid">
+                  <label className="cete_field">
+                    <span className="cete_label">单附件上限（MiB，1~100）</span>
+                    <input className="cete_input" type="number" min={1} max={100} value={maxAttachmentMb} onChange={e => setMaxAttachmentMb(e.target.value)} />
+                  </label>
+                  <label className="cete_field">
+                    <span className="cete_label">存储目录（修改需重启宿主）</span>
+                    <input className="cete_input" value={dataDir} onChange={e => setDataDir(e.target.value)} placeholder="~/.dsh/cete" />
+                  </label>
+                </div>
+                <div className="cete_field_grid">
+                  <label className="cete_field">
+                    <span className="cete_label">项目默认最大复核退回（0~10）</span>
+                    <input className="cete_input" type="number" min={0} max={10} value={projectDefaultMaxQaReturns} onChange={e => setProjectDefaultMaxQaReturns(e.target.value)} />
+                  </label>
+                  <label className="cete_field">
+                    <span className="cete_label">项目默认最大阶段数（2~20）</span>
+                    <input className="cete_input" type="number" min={2} max={20} value={projectDefaultMaxTotalStages} onChange={e => setProjectDefaultMaxTotalStages(e.target.value)} />
+                  </label>
+                </div>
+              </div>
+            </details>
+
+            <div className="cete_cfg_head" style={{ marginTop: 4 }}>
+              <span className="cete_topbar_sub">{savedNotice || (form.state.writable ? '' : '当前配置不可写')}</span>
+              <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || !form.state.writable}>
+                {saving ? '保存中…' : '保存设置'}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="cete_cfg_card">
+            <div className="cete_hint">当前视图未挂载可写配置表单，请在 DSH 插件设置页中调整默认参数。</div>
+          </div>
+        )
+      ) : null}
+
+      {tab === 'storage' ? (
+        <>
+          <div className="cete_cfg_card">
+            <div className="cete_cfg_head">
+              <div>
+                <div className="cete_card_title">运行状态</div>
+                <div className="cete_topbar_sub">
+                  {status
+                    ? `${status.botsCount} 个角色 · ${status.roomsCount} 个团队 · ${status.skillsCount} 个技能 · ${status.models.length} 个模型`
+                    : (statusError || '正在读取…')}
+                </div>
+              </div>
+              <button type="button" className="cete_btn" onClick={() => void loadStatus()}>
+                <Icon name="refresh" size={13} /> 刷新
+              </button>
+            </div>
+            {status ? (
+              <div className="cete_workspace_actions">
+                <span className="cete_badge" data-tone="model">
+                  默认模型：{status.defaultSelection ? status.defaultSelection.model : '未设置'}
+                </span>
+                <span className="cete_badge" data-tone={status.hasAgents ? 'agent' : undefined}>
+                  Agent：{status.hasAgents ? '可用' : '不可用'}
+                </span>
+                <span className="cete_badge" data-tone={status.hasApproval ? 'agent' : undefined}>
+                  宿主审批：{status.hasApproval ? '已接入' : '未挂载'}
+                </span>
+                <span className="cete_badge">目录：{status.dataDir}</span>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="cete_cfg_card">
+            <div className="cete_cfg_head">
+              <div>
+                <div className="cete_card_title">存储与缓存清理</div>
+                <div className="cete_topbar_sub">仅清理鲸集托管目录，不会影响外部自定义路径</div>
+              </div>
+            </div>
+            {cleanupNotice ? <div className="cete_hint" role="status">{cleanupNotice}</div> : null}
+            <div className="cete_storage_grid">
+              <div className="cete_skill_card">
+                <div className="cete_skill_card_name">对话历史</div>
+                <div className="cete_skill_card_desc">清空全部角色与团队的历史消息记录</div>
+                <div className="cete_skill_card_foot">
+                  <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('history')}>清理历史</button>
+                </div>
+              </div>
+              <div className="cete_skill_card">
+                <div className="cete_skill_card_name">附件缓存</div>
+                <div className="cete_skill_card_desc">删除已上传的图片与文件附件缓存</div>
+                <div className="cete_skill_card_foot">
+                  <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('attachments')}>清理附件</button>
+                </div>
+              </div>
+              <div className="cete_skill_card">
+                <div className="cete_skill_card_name">托管工作区</div>
+                <div className="cete_skill_card_desc">清空鲸集托管的 workspaces 临时产物</div>
+                <div className="cete_skill_card_foot">
+                  <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('workspaces')}>清理工作区</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : null}
+        </div>
       </div>
 
-      {form ? (
-        <form className="cete_cfg_card" onSubmit={handleSave}>
-          <div style={{ fontWeight: 600, fontSize: 14 }}>插件默认参数（实时热更新）</div>
-          <div className="cete_field_grid">
-            <label className="cete_field">
-              <span className="cete_label">默认 DSH Provider（留空跟随全局）</span>
-              <input className="cete_input" value={defaultProvider} onChange={e => setDefaultProvider(e.target.value)} placeholder="留空自动继承" />
-            </label>
-            <label className="cete_field">
-              <span className="cete_label">默认 Model ID（留空跟随全局）</span>
-              <input className="cete_input" value={defaultModel} onChange={e => setDefaultModel(e.target.value)} placeholder="留空自动继承" />
-            </label>
-          </div>
+      {deleteSkillTarget ? (
+        <ConfirmDialog
+          title="移除技能"
+          message={`确定移除技能「${deleteSkillTarget.name}」吗？已绑定该技能的角色将自动取消绑定。`}
+          confirmLabel="确认移除"
+          busy={deletingSkill}
+          onConfirm={() => void confirmDeleteSkill()}
+          onCancel={() => setDeleteSkillTarget(null)}
+        />
+      ) : null}
 
-          <div className="cete_field_grid">
-            <label className="cete_field">
-              <span className="cete_label">单轮超时（秒，10~600）</span>
-              <input className="cete_input" type="number" min={10} max={600} value={defaultTimeoutSec} onChange={e => setDefaultTimeoutSec(e.target.value)} />
-            </label>
-            <label className="cete_field">
-              <span className="cete_label">上下文历史条数上限（4~200）</span>
-              <input className="cete_input" type="number" min={4} max={200} value={maxHistoryMessages} onChange={e => setMaxHistoryMessages(e.target.value)} />
-            </label>
-          </div>
-
-          <div className="cete_field_grid">
-            <label className="cete_field">
-              <span className="cete_label">单文件附件上限（MiB，1~100）</span>
-              <input className="cete_input" type="number" min={1} max={100} value={maxAttachmentMb} onChange={e => setMaxAttachmentMb(e.target.value)} />
-            </label>
-            <label className="cete_field">
-              <span className="cete_label">自定义存储目录（留空为 $DSH_HOME/cete）</span>
-              <input className="cete_input" value={dataDir} onChange={e => setDataDir(e.target.value)} placeholder="~/.dsh/cete" />
-            </label>
-          </div>
-
-          <div className="cete_field_grid">
-            <label className="cete_field">
-              <span className="cete_label">项目默认最大 QA 退回次数（0~10）</span>
-              <input className="cete_input" type="number" min={0} max={10} value={projectDefaultMaxQaReturns} onChange={e => setProjectDefaultMaxQaReturns(e.target.value)} />
-            </label>
-            <label className="cete_field">
-              <span className="cete_label">项目默认最大总阶段数（2~20）</span>
-              <input className="cete_input" type="number" min={2} max={20} value={projectDefaultMaxTotalStages} onChange={e => setProjectDefaultMaxTotalStages(e.target.value)} />
-            </label>
-          </div>
-
-          <label className="cete_member_row">
-            <input type="checkbox" checked={enableAgentMode} onChange={e => setEnableAgentMode(e.target.checked)} />
-            <span>允许 Bot 以 DSH 原生 Agent 模式运行（调用宿主工具）</span>
-          </label>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-            <span className="cete_topbar_sub">{savedNotice || (form.state.writable ? '' : '当前配置不可写')}</span>
-            <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || !form.state.writable}>
-              {saving ? '保存中…' : '保存配置'}
-            </button>
-          </div>
-        </form>
+      {cleanupConfirm ? (
+        <ConfirmDialog
+          title={CLEANUP_META[cleanupConfirm].title}
+          message={CLEANUP_META[cleanupConfirm].message}
+          confirmLabel={CLEANUP_META[cleanupConfirm].confirmLabel}
+          busy={cleaningUp}
+          onConfirm={() => void confirmCleanup()}
+          onCancel={() => setCleanupConfirm(null)}
+        />
       ) : null}
     </div>
   )

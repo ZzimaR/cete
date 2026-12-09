@@ -10,7 +10,10 @@ import type {
   BotModelConfig,
   BotRecord,
   BotTeamActivityItem,
+  CompactionSummary,
   MessageRecord,
+  HistorySearchHit,
+  TeamDraft,
   ProjectRecord,
   ProjectRole,
   PublicAttachment,
@@ -20,6 +23,7 @@ import type {
   SkillRecord,
 } from '../shared/types.ts'
 import { CeteError } from './errors.ts'
+import { BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
 
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
   png: 'image/png',
@@ -71,6 +75,71 @@ const AVATAR_PALETTE = [
   '#059669',
   '#c026d3',
 ]
+
+const BOT_AVATAR_PRESETS = [
+  'blue-whale',
+  'sperm-whale',
+  'orca',
+  'beluga',
+  'narwhal',
+  'dolphin',
+  'jellyfish',
+  'octopus',
+  'pufferfish',
+] as const
+
+const ROOM_AVATAR_PRESET = 'pod'
+
+function hashAvatarSeed(seed: string): number {
+  let h = 2166136261
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
+  return h
+}
+
+function effectiveBotPreset(bot: BotRecord): string {
+  if (bot.avatarPreset === 'letter') return ''
+  if (bot.avatarPreset) return bot.avatarPreset
+  return BOT_AVATAR_PRESETS[hashAvatarSeed(bot.id) % BOT_AVATAR_PRESETS.length]!
+}
+
+function pickFreshAvatarPreset(kind: BotKind, bots: BotRecord[]): string {
+  if (kind === 'room') return ROOM_AVATAR_PRESET
+  const counts = new Map<string, number>(BOT_AVATAR_PRESETS.map(id => [id, 0]))
+  for (const b of bots) {
+    if (b.kind !== 'bot') continue
+    const pid = effectiveBotPreset(b)
+    if (pid && counts.has(pid)) counts.set(pid, (counts.get(pid) ?? 0) + 1)
+  }
+  let best: string = BOT_AVATAR_PRESETS[0]
+  let bestCount = counts.get(best) ?? 0
+  for (const id of BOT_AVATAR_PRESETS) {
+    const c = counts.get(id) ?? 0
+    if (c < bestCount) {
+      best = id
+      bestCount = c
+    }
+  }
+  return best
+}
+
+function pickFreshAvatarColor(kind: BotKind, bots: BotRecord[]): string {
+  const counts = new Map<string, number>(AVATAR_PALETTE.map(c => [c.toLowerCase(), 0]))
+  for (const b of bots) {
+    if (b.kind !== kind) continue
+    const key = b.avatarColor.trim().toLowerCase()
+    if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  let best = AVATAR_PALETTE[0]!
+  let bestCount = counts.get(best.toLowerCase()) ?? 0
+  for (const color of AVATAR_PALETTE) {
+    const c = counts.get(color.toLowerCase()) ?? 0
+    if (c < bestCount) {
+      best = color
+      bestCount = c
+    }
+  }
+  return best
+}
 
 export function guessMime(fileName: string): string {
   const clean = String(fileName || '').split('?')[0]?.split('#')[0] ?? ''
@@ -169,11 +238,18 @@ export function normalizeAndValidateCwd(raw?: string): string | undefined {
   return resolve(expanded)
 }
 
-function atomicWriteJson(filePath: string, data: unknown): void {
+function fileRevision(filePath: string): string | undefined {
+  const stat = statSync(filePath, { throwIfNoEntry: false })
+  return stat ? `${stat.ino}:${stat.mtimeMs}:${stat.size}` : undefined
+}
+
+function atomicWriteJson(filePath: string, data: unknown, trackRevision = false): string | undefined {
   mkdirSync(resolve(filePath, '..'), { recursive: true })
   const tmpPath = `${filePath}.${randomUUID().slice(0, 8)}.tmp`
   writeFileSync(tmpPath, JSON.stringify(data, null, 2) + '\n', 'utf8')
+  const revision = trackRevision ? fileRevision(tmpPath) : undefined
   renameSync(tmpPath, filePath)
+  return revision
 }
 
 function readJsonFile<T>(filePath: string, fallback: T): T {
@@ -232,6 +308,8 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
     memberIds: [...bot.memberIds],
     ...(bot.kind === 'bot' ? {
       skillIds: [...(bot.skillIds ?? [])],
+      ...(bot.deniedTools && bot.deniedTools.length > 0 ? { deniedTools: [...bot.deniedTools] } : {}),
+      ...(bot.canManageBots ? { canManageBots: true } : {}),
       projectRoles: [...(bot.projectRoles ?? [])],
       roleMemory: {
         enabled: Boolean(bot.roleMemory?.enabled),
@@ -243,6 +321,7 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
       maxTurns: bot.maxTurns ?? 8,
     } : {}),
     ...(bot.cwd ? { cwd: bot.cwd } : {}),
+    ...(typeof bot.timeoutSec === 'number' && bot.timeoutSec > 0 ? { timeoutSec: bot.timeoutSec } : {}),
     createdAtMs: bot.createdAtMs,
     updatedAtMs: bot.updatedAtMs,
     ...(stats ? {
@@ -267,10 +346,27 @@ export function toPublicAttachment(record: AttachmentRecord): PublicAttachment {
 }
 
 function createStarterBots(now: number): BotRecord[] {
+  const assistantId = 'bot-assistant'
   const reviewerId = 'bot-architect'
   const researcherId = 'bot-researcher'
   const scribeId = 'bot-scribe'
   return [
+    {
+      id: assistantId,
+      name: '鲸集管家',
+      kind: 'bot',
+      mode: 'agent',
+      canManageBots: true,
+      description: '工作台总管 · 对话创建智能体、团队与本地项目，管理技能与配置',
+      systemPrompt: BUTLER_SYSTEM_PROMPT,
+      avatarColor: '#4d6bfe',
+      avatarEmoji: '助',
+      avatarPreset: 'orca',
+      modelConfig: { source: 'dsh' },
+      memberIds: [],
+      createdAtMs: now,
+      updatedAtMs: now - 500,
+    },
     {
       id: reviewerId,
       name: 'Moby',
@@ -356,11 +452,14 @@ export interface SaveBotInput {
   modelConfig?: Partial<BotModelConfig> & { clearApiKey?: boolean }
   memberIds?: string[]
   skillIds?: string[]
+  deniedTools?: string[]
+  canManageBots?: boolean
   projectRoles?: ProjectRole[]
   roleMemory?: Partial<RoleMemoryConfig>
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
+  timeoutSec?: number | null
 }
 
 const MAX_SKILL_INSTRUCTIONS_CHARS = 24_000
@@ -390,11 +489,20 @@ function normalizeRoleMemory(raw?: Partial<RoleMemoryConfig>, prev?: RoleMemoryC
   return { enabled, content }
 }
 
+interface HistorySummary {
+  lastId?: string
+  revision: string
+  count: number
+  preview?: string
+  atMs?: number
+}
+
 export class CeteStore {
   private readonly dir: string
   private readonly botsFile: string
   private readonly skillsFile: string
   private readonly historyDir: string
+  private readonly historySummaries = new Map<string, HistorySummary>()
   private readonly attachmentsDir: string
   private readonly attachmentsIndexFile: string
   private readonly workspacesDir: string
@@ -413,8 +521,24 @@ export class CeteStore {
     mkdirSync(this.attachmentsDir, { recursive: true })
     mkdirSync(this.projectsDir, { recursive: true })
 
-    if (options?.seedDefaults !== false && !existsSync(this.botsFile)) {
-      atomicWriteJson(this.botsFile, createStarterBots(Date.now()))
+    const seedStateFile = join(this.dir, 'seed-state.json')
+    if (options?.seedDefaults !== false) {
+      if (!existsSync(this.botsFile)) {
+        atomicWriteJson(this.botsFile, createStarterBots(Date.now()))
+        atomicWriteJson(seedStateFile, { assistantSeeded: true })
+      } else {
+        const seedState = readJsonFile<{ assistantSeeded?: boolean }>(seedStateFile, {})
+        if (!seedState.assistantSeeded) {
+          const bots = readJsonFile<BotRecord[]>(this.botsFile, [])
+          const hasAssistant = bots.some(b => b.id === 'bot-assistant' || b.canManageBots)
+          if (!hasAssistant) {
+            const assistant = createStarterBots(Date.now())[0]!
+            assistant.updatedAtMs = Date.now()
+            atomicWriteJson(this.botsFile, [assistant, ...bots])
+          }
+          atomicWriteJson(seedStateFile, { assistantSeeded: true })
+        }
+      }
     }
   }
 
@@ -533,13 +657,8 @@ export class CeteStore {
 
   listPublicBots(): PublicBotRecord[] {
     return this.listBots().map((bot) => {
-      const msgs = this.readAllMessages(bot.id)
-      const last = msgs.at(-1)
-      return toPublicBot(bot, {
-        count: msgs.length,
-        lastPreview: last?.text ? markdownPreview(last.text) || undefined : undefined,
-        lastAtMs: last?.timestampMs,
-      })
+      const info = this.historySummary(bot.id)
+      return toPublicBot(bot, { count: info.count, lastPreview: info.preview, lastAtMs: info.atMs })
     })
   }
 
@@ -565,11 +684,40 @@ export class CeteStore {
   }
 
   saveBot(input: SaveBotInput): BotRecord {
+    const bots = this.listBots()
+    const saved = this.applyBotInput(bots, input)
+    atomicWriteJson(this.botsFile, bots)
+    return saved
+  }
+
+  saveTeamDraft(draft: TeamDraft): BotRecord[] {
+    if (!Array.isArray(draft?.roles) || draft.roles.length < 1 || draft.roles.length > 8) {
+      throw new CeteError('A draft needs between one and eight roles.', 'CETE_INVALID_ARGS')
+    }
+    const bots = this.listBots()
+    const roles = draft.roles.map(role => {
+      if (!role || typeof role.name !== 'string' || typeof role.systemPrompt !== 'string' ||
+          !role.systemPrompt.trim() || role.systemPrompt.length > 4000 ||
+          (role.mode !== 'agent' && role.mode !== 'chat')) {
+        throw new CeteError('Each role needs a name, description of its responsibilities, and an execution mode.', 'CETE_INVALID_ARGS')
+      }
+      return this.applyBotInput(bots, {
+        kind: 'bot', name: role.name, description: role.description,
+        mode: role.mode, systemPrompt: role.systemPrompt, projectRoles: role.mode === 'agent' ? role.projectRoles : undefined,
+      })
+    })
+    const team = draft.name?.trim() ? this.applyBotInput(bots, {
+      kind: 'room', name: draft.name, description: draft.description, memberIds: roles.map(role => role.id),
+    }) : undefined
+    atomicWriteJson(this.botsFile, bots)
+    return team ? [...roles, team] : roles
+  }
+
+  private applyBotInput(bots: BotRecord[], input: SaveBotInput): BotRecord {
     const name = String(input.name || '').trim()
     if (!name) throw new CeteError('Bot or room name is required.', 'CETE_INVALID_ARGS')
     if (name.length > 80) throw new CeteError('Bot or room name must be 80 characters or fewer.', 'CETE_INVALID_ARGS')
 
-    const bots = this.listBots()
     const existingIdx = input.id ? bots.findIndex(b => b.id === input.id) : -1
     const existing = existingIdx >= 0 ? bots[existingIdx] : undefined
 
@@ -650,11 +798,11 @@ export class CeteStore {
 
     const now = Date.now()
     const id = existing?.id ?? `${kind}-${randomUUID().slice(0, 8)}`
-    const color = String(input.avatarColor || existing?.avatarColor || AVATAR_PALETTE[bots.length % AVATAR_PALETTE.length]).trim()
+    const color = String(input.avatarColor || existing?.avatarColor || pickFreshAvatarColor(kind, bots)).trim()
     const emoji = String(input.avatarEmoji || existing?.avatarEmoji || name.slice(0, 1).toUpperCase()).trim().slice(0, 4)
     const avatarPreset = input.avatarPreset !== undefined
       ? normalizeAvatarPreset(input.avatarPreset)
-      : (existing?.avatarPreset ?? '')
+      : (existing ? (existing.avatarPreset ?? '') : pickFreshAvatarPreset(kind, bots))
     const skillIds = kind === 'bot'
       ? [...new Set((input.skillIds ?? existing?.skillIds ?? []).map(s => String(s).trim()).filter(Boolean))]
       : []
@@ -668,6 +816,9 @@ export class CeteStore {
       }
     }
 
+    const deniedTools = kind === 'bot'
+      ? [...new Set((input.deniedTools ?? existing?.deniedTools ?? []).map(s => String(s).trim()).filter(s => s.length > 0 && s.length <= 120))]
+      : []
     const cwd = input.cwd !== undefined
       ? normalizeAndValidateCwd(input.cwd)
       : existing?.cwd
@@ -678,11 +829,17 @@ export class CeteStore {
       ? normalizeRoleMemory(input.roleMemory, existing?.roleMemory)
       : undefined
     const rawRoomMode = input.roomMode ?? existing?.roomMode ?? 'relay'
-    if (kind === 'room' && rawRoomMode !== 'once' && rawRoomMode !== 'relay' && rawRoomMode !== 'roundtable') {
-      throw new CeteError(`Invalid roomMode "${String(rawRoomMode)}"; expected "once", "relay", or "roundtable".`, 'CETE_INVALID_ARGS')
+    if (kind === 'room' && rawRoomMode !== 'once' && rawRoomMode !== 'relay' && rawRoomMode !== 'roundtable' && rawRoomMode !== 'coordinator') {
+      throw new CeteError(`Invalid roomMode "${String(rawRoomMode)}"; expected "once", "relay", "roundtable", or "coordinator".`, 'CETE_INVALID_ARGS')
     }
     const rawMaxTurns = input.maxTurns ?? existing?.maxTurns ?? 8
     const maxTurns = Math.min(Math.max(Math.round(Number(rawMaxTurns) || 8), 1), 16)
+    const rawTimeoutSec = input.timeoutSec !== undefined
+      ? (input.timeoutSec === null || input.timeoutSec === 0 || String(input.timeoutSec).trim() === '' ? undefined : Number(input.timeoutSec))
+      : existing?.timeoutSec
+    const timeoutSec = rawTimeoutSec !== undefined && Number.isFinite(rawTimeoutSec) && rawTimeoutSec > 0
+      ? Math.min(Math.max(Math.round(rawTimeoutSec), 10), 1800)
+      : undefined
 
     const saved: BotRecord = {
       id,
@@ -697,10 +854,13 @@ export class CeteStore {
       modelConfig,
       memberIds,
       ...(kind === 'bot' && skillIds.length > 0 ? { skillIds } : {}),
+      ...(kind === 'bot' && deniedTools.length > 0 ? { deniedTools } : {}),
+      ...(kind === 'bot' && (input.canManageBots ?? existing?.canManageBots) ? { canManageBots: true } : {}),
       ...(kind === 'bot' && projectRoles.length > 0 ? { projectRoles } : {}),
       ...(kind === 'bot' && roleMemory ? { roleMemory } : {}),
       ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns } : {}),
       ...(cwd ? { cwd } : {}),
+      ...(timeoutSec !== undefined ? { timeoutSec } : {}),
       createdAtMs: existing?.createdAtMs ?? now,
       updatedAtMs: now,
     }
@@ -710,11 +870,10 @@ export class CeteStore {
     } else {
       bots.unshift(saved)
     }
-    atomicWriteJson(this.botsFile, bots)
     return saved
   }
 
-  deleteBot(idOrName: string): { deleted: BotRecord } {
+  deleteBot(idOrName: string, options?: { deleteWorkspace?: boolean }): { deleted: BotRecord; workspaceRemoved: boolean } {
     const target = this.requireBot(idOrName)
     const remaining = this.listBots()
       .filter(b => b.id !== target.id)
@@ -722,11 +881,72 @@ export class CeteStore {
         ? { ...b, memberIds: b.memberIds.filter(mid => mid !== target.id) }
         : b)
     atomicWriteJson(this.botsFile, remaining)
+    this.historySummaries.delete(target.id)
+    try { rmSync(this.historySummaryPath(target.id), { force: true }) } catch {}
+    this.clearCompaction(target.id)
     const histFile = this.historyPath(target.id)
     if (existsSync(histFile)) {
       try { unlinkSync(histFile) } catch {}
     }
-    return { deleted: target }
+    let workspaceRemoved = false
+    if (options?.deleteWorkspace) {
+      const safeId = target.id.replace(/[^A-Za-z0-9._-]/g, '_')
+      const managedDir = join(this.workspacesDir, target.kind === 'room' ? 'rooms' : 'bots', safeId)
+      if (existsSync(managedDir)) {
+        try {
+          rmSync(managedDir, { recursive: true, force: true })
+          workspaceRemoved = true
+        } catch {}
+      }
+    }
+    return { deleted: target, workspaceRemoved }
+  }
+
+  cleanupStorage(options: {
+    clearHistory?: boolean
+    clearAttachments?: boolean
+    clearWorkspaces?: boolean
+  }): { historyCleared: number; attachmentsCleared: number; workspacesCleared: number } {
+    let historyCleared = 0
+    let attachmentsCleared = 0
+    let workspacesCleared = 0
+
+    if (options.clearHistory) {
+      for (const bot of this.listBots()) {
+        const count = this.getMessageCount(bot.id)
+        if (count > 0) {
+          this.clearMessages(bot.id)
+          historyCleared += count
+        }
+      }
+    }
+
+    if (options.clearAttachments) {
+      const index = this.readAttachmentIndex()
+      attachmentsCleared = Object.keys(index).length
+      if (existsSync(this.attachmentsDir)) {
+        for (const entry of readdirSync(this.attachmentsDir)) {
+          if (entry === 'index.json') continue
+          try { rmSync(join(this.attachmentsDir, entry), { recursive: true, force: true }) } catch {}
+        }
+      }
+      atomicWriteJson(this.attachmentsIndexFile, {})
+    }
+
+    if (options.clearWorkspaces) {
+      for (const sub of ['bots', 'rooms'] as const) {
+        const base = join(this.workspacesDir, sub)
+        if (!existsSync(base)) continue
+        for (const entry of readdirSync(base)) {
+          try {
+            rmSync(join(base, entry), { recursive: true, force: true })
+            workspacesCleared += 1
+          } catch {}
+        }
+      }
+    }
+
+    return { historyCleared, attachmentsCleared, workspacesCleared }
   }
 
   private historyPath(botId: string): string {
@@ -739,18 +959,74 @@ export class CeteStore {
     return Array.isArray(raw) ? raw : []
   }
 
+  private historySummaryPath(botId: string): string {
+    return join(this.historyDir, '.summary', basename(this.historyPath(botId)))
+  }
+
+  private persistHistorySummary(botId: string, revision: string, messages: MessageRecord[]): HistorySummary {
+    const last = messages.at(-1)
+    const summary = { revision, lastId: last?.id, count: messages.length, preview: last ? markdownPreview(last.text) : undefined, atMs: last?.timestampMs }
+    this.historySummaries.set(botId, summary)
+    try { atomicWriteJson(this.historySummaryPath(botId), summary) } catch {
+      // The original history is authoritative and remains usable without its index.
+    }
+    return summary
+  }
+
+  private historySummary(botId: string): HistorySummary {
+    const revision = fileRevision(this.historyPath(botId))
+    if (!revision) return { revision: '', count: 0 }
+    const cached = this.historySummaries.get(botId)
+    if (cached?.revision === revision) return cached
+    const disk = readJsonFile<HistorySummary | null>(this.historySummaryPath(botId), null)
+    if (disk?.revision === revision && Number.isSafeInteger(disk.count) && disk.count >= 0 &&
+        (disk.preview === undefined || typeof disk.preview === 'string') &&
+        (disk.atMs === undefined || Number.isFinite(disk.atMs))) {
+      this.historySummaries.set(botId, disk)
+      return disk
+    }
+    return this.persistHistorySummary(botId, revision, this.readAllMessages(botId))
+  }
+
+  searchHistory(query: string, botId?: string): HistorySearchHit[] {
+    const needle = query.trim().slice(0, 200).toLocaleLowerCase()
+    if (!needle) return []
+    const bots = botId ? [this.requireBot(botId)] : this.listBots()
+    const hits: HistorySearchHit[] = []
+    for (const bot of bots) {
+      let count = 0
+      for (const message of this.readAllMessages(bot.id).reverse()) {
+        const offset = message.text.toLocaleLowerCase().indexOf(needle)
+        if (offset < 0) continue
+        hits.push({
+          botId: bot.id, botName: bot.name, messageId: message.id, seq: message.seq,
+          snippet: message.text.slice(Math.max(0, offset - 32), offset + needle.length + 100),
+          timestampMs: message.timestampMs,
+        })
+        if (++count >= 50) break
+      }
+    }
+    return hits.sort((a, b) => b.timestampMs - a.timestampMs || b.seq - a.seq).slice(0, 50)
+  }
+
   getMessageCount(botId: string): number {
-    return this.readAllMessages(botId).length
+    return this.historySummary(botId).count
   }
 
   getMessages(botId: string, options?: { limit?: number; afterSeq?: number; beforeSeq?: number; maxChars?: number }): MessageRecord[] {
     return this.getMessagePage(botId, options).messages
   }
 
-  getMessagePage(botId: string, options?: { limit?: number; afterSeq?: number; beforeSeq?: number; maxChars?: number }) {
+  getMessagePage(botId: string, options?: { cursorId?: string; limit?: number; afterSeq?: number; beforeSeq?: number; maxChars?: number }) {
+    if (options?.cursorId && !options.beforeSeq && this.historySummary(botId).lastId === options.cursorId) {
+      return { messages: [], hasMore: false, reset: false }
+    }
     const all = this.readAllMessages(botId)
-    const afterSeq = Number(options?.afterSeq || 0)
-    const beforeSeq = options?.beforeSeq || Infinity
+    // A clear can reuse sequence numbers. Validate the cached message identity in this same snapshot.
+    const cursor = options?.cursorId ? all.find(m => m.id === options.cursorId) : undefined
+    const reset = Boolean(options?.cursorId && !cursor)
+    const afterSeq = reset ? 0 : cursor && !options?.beforeSeq ? cursor.seq : Number(options?.afterSeq || 0)
+    const beforeSeq = reset ? Infinity : options?.beforeSeq || Infinity
     const filtered = afterSeq > 0 || beforeSeq < Infinity
       ? all.filter(m => m.seq > afterSeq && m.seq < beforeSeq)
       : all
@@ -764,7 +1040,7 @@ export class CeteStore {
         text: m.text.length > maxChars ? `${m.text.slice(0, maxChars)}…` : m.text,
       })) }
     }
-    return { messages: sliced, hasMore }
+    return { messages: sliced, hasMore, reset: reset || Boolean(cursor && !options?.beforeSeq && hasMore) }
   }
 
   appendMessage(botId: string, msg: Omit<MessageRecord, 'seq' | 'id' | 'timestampMs'> & { id?: string; timestampMs?: number }): MessageRecord {
@@ -796,13 +1072,15 @@ export class CeteStore {
       ...(msg.modeUsed ? { modeUsed: msg.modeUsed } : {}),
       ...(msg.usage ? { usage: msg.usage } : {}),
       status: msg.status,
+      ...(msg.abortedReason ? { abortedReason: msg.abortedReason } : {}),
       ...(msg.error ? { error: msg.error } : {}),
       timestampMs: msg.timestampMs ?? Date.now(),
     }
     all.push(record)
     // Keep up to 1000 messages per bot/room on disk to avoid unbounded growth
     const trimmed = all.length > 1000 ? all.slice(-1000) : all
-    atomicWriteJson(this.historyPath(botId), trimmed)
+    const revision = atomicWriteJson(this.historyPath(botId), trimmed, true)
+    if (revision) this.persistHistorySummary(botId, revision, trimmed)
 
     // Touch bot updatedAtMs
     const bots = this.listBots()
@@ -814,11 +1092,52 @@ export class CeteStore {
     return record
   }
 
+  private compactionPath(botId: string): string {
+    return join(this.historyDir, `${botId.replace(/[^a-zA-Z0-9_-]/g, '_')}.compaction.json`)
+  }
+
+  getCompaction(botId: string): CompactionSummary | null {
+    const raw = readJsonFile<CompactionSummary | null>(this.compactionPath(botId), null)
+    if (!raw || typeof raw.summary !== 'string' || !Number.isFinite(raw.upToSeq)) return null
+    return raw
+  }
+
+  saveCompaction(botId: string, record: CompactionSummary): CompactionSummary {
+    const clean: CompactionSummary = {
+      upToSeq: Math.max(0, Math.floor(record.upToSeq)),
+      summarizedCount: Math.max(0, Math.floor(record.summarizedCount)),
+      summary: String(record.summary || '').trim(),
+      updatedAtMs: record.updatedAtMs || Date.now(),
+    }
+    atomicWriteJson(this.compactionPath(botId), clean)
+    return clean
+  }
+
+  clearCompaction(botId: string): void {
+    try { rmSync(this.compactionPath(botId), { force: true }) } catch {}
+  }
+
   clearMessages(botId: string): { cleared: number } {
     this.requireBot(botId)
     const count = this.getMessageCount(botId)
-    atomicWriteJson(this.historyPath(botId), [])
+    const revision = atomicWriteJson(this.historyPath(botId), [], true)
+    if (revision) this.persistHistorySummary(botId, revision, [])
+    this.clearCompaction(botId)
     return { cleared: count }
+  }
+
+  deleteMessage(botId: string, messageId: string, options?: { truncateAfter?: boolean }): { deletedCount: number; remaining: number } {
+    this.requireBot(botId)
+    const cleanId = String(messageId || '').trim()
+    if (!cleanId) throw new CeteError('Message id is required.', 'CETE_INVALID_ARGS')
+    const all = this.readAllMessages(botId)
+    const idx = all.findIndex(m => m.id === cleanId)
+    if (idx < 0) throw new CeteError(`Message "${cleanId}" not found.`, 'CETE_NOT_FOUND')
+    const next = options?.truncateAfter ? all.slice(0, idx) : [...all.slice(0, idx), ...all.slice(idx + 1)]
+    const deletedCount = all.length - next.length
+    const revision = atomicWriteJson(this.historyPath(botId), next, true)
+    if (revision) this.persistHistorySummary(botId, revision, next)
+    return { deletedCount, remaining: next.length }
   }
 
   /**
@@ -842,28 +1161,62 @@ export class CeteStore {
       const isCurrentMember = room.memberIds.includes(bot.id)
       const roomMessages = this.readAllMessages(room.id)
       for (const msg of roomMessages) {
-        if (msg.role !== 'bot' || msg.senderId !== bot.id) continue
+        if (msg.role !== 'bot') continue
         if (msg.dmFromBotId || msg.dmFromBotName) continue
 
-        collected.push({
-          roomId: room.id,
-          roomName: room.name,
-          roomColor: room.avatarColor,
-          ...(room.avatarPreset ? { roomAvatar: room.avatarPreset } : {}),
-          isCurrentMember,
-          messageId: msg.id,
-          seq: msg.seq,
-          text: msg.text,
-          ...(msg.replyToBotName ? { replyToBotName: msg.replyToBotName } : {}),
-          ...(msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? { mentionedBotNames: [...msg.mentionedBotNames] } : {}),
-          ...(typeof msg.round === 'number' && msg.round > 0 ? { round: msg.round } : {}),
-          ...(msg.modelUsed ? { modelUsed: msg.modelUsed } : {}),
-          ...(msg.modeUsed ? { modeUsed: msg.modeUsed } : {}),
-          ...(typeof msg.durationMs === 'number' && msg.durationMs > 0 ? { durationMs: msg.durationMs } : {}),
-          status: msg.status,
-          ...(msg.error ? { error: msg.error } : {}),
-          timestampMs: msg.timestampMs,
-        })
+        if (msg.senderId === bot.id) {
+          collected.push({
+            roomId: room.id,
+            roomName: room.name,
+            roomColor: room.avatarColor,
+            ...(room.avatarPreset ? { roomAvatar: room.avatarPreset } : {}),
+            isCurrentMember,
+            messageId: msg.id,
+            seq: msg.seq,
+            text: msg.text,
+            ...(msg.replyToBotName ? { replyToBotName: msg.replyToBotName } : {}),
+            ...(msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? { mentionedBotNames: [...msg.mentionedBotNames] } : {}),
+            ...(typeof msg.round === 'number' && msg.round > 0 ? { round: msg.round } : {}),
+            ...(msg.modelUsed ? { modelUsed: msg.modelUsed } : {}),
+            ...(msg.modeUsed ? { modeUsed: msg.modeUsed } : {}),
+            ...(typeof msg.durationMs === 'number' && msg.durationMs > 0 ? { durationMs: msg.durationMs } : {}),
+            status: msg.status,
+            ...(msg.abortedReason ? { abortedReason: msg.abortedReason } : {}),
+            ...(msg.error ? { error: msg.error } : {}),
+            timestampMs: msg.timestampMs,
+          })
+          continue
+        }
+
+        // Also surface transparent in-room cete_dm delegations targeting this bot
+        if (Array.isArray(msg.steps) && msg.steps.length > 0) {
+          for (const step of msg.steps) {
+            if (step.name !== 'cete_dm') continue
+            if (step.dmTargetId !== bot.id) continue
+            const replyText = String(step.resultPreview || '').replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '').trim()
+            let dmPrompt = ''
+            try {
+              const parsed = JSON.parse(step.argsPreview) as { message?: string }
+              dmPrompt = String(parsed.message || '').trim()
+            } catch {}
+            collected.push({
+              roomId: room.id,
+              roomName: room.name,
+              roomColor: room.avatarColor,
+              ...(room.avatarPreset ? { roomAvatar: room.avatarPreset } : {}),
+              isCurrentMember,
+              messageId: `${msg.id}:dm:${step.callId}`,
+              seq: msg.seq,
+              text: replyText,
+              viaDm: true,
+              ...(dmPrompt ? { dmPrompt } : {}),
+              ...(msg.senderName ? { replyToBotName: msg.senderName } : {}),
+              ...(typeof step.endedAtMs === 'number' && step.endedAtMs > step.startedAtMs ? { durationMs: step.endedAtMs - step.startedAtMs } : {}),
+              status: step.status === 'error' ? 'error' : 'done',
+              timestampMs: step.endedAtMs ?? step.startedAtMs ?? msg.timestampMs,
+            })
+          }
+        }
       }
     }
 

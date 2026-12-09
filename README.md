@@ -16,34 +16,51 @@
 
 </div>
 
-[![开发鱼把求和模块接力给测试鱼，工具步骤与测试结果随回复展示](docs/screenshots/code.gif)](docs/screenshots/code.gif)
+<p align="center">
+  <a href="docs/screenshots/code.gif"><img src="docs/screenshots/code.gif" alt="开发与验收角色交接" width="860"></a>
+  <br><sub>真实 DSH Web · DeepSeek Flash · 点击查看动图</sub>
+</p>
 
-<p align="center"><sub>真实 DSH Web 录屏 · DeepSeek Flash · 点击查看动图 · 录制于更名前</sub></p>
-
-| 项目 | 角色分工与交付 | 演示 |
-| --- | --- | --- |
-| JavaScript 求和工具 | 开发鱼实现，测试鱼独立写测试并运行 | [@接力](docs/screenshots/code.gif) |
-| 海草数据汇总 | 分析鱼读取 CSV 生成汇总，复核鱼独立复算 | [单轮与私信](docs/screenshots/data.gif) |
-| 社区换书活动 | 编辑鱼撰写通知，校对鱼核对日期、场地和上限 | [圆桌](docs/screenshots/editorial.gif) |
+<table align="center">
+  <thead><tr><th>项目</th><th>角色分工与交付</th><th>演示</th></tr></thead>
+  <tbody>
+    <tr><td>TypeScript 求和工具</td><td>开发鱼实现，测试鱼独立写测试并运行</td><td><a href="docs/screenshots/code.gif">@接力</a></td></tr>
+    <tr><td>海草数据汇总</td><td>分析鱼读取 CSV 生成汇总，复核鱼独立复算</td><td><a href="docs/screenshots/data.gif">单轮与复算</a></td></tr>
+    <tr><td>社区换书活动</td><td>编辑鱼撰写通知，校对鱼核对日期、场地和上限</td><td><a href="docs/screenshots/editorial.gif">圆桌</a></td></tr>
+  </tbody>
+</table>
 
 ## 安装
 
-鲸集支持带客户端的 DeepSeek Harness Web 与 Desktop。当前验证版本为 **DSH 0.2.2-rc.5**。
+鲸集支持 DSH Web 与 Desktop。本轮录制与验收使用 **DSH 0.2.2-rc.5 Web**。
 
-有可访问的 GitHub Release 时，在 **插件 → 添加插件** 粘贴 [dsh-cete.tgz 地址](https://github.com/ZzimaR/dsh-cete/releases/latest/download/dsh-cete.tgz)，或选择下载好的同名文件。安装后按 Harness 提示启用，打开左侧 **鲸集**。安装包尚未发布时，可以从有权限访问的源码构建本地包。
+1. 准备 `dsh-cete-<版本>.tgz` 测试包。还没有测试包时，可展开下方步骤从源码构建。
+2. 在 DSH 打开 **插件 → 添加插件**。在「包名或地址」输入宿主可访问的安装包绝对路径，然后点击 **安装**。
+3. 按提示选择 **立即启用**，接着从左侧打开 **鲸集**。
+
+<p align="center">
+  <a href="docs/screenshots/install-in-dsh.gif"><img src="docs/screenshots/install-in-dsh.gif" alt="DSH 本地安装鲸集，启用插件并打开工作台" width="860"></a>
+  <br><sub>在干净的 DSH Web 配置中录制 · 点击放大</sub>
+</p>
+
+<details>
+<summary>从源码构建测试包</summary>
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm pack
-dsh plugin --profile web add "$(pwd)/dsh-cete-0.1.0.tgz"
-dsh web
+bundle_dir="$(mktemp -d)"
+version="$(node -p 'require("./package.json").version')"
+pnpm pack --pack-destination "$bundle_dir"
+printf '%s\n' "$bundle_dir/dsh-cete-$version.tgz"
 ```
 
-Desktop 用户也可在插件页添加同一份本地 `.tgz`。
+Web 命令行也可以执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$version.tgz"`，随后重启 Web 宿主。Desktop 在应用内安装到 Desktop 配置。
+
+</details>
 
 ## 第一次使用
 
-1. 打开侧栏的 **鲸集**，创建两个智能体，例如「开发鱼」和「测试鱼」。给它们分别写一条职责说明。
+1. 打开侧栏的 **鲸集 → 模板与草稿**，选择「软件交付团队」，或描述需要的角色并检查模型生成的草稿。确认后一次创建团队及其成员。
 2. 会改文件的角色选 **Agent** 并使用已在 DSH 配置好的模型。只做对话、分析或讨论的角色可以选 **Chat**。
 3. 新建团队，按预期执行顺序选成员，填写团队工作目录。已有项目可提供绝对路径。
 4. 发一条带验收结果的任务，例如「@开发鱼 写一个求和模块，完成后用 @ 点名测试鱼接力。测试需覆盖空数组、零和负数」。聊天区会展示当轮发言人、排队成员、回复和工具调用。
@@ -74,7 +91,7 @@ Desktop 用户也可在插件页添加同一份本地 `.tgz`。
 | 项目备忘 | 在项目设置维护，只用于该项目，可记录接口约定、复验命令或其他稳定约束。 |
 | QA 记忆草稿 | 项目可选择启用。通过验收后，QA 可根据已核验的结果起草备忘。用户编辑并保存后才会成为项目记忆。 |
 
-QA 检查必须对应当前交付版本，项目会拒绝验收过程中被修改的产物。版本快照最多读取 2,000 个文件、单个文件 4 MiB、总计 32 MiB。超出限制或发现符号链接时，需要整理目录后再继续。
+项目可配置从验收快照排除的相对路径，例如 `node_modules`；验收页可比较交付版本间哪些文件新增、删除或修改，并人工确认当前版本。阶段 token 由宿主提供，可填写单价估算成本。QA 检查必须对应当前交付版本，项目会拒绝验收过程中被修改的产物。版本快照最多读取 2,000 个文件、单个文件 4 MiB、总计 32 MiB。超出限制或发现符号链接时，需要整理目录后再继续。
 
 ## 协作模式
 
@@ -86,6 +103,13 @@ QA 检查必须对应当前交付版本，项目会拒绝验收过程中被修�
 工作台支持文本和图片附件、通知排队状态、展开工具步骤与推理、停止当前运行和回看历史。图片输入需要所选模型支持。
 
 打开智能体可分别查看与它的单聊和它在团队里的发言。团队发言保存在原房间，从智能体页可以回到房间查看上下文。智能体在单聊中使用该单聊的历史。
+
+## 日常管理
+
+- **历史搜索**在保存的私信和团队消息中查正文，可预览匹配消息及其前文。
+- **记忆**可找到并管理角色私有指令、项目备忘和各项目的 QA 草稿。
+- **定时任务**按分钟间隔发给指定角色或团队，可手动试跑并查看最近结果。DSH 宿主关闭时不会执行，恢复后将错过的多次执行合并为一次。运行记录保存在本机。团队中只有部分回复成功时，记录会显示「部分完成」和失败角色。这里统计的是回复状态，项目是否通过验收请查看验收证据。
+- **宿主工具**展示 DSH 全局注册的工具。外部插件或 MCP 应用仍在 DSH 中配置，具体可用能力取决于 Agent 会话的权限和审批。
 
 ## 工具接口
 

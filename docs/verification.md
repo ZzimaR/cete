@@ -32,3 +32,12 @@ Claude Code 将用户指令和自动积累的经验分开，按仓库加载有�
 ## DSH Market 准备
 
 仓库包含可安装的 `dsh.bundle`、宿主版本范围、许可证、发布归档流程、位图图标和截图清单。目录投稿条目通过上游条目校验器。条目对应上游的 `data/plugins/ZzimaR__dsh-cete.yml`，公开提交需要可访问的 GitHub 仓库和可下载的发布包。 [DSH Market 投稿规则](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md) · [DSH 索引格式](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)
+
+## v0.1.1 本地候选版
+
+在干净的 DSH 0.2.2-rc.5 Web 配置中安装本地包并进入鲸集。安装演示在未安装鲸集的 Web 配置中录制，协作演示使用 DeepSeek Flash 和示例任务，角色均以「鱼」命名。
+
+- 浏览器覆盖会话隔离、上传与发送竞态、历史翻页和 390px 顶栏。使用 `pnpm run test:browser`。
+- 配好模型后，`pnpm run test:browser:live` 验证自然语言生成角色草稿、确认创建、定时任务手动试跑、搜索历史和记忆管理入口。
+- 真实项目验收中，独立 QA 退回预置求和缺陷，研发修复后重新验收。核对分项证据、宿主作业关联、版本文件差异、人工确认和保存技能。用 Node 独立复算交付结果。
+- 安装指引参考 [Yanfield 的短演示](https://github.com/ZzimaR/dsh-yanfield#install) 与 [DSH Market 的预构建包安装方式](https://github.com/dsh-market/dsh-market#install)。安装包排除演示素材，GIF 保留在仓库中。

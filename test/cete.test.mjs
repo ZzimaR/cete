@@ -259,7 +259,7 @@ test('CeteRuntime runs DSH chat turns, room @mentions, custom OpenAI SSE, agent 
     assert.equal(agentEvents.filter(e => e.type === 'text-delta').map(e => e.delta).join(''), 'Working\n\nDone')
     assert.equal(agentEvents.filter(e => e.type === 'reasoning-delta').map(e => e.delta).join(''), 'inspect')
     assert.equal(agentDisposed, true)
-    assert.deepEqual(agentRestrictions, [{ deny: ['cete_ask', 'cete_ask_team', 'cete_bot_manage'] }])
+    assert.deepEqual(agentRestrictions, [{ deny: ['cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question'] }])
 
     // 4. Room targeted @mention vs broadcast
     assert.deepEqual(resolveRoomMentionedMembers('问一下 @Beta 这个怎么看', [botA, botB]).map(b => b.name), ['Beta'])
@@ -338,7 +338,7 @@ test('Connection Fetch routes serve JSON, SSE streaming, and safe SVG attachment
     const routes = createCeteFetchRoutes(runtime)
     const byPath = new Map(routes.map(r => [r.path, r]))
 
-    assert.equal(routes.length, 20)
+    assert.equal(byPath.size, routes.length, "route paths must be unique")
 
     const statusRes = await byPath.get('/api/cete/status').fetch(new Request('http://127.0.0.1/api/cete/status'))
     assert.equal(statusRes.status, 200)

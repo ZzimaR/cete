@@ -1,10 +1,13 @@
+import type { HistorySearchHit, ScheduledRun, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import type {
   BotTeamActivityResult,
   CeteStatusSnapshot,
   CeteStreamEvent,
+  CompactionSummary,
   MessageRecord,
   ProjectRecord,
   ProjectRole,
+  ProjectStreamEvent,
   PublicAttachment,
   PublicBotRecord,
   RoleMemoryConfig,
@@ -43,11 +46,14 @@ export interface BotSavePayload {
   }
   memberIds?: string[]
   skillIds?: string[]
+  deniedTools?: string[]
   projectRoles?: ProjectRole[]
   roleMemory?: Partial<RoleMemoryConfig>
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
+  timeoutSec?: number | null
+  canManageBots?: boolean
 }
 
 export interface ProjectCreatePayload {
@@ -55,6 +61,7 @@ export interface ProjectCreatePayload {
   goal: string
   acceptance: string
   plan?: string
+  excludedPaths?: string[]
   teamRoomId?: string
   projectMemory?: string
   useRoleMemory?: boolean
@@ -69,6 +76,7 @@ export interface ProjectUpdatePayload {
   goal?: string
   acceptance?: string
   plan?: string
+  excludedPaths?: string[]
   teamRoomId?: string
   projectMemory?: string
   useRoleMemory?: boolean
@@ -118,10 +126,21 @@ export const ceteApi = {
     return res.bot
   },
 
-  async deleteBot(id: string): Promise<void> {
-    await fetchJson<{ ok: true }>('/api/cete/bots-delete', {
+  async deleteBot(id: string, deleteWorkspace = false): Promise<{ workspaceRemoved?: boolean }> {
+    return fetchJson<{ ok: true; deletedId: string; workspaceRemoved?: boolean }>('/api/cete/bots-delete', {
       method: 'POST',
-      body: JSON.stringify({ id }),
+      body: JSON.stringify({ id, deleteWorkspace }),
+    })
+  },
+
+  async cleanupStorage(options: {
+    clearHistory?: boolean
+    clearAttachments?: boolean
+    clearWorkspaces?: boolean
+  }): Promise<{ historyCleared: number; attachmentsCleared: number; workspacesCleared: number }> {
+    return fetchJson<{ ok: true; historyCleared: number; attachmentsCleared: number; workspacesCleared: number }>('/api/cete/storage-cleanup', {
+      method: 'POST',
+      body: JSON.stringify(options),
     })
   },
 
@@ -145,12 +164,21 @@ export const ceteApi = {
     })
   },
 
-  async getMessages(botId: string, limit = 80, beforeSeq?: number) {
+  async getMessages(botId: string, limit = 80, beforeSeq?: number, cursorId?: string) {
     const params = new URLSearchParams({ botId, limit: String(limit) })
+    if (cursorId) params.set('cursorId', cursorId)
     if (beforeSeq !== undefined) params.set('beforeSeq', String(beforeSeq))
-    return fetchJson<{ ok: true; bot: PublicBotRecord; messages: MessageRecord[]; hasMore: boolean }>(
+    return fetchJson<{ ok: true; bot: PublicBotRecord; messages: MessageRecord[]; hasMore: boolean; reset?: boolean; compaction?: CompactionSummary | null }>(
       `/api/cete/messages?${params}`,
     )
+  },
+
+  async compactHistory(botId: string, keepRecent?: number): Promise<{ compaction: CompactionSummary | null; summarizedNow: number }> {
+    const res = await fetchJson<{ ok: true; compaction: CompactionSummary | null; summarizedNow: number }>('/api/cete/compact', {
+      method: 'POST',
+      body: JSON.stringify({ botId, ...(keepRecent !== undefined ? { keepRecent } : {}) }),
+    })
+    return { compaction: res.compaction, summarizedNow: res.summarizedNow }
   },
 
   async getBotTeamActivity(botId: string, limit = 50): Promise<BotTeamActivityResult> {
@@ -172,6 +200,13 @@ export const ceteApi = {
     })
   },
 
+  async deleteMessage(botId: string, messageId: string, truncateAfter = false): Promise<{ deletedCount: number; remaining: number }> {
+    return fetchJson<{ ok: true; deletedCount: number; remaining: number }>('/api/cete/messages-delete', {
+      method: 'POST',
+      body: JSON.stringify({ botId, messageId, truncateAfter }),
+    })
+  },
+
   async cancelRun(runId: string): Promise<void> {
     await fetchJson<{ ok: true }>('/api/cete/cancel', {
       method: 'POST',
@@ -187,6 +222,43 @@ export const ceteApi = {
       body: form,
     })
     return res.attachment
+  },
+
+  async searchHistory(query: string): Promise<HistorySearchHit[]> {
+    const res = await fetchJson<{ hits: HistorySearchHit[] }>(`/api/cete/history-search?q=${encodeURIComponent(query)}`)
+    return res.hits
+  },
+
+  async draftTeam(prompt: string, singleRole: boolean): Promise<TeamDraft> {
+    const res = await fetchJson<{ draft: TeamDraft }>('/api/cete/team-draft', {
+      method: 'POST', body: JSON.stringify({ prompt, singleRole }),
+    })
+    return res.draft
+  },
+
+  async saveTeamDraft(draft: TeamDraft): Promise<PublicBotRecord[]> {
+    const res = await fetchJson<{ bots: PublicBotRecord[] }>('/api/cete/team-draft-save', {
+      method: 'POST', body: JSON.stringify(draft),
+    })
+    return res.bots
+  },
+
+  async listHostTools(): Promise<Array<{ name: string; description: string }>> {
+    const res = await fetchJson<{ tools: Array<{ name: string; description: string }> }>('/api/cete/host-tools')
+    return res.tools
+  },
+
+  async schedules(input?: { action: 'save' | 'remove' | 'run'; id?: string; task?: Omit<ScheduledTask, 'id' | 'nextAtMs'> & { id?: string } }) {
+    return fetchJson<{ tasks: ScheduledTask[]; runs: ScheduledRun[] }>('/api/cete/schedules',
+      input ? { method: 'POST', body: JSON.stringify(input) } : undefined,
+    )
+  },
+
+  async confirmProject(id: string, revision: string): Promise<ProjectRecord> {
+    const res = await fetchJson<{ project: ProjectRecord }>('/api/cete/projects-confirm', {
+      method: 'POST', body: JSON.stringify({ id, revision }),
+    })
+    return res.project
   },
 
   async listProjects(): Promise<ProjectRecord[]> {
@@ -232,8 +304,48 @@ export const ceteApi = {
     })
   },
 
+  async streamProject(
+    id: string,
+    onEvent: (event: ProjectStreamEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const res = await fetch(`/api/cete/project-stream?id=${encodeURIComponent(id)}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { accept: 'text/event-stream' },
+      signal,
+    })
+    if (!res.ok || !res.body) return
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        let idx: number
+        while ((idx = buffer.indexOf('\n\n')) >= 0) {
+          const block = buffer.slice(0, idx)
+          buffer = buffer.slice(idx + 2)
+          for (const rawLine of block.split('\n')) {
+            const line = rawLine.trim()
+            if (!line.startsWith('data:')) continue
+            const payload = line.slice(5).trim()
+            if (!payload) continue
+            try {
+              onEvent(JSON.parse(payload) as ProjectStreamEvent)
+            } catch {}
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock()
+    }
+  },
+
   async sendStream(
-    params: { botId: string; text: string; attachmentIds?: string[]; roomMode?: RoomMode; maxTurns?: number },
+    params: { botId: string; text: string; attachmentIds?: string[]; roomMode?: RoomMode; maxTurns?: number; resumeFromMessageId?: string },
     onEvent: (event: CeteStreamEvent) => void,
     signal?: AbortSignal,
   ): Promise<void> {
