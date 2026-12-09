@@ -74,8 +74,8 @@ export const TEAM_TEMPLATES: TeamDraft[] = [
     name: '软件交付团队',
     description: '分工实现、独立测试并交付可复验的文件。',
     roles: [
-      { name: '开发鱼', description: '设计并实现任务', mode: 'agent', projectRoles: ['rd'], systemPrompt: '在工作目录中实现需求，运行必要检查并报告交付文件。收到 QA 反馈时修复并复验。' },
-      { name: '测试鱼', description: '独立验收与边界评审', mode: 'agent', projectRoles: ['qa'], systemPrompt: '在方案讨论阶段给出边界条件与验收视角建议；当存在交付产物或被要求验收时，独立读取并运行检查，不修改研发文件。' },
+      { name: '开发鱼', description: '设计并实现任务', mode: 'agent', systemPrompt: '在工作目录中实现需求，运行必要检查并报告交付文件。收到复核反馈时修复并复验。' },
+      { name: '测试鱼', description: '独立验收与边界评审', mode: 'agent', systemPrompt: '在方案讨论阶段给出边界条件与验收视角建议；当存在交付产物或被要求验收时，独立读取并运行检查，不修改研发文件。' },
     ],
   },
 ]

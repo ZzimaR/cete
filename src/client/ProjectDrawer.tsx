@@ -54,7 +54,7 @@ export function ProjectDrawer({
     } finally {
       setLoadingFiles(false)
     }
-  }, [room.id])
+  }, [room.id, room.cwd])
 
   useEffect(() => {
     void loadFiles()
