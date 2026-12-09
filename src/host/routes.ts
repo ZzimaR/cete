@@ -158,7 +158,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const body = await readJson<{ id?: string; deleteWorkspace?: boolean }>(req)
         if (!body?.id) throw new CeteError('Missing bot id.', 'CETE_INVALID_ARGS')
         const { deleted, workspaceRemoved } = store.deleteBot(body.id, { deleteWorkspace: body.deleteWorkspace === true })
-        return jsonResponse({ ok: true, deletedId: deleted.id, workspaceRemoved })
+        const archivedMemories = runtime.memory.archiveByScope(deleted.kind, deleted.id)
+        return jsonResponse({ ok: true, deletedId: deleted.id, workspaceRemoved, archivedMemories })
       }),
     },
     {

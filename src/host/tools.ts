@@ -506,6 +506,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
         const targetId = String(args.id || args.name || '').trim()
         if (!targetId) throw new CeteError('id or name is required to delete.', 'CETE_INVALID_ARGS')
         const { deleted } = store.deleteBot(targetId)
+        runtime.memory.archiveByScope(deleted.kind, deleted.id)
         return { action: 'delete', id: deleted.id, name: deleted.name, kind: deleted.kind, mode: deleted.mode }
       }
 

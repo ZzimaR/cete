@@ -101,6 +101,7 @@ export interface ContextTraceMemoryItem {
   type: MemoryType
   preview: string
   pinned?: boolean
+  truncated?: boolean
 }
 
 export interface ContextTraceSkillItem {
@@ -108,6 +109,7 @@ export interface ContextTraceSkillItem {
   name: string
   mode: SkillLoadMode
   reason: 'always' | 'explicit' | 'matched' | 'invoked'
+  truncated?: boolean
 }
 
 export interface ContextTrace {

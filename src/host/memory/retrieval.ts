@@ -1,5 +1,5 @@
 import type { MemoryRecord } from '../../shared/types.ts'
-import { estimateTokens } from '../context/budget.ts'
+import { estimateTokens, truncateToTokenBudget } from '../context/budget.ts'
 import type { CeteMemoryService } from './service.ts'
 
 export interface RecallMemoriesOptions {
@@ -12,8 +12,15 @@ export interface RecallMemoriesOptions {
   tokenBudget?: number
 }
 
+export interface RecalledMemoryItem {
+  record: MemoryRecord
+  content: string
+  truncated?: boolean
+}
+
 export interface RecallMemoriesResult {
   memories: MemoryRecord[]
+  items: RecalledMemoryItem[]
   estimatedTokens: number
 }
 
@@ -86,33 +93,49 @@ function scopePriority(scope: MemoryRecord['scope']): number {
 
 /**
  * Scope-filtered hybrid memory recall:
- * 1. Strictly filter by allowed scopes (user + optional bot + optional room).
- * 2. Always include pinned memories first (up to maxPinned).
- * 3. Score remaining memories by relevance (50%), importance (20%), recency (15%), usage (15%).
- * 4. Enforce token budget.
+ * 1. Query pinned memories, SQL-matched keyword/FTS5 memories, and high-importance preferences separately
+ *    (strictly scope-filtered in SQL with no 400-row recency cutoff).
+ * 2. Score regular candidates by relevance (50%), importance (20%), recency (15%), usage (15%).
+ * 3. Strictly enforce tokenBudget (including on the first memory — truncate or skip when exceeding remaining budget).
  */
 export function recallMemories(service: CeteMemoryService, options: RecallMemoriesOptions): RecallMemoriesResult {
   const now = Date.now()
   const maxRegular = options.maxRegular ?? 8
   const maxPinned = options.maxPinned ?? 6
-  const tokenBudget = options.tokenBudget ?? 1500
+  const tokenBudget = Math.max(0, options.tokenBudget ?? 1500)
+  if (tokenBudget < 32) return { memories: [], items: [], estimatedTokens: 0 }
 
-  const scoped = service.queryScopedActive({
+  const scopeOpts = {
     botId: options.botId,
     roomId: options.roomId,
     includeBotMemory: options.includeBotMemory !== false,
     nowMs: now,
-  })
-  if (scoped.length === 0) return { memories: [], estimatedTokens: 0 }
+  }
 
-  const pinned = scoped
-    .filter(m => m.pinned)
+  const pinned = service.queryScopedPinned(scopeOpts, Math.max(maxPinned * 2, 12))
     .sort((a, b) => scopePriority(b.scope) - scopePriority(a.scope) || b.importance - a.importance || b.updatedAtMs - a.updatedAtMs)
     .slice(0, maxPinned)
 
-  const regularPool = scoped.filter(m => !m.pinned)
   const { shortTerms, longTerms, allTerms } = extractSearchTerms(options.queryText)
-  const ftsHits = service.matchFtsIds(longTerms)
+
+  // Merge candidates from SQL keyword/FTS5 matches + important preferences (or recent if no query terms)
+  const candidateMap = new Map<string, MemoryRecord>()
+  let ftsHits = new Set<string>()
+  if (allTerms.length > 0) {
+    const matched = service.queryScopedMatches(scopeOpts, { shortTerms, longTerms }, 120)
+    ftsHits = matched.ftsHitIds
+    for (const rec of matched.records) candidateMap.set(rec.id, rec)
+    for (const pref of service.queryScopedImportantPreferences(scopeOpts, 20)) {
+      if (!candidateMap.has(pref.id)) candidateMap.set(pref.id, pref)
+    }
+  } else {
+    for (const rec of service.queryScopedRecent(scopeOpts, 40)) {
+      candidateMap.set(rec.id, rec)
+    }
+  }
+
+  for (const p of pinned) candidateMap.delete(p.id)
+  const regularPool = [...candidateMap.values()]
 
   const scored = regularPool.map(record => {
     const lowerContent = record.content.toLowerCase()
@@ -146,7 +169,6 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     return { record, relevance, score }
   })
 
-  // Prefer memories with positive relevance when query has terms; always allow high-importance preferences
   const eligible = allTerms.length > 0
     ? scored.filter(item => item.relevance > 0 || (item.record.type === 'preference' && item.record.importance >= 4))
     : scored
@@ -157,28 +179,49 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     || b.record.updatedAtMs - a.record.updatedAtMs,
   )
 
-  const selected: MemoryRecord[] = []
+  const OVERHEAD_TOKENS = 12
+  const MIN_TRUNCATED_CONTENT_TOKENS = 32
+  const items: RecalledMemoryItem[] = []
   let usedTokens = 0
 
   const tryAdd = (rec: MemoryRecord): boolean => {
-    const cost = estimateTokens(rec.content) + 12
-    if (selected.length > 0 && usedTokens + cost > tokenBudget) return false
-    selected.push(rec)
-    usedTokens += cost
+    const remaining = tokenBudget - usedTokens
+    if (remaining <= OVERHEAD_TOKENS) return false
+
+    const rawCost = estimateTokens(rec.content) + OVERHEAD_TOKENS
+    if (rawCost <= remaining) {
+      items.push({ record: rec, content: rec.content })
+      usedTokens += rawCost
+      return true
+    }
+
+    // Strict budget enforcement: truncate even the first/pinned memory if it exceeds remaining budget
+    const allowedContentTokens = remaining - OVERHEAD_TOKENS
+    if (allowedContentTokens < MIN_TRUNCATED_CONTENT_TOKENS) return false
+    const clipped = truncateToTokenBudget(rec.content, allowedContentTokens)
+    if (!clipped.trim()) return false
+    const clippedCost = Math.min(remaining, estimateTokens(clipped) + OVERHEAD_TOKENS)
+    items.push({ record: rec, content: clipped, truncated: true })
+    usedTokens += clippedCost
     return true
   }
 
   for (const rec of pinned) {
+    if (usedTokens >= tokenBudget) break
     tryAdd(rec)
   }
 
   let regularCount = 0
   for (const item of eligible) {
-    if (regularCount >= maxRegular) break
+    if (regularCount >= maxRegular || usedTokens >= tokenBudget) break
     if (tryAdd(item.record)) {
       regularCount++
     }
   }
 
-  return { memories: selected, estimatedTokens: usedTokens }
+  return {
+    memories: items.map(i => i.record),
+    items,
+    estimatedTokens: usedTokens,
+  }
 }

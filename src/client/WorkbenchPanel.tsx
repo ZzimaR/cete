@@ -135,7 +135,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [clearConfirmBot, setClearConfirmBot] = useState<PublicBotRecord | null>(null)
   const [clearingMessages, setClearingMessages] = useState(false)
-  const [editingMsg, setEditingMsg] = useState<{ id: string; text: string } | null>(null)
+  const [editingMsg, setEditingMsg] = useState<{ id: string; text: string; explicitSkillIds?: string[] } | null>(null)
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
   const [atBottom, setAtBottomState] = useState(true)
   const followLatest = useRef(true)
@@ -647,7 +647,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       await ceteApi.deleteMessage(selectedBot.id, userMsg.id, true)
       resetHistory()
       await loadMessages(selectedBot.id)
-      await handleSend(userMsg.text)
+      await handleSend(userMsg.text, userMsg.explicitSkillIds)
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }
@@ -658,12 +658,15 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     const nextText = editingMsg.text.trim()
     if (!nextText) return
     const targetId = editingMsg.id
+    const nextSkills = editingMsg.explicitSkillIds && editingMsg.explicitSkillIds.length > 0
+      ? editingMsg.explicitSkillIds
+      : undefined
     setEditingMsg(null)
     try {
       await ceteApi.deleteMessage(selectedBot.id, targetId, true)
       resetHistory()
       await loadMessages(selectedBot.id)
-      await handleSend(nextText)
+      await handleSend(nextText, nextSkills)
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }
@@ -818,6 +821,29 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         <div className="cete_user_bubble">
           {isEditing ? (
             <div className="cete_edit_inline">
+              {editingMsg.explicitSkillIds && editingMsg.explicitSkillIds.length > 0 ? (
+                <div className="cete_att_list" style={{ marginBottom: 6 }}>
+                  {editingMsg.explicitSkillIds.map(sid => {
+                    const sk = skills.find(s => s.id === sid)
+                    return (
+                      <span key={sid} className="cete_skill_tag">
+                        <Icon name="sparkle" size={12} />
+                        <span>{sk?.name ?? sid}</span>
+                        <button
+                          type="button"
+                          className="cete_icon_btn cete_icon_btn_xs"
+                          onClick={() => setEditingMsg(prev => prev ? {
+                            ...prev,
+                            explicitSkillIds: (prev.explicitSkillIds ?? []).filter(x => x !== sid),
+                          } : null)}
+                        >
+                          <Icon name="close" size={11} />
+                        </button>
+                      </span>
+                    )
+                  })}
+                </div>
+              ) : null}
               <textarea
                 className="cete_textarea"
                 value={editingMsg.text}
@@ -838,6 +864,19 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             </div>
           ) : (
             <>
+              {msg.explicitSkillIds && msg.explicitSkillIds.length > 0 ? (
+                <div className="cete_att_list" style={{ marginBottom: 4 }}>
+                  {msg.explicitSkillIds.map(sid => {
+                    const sk = skills.find(s => s.id === sid)
+                    return (
+                      <span key={sid} className="cete_skill_tag">
+                        <Icon name="sparkle" size={11} />
+                        <span>{sk?.name ?? sid}</span>
+                      </span>
+                    )
+                  })}
+                </div>
+              ) : null}
               {msg.text ? <div className="cete_user_text">{msg.text}</div> : null}
               {msg.attachments && msg.attachments.length > 0 ? (
                 <div className="cete_att_list">
@@ -862,7 +901,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                 title="编辑并重发"
                 aria-label="编辑并重发"
                 disabled={sending}
-                onClick={() => setEditingMsg({ id: msg.id, text: msg.text })}
+                onClick={() => setEditingMsg({ id: msg.id, text: msg.text, explicitSkillIds: msg.explicitSkillIds })}
               >
                 <Icon name="edit" size={13} />
               </button>

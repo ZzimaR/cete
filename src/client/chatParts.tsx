@@ -274,7 +274,7 @@ export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }
               {trace.loadedMemories.map(m => (
                 <div className="cete_trace_item" key={m.id}>
                   <span className="cete_chip">{TRACE_SCOPE_LABEL[m.scope]}</span>
-                  <span>{m.preview}</span>
+                  <span>{m.preview}{m.truncated ? '（已按预算截断）' : ''}</span>
                 </div>
               ))}
             </div>
@@ -290,7 +290,7 @@ export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }
               {trace.loadedSkills.map(s => (
                 <div className="cete_trace_item" key={s.id}>
                   <span className="cete_chip">{TRACE_REASON_LABEL[s.reason]}</span>
-                  <span>{s.name}</span>
+                  <span>{s.name}{s.truncated ? '（指令超长，已按预算截断）' : ''}</span>
                 </div>
               ))}
             </div>

@@ -9,6 +9,7 @@ import {
   CeteRuntime,
   CeteStore,
   createCeteFetchRoutes,
+  estimateTokens,
   normalizeSkillBindings,
   recallMemories,
   resolveSkillsForTurn,
@@ -219,4 +220,221 @@ test('Unified Context Builder, ContextTrace persistence, and memory/skill-draft 
   const { draft } = await draftRes.json() as { draft: { name: string; triggers: string[] } }
   assert.equal(draft.name, '周报整理')
   assert.ok(draft.triggers.includes('周报'))
+  // Verify userMessage persisted explicitSkillIds so regenerate/edit-resend can replay them
+  assert.deepEqual(result.userMessage.explicitSkillIds, [skill.id])
+})
+
+test('Memory recall finds old records even after >400 newer unrelated memories are inserted', t => {
+  const { dir } = makeFixture(t)
+  const mem = new CeteMemoryService(dir)
+  t.after(() => mem.dispose())
+
+  const target = mem.create({
+    scope: 'room',
+    scopeId: 'room-scale',
+    type: 'decision',
+    content: '鲸集部署必须使用星云网关协议进行加密传输。',
+    tags: ['网关'],
+  })
+
+  // Insert 420 newer unrelated memories in the same scope
+  for (let i = 0; i < 420; i++) {
+    mem.create({
+      scope: 'room',
+      scopeId: 'room-scale',
+      type: 'fact',
+      content: `日常流水记录编号 ${i}，无特殊配置变更。`,
+    })
+  }
+
+  // Long keyword (FTS5 trigram) recall
+  const byLong = recallMemories(mem, { botId: 'bot-1', roomId: 'room-scale', queryText: '星云网关协议怎么配置' })
+  assert.ok(byLong.memories.some(m => m.id === target.id), 'old memory must be recalled by 3+ char keyword even after 420 newer records')
+
+  // 2-char Chinese keyword recall
+  const byShort = recallMemories(mem, { botId: 'bot-1', roomId: 'room-scale', queryText: '网关' })
+  assert.ok(byShort.memories.some(m => m.id === target.id), 'old memory must be recalled by 2-char Chinese keyword even after 420 newer records')
+})
+
+test('Strict token budgets cap single oversized memory, single oversized skill, and multiple always skills', t => {
+  const { dir, store } = makeFixture(t)
+  const mem = new CeteMemoryService(dir)
+  t.after(() => mem.dispose())
+
+  // 1. Single 3,000-char Chinese pinned memory (~1950 tokens) with 1500 token budget
+  const hugeText = '鲸集核心架构规范：'.repeat(340) // ~3060 Chinese chars
+  mem.create({ scope: 'user', type: 'constraint', content: hugeText, pinned: true, importance: 5 })
+  const recalled = recallMemories(mem, { botId: 'bot-1', queryText: '架构', tokenBudget: 1500 })
+  assert.equal(recalled.items.length, 1)
+  assert.ok(recalled.estimatedTokens <= 1500, `expected memory tokens <= 1500, got ${recalled.estimatedTokens}`)
+  assert.equal(recalled.items[0]?.truncated, true)
+
+  // 2. Single 8,000-char Chinese skill (~5200 tokens) with 4500 token budget
+  const hugeSkill = store.saveSkill({
+    name: '超长手册',
+    description: '超长规范',
+    instructions: '请严格遵守每一条工程与安全检查清单。'.repeat(450), // ~8100 Chinese chars
+  })
+  const botSingle = store.saveBot({
+    name: 'SingleSkillBot',
+    kind: 'bot',
+    mode: 'chat',
+    skillBindings: [{ skillId: hugeSkill.id, mode: 'always' }],
+  })
+  const builtSingle = buildTurnContext({
+    speaker: botSingle,
+    baseSystemPrompt: 'Base',
+    userText: '你好',
+    allSkills: store.listSkills(),
+    skillTokenBudget: 4500,
+  })
+  assert.equal(builtSingle.trace.loadedSkills.length, 1)
+  assert.equal(builtSingle.trace.loadedSkills[0]?.truncated, true)
+  assert.ok(estimateTokens(builtSingle.systemPrompt) <= 4650, `single oversized skill exceeded budget: ${estimateTokens(builtSingle.systemPrompt)}`)
+
+  // 3. Multiple always skills must stop strictly at skillTokenBudget (never overshoot via Math.max(200, ...))
+  const manySkills = Array.from({ length: 8 }, (_, idx) =>
+    store.saveSkill({
+      name: `规范-${idx + 1}`,
+      description: `第 ${idx + 1} 项固定规范`,
+      instructions: `第 ${idx + 1} 项详细执行步骤说明内容。`.repeat(60), // ~900 tokens each
+    }),
+  )
+  const botMany = store.saveBot({
+    name: 'ManySkillsBot',
+    kind: 'bot',
+    mode: 'chat',
+    skillBindings: manySkills.map(s => ({ skillId: s.id, mode: 'always' as const })),
+  })
+  const builtMany = buildTurnContext({
+    speaker: botMany,
+    baseSystemPrompt: 'Base',
+    userText: '你好',
+    allSkills: store.listSkills(),
+    skillTokenBudget: 2000,
+  })
+  assert.ok(builtMany.trace.loadedSkills.length < manySkills.length, 'should stop loading once skillTokenBudget is exhausted')
+  assert.ok(estimateTokens(builtMany.systemPrompt) <= 2200, `multiple always skills exceeded budget: ${estimateTokens(builtMany.systemPrompt)}`)
+})
+
+test('Deleting a Bot or Room archives its scoped memories, and Room useRoleMemory=false isolates both legacy and structured bot memories', async t => {
+  const { store } = makeFixture(t)
+  const runtime = new CeteRuntime({ get: () => undefined } as never, store)
+  t.after(() => runtime.dispose())
+  const routes = createCeteFetchRoutes(runtime)
+  const deleteBotRoute = routes.find(r => r.path === '/api/cete/bots-delete')!
+
+  const bot = store.saveBot({
+    name: 'TempBot',
+    kind: 'bot',
+    mode: 'chat',
+    roleMemory: { enabled: true, content: '旧版角色私密指令' },
+  })
+  const room = store.saveBot({
+    name: 'TempRoom',
+    kind: 'room',
+    memberIds: [bot.id],
+    useRoleMemory: false,
+  })
+
+  const mUser = runtime.memory.create({ scope: 'user', type: 'preference', content: '全局偏好保留', pinned: true })
+  const mBot = runtime.memory.create({ scope: 'bot', scopeId: bot.id, type: 'preference', content: '结构化角色偏好', pinned: true })
+  const mRoom = runtime.memory.create({ scope: 'room', scopeId: room.id, type: 'decision', content: '频道共享决策', pinned: true })
+
+  // Complete isolation when room.useRoleMemory === false
+  const built = buildTurnContext({
+    speaker: bot,
+    room,
+    baseSystemPrompt: 'Base',
+    userText: '测试',
+    allSkills: store.listSkills(),
+    memoryService: runtime.memory,
+  })
+  assert.ok(built.systemPrompt.includes('全局偏好保留'))
+  assert.ok(built.systemPrompt.includes('频道共享决策'))
+  assert.ok(!built.systemPrompt.includes('旧版角色私密指令'), 'legacy roleMemory must be suppressed')
+  assert.ok(!built.systemPrompt.includes('结构化角色偏好'), 'structured bot memory must be suppressed')
+
+  // Deleting room archives room memories, leaving user & bot memories active
+  await deleteBotRoute.fetch(new Request('http://localhost/api/cete/bots-delete', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: room.id }),
+  }))
+  assert.equal(runtime.memory.get(mRoom.id)?.status, 'archived')
+  assert.equal(runtime.memory.get(mBot.id)?.status, 'active')
+  assert.equal(runtime.memory.get(mUser.id)?.status, 'active')
+
+  // Deleting bot archives bot memories, leaving user memories active
+  await deleteBotRoute.fetch(new Request('http://localhost/api/cete/bots-delete', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: bot.id }),
+  }))
+  assert.equal(runtime.memory.get(mBot.id)?.status, 'archived')
+  assert.equal(runtime.memory.get(mUser.id)?.status, 'active')
+})
+
+test('Scheduled runs load structured memories and auto-matched skills via unified Context Builder', async t => {
+  const { store } = makeFixture(t)
+  const capturedSystems: string[] = []
+  const ctx = {
+    get(key: string) {
+      if (key === 'llm') {
+        return {
+          listProviders: () => [{ id: 'mock', name: 'Mock', models: [{ id: 'm1', name: 'M1' }], available: true }],
+          async *stream(req: { system?: string }) {
+            capturedSystems.push(req.system ?? '')
+            yield { type: 'text-delta', text: '定时周报已生成。' }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+          },
+        }
+      }
+      return undefined
+    },
+  }
+  const runtime = new CeteRuntime(ctx as never, store)
+  t.after(() => runtime.dispose())
+
+  const skill = store.saveSkill({
+    name: '定时周报技能',
+    description: '生成每周进度报告',
+    triggers: ['周报'],
+    instructions: '按红黄绿灯格式输出本周风险。',
+  })
+  const bot = store.saveBot({
+    name: '周报专员',
+    kind: 'bot',
+    mode: 'chat',
+    skillBindings: [{ skillId: skill.id, mode: 'auto' }],
+    modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' },
+  })
+  runtime.memory.create({ scope: 'bot', scopeId: bot.id, type: 'preference', content: '周报标题包含日期区间。', pinned: true })
+
+  runtime.schedules.save({
+    name: '每周五周报',
+    botId: bot.id,
+    prompt: '请生成本周研发周报',
+    intervalMinutes: 60,
+    enabled: false,
+  })
+  const taskId = runtime.schedules.list().tasks[0]!.id
+  runtime.schedules.tick(taskId)
+
+  // Wait briefly for async scheduled run to complete
+  const deadline = Date.now() + 3000
+  while (Date.now() < deadline) {
+    const runs = runtime.schedules.list().runs
+    if (runs.length > 0 && runs[0]!.status === 'completed') break
+    await new Promise(r => setTimeout(r, 25))
+  }
+
+  assert.equal(runtime.schedules.list().runs[0]?.status, 'completed')
+  assert.ok(capturedSystems[0]?.includes('周报标题包含日期区间'), 'scheduled run must load bot memory')
+  assert.ok(capturedSystems[0]?.includes('按红黄绿灯格式输出本周风险'), 'scheduled run must auto-match skill')
+  const msgs = store.getMessages(bot.id, { limit: 10 })
+  const botReply = msgs.find(m => m.role === 'bot')
+  assert.ok(botReply?.contextTrace, 'scheduled bot reply must persist contextTrace')
+  assert.equal(botReply.contextTrace.loadedMemories.length, 1)
+  assert.equal(botReply.contextTrace.loadedSkills.length, 1)
 })

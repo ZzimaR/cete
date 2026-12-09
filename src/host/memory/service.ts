@@ -453,20 +453,15 @@ export class CeteMemoryService {
     return rows.map(rowToRecord)
   }
 
-  /**
-   * Low-level scoped candidate query used by memory retrieval.
-   * Scope filtering happens strictly BEFORE matching so cross-room memories are never leaked.
-   */
-  queryScopedActive(options: {
+  private buildScopeFilter(options: {
     botId: string
     roomId?: string
     includeBotMemory: boolean
     nowMs?: number
-  }): MemoryRecord[] {
-    const db = this.database()
+  }): { whereSql: string; params: Array<string | number> } {
     const now = options.nowMs ?? Date.now()
     const clauses: string[] = [`scope = 'user'`]
-    const params: Array<string | number> = []
+    const params: Array<string | number> = [now]
 
     if (options.includeBotMemory) {
       if (options.roomId) {
@@ -481,16 +476,166 @@ export class CeteMemoryService {
       params.push(options.roomId)
     }
 
-    const sql = `
+    return {
+      whereSql: `status = 'active' AND (expires_at_ms IS NULL OR expires_at_ms > ?) AND (${clauses.join(' OR ')})`,
+      params,
+    }
+  }
+
+  /**
+   * Archive all active/pending memories belonging to a deleted Bot or Room.
+   */
+  archiveByScope(scope: 'bot' | 'room', scopeId: string): number {
+    const cleanId = String(scopeId ?? '').trim()
+    if (!cleanId) return 0
+    const db = this.database()
+    const now = Date.now()
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const ids = db.prepare(
+        `SELECT id FROM memories WHERE scope = ? AND scope_id = ? AND status != 'archived'`,
+      ).all(scope, cleanId) as Array<{ id: string }>
+      if (ids.length === 0) {
+        db.exec('COMMIT')
+        return 0
+      }
+      const delFts = db.prepare('DELETE FROM memories_fts WHERE id = ?')
+      for (const row of ids) delFts.run(row.id)
+      const res = db.prepare(
+        `UPDATE memories SET status = 'archived', updated_at_ms = ? WHERE scope = ? AND scope_id = ? AND status != 'archived'`,
+      ).run(now, scope, cleanId)
+      db.exec('COMMIT')
+      return Number(res.changes)
+    } catch (err) {
+      try { db.exec('ROLLBACK') } catch {}
+      throw err
+    }
+  }
+
+  /**
+   * Scoped pinned memories (always queried independently of total memory count).
+   */
+  queryScopedPinned(options: {
+    botId: string
+    roomId?: string
+    includeBotMemory: boolean
+    nowMs?: number
+  }, limit = 20): MemoryRecord[] {
+    const db = this.database()
+    const { whereSql, params } = this.buildScopeFilter(options)
+    const rows = db.prepare(`
       SELECT * FROM memories
-      WHERE status = 'active'
-        AND (expires_at_ms IS NULL OR expires_at_ms > ?)
-        AND (${clauses.join(' OR ')})
-      ORDER BY pinned DESC, updated_at_ms DESC
-      LIMIT 400
-    `
-    const rows = db.prepare(sql).all(now, ...params) as unknown as MemoryRow[]
+      WHERE ${whereSql} AND pinned = 1
+      ORDER BY importance DESC, updated_at_ms DESC
+      LIMIT ?
+    `).all(...params, limit) as unknown as MemoryRow[]
     return rows.map(rowToRecord)
+  }
+
+  /**
+   * Scoped high-importance non-pinned preferences.
+   */
+  queryScopedImportantPreferences(options: {
+    botId: string
+    roomId?: string
+    includeBotMemory: boolean
+    nowMs?: number
+  }, limit = 20): MemoryRecord[] {
+    const db = this.database()
+    const { whereSql, params } = this.buildScopeFilter(options)
+    const rows = db.prepare(`
+      SELECT * FROM memories
+      WHERE ${whereSql} AND pinned = 0 AND type = 'preference' AND importance >= 4
+      ORDER BY importance DESC, updated_at_ms DESC
+      LIMIT ?
+    `).all(...params, limit) as unknown as MemoryRow[]
+    return rows.map(rowToRecord)
+  }
+
+  /**
+   * Scoped recent non-pinned memories (used when query has no search terms).
+   */
+  queryScopedRecent(options: {
+    botId: string
+    roomId?: string
+    includeBotMemory: boolean
+    nowMs?: number
+  }, limit = 40): MemoryRecord[] {
+    const db = this.database()
+    const { whereSql, params } = this.buildScopeFilter(options)
+    const rows = db.prepare(`
+      SELECT * FROM memories
+      WHERE ${whereSql} AND pinned = 0
+      ORDER BY updated_at_ms DESC
+      LIMIT ?
+    `).all(...params, limit) as unknown as MemoryRow[]
+    return rows.map(rowToRecord)
+  }
+
+  /**
+   * Scoped keyword & FTS5 trigram match across ALL active memories in allowed scopes
+   * (no 400-row pre-cutoff, so old memories remain recallable even with thousands of records).
+   */
+  queryScopedMatches(
+    options: {
+      botId: string
+      roomId?: string
+      includeBotMemory: boolean
+      nowMs?: number
+    },
+    terms: { shortTerms: string[]; longTerms: string[] },
+    limit = 120,
+  ): { records: MemoryRecord[]; ftsHitIds: Set<string> } {
+    const db = this.database()
+    const { whereSql, params } = this.buildScopeFilter(options)
+    const ftsHitIds = this.matchFtsIds(terms.longTerms)
+
+    const resultsById = new Map<string, MemoryRecord>()
+
+    // 1. Always fetch FTS5 trigram matches first so high-specificity 3+ char hits are never crowded out by common 2-char words
+    if (ftsHitIds.size > 0) {
+      const ftsList = [...ftsHitIds].slice(0, 200)
+      const ftsRows = db.prepare(`
+        SELECT * FROM memories
+        WHERE ${whereSql}
+          AND pinned = 0
+          AND id IN (${ftsList.map(() => '?').join(', ')})
+        ORDER BY importance DESC, updated_at_ms DESC
+        LIMIT ?
+      `).all(...params, ...ftsList, limit) as unknown as MemoryRow[]
+      for (const row of ftsRows) resultsById.set(row.id, rowToRecord(row))
+    }
+
+    // 2. Scoped substring match for short terms (1-2 CJK chars) and long terms fallback,
+    //    ordered by hit count DESC so multi-term matches beat single common-word matches even across >400 records.
+    const likeTerms = [...terms.shortTerms.slice(0, 12), ...terms.longTerms.slice(0, 8)]
+    if (likeTerms.length > 0 && resultsById.size < limit) {
+      const matchClauses: string[] = []
+      const matchParams: Array<string | number> = []
+      const scoreTerms: string[] = []
+      const scoreParams: Array<string | number> = []
+      for (const term of likeTerms) {
+        const like = `%${term.toLowerCase()}%`
+        matchClauses.push(`(LOWER(content) LIKE ? OR LOWER(COALESCE(tags_json, '')) LIKE ?)`)
+        matchParams.push(like, like)
+        scoreTerms.push(`(CASE WHEN LOWER(content) LIKE ? OR LOWER(COALESCE(tags_json, '')) LIKE ? THEN 1 ELSE 0 END)`)
+        scoreParams.push(like, like)
+      }
+      const sql = `
+        SELECT * FROM memories
+        WHERE ${whereSql}
+          AND pinned = 0
+          AND (${matchClauses.join(' OR ')})
+        ORDER BY (${scoreTerms.join(' + ')}) DESC, importance DESC, updated_at_ms DESC
+        LIMIT ?
+      `
+      const rows = db.prepare(sql).all(...params, ...matchParams, ...scoreParams, limit) as unknown as MemoryRow[]
+      for (const row of rows) {
+        if (!resultsById.has(row.id)) resultsById.set(row.id, rowToRecord(row))
+      }
+    }
+
+    return { records: [...resultsById.values()], ftsHitIds }
   }
 
   /**

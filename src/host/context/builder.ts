@@ -1,5 +1,5 @@
-import type { BotRecord, ContextTrace, MemoryRecord, MemoryScope, SkillRecord } from '../../shared/types.ts'
-import { recallMemories } from '../memory/retrieval.ts'
+import type { BotRecord, ContextTrace, MemoryScope, SkillRecord } from '../../shared/types.ts'
+import { recallMemories, type RecalledMemoryItem } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
 import { estimateTokens, truncateToTokenBudget } from './budget.ts'
@@ -16,6 +16,7 @@ export interface BuildTurnContextInput {
   workspaceHint?: string
   memoryTokenBudget?: number
   skillTokenBudget?: number
+  legacyMemoryTokenBudget?: number
 }
 
 export interface BuildTurnContextOutput {
@@ -35,15 +36,15 @@ function previewText(text: string, maxLen = 96): string {
   return flat.length <= maxLen ? flat : `${flat.slice(0, maxLen - 1)}…`
 }
 
-function formatStructuredMemories(memories: MemoryRecord[]): string {
-  if (memories.length === 0) return ''
-  const byScope: Record<MemoryScope, MemoryRecord[]> = { user: [], bot: [], room: [] }
-  for (const m of memories) byScope[m.scope].push(m)
+function formatStructuredMemories(items: RecalledMemoryItem[]): string {
+  if (items.length === 0) return ''
+  const byScope: Record<MemoryScope, RecalledMemoryItem[]> = { user: [], bot: [], room: [] }
+  for (const item of items) byScope[item.record.scope].push(item)
   const sections: string[] = []
   for (const scope of ['user', 'bot', 'room'] as const) {
     const list = byScope[scope]
     if (list.length === 0) continue
-    const lines = list.map(m => `- ${m.pinned ? '[置顶] ' : ''}[${m.type}] ${m.content}`)
+    const lines = list.map(item => `- ${item.record.pinned ? '[置顶] ' : ''}[${item.record.type}] ${item.content}`)
     sections.push(`### ${SCOPE_LABELS[scope]}\n${lines.join('\n')}`)
   }
   return `\n\n[已加载记忆（按当前上下文召回）]\n请参考以下已确认记忆，如与当前用户最新指令冲突，以最新指令为准。\n\n${sections.join('\n\n')}`
@@ -63,18 +64,21 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
   const allowBotMemory = room ? room.useRoleMemory !== false : true
 
   const parts: string[] = [baseSystemPrompt]
+  const legacyBudget = Math.max(0, input.legacyMemoryTokenBudget ?? 1500)
 
-  // 1. Legacy roleMemory (kept for backward compatibility)
-  if (allowBotMemory && speaker.roleMemory?.enabled && speaker.roleMemory.content.trim()) {
-    parts.push(`\n\n[角色长期记忆（仅对你生效）]\n${speaker.roleMemory.content.trim()}`)
+  // 1. Legacy roleMemory (kept for backward compatibility, bounded by legacyBudget)
+  if (allowBotMemory && speaker.roleMemory?.enabled && speaker.roleMemory.content.trim() && legacyBudget > 0) {
+    const roleText = truncateToTokenBudget(speaker.roleMemory.content.trim(), legacyBudget)
+    parts.push(`\n\n[角色长期记忆（仅对你生效）]\n${roleText}`)
   }
 
-  // 2. Legacy channelMemory (kept for backward compatibility)
-  if (room && room.channelMemory?.trim()) {
-    parts.push(`\n\n[项目备忘（本频道所有成员共享）]\n${room.channelMemory.trim()}`)
+  // 2. Legacy channelMemory (kept for backward compatibility, bounded by legacyBudget)
+  if (room && room.channelMemory?.trim() && legacyBudget > 0) {
+    const chanText = truncateToTokenBudget(room.channelMemory.trim(), legacyBudget)
+    parts.push(`\n\n[项目备忘（本频道所有成员共享）]\n${chanText}`)
   }
 
-  // 3. Structured memory recall (scope-filtered + hybrid FTS5/short-word + token budget)
+  // 3. Structured memory recall (scope-filtered + hybrid FTS5/short-word + strict token budget)
   const recalled = memoryService
     ? recallMemories(memoryService, {
         botId: speaker.id,
@@ -83,14 +87,14 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
         queryText: userText,
         tokenBudget: input.memoryTokenBudget ?? 1500,
       })
-    : { memories: [], estimatedTokens: 0 }
+    : { memories: [], items: [], estimatedTokens: 0 }
 
-  if (recalled.memories.length > 0) {
-    parts.push(formatStructuredMemories(recalled.memories))
+  if (recalled.items.length > 0) {
+    parts.push(formatStructuredMemories(recalled.items))
     memoryService?.markUsed(recalled.memories.map(m => m.id))
   }
 
-  // 4. Progressive skill resolution (always / explicit / auto-matched)
+  // 4. Progressive skill resolution (always / explicit / auto-matched) with strict token budget
   const skillResolution = resolveSkillsForTurn({
     allSkills,
     bot: speaker,
@@ -99,27 +103,35 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
     maxAutoSkills: 2,
   })
 
-  const skillBudget = input.skillTokenBudget ?? 4500
+  const skillBudget = Math.max(0, input.skillTokenBudget ?? 4500)
+  const MIN_TRUNCATED_SKILL_TOKENS = 80
   let usedSkillTokens = 0
-  const includedSkills: typeof skillResolution.loaded = []
+  const includedSkills: Array<(typeof skillResolution.loaded)[number] & { truncated?: boolean }> = []
   const skillBlocks: string[] = []
 
   for (const entry of skillResolution.loaded) {
+    const remaining = skillBudget - usedSkillTokens
+    if (remaining <= 0) break
+
     const formatted = formatSkillBlock(entry.skill)
     const cost = estimateTokens(formatted)
-    if (includedSkills.length > 0 && usedSkillTokens + cost > skillBudget) {
-      // Explicit and always skills get truncated rather than silently dropped
-      if (entry.reason === 'explicit' || entry.reason === 'always') {
-        const remaining = Math.max(200, skillBudget - usedSkillTokens)
-        skillBlocks.push(truncateToTokenBudget(formatted, remaining))
-        includedSkills.push(entry)
-        usedSkillTokens = skillBudget
-      }
+    if (cost <= remaining) {
+      skillBlocks.push(formatted)
+      includedSkills.push(entry)
+      usedSkillTokens += cost
       continue
     }
-    skillBlocks.push(formatted)
-    includedSkills.push(entry)
-    usedSkillTokens += cost
+
+    // Strict budget enforcement: truncate explicit/always skills only if meaningful room remains; never exceed skillBudget
+    if ((entry.reason === 'explicit' || entry.reason === 'always') && remaining >= MIN_TRUNCATED_SKILL_TOKENS) {
+      const clipped = truncateToTokenBudget(formatted, remaining)
+      if (clipped.trim()) {
+        skillBlocks.push(clipped)
+        includedSkills.push({ ...entry, truncated: true })
+        usedSkillTokens = skillBudget
+      }
+      break
+    }
   }
 
   if (skillBlocks.length > 0) {
@@ -144,18 +156,20 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
 
   const systemPrompt = parts.join('')
   const trace: ContextTrace = {
-    loadedMemories: recalled.memories.map(m => ({
-      id: m.id,
-      scope: m.scope,
-      type: m.type,
-      preview: previewText(m.content),
-      ...(m.pinned ? { pinned: true } : {}),
+    loadedMemories: recalled.items.map(item => ({
+      id: item.record.id,
+      scope: item.record.scope,
+      type: item.record.type,
+      preview: previewText(item.content),
+      ...(item.record.pinned ? { pinned: true } : {}),
+      ...(item.truncated ? { truncated: true } : {}),
     })),
     loadedSkills: includedSkills.map(e => ({
       id: e.skill.id,
       name: e.skill.name,
       mode: e.mode,
       reason: e.reason,
+      ...(e.truncated ? { truncated: true } : {}),
     })),
     estimatedTokens: estimateTokens(systemPrompt),
   }
