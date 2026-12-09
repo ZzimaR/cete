@@ -740,7 +740,7 @@ export const CETE_CSS = `
 .cete_turn_body > .cete_md,
 .cete_streaming { padding-left: 1px; }
 .cete_streaming > .cete_md { display: inline; }
-.cete_streaming > .cete_md > :last-child { display: inline; }
+.cete_streaming > .cete_md > p:last-child { display: inline; }
 .cete_caret {
   display: inline-block;
   width: 7px;
