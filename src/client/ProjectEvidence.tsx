@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import type { ProjectRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
+import { CeteSelect, SmoothCollapse } from './ui.tsx'
 
 export function VersionChanges({ project }: { project: ProjectRecord }) {
   const deliveries = project.timeline.filter(item => item.role === 'rd' && item.status === 'passed' && item.fileDigests)
@@ -16,19 +17,24 @@ export function VersionChanges({ project }: { project: ProjectRecord }) {
     if (!Object.hasOwn(after, path)) return [{ path, label: '删除' }]
     return before[path] !== after[path] ? [{ path, label: '修改' }] : []
   })
+  const versionOptions = deliveries.map(item => ({
+    value: item.id,
+    label: `#${item.attempt} · ${item.workspaceAfterHash?.slice(0, 8) ?? ''}`,
+  }))
   return (
-    <details>
-      <summary>比较交付版本</summary>
+    <SmoothCollapse title="比较交付版本">
       <div className="cete_workspace_actions">
-        <label>起始版本 <select className="cete_input" value={left.id} onChange={event => setFromId(event.target.value)}>
-          {deliveries.map(item => <option key={item.id} value={item.id}>#{item.attempt} · {item.workspaceAfterHash?.slice(0, 8)}</option>)}
-        </select></label>
-        <label>目标版本 <select className="cete_input" value={right.id} onChange={event => setToId(event.target.value)}>
-          {deliveries.map(item => <option key={item.id} value={item.id}>#{item.attempt} · {item.workspaceAfterHash?.slice(0, 8)}</option>)}
-        </select></label>
+        <div className="cete_inline_select_field">
+          <span className="cete_label">起始版本</span>
+          <CeteSelect compact ariaLabel="起始版本" value={left.id} onChange={setFromId} options={versionOptions} />
+        </div>
+        <div className="cete_inline_select_field">
+          <span className="cete_label">目标版本</span>
+          <CeteSelect compact ariaLabel="目标版本" value={right.id} onChange={setToId} options={versionOptions} />
+        </div>
       </div>
       {changed.length ? <ul>{changed.map(item => <li key={item.path}>{item.label} <code>{item.path}</code></li>)}</ul> : <p>文件内容相同。</p>}
-    </details>
+    </SmoothCollapse>
   )
 }
 
@@ -44,8 +50,7 @@ export function ProjectUsage({ project }: { project: ProjectRecord }) {
     Number.isFinite(Number(inputRate)) && Number.isFinite(Number(outputRate))
   const estimated = (totals.input * Number(inputRate) + totals.output * Number(outputRate)) / 1_000_000
   return (
-    <details className="cete_cfg_card">
-      <summary>项目用量与成本</summary>
+    <SmoothCollapse title="项目用量与成本" className="cete_cfg_card">
       {recorded.length ? (
         <>
           <p>已记录 {recorded.length} / {project.timeline.length} 个阶段，输入 {totals.input.toLocaleString()} / 输出 {totals.output.toLocaleString()} token。</p>
@@ -53,12 +58,15 @@ export function ProjectUsage({ project }: { project: ProjectRecord }) {
           <div className="cete_workspace_actions">
             <label>输入单价 <input className="cete_input" type="number" min="0" step="any" value={inputRate} onChange={event => setInputRate(event.target.value)} /></label>
             <label>输出单价 <input className="cete_input" type="number" min="0" step="any" value={outputRate} onChange={event => setOutputRate(event.target.value)} /></label>
-            <label>币种 <select className="cete_input" value={currency} onChange={event => setCurrency(event.target.value)}><option>CNY</option><option>USD</option></select></label>
+            <div className="cete_inline_select_field">
+              <span className="cete_label">币种</span>
+              <CeteSelect compact ariaLabel="币种" value={currency} onChange={setCurrency} options={[{ value: 'CNY', label: 'CNY' }, { value: 'USD', label: 'USD' }]} />
+            </div>
           </div>
           {hasRates && Number.isFinite(estimated) ? <output>估算 {new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 6 }).format(estimated)}</output> : null}
         </>
       ) : <p className="cete_hint">当前项目没有宿主返回的阶段 token 用量。</p>}
-    </details>
+    </SmoothCollapse>
   )
 }
 

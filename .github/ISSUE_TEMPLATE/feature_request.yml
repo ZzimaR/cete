@@ -1,0 +1,63 @@
+name: ✨ 功能建议 / Feature request
+description: 提出新功能、交互改进或使用体验想法（中英文皆可）
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        建议先描述你在哪一步卡住或觉得不顺手，再说明期望的交互方式，这会比直接写“加个按钮”更容易评估。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题 / Problem to solve
+      description: 当前在单聊、团队协作或项目交付的哪个环节觉得不顺手？现在是怎么绕过的？
+      placeholder: 团队房间里成员较多时，希望一键暂停后续接力并只让某位成员重新回答。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的行为 / Your idea
+      description: 你希望鲸集怎么工作？直接描述使用流程和交互即可，不需要写技术设计。
+    validations:
+      required: true
+
+  - type: textarea
+    id: workaround
+    attributes:
+      label: 当前替代做法（可选）/ Current workaround
+      description: 目前是如何手动处理或用其他工具替代的？这有助于判断优先级。
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块 / Area
+      multiple: true
+      options:
+        - 鲸集管家与引导模板
+        - 单聊（私信）与角色编辑
+        - 团队房间协作（总管 / @接力 / 圆桌 / 单轮 / 房间私信）
+        - 本地项目交付（RD → QA 闭环与验收证据）
+        - 技能库、记忆与上下文压缩
+        - 定时任务与历史搜索
+        - 模型接入与 DSH 工具接口
+        - 安装、兼容性与文档
+        - 其他
+    validations:
+      required: true
+
+  - type: dropdown
+    id: pr
+    attributes:
+      label: 是否愿意参与提交 PR / Would you submit a PR?
+      options:
+        - 愿意（会先在 Issue 里确认方案）
+        - 仅提供反馈建议
+        - 还不确定
+    validations:
+      required: true

@@ -7,6 +7,7 @@ import { copyText, DivingIndicator, formatDuration, ThinkingBlock, ToolSteps } f
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { SafeMarkdown } from './markdown.tsx'
+import { CeteSelect, SmoothCollapse } from './ui.tsx'
 
 export function projectStatusMeta(status: ProjectRecord['status']): { label: string; tone?: string } {
   switch (status) {
@@ -200,19 +201,18 @@ export function ProjectCreateModal({ bots, defaultMaxQaReturns = 2, defaultMaxTo
           </label>
 
           <div className="cete_field_grid">
-            <label className="cete_field">
+            <div className="cete_field">
               <span className="cete_label">负责团队（可选）</span>
-              <select
-                className="cete_input"
+              <CeteSelect
+                ariaLabel="负责团队（可选）"
                 value={teamRoomId}
-                onChange={e => setTeamRoomId(e.target.value)}
-              >
-                <option value="">全部符合能力的智能体</option>
-                {rooms.map(r => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
-                ))}
-              </select>
-            </label>
+                onChange={setTeamRoomId}
+                options={[
+                  { value: '', label: '全部符合能力的智能体' },
+                  ...rooms.map(r => ({ value: r.id, label: r.name })),
+                ]}
+              />
+            </div>
             <div className="cete_field">
               <span className="cete_label">当前候选匹配</span>
               <div className="cete_hint" style={{ paddingTop: 6 }}>
@@ -232,9 +232,7 @@ export function ProjectCreateModal({ bots, defaultMaxQaReturns = 2, defaultMaxTo
             </div>
           </div>
 
-          <details className="cete_details">
-            <summary><Icon name="chevronRight" size={12} /> 高级交付与验收选项（可选）</summary>
-            <div className="cete_details_body">
+          <SmoothCollapse title="高级交付与验收选项（可选）">
               <label className="cete_field">
                 <span className="cete_label">验收标准（Acceptance Criteria，留空自动生成默认标准）</span>
                 <textarea
@@ -290,8 +288,7 @@ export function ProjectCreateModal({ bots, defaultMaxQaReturns = 2, defaultMaxTo
                 <input type="checkbox" checked={suggestMemory} onChange={e => setSuggestMemory(e.target.checked)} />
                 <span>让 QA 在通过验收后起草项目记忆，由我审核</span>
               </label>
-            </div>
-          </details>
+          </SmoothCollapse>
 
           {error ? <div className="cete_modal_error">{error}</div> : null}
         </div>

@@ -3102,6 +3102,452 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   .cete_member_list { grid-template-columns: 1fr; }
   .cete_user_bubble { max-width: 88%; }
 }
+
+/* ── Inline Bot/Room Mention Chips in Markdown ── */
+.cete_md_bot_chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px 1px 3px;
+  margin: 0 2px;
+  border-radius: 999px;
+  border: 1px solid var(--cete-line-strong);
+  background: var(--cete-surface-2);
+  color: var(--cete-fg);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  vertical-align: -2px;
+  font-family: inherit;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.cete_md_bot_chip_btn {
+  cursor: pointer;
+}
+.cete_md_bot_chip_btn:hover {
+  background: var(--cete-accent-soft);
+  border-color: var(--cete-accent-ring);
+  color: var(--cete-accent);
+}
+.cete_md_bot_avatar {
+  flex-shrink: 0;
+  border-radius: 50% !important;
+}
+.cete_md_bot_name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Custom Dropdown (CeteSelect) ── */
+.cete_select {
+  position: relative;
+  width: 100%;
+}
+.cete_select_compact {
+  width: auto;
+  min-width: 112px;
+}
+.cete_inline_select_field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.cete_select_trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: var(--cete-r-sm);
+  border: 1px solid var(--cete-line-strong);
+  background: var(--cete-surface-2);
+  color: var(--cete-fg);
+  font-size: 13px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.cete_select_trigger:hover:not(:disabled) {
+  border-color: var(--cete-fg-3);
+  background: var(--cete-hover);
+}
+.cete_select[data-open="true"] .cete_select_trigger {
+  border-color: var(--cete-accent);
+  box-shadow: 0 0 0 2px var(--cete-accent-soft);
+}
+.cete_select_trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.cete_select_value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_select_chevron {
+  display: inline-flex;
+  color: var(--cete-fg-3);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  flex-shrink: 0;
+}
+.cete_select[data-open="true"] .cete_select_chevron {
+  transform: rotate(180deg);
+  color: var(--cete-accent);
+}
+.cete_select_menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  min-width: 180px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: var(--cete-r-md);
+  border: 1px solid var(--cete-line-strong);
+  background: var(--cete-surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: cete_select_in 0.14s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes cete_select_in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.cete_select_option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: var(--cete-r-sm);
+  background: transparent;
+  color: var(--cete-fg);
+  font-size: 13px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.cete_select_option:hover:not(:disabled) {
+  background: var(--cete-hover);
+}
+.cete_select_option[data-selected="true"] {
+  background: var(--cete-accent-soft);
+  color: var(--cete-accent);
+  font-weight: 500;
+}
+.cete_select_option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.cete_select_option_main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cete_select_option_label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_select_option_hint {
+  font-size: 11px;
+  color: var(--cete-fg-3);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--cete-surface-2);
+  flex-shrink: 0;
+}
+
+/* ── Smooth Collapsible Section (SmoothCollapse) ── */
+.cete_collapse {
+  border-top: 1px solid var(--cete-line);
+  padding-top: 6px;
+}
+.cete_collapse.cete_cfg_card {
+  border-top: 1px solid var(--cete-line);
+  padding: 10px 14px;
+}
+.cete_collapse_trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 2px;
+  border: none;
+  background: transparent;
+  color: var(--cete-fg-2);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+.cete_collapse_trigger:hover {
+  color: var(--cete-fg);
+}
+.cete_collapse_chevron {
+  display: inline-flex;
+  color: var(--cete-fg-3);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.14s ease;
+  flex-shrink: 0;
+}
+.cete_collapse[data-open="true"] .cete_collapse_chevron {
+  transform: rotate(90deg);
+  color: var(--cete-accent);
+}
+.cete_collapse_region {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
+}
+.cete_collapse[data-open="true"] .cete_collapse_region {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.cete_collapse_inner {
+  overflow: hidden;
+  min-height: 0;
+}
+.cete_collapse_body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 0 4px;
+}
+
+/* ── Tabbed BotEditorModal ── */
+.cete_editor_modal {
+  min-height: min(560px, 84vh);
+}
+.cete_modal_tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--cete-line);
+  background: var(--cete-surface);
+  flex-shrink: 0;
+}
+.cete_modal_tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  color: var(--cete-fg-2);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.cete_modal_tab:hover {
+  color: var(--cete-fg);
+}
+.cete_modal_tab[data-active="true"] {
+  color: var(--cete-accent);
+}
+.cete_modal_tab[data-active="true"]::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--cete-accent);
+}
+.cete_modal_tab_badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--cete-accent-soft);
+  color: var(--cete-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ── Project Channel Split & Slide-over Drawer ── */
+.cete_main_split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.cete_main_chat_col {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cete_proj_drawer_toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--cete-line-strong);
+  background: var(--cete-surface-2);
+  color: var(--cete-fg-2);
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.cete_proj_drawer_toggle:hover {
+  background: var(--cete-hover);
+  color: var(--cete-fg);
+}
+.cete_proj_drawer_toggle[data-active="true"] {
+  background: var(--cete-accent-soft);
+  border-color: var(--cete-accent-ring);
+  color: var(--cete-accent);
+}
+.cete_proj_drawer {
+  width: 310px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--cete-line);
+  background: var(--cete-surface);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  animation: cete_fade 0.16s ease both;
+}
+.cete_proj_drawer_head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--cete-line);
+  flex-shrink: 0;
+}
+.cete_proj_drawer_title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cete-fg);
+}
+.cete_proj_drawer_head_acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cete_proj_drawer_body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.cete_proj_drawer_sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cete_proj_drawer_sec_head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cete-fg-2);
+}
+.cete_proj_drawer_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cete_proj_drawer_path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--cete-r-sm);
+  background: var(--cete-surface-2);
+  border: 1px solid var(--cete-line);
+  font-size: 11.5px;
+  min-width: 0;
+}
+.cete_proj_drawer_path code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cete-fg-2);
+}
+.cete_proj_file_list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.cete_proj_file_item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--cete-fg);
+}
+.cete_proj_file_item:hover {
+  background: var(--cete-hover);
+}
+.cete_proj_file_name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_proj_file_size {
+  font-size: 11px;
+  color: var(--cete-fg-3);
+  flex-shrink: 0;
+}
+.cete_proj_member_list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+@media (max-width: 900px) {
+  .cete_proj_drawer {
+    position: absolute;
+    right: 0;
+    top: 48px;
+    bottom: 0;
+    z-index: 30;
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.16);
+  }
+}
 `
 
 export function ensureCeteStyles(): void {

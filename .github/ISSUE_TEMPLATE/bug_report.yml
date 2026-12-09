@@ -1,0 +1,147 @@
+name: 🐛 Bug 报告 / Bug report
+description: 反馈可复现的问题或异常行为，附上环境与步骤方便快速定位（中英文皆可）
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请尽量提供运行环境、复现步骤和完整报错信息，方便快速排查。
+        提交前请移除 API Key、对话隐私内容和个人本机路径。
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题描述 / What happened
+      description: 用一两句话说明遇到了什么问题，以及当时正在做什么操作。
+      placeholder: 在团队房间切换为总管模式后，点击发送没有触发成员接力。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 从打开 DSH 和鲸集工作台开始逐步描述；如果偶发，请说明大致频率。
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为 / Expected behavior
+      placeholder: 首位总管角色先回复并用 @ 点名成员继续执行。
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为 / Actual behavior
+      description: 实际发生了什么；如有报错，请尽量贴完整文本。
+    validations:
+      required: true
+
+  - type: textarea
+    id: error
+    attributes:
+      label: 报错信息或日志 / Error text or logs
+      description: 面板里的错误提示、浏览器控制台报错或 DSH 宿主终端输出。
+      render: text
+    validations:
+      required: false
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 运行方式 / Installation
+      options:
+        - DSH Desktop 应用
+        - DSH Web (`dsh web`)
+        - 本地源码链接 (`link:...`)
+        - 不确定
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统 / Operating system
+      options:
+        - macOS
+        - Windows 11
+        - Windows 10
+        - Linux
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: dsh-version
+    attributes:
+      label: DSH 版本 / DSH version
+      description: 可在 DSH「设置 → 关于」或命令行 `dsh --version` 查看。
+      placeholder: 0.2.2-rc.5
+    validations:
+      required: true
+
+  - type: input
+    id: plugin-version
+    attributes:
+      label: 鲸集版本 / Cete version
+      description: 插件列表显示的版本号或 `package.json` 中的 `version`。
+      placeholder: 0.1.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: model-route
+    attributes:
+      label: 模型来源 / Model route
+      options:
+        - DSH 账号登录（DeepSeek 账号）
+        - DeepSeek 官方 API Key
+        - DSH 自定义模型 / 本地模型
+        - 鲸集自定义 OpenAI 兼容端点
+        - 与模型无关
+    validations:
+      required: true
+
+  - type: input
+    id: model
+    attributes:
+      label: 使用的模型 / Model
+      placeholder: deepseek-flash / deepseek-v4-pro / 其他
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: 截图或录屏（可选）/ Screenshots or recording
+      description: 可直接拖入截图，请确保界面和报错文字清晰可读。
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: 已尝试的排查 / What you already tried
+      options:
+        - label: 完全退出并重启 DSH（不仅是刷新页面）
+        - label: 已升级到最新版鲸集并确认 DSH 版本满足要求
+        - label: 已搜索现有 Issues 确认没有重复反馈
+        - label: 尝试切换模型或在干净会话中复现
+        - label: 以上均未尝试
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私确认 / Privacy check
+      options:
+        - label: 我已移除 API Key、私人对话内容和个人本机路径
+          required: true

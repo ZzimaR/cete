@@ -73,6 +73,8 @@ export interface BotRecord {
   projectRoles?: ProjectRole[]
   /** Per-role private manual editable instruction memory (opt-in, default disabled, bots only). */
   roleMemory?: RoleMemoryConfig
+  /** Shared project/channel memory & notes (rooms only), injected for every teammate in the channel. */
+  channelMemory?: string
   /** Room collaboration mode when kind === 'room' (default: 'relay'). */
   roomMode?: RoomMode
   /** Maximum bot replies per user prompt in a room (default: 8, range 1..16). */
@@ -417,6 +419,19 @@ export type ProjectStreamEvent =
   | { type: 'stage-text-delta'; projectId: string; stageId: string; delta: string }
   | { type: 'stage-tool-call'; projectId: string; stageId: string; step: ToolStep }
   | { type: 'stage-tool-result'; projectId: string; stageId: string; step: ToolStep }
+
+export interface WorkspaceFileEntry {
+  name: string
+  kind: 'file' | 'dir'
+  size?: number
+}
+
+export interface WorkspaceFilesSnapshot {
+  workspaceDir: string
+  isCustomCwd: boolean
+  exists: boolean
+  files: WorkspaceFileEntry[]
+}
 
 export interface HistorySearchHit {
   botId: string
