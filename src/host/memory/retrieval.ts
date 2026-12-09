@@ -225,3 +225,65 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     estimatedTokens: usedTokens,
   }
 }
+
+/**
+ * Exact scoped memory search (for explicit tool searches like `cete_memory_search`).
+ * Unlike `recallMemories`, this NEVER injects unrelated pinned memories or preferences.
+ */
+export function searchMemories(service: CeteMemoryService, options: {
+  botId: string
+  roomId?: string
+  includeBotMemory?: boolean
+  queryText: string
+  limit?: number
+}): MemoryRecord[] {
+  const query = String(options.queryText ?? '').trim()
+  if (!query) return []
+  const now = Date.now()
+  const limit = Math.min(Math.max(options.limit ?? 10, 1), 30)
+  const scopeOpts = {
+    botId: options.botId,
+    roomId: options.roomId,
+    includeBotMemory: options.includeBotMemory !== false,
+    nowMs: now,
+  }
+
+  const { shortTerms, longTerms, allTerms } = extractSearchTerms(query)
+  const queryLower = query.toLowerCase()
+  const candidateMap = new Map<string, MemoryRecord>()
+
+  // Include matching pinned records ONLY if they actually match the query
+  for (const p of service.queryScopedPinned(scopeOpts, 50)) {
+    const contentLower = p.content.toLowerCase()
+    const tagsLower = (p.tags ?? []).map(t => t.toLowerCase())
+    const matches = contentLower.includes(queryLower)
+      || allTerms.some(t => contentLower.includes(t) || tagsLower.some(tag => tag.includes(t)))
+    if (matches) candidateMap.set(p.id, p)
+  }
+
+  const matched = service.queryScopedMatches(scopeOpts, {
+    shortTerms: shortTerms.length > 0 ? shortTerms : [queryLower],
+    longTerms,
+  }, 100)
+  for (const rec of matched.records) candidateMap.set(rec.id, rec)
+
+  const scored = [...candidateMap.values()].map(record => {
+    const lowerContent = record.content.toLowerCase()
+    const lowerTags = (record.tags ?? []).map(t => t.toLowerCase())
+    let hits = 0
+    if (lowerContent.includes(queryLower)) hits += 4
+    if (matched.ftsHitIds.has(record.id)) hits += 2
+    for (const term of longTerms) {
+      if (lowerContent.includes(term)) hits += 1.5
+      if (lowerTags.some(tag => tag === term || tag.includes(term))) hits += 2
+    }
+    for (const term of shortTerms) {
+      if (lowerContent.includes(term)) hits += 1
+      if (lowerTags.some(tag => tag === term)) hits += 2
+    }
+    return { record, hits }
+  }).filter(item => item.hits > 0)
+
+  scored.sort((a, b) => b.hits - a.hits || b.record.importance - a.record.importance || b.record.updatedAtMs - a.record.updatedAtMs)
+  return scored.slice(0, limit).map(s => s.record)
+}

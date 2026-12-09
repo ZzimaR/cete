@@ -402,12 +402,38 @@ export class CeteMemoryService {
 
   /**
    * Approve or dismiss a pending memory suggestion (supporting ADD / UPDATE / MERGE / ARCHIVE).
+   * Strictly guards status === 'pending' inside a transaction so an already-confirmed active memory
+   * can NEVER be deleted or mutated by a stale dismiss/approve action.
    */
-  confirmPending(id: string, input: ConfirmPendingInput): { applied?: MemoryRecord; dismissed?: boolean } {
-    const pending = this.require(id)
-    if (input.action === 'dismiss') {
-      this.remove(pending.id)
-      return { dismissed: true }
+  confirmPending(id: string, input: ConfirmPendingInput): { applied?: MemoryRecord; dismissed?: boolean; alreadyHandled?: boolean } {
+    const cleanId = String(id ?? '').trim()
+    if (!cleanId) throw new CeteError('Memory id is required.', 'CETE_INVALID_ARGS')
+
+    const db = this.database()
+    db.exec('BEGIN IMMEDIATE')
+    let pending: MemoryRecord | undefined
+    try {
+      const row = db.prepare('SELECT * FROM memories WHERE id = ?').get(cleanId) as unknown as MemoryRow | undefined
+      if (!row) {
+        db.exec('COMMIT')
+        return { alreadyHandled: true }
+      }
+      pending = rowToRecord(row)
+      if (pending.status !== 'pending') {
+        db.exec('COMMIT')
+        return { alreadyHandled: true, applied: pending }
+      }
+
+      if (input.action === 'dismiss') {
+        db.prepare(`DELETE FROM memories_fts WHERE id = ?`).run(pending.id)
+        const res = db.prepare(`DELETE FROM memories WHERE id = ? AND status = 'pending'`).run(pending.id)
+        db.exec('COMMIT')
+        return Number(res.changes) > 0 ? { dismissed: true } : { alreadyHandled: true }
+      }
+      db.exec('COMMIT')
+    } catch (err) {
+      try { db.exec('ROLLBACK') } catch {}
+      throw err
     }
 
     const action = pending.suggestedAction ?? 'add'
@@ -420,7 +446,7 @@ export class CeteMemoryService {
           ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
           status: 'active',
         })
-        this.remove(pending.id)
+        db.prepare(`DELETE FROM memories WHERE id = ? AND status = 'pending'`).run(pending.id)
         return { applied: updated }
       }
     }
@@ -429,10 +455,10 @@ export class CeteMemoryService {
       const target = this.get(pending.targetMemoryId)
       if (target) {
         const archived = this.archive(target.id)
-        this.remove(pending.id)
+        db.prepare(`DELETE FROM memories WHERE id = ? AND status = 'pending'`).run(pending.id)
         return { applied: archived }
       }
-      this.remove(pending.id)
+      db.prepare(`DELETE FROM memories WHERE id = ? AND status = 'pending'`).run(pending.id)
       return { dismissed: true }
     }
 
@@ -445,7 +471,6 @@ export class CeteMemoryService {
       ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
       status: 'active',
     })
-    const db = this.database()
     db.prepare('UPDATE memories SET suggested_action = NULL, target_memory_id = NULL, previous_content = NULL WHERE id = ?').run(promoted.id)
     return { applied: this.require(promoted.id) }
   }

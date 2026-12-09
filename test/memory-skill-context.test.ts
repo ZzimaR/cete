@@ -15,7 +15,9 @@ import {
   normalizeSkillBindings,
   parseSkillMarkdown,
   recallMemories,
+  redactSecrets,
   resolveSkillsForTurn,
+  searchMemories,
   shouldAttemptMemoryExtraction,
 } from '../lib/index.js'
 
@@ -608,7 +610,7 @@ test('Agent mounts scoped cete_memory_* and cete_skill_read tools, respects deni
     },
   }
 
-  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off' })
+  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off', memoryWritePolicy: 'auto' })
   t.after(() => runtime.dispose())
 
   const manualSkill = store.saveSkill({
@@ -732,7 +734,7 @@ test('Scheduled tasks bind explicit skills, record versions, and fail cleanly on
       return undefined
     },
   }
-  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off' })
+  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off', memoryWritePolicy: 'auto' })
   t.after(() => runtime.dispose())
 
   const skill = store.saveSkill({
@@ -800,4 +802,94 @@ test('Scheduled tasks bind explicit skills, record versions, and fail cleanly on
   const latestOkRuns = runtime.schedules.list().runs.filter(x => x.taskId === tOk.id)
   assert.equal(latestOkRuns[0]?.status, 'failed')
   assert.ok(latestOkRuns[0]?.detail?.includes('已不存在'))
+})
+
+test('P0/P1/P2 regressions: stale dismiss cannot delete active memory, exact searchMemories excludes unrelated pinned, local redaction & task-scoped skill draft, unified write policy, and Room schedule tool check', async t => {
+  const { dir, store } = makeFixture(t)
+  const mem = new CeteMemoryService(dir)
+  t.after(() => mem.dispose())
+
+  // P0: Confirming a pending memory then sending a stale dismiss MUST NOT delete the active memory
+  const pend = mem.create({ scope: 'user', type: 'preference', content: '发票按日期降序排列。', status: 'pending', suggestedAction: 'add' })
+  const firstConfirm = mem.confirmPending(pend.id, { action: 'approve' })
+  assert.equal(firstConfirm.applied?.status, 'active')
+  const staleDismiss = mem.confirmPending(pend.id, { action: 'dismiss' })
+  assert.equal(staleDismiss.alreadyHandled, true)
+  assert.equal(mem.get(pend.id)?.status, 'active', 'active memory MUST survive a stale dismiss')
+  assert.equal(mem.get(pend.id)?.content, '发票按日期降序排列。')
+
+  // P2: Exact searchMemories does NOT return unrelated pinned memories
+  mem.create({ scope: 'user', type: 'preference', content: '所有周报第一行固定写蓝鲸周报。', pinned: true })
+  const temp = mem.create({ scope: 'bot', scopeId: 'bot-s', type: 'fact', content: '验收代号为白帆17。' })
+  assert.equal(searchMemories(mem, { botId: 'bot-s', queryText: '白帆' }).length, 1)
+  mem.archive(temp.id)
+  assert.deepEqual(searchMemories(mem, { botId: 'bot-s', queryText: '白帆' }), [], 'archived match must not fall back to unrelated pinned memory')
+
+  // P1: Local redaction strips secrets BEFORE sending to background model
+  const redacted = redactSecrets('测试 sk-1234567890abcdef123456 和 password=supersecretvalue123')
+  assert.ok(!redacted.includes('sk-1234567890abcdef123456'))
+  assert.ok(!redacted.includes('supersecretvalue123'))
+  assert.ok(redacted.includes('[REDACTED_API_KEY]'))
+
+  // P1: Skill draft scope === 'turn' only sends the selected task turn, never unrelated earlier tasks, and redacts secrets locally
+  const capturedPrompts: string[] = []
+  const ctx = {
+    get(key: string) {
+      if (key === 'llm') {
+        return {
+          listProviders: () => [{ id: 'mock', name: 'Mock', models: [{ id: 'm1', name: 'M1' }], available: true }],
+          async *stream(req: { messages?: Array<{ content: unknown }> }) {
+            capturedPrompts.push(JSON.stringify(req.messages ?? []))
+            yield {
+              type: 'text-delta',
+              text: JSON.stringify({
+                name: '口令输出',
+                description: '输出验收口令',
+                triggers: ['口令'],
+                tags: ['验收'],
+                inputs: [],
+                instructions: '直接输出指定口令。',
+                outputFormat: '单行文本',
+                validation: ['不含多余解释'],
+              }),
+            }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+          },
+        }
+      }
+      return undefined
+    },
+  }
+  const runtime = new CeteRuntime(ctx as never, store, { memoryWritePolicy: 'suggest' })
+  t.after(() => runtime.dispose())
+
+  const bot = store.saveBot({ name: 'LumiTest', kind: 'bot', mode: 'chat', modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' } })
+  store.appendMessage(bot.id, { role: 'user', text: '写一份两行周报，第一行写蓝鲸周报。', status: 'done' })
+  store.appendMessage(bot.id, { role: 'bot', senderId: bot.id, senderName: bot.name, text: '蓝鲸周报\n已完成验收。', status: 'done' })
+  store.appendMessage(bot.id, { role: 'user', text: '执行验收口令，附带密钥 sk-1234567890abcdef123456', status: 'done' })
+  const m2Bot = store.appendMessage(bot.id, { role: 'bot', senderId: bot.id, senderName: bot.name, text: '海星724', status: 'done' })
+
+  await runtime.draftSkillFromConversation(bot.id, { messageId: m2Bot.id, scope: 'turn' })
+  assert.ok(capturedPrompts[0]?.includes('海星724'))
+  assert.ok(!capturedPrompts[0]?.includes('蓝鲸周报'), 'scope=turn must NOT mix earlier unrelated task')
+  assert.ok(!capturedPrompts[0]?.includes('sk-1234567890abcdef123456'), 'secrets must be redacted locally BEFORE calling background model')
+
+  // P2: Room scheduled task rejects when ALL room members deny a skill requiredTool
+  const bashSkill = store.saveSkill({ name: '脚本巡检', description: '运行巡检脚本', instructions: '运行检查', requiredTools: ['bash'] })
+  const mA = store.saveBot({ name: 'M1', kind: 'bot', mode: 'agent', deniedTools: ['bash'], modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' } })
+  const mB = store.saveBot({ name: 'M2', kind: 'bot', mode: 'agent', deniedTools: ['bash'], modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' } })
+  const lockedRoom = store.saveBot({ name: '受限频道', kind: 'room', memberIds: [mA.id, mB.id] })
+  const tRoom = runtime.schedules.save({
+    name: '频道巡检',
+    botId: lockedRoom.id,
+    prompt: '开始巡检',
+    skillIds: [bashSkill.id],
+    intervalMinutes: 60,
+    enabled: false,
+  })
+  runtime.schedules.tick(tRoom.id)
+  await new Promise(r => setTimeout(r, 80))
+  const roomRun = runtime.schedules.list().runs.find(r => r.taskId === tRoom.id)
+  assert.equal(roomRun?.status, 'failed')
+  assert.ok(roomRun?.detail?.includes('所有成员均禁用') && roomRun?.detail?.includes('bash'))
 })

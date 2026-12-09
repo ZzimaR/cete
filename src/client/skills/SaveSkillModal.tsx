@@ -12,6 +12,7 @@ export interface SaveSkillModalProps {
 }
 
 export function SaveSkillModal({ conversation, messageId, fallbackText, onClose, onSaved }: SaveSkillModalProps) {
+  const [scope, setScope] = useState<'turn' | 'recent3'>('turn')
   const [loading, setLoading] = useState(true)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -28,7 +29,7 @@ export function SaveSkillModal({ conversation, messageId, fallbackText, onClose,
     const ac = new AbortController()
     setLoading(true)
     setError('')
-    void ceteApi.draftSkill({ botId: conversation.id, messageId }, ac.signal)
+    void ceteApi.draftSkill({ botId: conversation.id, messageId, scope }, ac.signal)
       .then(draft => {
         if (ac.signal.aborted) return
         setName(draft.name)
@@ -48,7 +49,7 @@ export function SaveSkillModal({ conversation, messageId, fallbackText, onClose,
         if (!ac.signal.aborted) setLoading(false)
       })
     return () => ac.abort()
-  }, [conversation.id, messageId, fallbackText])
+  }, [conversation.id, messageId, scope, fallbackText])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -94,8 +95,19 @@ export function SaveSkillModal({ conversation, messageId, fallbackText, onClose,
           <button type="button" className="cete_icon_btn" onClick={onClose} title="关闭"><Icon name="close" size={16} /></button>
         </div>
         <form className="cete_modal_body" onSubmit={handleSubmit}>
+          <div className="cete_field">
+            <span className="cete_label">提取范围</span>
+            <div className="cete_segment">
+              <button type="button" className="cete_segment_opt" data-active={scope === 'turn'} disabled={loading} onClick={() => setScope('turn')}>
+                当前任务（推荐）
+              </button>
+              <button type="button" className="cete_segment_opt" data-active={scope === 'recent3'} disabled={loading} onClick={() => setScope('recent3')}>
+                最近 3 轮对话
+              </button>
+            </div>
+          </div>
           {loading ? (
-            <p className="cete_hint">正在结合当前对话提炼可复用技能草稿，并自动脱敏临时数据…</p>
+            <p className="cete_hint">已本地脱敏潜在密钥，正在结合选定对话提炼可复用技能草稿…</p>
           ) : null}
           {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}
           <div className="cete_field_grid">

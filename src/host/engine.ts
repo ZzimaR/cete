@@ -500,6 +500,7 @@ export class CeteRuntime {
   private readonly activeRuns = new Map<string, ActiveRun>()
   private readonly busyAgentIds = new Set<string>()
   private readonly admittedImageRefs = new Map<string, DshImageRef>()
+  private readonly extractingConversations = new Set<string>()
   private disposed = false
   readonly schedules = new CeteSchedules(this)
   readonly memory: CeteMemoryService
@@ -596,10 +597,14 @@ export class CeteRuntime {
     this.activeRuns.clear()
   }
 
+  isExtractingMemories(conversationId: string): boolean {
+    return this.extractingConversations.has(conversationId)
+  }
+
   /**
    * Asynchronously extract durable memory suggestions (ADD / UPDATE / MERGE / ARCHIVE)
    * after a conversation run finishes. Runs once per run (aggregated for rooms),
-   * respects backgroundModelMode, and never throws to callers.
+   * respects memoryWritePolicy & backgroundModelMode, and never throws to callers.
    */
   async extractMemoriesForRun(
     target: BotRecord,
@@ -609,11 +614,12 @@ export class CeteRuntime {
   ): Promise<number> {
     if (this.disposed) return 0
     const cfg = this.getConfig()
-    if (cfg.backgroundModelMode === 'off') return 0
+    if (cfg.backgroundModelMode === 'off' || cfg.memoryWritePolicy === 'manual') return 0
     const doneReplies = replies.filter(r => r.status === 'done' && r.text.trim())
     if (doneReplies.length === 0) return 0
     if (!options?.force && !shouldAttemptMemoryExtraction(userMessage.text, doneReplies)) return 0
 
+    this.extractingConversations.add(target.id)
     try {
       const primaryBot = target.kind === 'bot'
         ? target
@@ -675,6 +681,7 @@ export class CeteRuntime {
         if (s.action === 'add' && this.memory.hasSimilarPendingOrActive(s.scope, scopeId, s.content)) {
           continue
         }
+        const autoSaveAdd = cfg.memoryWritePolicy === 'auto' && s.action === 'add'
         this.memory.create({
           scope: s.scope,
           scopeId,
@@ -682,10 +689,12 @@ export class CeteRuntime {
           content: s.content,
           tags: s.tags,
           importance: s.importance,
-          status: 'pending',
-          suggestedAction: s.action,
-          targetMemoryId: s.targetMemoryId,
-          previousContent: s.previousContent,
+          status: autoSaveAdd ? 'active' : 'pending',
+          ...(!autoSaveAdd ? {
+            suggestedAction: s.action,
+            targetMemoryId: s.targetMemoryId,
+            previousContent: s.previousContent,
+          } : {}),
           sourceMessageId: doneReplies.at(-1)?.id ?? userMessage.id,
           sourceConversationId: target.id,
         })
@@ -695,34 +704,66 @@ export class CeteRuntime {
     } catch {
       // Background extraction must never disrupt the main conversation
       return 0
+    } finally {
+      this.extractingConversations.delete(target.id)
     }
   }
 
   async draftSkillFromConversation(
     botId: string,
-    options?: { messageId?: string; hint?: string; signal?: AbortSignal },
+    options?: { messageId?: string; scope?: 'turn' | 'recent3'; hint?: string; signal?: AbortSignal },
   ): Promise<SkillDraft> {
     const target = this.store.requireBot(botId)
     const cfg = this.getConfig()
     if (cfg.backgroundModelMode === 'off') {
       throw new CeteError('后台生成功能已关闭，请在设置中调整「后台模型策略」后再试。', 'CETE_INVALID_ARGS')
     }
-    const messages = this.store.getMessages(target.id, { limit: 30 })
+    const messages = this.store.getMessages(target.id, { limit: 200 })
     if (messages.length === 0) {
       throw new CeteError('当前会话暂无消息，无法生成技能草稿。', 'CETE_INVALID_ARGS')
     }
-    let slice = messages
-    if (options?.messageId) {
-      const idx = messages.findIndex(m => m.id === options.messageId)
-      if (idx >= 0) {
-        slice = messages.slice(Math.max(0, idx - 7), idx + 1)
+
+    const scope = options?.scope === 'recent3' ? 'recent3' : 'turn'
+    const endIdx = options?.messageId
+      ? messages.findIndex(m => m.id === options.messageId)
+      : messages.length - 1
+    const safeEnd = endIdx >= 0 ? endIdx : messages.length - 1
+
+    // Walk back 1 user turn (scope === 'turn') or 3 user turns (scope === 'recent3')
+    const neededUserTurns = scope === 'recent3' ? 3 : 1
+    let userTurnsSeen = 0
+    let startIdx = safeEnd
+    for (let i = safeEnd; i >= 0; i -= 1) {
+      startIdx = i
+      if (messages[i]!.role === 'user') {
+        userTurnsSeen += 1
+        if (userTurnsSeen >= neededUserTurns) break
       }
     }
+    const slice = messages.slice(startIdx, safeEnd + 1)
+
+    // In follow_bot mode for a Room, prefer the speaker bot of the target message (or first room member)
+    // so conversations using a custom/local model stay on that model instead of silently falling back to DSH default.
+    const speakerBot = target.kind === 'bot'
+      ? target
+      : (() => {
+          const anchor = messages[safeEnd]
+          if (anchor?.senderId) {
+            const bySpeaker = this.store.getBot(anchor.senderId)
+            if (bySpeaker?.kind === 'bot') return bySpeaker
+          }
+          for (const mid of target.memberIds) {
+            const m = this.store.getBot(mid)
+            if (m?.kind === 'bot') return m
+          }
+          return { modelConfig: { source: 'dsh' as const, maxTokens: 2000 } }
+        })()
+
     const routeBot: Pick<BotRecord, 'modelConfig'> = cfg.backgroundModelMode === 'dsh_default'
       ? { modelConfig: { source: 'dsh', maxTokens: 2000 } }
       : cfg.backgroundModelMode === 'custom' && (cfg.backgroundProvider || cfg.backgroundModel)
         ? { modelConfig: { source: 'dsh', provider: cfg.backgroundProvider, model: cfg.backgroundModel, maxTokens: 2000 } }
-        : (target.kind === 'bot' ? target : { modelConfig: { source: 'dsh', maxTokens: 2000 } })
+        : { modelConfig: { ...speakerBot.modelConfig, maxTokens: 2000 } }
 
     const route = await this.resolveRoute(routeBot, cfg)
     const { controller, cleanup } = combineSignals(options?.signal, Math.min(cfg.defaultTimeoutSec, 120) * 1000)
@@ -1302,6 +1343,7 @@ export class CeteRuntime {
               room: roomContext?.room,
               deniedTools: new Set(bot.deniedTools ?? []),
               memoryService: this.memory,
+              memoryWritePolicy: cfg.memoryWritePolicy,
               allSkills: this.store.listSkills(),
               conversationId: roomContext?.room.id ?? bot.id,
               onSkillInvoked: (skillId) => { invokedSkillIds.add(skillId) },

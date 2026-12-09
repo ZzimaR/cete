@@ -37,6 +37,24 @@ export function containsSecretPattern(text: string): boolean {
 }
 
 /**
+ * Deterministically redact potential API keys, tokens, passwords, and private keys
+ * locally BEFORE sending text to any background model.
+ */
+export function redactSecrets(text: string): string {
+  if (!text) return ''
+  let out = text
+  out = out.replace(/-----BEGIN\s+[A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END\s+[A-Z0-9 ]*PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
+  out = out.replace(/-----BEGIN\s+[A-Z0-9 ]*PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
+  out = out.replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, '[REDACTED_API_KEY]')
+  out = out.replace(/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g, '[REDACTED_TOKEN]')
+  out = out.replace(/\bAKIA[0-9A-Z]{16}\b/g, '[REDACTED_KEY]')
+  out = out.replace(/\bAIza[0-9A-Za-z_-]{30,}\b/g, '[REDACTED_KEY]')
+  out = out.replace(/\bBearer\s+[A-Za-z0-9._-]{20,}\b/gi, 'Bearer [REDACTED_TOKEN]')
+  out = out.replace(/((?:api[_-]?key|secret|password|passwd|access[_-]?token)\s*[:=]\s*['"]?)[A-Za-z0-9._/+=-]{10,}/gi, '$1[REDACTED]')
+  return out
+}
+
+/**
  * Local heuristic pre-filter to avoid firing background LLM calls on trivial chatter.
  */
 export function shouldAttemptMemoryExtraction(userText: string, replies: MessageRecord[]): boolean {
@@ -94,7 +112,7 @@ export function buildMemoryExtractionPrompt(options: {
   const replyExcerpt = options.replies
     .filter(r => r.status === 'done' && r.text.trim())
     .slice(0, 6)
-    .map(r => `[${r.senderName || 'Bot'}]: ${r.text.slice(0, 800)}`)
+    .map(r => `[${r.senderName || 'Bot'}]: ${redactSecrets(r.text).slice(0, 800)}`)
     .join('\n\n')
 
   return [
@@ -104,7 +122,7 @@ export function buildMemoryExtractionPrompt(options: {
     existingBlock,
     '',
     '## 本轮用户输入',
-    options.userText.slice(0, 1500),
+    redactSecrets(options.userText).slice(0, 1500),
     '',
     '## 本轮智能体回复摘要',
     replyExcerpt || '(无)',

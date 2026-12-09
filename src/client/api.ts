@@ -272,7 +272,7 @@ export const ceteApi = {
     sourceConversationId?: string
     query?: string
     limit?: number
-  }): Promise<{ memories: MemoryRecord[]; counts: { active: number; pending: number; archived: number } }> {
+  }): Promise<{ memories: MemoryRecord[]; counts: { active: number; pending: number; archived: number }; extracting?: boolean }> {
     const qs = new URLSearchParams()
     if (filter?.scope) qs.set('scope', filter.scope)
     if (filter?.scopeId) qs.set('scopeId', filter.scopeId)
@@ -282,7 +282,7 @@ export const ceteApi = {
     if (filter?.query) qs.set('query', filter.query)
     if (filter?.limit) qs.set('limit', String(filter.limit))
     const queryStr = qs.toString()
-    return fetchJson<{ memories: MemoryRecord[]; counts: { active: number; pending: number; archived: number } }>(
+    return fetchJson<{ memories: MemoryRecord[]; counts: { active: number; pending: number; archived: number }; extracting?: boolean }>(
       `/api/cete/memories${queryStr ? `?${queryStr}` : ''}`,
     )
   },
@@ -316,7 +316,7 @@ export const ceteApi = {
     )
   },
 
-  async draftSkill(payload: { botId: string; messageId?: string; hint?: string }, signal?: AbortSignal): Promise<SkillDraftPayload> {
+  async draftSkill(payload: { botId: string; messageId?: string; scope?: 'turn' | 'recent3'; hint?: string }, signal?: AbortSignal): Promise<SkillDraftPayload> {
     const res = await fetchJson<{ ok: true; draft: SkillDraftPayload }>('/api/cete/skills-draft', {
       method: 'POST',
       body: JSON.stringify(payload),

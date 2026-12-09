@@ -17,27 +17,21 @@ Grok Bot 让角色共享工作文件，并从公共技能库选择每个角色�
 | 停止与后台任务 | 从鲸集工作台停止进行中的聊天并确认活动运行数回到零。在 DSH 聊天通过 `cete_ask` 发起后台任务，用 `job_output` 读取完成状态。 |
 | Agent 附件 | 使用鲸集工具从相对路径上传 UTF-8 文件，再导出到项目目录。源文件与导出文件的字节一致，工作区及允许的临时目录之外的写入由 DSH 拒绝。 |
 | 安装包 | 在独立 Web profile 验证插件加载、宿主侧栏、工作台、运行状态和初始角色。 |
-| 项目自动交接 | 在真实工作台配置研发与 QA 能力，从项目页只提交目标和验收条件。独立 QA 发现预置缺陷并退回，原研发修复后由 QA 验收新版本。另一项目等待研发空闲后自动执行，两个项目分别生成文件。 |
-| 项目重启恢复 | 强制结束隔离的 DSH Web 进程。新进程启动后，原先执行中的项目仍为中断，等待人工处理。排队项目在原生 Agent 服务就绪后恢复，各执行了一次研发和 QA 阶段。 |
-| 多文件账本与记忆 | 从工作台发起账本 CLI，交付实现、CLI、测试和 README 四个文件。复跑生成的 15 项测试，覆盖精确分币、负值、无效小数和 CLI 退出码。另一个项目禁用角色记忆，产物只采用自己的项目备忘。 |
+| 记忆与冲突更新 | 在单聊与项目频道触发自动记忆建议，确认后跨智能体自动召回全局偏好，冲突偏好生成对比更新卡片并就地更新；项目频道记忆由成员共享且严格按作用域隔离。 |
+| 技能与定时联动 | 创建、编辑、回滚技能版本，导入导出 `SKILL.md`，通过 `/` 手动调用并在重新生成时保留技能；通过 Agent 原生 `cete_memory_*` 与 `cete_skill_read` 工具读写记忆与按需读取技能；定时任务绑定技能并校验工具权限与版本记录。 |
 
-`pnpm run verify` 覆盖类型、构建和自动化回归。回归包含四种房间协作方式（总管、@接力、圆桌、单轮）、路径校验、角色技能、原请求与发言归属、房间私信范围、部分失败、取消、断点续跑、上下文压缩、Cron 定时任务、SSE 事件、同目标并发冲突、自定义模型适配和八个 DSH 工具接口。真实端到端环境为 Web。自定义模型路由使用自动化模拟流验证，Desktop 原生窗口未单独验收。
+`pnpm run verify` 覆盖类型、构建和自动化回归。回归包含四种房间协作方式（总管、@接力、圆桌、单轮）、路径校验、SQLite FTS5 混合记忆检索与 Token 预算、自动提取与冲突更新、技能加载策略与版本回滚、`SKILL.md` 导入导出、Agent 作用域工具、原请求与发言归属、房间私信范围、部分失败、取消、断点续跑、上下文压缩、Cron 定时任务与技能联动、SSE 事件、同目标并发冲突、自定义模型适配和 DSH 工具接口。真实端到端环境为 Web。自定义模型路由使用自动化模拟流验证，Desktop 原生窗口未单独验收。
 
-## 项目与角色记忆
+## 记忆与技能体系
 
-Claude Code 将用户指令和自动积累的经验分开，按仓库加载有大小限制的记忆入口。OpenAI Agents SDK 将会话历史与提炼后的记忆分开，允许独立控制读取和生成。Grok Bot 保存角色级记忆，团队共享的学习可由负责人审核。鲸集采用用户维护的角色说明与项目备忘，另提供可选的 QA 草稿，用户确认后才进入项目备忘。会话历史、文件检查结果和已批准的项目约定各自保留。 [Claude Code](https://code.claude.com/docs/en/memory) · [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/sandbox/memory/) · [Grok Bot](https://docs.grok.com/grok-bot/bots#what-a-bot-remembers)
-
-账本项目的首轮草稿夹带了用于验收的页脚标记和临时执行细节。收紧草稿规则后，复验中的 QA 只留下整数分币约束和两种可复验的命令。测试先确认这份草稿未进入项目备忘，再通过界面填入、编辑和保存。角色记忆、QA 的草稿和人工保存的项目备忘各有范围。
+鲸集将项目模型统一为项目频道（Room），并建立三层作用域隔离的本地 SQLite 记忆体系（`user` 全局偏好、`bot` 角色经验、`room` 项目共享记忆）以及可按需加载的结构化技能库（支持 `always / auto / manual` 加载模式、`/` 显式调用、版本历史回滚与 `SKILL.md` 导入导出）。后台提取与 Agent 记忆写入统一遵循可配置的 `memoryWritePolicy`（默认建议确认模式）与 `backgroundModelMode`（默认跟随当前智能体模型），并在发送给后台模型前执行本地密钥脱敏。 [Claude Code](https://code.claude.com/docs/en/memory) · [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/sandbox/memory/) · [Grok Bot](https://docs.grok.com/grok-bot/bots#what-a-bot-remembers)
 
 ## DSH Market 准备
 
 仓库包含可安装的 `dsh.bundle`、宿主版本范围、许可证、发布归档流程、位图图标和截图清单。目录投稿条目通过上游条目校验器。条目对应上游的 `data/plugins/ZzimaR__dsh-cete.yml`，公开提交需要可访问的 GitHub 仓库和可下载的发布包。 [DSH Market 投稿规则](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md) · [DSH 索引格式](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)
 
-## v0.1.1 演示与回归
-
-在隔离的 DSH 0.2.2-rc.5 Web 配置中以浅色主题录制全套功能演示（私信与鲸集管家、总管统筹协作、`@接力` 与工具交付、本地项目 RD → QA 闭环），均使用 DeepSeek Flash 与独立临时工作区。
+## 浏览器回归
 
 - 浏览器回归覆盖会话隔离、上传与发送竞态、历史翻页和 390px 顶栏，使用 `pnpm run test:browser`。
-- 配好模型后，`pnpm run test:browser:live` 验证自然语言生成角色草稿、确认创建、定时任务手动试跑、搜索历史和记忆管理入口。
-- 真实项目验收覆盖分项证据、宿主作业关联、版本文件差异、人工确认和保存技能，并用 Node 独立复算交付结果。
+- 配好模型后，`pnpm run test:browser:live` 验证自然语言生成角色草稿、确认创建、定时任务手动试跑、搜索历史与记忆/技能中心入口。
 - 安装包排除演示素材，GIF 与截图保留在仓库中。

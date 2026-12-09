@@ -498,7 +498,12 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           ...(query ? { query } : {}),
           limit: Number.isFinite(limitRaw) ? limitRaw : 200,
         })
-        return jsonResponse({ ok: true, memories, counts: runtime.memory.counts() })
+        return jsonResponse({
+          ok: true,
+          memories,
+          counts: runtime.memory.counts(),
+          ...(sourceConversationId ? { extracting: runtime.isExtractingMemories(sourceConversationId) } : {}),
+        })
       }),
     },
     {
@@ -551,10 +556,11 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       methods: ['POST'],
       requestBody: 'buffered',
       fetch: wrap(async (req) => {
-        const body = await readJson<{ botId?: string; messageId?: string; hint?: string }>(req)
+        const body = await readJson<{ botId?: string; messageId?: string; scope?: 'turn' | 'recent3'; hint?: string }>(req)
         if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
         const draft = await runtime.draftSkillFromConversation(body.botId, {
           messageId: body.messageId,
+          scope: body.scope,
           hint: body.hint,
           signal: req.signal,
         })

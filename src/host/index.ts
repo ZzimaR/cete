@@ -10,11 +10,12 @@ export { Config }
 export { CeteError } from './errors.ts'
 export { CeteRuntime, extractExplicitRoomMentions, listDshModels, resolveRoomMentionedMembers } from './engine.ts'
 export { CeteMemoryService } from './memory/service.ts'
-export { extractSearchTerms, recallMemories } from './memory/retrieval.ts'
+export { extractSearchTerms, recallMemories, searchMemories } from './memory/retrieval.ts'
 export {
   buildMemoryExtractionPrompt,
   containsSecretPattern,
   parseExtractionSuggestions,
+  redactSecrets,
   shouldAttemptMemoryExtraction,
 } from './memory/extraction.ts'
 export { normalizeSkillBindings, resolveSkillsForTurn } from './skills/resolver.ts'

@@ -182,20 +182,40 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const selectedBot = bots.find(b => b.id === selectedId) ?? null
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
-  const refreshPendingSuggestions = useCallback(async (convId: string) => {
+  const extractPollTimerRef = useRef<number | null>(null)
+  const refreshPendingSuggestions = useCallback(async (convId: string, pollAttempt = 0) => {
+    if (extractPollTimerRef.current !== null) {
+      window.clearTimeout(extractPollTimerRef.current)
+      extractPollTimerRef.current = null
+    }
     if (!convId) {
       setPendingSuggestions([])
       return
     }
     try {
       const res = await ceteApi.listMemories({ status: 'pending', sourceConversationId: convId, limit: 5 })
-      if (selectedIdRef.current === convId) setPendingSuggestions(res.memories)
+      if (selectedIdRef.current !== convId) return
+      setPendingSuggestions(res.memories)
+      // Keep polling while background extraction is actively running (up to ~30s)
+      if (res.extracting && pollAttempt < 20) {
+        extractPollTimerRef.current = window.setTimeout(() => {
+          void refreshPendingSuggestions(convId, pollAttempt + 1)
+        }, 1500)
+      }
     } catch {}
   }, [])
 
   useEffect(() => {
-    void refreshPendingSuggestions(selectedId)
-  }, [selectedId, refreshPendingSuggestions])
+    if (mainView === 'chat') {
+      void refreshPendingSuggestions(selectedId)
+    }
+    return () => {
+      if (extractPollTimerRef.current !== null) {
+        window.clearTimeout(extractPollTimerRef.current)
+        extractPollTimerRef.current = null
+      }
+    }
+  }, [selectedId, mainView, refreshPendingSuggestions])
 
   const { messages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh, composerText, setComposerText, pendingAtts,
@@ -204,8 +224,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     handleSend, handleResumeFromMessage, handleStop } = useRunStream(selectedId, selectedBot, scrollRef,
     setAtBottom, true, async target => {
       await refreshAll()
-      void refreshPendingSuggestions(target.id)
-      window.setTimeout(() => { void refreshPendingSuggestions(target.id) }, 2500)
+      void refreshPendingSuggestions(target.id, 0)
       if (target.kind === 'room' && botTabRef.current === 'activity' && selectedIdRef.current !== target.id) {
         await loadTeamActivity(selectedIdRef.current)
       }
@@ -1340,7 +1359,10 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             bots={bots}
             onEditBot={bot => setEditorMode({ open: true, target: bot })}
             onClose={() => setMainView('chat')}
-            onChanged={() => void refreshStatusAndSkills()}
+            onChanged={() => {
+              void refreshStatusAndSkills()
+              void refreshPendingSuggestions(selectedIdRef.current)
+            }}
           />
         ) : mainView === 'skills' ? (
           <SkillCenter
