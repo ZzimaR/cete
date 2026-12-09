@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScheduledRun, ScheduledTask } from '../shared/types.ts'
@@ -218,6 +218,26 @@ export class CeteSchedules {
     this.database().prepare('DELETE FROM scheduled_tasks WHERE id = ?').run(id)
   }
 
+  // A live host retains this OS-backed lock even when a turn exceeds its expected duration.
+  private claimRun(id: string): (() => void) | undefined {
+    const name = createHash('sha256').update(id).digest('hex')
+    const path = join(this.runtime.getStore().dataDir, `schedule-run-${name}.sqlite`)
+    const sqlite = process.getBuiltinModule('node:sqlite') as typeof import('node:sqlite')
+    const lock = new sqlite.DatabaseSync(path)
+    try {
+      lock.exec('BEGIN IMMEDIATE')
+    } catch (error) {
+      lock.close()
+      const code = (error as { errcode?: number }).errcode
+      if (code === 5 || code === 6) return undefined
+      throw error
+    }
+    return () => {
+      lock.close()
+      rmSync(path, { force: true })
+    }
+  }
+
   tick(manualId?: string): ScheduledRun | undefined {
     if (this.disposed) return undefined
     if (this.activeRuns.size >= MAX_CONCURRENT_RUNS) {
@@ -228,11 +248,15 @@ export class CeteSchedules {
     const now = Date.now()
     db.exec('BEGIN IMMEDIATE')
     let task: ScheduledTask | undefined
+    let release: (() => void) | undefined
     let run: ScheduledRun | undefined
     try {
       const stale = db.prepare("SELECT data FROM scheduled_runs WHERE status = 'running' AND started_at < ?").all(now - RUN_LEASE_MS)
       for (const row of stale) {
         const entry: ScheduledRun = JSON.parse(String(row.data))
+        const releaseStale = this.claimRun(entry.id)
+        if (!releaseStale) continue
+        releaseStale()
         this.finishRaw(db, { ...entry, status: 'interrupted', finishedAtMs: now, detail: 'Previous host stopped before recording an outcome.' })
       }
       const runningRows = db.prepare("SELECT data FROM scheduled_runs WHERE status = 'running'").all()
@@ -259,6 +283,8 @@ export class CeteSchedules {
 
       if (task) {
         run = { id: randomUUID(), taskId: task.id, taskName: task.name, botId: task.botId, startedAtMs: now, status: 'running' }
+        release = this.claimRun(run.id)
+        if (!release) throw new CeteError('Schedule claim is busy.', 'CETE_RUN_ACTIVE')
         db.prepare('INSERT INTO scheduled_runs VALUES (?, ?, ?, ?, ?)').run(run.id, task.id, now, run.status, JSON.stringify(run))
         if (!manualId) {
           const advanced = { ...task, nextAtMs: computeNextAtMs(task, now) }
@@ -268,6 +294,7 @@ export class CeteSchedules {
       }
       db.exec('COMMIT')
     } catch (error) {
+      release?.()
       db.exec('ROLLBACK')
       throw error
     }
@@ -276,7 +303,7 @@ export class CeteSchedules {
     const runId = run.id
     const done = this.execute(task, run, controller.signal)
       .catch(error => console.warn('[cete] unable to record scheduled outcome:', errorMessage(error)))
-      .finally(() => { this.activeRuns.delete(runId) })
+      .finally(() => { this.activeRuns.delete(runId); release?.() })
     this.activeRuns.set(runId, { taskId: task.id, botId: task.botId, controller, done })
     return run
   }
@@ -310,13 +337,11 @@ export class CeteSchedules {
   }
 
   private finishRaw(db: DatabaseSync, run: ScheduledRun): void {
-    db.prepare('UPDATE scheduled_runs SET status = ?, data = ? WHERE id = ?').run(run.status, JSON.stringify(run), run.id)
+    db.prepare("UPDATE scheduled_runs SET status = ?, data = ? WHERE id = ? AND status = 'running'").run(run.status, JSON.stringify(run), run.id)
   }
 
   private finish(run: ScheduledRun): void {
-    if (this.disposed || !this.db) return
-    try {
-      this.finishRaw(this.db, run)
-    } catch {}
+    if (!this.db) return
+    this.finishRaw(this.db, run)
   }
 }

@@ -217,7 +217,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const limit = Number(url.searchParams.get('limit') || 60)
         const afterSeq = Number(url.searchParams.get('afterSeq') || 0)
         const beforeSeq = Number(url.searchParams.get('beforeSeq') || 0)
-        const page = store.getMessagePage(bot.id, { limit, afterSeq, beforeSeq, cursorId: url.searchParams.get('cursorId') || undefined })
+        const page = store.getMessagePage(bot.id, { limit, afterSeq, beforeSeq, prefix: url.searchParams.get('prefix') || undefined, cursorId: url.searchParams.get('cursorId') || undefined })
         return jsonResponse({ ok: true, bot: toPublicBot(bot), ...page, compaction: store.getCompaction(bot.id) })
       }),
     },

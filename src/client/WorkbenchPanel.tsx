@@ -1,3 +1,4 @@
+import { WorkspaceNav } from './WorkspaceNav.tsx'
 import { useRunStream, type StreamingDraft } from './useRunStream.ts'
 import { WorkspaceTools, type WorkspaceTool } from './WorkspaceTools.tsx'
 import { BUTLER_QUICK_PROMPTS, BUTLER_SYSTEM_PROMPT } from '../shared/butler.ts'
@@ -1039,33 +1040,13 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           {search ? <button type="button" className="cete_icon_btn" onClick={() => setSearch('')}><Icon name="close" size={12} /></button> : null}
         </div>
 
-        <nav className="cete_workspace_nav" aria-label="鲸集工作台">
-          <button
-            type="button"
-            aria-label="鲸集管家 · 对话创建"
-            title="鲸集管家（直接对话创建智能体与团队）"
-            data-active={Boolean(selectedBot?.canManageBots && !workspaceTool)}
-            disabled={openingAssistant}
-            onClick={() => void openAssistantChat()}
-          >
-            <Icon name="sparkle" size={15} />
-          </button>
-          <button type="button" aria-label="历史搜索" title="搜索历史消息" data-active={workspaceTool === 'search'} onClick={() => setWorkspaceTool('search')}>
-            <Icon name="history" size={15} />
-          </button>
-          <button type="button" aria-label="记忆" title="记忆" data-active={workspaceTool === 'memory'} onClick={() => setWorkspaceTool('memory')}>
-            <Icon name="brain" size={15} />
-          </button>
-          <button type="button" aria-label="定时任务" title="定时任务" data-active={workspaceTool === 'schedule'} onClick={() => setWorkspaceTool('schedule')}>
-            <Icon name="clock" size={15} />
-          </button>
-          <button type="button" aria-label="宿主工具" title="宿主工具" data-active={workspaceTool === 'host'} onClick={() => setWorkspaceTool('host')}>
-            <Icon name="wrench" size={15} />
-          </button>
-          <button type="button" aria-label="入门" title="入门" data-active={workspaceTool === 'guide'} onClick={() => setWorkspaceTool('guide')}>
-            <Icon name="book" size={15} />
-          </button>
-        </nav>
+        <WorkspaceNav
+          assistantActive={Boolean(selectedBot?.canManageBots)}
+          openingAssistant={openingAssistant}
+          openAssistantChat={openAssistantChat}
+          workspaceTool={workspaceTool}
+          setWorkspaceTool={setWorkspaceTool}
+        />
 
         <div className="cete_sidebar_scroll">
           {renderSection('bots', '智能体', soloBots, 'bot')}

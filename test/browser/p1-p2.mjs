@@ -152,6 +152,7 @@ try {
 
   await shell.getByLabel('项目名称').fill('E2E 演示项目')
   await shell.getByLabel(/目标（Goal）/).fill('生成一个 hello.txt 文件')
+  await shell.locator('summary').filter({ hasText: '高级交付与验收选项' }).click()
   await shell.getByLabel(/验收标准/).fill('hello.txt 存在且非空')
   await shell.getByRole('button', { name: '创建并入队', exact: true }).click()
   await shell.locator('.cete_header_title').getByText('E2E 演示项目', { exact: true }).waitFor()
