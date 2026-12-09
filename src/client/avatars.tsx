@@ -1,4 +1,5 @@
 import React from 'react'
+import { GROUP_AVATAR_PRESETS } from '../shared/avatars.ts'
 
 /**
  * Pixel-art sea-creature avatars (16×16 sprites) for Cete bots.
@@ -255,30 +256,130 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
     ],
   },
   {
-    id: 'pod',
-    name: '鲸群',
-    color: '#3730a3',
-    palette: { K: OUTLINE, B: '#4d6bfe', D: '#22d3ee', L: '#dbeafe', G: '#cffafe', W: '#ffffff', E: OUTLINE, ...SPOUT },
+    id: 'humpback',
+    name: '座头鲸',
+    color: '#164e63',
+    palette: { K: OUTLINE, B: '#647eaa', D: '#43597e', L: '#c7e2f7', G: '#98aec8', W: '#ffffff', E: OUTLINE, ...SPOUT },
     sprite: [
       '................',
-      '.....s..s.......',
-      '......SS........',
-      '...KKKKKK.......',
-      '..KBBBBBBKK.....',
-      'K.KBBBBBWEK.....',
-      'KKBLLLLLLEK.....',
-      '.KKLLLLLLK......',
-      '...KKKKKK.......',
-      '......KKKKKK....',
-      '.....KDDDDDDK.K.',
-      '....KEWDDDDDDKK.',
-      '....KEGGGGGGDK..',
-      '.....KGGGGGGK...',
-      '......KKKKKK....',
+      '..........s..s..',
+      '...........SS...',
+      '................',
+      '.......KKKKKK...',
+      '.....KKDDBBBBK..',
+      'K...KDDBBBBBBBK.',
+      'KK.KDBBBBBBWEBBK',
+      'KBBDBBBBBBBEEBBK',
+      '.KBBBBBBBBBBBBBK',
+      '..KKBBLLLLLLLLK.',
+      '....KBBKLGLLKK..',
+      '....KBKKKKKK....',
+      '.....KK.........',
+      '................',
+      '................',
+    ],
+  },
+  {
+    id: 'pod',
+    name: GROUP_AVATAR_PRESETS['pod'],
+    color: '#273b78',
+    palette: { B: '#849bff', L: '#dceaff', D: '#47d4dd', G: '#b5f7ee', E: '#15264c', W: '#ffffff', ...SPOUT },
+    sprite: [
+      '................',
+      '.........s......',
+      '........S.......',
+      '.......BBBBB....',
+      '..B...BBBBBBB...',
+      '..BB.BBBBBBEBB..',
+      '...BBBBBBBBBBB..',
+      '....BBLLLLLLL...',
+      '......LLLLL.....',
+      '.........DDDDD..',
+      '....D...DDDDDGD.',
+      '....DD.DDDDDEDD.',
+      '.....DDDDDDDDDD.',
+      '......DDGGGGGG..',
+      '........GGGG....',
+      '................',
+    ],
+  },
+  {
+    id: 'pod-reef',
+    name: GROUP_AVATAR_PRESETS['pod-reef'],
+    color: '#633451',
+    palette: { B: '#f88c85', L: '#ffe3a9', D: '#55d7ce', G: '#d6faf1', H: '#b4a1ff', E: '#43284c', W: '#ffffff' },
+    sprite: [
+      '................',
+      '..............W.',
+      '.....BB.........',
+      '....BBBBB.......',
+      '..B.BBLEBB......',
+      '...BBBBBBB......',
+      '.....LLL........',
+      '............DD..',
+      '...........DDGD.',
+      '........D.DDEDGD',
+      '.........DDDDDD.',
+      '....HH.....GG...',
+      'H..HHHHH........',
+      '.HHHHHEHH.......',
+      '...HHHHH........',
+      '................',
+    ],
+  },
+  {
+    id: 'pod-circle',
+    name: GROUP_AVATAR_PRESETS['pod-circle'],
+    color: '#18456c',
+    palette: { B: '#69dcea', L: '#d6f6ff', D: '#a4a7ff', G: '#ece7ff', H: '#6897f1', E: '#153051', W: '#ffffff' },
+    sprite: [
+      '................',
+      '.....BBBB.......',
+      '..BBBBBE.BB.....',
+      '...BLLLLLL......',
+      '............DD..',
+      '...........DDGD.',
+      '......W....DDED.',
+      '...........DDD..',
+      '..H........DD...',
+      '.HH......W.D....',
+      '.HEH............',
+      '.HHHH....DDDD...',
+      '..HH...DDDEDDD..',
+      '...H....GGGG.D..',
+      '.............D..',
+      '................',
+    ],
+  },
+  {
+    id: 'pod-tide',
+    name: GROUP_AVATAR_PRESETS['pod-tide'],
+    color: '#184e55',
+    palette: { B: '#84e6ce', L: '#d6fff2', D: '#779afa', G: '#d5e2ff', H: '#579baf', E: '#163d54', W: '#ffffff' },
+    sprite: [
+      '................',
+      '..BBBB...BBBB...',
+      '.BBBBBB.BBBBBB..',
+      '..BBBBBBBBBBB...',
+      '...LLBBBBBLL....',
+      '.....LBBL.......',
+      '......LL........',
+      '..........DD....',
+      '........DDDD....',
+      '.....DDDDDD.....',
+      '....DDDDDDD.....',
+      '....GG.DDD......',
+      '..H.....GG....H.',
+      'HH.HHHHH...HHH.H',
+      '........HHH.....',
       '................',
     ],
   },
 ]
+
+export function avatarPresetsFor(kind: 'bot' | 'room'): AvatarPreset[] {
+  return AVATAR_PRESETS.filter(preset => Object.hasOwn(GROUP_AVATAR_PRESETS, preset.id) === (kind === 'room'))
+}
 
 const PRESET_MAP = new Map(AVATAR_PRESETS.map(p => [p.id, p]))
 
@@ -295,7 +396,7 @@ function hashSeed(seed: string): number {
 export function resolvePresetId(preset: string | undefined, seed: string): string | null {
   if (preset === LETTER_PRESET) return null
   if (preset && PRESET_MAP.has(preset)) return preset
-  const pool = AVATAR_PRESETS.filter(p => p.id !== 'pod')
+  const pool = avatarPresetsFor(seed.startsWith('room-') ? 'room' : 'bot')
   return pool[hashSeed(seed) % pool.length]!.id
 }
 

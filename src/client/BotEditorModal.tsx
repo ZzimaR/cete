@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { AvailableModelInfo, ProjectRole, PublicBotRecord, RoomMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
-import { AVATAR_PRESETS, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
+import { namedCreaturePreset } from '../shared/avatars.ts'
+import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
+import { SafeMarkdown } from './markdown.tsx'
 
 /** Tile colours: every preset's own ocean tone plus DeepSeek blue. */
 const SWATCHES = Array.from(new Set(['#4d6bfe', ...AVATAR_PRESETS.map(p => p.color)]))
@@ -204,11 +206,10 @@ export interface BotEditorModalProps {
 }
 
 function pickFreshPreset(kind: 'bot' | 'room', allBots: PublicBotRecord[]): string {
-  if (kind === 'room') return 'pod'
-  const pool = AVATAR_PRESETS.filter(p => p.id !== 'pod')
+  const pool = avatarPresetsFor(kind)
   const counts = new Map<string, number>(pool.map(p => [p.id, 0]))
   for (const b of allBots) {
-    if (b.kind !== 'bot') continue
+    if (b.kind !== kind) continue
     const pid = resolvePresetId(b.avatarPreset, b.id)
     if (pid && counts.has(pid)) counts.set(pid, (counts.get(pid) ?? 0) + 1)
   }
@@ -232,19 +233,20 @@ export function BotEditorModal({
 }: BotEditorModalProps) {
   const isEdit = Boolean(initial)
   const [kind, setKind] = useState<'bot' | 'room'>(initial?.kind ?? defaultKind)
-  const [activeTab, setActiveTab] = useState<'basic' | 'model' | 'advanced'>('basic')
+  const [activeTab, setActiveTab] = useState<'basic' | 'prompt' | 'model' | 'advanced'>('basic')
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [mode, setMode] = useState<'chat' | 'agent'>(initial?.mode ?? 'chat')
 
   const initialPreset = initial
     ? (resolvePresetId(initial.avatarPreset, initial.id) ?? LETTER_PRESET)
-    : pickFreshPreset(defaultKind, allBots)
+    : pickFreshPreset(kind, allBots)
   const [avatarPreset, setAvatarPreset] = useState(initialPreset)
   const [presetTouched, setPresetTouched] = useState(isEdit)
   const [avatarColor, setAvatarColor] = useState(initial?.avatarColor ?? presetColor(initialPreset))
   const [avatarEmoji, setAvatarEmoji] = useState(initial?.avatarEmoji ?? '')
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
+  const [previewPrompt, setPreviewPrompt] = useState(false)
   const [channelMemory, setChannelMemory] = useState(initial?.channelMemory ?? '')
   const [cwd, setCwd] = useState(initial?.cwd ?? '')
   const [timeoutSecText, setTimeoutSecText] = useState(initial?.timeoutSec ? String(initial.timeoutSec) : '')
@@ -309,8 +311,8 @@ export function BotEditorModal({
     }
   }
 
+  useEffect(() => { nameRef.current?.focus() }, [])
   useEffect(() => {
-    nameRef.current?.focus()
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -318,12 +320,11 @@ export function BotEditorModal({
 
   const switchKind = (next: 'bot' | 'room') => {
     setKind(next)
-    // Follow the kind's natural default until the user picks a creature themselves.
-    if (!presetTouched) {
-      const p = pickFreshPreset(next, allBots)
-      setAvatarPreset(p)
-      setAvatarColor(presetColor(p))
-    }
+    if (avatarPreset === LETTER_PRESET) return
+    const preset = (next === 'bot' ? namedCreaturePreset(name) : undefined) ?? pickFreshPreset(next, allBots)
+    setAvatarPreset(preset)
+    setAvatarColor(presetColor(preset))
+    setPresetTouched(false)
   }
 
   const choosePreset = (id: string) => {
@@ -453,8 +454,8 @@ export function BotEditorModal({
 
   return (
     <>
-    <div className="cete_backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) onClose() }}>
-      <form className="cete_modal cete_editor_modal" onMouseDown={e => e.stopPropagation()} onSubmit={handleSubmit}>
+    <div className="cete_backdrop cete_editor_backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) onClose() }}>
+      <form className="cete_modal cete_editor_modal" role="dialog" aria-modal="true" aria-labelledby="cete-editor-title" onMouseDown={e => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="cete_modal_head">
           <BotAvatar
             preset={avatarPreset}
@@ -465,7 +466,7 @@ export function BotEditorModal({
             state={saving ? 'thinking' : 'idle'}
           />
           <div className="cete_modal_title_wrap">
-            <div className="cete_modal_title">
+            <div id="cete-editor-title" className="cete_modal_title">
               {name.trim() || (isEdit ? `编辑${kindWord}` : `新建${kindWord}`)}
             </div>
             <div className="cete_modal_sub">{previewSub}</div>
@@ -486,6 +487,20 @@ export function BotEditorModal({
           >
             {kind === 'room' ? '基础信息' : '基础与人设'}
           </button>
+          {kind === 'bot' ? (
+            <button
+              id="cete-prompt-tab"
+              type="button"
+              role="tab"
+              className="cete_modal_tab"
+              aria-selected={activeTab === 'prompt'}
+              aria-controls="cete-prompt-panel"
+              data-active={activeTab === 'prompt'}
+              onClick={() => setActiveTab('prompt')}
+            >
+              系统提示词
+            </button>
+          ) : null}
           <button
             type="button"
             role="tab"
@@ -511,7 +526,7 @@ export function BotEditorModal({
           ) : null}
         </div>
 
-        <div className="cete_modal_body">
+        <div key={activeTab} className="cete_modal_body">
           {activeTab === 'basic' ? (
             <>
               {!isEdit ? (
@@ -532,7 +547,17 @@ export function BotEditorModal({
                     ref={nameRef}
                     className="cete_input"
                     value={name}
-                    onChange={e => setName(e.target.value)}
+                    onChange={e => {
+                      const nextName = e.target.value
+                      setName(nextName)
+                      if (kind === 'bot' && !presetTouched) {
+                        const preset = namedCreaturePreset(nextName) ?? initialPreset
+                        if (preset !== avatarPreset) {
+                          setAvatarPreset(preset)
+                          setAvatarColor(presetColor(preset))
+                        }
+                      }
+                    }}
                     placeholder={kind === 'room' ? '例如：架构评审室' : '例如：Moby'}
                     maxLength={80}
                   />
@@ -550,9 +575,9 @@ export function BotEditorModal({
               </div>
 
               <div className="cete_field">
-                <span className="cete_label">形象</span>
+                <span className="cete_label">{kind === 'room' ? '群组头像' : '智能体头像'}</span>
                 <div className="cete_av_grid">
-                  {AVATAR_PRESETS.map(p => (
+                  {avatarPresetsFor(kind).map(p => (
                     <button
                       key={p.id}
                       type="button"
@@ -609,19 +634,32 @@ export function BotEditorModal({
                 ) : null}
               </div>
 
-              {kind === 'bot' ? (
-                <label className="cete_field">
-                  <span className="cete_label">系统提示词</span>
-                  <textarea
-                    className="cete_textarea"
-                    style={{ minHeight: 110 }}
-                    value={systemPrompt}
-                    onChange={e => setSystemPrompt(e.target.value)}
-                    placeholder="定义它的角色、语气与工作方式…"
-                  />
-                </label>
-              ) : null}
             </>
+          ) : null}
+
+          {activeTab === 'prompt' && kind === 'bot' ? (
+            <section id="cete-prompt-panel" role="tabpanel" aria-labelledby="cete-prompt-tab" className="cete_prompt_panel">
+              <div className="cete_segment" role="group" aria-label="提示词视图">
+                <button type="button" className="cete_segment_opt" data-active={!previewPrompt} aria-pressed={!previewPrompt} onClick={() => setPreviewPrompt(false)}>编辑原文</button>
+                <button type="button" className="cete_segment_opt" data-active={previewPrompt} aria-pressed={previewPrompt} onClick={() => setPreviewPrompt(true)}>Markdown 预览</button>
+              </div>
+              {previewPrompt ? (
+                <div className="cete_prompt_preview" role="region" aria-label="Markdown 预览" tabIndex={0}>
+                  {systemPrompt.trim()
+                    ? <SafeMarkdown text={systemPrompt} botMentions={false} />
+                    : <p className="cete_hint">还没有系统提示词。</p>}
+                </div>
+              ) : (
+                <textarea
+                  className="cete_textarea cete_prompt_input"
+                  aria-label="系统提示词"
+                  value={systemPrompt}
+                  onChange={event => setSystemPrompt(event.target.value)}
+                  placeholder="定义它的角色、语气与工作方式…"
+                  spellCheck={false}
+                />
+              )}
+            </section>
           ) : null}
 
           {activeTab === 'model' && kind === 'room' ? (
@@ -666,7 +704,7 @@ export function BotEditorModal({
                 </div>
                 <span className="cete_hint">
                   {roomMode === 'coordinator'
-                    ? '首位成员作为总管先接单，用 @同事 自动派工并在最后统一汇总。'
+                    ? '首位成员派工，成员各答一轮后由总管汇总。需要来回质疑时可选圆桌。'
                     : roomMode === 'relay'
                       ? '不 @ 时全员依次发言；用 @同事 定向接力，Agent 成员还可发私信。'
                       : roomMode === 'roundtable'
@@ -965,7 +1003,9 @@ export function BotEditorModal({
       {deleteDialogOpen && initial ? (
         <ConfirmDialog
           title={`删除${kindWord}`}
-          message={`确定删除「${initial.name}」及其聊天记录吗？此操作无法撤销。`}
+          message={initial.canManageBots
+            ? `确定删除「${initial.name}」及其聊天记录吗？删除后可从侧栏创建新的管家，原配置和聊天记录无法恢复。`
+            : `确定删除「${initial.name}」及其聊天记录吗？此操作无法撤销。`}
           confirmLabel="确认删除"
           busy={saving}
           checkboxLabel="同时清理鲸集托管工作目录（workspace，不影响外部自定义路径）"

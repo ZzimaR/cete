@@ -1,16 +1,13 @@
 import React, { useEffect, useState } from 'react'
-import type { HistorySearchHit, MessageRecord, ProjectRecord, PublicBotRecord, ScheduledTask, TeamDraft } from '../shared/types.ts'
-import { TEAM_TEMPLATES } from '../shared/templates.ts'
+import type { HistorySearchHit, MessageRecord, PublicBotRecord, ScheduledTask } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { CeteSelect } from './ui.tsx'
 
-export type WorkspaceTool = 'guide' | 'draft' | 'search' | 'memory' | 'schedule' | 'host'
+export type WorkspaceTool = 'search' | 'memory' | 'schedule' | 'host'
 
 const TITLES: Record<WorkspaceTool, string> = {
-  guide: '开始使用鲸集',
-  draft: '创建角色与团队',
   search: '搜索历史消息',
   memory: '管理记忆',
   schedule: '定时任务与运行记录',
@@ -20,15 +17,9 @@ const TITLES: Record<WorkspaceTool, string> = {
 type Props = {
   tool: WorkspaceTool
   bots: PublicBotRecord[]
-  projects: ProjectRecord[]
   onClose: () => void
-  onDraftSaved: (id?: string) => Promise<void>
   onEditBot: (bot: PublicBotRecord) => void
   onSelect: (botId: string) => void
-  onSelectProject: (projectId: string) => void
-  onNewProject: () => void
-  onOpenAssistant: () => void
-  onOpen: (tool: WorkspaceTool) => void
 }
 
 function message(error: unknown): string {
@@ -45,24 +36,12 @@ export function WorkspaceTools(props: Props) {
 
   return (
     <div className="cete_backdrop" onClick={event => { if (event.target === event.currentTarget) onClose() }}>
-      <section className="cete_modal" role="dialog" aria-modal="true" aria-labelledby="cete_workspace_tool_title">
+      <section className="cete_modal cete_workspace_modal" role="dialog" aria-modal="true" aria-labelledby="cete_workspace_tool_title">
         <div className="cete_modal_head">
           <div className="cete_modal_title" id="cete_workspace_tool_title">{TITLES[tool]}</div>
           <button className="cete_icon_btn" autoFocus onClick={onClose} title="关闭"><Icon name="close" size={16} /></button>
         </div>
         <div className="cete_modal_body">
-          {tool === 'guide' ? (
-            <>
-              <p>每个<strong>智能体</strong>都能 1 对 1 私信；把多位角色拉进同一个<strong>项目频道</strong>，就能在聊天界面里用 <code>@名字</code> 或总管模式协同工作，共享目录文件与项目备忘。</p>
-              <p>Chat 适合讨论和分析；Agent 可在宿主授权范围内操作文件、运行检查和使用工具。</p>
-              <p>直接和「鲸集管家」对话，就能用自然语言按需创建任意数量的智能体或项目频道。</p>
-              <div className="cete_workspace_actions">
-                <button type="button" className="cete_btn cete_btn_primary" onClick={props.onOpenAssistant}>找鲸集管家对话创建</button>
-                <button type="button" className="cete_btn" onClick={props.onNewProject}>新建项目频道</button>
-              </div>
-            </>
-          ) : null}
-          {tool === 'draft' ? <DraftEditor onSaved={props.onDraftSaved} /> : null}
           {tool === 'search' ? <HistorySearch onSelect={props.onSelect} /> : null}
           {tool === 'memory' ? <MemoryIndex {...props} /> : null}
           {tool === 'schedule' ? <ScheduleEditor bots={props.bots} onSelect={props.onSelect} /> : null}
@@ -70,123 +49,6 @@ export function WorkspaceTools(props: Props) {
         </div>
       </section>
     </div>
-  )
-}
-
-const DRAFT_PROMPT_EXAMPLES = [
-  '组建一个 3 人产品策划团队：产品经理负责需求拆解，交互设计师负责流程体验，增长顾问负责获客与留存。',
-  '组建一个 3 人投资研究小组：财报分析师、行业调研员和风控质疑官，互相挑刺。',
-  '创建一个耐心、善于纠错的英语口语与邮件写作私教（只生成 1 个角色）。',
-]
-
-function DraftEditor({ onSaved }: { onSaved: Props['onDraftSaved'] }) {
-  const [prompt, setPrompt] = useState('')
-  const [singleRole, setSingleRole] = useState(false)
-  const [draft, setDraft] = useState<TeamDraft | null>(null)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
-  const [removeTarget, setRemoveTarget] = useState<ScheduledTask | null>(null)
-  const updateRole = (index: number, changes: Partial<TeamDraft['roles'][number]>) => {
-    setDraft(previous => previous ? { ...previous, roles: previous.roles.map((role, i) => i === index ? { ...role, ...changes } : role) } : null)
-  }
-  const run = async (action: () => Promise<void>) => {
-    setPending(true)
-    setError('')
-    try { await action() } catch (err) { setError(message(err)) }
-    finally { setPending(false) }
-  }
-  return (
-    <>
-      <div className="cete_workspace_actions">
-        {TEAM_TEMPLATES.map(template => (
-          <button type="button" key={template.name} className="cete_btn" disabled={pending} onClick={() => setDraft(structuredClone(template))}>{template.name}</button>
-        ))}
-      </div>
-      <label className="cete_field">
-        <span className="cete_label">用自然语言描述你需要的角色</span>
-        <textarea className="cete_textarea" maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="描述任意人数与分工，例如：组建一个 3 人产品团队…" />
-      </label>
-      <div className="cete_workspace_actions">
-        {DRAFT_PROMPT_EXAMPLES.map((example, idx) => (
-          <button
-            key={idx}
-            type="button"
-            className="cete_chip cete_chip_btn"
-            disabled={pending}
-            onClick={() => {
-              setPrompt(example)
-              setSingleRole(example.includes('只生成 1 个角色'))
-            }}
-          >
-            <Icon name="sparkle" size={11} /> 示例 {idx + 1}
-          </button>
-        ))}
-      </div>
-      <div className="cete_workspace_actions">
-        <label className="cete_member_row"><input type="checkbox" checked={singleRole} onChange={event => setSingleRole(event.target.checked)} />只生成一个角色</label>
-        <button type="button" className="cete_btn cete_btn_primary" disabled={pending || !prompt.trim()} onClick={() => void run(async () => setDraft(await ceteApi.draftTeam(prompt, singleRole)))}>{pending ? '生成中…' : '生成草稿'}</button>
-      </div>
-      {draft ? (
-        <>
-          <label className="cete_field">
-            团队名称（留空只创建角色）
-            <input className="cete_input" maxLength={80} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} />
-          </label>
-          {draft.roles.map((role, index) => (
-            <fieldset key={index} className="cete_cfg_card" disabled={pending}>
-              <legend>角色 {index + 1}</legend>
-              <div className="cete_field_grid">
-                <label className="cete_field">名称<input className="cete_input" maxLength={80} value={role.name} onChange={event => updateRole(index, { name: event.target.value })} /></label>
-                <div className="cete_field">
-                  <span className="cete_label">模式</span>
-                  <CeteSelect
-                    ariaLabel="模式"
-                    value={role.mode}
-                    onChange={val => updateRole(index, { mode: val === 'agent' ? 'agent' : 'chat', projectRoles: [] })}
-                    options={[
-                      { value: 'chat', label: 'Chat · 对话' },
-                      { value: 'agent', label: 'Agent · 工具' },
-                    ]}
-                  />
-                </div>
-              </div>
-              <label className="cete_field">角色说明<textarea className="cete_textarea" maxLength={4000} value={role.systemPrompt} onChange={event => updateRole(index, { systemPrompt: event.target.value })} /></label>
-              {draft.roles.length > 1 ? (
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <button
-                    type="button"
-                    className="cete_btn"
-                    onClick={() => setDraft({ ...draft, roles: draft.roles.filter((_, i) => i !== index) })}
-                  >
-                    移除此角色
-                  </button>
-                </div>
-              ) : null}
-            </fieldset>
-          ))}
-          <div className="cete_workspace_actions" style={{ justifyContent: 'space-between' }}>
-            {draft.roles.length < 8 ? (
-              <button
-                type="button"
-                className="cete_btn"
-                disabled={pending}
-                onClick={() => setDraft({
-                  ...draft,
-                  roles: [...draft.roles, { name: `新角色 ${draft.roles.length + 1}`, description: '', mode: 'chat', systemPrompt: '请清晰、简洁地协助完成任务。' }],
-                })}
-              >
-                <Icon name="plus" size={13} /> 添加角色
-              </button>
-            ) : <span />}
-            <button type="button" className="cete_btn cete_btn_primary" disabled={pending || draft.roles.some(role => !role.name.trim() || !role.systemPrompt.trim())} onClick={() => void run(async () => {
-              const saved = await ceteApi.saveTeamDraft(draft)
-              await onSaved(saved.at(-1)?.id)
-            })}>确认创建</button>
-          </div>
-        </>
-      ) : null}
-      {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}
-    </>
   )
 }
 
@@ -240,7 +102,7 @@ function HistorySearch({ onSelect }: Pick<Props, 'onSelect'>) {
   )
 }
 
-function MemoryIndex({ bots, onEditBot }: Pick<Props, 'bots' | 'projects' | 'onEditBot' | 'onSelectProject'>) {
+function MemoryIndex({ bots, onEditBot }: Pick<Props, 'bots' | 'onEditBot'>) {
   const rooms = bots.filter(bot => bot.kind === 'room')
   return (
     <>

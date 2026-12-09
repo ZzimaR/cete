@@ -57,7 +57,14 @@ test('unique avatars for AI-created team bots and rooms, plus 300s default timeo
       memberIds: createdBots.map(b => b.id),
       timeoutSec: 420,
     })
-    assert.equal(room.avatarPreset, 'pod')
+    assert.equal(room.avatarPreset, 'pod-reef')
+    const otherRoom = store.saveBot({ name: '第二个项目', kind: 'room', memberIds: createdBots.map(b => b.id) })
+    assert.notEqual(otherRoom.avatarPreset, room.avatarPreset)
+
+    const whale = store.saveBot({ name: '蓝鲸 · 代码审查', kind: 'bot' })
+    assert.equal(whale.avatarPreset, 'blue-whale')
+    const customAvatar = store.saveBot({ name: '独角鲸 · 复核', kind: 'bot', avatarPreset: 'orca' })
+    assert.equal(customAvatar.avatarPreset, 'orca')
     assert.equal(room.timeoutSec, 420)
 
     const butler = store.getBot('bot-assistant')

@@ -1,46 +1,69 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import type { WorkspaceTool } from './WorkspaceTools.tsx'
 import { Icon } from './icons.tsx'
 
 type Props = {
   assistantActive: boolean
+  assistantMissing: boolean
   openingAssistant: boolean
   openAssistantChat: () => Promise<void>
   workspaceTool: WorkspaceTool | null
   setWorkspaceTool: (tool: WorkspaceTool) => void
 }
 
-export function WorkspaceNav({ assistantActive, openingAssistant, openAssistantChat, workspaceTool, setWorkspaceTool }: Props) {
+const MORE_TOOLS = [
+  { tool: 'memory', label: '记忆', icon: 'brain' },
+  { tool: 'schedule', label: '定时任务', icon: 'clock' },
+  { tool: 'host', label: '宿主工具', icon: 'wrench' },
+] as const
+
+export function WorkspaceNav({ assistantActive, assistantMissing, openingAssistant, openAssistantChat, workspaceTool, setWorkspaceTool }: Props) {
+  const more = useRef<HTMLDetailsElement>(null)
+  const moreTrigger = useRef<HTMLElement>(null)
   return (
     <nav className="cete_workspace_nav" aria-label="鲸集工作台">
       <button
         type="button"
-        aria-label="鲸集管家 · 对话创建"
-        title="鲸集管家（直接对话创建智能体与团队）"
+        aria-label={assistantMissing ? '创建鲸集管家' : '鲸集管家 · 对话创建'}
+        title={assistantMissing ? '创建新的鲸集管家' : '鲸集管家（对话创建智能体与项目频道）'}
         data-active={assistantActive && !workspaceTool}
         disabled={openingAssistant}
         onClick={() => void openAssistantChat()}
       >
-        <Icon name="sparkle" size={15} />
-      </button>
-      <button type="button" aria-label="模板与草稿" title="模板与草稿" data-active={workspaceTool === 'draft'} onClick={() => setWorkspaceTool('draft')}>
-        <Icon name="copy" size={15} />
+        <Icon name={assistantMissing ? 'plus' : 'sparkle'} size={15} />
+        <span>{assistantMissing ? '创建鲸集管家' : '鲸集管家'}</span>
       </button>
       <button type="button" aria-label="历史搜索" title="搜索历史消息" data-active={workspaceTool === 'search'} onClick={() => setWorkspaceTool('search')}>
-        <Icon name="history" size={15} />
+        <Icon name="search" size={15} />
       </button>
-      <button type="button" aria-label="记忆" title="记忆" data-active={workspaceTool === 'memory'} onClick={() => setWorkspaceTool('memory')}>
-        <Icon name="brain" size={15} />
-      </button>
-      <button type="button" aria-label="定时任务" title="定时任务" data-active={workspaceTool === 'schedule'} onClick={() => setWorkspaceTool('schedule')}>
-        <Icon name="clock" size={15} />
-      </button>
-      <button type="button" aria-label="宿主工具" title="宿主工具" data-active={workspaceTool === 'host'} onClick={() => setWorkspaceTool('host')}>
-        <Icon name="wrench" size={15} />
-      </button>
-      <button type="button" aria-label="入门" title="入门" data-active={workspaceTool === 'guide'} onClick={() => setWorkspaceTool('guide')}>
-        <Icon name="book" size={15} />
-      </button>
+      <details
+        className="cete_workspace_more"
+        ref={more}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+        }}
+        onKeyDown={event => {
+          if (event.key !== 'Escape' || !event.currentTarget.open) return
+          event.stopPropagation()
+          event.currentTarget.open = false
+          moreTrigger.current?.focus()
+        }}
+      >
+        <summary ref={moreTrigger} aria-label="更多工作台工具" title="更多工作台工具">
+          <Icon name="more" size={16} />
+        </summary>
+        <div className="cete_pop_menu">
+          {MORE_TOOLS.map(({ tool, label, icon }) => (
+            <button key={tool} type="button" data-active={workspaceTool === tool} onClick={() => {
+              if (more.current) more.current.open = false
+              setWorkspaceTool(tool)
+            }}>
+              <Icon name={icon} size={15} />
+              {label}
+            </button>
+          ))}
+        </div>
+      </details>
     </nav>
   )
 }

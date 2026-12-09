@@ -24,7 +24,8 @@ import type {
   SkillRecord,
 } from '../shared/types.ts'
 import { CeteError } from './errors.ts'
-import { BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
+import { GROUP_AVATAR_PRESETS, SEA_CREATURE_PRESETS, namedCreaturePreset } from '../shared/avatars.ts'
+import { BUTLER_DESCRIPTION, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_DESCRIPTION } from '../shared/butler.ts'
 
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
   png: 'image/png',
@@ -77,19 +78,8 @@ const AVATAR_PALETTE = [
   '#c026d3',
 ]
 
-const BOT_AVATAR_PRESETS = [
-  'blue-whale',
-  'sperm-whale',
-  'orca',
-  'beluga',
-  'narwhal',
-  'dolphin',
-  'jellyfish',
-  'octopus',
-  'pufferfish',
-] as const
-
-const ROOM_AVATAR_PRESET = 'pod'
+const BOT_AVATAR_PRESETS = Object.keys(SEA_CREATURE_PRESETS)
+const ROOM_AVATAR_PRESETS = Object.keys(GROUP_AVATAR_PRESETS)
 
 function hashAvatarSeed(seed: string): number {
   let h = 2166136261
@@ -100,20 +90,21 @@ function hashAvatarSeed(seed: string): number {
 function effectiveBotPreset(bot: BotRecord): string {
   if (bot.avatarPreset === 'letter') return ''
   if (bot.avatarPreset) return bot.avatarPreset
-  return BOT_AVATAR_PRESETS[hashAvatarSeed(bot.id) % BOT_AVATAR_PRESETS.length]!
+  const pool = bot.kind === 'room' ? ROOM_AVATAR_PRESETS : BOT_AVATAR_PRESETS
+  return pool[hashAvatarSeed(bot.id) % pool.length]!
 }
 
 function pickFreshAvatarPreset(kind: BotKind, bots: BotRecord[]): string {
-  if (kind === 'room') return ROOM_AVATAR_PRESET
-  const counts = new Map<string, number>(BOT_AVATAR_PRESETS.map(id => [id, 0]))
+  const pool = kind === 'room' ? ROOM_AVATAR_PRESETS : BOT_AVATAR_PRESETS
+  const counts = new Map<string, number>(pool.map(id => [id, 0]))
   for (const b of bots) {
-    if (b.kind !== 'bot') continue
+    if (b.kind !== kind) continue
     const pid = effectiveBotPreset(b)
     if (pid && counts.has(pid)) counts.set(pid, (counts.get(pid) ?? 0) + 1)
   }
-  let best: string = BOT_AVATAR_PRESETS[0]
+  let best = pool[0]!
   let bestCount = counts.get(best) ?? 0
-  for (const id of BOT_AVATAR_PRESETS) {
+  for (const id of pool) {
     const c = counts.get(id) ?? 0
     if (c < bestCount) {
       best = id
@@ -274,7 +265,7 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
     name: bot.name,
     kind: bot.kind,
     mode: bot.mode,
-    description: bot.description,
+    description: bot.canManageBots && bot.description === LEGACY_BUTLER_DESCRIPTION ? BUTLER_DESCRIPTION : bot.description,
     systemPrompt: bot.systemPrompt,
     avatarColor: bot.avatarColor,
     avatarEmoji: bot.avatarEmoji,
@@ -336,7 +327,7 @@ function createStarterBots(now: number): BotRecord[] {
       kind: 'bot',
       mode: 'agent',
       canManageBots: true,
-      description: '工作台总管 · 对话创建智能体、团队与本地项目，管理技能与配置',
+      description: BUTLER_DESCRIPTION,
       systemPrompt: BUTLER_SYSTEM_PROMPT,
       avatarColor: '#4d6bfe',
       avatarEmoji: '助',
@@ -548,10 +539,9 @@ export class CeteStore {
 
   listWorkspaceFiles(botId: string): { workspaceDir: string; isCustomCwd: boolean; exists: boolean; files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> } {
     const bot = this.requireBot(botId)
-    const isCustomCwd = Boolean(bot.cwd?.trim())
-    const workspaceDir = isCustomCwd
-      ? resolve(bot.cwd!.startsWith('~/') ? join(homedir(), bot.cwd!.slice(2)) : bot.cwd!)
-      : join(this.workspacesDir, bot.kind === 'room' ? 'rooms' : 'bots', bot.id.replace(/[^A-Za-z0-9._-]/g, '_'))
+    const customCwd = normalizeAndValidateCwd(bot.cwd)
+    const isCustomCwd = Boolean(customCwd)
+    const workspaceDir = customCwd ?? join(this.workspacesDir, bot.kind === 'room' ? 'rooms' : 'bots', bot.id.replace(/[^A-Za-z0-9._-]/g, '_'))
     if (!existsSync(workspaceDir)) {
       return { workspaceDir, isCustomCwd, exists: false, files: [] }
     }
@@ -827,9 +817,13 @@ export class CeteStore {
     const id = existing?.id ?? `${kind}-${randomUUID().slice(0, 8)}`
     const color = String(input.avatarColor || existing?.avatarColor || pickFreshAvatarColor(kind, bots)).trim()
     const emoji = String(input.avatarEmoji || existing?.avatarEmoji || name.slice(0, 1).toUpperCase()).trim().slice(0, 4)
-    const avatarPreset = input.avatarPreset !== undefined
-      ? normalizeAvatarPreset(input.avatarPreset)
-      : (existing ? (existing.avatarPreset ?? '') : pickFreshAvatarPreset(kind, bots))
+    let avatarPreset = existing?.avatarPreset ?? ''
+    if (input.avatarPreset !== undefined) {
+      avatarPreset = normalizeAvatarPreset(input.avatarPreset)
+    } else if (!existing) {
+      const namedPreset = kind === 'bot' ? namedCreaturePreset(name) : undefined
+      avatarPreset = namedPreset ?? pickFreshAvatarPreset(kind, bots)
+    }
     const skillIds = kind === 'bot'
       ? [...new Set((input.skillIds ?? existing?.skillIds ?? []).map(s => String(s).trim()).filter(Boolean))]
       : []

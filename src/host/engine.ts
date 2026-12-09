@@ -30,7 +30,7 @@ import type {
 } from '../shared/types.ts'
 import { type RawCeteConfig, readCeteConfig, type ResolvedCeteConfig } from './config.ts'
 import { CeteError, errorMessage, isAbortError, isApprovalError } from './errors.ts'
-import { BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
+import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
 import { CeteSchedules } from './schedules.ts'
 import { ProjectRunner } from './projects.ts'
 import { CeteStore, normalizeAndValidateCwd, toPublicAttachment } from './store.ts'
@@ -405,13 +405,13 @@ function buildRoomContextHint(
   if (roomMode === 'coordinator') {
     const isCoord = coordinator && speaker.id === coordinator.id
     if (isCoord && isCoordinatorSynthesis) {
-      modeRule = 'All delegated specialists have finished. Synthesize their findings and deliverables into a clear, concise final response for the User without @mentioning teammates again.'
+      modeRule = 'The delegated stage is over. Synthesize the available findings concisely without @mentioning teammates. Account for failed or omitted work, preserve source links, and distinguish evidence from estimates or suggestions.'
     } else if (isCoord) {
-      modeRule = turnsRemaining <= 1
-        ? 'This is the final turn. Give a concise final answer directly without @mentioning teammates.'
-        : 'You are the Coordinator (Chief of Staff) for this team. Analyze the User\'s request and delegate sub-tasks to the right specialist(s) by explicitly mentioning them with @Name. If you can settle the request directly without delegation, answer concisely without @mentioning anyone.'
+      modeRule = turnsRemaining < 3
+        ? 'There is no room for both a specialist reply and your synthesis. Answer directly without mentioning teammates.'
+        : `You are the Coordinator (Chief of Staff) for this team. Analyze the user's request and delegate sub-tasks by explicitly mentioning at most ${turnsRemaining - 2} specialists with @Name, in the order they should contribute. Each specialist gets one public reply before you synthesize. If the user asks for discussion, ask later specialists to critique earlier findings in their reply. Do not promise a second public round in this mode. If you can settle the request directly without delegation, answer concisely without @mentioning anyone.`
     } else {
-      modeRule = `You are a specialist consulted by Coordinator "${coordinator?.name ?? 'Coordinator'}". Complete your assigned part concisely and thoroughly without speaking for others. Do not @mention other teammates unless strictly necessary; the Coordinator will synthesize the final answer.`
+      modeRule = `You are a specialist consulted by Coordinator "${coordinator?.name ?? 'Coordinator'}". Complete your assigned part concisely without speaking for others. When asked to debate or review, respond directly to any earlier specialist claims visible in the thread, and cite sources for claims you verified. Do not @mention other teammates unless strictly necessary; the Coordinator will synthesize the final answer.`
     }
   } else if (roomMode === 'relay') {
     modeRule = turnsRemaining <= 1
@@ -2054,7 +2054,9 @@ export class CeteRuntime {
           const basePrompt = speaker.canManageBots && (!speaker.systemPrompt.trim() || speaker.systemPrompt.trim() === LEGACY_BUTLER_PROMPT)
             ? BUTLER_SYSTEM_PROMPT
             : speaker.systemPrompt
-          const effectiveSystem = `${basePrompt}${roleMemoryHint}${channelMemoryHint}${privateSkillsHint}${roomHint}`.trim()
+          // Apply naming guidance to existing Butler records as well as newly seeded ones.
+          const creationGuidance = speaker.canManageBots ? `\n\n${BUTLER_CREATION_GUIDANCE}` : ''
+          const effectiveSystem = `${basePrompt}${creationGuidance}${roleMemoryHint}${channelMemoryHint}${privateSkillsHint}${roomHint}`.trim()
 
           const callbacks: TurnStreamCallbacks = {
             onReasoningDelta: (delta) => {
@@ -2201,7 +2203,7 @@ export class CeteRuntime {
             if (roomMode === 'coordinator' && coordinatorBot) {
               if (speaker.id === coordinatorBot.id && !item.isSynthesis && mentionedMembers.length > 0) {
                 for (const mentioned of mentionedMembers) {
-                  if (turnsExecuted + queue.length >= maxTurns) break
+                  if (turnsExecuted + queue.length >= maxTurns - 1) break
                   if (!queue.some(q => q.bot.id === mentioned.id)) {
                     queue.push({
                       bot: mentioned,

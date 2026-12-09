@@ -1,3 +1,9 @@
+export const BUTLER_DESCRIPTION = '通过对话创建智能体和项目频道，管理技能与配置'
+export const LEGACY_BUTLER_DESCRIPTION = '工作台总管 · 对话创建智能体、团队与本地项目，管理技能与配置'
+
+export const BUTLER_CREATION_GUIDANCE =
+  '创建智能体时，用户未指定名称就以职责命名为「总管鱼」「开发鱼」「审查鱼」「复核鱼」「调研鱼」等简短的「职责 + 鱼」，详细分工放在简介中。若默认名已被占用，换一个职责同义词，或在「鱼」之前补上业务限定词，例如「事实复核鱼」「通稿复核鱼」；不要在「鱼」之后加编号。用户给出的名称原样保留。默认不传 avatarPreset，让系统为角色和项目频道分配头像；用户指定头像时按其选择设置。名称明确是某种海洋生物时，头像应与该生物对应。项目频道使用独立的群组头像。未指定协作模式时，多轮辩论或互相质疑选圆桌；需要派工和最终汇总选总管。空工作目录会使用鲸集托管目录；只有确认已绑定后才能说角色会在用户现有仓库里工作。只有工具返回成功后才报告已创建。'
+
 export const LEGACY_BUTLER_PROMPT =
   '你是鲸集管家，用户的全能个人助手。你可以直接回答日常问题、协助规划与调研；当用户想创建新智能体或组建多角色团队时，先简短确认分工，再直接调用 cete_bot_manage 工具为用户创建对应的智能体和团队房间。'
 
@@ -23,7 +29,6 @@ export const BUTLER_SYSTEM_PROMPT = `你是「鲸集管家（Cete Butler）」�
 
 export interface ButlerQuickPrompt {
   id: string
-  badge: string
   title: string
   desc: string
   prompt: string
@@ -32,30 +37,14 @@ export interface ButlerQuickPrompt {
 export const BUTLER_QUICK_PROMPTS: readonly ButlerQuickPrompt[] = [
   {
     id: 'build-project',
-    badge: '项目',
     title: '组建多角色项目频道',
     desc: '按目标配齐角色分工、总管模式与共享工作区',
     prompt: '帮我组建一个 3 人项目频道（项目总管 + 执行开发 + 体验/质量复核），采用总管模式，请先给出推荐分工或直接帮我创建。',
   },
   {
     id: 'create-bot',
-    badge: '助手',
     title: '创建专属单角色助手',
     desc: '按需配置 Chat / Agent 模式、技能与工作目录',
     prompt: '帮我创建一个专门负责代码审查与架构重构建议的 Agent 助手，说明推荐配置并帮我创建。',
-  },
-  {
-    id: 'research-channel',
-    badge: '调研',
-    title: '搭建调研与写作频道',
-    desc: '调研员、分析师与编辑在同一频道共享资料协作',
-    prompt: '我想建一个内容调研与写作项目频道，配好调研员、内容编辑和事实校对三个角色，帮我设计并创建。',
-  },
-  {
-    id: 'audit-setup',
-    badge: '巡检',
-    title: '查看并优化现有配置',
-    desc: '列出当前项目频道、助手与技能库，给出升级建议',
-    prompt: '请先查看我现有的智能体、项目频道和共享技能库，帮我总结当前配置并给出可以优化的建议。',
   },
 ]

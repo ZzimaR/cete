@@ -363,7 +363,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
             </button>
           ) : null}
         </div>
-        <div className="cete_cfg_main_body">
+        <div key={tab} className="cete_cfg_main_body">
 
       {tab === 'skills' ? (
         <>

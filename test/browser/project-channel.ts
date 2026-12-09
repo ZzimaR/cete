@@ -55,6 +55,7 @@ try {
 
   await editorModal.getByLabel('名称').fill(botName)
   await editorModal.getByLabel('简介').fill('端到端验证角色')
+  await editorModal.getByRole('tab', { name: '系统提示词', exact: true }).click()
   await editorModal.getByLabel('系统提示词').fill('你是简洁的测试助手，按要求原样复述暗号。')
 
   await editorModal.getByRole('tab', { name: /高级设置/ }).click()
@@ -139,6 +140,7 @@ try {
 
   // 7. Verify Memory panel lists both roleMemory and channelMemory
   const nav = shell.getByRole('navigation', { name: '鲸集工作台' })
+  await nav.getByLabel('更多工作台工具').click()
   await nav.getByRole('button', { name: '记忆', exact: true }).click()
   const memDialog = shell.getByRole('dialog')
   await memDialog.getByText('角色记忆（单聊与项目均生效）').waitFor()

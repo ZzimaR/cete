@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { BotAvatar } from './avatars.tsx'
@@ -44,21 +44,27 @@ export function ProjectDrawer({
     setSaveNotice('')
   }, [room.id])
 
+  const filesRequest = useRef<AbortController | null>(null)
   const loadFiles = useCallback(async () => {
+    filesRequest.current?.abort()
+    const request = new AbortController()
+    filesRequest.current = request
     setLoadingFiles(true)
     try {
-      const snap = await ceteApi.listWorkspaceFiles(room.id)
-      setWorkspace(snap)
+      const snapshot = await ceteApi.listWorkspaceFiles(room.id, request.signal)
+      if (!request.signal.aborted) setWorkspace(snapshot)
     } catch {
-      setWorkspace(null)
+      if (!request.signal.aborted) setWorkspace(null)
     } finally {
-      setLoadingFiles(false)
+      if (!request.signal.aborted) setLoadingFiles(false)
     }
-  }, [room.id, room.cwd])
+  }, [room.id])
 
   useEffect(() => {
+    setWorkspace(null)
     void loadFiles()
-  }, [loadFiles])
+    return () => filesRequest.current?.abort()
+  }, [loadFiles, room.cwd])
 
   const handleSaveMemory = async () => {
     setSaving(true)

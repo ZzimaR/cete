@@ -1,7 +1,7 @@
 import { WorkspaceNav } from './WorkspaceNav.tsx'
 import { useRunStream, type StreamingDraft } from './useRunStream.ts'
 import { WorkspaceTools, type WorkspaceTool } from './WorkspaceTools.tsx'
-import { BUTLER_QUICK_PROMPTS, BUTLER_SYSTEM_PROMPT } from '../shared/butler.ts'
+import { BUTLER_DESCRIPTION, BUTLER_QUICK_PROMPTS, BUTLER_SYSTEM_PROMPT } from '../shared/butler.ts'
 import { RelayRibbon } from './RelayRibbon.tsx'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
@@ -40,7 +40,7 @@ const ASSISTANT_SUGGESTIONS = [
 
 const ROOM_MODE_META: Record<RoomMode, { label: string; short: string; desc: string; icon: 'relay' | 'repeat' | 'users' | 'sparkle' }> = {
   relay: { label: '@接力互聊', short: '@接力', desc: '组员可用 @名字 互相接力讨论', icon: 'relay' },
-  coordinator: { label: '总管统筹', short: '总管', desc: '首位成员作为总管自动派工并统一汇总', icon: 'sparkle' },
+  coordinator: { label: '总管统筹', short: '总管', desc: '首位成员派工，成员各答一轮后由总管汇总', icon: 'sparkle' },
   roundtable: { label: '多轮圆桌', short: '圆桌', desc: '全员多轮碰撞，无补充自动跳过', icon: 'repeat' },
   once: { label: '单轮发言', short: '单轮', desc: '每人依次回答一次', icon: 'users' },
 }
@@ -117,16 +117,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [sidebarOpen, setSidebarOpen] = useState(() => !isNarrowViewport())
   const narrow = useNarrowViewport()
   useEffect(() => { setSidebarOpen(!narrow) }, [narrow])
-  const selectItem = (id: string) => {
-    setAtBottom(true)
-    setSelectedProjectId('')
-    setSelectedId(id)
-    if (narrow) setSidebarOpen(false)
-  }
-  const selectProject = (id: string) => {
-    setSelectedProjectId(id)
-    if (narrow) setSidebarOpen(false)
-  }
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [, forceSeen] = useState(0)
 
@@ -144,7 +134,21 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [clearingMessages, setClearingMessages] = useState(false)
   const [editingMsg, setEditingMsg] = useState<{ id: string; text: string } | null>(null)
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
-  const [atBottom, setAtBottom] = useState(true)
+  const [atBottom, setAtBottomState] = useState(true)
+  const followLatest = useRef(true)
+  const lastScrollTop = useRef(0)
+  const followFrame = useRef<number | null>(null)
+  const setAtBottom = useCallback((value: boolean) => {
+    if (followLatest.current === value) return
+    followLatest.current = value
+    setAtBottomState(value)
+  }, [])
+  const selectItem = useCallback((id: string) => {
+    setAtBottom(true)
+    setSelectedProjectId('')
+    setSelectedId(id)
+    if (narrow) setSidebarOpen(false)
+  }, [narrow, setAtBottom])
 
   const [botTab, setBotTab] = useState<'messages' | 'activity'>('messages')
   const [teamActivity, setTeamActivity] = useState<{
@@ -220,13 +224,13 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   }, [])
 
   const [openingAssistant, setOpeningAssistant] = useState(false)
+  const assistant = bots.find(bot => bot.kind === 'bot' && (bot.id === 'bot-assistant' || bot.canManageBots))
   const openAssistantChat = async () => {
-    if (openingAssistant) return
+    if (!loaded || openingAssistant) return
     setWorkspaceTool(null)
     setBotTab('messages')
-    const existing = bots.find(b => b.kind === 'bot' && (b.id === 'bot-assistant' || b.canManageBots))
-    if (existing) {
-      selectItem(existing.id)
+    if (assistant) {
+      selectItem(assistant.id)
       requestAnimationFrame(() => textareaRef.current?.focus())
       return
     }
@@ -234,7 +238,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     try {
       const created = await ceteApi.saveBot({
         name: '鲸集管家',
-        description: '工作台总管 · 对话创建智能体、团队与本地项目，管理技能与配置',
+        description: BUTLER_DESCRIPTION,
         avatarPreset: 'orca',
         avatarEmoji: '助',
         avatarColor: '#4d6bfe',
@@ -364,17 +368,31 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     }
   }, [selectedBot])
 
-  // Stick to bottom while streaming unless the user scrolled up.
+  useLayoutEffect(() => () => {
+    if (followFrame.current !== null) {
+      cancelAnimationFrame(followFrame.current)
+      followFrame.current = null
+    }
+  }, [selectedId, botTab, selectedProjectId])
+
+  // Follow arriving content until the reader moves up. Restore the anchor when prepending history.
   useLayoutEffect(() => {
     const el = scrollRef.current
     const anchor = scrollAnchor.current
-    if (anchor?.id === selectedId && el?.contains(anchor.element)) {
-      el.scrollTop += anchor.element.getBoundingClientRect().top - anchor.top
-    } else if (el && atBottom) {
-      el.scrollTop = el.scrollHeight
-    }
     scrollAnchor.current = null
-  }, [selectedId, messages.length, draft?.text, draft?.reasoning, draft?.steps.length, atBottom])
+    if (!el) return
+    if (anchor?.id === selectedId && el.contains(anchor.element)) {
+      el.scrollTop += anchor.element.getBoundingClientRect().top - anchor.top
+      lastScrollTop.current = el.scrollTop
+    } else if (followLatest.current && followFrame.current === null) {
+      followFrame.current = requestAnimationFrame(() => {
+        followFrame.current = null
+        if (!followLatest.current || scrollRef.current !== el) return
+        el.scrollTop = el.scrollHeight
+        lastScrollTop.current = el.scrollTop
+      })
+    }
+  }, [selectedId, messages.length, draft?.text, draft?.reasoning, draft?.steps, atBottom, botTab, selectedProjectId])
 
   // Autosize composer.
   useLayoutEffect(() => {
@@ -443,12 +461,22 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const handleScroll = () => {
     const el = scrollRef.current
     if (!el) return
-    setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 80)
+    const top = el.scrollTop
+    const movedUp = top < lastScrollTop.current
+    lastScrollTop.current = top
+    if (movedUp) {
+      setAtBottom(false)
+    } else if (el.scrollHeight - top - el.clientHeight <= 4) {
+      setAtBottom(true)
+    }
   }
 
   const scrollToBottom = () => {
     const el = scrollRef.current
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    if (el) {
+      el.scrollTop = el.scrollHeight
+      lastScrollTop.current = el.scrollTop
+    }
     setAtBottom(true)
   }
 
@@ -1045,7 +1073,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
         <WorkspaceNav
           assistantActive={Boolean(selectedBot?.canManageBots)}
-          openingAssistant={openingAssistant}
+          assistantMissing={loaded && !assistant}
+          openingAssistant={!loaded || openingAssistant}
           openAssistantChat={openAssistantChat}
           workspaceTool={workspaceTool}
           setWorkspaceTool={setWorkspaceTool}
@@ -1319,7 +1348,14 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         ) : null}
 
         {!selectedProject ? (
-        <div className="cete_scroll" ref={scrollRef} onScroll={handleScroll}>
+        <div
+          className="cete_scroll"
+          ref={scrollRef}
+          onScroll={handleScroll}
+          onWheel={event => {
+            if (event.deltaY < 0 && event.currentTarget.scrollTop > 0) setAtBottom(false)
+          }}
+        >
           <div className="cete_thread">
             {!loaded ? (
               <div className="cete_hero"><DivingIndicator label="加载中…" /></div>
@@ -1372,12 +1408,12 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                         type="button"
                         className="cete_butler_card"
                         disabled={sending}
-                        onClick={() => void handleSend(item.prompt)}
+                        onClick={() => {
+                          setComposerText(item.prompt)
+                          requestAnimationFrame(() => textareaRef.current?.focus())
+                        }}
                       >
-                        <div className="cete_butler_card_top">
-                          <span className="cete_butler_badge">{item.badge}</span>
-                          <span className="cete_butler_card_title">{item.title}</span>
-                        </div>
+                        <span className="cete_butler_card_title">{item.title}</span>
                         <div className="cete_butler_card_desc">{item.desc}</div>
                       </button>
                     ))}
@@ -1453,25 +1489,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
         {selectedBot && !isBotActivityTab ? (
           <div className="cete_composer_wrap">
-            {selectedBot.canManageBots && messages.length > 0 ? (
-              <div className="cete_butler_strip" aria-label="快捷指令">
-                {BUTLER_QUICK_PROMPTS.map(item => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="cete_butler_chip"
-                    disabled={sending}
-                    onClick={() => {
-                      setComposerText(item.prompt)
-                      requestAnimationFrame(() => textareaRef.current?.focus())
-                    }}
-                  >
-                    <span className="cete_butler_chip_badge">{item.badge}</span>
-                    <span>{item.title}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
             {queuedMessages.length > 0 ? (
               <div className="cete_queue_bar" aria-label="排队待发消息">
                 {queuedMessages.map((item) => {
@@ -1751,15 +1768,9 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           key={workspaceTool}
           tool={workspaceTool}
           bots={bots}
-          projects={projects}
           onClose={() => setWorkspaceTool(null)}
-          onDraftSaved={async id => { setWorkspaceTool(null); if (id) selectItem(id); await refreshAll(id) }}
           onEditBot={bot => { setWorkspaceTool(null); setEditorMode({ open: true, target: bot }) }}
           onSelect={id => { setWorkspaceTool(null); selectItem(id); setHistoryRefresh(value => value + 1) }}
-          onSelectProject={id => { setWorkspaceTool(null); selectProject(id) }}
-          onNewProject={() => { setWorkspaceTool(null); setEditorMode({ open: true, target: null, defaultKind: 'room' }) }}
-          onOpenAssistant={() => void openAssistantChat()}
-          onOpen={setWorkspaceTool}
         />
       ) : null}
       {projectCreateOpen ? (

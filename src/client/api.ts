@@ -128,8 +128,8 @@ export const ceteApi = {
     return res.bot
   },
 
-  async listWorkspaceFiles(botId: string): Promise<WorkspaceFilesSnapshot> {
-    return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(`/api/cete/workspace-files?botId=${encodeURIComponent(botId)}`)
+  async listWorkspaceFiles(botId: string, signal?: AbortSignal): Promise<WorkspaceFilesSnapshot> {
+    return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(`/api/cete/workspace-files?botId=${encodeURIComponent(botId)}`, { signal })
   },
 
   async deleteBot(id: string, deleteWorkspace = false): Promise<{ workspaceRemoved?: boolean }> {
@@ -234,13 +234,6 @@ export const ceteApi = {
   async searchHistory(query: string): Promise<HistorySearchHit[]> {
     const res = await fetchJson<{ hits: HistorySearchHit[] }>(`/api/cete/history-search?q=${encodeURIComponent(query)}`)
     return res.hits
-  },
-
-  async draftTeam(prompt: string, singleRole: boolean): Promise<TeamDraft> {
-    const res = await fetchJson<{ draft: TeamDraft }>('/api/cete/team-draft', {
-      method: 'POST', body: JSON.stringify({ prompt, singleRole }),
-    })
-    return res.draft
   },
 
   async saveTeamDraft(draft: TeamDraft): Promise<PublicBotRecord[]> {

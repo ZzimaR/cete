@@ -340,8 +340,11 @@ test('P2 E2E: Coordinator room mode delegates, synthesizes, and handles all edge
   turnCounter = 0
   script = (_sys, n) => (n === 1 ? 'Delegate @Dev and @Tester' : 'Reply')
   const r4 = await runtime.ask({ botIdOrName: room.id, text: 'Capped run', maxTurns: 2 })
-  assert.equal(r4.replies.length, 2)
-  assert.deepEqual(r4.replies.map(r => r.senderName), ['Lead', 'Dev'])
+  assert.deepEqual(r4.replies.map(r => r.senderName), ['Lead'])
+
+  turnCounter = 0
+  const r4WithSynthesis = await runtime.ask({ botIdOrName: room.id, text: 'Capped run with synthesis', maxTurns: 3 })
+  assert.deepEqual(r4WithSynthesis.replies.map(r => r.senderName), ['Lead', 'Dev', 'Lead'])
 
   // Case 5: Explicit user @Dev bypasses Coordinator as initial speaker
   turnCounter = 0

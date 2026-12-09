@@ -1,5 +1,3 @@
-import type { TeamDraft } from './types.ts'
-
 export interface SkillTemplate {
   id: string
   name: string
@@ -50,33 +48,6 @@ export const SKILL_TEMPLATES: SkillTemplate[] = [
     category: '工程',
     description: '聚焦正确性、边界条件、安全隐患与可维护性。',
     instructions: '1. 优先指出真实缺陷：逻辑错误、边界条件、并发/竞态、安全与性能风险。\n2. 忽略纯个人偏好式的风格挑刺。\n3. 每条意见包含：位置、问题原因、最小可行修复建议。',
-  },
-]
-
-export const TEAM_TEMPLATES: TeamDraft[] = [
-  {
-    name: '调研分析团队',
-    description: '先拆解调研与收集依据，再由复核与总结收束结论。',
-    roles: [
-      { name: '调研鱼', description: '拆解问题、搜集事实与方案对比', mode: 'agent', systemPrompt: '负责围绕用户目标收集信息、对比选项并列出关键依据，区分事实与推测。' },
-      { name: '总结鱼', description: '提炼结论、挑刺盲区并输出简洁报告', mode: 'chat', systemPrompt: '审视已有观点中的盲区与前提假设，将结论整理为清晰、直接可执行的摘要。' },
-    ],
-  },
-  {
-    name: '内容审校团队',
-    description: '撰写内容并复核事实、格式和措辞。',
-    roles: [
-      { name: '编辑鱼', description: '按要求撰写内容', mode: 'chat', systemPrompt: '生成面向指定读者的文稿，保留明确的事实和约束。' },
-      { name: '校对鱼', description: '复核文稿', mode: 'chat', systemPrompt: '核对给定事实和格式要求，指出具体问题及修订建议。' },
-    ],
-  },
-  {
-    name: '软件交付团队',
-    description: '分工实现、独立测试并交付可复验的文件。',
-    roles: [
-      { name: '开发鱼', description: '设计并实现任务', mode: 'agent', systemPrompt: '在工作目录中实现需求，运行必要检查并报告交付文件。收到复核反馈时修复并复验。' },
-      { name: '测试鱼', description: '独立验收与边界评审', mode: 'agent', systemPrompt: '在方案讨论阶段给出边界条件与验收视角建议；当存在交付产物或被要求验收时，独立读取并运行检查，不修改研发文件。' },
-    ],
   },
 ]
 

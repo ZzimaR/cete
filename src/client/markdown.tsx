@@ -234,8 +234,9 @@ function isBlockStart(line: string, nextLine: string | undefined): boolean {
 /**
  * Lightweight, XSS-safe Markdown renderer (pure React elements, zero HTML injection).
  */
-export function SafeMarkdown({ text }: { text: string }) {
-  const mention = BotMentionContext ? useContext(BotMentionContext) : EMPTY_MENTION
+function Markdown({ text, botMentions = true }: { text: string; botMentions?: boolean }) {
+  const context = BotMentionContext ? useContext(BotMentionContext) : EMPTY_MENTION
+  const mention = botMentions ? context : EMPTY_MENTION
   const blocks = useMemo(() => {
     const out: React.ReactNode[] = []
     const lines = String(text || '').replace(/\r\n/g, '\n').split('\n')
@@ -343,3 +344,5 @@ export function SafeMarkdown({ text }: { text: string }) {
 
   return <div className="cete_md">{blocks}</div>
 }
+
+export const SafeMarkdown = typeof React.memo === 'function' ? React.memo(Markdown) : Markdown

@@ -66,13 +66,13 @@ try {
   const navBox = await nav.boundingBox()
   assert.ok(navBox && navBox.height <= 44, `Sidebar workspace nav should be a compact single row (got ${navBox?.height}px)`)
 
-  for (const label of ['模板与草稿', '历史搜索', '记忆', '定时任务', '宿主工具', '入门']) {
-    const btn = nav.getByRole('button', { name: label, exact: true })
-    assert.equal(await btn.isVisible(), true, `Nav button "${label}" should be visible`)
+  assert.equal(await nav.getByRole('button', { name: /鲸集管家/ }).count(), 1)
+  assert.equal(await nav.getByRole('button', { name: '模板与草稿', exact: true }).count(), 0)
+  await nav.getByLabel('更多工作台工具').click()
+  for (const label of ['记忆', '定时任务', '宿主工具']) {
+    assert.equal(await nav.getByRole('button', { name: label, exact: true }).isVisible(), true)
   }
-
-  // Open and close a workspace tool from the compact icon rail
-  await nav.getByRole('button', { name: '模板与草稿', exact: true }).click()
+  await nav.getByRole('button', { name: '历史搜索', exact: true }).click()
   const toolDialog = shell.getByRole('dialog')
   await toolDialog.waitFor()
   await toolDialog.getByRole('button', { name: '关闭' }).click()

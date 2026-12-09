@@ -60,7 +60,7 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 ## Get started
 
 1. **Ask Cete Butler.** Open **鲸集** and select the first toolbar icon. Pick a quick prompt or describe the agent or project channel you need.
-2. **Start from a template or draft.** The second toolbar icon opens **模板与草稿** (Templates and Drafts). Choose a preset for research, editorial review, or software delivery, or generate and edit a draft before creating its agents.
+2. **Or configure it by hand.** Use the add button beside **智能体** (Agents) or **项目** (Projects) to choose the settings yourself.
 3. **Choose a run mode.** Use **Agent** for file operations and commands with the model and native tools configured in DSH. Use **Chat** for discussion, advice, and review.
 4. **Start a conversation.** Open an agent for a direct message, or assign work in a project channel. For example, ask `@Developer` to write a module and hand off to `@Tester` to write and run independent tests.
 

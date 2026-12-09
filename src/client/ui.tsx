@@ -110,12 +110,14 @@ export function SmoothCollapse({
   children: React.ReactNode
 }) {
   const [open, setOpen] = useState(defaultOpen)
+  const regionId = useId()
   return (
-    <div className={`cete_collapse${className ? ` ${className}` : ''}`} data-open={open}>
+    <div className={`cete_disclosure${className ? ` ${className}` : ''}`} data-open={open}>
       <button
         type="button"
         className="cete_collapse_trigger"
         aria-expanded={open}
+        aria-controls={regionId}
         onClick={() => setOpen(v => !v)}
       >
         <span className="cete_collapse_chevron" aria-hidden="true">
@@ -123,7 +125,7 @@ export function SmoothCollapse({
         </span>
         <span className="cete_collapse_title">{title}</span>
       </button>
-      <div className="cete_collapse_region" aria-hidden={!open}>
+      <div id={regionId} className="cete_collapse_region" aria-hidden={!open} inert={!open}>
         <div className="cete_collapse_inner">
           <div className="cete_collapse_body">
             {children}
