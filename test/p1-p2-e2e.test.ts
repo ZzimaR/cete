@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes, nextCronMs, snapshotWorkspace } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes, nextCronMs } from '../lib/index.js'
 
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'cete-p1p2-e2e-'))
@@ -71,31 +71,7 @@ test('P1 E2E: per-role deniedTools, temperature forwarding, and QA hard read-onl
                   const emit = (ev: string, ...args: unknown[]) => {
                     for (const fn of listeners.get(ev) ?? []) fn(...args)
                   }
-                  const isQa = Boolean(qaBotId) && opts.sessionId.includes(qaBotId)
-                  const isRd = Boolean(rdBotId) && opts.sessionId.includes(rdBotId)
-                  if (isRd) {
-                    writeFileSync(join(opts.meta.cwd, 'result.txt'), 'ok', 'utf8')
-                    emit('session/event', null, { type: 'tool/call', data: { callId: 'c1', name: 'write', arguments: '{}' } })
-                    emit('session/event', null, { type: 'tool/result', data: { message: { toolCallId: 'c1', content: 'written' } } })
-                    emit('agent/assistant-stream', { frame: { type: 'chunk', chunk: { type: 'text-delta', text: 'Implemented.' } } })
-                    emit('session/event', null, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Implemented.' }] } } })
-                  } else if (isQa) {
-                    const snap = snapshotWorkspace(opts.meta.cwd)
-                    emit('session/event', null, { type: 'tool/call', data: { callId: 'c2', name: 'read', arguments: '{"path":"result.txt"}' } })
-                    emit('session/event', null, { type: 'tool/result', data: { message: { toolCallId: 'c2', content: 'ok' } } })
-                    const verdict = JSON.stringify({
-                      verdict: 'pass',
-                      reviewedRevision: snap.hash,
-                      summary: 'Verified',
-                      evidence: ['read result.txt'],
-                      checks: [{ criterion: 1, outcome: 'pass', evidence: 'result.txt == ok' }],
-                    })
-                    emit('agent/assistant-stream', { frame: { type: 'chunk', chunk: { type: 'reasoning-delta', text: 'Checking files...' } } })
-                    emit('agent/assistant-stream', { frame: { type: 'chunk', chunk: { type: 'text-delta', text: verdict } } })
-                    emit('session/event', null, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: verdict }] } } })
-                  } else {
-                    emit('session/event', null, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Done.' }] } } })
-                  }
+                  emit('session/event', null, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Done.' }] } } })
                 },
                 async whenIdle() {},
                 cancel() {},
@@ -126,69 +102,6 @@ test('P1 E2E: per-role deniedTools, temperature forwarding, and QA hard read-onl
   assert.ok(standaloneCall.deny.includes('mcp__danger'))
   assert.ok(standaloneCall.deny.includes('cete_ask'))
   assert.equal(standaloneCall.temperature, 0.3)
-
-  // 2. Project RD + QA + SSE stream verification
-  const rdBot = store.saveBot({ name: 'RD-One', kind: 'bot', mode: 'agent', projectRoles: ['rd'], modelConfig: { source: 'dsh' } })
-  const qaBot = store.saveBot({ name: 'QA-One', kind: 'bot', mode: 'agent', projectRoles: ['qa'], modelConfig: { source: 'dsh' } })
-  rdBotId = rdBot.id
-  qaBotId = qaBot.id
-  const routes = createCeteFetchRoutes(runtime)
-  const createRoute = routes.find(r => r.path === '/api/cete/projects-create')!
-  const streamRoute = routes.find(r => r.path === '/api/cete/project-stream')!
-
-  const createdRes = await createRoute.fetch(new Request('http://localhost/api/cete/projects-create', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'SSE Demo', goal: 'Write result.txt', acceptance: 'result.txt exists' }),
-  }))
-  const { project } = await createdRes.json() as { project: { id: string } }
-
-  // Open SSE stream immediately and collect events until completed
-  const ac = new AbortController()
-  const sseRes = await streamRoute.fetch(new Request(`http://localhost/api/cete/project-stream?id=${project.id}`, { signal: ac.signal }))
-  assert.equal(sseRes.status, 200)
-  const reader = sseRes.body!.getReader()
-  const decoder = new TextDecoder()
-  const events: Array<{ type: string; project?: { status: string } }> = []
-  let buf = ''
-  const deadline = Date.now() + 5000
-  while (Date.now() < deadline) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buf += decoder.decode(value, { stream: true })
-    let idx: number
-    while ((idx = buf.indexOf('\n\n')) >= 0) {
-      const block = buf.slice(0, idx)
-      buf = buf.slice(idx + 2)
-      for (const line of block.split('\n')) {
-        if (line.startsWith('data:')) {
-          const ev = JSON.parse(line.slice(5).trim())
-          events.push(ev)
-          if (ev.type === 'project-update' && ev.project?.status === 'completed') {
-            ac.abort()
-          }
-        }
-      }
-    }
-    if (ac.signal.aborted) break
-  }
-  reader.releaseLock()
-
-  assert.ok(events.some(e => e.type === 'project-update' && e.project?.status === 'completed'), 'SSE stream must deliver completed project-update')
-  assert.ok(events.some(e => e.type === 'stage-tool-call'), 'SSE stream must deliver live stage-tool-call events')
-  assert.ok(events.some(e => e.type === 'stage-text-delta'), 'SSE stream must deliver live stage-text-delta events')
-  assert.ok(events.some(e => e.type === 'stage-reasoning-delta'), 'SSE stream must deliver live stage-reasoning-delta events')
-
-  const rdCall = restrictCalls.find(c => c.sessionId.includes(rdBot.id))!
-  const qaCall = restrictCalls.find(c => c.sessionId.includes(qaBot.id))!
-  assert.equal(rdCall.deny.includes('write'), false, 'RD stage must NOT deny write tool')
-  assert.equal(qaCall.deny.includes('write'), true, 'QA stage MUST hard-deny write tool')
-  assert.equal(qaCall.deny.includes('edit'), true, 'QA stage MUST hard-deny edit tool')
-  assert.equal(qaCall.deny.includes('delete'), true, 'QA stage MUST hard-deny delete tool')
-
-  // Edge case: missing project id on stream returns 400
-  const badStream = await streamRoute.fetch(new Request('http://localhost/api/cete/project-stream'))
-  assert.equal(badStream.status, 400)
 })
 
 test('P1 E2E: messages-delete supports single delete, truncateAfter, 404, and 409 active run guard', async t => {

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import type { AvailableModelInfo, ProjectRole, PublicBotRecord, RoomMode, SkillRecord } from '../shared/types.ts'
+import type { AvailableModelInfo, PublicBotRecord, RoomMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
 import { namedCreaturePreset } from '../shared/avatars.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
@@ -271,7 +271,6 @@ export function BotEditorModal({
   const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? [])
   const [skillIds, setSkillIds] = useState<string[]>(initial?.skillIds ?? [])
   const [deniedToolsText, setDeniedToolsText] = useState<string>((initial?.deniedTools ?? []).join(', '))
-  const [projectRoles, setProjectRoles] = useState<ProjectRole[]>(initial?.projectRoles ?? [])
   const [roleMemoryEnabled, setRoleMemoryEnabled] = useState<boolean>(Boolean(initial?.roleMemory?.enabled))
   const [roleMemoryContent, setRoleMemoryContent] = useState<string>(initial?.roleMemory?.content ?? '')
   const [roomMode, setRoomMode] = useState<RoomMode>(initial?.roomMode ?? 'relay')
@@ -341,10 +340,6 @@ export function BotEditorModal({
     setSkillIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
   }
 
-  const toggleProjectRole = (role: ProjectRole) => {
-    setProjectRoles(prev => prev.includes(role) ? prev.filter(x => x !== role) : [...prev, role])
-  }
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) {
@@ -403,7 +398,6 @@ export function BotEditorModal({
           deniedTools: mode === 'agent'
             ? deniedToolsText.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)
             : [],
-          projectRoles,
           roleMemory: {
             enabled: roleMemoryEnabled,
             content: roleMemoryContent.trim(),

@@ -9,15 +9,6 @@ import { registerCeteTools } from './tools.ts'
 export { Config }
 export { CeteError } from './errors.ts'
 export { CeteRuntime, extractExplicitRoomMentions, listDshModels, resolveRoomMentionedMembers } from './engine.ts'
-export {
-  buildProjectStagePrompt,
-  buildProjectStageSystemPrompt,
-  isBotEligibleForRole,
-  parseAndValidateQaVerdict,
-  ProjectRunner,
-  selectProjectRoles,
-  snapshotWorkspace,
-} from './projects.ts'
 export { CeteStore, normalizeAndValidateCwd, resolveCeteDataDir } from './store.ts'
 export { createCeteFetchRoutes, registerCeteRoutes } from './routes.ts'
 export { nextCronMs } from './schedules.ts'
@@ -34,16 +25,9 @@ export function apply(ctx: Context, config?: RawCeteConfig): void {
   const store = new CeteStore(dataDir)
   const runtime = new CeteRuntime(ctx, store, config)
 
-  // Project-stage actions and status provide a controller for native jobs created without a chat owner.
-  ctx.inject(['jobs' as never], (jobCtx: Context) => {
-    const jobs = jobCtx.get('jobs' as never) as import('@deepseek-ai/dsh-jobs').JobRegistry | undefined
-    jobs?.attachController('cete-projects')
-  })
-
   // During boot the tools service can mount before the native factory and presets.
   // Only resume durable queued work once the standard DSH execution services exist.
   ctx.inject(['agentLoop' as never, 'agentPresets' as never, 'llm' as never], () => {
-    runtime.getProjectRunner().scheduleTick()
     runtime.schedules.start()
   })
 

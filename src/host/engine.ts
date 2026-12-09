@@ -24,15 +24,13 @@ import type {
   MessageUsage,
   PublicAttachment,
   RoomMode,
-  ProjectRecord,
   ToolStep,
   TeamDraft,
 } from '../shared/types.ts'
 import { type RawCeteConfig, readCeteConfig, type ResolvedCeteConfig } from './config.ts'
-import { CeteError, errorMessage, isAbortError, isApprovalError } from './errors.ts'
+import { CeteError, errorMessage, isAbortError } from './errors.ts'
 import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
 import { CeteSchedules } from './schedules.ts'
-import { ProjectRunner } from './projects.ts'
 import { CeteStore, normalizeAndValidateCwd, toPublicAttachment } from './store.ts'
 
 export const CETE_VERSION = manifest.version
@@ -155,7 +153,6 @@ interface DshAttachmentService {
 
 const MAX_INLINE_TEXT_ATTACHMENT_CHARS = 24_000
 const AGENT_DENIED_TOOLS = ['cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question'] as const
-const QA_READONLY_DENIED_TOOLS = ['write', 'edit', 'multi_edit', 'notebook_edit', 'apply_patch', 'delete', 'write_file', 'edit_file', 'remove_file'] as const
 const MAX_DM_DEPTH = 2
 const MAX_DM_CALLS_PER_RUN = 4
 const MAX_DM_MESSAGE_CHARS = 8_000
@@ -515,124 +512,13 @@ export class CeteRuntime {
   private readonly activeRuns = new Map<string, ActiveRun>()
   private readonly busyAgentIds = new Set<string>()
   private readonly admittedImageRefs = new Map<string, DshImageRef>()
-  private readonly projectRunner: ProjectRunner
-  private readonly projectJobIds: JobId[] = []
   readonly schedules = new CeteSchedules(this)
 
   constructor(
     private readonly ctx: Context,
     private readonly store: CeteStore,
     private readonly rawConfig?: RawCeteConfig,
-  ) {
-    this.projectRunner = new ProjectRunner(this.store, {
-      isHostSupported: () => this.isProjectHostSupported(),
-      isBotBusy: botId => this.busyAgentIds.has(botId),
-      getProjectDefaults: () => {
-        const cfg = this.getConfig()
-        return {
-          maxQaReturns: cfg.projectDefaultMaxQaReturns,
-          maxTotalStages: cfg.projectDefaultMaxTotalStages,
-        }
-      },
-      runStageTurn: async ({ bot, role, workspaceDir, systemPrompt, promptText, signal, onJob, onReasoningDelta, onTextDelta, onToolCall, onToolResult }) => {
-        const cfg = this.getConfig()
-        const route = await this.resolveRoute(bot, cfg)
-        const { controller, cleanup } = combineSignals(signal, cfg.defaultTimeoutSec * 1000)
-        try {
-          const out = await this.runTrackedTurn(`鲸集 · ${bot.name} · ${role.toUpperCase()}`, onJob, controller.signal, stageSignal => this.runDshAgentTurn(
-            bot,
-            route,
-            systemPrompt,
-            promptText,
-            stageSignal,
-            { onReasoningDelta, onTextDelta, onToolCall, onToolResult },
-            [bot.id],
-            undefined,
-            undefined,
-            undefined,
-            workspaceDir,
-            undefined,
-            role === 'qa',
-          ))
-          const reviewedWithTool = out.steps?.some(step =>
-            step.status === 'done' && !step.name.startsWith('cete_') &&
-            step.name !== 'skill' && step.name !== 'tool_search',
-          )
-          if (role === 'qa' && !reviewedWithTool) {
-            throw new CeteError('QA did not record any successful native inspection or test tool call.', 'CETE_RUN_FAILED')
-          }
-          return {
-            text: out.text,
-            ...(out.steps ? { steps: out.steps } : {}),
-            modelUsed: out.modelUsed,
-            usage: out.usage,
-          }
-        } finally {
-          cleanup()
-        }
-      },
-    }, { autoStart: false })
-  }
-
-  private runTrackedTurn<T>(
-    label: string, onJob: ((id: string) => void) | undefined, signal: AbortSignal,
-    execute: (signal: AbortSignal) => Promise<T>,
-  ): Promise<T> {
-    const jobs = safeGetService<JobRegistry>(this.ctx, 'jobs')
-    if (!jobs || !onJob) return execute(signal)
-    return new Promise<T>((resolve, reject) => {
-      try {
-        const id = jobs.start({
-          kind: 'cete' as never,
-          label,
-          run: () => {
-            const cancel = new AbortController()
-            const done = (async () => {
-              try {
-                const result = await execute(AbortSignal.any([signal, cancel.signal]))
-                resolve(result)
-                return { status: 'completed' as const, result: label }
-              } catch (err) {
-                reject(err)
-                return { status: isAbortError(err) ? 'killed' as const : 'failed' as const, detail: errorMessage(err) }
-              }
-            })()
-            return { done, cancel: () => cancel.abort() }
-          },
-        })
-        onJob(String(id))
-        this.projectJobIds.push(id)
-        if (this.projectJobIds.length > 100) {
-          const old = this.projectJobIds[0]
-          if (old) {
-            try {
-              jobs.remove(old)
-              this.projectJobIds.shift()
-            } catch {}
-          }
-        }
-      } catch (err) {
-        if ((err as { code?: string })?.code === 'JOB_CONTROLLER_UNAVAILABLE') execute(signal).then(resolve, reject)
-        else reject(err)
-      }
-    })
-  }
-
-  projectWithJobStatus(project: ProjectRecord): ProjectRecord {
-    const jobs = safeGetService<JobRegistry>(this.ctx, 'jobs')
-    if (!jobs || typeof jobs.get !== 'function') return project
-    return {
-      ...project,
-      timeline: project.timeline.map(stage => {
-        if (!stage.jobId) return stage
-        try {
-          return { ...stage, jobStatus: jobs.get(stage.jobId as JobId).status }
-        } catch {
-          return stage
-        }
-      }),
-    }
-  }
+  ) {}
 
   listHostTools(): Array<{ name: string; description: string }> {
     const tools = safeGetService<{ definitions?: () => readonly { name: string; description?: string }[] }>(this.ctx, 'tools')
@@ -678,22 +564,6 @@ export class CeteRuntime {
     }
   }
 
-  getProjectRunner(): ProjectRunner {
-    return this.projectRunner
-  }
-
-  private isProjectHostSupported(): { ok: boolean; reason?: string } {
-    const cfg = this.getConfig()
-    if (!cfg.enableAgentMode) {
-      return { ok: false, reason: 'Agent mode is disabled in Cete plugin settings.' }
-    }
-    const agents = safeGetService<{ create?: unknown }>(this.ctx, 'agents')
-    if (!agents || typeof agents.create !== 'function') {
-      return { ok: false, reason: 'DSH native Agent runtime (ctx.agents) is unavailable in this host profile.' }
-    }
-    return { ok: true }
-  }
-
   getConfig(): ResolvedCeteConfig {
     return readCeteConfig(this.rawConfig)
   }
@@ -726,7 +596,6 @@ export class CeteRuntime {
 
   dispose(): void {
     this.schedules.dispose()
-    this.projectRunner.dispose()
     for (const run of this.activeRuns.values()) {
       run.controller.abort(new CeteError('Plugin unloaded.', 'CETE_ABORTED'))
     }
@@ -736,7 +605,6 @@ export class CeteRuntime {
   async getStatus(): Promise<CeteStatusSnapshot> {
     const bots = this.store.listBots()
     const skills = this.store.listSkills()
-    const projects = this.store.listProjects()
     const { models, defaultSelection } = await listDshModels(this.ctx)
     return {
       ok: true,
@@ -745,9 +613,7 @@ export class CeteRuntime {
       botsCount: bots.filter(b => b.kind === 'bot').length,
       roomsCount: bots.filter(b => b.kind === 'room').length,
       skillsCount: skills.length,
-      projectsCount: projects.length,
       activeRunsCount: this.activeRuns.size,
-      activeProjectRunsCount: this.projectRunner.getActiveRunsCount(),
       hasLlm: Boolean(safeGetService(this.ctx, 'llm')),
       hasAgents: Boolean(safeGetService(this.ctx, 'agents')),
       hasJobs: Boolean(safeGetService(this.ctx, 'jobs')),
@@ -1179,9 +1045,7 @@ export class CeteRuntime {
     roomContext?: RoomExecutionContext,
     parentSessionId?: SessionId,
     delegationDepth?: number,
-    overrideCwd?: string,
     images?: PublicAttachment[],
-    readonlyMode = false,
   ): Promise<TurnOutput> {
     const cfg = this.getConfig()
     if (!cfg.enableAgentMode) {
@@ -1202,9 +1066,7 @@ export class CeteRuntime {
       throw new CeteError('DSH Agent runtime (ctx.agents) is unavailable in this profile.', 'CETE_AGENT_UNAVAILABLE')
     }
 
-    const workspace = overrideCwd
-      ? { cwd: overrideCwd, isRoomShared: false }
-      : this.resolveWorkingDirectory(bot, roomContext?.room)
+    const workspace = this.resolveWorkingDirectory(bot, roomContext?.room)
 
     let inheritedParent: SessionId | undefined = parentSessionId
     if (!inheritedParent && typeof agents.currentInitiator === 'function') {
@@ -1227,7 +1089,7 @@ export class CeteRuntime {
     if (signal.aborted) {
       throw new CeteError('Agent turn cancelled before start.', 'CETE_ABORTED')
     }
-    if (this.busyAgentIds.has(bot.id) || (!overrideCwd && this.projectRunner.isBotBusy(bot.id))) {
+    if (this.busyAgentIds.has(bot.id)) {
       throw new CeteError(`Agent "${bot.name}" is already working.`, 'CETE_RUN_ACTIVE')
     }
     this.busyAgentIds.add(bot.id)
@@ -1281,7 +1143,6 @@ export class CeteRuntime {
             const deny = [...new Set([
               ...baseDenied,
               ...(bot.deniedTools ?? []),
-              ...(readonlyMode ? QA_READONLY_DENIED_TOOLS : []),
             ])]
             try {
               tools.restrict({ deny })
@@ -1454,7 +1315,6 @@ export class CeteRuntime {
       let lastAssistantText = ''
       let lastAssistantReasoning = ''
       let agentError: unknown = null
-      let approvalError = ''
       let turnErrorMessage = ''
       let turnAborted = false
       let totalInputTokens = 0
@@ -1527,7 +1387,6 @@ export class CeteRuntime {
             const fallbackErr = errDetail
               ? [errDetail.code, errDetail.reason].filter(Boolean).join(': ')
               : ''
-            if (overrideCwd && isApprovalError(errDetail)) approvalError = fallbackErr || rawResult || 'Host approval is required.'
             step.resultPreview = clip(rawResult || fallbackErr, step.name === 'cete_dm' ? 8000 : 400)
             if (step.name === 'cete_dm') {
               const dmMeta = dmMetaQueue.shift()
@@ -1583,9 +1442,6 @@ export class CeteRuntime {
       if (signal.aborted || turnAborted) {
         throw new CeteError('Agent turn cancelled.', 'CETE_ABORTED')
       }
-      if (overrideCwd && (approvalError || isApprovalError(agentError))) {
-        throw new CeteError(approvalError || errorMessage(agentError), 'CETE_APPROVAL_REQUIRED')
-      }
       if (turnErrorMessage || agentError) {
         throw new CeteError(turnErrorMessage || errorMessage(agentError), 'CETE_RUN_FAILED')
       }
@@ -1605,7 +1461,6 @@ export class CeteRuntime {
         try { await handle.dispose() } catch {}
       }
       this.busyAgentIds.delete(bot.id)
-      this.projectRunner.scheduleTick()
     }
   }
 
@@ -2121,7 +1976,6 @@ export class CeteRuntime {
               roomContext,
               options.parentSessionId,
               options.delegationDepth,
-              undefined,
               turnImages.length > 0 ? turnImages : undefined,
             )
           } else {

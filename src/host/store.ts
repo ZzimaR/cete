@@ -15,8 +15,6 @@ import type {
   MessageRecord,
   HistorySearchHit,
   TeamDraft,
-  ProjectRecord,
-  ProjectRole,
   PublicAttachment,
   PublicBotRecord,
   RoleMemoryConfig,
@@ -279,7 +277,6 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
       skillIds: [...(bot.skillIds ?? [])],
       ...(bot.deniedTools && bot.deniedTools.length > 0 ? { deniedTools: [...bot.deniedTools] } : {}),
       ...(bot.canManageBots ? { canManageBots: true } : {}),
-      projectRoles: [...(bot.projectRoles ?? [])],
       roleMemory: {
         enabled: Boolean(bot.roleMemory?.enabled),
         content: String(bot.roleMemory?.content ?? ''),
@@ -424,7 +421,6 @@ export interface SaveBotInput {
   skillIds?: string[]
   deniedTools?: string[]
   canManageBots?: boolean
-  projectRoles?: ProjectRole[]
   roleMemory?: Partial<RoleMemoryConfig>
   channelMemory?: string
   roomMode?: RoomMode
@@ -435,19 +431,6 @@ export interface SaveBotInput {
 
 const MAX_SKILL_INSTRUCTIONS_CHARS = 24_000
 const MAX_ROLE_MEMORY_CHARS = 16_000
-
-function normalizeProjectRoles(raw?: unknown): ProjectRole[] {
-  if (!Array.isArray(raw)) return []
-  const out: ProjectRole[] = []
-  for (const item of raw) {
-    const v = String(item || '').trim().toLowerCase()
-    if (v !== 'rd' && v !== 'qa') {
-      throw new CeteError(`Invalid project role "${String(item)}"; expected "rd" or "qa".`, 'CETE_INVALID_ARGS')
-    }
-    if (!out.includes(v)) out.push(v)
-  }
-  return out
-}
 
 function normalizeRoleMemory(raw?: Partial<RoleMemoryConfig>, prev?: RoleMemoryConfig): RoleMemoryConfig | undefined {
   if (raw === undefined) return prev
@@ -484,7 +467,6 @@ export class CeteStore {
   private readonly attachmentsDir: string
   private readonly attachmentsIndexFile: string
   private readonly workspacesDir: string
-  private readonly projectsDir: string
 
   constructor(dataDir: string, options?: { seedDefaults?: boolean }) {
     this.dir = resolve(dataDir)
@@ -494,10 +476,8 @@ export class CeteStore {
     this.attachmentsDir = join(this.dir, 'attachments')
     this.attachmentsIndexFile = join(this.attachmentsDir, 'index.json')
     this.workspacesDir = join(this.dir, 'workspaces')
-    this.projectsDir = join(this.dir, 'projects')
     mkdirSync(this.historyDir, { recursive: true })
     mkdirSync(this.attachmentsDir, { recursive: true })
-    mkdirSync(this.projectsDir, { recursive: true })
 
     withStoreLock(this.dir, () => {
       const seedStateFile = join(this.dir, 'seed-state.json')
@@ -719,7 +699,7 @@ export class CeteStore {
         }
         return this.applyBotInput(bots, {
           kind: 'bot', name: role.name, description: role.description,
-          mode: role.mode, systemPrompt: role.systemPrompt, projectRoles: role.mode === 'agent' ? role.projectRoles : undefined,
+          mode: role.mode, systemPrompt: role.systemPrompt,
         })
       })
       const team = draft.name?.trim() ? this.applyBotInput(bots, {
@@ -843,9 +823,6 @@ export class CeteStore {
     const cwd = input.cwd !== undefined
       ? normalizeAndValidateCwd(input.cwd)
       : existing?.cwd
-    const projectRoles = kind === 'bot'
-      ? (input.projectRoles !== undefined ? normalizeProjectRoles(input.projectRoles) : (existing?.projectRoles ?? []))
-      : []
     const roleMemory = kind === 'bot'
       ? normalizeRoleMemory(input.roleMemory, existing?.roleMemory)
       : undefined
@@ -880,7 +857,6 @@ export class CeteStore {
       ...(kind === 'bot' && skillIds.length > 0 ? { skillIds } : {}),
       ...(kind === 'bot' && deniedTools.length > 0 ? { deniedTools } : {}),
       ...(kind === 'bot' && (input.canManageBots ?? existing?.canManageBots) ? { canManageBots: true } : {}),
-      ...(kind === 'bot' && projectRoles.length > 0 ? { projectRoles } : {}),
       ...(kind === 'bot' && roleMemory ? { roleMemory } : {}),
       ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns, ...(channelMemory ? { channelMemory } : {}) } : {}),
       ...(cwd ? { cwd } : {}),
@@ -1400,65 +1376,6 @@ export class CeteStore {
       throw new CeteError(`Attachment "${id}" not found.`, 'CETE_ATTACHMENT_ERROR')
     }
     return { record: found.record, buffer: readFileSync(found.filePath) }
-  }
-
-  private projectDir(projectId: string): string {
-    const safeId = String(projectId || '').replace(/[^A-Za-z0-9._-]/g, '_')
-    if (!safeId) throw new CeteError('Project id is required.', 'CETE_INVALID_ARGS')
-    return join(this.projectsDir, safeId)
-  }
-
-  private projectStateFile(projectId: string): string {
-    return join(this.projectDir(projectId), 'project.json')
-  }
-
-  ensureProjectWorkspaceDir(projectId: string): string {
-    const dir = join(this.projectDir(projectId), 'workspace')
-    mkdirSync(dir, { recursive: true })
-    return dir
-  }
-
-  listProjects(): ProjectRecord[] {
-    if (!existsSync(this.projectsDir)) return []
-    const projects: ProjectRecord[] = []
-    for (const entry of readdirSync(this.projectsDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue
-      const stateFile = join(this.projectsDir, entry.name, 'project.json')
-      const parsed = readJsonFile<ProjectRecord | null>(stateFile, null)
-      if (parsed && typeof parsed.id === 'string' && parsed.id.trim()) {
-        projects.push(parsed)
-      }
-    }
-    return projects.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
-  }
-
-  getProject(id: string): ProjectRecord | undefined {
-    const cleanId = String(id || '').trim()
-    if (!cleanId) return undefined
-    const file = this.projectStateFile(cleanId)
-    const parsed = readJsonFile<ProjectRecord | null>(file, null)
-    if (!parsed || parsed.id !== cleanId) return undefined
-    return parsed
-  }
-
-  requireProject(id: string): ProjectRecord {
-    const project = this.getProject(id)
-    if (!project) {
-      throw new CeteError(`Project "${id}" not found.`, 'CETE_NOT_FOUND')
-    }
-    return project
-  }
-
-  saveProject(record: ProjectRecord): ProjectRecord {
-    const file = this.projectStateFile(record.id)
-    atomicWriteJson(file, record)
-    return record
-  }
-
-  deleteProject(id: string): { deleted: ProjectRecord } {
-    const target = this.requireProject(id)
-    unlinkSync(this.projectStateFile(target.id))
-    return { deleted: target }
   }
 
   removeAllForTest(): void {

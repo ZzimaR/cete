@@ -5,9 +5,6 @@ import type {
   CeteStreamEvent,
   CompactionSummary,
   MessageRecord,
-  ProjectRecord,
-  ProjectRole,
-  ProjectStreamEvent,
   PublicAttachment,
   PublicBotRecord,
   RoleMemoryConfig,
@@ -48,7 +45,6 @@ export interface BotSavePayload {
   memberIds?: string[]
   skillIds?: string[]
   deniedTools?: string[]
-  projectRoles?: ProjectRole[]
   roleMemory?: Partial<RoleMemoryConfig>
   channelMemory?: string
   roomMode?: RoomMode
@@ -56,35 +52,6 @@ export interface BotSavePayload {
   cwd?: string
   timeoutSec?: number | null
   canManageBots?: boolean
-}
-
-export interface ProjectCreatePayload {
-  name: string
-  goal: string
-  acceptance: string
-  plan?: string
-  excludedPaths?: string[]
-  teamRoomId?: string
-  projectMemory?: string
-  useRoleMemory?: boolean
-  suggestMemory?: boolean
-  maxQaReturns?: number
-  maxTotalStages?: number
-}
-
-export interface ProjectUpdatePayload {
-  id: string
-  name?: string
-  goal?: string
-  acceptance?: string
-  plan?: string
-  excludedPaths?: string[]
-  teamRoomId?: string
-  projectMemory?: string
-  useRoleMemory?: boolean
-  suggestMemory?: boolean
-  maxQaReturns?: number
-  maxTotalStages?: number
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -252,96 +219,6 @@ export const ceteApi = {
     return fetchJson<{ tasks: ScheduledTask[]; runs: ScheduledRun[] }>('/api/cete/schedules',
       input ? { method: 'POST', body: JSON.stringify(input) } : undefined,
     )
-  },
-
-  async confirmProject(id: string, revision: string): Promise<ProjectRecord> {
-    const res = await fetchJson<{ project: ProjectRecord }>('/api/cete/projects-confirm', {
-      method: 'POST', body: JSON.stringify({ id, revision }),
-    })
-    return res.project
-  },
-
-  async listProjects(): Promise<ProjectRecord[]> {
-    const res = await fetchJson<{ ok: true; projects: ProjectRecord[] }>('/api/cete/projects')
-    return res.projects
-  },
-
-  async getProject(id: string): Promise<ProjectRecord> {
-    const res = await fetchJson<{ ok: true; project: ProjectRecord }>(
-      `/api/cete/project?id=${encodeURIComponent(id)}`,
-    )
-    return res.project
-  },
-
-  async createProject(payload: ProjectCreatePayload): Promise<ProjectRecord> {
-    const res = await fetchJson<{ ok: true; project: ProjectRecord }>('/api/cete/projects-create', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    })
-    return res.project
-  },
-
-  async updateProject(payload: ProjectUpdatePayload): Promise<ProjectRecord> {
-    const res = await fetchJson<{ ok: true; project: ProjectRecord }>('/api/cete/projects-update', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    })
-    return res.project
-  },
-
-  async projectAction(id: string, action: 'pause' | 'resume' | 'stop'): Promise<ProjectRecord> {
-    const res = await fetchJson<{ ok: true; project: ProjectRecord }>('/api/cete/projects-action', {
-      method: 'POST',
-      body: JSON.stringify({ id, action }),
-    })
-    return res.project
-  },
-
-  async deleteProject(id: string): Promise<void> {
-    await fetchJson<{ ok: true }>('/api/cete/projects-delete', {
-      method: 'POST',
-      body: JSON.stringify({ id }),
-    })
-  },
-
-  async streamProject(
-    id: string,
-    onEvent: (event: ProjectStreamEvent) => void,
-    signal?: AbortSignal,
-  ): Promise<void> {
-    const res = await fetch(`/api/cete/project-stream?id=${encodeURIComponent(id)}`, {
-      method: 'GET',
-      credentials: 'same-origin',
-      headers: { accept: 'text/event-stream' },
-      signal,
-    })
-    if (!res.ok || !res.body) return
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buffer += decoder.decode(value, { stream: true })
-        let idx: number
-        while ((idx = buffer.indexOf('\n\n')) >= 0) {
-          const block = buffer.slice(0, idx)
-          buffer = buffer.slice(idx + 2)
-          for (const rawLine of block.split('\n')) {
-            const line = rawLine.trim()
-            if (!line.startsWith('data:')) continue
-            const payload = line.slice(5).trim()
-            if (!payload) continue
-            try {
-              onEvent(JSON.parse(payload) as ProjectStreamEvent)
-            } catch {}
-          }
-        }
-      }
-    } finally {
-      reader.releaseLock()
-    }
   },
 
   async sendStream(

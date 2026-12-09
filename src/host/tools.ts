@@ -477,7 +477,6 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       roomMode: { type: 'string', enum: ['once', 'relay', 'roundtable', 'coordinator'], description: 'Collaboration mode for a room: relay (default, bots @mention each other to hand off), coordinator (first member acts as Chief of Staff, delegates and synthesizes), roundtable (multi-round discussion), or once (single pass).' },
       maxTurns: { type: 'integer', description: 'Maximum bot replies per prompt in a room (1..16, default 8).' },
       timeoutSec: { type: 'integer', description: 'Optional per-turn timeout override in seconds (10..1800, default inherits 300s).' },
-      projectRoles: { type: 'array', items: { type: 'string', enum: ['rd', 'qa'] }, description: 'Optional automated project delivery capabilities for Agent bots: "rd" (executor) and/or "qa" (independent verifier).' },
       cwd: { type: 'string', description: 'Working directory for Agent bots, or explicit shared working directory for Rooms (overrides member bot cwd; empty falls back to managed Cete dir; must be an absolute path; not a security sandbox).' },
     },
     timeoutMs: 15_000,
@@ -536,7 +535,6 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
         ...(args.roomMode !== undefined ? { roomMode: args.roomMode as RoomMode } : {}),
         ...(args.maxTurns !== undefined ? { maxTurns: args.maxTurns } : {}),
         ...(args.timeoutSec !== undefined ? { timeoutSec: args.timeoutSec } : {}),
-        ...(args.projectRoles !== undefined ? { projectRoles: args.projectRoles as ('rd' | 'qa')[] } : {}),
         ...(args.cwd !== undefined ? { cwd: args.cwd } : {}),
       })
       const pub = toPublicBot(saved)

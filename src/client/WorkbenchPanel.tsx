@@ -8,12 +8,11 @@ import type {
   BotTeamActivityItem,
   CeteStatusSnapshot,
   MessageRecord,
-  ProjectRecord,
   PublicBotRecord,
   RoomMode,
   SkillRecord,
 } from '../shared/types.ts'
-import { ceteApi, type BotSavePayload, type ProjectCreatePayload } from './api.ts'
+import { ceteApi, type BotSavePayload } from './api.ts'
 import { BotAvatar, CeteLogo, type AvatarState } from './avatars.tsx'
 import { BotEditorModal } from './BotEditorModal.tsx'
 import { DivingIndicator, formatDuration, MessageActions, ThinkingBlock, ToolSteps } from './chatParts.tsx'
@@ -22,7 +21,6 @@ import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { BotMentionProvider, SafeMarkdown } from './markdown.tsx'
 import { ProjectDrawer } from './ProjectDrawer.tsx'
-import { ProjectCreateModal, ProjectPanel, projectStatusMeta } from './ProjectPanel.tsx'
 import { ensureCeteStyles } from './styles.ts'
 
 const SUGGESTIONS: Record<'chat' | 'agent' | 'room', string[]> = {
@@ -107,12 +105,9 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [status, setStatus] = useState<CeteStatusSnapshot | null>(null)
   const [bots, setBots] = useState<PublicBotRecord[]>([])
   const [skills, setSkills] = useState<SkillRecord[]>([])
-  const [projects, setProjects] = useState<ProjectRecord[]>([])
   const [loaded, setLoaded] = useState(false)
   const [selectedId, setSelectedId] = useState<string>('')
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [workspaceTool, setWorkspaceTool] = useState<WorkspaceTool | null>(null)
-  const [projectCreateOpen, setProjectCreateOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(() => !isNarrowViewport())
   const narrow = useNarrowViewport()
@@ -145,7 +140,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   }, [])
   const selectItem = useCallback((id: string) => {
     setAtBottom(true)
-    setSelectedProjectId('')
     setSelectedId(id)
     if (narrow) setSidebarOpen(false)
   }, [narrow, setAtBottom])
@@ -172,8 +166,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
   selectedIdRef.current = selectedId
   botTabRef.current = botTab
-  const selectedProject = selectedProjectId ? projects.find(p => p.id === selectedProjectId) ?? null : null
-  const selectedBot = selectedProject ? null : (bots.find(b => b.id === selectedId) ?? null)
+  const selectedBot = bots.find(b => b.id === selectedId) ?? null
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
   const { messages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier, scrollAnchor,
@@ -181,7 +174,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     setPendingAtts, uploading, uploadFiles, sending, run, runs, relayQueue, draft, bannerError,
     setBannerError, queuedMessages, removeQueuedMessage, updateQueuedMessage, sendQueuedNow,
     handleSend, handleResumeFromMessage, handleStop } = useRunStream(selectedId, selectedBot, scrollRef,
-    setAtBottom, !selectedProjectId, async target => {
+    setAtBottom, true, async target => {
       await refreshAll()
       if (target.kind === 'room' && botTabRef.current === 'activity' && selectedIdRef.current !== target.id) {
         await loadTeamActivity(selectedIdRef.current)
@@ -201,16 +194,14 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
   const refreshAll = useCallback(async (keepSelection?: string) => {
     try {
-      const [st, list, skillList, projectList] = await Promise.all([
+      const [st, list, skillList] = await Promise.all([
         ceteApi.getStatus(),
         ceteApi.listBots(),
         ceteApi.listSkills().catch(() => [] as SkillRecord[]),
-        ceteApi.listProjects().catch(() => [] as ProjectRecord[]),
       ])
       setStatus(st)
       setBots(list)
       setSkills(skillList)
-      setProjects(projectList)
       setSelectedId((prev) => {
         const wanted = keepSelection !== undefined ? keepSelection : prev
         if (wanted && list.some(b => b.id === wanted)) return wanted
@@ -255,33 +246,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       setOpeningAssistant(false)
     }
   }
-
-  const refreshSingleProject = useCallback(async (projectId: string) => {
-    try {
-      const latest = await ceteApi.getProject(projectId)
-      setProjects(prev => prev.some(p => p.id === latest.id)
-        ? prev.map(p => p.id === latest.id ? latest : p)
-        : [latest, ...prev])
-    } catch {
-      // Ignore transient poll errors
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!selectedProject) return
-    if (selectedProject.status !== 'running' && selectedProject.status !== 'queued') return
-    const timer = window.setInterval(() => {
-      void refreshSingleProject(selectedProject.id)
-    }, 1500)
-    return () => window.clearInterval(timer)
-  }, [selectedProject?.id, selectedProject?.status, refreshSingleProject])
-
-  const handleCreateProject = useCallback(async (payload: ProjectCreatePayload) => {
-    const created = await ceteApi.createProject(payload)
-    setProjects(prev => [created, ...prev.filter(p => p.id !== created.id)])
-    setSelectedProjectId(created.id)
-    if (narrow) setSidebarOpen(false)
-  }, [narrow])
 
   const refreshStatusAndSkills = useCallback(async () => {
     const seq = ++statusRefreshSeqRef.current
@@ -373,7 +337,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       cancelAnimationFrame(followFrame.current)
       followFrame.current = null
     }
-  }, [selectedId, botTab, selectedProjectId])
+  }, [selectedId, botTab])
 
   // Follow arriving content until the reader moves up. Restore the anchor when prepending history.
   useLayoutEffect(() => {
@@ -392,7 +356,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         lastScrollTop.current = el.scrollTop
       })
     }
-  }, [selectedId, messages.length, draft?.text, draft?.reasoning, draft?.steps, atBottom, botTab, selectedProjectId])
+  }, [selectedId, messages.length, draft?.text, draft?.reasoning, draft?.steps, atBottom, botTab])
 
   // Autosize composer.
   useLayoutEffect(() => {
@@ -1120,14 +1084,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             <button type="button" className="cete_icon_btn" title={sidebarOpen ? '收起侧栏' : '展开侧栏'} onClick={() => setSidebarOpen(v => !v)}>
               <Icon name="sidebar" size={16} />
             </button>
-            {selectedProject ? (
-              <>
-                <span className="cete_header_title">{selectedProject.name}</span>
-                <span className="cete_chip" data-tone={projectStatusMeta(selectedProject.status).tone}>
-                  {projectStatusMeta(selectedProject.status).label}
-                </span>
-              </>
-            ) : selectedBot ? (
+            {selectedBot ? (
               <>
                 <span className="cete_header_title" title={selectedBot.name}>{selectedBot.name}</span>
                 <div className="cete_header_meta">
@@ -1287,22 +1244,9 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           ) : null}
         </header>
 
-        {selectedProject ? (
-          <ProjectPanel
-            key={selectedProject.id}
-            project={selectedProject}
-            onUpdated={(updated) => setProjects(prev => prev.map(p => p.id === updated.id ? updated : p))}
-            onDeleted={(deletedId) => {
-              setProjects(prev => prev.filter(p => p.id !== deletedId))
-              setSelectedProjectId('')
-            }}
-            onRefresh={refreshSingleProject}
-          />
-        ) : null}
-
         <div className="cete_main_split">
         <div className="cete_main_chat_col">
-        {!selectedProject && selectedBot?.kind === 'bot' ? (
+        {selectedBot?.kind === 'bot' ? (
           <div className="cete_thread_tabs" role="tablist" aria-label="智能体视图切换">
             <div className="cete_segment">
               <button
@@ -1347,7 +1291,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           </div>
         ) : null}
 
-        {!selectedProject ? (
+        {true ? (
         <div
           className="cete_scroll"
           ref={scrollRef}
@@ -1481,7 +1425,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         </div>
         ) : null}
 
-        {!selectedProject && !isBotActivityTab && !atBottom && (messages.length > 0 || draft) ? (
+        {!isBotActivityTab && !atBottom && (messages.length > 0 || draft) ? (
           <button type="button" className="cete_jump" onClick={scrollToBottom} title="回到底部">
             <Icon name="arrowDown" size={15} />
           </button>
@@ -1749,7 +1693,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           </div>
         ) : null}
         </div>
-        {!selectedProject && selectedBot?.kind === 'room' && projectDrawerOpen ? (
+        {selectedBot?.kind === 'room' && projectDrawerOpen ? (
           <ProjectDrawer
             room={selectedBot}
             members={roomMembers}
@@ -1771,16 +1715,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           onClose={() => setWorkspaceTool(null)}
           onEditBot={bot => { setWorkspaceTool(null); setEditorMode({ open: true, target: bot }) }}
           onSelect={id => { setWorkspaceTool(null); selectItem(id); setHistoryRefresh(value => value + 1) }}
-        />
-      ) : null}
-      {projectCreateOpen ? (
-        <ProjectCreateModal
-          bots={bots}
-          defaultMaxQaReturns={typeof configForm?.state.value?.projectDefaultMaxQaReturns === 'number' ? configForm.state.value.projectDefaultMaxQaReturns : undefined}
-          defaultMaxTotalStages={typeof configForm?.state.value?.projectDefaultMaxTotalStages === 'number' ? configForm.state.value.projectDefaultMaxTotalStages : undefined}
-          onClose={() => setProjectCreateOpen(false)}
-          onCreate={handleCreateProject}
-          onBotsChanged={() => void refreshAll()}
         />
       ) : null}
 

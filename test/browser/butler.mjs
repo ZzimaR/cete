@@ -108,7 +108,6 @@ try {
   const members = room.memberIds.map(id => roster.find(bot => bot.id === id))
   assert.ok(members.every(bot => bot.mode === 'chat' && bot.name.endsWith('鱼')), 'Default names should end in 鱼 even when the role name already exists')
   assert.ok(members.every(bot => bot.id !== reviewer.id), 'The team should contain two newly created roles')
-  assert.ok(members.every(bot => !bot.projectRoles?.length))
 
   await shell.locator('.cete_item').filter({ has: page.getByText(roomName, { exact: true }) }).click()
   await composer.fill('纯文字验收。请总管先用 @完整名称 把核对 2+2 的任务交给另一位成员。等对方发言后，请总管用一句话完成最终汇总。无需工具。')

@@ -6,12 +6,10 @@ export type RoomMode = 'once' | 'relay' | 'roundtable' | 'coordinator'
 
 export type ModelSource = 'dsh' | 'custom'
 
-export type ProjectRole = 'rd' | 'qa'
-
 export interface RoleMemoryConfig {
-  /** Opt-in switch (default false). When enabled, content is injected only into this bot's own project stage turns. */
+  /** Opt-in switch (default false). When enabled, content is injected into this bot's turns. */
   enabled: boolean
-  /** Manual editable private instruction memory for this role. Never auto-learned across projects. */
+  /** Manual editable private instruction memory for this role. */
   content: string
 }
 
@@ -69,8 +67,6 @@ export interface BotRecord {
   deniedTools?: string[]
   /** When true, this Agent bot is allowed to invoke `cete_bot_manage` to create/edit bots and teams on user request. */
   canManageBots?: boolean
-  /** Explicitly configured opt-in project runner role capabilities (bots only). */
-  projectRoles?: ProjectRole[]
   /** Per-role private manual editable instruction memory (opt-in, default disabled, bots only). */
   roleMemory?: RoleMemoryConfig
   /** Shared project/channel memory & notes (rooms only), injected for every teammate in the channel. */
@@ -245,9 +241,7 @@ export interface CeteStatusSnapshot {
   botsCount: number
   roomsCount: number
   skillsCount: number
-  projectsCount?: number
   activeRunsCount: number
-  activeProjectRunsCount?: number
   hasLlm: boolean
   hasAgents: boolean
   hasJobs: boolean
@@ -289,137 +283,6 @@ export type CeteStreamEvent =
   | { type: 'run-done'; runId: string; replies: MessageRecord[] }
   | { type: 'run-error'; runId: string; error: string }
 
-export type ProjectStatus =
-  | 'queued'
-  | 'running'
-  | 'paused'
-  | 'interrupted'
-  | 'completed'
-  | 'stopped'
-  | 'failed'
-
-export type ProjectStageKind = 'rd_implement' | 'qa_review' | 'rd_fix'
-
-export type ProjectPauseReason =
-  | 'user_paused'
-  | 'no_eligible_role'
-  | 'validation_failed'
-  | 'fix_cap_exhausted'
-  | 'total_limit_exhausted'
-  | 'unsupported_host'
-  | 'stage_error'
-  | 'approval_required'
-  | 'interrupted'
-
-export interface WorkspaceSnapshot {
-  hash: string
-  fileCount: number
-  totalBytes: number
-  files: string[]
-  truncated: boolean
-  symlinksSkipped: number
-  fileDigests?: Record<string, string>
-}
-
-export interface QaCheck {
-  criterion: number
-  outcome: 'pass' | 'fail' | 'unverified'
-  evidence: string
-}
-
-export interface QaVerdict {
-  verdict: 'pass' | 'fail'
-  reviewedRevision: string
-  summary: string
-  evidence: string[]
-  issues?: string[]
-  memorySuggestion?: string
-  checks?: QaCheck[]
-}
-
-export interface ProjectStageRecord {
-  id: string
-  attempt: number
-  stage: ProjectStageKind
-  role: ProjectRole
-  botId: string
-  botName: string
-  status: 'running' | 'passed' | 'returned' | 'failed' | 'interrupted' | 'aborted'
-  startedAtMs: number
-  endedAtMs?: number
-  workspaceBeforeHash: string
-  workspaceAfterHash?: string
-  deliverableFiles?: string[]
-  fileDigests?: Record<string, string>
-  usage?: MessageUsage
-  jobId?: string
-  jobStatus?: string
-  expectedRevisionHash?: string
-  verdict?: QaVerdict
-  summary?: string
-  evidence?: string[]
-  rawOutputPreview?: string
-  steps?: ToolStep[]
-  modelUsed?: string
-  error?: string
-}
-
-export interface ProjectActiveAttempt {
-  attemptId: string
-  stageId: string
-  stage: ProjectStageKind
-  role: ProjectRole
-  botId: string
-  botName: string
-  startedAtMs: number
-  workspaceBeforeHash: string
-}
-
-export interface ProjectRecord {
-  id: string
-  name: string
-  goal: string
-  acceptance: string
-  plan: string
-  /** Optional team room ID restricting eligible RD/QA candidates to that room's member pool. */
-  teamRoomId?: string
-  /** Managed isolated workspace directory under Cete storage. */
-  workspaceDir: string
-  status: ProjectStatus
-  nextStage: ProjectStageKind
-  pauseReason?: ProjectPauseReason
-  pauseMessage?: string
-  rdBotId?: string
-  rdBotName?: string
-  qaBotId?: string
-  qaBotName?: string
-  waitingForBotId?: string
-  deliverableRevisionHash?: string
-  excludedPaths?: string[]
-  confirmedRevision?: { hash: string; atMs: number }
-  lastQaIssues?: string[]
-  qaReturnCount: number
-  maxQaReturns: number
-  totalStagesExecuted: number
-  maxTotalStages: number
-  /** Manual editable project-scoped notes. Never auto-copied across projects. */
-  projectMemory: string
-  useRoleMemory?: boolean
-  suggestMemory?: boolean
-  /** Durable in-flight attempt marker used to detect mid-stage restarts conservatively. */
-  activeAttempt?: ProjectActiveAttempt | null
-  timeline: ProjectStageRecord[]
-  createdAtMs: number
-  updatedAtMs: number
-}
-
-export type ProjectStreamEvent =
-  | { type: 'project-update'; project: ProjectRecord }
-  | { type: 'stage-reasoning-delta'; projectId: string; stageId: string; delta: string }
-  | { type: 'stage-text-delta'; projectId: string; stageId: string; delta: string }
-  | { type: 'stage-tool-call'; projectId: string; stageId: string; step: ToolStep }
-  | { type: 'stage-tool-result'; projectId: string; stageId: string; step: ToolStep }
-
 export interface WorkspaceFileEntry {
   name: string
   kind: 'file' | 'dir'
@@ -450,7 +313,6 @@ export interface TeamDraft {
     description: string
     systemPrompt: string
     mode: BotMode
-    projectRoles?: ProjectRole[]
   }>
 }
 

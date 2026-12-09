@@ -1,9 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
-import type { CeteStreamEvent, ProjectStreamEvent, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
+import type { CeteStreamEvent, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
-import type { CreateProjectInput, UpdateProjectInput } from './projects.ts'
 import { type SaveBotInput, type SaveSkillInput, toPublicAttachment, toPublicBot } from './store.ts'
 
 const DANGEROUS_MIME_RE = /(?:svg|html|xhtml|xml|javascript|ecmascript)/i
@@ -127,15 +126,6 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         else if (input.action === 'run' && input.id) runtime.schedules.tick(input.id)
         else throw new CeteError('Invalid schedule action.', 'CETE_INVALID_ARGS')
         return jsonResponse({ ok: true, ...runtime.schedules.list() })
-      }),
-    },
-    {
-      path: '/api/cete/projects-confirm',
-      methods: ['POST'],
-      requestBody: 'buffered',
-      fetch: wrap(async req => {
-        const body = await readJson<{ id: string; revision: string }>(req)
-        return jsonResponse({ ok: true, project: runtime.getProjectRunner().confirmProject(body.id, body.revision) })
       }),
     },
     {
@@ -478,141 +468,6 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           status: 200,
           headers,
         })
-      }),
-    },
-    {
-      path: '/api/cete/projects',
-      methods: ['GET'],
-      requestBody: 'buffered',
-      fetch: wrap(async () => {
-        const projects = runtime.getProjectRunner().listProjects()
-        return jsonResponse({ ok: true, projects })
-      }),
-    },
-    {
-      path: '/api/cete/project',
-      methods: ['GET'],
-      requestBody: 'buffered',
-      fetch: wrap(async (req) => {
-        const url = new URL(req.url)
-        const id = url.searchParams.get('id') || ''
-        if (!id) throw new CeteError('Query parameter "id" is required.', 'CETE_INVALID_ARGS')
-        const project = runtime.getProjectRunner().requireProject(id)
-        return jsonResponse({ ok: true, project: runtime.projectWithJobStatus(project) })
-      }),
-    },
-    {
-      path: '/api/cete/project-stream',
-      methods: ['GET'],
-      requestBody: 'buffered',
-      fetch: wrap(async (req) => {
-        const url = new URL(req.url)
-        const id = url.searchParams.get('id') || ''
-        if (!id) throw new CeteError('Query parameter "id" is required.', 'CETE_INVALID_ARGS')
-        const runner = runtime.getProjectRunner()
-        const initial = runtime.projectWithJobStatus(runner.requireProject(id))
-        const encoder = new TextEncoder()
-
-        const stream = new ReadableStream<Uint8Array>({
-          start(controller) {
-            let closed = false
-            const send = (ev: ProjectStreamEvent) => {
-              if (closed) return
-              try {
-                controller.enqueue(encoder.encode(`data: ${JSON.stringify(ev)}\n\n`))
-              } catch {
-                cleanup()
-              }
-            }
-            const unsubscribe = runner.subscribe(id, (ev) => {
-              if (ev.type === 'project-update') {
-                send({ type: 'project-update', project: runtime.projectWithJobStatus(ev.project) })
-              } else {
-                send(ev)
-              }
-            })
-            const heartbeat = setInterval(() => {
-              if (closed) return
-              try { controller.enqueue(encoder.encode(': ping\n\n')) } catch { cleanup() }
-            }, 15_000)
-            const cleanup = () => {
-              if (closed) return
-              closed = true
-              clearInterval(heartbeat)
-              unsubscribe()
-              req.signal.removeEventListener('abort', cleanup)
-              try { controller.close() } catch {}
-            }
-            if (req.signal.aborted) {
-              cleanup()
-              return
-            }
-            req.signal.addEventListener('abort', cleanup, { once: true })
-            send({ type: 'project-update', project: initial })
-          },
-        })
-
-        return new Response(stream, {
-          status: 200,
-          headers: {
-            'content-type': 'text/event-stream; charset=utf-8',
-            'cache-control': 'no-cache, no-store',
-            connection: 'keep-alive',
-          },
-        })
-      }),
-    },
-    {
-      path: '/api/cete/projects-create',
-      methods: ['POST'],
-      requestBody: 'buffered',
-      fetch: wrap(async (req) => {
-        const body = await readJson<CreateProjectInput>(req)
-        const project = runtime.getProjectRunner().createProject(body)
-        return jsonResponse({ ok: true, project })
-      }),
-    },
-    {
-      path: '/api/cete/projects-update',
-      methods: ['POST'],
-      requestBody: 'buffered',
-      fetch: wrap(async (req) => {
-        const body = await readJson<UpdateProjectInput>(req)
-        if (!body?.id) throw new CeteError('Missing project id.', 'CETE_INVALID_ARGS')
-        const project = runtime.getProjectRunner().updateProject(body)
-        return jsonResponse({ ok: true, project })
-      }),
-    },
-    {
-      path: '/api/cete/projects-action',
-      methods: ['POST'],
-      requestBody: 'buffered',
-      fetch: wrap(async (req) => {
-        const body = await readJson<{ id?: string; action?: 'pause' | 'resume' | 'stop' }>(req)
-        if (!body?.id) throw new CeteError('Missing project id.', 'CETE_INVALID_ARGS')
-        const runner = runtime.getProjectRunner()
-        let project
-        if (body.action === 'pause') {
-          project = runner.pauseProject(body.id)
-        } else if (body.action === 'resume') {
-          project = runner.resumeProject(body.id)
-        } else if (body.action === 'stop') {
-          project = runner.stopProject(body.id)
-        } else {
-          throw new CeteError(`Invalid project action "${String(body.action ?? '')}"; expected pause, resume, or stop.`, 'CETE_INVALID_ARGS')
-        }
-        return jsonResponse({ ok: true, project })
-      }),
-    },
-    {
-      path: '/api/cete/projects-delete',
-      methods: ['POST'],
-      requestBody: 'buffered',
-      fetch: wrap(async (req) => {
-        const body = await readJson<{ id?: string }>(req)
-        if (!body?.id) throw new CeteError('Missing project id.', 'CETE_INVALID_ARGS')
-        const { deleted } = runtime.getProjectRunner().deleteProject(body.id)
-        return jsonResponse({ ok: true, deletedId: deleted.id })
       }),
     },
   ]

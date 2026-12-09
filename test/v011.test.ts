@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes, parseAndValidateQaVerdict, snapshotWorkspace } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../lib/index.js'
 
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'cete-v011-test-'))
@@ -34,7 +34,7 @@ test('a previewed team writes all roles together and a conflicting name writes n
   const draft = {
     name: 'Release team', description: 'Weekly project team',
     roles: [
-      { name: 'RD fixture', mode: 'agent' as const, description: 'Writes the module', systemPrompt: 'Verify changes.', projectRoles: ['rd' as const] },
+      { name: 'RD fixture', mode: 'agent' as const, description: 'Writes the module', systemPrompt: 'Verify changes.' },
       { name: 'QA fixture', mode: 'agent' as const, description: 'Checks the module', systemPrompt: 'Independently verify.' },
     ],
   }
@@ -47,36 +47,6 @@ test('a previewed team writes all roles together and a conflicting name writes n
     roles: [{ ...draft.roles[0]!, name: 'Would have been created' }, draft.roles[1]!],
   }), /already exists/)
   assert.equal(store.listBots().length, number)
-})
-
-test('acceptance scopes exclude only selected paths and retain file hashes for comparisons', t => {
-  const { dir } = fixture(t)
-  const workspace = join(dir, 'workspace')
-  mkdirSync(join(workspace, 'generated'), { recursive: true })
-  const source = join(workspace, 'main.ts')
-  const generated = join(workspace, 'generated', 'output.txt')
-  writeFileSync(source, 'first')
-  writeFileSync(generated, 'old')
-  const first = snapshotWorkspace(workspace, ['generated/'])
-  writeFileSync(generated, 'new')
-  assert.equal(snapshotWorkspace(workspace, ['generated']).hash, first.hash)
-  assert.ok(snapshotWorkspace(workspace).files.includes('generated/output.txt'))
-  writeFileSync(source, 'second')
-  const next = snapshotWorkspace(workspace, ['generated'])
-  assert.notEqual(next.hash, first.hash)
-  assert.notEqual(next.fileDigests?.['main.ts'], first.fileDigests?.['main.ts'])
-  assert.throws(() => snapshotWorkspace(workspace, ['../private']), /relative/)
-})
-
-test('passing per-criterion evidence rejects missing, failed, and duplicate checks', () => {
-  const basic = { verdict: 'pass', reviewedRevision: 'abc', summary: 'Verified', evidence: ['ran test'] }
-  const first = { criterion: 1, outcome: 'pass', evidence: 'primary result matched' }
-  const second = { criterion: 2, outcome: 'pass', evidence: 'edge case passed' }
-  const parse = (checks: Array<typeof first>) => parseAndValidateQaVerdict(JSON.stringify({ ...basic, checks }), 'abc', 2)
-  assert.equal(parse([first, second]).ok, true)
-  assert.equal(parse([first]).ok, false)
-  assert.equal(parse([first, first]).ok, false)
-  assert.equal(parse([first, { ...second, outcome: 'fail' }]).ok, false)
 })
 
 test('manual runs record a failed outcome when the host has no model and stop persisting duplicates', async t => {
