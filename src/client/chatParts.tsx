@@ -251,7 +251,7 @@ export async function copyText(text: string): Promise<boolean> {
 const TRACE_SCOPE_LABEL: Record<'user' | 'bot' | 'room', string> = {
   user: '全局',
   bot: '角色',
-  room: '项目',
+  room: '群聊',
 }
 
 const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', string> = {

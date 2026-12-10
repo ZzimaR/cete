@@ -118,7 +118,7 @@ export function buildMemoryExtractionPrompt(options: {
 
   const roomScopes = options.allowBotScope === false ? 'user, room' : 'user, room, bot'
   const prompt = [
-    `会话类型：${options.isRoom ? `项目频道「${options.conversationName}」（可用作用域: ${roomScopes}）` : `单聊「${options.conversationName}」（可用作用域: user, bot）`}`,
+    `会话类型：${options.isRoom ? `群聊「${options.conversationName}」（可用作用域: ${roomScopes}）` : `单聊「${options.conversationName}」（可用作用域: user, bot）`}`,
     '',
     '## 已有相关记忆',
     existingBlock,

@@ -16,7 +16,7 @@ type TabKey = 'all' | 'user' | 'bot' | 'room' | 'pending' | 'archived'
 const SCOPE_LABELS: Record<MemoryScope, string> = {
   user: '全局偏好',
   bot: '角色记忆',
-  room: '项目记忆',
+  room: '群聊记忆',
 }
 
 const TYPE_LABELS: Record<MemoryType, string> = {
@@ -158,7 +158,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
       <div className="cete_center_head">
         <div>
           <h2 className="cete_center_title"><Icon name="brain" size={18} /> 记忆中心</h2>
-          <p className="cete_hint">管理跨智能体用户偏好、角色经验与项目共享记忆。所有记忆按作用域隔离，并按相关性自动召回。</p>
+          <p className="cete_hint">管理跨智能体用户偏好、角色经验与群聊共享记忆。所有记忆按作用域隔离，并按相关性自动召回。</p>
         </div>
         <div className="cete_center_actions">
           <button type="button" className="cete_btn cete_btn_primary" onClick={openNew}>
@@ -176,7 +176,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
             ['all', `全部 (${counts.active})`],
             ['user', '全局偏好'],
             ['bot', '角色记忆'],
-            ['room', '项目记忆'],
+            ['room', '群聊记忆'],
             ['pending', `待确认 (${counts.pending})`],
             ['archived', `已归档 (${counts.archived})`],
           ] as const).map(([key, label]) => (
@@ -242,18 +242,18 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
                 options={[
                   { value: 'user', label: '全局偏好（所有智能体）' },
                   { value: 'bot', label: '角色记忆（单个智能体）' },
-                  { value: 'room', label: '项目记忆（单个项目频道）' },
+                  { value: 'room', label: '群聊记忆（单个群聊）' },
                 ]}
               />
             </div>
             {editing.scope !== 'user' ? (
               <div className="cete_field">
-                <span className="cete_label">{editing.scope === 'bot' ? '目标智能体' : '目标项目频道'}</span>
+                <span className="cete_label">{editing.scope === 'bot' ? '目标智能体' : '目标群聊'}</span>
                 <CeteSelect
                   ariaLabel="选择目标"
                   value={editing.scopeId ?? ''}
                   onChange={v => setEditing({ ...editing, scopeId: v })}
-                  placeholder={editing.scope === 'bot' ? '选择智能体' : '选择项目频道'}
+                  placeholder={editing.scope === 'bot' ? '选择智能体' : '选择群聊'}
                   options={(editing.scope === 'bot' ? soloBots : rooms).map(b => ({ value: b.id, label: b.name }))}
                 />
               </div>
@@ -323,7 +323,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
                   checked={Boolean(editing.dmOnly)}
                   onChange={e => setEditing({ ...editing, dmOnly: e.target.checked })}
                 />
-                仅在单聊生效（不在项目群聊加载）
+                仅在单聊生效（不在群聊加载）
               </label>
             ) : null}
           </div>
@@ -434,7 +434,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
             ))}
             {rooms.filter(r => r.channelMemory?.trim()).map(room => (
               <button type="button" className="cete_workspace_result" key={room.id} onClick={() => onEditBot(room)}>
-                <strong>{room.name}（项目备忘）</strong>
+                <strong>{room.name}（群备忘）</strong>
                 <span>点击编辑</span>
               </button>
             ))}

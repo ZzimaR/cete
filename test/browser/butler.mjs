@@ -130,7 +130,7 @@ try {
   assert.equal(await editor.getByTitle('珊瑚鱼群').count(), 0)
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
 
-  await shell.getByTitle('新建项目', { exact: true }).click()
+  await shell.getByTitle('新建群聊', { exact: true }).click()
   const projectSize = await bounds(editor)
   assert.equal(await editor.getByText('群组头像', { exact: true }).count(), 1)
   assert.equal(await editor.locator('.cete_av_pick').count(), 5)

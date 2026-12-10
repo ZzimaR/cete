@@ -30,7 +30,7 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
       <button
         type="button"
         aria-label={assistantMissing ? '创建鲸集管家' : '鲸集管家 · 对话创建'}
-        title={assistantMissing ? '创建新的鲸集管家' : '鲸集管家（对话创建智能体与项目频道）'}
+        title={assistantMissing ? '创建新的鲸集管家' : '鲸集管家（对话创建智能体与群聊）'}
         data-active={mainView === 'chat' && assistantActive && !workspaceTool}
         disabled={openingAssistant}
         onClick={() => void openAssistantChat()}

@@ -5,7 +5,7 @@ Guide for AI coding agents working in `dsh-cete` (鲸集 / Cete), a native multi
 ## Project Overview
 
 Cete is a Cordis-based DSH plugin (`dsh-cete`) that provides:
-- **1:1 Agent DMs** and **multi-agent Project Channels (rooms)** with shared workspace directories and project notes.
+- **1:1 Agent DMs** and **multi-agent Group Chats (`room`)** with shared workspace directories and group notes.
 - **Collaboration modes**: `coordinator` (lead delegates & summarizes), `relay` (`@mention` handoffs), `roundtable` (multi-turn with `[PASS]`), and `single_round`, plus private teammate consultation (`cete_dm`) and async task delegation with a persistent Inbox.
 - **Unified context, memory & skills**: 3-tier SQLite FTS5 memory (`user`, `bot`, `room`), structured skills (`always` / `auto` / `manual` + `SKILL.md` import/export), long-context compaction, and scheduled tasks (interval / 5-field cron).
 
@@ -34,8 +34,8 @@ src/
   client/               # Browser CJS bundle -> lib/client.js (wrapped for window.__ModuleLoader__)
     index.tsx           # Client plugin entry: registers DSH UI slots (Workbench, Config, ToolCard)
     WorkbenchPanel.tsx  # Main workbench layout & state orchestration
-    ProjectDrawer.tsx   # Channel panel: project notes, workspace files, members
-    BotEditorModal.tsx  # Tabbed agent/project editor
+    ProjectDrawer.tsx   # Group panel: group notes, workspace files, members
+    BotEditorModal.tsx  # Tabbed agent/group editor
     TasksInboxPanel.tsx # Async task status & inbox panel
     useRunStream.ts     # SSE run streaming client
     api.ts              # Typed client for /api/cete/*

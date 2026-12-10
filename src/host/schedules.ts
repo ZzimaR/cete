@@ -355,7 +355,7 @@ export class CeteSchedules {
                 const allBlocked = members.every(m => (m.deniedTools ?? []).includes(reqTool))
                 if (allBlocked) {
                   throw new CeteError(
-                    `项目频道「${target.name}」中所有成员均禁用了技能「${sk.name}」所需工具：${reqTool}。`,
+                    `群聊「${target.name}」中所有成员均禁用了技能「${sk.name}」所需工具：${reqTool}。`,
                     'CETE_INVALID_ARGS',
                   )
                 }

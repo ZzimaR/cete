@@ -79,7 +79,7 @@ function writeLastSeen(id: string, ts: number): void {
 }
 
 function modeLabel(bot: PublicBotRecord): string {
-  return bot.kind === 'room' ? '项目' : bot.mode === 'agent' ? 'Agent · 执行' : 'Chat · 对话'
+  return bot.kind === 'room' ? '群聊' : bot.mode === 'agent' ? 'Agent · 执行' : 'Chat · 对话'
 }
 
 // Keep in sync with the `@media (max-width: 767px)` block in styles.ts.
@@ -644,7 +644,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         <button
           type="button"
           className="cete_icon_btn"
-          title={kind === 'room' ? '新建项目' : '新建智能体'}
+          title={kind === 'room' ? '新建群聊' : '新建智能体'}
           onClick={() => setEditorMode({ open: true, target: null, defaultKind: kind })}
         >
           <Icon name="plus" size={14} />
@@ -1142,7 +1142,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
         <div className="cete_search">
           <Icon name="search" size={14} />
-          <input placeholder="筛选智能体和项目" value={search} onChange={e => setSearch(e.target.value)} />
+          <input placeholder="筛选智能体和群聊" value={search} onChange={e => setSearch(e.target.value)} />
           {search ? <button type="button" className="cete_icon_btn" onClick={() => setSearch('')}><Icon name="close" size={12} /></button> : null}
         </div>
 
@@ -1161,7 +1161,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
         <div className="cete_sidebar_scroll">
           {renderSection('bots', '智能体', soloBots, 'bot')}
-          {renderSection('rooms', '项目', rooms, 'room')}
+          {renderSection('rooms', '群聊', rooms, 'room')}
         </div>
 
         <div className="cete_sidebar_foot">
@@ -1321,11 +1321,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   type="button"
                   className="cete_proj_drawer_toggle"
                   data-active={projectDrawerOpen}
-                  title="项目面板（备忘、共享目录与成员）"
+                  title="群聊面板（备忘、共享目录与成员）"
                   onClick={() => { setProjectDrawerOpen(v => !v); setRosterOpen(false); setModeMenuOpen(false) }}
                 >
                   <Icon name="book" size={13} />
-                  <span>项目面板</span>
+                  <span>群聊面板</span>
                 </button>
               ) : null}
               <details key={selectedBot.id} className="cete_header_more">
