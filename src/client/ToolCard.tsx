@@ -15,14 +15,14 @@ interface ToolViewProps {
 }
 
 const TOOL_LABELS: Record<string, string> = {
-  cete_status: '鲸歌状态',
-  cete_bot_list: '鲸歌智能体列表',
-  cete_bot_manage: '鲸歌管理',
-  cete_history: '鲸歌历史记录',
-  cete_ask: '鲸歌对话',
-  cete_ask_team: '鲸歌并发询问',
-  cete_attachment_upload: '鲸歌上传附件',
-  cete_attachment_download: '鲸歌读取附件',
+  cete_status: 'Cete 状态',
+  cete_bot_list: 'Cete 智能体列表',
+  cete_bot_manage: 'Cete 管理',
+  cete_history: 'Cete 历史记录',
+  cete_ask: 'Cete 对话',
+  cete_ask_team: 'Cete 并发询问',
+  cete_attachment_upload: 'Cete 上传附件',
+  cete_attachment_download: 'Cete 读取附件',
 }
 
 function safeParseJson(raw?: string): Record<string, unknown> {

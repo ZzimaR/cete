@@ -210,7 +210,7 @@ export function apply(ctx: ClientContextLike): void {
     name: 'sidebar.panellist',
     id: PANEL_ID,
     order: 25,
-    label: '鲸歌',
+    label: 'Cete',
   }, CeteSidebarIcon as React.ComponentType<never>)), 'dsh-cete: sidebar entry')
 
   // 2. Main native workbench panel (reuses the same reactive configForms binding)

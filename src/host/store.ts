@@ -28,7 +28,7 @@ import type {
 import { CeteError } from './errors.ts'
 import { normalizeSkillBindings } from './skills/resolver.ts'
 import { GROUP_AVATAR_PRESETS, SEA_CREATURE_PRESETS, namedCreaturePreset } from '../shared/avatars.ts'
-import { BUTLER_DESCRIPTION, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_DESCRIPTION } from '../shared/butler.ts'
+import { BUTLER_DESCRIPTION, BUTLER_NAME, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_DESCRIPTION, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
 
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
   png: 'image/png',
@@ -319,6 +319,34 @@ export function toPublicAttachment(record: AttachmentRecord): PublicAttachment {
   }
 }
 
+function migrateButlerBrand(bots: BotRecord[]): boolean {
+  const legacyBrands = ['鲸歌', '鲸集']
+  const names = new Set(bots.map(bot => bot.name.toLowerCase()))
+  let changed = false
+  for (const bot of bots) {
+    if (bot.kind !== 'bot' || !bot.canManageBots) continue
+    if (legacyBrands.some(brand => bot.name === `${brand}管家`)) {
+      let name = BUTLER_NAME
+      for (let suffix = 2; names.has(name.toLowerCase()); suffix++) name = `${BUTLER_NAME} ${suffix}`
+      bot.name = name
+      names.add(name.toLowerCase())
+      changed = true
+    }
+    for (const brand of legacyBrands) {
+      const intro = `你是「${brand}管家（Cete Butler）」，${brand}（Cete）`
+      if (bot.systemPrompt.trim() === LEGACY_BUTLER_PROMPT.replace('鲸歌', brand)) {
+        bot.systemPrompt = BUTLER_SYSTEM_PROMPT
+        changed = true
+      } else if (bot.systemPrompt.startsWith(intro)) {
+        bot.systemPrompt = bot.systemPrompt.replace(intro, `你是「${BUTLER_NAME}」，Cete `)
+          .replace(`（${brand}面板内`, '（Cete 面板内')
+        changed = true
+      }
+    }
+  }
+  return changed
+}
+
 function createStarterBots(now: number): BotRecord[] {
   const assistantId = 'bot-assistant'
   const reviewerId = 'bot-architect'
@@ -327,7 +355,7 @@ function createStarterBots(now: number): BotRecord[] {
   return [
     {
       id: assistantId,
-      name: '鲸歌管家',
+      name: BUTLER_NAME,
       kind: 'bot',
       mode: 'agent',
       canManageBots: true,
@@ -502,15 +530,20 @@ export class CeteStore {
           atomicWriteJson(this.botsFile, createStarterBots(Date.now()))
           atomicWriteJson(seedStateFile, { assistantSeeded: true })
         } else {
+          const bots = readJsonFile<BotRecord[]>(this.botsFile, [])
+          let rosterChanged = migrateButlerBrand(bots)
           const seedState = readJsonFile<{ assistantSeeded?: boolean }>(seedStateFile, {})
           if (!seedState.assistantSeeded) {
-            const bots = readJsonFile<BotRecord[]>(this.botsFile, [])
             const hasAssistant = bots.some(b => b.id === 'bot-assistant' || b.canManageBots)
             if (!hasAssistant) {
               const assistant = createStarterBots(Date.now())[0]!
               assistant.updatedAtMs = Date.now()
-              atomicWriteJson(this.botsFile, [assistant, ...bots])
+              bots.unshift(assistant)
+              rosterChanged = true
             }
+          }
+          if (rosterChanged) atomicWriteJson(this.botsFile, bots)
+          if (!seedState.assistantSeeded) {
             atomicWriteJson(seedStateFile, { assistantSeeded: true })
           }
         }

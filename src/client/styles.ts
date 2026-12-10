@@ -307,14 +307,6 @@ export const CETE_CSS = `
   font-size: 15px;
   letter-spacing: -0.01em;
 }
-.cete_brand_tag {
-  font-size: 11px;
-  color: var(--cete-fg-4);
-  padding: 1px 6px;
-  border-radius: 5px;
-  box-shadow: inset 0 0 0 1px var(--cete-line);
-}
-
 .cete_new_btn {
   margin: 2px 10px 8px;
   height: 34px;

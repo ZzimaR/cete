@@ -10,25 +10,14 @@ Work one-on-one with a specialist or bring several agents into a **channel** wit
 
 [简体中文](README.md) · **English**
 
-[Install](#install) · [Get started](#get-started) · [Collaboration modes](#collaboration-modes) · [Channels and memory](#channels-and-memory) · [Data and development](#data-and-development)
+[Install](#install) · [Demos](#demos) · [Architecture](#architecture) · [Collaboration modes](#collaboration-modes) · [Development](#data-and-development)
 
 </div>
 
-> [!NOTE]
-> Cete is under active development. Bug reports, feature requests, and pull requests are welcome. Please include your environment and reproduction steps when reporting a bug. [Open an issue](https://github.com/ZzimaR/dsh-cete/issues/new/choose)
-
 <p align="center">
-  <a href="docs/screenshots/team-coordinator.gif"><img src="docs/screenshots/team-coordinator.gif" alt="A coordinator assigns work to a designer and a growth adviser, then summarizes the decision" width="860"></a>
-  <br><sub>DSH Web in light mode, using DeepSeek Flash</sub>
+  <img src="docs/screenshots/team-coordinator.gif" alt="A director coordinates storyboarding, narration, and review to deliver a 30-second script for one camera angle" width="860">
+  <br><sub>The team has one camera angle to film a 30-second desk-reset tip. The storyboard sets the action, the writer supplies the narration, and the reviewer flags a line the footage cannot support before the director finalizes the script. Recorded in DSH Web with scripted model responses and actual workbench actions.</sub>
 </p>
-
-## Demos
-
-| Scenario | What it shows | Media |
-| --- | --- | --- |
-| Direct messages and Cete Butler | Set up a team by chatting with the built-in Butler. In one-on-one chats, view reasoning, attach files, and revisit team activity. | [Demo](docs/screenshots/dm.gif) · [Screenshot](docs/screenshots/dm.png) |
-| Coordinator channel | The first member assigns tasks with mentions and provides a final summary. | [Demo](docs/screenshots/team-coordinator.gif) · [Screenshot](docs/screenshots/team-coordinator.png) |
-| Relay channel | A developer uses native DSH file and terminal tools, then hands off to a tester for independent verification. | [Demo](docs/screenshots/team-relay.gif) · [Screenshot](docs/screenshots/team-relay.png) |
 
 ## Install
 
@@ -36,7 +25,7 @@ Cete supports DSH Web and Desktop with DeepSeek Harness `>= 0.2.2-rc.5 <0.3.0`.
 
 1. In DSH, open **Plugins → Add plugin**.
 2. Enter `dsh-cete` as the package name, then select **Install**.
-3. Enable the plugin if prompted, then open **鲸歌** in the sidebar. Restart DSH if prompted.
+3. Enable the plugin if prompted, then open **Cete** in the sidebar. Restart DSH if prompted.
 
 Use the links at the top of this page to switch the documentation language. The workbench currently uses primarily Simplified Chinese, even when DSH is set to English.
 
@@ -59,42 +48,128 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 
 ## Get started
 
-1. **Ask Cete Butler.** Open **鲸歌** and select the first toolbar icon. Pick a quick prompt or describe the agent or channel you need.
-2. **Or configure it by hand.** Use the add button beside **智能体** (Agents) or **群聊** (Channels) to choose the settings yourself.
-3. **Choose a run mode.** Use **Agent** for file operations and commands with the model and native tools configured in DSH. Use **Chat** for discussion, advice, and review.
-4. **Start a conversation.** Open an agent for a direct message, or assign work in a channel. For example, ask `@Developer` to write a module and hand off to `@Tester` to write and run independent tests.
+1. Open **Cete** in the DSH sidebar and ask Cete Butler to set up a team. You can also create a specialist or channel with the sidebar’s add buttons.
+2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
+3. Open a direct message from **Agents** or a shared workspace from **Channels** in the sidebar. In channels, use `@name` to choose the first teammate or let Cete route the request.
+
+## Demos
+
+### Set up a team and message a specialist
+
+Ask Cete Butler to set up the video team, then message the writer for two opening lines built around the same idea.
+
+<p align="center">
+  <img src="docs/screenshots/dm.gif" alt="Cete Butler creates a video production channel and four specialists, then the user messages the writer" width="860">
+</p>
+
+
+### Hand off work in a shared workspace
+
+The writer saves a draft to a shared workspace. The reviewer spots a shot that requires a second camera angle, suggests a change, and hands the script back for revision. Open the channel panel to see the updated file.
+
+<p align="center">
+  <img src="docs/screenshots/team-relay.gif" alt="A writer saves the script, a reviewer reads and critiques it, and the writer revises the same file" width="860">
+</p>
+
+
+### Build and verify a software feature
+
+A task board loses its column order when reopened. One agent reproduces the failure and implements persistence. A second agent independently adds tests for a first visit and invalid saved data, then runs all three regression cases.
+
+<p align="center">
+  <img src="docs/screenshots/software-feature.gif" alt="Two agents reproduce and fix a task-board sorting bug, then run three regression tests in a shared workspace" width="860">
+</p>
+
+### Save and recall memory
+
+Save a preference in **Memory Center** for videos that viewers watch on mute. Ask for an ending in a later turn and the reviewer supplies a shot and an on-screen caption. Expand the reply’s context details to see the recalled preference. You can also save a memory from a message.
+
+<p align="center">
+  <img src="docs/screenshots/memory.gif" alt="The user saves a silent-viewing preference and checks it under the suggested ending" width="860">
+</p>
+
+
+- **User memory** holds preferences across conversations, such as putting essential information in on-screen captions.
+- **Role memory** holds experience tied to one specialist.
+- **Channel memory** holds decisions scoped to a channel. For instructions every member should see on each turn, use **Channel Notes** in the channel panel.
+
+### Reuse a skill
+
+Invoke the storyboard skill with `/` to turn rough actions into a timed table with shots and narration. Create a skill, install a template, or import a `SKILL.md` in **Skill Center**. Bind a skill in **Models and Skills** for recurring use.
+
+<p align="center">
+  <img src="docs/screenshots/skills.gif" alt="The user inspects the storyboard skill, invokes it from the composer, and checks the skill loaded for that reply" width="860">
+</p>
+
+
+### Send work to the background
+
+Ask the reviewer in **Task Center** to compare two possible video titles, then switch back to the conversation. **Inbox** shows the recommended title and why someone can understand it in two seconds.
+
+<p align="center">
+  <img src="docs/screenshots/task-inbox.gif" alt="A video-title comparison runs in the background and its recommendation appears in Inbox" width="860">
+</p>
+
+
+<details>
+<summary>Workspace, memory, and skill settings</summary>
+
+| Setting | Where to find it | Scope |
+| --- | --- | --- |
+| Shared working directory | Channel panel or channel editor | Agents in the current channel |
+| Agent working directory | Agent editor → Advanced | Direct messages with that agent |
+| Channel notes | Channel panel or channel editor | All members in the current channel |
+| Standing role memory | Agent editor → Advanced | The selected agent, subject to channel memory settings |
+| Skill bindings | Agent editor → Models and Skills | Always enabled, matched to the request, or manually invoked |
+
+Cete uses a managed workspace when the working directory is empty. DSH sandbox and approval settings govern file and command access. You can also mention or message individual teammates from the channel panel.
+
+</details>
+
+## Architecture
+
+Cete assembles context for each speaker. Memory brings in relevant information, skills supply reusable instructions, and Agent mode connects to DSH tools.
+
+```mermaid
+flowchart TD
+    Entry["Cete Workbench<br/>Direct messages · Channels · Tasks"]
+    Routing["Collaboration<br/>Speaker selection · Handoffs · Private consultation"]
+    Memory["Memory recall<br/>User · Role · Channel"]
+    Standing["Standing context<br/>Role instructions · Channel notes"]
+    Skills["Skill selection<br/>Always enabled · Smart match · Manual invocation"]
+    Context["Per-turn context"]
+    Run["Chat or Agent execution"]
+    Tools["DSH tools<br/>Workspace files · Commands · Approvals"]
+    Replies["Conversation reply<br/>Loaded memories and skills"]
+    Inbox["Background task result<br/>Task Center · Inbox"]
+    Entry --> Routing --> Context
+    Memory --> Context
+    Standing --> Context
+    Skills --> Context
+    Context --> Run
+    Run --> Replies
+    Run -->|"Agent mode"| Tools
+    Run -->|"Background task"| Inbox
+```
 
 ## Collaboration modes
 
-- **Coordinator.** The first member receives the request, assigns work with mentions, and summarizes the result.
-- **Relay.** Mention the first agent with `@name`. Agents can mention teammates to hand off dependent work.
-- **Roundtable.** Members can contribute over several rounds or use `[PASS]` to skip. The discussion ends when nobody has more to add or the turn limit is reached.
-- **Single round.** Each selected member replies once in order.
-- **In-channel consultation (`cete_dm`).** An Agent can consult a teammate and use the result in the current task while keeping the standalone direct-message history separate.
+| Mode | When to use it |
+| --- | --- |
+| **Coordinator** | Give a request to the first member. They delegate through `cete_handoff` and synthesize the specialists’ replies. |
+| **Smart collaboration** | Let Cete route your request based on intent, or use `@name` to select a teammate. Members can explicitly hand off the next public turn. |
+| **Roundtable** | Ask members to discuss an issue over several rounds. They can use `[PASS]` when they have nothing to add. |
+| **Single round** | Get one reply from each selected member in order. |
+
+Teammates can consult each other with `cete_dm`. The result is available to the current task, and members can also use clickable mentions in their public replies.
 
 The workbench supports text and image attachments, queue and handoff status, expandable reasoning and tool steps, cancellation, long-context compaction, and per-turn timeouts from 10 to 1800 seconds. A failed or interrupted speaker can resume without restarting completed speakers. Image input requires a compatible model.
 
 An agent's **消息** (Messages) and **团队动态** (Team Activity) tabs show its direct messages and contributions across channels. Select an activity item to return to the original channel.
 
-## Channels and memory
-
-Open **群聊面板** (Channel Panel) at the top right of a channel to edit shared notes, browse the workspace, and mention or message members.
-
-| Setting | Where to find it | Scope |
-| --- | --- | --- |
-| Channel working directory | Channel editor or Channel Panel | Shared by Agent members in this channel |
-| Agent working directory | Agent editor → Advanced | Used for the agent's direct messages |
-| Agent memory | Agent editor → Advanced | When enabled, applies to the agent in direct messages and channels |
-| Channel notes | Channel Panel or channel editor | Shared with members of the current channel |
-| Skill library and templates | Cete sidebar → Settings | Reusable instructions for the current Cete instance |
-| Assigned skills | Agent editor → Models and Skills | Used by the selected agent in Chat and Agent modes |
-
-Cete provides a managed workspace when the directory setting is empty. DSH sandbox and approval settings govern agent file access and command execution.
-
 ## Day-to-day use
 
 - **History search.** Search saved direct messages and channel messages, preview matches in context, and jump to a conversation.
-- **Memory.** Find and edit agent memory and shared channel notes.
 - **Scheduled tasks.** Send a prompt to an agent or channel on a minute interval or standard five-field cron expression such as `0 9 * * *`. Cete runs up to four tasks concurrently. Missed runs coalesce into one when the host comes back online. Run records identify partial completion and failed speakers.
 - **Host tools.** View globally registered DSH tools. Configure external plugins and MCP apps in DSH. Availability in a turn depends on the session's permissions and approvals.
 
@@ -108,6 +183,8 @@ Cete provides a managed workspace when the directory setting is empty. DSH sandb
 | `cete_attachment_upload`, `cete_attachment_download` | Save attachments, inspect metadata, and preview text |
 
 ## Data and development
+
+The workbench calls the host-side Cete Runtime through `/api/cete/*` and receives run events over SSE. A shared context builder loads memory and skills for direct messages, channels, and scheduled runs. SQLite FTS5 supports scoped memory retrieval. The task service manages background delegation, and the scheduler manages recurring runs.
 
 Cete stores conversations, agents, skills, channel notes, attachments, and managed workspaces on the host under `$DSH_HOME/cete` by default. Back up this directory and any separately bound local directories. Chat sends requests to the selected OpenAI-compatible endpoint when one is configured. Agent uses the host's model and tools.
 
@@ -123,5 +200,8 @@ dsh web
 ```
 
 Install Chromium with `pnpm exec playwright install chromium`. Then run `CETE_WEB_URL="..." pnpm run test:browser` with the URL printed by the disposable Web host.
+
+> [!NOTE]
+> Cete is under active development. Bug reports, feature requests, and pull requests are welcome. Please include your environment and reproduction steps when reporting a bug. [Open an issue](https://github.com/ZzimaR/dsh-cete/issues/new/choose)
 
 Released under the [MIT License](LICENSE).
