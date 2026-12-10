@@ -43,7 +43,7 @@ test('SQLite memory service supports hybrid 2-char Chinese + FTS5 trigram search
   const botPublic = mem.create({ scope: 'bot', scopeId: 'bot-1', type: 'constraint', content: '写需求文档时必须附带验收标准。' })
   const botDmOnly = mem.create({ scope: 'bot', scopeId: 'bot-1', type: 'preference', content: '单聊时称呼我为老板。', dmOnly: true })
 
-  // 2-char Chinese search must match ("记忆" and "周报")
+  // 2-char Chinese search must match both target terms
   assert.equal(mem.list({ query: '记忆' }).some(m => m.id === roomA.id), true)
   assert.equal(mem.list({ query: '周报' }).some(m => m.id === roomA.id), true)
   // 3+ char Chinese FTS5 trigram search
@@ -243,7 +243,7 @@ test('Memory recall finds old records even after >400 newer unrelated memories a
     scope: 'room',
     scopeId: 'room-scale',
     type: 'decision',
-    content: '鲸集部署必须使用星云网关协议进行加密传输。',
+    content: '鲸歌部署必须使用星云网关协议进行加密传输。',
     tags: ['网关'],
   })
 
@@ -272,7 +272,7 @@ test('Strict token budgets cap single oversized memory, single oversized skill, 
   t.after(() => mem.dispose())
 
   // 1. Single 3,000-char Chinese pinned memory (~1950 tokens) with 1500 token budget
-  const hugeText = '鲸集核心架构规范：'.repeat(340) // ~3060 Chinese chars
+  const hugeText = '鲸歌核心架构规范：'.repeat(340) // ~3060 Chinese chars
   mem.create({ scope: 'user', type: 'constraint', content: hugeText, pinned: true, importance: 5 })
   const recalled = recallMemories(mem, { botId: 'bot-1', queryText: '架构', tokenBudget: 1500 })
   assert.equal(recalled.items.length, 1)

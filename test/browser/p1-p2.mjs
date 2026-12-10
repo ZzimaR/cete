@@ -76,7 +76,7 @@ try {
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: sse })
   })
 
-  await page.getByRole('button', { name: /^(鲸集|Cete)$/ }).first().click()
+  await page.getByRole('button', { name: /^(鲸歌|Cete)$/ }).first().click()
   const shell = page.locator('.cete_shell')
   await shell.waitFor()
 
@@ -105,7 +105,7 @@ try {
   await shell.getByText('Reply to: Updated prompt', { exact: true }).waitFor({ state: 'detached' })
   assert.equal(deleteCalls.at(-1).truncateAfter, false)
 
-  // 2. Switch Room Mode to Coordinator (总管统筹)
+  // 2. Switch Room Mode to Coordinator
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await shell.getByTitle('切换团队协作模式').click()
   await shell.getByRole('button', { name: /总管统筹/ }).click()
@@ -126,7 +126,7 @@ try {
   await shell.getByRole('button', { name: '取消', exact: true }).click()
 
   // 4. Cron Schedule creation & removal via built-in ConfirmDialog
-  const nav = shell.getByRole('navigation', { name: '鲸集工作台' })
+  const nav = shell.getByRole('navigation', { name: '鲸歌工作台' })
   await nav.getByRole('button', { name: '定时任务', exact: true }).click()
   const schedDialog = shell.getByRole('dialog')
   await schedDialog.getByLabel('任务名称').fill('早报定时')
@@ -170,12 +170,12 @@ try {
   await projConfirm.waitFor({ state: 'hidden' })
 
   // 6. Settings Skills Hub: one-click install template, Storage cleanup tab, and /skill slash menu in composer
-  await shell.getByTitle('打开鲸集设置').click()
+  await shell.getByTitle('打开鲸歌设置').click()
   const settingsDialog = shell.getByRole('dialog')
   await settingsDialog.waitFor()
   // Confirm RD/QA section is gone from Settings
   assert.equal(await settingsDialog.getByText('项目角色能力与私有记忆').count(), 0, 'Global RD/QA section must be removed from Settings')
-  // One-click install "深度调研" skill template
+  // One-click install the deep-research skill template
   const researchCard = settingsDialog.locator('.cete_skill_card').filter({ hasText: '深度调研' })
   await researchCard.getByRole('button', { name: '安装', exact: true }).click()
   await researchCard.getByText('已安装', { exact: true }).waitFor()

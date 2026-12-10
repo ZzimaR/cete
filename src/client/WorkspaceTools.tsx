@@ -107,17 +107,17 @@ function MemoryIndex({ bots, onEditBot }: Pick<Props, 'bots' | 'onEditBot'>) {
   const rooms = bots.filter(bot => bot.kind === 'room')
   return (
     <>
-      <h3>角色记忆（单聊与项目均生效）</h3>
+      <h3>角色记忆（单聊与群聊均生效）</h3>
       {bots.filter(bot => bot.kind === 'bot').map(bot => (
         <button type="button" className="cete_workspace_result" key={bot.id} onClick={() => onEditBot(bot)}>
           <strong>{bot.name}</strong><span>{bot.roleMemory?.enabled ? '已启用' : '已关闭'}{bot.roleMemory?.content ? ' · 已保存说明' : ''}</span>
         </button>
       ))}
-      <h3>项目备忘（频道共享记忆）</h3>
-      {rooms.length === 0 ? <p className="cete_hint">还没有项目频道。</p> : null}
+      <h3>群备忘（群聊共享记忆）</h3>
+      {rooms.length === 0 ? <p className="cete_hint">还没有群聊。</p> : null}
       {rooms.map(room => (
         <button type="button" className="cete_workspace_result" key={room.id} onClick={() => onEditBot(room)}>
-          <strong>{room.name}</strong><span>{room.channelMemory?.trim() ? '有项目备忘' : '暂无备忘'}</span>
+          <strong>{room.name}</strong><span>{room.channelMemory?.trim() ? '有群备忘' : '暂无备忘'}</span>
         </button>
       ))}
     </>

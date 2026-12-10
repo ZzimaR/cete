@@ -297,7 +297,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
     },
     workspaces: {
       title: '清理全部托管工作目录',
-      message: '将清空鲸集托管的 workspaces 目录下的全部文件（不会影响你手动指定的外部项目目录）。此操作无法撤销。',
+      message: '将清空鲸歌托管的 workspaces 目录下的全部文件（不会影响你手动指定的外部项目目录）。此操作无法撤销。',
       confirmLabel: '确认清理工作区',
     },
   }
@@ -311,7 +311,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
   return (
     <div className="cete_cfg_shell">
       <aside className="cete_cfg_nav" aria-label="设置分区">
-        <div id="cete-settings-title" className="cete_cfg_nav_title">鲸集设置</div>
+        <div id="cete-settings-title" className="cete_cfg_nav_title">鲸歌设置</div>
         <div className="cete_cfg_nav_list" role="tablist" aria-orientation="vertical" aria-label="设置分区">
           {(['skills', 'preferences', 'storage'] as const).map(key => (
             <button
@@ -571,7 +571,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
             <div className="cete_cfg_head">
               <div>
                 <div className="cete_card_title">存储与缓存清理</div>
-                <div className="cete_topbar_sub">仅清理鲸集托管目录，不会影响外部自定义路径</div>
+                <div className="cete_topbar_sub">仅清理鲸歌托管目录，不会影响外部自定义路径</div>
               </div>
             </div>
             {cleanupNotice ? <div className="cete_hint" role="status">{cleanupNotice}</div> : null}
@@ -592,7 +592,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
               </div>
               <div className="cete_skill_card">
                 <div className="cete_skill_card_name">托管工作区</div>
-                <div className="cete_skill_card_desc">清空鲸集托管的 workspaces 临时产物</div>
+                <div className="cete_skill_card_desc">清空鲸歌托管的 workspaces 临时产物</div>
                 <div className="cete_skill_card_foot">
                   <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('workspaces')}>清理工作区</button>
                 </div>

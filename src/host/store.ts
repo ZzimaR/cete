@@ -327,7 +327,7 @@ function createStarterBots(now: number): BotRecord[] {
   return [
     {
       id: assistantId,
-      name: '鲸集管家',
+      name: '鲸歌管家',
       kind: 'bot',
       mode: 'agent',
       canManageBots: true,

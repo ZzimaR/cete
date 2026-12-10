@@ -28,7 +28,7 @@ export interface BuildTurnContextOutput {
 const SCOPE_LABELS: Record<MemoryScope, string> = {
   user: '用户偏好与背景',
   bot: '角色经验',
-  room: '项目记忆',
+  room: '群聊记忆',
 }
 
 function previewText(text: string, maxLen = 96): string {
@@ -75,7 +75,7 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
   // 2. Legacy channelMemory (kept for backward compatibility, bounded by legacyBudget)
   if (room && room.channelMemory?.trim() && legacyBudget > 0) {
     const chanText = truncateToTokenBudget(room.channelMemory.trim(), legacyBudget)
-    parts.push(`\n\n[项目备忘（本频道所有成员共享）]\n${chanText}`)
+    parts.push(`\n\n[群备忘（本群所有成员共享）]\n${chanText}`)
   }
 
   // 3. Structured memory recall (scope-filtered + hybrid FTS5/short-word + strict token budget)

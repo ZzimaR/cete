@@ -28,14 +28,14 @@ try {
 
   await page.goto(url)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
-  await page.getByRole('button', { name: /^(鲸集|Cete)$/ }).first().click()
+  await page.getByRole('button', { name: /^(鲸歌|Cete)$/ }).first().click()
 
   const shell = page.locator('.cete_shell')
   await shell.waitFor({ state: 'visible' })
 
-  // 1. Verify unified 2-section sidebar (智能体 + 项目, no legacy RD/QA ticket button)
+  // 1. Verify unified 2-section sidebar (Agents + Projects, no legacy RD/QA ticket button)
   const sectionTitles = await shell.locator('.cete_section_toggle > span:first-of-type').allTextContents()
-  assert.deepEqual(sectionTitles, ['智能体', '项目'], `Unexpected sidebar sections: ${JSON.stringify(sectionTitles)}`)
+  assert.deepEqual(sectionTitles, ['智能体', '群聊'], `Unexpected sidebar sections: ${JSON.stringify(sectionTitles)}`)
   assert.equal(await shell.locator('button[title="新建本地项目"]').count(), 0, 'Legacy RD/QA project button should be removed')
 
   const suffix = Date.now().toString(36)
@@ -60,7 +60,7 @@ try {
 
   await editorModal.getByRole('tab', { name: /高级设置/ }).click()
   assert.equal(await editorModal.getByText('自动项目交付角色').count(), 0, 'RD/QA role cards should be removed')
-  await editorModal.getByLabel('启用角色记忆（在单聊与项目中均生效）').check()
+  await editorModal.getByLabel('启用角色记忆（在单聊与群聊中均生效）').check()
   await editorModal.getByPlaceholder(/长期约束或规范/).fill(`你的角色记忆暗号是 ${roleSecret}`)
   await editorModal.getByRole('button', { name: '创建智能体' }).click()
   await editorModal.waitFor({ state: 'hidden' })
@@ -73,19 +73,19 @@ try {
   }, botName)
   assert.ok(createdBot?.id, 'Created bot must exist in /api/cete/bots')
 
-  // 3. Create a Project Channel via the tabbed modal (基础信息 + 成员与协作)
-  await shell.locator('button[title="新建项目"]').click()
+  // 3. Create a Project Channel via the tabbed modal (Basic Info + Members & Collaboration)
+  await shell.locator('button[title="新建群聊"]').click()
   await editorModal.waitFor({ state: 'visible' })
   await editorModal.getByLabel('名称').fill(projName)
   await editorModal.getByRole('tab', { name: /成员与协作/ }).click()
   await editorModal.locator('.cete_member_pick').filter({ hasText: botName }).click()
   await editorModal.getByRole('button', { name: '单轮' }).click()
-  await editorModal.getByLabel(/项目备忘/).fill(`初始项目备忘：${projSecret}`)
-  await editorModal.getByRole('button', { name: '创建项目' }).click()
+  await editorModal.getByLabel(/群备忘/).fill(`初始群备忘：${projSecret}`)
+  await editorModal.getByRole('button', { name: '创建群聊' }).click()
   await editorModal.waitFor({ state: 'hidden' })
 
   // 4. Open ProjectDrawer, update channelMemory, verify workspace files listing
-  await shell.getByRole('button', { name: '项目面板' }).click()
+  await shell.getByRole('button', { name: '群聊面板' }).click()
   const drawer = shell.locator('.cete_proj_drawer')
   await drawer.waitFor({ state: 'visible' })
   const memBox = drawer.locator('textarea')
@@ -139,12 +139,12 @@ try {
   await settingsModal.waitFor({ state: 'hidden' })
 
   // 7. Verify Memory panel lists both roleMemory and channelMemory
-  const nav = shell.getByRole('navigation', { name: '鲸集工作台' })
+  const nav = shell.getByRole('navigation', { name: '鲸歌工作台' })
   await nav.getByLabel('更多工作台工具').click()
   await nav.getByRole('button', { name: '记忆', exact: true }).click()
   const memDialog = shell.getByRole('dialog')
-  await memDialog.getByText('角色记忆（单聊与项目均生效）').waitFor()
-  await memDialog.getByText('项目备忘（频道共享记忆）').waitFor()
+  await memDialog.getByText('角色记忆（单聊与群聊均生效）').waitFor()
+  await memDialog.getByText('群备忘（群聊共享记忆）').waitFor()
   await memDialog.getByRole('button', { name: new RegExp(botName) }).waitFor()
   await memDialog.getByRole('button', { name: new RegExp(projName) }).waitFor()
   await memDialog.getByRole('button', { name: '关闭', exact: true }).click()

@@ -448,7 +448,7 @@ export function BotEditorModal({
     }
   }
 
-  const kindWord = kind === 'room' ? '项目' : '智能体'
+  const kindWord = kind === 'room' ? '群聊' : '智能体'
   const previewSub = description.trim()
     || (kind === 'room' ? `${memberIds.length} 名成员` : mode === 'agent' ? 'Agent · 可调用 DSH 工具' : 'Chat · 轻量流式对话')
   const advancedCount = [
@@ -542,7 +542,7 @@ export function BotEditorModal({
                     <Icon name="sparkle" size={13} /> 智能体
                   </button>
                   <button type="button" className="cete_segment_opt" data-active={kind === 'room'} onClick={() => { switchKind('room'); setActiveTab('basic') }}>
-                    <Icon name="users" size={13} /> 项目
+                    <Icon name="users" size={13} /> 群聊
                   </button>
                 </div>
               ) : null}
@@ -576,7 +576,7 @@ export function BotEditorModal({
                   style={{ minHeight: 56 }}
                   value={description}
                   onChange={e => setDescription(e.target.value)}
-                  placeholder="说明该智能体或项目的专长、目标或用途"
+                  placeholder="说明该智能体或群聊的专长、目标或用途"
                   maxLength={200}
                 />
               </label>
@@ -754,7 +754,7 @@ export function BotEditorModal({
                   className="cete_input"
                   value={cwd}
                   onChange={e => setCwd(e.target.value)}
-                  placeholder="留空使用鲸集托管的共享目录（需填绝对路径或 ~/...）"
+                  placeholder="留空使用鲸歌托管的共享目录（需填绝对路径或 ~/...）"
                 />
                 <span className="cete_hint">
                   设置后将覆盖频道内 Agent 成员各自的目录；仅作为 DSH 原生工具默认工作路径，权限仍由 DSH 原生审批控制。
@@ -762,12 +762,12 @@ export function BotEditorModal({
               </label>
 
               <label className="cete_field">
-                <span className="cete_label">项目备忘（可选，本频道所有成员共享）</span>
+                <span className="cete_label">群备忘（可选，本群所有成员共享）</span>
                 <textarea
                   className="cete_textarea"
                   value={channelMemory}
                   onChange={e => setChannelMemory(e.target.value)}
-                  placeholder="记录项目目标、背景约束、技术栈或输出规范，频道内每位成员回复时都会自动参考…"
+                  placeholder="记录群聊目标、背景约束、技术栈或输出规范，群内每位成员回复时都会自动参考…"
                   maxLength={8000}
                 />
               </label>
@@ -946,7 +946,7 @@ export function BotEditorModal({
                 <div className="cete_field_grid">
                   <label className="cete_field">
                     <span className="cete_label">工作目录（可选）</span>
-                    <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder="留空使用鲸集托管目录（绝对路径或 ~/...）" />
+                    <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder="留空使用鲸歌托管目录（绝对路径或 ~/...）" />
                   </label>
                   <label className="cete_field">
                     <span className="cete_label">禁用宿主工具（可选）</span>
@@ -969,7 +969,7 @@ export function BotEditorModal({
                   max={1800}
                   value={timeoutSecText}
                   onChange={e => setTimeoutSecText(e.target.value)}
-                  placeholder="留空跟随项目或全局默认（300 秒）"
+                  placeholder="留空跟随群聊或全局默认（300 秒）"
                 />
               </label>
 
@@ -980,7 +980,7 @@ export function BotEditorModal({
                     checked={roleMemoryEnabled}
                     onChange={e => setRoleMemoryEnabled(e.target.checked)}
                   />
-                  <span>启用角色记忆（在单聊与项目中均生效）</span>
+                  <span>启用角色记忆（在单聊与群聊中均生效）</span>
                 </label>
                 {roleMemoryEnabled || roleMemoryContent ? (
                   <textarea
@@ -1038,7 +1038,7 @@ export function BotEditorModal({
             : `确定删除「${initial.name}」及其聊天记录吗？此操作无法撤销。`}
           confirmLabel="确认删除"
           busy={saving}
-          checkboxLabel="同时清理鲸集托管工作目录（workspace，不影响外部自定义路径）"
+          checkboxLabel="同时清理鲸歌托管工作目录（workspace，不影响外部自定义路径）"
           checkboxChecked={deleteWorkspace}
           onCheckboxChange={setDeleteWorkspace}
           onConfirm={() => void handleDelete()}

@@ -24,10 +24,10 @@ try {
   }, { noWaitAfter: true })
   await page.goto(url)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
-  await page.getByRole('button', { name: /^(鲸集|Cete)$/ }).first().click()
+  await page.getByRole('button', { name: /^(鲸歌|Cete)$/ }).first().click()
 
   const shell = page.locator('.cete_shell')
-  const nav = shell.getByRole('navigation', { name: '鲸集工作台' })
+  const nav = shell.getByRole('navigation', { name: '鲸歌工作台' })
   const editor = shell.locator('.cete_editor_modal')
   const settings = shell.locator('.cete_settings_modal')
   const composer = shell.locator('.cete_composer_input')
@@ -71,8 +71,8 @@ try {
 
   await shell.locator('.cete_sidebar_scroll .cete_item').first().waitFor()
   assert.equal(await nav.getByRole('button', { name: '模板与草稿', exact: true }).count(), 0)
-  await nav.getByRole('button', { name: /鲸集管家/ }).click()
-  await shell.locator('.cete_header_title').getByText('鲸集管家', { exact: true }).waitFor()
+  await nav.getByRole('button', { name: /鲸歌管家/ }).click()
+  await shell.locator('.cete_header_title').getByText('鲸歌管家', { exact: true }).waitFor()
   await shell.locator('.cete_butler_card').first().waitFor()
   assert.equal(await shell.locator('.cete_butler_card').count(), 2)
   await shell.getByRole('button', { name: /创建专属单角色助手/ }).click()
@@ -130,7 +130,7 @@ try {
   assert.equal(await editor.getByTitle('珊瑚鱼群').count(), 0)
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
 
-  await shell.getByTitle('新建项目', { exact: true }).click()
+  await shell.getByTitle('新建群聊', { exact: true }).click()
   const projectSize = await bounds(editor)
   assert.equal(await editor.getByText('群组头像', { exact: true }).count(), 1)
   assert.equal(await editor.locator('.cete_av_pick').count(), 5)

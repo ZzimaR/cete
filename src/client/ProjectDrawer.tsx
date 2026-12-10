@@ -119,12 +119,12 @@ export function ProjectDrawer({
   const dirty = memory.trim() !== (room.channelMemory ?? '').trim()
 
   return (
-    <aside className="cete_proj_drawer" aria-label="项目面板">
+    <aside className="cete_proj_drawer" aria-label="群聊面板">
       <div className="cete_proj_drawer_head">
-        <span className="cete_proj_drawer_title">项目面板</span>
+        <span className="cete_proj_drawer_title">群聊面板</span>
         <div className="cete_proj_drawer_head_acts">
-          <button type="button" className="cete_proj_btn" onClick={onEditRoom} title="编辑项目设置">编辑</button>
-          <button type="button" className="cete_icon_btn" onClick={onClose} aria-label="关闭项目面板">
+          <button type="button" className="cete_proj_btn" onClick={onEditRoom} title="编辑群聊设置">编辑</button>
+          <button type="button" className="cete_icon_btn" onClick={onClose} aria-label="关闭群聊面板">
             <Icon name="close" size={14} />
           </button>
         </div>
@@ -133,9 +133,9 @@ export function ProjectDrawer({
       <div className="cete_proj_drawer_body">
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
-            <span>项目备忘（频道共享记忆）</span>
+            <span>群备忘（群聊共享记忆）</span>
           </div>
-          <p className="cete_hint">记录项目目标、约定或已确认结论，本频道每位成员回复时都会自动参考。</p>
+          <p className="cete_hint">记录群聊目标、约定或已确认结论，本群每位成员回复时都会自动参考。</p>
           <textarea
             className="cete_textarea"
             style={{ minHeight: 96 }}
@@ -234,7 +234,7 @@ export function ProjectDrawer({
 
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
-            <span>项目成员 · {members.length}</span>
+            <span>群成员 · {members.length}</span>
             <button type="button" className="cete_proj_btn" onClick={onEditRoom}>增减成员</button>
           </div>
           <div className="cete_proj_member_list">
@@ -253,7 +253,7 @@ export function ProjectDrawer({
                     <span>{m.name}</span>
                     {m.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
                   </div>
-                  <div className="cete_roster_pop_desc">{m.description || '项目成员'}</div>
+                  <div className="cete_roster_pop_desc">{m.description || '群成员'}</div>
                 </div>
                 <div className="cete_roster_pop_acts">
                   <button type="button" className="cete_mini_btn" title={`在频道里 @${m.name}`} onClick={() => onMention(m.name)}>@</button>

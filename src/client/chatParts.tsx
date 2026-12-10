@@ -26,8 +26,8 @@ export function useTicker(active: boolean, intervalMs = 100): number {
 
 /**
  * Collapsible reasoning block.
- * - live: shimmering "深度思考中" label + ticking timer, body auto-scrolls with a top fade.
- * - done: "已深度思考（12 秒）", collapsed by default.
+ * - live: shimmering thinking label + ticking timer, body auto-scrolls with a top fade.
+ * - done: completed thinking label with elapsed duration, collapsed by default.
  */
 export function ThinkingBlock({ text, live, startedAt, thinkingMs }: {
   text: string
@@ -251,7 +251,7 @@ export async function copyText(text: string): Promise<boolean> {
 const TRACE_SCOPE_LABEL: Record<'user' | 'bot' | 'room', string> = {
   user: '全局',
   bot: '角色',
-  room: '项目',
+  room: '群聊',
 }
 
 const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', string> = {

@@ -12,7 +12,7 @@ export interface MemorySuggestionListProps {
 const SCOPE_LABELS: Record<MemoryScope, string> = {
   user: '全局偏好',
   bot: '角色记忆',
-  room: '项目记忆',
+  room: '群聊记忆',
 }
 
 function SuggestionCard({ item, bots, onResolved }: {

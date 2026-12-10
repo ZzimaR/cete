@@ -33,7 +33,7 @@ const STOP_WORDS = new Set([
 /**
  * Extract search terms from mixed Chinese/English text:
  * - ASCII/alphanumeric words (>= 2 chars)
- * - Continuous CJK runs plus 2-char and 3-char sliding tokens so 2-char Chinese words ("记忆", "周报", "需求") match reliably.
+ * - Continuous CJK runs plus 2-char and 3-char sliding tokens so 2-char CJK words match reliably.
  */
 export function extractSearchTerms(text: string): { shortTerms: string[]; longTerms: string[]; allTerms: string[] } {
   const clean = String(text ?? '').trim().toLowerCase()

@@ -78,13 +78,13 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
                 options={[
                   { value: 'user', label: '全局偏好（所有智能体）' },
                   { value: 'bot', label: '角色记忆（单个智能体）' },
-                  ...(rooms.length > 0 ? [{ value: 'room', label: '项目记忆（单个项目频道）' }] : []),
+                  ...(rooms.length > 0 ? [{ value: 'room', label: '群聊记忆（单个群聊）' }] : []),
                 ]}
               />
             </div>
             {scope !== 'user' ? (
               <div className="cete_field">
-                <span className="cete_label">{scope === 'bot' ? '目标智能体' : '目标项目频道'}</span>
+                <span className="cete_label">{scope === 'bot' ? '目标智能体' : '目标群聊'}</span>
                 <CeteSelect
                   ariaLabel="目标"
                   value={scopeId}

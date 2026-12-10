@@ -79,7 +79,7 @@ function writeLastSeen(id: string, ts: number): void {
 }
 
 function modeLabel(bot: PublicBotRecord): string {
-  return bot.kind === 'room' ? '项目' : bot.mode === 'agent' ? 'Agent · 执行' : 'Chat · 对话'
+  return bot.kind === 'room' ? '群聊' : bot.mode === 'agent' ? 'Agent · 执行' : 'Chat · 对话'
 }
 
 // Keep in sync with the `@media (max-width: 767px)` block in styles.ts.
@@ -285,7 +285,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     setOpeningAssistant(true)
     try {
       const created = await ceteApi.saveBot({
-        name: '鲸集管家',
+        name: '鲸歌管家',
         description: BUTLER_DESCRIPTION,
         avatarPreset: 'orca',
         avatarEmoji: '助',
@@ -644,7 +644,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         <button
           type="button"
           className="cete_icon_btn"
-          title={kind === 'room' ? '新建项目' : '新建智能体'}
+          title={kind === 'room' ? '新建群聊' : '新建智能体'}
           onClick={() => setEditorMode({ open: true, target: null, defaultKind: kind })}
         >
           <Icon name="plus" size={14} />
@@ -1131,7 +1131,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       <aside className="cete_sidebar">
         <div className="cete_brand" data-window-drag="">
           <span className="cete_brand_logo"><CeteLogo size={26} active={Boolean(run)} /></span>
-          <span className="cete_brand_name">鲸集</span>
+          <span className="cete_brand_name">鲸歌</span>
           <span className="cete_brand_tag">Cete</span>
         </div>
 
@@ -1142,7 +1142,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
         <div className="cete_search">
           <Icon name="search" size={14} />
-          <input placeholder="筛选智能体和项目" value={search} onChange={e => setSearch(e.target.value)} />
+          <input placeholder="筛选智能体和群聊" value={search} onChange={e => setSearch(e.target.value)} />
           {search ? <button type="button" className="cete_icon_btn" onClick={() => setSearch('')}><Icon name="close" size={12} /></button> : null}
         </div>
 
@@ -1161,7 +1161,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
         <div className="cete_sidebar_scroll">
           {renderSection('bots', '智能体', soloBots, 'bot')}
-          {renderSection('rooms', '项目', rooms, 'room')}
+          {renderSection('rooms', '群聊', rooms, 'room')}
         </div>
 
         <div className="cete_sidebar_foot">
@@ -1177,7 +1177,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               ref={settingsTriggerRef}
               type="button"
               className="cete_foot_settings_btn"
-              title="打开鲸集设置"
+              title="打开鲸歌设置"
               aria-haspopup="dialog"
               aria-expanded={settingsOpen}
               onClick={openSettings}
@@ -1269,7 +1269,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                 {run ? <span className="cete_chip cete_header_status" role="status">{run.label}</span> : null}
                 </div>
               </>
-            ) : <span className="cete_header_title">鲸集</span>}
+            ) : <span className="cete_header_title">鲸歌</span>}
           </div>
           {selectedBot ? (
             <div className="cete_header_actions" data-window-drag-controls="">
@@ -1321,11 +1321,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   type="button"
                   className="cete_proj_drawer_toggle"
                   data-active={projectDrawerOpen}
-                  title="项目面板（备忘、共享目录与成员）"
+                  title="群聊面板（备忘、共享目录与成员）"
                   onClick={() => { setProjectDrawerOpen(v => !v); setRosterOpen(false); setModeMenuOpen(false) }}
                 >
                   <Icon name="book" size={13} />
-                  <span>项目面板</span>
+                  <span>群聊面板</span>
                 </button>
               ) : null}
               <details key={selectedBot.id} className="cete_header_more">
@@ -1451,7 +1451,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             ) : !selectedBot ? (
               <div className="cete_hero">
                 <BotAvatar preset="pod" seed="pod" color="#1e3a8a" letter="C" size={88} />
-                <div className="cete_hero_title">欢迎来到鲸集</div>
+                <div className="cete_hero_title">欢迎来到鲸歌</div>
                 <div className="cete_hero_desc">创建你的第一个智能体或团队，自由指定系统提示词、DSH 模型或自定义端点。</div>
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })}>
                   <Icon name="plus" size={14} /> 创建智能体
@@ -1490,7 +1490,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   </div>
                 ) : null}
                 {selectedBot.canManageBots ? (
-                  <div className="cete_butler_grid" aria-label="鲸集管家快捷能力">
+                  <div className="cete_butler_grid" aria-label="鲸歌管家快捷能力">
                     {BUTLER_QUICK_PROMPTS.map(item => (
                       <button
                         key={item.id}
