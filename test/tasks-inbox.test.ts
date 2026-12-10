@@ -309,3 +309,781 @@ test('Permission guidance separates web search from URL reading and respects den
   assert.match(system, /Verified search teammates: @Researcher\n|Verified search teammates: @Researcher$/)
   assert.match(system, /Wait for consent/)
 })
+
+test('Event-driven async tasks unblock dependencies, wake coordinator, preserve contextTrace, and respect room timeout > 300s', async (t) => {
+  const dir = createTempDir()
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const lead = store.saveBot({ name: 'RouteLead', kind: 'bot', mode: 'chat', description: 'Coordinator' })
+  const dev = store.saveBot({ name: 'RouteDev', kind: 'bot', mode: 'chat', description: 'Developer', timeoutSec: 480 })
+  const qa = store.saveBot({ name: 'RouteQA', kind: 'bot', mode: 'chat', description: 'QA Tester', timeoutSec: 480 })
+  const room = store.saveBot({
+    name: 'ProjectRoom',
+    kind: 'room',
+    roomMode: 'coordinator',
+    timeoutSec: 480,
+    memberIds: [lead.id, dev.id, qa.id],
+  })
+
+  const executionOrder: string[] = []
+  const runtime = new CeteRuntime({
+    get(key: string) {
+      if (key === 'tools') return { definitions: () => [] }
+      if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
+      if (key === 'llm') return {
+        listProviders: () => [{ id: 'mock', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock', id: 'm1', name: 'M1' }],
+        async *stream(opts: { system: string }) {
+          if (opts.system.includes('You are "RouteDev"')) {
+            executionOrder.push('dev')
+            await new Promise(r => setTimeout(r, 30))
+            yield { type: 'text-delta', index: 0, text: 'Dev delivered server.js (90/90 tests pass).' }
+          } else if (opts.system.includes('You are "RouteQA"')) {
+            executionOrder.push('qa')
+            await new Promise(r => setTimeout(r, 20))
+            yield { type: 'text-delta', index: 0, text: 'QA verified browser & HTTP (17/17 pass).' }
+          } else if (opts.system.includes('You are "RouteLead"')) {
+            executionOrder.push('lead')
+            yield { type: 'text-delta', index: 0, text: 'Release approved by RouteLead.' }
+          } else {
+            yield { type: 'text-delta', index: 0, text: 'ok' }
+          }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      }
+    },
+  } as never, store)
+  t.after(() => runtime.dispose())
+
+  // Add a room memory so we verify background tasks backfill contextTrace onto room messages
+  runtime.memory.create({
+    scope: 'room',
+    scopeId: room.id,
+    type: 'constraint',
+    content: 'Must verify earliest arrival and zero-route UI state.',
+    pinned: true,
+    status: 'active',
+  })
+
+  // Dispatch Dev -> QA (dependsOn Dev, auto-wakes RouteLead when chain settles)
+  const devTask = runtime.dispatchAsyncTask({
+    ownerIdOrName: dev.id,
+    objective: 'Implement route planner',
+    requesterId: lead.id,
+    requesterName: lead.name,
+    conversationId: room.id,
+    conversationName: room.name,
+  })
+  assert.equal(devTask.timeoutSec, 480, 'Background task must inherit 480s timeout instead of 300s cap')
+
+  const qaTask = runtime.dispatchAsyncTask({
+    ownerIdOrName: qa.id,
+    objective: 'Verify route planner in browser',
+    requesterId: lead.id,
+    requesterName: lead.name,
+    conversationId: room.id,
+    conversationName: room.name,
+    dependsOnTaskIds: [devTask.id],
+    notifyBotId: lead.id,
+    notifyBotName: lead.name,
+  })
+  assert.equal(qaTask.status, 'waiting', 'Dependent task should start in waiting status')
+  assert.deepEqual(qaTask.dependsOnTaskIds, [devTask.id])
+
+  // Wait for Dev -> QA -> Lead auto-wakeup chain to complete
+  const deadline = Date.now() + 5000
+  while (Date.now() < deadline) {
+    const allTasks = runtime.tasks.listTasks({ conversationId: room.id, limit: 10 })
+    const leadWake = allTasks.find(task => task.ownerId === lead.id && task.status === 'completed')
+    if (leadWake) break
+    await new Promise(r => setTimeout(r, 25))
+  }
+
+  assert.deepEqual(executionOrder, ['dev', 'qa', 'lead'])
+  const devDone = runtime.tasks.getTask(devTask.id)!
+  const qaDone = runtime.tasks.getTask(qaTask.id)!
+  assert.equal(devDone.status, 'completed')
+  assert.equal(devDone.terminationReason, 'completed')
+  assert.equal(qaDone.status, 'completed')
+
+  // Verify room messages include contextTrace from background tasks
+  const msgs = store.getMessages(room.id)
+  const devMsg = msgs.find(m => m.senderId === dev.id)
+  assert.ok(devMsg, 'Dev background message should be posted to room')
+  assert.ok(devMsg.contextTrace && devMsg.contextTrace.loadedMemories.length > 0, 'Background message must retain contextTrace')
+  const leadMsg = msgs.find(m => m.senderId === lead.id)
+  assert.ok(leadMsg?.text.includes('Release approved by RouteLead'), 'Coordinator should be auto-woken to synthesize')
+})
+
+test('listEffectiveHostTools merges preset-mounted tools and reflects per-bot deniedTools', async (t) => {
+  const dir = createTempDir()
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const reviewer = store.saveBot({
+    name: 'Reviewer',
+    kind: 'bot',
+    mode: 'agent',
+    deniedTools: ['write', 'bash'],
+  })
+
+  const runtime = new CeteRuntime({
+    get(key: string) {
+      if (key === 'tools') {
+        return {
+          definitions: () => [
+            { name: 'web_fetch', description: 'Fetch URL' },
+            { name: 'cete_ask', description: 'Internal Cete tool' },
+          ],
+        }
+      }
+      if (key === 'agentPresets') {
+        return {
+          resolve: async () => ({ id: 'default' }),
+          mount: async (probeCtx: { get: (k: string) => { register?: (d: unknown) => void } }) => {
+            const tools = probeCtx.get('tools')
+            tools?.register?.({ name: 'read', description: 'Read files' })
+            tools?.register?.({ name: 'write', description: 'Write files' })
+            tools?.register?.({ name: 'bash', description: 'Run shell commands' })
+          },
+        }
+      }
+    },
+  } as never, store)
+  t.after(() => runtime.dispose())
+
+  const allTools = await runtime.listEffectiveHostTools()
+  assert.deepEqual(allTools.map(t => t.name), ['bash', 'read', 'web_fetch', 'write'])
+  assert.equal(allTools.find(t => t.name === 'read')?.source, 'preset')
+  assert.equal(allTools.find(t => t.name === 'web_fetch')?.source, 'global')
+
+  const reviewerTools = await runtime.listEffectiveHostTools(reviewer.id)
+  assert.equal(reviewerTools.find(t => t.name === 'read')?.denied, false)
+  assert.equal(reviewerTools.find(t => t.name === 'write')?.denied, true)
+  assert.equal(reviewerTools.find(t => t.name === 'bash')?.denied, true)
+})
+
+test('Async task chain hardening: failed dep guard, cancel cascade, handoff dedup, restart reconciliation, and full stage summary', async (t) => {
+  const dir = createTempDir()
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const lead = store.saveBot({ name: 'Lead', kind: 'bot', mode: 'chat' })
+  const rd = store.saveBot({ name: 'RD', kind: 'bot', mode: 'chat' })
+  const qa = store.saveBot({ name: 'QA', kind: 'bot', mode: 'chat' })
+  const room = store.saveBot({
+    name: 'DeliveryRoom',
+    kind: 'room',
+    roomMode: 'coordinator',
+    memberIds: [lead.id, rd.id, qa.id],
+  })
+
+  let qaRuns = 0
+  let leadPromptReceived = ''
+  let releaseSlowRd!: () => void
+  const slowRdGate = new Promise<void>(resolve => { releaseSlowRd = resolve })
+
+  const runtime = new CeteRuntime({
+    get(key: string) {
+      if (key === 'tools') return { definitions: () => [] }
+      if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
+      if (key === 'llm') return {
+        listProviders: () => [{ id: 'mock', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock', id: 'm1', name: 'M1' }],
+        async *stream(opts: { system: string; messages: Array<{ content: string | Array<{ type?: string; text?: string }> }>; signal?: AbortSignal }) {
+          const rawContent = opts.messages.at(-1)?.content
+          const userMsg = typeof rawContent === 'string'
+            ? rawContent
+            : Array.isArray(rawContent)
+              ? rawContent.map(c => c.text ?? '').join('\n')
+              : ''
+          if (userMsg.includes('FAIL_NOW')) {
+            throw new Error('simulated RD failure')
+          }
+          if (userMsg.includes('SLOW_RD')) {
+            await Promise.race([
+              slowRdGate,
+              new Promise<void>((_, reject) => opts.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true })),
+            ])
+            yield { type: 'text-delta', index: 0, text: 'slow done' }
+          } else if (opts.system.includes('You are "RD"') && userMsg.includes('DEDUP_TEST')) {
+            // RD also invokes cete_handoff to QA while QA is already waiting on RD!
+            yield {
+              type: 'tool-call',
+              index: 0,
+              call: { id: 'tc-h1', name: 'cete_handoff', arguments: JSON.stringify({ bot: 'QA', reason: 'Please verify feature X' }) },
+            }
+            yield { type: 'finish', reason: { kind: 'tool-calls' } }
+            return
+          } else if (opts.system.includes('You are "RD"')) {
+            yield { type: 'text-delta', index: 0, text: 'RD finished cleanly.' }
+          } else if (opts.system.includes('You are "QA"')) {
+            qaRuns += 1
+            yield { type: 'text-delta', index: 0, text: `QA run #${qaRuns} passed.` }
+          } else if (opts.system.includes('You are "Lead"')) {
+            leadPromptReceived = userMsg
+            yield { type: 'text-delta', index: 0, text: 'Lead synthesized.' }
+          } else {
+            yield { type: 'text-delta', index: 0, text: 'ok' }
+          }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      }
+    },
+  } as never, store)
+  t.after(() => runtime.dispose())
+
+  // 1. Failed upstream blocks dispatching a dependent QA task
+  const failedRd = runtime.dispatchAsyncTask({
+    ownerIdOrName: rd.id,
+    objective: 'FAIL_NOW build app',
+    conversationId: room.id,
+  })
+  const d1 = Date.now() + 2000
+  while (Date.now() < d1 && runtime.tasks.getTask(failedRd.id)?.status !== 'failed') {
+    await new Promise(r => setTimeout(r, 15))
+  }
+  assert.equal(runtime.tasks.getTask(failedRd.id)?.status, 'failed')
+  assert.throws(
+    () => runtime.dispatchAsyncTask({
+      ownerIdOrName: qa.id,
+      objective: 'Test failed build',
+      conversationId: room.id,
+      dependsOnTaskIds: [failedRd.id],
+    }),
+    /前置依赖任务不可用或已失败/,
+  )
+
+  // 2. Cancelling a running upstream cascades to fail its waiting dependent QA task
+  const slowRd = runtime.dispatchAsyncTask({
+    ownerIdOrName: rd.id,
+    objective: 'SLOW_RD build app',
+    conversationId: room.id,
+  })
+  const waitingQa = runtime.dispatchAsyncTask({
+    ownerIdOrName: qa.id,
+    objective: 'Wait for slow RD',
+    conversationId: room.id,
+    dependsOnTaskIds: [slowRd.id],
+  })
+  assert.equal(waitingQa.status, 'waiting')
+  runtime.cancelAsyncTask(slowRd.id)
+  releaseSlowRd()
+  assert.equal(runtime.tasks.getTask(slowRd.id)?.status, 'cancelled')
+  assert.equal(runtime.tasks.getTask(waitingQa.id)?.status, 'failed')
+  assert.match(runtime.tasks.getTask(waitingQa.id)?.error ?? '', /前置依赖任务未完成/)
+
+  // 3. Dedup: pre-scheduled dependent QA + RD calling cete_handoff(QA) runs QA ONCE, and wakes Lead with full stage table
+  const rdDedup = runtime.dispatchAsyncTask({
+    ownerIdOrName: rd.id,
+    objective: 'DEDUP_TEST implement feature X',
+    requesterId: lead.id,
+    requesterName: lead.name,
+    conversationId: room.id,
+  })
+  const qaDedup = runtime.dispatchAsyncTask({
+    ownerIdOrName: qa.id,
+    objective: 'Verify feature X',
+    requesterId: lead.id,
+    requesterName: lead.name,
+    conversationId: room.id,
+    dependsOnTaskIds: [rdDedup.id],
+    notifyBotId: lead.id,
+    notifyBotName: lead.name,
+  })
+  const d3 = Date.now() + 4000
+  while (Date.now() < d3) {
+    const all = runtime.tasks.listTasks({ conversationId: room.id, limit: 20 })
+    if (all.some(x => x.ownerId === lead.id && x.status === 'completed')) break
+    await new Promise(r => setTimeout(r, 20))
+  }
+  assert.equal(qaRuns, 1, 'QA must execute exactly once even when both dependsOn and cete_handoff target QA')
+  assert.equal(runtime.tasks.getTask(qaDedup.id)?.status, 'completed')
+  assert.match(leadPromptReceived, /\[本次交付链完整阶段状态/, 'Coordinator wakeup must include full stage table')
+  assert.match(leadPromptReceived, /@RD/, 'Stage table must include RD stage')
+  assert.match(leadPromptReceived, /@QA/, 'Stage table must include QA stage')
+
+  // 4. Restart reconciliation: stale running upstream + waiting downstream are reconciled on new CeteRuntime startup
+  const staleUpstream = runtime.tasks.createTask({
+    conversationId: room.id,
+    requesterId: lead.id,
+    requesterName: lead.name,
+    ownerId: rd.id,
+    ownerName: rd.name,
+    objective: 'Stale running task before restart',
+    mode: 'async',
+  })
+  runtime.tasks.markRunning(staleUpstream.id)
+  const staleDownstream = runtime.tasks.createTask({
+    conversationId: room.id,
+    requesterId: lead.id,
+    requesterName: lead.name,
+    ownerId: qa.id,
+    ownerName: qa.name,
+    objective: 'Waiting downstream before restart',
+    mode: 'async',
+    dependsOnTaskIds: [staleUpstream.id],
+  })
+  assert.equal(staleDownstream.status, 'waiting')
+
+  const restarted = new CeteRuntime({ get: () => undefined } as never, store)
+  t.after(() => restarted.dispose())
+  assert.equal(restarted.tasks.getTask(staleUpstream.id)?.status, 'failed')
+  assert.equal(restarted.tasks.getTask(staleDownstream.id)?.status, 'failed')
+  assert.match(restarted.tasks.getTask(staleDownstream.id)?.error ?? '', /前置依赖任务已中断/)
+})
+
+test('Direct room @RD asyncDispatch returns immediately, exposes liveProgress, and @RD follow-up steers running task', async (t) => {
+  const dir = createTempDir()
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const lead = store.saveBot({ name: 'Lead', kind: 'bot', mode: 'chat' })
+  const rd = store.saveBot({ name: 'RD', kind: 'bot', mode: 'chat' })
+  const room = store.saveBot({
+    name: 'AsyncRoom',
+    kind: 'room',
+    roomMode: 'coordinator',
+    memberIds: [lead.id, rd.id],
+  })
+
+  let finishRd!: () => void
+  const rdGate = new Promise<void>(resolve => { finishRd = resolve })
+
+  const runtime = new CeteRuntime({
+    get(key: string) {
+      if (key === 'tools') return { definitions: () => [] }
+      if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
+      if (key === 'llm') return {
+        listProviders: () => [{ id: 'mock', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock', id: 'm1', name: 'M1' }],
+        async *stream(opts: { system: string }) {
+          if (opts.system.includes('You are "RD"')) {
+            yield { type: 'text-delta', index: 0, text: 'Working on implementation...' }
+            await rdGate
+            yield { type: 'text-delta', index: 0, text: ' All done!' }
+          } else {
+            yield { type: 'text-delta', index: 0, text: 'Lead reviewed.' }
+          }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      }
+    },
+  } as never, store)
+  t.after(() => runtime.dispose())
+
+  // Direct room @RD asyncDispatch returns immediately without waiting for RD to finish
+  const dispatchRes = await runtime.ask({
+    botIdOrName: room.id,
+    text: '@RD implement route planner',
+    asyncDispatch: true,
+  })
+  assert.match(dispatchRes.replies[0]?.text ?? '', /已后台派发/)
+
+  // Wait briefly for RD stream to emit first delta
+  await new Promise(r => setTimeout(r, 30))
+  const activeWithLive = runtime.attachLiveProgress(runtime.tasks.listTasks({ conversationId: room.id, status: 'active' }))
+  assert.equal(activeWithLive.length, 1)
+  assert.equal(activeWithLive[0]!.ownerId, rd.id)
+  assert.ok(activeWithLive[0]!.liveProgress, 'Running background task should expose liveProgress')
+  assert.match(activeWithLive[0]!.liveProgress!.previewText ?? '', /Working on implementation/)
+
+  // Sending @RD follow-up while RD is still running steers the active task immediately instead of blocking
+  const steerRes = await runtime.ask({
+    botIdOrName: room.id,
+    text: '@RD also support lead=2',
+  })
+  assert.match(steerRes.replies[0]?.text ?? '', /已收到.*补充指令/)
+
+  finishRd()
+  const deadline = Date.now() + 3000
+  while (Date.now() < deadline && runtime.tasks.getTask(activeWithLive[0]!.id)?.status !== 'completed') {
+    await new Promise(r => setTimeout(r, 20))
+  }
+  assert.equal(runtime.tasks.getTask(activeWithLive[0]!.id)?.status, 'completed')
+})
+
+test('P1 fixes: Chat steering is actually consumed by model, independent chains isolate wakeup/summary, cross-host lease protects live tasks, hop/chain guards enforce limits, and @mention distinguishes progress/stop', async (t) => {
+  const dir = createTempDir()
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const qaLead = store.saveBot({ name: 'QALead', kind: 'bot', mode: 'chat' })
+  const pmLead = store.saveBot({ name: 'PMLead', kind: 'bot', mode: 'chat' })
+  const rd = store.saveBot({ name: 'RD', kind: 'bot', mode: 'chat' })
+  const designer = store.saveBot({ name: 'Designer', kind: 'bot', mode: 'chat' })
+  const room = store.saveBot({
+    name: 'MultiProjectRoom',
+    kind: 'room',
+    roomMode: 'coordinator',
+    memberIds: [qaLead.id, pmLead.id, rd.id, designer.id],
+  })
+
+  const rdSeenPrompts: string[] = []
+  let qaWakePrompt = ''
+  let releaseRd!: () => void
+  const rdGate = new Promise<void>(resolve => { releaseRd = resolve })
+  let releaseDesigner!: () => void
+  const designerGate = new Promise<void>(resolve => { releaseDesigner = resolve })
+
+  const runtime1 = new CeteRuntime({
+    get(key: string) {
+      if (key === 'tools') return { definitions: () => [] }
+      if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
+      if (key === 'llm') return {
+        listProviders: () => [{ id: 'mock', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock', id: 'm1', name: 'M1' }],
+        async *stream(opts: { system: string; messages: Array<{ content: string | Array<{ type?: string; text?: string }> }>; signal?: AbortSignal }) {
+          const rawContent = opts.messages.at(-1)?.content
+          const userMsg = typeof rawContent === 'string'
+            ? rawContent
+            : Array.isArray(rawContent)
+              ? rawContent.map(c => c.text ?? '').join('\n')
+              : ''
+          if (opts.system.includes('You are "RD"')) {
+            rdSeenPrompts.push(userMsg)
+            if (rdSeenPrompts.length === 1) {
+              yield { type: 'text-delta', index: 0, text: 'Initial login draft' }
+              await rdGate
+            } else {
+              yield { type: 'text-delta', index: 0, text: `Updated login with: ${userMsg.includes('lead=2') ? 'lead=2' : 'none'}` }
+            }
+          } else if (opts.system.includes('You are "Designer"')) {
+            yield { type: 'text-delta', index: 0, text: 'Designing homepage...' }
+            await Promise.race([
+              designerGate,
+              new Promise<void>((_, reject) => opts.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true })),
+            ])
+            yield { type: 'text-delta', index: 0, text: ' Homepage done.' }
+          } else if (opts.system.includes('You are "QALead"')) {
+            qaWakePrompt = userMsg
+            yield { type: 'text-delta', index: 0, text: 'QALead accepted login chain.' }
+          } else {
+            yield { type: 'text-delta', index: 0, text: 'ok' }
+          }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      }
+    },
+  } as never, store)
+  t.after(() => runtime1.dispose())
+
+  // Chain A (Login -> QALead) and Chain B (Homepage -> PMLead) running concurrently in the SAME room
+  const loginTask = runtime1.dispatchAsyncTask({
+    ownerIdOrName: rd.id,
+    objective: 'Build login API',
+    conversationId: room.id,
+    notifyBotId: qaLead.id,
+    notifyBotName: qaLead.name,
+  })
+  const homepageTask = runtime1.dispatchAsyncTask({
+    ownerIdOrName: designer.id,
+    objective: 'Design homepage banner',
+    conversationId: room.id,
+    notifyBotId: pmLead.id,
+    notifyBotName: pmLead.name,
+  })
+  assert.ok(loginTask.chainId && homepageTask.chainId)
+  assert.notEqual(loginTask.chainId, homepageTask.chainId, 'Independent root tasks must have distinct chainIds')
+
+  await new Promise(r => setTimeout(r, 30))
+
+  // P1 #3: Cross-host lease safety — second Runtime sharing dataDir must NOT kill runtime1's active tasks!
+  const runtime2 = new CeteRuntime({ get: () => undefined } as never, store)
+  t.after(() => runtime2.dispose())
+  assert.equal(runtime1.tasks.getTask(loginTask.id)?.status, 'running', 'Second host must not kill live leased login task')
+  assert.equal(runtime1.tasks.getTask(homepageTask.id)?.status, 'running', 'Second host must not kill live leased homepage task')
+
+  // Smart @mention intent: progress query returns live progress without steering or cancelling
+  const progRes = await runtime1.ask({ botIdOrName: room.id, text: '@RD 现在进展怎么样？' })
+  assert.match(progRes.replies[0]?.text ?? '', /实时进度/)
+  assert.equal(runtime1.tasks.getTask(loginTask.id)?.status, 'running')
+
+  // P1 #1: Steering a Chat-mode task MUST be delivered to the model in a follow-up turn
+  const steerRes = await runtime1.ask({ botIdOrName: room.id, text: '@RD 顺便支持一下 lead=2' })
+  assert.match(steerRes.replies[0]?.text ?? '', /已加入补充队列/)
+
+  // Release RD while Designer (Chain B) is STILL running!
+  releaseRd()
+  const deadline = Date.now() + 4000
+  while (Date.now() < deadline && !qaWakePrompt) {
+    await new Promise(r => setTimeout(r, 20))
+  }
+
+  // Verify P1 #1: RD actually received 'lead=2' in a model prompt and included it in final result
+  assert.ok(rdSeenPrompts.some(p => p.includes('lead=2')), 'Chat-mode model must actually receive queued steering guidance')
+  assert.match(runtime1.tasks.getTask(loginTask.id)?.result ?? '', /lead=2/)
+
+  // Verify P1 #2: QALead woke up for Chain A even though Chain B (Designer) is STILL running, and summary excludes Designer!
+  assert.equal(runtime1.tasks.getTask(homepageTask.id)?.status, 'running')
+  assert.ok(qaWakePrompt.includes(loginTask.chainId!), 'Wakeup summary must include Chain A chainId')
+  assert.ok(!qaWakePrompt.includes('Design homepage banner'), 'Chain A wakeup summary must not mix in unrelated Chain B')
+
+  // Explicit cancellation is distinct from a reversible pause.
+  const stopRes = await runtime1.ask({ botIdOrName: room.id, text: '@Designer 取消' })
+  assert.match(stopRes.replies[0]?.text ?? '', /已停止后台任务/)
+  releaseDesigner()
+  assert.equal(runtime1.tasks.getTask(homepageTask.id)?.status, 'cancelled')
+
+  // P1 #4: Unified hopCount guard blocks infinite delegation even when called directly
+  assert.throws(
+    () => runtime1.dispatchAsyncTask({
+      ownerIdOrName: rd.id,
+      objective: 'Runaway delegation',
+      conversationId: room.id,
+      hopCount: 13,
+    }),
+    /最大自动接力深度上限/,
+  )
+})
+
+function controlledTeam(t: import('node:test').TestContext) {
+  const dir = createTempDir()
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const member = (name: string) => store.saveBot({ name, kind: 'bot', mode: 'chat' })
+  const lead = member('Lead')
+  const dev = member('Developer')
+  const qa = member('QA')
+  const room = store.saveBot({ name: 'Controls', kind: 'room', roomMode: 'coordinator', memberIds: [lead.id, dev.id, qa.id] })
+  const turns: Array<{ name: string; prompt: string; release: () => void; signal?: AbortSignal }> = []
+  const ctx = {
+    get(key: string) {
+      if (key === 'tools') return { definitions: () => [] }
+      if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
+      if (key === 'llm') return {
+        listProviders: () => [{ id: 'mock', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock', id: 'm1', name: 'M1' }],
+        async *stream(opts: { system: string; messages: unknown[]; signal?: AbortSignal }) {
+          const name = [lead, dev, qa].find(bot => opts.system.includes(`You are "${bot.name}"`))?.name ?? 'unknown'
+          const gate = Promise.withResolvers<void>()
+          const prompt = JSON.stringify(opts.messages)
+          turns.push({ name, prompt, release: gate.resolve, signal: opts.signal })
+          // Deliberately ignore abort to exercise stale results from an old runner.
+          await gate.promise
+          yield { type: 'text-delta', index: 0, text: prompt.includes('extra-check') ? 'extra-check done' : name + ' done' }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      }
+    },
+  }
+  const host = new CeteRuntime(ctx as never, store)
+  const other = new CeteRuntime(ctx as never, new CeteStore(dir, { seedDefaults: false }))
+  t.after(() => {
+    host.dispose()
+    other.dispose()
+    for (const turn of turns) turn.release()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const dispatch = (objective: string) => host.dispatchAsyncTask({ ownerIdOrName: dev.id, conversationId: room.id, objective })
+  const ask = (text: string) => host.ask({ botIdOrName: room.id, text })
+  return { host, other, store, room, turns, dispatch, ask, lead, dev, qa, ctx }
+}
+
+test('Remote steering reaches the model and remote cancellation fences late output', async t => {
+  const { host, other, turns, dispatch, store, room } = controlledTeam(t)
+  const first = dispatch('api')
+  await waitUntil(() => turns.length === 1)
+  assert.equal(other.steerAsyncTask(first.id, 'extra-check').delivered, 'queued')
+  turns[0]!.release()
+  await waitUntil(() => turns.length === 2)
+  assert.match(turns[1]!.prompt, /extra-check/)
+  turns[1]!.release()
+  await waitUntil(() => host.tasks.getTask(first.id)?.status === 'completed')
+  assert.equal(host.tasks.getTask(first.id)?.result, 'extra-check done')
+
+  const second = dispatch('cancel this')
+  await waitUntil(() => turns.length === 3)
+  other.cancelAsyncTask(second.id)
+  turns[2]!.release()
+  await waitUntil(() => !host.getTaskLiveProgress(second.id))
+  assert.equal(host.tasks.getTask(second.id)?.status, 'cancelled')
+  assert.ok(!store.getMessages(room.id).some(m => m.text.includes(second.id)))
+  assert.ok(!host.tasks.listInbox().some(m => m.taskId === second.id && m.kind === 'task_completed'))
+})
+
+test('Ambiguous commands require an ID, pause retains dependencies and resume rejects old output', async t => {
+  const { host, other, turns, dispatch, ask, room, qa } = controlledTeam(t)
+  const a = dispatch('first')
+  const b = dispatch('second')
+  await waitUntil(() => turns.length === 2)
+  const choice = await ask('@Developer 取消')
+  assert.ok([a, b].every(task => choice.replies[0]!.text.includes(task.id) && host.tasks.getTask(task.id)?.status === 'running'))
+  await ask(`@Developer ${a.id} 先停一下`)
+  assert.equal(host.tasks.getTask(a.id)?.status, 'paused')
+  const dep = host.dispatchAsyncTask({ ownerIdOrName: qa.id, conversationId: room.id, objective: 'verify', dependsOnTaskIds: [a.id] })
+  assert.equal(dep.status, 'waiting')
+  other.steerAsyncTask(a.id, 'extra-check')
+  await ask(`@Developer ${a.id} 恢复`)
+  await waitUntil(() => turns.length === 3)
+  assert.match(turns[2]!.prompt, /extra-check/)
+  turns[0]!.release()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(host.tasks.getTask(a.id)?.status, 'running')
+  assert.equal(host.tasks.getTask(dep.id)?.status, 'waiting')
+  assert.ok(host.getTaskLiveProgress(a.id))
+  turns[2]!.release()
+  await waitUntil(() => turns.length === 4)
+  assert.equal(turns[3]!.name, 'QA')
+  turns[3]!.release()
+  turns[1]!.release()
+  await waitUntil(() => host.tasks.countActiveTasks() === 0)
+  assert.equal(host.tasks.getTask(a.id)?.result, 'extra-check done')
+})
+
+test('Explicit parallel assignments yield one coordinator review after both deliveries', async t => {
+  const { host, turns, room, lead } = controlledTeam(t)
+  await host.ask({ botIdOrName: room.id, text: '@Developer @QA 联合交付', asyncDispatch: true })
+  await waitUntil(() => turns.length === 2)
+  const tasks = host.tasks.listTasks({ conversationId: room.id })
+  assert.equal(tasks.length, 2)
+  assert.ok(tasks[0]!.chainId && tasks[0]!.chainId === tasks[1]!.chainId)
+  turns[0]!.release()
+  await waitUntil(() => host.tasks.listTasks({ status: 'completed' }).length === 1)
+  assert.equal(host.tasks.listTasks({ ownerId: lead.id }).length, 0)
+  turns[1]!.release()
+  await waitUntil(() => turns.length === 3)
+  assert.equal(turns[2]!.name, 'Lead')
+  assert.ok(tasks.every(task => turns[2]!.prompt.includes(task.id)))
+  turns[2]!.release()
+  await waitUntil(() => host.tasks.countActiveTasks() === 0)
+  assert.equal(host.tasks.listTasks({ ownerId: lead.id }).length, 1)
+})
+
+test('The owning host aborts an outstanding request after another host cancels it', async t => {
+  const { other, turns, dispatch } = controlledTeam(t)
+  const task = dispatch('long running')
+  await waitUntil(() => turns.length === 1)
+  other.cancelAsyncTask(task.id)
+  await waitUntil(() => turns[0]!.signal?.aborted === true)
+  turns[0]!.release()
+  assert.equal(other.tasks.getTask(task.id)?.status, 'cancelled')
+})
+
+test('Task dependencies, parent links, owners and reviewers cannot cross room boundaries', async t => {
+  const { host, store, dispatch, turns, lead, dev, qa } = controlledTeam(t)
+  const foreign = dispatch('private')
+  await waitUntil(() => turns.length === 1)
+  turns[0]!.release()
+  await waitUntil(() => host.tasks.getTask(foreign.id)?.status === 'completed')
+  const room = store.saveBot({ name: 'Other', kind: 'room', memberIds: [lead.id, qa.id] })
+  const input = { ownerIdOrName: qa.id, conversationId: room.id, objective: 'review' }
+  for (const override of [
+    { dependsOnTaskIds: [foreign.id] }, { parentTaskId: foreign.id },
+    { ownerIdOrName: dev.id }, { notifyBotId: dev.id },
+  ]) assert.throws(() => host.dispatchAsyncTask({ ...input, ...override }), /会话|成员/)
+  assert.equal(host.tasks.listTasks({ conversationId: room.id }).length, 0)
+  const local = host.dispatchAsyncTask({ ...input, chainId: foreign.chainId, notifyBotId: lead.id })
+  await waitUntil(() => turns.length === 2)
+  turns[1]!.release()
+  await waitUntil(() => turns.length === 3)
+  assert.ok(turns[2]!.prompt.includes(local.id))
+  assert.ok(!turns[2]!.prompt.includes(foreign.id))
+  turns[2]!.release()
+  await waitUntil(() => host.tasks.countActiveTasks() === 0)
+})
+
+test('Recovery claims a ready dependency once even with competing hosts', async t => {
+  const { host, store, room, turns, dev, qa, ctx } = controlledTeam(t)
+  const base = { conversationId: room.id, requesterId: 'user', requesterName: 'user', objective: 'work' }
+  const a = host.tasks.createTask({ ...base, ownerId: dev.id, ownerName: dev.name })
+  const b = host.tasks.createTask({ ...base, ownerId: qa.id, ownerName: qa.name, dependsOnTaskIds: [a.id] })
+  host.tasks.markCompleted(a.id, 'done')
+  const restarted = new CeteRuntime(ctx as never, store)
+  t.after(() => restarted.dispose())
+  assert.equal(restarted.tasks.getTask(b.id)?.status, 'waiting')
+  restarted.startTaskRecovery()
+  host.startTaskRecovery()
+  await waitUntil(() => turns.length === 1)
+  assert.equal(turns[0]!.name, 'QA')
+  turns[0]!.release()
+  await waitUntil(() => host.tasks.getTask(b.id)?.status === 'completed')
+  assert.equal(turns.length, 1)
+})
+
+test('An unavailable inbox cannot prevent delivery or starting a dependent task', async t => {
+  const { host, store, dispatch, room, turns, qa } = controlledTeam(t)
+  const a = dispatch('first')
+  const b = host.dispatchAsyncTask({ conversationId: room.id, ownerIdOrName: qa.id, objective: 'next', dependsOnTaskIds: [a.id] })
+  await waitUntil(() => turns.length === 1)
+  const failingInbox = t.mock.method(host.tasks, 'pushInbox', () => { throw new Error('injected failure') })
+  turns[0]!.release()
+  await waitUntil(() => turns.length === 2)
+  assert.ok(store.getMessages(room.id).some(m => m.text.includes(a.id)))
+  turns[1]!.release()
+  await waitUntil(() => host.tasks.getTask(b.id)?.status === 'completed')
+  assert.equal(host.tasks.listInbox().length, 0)
+  failingInbox.mock.restore()
+  host.recoverTasks()
+  host.recoverTasks()
+  assert.deepEqual(host.tasks.listInbox().map(item => item.taskId).sort(), [a.id, b.id].sort())
+})
+
+test('Cancelling the last parallel branch triggers exactly one partial review', async t => {
+  const { host, other, room, turns, lead } = controlledTeam(t)
+  await host.ask({ botIdOrName: room.id, text: '@Developer @QA 联合交付', asyncDispatch: true })
+  await waitUntil(() => turns.length === 2)
+  turns[0]!.release()
+  await waitUntil(() => host.tasks.listTasks({ status: 'completed' }).length === 1)
+  const last = host.tasks.listTasks({ status: 'active' })[0]!
+  other.cancelAsyncTask(last.id)
+  host.cancelAsyncTask(last.id)
+  turns[1]!.release()
+  await waitUntil(() => turns.length === 3)
+  assert.equal(turns[2]!.name, 'Lead')
+  assert.match(turns[2]!.prompt, /cancelled/)
+  turns[2]!.release()
+  await waitUntil(() => host.tasks.countActiveTasks() === 0)
+  assert.equal(host.tasks.listTasks({ ownerId: lead.id }).length, 1)
+})
+
+test('A removed room member cannot resume a paused task', async t => {
+  const { host, store, room, dev, turns, dispatch } = controlledTeam(t)
+  const task = dispatch('pause before removing the owner')
+  await waitUntil(() => turns.length === 1)
+  host.setTaskPaused(task.id, true)
+  store.saveBot({ ...room, memberIds: room.memberIds.filter(id => id !== dev.id) })
+  assert.throws(() => host.setTaskPaused(task.id, false), /无法恢复/)
+  assert.equal(host.tasks.getTask(task.id)?.status, 'paused')
+  turns[0]!.release()
+})
+
+test('Concurrent tasks isolate cancellation, steering and delayed results across hosts', async t => {
+  const { host, other, turns, dispatch, store, room } = controlledTeam(t)
+  const batch = Array.from({ length: 32 }, (_, i) => dispatch('batch-' + i))
+  await waitUntil(() => turns.length === batch.length)
+  for (const [i, task] of batch.entries()) {
+    if (i % 4 === 0) other.cancelAsyncTask(task.id)
+    if (i % 4 === 1) other.steerAsyncTask(task.id, 'extra-check')
+  }
+  for (const turn of turns.slice().reverse()) turn.release()
+  await waitUntil(() => turns.length === 40)
+  for (const turn of turns.slice(32)) turn.release()
+  await waitUntil(() => host.tasks.countActiveTasks() === 0)
+  const messages = store.getMessages(room.id)
+  const notices = host.tasks.listInbox({ limit: 100 })
+  for (const [i, task] of batch.entries()) {
+    const row = host.tasks.getTask(task.id)!
+    const cancelled = i % 4 === 0
+    assert.equal(row.status, cancelled ? 'cancelled' : 'completed')
+    if (!cancelled) assert.equal(row.result, i % 4 === 1 ? 'extra-check done' : 'Developer done')
+    assert.equal(messages.filter(m => m.text.includes(task.id)).length, cancelled ? 0 : 1)
+    assert.equal(notices.filter(n => n.taskId === task.id).length, cancelled ? 0 : 1)
+    assert.equal(host.getTaskLiveProgress(task.id), undefined)
+  }
+})
+
+test('Repeated pause and resume fences stale turns even when they return in reverse order', async t => {
+  const { host, other, dispatch, turns, store, room } = controlledTeam(t)
+  const task = dispatch('keep existing files')
+  for (let i = 0; i < 10; i++) {
+    await waitUntil(() => turns.length === i + 1)
+    const controller = i % 2 ? host : other
+    controller.setTaskPaused(task.id, true)
+    controller.steerAsyncTask(task.id, 'revision-' + i)
+    controller.setTaskPaused(task.id, false)
+  }
+  await waitUntil(() => turns.length === 11)
+  for (let i = 0; i < 10; i++) assert.ok(turns[10]!.prompt.includes('revision-' + i))
+  for (const turn of turns.slice().reverse()) turn.release()
+  await waitUntil(() => host.tasks.countActiveTasks() === 0)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(host.tasks.getTask(task.id)?.status, 'completed')
+  assert.equal(store.getMessages(room.id).filter(m => m.text.includes(task.id)).length, 1)
+  assert.equal(other.tasks.listInbox().length, 1)
+})

@@ -1,0 +1,173 @@
+import type { BotRecord, MessageRecord } from '../../shared/types.ts'
+import { clip } from '../text.ts'
+
+/**
+ * Extract only explicitly `@Name`-mentioned members in order of first appearance.
+ * Unlike `resolveRoomMentionedMembers`, returns `[]` when no member is explicitly mentioned,
+ * and optionally excludes a bot (e.g. the speaker itself) to prevent self-pings.
+ */
+export function extractExplicitRoomMentions(
+  text: string,
+  members: BotRecord[],
+  excludeBotId?: string,
+): BotRecord[] {
+  if (!text || members.length === 0) return []
+  const candidates = excludeBotId ? members.filter(m => m.id !== excludeBotId) : members
+  if (candidates.length === 0) return []
+  // Match longest name first so `@Architect Pro` is not shadowed by `@Architect`
+  const sorted = [...candidates].sort((a, b) => b.name.length - a.name.length)
+  const hits: Array<{ member: BotRecord; index: number }> = []
+  const seen = new Set<string>()
+  const occupied: Array<[number, number]> = []
+
+  for (const member of sorted) {
+    const escaped = member.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const re = new RegExp(`@${escaped}(?=$|[\\s,，。.:：;；!?！？)）\\]])`, 'giu')
+    let match: RegExpExecArray | null
+    while ((match = re.exec(text)) !== null) {
+      const start = match.index
+      const end = start + match[0].length
+      if (occupied.some(([s, e]) => start < e && end > s)) continue
+      occupied.push([start, end])
+      if (!seen.has(member.id)) {
+        seen.add(member.id)
+        hits.push({ member, index: start })
+      }
+      break
+    }
+  }
+  hits.sort((a, b) => a.index - b.index)
+  return hits.map(h => h.member)
+}
+
+/**
+ * Extract `@Name` mentions from a room prompt and match them against member bots.
+ * Falls back to all members when no member is explicitly mentioned.
+ */
+export function resolveRoomMentionedMembers(text: string, members: BotRecord[]): BotRecord[] {
+  if (!text || members.length === 0) return members
+  const mentioned = extractExplicitRoomMentions(text, members)
+  return mentioned.length > 0 ? mentioned : members
+}
+
+interface BotCapabilityProfile {
+  summary: string
+  hasWeb: boolean
+  hasShell: boolean
+  hasFiles: boolean
+}
+
+export function describeBotCapabilities(
+  bot: BotRecord,
+  hostToolNames: ReadonlySet<string>,
+): BotCapabilityProfile {
+  if (bot.mode !== 'agent' || bot.modelConfig.source === 'custom') {
+    return {
+      summary: 'Chat · 纯对话（无联网搜索/终端/文件工具权限）',
+      hasWeb: false,
+      hasShell: false,
+      hasFiles: false,
+    }
+  }
+  const denied = new Set(bot.deniedTools ?? [])
+  const available = (name: string) => hostToolNames.has(name) && !denied.has(name)
+  const hasWeb = available('web_search')
+  const hasShell = available('bash') || available('shell')
+  const hasFiles = available('read') && available('write') && available('edit')
+  const caps: string[] = []
+  if (hasWeb) caps.push('联网搜索')
+  if (available('web_fetch')) caps.push('读取指定网页')
+  if (hasShell) caps.push('终端执行')
+  if (available('read')) caps.push('读取文件')
+  if (available('write')) caps.push('写入文件')
+  if (available('edit')) caps.push('编辑文件')
+  const summary = caps.length > 0
+    ? `Agent · 支持${caps.join('、')}`
+    : hostToolNames.size ? 'Agent · 未开放联网/终端/文件工具' : 'Agent · 工具目录不可用，权限尚未确认'
+  return { summary, hasWeb, hasShell, hasFiles }
+}
+
+export function communicationProfile(bot: BotRecord): string {
+  return bot.modelConfig.source !== 'custom' && !bot.deniedTools?.includes('cete_dm')
+    ? '可用 cete_dm 私信同事；收到委托后也可在剩余深度和预算内继续咨询'
+    : '未启用代问工具'
+}
+
+// A name quoted later in the prompt does not make that member an assignee.
+export function isDirectAssignment(text: string, mentions: BotRecord[], batch = false): boolean {
+  if (!mentions.length || (!batch && mentions.length > 1)) return false
+  let remaining = text.trimStart()
+  return mentions.every(member => {
+    if (!remaining.toLowerCase().startsWith('@' + member.name.toLowerCase())) return false
+    remaining = remaining.slice(member.name.length + 1).replace(/^[\s,，]+/, '')
+    return true
+  })
+}
+
+export function buildRoutingPrompt(
+  room: BotRecord,
+  allMembers: BotRecord[],
+  hostToolNames: ReadonlySet<string>,
+  userText: string,
+  history: MessageRecord[],
+) {
+  const roster = allMembers.map((m) => {
+    const caps = describeBotCapabilities(m, hostToolNames)
+    const desc = m.description ? ` — ${m.description}` : ''
+    return `- ${m.name} [${m.id}] (${caps.summary})${desc} · ${communicationProfile(m)}`
+  }).join('\n')
+
+  const recent = history
+    .slice(0, -1)
+    .slice(-4)
+    .map(m => `${m.role === 'user' ? 'User' : (m.senderName || 'Bot')}: ${clip(m.text, 160)}`)
+    .join('\n')
+
+  const system = [
+    `You are a silent message router for team room "${room.name}".`,
+    'Choose which team member(s) should respond to the latest user message. Output ONLY a JSON object: {"recipients":["BotID"],"responseOwner":"BotID","speakers":["BotID"]}.',
+    'Rules:',
+    '1. If the user addresses or assigns a specific member by name (even without @, e.g. "让lumi查天气", "找Orca看看", "Moby你觉得呢"), return ONLY that member.',
+    'Interpret the whole request. Names in quotes, examples, attribution, exclusions and private consultation instructions only identify public speakers when explicitly invited to reply publicly. A leading addressee may quote or consult other names without inviting them.',
+    '2. If the user asks a focused question or task best owned by one member (or follows up directly on one member\'s last message), return that single member.',
+    '3. If the user asks for group discussion, debate, brainstorming, or multiple opinions ("大家讨论一下", "你们怎么看"), return the relevant members (or all members).',
+    '4. Use roster IDs. Recipients are addressed members; only speakers reply publicly. Default to the responseOwner alone unless multiple independent replies are requested. For closure needing no reply return {"speakers":[]}.',
+    '',
+    'Roster:',
+    roster,
+  ].join('\n')
+
+  const prompt = recent
+    ? `Recent context:\n${recent}\n\nLatest user message:\n${userText}`
+    : `Latest user message:\n${userText}`
+
+  return { system, prompt }
+}
+
+// An empty array is an explicit decision to stay silent. Undefined triggers the caller's fallback.
+export function parseSpeakers(response: string, allMembers: BotRecord[]): BotRecord[] | undefined {
+  const cleaned = response.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+  const jsonMatch = /\{[\s\S]*\}/.exec(cleaned)
+  if (!jsonMatch) return undefined
+  const parsed = JSON.parse(jsonMatch[0]) as { speakers?: unknown; responseOwner?: unknown; recipients?: unknown }
+  if (!Array.isArray(parsed.speakers)) return undefined
+  if (!parsed.speakers.length) return []
+
+  const picked: BotRecord[] = []
+  const seen = new Set<string>()
+  const recipients = Array.isArray(parsed.recipients) ? parsed.recipients : []
+  const owner = typeof parsed.responseOwner === 'string' && recipients.includes(parsed.responseOwner)
+    ? parsed.responseOwner : undefined
+  const speakers = owner && parsed.speakers.length === 1 ? [owner] : parsed.speakers
+  for (const rawName of speakers) {
+    if (typeof rawName !== 'string') continue
+    const norm = rawName.replace(/^@+/, '').trim().toLowerCase()
+    if (!norm) continue
+    const found = allMembers.find(m => m.name.toLowerCase() === norm || m.id.toLowerCase() === norm)
+    if (found && !seen.has(found.id)) {
+      seen.add(found.id)
+      picked.push(found)
+    }
+  }
+  return picked.length > 0 ? picked : undefined
+}

@@ -4192,6 +4192,95 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   color: var(--cete-fg);
   line-height: 1.5;
 }
+.cete_bg_tasks_bar {
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--cete-border);
+  background: var(--cete-surface-2, rgba(127, 127, 127, 0.06));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cete_bg_tasks_head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--cete-fg-2);
+}
+.cete_bg_tasks_title {
+  flex: 1;
+  font-weight: 500;
+}
+.cete_bg_tasks_list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cete_bg_task_chip {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--cete-surface, transparent);
+  border: 1px solid var(--cete-border);
+  color: var(--cete-fg);
+}
+.cete_task_status[data-status="paused"],
+.cete_bg_task_chip[data-status="paused"],
+.cete_bg_task_chip[data-status="waiting"] {
+  opacity: 0.8;
+  border-style: dashed;
+}
+.cete_bg_task_next {
+  color: var(--cete-fg-3);
+  font-size: 11.5px;
+}
+.cete_bg_task_steer {
+  border: none;
+  background: transparent;
+  color: var(--cete-accent, #2563eb);
+  cursor: pointer;
+  padding: 0 3px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.cete_bg_task_steer:hover {
+  text-decoration: underline;
+}
+.cete_bg_steer_form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cete_bg_steer_input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--cete-border);
+  background: var(--cete-surface, transparent);
+  color: var(--cete-fg);
+  font-size: 12px;
+}
+.cete_bg_task_cancel {
+  border: none;
+  background: transparent;
+  color: var(--cete-fg-3);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 1;
+}
+.cete_bg_task_cancel:hover {
+  color: var(--cete-danger, #dc2626);
+}
 `
 
 export function ensureCeteStyles(): void {

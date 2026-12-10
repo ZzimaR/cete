@@ -1,3 +1,4 @@
+import { clip } from './text.ts'
 import manifest from '../../package.json'
 import { customModelEndpoint, customModelEnvironmentKey } from './custom-model.ts'
 import { randomUUID } from 'node:crypto'
@@ -23,8 +24,10 @@ import type {
   CeteStreamEvent,
   AvailableModelInfo,
   BotRecord,
+  CollabTaskLiveProgress,
   CollabTaskRecord,
   CompactionSummary,
+  HostToolInfo,
   MessageRecord,
   MessageUsage,
   PublicAttachment,
@@ -37,6 +40,16 @@ import { CeteError, errorMessage, isAbortError } from './errors.ts'
 import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
 import { CeteSchedules } from './schedules.ts'
 import { CeteMemoryService } from './memory/service.ts'
+import { buildDeliveryStageSummary, cascadeFailDependents, reportTaskError } from './tasks/lifecycle.ts'
+import {
+  buildRoutingPrompt, communicationProfile, describeBotCapabilities, extractExplicitRoomMentions,
+  isDirectAssignment, parseSpeakers,
+} from './collaboration/router.ts'
+import { combineSignals, combineSignalsWithWatchdog } from './watchdog.ts'
+import {
+  TaskExecutor, MAX_ASYNC_HOPS, MAX_DM_CALLS_PER_RUN, TASK_LEASE_HEARTBEAT_MS, TASK_LEASE_TTL_MS,
+  type ActiveAsyncTaskState, type CollaborationContext, type TeammateResult,
+} from './tasks/executor.ts'
 import { CeteTaskInboxService } from './tasks/service.ts'
 import { recallMemories } from './memory/retrieval.ts'
 import {
@@ -70,11 +83,6 @@ interface TurnStreamCallbacks {
   onToolResult?: (step: ToolStep) => void
 }
 
-function clip(text: string, max: number): string {
-  const flat = String(text ?? '').replace(/\s+/g, ' ').trim()
-  return flat.length > max ? `${flat.slice(0, max)}…` : flat
-}
-
 function toolResultText(message: unknown): string {
   const content = (message as { content?: unknown } | undefined)?.content
   if (typeof content === 'string') return content
@@ -98,6 +106,7 @@ interface TurnOutput {
 }
 
 interface ActiveRun {
+  afterDispatch?: () => void
   runId: string
   botId: string
   controller: AbortController
@@ -112,6 +121,8 @@ export interface AskOptions {
   timeoutSec?: number
   roomMode?: RoomMode
   maxTurns?: number
+  /** When true in a room, dispatch targeted/assigned specialists as background async tasks and return immediately. */
+  asyncDispatch?: boolean
   signal?: AbortSignal
   onEvent?: (event: CeteStreamEvent) => void
   /** Optional parent DSH session id for native approval routing when invoked from a DSH agent tool. */
@@ -133,25 +144,6 @@ export interface AskResult {
   target: BotRecord
   userMessage: MessageRecord
   replies: MessageRecord[]
-}
-
-interface CollaborationContext {
-  /** Present when running inside a Team Room; undefined in 1:1 DM. */
-  room?: BotRecord
-  /** Originating conversation ID (room.id or bot.id) for task & inbox routing. */
-  conversationId: string
-  conversationName?: string
-  /** Optional parent task ID when running inside an async or nested task. */
-  parentTaskId?: string
-  /** Reachable peer bots (room members in a Room, or other workspace bots in 1:1 DM). */
-  peers: BotRecord[]
-  dmBudget: { remaining: number }
-  /** When true (relay or coordinator with sufficient turns), speaker may call `cete_handoff` to explicitly pass the public floor. */
-  allowHandoff?: boolean
-  /** Populated during a speaker turn if the bot explicitly invokes `cete_handoff`. */
-  handoffTargets?: BotRecord[]
-  assignments?: Map<string, string>
-  privateConsultation?: boolean
 }
 
 const CETE_DM_TOOL_SCHEMA: ToolSchema = {
@@ -196,7 +188,7 @@ const CETE_HANDOFF_TOOL_SCHEMA: ToolSchema = {
 
 const CETE_DELEGATE_ASYNC_TOOL_SCHEMA: ToolSchema = {
   name: 'cete_delegate_async',
-  description: 'Assign a background asynchronous task to a teammate Bot and return immediately with a taskId. The teammate works independently in the background and delivers completion results to the persistent Inbox and this conversation.',
+  description: 'Assign a background asynchronous task to a teammate Bot and return immediately with a taskId. The teammate works independently without a fixed total-duration cutoff (only an inactivity stall threshold) and posts results directly to this channel & Inbox, automatically triggering dependent tasks or waking the coordinator when done. NEVER pass a Cete taskId to DSH wait_agent; finish your turn after delegating.',
   parameters: {
     type: 'object',
     properties: {
@@ -206,7 +198,16 @@ const CETE_DELEGATE_ASYNC_TOOL_SCHEMA: ToolSchema = {
       },
       objective: {
         type: 'string',
-        description: 'Clear, self-contained task objective and deliverable expectations.',
+        description: 'Clear, self-contained task objective, artifact paths, and deliverable expectations.',
+      },
+      dependsOnTaskIds: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Optional list of upstream Cete taskIds that must complete before this task automatically starts (e.g. QA waiting on Dev).',
+      },
+      autoNotifyMe: {
+        type: 'boolean',
+        description: 'When true (default in rooms), automatically wake you up to review/advance once this task (and any sibling tasks) settle.',
       },
     },
     required: ['bot', 'objective'],
@@ -260,7 +261,8 @@ interface DshAttachmentService {
 }
 
 const MAX_INLINE_TEXT_ATTACHMENT_CHARS = 24_000
-const AGENT_DENIED_TOOLS = ['cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question'] as const
+const AGENT_DENIED_TOOLS = ['cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question', 'wait_agent'] as const
+const MAX_TASKS_PER_CHAIN = 24
 
 /**
  * Apply a tool deny list onto a scoped DSH `tools` service.
@@ -294,7 +296,6 @@ function applyToolDenyList(
   }
 }
 const MAX_DM_DEPTH = 3
-const MAX_DM_CALLS_PER_RUN = 4
 const MAX_DM_MESSAGE_CHARS = 8_000
 const ROUNDTABLE_PASS_RE = /^`?\[PASS\]`?[.。!！]?$/i
 
@@ -472,98 +473,6 @@ export async function listDshModels(ctx: Context): Promise<{
   return { models, defaultSelection }
 }
 
-/**
- * Extract only explicitly `@Name`-mentioned members in order of first appearance.
- * Unlike `resolveRoomMentionedMembers`, returns `[]` when no member is explicitly mentioned,
- * and optionally excludes a bot (e.g. the speaker itself) to prevent self-pings.
- */
-export function extractExplicitRoomMentions(
-  text: string,
-  members: BotRecord[],
-  excludeBotId?: string,
-): BotRecord[] {
-  if (!text || members.length === 0) return []
-  const candidates = excludeBotId ? members.filter(m => m.id !== excludeBotId) : members
-  if (candidates.length === 0) return []
-  // Match longest name first so `@Architect Pro` is not shadowed by `@Architect`
-  const sorted = [...candidates].sort((a, b) => b.name.length - a.name.length)
-  const hits: Array<{ member: BotRecord; index: number }> = []
-  const seen = new Set<string>()
-  const occupied: Array<[number, number]> = []
-
-  for (const member of sorted) {
-    const escaped = member.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const re = new RegExp(`@${escaped}(?=$|[\\s,，。.:：;；!?！？)）\\]])`, 'giu')
-    let match: RegExpExecArray | null
-    while ((match = re.exec(text)) !== null) {
-      const start = match.index
-      const end = start + match[0].length
-      if (occupied.some(([s, e]) => start < e && end > s)) continue
-      occupied.push([start, end])
-      if (!seen.has(member.id)) {
-        seen.add(member.id)
-        hits.push({ member, index: start })
-      }
-      break
-    }
-  }
-  hits.sort((a, b) => a.index - b.index)
-  return hits.map(h => h.member)
-}
-
-/**
- * Extract `@Name` mentions from a room prompt and match them against member bots.
- * Falls back to all members when no member is explicitly mentioned.
- */
-export function resolveRoomMentionedMembers(text: string, members: BotRecord[]): BotRecord[] {
-  if (!text || members.length === 0) return members
-  const mentioned = extractExplicitRoomMentions(text, members)
-  return mentioned.length > 0 ? mentioned : members
-}
-
-interface BotCapabilityProfile {
-  summary: string
-  hasWeb: boolean
-  hasShell: boolean
-  hasFiles: boolean
-}
-
-function describeBotCapabilities(
-  bot: BotRecord,
-  hostToolNames: ReadonlySet<string>,
-): BotCapabilityProfile {
-  if (bot.mode !== 'agent' || bot.modelConfig.source === 'custom') {
-    return {
-      summary: 'Chat · 纯对话（无联网搜索/终端/文件工具权限）',
-      hasWeb: false,
-      hasShell: false,
-      hasFiles: false,
-    }
-  }
-  const denied = new Set(bot.deniedTools ?? [])
-  const available = (name: string) => hostToolNames.has(name) && !denied.has(name)
-  const hasWeb = available('web_search')
-  const hasShell = available('bash') || available('shell')
-  const hasFiles = available('read') && available('write') && available('edit')
-  const caps: string[] = []
-  if (hasWeb) caps.push('联网搜索')
-  if (available('web_fetch')) caps.push('读取指定网页')
-  if (hasShell) caps.push('终端执行')
-  if (available('read')) caps.push('读取文件')
-  if (available('write')) caps.push('写入文件')
-  if (available('edit')) caps.push('编辑文件')
-  const summary = caps.length > 0
-    ? `Agent · 支持${caps.join('、')}`
-    : hostToolNames.size ? 'Agent · 未开放联网/终端/文件工具' : 'Agent · 工具目录不可用，权限尚未确认'
-  return { summary, hasWeb, hasShell, hasFiles }
-}
-
-function communicationProfile(bot: BotRecord): string {
-  return bot.modelConfig.source !== 'custom' && !bot.deniedTools?.includes('cete_dm')
-    ? '可用 cete_dm 私信同事；收到委托后也可在剩余深度和预算内继续咨询'
-    : '未启用代问工具'
-}
-
 function buildCapabilityGuidance(
   speaker: BotRecord,
   peers: BotRecord[],
@@ -633,19 +542,20 @@ function buildRoomContextHint(
   }).join('\n')
 
   let modeRule: string
+  const handoffFormat = 'When handing off or reporting deliverables, use a compact 4-part structure: (1) Artifacts/paths, (2) Verified results (commands/counts), (3) Gaps/failures, (4) Next owner & exact check. Downstream roles must not re-read everything or re-run upstream checks that already have verified evidence—verify only your own scope.'
   if (roomMode === 'coordinator') {
     const isCoord = coordinator && speaker.id === coordinator.id
     if (isCoord && isCoordinatorSynthesis) {
-      modeRule = 'The delegated stage is over. Synthesize the available findings concisely. Account for failed or omitted work, preserve source links, and distinguish evidence from estimates or suggestions.'
+      modeRule = `The delegated stage is over. Synthesize a concise release/status verdict (Conclusion, Verification Checklist, Gaps/Risks, Artifact Paths). Account for failed, timed-out, or still-running background tasks; if required checks are missing, delegate them via cete_delegate_async (never wait in place) instead of claiming completion.`
     } else if (isCoord) {
       modeRule = turnsRemaining < 3
         ? 'There is no room for both a specialist reply and your synthesis. Answer directly without delegating.'
-        : `You are the Coordinator (Chief of Staff) for this team. Analyze the user's request and delegate sub-tasks by calling cete_handoff once per specialist (maximum ${turnsRemaining - 2}); @Name in prose never delegates, in the order they should contribute. Each specialist gets one public reply before you synthesize. If the user asks for discussion, ask later specialists to critique earlier findings in their reply. Do not promise a second public round in this mode. If you can settle the request directly without delegation, answer concisely without @mentioning anyone.`
+        : `You are the Coordinator (Chief of Staff) for this team. For quick public replies use cete_handoff once per specialist (maximum ${turnsRemaining - 2}); @Name in prose never delegates. For long-running implementation/QA/review work, use cete_delegate_async (optionally chaining dependsOnTaskIds so QA waits for Dev, Review waits for QA) and conclude your turn—Cete will automatically advance dependent tasks and wake you when done; NEVER wait in place or call wait_agent. ${handoffFormat}`
     } else {
-      modeRule = `You are a specialist consulted by Coordinator "${coordinator?.name ?? 'Coordinator'}". Complete your assigned part concisely without speaking for others. When asked to debate or review, respond directly to any earlier specialist claims visible in the thread, and cite sources for claims you verified. The Coordinator will synthesize the final answer.`
+      modeRule = `You are a specialist consulted by Coordinator "${coordinator?.name ?? 'Coordinator'}". Complete your assigned part concisely without speaking for others. ${handoffFormat} The Coordinator will synthesize the final answer.`
     }
   } else if (roomMode === 'relay') {
-    modeRule = 'Respond concisely and directly from your own role without speaking on behalf of others. Mentioning @Name in your public reply is for clickable attribution/reference only and does NOT trigger another public turn. When authorized and available, use `cete_dm` for private consultation. Only if another room teammate genuinely needs to take the next public turn, call `cete_handoff`. Once the user\'s question is addressed, conclude cleanly.'
+    modeRule = `Respond concisely and directly from your own role without speaking on behalf of others. Mentioning @Name in your public reply is for clickable attribution/reference only and does NOT trigger another public turn. When authorized and available, use \`cete_dm\` for private consultation, or \`cete_delegate_async\` for independent background work. Only if another room teammate genuinely needs to take the next turn, call \`cete_handoff\`. ${handoffFormat} Once the user's question is addressed, conclude cleanly.`
   } else if (roomMode === 'roundtable') {
     modeRule = turnsRemaining <= 1
       ? 'This is the final turn of the roundtable. Give your concise concluding take.'
@@ -690,37 +600,15 @@ function buildAttachmentContext(store: CeteStore, attachments: PublicAttachment[
   return parts.join('\n\n')
 }
 
-function combineSignals(parent: AbortSignal | undefined, timeoutMs: number): { controller: AbortController; cleanup: () => void } {
-  const controller = new AbortController()
-  const onParentAbort = (): void => {
-    controller.abort(parent?.reason ?? new CeteError('Operation cancelled.', 'CETE_ABORTED'))
-  }
-  if (parent) {
-    if (parent.aborted) {
-      onParentAbort()
-    } else {
-      parent.addEventListener('abort', onParentAbort, { once: true })
-    }
-  }
-  const timer = setTimeout(() => {
-    controller.abort(new CeteError(`Bot turn timed out after ${Math.round(timeoutMs / 1000)}s.`, 'CETE_ABORTED'))
-  }, timeoutMs)
-
-  return {
-    controller,
-    cleanup: () => {
-      clearTimeout(timer)
-      if (parent) parent.removeEventListener('abort', onParentAbort)
-    },
-  }
-}
-
 export class CeteRuntime {
+  private recoveryTimer?: ReturnType<typeof setInterval>
+  private readonly executor: TaskExecutor
   private readonly activeRuns = new Map<string, ActiveRun>()
-  private readonly activeAsyncTasks = new Map<string, AbortController>()
   private readonly busyAgentIds = new Set<string>()
   private readonly admittedImageRefs = new Map<string, DshImageRef>()
   private readonly extractingCounts = new Map<string, number>()
+  private readonly discoveredPresetTools = new Map<string, string>()
+  private presetProbeAttempted = false
   private disposed = false
   readonly schedules = new CeteSchedules(this)
   readonly memory: CeteMemoryService
@@ -733,14 +621,189 @@ export class CeteRuntime {
   ) {
     this.memory = new CeteMemoryService(this.store.dataDir)
     this.tasks = new CeteTaskInboxService(this.store.dataDir)
+    this.executor = new TaskExecutor(
+      this.tasks, store, () => this.getConfig(),
+      (sender, owner, prompt, context, config, live, timeoutSec) => this.runTeammateDmTurn(
+        sender, owner, prompt, context, config, live.controller.signal, [sender.id, owner.id],
+        undefined, undefined, { isAsyncTask: true, timeoutSec, allowHandoff: context.allowHandoff, liveState: live },
+      ),
+      (task, owner, output, post) => this.advanceAfterAsyncTask(task, owner, output, post),
+    )
+    // Reconcile stale records immediately, but wait for injected execution services to run work.
+    try {
+      this.tasks.reconcileInterruptedTasks()
+    } catch (error) {
+      reportTaskError('startup reconciliation failed', error)
+    }
+  }
+
+  startTaskRecovery(): void {
+    if (this.disposed || this.recoveryTimer) return
+    this.recoverTasks()
+    this.recoveryTimer = setInterval(() => this.recoverTasks(), TASK_LEASE_HEARTBEAT_MS)
+    this.recoveryTimer.unref?.()
+  }
+
+  recoverTasks(): void {
+    if (this.disposed) return
+    try {
+      const { ready } = this.tasks.reconcileInterruptedTasks()
+      for (const task of ready) {
+        try {
+          this.startReadyTask(task)
+        } catch (error) {
+          reportTaskError('ready task recovery failed', error, task.id)
+        }
+      }
+    } catch (error) {
+      reportTaskError('recovery failed', error)
+    }
+    try {
+      this.tasks.retryNotices()
+    } catch (error) {
+      reportTaskError('inbox retry failed', error)
+    }
+  }
+
+  private resolveTaskOwner(task: CollabTaskRecord): BotRecord | undefined {
+    const owner = this.store.getBot(task.ownerId)
+    const conversation = this.store.getBot(task.conversationId)
+    const parent = task.parentTaskId && this.tasks.getTask(task.parentTaskId)
+    if (!owner || owner.kind !== 'bot' || owner.id !== task.ownerId || !conversation || conversation.id !== task.conversationId ||
+      (conversation.kind === 'room' && !conversation.memberIds.includes(owner.id)) ||
+      (parent && parent.conversationId !== task.conversationId)) return undefined
+    return owner
+  }
+
+  private startReadyTask(task: CollabTaskRecord): boolean {
+    const owner = this.resolveTaskOwner(task)
+    if (!owner) {
+      const failed = this.tasks.failWaiting(task.id, '会话、任务成员或上游任务已不可用。')
+      if (failed) cascadeFailDependents(this.tasks, failed)
+      return false
+    }
+    this.launchAsyncTask(task, owner)
+    return true
+  }
+
+  private launchAsyncTask(task: CollabTaskRecord, owner: BotRecord, resume = false): void {
+    void this.executor.execute(task, owner, task.postResultToConversation !== false, resume)
+      .catch(error => reportTaskError('background execution failed', error, task.id))
+  }
+
+  getTaskLiveProgress(taskId: string): CollabTaskLiveProgress | undefined {
+    return this.executor.getTaskLiveProgress(taskId)
+  }
+
+  attachLiveProgress(tasks: CollabTaskRecord[]): CollabTaskRecord[] {
+    return tasks.map(t => {
+      const live = t.status === 'running' ? this.getTaskLiveProgress(t.id) : undefined
+      return live ? { ...t, liveProgress: live } : t
+    })
+  }
+
+  steerAsyncTask(taskId: string, rawGuidance: string): { taskId: string; ownerName: string; delivered: 'live' | 'queued' } {
+    const guidance = String(rawGuidance || '').trim()
+    if (!guidance) {
+      throw new CeteError('Guidance message cannot be empty.', 'CETE_INVALID_ARGS')
+    }
+    const task = this.tasks.getTask(taskId)
+    if (!task) {
+      throw new CeteError(`Task "${taskId}" not found.`, 'CETE_NOT_FOUND')
+    }
+    if (!this.tasks.enqueueGuidance(taskId, `\n\n[用户补充指令] ${guidance}`)) {
+      throw new CeteError('任务已结束或补充指令超出长度限制，未发送。', 'CETE_INVALID_ARGS')
+    }
+    const delivered = this.executor.steer(taskId) ? 'live' : 'queued'
+    return { taskId, ownerName: task.ownerName, delivered }
+  }
+
+  private recordDiscoveredPresetTools(defs: readonly { name: string; description?: string }[] | undefined): void {
+    if (!defs || defs.length === 0) return
+    const globalNames = new Set(
+      (safeGetService<{ definitions?: () => readonly { name: string }[] }>(this.ctx, 'tools')?.definitions?.() ?? [])
+        .map(t => t.name),
+    )
+    for (const def of defs) {
+      if (!def?.name || def.name.startsWith('cete_') || globalNames.has(def.name)) continue
+      if (!this.discoveredPresetTools.has(def.name)) {
+        this.discoveredPresetTools.set(def.name, def.description ?? '')
+      }
+    }
+  }
+
+  private async probePresetToolsOnce(): Promise<void> {
+    if (this.presetProbeAttempted || this.discoveredPresetTools.size > 0) return
+    this.presetProbeAttempted = true
+    const presets = safeGetService<{
+      resolve?: (id?: string) => Promise<{ id: string; broken?: unknown }>
+      mount?: (ctx: Context, id?: string) => Promise<unknown>
+    }>(this.ctx, 'agentPresets')
+    if (!presets || typeof presets.resolve !== 'function' || typeof presets.mount !== 'function') return
+    try {
+      const resolved = await presets.resolve()
+      if (!resolved || resolved.broken !== undefined) return
+      const probeTools: Array<{ name: string; description?: string }> = []
+      const fakeTools = {
+        register: (def: { name?: string; description?: string }) => {
+          if (def?.name) probeTools.push({ name: def.name, description: def.description ?? '' })
+          return () => {}
+        },
+        definitions: () => probeTools,
+      }
+      const probeCtx = {
+        get: (key: string) => (key === 'tools' ? fakeTools : safeGetService(this.ctx, key)),
+        plugin: () => {},
+        on: () => () => {},
+        effect: () => () => {},
+      } as unknown as Context
+      await presets.mount(probeCtx, resolved.id)
+      this.recordDiscoveredPresetTools(probeTools)
+    } catch {
+      // Best-effort probe; live Agent turns will also populate discoveredPresetTools.
+    }
   }
 
   listHostTools(): Array<{ name: string; description: string }> {
     const tools = safeGetService<{ definitions?: () => readonly { name: string; description?: string }[] }>(this.ctx, 'tools')
-    return (tools?.definitions?.() ?? [])
-      .filter(tool => !tool.name.startsWith('cete_'))
-      .map(tool => ({ name: tool.name, description: tool.description ?? '' }))
-      .sort((a, b) => a.name.localeCompare(b.name))
+    const merged = new Map<string, { name: string; description: string }>()
+    for (const tool of tools?.definitions?.() ?? []) {
+      if (tool.name.startsWith('cete_')) continue
+      merged.set(tool.name, { name: tool.name, description: tool.description ?? '' })
+    }
+    for (const [name, description] of this.discoveredPresetTools.entries()) {
+      if (!merged.has(name)) {
+        merged.set(name, { name, description })
+      }
+    }
+    return [...merged.values()].sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  async listEffectiveHostTools(botId?: string): Promise<HostToolInfo[]> {
+    await this.probePresetToolsOnce()
+    const tools = safeGetService<{ definitions?: () => readonly { name: string; description?: string }[] }>(this.ctx, 'tools')
+    const merged = new Map<string, HostToolInfo>()
+    for (const tool of tools?.definitions?.() ?? []) {
+      if (tool.name.startsWith('cete_')) continue
+      merged.set(tool.name, { name: tool.name, description: tool.description ?? '', source: 'global' })
+    }
+    for (const [name, description] of this.discoveredPresetTools.entries()) {
+      if (!merged.has(name)) {
+        merged.set(name, { name, description, source: 'preset' })
+      }
+    }
+    const base = [...merged.values()].sort((a, b) => a.name.localeCompare(b.name))
+    if (!botId) return base
+    const bot = this.store.getBot(botId)
+    if (!bot) return base
+    const denied = new Set<string>([
+      ...(bot.canManageBots ? AGENT_DENIED_TOOLS.filter(n => n !== 'cete_bot_manage') : AGENT_DENIED_TOOLS),
+      ...(bot.deniedTools ?? []),
+    ])
+    return base.map(t => ({
+      ...t,
+      denied: bot.mode === 'chat' ? true : denied.has(t.name),
+    }))
   }
 
   async draftTeam(instruction: string, singleRole: boolean, signal: AbortSignal): Promise<TeamDraft> {
@@ -812,10 +875,8 @@ export class CeteRuntime {
   dispose(): void {
     this.disposed = true
     this.schedules.dispose()
-    for (const ctrl of this.activeAsyncTasks.values()) {
-      ctrl.abort(new CeteError('Plugin unloaded.', 'CETE_ABORTED'))
-    }
-    this.activeAsyncTasks.clear()
+    clearInterval(this.recoveryTimer)
+    this.executor.dispose()
     this.tasks.dispose()
     this.memory.dispose()
     for (const run of this.activeRuns.values()) {
@@ -832,6 +893,11 @@ export class CeteRuntime {
     conversationId?: string
     conversationName?: string
     parentTaskId?: string
+    chainId?: string
+    dependsOnTaskIds?: string[]
+    notifyBotId?: string
+    notifyBotName?: string
+    hopCount?: number
     postResultToConversation?: boolean
   }): CollabTaskRecord {
     const rawOwner = String(input.ownerIdOrName || '').replace(/^@+/, '').trim()
@@ -843,10 +909,66 @@ export class CeteRuntime {
     if (!objective) {
       throw new CeteError('Task objective cannot be empty.', 'CETE_INVALID_ARGS')
     }
+    const hopCount = Math.max(0, Math.floor(input.hopCount ?? 0))
+    if (hopCount > MAX_ASYNC_HOPS) {
+      throw new CeteError(
+        `已达到最大自动接力深度上限（${MAX_ASYNC_HOPS} 棒），为避免循环委派已阻止继续派发。`,
+        'CETE_INVALID_ARGS',
+      )
+    }
+
     const conversationId = input.conversationId?.trim() || owner.id
     const conv = this.store.getBot(conversationId)
+    if (!conv || conv.id !== conversationId) throw new CeteError('任务会话不存在。', 'CETE_NOT_FOUND')
+    const room = conv.kind === 'room' ? conv : undefined
+    const notify = input.notifyBotId ? this.store.getBot(input.notifyBotId) : undefined
+    if ((room && !room.memberIds.includes(owner.id)) ||
+      (input.notifyBotId && (!notify || notify.kind !== 'bot' || notify.id !== input.notifyBotId ||
+        (room ? !room.memberIds.includes(notify.id) : notify.id !== conversationId)))) {
+      throw new CeteError('任务负责人或验收人不属于当前会话成员。', 'CETE_INVALID_ARGS')
+    }
+    const cfg = this.getConfig()
+    const effectiveTimeoutSec = Math.max(owner.timeoutSec ?? room?.timeoutSec ?? cfg.defaultTimeoutSec, 60)
+
+    const cleanDeps = [...new Set((input.dependsOnTaskIds ?? []).map(s => String(s || '').trim()).filter(Boolean))]
+    const badDeps: string[] = []
+    const pendingDeps: string[] = []
+    let inheritedChainId: string | undefined
+    for (const depId of cleanDeps) {
+      const dep = this.tasks.getTask(depId)
+      if (!dep || dep.conversationId !== conversationId) {
+        badDeps.push(`${depId}(当前会话中不存在)`)
+      } else if (dep.status === 'failed' || dep.status === 'cancelled') {
+        badDeps.push(`${dep.id}(@${dep.ownerName}:${dep.status})`)
+      } else {
+        if (!inheritedChainId && dep.chainId) inheritedChainId = dep.chainId
+        if (dep.status === 'pending' || dep.status === 'running' || dep.status === 'waiting' || dep.status === 'paused') {
+          pendingDeps.push(depId)
+        }
+      }
+    }
+    if (badDeps.length > 0) {
+      throw new CeteError(
+        `前置依赖任务不可用或已失败/取消，无法派发下游任务：${badDeps.join(', ')}`,
+        'CETE_INVALID_ARGS',
+      )
+    }
+
+    const parentTask = input.parentTaskId ? this.tasks.getTask(input.parentTaskId) : undefined
+    if (input.parentTaskId && parentTask?.conversationId !== conversationId) {
+      throw new CeteError('父任务不属于当前会话。', 'CETE_INVALID_ARGS')
+    }
+    const chainId = input.chainId?.trim() || parentTask?.chainId || inheritedChainId || `chain-${randomUUID().slice(0, 8)}`
+    if (this.tasks.countChainTasks(conversationId, chainId) >= MAX_TASKS_PER_CHAIN) {
+      throw new CeteError(
+        `当前交付链 ${chainId} 已达到累计任务数上限（${MAX_TASKS_PER_CHAIN} 个），已阻止继续自动派发。`,
+        'CETE_INVALID_ARGS',
+      )
+    }
+
     const task = this.tasks.createTask({
       parentTaskId: input.parentTaskId,
+      chainId,
       conversationId,
       conversationName: input.conversationName ?? conv?.name ?? owner.name,
       requesterId: input.requesterId || 'user',
@@ -855,10 +977,33 @@ export class CeteRuntime {
       ownerName: owner.name,
       objective,
       mode: 'async',
+      postResultToConversation: input.postResultToConversation,
+      dependsOnTaskIds: cleanDeps.length > 0 ? cleanDeps : undefined,
+      notifyBotId: input.notifyBotId,
+      notifyBotName: notify?.name,
+      hopCount,
+      timeoutSec: effectiveTimeoutSec,
+      ...(pendingDeps.length === 0 ? { runnerId: this.executor.instanceId, leaseExpiresAtMs: Date.now() + TASK_LEASE_TTL_MS } : {}),
+      initialStatus: pendingDeps.length > 0 ? 'waiting' : 'pending',
     })
-    const postToConv = input.postResultToConversation !== false
-    void this.executeAsyncTaskInBackground(task, owner, postToConv)
+    if (pendingDeps.length === 0) this.launchAsyncTask(task, owner)
     return this.tasks.getTask(task.id) ?? task
+  }
+
+  setTaskPaused(taskId: string, pause: boolean): CollabTaskRecord {
+    const task = this.tasks.getTask(taskId)
+    if (!task || task.mode !== 'async') throw new CeteError('找不到后台任务。', 'CETE_NOT_FOUND')
+    if (pause) {
+      const live = this.getTaskLiveProgress(taskId)
+      const checkpoint = `\n[暂停后恢复] 请先检查工作区，保留已有成果，避免重复执行。${live?.previewText ? '暂停前输出片段：' + live.previewText : ''}`
+      if (!this.tasks.pauseAsync(taskId, checkpoint)) throw new CeteError('只能暂停运行中的任务。', 'CETE_INVALID_ARGS')
+      this.executor.stop(taskId)
+    } else {
+      const owner = this.resolveTaskOwner(task)
+      if (!owner || task.status !== 'paused') throw new CeteError('无法恢复该任务，请检查成员和任务状态。', 'CETE_INVALID_ARGS')
+      this.launchAsyncTask(task, owner, true)
+    }
+    return this.tasks.getTask(taskId)!
   }
 
   cancelAsyncTask(taskId: string): CollabTaskRecord {
@@ -867,108 +1012,159 @@ export class CeteRuntime {
       throw new CeteError(`Task "${taskId}" not found.`, 'CETE_NOT_FOUND')
     }
     if (existing.mode !== 'async') throw new CeteError('Only background tasks can be cancelled independently.', 'CETE_INVALID_ARGS')
-    const ctrl = this.activeAsyncTasks.get(taskId)
-    if (ctrl) {
-      ctrl.abort(new CeteError('Task cancelled by user.', 'CETE_ABORTED'))
-      this.activeAsyncTasks.delete(taskId)
-    }
-    return this.tasks.markCancelled(taskId) ?? existing
+    const cancelled = this.tasks.markCancelled(taskId, '任务已由用户取消')
+    if (!cancelled) return this.tasks.getTask(taskId) ?? existing
+    this.executor.stop(taskId)
+    const owner = this.store.getBot(cancelled.ownerId)
+    if (owner) this.advanceAfterAsyncTask(cancelled, owner, undefined, cancelled.postResultToConversation !== false)
+    else cascadeFailDependents(this.tasks, cancelled)
+    return cancelled
   }
 
-  private async executeAsyncTaskInBackground(
-    task: CollabTaskRecord,
+  /**
+   * Event-driven channel continuation after an async background task settles:
+   * 1. Inspect existing waiting dependent tasks first (dedup against worker `cete_handoff` to the same role!).
+   * 2. Dispatch explicit `cete_handoff` targets that don't already have a waiting dependent task.
+   * 3. Unblock ready dependent tasks (or cascade-fail them if upstream failed).
+   * 4. If no downstream tasks remain active, auto-wake `notifyBotId` (Coordinator) with the full stage table.
+   */
+  private advanceAfterAsyncTask(
+    settledTask: CollabTaskRecord,
     owner: BotRecord,
+    dmOut: { text: string; handoffTargets?: BotRecord[]; assignments?: Map<string, string> } | undefined,
     postResultToConversation: boolean,
-  ): Promise<void> {
+  ): void {
     if (this.disposed) return
-    const controller = new AbortController()
-    this.activeAsyncTasks.set(task.id, controller)
-    this.tasks.markRunning(task.id)
-    try {
-      const cfg = this.getConfig()
-      const conv = this.store.getBot(task.conversationId)
-      const room = conv?.kind === 'room' ? conv : undefined
-      const peers = room
-        ? room.memberIds.map(id => this.store.getBot(id)).filter((b): b is BotRecord => Boolean(b && b.kind === 'bot'))
-        : this.store.listBots().filter(b => b.kind === 'bot' && b.id !== owner.id)
-      const collabContext: CollaborationContext = {
-        ...(room ? { room } : {}),
-        conversationId: task.conversationId,
-        conversationName: task.conversationName ?? conv?.name,
-        parentTaskId: task.id,
-        peers,
-        dmBudget: { remaining: MAX_DM_CALLS_PER_RUN },
+    const nextHop = (settledTask.hopCount ?? 0) + 1
+    let spawnedDownstream = 0
+
+    // If upstream failed/cancelled, cascade-fail all waiting downstream dependents immediately.
+    if (settledTask.status !== 'completed') {
+      cascadeFailDependents(this.tasks, settledTask)
+    } else {
+      const dependents = this.tasks.listDependentTasks(settledTask)
+      const waitingDepByOwner = new Map<string, CollabTaskRecord>()
+      for (const dep of dependents) {
+        if (!waitingDepByOwner.has(dep.ownerId)) waitingDepByOwner.set(dep.ownerId, dep)
       }
-      const requesterBot = this.store.getBot(task.requesterId)
-      const senderStub: BotRecord = requesterBot ?? {
-        ...owner,
-        id: task.requesterId,
-        name: task.requesterName,
+
+      // 1. Explicit handoffs requested by the completed worker (deduplicated against pre-scheduled dependent tasks)
+      if (dmOut?.handoffTargets && dmOut.handoffTargets.length > 0) {
+        if (nextHop <= MAX_ASYNC_HOPS) {
+          for (const nextBot of dmOut.handoffTargets) {
+            const reason = dmOut.assignments?.get(nextBot.id) || '请接手继续推进'
+            const handoffNote = [
+              `[来自 @${owner.name} 的自动交接（前置任务 ${settledTask.id} 已完成）]`,
+              `交接说明：${reason}`,
+              `前置交付摘要：\n${clip(dmOut.text, 2400)}`,
+            ].join('\n\n')
+            const existingWaiting = waitingDepByOwner.get(nextBot.id)
+            if (existingWaiting) {
+              // Merge handoff context into the already-scheduled dependent task instead of spawning a duplicate!
+              this.tasks.appendObjectiveNote(existingWaiting.id, handoffNote)
+              continue
+            }
+            try {
+              this.dispatchAsyncTask({
+                ownerIdOrName: nextBot.id,
+                objective: handoffNote,
+                requesterId: owner.id,
+                requesterName: owner.name,
+                conversationId: settledTask.conversationId,
+                conversationName: settledTask.conversationName,
+                parentTaskId: settledTask.id,
+                chainId: settledTask.chainId,
+                notifyBotId: settledTask.notifyBotId,
+                notifyBotName: settledTask.notifyBotName,
+                hopCount: nextHop,
+                postResultToConversation,
+              })
+              spawnedDownstream += 1
+            } catch (error) { reportTaskError('handoff failed', error, settledTask.id) }
+          }
+        } else if (postResultToConversation && this.store.getBot(settledTask.conversationId)) {
+          try {
+            this.store.appendMessage(settledTask.conversationId, {
+              role: 'bot',
+              senderId: owner.id,
+              senderName: owner.name,
+              senderColor: owner.avatarColor,
+              text: `**[自动接力已暂停]** 已达到最大自动接力上限（${MAX_ASYNC_HOPS} 棒），请确认当前进展并决定是否继续推进。`,
+              modeUsed: owner.mode,
+              status: 'done',
+            })
+          } catch {}
+        }
       }
-      const dmOut = await this.runTeammateDmTurn(
-        senderStub,
-        owner,
-        `[后台异步任务 #${task.id}]\n${task.objective}`,
-        collabContext,
-        cfg,
-        controller.signal,
-        [task.requesterId, owner.id],
-      )
-      if (this.disposed || controller.signal.aborted) {
-        this.tasks.markCancelled(task.id)
-        return
+
+      // 2. Unblock ready waiting dependent tasks
+      for (const depTask of dependents) {
+        const refreshed = this.tasks.getTask(depTask.id) ?? depTask
+        const check = this.tasks.evaluateDependencies(refreshed)
+        if (check.ready && this.startReadyTask(refreshed)) spawnedDownstream += 1
       }
-      const completed = this.tasks.markCompleted(task.id, dmOut.text)
-      this.tasks.pushInbox({
-        recipientId: 'user',
-        fromBotId: owner.id,
-        fromBotName: owner.name,
-        conversationId: task.conversationId,
-        conversationName: task.conversationName,
-        taskId: task.id,
-        kind: 'task_completed',
-        title: `${owner.name} 完成了后台任务`,
-        body: dmOut.text,
-      })
-      if (postResultToConversation && completed && this.store.getBot(task.conversationId)) {
-        try {
-          this.store.appendMessage(task.conversationId, {
-            role: 'bot',
-            senderId: owner.id,
-            senderName: owner.name,
-            senderColor: owner.avatarColor,
-            ...(owner.avatarPreset ? { senderAvatar: owner.avatarPreset } : {}),
-            ...(requesterBot && requesterBot.id !== owner.id
-              ? { replyToBotId: requesterBot.id, replyToBotName: requesterBot.name }
-              : {}),
-            text: `**[后台任务已完成 · ${task.id}]**\n\n${dmOut.text}`,
-            ...(dmOut.reasoning ? { reasoning: dmOut.reasoning } : {}),
-            ...(dmOut.steps && dmOut.steps.length > 0 ? { steps: dmOut.steps } : {}),
-            modeUsed: owner.mode,
-            status: 'done',
-          })
-        } catch {}
+    }
+
+    if (spawnedDownstream > 0) return
+    // A fast worker may finish before the foreground coordinator has dispatched its siblings.
+    const run = settledTask.chainId && this.activeRuns.get(settledTask.chainId)
+    const wake = () => this.wakeCoordinator(settledTask, owner, postResultToConversation)
+    if (run) run.afterDispatch = wake
+    else wake()
+  }
+
+  private wakeCoordinator(settledTask: CollabTaskRecord, owner: BotRecord, postResultToConversation: boolean): void {
+    const nextHop = (settledTask.hopCount ?? 0) + 1
+    const partialReview = settledTask.status === 'cancelled' || Boolean(settledTask.chainId && this.tasks.listTasks({
+      conversationId: settledTask.conversationId, chainId: settledTask.chainId, status: 'cancelled', limit: 1,
+    }).length)
+    if (settledTask.status === 'cancelled') {
+      // Never restart a cancelled standalone job. Review only work already delivered by siblings.
+      if (!settledTask.chainId || !this.tasks.listTasks({
+        conversationId: settledTask.conversationId, chainId: settledTask.chainId, status: 'completed',
+      }).length) return
+    }
+    if (
+      settledTask.notifyBotId
+      && settledTask.notifyBotId !== owner.id
+      && nextHop <= MAX_ASYNC_HOPS
+    ) {
+      const stillActive = this.tasks.listTasks(
+        settledTask.chainId
+          ? { conversationId: settledTask.conversationId, chainId: settledTask.chainId, status: 'active', limit: 20 }
+          : { conversationId: settledTask.conversationId, status: 'active', limit: 20 },
+      ).filter(t => t.mode === 'async' && t.id !== settledTask.id)
+      if (stillActive.length === 0) {
+        const notifyBot = this.store.getBot(settledTask.notifyBotId)
+        if (notifyBot && notifyBot.kind === 'bot') {
+          const outcomeLine = settledTask.status === 'completed'
+            ? `@${owner.name} 已完成后台任务 ${settledTask.id}。\n最新交付摘要：\n${clip(settledTask.result ?? '', 2400)}`
+            : `@${owner.name} 的后台任务 ${settledTask.id} 未成功（状态：${settledTask.status}${settledTask.terminationReason ? `/${settledTask.terminationReason}` : ''}）：${settledTask.error ?? '未知原因'}`
+          const stageTable = buildDeliveryStageSummary(this.tasks, settledTask.conversationId, settledTask.chainId)
+          const wakeObjective = [
+            `[自动唤醒 · 后台任务阶段已收口]`,
+            outcomeLine,
+            ...(stageTable ? [stageTable] : []),
+            partialReview
+              ? '用户已取消部分工作。仅汇总已完成的成果和取消造成的缺口，不要重新派发或接力。'
+              : '请基于完整阶段状态和产物证据判断：若还有必选的下一步验收/审查角色未执行或前置失败需返工，请直接用 cete_delegate_async 派发；若所有必选证据已齐备，请给出精炼的最终裁定与验收清单（结论 / 验收项 / 风险 / 产物路径）。',
+          ].join('\n\n')
+          try {
+            this.dispatchAsyncTask({
+              ownerIdOrName: notifyBot.id,
+              objective: wakeObjective,
+              requesterId: owner.id,
+              requesterName: owner.name,
+              conversationId: settledTask.conversationId,
+              conversationName: settledTask.conversationName,
+              parentTaskId: settledTask.id,
+              chainId: settledTask.chainId,
+              hopCount: nextHop,
+              postResultToConversation,
+            })
+          } catch (error) { reportTaskError('review dispatch failed', error, settledTask.id) }
+        }
       }
-    } catch (err) {
-      if (this.disposed || controller.signal.aborted || isAbortError(err)) {
-        this.tasks.markCancelled(task.id)
-        return
-      }
-      const msg = errorMessage(err)
-      this.tasks.markFailed(task.id, msg)
-      this.tasks.pushInbox({
-        recipientId: 'user',
-        fromBotId: owner.id,
-        fromBotName: owner.name,
-        conversationId: task.conversationId,
-        conversationName: task.conversationName,
-        taskId: task.id,
-        kind: 'task_failed',
-        title: `${owner.name} 的后台任务执行失败`,
-        body: msg,
-      })
-    } finally {
-      this.activeAsyncTasks.delete(task.id)
     }
   }
 
@@ -1347,66 +1543,15 @@ export class CeteRuntime {
       ).catch(() => this.resolveRoute(allMembers[0]!, cfg))
       if (route.source !== 'dsh') return fallback()
 
-      const roster = allMembers.map((m) => {
-        const caps = describeBotCapabilities(m, hostToolNames)
-        const desc = m.description ? ` — ${m.description}` : ''
-        return `- ${m.name} [${m.id}] (${caps.summary})${desc} · ${communicationProfile(m)}`
-      }).join('\n')
-
-      const recent = this.store.getMessages(room.id, { limit: 5 })
-        .slice(0, -1)
-        .slice(-4)
-        .map(m => `${m.role === 'user' ? 'User' : (m.senderName || 'Bot')}: ${clip(m.text, 160)}`)
-        .join('\n')
-
-      const system = [
-        `You are a silent message router for team room "${room.name}".`,
-        'Choose which team member(s) should respond to the latest user message. Output ONLY a JSON object: {"recipients":["BotID"],"responseOwner":"BotID","speakers":["BotID"]}.',
-        'Rules:',
-        '1. If the user addresses or assigns a specific member by name (even without @, e.g. "让lumi查天气", "找Orca看看", "Moby你觉得呢"), return ONLY that member.',
-        'Interpret the whole request. Names in quotes, examples, attribution, exclusions and private consultation instructions only identify public speakers when explicitly invited to reply publicly. A leading addressee may quote or consult other names without inviting them.',
-        '2. If the user asks a focused question or task best owned by one member (or follows up directly on one member\'s last message), return that single member.',
-        '3. If the user asks for group discussion, debate, brainstorming, or multiple opinions ("大家讨论一下", "你们怎么看"), return the relevant members (or all members).',
-        '4. Use roster IDs. Recipients are addressed members; only speakers reply publicly. Default to the responseOwner alone unless multiple independent replies are requested. For closure needing no reply return {"speakers":[]}.',
-        '',
-        'Roster:',
-        roster,
-      ].join('\n')
-
-      const prompt = recent
-        ? `Recent context:\n${recent}\n\nLatest user message:\n${userText}`
-        : `Latest user message:\n${userText}`
-
+      const { system, prompt } = buildRoutingPrompt(room, allMembers, hostToolNames, userText,
+        this.store.getMessages(room.id, { limit: 5 }))
       const out = await this.runDshChatTurn(
         route,
         system,
         [{ role: 'user', content: prompt }],
         controller.signal,
       )
-      const cleaned = out.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
-      const jsonMatch = /\{[\s\S]*\}/.exec(cleaned)
-      if (!jsonMatch) return fallback()
-      const parsed = JSON.parse(jsonMatch[0]) as { speakers?: unknown; responseOwner?: unknown; recipients?: unknown }
-      if (!Array.isArray(parsed.speakers)) return fallback()
-      if (!parsed.speakers.length) return []
-
-      const picked: BotRecord[] = []
-      const seen = new Set<string>()
-      const recipients = Array.isArray(parsed.recipients) ? parsed.recipients : []
-      const owner = typeof parsed.responseOwner === 'string' && recipients.includes(parsed.responseOwner)
-        ? parsed.responseOwner : undefined
-      const speakers = owner && parsed.speakers.length === 1 ? [owner] : parsed.speakers
-      for (const rawName of speakers) {
-        if (typeof rawName !== 'string') continue
-        const norm = rawName.replace(/^@+/, '').trim().toLowerCase()
-        if (!norm) continue
-        const found = allMembers.find(m => m.name.toLowerCase() === norm || m.id.toLowerCase() === norm)
-        if (found && !seen.has(found.id)) {
-          seen.add(found.id)
-          picked.push(found)
-        }
-      }
-      return picked.length > 0 ? picked : fallback()
+      return parseSpeakers(out.text, allMembers) ?? fallback()
     } catch (err) {
       if (signal.aborted) throw err
       return fallback()
@@ -1554,6 +1699,7 @@ export class CeteRuntime {
     rawTargetInput: string,
     rawObjectiveInput: string,
     collabContext: CollaborationContext,
+    options?: { dependsOnTaskIds?: string[]; autoNotifyMe?: boolean },
   ): CollabTaskRecord {
     const rawTarget = rawTargetInput.replace(/^@+/, '').trim()
     if (!rawTarget) {
@@ -1571,12 +1717,16 @@ export class CeteRuntime {
         'CETE_INVALID_ARGS',
       )
     }
+    if (collabContext.reviewOnly) throw new CeteError('取消后的汇总不能重新派发任务。', 'CETE_INVALID_ARGS')
     if (collabContext.privateConsultation || senderBot.deniedTools?.includes('cete_delegate_async')) {
       throw new CeteError('Private consultations cannot spawn independent background tasks.', 'CETE_INVALID_ARGS')
     }
     if (targetBot.id === senderBot.id) {
       throw new CeteError('Cannot delegate an async task to yourself.', 'CETE_INVALID_ARGS')
     }
+    const shouldNotify = options?.autoNotifyMe ?? Boolean(collabContext.room)
+    const existingParent = collabContext.parentTaskId ? this.tasks.getTask(collabContext.parentTaskId) : undefined
+    const hopCount = existingParent ? (existingParent.hopCount ?? 0) + 1 : 0
     return this.dispatchAsyncTask({
       ownerIdOrName: targetBot.id,
       objective: rawObjectiveInput,
@@ -1585,6 +1735,10 @@ export class CeteRuntime {
       conversationId: collabContext.conversationId,
       conversationName: collabContext.conversationName,
       parentTaskId: collabContext.parentTaskId,
+      chainId: collabContext.chainId,
+      dependsOnTaskIds: options?.dependsOnTaskIds,
+      ...(shouldNotify ? { notifyBotId: senderBot.id, notifyBotName: senderBot.name } : {}),
+      hopCount,
       postResultToConversation: true,
     })
   }
@@ -1594,9 +1748,17 @@ export class CeteRuntime {
     if (taskId) {
       const task = this.tasks.getTask(taskId)
       if (!task || task.conversationId !== collabContext.conversationId) return `未找到任务 ${taskId}。`
+      const live = this.getTaskLiveProgress(task.id)
       const parts = [
-        `任务 ${task.id}（${task.status} · ${task.mode}）`,
+        `任务 ${task.id}（${task.status}${task.terminationReason ? `/${task.terminationReason}` : ''} · ${task.mode}${task.timeoutSec ? ` · 无进展超时阈值 ${task.timeoutSec}s` : ''}）`,
         `负责人：@${task.ownerName}（由 @${task.requesterName} 发起）`,
+        ...(task.dependsOnTaskIds?.length ? [`前置依赖：${task.dependsOnTaskIds.join(', ')}`] : []),
+        ...(task.notifyBotName ? [`完成后唤醒：@${task.notifyBotName}`] : []),
+        ...(live
+          ? [
+              `实时进度：已运行 ${Math.max(1, Math.round(live.elapsedMs / 1000))}s，已发起 ${live.stepCount} 次工具调用${live.currentStep ? `，当前步骤：${live.currentStep}` : ''}${live.previewText ? `\n最近输出：${live.previewText}` : ''}`,
+            ]
+          : []),
         `目标：${task.objective}`,
       ]
       if (task.result) parts.push(`结果：\n${task.result}`)
@@ -1605,9 +1767,13 @@ export class CeteRuntime {
     }
     const recent = this.tasks.listTasks({ conversationId: collabContext.conversationId, limit: 8 })
     if (recent.length === 0) return '当前会话暂无协作任务记录。'
-    return recent.map(t =>
-      `- ${t.id} [${t.status}/${t.mode}] @${t.requesterName} → @${t.ownerName}: ${clip(t.objective, 120)}${t.result ? ` | 结果: ${clip(t.result, 120)}` : ''}${t.error ? ` | 错误: ${clip(t.error, 100)}` : ''}`,
-    ).join('\n')
+    return recent.map(t => {
+      const live = this.getTaskLiveProgress(t.id)
+      const liveTag = live
+        ? ` | 实时: ${Math.max(1, Math.round(live.elapsedMs / 1000))}s, ${live.stepCount}步${live.currentStep ? ` (${live.currentStep})` : ''}`
+        : ''
+      return `- ${t.id} [${t.status}${t.terminationReason ? `/${t.terminationReason}` : ''}/${t.mode}] @${t.requesterName} → @${t.ownerName}: ${clip(t.objective, 120)}${liveTag}${t.dependsOnTaskIds?.length ? ` (依赖: ${t.dependsOnTaskIds.join(',')})` : ''}${t.result ? ` | 结果: ${clip(t.result, 120)}` : ''}${t.error ? ` | 错误: ${clip(t.error, 100)}` : ''}`
+    }).join('\n')
   }
 
   private executeRoomHandoff(
@@ -1827,7 +1993,7 @@ export class CeteRuntime {
         const activeToolsList: ToolSchema[] = []
         if (dmToolsEnabled && dmToolOpts && dmToolOpts.collabContext.dmBudget.remaining > 0) {
           activeToolsList.push(CETE_DM_TOOL_SCHEMA)
-          if (!dmToolOpts.collabContext.privateConsultation && !dmToolOpts.senderBot.deniedTools?.includes('cete_delegate_async')) {
+          if (!dmToolOpts.collabContext.reviewOnly && !dmToolOpts.collabContext.privateConsultation && !dmToolOpts.senderBot.deniedTools?.includes('cete_delegate_async')) {
             activeToolsList.push(CETE_DELEGATE_ASYNC_TOOL_SCHEMA)
           }
           if (!dmToolOpts.senderBot.deniedTools?.includes('cete_task_status')) activeToolsList.push(CETE_TASK_STATUS_TOOL_SCHEMA)
@@ -1955,9 +2121,9 @@ export class CeteRuntime {
               resultText = `已安排 @${hRes.targetName} 在你之后公开发言（原因：${hRes.reason}）。请简洁结束本轮回复。`
               step.status = 'done'
             } else if (tc.name === 'cete_delegate_async') {
-              let parsedArgs: { bot?: unknown; objective?: unknown } = {}
+              let parsedArgs: { bot?: unknown; objective?: unknown; dependsOnTaskIds?: unknown; autoNotifyMe?: unknown } = {}
               try {
-                parsedArgs = JSON.parse(tc.arguments || '{}') as { bot?: unknown; objective?: unknown }
+                parsedArgs = JSON.parse(tc.arguments || '{}') as { bot?: unknown; objective?: unknown; dependsOnTaskIds?: unknown; autoNotifyMe?: unknown }
               } catch {
                 throw new CeteError('Invalid JSON arguments for cete_delegate_async.', 'CETE_INVALID_ARGS')
               }
@@ -1966,8 +2132,13 @@ export class CeteRuntime {
                 String(parsedArgs.bot ?? ''),
                 String(parsedArgs.objective ?? ''),
                 dmToolOpts.collabContext,
+                {
+                  dependsOnTaskIds: Array.isArray(parsedArgs.dependsOnTaskIds) ? parsedArgs.dependsOnTaskIds.map(String) : undefined,
+                  autoNotifyMe: typeof parsedArgs.autoNotifyMe === 'boolean' ? parsedArgs.autoNotifyMe : undefined,
+                },
               )
-              resultText = `已将后台异步任务 ${task.id} 派发给 @${task.ownerName} 执行。完成后会自动推送到收件箱和本会话。`
+              const depNote = task.dependsOnTaskIds?.length ? `（等待前置任务 ${task.dependsOnTaskIds.join(', ')} 完成后自动启动）` : ''
+              resultText = `已将后台异步任务 ${task.id} 派发给 @${task.ownerName}${depNote}（无进展超时阈值 ${task.timeoutSec ?? 180}s，持续有进展不会被硬切）。完成后会自动回填群聊并推进后续依赖/唤醒协调者；请勿原地等待，直接结束本轮汇报即可。`
               step.status = 'done'
               step.dmTargetId = task.ownerId
               step.dmTargetName = task.ownerName
@@ -2046,10 +2217,29 @@ export class CeteRuntime {
     dmCallStack: string[],
     parentSessionId?: SessionId,
     delegationDepth?: number,
-  ): Promise<{ text: string; reasoning?: string; steps?: ToolStep[] }> {
-    const baseTimeout = collabContext.room?.timeoutSec ?? targetBot.timeoutSec ?? cfg.defaultTimeoutSec
-    const dmTimeoutSec = Math.min(Math.max(baseTimeout, 60), 300)
-    const { controller, cleanup } = combineSignals(signal, dmTimeoutSec * 1000)
+    turnOptions?: {
+      isAsyncTask?: boolean
+      timeoutSec?: number
+      allowHandoff?: boolean
+      liveState?: ActiveAsyncTaskState
+    },
+  ): Promise<TeammateResult> {
+    const isAsyncTask = turnOptions?.isAsyncTask === true
+    const liveState = turnOptions?.liveState
+    const baseTimeout = turnOptions?.timeoutSec ?? (
+      isAsyncTask
+        ? (targetBot.timeoutSec ?? collabContext.room?.timeoutSec ?? cfg.defaultTimeoutSec)
+        : (collabContext.room?.timeoutSec ?? targetBot.timeoutSec ?? cfg.defaultTimeoutSec)
+    )
+    const stallTimeoutSec = isAsyncTask
+      ? Math.max(baseTimeout, 60)
+      : Math.min(Math.max(baseTimeout, 60), 300)
+    // Async background tasks have NO fixed total-duration kill (only stall detection + periodic check-in).
+    const ceilingMs = isAsyncTask
+      ? undefined
+      : Math.max(stallTimeoutSec * 1000 * 2, 600_000)
+    const watchdog = combineSignalsWithWatchdog(signal, stallTimeoutSec * 1000, ceilingMs)
+    const startedAtMs = Date.now()
     try {
       const route = await this.resolveRoute(targetBot, cfg)
       const hostToolNames = new Set(this.listHostTools().map(t => t.name))
@@ -2060,11 +2250,14 @@ export class CeteRuntime {
       const childPeers = collabContext.room
         ? collabContext.peers
         : this.store.listBots().filter(b => b.kind === 'bot' && b.id !== targetBot.id)
+      const allowHandoff = Boolean(isAsyncTask && turnOptions?.allowHandoff && collabContext.room)
       const childCollab: CollaborationContext = {
         ...collabContext,
         peers: childPeers,
-        privateConsultation: true,
-        allowHandoff: false,
+        privateConsultation: !isAsyncTask,
+        allowHandoff,
+        handoffTargets: [],
+        assignments: new Map(),
       }
       const reachableChildPeers = childPeers.filter(
         p => p.kind === 'bot' && p.id !== targetBot.id && !dmCallStack.includes(p.id),
@@ -2077,7 +2270,9 @@ export class CeteRuntime {
       const childRosterHint = reachableChildPeers.length > 0
         ? buildDmRosterHint(targetBot, reachableChildPeers, hostToolNames, canChildUseDm)
         : ''
-      const dmSystemHint = `\n\n[Private Teammate DM Context]\nYou are "${targetBot.name}" (${selfCaps.summary}) receiving a private direct message from ${whereHint}.\nThis consultation is ephemeral and isolated from your standalone 1:1 conversation history. Return the requested result or actionable blocker concisely, with any necessary evidence. A brief thanks can accompany the result. Do not contact a teammate solely to acknowledge their reply. If the request requires a permission you do not have (e.g. web search or terminal access), either consult a capable teammate via \`cete_dm\` if available, or clearly explain your role permission boundary and name capable teammates with @Name.${childRosterHint}`
+      const dmSystemHint = isAsyncTask
+        ? `\n\n[Background Project Task Context]\nYou are "${targetBot.name}" (${selfCaps.summary}) executing an independent background task assigned by ${whereHint}.\nYour work runs asynchronously without a fixed total-time cutoff (only an inactivity stall guard of ${stallTimeoutSec}s while idle). When finished, your reply is posted directly to the channel and Inbox.\nDeliver concisely using a 4-part structure: (1) Artifacts/paths, (2) Verified results, (3) Gaps/failures, (4) Next owner & exact check. Do not re-run upstream checks that already have verified evidence—verify only your own scope.${allowHandoff ? '\nIf another room teammate should immediately take the next stage (e.g. Dev -> QA -> Review, or QA -> Dev on failure), call `cete_handoff` so Cete automatically starts them in the background.' : ''}${childRosterHint}`
+        : `\n\n[Private Teammate DM Context]\nYou are "${targetBot.name}" (${selfCaps.summary}) receiving a private direct message from ${whereHint}.\nThis consultation is ephemeral and isolated from your standalone 1:1 conversation history. Return the requested result or actionable blocker concisely, with any necessary evidence. A brief thanks can accompany the result. Do not contact a teammate solely to acknowledge their reply. If the request requires a permission you do not have (e.g. web search or terminal access), either consult a capable teammate via \`cete_dm\` if available, or clearly explain your role permission boundary and name capable teammates with @Name.${childRosterHint}`
       const built = buildTurnContext({
         speaker: targetBot,
         room: collabContext.room,
@@ -2088,9 +2283,45 @@ export class CeteRuntime {
         roomContextHint: dmSystemHint,
       })
       const effectiveSystem = built.systemPrompt.trim()
-      const dmPrompt = collabContext.room
-        ? `[来自同事 ${senderBot.name} 在房间「${collabContext.room.name}」的私信]:\n${dmText}`
-        : `[来自同事 ${senderBot.name} 的私信]:\n${dmText}`
+      const dmPrompt = isAsyncTask
+        ? (collabContext.room
+            ? `[来自同事 ${senderBot.name} 在项目频道「${collabContext.room.name}」派发的后台任务]:\n${dmText}`
+            : `[来自同事 ${senderBot.name} 派发的后台任务]:\n${dmText}`)
+        : (collabContext.room
+            ? `[来自同事 ${senderBot.name} 在房间「${collabContext.room.name}」的私信]:\n${dmText}`
+            : `[来自同事 ${senderBot.name} 的私信]:\n${dmText}`)
+
+      const activityCallbacks: TurnStreamCallbacks = {
+        onTextDelta: (delta) => {
+          watchdog.touch()
+          if (liveState) {
+            liveState.lastActivityAtMs = Date.now()
+            liveState.previewText = (liveState.previewText + delta).slice(-600)
+          }
+        },
+        onReasoningDelta: () => {
+          watchdog.touch()
+          if (liveState) liveState.lastActivityAtMs = Date.now()
+        },
+        onToolCall: (step) => {
+          watchdog.touch()
+          if (liveState) {
+            liveState.lastActivityAtMs = Date.now()
+            liveState.stepCount += 1
+            liveState.recentSteps.push({ ...step })
+            if (liveState.recentSteps.length > 30) liveState.recentSteps.shift()
+          }
+        },
+        onToolResult: (step) => {
+          watchdog.touch()
+          if (liveState) {
+            liveState.lastActivityAtMs = Date.now()
+            const idx = liveState.recentSteps.findIndex(s => s.callId === step.callId)
+            if (idx >= 0) liveState.recentSteps[idx] = { ...step }
+            else liveState.recentSteps.push({ ...step })
+          }
+        },
+      }
 
       let output: TurnOutput
       if (targetBot.mode === 'agent' && route.source === 'dsh') {
@@ -2099,27 +2330,30 @@ export class CeteRuntime {
           route,
           effectiveSystem,
           dmPrompt,
-          controller.signal,
-          undefined,
+          watchdog.controller.signal,
+          activityCallbacks,
           dmCallStack,
           childCollab,
           parentSessionId,
           delegationDepth,
+          undefined,
+          liveState,
         )
       } else if (route.source === 'custom') {
         output = await this.runCustomOpenAiTurn(
           route,
           effectiveSystem,
           [{ role: 'user', content: dmPrompt }],
-          controller.signal,
+          watchdog.controller.signal,
+          activityCallbacks,
         )
       } else {
         output = await this.runDshChatTurn(
           route,
           effectiveSystem,
           [{ role: 'user', content: dmPrompt }],
-          controller.signal,
-          undefined,
+          watchdog.controller.signal,
+          activityCallbacks,
           canChildUseDm
             ? {
                 senderBot: targetBot,
@@ -2132,46 +2366,38 @@ export class CeteRuntime {
             : undefined,
         )
       }
+      if (output.invokedSkillIds && output.invokedSkillIds.length > 0) {
+        built.trace.invokedSkillIds = [...output.invokedSkillIds]
+        const allSkillMap = new Map(this.store.listSkills().map(s => [s.id, s]))
+        for (const sid of output.invokedSkillIds) {
+          if (!built.trace.loadedSkills.some(ls => ls.id === sid)) {
+            const sk = allSkillMap.get(sid)
+            if (sk) {
+              built.trace.loadedSkills.push({
+                id: sk.id,
+                name: sk.name,
+                mode: 'manual',
+                reason: 'invoked',
+              })
+            }
+          }
+        }
+      }
       return {
         text: output.text || '(empty reply)',
         ...(output.reasoning?.trim() ? { reasoning: output.reasoning.trim() } : {}),
         ...(output.steps && output.steps.length > 0 ? { steps: output.steps } : {}),
+        contextTrace: built.trace,
+        durationMs: Date.now() - startedAtMs,
+        ...(output.modelUsed ? { modelUsed: output.modelUsed } : {}),
+        ...(output.usage ? { usage: output.usage } : {}),
+        ...(childCollab.handoffTargets && childCollab.handoffTargets.length > 0
+          ? { handoffTargets: childCollab.handoffTargets, assignments: childCollab.assignments }
+          : {}),
       }
     } finally {
-      cleanup()
+      watchdog.cleanup()
     }
-  }
-
-  /** Backward-compatible alias for tests/callers invoking room DM turns directly. */
-  private async runRoomDmTurn(
-    senderBot: BotRecord,
-    targetBot: BotRecord,
-    dmText: string,
-    roomCtx: { room: BotRecord; allMembers?: BotRecord[]; members?: BotRecord[]; dmBudget?: { remaining: number }; remainingBudget?: { count: number } },
-    cfg: ResolvedCeteConfig,
-    signal: AbortSignal,
-    dmCallStack: string[],
-    parentSessionId?: SessionId,
-    delegationDepth?: number,
-  ): Promise<{ text: string; reasoning?: string; steps?: ToolStep[] }> {
-    const collabContext: CollaborationContext = {
-      room: roomCtx.room,
-      conversationId: roomCtx.room.id,
-      conversationName: roomCtx.room.name,
-      peers: roomCtx.allMembers ?? roomCtx.members ?? [senderBot, targetBot],
-      dmBudget: roomCtx.dmBudget ?? { remaining: roomCtx.remainingBudget?.count ?? MAX_DM_CALLS_PER_RUN },
-    }
-    return this.runTeammateDmTurn(
-      senderBot,
-      targetBot,
-      dmText,
-      collabContext,
-      cfg,
-      signal,
-      dmCallStack,
-      parentSessionId,
-      delegationDepth,
-    )
   }
 
   private async runDshAgentTurn(
@@ -2186,6 +2412,7 @@ export class CeteRuntime {
     parentSessionId?: SessionId,
     delegationDepth?: number,
     images?: PublicAttachment[],
+    liveState?: ActiveAsyncTaskState,
   ): Promise<TurnOutput> {
     const cfg = this.getConfig()
     if (!cfg.enableAgentMode) {
@@ -2276,7 +2503,9 @@ export class CeteRuntime {
           const tools = agentCtx.get('tools') as {
             restrict?: (f: { deny: string[] }) => () => void
             register?: (tool: unknown) => () => void
+            definitions?: () => readonly { name: string; description?: string }[]
           } | undefined
+          this.recordDiscoveredPresetTools(tools?.definitions?.())
           if (tools && typeof tools.restrict === 'function') {
             const baseDenied = bot.canManageBots
               ? AGENT_DENIED_TOOLS.filter(name => name !== 'cete_bot_manage')
@@ -2395,12 +2624,14 @@ export class CeteRuntime {
                   return { targetId: dmOut.targetId, targetName: dmOut.targetName, reply: dmOut.reply }
                 },
               }))
-              if (!collabContext.privateConsultation && !bot.deniedTools?.includes('cete_delegate_async')) tools.register(defineTool({
+              if (!collabContext.reviewOnly && !collabContext.privateConsultation && !bot.deniedTools?.includes('cete_delegate_async')) tools.register(defineTool({
                 name: 'cete_delegate_async',
                 description: CETE_DELEGATE_ASYNC_TOOL_SCHEMA.description,
                 parameters: {
                   bot: { type: 'string', required: true, description: 'Target teammate Bot name or ID.' },
-                  objective: { type: 'string', required: true, description: 'Clear, self-contained task objective and deliverable expectations.' },
+                  objective: { type: 'string', required: true, description: 'Clear, self-contained task objective, artifact paths, and deliverable expectations.' },
+                  dependsOnTaskIds: { type: 'array', items: { type: 'string' }, description: 'Optional upstream Cete taskIds that must finish before this task starts automatically.' },
+                  autoNotifyMe: { type: 'boolean', description: 'When true (default in rooms), automatically wake you once this task and sibling tasks settle.' },
                 },
                 timeoutMs: 10_000,
                 output: {
@@ -2412,11 +2643,13 @@ export class CeteRuntime {
                       ownerId: { type: 'string', required: true },
                       ownerName: { type: 'string', required: true },
                       status: { type: 'string', required: true },
+                      timeoutSec: { type: 'number' },
                     },
                   },
                   render(_args, value) {
-                    const v = value as { taskId: string; ownerName: string }
-                    return [{ type: 'text', text: `已将后台异步任务 ${v.taskId} 派发给 @${v.ownerName} 执行。完成后会自动推送到收件箱和本会话。` }]
+                    const v = value as { taskId: string; ownerName: string; status: string; timeoutSec?: number }
+                    const statusHint = v.status === 'waiting' ? '（排队等待前置依赖完成后自动启动）' : ''
+                    return [{ type: 'text', text: `已将后台异步任务 ${v.taskId} 派发给 @${v.ownerName}${statusHint}（无进展超时阈值 ${v.timeoutSec ?? 180}s，持续有进展不会被硬切）。完成后会自动回填群聊并推进后续依赖/唤醒协调者；请勿原地等待，直接结束本轮汇报即可。` }]
                   },
                 },
                 execute: async (args) => {
@@ -2425,8 +2658,18 @@ export class CeteRuntime {
                     String(args.bot || ''),
                     String(args.objective || ''),
                     collabContext,
+                    {
+                      dependsOnTaskIds: Array.isArray(args.dependsOnTaskIds) ? args.dependsOnTaskIds.map(String) : undefined,
+                      autoNotifyMe: typeof args.autoNotifyMe === 'boolean' ? args.autoNotifyMe : undefined,
+                    },
                   )
-                  return { taskId: task.id, ownerId: task.ownerId, ownerName: task.ownerName, status: task.status }
+                  return {
+                    taskId: task.id,
+                    ownerId: task.ownerId,
+                    ownerName: task.ownerName,
+                    status: task.status,
+                    ...(task.timeoutSec ? { timeoutSec: task.timeoutSec } : {}),
+                  }
                 },
               }))
               tools.register(defineTool({
@@ -2499,7 +2742,7 @@ export class CeteRuntime {
           }
 
           const workspaceHint = buildWorkspaceHint(workspace.cwd, workspace.isRoomShared)
-          const subagentHint = '\n\n[Subagent Delegation]\nWhen reading large codebases, performing batch edits, reviewing code, or running QA checks, you may use the host `subagent` tool (if available) to delegate parallel sub-tasks.'
+          const subagentHint = '\n\n[Execution & Runtime Hygiene]\n- Use Cete tools (`cete_handoff`, `cete_delegate_async`, `cete_dm`, `cete_task_status`) for teammate collaboration; NEVER wait on a Cete `task-*` ID with DSH `wait_agent`.\n- If an external CLI install, browser download, or cache write fails with EPERM/permission errors or stalls >30s, stop retrying the installer immediately and fall back to already-installed local runtimes/browsers or report the exact environment blocker.\n- When starting temporary HTTP/test servers via shell, bind their lifecycle to the command (e.g. `trap \'kill $PID\' EXIT` or `try/finally` close) so no orphan server processes remain.'
           const dmHint = dmEnabled
             ? (collabContext!.room
                 ? `\n\n[Private Room DM Tool]\nYou can privately consult or delegate to teammates in room "${collabContext!.room.name}" via the \`cete_dm\` tool without cluttering the room or mutating standalone histories (remaining room DM budget: ${collabContext!.dmBudget.remaining}). Available room teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`
@@ -2646,8 +2889,13 @@ export class CeteRuntime {
           content: [{ type: 'text', text: promptText }, ...imageBlocks],
           source: { kind: 'user' },
         }))
+        if (liveState) {
+          liveState.agent = agent
+          this.executor.forwardGuidance(liveState)
+        }
         await agent.whenIdle()
       } finally {
+        if (liveState) liveState.agent = undefined
         try { offStream?.() } catch {}
         try { offAgentError?.() } catch {}
         try { offSessionEvent?.() } catch {}
@@ -3047,9 +3295,7 @@ export class CeteRuntime {
           ? extractExplicitRoomMentions(text, allMembers)
           : []
         if (target.kind === 'room') {
-          const soleAddressee = explicitUserMentions.length === 1 &&
-            text.trimStart().toLowerCase().startsWith('@' + explicitUserMentions[0]!.name.toLowerCase())
-          if (soleAddressee) {
+          if (isDirectAssignment(text, explicitUserMentions, options.asyncDispatch)) {
             initialSpeakers = explicitUserMentions
           } else if (roomMode === 'coordinator' && !explicitUserMentions.length) {
             initialSpeakers = [allMembers[0]!]
@@ -3074,12 +3320,110 @@ export class CeteRuntime {
           attachments.length ? buildAttachmentContext(this.store, attachments) : '',
         ].filter(Boolean).join('\n\n')
 
+        // Resolve the task from shared storage, including work owned by another host.
+        if (target.kind === 'room' && explicitUserMentions.length === 1 && !options.asyncDispatch
+          && text.trimStart().toLowerCase().startsWith('@' + explicitUserMentions[0]!.name.toLowerCase())) {
+          const targetBot = explicitUserMentions[0]!
+          const candidates = this.tasks.listTasks({
+            conversationId: target.id, ownerId: targetBot.id, status: 'active', limit: 200,
+          }).filter(t => t.mode === 'async')
+          if (candidates.length) {
+            const command = text.trimStart().slice(targetBot.name.length + 1).replace(/^[\s,，:：]+/, '').trim()
+            const requested = command.match(/^#?(task-[\w-]+)(?:\s+|$)/i)
+            const selected = requested ? candidates.find(t => t.id === requested[1])
+              : candidates.length === 1 ? candidates[0] : undefined
+            const stripped = command.slice(requested?.[0].length ?? 0).trim()
+            const intent = stripped.replace(/[.。!！?？]+$/, '')
+            let replyText: string
+            if (!selected) {
+              replyText = [
+                '请指定任务后再操作，例如 `@' + targetBot.name + ' ' + candidates[0]!.id + ' 暂停`。本次未更改任何任务。',
+                ...candidates.map(t => `- ${t.id} · ${clip(t.objective, 68)}`),
+              ].join('\n')
+            } else if (/^(?:停止|取消|别做了|stop|cancel)(?:吧|任务|当前任务)?$/i.test(intent)) {
+              this.cancelAsyncTask(selected.id)
+              replyText = `**[已停止后台任务 · ${selected.id}]** 已取消任务并中止等待它的下游任务。`
+            } else if (/^(?:先停|停一下|暂停|pause)(?:吧|呀|一下|任务|当前任务)?$/i.test(intent)) {
+              if (selected.status !== 'paused') this.setTaskPaused(selected.id, true)
+              replyText = `**[已暂停 · ${selected.id}]** 下游继续等待。发送 \`@${targetBot.name} ${selected.id} 恢复\` 可从现有工作区继续。`
+            } else if (/^(?:恢复|继续|resume)(?:执行|任务)?$/i.test(intent) && selected.status === 'paused') {
+              this.setTaskPaused(selected.id, false)
+              replyText = `**[已恢复 · ${selected.id}]** 将先检查已有成果，再继续执行。`
+            } else if (!intent || (/进展|进度|做到哪|到哪一步|状态如何|干得怎么样|做完了吗|how.*going|progress|status/i.test(intent)
+              && !/改成|改为|顺便|加上|补充|新增|修改|换成|修复|support|change|add|fix/i.test(intent))) {
+              const live = this.getTaskLiveProgress(selected.id)
+              const info = live ? `已耗时 ${Math.round(live.elapsedMs / 1000)} 秒，工具调用 ${live.stepCount} 次。${live.previewText ?? ''}`
+                : selected.status === 'paused' ? '已暂停' : selected.status === 'waiting' ? '等待前置任务' : '正在后台执行'
+              replyText = `**[实时进度 · ${selected.id}]** ${info}`
+            } else {
+              const steered = this.steerAsyncTask(selected.id, originalTaskContent)
+              replyText = steered.delivered === 'live'
+                ? `**[已收到中途补充指令 · ${selected.id}]** 已实时注入当前执行会话，将在下一步前按新要求调整推进。`
+                : `**[已收到补充指令 · ${selected.id}]** 已加入补充队列，将在任务执行或恢复时处理。`
+            }
+            const ack = this.store.appendMessage(target.id, {
+              role: 'bot',
+              senderId: targetBot.id,
+              senderName: targetBot.name,
+              senderColor: targetBot.avatarColor,
+              ...(targetBot.avatarPreset ? { senderAvatar: targetBot.avatarPreset } : {}),
+              text: replyText,
+              modeUsed: targetBot.mode,
+              status: 'done',
+            })
+            emitRunErrorOnThrow = false
+            options.onEvent?.({ type: 'bot-done', runId, botId: targetBot.id, message: ack })
+            options.onEvent?.({ type: 'run-done', runId, replies: [ack] })
+            return { runId, target, userMessage, replies: [ack] }
+          }
+        }
+
+        // 2. Direct room async dispatch ("后台派活"): dispatch targeted specialist(s) in background
+        //    and return immediately so the user can monitor live progress, steer, or chat freely.
+        if (target.kind === 'room' && options.asyncDispatch === true) {
+          const dispatched: CollabTaskRecord[] = []
+          for (const sp of initialSpeakers) {
+            const shouldWakeCoord = Boolean(coordinatorBot && coordinatorBot.id !== sp.id)
+            const t = this.dispatchAsyncTask({
+              ownerIdOrName: sp.id,
+              chainId: runId,
+              objective: originalTaskContent,
+              requesterId: 'user',
+              requesterName: '用户',
+              conversationId: target.id,
+              conversationName: target.name,
+              ...(shouldWakeCoord ? { notifyBotId: coordinatorBot!.id, notifyBotName: coordinatorBot!.name } : {}),
+              postResultToConversation: true,
+            })
+            dispatched.push(t)
+          }
+          const ackBot = dispatched[0] ? initialSpeakers[0]! : target
+          const summaryLines = dispatched.map(t =>
+            `- **@${t.ownerName}**（任务 \`${t.id}\`，无进展超时阈值 ${t.timeoutSec ?? 180}s${t.notifyBotName ? `，完成后自动唤醒 @${t.notifyBotName}` : ''}）`,
+          )
+          const ack = this.store.appendMessage(target.id, {
+            role: 'bot',
+            senderId: ackBot.id,
+            senderName: ackBot.name,
+            senderColor: ackBot.avatarColor,
+            ...(ackBot.avatarPreset ? { senderAvatar: ackBot.avatarPreset } : {}),
+            text: `**[已后台派发 · 不阻塞群聊]**\n${summaryLines.join('\n')}\n\n干活期间可随时查看实时进度，或直接 \`@${ackBot.name} ...\` 中途插话补充要求。`,
+            modeUsed: ackBot.mode,
+            status: 'done',
+          })
+          emitRunErrorOnThrow = false
+          options.onEvent?.({ type: 'bot-done', runId, botId: ackBot.id, message: ack })
+          options.onEvent?.({ type: 'run-done', runId, replies: [ack] })
+          return { runId, target, userMessage, replies: [ack] }
+        }
+
         queue = initialSpeakers.map(bot => ({ bot, round: 1 }))
       }
 
       const hostToolNames = new Set(this.listHostTools().map(t => t.name))
       const collabContext: CollaborationContext = target.kind === 'room'
         ? {
+            chainId: runId,
             room: target,
             conversationId: target.id,
             conversationName: target.name,
@@ -3124,7 +3468,13 @@ export class CeteRuntime {
         let publicTask: CollabTaskRecord | undefined
         let modelUsedForErr = ''
         const speakerTimeoutSec = speaker.timeoutSec ?? turnTimeoutSec
-        const { controller: turnController, cleanup: cleanupTurn } = combineSignals(controller.signal, speakerTimeoutSec * 1000)
+        const turnWatchdog = combineSignalsWithWatchdog(
+          controller.signal,
+          speakerTimeoutSec * 1000,
+          Math.max(speakerTimeoutSec * 1000 * 3, 1_800_000),
+        )
+        const turnController = turnWatchdog.controller
+        const cleanupTurn = turnWatchdog.cleanup
 
         try {
           collabContext.parentTaskId = undefined
@@ -3201,20 +3551,24 @@ export class CeteRuntime {
 
           const callbacks: TurnStreamCallbacks = {
             onReasoningDelta: (delta) => {
+              turnWatchdog.touch()
               if (!firstReasoningAt) firstReasoningAt = Date.now()
               partialReasoning += delta
               options.onEvent?.({ type: 'reasoning-delta', runId, botId: speaker.id, delta })
             },
             onTextDelta: (delta) => {
+              turnWatchdog.touch()
               if (!firstTextAt) firstTextAt = Date.now()
               partialText += delta
               options.onEvent?.({ type: 'text-delta', runId, botId: speaker.id, delta })
             },
             onToolCall: (step) => {
+              turnWatchdog.touch()
               partialSteps.push({ ...step })
               options.onEvent?.({ type: 'tool-call', runId, botId: speaker.id, step })
             },
             onToolResult: (step) => {
+              turnWatchdog.touch()
               const idx = partialSteps.findIndex(s => s.callId === step.callId)
               if (idx >= 0) partialSteps[idx] = { ...step }
               else partialSteps.push({ ...step })
@@ -3408,16 +3762,16 @@ export class CeteRuntime {
             }
           }
         } catch (err) {
-          const timedOut = turnController.signal.aborted && !controller.signal.aborted
+          const timedOut = turnWatchdog.timedOut() || (turnController.signal.aborted && !controller.signal.aborted)
           const userAborted = controller.signal.aborted
           const aborted = timedOut || userAborted || isAbortError(err)
           const abortedReason: 'timeout' | 'user' | undefined = timedOut ? 'timeout' : (aborted ? 'user' : undefined)
           const msg = timedOut
-            ? `单轮思考/执行超时（已达 ${speakerTimeoutSec} 秒上限），可在群组/角色设置中调高单轮超时时间。`
+            ? `单轮无进展超时（连续 ${speakerTimeoutSec} 秒无新进展或达安全上限），可在群组/角色设置中调高超时阈值。`
             : errorMessage(err)
           if (publicTask) {
-            if (userAborted) this.tasks.markCancelled(publicTask.id)
-            else this.tasks.markFailed(publicTask.id, msg)
+            if (userAborted) this.tasks.markCancelled(publicTask.id, '任务已由用户取消')
+            else this.tasks.markFailed(publicTask.id, msg, timedOut ? 'timeout' : 'error')
           }
           const savedErr = this.store.appendMessage(target.id, {
             role: 'bot',
@@ -3441,7 +3795,7 @@ export class CeteRuntime {
           replies.push(savedErr)
           options.onEvent?.({ type: 'bot-error', runId, botId: speaker.id, error: msg, message: savedErr })
           if (target.kind === 'bot' || aborted) {
-            throw err
+            throw timedOut ? new CeteError(msg, 'CETE_ABORTED') : err
           }
           // In coordinator mode, if the last delegated specialist errored, let Coordinator synthesize the partial outcome
           if (
@@ -3498,7 +3852,9 @@ export class CeteRuntime {
       throw err
     } finally {
       cleanup()
+      const afterDispatch = this.activeRuns.get(runId)?.afterDispatch
       this.activeRuns.delete(runId)
+      if (!this.disposed) afterDispatch?.()
     }
   }
 

@@ -447,11 +447,30 @@ export interface ScheduledRun {
   detail?: string
 }
 
-export type CollabTaskStatus = 'pending' | 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled'
+export type CollabTaskStatus = 'pending' | 'running' | 'waiting' | 'paused' | 'completed' | 'failed' | 'cancelled'
+export type CollabTaskTerminationReason = 'completed' | 'timeout' | 'user_cancelled' | 'error'
+
+export interface HostToolInfo {
+  name: string
+  description: string
+  source?: 'global' | 'preset'
+  denied?: boolean
+}
+
+export interface CollabTaskLiveProgress {
+  elapsedMs: number
+  lastActivityAtMs: number
+  stepCount: number
+  currentStep?: string
+  recentSteps?: Array<{ name: string; status: 'running' | 'done' | 'error'; argsPreview?: string }>
+  previewText?: string
+  canSteer?: boolean
+}
 
 export interface CollabTaskRecord {
   id: string
   parentTaskId?: string
+  chainId?: string
   conversationId: string
   conversationName?: string
   requesterId: string
@@ -461,6 +480,16 @@ export interface CollabTaskRecord {
   objective: string
   mode: 'sync' | 'async' | 'public'
   status: CollabTaskStatus
+  dependsOnTaskIds?: string[]
+  notifyBotId?: string
+  notifyBotName?: string
+  hopCount?: number
+  timeoutSec?: number
+  terminationReason?: CollabTaskTerminationReason
+  runnerId?: string
+  postResultToConversation?: boolean
+  leaseExpiresAtMs?: number
+  liveProgress?: CollabTaskLiveProgress
   result?: string
   error?: string
   createdAtMs: number

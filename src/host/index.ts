@@ -8,7 +8,8 @@ import { registerCeteTools } from './tools.ts'
 
 export { Config }
 export { CeteError } from './errors.ts'
-export { CeteRuntime, extractExplicitRoomMentions, listDshModels, resolveRoomMentionedMembers } from './engine.ts'
+export { CeteRuntime, listDshModels } from './engine.ts'
+export { extractExplicitRoomMentions, resolveRoomMentionedMembers } from './collaboration/router.ts'
 export { CeteMemoryService } from './memory/service.ts'
 export { extractSearchTerms, recallMemories, searchMemories } from './memory/retrieval.ts'
 export {
@@ -41,6 +42,7 @@ export function apply(ctx: Context, config?: RawCeteConfig): void {
   // During boot the tools service can mount before the native factory and presets.
   // Only resume durable queued work once the standard DSH execution services exist.
   ctx.inject(['agentLoop' as never, 'agentPresets' as never, 'llm' as never], () => {
+    runtime.startTaskRecovery()
     runtime.schedules.start()
   })
 
