@@ -105,7 +105,7 @@ try {
   await shell.getByText('Reply to: Updated prompt', { exact: true }).waitFor({ state: 'detached' })
   assert.equal(deleteCalls.at(-1).truncateAfter, false)
 
-  // 2. Switch Room Mode to Coordinator (总管统筹)
+  // 2. Switch Room Mode to Coordinator
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await shell.getByTitle('切换团队协作模式').click()
   await shell.getByRole('button', { name: /总管统筹/ }).click()
@@ -175,7 +175,7 @@ try {
   await settingsDialog.waitFor()
   // Confirm RD/QA section is gone from Settings
   assert.equal(await settingsDialog.getByText('项目角色能力与私有记忆').count(), 0, 'Global RD/QA section must be removed from Settings')
-  // One-click install "深度调研" skill template
+  // One-click install the deep-research skill template
   const researchCard = settingsDialog.locator('.cete_skill_card').filter({ hasText: '深度调研' })
   await researchCard.getByRole('button', { name: '安装', exact: true }).click()
   await researchCard.getByText('已安装', { exact: true }).waitFor()

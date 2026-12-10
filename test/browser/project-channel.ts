@@ -33,7 +33,7 @@ try {
   const shell = page.locator('.cete_shell')
   await shell.waitFor({ state: 'visible' })
 
-  // 1. Verify unified 2-section sidebar (智能体 + 项目, no legacy RD/QA ticket button)
+  // 1. Verify unified 2-section sidebar (Agents + Projects, no legacy RD/QA ticket button)
   const sectionTitles = await shell.locator('.cete_section_toggle > span:first-of-type').allTextContents()
   assert.deepEqual(sectionTitles, ['智能体', '项目'], `Unexpected sidebar sections: ${JSON.stringify(sectionTitles)}`)
   assert.equal(await shell.locator('button[title="新建本地项目"]').count(), 0, 'Legacy RD/QA project button should be removed')
@@ -73,7 +73,7 @@ try {
   }, botName)
   assert.ok(createdBot?.id, 'Created bot must exist in /api/cete/bots')
 
-  // 3. Create a Project Channel via the tabbed modal (基础信息 + 成员与协作)
+  // 3. Create a Project Channel via the tabbed modal (Basic Info + Members & Collaboration)
   await shell.locator('button[title="新建项目"]').click()
   await editorModal.waitFor({ state: 'visible' })
   await editorModal.getByLabel('名称').fill(projName)

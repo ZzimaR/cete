@@ -43,7 +43,7 @@ test('SQLite memory service supports hybrid 2-char Chinese + FTS5 trigram search
   const botPublic = mem.create({ scope: 'bot', scopeId: 'bot-1', type: 'constraint', content: '写需求文档时必须附带验收标准。' })
   const botDmOnly = mem.create({ scope: 'bot', scopeId: 'bot-1', type: 'preference', content: '单聊时称呼我为老板。', dmOnly: true })
 
-  // 2-char Chinese search must match ("记忆" and "周报")
+  // 2-char Chinese search must match both target terms
   assert.equal(mem.list({ query: '记忆' }).some(m => m.id === roomA.id), true)
   assert.equal(mem.list({ query: '周报' }).some(m => m.id === roomA.id), true)
   // 3+ char Chinese FTS5 trigram search
