@@ -754,7 +754,7 @@ export function BotEditorModal({
                   className="cete_input"
                   value={cwd}
                   onChange={e => setCwd(e.target.value)}
-                  placeholder="留空使用鲸集托管的共享目录（需填绝对路径或 ~/...）"
+                  placeholder="留空使用鲸歌托管的共享目录（需填绝对路径或 ~/...）"
                 />
                 <span className="cete_hint">
                   设置后将覆盖频道内 Agent 成员各自的目录；仅作为 DSH 原生工具默认工作路径，权限仍由 DSH 原生审批控制。
@@ -946,7 +946,7 @@ export function BotEditorModal({
                 <div className="cete_field_grid">
                   <label className="cete_field">
                     <span className="cete_label">工作目录（可选）</span>
-                    <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder="留空使用鲸集托管目录（绝对路径或 ~/...）" />
+                    <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder="留空使用鲸歌托管目录（绝对路径或 ~/...）" />
                   </label>
                   <label className="cete_field">
                     <span className="cete_label">禁用宿主工具（可选）</span>
@@ -1038,7 +1038,7 @@ export function BotEditorModal({
             : `确定删除「${initial.name}」及其聊天记录吗？此操作无法撤销。`}
           confirmLabel="确认删除"
           busy={saving}
-          checkboxLabel="同时清理鲸集托管工作目录（workspace，不影响外部自定义路径）"
+          checkboxLabel="同时清理鲸歌托管工作目录（workspace，不影响外部自定义路径）"
           checkboxChecked={deleteWorkspace}
           onCheckboxChange={setDeleteWorkspace}
           onConfirm={() => void handleDelete()}

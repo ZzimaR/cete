@@ -26,17 +26,17 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
   const more = useRef<HTMLDetailsElement>(null)
   const moreTrigger = useRef<HTMLElement>(null)
   return (
-    <nav className="cete_workspace_nav" aria-label="鲸集工作台">
+    <nav className="cete_workspace_nav" aria-label="鲸歌工作台">
       <button
         type="button"
-        aria-label={assistantMissing ? '创建鲸集管家' : '鲸集管家 · 对话创建'}
-        title={assistantMissing ? '创建新的鲸集管家' : '鲸集管家（对话创建智能体与群聊）'}
+        aria-label={assistantMissing ? '创建鲸歌管家' : '鲸歌管家 · 对话创建'}
+        title={assistantMissing ? '创建新的鲸歌管家' : '鲸歌管家（对话创建智能体与群聊）'}
         data-active={mainView === 'chat' && assistantActive && !workspaceTool}
         disabled={openingAssistant}
         onClick={() => void openAssistantChat()}
       >
         <Icon name={assistantMissing ? 'plus' : 'sparkle'} size={15} />
-        <span>{assistantMissing ? '创建鲸集管家' : '鲸集管家'}</span>
+        <span>{assistantMissing ? '创建鲸歌管家' : '鲸歌管家'}</span>
       </button>
       <button
         type="button"

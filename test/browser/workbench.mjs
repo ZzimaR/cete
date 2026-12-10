@@ -79,7 +79,7 @@ try {
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
     else await hostMask.click({ position: { x: 4, y: 4 } })
   }, { noWaitAfter: true })
-  await page.getByRole('button', { name: /^(鲸集|Cete)$/ }).first().click()
+  await page.getByRole('button', { name: /^(鲸歌|Cete)$/ }).first().click()
 
 
   const select = name => shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) }).click()

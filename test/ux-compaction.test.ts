@@ -68,7 +68,7 @@ test('unique avatars for AI-created team bots and rooms, plus 300s default timeo
     assert.equal(room.timeoutSec, 420)
 
     const butler = store.getBot('bot-assistant')
-    assert.ok(butler, 'Seeded 鲸集管家 must exist')
+    assert.ok(butler, 'Seeded 鲸歌管家 must exist')
     assert.equal(butler.systemPrompt, BUTLER_SYSTEM_PROMPT)
     assert.match(butler.systemPrompt, /cete_bot_manage/)
     assert.match(butler.systemPrompt, /群聊/)

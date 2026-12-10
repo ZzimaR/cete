@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guide for AI coding agents working in `dsh-cete` (鲸集 / Cete), a native multi-agent workbench plugin for DeepSeek Harness (DSH).
+Guide for AI coding agents working in `dsh-cete` (鲸歌 / Cete), a native multi-agent workbench plugin for DeepSeek Harness (DSH).
 
 ## Project Overview
 

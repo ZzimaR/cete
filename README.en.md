@@ -36,7 +36,7 @@ Cete supports DSH Web and Desktop with DeepSeek Harness `>= 0.2.2-rc.5 <0.3.0`.
 
 1. In DSH, open **Plugins → Add plugin**.
 2. Enter `dsh-cete` as the package name, then select **Install**.
-3. Enable the plugin if prompted, then open **鲸集** in the sidebar. Restart DSH if prompted.
+3. Enable the plugin if prompted, then open **鲸歌** in the sidebar. Restart DSH if prompted.
 
 Use the links at the top of this page to switch the documentation language. The workbench currently uses primarily Simplified Chinese, even when DSH is set to English.
 
@@ -59,7 +59,7 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 
 ## Get started
 
-1. **Ask Cete Butler.** Open **鲸集** and select the first toolbar icon. Pick a quick prompt or describe the agent or channel you need.
+1. **Ask Cete Butler.** Open **鲸歌** and select the first toolbar icon. Pick a quick prompt or describe the agent or channel you need.
 2. **Or configure it by hand.** Use the add button beside **智能体** (Agents) or **群聊** (Channels) to choose the settings yourself.
 3. **Choose a run mode.** Use **Agent** for file operations and commands with the model and native tools configured in DSH. Use **Chat** for discussion, advice, and review.
 4. **Start a conversation.** Open an agent for a direct message, or assign work in a channel. For example, ask `@Developer` to write a module and hand off to `@Tester` to write and run independent tests.

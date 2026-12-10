@@ -28,7 +28,7 @@ try {
 
   await page.goto(url)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
-  await page.getByRole('button', { name: /^(鲸集|Cete)$/ }).first().click()
+  await page.getByRole('button', { name: /^(鲸歌|Cete)$/ }).first().click()
 
   const shell = page.locator('.cete_shell')
   await shell.waitFor({ state: 'visible' })
@@ -139,7 +139,7 @@ try {
   await settingsModal.waitFor({ state: 'hidden' })
 
   // 7. Verify Memory panel lists both roleMemory and channelMemory
-  const nav = shell.getByRole('navigation', { name: '鲸集工作台' })
+  const nav = shell.getByRole('navigation', { name: '鲸歌工作台' })
   await nav.getByLabel('更多工作台工具').click()
   await nav.getByRole('button', { name: '记忆', exact: true }).click()
   const memDialog = shell.getByRole('dialog')

@@ -2297,7 +2297,7 @@ export class CeteRuntime {
                 execute: async () => {
                   const skills = this.store.listSkills()
                   const summary = skills.length === 0
-                    ? '当前技能库为空，用户可在「鲸集设置 → 技能中心」安装模板或自定义技能。'
+                    ? '当前技能库为空，用户可在「鲸歌设置 → 技能中心」安装模板或自定义技能。'
                     : skills.map(s => `- ${s.name} (id: ${s.id})${s.description ? `: ${s.description}` : ''}`).join('\n')
                   return { summary }
                 },
