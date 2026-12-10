@@ -1,18 +1,71 @@
 import React, { createContext, useContext, useMemo, useState } from 'react'
 import type { PublicBotRecord } from '../shared/types.ts'
 import { BotAvatar } from './avatars.tsx'
-import { copyText } from './chatParts.tsx'
 
-interface BotMentionCtxValue {
+async function copyCodeText(text: string): Promise<boolean> {
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {}
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    return ok
+  } catch {
+    return false
+  }
+}
+
+export interface BotMentionCtxValue {
   byId: ReadonlyMap<string, PublicBotRecord>
+  byLowerName: ReadonlyMap<string, PublicBotRecord>
+  nameRe: RegExp | null
   onSelect?: (id: string) => void
 }
 
 const EMPTY_BOT_MAP: ReadonlyMap<string, PublicBotRecord> = new Map()
-const EMPTY_MENTION: BotMentionCtxValue = { byId: EMPTY_BOT_MAP }
+const EMPTY_MENTION: BotMentionCtxValue = { byId: EMPTY_BOT_MAP, byLowerName: EMPTY_BOT_MAP, nameRe: null }
 const BotMentionContext = typeof createContext === 'function'
   ? createContext<BotMentionCtxValue>(EMPTY_MENTION)
   : null
+
+export function useBotMention(): BotMentionCtxValue {
+  return BotMentionContext ? useContext(BotMentionContext) : EMPTY_MENTION
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function buildBotNameMentionRegex(bots: readonly PublicBotRecord[]): RegExp | null {
+  const names = [...new Set(
+    bots
+      .map(b => b.name.trim())
+      .filter(Boolean),
+  )].sort((a, b) => b.length - a.length)
+  if (names.length === 0) return null
+
+  const parts = names.map((name) => {
+    const escaped = escapeRegExp(name)
+    if (name.length === 1) return '@' + escaped + '(?![a-zA-Z0-9_])'
+    const startsAsciiWord = /^[A-Za-z0-9_]/.test(name)
+    const endsAsciiWord = /[A-Za-z0-9_]$/.test(name)
+    const rightBound = endsAsciiWord ? '(?![A-Za-z0-9_])' : ''
+    if (startsAsciiWord) {
+      return `(?:(?<![A-Za-z0-9_.+%-])@${escaped}${rightBound}|(?<![A-Za-z0-9_@])${escaped}${rightBound})`
+    }
+    return `@?${escaped}${rightBound}`
+  })
+  return new RegExp(`(${parts.join('|')})`, 'giu')
+}
 
 export function BotMentionProvider({
   bots,
@@ -25,16 +78,38 @@ export function BotMentionProvider({
 }) {
   const value = useMemo<BotMentionCtxValue>(() => {
     const byId = new Map<string, PublicBotRecord>()
-    for (const b of bots) byId.set(b.id, b)
-    return { byId, onSelect: onSelectBot }
+    const byLowerName = new Map<string, PublicBotRecord>()
+    for (const b of bots) {
+      byId.set(b.id, b)
+      const lower = b.name.trim().toLowerCase()
+      if (lower && !byLowerName.has(lower)) byLowerName.set(lower, b)
+    }
+    return {
+      byId,
+      byLowerName,
+      nameRe: buildBotNameMentionRegex(bots),
+      onSelect: onSelectBot,
+    }
   }, [bots, onSelectBot])
   if (!BotMentionContext) return <>{children}</>
   return <BotMentionContext.Provider value={value}>{children}</BotMentionContext.Provider>
 }
 
-function BotInlineChip({ bot, onSelect }: { bot: PublicBotRecord; onSelect?: (id: string) => void }) {
+export function BotInlineChip({
+  bot,
+  onSelect,
+  compact = false,
+}: {
+  bot: PublicBotRecord
+  onSelect?: (id: string) => void
+  compact?: boolean
+}) {
   const kindLabel = bot.kind === 'room' ? '团队' : bot.mode === 'agent' ? 'Agent' : 'Chat'
-  const title = `${bot.name}（${kindLabel} · ${bot.id}）${onSelect ? ' — 点击打开' : ''}`
+  const desc = bot.description ? ` · ${bot.description}` : ''
+  const title = `${bot.name}（${kindLabel}${desc}）${onSelect ? ' — 点击前往对话' : ''}`
+  const chipStyle = bot.avatarColor
+    ? ({ '--cete-chip-c': bot.avatarColor } as React.CSSProperties)
+    : undefined
   const content = (
     <>
       <BotAvatar
@@ -42,7 +117,7 @@ function BotInlineChip({ bot, onSelect }: { bot: PublicBotRecord; onSelect?: (id
         seed={bot.id}
         color={bot.avatarColor}
         letter={bot.avatarEmoji || bot.name.slice(0, 1)}
-        size={16}
+        size={compact ? 14 : 16}
         animate={false}
         className="cete_md_bot_avatar"
       />
@@ -53,21 +128,34 @@ function BotInlineChip({ bot, onSelect }: { bot: PublicBotRecord; onSelect?: (id
     return (
       <button
         type="button"
-        className="cete_md_bot_chip cete_md_bot_chip_btn"
+        className={`cete_md_bot_chip cete_md_bot_chip_btn${compact ? ' cete_md_bot_chip_compact' : ''}`}
+        style={chipStyle}
+        aria-label={`打开 ${bot.name} 的对话`}
         title={title}
-        onClick={() => onSelect(bot.id)}
+        onClick={(e) => {
+          e.stopPropagation()
+          onSelect(bot.id)
+        }}
       >
         {content}
       </button>
     )
   }
-  return <span className="cete_md_bot_chip" title={title}>{content}</span>
+  return (
+    <span
+      className={`cete_md_bot_chip${compact ? ' cete_md_bot_chip_compact' : ''}`}
+      style={chipStyle}
+      title={title}
+    >
+      {content}
+    </span>
+  )
 }
 
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false)
   const onCopy = () => {
-    void copyText(code).then((ok) => {
+    void copyCodeText(code).then((ok) => {
       if (!ok) return
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
@@ -91,6 +179,31 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
 // Order matters: code spans first so markup inside them stays literal.
 const INLINE_RE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\((<[^>]*>|[^)\s]+)\)|(https?:\/\/[^\s<>()\u3000-\u303f\uff00-\uffef]+[^\s<>().,;:!?'"\u3000-\u303f\uff00-\uffef])|(?<![A-Za-z0-9_-])((?:bot|room)-[a-z0-9]{6,20})(?![A-Za-z0-9_-])/
 
+function renderPlainWithBotMentions(
+  segment: string,
+  keyPrefix: string,
+  mention: BotMentionCtxValue,
+): React.ReactNode[] {
+  if (!segment || !mention.nameRe) return [segment]
+  const out: React.ReactNode[] = []
+  const re = new RegExp(mention.nameRe.source, mention.nameRe.flags)
+  let lastIndex = 0
+  let hitIdx = 0
+  let m: RegExpExecArray | null
+  while ((m = re.exec(segment)) !== null) {
+    const raw = m[1] ?? m[0]
+    const cleanName = raw.replace(/^@+/, '').trim().toLowerCase()
+    const matchedBot = mention.byLowerName.get(cleanName)
+    if (!matchedBot) continue
+    if (m.index > lastIndex) out.push(segment.slice(lastIndex, m.index))
+    out.push(<BotInlineChip key={`${keyPrefix}-m${hitIdx++}`} bot={matchedBot} onSelect={mention.onSelect} />)
+    lastIndex = m.index + m[0].length
+  }
+  if (lastIndex === 0) return [segment]
+  if (lastIndex < segment.length) out.push(segment.slice(lastIndex))
+  return out
+}
+
 function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxValue): React.ReactNode[] {
   const nodes: React.ReactNode[] = []
   let rest = text
@@ -98,14 +211,17 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
   while (rest.length > 0) {
     const m = INLINE_RE.exec(rest)
     if (!m) {
-      nodes.push(rest)
+      nodes.push(...renderPlainWithBotMentions(rest, `${keyPrefix}-t${idx++}`, mention))
       break
     }
-    if (m.index > 0) nodes.push(rest.slice(0, m.index))
+    if (m.index > 0) {
+      nodes.push(...renderPlainWithBotMentions(rest.slice(0, m.index), `${keyPrefix}-t${idx++}`, mention))
+    }
     const k = `${keyPrefix}-${idx++}`
     if (m[1] !== undefined) {
       const codeText = m[2]!.replace(/^ (.*) $/, '$1')
-      const matchedBot = mention.byId.get(codeText.trim())
+      const trimmed = codeText.trim()
+      const matchedBot = mention.byId.get(trimmed) ?? mention.byLowerName.get(trimmed.replace(/^@+/, '').toLowerCase())
       if (matchedBot) {
         nodes.push(<BotInlineChip key={k} bot={matchedBot} onSelect={mention.onSelect} />)
       } else {
@@ -120,7 +236,7 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
     } else if (m[7] !== undefined) {
       const href = m[8]!.replace(/^<|>$/g, '')
       if (/^https?:\/\//i.test(href)) {
-        nodes.push(<a key={k} href={href} target="_blank" rel="noreferrer">{renderInline(m[7], k, mention)}</a>)
+        nodes.push(<a key={k} href={href} target="_blank" rel="noreferrer">{renderInline(m[7], k, EMPTY_MENTION)}</a>)
       } else {
         // Local paths can't be opened from the web client; show them as a file reference.
         nodes.push(<span key={k} className="cete_md_ref" title={href}>{renderInline(m[7], k, mention)}</span>)

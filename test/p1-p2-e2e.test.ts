@@ -178,6 +178,7 @@ test('P1 E2E: messages-delete supports single delete, truncateAfter, 404, and 40
 test('P2 E2E: Coordinator room mode delegates, synthesizes, and handles all edge cases', async t => {
   const { store } = fixture(t)
   let script: (system: string, turn: number) => string | Error = () => 'ok'
+  let delegates: string[] = []
   let turnCounter = 0
 
   const ctx = {
@@ -186,7 +187,15 @@ test('P2 E2E: Coordinator room mode delegates, synthesizes, and handles all edge
         return {
           listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek' }],
           listModels: async () => [{ provider: 'deepseek-account', id: 'deepseek-flash', name: 'Flash' }],
-          async *stream(opts: { system?: string }) {
+          async *stream(opts: { system?: string; tools?: {name:string}[] }) {
+            if (!turnCounter && delegates.length && opts.tools?.some(t => t.name === 'cete_handoff')) {
+              for (const [index, bot] of delegates.splice(0).entries()) {
+                yield { type: 'block-end', index, block: { type: 'tool-call', id: 'delegate-' + index,
+                  name: 'cete_handoff', arguments: JSON.stringify({bot, reason: 'Review ' + bot}) } }
+              }
+              yield { type: 'finish', reason: { kind: 'tool-calls' } }
+              return
+            }
             turnCounter += 1
             const out = script(opts.system ?? '', turnCounter)
             if (out instanceof Error) {
@@ -225,13 +234,14 @@ test('P2 E2E: Coordinator room mode delegates, synthesizes, and handles all edge
     if (n === 3) return 'Tester verified feature.'
     return 'Final synthesis from Lead.'
   }
+  delegates = ['Dev', 'Tester']
   const r1 = await runtime.ask({ botIdOrName: room.id, text: 'Ship login feature' })
   assert.deepEqual(r1.replies.map(r => r.senderName), ['Lead', 'Dev', 'Tester', 'Lead'])
   assert.equal(r1.replies[3]!.text, 'Final synthesis from Lead.')
 
   // Case 2: Coordinator answers directly without delegating (no redundant synthesis!)
   turnCounter = 0
-  script = () => 'Direct answer from Lead.'
+  script = () => 'Thanks @Dev and @Tester.'
   const r2 = await runtime.ask({ botIdOrName: room.id, text: 'Simple question' })
   assert.deepEqual(r2.replies.map(r => r.senderName), ['Lead'])
 
@@ -242,6 +252,7 @@ test('P2 E2E: Coordinator room mode delegates, synthesizes, and handles all edge
     if (n === 2) return new Error('Dev model timeout')
     return 'Lead synthesis noting Dev error.'
   }
+  delegates = ['Dev']
   const r3 = await runtime.ask({ botIdOrName: room.id, text: 'Investigate outage' })
   assert.deepEqual(r3.replies.map(r => [r.senderName, r.status]), [
     ['Lead', 'done'],
@@ -256,6 +267,7 @@ test('P2 E2E: Coordinator room mode delegates, synthesizes, and handles all edge
   assert.deepEqual(r4.replies.map(r => r.senderName), ['Lead'])
 
   turnCounter = 0
+  delegates = ['Dev', 'Tester']
   const r4WithSynthesis = await runtime.ask({ botIdOrName: room.id, text: 'Capped run with synthesis', maxTurns: 3 })
   assert.deepEqual(r4WithSynthesis.replies.map(r => r.senderName), ['Lead', 'Dev', 'Lead'])
 

@@ -25,7 +25,8 @@ import { ContextTraceBar, DivingIndicator, formatDuration, MessageActions, Think
 import { ConfigPage, type ConfigPageForm } from './ConfigPage.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
-import { BotMentionProvider, SafeMarkdown } from './markdown.tsx'
+import { BotInlineChip, BotMentionProvider, SafeMarkdown } from './markdown.tsx'
+import { TasksInboxPanel } from './TasksInboxPanel.tsx'
 import { ProjectDrawer } from './ProjectDrawer.tsx'
 import { ensureCeteStyles } from './styles.ts'
 
@@ -43,7 +44,7 @@ const ASSISTANT_SUGGESTIONS = [
 ]
 
 const ROOM_MODE_META: Record<RoomMode, { label: string; short: string; desc: string; icon: 'relay' | 'repeat' | 'users' | 'sparkle' }> = {
-  relay: { label: '@接力互聊', short: '@接力', desc: '组员可用 @名字 互相接力讨论', icon: 'relay' },
+  relay: { label: '智能协作', short: '智能协作', desc: '按需智能路由 + 私信协作 + 显式移交发言', icon: 'relay' },
   coordinator: { label: '总管统筹', short: '总管', desc: '首位成员派工，成员各答一轮后由总管汇总', icon: 'sparkle' },
   roundtable: { label: '多轮圆桌', short: '圆桌', desc: '全员多轮碰撞，无补充自动跳过', icon: 'repeat' },
   once: { label: '单轮发言', short: '单轮', desc: '每人依次回答一次', icon: 'users' },
@@ -151,11 +152,17 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   }, [])
   const selectItem = useCallback((id: string) => {
     setAtBottom(true)
+    setBotTab('messages')
     setMainView('chat')
     setSelectedId(id)
     setSelectedSkillIds([])
     if (narrow) setSidebarOpen(false)
   }, [narrow, setAtBottom])
+
+  const teammateLink = (name: string, id?: string) => {
+    const bot = bots.find(b => b.kind === 'bot' && (id ? b.id === id : b.name === name))
+    return bot ? <BotInlineChip bot={bot} onSelect={selectItem} compact /> : '@' + name
+  }
 
   const [botTab, setBotTab] = useState<'messages' | 'activity'>('messages')
   const [teamActivity, setTeamActivity] = useState<{
@@ -736,7 +743,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           {msg.replyToBotName ? (
             <span className="cete_handoff_pill" title={`由 @${msg.replyToBotName} 点名接力`}>
               <Icon name="cornerDownRight" size={11} strokeWidth={2} />
-              <span>接力 @{msg.replyToBotName}</span>
+              <span>接力 {teammateLink(msg.replyToBotName, msg.replyToBotId)}</span>
             </span>
           ) : null}
           <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
@@ -783,17 +790,13 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               <span className="cete_mentions_label"><Icon name="relay" size={11} /> 传递给</span>
               {msg.mentionedBotNames.map((name) => {
                 const target = bots.find(b => b.kind === 'bot' && b.name.toLowerCase() === name.toLowerCase())
+                if (target) {
+                  return <BotInlineChip key={name} bot={target} onSelect={selectItem} compact />
+                }
                 return (
-                  <button
-                    key={name}
-                    type="button"
-                    className="cete_mention_pill"
-                    style={target ? { '--cete-pill-c': target.avatarColor } as React.CSSProperties : undefined}
-                    title={target ? `点击私信 ${target.name}` : `@${name}`}
-                    onClick={() => { if (target) selectItem(target.id) }}
-                  >
+                  <span key={name} className="cete_mention_pill">
                     @{name}
-                  </button>
+                  </span>
                 )
               })}
             </div>
@@ -973,7 +976,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           {d.replyToBotName ? (
             <span className="cete_handoff_pill">
               <Icon name="cornerDownRight" size={11} strokeWidth={2} />
-              <span>接力 @{d.replyToBotName}</span>
+              <span>接力 {teammateLink(d.replyToBotName)}</span>
             </span>
           ) : null}
           <span className="cete_turn_time">{d.modelUsed.split('/').pop()}</span>
@@ -1076,12 +1079,12 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                       {item.viaDm ? (
                         <span className="cete_handoff_pill" title={`在房间内由 @${item.replyToBotName || '队友'} 通过协作私信委派`}>
                           <Icon name="mail" size={11} strokeWidth={2} />
-                          <span>协作私信 · @{item.replyToBotName || '队友'}</span>
+                          <span>协作私信 · {item.replyToBotName ? teammateLink(item.replyToBotName) : '队友'}</span>
                         </span>
                       ) : item.replyToBotName ? (
                         <span className="cete_handoff_pill" title={`由 @${item.replyToBotName} 点名接力`}>
                           <Icon name="cornerDownRight" size={11} strokeWidth={2} />
-                          <span>接力 @{item.replyToBotName}</span>
+                          <span>接力 {teammateLink(item.replyToBotName)}</span>
                         </span>
                       ) : null}
                       <span className="cete_turn_time">{formatTime(item.timestampMs)}</span>
@@ -1152,6 +1155,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           setMainView={v => { setMainView(v); setWorkspaceTool(null); if (narrow) setSidebarOpen(false) }}
           workspaceTool={workspaceTool}
           setWorkspaceTool={setWorkspaceTool}
+          unreadInboxCount={status?.unreadInboxCount ?? 0}
+          activeTasksCount={status?.activeTasksCount ?? 0}
         />
 
         <div className="cete_sidebar_scroll">
@@ -1370,6 +1375,18 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             bots={bots}
             onChanged={() => void refreshStatusAndSkills()}
             onClose={() => setMainView('chat')}
+          />
+        ) : mainView === 'tasks' ? (
+          <TasksInboxPanel
+            bots={bots}
+            onSelectBot={(id) => {
+              selectItem(id)
+              setMainView('chat')
+            }}
+            onClose={() => setMainView('chat')}
+            onUnreadChange={(unread, active) => {
+              setStatus(prev => prev ? { ...prev, unreadInboxCount: unread, activeTasksCount: active } : prev)
+            }}
           />
         ) : (
         <div className="cete_main_split">

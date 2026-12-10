@@ -344,6 +344,8 @@ export interface CeteStatusSnapshot {
   skillsCount: number
   memoriesCount?: number
   pendingMemoriesCount?: number
+  activeTasksCount?: number
+  unreadInboxCount?: number
   activeRunsCount: number
   hasLlm: boolean
   hasAgents: boolean
@@ -443,4 +445,43 @@ export interface ScheduledRun {
   finishedAtMs?: number
   conversationRunId?: string
   detail?: string
+}
+
+export type CollabTaskStatus = 'pending' | 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled'
+
+export interface CollabTaskRecord {
+  id: string
+  parentTaskId?: string
+  conversationId: string
+  conversationName?: string
+  requesterId: string
+  requesterName: string
+  ownerId: string
+  ownerName: string
+  objective: string
+  mode: 'sync' | 'async' | 'public'
+  status: CollabTaskStatus
+  result?: string
+  error?: string
+  createdAtMs: number
+  startedAtMs?: number
+  completedAtMs?: number
+  updatedAtMs: number
+}
+
+export type InboxItemKind = 'task_completed' | 'task_failed' | 'task_assigned' | 'mention' | 'note'
+
+export interface InboxItemRecord {
+  id: string
+  recipientId: string
+  fromBotId?: string
+  fromBotName?: string
+  conversationId?: string
+  conversationName?: string
+  taskId?: string
+  kind: InboxItemKind
+  title: string
+  body: string
+  read: boolean
+  createdAtMs: number
 }

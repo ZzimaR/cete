@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
-import type { CeteStreamEvent, MemoryScope, MemoryStatus, MemoryType, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
+import type { CeteStreamEvent, CollabTaskStatus, MemoryScope, MemoryStatus, MemoryType, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
 import type { ConfirmPendingInput, CreateMemoryInput, UpdateMemoryInput } from './memory/service.ts'
@@ -113,6 +113,87 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: wrap(async () => jsonResponse({ ok: true, tools: runtime.listHostTools() })),
+    },
+    {
+      path: '/api/cete/tasks',
+      methods: ['GET', 'POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        if (req.method === 'GET') {
+          const params = new URL(req.url).searchParams
+          const rawStatus = params.get('status') ?? undefined
+          const status = (rawStatus === 'active' || rawStatus === 'all' || rawStatus === 'pending' || rawStatus === 'running' || rawStatus === 'waiting' || rawStatus === 'completed' || rawStatus === 'failed' || rawStatus === 'cancelled')
+            ? rawStatus as CollabTaskStatus | 'active' | 'all'
+            : undefined
+          const limit = params.get('limit') ? Number(params.get('limit')) : undefined
+          const tasks = runtime.tasks.listTasks({
+            status,
+            ownerId: params.get('ownerId') ?? undefined,
+            conversationId: params.get('conversationId') ?? undefined,
+            parentTaskId: params.get('parentTaskId') ?? undefined,
+            ...(Number.isFinite(limit) ? { limit } : {}),
+          })
+          return jsonResponse({ ok: true, tasks, activeCount: runtime.tasks.countActiveTasks() })
+        }
+        const body = await readJson<{
+          action: 'create' | 'cancel' | 'delete'
+          taskId?: string
+          ownerIdOrName?: string
+          objective?: string
+          conversationId?: string
+          postResultToConversation?: boolean
+        }>(req)
+        if (body.action === 'create') {
+          const task = runtime.dispatchAsyncTask({
+            ownerIdOrName: String(body.ownerIdOrName ?? ''),
+            objective: String(body.objective ?? ''),
+            conversationId: body.conversationId,
+            postResultToConversation: body.postResultToConversation,
+          })
+          return jsonResponse({ ok: true, task })
+        }
+        if (body.action === 'cancel' && body.taskId) {
+          const task = runtime.cancelAsyncTask(body.taskId)
+          return jsonResponse({ ok: true, task })
+        }
+        if (body.action === 'delete' && body.taskId) {
+          const deleted = runtime.tasks.deleteTask(body.taskId)
+          return jsonResponse({ ok: true, deleted })
+        }
+        throw new CeteError('Invalid task action.', 'CETE_INVALID_ARGS')
+      }),
+    },
+    {
+      path: '/api/cete/inbox',
+      methods: ['GET', 'POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        if (req.method === 'GET') {
+          const params = new URL(req.url).searchParams
+          const unreadOnly = params.get('unreadOnly') === '1' || params.get('unreadOnly') === 'true'
+          const limit = params.get('limit') ? Number(params.get('limit')) : undefined
+          const items = runtime.tasks.listInbox({
+            recipientId: params.get('recipientId') ?? 'user',
+            unreadOnly,
+            ...(Number.isFinite(limit) ? { limit } : {}),
+          })
+          return jsonResponse({ ok: true, items, unreadCount: runtime.tasks.getUnreadCount('user') })
+        }
+        const body = await readJson<{ action: 'read' | 'read_all' | 'delete'; id?: string }>(req)
+        if (body.action === 'read' && body.id) {
+          runtime.tasks.markRead(body.id)
+          return jsonResponse({ ok: true, unreadCount: runtime.tasks.getUnreadCount('user') })
+        }
+        if (body.action === 'read_all') {
+          runtime.tasks.markAllRead('user')
+          return jsonResponse({ ok: true, unreadCount: 0 })
+        }
+        if (body.action === 'delete' && body.id) {
+          runtime.tasks.deleteInboxItem(body.id)
+          return jsonResponse({ ok: true, unreadCount: runtime.tasks.getUnreadCount('user') })
+        }
+        throw new CeteError('Invalid inbox action.', 'CETE_INVALID_ARGS')
+      }),
     },
     {
       path: '/api/cete/schedules',

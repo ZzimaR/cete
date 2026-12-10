@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { ContextTrace, ToolStep } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
+import { BotInlineChip, SafeMarkdown, useBotMention } from './markdown.tsx'
 
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return '0 秒'
@@ -73,8 +74,15 @@ export function ThinkingBlock({ text, live, startedAt, thinkingMs }: {
   )
 }
 
+const TOOL_DISPLAY_NAMES: Record<string, string> = {
+  cete_dm: '协作私信',
+  cete_handoff: '移交发言',
+  cete_delegate_async: '派发后台任务',
+  cete_task_status: '查询任务状态',
+}
+
 function prettyToolName(name: string): string {
-  return name.replace(/^mcp__/, '').replace(/__/g, ' · ')
+  return TOOL_DISPLAY_NAMES[name] ?? name.replace(/^mcp__/, '').replace(/__/g, ' · ')
 }
 
 const ARG_SUMMARY_KEYS = ['command', 'file_path', 'path', 'pattern', 'query', 'url', 'prompt', 'description', 'name', 'id'] as const
@@ -106,6 +114,7 @@ function prettyArgs(raw: string): string {
 
 export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean }) {
   const [expanded, setExpanded] = useState<string | null>(null)
+  const mention = useBotMention()
   const now = useTicker(live && steps.some(s => s.status === 'running'), 250)
   if (steps.length === 0) return null
   return (
@@ -117,6 +126,13 @@ export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean })
         const dmArgs = isDm ? parseArgs(step.argsPreview) : undefined
         const dmTarget = typeof dmArgs?.bot === 'string' ? dmArgs.bot.trim() : ''
         const dmMsg = typeof dmArgs?.message === 'string' ? dmArgs.message.trim() : ''
+        const dmBot = isDm
+          ? (
+              (step.dmTargetId ? mention.byId.get(step.dmTargetId) : undefined)
+              ?? (step.dmTargetName ? mention.byLowerName.get(step.dmTargetName.trim().toLowerCase()) : undefined)
+              ?? (dmTarget ? (mention.byId.get(dmTarget) ?? mention.byLowerName.get(dmTarget.replace(/^@+/, '').toLowerCase())) : undefined)
+            )
+          : undefined
 
         if (isDm) {
           const subStepCount = step.subSteps?.length ?? 0
@@ -127,8 +143,11 @@ export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean })
                   {step.status === 'running' ? <span className="cete_spinner" /> : <Icon name="mail" size={12} strokeWidth={2} />}
                 </span>
                 <span className="cete_dm_title">
-                  协作私信 → {step.dmTargetName || dmTarget || '队友'}
-                  {subStepCount > 0 ? ` · ${subStepCount} 步工具` : ''}
+                  <span>协作私信 →</span>
+                  {dmBot
+                    ? <BotInlineChip bot={dmBot} onSelect={mention.onSelect} compact />
+                    : <span>{step.dmTargetName || dmTarget || '队友'}</span>}
+                  {subStepCount > 0 ? <span className="cete_dm_subcount">· {subStepCount} 步工具</span> : null}
                 </span>
                 <span className="cete_step_args" title={dmMsg}>{dmMsg || summarizeArgs(step.argsPreview)}</span>
                 <span className="cete_step_dur">{formatDuration(dur)}</span>
@@ -152,7 +171,9 @@ export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean })
                     {step.resultPreview !== undefined ? (
                       <>
                         <div className="cete_step_label">{step.dmTargetName || dmTarget || '队友'} 回复</div>
-                        <div className="cete_dm_reply">{step.resultPreview.replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '') || '(空)'}</div>
+                        <div className="cete_dm_reply">
+                          <SafeMarkdown text={step.resultPreview.replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '') || '(空)'} />
+                        </div>
                       </>
                     ) : null}
                   </div>

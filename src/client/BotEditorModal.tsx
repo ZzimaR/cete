@@ -697,7 +697,7 @@ export function BotEditorModal({
                 <span className="cete_label">协作模式</span>
                 <div className="cete_segment cete_segment_4">
                   <button type="button" className="cete_segment_opt" data-active={roomMode === 'relay'} onClick={() => setRoomMode('relay')}>
-                    <Icon name="relay" size={12} /> @接力
+                    <Icon name="relay" size={12} /> 智能协作
                   </button>
                   <button type="button" className="cete_segment_opt" data-active={roomMode === 'coordinator'} onClick={() => setRoomMode('coordinator')}>
                     <Icon name="sparkle" size={12} /> 总管
@@ -713,7 +713,7 @@ export function BotEditorModal({
                   {roomMode === 'coordinator'
                     ? '首位成员派工，成员各答一轮后由总管汇总。需要来回质疑时可选圆桌。'
                     : roomMode === 'relay'
-                      ? '不 @ 时全员依次发言；用 @同事 定向接力，Agent 成员还可发私信。'
+                      ? '智能路由按需唤醒目标成员；成员可通过私信协作或显式移交发言，普通 @ 提及不会触发死循环。'
                       : roomMode === 'roundtable'
                         ? '全员连续多轮碰撞，无补充的成员自动跳过并结束。'
                         : '仅首轮依次发言一次，不触发后续接力。'}

@@ -3,7 +3,10 @@ import type {
   BotTeamActivityResult,
   CeteStatusSnapshot,
   CeteStreamEvent,
+  CollabTaskRecord,
+  CollabTaskStatus,
   CompactionSummary,
+  InboxItemRecord,
   MessageRecord,
   MemoryRecord,
   MemoryScope,
@@ -345,6 +348,74 @@ export const ceteApi = {
     return fetchJson<{ fileName: string; markdown: string }>(
       `/api/cete/skills-export?id=${encodeURIComponent(id)}`,
     )
+  },
+
+  async listTasks(params?: { status?: CollabTaskStatus | 'active' | 'all'; ownerId?: string; conversationId?: string; limit?: number }): Promise<{ tasks: CollabTaskRecord[]; activeCount: number }> {
+    const qs = new URLSearchParams()
+    if (params?.status) qs.set('status', params.status)
+    if (params?.ownerId) qs.set('ownerId', params.ownerId)
+    if (params?.conversationId) qs.set('conversationId', params.conversationId)
+    if (params?.limit) qs.set('limit', String(params.limit))
+    const query = qs.toString()
+    return fetchJson<{ tasks: CollabTaskRecord[]; activeCount: number }>(`/api/cete/tasks${query ? `?${query}` : ''}`)
+  },
+
+  async createAsyncTask(input: { ownerIdOrName: string; objective: string; conversationId?: string; postResultToConversation?: boolean }): Promise<CollabTaskRecord> {
+    const res = await fetchJson<{ task: CollabTaskRecord }>('/api/cete/tasks', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'create', ...input }),
+    })
+    return res.task
+  },
+
+  async cancelAsyncTask(taskId: string): Promise<CollabTaskRecord> {
+    const res = await fetchJson<{ task: CollabTaskRecord }>('/api/cete/tasks', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'cancel', taskId }),
+    })
+    return res.task
+  },
+
+  async deleteAsyncTask(taskId: string): Promise<void> {
+    await fetchJson('/api/cete/tasks', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', taskId }),
+    })
+  },
+
+  async listInbox(params?: { unreadOnly?: boolean; limit?: number }): Promise<{ items: InboxItemRecord[]; unreadCount: number }> {
+    const qs = new URLSearchParams()
+    if (params?.unreadOnly) qs.set('unreadOnly', '1')
+    if (params?.limit) qs.set('limit', String(params.limit))
+    const query = qs.toString()
+    return fetchJson<{ items: InboxItemRecord[]; unreadCount: number }>(`/api/cete/inbox${query ? `?${query}` : ''}`)
+  },
+
+  async markInboxRead(id: string): Promise<{ unreadCount: number }> {
+    return fetchJson<{ unreadCount: number }>('/api/cete/inbox', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'read', id }),
+    })
+  },
+
+  async markAllInboxRead(): Promise<{ unreadCount: number }> {
+    return fetchJson<{ unreadCount: number }>('/api/cete/inbox', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'read_all' }),
+    })
+  },
+
+  async deleteInboxItem(id: string): Promise<{ unreadCount: number }> {
+    return fetchJson<{ unreadCount: number }>('/api/cete/inbox', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', id }),
+    })
   },
 
   async sendStream(
