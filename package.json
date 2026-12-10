@@ -41,11 +41,9 @@
     "icon.svg",
     "cordis.patch.yml",
     "README.md",
-    "README.zh-CN.md",
+    "README.en.md",
     "LICENSE",
-    "locale/*.json",
-    "CHANGELOG.md",
-    "docs/verification.md"
+    "locale/*.json"
   ],
   "engines": {
     "node": ">=22.0.0",
@@ -71,7 +69,10 @@
     "prepack": "pnpm run build",
     "prepublishOnly": "pnpm run verify",
     "test:browser": "node test/browser/workbench.mjs",
-    "test:browser:live": "node --experimental-strip-types test/browser/features.ts"
+    "test:browser:live": "node --experimental-strip-types test/browser/features.ts",
+    "eval": "npm run build --silent && node evals/run.mjs",
+    "eval:smoke": "npm run eval -- --smoke",
+    "eval:full": "npm run eval --"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.0",

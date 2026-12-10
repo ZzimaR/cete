@@ -166,7 +166,7 @@ const CETE_DM_TOOL_SCHEMA: ToolSchema = {
       },
       message: {
         type: 'string',
-        description: 'Clear, self-contained private question or task request for the teammate.',
+        description: 'State the assignment, necessary context and requested deliverable. A brief courteous closing is fine. Do not send a separate message just to thank or acknowledge a teammate.',
       },
     },
     required: ['bot', 'message'],
@@ -526,6 +526,12 @@ function describeBotCapabilities(
   return { summary, hasWeb, hasShell, hasFiles }
 }
 
+function communicationProfile(bot: BotRecord): string {
+  return bot.modelConfig.source !== 'custom' && !bot.deniedTools?.includes('cete_dm')
+    ? '可用 cete_dm 私信同事；收到委托后也可在剩余深度和预算内继续咨询'
+    : '未启用代问工具'
+}
+
 function buildCapabilityGuidance(
   speaker: BotRecord,
   peers: BotRecord[],
@@ -537,10 +543,11 @@ function buildCapabilityGuidance(
 
   const lines: string[] = [
     `Your current capability & permission profile: ${selfCaps.summary}.`,
+    'Keep teammate messages concise. A brief thanks within a request or result is fine. Once the work is complete, do not send a separate thank-you, acknowledgment or handoff just for courtesy. Preserve user-requested quotations.',
     'Whenever you mention a teammate in your reply, use their exact @Name (e.g. @Orca) so the UI renders a clickable avatar link.',
   ]
   if (canUseDmTool) {
-    lines.push('If the user explicitly asks you to contact, ask, or delegate to a specific teammate (e.g. "帮我找 Lumi 看看" / "帮我问问 Orca"), call `cete_dm` immediately for quick synchronous consultation, or, only when that tool is available, `cete_delegate_async` for long-running background work (the teammate will work asynchronously and deliver results to the Inbox & this chat). If available, use `cete_task_status` to check progress on delegated tasks.')
+    lines.push('If the user explicitly asks you to contact, ask, or delegate to a specific teammate (e.g. "帮我找 Lumi 看看" / "帮我问问 Orca"), call `cete_dm` on the first named intermediary and pass along the requested next step, even when only a downstream teammate has the final tool. Let that teammate attempt the work. Use `cete_dm` for quick synchronous consultation, or, only when that tool is available, `cete_delegate_async` for long-running background work (the teammate will work asynchronously and deliver results to the Inbox & this chat). If available, use `cete_task_status` to check progress on delegated tasks.')
   }
   lines.push(
     'When a required permission is missing, briefly explain your current role settings in the user’s language. Recommend only teammates whose listed tools match this exact operation. Reading a URL is not web search. Never invent access or describe a tool failure as a permission issue.',
@@ -563,7 +570,7 @@ function buildDmRosterHint(
   const rosterLines = others.map((m) => {
     const caps = describeBotCapabilities(m, hostToolNames)
     const desc = m.description ? `: ${m.description}` : ''
-    return `- @${m.name} (${caps.summary})${desc}`
+    return `- @${m.name} (${caps.summary})${desc} · ${communicationProfile(m)}`
   }).join('\n')
   const guidance = buildCapabilityGuidance(speaker, others, hostToolNames, canUseDmTool)
   const dmNote = canUseDmTool
@@ -590,7 +597,7 @@ function buildRoomContextHint(
     const coordTag = roomMode === 'coordinator' && idx === 0 ? ', Coordinator' : ''
     const selfTag = m.id === speaker.id ? ', you' : ''
     const desc = m.description ? `: ${m.description}` : ''
-    return `- ${m.name} (${roleTag}${coordTag}${selfTag}; ${capDetail})${desc}`
+    return `- ${m.name} (${roleTag}${coordTag}${selfTag}; ${capDetail}；${communicationProfile(m)})${desc}`
   }).join('\n')
 
   let modeRule: string
@@ -1276,7 +1283,7 @@ export class CeteRuntime {
   }
 
   /**
-   * Lightweight Semantic Router for Team Room messages without explicit `@Name` mentions.
+   * Semantic routing for unaddressed messages and ambiguous member references.
    * Uses a tiny structured LLM call to choose which member(s) should respond, falling back
    * to one active owner or the first member on unparseable output or error.
    */
@@ -1289,7 +1296,10 @@ export class CeteRuntime {
     signal: AbortSignal,
   ): Promise<BotRecord[]> {
     if (!allMembers.length) return []
+    const leading = extractExplicitRoomMentions(userText, allMembers)[0]
+    const addressed = leading && userText.trimStart().toLowerCase().startsWith('@' + leading.name.toLowerCase()) ? leading : undefined
     const fallback = () => {
+      if (addressed) return [addressed]
       const active = this.tasks.listTasks({ conversationId: room.id, status: 'active', limit: 20 })
         .find(task => task.mode !== 'sync' && allMembers.some(member => member.id === task.ownerId))
       return [allMembers.find(m => m.id === active?.ownerId) ?? allMembers[0]!]
@@ -1308,7 +1318,7 @@ export class CeteRuntime {
       const roster = allMembers.map((m) => {
         const caps = describeBotCapabilities(m, hostToolNames)
         const desc = m.description ? ` — ${m.description}` : ''
-        return `- ${m.name} [${m.id}] (${caps.summary})${desc}`
+        return `- ${m.name} [${m.id}] (${caps.summary})${desc} · ${communicationProfile(m)}`
       }).join('\n')
 
       const recent = this.store.getMessages(room.id, { limit: 5 })
@@ -1322,6 +1332,7 @@ export class CeteRuntime {
         'Choose which team member(s) should respond to the latest user message. Output ONLY a JSON object: {"recipients":["BotID"],"responseOwner":"BotID","speakers":["BotID"]}.',
         'Rules:',
         '1. If the user addresses or assigns a specific member by name (even without @, e.g. "让lumi查天气", "找Orca看看", "Moby你觉得呢"), return ONLY that member.',
+        'Interpret the whole request. Names in quotes, examples, attribution, exclusions and private consultation instructions only identify public speakers when explicitly invited to reply publicly. A leading addressee may quote or consult other names without inviting them.',
         '2. If the user asks a focused question or task best owned by one member (or follows up directly on one member\'s last message), return that single member.',
         '3. If the user asks for group discussion, debate, brainstorming, or multiple opinions ("大家讨论一下", "你们怎么看"), return the relevant members (or all members).',
         '4. Use roster IDs. Recipients are addressed members; only speakers reply publicly. Default to the responseOwner alone unless multiple independent replies are requested. For closure needing no reply return {"speakers":[]}.',
@@ -2034,7 +2045,7 @@ export class CeteRuntime {
       const childRosterHint = reachableChildPeers.length > 0
         ? buildDmRosterHint(targetBot, reachableChildPeers, hostToolNames, canChildUseDm)
         : ''
-      const dmSystemHint = `\n\n[Private Teammate DM Context]\nYou are "${targetBot.name}" (${selfCaps.summary}) receiving a private direct message from ${whereHint}.\nThis consultation is ephemeral and isolated from your standalone 1:1 conversation history. Reply concisely and directly to your teammate. If the request requires a permission you do not have (e.g. web search or terminal access), either consult a capable teammate via \`cete_dm\` if available, or clearly explain your role permission boundary and name capable teammates with @Name.${childRosterHint}`
+      const dmSystemHint = `\n\n[Private Teammate DM Context]\nYou are "${targetBot.name}" (${selfCaps.summary}) receiving a private direct message from ${whereHint}.\nThis consultation is ephemeral and isolated from your standalone 1:1 conversation history. Return the requested result or actionable blocker concisely, with any necessary evidence. A brief thanks can accompany the result. Do not contact a teammate solely to acknowledge their reply. If the request requires a permission you do not have (e.g. web search or terminal access), either consult a capable teammate via \`cete_dm\` if available, or clearly explain your role permission boundary and name capable teammates with @Name.${childRosterHint}`
       const built = buildTurnContext({
         speaker: targetBot,
         room: collabContext.room,
@@ -3007,11 +3018,13 @@ export class CeteRuntime {
           ? extractExplicitRoomMentions(text, allMembers)
           : []
         if (target.kind === 'room') {
-          if (explicitUserMentions.length > 0) {
+          const soleAddressee = explicitUserMentions.length === 1 &&
+            text.trimStart().toLowerCase().startsWith('@' + explicitUserMentions[0]!.name.toLowerCase())
+          if (soleAddressee) {
             initialSpeakers = explicitUserMentions
-          } else if (roomMode === 'coordinator') {
+          } else if (roomMode === 'coordinator' && !explicitUserMentions.length) {
             initialSpeakers = [allMembers[0]!]
-          } else if (roomMode === 'relay') {
+          } else if (roomMode === 'relay' || explicitUserMentions.length) {
             initialSpeakers = await this.routeRoomSpeakers(
               target,
               allMembers,

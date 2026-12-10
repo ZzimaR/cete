@@ -572,6 +572,12 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
     assert.equal(routedRes.replies.length, 1, 'semantic router should wake only Beta')
     assert.equal(routedRes.replies[0].senderName, 'Beta')
 
+    const quoted = await relayRuntime.ask({
+      botIdOrName: relayRoom.id,
+      text: '@Beta 请原样回复「感谢 @Alpha 提供的数据」，只让 Beta 回复。',
+    })
+    assert.deepEqual(quoted.replies.map(r => r.senderName), ['Beta'])
+    assert.match(systemsSeen.at(-1), /do not send a separate thank-you/)
     decision = JSON.stringify({ recipients: [botA.id, botB.id], responseOwner: botB.id, speakers: [botB.id] })
     assert.deepEqual((await relayRuntime.ask({botIdOrName: relayRoom.id, text: '由评审员答复'})).replies.map(r => r.senderName), ['Beta'])
     decision = '{"speakers":["Alpha","Beta"]}'
