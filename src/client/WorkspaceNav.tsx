@@ -2,7 +2,7 @@ import React, { useRef } from 'react'
 import type { WorkspaceTool } from './WorkspaceTools.tsx'
 import { Icon } from './icons.tsx'
 
-export type MainView = 'chat' | 'memory' | 'skills'
+export type MainView = 'chat' | 'memory' | 'skills' | 'tasks'
 
 type Props = {
   assistantActive: boolean
@@ -13,6 +13,8 @@ type Props = {
   setMainView: (view: MainView) => void
   workspaceTool: WorkspaceTool | null
   setWorkspaceTool: (tool: WorkspaceTool) => void
+  unreadInboxCount?: number
+  activeTasksCount?: number
 }
 
 const MORE_TOOLS = [
@@ -20,7 +22,7 @@ const MORE_TOOLS = [
   { tool: 'host', label: '宿主工具', icon: 'wrench' },
 ] as const
 
-export function WorkspaceNav({ assistantActive, assistantMissing, openingAssistant, openAssistantChat, mainView, setMainView, workspaceTool, setWorkspaceTool }: Props) {
+export function WorkspaceNav({ assistantActive, assistantMissing, openingAssistant, openAssistantChat, mainView, setMainView, workspaceTool, setWorkspaceTool, unreadInboxCount = 0, activeTasksCount = 0 }: Props) {
   const more = useRef<HTMLDetailsElement>(null)
   const moreTrigger = useRef<HTMLElement>(null)
   return (
@@ -53,6 +55,21 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
         onClick={() => setMainView(mainView === 'skills' ? 'chat' : 'skills')}
       >
         <Icon name="layers" size={15} />
+      </button>
+      <button
+        type="button"
+        aria-label="任务与收件箱"
+        title={unreadInboxCount > 0 ? `任务与收件箱（${unreadInboxCount} 条未读）` : activeTasksCount > 0 ? `任务与收件箱（${activeTasksCount} 个后台任务运行中）` : '任务与收件箱'}
+        className="cete_nav_inbox_btn"
+        data-active={mainView === 'tasks' && !workspaceTool}
+        onClick={() => setMainView(mainView === 'tasks' ? 'chat' : 'tasks')}
+      >
+        <Icon name="mail" size={15} />
+        {unreadInboxCount > 0 ? (
+          <span className="cete_nav_badge">{unreadInboxCount > 99 ? '99+' : unreadInboxCount}</span>
+        ) : activeTasksCount > 0 ? (
+          <span className="cete_nav_badge cete_nav_badge_run">{activeTasksCount}</span>
+        ) : null}
       </button>
       <button type="button" aria-label="历史搜索" title="搜索历史消息" data-active={workspaceTool === 'search'} onClick={() => setWorkspaceTool('search')}>
         <Icon name="search" size={15} />

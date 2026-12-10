@@ -65,7 +65,13 @@ export function useRunStream(
   onFinish: (target: PublicBotRecord) => Promise<void>,
 ) {
   const [sending, , , setSendingForId] = useConversationState(selectedId, false)
-  const activeRequests = useRef(new Map<string, { controller: AbortController; runId?: string; autoDrainAfterAbort?: boolean }>())
+  const activeRequests = useRef(new Map<string, {
+    controller: AbortController
+    runId?: string
+    autoDrainAfterAbort?: boolean
+    userStopped?: boolean
+    stopFallbackTimer?: ReturnType<typeof setTimeout>
+  }>())
   const [run, , runs, setRunForId] = useConversationState<RunState | null>(selectedId, null)
   const [relayQueue, , , setRelayQueueForId] = useConversationState<RelayQueueState | null>(selectedId, null)
   const [draft, , , setDraftForId] = useConversationState<StreamingDraft | null>(selectedId, null)
@@ -102,8 +108,26 @@ export function useRunStream(
     const request = activeRequests.current.get(selectedId)
     if (!request) return
     request.autoDrainAfterAbort = autoDrainAfterAbort
-    if (request.runId) void ceteApi.cancelRun(request.runId).catch(() => {})
-    request.controller.abort()
+    // Second stop click or stopping before run-start arrived: force-close SSE immediately
+    if (request.userStopped || !request.runId) {
+      if (request.stopFallbackTimer) {
+        clearTimeout(request.stopFallbackTimer)
+        request.stopFallbackTimer = undefined
+      }
+      request.userStopped = true
+      request.controller.abort()
+      return
+    }
+    request.userStopped = true
+    setRunForId(selectedId, prev => prev ? { ...prev, label: '正在中止…' } : prev)
+    // Keep SSE open briefly so the backend's `bot-error` (status: 'aborted') arrives immediately
+    // instead of cutting off the stream and racing against the 15s history poll.
+    void ceteApi.cancelRun(request.runId).catch(() => {
+      request.controller.abort()
+    })
+    request.stopFallbackTimer = setTimeout(() => {
+      request.controller.abort()
+    }, 4000)
   }
 
   const executeRun = async (
@@ -125,7 +149,13 @@ export function useRunStream(
     }
     setRunForId(targetId, { targetId, speakerId: targetId, phase: 'thinking', label: resumeFromMessageId ? '断点续跑中…' : '准备中…' })
 
-    const request: { controller: AbortController; runId?: string; autoDrainAfterAbort?: boolean } = {
+    const request: {
+      controller: AbortController
+      runId?: string
+      autoDrainAfterAbort?: boolean
+      userStopped?: boolean
+      stopFallbackTimer?: ReturnType<typeof setTimeout>
+    } = {
       controller: new AbortController(),
     }
     activeRequests.current.set(targetId, request)
@@ -196,7 +226,9 @@ export function useRunStream(
           } else if (ev.type === 'run-error') {
             setDraftForId(targetId, null)
             setRelayQueueForId(targetId, null)
-            setBannerErrorForId(targetId, request.runId ? ev.error : `发送未确认，请先检查对话记录。 ${ev.error}`)
+            if (!request.userStopped) {
+              setBannerErrorForId(targetId, request.runId ? ev.error : `发送未确认，请先检查对话记录。 ${ev.error}`)
+            }
           } else if (ev.type === 'run-done') {
             setDraftForId(targetId, null)
             setRelayQueueForId(targetId, null)
@@ -204,10 +236,14 @@ export function useRunStream(
         },
         request.controller.signal,
       )
-      if (!request.runId) setBannerErrorForId(targetId, previous => previous || '发送未确认，请先检查对话记录。')
+      if (request.userStopped) {
+        wasAbortedByUser = true
+      } else if (!request.runId) {
+        setBannerErrorForId(targetId, previous => previous || '发送未确认，请先检查对话记录。')
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
-      if (request.controller.signal.aborted) {
+      if (request.controller.signal.aborted || request.userStopped) {
         wasAbortedByUser = true
       } else if (!request.runId) {
         setBannerErrorForId(targetId, `发送未确认，请先检查对话记录。 ${message}`)
@@ -215,6 +251,10 @@ export function useRunStream(
         setBannerErrorForId(targetId, message)
       }
     } finally {
+      if (request.stopFallbackTimer) {
+        clearTimeout(request.stopFallbackTimer)
+        request.stopFallbackTimer = undefined
+      }
       activeRequests.current.delete(targetId)
       setSendingForId(targetId, false)
       setDraftForId(targetId, null)

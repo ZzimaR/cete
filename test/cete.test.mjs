@@ -268,7 +268,7 @@ test('CeteRuntime runs DSH chat turns, room @mentions, custom OpenAI SSE, agent 
     assert.equal(roomTargeted.replies[0].senderName, 'Beta')
 
     const roomAll = await runtime.ask({ botIdOrName: room.id, text: '大家怎么看？' })
-    assert.equal(roomAll.replies.length, 2)
+    assert.deepEqual(roomAll.replies.map(r => r.senderName), ['Alpha'], 'invalid router response falls back to one member')
 
     // 5. Background ctx.jobs dispatch
     const bg = runtime.tryStartBackgroundJob({ botIdOrName: botA.id, text: 'async task' })
@@ -519,18 +519,24 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
       ['Beta'],
     )
 
-    // 2. Relay mode: Alpha -> @Beta -> @Alpha ping-pong capped by maxTurns=3
+    // 2. Relay mode: prose @Beta mentions do NOT trigger ping-pong loops; Semantic Router picks natural-language targets
     let turnCount = 0
     const systemsSeen = []
+    let decision = '{"speakers":["Beta"]}'
     const relayCtx = createMockCtx({
       llm: {
         listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
         listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
         async *stream(opts) {
+          if ((opts.system || '').includes('You are a silent message router')) {
+            yield { type: 'text-delta', index: 0, text: decision }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+            return
+          }
           turnCount += 1
           systemsSeen.push(opts.system || '')
           const isAlpha = (opts.system || '').includes('You are Alpha.')
-          const reply = isAlpha ? `Alpha turn ${turnCount}, over to @Beta` : `Beta turn ${turnCount}, back to @Alpha`
+          const reply = isAlpha ? `Alpha turn ${turnCount}, thanks @Beta for the context` : `Beta turn ${turnCount}, credited @Alpha`
           yield { type: 'text-delta', index: 0, text: reply }
           yield { type: 'finish', reason: { kind: 'stop' } }
         },
@@ -551,16 +557,78 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
       text: '@Alpha 开始讨论',
       onEvent: ev => events.push(ev),
     })
-    assert.equal(relayRes.replies.length, 3, 'relay should stop at maxTurns=3')
+    assert.equal(relayRes.replies.length, 1, 'prose @Beta mention in relay mode must NOT trigger ping-pong loop')
     assert.equal(relayRes.replies[0].senderName, 'Alpha')
-    assert.deepEqual(relayRes.replies[0].mentionedBotNames, ['Beta'])
-    assert.equal(relayRes.replies[1].senderName, 'Beta')
-    assert.equal(relayRes.replies[1].replyToBotName, 'Alpha')
-    assert.equal(relayRes.replies[2].senderName, 'Alpha')
-    assert.equal(relayRes.replies[2].replyToBotName, 'Beta')
+    assert.equal(relayRes.replies[0].mentionedBotNames, undefined, 'casual prose mention should not set delegation mentionedBotNames')
     assert.ok(events.some(e => e.type === 'queue-update'), 'should emit queue-update events')
-    assert.match(systemsSeen[0], /Alpha \(Chat, you\): 架构师/, 'roomHint should include full roster & descriptions')
-    assert.match(systemsSeen[0], /Beta \(Chat\): 评审员/)
+    assert.match(systemsSeen[0], /Alpha \(Chat, you; /, 'roomHint should include full roster, capabilities & descriptions')
+    assert.match(systemsSeen[0], /Beta \(Chat; .*\): 评审员/)
+
+    // 2b. Semantic Router routes natural-language request without @ to only the intended member
+    const routedRes = await relayRuntime.ask({
+      botIdOrName: relayRoom.id,
+      text: '让 Beta 帮我审一下这个方案',
+    })
+    assert.equal(routedRes.replies.length, 1, 'semantic router should wake only Beta')
+    assert.equal(routedRes.replies[0].senderName, 'Beta')
+
+    decision = JSON.stringify({ recipients: [botA.id, botB.id], responseOwner: botB.id, speakers: [botB.id] })
+    assert.deepEqual((await relayRuntime.ask({botIdOrName: relayRoom.id, text: '由评审员答复'})).replies.map(r => r.senderName), ['Beta'])
+    decision = '{"speakers":["Alpha","Beta"]}'
+    assert.equal((await relayRuntime.ask({botIdOrName: relayRoom.id, text: '大家怎么看？'})).replies.length, 2)
+    decision = '{"speakers":[]}'
+    assert.equal((await relayRuntime.ask({botIdOrName: relayRoom.id, text: '谢谢，收到'})).replies.length, 0)
+    decision = '{"speakers":["unknown"]}'
+    assert.equal((await relayRuntime.ask({botIdOrName: relayRoom.id, text: '继续'})).replies.length, 1)
+
+    // 2c. 1:1 DM Chat-mode bot can call workspace-level cete_dm tool to consult another bot
+    let dmToolSeen = false
+    const chatDmCtx = createMockCtx({
+      llm: {
+        listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
+        listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
+        async *stream(opts) {
+          if (Array.isArray(opts.tools) && opts.tools.some(t => t.name === 'cete_dm')) {
+            dmToolSeen = true
+          }
+          const isAlpha = (opts.system || '').includes('You are Alpha.')
+          const hasToolResult = opts.messages.some(m => m.role === 'tool')
+          if (isAlpha && !hasToolResult) {
+            yield {
+              type: 'block-end',
+              index: 0,
+              block: {
+                type: 'tool-call',
+                id: 'call-dm-1',
+                name: 'cete_dm',
+                arguments: JSON.stringify({ bot: 'Beta', message: '今天天气怎么样？' }),
+              },
+            }
+            yield { type: 'finish', reason: { kind: 'tool-calls' } }
+            return
+          }
+          if (isAlpha && hasToolResult) {
+            yield { type: 'text-delta', index: 0, text: '已向 @Beta 确认完毕：一切正常。' }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+            return
+          }
+          yield { type: 'text-delta', index: 0, text: 'Beta 收到私信：我当前没有联网权限。' }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      },
+    })
+    const chatDmRuntime = new CeteRuntime(chatDmCtx, store)
+    const chatDmRes = await chatDmRuntime.ask({
+      botIdOrName: botA.id,
+      text: '帮我找 Beta 看看情况',
+    })
+    assert.equal(dmToolSeen, true, 'Chat-mode bot in 1:1 DM should receive workspace-level cete_dm tool')
+    assert.equal(chatDmRes.replies.length, 1)
+    assert.match(chatDmRes.replies[0].text, /@Beta/)
+    assert.equal(chatDmRes.replies[0].steps?.[0]?.name, 'cete_dm')
+    assert.equal(chatDmRes.replies[0].steps?.[0]?.dmTargetName, 'Beta')
+    // Verify Beta's standalone persisted history was NOT polluted by Alpha's 1:1 cete_dm
+    assert.equal(store.getMessages(botB.id, { limit: 10 }).length, 0, '1:1 workspace cete_dm must not mutate target bot standalone history')
 
     // 3. Roundtable mode with [PASS] early termination
     let rtStep = 0
@@ -631,17 +699,18 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
     })
     await dmRuntime.ask({ botIdOrName: agentRoom.id, text: '@Worker 请先私下问下 Alpha' })
     assert.match(capturedSystem, /\[Room Context\]/, 'Agent mode in a room must receive roomHint')
-    assert.match(capturedSystem, /Alpha \(Chat\): 架构师/)
+    assert.match(capturedSystem, /Alpha \(Chat; .*\): 架构师/)
     assert.ok(registeredDmTool, 'Agent mode should have scoped cete_dm tool mounted')
 
     // Execute cete_dm to Alpha (in-room teammate)
+    const alphaCountBefore = store.getMessages(botA.id, { limit: 10 }).length
     const dmReply = await registeredDmTool.execute({ bot: 'Alpha', message: '帮我确认一下接口' }, { signal: new AbortController().signal })
     assert.equal(dmReply.targetName, 'Alpha')
     assert.match(dmReply.reply, /来自同事 Worker/)
 
     // Verify Alpha's standalone persisted history was NOT polluted by the room DM
     const alphaMsgs = store.getMessages(botA.id, { limit: 10 })
-    assert.equal(alphaMsgs.length, 0, 'room DM must not mutate target bot standalone history')
+    assert.equal(alphaMsgs.length, alphaCountBefore, 'room DM must not mutate target bot standalone history')
 
     // Out-of-room bot Beta must NOT be exposed in dmHint and must be rejected by cete_dm
     assert.doesNotMatch(capturedSystem, /Available room teammates for DM:.*Beta/)
