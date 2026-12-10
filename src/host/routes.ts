@@ -112,7 +112,10 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       path: '/api/cete/host-tools',
       methods: ['GET'],
       requestBody: 'buffered',
-      fetch: wrap(async () => jsonResponse({ ok: true, tools: runtime.listHostTools() })),
+      fetch: wrap(async (req) => {
+        const botId = new URL(req.url).searchParams.get('botId') ?? undefined
+        return jsonResponse({ ok: true, tools: await runtime.listEffectiveHostTools(botId) })
+      }),
     },
     {
       path: '/api/cete/tasks',
@@ -122,25 +125,29 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         if (req.method === 'GET') {
           const params = new URL(req.url).searchParams
           const rawStatus = params.get('status') ?? undefined
-          const status = (rawStatus === 'active' || rawStatus === 'all' || rawStatus === 'pending' || rawStatus === 'running' || rawStatus === 'waiting' || rawStatus === 'completed' || rawStatus === 'failed' || rawStatus === 'cancelled')
+          const status = (rawStatus === 'active' || rawStatus === 'all' || rawStatus === 'pending' || rawStatus === 'running' || rawStatus === 'paused' || rawStatus === 'waiting' || rawStatus === 'completed' || rawStatus === 'failed' || rawStatus === 'cancelled')
             ? rawStatus as CollabTaskStatus | 'active' | 'all'
             : undefined
           const limit = params.get('limit') ? Number(params.get('limit')) : undefined
-          const tasks = runtime.tasks.listTasks({
+          const tasks = runtime.attachLiveProgress(runtime.tasks.listTasks({
             status,
             ownerId: params.get('ownerId') ?? undefined,
             conversationId: params.get('conversationId') ?? undefined,
             parentTaskId: params.get('parentTaskId') ?? undefined,
             ...(Number.isFinite(limit) ? { limit } : {}),
-          })
+          }))
           return jsonResponse({ ok: true, tasks, activeCount: runtime.tasks.countActiveTasks() })
         }
         const body = await readJson<{
-          action: 'create' | 'cancel' | 'delete'
+          action: 'create' | 'cancel' | 'delete' | 'steer' | 'pause' | 'resume'
           taskId?: string
+          message?: string
           ownerIdOrName?: string
           objective?: string
           conversationId?: string
+          dependsOnTaskIds?: string[]
+          notifyBotId?: string
+          notifyBotName?: string
           postResultToConversation?: boolean
         }>(req)
         if (body.action === 'create') {
@@ -148,9 +155,19 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             ownerIdOrName: String(body.ownerIdOrName ?? ''),
             objective: String(body.objective ?? ''),
             conversationId: body.conversationId,
+            dependsOnTaskIds: Array.isArray(body.dependsOnTaskIds) ? body.dependsOnTaskIds.map(String) : undefined,
+            notifyBotId: body.notifyBotId,
+            notifyBotName: body.notifyBotName,
             postResultToConversation: body.postResultToConversation,
           })
           return jsonResponse({ ok: true, task })
+        }
+        if (body.action === 'steer' && body.taskId) {
+          const steered = runtime.steerAsyncTask(body.taskId, String(body.message ?? ''))
+          return jsonResponse({ ok: true, ...steered })
+        }
+        if ((body.action === 'pause' || body.action === 'resume') && body.taskId) {
+          return jsonResponse({ ok: true, task: runtime.setTaskPaused(body.taskId, body.action === 'pause') })
         }
         if (body.action === 'cancel' && body.taskId) {
           const task = runtime.cancelAsyncTask(body.taskId)
@@ -382,6 +399,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           timeoutSec?: number
           roomMode?: RoomMode
           maxTurns?: number
+          asyncDispatch?: boolean
           resumeFromMessageId?: string
         }>(req)
         if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
@@ -396,6 +414,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             timeoutSec: body.timeoutSec,
             roomMode: body.roomMode,
             maxTurns: body.maxTurns,
+            asyncDispatch: body.asyncDispatch,
             resumeFromMessageId: body.resumeFromMessageId,
             signal: req.signal,
           })
@@ -455,6 +474,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
               timeoutSec: body.timeoutSec,
               roomMode: body.roomMode,
               maxTurns: body.maxTurns,
+              asyncDispatch: body.asyncDispatch,
               resumeFromMessageId: body.resumeFromMessageId,
               signal: streamController.signal,
               onEvent: emit,

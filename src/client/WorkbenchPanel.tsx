@@ -26,6 +26,7 @@ import { ConfigPage, type ConfigPageForm } from './ConfigPage.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { BotInlineChip, BotMentionProvider, SafeMarkdown } from './markdown.tsx'
+import { BackgroundTasks } from './BackgroundTasks.tsx'
 import { TasksInboxPanel } from './TasksInboxPanel.tsx'
 import { ProjectDrawer } from './ProjectDrawer.tsx'
 import { ensureCeteStyles } from './styles.ts'
@@ -35,13 +36,6 @@ const SUGGESTIONS: Record<'chat' | 'agent' | 'room', string[]> = {
   agent: ['看看当前目录有哪些文件', '帮我找出项目里所有 TODO', '检查 package.json 里的依赖版本'],
   room: ['大家围绕「单体 vs 微服务」互相讨论并收敛结论', '请 @Moby 先评审方案，再 @Lumi 总结要点', '给这个新功能起 5 个名字并互相挑刺'],
 }
-
-const ASSISTANT_SUGGESTIONS = [
-  '帮我组建一个 3 人产品策划团队（产品经理、设计师、增长顾问）',
-  '帮我创建一个英语口语与写作私教角色',
-  '帮我创建一个代码审查助手，只读分析不直接改文件',
-  '帮我拆解今天的工作目标并排个优先级',
-]
 
 const ROOM_MODE_META: Record<RoomMode, { label: string; short: string; desc: string; icon: 'relay' | 'repeat' | 'users' | 'sparkle' }> = {
   relay: { label: '智能协作', short: '智能协作', desc: '按需智能路由 + 私信协作 + 显式移交发言', icon: 'relay' },
@@ -239,8 +233,10 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [editingQueue, setEditingQueue] = useState<{ id: string; text: string } | null>(null)
   const [compacting, setCompacting] = useState(false)
   const [compactionExpanded, setCompactionExpanded] = useState(false)
+  const [asyncDispatchMode, setAsyncDispatchMode] = useState(false)
   useEffect(() => {
     setCompactionExpanded(false)
+    setAsyncDispatchMode(false)
   }, [selectedId])
   useEffect(() => {
     if (editingQueue && !queuedMessages.some(item => item.id === editingQueue.id)) {
@@ -581,7 +577,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const sendComposer = async () => {
     const skillsToSend = selectedSkillIds.length > 0 ? [...selectedSkillIds] : undefined
     if (skillsToSend) setSelectedSkillIds([])
-    await handleSend(undefined, skillsToSend)
+    setAsyncDispatchMode(false)
+    await handleSend(undefined, skillsToSend, selectedBot?.kind === 'room' && asyncDispatchMode)
   }
 
   const botStateFor = (id: string): { state: AvatarState; label?: string } => {
@@ -1606,6 +1603,16 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
         {selectedBot && !isBotActivityTab ? (
           <div className="cete_composer_wrap">
+            <BackgroundTasks
+              key={selectedId}
+              conversationId={selectedId}
+              sending={sending}
+              activeCount={status?.activeTasksCount ?? 0}
+              loadMessages={loadMessages}
+              refreshAll={refreshAll}
+              onError={setBannerError}
+              onOpen={() => setMainView('tasks')}
+            />
             {queuedMessages.length > 0 ? (
               <div className="cete_queue_bar" aria-label="排队待发消息">
                 {queuedMessages.map((item) => {
@@ -1842,6 +1849,18 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   {selectedBot.kind === 'room' ? (
                     <button type="button" className="cete_icon_btn cete_at_btn" title="点名成员" onClick={() => { setComposerText(t => `${t}${t && !t.endsWith(' ') ? ' ' : ''}@`); textareaRef.current?.focus() }}>
                       @
+                    </button>
+                  ) : null}
+                  {selectedBot.kind === 'room' ? (
+                    <button
+                      type="button"
+                      className="cete_filter_pill"
+                      data-active={asyncDispatchMode}
+                      aria-pressed={asyncDispatchMode}
+                      title="仅将下一条消息作为新任务派发，发送后自动回到普通聊天"
+                      onClick={() => setAsyncDispatchMode(v => !v)}
+                    >
+                      {asyncDispatchMode ? '本次后台派活' : '后台派活'}
                     </button>
                   ) : null}
                   {skills.length > 0 ? (

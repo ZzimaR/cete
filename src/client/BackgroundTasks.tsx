@@ -1,0 +1,144 @@
+import { useEffect, useRef, useState } from 'react'
+import type { CollabTaskRecord } from '../shared/types.ts'
+import { ceteApi } from './api.ts'
+
+interface Props {
+  conversationId: string
+  sending: boolean
+  activeCount: number
+  loadMessages: (id: string) => Promise<void>
+  refreshAll: () => Promise<void>
+  onError: (message: string) => void
+  onOpen: () => void
+}
+
+function progress(task: CollabTaskRecord): string {
+  if (task.status === 'paused') return '已暂停'
+  if (task.status === 'waiting') return '等待前置依赖'
+  const live = task.liveProgress
+  if (!live) return '后台执行中'
+  const seconds = Math.max(1, Math.round(live.elapsedMs / 1000))
+  return `${seconds}s · ${live.stepCount}步${live.currentStep ? ' · ' + live.currentStep : ''}`
+}
+
+// The parent keys this component by conversation to isolate drafts and in-flight controls.
+export function BackgroundTasks({ conversationId, sending, activeCount, loadMessages, refreshAll, onError, onOpen }: Props) {
+  const [tasks, setTasks] = useState<CollabTaskRecord[]>([])
+  const [targetId, setTargetId] = useState('')
+  const [draft, setDraft] = useState('')
+  const [pending, setPending] = useState(new Set<string>())
+  const [revision, setRevision] = useState(0)
+  const mounted = useRef(false)
+  const previous = useRef('')
+  const busy = sending || activeCount > 0
+  const target = tasks.find(task => task.id === targetId)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    let timer: number | undefined
+    const poll = async () => {
+      try {
+        const result = await ceteApi.listTasks({ conversationId, status: 'active', limit: 200 })
+        if (cancelled) return
+        const active = result.tasks.filter(t => t.mode === 'async')
+        const signature = active.map(t => t.id + ':' + t.status).join(',')
+        if (previous.current && previous.current !== signature) {
+          void loadMessages(conversationId)
+          // Preserve any new selection made while these requests are in flight.
+          void refreshAll()
+        }
+        previous.current = signature
+        setTasks(active)
+        if (!busy && !active.length) return
+      } catch {
+        // Keep the last snapshot on transient failures and retry without overlapping requests.
+      }
+      if (!cancelled) timer = window.setTimeout(poll, 3000)
+    }
+    void poll()
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [conversationId, busy, revision, loadMessages, refreshAll])
+
+  async function control(task: CollabTaskRecord, action: 'toggle' | 'cancel' | 'steer') {
+    if (pending.has(task.id)) return
+    setPending(prev => new Set(prev).add(task.id))
+    try {
+      if (action === 'cancel') await ceteApi.cancelAsyncTask(task.id)
+      else if (action === 'toggle') await ceteApi.setTaskPaused(task.id, task.status === 'running')
+      else {
+        await ceteApi.steerAsyncTask(task.id, draft.trim())
+        setTargetId(prev => prev === task.id ? '' : prev)
+      }
+    } catch (error) {
+      if (mounted.current) onError(error instanceof Error ? error.message : String(error))
+    } finally {
+      if (mounted.current) {
+        setPending(prev => {
+          const next = new Set(prev)
+          next.delete(task.id)
+          return next
+        })
+        setRevision(value => value + 1)
+      }
+    }
+  }
+
+  if (!tasks.length) return null
+  return (
+    <div className="cete_bg_tasks_bar" aria-label="后台协作进度">
+      <div className="cete_bg_tasks_head">
+        {tasks.some(t => t.status === 'running') ? <span className="cete_spinner" /> : null}
+        <span className="cete_bg_tasks_title" role="status">{tasks.length} 个后台任务未完成</span>
+        <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>查看任务</button>
+      </div>
+      <div className="cete_bg_tasks_list">
+        {tasks.map(task => {
+          const disabled = pending.has(task.id)
+          const duplicate = tasks.some(other => other.id !== task.id && other.ownerId === task.ownerId)
+          return (
+            <span key={task.id} className="cete_bg_task_chip" data-status={task.status}
+              title={task.liveProgress?.previewText || task.objective}>
+              <strong>@{task.ownerName}</strong>
+              {duplicate ? <span title={task.objective}>{task.id} · {task.objective.slice(0, 16)}</span> : null}
+              <span>{progress(task)}</span>
+              {task.notifyBotName ? <span className="cete_bg_task_next">→ @{task.notifyBotName}</span> : null}
+              {task.status === 'running' || task.status === 'paused' ? (
+                <button type="button" className="cete_bg_task_steer" disabled={disabled}
+                  title={task.status === 'paused' ? '从现有工作区继续执行' : '中断当前执行，保留任务和下游依赖'}
+                  onClick={() => void control(task, 'toggle')}>
+                  {task.status === 'paused' ? '恢复' : '暂停'}
+                </button>
+              ) : null}
+              <button type="button" className="cete_bg_task_steer" disabled={disabled}
+                onClick={() => { setTargetId(task.id); setDraft('') }}>插话</button>
+              <button type="button" className="cete_bg_task_cancel" disabled={disabled}
+                aria-label={`取消 ${task.ownerName} 的后台任务 ${task.id}`} title={`取消 ${task.id}`}
+                onClick={() => void control(task, 'cancel')}>×</button>
+            </span>
+          )
+        })}
+      </div>
+      {target ? (
+        <form className="cete_bg_steer_form" onSubmit={event => {
+          event.preventDefault()
+          if (draft.trim()) void control(target, 'steer')
+        }}>
+          <input type="text" className="cete_bg_steer_input" value={draft} autoFocus
+            placeholder={`给 @${target.ownerName} 的 ${target.id} 补充指令…`}
+            disabled={pending.has(target.id)} onChange={event => setDraft(event.target.value)} />
+          <button type="submit" className="cete_btn cete_btn_sm cete_btn_primary"
+            disabled={!draft.trim() || pending.has(target.id)}>发送插话</button>
+          <button type="button" className="cete_btn cete_btn_sm" onClick={() => setTargetId('')}>取消</button>
+        </form>
+      ) : null}
+    </div>
+  )
+}

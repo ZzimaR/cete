@@ -256,8 +256,9 @@ export const ceteApi = {
     return res.bots
   },
 
-  async listHostTools(): Promise<Array<{ name: string; description: string }>> {
-    const res = await fetchJson<{ tools: Array<{ name: string; description: string }> }>('/api/cete/host-tools')
+  async listHostTools(botId?: string): Promise<Array<{ name: string; description: string; source?: 'global' | 'preset'; denied?: boolean }>> {
+    const qs = botId ? `?botId=${encodeURIComponent(botId)}` : ''
+    const res = await fetchJson<{ tools: Array<{ name: string; description: string; source?: 'global' | 'preset'; denied?: boolean }> }>(`/api/cete/host-tools${qs}`)
     return res.tools
   },
 
@@ -369,6 +370,15 @@ export const ceteApi = {
     return res.task
   },
 
+  async setTaskPaused(taskId: string, pause: boolean): Promise<CollabTaskRecord> {
+    const res = await fetchJson<{ task: CollabTaskRecord }>('/api/cete/tasks', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: pause ? 'pause' : 'resume', taskId }),
+    })
+    return res.task
+  },
+
   async cancelAsyncTask(taskId: string): Promise<CollabTaskRecord> {
     const res = await fetchJson<{ task: CollabTaskRecord }>('/api/cete/tasks', {
       method: 'POST',
@@ -383,6 +393,14 @@ export const ceteApi = {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action: 'delete', taskId }),
+    })
+  },
+
+  async steerAsyncTask(taskId: string, message: string): Promise<{ taskId: string; ownerName: string; delivered: 'live' | 'queued' }> {
+    return fetchJson<{ taskId: string; ownerName: string; delivered: 'live' | 'queued' }>('/api/cete/tasks', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'steer', taskId, message }),
     })
   },
 
@@ -419,7 +437,7 @@ export const ceteApi = {
   },
 
   async sendStream(
-    params: { botId: string; text: string; attachmentIds?: string[]; explicitSkillIds?: string[]; roomMode?: RoomMode; maxTurns?: number; resumeFromMessageId?: string },
+    params: { botId: string; text: string; attachmentIds?: string[]; explicitSkillIds?: string[]; roomMode?: RoomMode; maxTurns?: number; asyncDispatch?: boolean; resumeFromMessageId?: string },
     onEvent: (event: CeteStreamEvent) => void,
     signal?: AbortSignal,
   ): Promise<void> {

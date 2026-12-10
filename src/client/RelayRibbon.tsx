@@ -1,4 +1,3 @@
-import React from 'react'
 import type { PublicBotRecord } from '../shared/types.ts'
 import { BotAvatar, type AvatarState } from './avatars.tsx'
 import { Icon } from './icons.tsx'

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { HistorySearchHit, MessageRecord, PublicBotRecord, ScheduledTask, SkillRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
@@ -59,7 +59,6 @@ function HistorySearch({ onSelect }: Pick<Props, 'onSelect'>) {
   const [preview, setPreview] = useState<{ hit: HistorySearchHit; messages: MessageRecord[] } | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const [removeTarget, setRemoveTarget] = useState<ScheduledTask | null>(null)
   const run = async (action: () => Promise<void>) => {
     setPending(true)
     setError('')

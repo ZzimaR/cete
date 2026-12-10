@@ -259,7 +259,7 @@ test('CeteRuntime runs DSH chat turns, room @mentions, custom OpenAI SSE, agent 
     assert.equal(agentEvents.filter(e => e.type === 'text-delta').map(e => e.delta).join(''), 'Working\n\nDone')
     assert.equal(agentEvents.filter(e => e.type === 'reasoning-delta').map(e => e.delta).join(''), 'inspect')
     assert.equal(agentDisposed, true)
-    assert.deepEqual(agentRestrictions, [{ deny: ['cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question'] }])
+    assert.deepEqual(agentRestrictions, [{ deny: ['cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question', 'wait_agent'] }])
 
     // 4. Room targeted @mention vs broadcast
     assert.deepEqual(resolveRoomMentionedMembers('问一下 @Beta 这个怎么看', [botA, botB]).map(b => b.name), ['Beta'])

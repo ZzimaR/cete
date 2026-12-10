@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import type { MemoryRecord, MemoryScope, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { Icon } from '../icons.tsx'

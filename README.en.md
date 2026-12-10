@@ -106,6 +106,12 @@ Invoke the storyboard skill with `/` to turn rough actions into a timed table wi
 
 Ask the reviewer in **Task Center** to compare two possible video titles, then switch back to the conversation. **Inbox** shows the recommended title and why someone can understand it in two seconds.
 
+In a room, select **后台派活** and send `@Dev @QA Check the login flow together`. The recipients share a delivery chain. In coordinator mode the lead reviews their work once the parallel tasks settle. The composer returns to regular chat after sending.
+
+- Use `@Dev progress` for a status update or **插话** on a task to add instructions.
+- Use `@Dev pause` and `@Dev resume`. Resuming starts a new turn with the original task, additional instructions and existing workspace files. Dependent tasks keep waiting during a pause.
+- Use `@Dev cancel` to stop the task and its waiting dependents. If a member has several tasks, specify the task ID shown in chat or use the controls on the task card.
+
 <p align="center">
   <img src="docs/screenshots/task-inbox.gif" alt="A video-title comparison runs in the background and its recommendation appears in Inbox" width="860">
 </p>

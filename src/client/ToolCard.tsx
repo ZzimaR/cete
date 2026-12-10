@@ -1,4 +1,3 @@
-import React from 'react'
 import { ensureCeteStyles } from './styles.ts'
 
 interface ToolViewProps {

@@ -137,6 +137,7 @@ export function useRunStream(
     submittedText?: string,
     resumeFromMessageId?: string,
     explicitSkillIds?: string[],
+    asyncDispatch?: boolean,
   ) => {
     const targetId = target.id
     setSendingForId(targetId, true)
@@ -168,6 +169,7 @@ export function useRunStream(
           text,
           attachmentIds: attIds,
           ...(explicitSkillIds && explicitSkillIds.length > 0 ? { explicitSkillIds } : {}),
+          ...(asyncDispatch ? { asyncDispatch: true } : {}),
           ...(resumeFromMessageId ? { resumeFromMessageId } : {}),
         },
         (ev: CeteStreamEvent) => {
@@ -274,7 +276,7 @@ export function useRunStream(
     }
   }
 
-  const handleSend = async (overrideText?: string, explicitSkillIds?: string[]) => {
+  const handleSend = async (overrideText?: string, explicitSkillIds?: string[], asyncDispatch?: boolean) => {
     if (!selectedBot || uploadTargets.current.has(selectedId)) return
     const text = (overrideText ?? composerText).trim()
     if (!text && pendingAtts.length === 0) return
@@ -302,7 +304,7 @@ export function useRunStream(
 
     const submittedText = overrideText ?? composerText
     if (overrideText !== undefined) setComposerText(overrideText)
-    await executeRun(target, text, attIds, submittedText, undefined, cleanSkills)
+    await executeRun(target, text, attIds, submittedText, undefined, cleanSkills, asyncDispatch)
   }
 
   const sendQueuedNow = (id: string) => {

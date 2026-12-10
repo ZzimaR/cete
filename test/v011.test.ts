@@ -291,8 +291,8 @@ test('channelMemory and roleMemory inject into DM and project channel turns, and
       }
       return undefined
     },
-  } as never
-  const runtime = new CeteRuntime(ctx, store)
+  }
+  const runtime = new CeteRuntime(ctx as never, store)
   try {
     const bot = store.saveBot({
       name: '记忆测试角色',
@@ -329,43 +329,33 @@ test('channelMemory and roleMemory inject into DM and project channel turns, and
     assert.ok(snap.files.some(f => f.name === 'notes.md' && f.kind === 'file'))
 
     // In-room private DM consultation (cete_dm) also receives BOTH roleMemory and channelMemory
+    const dmCaller = store.saveBot({ name: '总管测试', kind: 'bot', mode: 'chat' })
+    store.saveBot({ ...room, memberIds: [bot.id, dmCaller.id] })
     const dmSystems: string[] = []
     const dmRuntime = new CeteRuntime({
       get(key: string) {
-        if (key === 'llm') {
-          return {
-            listProviders: () => [{ id: 'mock', name: 'Mock' }],
-            listModels: async () => [{ provider: 'mock', id: 'm1', name: 'M1', inputModalities: ['text'] }],
-            stream: async function* (req: { system?: string }) {
-              dmSystems.push(req.system ?? '')
-              yield { type: 'text-delta', index: 0, text: 'checked' }
-              yield { type: 'finish', reason: { kind: 'stop' } }
-            },
-          }
+        if (key !== 'llm') return ctx.get(key)
+        return {
+          ...ctx.get('llm'),
+          async *stream(req: { system: string; messages: Array<{ role: string }> }) {
+            if (req.system.includes('[Private Teammate DM Context]')) {
+              dmSystems.push(req.system)
+            } else if (!req.messages.some(m => m.role === 'tool')) {
+              yield { type: 'block-end', index: 0, block: {
+                type: 'tool-call', id: 'dm-memory', name: 'cete_dm',
+                arguments: JSON.stringify({ bot: bot.name, message: '帮我核对数据' }),
+              } }
+              yield { type: 'finish', reason: { kind: 'tool-calls' } }
+              return
+            }
+            yield { type: 'text-delta', index: 0, text: 'checked' }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+          },
         }
-        if (key === 'agentDefaultModel') {
-          return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
-        }
-        return undefined
       },
     } as never, store)
     try {
-      const dmCaller = store.saveBot({ name: '总管测试', kind: 'bot', mode: 'agent' })
-      await (dmRuntime as unknown as {
-        runRoomDmTurn: (
-          sender: unknown, target: unknown, text: string,
-          roomCtx: { room: unknown; members: unknown[]; sharedCwd: string; roomMode: string; remainingBudget: { count: number } },
-          cfg: ReturnType<typeof dmRuntime['getConfig']>, signal: AbortSignal, stack: string[],
-        ) => Promise<{ text: string }>
-      }).runRoomDmTurn(
-        dmCaller,
-        bot,
-        '帮我核对数据',
-        { room, members: [dmCaller, bot], sharedCwd: wsDir, roomMode: 'coordinator', remainingBudget: { count: 2 } },
-        dmRuntime.getConfig(),
-        new AbortController().signal,
-        [dmCaller.id],
-      )
+      await dmRuntime.ask({ botIdOrName: room.id, text: '@总管测试 请私下核对数据' })
       assert.match(dmSystems[0] ?? '', /回答务必使用中文要点/)
       assert.match(dmSystems[0] ?? '', /交付清爽的频道体验/)
     } finally {

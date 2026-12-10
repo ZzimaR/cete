@@ -143,6 +143,51 @@ try {
   const mode = shell.getByTitle('切换团队协作模式')
   assert.equal(await mode.isVisible(), true)
   assert.ok(await mode.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('.cete_header').getBoundingClientRect().bottom))
+  await page.unroute('**/api/cete/messages?*')
+  // Exercise the real task controls with deterministic responses, without a model call.
+  await page.setViewportSize({ width: 1360, height: 850 })
+  const actions = []
+  const task = { id: 'task-browser', ownerName: 'Moby', ownerId: dm.id, conversationId: room.id,
+    mode: 'async', status: 'running', objective: 'Check the login flow' }
+  await page.route('**/api/cete/tasks*', async route => {
+    const request = route.request()
+    if (request.method() === 'POST') {
+      const { action, taskId, message } = request.postDataJSON()
+      actions.push([action, taskId, message])
+      if (action === 'pause') task.status = 'paused'
+      if (action === 'resume') task.status = 'running'
+      if (action === 'cancel') task.status = 'cancelled'
+      await route.fulfill({ json: { ok: true, task, delivered: 'queued' } })
+      return
+    }
+    const visible = new URL(request.url()).searchParams.get('conversationId') === room.id && task.status !== 'cancelled'
+    await route.fulfill({ json: { ok: true, tasks: visible ? [task] : [], activeCount: Number(visible) } })
+  })
+  await select(dm.name)
+  await shell.locator('.cete_header_title').filter({ hasText: dm.name }).waitFor()
+  await select(room.name)
+  const bar = shell.locator('.cete_bg_tasks_bar')
+  const control = name => bar.getByRole('button', { name, exact: true })
+  await control('暂停').click()
+  await control('恢复').click()
+  await control('暂停').waitFor()
+  await control('插话').click()
+  await bar.locator('input').fill('check both accounts')
+  await control('发送插话').click()
+  await bar.locator('input').waitFor({ state: 'detached' })
+  await control('插话').click()
+  await bar.locator('input').fill('room-only draft')
+  await select(dm.name)
+  await bar.waitFor({ state: 'detached' })
+  await select(room.name)
+  await control('插话').click()
+  assert.equal(await bar.locator('input').inputValue(), '')
+  await bar.locator('.cete_bg_task_cancel').click()
+  await bar.waitFor({ state: 'detached' })
+  assert.deepEqual(actions, [
+    ['pause', task.id, undefined], ['resume', task.id, undefined],
+    ['steer', task.id, 'check both accounts'], ['cancel', task.id, undefined],
+  ])
   assert.deepEqual(errors, [])
   console.log('DSH Web browser regressions passed')
 } finally {
