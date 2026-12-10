@@ -21,7 +21,7 @@ body:
     id: proposal
     attributes:
       label: 期望的行为 / Your idea
-      description: 你希望鲸歌怎么工作？直接描述使用流程和交互即可，不需要写技术设计。
+      description: 你希望 Cete 怎么工作？直接描述使用流程和交互即可，不需要写技术设计。
     validations:
       required: true
 
@@ -39,7 +39,7 @@ body:
       label: 涉及模块 / Area
       multiple: true
       options:
-        - 鲸歌管家与引导模板
+        - Cete 管家与引导模板
         - 单聊（私信）与角色编辑
         - 团队房间协作（总管 / @接力 / 圆桌 / 单轮 / 房间私信）
         - 本地项目交付（RD → QA 闭环与验收证据）

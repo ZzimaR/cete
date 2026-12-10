@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { CeteRuntime, createCeteFetchRoutes, CeteStore } from '../lib/index.js'
 import { readCeteConfig } from '../src/host/config.ts'
-import { BUTLER_SYSTEM_PROMPT } from '../src/shared/butler.ts'
+import { BUTLER_NAME, BUTLER_SYSTEM_PROMPT } from '../src/shared/butler.ts'
 
 function createTempDir(): string {
   return mkdtempSync(join(tmpdir(), 'cete-ux-compaction-'))
@@ -68,11 +68,36 @@ test('unique avatars for AI-created team bots and rooms, plus 300s default timeo
     assert.equal(room.timeoutSec, 420)
 
     const butler = store.getBot('bot-assistant')
-    assert.ok(butler, 'Seeded 鲸歌管家 must exist')
+    assert.ok(butler, 'Seeded Cete 管家 must exist')
     assert.equal(butler.systemPrompt, BUTLER_SYSTEM_PROMPT)
     assert.match(butler.systemPrompt, /cete_bot_manage/)
     assert.match(butler.systemPrompt, /群聊/)
     assert.match(butler.systemPrompt, /ask_user_question/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('renames the previous Butler branding without replacing its history or custom roles', () => {
+  const dir = createTempDir()
+  try {
+    const store = new CeteStore(dir)
+    const oldName = '鲸歌管家'
+    const oldPrompt = BUTLER_SYSTEM_PROMPT.replace('Cete 管家」，Cete ', `${oldName}（Cete Butler）」，鲸歌（Cete）`)
+      .replace('（Cete 面板内', '（鲸歌面板内')
+    const butler = store.saveBot({ id: 'bot-assistant', name: oldName, systemPrompt: oldPrompt })
+    const message = store.appendMessage(butler.id, { role: 'user', text: 'Keep this conversation', status: 'done' })
+    const room = store.saveBot({ kind: 'room', name: 'Project', memberIds: [butler.id] })
+    const custom = store.saveBot({ name: '鲸集管家', systemPrompt: 'A custom role created by the user.' })
+
+    const reopened = new CeteStore(dir)
+    const migrated = reopened.requireBot(butler.id)
+    assert.equal(migrated.name, BUTLER_NAME)
+    assert.equal(migrated.systemPrompt, BUTLER_SYSTEM_PROMPT)
+    assert.equal(reopened.getMessages(butler.id)[0]?.id, message.id)
+    assert.deepEqual(reopened.requireBot(room.id).memberIds, [butler.id])
+    assert.deepEqual(reopened.requireBot(custom.id), custom)
+    assert.deepEqual(new CeteStore(dir).requireBot(butler.id), migrated)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

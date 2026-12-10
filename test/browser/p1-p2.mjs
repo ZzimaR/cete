@@ -76,7 +76,7 @@ try {
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: sse })
   })
 
-  await page.getByRole('button', { name: /^(鲸歌|Cete)$/ }).first().click()
+  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   const shell = page.locator('.cete_shell')
   await shell.waitFor()
 
@@ -126,7 +126,7 @@ try {
   await shell.getByRole('button', { name: '取消', exact: true }).click()
 
   // 4. Cron Schedule creation & removal via built-in ConfirmDialog
-  const nav = shell.getByRole('navigation', { name: '鲸歌工作台' })
+  const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
   await nav.getByRole('button', { name: '定时任务', exact: true }).click()
   const schedDialog = shell.getByRole('dialog')
   await schedDialog.getByLabel('任务名称').fill('早报定时')
@@ -170,7 +170,7 @@ try {
   await projConfirm.waitFor({ state: 'hidden' })
 
   // 6. Settings Skills Hub: one-click install template, Storage cleanup tab, and /skill slash menu in composer
-  await shell.getByTitle('打开鲸歌设置').click()
+  await shell.getByTitle('打开 Cete 设置').click()
   const settingsDialog = shell.getByRole('dialog')
   await settingsDialog.waitFor()
   // Confirm RD/QA section is gone from Settings

@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
+import { pathToFileURL } from 'node:url'
+import { Context } from '@deepseek-ai/cordis'
+import { ToolsService, defineTool } from '@deepseek-ai/dsh-tools'
 import { CeteRuntime, CeteStore, createCeteFetchRoutes, nextCronMs } from '../lib/index.js'
 
 function fixture(t: TestContext) {
@@ -412,4 +416,161 @@ test('Storage cleanup & deleteBot workspace safety: removes managed workspace on
   assert.ok(cleanJson.workspacesCleared >= 1)
   assert.equal(store.getMessageCount(survivor.id), 0)
   assert.equal(existsSync(survivorWs), false)
+})
+
+test('Real DSH ToolsService: deniedTools and built-in guards still enforce when deny list contains unknown, scoped, or reserved names', async t => {
+  const req = createRequire(import.meta.resolve('@deepseek-ai/dsh-tools'))
+  const { createScope } = await import(pathToFileURL(req.resolve('@deepseek-ai/dsh-scope')).href) as {
+    createScope: (ctx: Context, key: object) => { ctx: Context; dispose: () => Promise<void> }
+  }
+
+  const makeDummyTool = (name: string) => defineTool({
+    name,
+    description: `Dummy ${name}`,
+    parameters: {},
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { ok: { type: 'boolean', required: true } },
+      },
+      render: () => [{ type: 'text', text: 'ok' }],
+    },
+    execute: async () => ({ ok: true }),
+  })
+
+  async function inspectRestrictedScope(opts: {
+    globalTools: string[]
+    botDeniedTools: string[]
+    canManageBots?: boolean
+  }) {
+    const { store } = fixture(t)
+    const root = new Context()
+    root.provide('systemPrompt' as never)
+    root.set('systemPrompt' as never, {
+      tools: () => () => {},
+      section: () => () => {},
+    })
+    root.plugin(ToolsService as never)
+    await new Promise<void>(resolve => root.inject(['tools' as never], () => resolve()))
+    t.after(async () => { await root.scope?.dispose?.() })
+
+    const toolsService = root.get('tools' as never) as ToolsService
+    for (const name of opts.globalTools) {
+      toolsService.register(makeDummyTool(name))
+    }
+
+    let capturedScope: object | undefined
+    let visibleTools: string[] = []
+    const executable = new Map<string, boolean>()
+
+    const hostCtx = {
+      get(key: string) {
+        if (key === 'llm') {
+          return {
+            listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek' }],
+            listModels: async () => [{ provider: 'deepseek-account', id: 'deepseek-flash', name: 'Flash' }],
+          }
+        }
+        if (key === 'deepseekAccount') {
+          return { getState: async () => ({ status: 'credential-stored' }) }
+        }
+        if (key === 'agents') {
+          return {
+            async create(createOpts: {
+              sessionId: string
+              setup?: (agentCtx: Context) => Promise<void>
+            }) {
+              const scopeKey = { id: createOpts.sessionId }
+              const scope = createScope(root, scopeKey)
+              capturedScope = scopeKey
+              if (createOpts.setup) await createOpts.setup(scope.ctx)
+
+              visibleTools = toolsService.definitions(scopeKey).map(d => d.name)
+              for (const name of opts.globalTools) {
+                executable.set(name, toolsService.executable(name, scopeKey) !== undefined)
+              }
+
+              const listeners = new Map<string, Array<(...args: unknown[]) => void>>()
+              return {
+                agent: {
+                  ctx: {
+                    on(ev: string, fn: (...args: unknown[]) => void) {
+                      const list = listeners.get(ev) ?? []
+                      list.push(fn)
+                      listeners.set(ev, list)
+                      return () => {}
+                    },
+                  },
+                  followup() {
+                    for (const fn of listeners.get('session/event') ?? []) {
+                      fn(null, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Done.' }] } } })
+                    }
+                  },
+                  async whenIdle() {},
+                  cancel() {},
+                },
+                async dispose() {
+                  await scope.dispose()
+                },
+              }
+            },
+          }
+        }
+        return root.get(key as never)
+      },
+    }
+
+    const runtime = new CeteRuntime(hostCtx as never, store)
+    t.after(() => runtime.dispose())
+
+    const bot = store.saveBot({
+      name: opts.canManageBots ? 'ButlerCheck' : 'RestrictedAgent',
+      kind: 'bot',
+      mode: 'agent',
+      canManageBots: opts.canManageBots,
+      deniedTools: opts.botDeniedTools,
+      modelConfig: { source: 'dsh' },
+    })
+    await runtime.ask({ botIdOrName: bot.id, text: 'Hello' })
+    assert.ok(capturedScope)
+    return { visibleTools, executable }
+  }
+
+  // Case 1: Host does not register `ask_user_question` (included in AGENT_DENIED_TOOLS)
+  const case1 = await inspectRestrictedScope({
+    globalTools: ['bash', 'write', 'edit', 'cete_ask', 'cete_ask_team', 'cete_bot_manage'],
+    botDeniedTools: ['bash'],
+  })
+  assert.equal(case1.executable.get('bash'), false, 'bash must be blocked even when ask_user_question is absent')
+  assert.equal(case1.executable.get('cete_ask'), false, 'cete_ask recursion guard must stay active')
+  assert.equal(case1.executable.get('cete_ask_team'), false, 'cete_ask_team recursion guard must stay active')
+  assert.equal(case1.executable.get('cete_bot_manage'), false, 'cete_bot_manage must stay blocked for non-butler')
+  assert.equal(case1.executable.get('write'), true)
+  assert.equal(case1.executable.get('edit'), true)
+
+  // Case 2: User mixes unknown MCP tool, Cete-scoped tool (`cete_dm`), and reserved `run_code` with `bash`
+  const case2 = await inspectRestrictedScope({
+    globalTools: ['bash', 'write', 'edit', 'cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question'],
+    botDeniedTools: ['bash', 'mcp__danger', 'cete_dm', 'run_code'],
+  })
+  assert.equal(case2.executable.get('bash'), false, 'bash must stay blocked alongside unknown/scoped/reserved names')
+  assert.equal(case2.executable.get('ask_user_question'), false)
+  assert.equal(case2.executable.get('cete_ask'), false)
+  assert.equal(case2.executable.get('cete_bot_manage'), false)
+  assert.equal(case2.visibleTools.includes('cete_dm'), false, 'scoped cete_dm must not be registered when denied')
+  assert.equal(case2.executable.get('write'), true)
+  assert.equal(case2.executable.get('edit'), true)
+
+  // Case 3: Butler keeps `cete_bot_manage` while other denied tools still apply despite unknown entries
+  const case3 = await inspectRestrictedScope({
+    globalTools: ['bash', 'write', 'cete_ask', 'cete_ask_team', 'cete_bot_manage'],
+    botDeniedTools: ['bash', 'mcp__missing'],
+    canManageBots: true,
+  })
+  assert.equal(case3.executable.get('bash'), false)
+  assert.equal(case3.executable.get('cete_ask'), false)
+  assert.equal(case3.executable.get('cete_ask_team'), false)
+  assert.equal(case3.executable.get('cete_bot_manage'), true, 'butler must retain cete_bot_manage')
+  assert.equal(case3.executable.get('write'), true)
 })

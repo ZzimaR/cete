@@ -56,17 +56,17 @@ try {
     await route.fulfill({ json: { ok: true, cleared: 1 } })
   })
 
-  await page.getByRole('button', { name: /^(鲸歌|Cete)$/ }).first().click()
+  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   const shell = page.locator('.cete_shell')
   await shell.waitFor()
 
   // 1. Verify compact single-row sidebar icon rail (<= 44px height) and accessible tool buttons
-  const nav = shell.getByRole('navigation', { name: '鲸歌工作台' })
+  const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
   await nav.waitFor()
   const navBox = await nav.boundingBox()
   assert.ok(navBox && navBox.height <= 44, `Sidebar workspace nav should be a compact single row (got ${navBox?.height}px)`)
 
-  assert.equal(await nav.getByRole('button', { name: /鲸歌管家/ }).count(), 1)
+  assert.equal(await nav.getByRole('button', { name: /Cete 管家/ }).count(), 1)
   assert.equal(await nav.getByRole('button', { name: '模板与草稿', exact: true }).count(), 0)
   await nav.getByLabel('更多工作台工具').click()
   for (const label of ['记忆', '定时任务', '宿主工具']) {

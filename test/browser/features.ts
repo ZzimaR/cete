@@ -14,9 +14,9 @@ try {
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
   const mask = page.locator('[role=presentation] > [aria-hidden=true]').first()
   if (await mask.isVisible()) await mask.click({ position: { x: 4, y: 4 } })
-  await page.getByRole('button', { name: /^(鲸歌|Cete)$/ }).first().click()
+  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   const shell = page.locator('.cete_shell')
-  const nav = shell.getByRole('navigation', { name: '鲸歌工作台' })
+  const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
   const dialog = shell.getByRole('dialog')
   const suffix = Date.now().toString(36)
   const roleName = `复核鱼-${suffix}`
