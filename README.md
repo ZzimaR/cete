@@ -85,11 +85,11 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 
 ### 3. 软件开发：让看板记住排序
 
-任务看板刷新后恢复默认顺序。工程鱼修复排序持久化，验收鱼补上首次打开和缓存损坏的测试。本地运行发现测试文件有引号错误，验收鱼根据报错修正后，三项回归在工作台外通过。
+任务看板刷新后恢复默认顺序。工程鱼修复排序持久化，验收鱼补上首次打开、缓存损坏等情况的测试。在工作台外用 Node.js 运行，五项回归测试全部通过。
 <details>
 <summary>软件开发示例</summary>
 <p align="center">
-  <img src="docs/screenshots/software-feature.gif" alt="工程鱼修复看板排序，验收鱼补充测试并根据本地报错修正测试文件" width="860">
+  <img src="docs/screenshots/software-feature.gif" alt="工程鱼修复看板排序并交给验收鱼在共享工作区补充回归测试" width="860">
 </p>
 </details>
 
