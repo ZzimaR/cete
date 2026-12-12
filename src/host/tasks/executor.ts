@@ -10,19 +10,44 @@ import { deliverTaskNotice, reportTaskError } from './lifecycle.ts'
 import type { CeteTaskInboxService } from './service.ts'
 
 export const MAX_ASYNC_HOPS = 12
-const MAX_STEER_FOLLOWUPS = 4
+export const MAX_STEER_FOLLOWUPS = 4
 export const TASK_LEASE_TTL_MS = 90_000
 export const TASK_LEASE_HEARTBEAT_MS = 30_000
 export const MAX_DM_CALLS_PER_RUN = 4
 
-export interface ActiveAsyncTaskState {
-  controller: AbortController
-  taskId: string
+export interface TaskProgress {
   startedAtMs: number
   lastActivityAtMs: number
   stepCount: number
   recentSteps: ToolStep[]
   previewText: string
+}
+
+export function describeProgress(live: TaskProgress, canSteer: boolean): CollabTaskLiveProgress {
+  const runningStep = [...live.recentSteps].reverse().find(s => s.status === 'running')
+  const lastStep = runningStep ?? live.recentSteps[live.recentSteps.length - 1]
+  return {
+    elapsedMs: Math.max(0, Date.now() - live.startedAtMs),
+    lastActivityAtMs: live.lastActivityAtMs,
+    stepCount: live.stepCount,
+    ...(lastStep ? { currentStep: `${lastStep.name}${lastStep.status === 'running' ? ' (运行中)' : ''}` } : {}),
+    ...(live.recentSteps.length > 0
+      ? {
+          recentSteps: live.recentSteps.slice(-5).map(s => ({
+            name: s.name,
+            status: s.status,
+            argsPreview: clip(s.argsPreview, 120),
+          })),
+        }
+      : {}),
+    ...(live.previewText.trim() ? { previewText: live.previewText.trim().slice(-240) } : {}),
+    canSteer,
+  }
+}
+
+export interface ActiveAsyncTaskState extends TaskProgress {
+  controller: AbortController
+  taskId: string
   agent?: AgentHandle['agent']
   guidance: string
   runner: string
@@ -31,6 +56,7 @@ export interface ActiveAsyncTaskState {
 }
 
 export interface CollaborationContext {
+  onDmActivity?: (botId: string, senderName: string, active: boolean) => void
   reviewOnly?: boolean
   chainId?: string
   /** Present when running inside a Team Room; undefined in 1:1 DM. */
@@ -107,25 +133,7 @@ export class TaskExecutor {
   getTaskLiveProgress(taskId: string): CollabTaskLiveProgress | undefined {
     const live = this.activeAsyncTasks.get(taskId)
     if (!live || live.controller.signal.aborted) return undefined
-    const runningStep = [...live.recentSteps].reverse().find(s => s.status === 'running')
-    const lastStep = runningStep ?? live.recentSteps[live.recentSteps.length - 1]
-    return {
-      elapsedMs: Math.max(0, Date.now() - live.startedAtMs),
-      lastActivityAtMs: live.lastActivityAtMs,
-      stepCount: live.stepCount,
-      ...(lastStep ? { currentStep: `${lastStep.name}${lastStep.status === 'running' ? ' (运行中)' : ''}` } : {}),
-      ...(live.recentSteps.length > 0
-        ? {
-            recentSteps: live.recentSteps.slice(-5).map(s => ({
-              name: s.name,
-              status: s.status,
-              argsPreview: clip(s.argsPreview, 120),
-            })),
-          }
-        : {}),
-      ...(live.previewText.trim() ? { previewText: clip(live.previewText.trim(), 240) } : {}),
-      canSteer: true,
-    }
+    return describeProgress(live, true)
   }
 
   forwardGuidance(live: ActiveAsyncTaskState): boolean {
@@ -150,11 +158,10 @@ export class TaskExecutor {
     task: CollabTaskRecord,
     owner: BotRecord,
     postResultToConversation: boolean,
-    resume = false,
   ): Promise<void> {
     if (this.disposed) return
     const runner = `${this.instanceId}/${randomUUID()}`
-    if (!this.tasks.claimAsync(task.id, runner, Date.now() + TASK_LEASE_TTL_MS, resume)) return
+    if (!this.tasks.claimAsync(task.id, runner, Date.now() + TASK_LEASE_TTL_MS)) return
     const guidance = this.tasks.guidanceForRunner(task.id, runner)
     if (guidance === undefined) return
     const controller = new AbortController()
@@ -239,7 +246,13 @@ export class TaskExecutor {
       }
       const latestObjective = this.tasks.getTask(task.id)?.objective ?? task.objective
       const run = (prompt: string) => this.runTurn(senderStub, owner, prompt, collabContext, cfg, liveState, effectiveTimeoutSec)
-      let dmOut = await run(`[后台异步任务 #${task.id}]\n${latestObjective}${guidance}`)
+      const upstream = (task.dependsOnTaskIds ?? []).flatMap(id => {
+        const previous = this.tasks.getTask(id)
+        if (previous?.conversationId !== task.conversationId || previous.status !== 'completed') return []
+        return [`@${previous.ownerName} (${id}): ${clip(previous.result ?? '', 1200)}`]
+      })
+      const context = upstream.length ? '\n\n[前置交付摘要，仅供核验]\n' + clip(upstream.join('\n'), 4000) : ''
+      let dmOut = await run(`[后台异步任务 #${task.id}]\n${latestObjective}${context}${guidance}`)
       let completed: CollabTaskRecord | undefined
       let steerRounds = 0
       while (!this.disposed && !controller.signal.aborted) {

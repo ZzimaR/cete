@@ -1,0 +1,379 @@
+import type { Context } from '@deepseek-ai/cordis'
+import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, RoomMode, ToolStep } from '../../shared/types.ts'
+import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../../shared/butler.ts'
+import { buildDmRosterHint, buildRoomContextHint } from '../collaboration/prompts.ts'
+import { selectHandoffTargets, type QueuedTurn, type RoomTurnOutcome } from '../collaboration/room-queue.ts'
+import { MAX_DM_DEPTH } from '../collaboration/turn-tools.ts'
+import type { ResolvedCeteConfig } from '../config.ts'
+import { buildTurnContext } from '../context/builder.ts'
+import { buildAgentPrompt, buildChatHistory, buildConversationEntries } from '../context/conversation.ts'
+import type { ConversationMaintenance } from '../context/maintenance.ts'
+import type { AskOptions } from '../engine.ts'
+import { CeteError, errorMessage, isAbortError } from '../errors.ts'
+import type { AgentScheduler } from '../execution/scheduler.ts'
+import type { CeteMemoryService } from '../memory/service.ts'
+import { resolveModelRoute, type ResolvedRoute } from '../model-routing.ts'
+import type { CeteStore } from '../store.ts'
+import type { CollaborationContext } from '../tasks/executor.ts'
+import type { CeteTaskInboxService } from '../tasks/service.ts'
+import { combineSignalsWithWatchdog } from '../watchdog.ts'
+import { runCustomOpenAiTurn } from './custom-openai.ts'
+import type { DshAgentRunner } from './dsh-agent.ts'
+import type { DshChatRunner } from './dsh-chat.ts'
+import type { TurnOutput, TurnStreamCallbacks } from './types.ts'
+
+const ROUNDTABLE_PASS_RE = /^`?\[PASS\]`?[.。!！]?$/i
+
+interface SpeakerServices {
+  ctx: Context
+  store: CeteStore
+  tasks: CeteTaskInboxService
+  scheduler: AgentScheduler
+  memory: CeteMemoryService
+  maintenance: ConversationMaintenance
+  agentRunner: DshAgentRunner
+  chatRunner: DshChatRunner
+}
+
+interface SpeakerRun {
+  runId: string
+  target: BotRecord
+  userMessage: MessageRecord
+  originalTaskContent: string
+  options: AskOptions
+  cfg: ResolvedCeteConfig
+  signal: AbortSignal
+  emit: (event: CeteStreamEvent) => void
+  turnTimeoutSec: number
+  roomMode: RoomMode
+  maxTurns: number
+  coordinatorBot?: BotRecord
+  collabContext: CollaborationContext
+  hostToolNames: ReadonlySet<string>
+  replies: MessageRecord[]
+  resumeHistory?: MessageRecord[]
+  resumeContext?: MessageRecord['resumeContext']
+  removePassedReply: (messageId: string) => void
+}
+
+async function runModel(
+  services: SpeakerServices, run: SpeakerRun, item: QueuedTurn, turnsExecuted: number,
+  route: ResolvedRoute, signal: AbortSignal, callbacks: TurnStreamCallbacks,
+) {
+  const { target, roomMode, maxTurns, coordinatorBot, collabContext, hostToolNames, options,
+    userMessage, originalTaskContent, cfg, resumeHistory, replies } = run
+  const speaker = item.bot
+  const turnsRemaining = maxTurns - turnsExecuted + 1
+  collabContext.allowHandoff = target.kind === 'room' && !speaker.deniedTools?.includes('cete_handoff') && (
+    (roomMode === 'relay' && turnsRemaining > 1) ||
+    (roomMode === 'coordinator' && speaker.id === coordinatorBot?.id && !item.isSynthesis && turnsRemaining >= 3)
+  )
+  collabContext.handoffTargets = []
+  collabContext.assignments = new Map()
+  const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
+  if (!stack.includes(speaker.id)) stack.push(speaker.id)
+  const canUseDmTool = route.source === 'dsh'
+    && stack.length < MAX_DM_DEPTH
+    && collabContext.dmBudget.remaining > 0
+    && !(speaker.deniedTools ?? []).includes('cete_dm')
+    && collabContext.peers.some(p => p.kind === 'bot' && p.id !== speaker.id && !stack.includes(p.id))
+  const roomHint = target.kind === 'room'
+    ? buildRoomContextHint(
+        speaker,
+        target,
+        collabContext.peers,
+        roomMode,
+        turnsRemaining,
+        item.isSynthesis === true,
+        hostToolNames,
+        canUseDmTool,
+      )
+    : buildDmRosterHint(speaker, collabContext.peers, hostToolNames, canUseDmTool)
+  const basePrompt = speaker.canManageBots && (!speaker.systemPrompt.trim() || speaker.systemPrompt.trim() === LEGACY_BUTLER_PROMPT)
+    ? BUTLER_SYSTEM_PROMPT
+    : speaker.systemPrompt
+  // Apply naming guidance to existing Butler records as well as newly seeded ones.
+  const creationGuidance = speaker.canManageBots ? `\n\n${BUTLER_CREATION_GUIDANCE}` : ''
+  const builtContext = buildTurnContext({
+    speaker,
+    room: target.kind === 'room' ? target : undefined,
+    baseSystemPrompt: `${basePrompt}${creationGuidance}`,
+    userText: originalTaskContent || userMessage.text,
+    explicitSkillIds: userMessage.explicitSkillIds ?? options.explicitSkillIds,
+    allSkills: services.store.listSkills(),
+    memoryService: services.memory,
+    roomContextHint: roomHint || undefined,
+  })
+  const effectiveSystem = builtContext.systemPrompt.trim()
+
+  let output: TurnOutput
+  // Auto-compact older history when unsummarized overflow grows beyond the active window
+  const activeWindow = speaker.mode === 'agent' ? Math.min(cfg.maxHistoryMessages, 16) : cfg.maxHistoryMessages
+  let compaction = resumeHistory ? null : services.store.getCompaction(target.id)
+  const totalCount = services.store.getMessageCount(target.id)
+  if (!resumeHistory && totalCount > activeWindow + 6) {
+    const compacted = await services.maintenance.compactHistory(target.id, {
+      keepRecent: Math.max(8, Math.min(activeWindow - 4, 14)),
+      signal,
+    }).catch(() => null)
+    if (compacted) compaction = compacted.compaction
+  }
+
+  const isRoom = target.kind === 'room'
+  const messages = resumeHistory
+    ? [...resumeHistory, ...replies].slice(-activeWindow)
+    : services.store.getMessages(target.id, { limit: activeWindow })
+  const entries = buildConversationEntries(services.store, messages, {
+    speaker, isRoom, currentUserMessageId: userMessage.id, compaction,
+  })
+  const promptInput = {
+    entries, speaker, isRoom, originalTaskContent, assignment: item.objective, replyToBotName: item.replyTo?.name, compaction,
+  }
+  if (speaker.mode === 'agent' && route.source === 'dsh') {
+    const promptWithHistory = buildAgentPrompt(promptInput)
+    const turnImages = (userMessage.attachments ?? []).filter(a => a.isImage)
+    output = await services.agentRunner.run(
+      speaker,
+      route,
+      effectiveSystem,
+      promptWithHistory,
+      signal,
+      callbacks,
+      stack,
+      collabContext,
+      options.parentSessionId,
+      options.delegationDepth,
+      turnImages.length > 0 ? turnImages : undefined,
+    )
+  } else {
+    const history = buildChatHistory(promptInput)
+    if (route.source === 'custom') {
+      output = await runCustomOpenAiTurn(services.store, route, effectiveSystem, history, signal, callbacks)
+    } else {
+      output = await services.chatRunner.run(
+        route,
+        effectiveSystem,
+        history,
+        signal,
+        callbacks,
+        canUseDmTool || collabContext.allowHandoff
+          ? {
+              senderBot: speaker,
+              collabContext,
+              cfg,
+              dmCallStack: stack,
+              parentSessionId: options.parentSessionId,
+              delegationDepth: options.delegationDepth,
+            }
+          : undefined,
+      )
+    }
+  }
+
+  return { output, trace: builtContext.trace }
+}
+
+export async function executeSpeakerTurn(
+  services: SpeakerServices, run: SpeakerRun, item: QueuedTurn, turnsExecuted: number,
+  queue: readonly QueuedTurn[], replacesMessageId?: string,
+): Promise<RoomTurnOutcome> {
+  const { runId, target, cfg, signal, emit, turnTimeoutSec, maxTurns, roomMode, collabContext, replies, resumeContext } = run
+  const speaker = item.bot
+  const releaseAgent = await services.scheduler.acquire(speaker, signal, () => {
+    emit({ type: 'agent-waiting', runId, botId: speaker.id, botName: speaker.name })
+  })
+  const turnStartedAt = Date.now()
+  let firstReasoningAt = 0
+  let firstTextAt = 0
+  let partialText = ''
+  let partialReasoning = ''
+  const partialSteps: ToolStep[] = []
+  let publicTask: CollabTaskRecord | undefined
+  let replyCommitted = false
+  let modelUsedForErr = ''
+  const speakerTimeoutSec = speaker.timeoutSec ?? turnTimeoutSec
+  const turnWatchdog = combineSignalsWithWatchdog(
+    signal,
+    speakerTimeoutSec * 1000,
+    Math.max(speakerTimeoutSec * 1000 * 3, 1_800_000),
+  )
+  const turnController = turnWatchdog.controller
+  const cleanupTurn = turnWatchdog.cleanup
+
+  const replyMetadata = () => ({
+    senderId: speaker.id,
+    senderName: speaker.name,
+    senderColor: speaker.avatarColor,
+    ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
+    ...(item.replyTo ? { replyToBotId: item.replyTo.id, replyToBotName: item.replyTo.name } : {}),
+    ...(target.kind === 'room' ? { round: item.round } : {}),
+    ...(replacesMessageId && resumeContext ? { resumeContext } : {}),
+    ...(firstReasoningAt ? { thinkingMs: (firstTextAt || Date.now()) - firstReasoningAt } : {}),
+    durationMs: Date.now() - turnStartedAt,
+    modeUsed: speaker.mode,
+  })
+
+  try {
+    collabContext.parentTaskId = undefined
+    if (item.objective && item.replyTo) {
+      publicTask = services.tasks.createTask({
+        conversationId: target.id, conversationName: target.name, mode: 'public',
+        ownerId: speaker.id, ownerName: speaker.name, objective: item.objective,
+        requesterId: item.replyTo.id, requesterName: item.replyTo.name,
+      })
+      services.tasks.markRunning(publicTask.id)
+      collabContext.parentTaskId = publicTask.id
+    }
+    const route = await resolveModelRoute(services.ctx, speaker, cfg)
+    const modelLabel = route.source === 'custom' ? `custom/${route.model}` : `${route.provider}/${route.model}`
+    modelUsedForErr = modelLabel
+
+    emit({
+      type: 'bot-start',
+      runId,
+      botId: speaker.id,
+      botName: speaker.name,
+      botColor: speaker.avatarColor,
+      ...(speaker.avatarPreset ? { botAvatar: speaker.avatarPreset } : {}),
+      mode: speaker.mode,
+      modelUsed: modelLabel,
+      ...(item.replyTo ? { replyToBotName: item.replyTo.name } : {}),
+      ...(target.kind === 'room' ? { turnIndex: turnsExecuted, maxTurns } : {}),
+    })
+
+    const callbacks: TurnStreamCallbacks = {
+      onReasoningDelta: (delta) => {
+        if (turnController.signal.aborted) return
+        turnWatchdog.touch()
+        if (!firstReasoningAt) firstReasoningAt = Date.now()
+        partialReasoning += delta
+        emit({ type: 'reasoning-delta', runId, botId: speaker.id, delta })
+      },
+      onTextDelta: (delta) => {
+        if (turnController.signal.aborted) return
+        turnWatchdog.touch()
+        if (!firstTextAt) firstTextAt = Date.now()
+        partialText += delta
+        emit({ type: 'text-delta', runId, botId: speaker.id, delta })
+      },
+      onToolCall: (step) => {
+        if (turnController.signal.aborted) return
+        turnWatchdog.touch()
+        partialSteps.push({ ...step })
+        emit({ type: 'tool-call', runId, botId: speaker.id, step })
+      },
+      onToolResult: (step) => {
+        if (turnController.signal.aborted) return
+        turnWatchdog.touch()
+        const idx = partialSteps.findIndex(s => s.callId === step.callId)
+        if (idx >= 0) partialSteps[idx] = { ...step }
+        else partialSteps.push({ ...step })
+        emit({ type: 'tool-result', runId, botId: speaker.id, step })
+      },
+    }
+
+    const { output, trace } = await runModel(services, run, item, turnsExecuted, route, turnController.signal, callbacks)
+
+    if (turnController.signal.aborted) throw new CeteError('Turn cancelled.', 'CETE_ABORTED')
+    // In roundtable mode, a member can reply `[PASS]` to yield without cluttering the thread.
+    if (target.kind === 'room' && roomMode === 'roundtable' && ROUNDTABLE_PASS_RE.test(output.text.trim())) {
+      if (replacesMessageId) run.removePassedReply(replacesMessageId)
+      replyCommitted = true
+      if (publicTask) services.tasks.markCompleted(publicTask.id, output.text)
+      emit({
+        type: 'bot-pass',
+        ...(replacesMessageId ? { replacesMessageId } : {}),
+        runId,
+        botId: speaker.id,
+        botName: speaker.name,
+        round: item.round,
+      })
+      return { kind: 'pass' }
+    }
+
+    const explicitHandoffTargets = selectHandoffTargets(
+      roomMode, queue, maxTurns - turnsExecuted, collabContext.handoffTargets ?? [],
+    )
+    const publicMentionNames = explicitHandoffTargets.map(m => m.name)
+
+    // Merge dynamically invoked Agent skills (via cete_skill_read) into ContextTrace
+    if (output.invokedSkillIds && output.invokedSkillIds.length > 0) {
+      trace.invokedSkillIds = [...output.invokedSkillIds]
+      const allSkillMap = new Map(services.store.listSkills().map(s => [s.id, s]))
+      for (const sid of output.invokedSkillIds) {
+        if (!trace.loadedSkills.some(ls => ls.id === sid)) {
+          const sk = allSkillMap.get(sid)
+          if (sk) {
+            trace.loadedSkills.push({
+              id: sk.id,
+              name: sk.name,
+              mode: 'manual',
+              reason: 'invoked',
+            })
+          }
+        }
+      }
+    }
+
+    const saved = services.store.appendMessage(target.id, {
+      role: 'bot',
+      ...replyMetadata(),
+      ...(publicMentionNames.length > 0 ? { mentionedBotNames: publicMentionNames } : {}),
+      text: output.text,
+      ...(output.reasoning ? { reasoning: output.reasoning } : {}),
+      ...(output.steps ? { steps: output.steps } : {}),
+      modelUsed: output.modelUsed,
+      ...(output.usage ? { usage: output.usage } : {}),
+      ...(trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0
+        ? { contextTrace: trace }
+        : {}),
+      status: 'done',
+    }, { replaceMessageId: replacesMessageId })
+    replyCommitted = true
+    replies.push(saved)
+    if (publicTask) services.tasks.markCompleted(publicTask.id, saved.text)
+    emit({
+      type: 'bot-done', runId, botId: speaker.id, message: saved,
+      ...(replacesMessageId ? { replacesMessageId } : {}),
+    })
+
+    return { kind: 'reply', handoffs: explicitHandoffTargets, assignments: collabContext.assignments }
+  } catch (err) {
+    if (replyCommitted) throw err
+    const timedOut = turnWatchdog.timedOut() || (turnController.signal.aborted && !signal.aborted)
+    const userAborted = signal.aborted
+    const aborted = timedOut || userAborted || isAbortError(err)
+    const abortedReason: 'timeout' | 'user' | undefined = timedOut ? 'timeout' : (aborted ? 'user' : undefined)
+    const msg = timedOut
+      ? `单轮无进展超时（连续 ${speakerTimeoutSec} 秒无新进展或达安全上限），可在群组/角色设置中调高超时阈值。`
+      : errorMessage(err)
+    if (publicTask) {
+      if (userAborted) services.tasks.markCancelled(publicTask.id, '任务已由用户取消')
+      else services.tasks.markFailed(publicTask.id, msg, timedOut ? 'timeout' : 'error')
+    }
+    const savedErr = services.store.appendMessage(target.id, {
+      role: 'bot',
+      ...replyMetadata(),
+      text: partialText.trim(),
+      ...(item.objective ? { handoffObjective: item.objective } : {}),
+      ...(partialReasoning.trim() ? { reasoning: partialReasoning.trim() } : {}),
+      ...(partialSteps.length > 0 ? { steps: partialSteps } : {}),
+      ...(modelUsedForErr ? { modelUsed: modelUsedForErr } : {}),
+      status: aborted ? 'aborted' : 'error',
+      ...(abortedReason ? { abortedReason } : {}),
+      error: msg,
+    }, { replaceMessageId: replacesMessageId })
+    replies.push(savedErr)
+    emit({
+      type: 'bot-error', runId, botId: speaker.id, error: msg, message: savedErr,
+      ...(replacesMessageId ? { replacesMessageId } : {}),
+    })
+    if (target.kind === 'bot' || aborted) {
+      throw timedOut ? new CeteError(msg, 'CETE_ABORTED') : err
+    }
+    return { kind: 'error' }
+  } finally {
+    cleanupTurn()
+    releaseAgent()
+  }
+}

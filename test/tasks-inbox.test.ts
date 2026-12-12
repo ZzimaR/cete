@@ -1,10 +1,11 @@
+import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes, registerCeteTools } from '../lib/index.js'
 
 function createTempDir(): string {
   return mkdtempSync(join(tmpdir(), 'dsh-cete-tasks-test-'))
@@ -281,8 +282,7 @@ test('Phase 4 & 5: explicit cete_handoff, async task delegation, persistent Inbo
 })
 
 test('Permission guidance separates web search from URL reading and respects denied tools', async t => {
-  const dir = createTempDir()
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = testTempDir(t, 'dsh-cete-tasks-test-')
   const store = new CeteStore(dir, { seedDefaults: false })
   const writer = store.saveBot({ name: 'Writer', kind: 'bot', mode: 'chat' })
   store.saveBot({ name: 'Reader', kind: 'bot', mode: 'agent', deniedTools: ['web_search'] })
@@ -303,7 +303,7 @@ test('Permission guidance separates web search from URL reading and respects den
       }
     },
   } as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
   await runtime.ask({botIdOrName: writer.id, text:'查一下最新天气'})
   assert.match(system, /@Reader .Agent · 支持读取指定网页\)/)
   assert.match(system, /Verified search teammates: @Researcher\n|Verified search teammates: @Researcher$/)
@@ -311,8 +311,7 @@ test('Permission guidance separates web search from URL reading and respects den
 })
 
 test('Event-driven async tasks unblock dependencies, wake coordinator, preserve contextTrace, and respect room timeout > 300s', async (t) => {
-  const dir = createTempDir()
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = testTempDir(t, 'dsh-cete-tasks-test-')
   const store = new CeteStore(dir, { seedDefaults: false })
   const lead = store.saveBot({ name: 'RouteLead', kind: 'bot', mode: 'chat', description: 'Coordinator' })
   const dev = store.saveBot({ name: 'RouteDev', kind: 'bot', mode: 'chat', description: 'Developer', timeoutSec: 480 })
@@ -353,7 +352,7 @@ test('Event-driven async tasks unblock dependencies, wake coordinator, preserve 
       }
     },
   } as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
 
   // Add a room memory so we verify background tasks backfill contextTrace onto room messages
   runtime.memory.create({
@@ -416,8 +415,7 @@ test('Event-driven async tasks unblock dependencies, wake coordinator, preserve 
 })
 
 test('listEffectiveHostTools merges preset-mounted tools and reflects per-bot deniedTools', async (t) => {
-  const dir = createTempDir()
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = testTempDir(t, 'dsh-cete-tasks-test-')
   const store = new CeteStore(dir, { seedDefaults: false })
   const reviewer = store.saveBot({
     name: 'Reviewer',
@@ -449,7 +447,7 @@ test('listEffectiveHostTools merges preset-mounted tools and reflects per-bot de
       }
     },
   } as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
 
   const allTools = await runtime.listEffectiveHostTools()
   assert.deepEqual(allTools.map(t => t.name), ['bash', 'read', 'web_fetch', 'write'])
@@ -463,8 +461,7 @@ test('listEffectiveHostTools merges preset-mounted tools and reflects per-bot de
 })
 
 test('Async task chain hardening: failed dep guard, cancel cascade, handoff dedup, restart reconciliation, and full stage summary', async (t) => {
-  const dir = createTempDir()
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = testTempDir(t, 'dsh-cete-tasks-test-')
   const store = new CeteStore(dir, { seedDefaults: false })
   const lead = store.saveBot({ name: 'Lead', kind: 'bot', mode: 'chat' })
   const rd = store.saveBot({ name: 'RD', kind: 'bot', mode: 'chat' })
@@ -529,7 +526,7 @@ test('Async task chain hardening: failed dep guard, cancel cascade, handoff dedu
       }
     },
   } as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
 
   // 1. Failed upstream blocks dispatching a dependent QA task
   const failedRd = runtime.dispatchAsyncTask({
@@ -625,15 +622,14 @@ test('Async task chain hardening: failed dep guard, cancel cascade, handoff dedu
   assert.equal(staleDownstream.status, 'waiting')
 
   const restarted = new CeteRuntime({ get: () => undefined } as never, store)
-  t.after(() => restarted.dispose())
+  afterTest(t, () => restarted.dispose())
   assert.equal(restarted.tasks.getTask(staleUpstream.id)?.status, 'failed')
   assert.equal(restarted.tasks.getTask(staleDownstream.id)?.status, 'failed')
   assert.match(restarted.tasks.getTask(staleDownstream.id)?.error ?? '', /前置依赖任务已中断/)
 })
 
 test('Direct room @RD asyncDispatch returns immediately, exposes liveProgress, and @RD follow-up steers running task', async (t) => {
-  const dir = createTempDir()
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = testTempDir(t, 'dsh-cete-tasks-test-')
   const store = new CeteStore(dir, { seedDefaults: false })
   const lead = store.saveBot({ name: 'Lead', kind: 'bot', mode: 'chat' })
   const rd = store.saveBot({ name: 'RD', kind: 'bot', mode: 'chat' })
@@ -667,7 +663,7 @@ test('Direct room @RD asyncDispatch returns immediately, exposes liveProgress, a
       }
     },
   } as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
 
   // Direct room @RD asyncDispatch returns immediately without waiting for RD to finish
   const dispatchRes = await runtime.ask({
@@ -688,7 +684,7 @@ test('Direct room @RD asyncDispatch returns immediately, exposes liveProgress, a
   // Sending @RD follow-up while RD is still running steers the active task immediately instead of blocking
   const steerRes = await runtime.ask({
     botIdOrName: room.id,
-    text: '@RD also support lead=2',
+    text: `@RD ${activeWithLive[0]!.id} also support lead=2`,
   })
   assert.match(steerRes.replies[0]?.text ?? '', /已收到.*补充指令/)
 
@@ -701,8 +697,7 @@ test('Direct room @RD asyncDispatch returns immediately, exposes liveProgress, a
 })
 
 test('P1 fixes: Chat steering is actually consumed by model, independent chains isolate wakeup/summary, cross-host lease protects live tasks, hop/chain guards enforce limits, and @mention distinguishes progress/stop', async (t) => {
-  const dir = createTempDir()
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = testTempDir(t, 'dsh-cete-tasks-test-')
   const store = new CeteStore(dir, { seedDefaults: false })
   const qaLead = store.saveBot({ name: 'QALead', kind: 'bot', mode: 'chat' })
   const pmLead = store.saveBot({ name: 'PMLead', kind: 'bot', mode: 'chat' })
@@ -762,7 +757,7 @@ test('P1 fixes: Chat steering is actually consumed by model, independent chains 
       }
     },
   } as never, store)
-  t.after(() => runtime1.dispose())
+  afterTest(t, () => runtime1.dispose())
 
   // Chain A (Login -> QALead) and Chain B (Homepage -> PMLead) running concurrently in the SAME room
   const loginTask = runtime1.dispatchAsyncTask({
@@ -786,7 +781,7 @@ test('P1 fixes: Chat steering is actually consumed by model, independent chains 
 
   // P1 #3: Cross-host lease safety — second Runtime sharing dataDir must NOT kill runtime1's active tasks!
   const runtime2 = new CeteRuntime({ get: () => undefined } as never, store)
-  t.after(() => runtime2.dispose())
+  afterTest(t, () => runtime2.dispose())
   assert.equal(runtime1.tasks.getTask(loginTask.id)?.status, 'running', 'Second host must not kill live leased login task')
   assert.equal(runtime1.tasks.getTask(homepageTask.id)?.status, 'running', 'Second host must not kill live leased homepage task')
 
@@ -796,7 +791,7 @@ test('P1 fixes: Chat steering is actually consumed by model, independent chains 
   assert.equal(runtime1.tasks.getTask(loginTask.id)?.status, 'running')
 
   // P1 #1: Steering a Chat-mode task MUST be delivered to the model in a follow-up turn
-  const steerRes = await runtime1.ask({ botIdOrName: room.id, text: '@RD 顺便支持一下 lead=2' })
+  const steerRes = await runtime1.ask({ botIdOrName: room.id, text: `@RD ${loginTask.id} 顺便支持一下 lead=2` })
   assert.match(steerRes.replies[0]?.text ?? '', /已加入补充队列/)
 
   // Release RD while Designer (Chain B) is STILL running!
@@ -834,7 +829,7 @@ test('P1 fixes: Chat steering is actually consumed by model, independent chains 
 })
 
 function controlledTeam(t: import('node:test').TestContext) {
-  const dir = createTempDir()
+  const dir = testTempDir(t, 'dsh-cete-tasks-test-')
   const store = new CeteStore(dir, { seedDefaults: false })
   const member = (name: string) => store.saveBot({ name, kind: 'bot', mode: 'chat' })
   const lead = member('Lead')
@@ -864,16 +859,61 @@ function controlledTeam(t: import('node:test').TestContext) {
   }
   const host = new CeteRuntime(ctx as never, store)
   const other = new CeteRuntime(ctx as never, new CeteStore(dir, { seedDefaults: false }))
-  t.after(() => {
+  afterTest(t, () => {
     host.dispose()
     other.dispose()
     for (const turn of turns) turn.release()
-    rmSync(dir, { recursive: true, force: true })
   })
   const dispatch = (objective: string) => host.dispatchAsyncTask({ ownerIdOrName: dev.id, conversationId: room.id, objective })
   const ask = (text: string) => host.ask({ botIdOrName: room.id, text })
   return { host, other, store, room, turns, dispatch, ask, lead, dev, qa, ctx }
 }
+
+test('native agent receives the public handoff objective on first attempt and retry', async t => {
+  const { host, store, ctx, lead, dev } = controlledTeam(t)
+  store.saveBot({ ...dev, mode: 'agent' })
+  const room = store.saveBot({ name: 'Handoff', kind: 'room', roomMode: 'relay', memberIds: [lead.id, dev.id] })
+  const original = ctx.get.bind(ctx)
+  const prompts: string[] = []
+  const agents = {
+    async create() {
+      return {
+        agent: {
+          ctx: {},
+          followup(message: unknown) { prompts.push(JSON.stringify(message)) },
+          async whenIdle() { if (prompts.length === 1) throw new Error('First attempt failed') },
+        },
+        dispose() {},
+      }
+    },
+  }
+  const llm = {
+    ...original('llm'),
+    async *stream(input: { messages: Array<{ role: string }> }) {
+      if (!input.messages.some(m => m.role === 'tool')) {
+        yield { type: 'block-end', index: 0, block: {
+          type: 'tool-call', id: 'handoff', name: 'cete_handoff',
+          arguments: JSON.stringify({ bot: dev.name, reason: 'Implement login only' }),
+        } }
+        yield { type: 'finish', reason: { kind: 'tool-calls' } }
+        return
+      }
+      yield { type: 'text-delta', index: 0, text: 'Over to Developer' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    },
+  }
+  Object.assign(ctx, { get: (key: string) => key === 'agents' ? agents : key === 'llm' ? llm : original(key) })
+  const first = await host.ask({ botIdOrName: room.id, text: '@Lead Build a site' })
+  const failed = first.replies.at(-1)!
+  assert.equal(failed.status, 'error')
+  const retry = await host.ask({ botIdOrName: room.id, resumeFromMessageId: failed.id })
+  assert.equal(retry.replies[0]?.status, 'done')
+  assert.equal(prompts.length, 2)
+  for (const prompt of prompts) {
+    assert.match(prompt, /Implement login only/)
+    assert.match(prompt, /Build a site/)
+  }
+})
 
 test('Remote steering reaches the model and remote cancellation fences late output', async t => {
   const { host, other, turns, dispatch, store, room } = controlledTeam(t)
@@ -955,6 +995,34 @@ test('The owning host aborts an outstanding request after another host cancels i
   assert.equal(other.tasks.getTask(task.id)?.status, 'cancelled')
 })
 
+test('a finished upstream task remains available until its dependents settle', async t => {
+  const dir = testTempDir(t, 'dsh-cete-tasks-test-')
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const runtime = new CeteRuntime({ get: () => undefined } as never, store)
+  afterTest(t, () => runtime.dispose())
+  const bot = store.saveBot({ name: 'Task owner', kind: 'bot', mode: 'chat' })
+  const base = {
+    conversationId: bot.id, conversationName: bot.name, requesterId: 'user',
+    requesterName: 'User', ownerId: bot.id, ownerName: bot.name, objective: 'Review the result',
+    mode: 'async' as const,
+  }
+  const upstream = runtime.tasks.createTask(base)
+  runtime.tasks.markCompleted(upstream.id, 'Available result')
+  const downstream = runtime.tasks.createTask({ ...base, dependsOnTaskIds: [upstream.id] })
+  const route = createCeteFetchRoutes(runtime).find(item => item.path === '/api/cete/tasks')!
+  const remove = () => route.fetch(new Request('http://localhost/api/cete/tasks', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'delete', taskId: upstream.id }),
+  }))
+  assert.equal((await remove()).status, 409)
+  assert.equal(runtime.tasks.evaluateDependencies(downstream).ready, true)
+  runtime.tasks.markCompleted(downstream.id, 'Consumed the result')
+  assert.equal((await (await remove()).json()).deleted, true)
+  assert.throws(() => runtime.tasks.createTask({ ...base, dependsOnTaskIds: [upstream.id] }), {
+    code: 'CETE_INVALID_ARGS',
+  })
+})
+
 test('Task dependencies, parent links, owners and reviewers cannot cross room boundaries', async t => {
   const { host, store, dispatch, turns, lead, dev, qa } = controlledTeam(t)
   const foreign = dispatch('private')
@@ -985,7 +1053,7 @@ test('Recovery claims a ready dependency once even with competing hosts', async 
   const b = host.tasks.createTask({ ...base, ownerId: qa.id, ownerName: qa.name, dependsOnTaskIds: [a.id] })
   host.tasks.markCompleted(a.id, 'done')
   const restarted = new CeteRuntime(ctx as never, store)
-  t.after(() => restarted.dispose())
+  afterTest(t, () => restarted.dispose())
   assert.equal(restarted.tasks.getTask(b.id)?.status, 'waiting')
   restarted.startTaskRecovery()
   host.startTaskRecovery()
@@ -1086,4 +1154,273 @@ test('Repeated pause and resume fences stale turns even when they return in reve
   assert.equal(host.tasks.getTask(task.id)?.status, 'completed')
   assert.equal(store.getMessages(room.id).filter(m => m.text.includes(task.id)).length, 1)
   assert.equal(other.tasks.listInbox().length, 1)
+})
+
+test('Sequential dispatch waits for the previous assignee across recovery', async t => {
+  const { host, other, turns, room, qa } = controlledTeam(t)
+  await host.ask({ botIdOrName: room.id, text: '@Developer @QA 依次交付', dispatchMode: 'sequence' })
+  await waitUntil(() => turns.length === 1)
+  other.recoverTasks()
+  const downstream = host.tasks.listTasks({ ownerId: qa.id })[0]!
+  assert.equal(downstream.status, 'waiting')
+  assert.equal(downstream.dependsOnTaskIds?.length, 1)
+  turns[0]!.release()
+  await waitUntil(() => turns.length === 2)
+  assert.equal(turns[1]!.name, 'QA')
+  assert.match(turns[1]!.prompt, /Developer done/)
+  turns[1]!.release()
+  await waitUntil(() => turns.length === 3)
+  turns[2]!.release()
+  await waitUntil(() => host.tasks.countActiveTasks() === 0)
+})
+
+test('Interrupted deliveries block HTTP and tool deletion by name or ID across hosts', async t => {
+  const { host, other, dev, store } = controlledTeam(t)
+  const item = { id: 'delivery-block', text: 'retry me', attachmentIds: ['missing'], fileNames: [] }
+  host.outbox.submit(dev.id, item)
+  await waitUntil(() => !!host.outbox.snapshot(dev.id).queued[0]?.error)
+  const routes = createCeteFetchRoutes(other)
+  const remove = routes.find(r => r.path === '/api/cete/bots-delete')!
+  const post = (id: string) => remove.fetch(new Request('http://localhost/api/cete/bots-delete', {
+    method: 'POST', body: JSON.stringify({ id }),
+  }))
+  type Tool = { name: string; execute: (args: { action: string; name: string }) => Promise<unknown> }
+  const tools = new Map<string, Tool>()
+  registerCeteTools({ tools: { register(tool: Tool) { tools.set(tool.name, tool) } } } as never, other)
+  assert.equal((await post(dev.id)).status, 409)
+  assert.equal((await post(dev.name.toLowerCase())).status, 409)
+  await assert.rejects(tools.get('cete_bot_manage')!.execute({ action: 'delete', name: dev.name }), { code: 'CETE_RUN_ACTIVE' })
+  assert.equal(store.requireBot(dev.id).id, dev.id)
+  assert.throws(() => other.outbox.assertIdle(), { code: 'CETE_RUN_ACTIVE' })
+  host.outbox.change(dev.id, item.id, 'remove')
+  assert.equal((await post(dev.name)).status, 200)
+  assert.throws(() => host.outbox.submit(dev.id, { ...item, id: 'delivery-late' }), { code: 'CETE_NOT_FOUND' })
+})
+
+test('Legacy orphaned deliveries do not block global cleanup', async t => {
+  const { host, other, dev, store } = controlledTeam(t)
+  host.outbox.submit(dev.id, { id: 'delivery-old', text: 'old', attachmentIds: ['missing'], fileNames: [] })
+  await waitUntil(() => !!host.outbox.snapshot(dev.id).queued[0]?.error)
+  store.deleteBot(dev.id) // Simulate a previous host without an outbox guard.
+  other.outbox.assertIdle()
+  assert.equal(other.outbox.snapshot(dev.id).queued[0]?.text, 'old')
+})
+
+test('Outbox upgrades old rows without replaying deliveries whose payload was discarded', t => {
+  const { host, other, store, dev, ctx } = controlledTeam(t)
+  const db = host.tasks.database
+  const item = { id: 'legacy-pending', text: 'original', attachmentIds: [], fileNames: [] }
+  db.exec('ALTER TABLE outbox DROP COLUMN submission_hash')
+  const insert = db.prepare('INSERT INTO outbox(id,target,payload,status,updated) VALUES (?,?,?,?,?)')
+  insert.run(item.id, dev.id, JSON.stringify(item), 'interrupted', Date.now())
+  insert.run('legacy-finished', dev.id, null, 'done', Date.now())
+  host.dispose()
+  other.dispose()
+  const upgraded = new CeteRuntime(ctx as never, store)
+  afterTest(t, () => upgraded.dispose())
+  upgraded.outbox.submit(dev.id, item)
+  const conflict = { code: 'CETE_MESSAGE_CONFLICT' }
+  assert.throws(() => upgraded.outbox.submit(dev.id, { ...item, text: 'changed' }), conflict)
+  assert.throws(() => upgraded.outbox.submit(dev.id, { ...item, id: 'legacy-finished' }), conflict)
+  assert.equal(upgraded.outbox.snapshot(dev.id).queued[0]?.text, 'original')
+  assert.equal(upgraded.outbox.snapshot(dev.id).active, undefined)
+})
+
+test('Outbox retries compare the original content across hosts, edits and completion', async t => {
+  const { host, other, dev, qa, turns } = controlledTeam(t)
+  const item = { id: 'retry-original', text: 'first', attachmentIds: [], fileNames: [] }
+  host.outbox.submit(dev.id, item)
+  await waitUntil(() => turns.length === 1)
+  const conflict = { code: 'CETE_MESSAGE_CONFLICT' }
+  assert.throws(() => other.outbox.submit(qa.id, item), conflict)
+  assert.throws(() => other.outbox.submit(dev.id, { ...item, attachmentIds: ['new'] }), conflict)
+  assert.throws(() => other.outbox.submit(dev.id, { ...item, explicitSkillIds: ['new'] }), conflict)
+  assert.throws(() => other.outbox.submit(dev.id, { ...item, dispatchMode: 'parallel' }), conflict)
+  const queued = { ...item, id: 'retry-queued', text: 'second' }
+  host.outbox.submit(dev.id, queued)
+  other.outbox.change(dev.id, queued.id, 'edit', 'revised')
+  host.outbox.submit(dev.id, queued)
+  assert.equal(host.outbox.snapshot(dev.id).queued[0]?.text, 'revised')
+  turns[0]!.release()
+  await waitUntil(() => turns.length === 2)
+  turns[1]!.release()
+  await waitUntil(() => !host.outbox.snapshot(dev.id).active)
+  other.outbox.submit(dev.id, { ...item, dispatchMode: 'chat', explicitSkillIds: [] })
+  assert.throws(() => other.outbox.submit(dev.id, { ...item, text: 'different' }), conflict)
+  assert.equal(turns.length, 2)
+})
+
+test('Outbox rejects conflicting IDs and invalid sequence edits without changing the queue', async t => {
+  const { host, room, turns } = controlledTeam(t)
+  const route = createCeteFetchRoutes(host).find(r => r.path === '/api/cete/outbox')!
+  const post = (action: string, text: string) => route.fetch(new Request('http://localhost/api/cete/outbox?botId=' + room.id, {
+    method: 'POST', body: JSON.stringify({ action, text, id: 'sequence-edit', dispatchMode: 'sequence' }),
+  }))
+  host.outbox.submit(room.id, { id: 'hold-room', text: '@Lead hello', attachmentIds: [], fileNames: [] })
+  await waitUntil(() => turns.length === 1)
+  assert.equal((await post('submit', '@QA alone')).status, 400)
+  const original = '@Developer @QA deliver'
+  assert.equal((await post('submit', original)).status, 200)
+  assert.equal((await post('submit', '@QA @Developer other')).status, 409)
+  assert.equal((await post('edit', '@QA alone')).status, 400)
+  assert.equal((await post('edit', '   ')).status, 400)
+  assert.equal(host.outbox.snapshot(room.id).queued[0]?.text, original)
+  assert.equal((await post('edit', '@QA @Developer revised')).status, 200)
+  assert.equal(host.outbox.snapshot(room.id).queued[0]?.text, '@QA @Developer revised')
+  host.outbox.change(room.id, 'sequence-edit', 'remove')
+  turns[0]!.release()
+  await waitUntil(() => !host.outbox.snapshot(room.id).active)
+})
+
+test('Outbox survives lost streams, deduplicates retries and drains edits in priority order', async t => {
+  const { host, other, turns, dev, store } = controlledTeam(t)
+  const routes = createCeteFetchRoutes(host)
+  const outbox = routes.find(r => r.path === '/api/cete/outbox')!
+  const send = routes.find(r => r.path === '/api/cete/send')!
+  const submit = async (id: string, text: string) => {
+    const response = await outbox.fetch(new Request('http://localhost/api/cete/outbox?botId=' + dev.id, {
+      method: 'POST', body: JSON.stringify({ action: 'submit', id, text }),
+    }))
+    assert.equal(response.status, 200)
+  }
+  await submit('delivery-1', 'first')
+  await waitUntil(() => turns.length === 1)
+  const response = await send.fetch(new Request('http://localhost/api/cete/send', {
+    method: 'POST', body: JSON.stringify({ botId: dev.id, watchId: 'delivery-1' }),
+  }))
+  assert.match(await response.body!.getReader().read().then(r => new TextDecoder().decode(r.value)), /run-start/)
+  const stream = await send.fetch(new Request('http://localhost/api/cete/send', {
+    method: 'POST', body: JSON.stringify({ botId: dev.id, watchId: 'delivery-1' }),
+  }))
+  await stream.body!.cancel()
+  assert.equal(turns[0]!.signal?.aborted, false)
+  await submit('delivery-2', 'second')
+  await submit('delivery-2', 'second')
+  await submit('delivery-3', 'third')
+  await submit('delivery-4', 'cancel')
+  other.outbox.change(dev.id, 'delivery-4', 'remove')
+  other.outbox.change(dev.id, 'delivery-3', 'edit', 'priority')
+  other.outbox.change(dev.id, 'delivery-3', 'promote')
+  assert.deepEqual(other.outbox.snapshot(dev.id).queued.map(q => q.text), ['priority', 'second'])
+  turns[0]!.release()
+  await waitUntil(() => turns.length === 2)
+  turns[1]!.release()
+  await waitUntil(() => turns.length === 3)
+  turns[2]!.release()
+  await waitUntil(() => !host.outbox.snapshot(dev.id).active)
+  await submit('delivery-2', 'second')
+  assert.deepEqual(store.getMessages(dev.id).filter(m => m.role === 'user').map(m => m.text), ['first', 'priority', 'second'])
+})
+
+test('Outbox recovery flags uncertain work and continues untouched messages', async t => {
+  const { host, other, dev, turns } = controlledTeam(t)
+  for (const id of ['current', 'later']) {
+    host.outbox.submit(dev.id, { id, text: id, attachmentIds: [], fileNames: [] })
+  }
+  await waitUntil(() => turns.length === 1)
+  host.dispose()
+  turns[0]!.release()
+  await waitUntil(() => !host.getActiveRunsCount() && !other.getStore().isConversationBusy(dev.id))
+  other.recoverTasks()
+  await waitUntil(() => turns.length === 2)
+  const state = other.outbox.snapshot(dev.id)
+  assert.equal(state.active?.id, 'later')
+  assert.match(state.queued[0]!.error!, /中断/)
+  turns[1]!.release()
+  await waitUntil(() => !other.outbox.snapshot(dev.id).active)
+})
+
+test('Native execution slots serialize background, foreground and cross-host requests without leaking history', async t => {
+  const { host, other, dev, room, ctx, store, lead, qa } = controlledTeam(t)
+  store.saveBot({ ...dev, mode: 'agent' })
+  const original = ctx.get.bind(ctx)
+  const gates: Array<ReturnType<typeof Promise.withResolvers<void>>> = []
+  const sessions: string[] = []
+  const systems: string[] = []
+  const agents = {
+    async create(opts: { sessionId: string; setup: (scope: unknown) => Promise<void> }) {
+      const gate = Promise.withResolvers<void>()
+      gates.push(gate)
+      sessions.push(opts.sessionId)
+      await opts.setup({
+        get: (key: string) => {
+          if (key === 'tools') return {
+            definitions: () => [{ name: 'pwsh' }, { name: 'read' }],
+            register(tool: { name: string; execute: (args: { bot: string; reason: string }) => void }) {
+              if (tool.name === 'cete_handoff' && opts.sessionId.startsWith('cete-' + qa.id + '-')) {
+                tool.execute({ bot: dev.id, reason: 'Fix the failing check' })
+              }
+              return () => {}
+            },
+          }
+          if (key === 'systemPrompt') return { section: (section: { text: string }) => systems.push(section.text) }
+        },
+      })
+      return {
+        agent: { ctx: {}, followup() {}, cancel: gate.resolve, whenIdle: () => gate.promise },
+        dispose() {},
+      }
+    },
+  }
+  Object.assign(ctx, { get: (key: string) => key === 'agents' ? agents : original(key) })
+  const job = (runtime: CeteRuntime, objective: string) => runtime.dispatchAsyncTask({
+    conversationId: room.id, ownerIdOrName: dev.id, objective,
+  })
+  const first = job(host, 'first')
+  await waitUntil(() => gates.length === 1)
+  assert.equal(host.canReadHistory(sessions[0]!, room.id), true)
+  assert.equal(host.canReadHistory(sessions[0]!, dev.id), false)
+  type HistoryTool = { name: string; execute: (args: { bot: string }, exec: { agent: { id: string } }) => Promise<{ id: string }> }
+  const registered = new Map<string, HistoryTool>()
+  registerCeteTools({ tools: { register(tool: HistoryTool) { registered.set(tool.name, tool) } } } as never, host)
+  const readHistory = (bot: string) => registered.get('cete_history')!.execute({ bot }, { agent: { id: sessions[0]! } })
+  assert.equal((await readHistory(room.id)).id, room.id)
+  const separate = store.saveBot({ kind: 'room', name: 'Separate', memberIds: [dev.id] })
+  await assert.rejects(readHistory(separate.name), /授权/)
+  await assert.rejects(readHistory(dev.id), /授权/)
+  assert.match(systems[0]!, /终端执行、读取文件/)
+  const next = job(other, 'pending')
+  assert.equal(next.status, 'pending')
+  const cancelled = job(other, 'cancelled')
+  host.cancelAsyncTask(cancelled.id)
+  other.recoverTasks()
+  assert.equal(gates.length, 1)
+  gates[0]!.resolve()
+  await waitUntil(() => gates.length === 2)
+  assert.equal(host.tasks.getTask(first.id)?.status, 'completed')
+  assert.equal(host.canReadHistory(sessions[0]!, room.id), false)
+  const events: string[] = []
+  const pending = other.ask({ botIdOrName: room.id, text: '@Developer 新的独立问题', onEvent: e => events.push(e.type) })
+  await waitUntil(() => events.includes('agent-waiting'))
+  gates[1]!.resolve()
+  await waitUntil(() => gates.length === 3)
+  gates[2]!.resolve()
+  assert.equal((await pending).replies[0]?.status, 'done')
+  assert.equal(host.tasks.getTask(next.id)?.status, 'completed')
+  assert.equal(host.tasks.getTask(cancelled.id)?.status, 'cancelled')
+
+  // A real handoff and a subsequent coordinator wake both encounter occupied slots.
+  store.saveBot({ ...lead, mode: 'agent' })
+  store.saveBot({ ...qa, mode: 'agent' })
+  job(host, 'occupied developer')
+  const dispatch = (ownerId: string, notifyBotId?: string) => host.dispatchAsyncTask({
+    conversationId: room.id, ownerIdOrName: ownerId, objective: 'review', notifyBotId,
+  })
+  dispatch(lead.id)
+  await waitUntil(() => gates.length === 5)
+  const review = dispatch(qa.id, lead.id)
+  await waitUntil(() => gates.length === 6)
+  gates[5]!.resolve()
+  const stage = (ownerId: string) => host.tasks.listTasks({ ownerId, chainId: review.chainId })
+  await waitUntil(() => stage(dev.id)[0]?.status === 'pending')
+  gates[3]!.resolve()
+  await waitUntil(() => gates.length === 7)
+  gates[6]!.resolve()
+  await waitUntil(() => stage(lead.id)[0]?.status === 'pending')
+  gates[4]!.resolve()
+  await waitUntil(() => gates.length === 8)
+  gates[7]!.resolve()
+  await waitUntil(() => host.tasks.countActiveTasks() === 0)
+  assert.deepEqual(stage(dev.id).map(task => task.status), ['completed'])
+  assert.deepEqual(stage(lead.id).map(task => task.status), ['completed'])
 })

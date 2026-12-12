@@ -1,6 +1,5 @@
+import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { CeteRuntime, CeteStore, Config, createCeteFetchRoutes } from '../lib/index.js'
@@ -9,9 +8,8 @@ import { CeteRuntime, CeteStore, Config, createCeteFetchRoutes } from '../lib/in
 const TINY_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
 
 function fixture(t: TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), 'cete-p0-e2e-'))
+  const dir = testTempDir(t, 'cete-p0-e2e-')
   const store = new CeteStore(dir)
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
   return { dir, store }
 }
 
@@ -95,7 +93,7 @@ test('E2E: image attachment reaches DSH Chat, DSH Agent, and Custom OpenAI as mu
   }
 
   const runtime = new CeteRuntime(ctx as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
   const routes = createCeteFetchRoutes(runtime)
   const uploadRoute = routes.find(r => r.path === '/api/cete/attachment-upload')!
   const sendRoute = routes.find(r => r.path === '/api/cete/send')!

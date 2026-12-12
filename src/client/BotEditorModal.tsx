@@ -471,6 +471,7 @@ export function BotEditorModal({
             letter={letter}
             size={48}
             state={saving ? 'thinking' : 'idle'}
+            animate
           />
           <div className="cete_modal_title_wrap">
             <div id="cete-editor-title" className="cete_modal_title">
@@ -593,7 +594,7 @@ export function BotEditorModal({
                       onClick={() => choosePreset(p.id)}
                       title={p.name}
                     >
-                      <BotAvatar preset={p.id} seed={p.id} color={avatarPreset === p.id ? avatarColor : p.color} letter="" size={38} state={avatarPreset === p.id ? 'thinking' : 'idle'} />
+                      <BotAvatar preset={p.id} seed={p.id} color={avatarPreset === p.id ? avatarColor : p.color} letter="" size={38} animate={avatarPreset === p.id} />
                       <span>{p.name}</span>
                     </button>
                   ))}
@@ -682,7 +683,7 @@ export function BotEditorModal({
                       const on = order >= 0
                       return (
                         <button key={bot.id} type="button" className="cete_member_pick" data-active={on} onClick={() => toggleMember(bot.id)} title={on ? `第 ${order + 1} 位发言` : undefined}>
-                          <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} animate={on} />
+                          <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} />
                           <span>{bot.name}</span>
                           <span className="cete_check">{on ? order + 1 : null}</span>
                         </button>

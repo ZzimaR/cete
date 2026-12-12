@@ -3,6 +3,7 @@ import type {
   BotTeamActivityResult,
   CeteStatusSnapshot,
   CeteStreamEvent,
+  DeliverySnapshot,
   CollabTaskRecord,
   CollabTaskStatus,
   CompactionSummary,
@@ -117,8 +118,8 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error(`Invalid response from ${url} (HTTP ${res.status})`)
   }
   if (!res.ok) {
-    const errObj = parsed as { error?: string } | null
-    throw new Error(errObj?.error || `Request failed (HTTP ${res.status})`)
+    const errObj = parsed as { error?: string; code?: string } | null
+    throw new Error(errObj?.error || `Request failed (HTTP ${res.status})`, { cause: errObj?.code })
   }
   return parsed as T
 }
@@ -396,6 +397,13 @@ export const ceteApi = {
     })
   },
 
+  steerConsultation(taskId: string, message: string) {
+    return fetchJson<{ taskId: string; delivered: 'queued' }>('/api/cete/tasks', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'steer-dm', taskId, message }),
+    })
+  },
+
   async steerAsyncTask(taskId: string, message: string): Promise<{ taskId: string; ownerName: string; delivered: 'live' | 'queued' }> {
     return fetchJson<{ taskId: string; ownerName: string; delivered: 'live' | 'queued' }>('/api/cete/tasks', {
       method: 'POST',
@@ -436,8 +444,14 @@ export const ceteApi = {
     })
   },
 
+  outbox(botId: string, body?: Record<string, unknown>) {
+    return fetchJson<DeliverySnapshot>('/api/cete/outbox?botId=' + encodeURIComponent(botId), body ? {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    } : {})
+  },
+
   async sendStream(
-    params: { botId: string; text: string; attachmentIds?: string[]; explicitSkillIds?: string[]; roomMode?: RoomMode; maxTurns?: number; asyncDispatch?: boolean; resumeFromMessageId?: string },
+    params: { botId: string; watchId?: string; text: string; attachmentIds?: string[]; explicitSkillIds?: string[]; roomMode?: RoomMode; maxTurns?: number; asyncDispatch?: boolean; resumeFromMessageId?: string },
     onEvent: (event: CeteStreamEvent) => void,
     signal?: AbortSignal,
   ): Promise<void> {

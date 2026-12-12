@@ -5,7 +5,7 @@ import { Icon } from './icons.tsx'
 type Queue = { currentBotId: string; queuedBotIds: string[]; turnIndex: number; maxTurns: number }
 type Props = {
   queue: Queue
-  run: { phase: AvatarState; label: string } | null
+  run: { phase: AvatarState; label: string; waiting?: boolean } | null
   bots: ReadonlyMap<string, PublicBotRecord>
   onStop: () => void
 }
@@ -19,7 +19,7 @@ export function RelayRibbon({ queue, run, bots, onStop }: Props) {
         {current ? (
           <span className="cete_relay_active cete_relay_handoff" key={queue.turnIndex + ':' + current.id} aria-live="polite">
             <span className="cete_relay_pulse" aria-hidden="true" />
-            <BotAvatar preset={current.avatarPreset} seed={current.id} color={current.avatarColor} letter={current.avatarEmoji} size={20} state={run?.phase ?? 'thinking'} />
+            <BotAvatar preset={current.avatarPreset} seed={current.id} color={current.avatarColor} letter={current.avatarEmoji} size={20} state={run?.waiting ? 'waiting' : run?.phase ?? 'thinking'} animate />
             <strong>{current.name}</strong>
             <span className="cete_relay_phase">{run?.label ?? '发言中…'}</span>
           </span>

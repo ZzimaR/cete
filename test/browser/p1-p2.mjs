@@ -62,18 +62,14 @@ try {
     }
     await route.fulfill({ json: { ok: true, deletedCount: 1, remaining: mobyMessages.length } })
   })
-  await page.route('**/api/cete/send', async route => {
+  await page.route('**/api/cete/outbox?*', async route => {
+    if (route.request().method() === 'GET') return route.continue()
     const body = route.request().postDataJSON()
     sendCalls.push(body)
     const userMsg = { id: `u-${sendCalls.length + 1}`, seq: 10 + sendCalls.length * 2, role: 'user', text: body.text, timestampMs: Date.now(), status: 'done' }
     const botMsg = { id: `b-${sendCalls.length + 1}`, seq: 11 + sendCalls.length * 2, role: 'bot', senderId: moby.id, senderName: 'Moby', text: `Reply to: ${body.text}`, timestampMs: Date.now(), status: 'done' }
     mobyMessages = [...mobyMessages, userMsg, botMsg]
-    const sse = [
-      `data: ${JSON.stringify({ type: 'run-start', runId: 'r1', botId: moby.id, userMessage: userMsg })}\n\n`,
-      `data: ${JSON.stringify({ type: 'bot-done', runId: 'r1', botId: moby.id, message: botMsg })}\n\n`,
-      `data: ${JSON.stringify({ type: 'run-done', runId: 'r1', replies: [botMsg] })}\n\n`,
-    ].join('')
-    await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: sse })
+    await route.fulfill({ json: { queued: [], revision: sendCalls.length } })
   })
 
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
@@ -109,28 +105,31 @@ try {
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await shell.getByTitle('切换团队协作模式').click()
   await shell.getByRole('button', { name: /总管统筹/ }).click()
-  await shell.locator('.cete_mode_pill').getByText('总管', { exact: true }).waitFor()
+  await shell.locator('.cete_mode_pill').getByText('群聊默认 · 总管', { exact: true }).waitFor()
 
   // 3. Configure per-role deniedTools on Agent bot Orca (inside folded Advanced section)
   await shell.locator('.cete_item').filter({ has: page.getByText('Orca', { exact: true }) }).click()
   await shell.getByLabel('更多会话操作').click()
   await shell.locator('.cete_header_more').getByRole('button', { name: '编辑', exact: true }).click()
-  await shell.getByText('高级与项目选项', { exact: true }).click()
+  await shell.getByRole('tab', { name: /高级设置/ }).click()
   const deniedInput = shell.getByPlaceholder(/逗号分隔工具名/)
   await deniedInput.fill('bash, write')
   await shell.getByRole('button', { name: '保存', exact: true }).click()
-  // Re-open editor to verify persistence (auto-opens details when deniedTools is populated)
+  // Re-open the editor and verify the saved tool restrictions.
   await shell.getByLabel('更多会话操作').click()
   await shell.locator('.cete_header_more').getByRole('button', { name: '编辑', exact: true }).click()
+  await shell.getByRole('tab', { name: /高级设置/ }).click()
   assert.equal(await shell.getByPlaceholder(/逗号分隔工具名/).inputValue(), 'bash, write')
   await shell.getByRole('button', { name: '取消', exact: true }).click()
 
   // 4. Cron Schedule creation & removal via built-in ConfirmDialog
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
+  await nav.getByLabel('更多工作台工具').click()
   await nav.getByRole('button', { name: '定时任务', exact: true }).click()
   const schedDialog = shell.getByRole('dialog')
   await schedDialog.getByLabel('任务名称').fill('早报定时')
-  await schedDialog.getByLabel('目标会话').selectOption(moby.id)
+  await schedDialog.getByRole('button', { name: '目标会话' }).click()
+  await schedDialog.getByRole('option', { name: /^Moby/ }).click()
   await schedDialog.getByLabel('任务内容').fill('生成每日简报')
   await schedDialog.getByLabel(/Cron 表达式/).fill('0 9 * * *')
   await schedDialog.getByLabel('启用定时执行').uncheck()
@@ -143,42 +142,20 @@ try {
   await schedDialog.getByText('早报定时 · Cron 0 9 * * *', { exact: true }).waitFor({ state: 'detached' })
   await schedDialog.getByRole('button', { name: '关闭' }).click()
 
-  // 5. Project creation modal: One-click RD + QA creation + project removal via built-in ConfirmDialog
-  await shell.getByTitle('新建本地项目').click()
-  const quickPairBtn = shell.getByRole('button', { name: '一键创建默认 RD + QA 角色', exact: true })
-  await quickPairBtn.waitFor()
-  await quickPairBtn.click()
-  await quickPairBtn.waitFor({ state: 'detached' })
-
-  await shell.getByLabel('项目名称').fill('E2E 演示项目')
-  await shell.getByLabel(/目标（Goal）/).fill('生成一个 hello.txt 文件')
-  await shell.locator('summary').filter({ hasText: '高级交付与验收选项' }).click()
-  await shell.getByLabel(/验收标准/).fill('hello.txt 存在且非空')
-  await shell.getByRole('button', { name: '创建并入队', exact: true }).click()
-  await shell.locator('.cete_header_title').getByText('E2E 演示项目', { exact: true }).waitFor()
-
-  // Stop/Pause if running, then remove project record via alertdialog
-  const stopBtn = shell.getByRole('button', { name: '停止', exact: true })
-  if (await stopBtn.isVisible().catch(() => false)) {
-    await stopBtn.click()
-    await page.waitForTimeout(300)
-  }
-  await shell.getByRole('button', { name: '移除记录', exact: true }).click()
-  const projConfirm = shell.getByRole('alertdialog')
-  await projConfirm.waitFor()
-  await projConfirm.getByRole('button', { name: '确认移除', exact: true }).click()
-  await projConfirm.waitFor({ state: 'hidden' })
-
-  // 6. Settings Skills Hub: one-click install template, Storage cleanup tab, and /skill slash menu in composer
+  // 5. Install a skill template and clean the attachment cache from Settings.
   await shell.getByTitle('打开 Cete 设置').click()
   const settingsDialog = shell.getByRole('dialog')
   await settingsDialog.waitFor()
+  await settingsDialog.getByRole('tab', { name: '技能中心', exact: true }).click()
   // Confirm RD/QA section is gone from Settings
   assert.equal(await settingsDialog.getByText('项目角色能力与私有记忆').count(), 0, 'Global RD/QA section must be removed from Settings')
   // One-click install the deep-research skill template
   const researchCard = settingsDialog.locator('.cete_skill_card').filter({ hasText: '深度调研' })
-  await researchCard.getByRole('button', { name: '安装', exact: true }).click()
-  await researchCard.getByText('已安装', { exact: true }).waitFor()
+  const installed = researchCard.getByText('已安装', { exact: true })
+  const install = researchCard.getByRole('button', { name: '安装', exact: true })
+  await installed.or(install).first().waitFor()
+  if (!await installed.isVisible()) await install.click()
+  await installed.waitFor()
   // Switch to Storage tab and test attachment cleanup via alertdialog
   await settingsDialog.getByRole('tab', { name: /存储与诊断/ }).click()
   await settingsDialog.getByRole('button', { name: '清理附件', exact: true }).click()
@@ -189,48 +166,37 @@ try {
   await settingsDialog.getByText(/已清理/).waitFor()
   await settingsDialog.getByRole('button', { name: '返回工作台' }).click()
 
-  // Test /skill slash menu in chat composer
-  await shell.locator('.cete_item').filter({ has: page.getByText('Moby', { exact: true }) }).click()
+  // Queue a room message with an explicit skill and background dispatch.
+  await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   const composer = shell.locator('.cete_composer_input')
-  await composer.fill('/深度')
-  await shell.getByRole('listbox', { name: '快捷技能' }).getByText('/深度调研', { exact: true }).waitFor()
-  await composer.press('Enter')
-  assert.ok((await composer.inputValue()).includes('请按技能「深度调研」执行'), 'Selecting /skill must populate composer')
-  await composer.fill('')
-
-  // 7. Test message queuing during an active run
-  let releaseFirstRun
-  const firstRunGate = new Promise(resolve => { releaseFirstRun = resolve })
-  let holdFirst = true
-  await page.unroute('**/api/cete/send')
-  const queuedSendTexts = []
-  await page.route('**/api/cete/send', async route => {
-    const body = route.request().postDataJSON()
-    queuedSendTexts.push(body.text)
-    if (holdFirst) {
-      holdFirst = false
-      await firstRunGate
-    }
-    const userMsg = { id: `qu-${queuedSendTexts.length}`, seq: 50 + queuedSendTexts.length * 2, role: 'user', text: body.text, timestampMs: Date.now(), status: 'done' }
-    const botMsg = { id: `qb-${queuedSendTexts.length}`, seq: 51 + queuedSendTexts.length * 2, role: 'bot', senderId: moby.id, senderName: 'Moby', text: `Done: ${body.text}`, timestampMs: Date.now(), status: 'done' }
-    mobyMessages = [...mobyMessages, userMsg, botMsg]
-    const sse = [
-      `data: ${JSON.stringify({ type: 'run-start', runId: `qr-${queuedSendTexts.length}`, botId: moby.id, userMessage: userMsg })}\n\n`,
-      `data: ${JSON.stringify({ type: 'bot-done', runId: `qr-${queuedSendTexts.length}`, botId: moby.id, message: botMsg })}\n\n`,
-      `data: ${JSON.stringify({ type: 'run-done', runId: `qr-${queuedSendTexts.length}`, replies: [botMsg] })}\n\n`,
-    ].join('')
-    await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: sse })
+  await page.unroute('**/api/cete/outbox?*')
+  const queuedSends = []
+  await page.route('**/api/cete/outbox?*', async route => {
+    if (new URL(route.request().url()).searchParams.get('botId') !== room.id) return route.continue()
+    if (route.request().method() === 'POST') queuedSends.push(route.request().postDataJSON())
+    await route.fulfill({ json: {
+      revision: queuedSends.length,
+      active: queuedSends.length ? { id: queuedSends[0].id, local: false } : undefined,
+      queued: queuedSends.slice(1).map(item => ({ ...item, fileNames: [] })),
+    } })
   })
 
   await composer.fill('First inflight message')
   await composer.press('Enter')
   await shell.getByTitle('停止', { exact: true }).waitFor()
+  await composer.fill('/深度')
+  await shell.getByRole('listbox', { name: '快捷技能' }).getByText('/深度调研', { exact: true }).waitFor()
+  await composer.press('Enter')
+  await shell.getByRole('button', { name: '消息工具' }).click()
+  await shell.getByRole('button', { name: /后台并行/ }).click()
   await composer.fill('Second queued message')
   await composer.press('Enter')
   await shell.locator('.cete_queue_bar').getByText('Second queued message', { exact: true }).waitFor()
-  releaseFirstRun()
-  await shell.getByText('Done: Second queued message', { exact: true }).waitFor()
-  assert.deepEqual(queuedSendTexts, ['First inflight message', 'Second queued message'])
+  await page.unroute('**/api/cete/outbox?*')
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  assert.equal(queuedSends[1].dispatchMode, 'parallel')
+  assert.equal(queuedSends[1].explicitSkillIds.length, 1)
+  assert.deepEqual(queuedSends.map(body => body.text), ['First inflight message', 'Second queued message'])
 
   // 8. Delete dialog inside BotEditorModal: toggling workspace cleanup checkbox must NOT close modal
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
@@ -247,6 +213,20 @@ try {
   await delConfirm.getByRole('button', { name: '取消', exact: true }).click()
   await delConfirm.waitFor({ state: 'hidden' })
   await shell.getByRole('button', { name: '取消', exact: true }).click()
+
+  // Updating the sidebar counts must not restart the inbox's initial fetch.
+  let inboxLoads = 0
+  await page.route('**/api/cete/inbox?*', route => {
+    inboxLoads++
+    return route.fulfill({ json: { ok: true, items: [], unreadCount: 0 } })
+  })
+  await page.route('**/api/cete/tasks?*', route => route.fulfill({ json: { ok: true, tasks: [], activeCount: 0 } }))
+  await shell.getByRole('button', { name: '任务与收件箱' }).click()
+  await shell.getByText(/收件箱为空/).waitFor()
+  await shell.getByText('任务中心', { exact: true }).click()
+  await shell.getByText('收件箱', { exact: true }).click()
+  await shell.getByText(/收件箱为空/).waitFor()
+  assert.equal(inboxLoads, 1)
 
   assert.equal(nativeDialogFired, false, 'Zero native window.confirm dialogs should ever fire')
   assert.deepEqual(errors, [], `Unexpected page errors: ${errors.join('; ')}`)

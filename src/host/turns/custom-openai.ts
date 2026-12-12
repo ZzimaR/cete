@@ -1,0 +1,158 @@
+import type { MessageUsage, PublicAttachment } from '../../shared/types.ts'
+import { CeteError } from '../errors.ts'
+import type { ResolvedRoute } from '../model-routing.ts'
+import type { CeteStore } from '../store.ts'
+import type { ChatHistoryItem, TurnOutput, TurnStreamCallbacks } from './types.ts'
+
+export async function runCustomOpenAiTurn(
+  store: Pick<CeteStore, 'readAttachmentBytes'>,
+  route: ResolvedRoute,
+  systemPrompt: string,
+  history: ChatHistoryItem[],
+  signal: AbortSignal,
+  callbacks?: TurnStreamCallbacks,
+): Promise<TurnOutput> {
+  const endpoint = route.baseUrl!
+
+  const messages: Array<{ role: string; content: string | Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> }> = []
+  if (systemPrompt) messages.push({ role: 'system', content: systemPrompt })
+  for (const item of history) {
+    const imageParts = item.role === 'user' ? buildCustomOpenAiImages(store, item.images) : []
+    if (imageParts.length > 0) {
+      messages.push({
+        role: item.role,
+        content: [{ type: 'text', text: item.content }, ...imageParts],
+      })
+    } else {
+      messages.push({ role: item.role, content: item.content })
+    }
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'text/event-stream, application/json',
+  }
+  if (route.apiKey) headers.Authorization = `Bearer ${route.apiKey}`
+
+  const body: Record<string, unknown> = {
+    model: route.model,
+    messages,
+    stream: true,
+    ...(route.temperature !== undefined ? { temperature: route.temperature } : {}),
+    ...(route.maxTokens !== undefined ? { max_tokens: route.maxTokens } : {}),
+    ...(route.reasoningEffort ? { reasoning_effort: route.reasoningEffort } : {}),
+  }
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    redirect: 'error',
+    headers,
+    body: JSON.stringify(body),
+    signal,
+  })
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '')
+    throw new CeteError(
+      `Custom model endpoint returned HTTP ${res.status}: ${errText.slice(0, 300) || res.statusText}`,
+      'CETE_RUN_FAILED',
+    )
+  }
+
+  const contentType = res.headers.get('content-type') || ''
+  if (!contentType.includes('text/event-stream') || !res.body) {
+    const json = await res.json() as {
+      choices?: Array<{ message?: { content?: string; reasoning_content?: string } }>
+      usage?: { prompt_tokens?: number; completion_tokens?: number }
+    }
+    const msg = json.choices?.[0]?.message
+    const text = msg?.content || ''
+    const reasoning = msg?.reasoning_content || undefined
+    if (reasoning) callbacks?.onReasoningDelta?.(reasoning)
+    if (text) callbacks?.onTextDelta?.(text)
+    return {
+      text,
+      ...(reasoning ? { reasoning } : {}),
+      modelUsed: `custom/${route.model}`,
+      ...(json.usage ? {
+        usage: {
+          inputTokens: json.usage.prompt_tokens,
+          outputTokens: json.usage.completion_tokens,
+        },
+      } : {}),
+    }
+  }
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let text = ''
+  let reasoning = ''
+  let usage: MessageUsage | undefined
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let idx: number
+      while ((idx = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, idx).trim()
+        buffer = buffer.slice(idx + 1)
+        if (!line.startsWith('data:')) continue
+        const data = line.slice(5).trim()
+        if (!data || data === '[DONE]') continue
+        try {
+          const parsed = JSON.parse(data) as {
+            choices?: Array<{ delta?: { content?: string; reasoning_content?: string } }>
+            usage?: { prompt_tokens?: number; completion_tokens?: number }
+          }
+          const delta = parsed.choices?.[0]?.delta
+          if (delta?.reasoning_content) {
+            reasoning += delta.reasoning_content
+            callbacks?.onReasoningDelta?.(delta.reasoning_content)
+          }
+          if (delta?.content) {
+            text += delta.content
+            callbacks?.onTextDelta?.(delta.content)
+          }
+          if (parsed.usage) {
+            usage = {
+              inputTokens: parsed.usage.prompt_tokens,
+              outputTokens: parsed.usage.completion_tokens,
+            }
+          }
+        } catch {
+          // Ignore malformed SSE comment/keepalive chunk
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+
+  return {
+    text: text.trim(),
+    ...(reasoning.trim() ? { reasoning: reasoning.trim() } : {}),
+    modelUsed: `custom/${route.model}`,
+    ...(usage ? { usage } : {}),
+  }
+}
+
+function buildCustomOpenAiImages(store: Pick<CeteStore, 'readAttachmentBytes'>, attachments?: PublicAttachment[]): Array<{ type: 'image_url'; image_url: { url: string } }> {
+  if (!attachments || attachments.length === 0) return []
+  const parts: Array<{ type: 'image_url'; image_url: { url: string } }> = []
+  for (const att of attachments) {
+    if (!att.isImage) continue
+    try {
+      const { buffer } = store.readAttachmentBytes(att.id)
+      parts.push({
+        type: 'image_url',
+        image_url: { url: `data:${att.mime};base64,${buffer.toString('base64')}` },
+      })
+    } catch {
+      // Ignore unreadable image attachment
+    }
+  }
+  return parts
+}

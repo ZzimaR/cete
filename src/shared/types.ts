@@ -252,6 +252,9 @@ export interface MessageRecord {
   mentionedBotNames?: string[]
   /** Discussion round index (1-based) in room relay/roundtable runs. */
   round?: number
+  /** Original prompt and history boundary when a retry replaces an earlier reply. */
+  resumeContext?: { userMessageId: string; beforeSeq: number }
+  handoffObjective?: string
   /** When role === 'user' in a bot's DM thread was actually sent by another bot via cete_dm. */
   dmFromBotId?: string
   dmFromBotName?: string
@@ -356,6 +359,7 @@ export interface CeteStatusSnapshot {
 }
 
 export type CeteStreamEvent =
+  | { type: 'agent-waiting'; runId: string; botId: string; botName: string }
   | { type: 'run-start'; runId: string; botId: string; userMessage: MessageRecord }
   | {
       type: 'bot-start'
@@ -378,13 +382,14 @@ export type CeteStreamEvent =
       turnIndex: number
       maxTurns: number
     }
+  | { type: 'dm-activity'; runId: string; botId: string; senderName: string; active: boolean }
   | { type: 'tool-call'; runId: string; botId: string; step: ToolStep }
   | { type: 'tool-result'; runId: string; botId: string; step: ToolStep }
   | { type: 'reasoning-delta'; runId: string; botId: string; delta: string }
   | { type: 'text-delta'; runId: string; botId: string; delta: string }
-  | { type: 'bot-done'; runId: string; botId: string; message: MessageRecord }
-  | { type: 'bot-pass'; runId: string; botId: string; botName: string; round?: number }
-  | { type: 'bot-error'; runId: string; botId: string; error: string; message?: MessageRecord }
+  | { type: 'bot-done'; runId: string; botId: string; message: MessageRecord; replacesMessageId?: string }
+  | { type: 'bot-pass'; runId: string; botId: string; botName: string; round?: number; replacesMessageId?: string }
+  | { type: 'bot-error'; runId: string; botId: string; error: string; message?: MessageRecord; replacesMessageId?: string }
   | { type: 'run-done'; runId: string; replies: MessageRecord[] }
   | { type: 'run-error'; runId: string; error: string }
 
@@ -513,4 +518,22 @@ export interface InboxItemRecord {
   body: string
   read: boolean
   createdAtMs: number
+}
+
+export type DispatchMode = 'chat' | 'parallel' | 'sequence' | 'coordinator'
+
+export interface OutgoingMessage {
+  id: string
+  text: string
+  attachmentIds: string[]
+  fileNames: string[]
+  explicitSkillIds?: string[]
+  dispatchMode?: DispatchMode
+  error?: string
+}
+
+export interface DeliverySnapshot {
+  queued: OutgoingMessage[]
+  active?: { id: string; local: boolean; waitingFor?: string }
+  revision: number
 }

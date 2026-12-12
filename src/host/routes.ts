@@ -1,6 +1,7 @@
+import { resolveAttachments } from './context/attachments.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
-import type { CeteStreamEvent, CollabTaskStatus, MemoryScope, MemoryStatus, MemoryType, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
+import type { DispatchMode, CeteStreamEvent, CollabTaskStatus, MemoryScope, MemoryStatus, MemoryType, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
 import type { ConfirmPendingInput, CreateMemoryInput, UpdateMemoryInput } from './memory/service.ts'
@@ -25,6 +26,7 @@ function errorToStatus(err: unknown): number {
       case 'CETE_NOT_FOUND': return 404
       case 'CETE_INVALID_ARGS':
       case 'CETE_ATTACHMENT_ERROR': return 400
+      case 'CETE_MESSAGE_CONFLICT':
       case 'CETE_RUN_ACTIVE': return 409
       case 'CETE_MODEL_UNAVAILABLE':
       case 'CETE_AGENT_UNAVAILABLE': return 503
@@ -139,7 +141,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           return jsonResponse({ ok: true, tasks, activeCount: runtime.tasks.countActiveTasks() })
         }
         const body = await readJson<{
-          action: 'create' | 'cancel' | 'delete' | 'steer' | 'pause' | 'resume'
+          action: 'create' | 'cancel' | 'delete' | 'steer' | 'steer-dm' | 'pause' | 'resume'
           taskId?: string
           message?: string
           ownerIdOrName?: string
@@ -161,6 +163,9 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             postResultToConversation: body.postResultToConversation,
           })
           return jsonResponse({ ok: true, task })
+        }
+        if (body.action === 'steer-dm' && body.taskId) {
+          return jsonResponse({ ok: true, ...runtime.steerConsultation(body.taskId, String(body.message ?? '')) })
         }
         if (body.action === 'steer' && body.taskId) {
           const steered = runtime.steerAsyncTask(body.taskId, String(body.message ?? ''))
@@ -256,8 +261,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       fetch: wrap(async (req) => {
         const body = await readJson<{ id?: string; deleteWorkspace?: boolean }>(req)
         if (!body?.id) throw new CeteError('Missing bot id.', 'CETE_INVALID_ARGS')
-        const { deleted, workspaceRemoved } = store.deleteBot(body.id, { deleteWorkspace: body.deleteWorkspace === true })
-        const archivedMemories = runtime.memory.archiveByScope(deleted.kind, deleted.id)
+        const { deleted, workspaceRemoved, archivedMemories } = runtime.deleteBot(body.id, body.deleteWorkspace === true)
         return jsonResponse({ ok: true, deletedId: deleted.id, workspaceRemoved, archivedMemories })
       }),
     },
@@ -270,6 +274,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           throw new CeteError('Cannot clean up storage while a conversation run is active.', 'CETE_RUN_ACTIVE')
         }
         const body = await readJson<{ clearHistory?: boolean; clearAttachments?: boolean; clearWorkspaces?: boolean }>(req)
+        runtime.outbox.assertIdle()
         const result = store.cleanupStorage({
           clearHistory: body.clearHistory === true,
           clearAttachments: body.clearAttachments === true,
@@ -335,8 +340,13 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         if (activeRunId) {
           throw new CeteError(`Cannot compact while a run is active for "${target.name}" (${activeRunId}).`, 'CETE_RUN_ACTIVE')
         }
-        const res = await runtime.compactHistory(target.id, { keepRecent: body.keepRecent, signal: req.signal })
-        return jsonResponse({ ok: true, ...res })
+        const release = store.claimConversation(target.id)
+        try {
+          const res = await runtime.compactHistory(target.id, { keepRecent: body.keepRecent, signal: req.signal })
+          return jsonResponse({ ok: true, ...res })
+        } finally {
+          release()
+        }
       }),
     },
     {
@@ -360,6 +370,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       fetch: wrap(async (req) => {
         const body = await readJson<{ botId?: string }>(req)
         if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
+        runtime.outbox.assertIdle(body.botId)
         const result = store.clearMessages(body.botId)
         return jsonResponse({ ok: true, ...result })
       }),
@@ -381,8 +392,38 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             'CETE_RUN_ACTIVE',
           )
         }
+        runtime.outbox.assertIdle(target.id)
         const result = store.deleteMessage(target.id, body.messageId, { truncateAfter: body.truncateAfter === true })
         return jsonResponse({ ok: true, ...result })
+      }),
+    },
+    {
+      path: '/api/cete/outbox',
+      methods: ['GET', 'POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        const target = store.requireBot(new URL(req.url, 'http://localhost').searchParams.get('botId') || '')
+        if (req.method === 'POST') {
+          const body = await readJson<{
+            action: string; id: string; text?: string; attachmentIds?: string[]
+            explicitSkillIds?: string[]; dispatchMode?: DispatchMode
+          }>(req)
+          if (!body || typeof body.id !== 'string' || !/^[a-zA-Z0-9_-]{8,100}$/.test(body.id)) {
+            throw new CeteError('消息编号无效。', 'CETE_INVALID_ARGS')
+          }
+          if (body.action === 'submit') {
+            const text = typeof body.text === 'string' ? body.text.trim() : ''
+            const attachments = resolveAttachments(store, body.attachmentIds, undefined, runtime.getConfig().maxAttachmentMb)
+            runtime.outbox.submit(target.id, {
+              id: body.id, text, attachmentIds: attachments.map(a => a.id), fileNames: attachments.map(a => a.fileName),
+              explicitSkillIds: Array.isArray(body.explicitSkillIds) ? body.explicitSkillIds.map(String) : undefined,
+              dispatchMode: body.dispatchMode,
+            })
+          } else {
+            runtime.outbox.change(target.id, body.id, body.action, body.text)
+          }
+        }
+        return jsonResponse(runtime.outbox.snapshot(target.id))
       }),
     },
     {
@@ -400,6 +441,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           roomMode?: RoomMode
           maxTurns?: number
           asyncDispatch?: boolean
+          watchId?: string
           resumeFromMessageId?: string
         }>(req)
         if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
@@ -428,16 +470,17 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
 
         // Validate bot existence and target availability before opening the SSE stream so 404/400/409 returns clean JSON
         const target = store.requireBot(body.botId)
-        const activeRunId = runtime.getActiveRunIdForTarget(target.id)
-        if (activeRunId) {
+        if (!body.watchId && store.isConversationBusy(target.id)) {
           throw new CeteError(
-            `A run is already active for "${target.name}" (${activeRunId}). Wait for it to finish or cancel it first.`,
+            `A run or history operation is already active for "${target.name}". Wait for it to finish or cancel it first.`,
             'CETE_RUN_ACTIVE',
           )
         }
         const encoder = new TextEncoder()
         const streamController = new AbortController()
+        let unsubscribe: (() => void) | undefined
         const onReqAbort = (): void => {
+          unsubscribe?.()
           streamController.abort(new CeteError('Stream aborted by client.', 'CETE_ABORTED'))
         }
         if (req.signal.aborted) {
@@ -466,6 +509,11 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
               try { controller.close() } catch {}
             }
 
+            if (body.watchId) {
+              if (req.signal.aborted) return close()
+              unsubscribe = runtime.outbox.subscribe(target.id, body.watchId, { emit, close })
+              return
+            }
             void runtime.ask({
               botIdOrName: body.botId!,
               text: body.text || '',
@@ -488,6 +536,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             })
           },
           cancel() {
+            unsubscribe?.()
+            req.signal.removeEventListener('abort', onReqAbort)
             streamController.abort(new CeteError('Stream cancelled by client.', 'CETE_ABORTED'))
           },
         })

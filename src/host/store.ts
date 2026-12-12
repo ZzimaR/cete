@@ -1,4 +1,4 @@
-import { atomicWriteJson, fileRevision, readJsonFile, withStoreLock } from './persistence.ts'
+import { atomicWriteJson, fileRevision, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -1028,9 +1028,11 @@ export class CeteStore {
     return saved
   }
 
-  deleteBot(idOrName: string, options?: { deleteWorkspace?: boolean }): { deleted: BotRecord; workspaceRemoved: boolean } {
-    return withStoreLock(this.dir, () => {
-      const target = this.requireBot(idOrName)
+  deleteBot(idOrName: string, options?: { deleteWorkspace?: boolean; assertIdle?: (id: string) => void }): { deleted: BotRecord; workspaceRemoved: boolean } {
+    const bot = this.requireBot(idOrName)
+    return this.withIdleConversation(bot.id, () => {
+      const target = this.requireBot(bot.id)
+      options?.assertIdle?.(target.id)
       const remaining = this.listBots()
         .filter(b => b.id !== target.id)
         .map(b => b.kind === 'room'
@@ -1181,17 +1183,22 @@ export class CeteStore {
     if (failedMsg.role !== 'bot') {
       throw new CeteError('Can only resume from a bot reply message.', 'CETE_INVALID_ARGS')
     }
-    let prevUser: MessageRecord | undefined
-    for (let i = targetIdx - 1; i >= 0; i -= 1) {
-      if (history[i]!.role === 'user') {
-        prevUser = history[i]!
-        break
-      }
-    }
+    const checkpoint = failedMsg.resumeContext
+    const preceding = checkpoint
+      ? history.slice(0, targetIdx).filter(message => message.seq < checkpoint.beforeSeq)
+      : history.slice(0, targetIdx)
+    const prevUser = preceding.findLast(message =>
+      message.role === 'user' && (!checkpoint || message.id === checkpoint.userMessageId),
+    )
     if (!prevUser) {
       throw new CeteError('No preceding user message found for resume.', 'CETE_INVALID_ARGS')
     }
-    return { failedMsg, prevUser, preceding: history.slice(0, targetIdx) }
+    return {
+      failedMsg,
+      prevUser,
+      preceding,
+      resumeContext: checkpoint ?? { userMessageId: prevUser.id, beforeSeq: failedMsg.seq },
+    }
   }
 
   getMessageCount(botId: string): number {
@@ -1248,10 +1255,20 @@ export class CeteStore {
     return { messages: sliced, hasMore, prefix, reset: reset || Boolean(cursor && !options?.beforeSeq && hasMore) }
   }
 
-  appendMessage(botId: string, msg: Omit<MessageRecord, 'seq' | 'id' | 'timestampMs'> & { id?: string; timestampMs?: number }): MessageRecord {
+  appendMessage(
+    botId: string,
+    msg: Omit<MessageRecord, 'seq' | 'id' | 'timestampMs'> & { id?: string; timestampMs?: number },
+    options?: { replaceMessageId?: string },
+  ): MessageRecord {
     return withStoreLock(this.dir, () => {
       const all = this.readAllMessages(botId)
       const nextSeq = (all.at(-1)?.seq ?? 0) + 1
+      const replaceIndex = options?.replaceMessageId === undefined
+        ? -1
+        : all.findIndex(message => message.id === options.replaceMessageId)
+      if (options?.replaceMessageId !== undefined && replaceIndex < 0) {
+        throw new CeteError(`Message "${options.replaceMessageId}" not found for resume.`, 'CETE_NOT_FOUND')
+      }
       const record: MessageRecord = {
         seq: nextSeq,
         id: msg.id ?? `msg-${randomUUID().slice(0, 12)}`,
@@ -1264,6 +1281,8 @@ export class CeteStore {
         ...(msg.replyToBotName ? { replyToBotName: msg.replyToBotName } : {}),
         ...(msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? { mentionedBotNames: msg.mentionedBotNames } : {}),
         ...(typeof msg.round === 'number' && msg.round > 0 ? { round: msg.round } : {}),
+        ...(msg.resumeContext ? { resumeContext: msg.resumeContext } : {}),
+        ...(msg.handoffObjective ? { handoffObjective: msg.handoffObjective } : {}),
         ...(msg.dmFromBotId ? { dmFromBotId: msg.dmFromBotId } : {}),
         ...(msg.dmFromBotName ? { dmFromBotName: msg.dmFromBotName } : {}),
         ...(msg.dmFromColor ? { dmFromColor: msg.dmFromColor } : {}),
@@ -1284,18 +1303,29 @@ export class CeteStore {
         ...(msg.error ? { error: msg.error } : {}),
         timestampMs: msg.timestampMs ?? Date.now(),
       }
+      if (replaceIndex >= 0) {
+        // Keep the original reply visible until the new history is ready to commit.
+        const replaced = all[replaceIndex]!
+        const compacted = this.getCompaction(botId)
+        if (compacted && replaced.seq <= compacted.upToSeq) this.clearCompaction(botId)
+        all.splice(replaceIndex, 1)
+      }
       all.push(record)
       // Keep up to 1000 messages per bot/room on disk to avoid unbounded growth
       const trimmed = all.length > 1000 ? all.slice(-1000) : all
       const revision = atomicWriteJson(this.historyPath(botId), trimmed, true)
       if (revision) this.persistHistorySummary(botId, revision, trimmed)
 
-      // Touch bot updatedAtMs
-      const bots = this.listBots()
-      const idx = bots.findIndex(b => b.id === botId)
-      if (idx >= 0 && bots[idx]) {
-        bots[idx] = { ...bots[idx]!, updatedAtMs: record.timestampMs }
-        atomicWriteJson(this.botsFile, bots)
+      // History is already committed. A roster timestamp failure cannot undo it.
+      try {
+        const bots = this.listBots()
+        const idx = bots.findIndex(b => b.id === botId)
+        if (idx >= 0 && bots[idx]) {
+          bots[idx] = { ...bots[idx]!, updatedAtMs: record.timestampMs }
+          atomicWriteJson(this.botsFile, bots)
+        }
+      } catch (error) {
+        console.warn('[cete] could not update conversation timestamp', botId, error instanceof Error ? error.name : 'unknown')
       }
       return record
     })
@@ -1345,8 +1375,47 @@ export class CeteStore {
     rmSync(this.compactionPath(botId), { force: true })
   }
 
+  claimConversation(botId: string): () => void {
+    const release = tryClaimConversation(this.dir, botId)
+    if (!release) throw new CeteError(`A run or history operation is already active for "${botId}".`, 'CETE_RUN_ACTIVE')
+    return release
+  }
+
+  claimRun(botId: string) {
+    const release = this.claimConversation(botId)
+    let active = true
+    return {
+      removePassedReply: (messageId: string) => {
+        if (!active) throw new Error('Conversation claim already released')
+        // The run already owns the conversation lock. Only serialize the history write.
+        withStoreLock(this.dir, () => this.deleteMessageLocked(botId, messageId, false))
+      },
+      release() {
+        active = false
+        release()
+      },
+    }
+  }
+
+  isConversationBusy(botId: string): boolean {
+    const release = tryClaimConversation(this.dir, botId)
+    if (!release) return true
+    release()
+    return false
+  }
+
+  private withIdleConversation<T>(botId: string, write: () => T): T {
+    const release = this.claimConversation(botId)
+    try {
+      return withStoreLock(this.dir, write)
+    } finally {
+      release()
+    }
+  }
+
   clearMessages(botId: string): { cleared: number } {
-    return withStoreLock(this.dir, () => {
+    botId = this.requireBot(botId).id
+    return this.withIdleConversation(botId, () => {
       this.requireBot(botId)
       const count = this.getMessageCount(botId)
       const revision = atomicWriteJson(this.historyPath(botId), [], true)
@@ -1357,21 +1426,24 @@ export class CeteStore {
   }
 
   deleteMessage(botId: string, messageId: string, options?: { truncateAfter?: boolean }): { deletedCount: number; remaining: number } {
-    return withStoreLock(this.dir, () => {
-      this.requireBot(botId)
-      const cleanId = String(messageId || '').trim()
-      if (!cleanId) throw new CeteError('Message id is required.', 'CETE_INVALID_ARGS')
-      const all = this.readAllMessages(botId)
-      const idx = all.findIndex(m => m.id === cleanId)
-      if (idx < 0) throw new CeteError(`Message "${cleanId}" not found.`, 'CETE_NOT_FOUND')
-      const next = options?.truncateAfter ? all.slice(0, idx) : [...all.slice(0, idx), ...all.slice(idx + 1)]
-      const compacted = this.getCompaction(botId)
-      if (compacted && all[idx]!.seq <= compacted.upToSeq) this.clearCompaction(botId)
-      const deletedCount = all.length - next.length
-      const revision = atomicWriteJson(this.historyPath(botId), next, true)
-      if (revision) this.persistHistorySummary(botId, revision, next)
-      return { deletedCount, remaining: next.length }
-    })
+    botId = this.requireBot(botId).id
+    return this.withIdleConversation(botId, () => this.deleteMessageLocked(botId, messageId, !!options?.truncateAfter))
+  }
+
+  private deleteMessageLocked(botId: string, messageId: string, truncateAfter: boolean) {
+    this.requireBot(botId)
+    const cleanId = String(messageId || '').trim()
+    if (!cleanId) throw new CeteError('Message id is required.', 'CETE_INVALID_ARGS')
+    const all = this.readAllMessages(botId)
+    const idx = all.findIndex(m => m.id === cleanId)
+    if (idx < 0) throw new CeteError(`Message "${cleanId}" not found.`, 'CETE_NOT_FOUND')
+    const next = truncateAfter ? all.slice(0, idx) : [...all.slice(0, idx), ...all.slice(idx + 1)]
+    const compacted = this.getCompaction(botId)
+    if (compacted && all[idx]!.seq <= compacted.upToSeq) this.clearCompaction(botId)
+    const deletedCount = all.length - next.length
+    const revision = atomicWriteJson(this.historyPath(botId), next, true)
+    if (revision) this.persistHistorySummary(botId, revision, next)
+    return { deletedCount, remaining: next.length }
   }
 
   /**

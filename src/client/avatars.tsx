@@ -1,486 +1,133 @@
 import React from 'react'
-import { GROUP_AVATAR_PRESETS } from '../shared/avatars.ts'
+import { AVATAR_PRESETS, avatarPresetsFor, getPreset, hashSeed, LETTER_PRESET, resolvePresetId } from './avatars/presets.ts'
+import { avatarClip, type SpriteFrame } from './avatars/renderer.ts'
+import type { AvatarCue, AvatarState } from './avatars/motion.ts'
 
-/**
- * Pixel-art sea-creature avatars (16×16 sprites) for Cete bots.
- *
- * Sprite legend (shared by every preset):
- *   .  transparent        K  outline
- *   B  body               D  body shade / spots
- *   L  belly              G  belly grooves / detail
- *   H  highlight          W  white (eye highlight / patches / teeth)
- *   E  eye pupil          P  cheek blush
- *   T  tentacles / tusk   S s  spout or bubbles (only visible while thinking)
- *
- * Eye pixels (E, plus a W directly adjacent to an E) get an eyelid overlay so the
- * creature can blink; S/s pixels form the "thinking" spout; T pixels on jellyfish /
- * octopus sway.
- */
+export { AVATAR_PRESETS, avatarPresetsFor, getPreset, LETTER_PRESET, resolvePresetId }
+export type { AvatarPreset } from './avatars/presets.ts'
+export type { AvatarCue, AvatarState }
 
-export type AvatarState = 'idle' | 'thinking' | 'working'
+// ── Cue bus: one-shot reactions (done / error) addressed by avatar seed ──────
 
-export interface AvatarPreset {
-  id: string
-  name: string
-  /** Suggested tile background colour when the preset is picked. */
-  color: string
-  palette: Record<string, string>
-  /** Whether T pixels should sway (tentacles) rather than stay still (tusk). */
-  sway?: boolean
-  /** Whether the creature's body is very dark and needs extra contrast on dark tiles. */
-  darkBody?: boolean
-  sprite: string[]
+const cueListeners = new Map<string, Set<(cue: AvatarCue) => void>>()
+
+/** Plays a one-shot reaction on every mounted, animated or reactive avatar with this seed. */
+export function playAvatarCue(seed: string, cue: AvatarCue) {
+  cueListeners.get(seed)?.forEach(listener => listener(cue))
 }
 
-const OUTLINE = '#0b1020'
-const SPOUT = { S: '#9be7ff', s: '#e8fbff' }
-
-export const AVATAR_PRESETS: AvatarPreset[] = [
-  {
-    id: 'blue-whale',
-    name: '蓝鲸',
-    color: '#1e3a8a',
-    palette: { K: OUTLINE, B: '#4d6bfe', D: '#3550d8', L: '#c9d6ff', G: '#8fa6ff', W: '#ffffff', E: OUTLINE, P: '#ff9ec7', ...SPOUT },
-    sprite: [
-      '................',
-      '..........s..s..',
-      '...........SS...',
-      '...........SS...',
-      '......KKKKKK....',
-      '....KKDDDDDDKK..',
-      'K..KDDBBBBBBBDK.',
-      'KKKDBBBBBBBBBBBK',
-      'KBKBBBBBBBBWEBBK',
-      'KBBBBBBBBBBEEBBK',
-      '.KBBBBBBBBBBBBPK',
-      '..KBLLLLLLLLLLBK',
-      '...KLGLGLGLGLLK.',
-      '....KKLLLLLLKK..',
-      '......KKKKKK....',
-      '................',
-    ],
-  },
-  {
-    id: 'sperm-whale',
-    name: '抹香鲸',
-    color: '#334155',
-    palette: { K: OUTLINE, B: '#7486a8', D: '#5b6b8a', L: '#b9c4d8', G: '#566685', W: '#ffffff', E: OUTLINE, P: '#f7a8c4', ...SPOUT },
-    sprite: [
-      '................',
-      '...........s.s..',
-      '............S...',
-      '...........SS...',
-      '.....KKKKKKKKKK.',
-      'K...KBBBBBBBBBBK',
-      'KK.KBBGBGBGBBBBK',
-      'KBKBBBBBBBBWEBBK',
-      'KBBBBBBBBBBEEBBK',
-      '.KBBBBBBBBBBBBBK',
-      '..KBBBBBBBBBBBBK',
-      '...KLLLLLLKKKKK.',
-      '....KLLLLKWKWK..',
-      '.....KKKK.KKK...',
-      '................',
-      '................',
-    ],
-  },
-  {
-    id: 'orca',
-    name: '虎鲸',
-    color: '#0891b2',
-    darkBody: true,
-    palette: { K: OUTLINE, B: '#1e2638', D: '#3d4f73', W: '#f8fafc', E: '#050810', P: '#ff9ec7', ...SPOUT },
-    sprite: [
-      '................',
-      '.......K....s.s.',
-      '......KDK....S..',
-      '......KDBK..SS..',
-      '.....KKDBKKKK...',
-      '...KKDDBBBBBKK..',
-      'K.KDBBBBBBBBBBBK',
-      'KKBBBBBBBWWBBBBK',
-      'KBBBBBBBBWWBEBBK',
-      'KBBBBBBBBBBBBBBK',
-      '.KBBBBBBBBBBBBBK',
-      '..KBWWWWWWWWWWBK',
-      '...KWWWWWWWWWWK.',
-      '....KKWWWWWWKK..',
-      '......KKKKKK....',
-      '................',
-    ],
-  },
-  {
-    id: 'beluga',
-    name: '白鲸',
-    color: '#0369a1',
-    palette: { K: OUTLINE, B: '#eef4fb', D: '#c6d4e5', W: '#ffffff', E: OUTLINE, P: '#ffb3cf', ...SPOUT },
-    sprite: [
-      '................',
-      '..........s.s...',
-      '...........S....',
-      '......KKKKKKK...',
-      '....KKBBBBBBBKK.',
-      '...KBBBBBBBBBBBK',
-      'K.KBBBBBBBBWEBBK',
-      'KKBBBBBBBBBEEBBK',
-      'KBKBBBBBBBBBBPBK',
-      'KBBBBBBBBBBBBBK.',
-      '.KDBBBBBBBBBBK..',
-      '..KDDBBBBBBDK...',
-      '...KKDDDDDDK....',
-      '.....KKKKKK.....',
-      '................',
-      '................',
-    ],
-  },
-  {
-    id: 'narwhal',
-    name: '独角鲸',
-    color: '#312e81',
-    palette: { K: OUTLINE, B: '#8aa0c2', D: '#62789b', L: '#d5deec', W: '#ffffff', E: OUTLINE, P: '#ffa8c8', T: '#f5e9c8', ...SPOUT },
-    sprite: [
-      '................',
-      '...............T',
-      '......s.s.....T.',
-      '.......S.....T..',
-      '.......SS...T...',
-      '....KKKKKKKT....',
-      '..KKBBDBBBBKK...',
-      'KKBBBBBBBBWEBK..',
-      'KBKBBDBBBBEEBBK.',
-      'KBBBBBBBBBBBBPK.',
-      '.KBBBBBDBBBBBBK.',
-      '..KLLLLLLLLLLK..',
-      '...KKLLLLLLKK...',
-      '.....KKKKKK.....',
-      '................',
-      '................',
-    ],
-  },
-  {
-    id: 'dolphin',
-    name: '海豚',
-    color: '#0e7490',
-    palette: { K: OUTLINE, B: '#7f9cc4', L: '#dde8f6', W: '#ffffff', E: OUTLINE, ...SPOUT },
-    sprite: [
-      '................',
-      '................',
-      '........K.......',
-      '.......KBK...S..',
-      '......KBBK..S.s.',
-      '...KKKBBBKKK....',
-      'K.KBBBBBBBBBKK..',
-      'KKBBBBBBBBWEBBK.',
-      'KBKBBBBBBBEEBBBK',
-      'KBBBBBBBBBBBLLLK',
-      '.KBLLLLLLLLLLKK.',
-      '..KKLLLLLLLKK...',
-      '....KKKKKKK.....',
-      '................',
-      '................',
-      '................',
-    ],
-  },
-  {
-    id: 'jellyfish',
-    name: '水母',
-    color: '#581c87',
-    sway: true,
-    palette: { K: OUTLINE, B: '#c084fc', H: '#f1dcff', W: '#ffffff', E: OUTLINE, P: '#ff8fc0', T: '#e9b8ff', ...SPOUT },
-    sprite: [
-      '................',
-      '..s..........s..',
-      '.S....KKKK....S.',
-      '....KKHHBBKK....',
-      '...KBHHBBBBBK...',
-      '..KBHBBBBBBBBK..',
-      '..KBBBBBBBBBBK..',
-      '..KBBEWBBEWBBK..',
-      '..KPBEEBBEEBPK..',
-      '..KKBBBBBBBBKK..',
-      '...KKKKKKKKKK...',
-      '...T.T.TT.T.T...',
-      '..T..T.T..T..T..',
-      '...T.T..T.T.T...',
-      '..T...T.T..T....',
-      '................',
-    ],
-  },
-  {
-    id: 'octopus',
-    name: '章鱼',
-    color: '#7f1d1d',
-    sway: true,
-    palette: { K: OUTLINE, B: '#fb7a63', H: '#ffc2b5', W: '#ffffff', E: OUTLINE, P: '#ff4f8b', T: '#fb7a63', ...SPOUT },
-    sprite: [
-      '................',
-      '.s............s.',
-      'S....KKKKKK....S',
-      '....KBBBBBBK....',
-      '...KBHHBBBBBK...',
-      '...KBHBBBBBBK...',
-      '...KBWEBBWEBK...',
-      '...KBEEBBEEBK...',
-      '...KPBBBBBBPK...',
-      '..KBBBBKKBBBBK..',
-      '.KBBKBBBBBBKBBK.',
-      '.KBKKBKBBKBKKBK.',
-      '.KK.KBKKKKBK.KK.',
-      '....KK....KK....',
-      '................',
-      '................',
-    ],
-  },
-  {
-    id: 'pufferfish',
-    name: '河豚',
-    color: '#92400e',
-    palette: { K: OUTLINE, B: '#fcd34d', D: '#d9a521', L: '#fff3c4', W: '#ffffff', E: OUTLINE, P: '#ff9a9a', ...SPOUT },
-    sprite: [
-      '............s.S.',
-      '......K..K....S.',
-      '...K.KKKKKK.K...',
-      '....KBBBBBBK....',
-      '.K.KBBBBBBBBK.K.',
-      '..KBBBBBBBWEBK..',
-      '.KBBBBBBBBEEBBK.',
-      'KKBBBBBBBBBBBPKK',
-      '.KBBDBDBDBBBBBK.',
-      '..KLLLLLLLLLLK..',
-      '.K.KLLLLLLLLK.K.',
-      '....KKKKKKKK....',
-      '...K..K..K..K...',
-      '................',
-      '................',
-      '................',
-    ],
-  },
-  {
-    id: 'humpback',
-    name: '座头鲸',
-    color: '#164e63',
-    palette: { K: OUTLINE, B: '#647eaa', D: '#43597e', L: '#c7e2f7', G: '#98aec8', W: '#ffffff', E: OUTLINE, ...SPOUT },
-    sprite: [
-      '................',
-      '..........s..s..',
-      '...........SS...',
-      '................',
-      '.......KKKKKK...',
-      '.....KKDDBBBBK..',
-      'K...KDDBBBBBBBK.',
-      'KK.KDBBBBBBWEBBK',
-      'KBBDBBBBBBBEEBBK',
-      '.KBBBBBBBBBBBBBK',
-      '..KKBBLLLLLLLLK.',
-      '....KBBKLGLLKK..',
-      '....KBKKKKKK....',
-      '.....KK.........',
-      '................',
-      '................',
-    ],
-  },
-  {
-    id: 'pod',
-    name: GROUP_AVATAR_PRESETS['pod'],
-    color: '#273b78',
-    palette: { B: '#849bff', L: '#dceaff', D: '#47d4dd', G: '#b5f7ee', E: '#15264c', W: '#ffffff', ...SPOUT },
-    sprite: [
-      '................',
-      '.........s......',
-      '........S.......',
-      '.......BBBBB....',
-      '..B...BBBBBBB...',
-      '..BB.BBBBBBEBB..',
-      '...BBBBBBBBBBB..',
-      '....BBLLLLLLL...',
-      '......LLLLL.....',
-      '.........DDDDD..',
-      '....D...DDDDDGD.',
-      '....DD.DDDDDEDD.',
-      '.....DDDDDDDDDD.',
-      '......DDGGGGGG..',
-      '........GGGG....',
-      '................',
-    ],
-  },
-  {
-    id: 'pod-reef',
-    name: GROUP_AVATAR_PRESETS['pod-reef'],
-    color: '#633451',
-    palette: { B: '#f88c85', L: '#ffe3a9', D: '#55d7ce', G: '#d6faf1', H: '#b4a1ff', E: '#43284c', W: '#ffffff' },
-    sprite: [
-      '................',
-      '..............W.',
-      '.....BB.........',
-      '....BBBBB.......',
-      '..B.BBLEBB......',
-      '...BBBBBBB......',
-      '.....LLL........',
-      '............DD..',
-      '...........DDGD.',
-      '........D.DDEDGD',
-      '.........DDDDDD.',
-      '....HH.....GG...',
-      'H..HHHHH........',
-      '.HHHHHEHH.......',
-      '...HHHHH........',
-      '................',
-    ],
-  },
-  {
-    id: 'pod-circle',
-    name: GROUP_AVATAR_PRESETS['pod-circle'],
-    color: '#18456c',
-    palette: { B: '#69dcea', L: '#d6f6ff', D: '#a4a7ff', G: '#ece7ff', H: '#6897f1', E: '#153051', W: '#ffffff' },
-    sprite: [
-      '................',
-      '.....BBBB.......',
-      '..BBBBBE.BB.....',
-      '...BLLLLLL......',
-      '............DD..',
-      '...........DDGD.',
-      '......W....DDED.',
-      '...........DDD..',
-      '..H........DD...',
-      '.HH......W.D....',
-      '.HEH............',
-      '.HHHH....DDDD...',
-      '..HH...DDDEDDD..',
-      '...H....GGGG.D..',
-      '.............D..',
-      '................',
-    ],
-  },
-  {
-    id: 'pod-tide',
-    name: GROUP_AVATAR_PRESETS['pod-tide'],
-    color: '#184e55',
-    palette: { B: '#84e6ce', L: '#d6fff2', D: '#779afa', G: '#d5e2ff', H: '#579baf', E: '#163d54', W: '#ffffff' },
-    sprite: [
-      '................',
-      '..BBBB...BBBB...',
-      '.BBBBBB.BBBBBB..',
-      '..BBBBBBBBBBB...',
-      '...LLBBBBBLL....',
-      '.....LBBL.......',
-      '......LL........',
-      '..........DD....',
-      '........DDDD....',
-      '.....DDDDDD.....',
-      '....DDDDDDD.....',
-      '....GG.DDD......',
-      '..H.....GG....H.',
-      'HH.HHHHH...HHH.H',
-      '........HHH.....',
-      '................',
-    ],
-  },
-]
-
-export function avatarPresetsFor(kind: 'bot' | 'room'): AvatarPreset[] {
-  return AVATAR_PRESETS.filter(preset => Object.hasOwn(GROUP_AVATAR_PRESETS, preset.id) === (kind === 'room'))
-}
-
-const PRESET_MAP = new Map(AVATAR_PRESETS.map(p => [p.id, p]))
-
-/** Sentinel preset id meaning "show the letter badge instead of a sprite". */
-export const LETTER_PRESET = 'letter'
-
-function hashSeed(seed: string): number {
-  let h = 0
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
-  return h
-}
-
-/** Bots created before avatars existed get a stable preset derived from their id. */
-export function resolvePresetId(preset: string | undefined, seed: string): string | null {
-  if (preset === LETTER_PRESET) return null
-  if (preset && PRESET_MAP.has(preset)) return preset
-  const pool = avatarPresetsFor(seed.startsWith('room-') ? 'room' : 'bot')
-  return pool[hashSeed(seed) % pool.length]!.id
-}
-
-export function getPreset(id: string | null | undefined): AvatarPreset | undefined {
-  return id ? PRESET_MAP.get(id) : undefined
-}
-
-interface Run { x: number; y: number; w: number; c: string }
-
-interface CompiledSprite {
-  body: Run[]
-  eyes: Run[]
-  lids: Run[]
-  spout: Run[]
-  tentacles: Run[]
-}
-
-const compiled = new Map<string, CompiledSprite>()
-
-function compile(preset: AvatarPreset): CompiledSprite {
-  const hit = compiled.get(preset.id)
-  if (hit) return hit
-  const out: CompiledSprite = { body: [], eyes: [], lids: [], spout: [], tentacles: [] }
-  const lidColor = preset.palette.B ?? OUTLINE
-  preset.sprite.forEach((row, y) => {
-    const isEyeAt = (x: number) => row[x] === 'E' || (row[x] === 'W' && (row[x - 1] === 'E' || row[x + 1] === 'E' || preset.sprite[y + 1]?.[x] === 'E'))
-    let x = 0
-    while (x < row.length) {
-      const ch = row[x]!
-      if (ch === '.') { x++; continue }
-      const eye = isEyeAt(x)
-      let w = 1
-      while (x + w < row.length && row[x + w] === ch && isEyeAt(x + w) === eye) w++
-      const run: Run = { x, y, w, c: preset.palette[ch] ?? '#ff00ff' }
-      if (ch === 'S' || ch === 's') out.spout.push(run)
-      else if (ch === 'T' && preset.sway) out.tentacles.push(run)
-      else if (eye) {
-        out.eyes.push(run)
-        out.lids.push({ ...run, c: lidColor })
-      } else out.body.push(run)
-      x += w
+function useAvatarCue(seed: string, enabled: boolean) {
+  const [cue, setCue] = React.useState<{ cue: AvatarCue; seed: string } | null>(null)
+  React.useEffect(() => {
+    if (!enabled) {
+      setCue(null)
+      return
     }
-  })
-  compiled.set(preset.id, out)
-  return out
+    const listener = (next: AvatarCue) => setCue({ cue: next, seed })
+    let set = cueListeners.get(seed)
+    if (!set) { set = new Set(); cueListeners.set(seed, set) }
+    set.add(listener)
+    return () => {
+      set.delete(listener)
+      if (!set.size) cueListeners.delete(seed)
+    }
+  }, [seed, enabled])
+  return cue
 }
 
-function Rects({ runs }: { runs: Run[] }) {
+function useReducedMotion(): boolean {
+  const query = '(prefers-reduced-motion: reduce)'
+  const [reduced, setReduced] = React.useState(() => typeof matchMedia === 'function' && matchMedia(query).matches)
+  React.useEffect(() => {
+    if (typeof matchMedia !== 'function') return
+    const mql = matchMedia(query)
+    const sync = () => setReduced(mql.matches)
+    sync()
+    mql.addEventListener('change', sync)
+    return () => mql.removeEventListener('change', sync)
+  }, [])
+  return reduced
+}
+
+/** Play a sequence once or loop a suffix, pausing when the page is hidden. */
+function playFrames(
+  frames: readonly SpriteFrame[],
+  start: number,
+  loopFrom: number,
+  onFrame: (frame: SpriteFrame | null) => void,
+) {
+  let index = start
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const show = () => {
+    const frame = frames[index]
+    onFrame(frame ?? null)
+    if (!frame || document.hidden) return
+    timer = setTimeout(() => {
+      index++
+      if (index === frames.length && loopFrom >= 0) index = loopFrom
+      show()
+    }, frame.ms)
+  }
+  const onVisibility = () => {
+    clearTimeout(timer)
+    if (!document.hidden) show()
+  }
+  show()
+  document.addEventListener('visibilitychange', onVisibility)
+  return () => {
+    clearTimeout(timer)
+    document.removeEventListener('visibilitychange', onVisibility)
+  }
+}
+
+function useSpriteFrame(presetId: string | null, state: AvatarState, animate: boolean, reactive: boolean, seed: string): SpriteFrame | null {
+  const reduced = useReducedMotion()
+  const canReact = Boolean(presetId) && (animate || reactive) && !reduced
+  const cue = useAvatarCue(seed, canReact)
+  const clip = presetId ? avatarClip(presetId, state) : null
+  const [base, setBase] = React.useState<{ clip: typeof clip; frame: SpriteFrame } | null>(null)
+  const [reaction, setReaction] = React.useState<SpriteFrame | null>(null)
+
+  React.useEffect(() => {
+    if (!clip || !animate || reduced) {
+      setBase(null)
+      return
+    }
+    const frames = [...clip.enter, ...clip.loop]
+    const loopFrom = clip.loop.length ? clip.enter.length : -1
+    const offset = state === 'idle' && loopFrom >= 0 ? loopFrom + hashSeed(seed) % clip.loop.length : 0
+    return playFrames(frames, offset, loopFrom, frame => setBase(frame ? { clip, frame } : null))
+  }, [clip, animate, reduced, seed, state])
+
+  // State changes can arrive in the same stream chunk as a cue or before it ends.
+  React.useEffect(() => {
+    setReaction(null)
+    if (!canReact || !presetId || cue?.seed !== seed) return
+    return playFrames(avatarClip(presetId, cue.cue).enter, 0, -1, setReaction)
+  }, [presetId, seed, canReact, cue])
+
+  if (!clip || reduced) return clip?.still ?? null
+  if (canReact && cue?.seed === seed && reaction) return reaction
+  return animate && base?.clip === clip ? base.frame : clip.still
+}
+
+function SpriteSvg({ frame, size }: { frame: SpriteFrame; size: number }) {
   return (
-    <>
-      {runs.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.c} />)}
-    </>
+    <svg className="cete_px" width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
+      {frame.paths.map(p => <path key={p.c} d={p.d} fill={p.c} />)}
+    </svg>
   )
 }
 
-export function PixelSprite({ presetId, size = 32, state = 'idle', animate = true }: {
+/** Static or animated sprite for a preset (used by pickers and previews). */
+export function PixelSprite({ presetId, size = 32, state = 'idle', animate = false }: {
   presetId: string
   size?: number
   state?: AvatarState
   animate?: boolean
 }) {
-  const preset = getPreset(presetId)
-  if (!preset) return null
-  const sp = compile(preset)
-  return (
-    <svg
-      className="cete_px"
-      data-state={state}
-      data-animate={animate ? 'true' : 'false'}
-      width={size}
-      height={size}
-      viewBox="0 0 16 16"
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-    >
-      <g className="cete_px_spout"><Rects runs={sp.spout} /></g>
-      <g className="cete_px_bob">
-        <Rects runs={sp.body} />
-        <g className="cete_px_tent"><Rects runs={sp.tentacles} /></g>
-        <Rects runs={sp.eyes} />
-        <g className="cete_px_lid"><Rects runs={sp.lids} /></g>
-      </g>
-    </svg>
-  )
+  const frame = useSpriteFrame(getPreset(presetId) ? presetId : null, state, animate, false, presetId)
+  return frame ? <SpriteSvg frame={frame} size={size} /> : null
 }
 
 export interface BotAvatarProps {
@@ -490,7 +137,10 @@ export interface BotAvatarProps {
   letter: string
   size?: number
   state?: AvatarState
+  /** Loop the state's animation (reserve for the active speaker and hero avatars). */
   animate?: boolean
+  /** Stay still but play one-shot done/error cues addressed to this seed. */
+  reactive?: boolean
   className?: string
 }
 
@@ -505,32 +155,38 @@ function isVeryDarkHex(color: string): boolean {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.14
 }
 
+function StatusGlyph({ state }: { state: AvatarState }) {
+  return (
+    <span className="cete_av_status" aria-hidden="true">
+      <svg viewBox="0 0 7 7" shapeRendering="crispEdges">
+        <path fill="currentColor" d={state === 'working' ? 'M2 1h1v1h1v1h1v1h-1v1h-1v1h-1z' : 'M1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1z'} />
+      </svg>
+    </span>
+  )
+}
+
 /** Rounded pixel tile with the bot's sea creature (or a letter badge fallback). */
-export function BotAvatar({ preset, seed, color, letter, size = 32, state = 'idle', animate = true, className }: BotAvatarProps) {
+export function BotAvatar({ preset, seed, color, letter, size = 32, state = 'idle', animate = false, reactive = false, className }: BotAvatarProps) {
   const presetId = resolvePresetId(preset, seed)
   const presetObj = getPreset(presetId)
+  const frame = useSpriteFrame(presetObj ? presetId : null, state, animate, reactive, seed)
   const needsContrastLift = Boolean(presetObj?.darkBody && color !== 'transparent' && isVeryDarkHex(color))
   const radius = Math.max(4, Math.round(size * 0.26))
-  // Desynchronise idle loops so a roster of creatures doesn't blink in unison.
-  const delay = `-${(hashSeed(seed) % 4000) / 1000}s`
   return (
     <span
       className={`cete_av${className ? ` ${className}` : ''}`}
       data-state={state}
       data-plain={color === 'transparent' ? 'true' : undefined}
       data-contrast={needsContrastLift ? 'lift' : undefined}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: radius,
-        ['--cete-av-bg' as string]: color,
-        ['--cete-av-delay' as string]: delay,
-      }}
+      style={{ width: size, height: size, borderRadius: radius, ['--cete-av-bg' as string]: color }}
     >
-      {presetId ? (
-        <PixelSprite presetId={presetId} size={Math.round(size * 0.86)} state={state} animate={animate} />
+      {frame ? (
+        <SpriteSvg frame={frame} size={Math.round(size * 0.86)} />
       ) : (
-        <span className="cete_av_letter" style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }}>{letter}</span>
+        <>
+          <span className="cete_av_letter" style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }}>{letter}</span>
+          {state === 'thinking' || state === 'working' ? <StatusGlyph state={state} /> : null}
+        </>
       )}
     </span>
   )

@@ -67,8 +67,9 @@ try {
       await route.continue()
     }
   })
-  await page.route('**/api/cete/send', async route => {
-    calls.push(route.request().postDataJSON())
+  await page.route('**/api/cete/outbox?*', async route => {
+    if (route.request().method() === 'GET') return route.continue()
+    calls.push({ ...route.request().postDataJSON(), botId: new URL(route.request().url()).searchParams.get('botId') })
     await route.fulfill({ status: 409, json: { error: 'send rejected by test' } })
   })
   // The new-profile host welcome sheet can remain open over the workbench.
@@ -116,7 +117,7 @@ try {
   assert.equal(await shell.getByText('private history entry', { exact: true }).count(), 0)
   assert.equal(calls.length, 0, 'Enter must be blocked while the attachment uploads.')
 
-  const rejection = page.waitForResponse(response => response.url().endsWith('/api/cete/send'))
+  const rejection = page.waitForResponse(response => response.url().includes('/api/cete/outbox?') && response.request().method() === 'POST')
   await select(dm.name)
   await input.press('Enter')
   await rejection
@@ -146,6 +147,45 @@ try {
   await page.unroute('**/api/cete/messages?*')
   // Exercise the real task controls with deterministic responses, without a model call.
   await page.setViewportSize({ width: 1360, height: 850 })
+  await select(dm.name)
+  const queueRequests = []
+  await page.unroute('**/api/cete/outbox?*')
+  let snapshot = { revision: 1, queued: [] }
+  await page.route('**/api/cete/outbox?*', async route => {
+    const req = route.request()
+    if (new URL(req.url()).searchParams.get('botId') !== dm.id) return route.continue()
+    if (req.method() === 'POST') {
+      const body = req.postDataJSON()
+      queueRequests.push(body)
+      if (queueRequests.length === 1) {
+        snapshot.active = { id: body.id, local: false }
+      } else if (queueRequests.length === 2) {
+        return route.fulfill({ status: 409, json: { error: 'queued send rejected by test' } })
+      } else if (body.action === 'submit') {
+        snapshot.queued.push({ ...body, fileNames: [] })
+      } else if (body.action === 'remove') {
+        snapshot.queued = snapshot.queued.filter(item => item.id !== body.id)
+      }
+    }
+    await route.fulfill({ json: snapshot })
+  })
+  await input.fill('First message for queue')
+  await input.press('Enter')
+  await shell.getByTitle('停止', { exact: true }).waitFor()
+  await input.fill('Queued message to retry')
+  await input.press('Enter')
+  await shell.getByText(/queued send rejected by test/).waitFor()
+  assert.equal(await input.inputValue(), 'Queued message to retry')
+  await input.press('Enter')
+  const queued = shell.locator('.cete_queue_item').filter({ hasText: 'Queued message to retry' })
+  await queued.waitFor()
+  assert.deepEqual(queueRequests[2], queueRequests[1])
+  await select(room.name)
+  await select(dm.name)
+  await queued.waitFor()
+  await queued.getByRole('button', { name: '删除排队消息' }).click()
+  await queued.waitFor({ state: 'detached' })
+
   const actions = []
   const task = { id: 'task-browser', ownerName: 'Moby', ownerId: dm.id, conversationId: room.id,
     mode: 'async', status: 'running', objective: 'Check the login flow' }
@@ -166,8 +206,20 @@ try {
   await select(dm.name)
   await shell.locator('.cete_header_title').filter({ hasText: dm.name }).waitFor()
   await select(room.name)
+  const panel = shell.getByRole('button', { name: '群聊面板', exact: true })
+  await panel.click()
+  const path = shell.locator('.cete_proj_drawer_path')
+  await path.waitFor()
+  assert.equal(await path.evaluate(el => getComputedStyle(el).borderRadius), '8px')
+  assert.equal(await shell.locator('.cete_member_stack_btn').count(), 0)
+  assert.ok(await shell.locator('.cete_proj_member_list button').count() > 0)
+  await panel.click()
   const bar = shell.locator('.cete_bg_tasks_bar')
   const control = name => bar.getByRole('button', { name, exact: true })
+  await bar.waitFor()
+  assert.equal(await bar.locator('.cete_bg_task_chip').count(), 0)
+  assert.equal((await bar.boundingBox()).width, (await shell.locator('.cete_composer').boundingBox()).width)
+  await bar.locator('.cete_bg_tasks_title').click()
   await control('暂停').click()
   await control('恢复').click()
   await control('暂停').waitFor()
@@ -180,6 +232,7 @@ try {
   await select(dm.name)
   await bar.waitFor({ state: 'detached' })
   await select(room.name)
+  await bar.locator('.cete_bg_tasks_title').click()
   await control('插话').click()
   assert.equal(await bar.locator('input').inputValue(), '')
   await bar.locator('.cete_bg_task_cancel').click()

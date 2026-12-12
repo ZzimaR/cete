@@ -1,6 +1,7 @@
-import { useRef, type RefObject } from 'react'
-import type { CeteStreamEvent, MessageRecord, PublicBotRecord, ToolStep } from '../shared/types.ts'
-import type { AvatarState } from './avatars.tsx'
+import { useEffect, useRef, type RefObject } from 'react'
+import type { DispatchMode, CeteStreamEvent, MessageRecord, PublicBotRecord, ToolStep } from '../shared/types.ts'
+import { playAvatarCue, type AvatarState } from './avatars.tsx'
+import { useOutbox } from './useOutbox.ts'
 import { ceteApi } from './api.ts'
 import { useConversationState, useConversationDraft, useConversationHistory } from './conversation.ts'
 
@@ -20,14 +21,6 @@ export interface StreamingDraft {
   textStartedAt?: number
 }
 
-export interface QueuedMessage {
-  id: string
-  text: string
-  attachmentIds: string[]
-  fileNames: string[]
-  explicitSkillIds?: string[]
-}
-
 interface RelayQueueState {
   currentBotId: string
   queuedBotIds: string[]
@@ -42,9 +35,9 @@ interface RunState {
   speakerId: string
   phase: AvatarState
   label: string
+  waiting?: boolean
+  consultations?: Map<string, string>
 }
-
-const EMPTY_QUEUE: QueuedMessage[] = []
 
 function appendUniqueMessage(prev: MessageRecord[], next: MessageRecord): MessageRecord[] {
   const idx = prev.findIndex(m => m.id === next.id)
@@ -65,121 +58,47 @@ export function useRunStream(
   onFinish: (target: PublicBotRecord) => Promise<void>,
 ) {
   const [sending, , , setSendingForId] = useConversationState(selectedId, false)
-  const activeRequests = useRef(new Map<string, {
-    controller: AbortController
-    runId?: string
-    autoDrainAfterAbort?: boolean
-    userStopped?: boolean
-    stopFallbackTimer?: ReturnType<typeof setTimeout>
-  }>())
+  const activeRequests = useRef(new Map<string, { controller: AbortController; watchId?: string; runId?: string }>())
   const [run, , runs, setRunForId] = useConversationState<RunState | null>(selectedId, null)
   const [relayQueue, , , setRelayQueueForId] = useConversationState<RelayQueueState | null>(selectedId, null)
   const [draft, , , setDraftForId] = useConversationState<StreamingDraft | null>(selectedId, null)
   const [bannerError, setBannerError, , setBannerErrorForId] = useConversationState(selectedId, '')
-  const [queuedMessages, , , setQueuedForId] = useConversationState<QueuedMessage[]>(selectedId, EMPTY_QUEUE)
-  const queuesRef = useRef(new Map<string, QueuedMessage[]>())
-
   const { messages, setMessages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh } = useConversationHistory(selectedId, scrollRef, setAtBottom, visible && !sending)
   const { composerText, setComposerText, pendingAtts, setPendingAtts, uploading, uploadFiles, uploadTargets }
     = useConversationDraft(selectedId, activeRequests, setBannerError)
 
-  const syncQueue = (targetId: string, next: QueuedMessage[]) => {
-    if (next.length === 0) queuesRef.current.delete(targetId)
-    else queuesRef.current.set(targetId, next)
-    setQueuedForId(targetId, next.length === 0 ? EMPTY_QUEUE : next)
-  }
-
-  const removeQueuedMessage = (id: string) => {
-    const current = queuesRef.current.get(selectedId) ?? []
-    syncQueue(selectedId, current.filter(item => item.id !== id))
-  }
-
-  const updateQueuedMessage = (id: string, text: string) => {
-    const trimmed = text.trim()
-    const current = queuesRef.current.get(selectedId) ?? []
-    const target = current.find(item => item.id === id)
-    if (!target) return
-    if (!trimmed && target.attachmentIds.length === 0) return
-    syncQueue(selectedId, current.map(item => item.id === id ? { ...item, text: trimmed } : item))
-  }
-
-  const handleStop = (autoDrainAfterAbort = false) => {
+  const handleStop = () => {
     const request = activeRequests.current.get(selectedId)
-    if (!request) return
-    request.autoDrainAfterAbort = autoDrainAfterAbort
-    // Second stop click or stopping before run-start arrived: force-close SSE immediately
-    if (request.userStopped || !request.runId) {
-      if (request.stopFallbackTimer) {
-        clearTimeout(request.stopFallbackTimer)
-        request.stopFallbackTimer = undefined
-      }
-      request.userStopped = true
-      request.controller.abort()
-      return
-    }
-    request.userStopped = true
-    setRunForId(selectedId, prev => prev ? { ...prev, label: '正在中止…' } : prev)
-    // Keep SSE open briefly so the backend's `bot-error` (status: 'aborted') arrives immediately
-    // instead of cutting off the stream and racing against the 15s history poll.
-    void ceteApi.cancelRun(request.runId).catch(() => {
-      request.controller.abort()
-    })
-    request.stopFallbackTimer = setTimeout(() => {
-      request.controller.abort()
-    }, 4000)
+    const id = request?.watchId ?? activeId()
+    if (id) void stopDelivery(id)
+    else if (request?.runId) void ceteApi.cancelRun(request.runId).catch(err => setBannerError(String(err)))
+    else request?.controller.abort()
   }
 
-  const executeRun = async (
-    target: PublicBotRecord,
-    text: string,
-    attIds: string[],
-    submittedText?: string,
-    resumeFromMessageId?: string,
-    explicitSkillIds?: string[],
-    asyncDispatch?: boolean,
-  ) => {
+  const executeRun = async (target: PublicBotRecord, watchId?: string, resumeFromMessageId?: string) => {
     const targetId = target.id
     setSendingForId(targetId, true)
     setBannerErrorForId(targetId, '')
     setDraftForId(targetId, null)
     setRelayQueueForId(targetId, null)
     setAtBottom(true)
-    if (resumeFromMessageId) {
-      setMessages(prev => prev.filter(m => m.id !== resumeFromMessageId))
-    }
     setRunForId(targetId, { targetId, speakerId: targetId, phase: 'thinking', label: resumeFromMessageId ? '断点续跑中…' : '准备中…' })
 
-    const request: {
-      controller: AbortController
-      runId?: string
-      autoDrainAfterAbort?: boolean
-      userStopped?: boolean
-      stopFallbackTimer?: ReturnType<typeof setTimeout>
-    } = {
-      controller: new AbortController(),
+    const request: { controller: AbortController; runId?: string; watchId?: string } = {
+      controller: new AbortController(), watchId,
     }
+    let targetErrorSeen = false
     activeRequests.current.set(targetId, request)
-
-    let wasAbortedByUser = false
     try {
       await ceteApi.sendStream(
-        {
-          botId: targetId,
-          text,
-          attachmentIds: attIds,
-          ...(explicitSkillIds && explicitSkillIds.length > 0 ? { explicitSkillIds } : {}),
-          ...(asyncDispatch ? { asyncDispatch: true } : {}),
-          ...(resumeFromMessageId ? { resumeFromMessageId } : {}),
-        },
+        { botId: targetId, text: '', watchId, resumeFromMessageId },
         (ev: CeteStreamEvent) => {
           if (ev.type === 'run-start') {
             request.runId = ev.runId
-            if (submittedText !== undefined) {
-              setComposerText(previous => previous === submittedText ? '' : previous)
-              setPendingAtts(previous => previous.filter(att => !attIds.includes(att.id)))
-            }
             setMessages(prev => appendUniqueMessage(prev, ev.userMessage))
+          } else if (ev.type === 'agent-waiting') {
+            setRunForId(targetId, { targetId, speakerId: ev.botId, phase: 'thinking', waiting: true, label: `@${ev.botName} 正在忙，已排队，空闲后继续` })
           } else if (ev.type === 'queue-update') {
             setRelayQueueForId(targetId, {
               currentBotId: ev.currentBotId,
@@ -208,6 +127,14 @@ export function useRunStream(
           } else if (ev.type === 'text-delta') {
             setDraftForId(targetId, prev => prev ? { ...prev, text: prev.text + ev.delta, textStartedAt: prev.textStartedAt ?? Date.now() } : prev)
             setRunForId(targetId, prev => prev && prev.label !== '正在回复…' ? { ...prev, phase: 'working', label: '正在回复…' } : prev)
+          } else if (ev.type === 'dm-activity') {
+            setRunForId(targetId, prev => {
+              if (!prev) return prev
+              const consultations = new Map(prev.consultations)
+              if (ev.active) consultations.set(ev.botId, ev.senderName)
+              else consultations.delete(ev.botId)
+              return { ...prev, consultations }
+            })
           } else if (ev.type === 'tool-call') {
             setDraftForId(targetId, prev => prev ? { ...prev, steps: [...prev.steps, ev.step] } : prev)
             setRunForId(targetId, prev => prev ? { ...prev, phase: 'working', label: ev.step.name === 'cete_dm' ? '私信同事中…' : `调用 ${ev.step.name}` } : prev)
@@ -215,125 +142,101 @@ export function useRunStream(
             setDraftForId(targetId, prev => prev ? { ...prev, steps: prev.steps.map(s => s.callId === ev.step.callId ? ev.step : s) } : prev)
             setRunForId(targetId, prev => prev ? { ...prev, phase: 'thinking', label: '整理结果…' } : prev)
           } else if (ev.type === 'bot-pass') {
+            if (ev.replacesMessageId) setMessages(prev => prev.filter(m => m.id !== ev.replacesMessageId))
             setDraftForId(targetId, null)
             setRunForId(targetId, prev => prev ? { ...prev, phase: 'thinking', label: `${ev.botName} 无补充，跳过…` } : prev)
-          } else if (ev.type === 'bot-done') {
+          } else if (ev.type === 'bot-done' || ev.type === 'bot-error') {
             setDraftForId(targetId, null)
-            setMessages(prev => appendUniqueMessage(prev, ev.message))
-          } else if (ev.type === 'bot-error') {
-            setDraftForId(targetId, null)
-            if (ev.message) {
-              setMessages(prev => appendUniqueMessage(prev, ev.message!))
+            const message = ev.message
+            if (ev.type === 'bot-error') {
+              if (ev.botId === targetId) targetErrorSeen = true
+              if (message?.status !== 'aborted') playAvatarCue(ev.botId, 'error')
+            } else if (message?.status === 'done') {
+              playAvatarCue(ev.botId, 'done')
+            }
+            if (message) {
+              setMessages(prev => appendUniqueMessage(
+                ev.replacesMessageId ? prev.filter(m => m.id !== ev.replacesMessageId) : prev,
+                message,
+              ))
             }
           } else if (ev.type === 'run-error') {
             setDraftForId(targetId, null)
             setRelayQueueForId(targetId, null)
-            if (!request.userStopped) {
-              setBannerErrorForId(targetId, request.runId ? ev.error : `发送未确认，请先检查对话记录。 ${ev.error}`)
-            }
+            setBannerErrorForId(targetId, ev.error)
+            if (!targetErrorSeen && !request.controller.signal.aborted) playAvatarCue(targetId, 'error')
           } else if (ev.type === 'run-done') {
             setDraftForId(targetId, null)
             setRelayQueueForId(targetId, null)
+            if (target.kind === 'room') {
+              playAvatarCue(targetId, ev.replies.some(reply => reply.status === 'error') ? 'error' : 'done')
+            }
           }
         },
         request.controller.signal,
       )
-      if (request.userStopped) {
-        wasAbortedByUser = true
-      } else if (!request.runId) {
-        setBannerErrorForId(targetId, previous => previous || '发送未确认，请先检查对话记录。')
-      }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      if (request.controller.signal.aborted || request.userStopped) {
-        wasAbortedByUser = true
-      } else if (!request.runId) {
-        setBannerErrorForId(targetId, `发送未确认，请先检查对话记录。 ${message}`)
-      } else {
-        setBannerErrorForId(targetId, message)
-      }
+      if (!request.controller.signal.aborted && !watchId) setBannerErrorForId(targetId, String(err))
     } finally {
-      if (request.stopFallbackTimer) {
-        clearTimeout(request.stopFallbackTimer)
-        request.stopFallbackTimer = undefined
-      }
       activeRequests.current.delete(targetId)
       setSendingForId(targetId, false)
       setDraftForId(targetId, null)
       setRelayQueueForId(targetId, null)
       setRunForId(targetId, null)
       await onFinish(target)
-
-      // Auto-drain next queued message unless user manually stopped without requesting immediate send
-      const queued = queuesRef.current.get(targetId) ?? []
-      if (queued.length > 0 && (!wasAbortedByUser || request.autoDrainAfterAbort)) {
-        const [next, ...rest] = queued
-        syncQueue(targetId, rest)
-        if (next) {
-          void executeRun(target, next.text, next.attachmentIds, undefined, undefined, next.explicitSkillIds)
-        }
-      }
     }
   }
 
-  const handleSend = async (overrideText?: string, explicitSkillIds?: string[], asyncDispatch?: boolean) => {
+  const { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow }
+    = useOutbox(selectedId, selectedBot, visible, setBannerError, (target, next, previous, submitted) => {
+      const id = target.id
+      if (previous?.revision !== next.revision || previous?.active?.id !== next.active?.id) {
+        void loadMessages(id)
+      }
+      if (activeRequests.current.has(id)) return
+      if (next.active?.local) {
+        void executeRun(target, next.active.id)
+      } else if (next.active) {
+        const label = next.active.waitingFor ? `@${next.active.waitingFor} 正在忙，已排队，空闲后继续` : '正在处理…'
+        setRunForId(id, { targetId: id, speakerId: id, phase: 'thinking', waiting: Boolean(next.active.waitingFor), label })
+        setSendingForId(id, true)
+      } else if (previous?.active || submitted || (previous && previous.revision !== next.revision)) {
+        void onFinish(target)
+        setRunForId(id, null)
+        setSendingForId(id, false)
+      }
+    })
+
+  useEffect(() => () => {
+    for (const request of activeRequests.current.values()) {
+      if (request.watchId) request.controller.abort()
+    }
+  }, [])
+
+  const handleSend = async (overrideText?: string, explicitSkillIds?: string[], dispatchMode: DispatchMode = 'chat') => {
     if (!selectedBot || uploadTargets.current.has(selectedId)) return
-    const text = (overrideText ?? composerText).trim()
-    if (!text && pendingAtts.length === 0) return
-
-    const target = selectedBot
-    const attIds = pendingAtts.map(a => a.id)
-    const fileNames = pendingAtts.map(a => a.fileName)
-    const cleanSkills = explicitSkillIds && explicitSkillIds.length > 0 ? [...new Set(explicitSkillIds)] : undefined
-
-    // If a run is currently active, enqueue the message instead of blocking the user
-    if (activeRequests.current.has(target.id)) {
-      const current = queuesRef.current.get(target.id) ?? []
-      const item: QueuedMessage = {
-        id: `q-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-        text,
-        attachmentIds: attIds,
-        fileNames,
-        ...(cleanSkills ? { explicitSkillIds: cleanSkills } : {}),
-      }
-      syncQueue(target.id, [...current, item])
-      if (overrideText === undefined) setComposerText('')
-      if (attIds.length > 0) setPendingAtts(previous => previous.filter(att => !attIds.includes(att.id)))
-      return
-    }
-
-    const submittedText = overrideText ?? composerText
-    if (overrideText !== undefined) setComposerText(overrideText)
-    await executeRun(target, text, attIds, submittedText, undefined, cleanSkills, asyncDispatch)
-  }
-
-  const sendQueuedNow = (id: string) => {
-    if (!selectedBot) return
-    const current = queuesRef.current.get(selectedId) ?? []
-    const idx = current.findIndex(item => item.id === id)
-    if (idx < 0) return
-    const picked = current[idx]!
-    const reordered = [picked, ...current.filter(item => item.id !== id)]
-    syncQueue(selectedId, reordered)
-    if (activeRequests.current.has(selectedId)) {
-      handleStop(true)
-    } else {
-      const [next, ...rest] = reordered
-      syncQueue(selectedId, rest)
-      if (next) void executeRun(selectedBot, next.text, next.attachmentIds)
-    }
+    const submitted = overrideText ?? composerText
+    const text = submitted.trim()
+    const attachmentIds = pendingAtts.map(a => a.id)
+    if (!text && !attachmentIds.length) return
+    if (!await submit({ text, attachmentIds, explicitSkillIds, dispatchMode })) return false
+    setComposerText(previous => previous === submitted ? '' : previous)
+    setPendingAtts(previous => previous.filter(a => !attachmentIds.includes(a.id)))
+    setAtBottom(true)
+    return true
   }
 
   const handleResumeFromMessage = async (messageId: string) => {
-    if (!selectedBot || activeRequests.current.has(selectedBot.id)) return
-    await executeRun(selectedBot, '', [], undefined, messageId)
+    if (!selectedBot || sending) return
+    await executeRun(selectedBot, undefined, messageId)
   }
 
   return {
     messages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh, composerText, setComposerText, pendingAtts,
     setPendingAtts, uploading, uploadFiles, sending, run, runs, relayQueue, draft, bannerError,
-    setBannerError, queuedMessages, removeQueuedMessage, updateQueuedMessage, sendQueuedNow,
+    setBannerError, queuedMessages,
+    removeQueuedMessage, updateQueuedMessage, sendQueuedNow,
     handleSend, handleResumeFromMessage, handleStop,
   }
 }
