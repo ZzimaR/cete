@@ -20,8 +20,8 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/team-coordinator.gif" alt="产品负责人通过两次公开交接，请数据分析师和实验复核员核对 A/B 测试，最终建议暂缓上线。" width="860">
-  <br><strong>下单率涨了 20%，今晚全量上线吗？</strong> 总管把同一份数据交给两位专家复核。拆开看，手机和电脑端的下单率都降了。
+  <img src="docs/screenshots/team-coordinator.gif" alt="产品鱼担任总管，分别请分析鱼和复核鱼核对 A/B 测试，最终建议暂缓上线。" width="860">
+  <br><strong>下单率涨了 20%，今晚全量上线吗？</strong> 产品鱼请分析鱼核算整体涨幅。复核鱼按设备拆开一看，手机和电脑端的下单率都降了。
   <br><sub>DSH Web 实录 · deepseek-flash · 群备忘使用示例数据，已缩短等待时间。</sub>
 </p>
 
