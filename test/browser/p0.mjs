@@ -68,8 +68,9 @@ try {
 
   assert.equal(await nav.getByRole('button', { name: /Cete 管家/ }).count(), 1)
   assert.equal(await nav.getByRole('button', { name: '模板与草稿', exact: true }).count(), 0)
+  assert.equal(await nav.getByRole('button', { name: '记忆中心', exact: true }).isVisible(), true)
   await nav.getByLabel('更多工作台工具').click()
-  for (const label of ['记忆', '定时任务', '宿主工具']) {
+  for (const label of ['定时任务', '宿主工具']) {
     assert.equal(await nav.getByRole('button', { name: label, exact: true }).isVisible(), true)
   }
   await nav.getByRole('button', { name: '历史搜索', exact: true }).click()

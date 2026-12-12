@@ -1,3 +1,4 @@
+import { getDeniedAgentTools } from './turns/agent-tool-policy.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -108,7 +109,7 @@ export class CeteSchedules {
   private db?: DatabaseSync
   private timer?: ReturnType<typeof setInterval>
   private disposed = false
-  private readonly activeRuns = new Map<string, { taskId: string; botId: string; controller: AbortController; done: Promise<void> }>()
+  private readonly activeRuns = new Map<string, { controller: AbortController; release: () => void }>()
 
   constructor(private readonly runtime: CeteRuntime) {}
 
@@ -145,19 +146,15 @@ export class CeteSchedules {
     this.disposed = true
     clearInterval(this.timer)
     this.timer = undefined
-    const pending: Promise<void>[] = []
-    for (const active of this.activeRuns.values()) {
+    for (const [id, active] of this.activeRuns) {
       active.controller.abort()
-      pending.push(active.done)
+      const row = this.db?.prepare("SELECT data FROM scheduled_runs WHERE id=? AND status='running'").get(id)
+      if (this.db && row) {
+        this.finishRaw(this.db, { ...JSON.parse(String(row.data)), status: 'interrupted', finishedAtMs: Date.now() })
+      }
+      active.release()
     }
-    if (pending.length > 0) {
-      void Promise.allSettled(pending).finally(() => this.close())
-    } else {
-      this.close()
-    }
-  }
-
-  private close(): void {
+    this.activeRuns.clear()
     try { this.db?.close() } catch {}
     this.db = undefined
   }
@@ -277,20 +274,18 @@ export class CeteSchedules {
       const runningBotIds = new Set(runningEntries.map(r => r.botId))
 
       const tasks = db.prepare('SELECT data FROM scheduled_tasks').all().map(row => JSON.parse(String(row.data)) as ScheduledTask)
-      if (manualId) {
+      if (runningEntries.length >= MAX_CONCURRENT_RUNS) {
+        if (manualId) throw new CeteError('Maximum concurrent scheduled runs reached.', 'CETE_RUN_ACTIVE')
+      } else if (manualId) {
         task = tasks.find(item => item.id === manualId)
         if (!task) throw new CeteError('Schedule does not exist.', 'CETE_NOT_FOUND')
         if (runningTaskIds.has(task.id) || runningBotIds.has(task.botId)) {
           throw new CeteError('Another scheduled run is already active for this task or target.', 'CETE_RUN_ACTIVE')
         }
       } else {
-        if (runningEntries.length >= MAX_CONCURRENT_RUNS) {
-          task = undefined
-        } else {
-          task = tasks
-            .filter(item => item.enabled && item.nextAtMs <= now && !runningTaskIds.has(item.id) && !runningBotIds.has(item.botId))
-            .sort((a, b) => a.nextAtMs - b.nextAtMs)[0]
-        }
+        task = tasks
+          .filter(item => item.enabled && item.nextAtMs <= now && !runningTaskIds.has(item.id) && !runningBotIds.has(item.botId))
+          .sort((a, b) => a.nextAtMs - b.nextAtMs)[0]
       }
 
       if (task) {
@@ -313,10 +308,10 @@ export class CeteSchedules {
     if (!task || !run) return undefined
     const controller = new AbortController()
     const runId = run.id
-    const done = this.execute(task, run, controller.signal)
+    this.activeRuns.set(runId, { controller, release: release! })
+    void this.execute(task, run, controller.signal)
       .catch(error => console.warn('[cete] unable to record scheduled outcome:', errorMessage(error)))
-      .finally(() => { this.activeRuns.delete(runId); release?.() })
-    this.activeRuns.set(runId, { taskId: task.id, botId: task.botId, controller, done })
+      .finally(() => { if (this.activeRuns.delete(runId)) release?.() })
     return run
   }
 
@@ -334,8 +329,8 @@ export class CeteSchedules {
         }
         const resolvedSkills = boundSkillIds.map(sid => byId.get(sid)!)
         const target = store.getBot(task.botId)
-        if (target?.kind === 'bot' && target.deniedTools && target.deniedTools.length > 0) {
-          const denied = new Set(target.deniedTools)
+        if (target?.kind === 'bot') {
+          const denied = new Set(getDeniedAgentTools(target))
           for (const sk of resolvedSkills) {
             const blocked = (sk.requiredTools ?? []).filter(tool => denied.has(tool))
             if (blocked.length > 0) {
@@ -352,7 +347,7 @@ export class CeteSchedules {
           if (members.length > 0) {
             for (const sk of resolvedSkills) {
               for (const reqTool of sk.requiredTools ?? []) {
-                const allBlocked = members.every(m => (m.deniedTools ?? []).includes(reqTool))
+                const allBlocked = members.every(m => getDeniedAgentTools(m).includes(reqTool))
                 if (allBlocked) {
                   throw new CeteError(
                     `群聊「${target.name}」中所有成员均禁用了技能「${sk.name}」所需工具：${reqTool}。`,

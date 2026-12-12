@@ -96,7 +96,7 @@ function parseArgs(raw: string): Record<string, unknown> | undefined {
   }
 }
 
-function summarizeArgs(raw: string): string {
+export function summarizeArgs(raw: string): string {
   const obj = parseArgs(raw)
   if (!obj) return raw
   for (const key of ARG_SUMMARY_KEYS) {

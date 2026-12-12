@@ -1,7 +1,7 @@
+import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -10,9 +10,8 @@ import { ToolsService, defineTool } from '@deepseek-ai/dsh-tools'
 import { CeteRuntime, CeteStore, createCeteFetchRoutes, nextCronMs } from '../lib/index.js'
 
 function fixture(t: TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), 'cete-p1p2-e2e-'))
+  const dir = testTempDir(t, 'cete-p1p2-e2e-')
   const store = new CeteStore(dir)
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
   return { dir, store }
 }
 
@@ -90,7 +89,7 @@ test('P1 E2E: per-role deniedTools, temperature forwarding, and QA hard read-onl
   }
 
   const runtime = new CeteRuntime(ctx as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
 
   // 1. Standalone Agent bot with custom deniedTools + temperature
   const restrictedBot = store.saveBot({
@@ -130,7 +129,7 @@ test('P1 E2E: messages-delete supports single delete, truncateAfter, 404, and 40
     },
   }
   const runtime = new CeteRuntime(ctx as never, store)
-  t.after(() => { releaseStream(); runtime.dispose() })
+  afterTest(t, () => { releaseStream(); runtime.dispose() })
   const routes = createCeteFetchRoutes(runtime)
   const delRoute = routes.find(r => r.path === '/api/cete/messages-delete')!
 
@@ -217,7 +216,7 @@ test('P2 E2E: Coordinator room mode delegates, synthesizes, and handles all edge
   }
 
   const runtime = new CeteRuntime(ctx as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
 
   const lead = store.saveBot({ name: 'Lead', kind: 'bot', mode: 'chat', description: 'Chief of Staff', modelConfig: { source: 'dsh' } })
   const dev = store.saveBot({ name: 'Dev', kind: 'bot', mode: 'chat', description: 'Engineer', modelConfig: { source: 'dsh' } })
@@ -332,6 +331,11 @@ test('P2 E2E: Cron parser, concurrent schedules, nextAtMs preservation, and safe
   }
 
   const runtime = new CeteRuntime(ctx as never, store)
+  afterTest(t, () => {
+    releaseA()
+    releaseB()
+    runtime.dispose()
+  })
   let now = new Date(2026, 0, 5, 8, 59, 0, 0).getTime()
   t.mock.method(Date, 'now', () => now)
 
@@ -380,7 +384,7 @@ test('Storage cleanup & deleteBot workspace safety: removes managed workspace on
 
   const ctx = { get() { return undefined } }
   const runtime = new CeteRuntime(ctx as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
   const routes = createCeteFetchRoutes(runtime)
   const delBotRoute = routes.find(r => r.path === '/api/cete/bots-delete')!
   const cleanupRoute = routes.find(r => r.path === '/api/cete/storage-cleanup')!
@@ -453,7 +457,7 @@ test('Real DSH ToolsService: deniedTools and built-in guards still enforce when 
     })
     root.plugin(ToolsService as never)
     await new Promise<void>(resolve => root.inject(['tools' as never], () => resolve()))
-    t.after(async () => { await root.scope?.dispose?.() })
+    afterTest(t, async () => { await root.scope?.dispose?.() })
 
     const toolsService = root.get('tools' as never) as ToolsService
     for (const name of opts.globalTools) {
@@ -522,7 +526,7 @@ test('Real DSH ToolsService: deniedTools and built-in guards still enforce when 
     }
 
     const runtime = new CeteRuntime(hostCtx as never, store)
-    t.after(() => runtime.dispose())
+    afterTest(t, () => runtime.dispose())
 
     const bot = store.saveBot({
       name: opts.canManageBots ? 'ButlerCheck' : 'RestrictedAgent',

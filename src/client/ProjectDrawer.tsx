@@ -123,7 +123,6 @@ export function ProjectDrawer({
       <div className="cete_proj_drawer_head">
         <span className="cete_proj_drawer_title">群聊面板</span>
         <div className="cete_proj_drawer_head_acts">
-          <button type="button" className="cete_proj_btn" onClick={onEditRoom} title="编辑群聊设置">编辑</button>
           <button type="button" className="cete_icon_btn" onClick={onClose} aria-label="关闭群聊面板">
             <Icon name="close" size={14} />
           </button>
@@ -159,7 +158,7 @@ export function ProjectDrawer({
 
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
-            <span>共享工作区与文件</span>
+            <span>共享工作区</span>
             <div className="cete_proj_drawer_sec_acts">
               <button
                 type="button"

@@ -1,23 +1,21 @@
+import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import test from 'node:test'
 import { CeteRuntime, createCeteFetchRoutes, CeteStore } from '../lib/index.js'
 import { readCeteConfig } from '../src/host/config.ts'
 import { BUTLER_NAME, BUTLER_SYSTEM_PROMPT } from '../src/shared/butler.ts'
 
-function createTempDir(): string {
-  return mkdtempSync(join(tmpdir(), 'cete-ux-compaction-'))
-}
-
 function createMockCtx(replyFn?: (input: { system?: string; messages: unknown[] }) => string) {
   const llm = {
     listProviders: () => [{ id: 'mock-provider', name: 'Mock Provider' }],
     listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1', inputModalities: ['text'] }],
-    stream: async function* (input: { system?: string; messages: Array<{ role: string; content: unknown }> }) {
+    stream: async function* (input: { system?: string; messages: Array<{ role: string; content: unknown }>; signal?: AbortSignal }) {
       const text = replyFn ? replyFn(input) : `Mock reply (${input.messages.length} msgs)`
       yield { type: 'text-delta', index: 0, text }
+      if (input.signal?.aborted) {
+        yield { type: 'finish', reason: { kind: 'aborted' } }
+        return
+      }
       yield { type: 'usage', usage: { inputTokens: 10, outputTokens: 10 } }
       yield { type: 'finish', reason: { kind: 'stop' } }
     },
@@ -34,77 +32,234 @@ function createMockCtx(replyFn?: (input: { system?: string; messages: unknown[] 
   }
 }
 
-test('unique avatars for AI-created team bots and rooms, plus 300s default timeout', () => {
-  const dir = createTempDir()
+test('a late model reply cannot succeed after the run is cancelled', async t => {
+  const dir = testTempDir(t, 'cete-ux-compaction-')
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const ctx = createMockCtx()
+  const llm = ctx.get('llm') as {
+    stream: (input: { signal?: AbortSignal }) => AsyncGenerator<unknown>
+  }
+  t.mock.method(llm, 'stream', async function* () {
+    yield { type: 'text-delta', index: 0, text: 'Late reply' }
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  })
+  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off' })
   try {
-    const cfg = readCeteConfig()
-    assert.equal(cfg.defaultTimeoutSec, 300)
+    const bot = store.saveBot({ name: 'Cancel test', kind: 'bot', mode: 'chat' })
+    const events: string[] = []
+    const controller = new AbortController()
+    await assert.rejects(runtime.ask({
+      botIdOrName: bot.id,
+      text: 'Question',
+      signal: controller.signal,
+      onEvent(event) {
+        events.push(event.type)
+        if (event.type === 'bot-start') controller.abort()
+      },
+    }), { code: 'CETE_ABORTED' })
+    const reply = store.getMessages(bot.id).at(-1)
+    assert.equal(reply?.status, 'aborted')
+    assert.equal(reply?.text, '')
+    assert.ok(!events.includes('text-delta'))
+    assert.ok(!events.includes('bot-done'))
+    assert.ok(!events.includes('run-done'))
+  } finally {
+    runtime.dispose()
+  }
+})
 
-    const store = new CeteStore(dir)
-    const createdBots = [
-      store.saveBot({ name: '产品经理', kind: 'bot', mode: 'agent' }),
-      store.saveBot({ name: '设计师', kind: 'bot', mode: 'chat' }),
-      store.saveBot({ name: '增长顾问', kind: 'bot', mode: 'chat' }),
-      store.saveBot({ name: '架构师', kind: 'bot', mode: 'chat' }),
-    ]
-    const presets = new Set(createdBots.map(b => b.avatarPreset))
-    assert.equal(presets.size, 4, `Expected 4 distinct avatar presets, got: ${[...presets].join(', ')}`)
-    assert.equal(presets.has(''), false)
+test('a cancelled retry keeps the original reply until a replacement is committed', async t => {
+  const dir = testTempDir(t, 'cete-ux-compaction-')
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const runtime = new CeteRuntime(createMockCtx(() => 'Recovered') as never, store, { backgroundModelMode: 'off' })
+  try {
+    const bot = store.saveBot({ name: 'Retry', kind: 'bot', mode: 'chat' })
+    const user = store.appendMessage(bot.id, { role: 'user', text: 'Original question', status: 'done' })
+    const failed = store.appendMessage(bot.id, { role: 'bot', text: '', status: 'error', error: 'Original failure' })
+    const controller = new AbortController()
+    await assert.rejects(runtime.ask({
+      botIdOrName: bot.id,
+      resumeFromMessageId: failed.id,
+      signal: controller.signal,
+      onEvent(event) {
+        if (event.type === 'run-start') controller.abort()
+      },
+    }), { code: 'CETE_ABORTED' })
+    assert.deepEqual(store.getMessages(bot.id), [user, failed])
 
-    const room = store.saveBot({
-      name: '产品策划组',
-      kind: 'room',
-      memberIds: createdBots.map(b => b.id),
-      timeoutSec: 420,
+    let replaced: string | undefined
+    const result = await runtime.ask({
+      botIdOrName: bot.id,
+      resumeFromMessageId: failed.id,
+      onEvent(event) {
+        if (event.type === 'bot-done') replaced = event.replacesMessageId
+      },
     })
-    assert.equal(room.avatarPreset, 'pod-reef')
-    const otherRoom = store.saveBot({ name: '第二个项目', kind: 'room', memberIds: createdBots.map(b => b.id) })
-    assert.notEqual(otherRoom.avatarPreset, room.avatarPreset)
-
-    const whale = store.saveBot({ name: '蓝鲸 · 代码审查', kind: 'bot' })
-    assert.equal(whale.avatarPreset, 'blue-whale')
-    const customAvatar = store.saveBot({ name: '独角鲸 · 复核', kind: 'bot', avatarPreset: 'orca' })
-    assert.equal(customAvatar.avatarPreset, 'orca')
-    assert.equal(room.timeoutSec, 420)
-
-    const butler = store.getBot('bot-assistant')
-    assert.ok(butler, 'Seeded Cete 管家 must exist')
-    assert.equal(butler.systemPrompt, BUTLER_SYSTEM_PROMPT)
-    assert.match(butler.systemPrompt, /cete_bot_manage/)
-    assert.match(butler.systemPrompt, /群聊/)
-    assert.match(butler.systemPrompt, /ask_user_question/)
+    assert.equal(replaced, failed.id)
+    assert.equal(result.replies[0]?.text, 'Recovered')
+    assert.ok(result.replies[0]!.seq > failed.seq)
+    assert.deepEqual(store.getMessages(bot.id), [user, ...result.replies])
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    runtime.dispose()
   }
 })
 
-test('renames the previous Butler branding without replacing its history or custom roles', () => {
-  const dir = createTempDir()
+test('repeated retries of an old reply use its original conversation context', async t => {
+  const dir = testTempDir(t, 'cete-ux-compaction-')
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const prompts: unknown[][] = []
+  const runtime = new CeteRuntime(createMockCtx(({ messages }) => {
+    prompts.push(messages.map(message => (message as { content: unknown }).content))
+    return 'Retry output'
+  }) as never, store, { backgroundModelMode: 'off' })
   try {
-    const store = new CeteStore(dir)
-    const oldName = '鲸歌管家'
-    const oldPrompt = BUTLER_SYSTEM_PROMPT.replace('Cete 管家」，Cete ', `${oldName}（Cete Butler）」，鲸歌（Cete）`)
-      .replace('（Cete 面板内', '（鲸歌面板内')
-    const butler = store.saveBot({ id: 'bot-assistant', name: oldName, systemPrompt: oldPrompt })
-    const message = store.appendMessage(butler.id, { role: 'user', text: 'Keep this conversation', status: 'done' })
-    const room = store.saveBot({ kind: 'room', name: 'Project', memberIds: [butler.id] })
-    const custom = store.saveBot({ name: '鲸集管家', systemPrompt: 'A custom role created by the user.' })
+    const bot = store.saveBot({ name: 'Retry', kind: 'bot', mode: 'chat' })
+    const original = store.appendMessage(bot.id, { role: 'user', text: 'Original question', status: 'done' })
+    const failed = store.appendMessage(bot.id, { role: 'bot', text: '', status: 'error' })
+    store.appendMessage(bot.id, { role: 'user', text: 'Unrelated follow-up', status: 'done' })
+    const controller = new AbortController()
+    await assert.rejects(runtime.ask({
+      botIdOrName: bot.id,
+      resumeFromMessageId: failed.id,
+      signal: controller.signal,
+      onEvent(event) {
+        if (event.type === 'text-delta') controller.abort()
+      },
+    }), { code: 'CETE_ABORTED' })
 
-    const reopened = new CeteStore(dir)
-    const migrated = reopened.requireBot(butler.id)
-    assert.equal(migrated.name, BUTLER_NAME)
-    assert.equal(migrated.systemPrompt, BUTLER_SYSTEM_PROMPT)
-    assert.equal(reopened.getMessages(butler.id)[0]?.id, message.id)
-    assert.deepEqual(reopened.requireBot(room.id).memberIds, [butler.id])
-    assert.deepEqual(reopened.requireBot(custom.id), custom)
-    assert.deepEqual(new CeteStore(dir).requireBot(butler.id), migrated)
+    const checkpoint = store.getMessages(bot.id).at(-1)!
+    assert.equal(checkpoint.status, 'aborted')
+    assert.notEqual(checkpoint.id, failed.id)
+    const result = await runtime.ask({ botIdOrName: bot.id, resumeFromMessageId: checkpoint.id })
+    assert.equal(result.userMessage.id, original.id)
+    assert.equal(prompts.length, 2)
+    assert.deepEqual(prompts[1], prompts[0])
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    runtime.dispose()
   }
 })
 
-test('breakpoint resume retries only the failed/aborted room speaker without wiping earlier teammates', async () => {
-  const dir = createTempDir()
+test('a roster update failure after history is saved does not fail the retry', async t => {
+  const dir = testTempDir(t, 'cete-ux-compaction-')
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const runtime = new CeteRuntime(createMockCtx(() => 'Recovered') as never, store, { backgroundModelMode: 'off' })
+  try {
+    const bot = store.saveBot({ name: 'Retry', kind: 'bot', mode: 'chat' })
+    const original = store.appendMessage(bot.id, { role: 'user', text: 'Original question', status: 'done' })
+    const failed = store.appendMessage(bot.id, { role: 'bot', text: '', status: 'error' })
+    const events: string[] = []
+    let attemptedRosterUpdate = false
+    const result = await runtime.ask({
+      botIdOrName: bot.id,
+      resumeFromMessageId: failed.id,
+      onEvent(event) {
+        events.push(event.type)
+        if (event.type === 'text-delta') {
+          t.mock.method(store, 'listBots', () => {
+            attemptedRosterUpdate = true
+            throw new Error('Injected roster I/O failure')
+          }, { times: 1 })
+        }
+      },
+    })
+    assert.ok(attemptedRosterUpdate)
+    assert.equal(result.replies[0]?.text, 'Recovered')
+    assert.deepEqual(store.getMessages(bot.id), [original, ...result.replies])
+    assert.deepEqual(events.slice(-2), ['bot-done', 'run-done'])
+  } finally {
+    runtime.dispose()
+  }
+})
+
+test('an event callback failure leaves a single successful reply', async t => {
+  const dir = testTempDir(t, 'cete-ux-compaction-')
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const runtime = new CeteRuntime(createMockCtx(() => 'Success') as never, store, { backgroundModelMode: 'off' })
+  try {
+    const bot = store.saveBot({ name: 'Observer', kind: 'bot', mode: 'chat' })
+    const events: string[] = []
+    const result = await runtime.ask({
+      botIdOrName: bot.id,
+      text: 'Question',
+      onEvent(event) {
+        events.push(event.type)
+        if (event.type === 'bot-done') throw new Error('Observer failed')
+      },
+    })
+    assert.deepEqual(result.replies.map(reply => reply.status), ['done'])
+    assert.deepEqual(store.getMessages(bot.id), [result.userMessage, ...result.replies])
+    assert.equal(events.at(-1), 'run-done')
+    assert.ok(!events.includes('bot-error'))
+    assert.equal(runtime.getActiveRunsCount(), 0)
+  } finally {
+    runtime.dispose()
+  }
+})
+
+test('unique avatars for AI-created team bots and rooms, plus 300s default timeout', t => {
+  const dir = testTempDir(t, 'cete-ux-compaction-')
+  const cfg = readCeteConfig()
+  assert.equal(cfg.defaultTimeoutSec, 300)
+
+  const store = new CeteStore(dir)
+  const createdBots = [
+    store.saveBot({ name: '产品经理', kind: 'bot', mode: 'agent' }),
+    store.saveBot({ name: '设计师', kind: 'bot', mode: 'chat' }),
+    store.saveBot({ name: '增长顾问', kind: 'bot', mode: 'chat' }),
+    store.saveBot({ name: '架构师', kind: 'bot', mode: 'chat' }),
+  ]
+  const presets = new Set(createdBots.map(b => b.avatarPreset))
+  assert.equal(presets.size, 4, `Expected 4 distinct avatar presets, got: ${[...presets].join(', ')}`)
+  assert.equal(presets.has(''), false)
+
+  const room = store.saveBot({
+    name: '产品策划组',
+    kind: 'room',
+    memberIds: createdBots.map(b => b.id),
+    timeoutSec: 420,
+  })
+  assert.equal(room.avatarPreset, 'pod-reef')
+  const otherRoom = store.saveBot({ name: '第二个项目', kind: 'room', memberIds: createdBots.map(b => b.id) })
+  assert.notEqual(otherRoom.avatarPreset, room.avatarPreset)
+
+  const whale = store.saveBot({ name: '蓝鲸 · 代码审查', kind: 'bot' })
+  assert.equal(whale.avatarPreset, 'blue-whale')
+  const customAvatar = store.saveBot({ name: '独角鲸 · 复核', kind: 'bot', avatarPreset: 'orca' })
+  assert.equal(customAvatar.avatarPreset, 'orca')
+  assert.equal(room.timeoutSec, 420)
+
+  const butler = store.getBot('bot-assistant')
+  assert.ok(butler, 'Seeded Cete 管家 must exist')
+  assert.equal(butler.systemPrompt, BUTLER_SYSTEM_PROMPT)
+  assert.match(butler.systemPrompt, /cete_bot_manage/)
+  assert.match(butler.systemPrompt, /群聊/)
+  assert.match(butler.systemPrompt, /ask_user_question/)
+})
+
+test('renames the previous Butler branding without replacing its history or custom roles', t => {
+  const dir = testTempDir(t, 'cete-ux-compaction-')
+  const store = new CeteStore(dir)
+  const oldName = '鲸歌管家'
+  const oldPrompt = BUTLER_SYSTEM_PROMPT.replace('Cete 管家」，Cete ', `${oldName}（Cete Butler）」，鲸歌（Cete）`)
+    .replace('（Cete 面板内', '（鲸歌面板内')
+  const butler = store.saveBot({ id: 'bot-assistant', name: oldName, systemPrompt: oldPrompt })
+  const message = store.appendMessage(butler.id, { role: 'user', text: 'Keep this conversation', status: 'done' })
+  const room = store.saveBot({ kind: 'room', name: 'Project', memberIds: [butler.id] })
+  const custom = store.saveBot({ name: '鲸集管家', systemPrompt: 'A custom role created by the user.' })
+
+  const reopened = new CeteStore(dir)
+  const migrated = reopened.requireBot(butler.id)
+  assert.equal(migrated.name, BUTLER_NAME)
+  assert.equal(migrated.systemPrompt, BUTLER_SYSTEM_PROMPT)
+  assert.equal(reopened.getMessages(butler.id)[0]?.id, message.id)
+  assert.deepEqual(reopened.requireBot(room.id).memberIds, [butler.id])
+  assert.deepEqual(reopened.requireBot(custom.id), custom)
+  assert.deepEqual(new CeteStore(dir).requireBot(butler.id), migrated)
+})
+
+test('breakpoint resume retries only the failed/aborted room speaker without wiping earlier teammates', async t => {
+  const dir = testTempDir(t, 'cete-ux-compaction-')
+  let runtime: CeteRuntime | undefined
   try {
     const seenSpeakers: string[] = []
     const ctx = createMockCtx(({ system }) => {
@@ -113,7 +268,7 @@ test('breakpoint resume retries only the failed/aborted room speaker without wip
       return `${who} completed response`
     })
     const store = new CeteStore(dir)
-    const runtime = new CeteRuntime(ctx as never, store)
+    runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off' })
 
     const alpha = store.saveBot({ name: 'Alpha', kind: 'bot', mode: 'chat', systemPrompt: 'You are Alpha' })
     const beta = store.saveBot({ name: 'Beta', kind: 'bot', mode: 'chat', systemPrompt: 'You are Beta' })
@@ -156,129 +311,117 @@ test('breakpoint resume retries only the failed/aborted room speaker without wip
     assert.equal(history[2]!.status, 'done')
     assert.match(history[2]!.text, /Beta completed response/)
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    runtime?.dispose()
   }
 })
 
-test('long-context compaction summarizes older history, injects summary into LLM turns, and exposes /api/cete/compact', async () => {
-  const dir = createTempDir()
-  try {
-    let lastMessagesPayload: unknown[] = []
-    const ctx = createMockCtx(({ system, messages }) => {
-      if (system?.includes('上下文压缩助手')) {
-        return '### 核心目标\n完成独立咖啡店小程序 MVP\n### 已达成决策\n采用 149 元/月订阅制'
-      }
-      lastMessagesPayload = messages
-      return 'Understood with summary context.'
+test('long-context compaction summarizes older history, injects summary into LLM turns, and exposes /api/cete/compact', async t => {
+  const dir = testTempDir(t, 'cete-ux-compaction-')
+  let lastMessagesPayload: unknown[] = []
+  const ctx = createMockCtx(({ system, messages }) => {
+    if (system?.includes('上下文压缩助手')) {
+      return '### 核心目标\n完成独立咖啡店小程序 MVP\n### 已达成决策\n采用 149 元/月订阅制'
+    }
+    lastMessagesPayload = messages
+    return 'Understood with summary context.'
+  })
+  const store = new CeteStore(dir)
+  const runtime = trackDisposable(t, new CeteRuntime(ctx as never, store))
+  const routes = createCeteFetchRoutes(runtime)
+
+  const bot = store.saveBot({ name: 'Compactor', kind: 'bot', mode: 'chat' })
+  for (let i = 1; i <= 10; i += 1) {
+    store.appendMessage(bot.id, {
+      role: i % 2 === 1 ? 'user' : 'bot',
+      senderId: i % 2 === 0 ? bot.id : undefined,
+      senderName: i % 2 === 0 ? bot.name : undefined,
+      text: `Turn message #${i}`,
+      status: 'done',
     })
-    const store = new CeteStore(dir)
-    const runtime = new CeteRuntime(ctx as never, store)
-    const routes = createCeteFetchRoutes(runtime)
-
-    const bot = store.saveBot({ name: 'Compactor', kind: 'bot', mode: 'chat' })
-    for (let i = 1; i <= 10; i += 1) {
-      store.appendMessage(bot.id, {
-        role: i % 2 === 1 ? 'user' : 'bot',
-        senderId: i % 2 === 0 ? bot.id : undefined,
-        senderName: i % 2 === 0 ? bot.name : undefined,
-        text: `Turn message #${i}`,
-        status: 'done',
-      })
-    }
-
-    const compactRoute = routes.find(r => r.path === '/api/cete/compact')
-    const messagesRoute = routes.find(r => r.path === '/api/cete/messages')
-    assert.ok(compactRoute && messagesRoute)
-
-    const compactRes = await compactRoute.fetch(new Request('http://127.0.0.1/api/cete/compact', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ botId: bot.id, keepRecent: 4 }),
-    }))
-    assert.equal(compactRes.status, 200)
-    const compactJson = await compactRes.json() as { ok: boolean; summarizedNow: number; compaction: { upToSeq: number; summarizedCount: number; summary: string } }
-    assert.equal(compactJson.ok, true)
-    assert.equal(compactJson.summarizedNow, 6)
-    assert.equal(compactJson.compaction.upToSeq, 6)
-    assert.equal(compactJson.compaction.summarizedCount, 6)
-    assert.match(compactJson.compaction.summary, /149 元\/月/)
-
-    const pageRes = await messagesRoute.fetch(new Request(`http://127.0.0.1/api/cete/messages?botId=${encodeURIComponent(bot.id)}`))
-    const pageJson = await pageRes.json() as { compaction?: { upToSeq: number } }
-    assert.equal(pageJson.compaction?.upToSeq, 6)
-
-    // Subsequent ask must inject the compaction summary and skip already-compacted turns
-    await runtime.ask({ botIdOrName: bot.id, text: 'Continue with next step' })
-    const serialized = JSON.stringify(lastMessagesPayload)
-    assert.match(serialized, /早期对话压缩摘要/)
-    assert.match(serialized, /149 元\/月/)
-    assert.equal(serialized.includes('Turn message #2'), false, 'Already-compacted message #2 should not be resent verbatim')
-    assert.equal(serialized.includes('Turn message #10'), true, 'Recent message #10 should be included verbatim')
-
-    // Clearing messages also clears compaction
-    store.clearMessages(bot.id)
-    assert.equal(store.getCompaction(bot.id), null)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
   }
+
+  const compactRoute = routes.find(r => r.path === '/api/cete/compact')
+  const messagesRoute = routes.find(r => r.path === '/api/cete/messages')
+  assert.ok(compactRoute && messagesRoute)
+
+  const compactRes = await compactRoute.fetch(new Request('http://127.0.0.1/api/cete/compact', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ botId: bot.id, keepRecent: 4 }),
+  }))
+  assert.equal(compactRes.status, 200)
+  const compactJson = await compactRes.json() as { ok: boolean; summarizedNow: number; compaction: { upToSeq: number; summarizedCount: number; summary: string } }
+  assert.equal(compactJson.ok, true)
+  assert.equal(compactJson.summarizedNow, 6)
+  assert.equal(compactJson.compaction.upToSeq, 6)
+  assert.equal(compactJson.compaction.summarizedCount, 6)
+  assert.match(compactJson.compaction.summary, /149 元\/月/)
+
+  const pageRes = await messagesRoute.fetch(new Request(`http://127.0.0.1/api/cete/messages?botId=${encodeURIComponent(bot.id)}`))
+  const pageJson = await pageRes.json() as { compaction?: { upToSeq: number } }
+  assert.equal(pageJson.compaction?.upToSeq, 6)
+
+  // Subsequent ask must inject the compaction summary and skip already-compacted turns
+  await runtime.ask({ botIdOrName: bot.id, text: 'Continue with next step' })
+  const serialized = JSON.stringify(lastMessagesPayload)
+  assert.match(serialized, /早期对话压缩摘要/)
+  assert.match(serialized, /149 元\/月/)
+  assert.equal(serialized.includes('Turn message #2'), false, 'Already-compacted message #2 should not be resent verbatim')
+  assert.equal(serialized.includes('Turn message #10'), true, 'Recent message #10 should be included verbatim')
+
+  // Clearing messages also clears compaction
+  store.clearMessages(bot.id)
+  assert.equal(store.getCompaction(bot.id), null)
 })
 
-test('compaction covers history beyond one page and invalidates summaries after deletion', async () => {
-  const dir = createTempDir()
-  try {
-    let prompt = ''
-    const store = new CeteStore(dir)
-    const runtime = new CeteRuntime(createMockCtx(input => {
-      prompt = JSON.stringify(input.messages)
-      return 'Earlier decisions'
-    }) as never, store)
-    const bot = store.saveBot({ name: 'Long history', mode: 'chat' })
-    const messages = Array.from({ length: 205 }, (_, index) =>
-      store.appendMessage(bot.id, { role: 'user', status: 'done', text: `decision-${index + 1}!` }),
-    )
-    const result = await runtime.compactHistory(bot.id, { keepRecent: 5 })
-    assert.equal(result.summarizedNow, 200)
-    assert.match(prompt, /decision-1!/)
-    assert.match(prompt, /decision-200!/)
-    assert.doesNotMatch(prompt, /decision-201!/)
-    store.deleteMessage(bot.id, messages[204]!.id)
-    assert.deepEqual(store.getCompaction(bot.id), result.compaction)
-    store.deleteMessage(bot.id, messages[99]!.id, { truncateAfter: true })
-    assert.equal(store.getCompaction(bot.id), null)
+test('compaction covers history beyond one page and invalidates summaries after deletion', async t => {
+  const dir = testTempDir(t, 'cete-ux-compaction-')
+  let prompt = ''
+  const store = new CeteStore(dir)
+  const runtime = trackDisposable(t, new CeteRuntime(createMockCtx(input => {
+    prompt = JSON.stringify(input.messages)
+    return 'Earlier decisions'
+  }) as never, store))
+  const bot = store.saveBot({ name: 'Long history', mode: 'chat' })
+  const messages = Array.from({ length: 205 }, (_, index) =>
+    store.appendMessage(bot.id, { role: 'user', status: 'done', text: `decision-${index + 1}!` }),
+  )
+  const result = await runtime.compactHistory(bot.id, { keepRecent: 5 })
+  assert.equal(result.summarizedNow, 200)
+  assert.match(prompt, /decision-1!/)
+  assert.match(prompt, /decision-200!/)
+  assert.doesNotMatch(prompt, /decision-201!/)
+  store.deleteMessage(bot.id, messages[204]!.id)
+  assert.deepEqual(store.getCompaction(bot.id), result.compaction)
+  store.deleteMessage(bot.id, messages[99]!.id, { truncateAfter: true })
+  assert.equal(store.getCompaction(bot.id), null)
 
-    const pending = runtime.compactHistory(bot.id)
-    store.deleteMessage(bot.id, messages[0]!.id)
-    assert.equal((await pending).summarizedNow, 0)
-    assert.equal(store.getCompaction(bot.id), null)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  const pending = runtime.compactHistory(bot.id)
+  store.deleteMessage(bot.id, messages[0]!.id)
+  assert.equal((await pending).summarizedNow, 0)
+  assert.equal(store.getCompaction(bot.id), null)
 })
 
-test('an old reply resumes with its original prompt and failed compaction preserves the checkpoint', async () => {
-  const dir = createTempDir()
-  try {
-    let lastPrompt = ''
-    const store = new CeteStore(dir)
-    const bot = store.saveBot({ name: 'Long thread', mode: 'chat' })
-    const runtime = new CeteRuntime(createMockCtx(input => {
-      lastPrompt = JSON.stringify(input.messages)
-      return 'Recovered'
-    }) as never, store)
-    const original = store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'original-question' })
-    const failure = store.appendMessage(bot.id, { role: 'bot', status: 'error', text: '', senderId: bot.id })
-    for (let i = 0; i < 201; i++) {
-      store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'later-question-' + i })
-    }
-    const checkpoint = await runtime.compactHistory(bot.id, { keepRecent: 8 })
-    const offline = new CeteRuntime({ get() {} } as never, store)
-    await assert.rejects(offline.compactHistory(bot.id, { keepRecent: 2 }))
-    assert.deepEqual(store.getCompaction(bot.id), checkpoint.compaction)
-    const result = await runtime.ask({ botIdOrName: bot.id, text: '', resumeFromMessageId: failure.id })
-    assert.equal(result.userMessage.id, original.id)
-    assert.match(lastPrompt, /original-question/)
-    assert.doesNotMatch(lastPrompt, /later-question/)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
+test('an old reply resumes with its original prompt and failed compaction preserves the checkpoint', async t => {
+  const dir = testTempDir(t, 'cete-ux-compaction-')
+  let lastPrompt = ''
+  const store = new CeteStore(dir)
+  const bot = store.saveBot({ name: 'Long thread', mode: 'chat' })
+  const runtime = trackDisposable(t, new CeteRuntime(createMockCtx(input => {
+    lastPrompt = JSON.stringify(input.messages)
+    return 'Recovered'
+  }) as never, store))
+  const original = store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'original-question' })
+  const failure = store.appendMessage(bot.id, { role: 'bot', status: 'error', text: '', senderId: bot.id })
+  for (let i = 0; i < 201; i++) {
+    store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'later-question-' + i })
   }
+  const checkpoint = await runtime.compactHistory(bot.id, { keepRecent: 8 })
+  const offline = trackDisposable(t, new CeteRuntime({ get() {} } as never, store))
+  await assert.rejects(offline.compactHistory(bot.id, { keepRecent: 2 }))
+  assert.deepEqual(store.getCompaction(bot.id), checkpoint.compaction)
+  const result = await runtime.ask({ botIdOrName: bot.id, text: '', resumeFromMessageId: failure.id })
+  assert.equal(result.userMessage.id, original.id)
+  assert.match(lastPrompt, /original-question/)
+  assert.doesNotMatch(lastPrompt, /later-question/)
 })

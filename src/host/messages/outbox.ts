@@ -1,0 +1,193 @@
+import { randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import type { CeteStreamEvent, DeliverySnapshot, OutgoingMessage } from '../../shared/types.ts'
+import type { AskOptions } from '../engine.ts'
+import { CeteError, errorMessage } from '../errors.ts'
+
+interface Subscription {
+  emit: (event: CeteStreamEvent) => void
+  close: () => void
+}
+
+interface Delivery {
+  token: string
+  controller: AbortController
+  events: CeteStreamEvent[]
+  subscribers: Set<Subscription>
+}
+
+interface Row {
+  id: string
+  token: string
+  payload: string
+  status: string
+  error?: string
+  waiting?: string
+}
+
+const leaseMs = 90_000
+
+export class MessageOutbox {
+  private readonly live = new Map<string, Delivery>()
+  private readonly timer: ReturnType<typeof setInterval>
+  private disposed = false
+
+  constructor(private readonly db: DatabaseSync, private readonly ask: (options: AskOptions) => Promise<unknown>) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS outbox (
+        id TEXT PRIMARY KEY, target TEXT NOT NULL, payload TEXT, status TEXT NOT NULL,
+        priority INTEGER NOT NULL DEFAULT 0, token TEXT, expires INTEGER, waiting TEXT, error TEXT,
+        cancelled INTEGER DEFAULT 0, updated INTEGER NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS outbox_active ON outbox(target) WHERE status='running';
+      CREATE INDEX IF NOT EXISTS outbox_queue ON outbox(target, status, priority);
+    `)
+    this.timer = setInterval(() => {
+      try {
+        for (const [id, delivery] of this.live) {
+          const row = db.prepare("UPDATE outbox SET expires=? WHERE id=? AND token=? AND status='running' RETURNING cancelled")
+            .get(Date.now() + leaseMs, id, delivery.token)
+          if (!row || row.cancelled) delivery.controller.abort()
+        }
+      } catch (err) { console.warn('[cete] delivery renewal failed', err) }
+    }, 2000)
+    this.timer.unref()
+  }
+
+  recover() {
+    this.db.prepare(`UPDATE outbox SET status='interrupted', error='宿主中断，请核对历史后决定是否重发'
+      WHERE status='running' AND expires <= ?`).run(Date.now())
+    this.db.prepare("DELETE FROM outbox WHERE status='done' AND updated < ?").run(Date.now() - 7 * 86400000)
+    for (const row of this.db.prepare("SELECT DISTINCT target FROM outbox WHERE status='queued'").all()) {
+      this.drain(String(row.target))
+    }
+  }
+
+  submit(target: string, item: OutgoingMessage) {
+    const inserted = this.db.prepare(`INSERT INTO outbox(id,target,payload,status,updated)
+      VALUES (?,?,?,'queued',?) ON CONFLICT(id) DO NOTHING`).run(item.id, target, JSON.stringify(item), Date.now())
+    if (!inserted.changes && !this.db.prepare('SELECT 1 FROM outbox WHERE id=? AND target=?').get(item.id, target)) {
+      throw new CeteError('消息编号冲突。', 'CETE_INVALID_ARGS')
+    }
+    this.drain(target)
+  }
+
+  assertIdle(target?: string) {
+    const active = this.db.prepare(`SELECT 1 FROM outbox WHERE status!='done' AND (? IS NULL OR target=?) LIMIT 1`)
+      .get(target ?? null, target ?? null)
+    if (active) throw new CeteError('请先处理待发消息或停止当前任务。', 'CETE_RUN_ACTIVE')
+  }
+
+  snapshot(target: string): DeliverySnapshot {
+    const rows = this.db.prepare(`SELECT * FROM outbox WHERE target=? AND status!='done'
+      ORDER BY priority DESC, rowid`).all(target) as unknown as Row[]
+    const snapshot: DeliverySnapshot = {
+      queued: [],
+      revision: Number(this.db.prepare('SELECT MAX(updated) AS stamp FROM outbox WHERE target=?').get(target)?.stamp ?? 0),
+    }
+    for (const row of rows) {
+      if (row.status === 'running') {
+        snapshot.active = { id: row.id, local: this.live.has(row.id), waitingFor: row.waiting }
+      } else {
+        snapshot.queued.push({ ...JSON.parse(row.payload), error: row.error })
+      }
+    }
+    return snapshot
+  }
+
+  change(target: string, id: string, action: string, text?: string) {
+    const now = Date.now()
+    let changed = false
+    if (action === 'stop') {
+      changed = !!this.db.prepare("UPDATE outbox SET cancelled=1 WHERE target=? AND id=? AND status='running'").run(target, id).changes
+      if (changed) this.live.get(id)?.controller.abort()
+    } else if (action === 'remove') {
+      changed = !!this.db.prepare("UPDATE outbox SET status='done',payload=NULL,updated=? WHERE target=? AND id=? AND status IN ('queued','interrupted')").run(now, target, id).changes
+    } else if (action === 'edit' && typeof text === 'string') {
+      changed = !!this.db.prepare(`UPDATE outbox SET payload=json_set(payload,'$.text',?),updated=?
+        WHERE target=? AND id=? AND status IN ('queued','interrupted')
+        AND (? != '' OR json_array_length(payload,'$.attachmentIds')>0)`).run(text.trim(), now, target, id, text.trim()).changes
+    } else if (action === 'promote') {
+      changed = !!this.db.prepare(`UPDATE outbox SET priority=?,updated=?,status='queued',error=NULL,cancelled=0
+        WHERE target=? AND id=? AND status IN ('queued','interrupted')`).run(now, now, target, id).changes
+      if (changed) this.drain(target)
+    }
+    if (!changed) throw new CeteError('消息状态已变化，请刷新队列。', 'CETE_RUN_ACTIVE')
+  }
+
+  subscribe(target: string, id: string, subscriber: Subscription) {
+    const current = this.live.get(id)
+    if (!current || !this.db.prepare("SELECT 1 FROM outbox WHERE target=? AND id=? AND status='running'").get(target, id)) {
+      subscriber.close()
+      return
+    }
+    for (const event of current.events) subscriber.emit(event)
+    current.subscribers.add(subscriber)
+    return () => current.subscribers.delete(subscriber)
+  }
+
+  private drain(target: string) {
+    if (this.disposed) return
+    const row = this.db.prepare(`UPDATE outbox SET status='running', token=?, expires=?, updated=?
+      WHERE rowid=(SELECT rowid FROM outbox WHERE target=? AND status='queued' ORDER BY priority DESC,rowid LIMIT 1)
+      AND NOT EXISTS (SELECT 1 FROM outbox WHERE target=? AND status='running') RETURNING id,payload,token`)
+      .get(randomUUID(), Date.now() + leaseMs, Date.now(), target, target) as unknown as Row | undefined
+    if (!row) return
+    void this.deliver(target, row).catch(error => console.warn('[cete] delivery failed', error))
+  }
+
+  private async deliver(target: string, row: Row) {
+    const item = JSON.parse(row.payload) as OutgoingMessage
+    const delivery: Delivery = { token: row.token, controller: new AbortController(), events: [], subscribers: new Set() }
+    this.live.set(row.id, delivery)
+    let started = false
+    let replied = false
+    let retry = false
+    let failure: string | undefined
+    const onEvent = (event: CeteStreamEvent) => {
+      if (this.disposed || delivery.controller.signal.aborted && event.type === 'run-error') return
+      if (event.type === 'run-start') started = true
+      if (event.type === 'agent-waiting' || event.type === 'bot-start') {
+        this.db.prepare('UPDATE outbox SET waiting=? WHERE id=? AND token=?').run(event.type === 'agent-waiting' ? event.botName : null, row.id, row.token)
+      }
+      if (event.type === 'bot-done' || event.type === 'bot-pass' || event.type === 'bot-error') {
+        replied = true
+        delivery.events.length = 1
+      }
+      delivery.events.push(event)
+      for (const subscriber of delivery.subscribers) subscriber.emit(event)
+    }
+    try {
+      await this.ask({
+        botIdOrName: target, text: item.text, attachmentIds: item.attachmentIds,
+        explicitSkillIds: item.explicitSkillIds, dispatchMode: item.dispatchMode,
+        signal: delivery.controller.signal, onEvent,
+      })
+    } catch (error) {
+      retry = !started && error instanceof CeteError && error.code === 'CETE_RUN_ACTIVE'
+      if (!replied && !retry && !delivery.controller.signal.aborted) failure = errorMessage(error)
+    } finally {
+      this.live.delete(row.id)
+      for (const subscriber of delivery.subscribers) subscriber.close()
+      if (!this.disposed) {
+        const status = retry ? 'queued' : failure ? 'interrupted' : 'done'
+        this.db.prepare(`UPDATE outbox SET status=?,payload=?,error=?,updated=?,waiting=NULL
+          WHERE id=? AND token=? AND status='running'`).run(status, status === 'done' ? null : row.payload, failure ?? null, Date.now(), row.id, row.token)
+        if (retry) setTimeout(() => {
+          try { this.drain(target) } catch (error) { console.warn('[cete] delivery retry failed', error) }
+        }, 750).unref()
+        else this.drain(target)
+      }
+    }
+  }
+
+  dispose() {
+    this.disposed = true
+    clearInterval(this.timer)
+    for (const [id, delivery] of this.live) {
+      this.db.prepare("UPDATE outbox SET expires=0 WHERE id=? AND token=? AND status='running'").run(id, delivery.token)
+      delivery.controller.abort()
+      for (const subscriber of delivery.subscribers) subscriber.close()
+    }
+  }
+}

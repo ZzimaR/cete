@@ -592,8 +592,11 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
         return { card: 'cete_history', id: v.id, name: v.name, kind: v.kind, count: v.messages.length }
       },
     },
-    async execute(args) {
+    async execute(args, exec) {
       const bot = store.requireBot(args.bot)
+      if (!runtime.canReadHistory(String(exec.agent?.id ?? ''), bot.id)) {
+        throw new CeteError('当前智能体只能读取获授权的会话历史。', 'CETE_INVALID_ARGS')
+      }
       const limit = Math.min(Math.max(Number(args.limit || 12), 1), 100)
       const messages = store.getMessages(bot.id, {
         limit,

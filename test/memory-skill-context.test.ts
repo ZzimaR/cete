@@ -1,8 +1,7 @@
+import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { buildSkillDraftPrompt } from '../src/host/skills/generator.ts'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import {
@@ -26,16 +25,15 @@ import {
 } from '../lib/index.js'
 
 function makeFixture(t: TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), 'cete-mem-skill-'))
+  const dir = testTempDir(t, 'cete-mem-skill-')
   const store = new CeteStore(dir)
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
   return { dir, store }
 }
 
 test('SQLite memory service supports hybrid 2-char Chinese + FTS5 trigram search, archive/restore, and strict scope isolation', t => {
   const { dir } = makeFixture(t)
   const mem = new CeteMemoryService(dir)
-  t.after(() => mem.dispose())
+  afterTest(t, () => mem.dispose())
 
   const userPref = mem.create({ scope: 'user', type: 'preference', content: '默认使用简体中文回复，先给结论再展开细节。', pinned: true, importance: 5 })
   const roomA = mem.create({ scope: 'room', scopeId: 'room-a', type: 'decision', content: '项目记忆管理采用 SQLite 存储。', tags: ['架构', '周报'] })
@@ -159,7 +157,7 @@ test('Unified Context Builder, ContextTrace persistence, and memory/skill-draft 
   }
 
   const runtime = new CeteRuntime(ctx as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
   const routes = createCeteFetchRoutes(runtime)
 
   const skill = store.saveSkill({
@@ -237,7 +235,7 @@ test('Unified Context Builder, ContextTrace persistence, and memory/skill-draft 
 test('Memory recall finds old records even after >400 newer unrelated memories are inserted', t => {
   const { dir } = makeFixture(t)
   const mem = new CeteMemoryService(dir)
-  t.after(() => mem.dispose())
+  afterTest(t, () => mem.dispose())
 
   const target = mem.create({
     scope: 'room',
@@ -269,7 +267,7 @@ test('Memory recall finds old records even after >400 newer unrelated memories a
 test('Strict token budgets cap single oversized memory, single oversized skill, and multiple always skills', t => {
   const { dir, store } = makeFixture(t)
   const mem = new CeteMemoryService(dir)
-  t.after(() => mem.dispose())
+  afterTest(t, () => mem.dispose())
 
   // 1. Single 3,000-char Chinese pinned memory (~1950 tokens) with 1500 token budget
   const hugeText = '产品核心架构规范：'.repeat(340) // ~3060 Chinese chars
@@ -330,7 +328,7 @@ test('Strict token budgets cap single oversized memory, single oversized skill, 
 test('Deleting a Bot or Room archives its scoped memories, and Room useRoleMemory=false isolates both legacy and structured bot memories', async t => {
   const { store } = makeFixture(t)
   const runtime = new CeteRuntime({ get: () => undefined } as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
   const routes = createCeteFetchRoutes(runtime)
   const deleteBotRoute = routes.find(r => r.path === '/api/cete/bots-delete')!
 
@@ -404,7 +402,7 @@ test('Scheduled runs load structured memories and auto-matched skills via unifie
     },
   }
   const runtime = new CeteRuntime(ctx as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
 
   const skill = store.saveSkill({
     name: '定时周报技能',
@@ -499,7 +497,7 @@ test('Memory extraction pre-filter, secret guard, conflict UPDATE/ARCHIVE, confi
   }
 
   const runtime = new CeteRuntime(ctx as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
   const routes = createCeteFetchRoutes(runtime)
   const confirmRoute = routes.find(r => r.path === '/api/cete/memories-confirm')!
 
@@ -544,7 +542,7 @@ test('Memory extraction pre-filter, secret guard, conflict UPDATE/ARCHIVE, confi
 
   // backgroundModelMode: 'off' disables extraction
   const runtimeOff = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off' })
-  t.after(() => runtimeOff.dispose())
+  afterTest(t, () => runtimeOff.dispose())
   assert.equal(await runtimeOff.extractMemoriesForRun(room, userMsg, [botMsg]), 0)
 })
 
@@ -615,7 +613,7 @@ test('Agent mounts scoped cete_memory_* and cete_skill_read tools, respects deni
   }
 
   const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off', memoryWritePolicy: 'auto' })
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
 
   const manualSkill = store.saveSkill({
     name: '深度评审',
@@ -656,7 +654,7 @@ test('Agent mounts scoped cete_memory_* and cete_skill_read tools, respects deni
 test('Skill versioning, rollback, and SKILL.md import/export roundtrip work via store and HTTP routes', async t => {
   const { store } = makeFixture(t)
   const runtime = new CeteRuntime({ get: () => undefined } as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
   const routes = createCeteFetchRoutes(runtime)
 
   const v1 = store.saveSkill({
@@ -739,7 +737,7 @@ test('Scheduled tasks bind explicit skills, record versions, and fail cleanly on
     },
   }
   const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off', memoryWritePolicy: 'auto' })
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
 
   const skill = store.saveSkill({
     name: '巡检报告',
@@ -811,7 +809,7 @@ test('Scheduled tasks bind explicit skills, record versions, and fail cleanly on
 test('P0/P1/P2 regressions: stale dismiss cannot delete active memory, exact searchMemories excludes unrelated pinned, local redaction & task-scoped skill draft, unified write policy, and Room schedule tool check', async t => {
   const { dir, store } = makeFixture(t)
   const mem = new CeteMemoryService(dir)
-  t.after(() => mem.dispose())
+  afterTest(t, () => mem.dispose())
 
   // P0: Confirming a pending memory then sending a stale dismiss MUST NOT delete the active memory
   const pend = mem.create({ scope: 'user', type: 'preference', content: '发票按日期降序排列。', status: 'pending', suggestedAction: 'add' })
@@ -865,7 +863,7 @@ test('P0/P1/P2 regressions: stale dismiss cannot delete active memory, exact sea
     },
   }
   const runtime = new CeteRuntime(ctx as never, store, { memoryWritePolicy: 'suggest' })
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
 
   const bot = store.saveBot({ name: 'LumiTest', kind: 'bot', mode: 'chat', modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' } })
   store.appendMessage(bot.id, { role: 'user', text: '写一份两行周报，第一行写蓝鲸周报。', status: 'done' })
@@ -901,7 +899,7 @@ test('P0/P1/P2 regressions: stale dismiss cannot delete active memory, exact sea
 test('Lifecycle hardening: stale UPDATE cannot reactivate archived or overwrite edited memory, full-prompt redaction covers existing memories, Room disables bot extraction scope, and skill draft requires exact messageId', async t => {
   const { dir, store } = makeFixture(t)
   const mem = new CeteMemoryService(dir)
-  t.after(() => mem.dispose())
+  afterTest(t, () => mem.dispose())
 
   // 1. Stale UPDATE cannot reactivate an archived memory
   const v1 = mem.create({ scope: 'user', type: 'preference', content: '使用 Vue 3 开发。' })
@@ -996,7 +994,7 @@ test('Lifecycle hardening: stale UPDATE cannot reactivate archived or overwrite 
     },
   }
   const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'follow_bot' })
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
   const bot = store.saveBot({ name: 'LongBot', kind: 'bot', mode: 'chat', modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' } })
   store.appendMessage(bot.id, { role: 'user', text: '早期任务：生成海豚标语', status: 'done' })
   const earlyReply = store.appendMessage(bot.id, { role: 'bot', senderId: bot.id, senderName: bot.name, text: '海豚标语完成', status: 'done' })
@@ -1036,7 +1034,7 @@ test('Rejected scopes and unknown update targets never become shared additions',
 
 test('Stale suggestions cannot cross owners, scopes or DM boundaries', t => {
   const mem = new CeteMemoryService(makeFixture(t).dir)
-  t.after(() => mem.dispose())
+  afterTest(t, () => mem.dispose())
   for (const patch of [{ scope: 'user' as const }, { scopeId: 'other' }, { dmOnly: true }]) {
     const base = { scope: 'bot' as const, scopeId: 'original', type: 'fact' as const }
     const target = mem.create({ ...base, content: 'before' })
@@ -1052,7 +1050,7 @@ test('Stale suggestions cannot cross owners, scopes or DM boundaries', t => {
 test('Pin changes survive reload and legacy suggestions preserve current pin state', t => {
   const { dir } = makeFixture(t)
   let mem = new CeteMemoryService(dir)
-  t.after(() => mem.dispose())
+  afterTest(t, () => mem.dispose())
   const base = { scope: 'user' as const, type: 'fact' as const, content: 'fact' }
   const target = mem.create({ ...base, pinned: true })
   const suggest = (pinned?: boolean) => mem.create({ ...base, pinned, status: 'pending', suggestedAction: 'update', targetMemoryId: target.id })

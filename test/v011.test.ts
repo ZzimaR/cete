@@ -1,16 +1,15 @@
+import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../lib/index.js'
 
 function fixture(t: TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), 'cete-v011-test-'))
+  const dir = testTempDir(t, 'cete-v011-test-')
   const store = new CeteStore(dir)
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
   return { dir, store }
 }
 
@@ -134,6 +133,7 @@ test('the host tool catalog projects visible registration metadata and omits Cet
     },
   } as never
   const runtime = new CeteRuntime(ctx, store)
+  afterTest(t, () => runtime.dispose())
   assert.deepEqual(runtime.listHostTools(), [{ name: 'sample_report', description: 'Read an external sample report' }])
 })
 
@@ -162,7 +162,7 @@ test('sync cursor detects clear, sequence reuse and a gap larger than a page', t
 test('scheduled team run reports partial success with failed speaker', async t => {
   const { store } = fixture(t)
   const runtime = new CeteRuntime({ get() { return undefined } } as never, store)
-  t.after(() => runtime.dispose())
+  afterTest(t, () => runtime.dispose())
   const room = store.listBots().find(bot => bot.kind === 'room')!
   t.mock.method(runtime, 'ask', async () => ({ replies: [
     { status: 'done', senderName: 'Orca' },
@@ -180,8 +180,9 @@ test('disposing a host releases its active schedule claim for the next host', as
   const { store } = fixture(t)
   const ctx = { get() { return undefined } } as never
   const primary = new CeteRuntime(ctx, store)
+  afterTest(t, () => primary.dispose())
   const next = new CeteRuntime(ctx, store)
-  t.after(() => next.dispose())
+  afterTest(t, () => next.dispose())
   t.mock.method(primary, 'ask', ({ signal }: { signal: AbortSignal }) =>
     new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })),
   )
@@ -243,6 +244,30 @@ test('a surviving cursor detects an earlier deletion across hosts, including whi
     const page = other.getMessagePage(bot.id, { ...cursor, beforeSeq })
     assert.equal(page.reset, true)
     assert.deepEqual(page.messages.map(m => m.text), ['middle', 'last'])
+  }
+})
+
+test('manual schedule starts respect the shared concurrency limit across hosts', async t => {
+  const { dir, store } = fixture(t)
+  const ctx = { get() {} } as never
+  const primary = new CeteRuntime(ctx, store)
+  const contender = new CeteRuntime(ctx, new CeteStore(dir))
+  t.mock.method(primary, 'ask', ({ signal }: { signal: AbortSignal }) =>
+    new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })),
+  )
+  try {
+    const tasks = Array.from({ length: 5 }, (_, index) => {
+      const name = `Worker ${index}`
+      const bot = store.saveBot({ name, kind: 'bot', mode: 'chat', systemPrompt: name })
+      return primary.schedules.save({ name, botId: bot.id, prompt: 'Wait', intervalMinutes: 5, enabled: false })
+    })
+    for (const task of tasks.slice(0, 4)) assert.ok(primary.schedules.tick(task.id))
+    assert.throws(() => contender.schedules.tick(tasks[4]!.id), { code: 'CETE_RUN_ACTIVE' })
+    assert.equal(contender.schedules.list().runs.length, 4)
+  } finally {
+    primary.dispose()
+    await new Promise(resolve => setImmediate(resolve))
+    contender.dispose()
   }
 })
 

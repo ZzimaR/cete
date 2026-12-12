@@ -13,6 +13,7 @@ interface Props {
 }
 
 function progress(task: CollabTaskRecord): string {
+  if (task.status === 'pending') return '等待空闲'
   if (task.status === 'paused') return '已暂停'
   if (task.status === 'waiting') return '等待前置依赖'
   const live = task.liveProgress
@@ -23,6 +24,7 @@ function progress(task: CollabTaskRecord): string {
 
 // The parent keys this component by conversation to isolate drafts and in-flight controls.
 export function BackgroundTasks({ conversationId, sending, activeCount, loadMessages, refreshAll, onError, onOpen }: Props) {
+  const [expanded, setExpanded] = useState(false)
   const [tasks, setTasks] = useState<CollabTaskRecord[]>([])
   const [targetId, setTargetId] = useState('')
   const [draft, setDraft] = useState('')
@@ -92,22 +94,27 @@ export function BackgroundTasks({ conversationId, sending, activeCount, loadMess
   }
 
   if (!tasks.length) return null
+  const running = tasks.filter(t => t.status === 'running').length
+  const paused = tasks.filter(t => t.status === 'paused').length
+  const waiting = tasks.length - running - paused
+  const summary = [running && `${running} 运行中`, waiting && `${waiting} 等待`, paused && `${paused} 暂停`].filter(Boolean).join(' · ')
   return (
     <div className="cete_bg_tasks_bar" aria-label="后台协作进度">
       <div className="cete_bg_tasks_head">
         {tasks.some(t => t.status === 'running') ? <span className="cete_spinner" /> : null}
-        <span className="cete_bg_tasks_title" role="status">{tasks.length} 个后台任务未完成</span>
+        <button type="button" className="cete_bg_tasks_title" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          后台任务 {tasks.length} · {summary} {expanded ? '⌃' : '⌄'}
+        </button>
         <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>查看任务</button>
       </div>
-      <div className="cete_bg_tasks_list">
+      {expanded && <div className="cete_bg_tasks_list">
         {tasks.map(task => {
           const disabled = pending.has(task.id)
-          const duplicate = tasks.some(other => other.id !== task.id && other.ownerId === task.ownerId)
           return (
             <span key={task.id} className="cete_bg_task_chip" data-status={task.status}
               title={task.liveProgress?.previewText || task.objective}>
               <strong>@{task.ownerName}</strong>
-              {duplicate ? <span title={task.objective}>{task.id} · {task.objective.slice(0, 16)}</span> : null}
+              <span className="cete_bg_objective" title={task.id}>{task.objective}</span>
               <span>{progress(task)}</span>
               {task.notifyBotName ? <span className="cete_bg_task_next">→ @{task.notifyBotName}</span> : null}
               {task.status === 'running' || task.status === 'paused' ? (
@@ -125,8 +132,8 @@ export function BackgroundTasks({ conversationId, sending, activeCount, loadMess
             </span>
           )
         })}
-      </div>
-      {target ? (
+      </div>}
+      {expanded && target ? (
         <form className="cete_bg_steer_form" onSubmit={event => {
           event.preventDefault()
           if (draft.trim()) void control(target, 'steer')

@@ -10,6 +10,9 @@ Work one-on-one with a specialist or bring several agents into a **channel** wit
 
 [简体中文](README.md) · **English**
 
+> [!NOTE]
+> Cete is under active development. Bug reports, feature requests, and pull requests are welcome. Please include your environment and reproduction steps when reporting a bug. [Open an issue](https://github.com/ZzimaR/dsh-cete/issues/new/choose)
+
 [Install](#install) · [Demos](#demos) · [Architecture](#architecture) · [Collaboration modes](#collaboration-modes) · [Development](#data-and-development)
 
 </div>
@@ -58,35 +61,46 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 
 Ask Cete Butler to set up the video team, then message the writer for two opening lines built around the same idea.
 
+<details>
+<summary>Demo: Set up a team and message a specialist</summary>
 <p align="center">
   <img src="docs/screenshots/dm.gif" alt="Cete Butler creates a video production channel and four specialists, then the user messages the writer" width="860">
 </p>
+</details>
 
 
 ### Hand off work in a shared workspace
 
 The writer saves a draft to a shared workspace. The reviewer spots a shot that requires a second camera angle, suggests a change, and hands the script back for revision. Open the channel panel to see the updated file.
 
+<details>
+<summary>Demo: Hand off work in a shared workspace</summary>
 <p align="center">
   <img src="docs/screenshots/team-relay.gif" alt="A writer saves the script, a reviewer reads and critiques it, and the writer revises the same file" width="860">
 </p>
+</details>
 
 
 ### Build and verify a software feature
 
 A task board loses its column order when reopened. One agent reproduces the failure and implements persistence. A second agent independently adds tests for a first visit and invalid saved data, then runs all three regression cases.
 
+<details>
+<summary>Demo: Build and verify a software feature</summary>
 <p align="center">
   <img src="docs/screenshots/software-feature.gif" alt="Two agents reproduce and fix a task-board sorting bug, then run three regression tests in a shared workspace" width="860">
 </p>
-
+</details>
 ### Save and recall memory
 
 Save a preference in **Memory Center** for videos that viewers watch on mute. Ask for an ending in a later turn and the reviewer supplies a shot and an on-screen caption. Expand the reply’s context details to see the recalled preference. You can also save a memory from a message.
 
+<details>
+<summary>Demo: Save and recall memory</summary>
 <p align="center">
   <img src="docs/screenshots/memory.gif" alt="The user saves a silent-viewing preference and checks it under the suggested ending" width="860">
 </p>
+</details>
 
 
 - **User memory** holds preferences across conversations, such as putting essential information in on-screen captions.
@@ -97,24 +111,32 @@ Save a preference in **Memory Center** for videos that viewers watch on mute. As
 
 Invoke the storyboard skill with `/` to turn rough actions into a timed table with shots and narration. Create a skill, install a template, or import a `SKILL.md` in **Skill Center**. Bind a skill in **Models and Skills** for recurring use.
 
+<details>
+<summary>Demo: Reuse a skill</summary>
 <p align="center">
   <img src="docs/screenshots/skills.gif" alt="The user inspects the storyboard skill, invokes it from the composer, and checks the skill loaded for that reply" width="860">
 </p>
+</details>
 
 
 ### Send work to the background
 
 Ask the reviewer in **Task Center** to compare two possible video titles, then switch back to the conversation. **Inbox** shows the recommended title and why someone can understand it in two seconds.
 
-In a room, select **后台派活** and send `@Dev @QA Check the login flow together`. The recipients share a delivery chain. In coordinator mode the lead reviews their work once the parallel tasks settle. The composer returns to regular chat after sending.
+The **群聊默认** setting at the top of the room controls who replies and how members collaborate. Send normally to use that setting. For a single message, open **＋** in the composer. Choose **后台并行** to start mentioned members together or **后台接力** to start each member after the preceding member succeeds. For sequential work, put the mentions first, e.g. `@Dev @QA Fix and verify the login flow`. **本次由总管带队** asks the first member to coordinate and summarize. Click the tag to cancel the override. It also clears after submission.
+
+The host saves submissions and continues when the tab disconnects. Reopen the conversation to edit, remove or prioritize queued messages. Prioritizing leaves current work running. Busy native agents take turns across conversations. Check history before resending an interrupted message. Ordinary mentions start independent requests. Use **插话** or include the task ID to update an existing task.
 
 - Use `@Dev progress` for a status update or **插话** on a task to add instructions.
 - Use `@Dev pause` and `@Dev resume`. Resuming starts a new turn with the original task, additional instructions and existing workspace files. Dependent tasks keep waiting during a pause.
 - Use `@Dev cancel` to stop the task and its waiting dependents. If a member has several tasks, specify the task ID shown in chat or use the controls on the task card.
 
+<details>
+<summary>Demo: Send work to the background</summary>
 <p align="center">
   <img src="docs/screenshots/task-inbox.gif" alt="A video-title comparison runs in the background and its recommendation appears in Inbox" width="860">
 </p>
+</details>
 
 
 <details>
@@ -206,8 +228,5 @@ dsh web
 ```
 
 Install Chromium with `pnpm exec playwright install chromium`. Then run `CETE_WEB_URL="..." pnpm run test:browser` with the URL printed by the disposable Web host.
-
-> [!NOTE]
-> Cete is under active development. Bug reports, feature requests, and pull requests are welcome. Please include your environment and reproduction steps when reporting a bug. [Open an issue](https://github.com/ZzimaR/dsh-cete/issues/new/choose)
 
 Released under the [MIT License](LICENSE).

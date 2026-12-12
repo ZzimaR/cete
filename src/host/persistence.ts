@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { CeteError } from './errors.ts'
@@ -13,6 +13,29 @@ export function withStoreLock<T>(dir: string, write: () => T): T {
     return write()
   } finally {
     db.close()
+  }
+}
+
+/** Keep the lock file stable so every host contends for the same SQLite transaction. */
+export function tryClaimConversation(dir: string, botId: string) {
+  return tryClaimExecution(dir, 'conversation', botId)
+}
+
+export function tryClaimExecution(dir: string, scope: 'agent' | 'conversation', botId: string): (() => void) | undefined {
+  const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
+  if (!sqlite) throw new CeteError('Conversation claims require SQLite in the DSH runtime.', 'CETE_AGENT_UNAVAILABLE')
+  const locksDir = join(dir, scope + '-locks')
+  mkdirSync(locksDir, { recursive: true })
+  const key = createHash('sha256').update(botId).digest('hex')
+  const db = new sqlite.DatabaseSync(join(locksDir, `${key}.sqlite`))
+  try {
+    db.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE')
+    return () => db.close()
+  } catch (error) {
+    db.close()
+    const code = (error as { errcode?: number }).errcode
+    if (code === 5 || code === 6) return undefined
+    throw error
   }
 }
 

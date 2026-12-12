@@ -1,3 +1,5 @@
+import { CeteError } from '../errors.ts'
+import { getDeniedAgentTools } from '../turns/agent-tool-policy.ts'
 import type { BotRecord, MessageRecord } from '../../shared/types.ts'
 import { clip } from '../text.ts'
 
@@ -57,33 +59,40 @@ interface BotCapabilityProfile {
   hasFiles: boolean
 }
 
+export function speakerCapabilityHint(bot: BotRecord): string {
+  return bot.mode === 'agent' && bot.modelConfig.source !== 'custom'
+    ? '以本轮实际挂载的工具为准'
+    : 'Chat · 纯对话（无联网搜索/终端/文件工具权限）'
+}
+
 export function describeBotCapabilities(
   bot: BotRecord,
   hostToolNames: ReadonlySet<string>,
 ): BotCapabilityProfile {
   if (bot.mode !== 'agent' || bot.modelConfig.source === 'custom') {
     return {
-      summary: 'Chat · 纯对话（无联网搜索/终端/文件工具权限）',
+      summary: speakerCapabilityHint(bot),
       hasWeb: false,
       hasShell: false,
       hasFiles: false,
     }
   }
-  const denied = new Set(bot.deniedTools ?? [])
+  const denied = new Set(getDeniedAgentTools(bot))
   const available = (name: string) => hostToolNames.has(name) && !denied.has(name)
   const hasWeb = available('web_search')
-  const hasShell = available('bash') || available('shell')
+  const hasShell = ['bash', 'shell', 'pwsh', 'powershell'].some(available)
   const hasFiles = available('read') && available('write') && available('edit')
   const caps: string[] = []
   if (hasWeb) caps.push('联网搜索')
   if (available('web_fetch')) caps.push('读取指定网页')
   if (hasShell) caps.push('终端执行')
+  if (available('glob')) caps.push('查找文件')
   if (available('read')) caps.push('读取文件')
   if (available('write')) caps.push('写入文件')
   if (available('edit')) caps.push('编辑文件')
   const summary = caps.length > 0
     ? `Agent · 支持${caps.join('、')}`
-    : hostToolNames.size ? 'Agent · 未开放联网/终端/文件工具' : 'Agent · 工具目录不可用，权限尚未确认'
+    : 'Agent · 工具能力尚未确认，以当前会话挂载为准'
   return { summary, hasWeb, hasShell, hasFiles }
 }
 
@@ -102,6 +111,13 @@ export function isDirectAssignment(text: string, mentions: BotRecord[], batch = 
     remaining = remaining.slice(member.name.length + 1).replace(/^[\s,，]+/, '')
     return true
   })
+}
+
+export function validateSequence(text: string, members: BotRecord[]): void {
+  const mentions = extractExplicitRoomMentions(text, members)
+  if (mentions.length < 2 || !isDirectAssignment(text, mentions, true)) {
+    throw new CeteError('请在消息开头按执行顺序 @ 至少两名成员。', 'CETE_INVALID_ARGS')
+  }
 }
 
 export function buildRoutingPrompt(

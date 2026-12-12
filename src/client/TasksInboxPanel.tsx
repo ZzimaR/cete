@@ -13,7 +13,7 @@ function formatTimeAgo(ms: number): string {
 }
 
 const STATUS_LABELS: Record<CollabTaskRecord['status'], string> = {
-  pending: '排队中',
+  pending: '等待空闲',
   running: '后台执行中',
   waiting: '等待前置依赖',
   paused: '已暂停',
@@ -324,7 +324,7 @@ export function TasksInboxPanel({
                             className="cete_icon_btn cete_icon_btn_sm"
                             title="删除记录"
                             aria-label="删除记录"
-                            onClick={() => void ceteApi.deleteAsyncTask(task.id).then(() => loadAll(true))}
+                            onClick={() => void ceteApi.deleteAsyncTask(task.id).then(() => loadAll(true)).catch(err => setError(String(err)))}
                           >
                             <Icon name="x" size={13} />
                           </button>
