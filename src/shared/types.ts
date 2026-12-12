@@ -254,6 +254,7 @@ export interface MessageRecord {
   round?: number
   /** Original prompt and history boundary when a retry replaces an earlier reply. */
   resumeContext?: { userMessageId: string; beforeSeq: number }
+  handoffObjective?: string
   /** When role === 'user' in a bot's DM thread was actually sent by another bot via cete_dm. */
   dmFromBotId?: string
   dmFromBotName?: string
@@ -387,7 +388,7 @@ export type CeteStreamEvent =
   | { type: 'reasoning-delta'; runId: string; botId: string; delta: string }
   | { type: 'text-delta'; runId: string; botId: string; delta: string }
   | { type: 'bot-done'; runId: string; botId: string; message: MessageRecord; replacesMessageId?: string }
-  | { type: 'bot-pass'; runId: string; botId: string; botName: string; round?: number }
+  | { type: 'bot-pass'; runId: string; botId: string; botName: string; round?: number; replacesMessageId?: string }
   | { type: 'bot-error'; runId: string; botId: string; error: string; message?: MessageRecord; replacesMessageId?: string }
   | { type: 'run-done'; runId: string; replies: MessageRecord[] }
   | { type: 'run-error'; runId: string; error: string }

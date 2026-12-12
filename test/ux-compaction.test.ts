@@ -68,6 +68,27 @@ test('a late model reply cannot succeed after the run is cancelled', async t => 
   }
 })
 
+test('a roundtable retry that passes removes only the failed reply and reports its ID', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-pass-'), { seedDefaults: false })
+  const runtime = trackDisposable(t, new CeteRuntime(createMockCtx(() => '[PASS]') as never, store))
+  const bot = store.saveBot({ name: 'Peer', kind: 'bot', mode: 'chat' })
+  const room = store.saveBot({ name: 'Roundtable', kind: 'room', memberIds: [bot.id], roomMode: 'roundtable' })
+  const user = store.appendMessage(room.id, { role: 'user', text: 'Discuss', status: 'done' })
+  const failed = store.appendMessage(room.id, { role: 'bot', senderId: bot.id, text: '', status: 'error' })
+  const later = store.appendMessage(room.id, { role: 'user', text: 'Later', status: 'done' })
+  let replaced: string | undefined
+  const result = await runtime.ask({
+    botIdOrName: room.id, resumeFromMessageId: failed.id,
+    onEvent(event) {
+      if (event.type === 'bot-pass') replaced = event.replacesMessageId
+    },
+  })
+  assert.equal(replaced, failed.id)
+  assert.deepEqual(result.replies, [])
+  assert.deepEqual(store.getMessages(room.id), [user, later])
+  assert.equal(store.isConversationBusy(room.id), false)
+})
+
 test('a cancelled retry keeps the original reply until a replacement is committed', async t => {
   const dir = testTempDir(t, 'cete-ux-compaction-')
   const store = new CeteStore(dir, { seedDefaults: false })

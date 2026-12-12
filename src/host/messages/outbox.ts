@@ -1,7 +1,10 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { validateSequence } from '../collaboration/router.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { CeteStreamEvent, DeliverySnapshot, OutgoingMessage } from '../../shared/types.ts'
 import type { AskOptions } from '../engine.ts'
+import { withStoreLock } from '../persistence.ts'
+import type { CeteStore } from '../store.ts'
 import { CeteError, errorMessage } from '../errors.ts'
 
 interface Subscription {
@@ -27,21 +30,41 @@ interface Row {
 
 const leaseMs = 90_000
 
+// Keep the original submission identity across edits and payload disposal.
+function submissionHash(item: OutgoingMessage): string {
+  return createHash('sha256').update(JSON.stringify([
+    item.text.trim(), item.attachmentIds, item.explicitSkillIds ?? [], item.dispatchMode ?? 'chat',
+  ])).digest('hex')
+}
+
 export class MessageOutbox {
   private readonly live = new Map<string, Delivery>()
   private readonly timer: ReturnType<typeof setInterval>
   private disposed = false
 
-  constructor(private readonly db: DatabaseSync, private readonly ask: (options: AskOptions) => Promise<unknown>) {
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly store: CeteStore,
+    private readonly ask: (options: AskOptions) => Promise<unknown>,
+  ) {
     db.exec(`
       CREATE TABLE IF NOT EXISTS outbox (
         id TEXT PRIMARY KEY, target TEXT NOT NULL, payload TEXT, status TEXT NOT NULL,
         priority INTEGER NOT NULL DEFAULT 0, token TEXT, expires INTEGER, waiting TEXT, error TEXT,
-        cancelled INTEGER DEFAULT 0, updated INTEGER NOT NULL
+        cancelled INTEGER DEFAULT 0, updated INTEGER NOT NULL, submission_hash TEXT
       );
       CREATE UNIQUE INDEX IF NOT EXISTS outbox_active ON outbox(target) WHERE status='running';
       CREATE INDEX IF NOT EXISTS outbox_queue ON outbox(target, status, priority);
     `)
+    withStoreLock(store.dataDir, () => {
+      if (!db.prepare('PRAGMA table_info(outbox)').all().some(column => column.name === 'submission_hash')) {
+        db.exec('ALTER TABLE outbox ADD COLUMN submission_hash TEXT')
+      }
+      const backfill = db.prepare('UPDATE outbox SET submission_hash=? WHERE id=? AND submission_hash IS NULL')
+      for (const row of db.prepare('SELECT id,payload FROM outbox WHERE submission_hash IS NULL AND payload IS NOT NULL').all()) {
+        backfill.run(submissionHash(JSON.parse(String(row.payload))), String(row.id))
+      }
+    })
     this.timer = setInterval(() => {
       try {
         for (const [id, delivery] of this.live) {
@@ -63,18 +86,41 @@ export class MessageOutbox {
     }
   }
 
-  submit(target: string, item: OutgoingMessage) {
-    const inserted = this.db.prepare(`INSERT INTO outbox(id,target,payload,status,updated)
-      VALUES (?,?,?,'queued',?) ON CONFLICT(id) DO NOTHING`).run(item.id, target, JSON.stringify(item), Date.now())
-    if (!inserted.changes && !this.db.prepare('SELECT 1 FROM outbox WHERE id=? AND target=?').get(item.id, target)) {
-      throw new CeteError('消息编号冲突。', 'CETE_INVALID_ARGS')
+  private validate(target: string, item: OutgoingMessage) {
+    const bot = this.store.listBots().find(bot => bot.id === target)
+    if (!bot) throw new CeteError('目标会话已删除。', 'CETE_NOT_FOUND')
+    if (!item.text.trim() && !item.attachmentIds.length) throw new CeteError('消息不能为空。', 'CETE_INVALID_ARGS')
+    if (item.dispatchMode !== undefined && !['chat', 'parallel', 'sequence', 'coordinator'].includes(item.dispatchMode)) {
+      throw new CeteError('未知派活方式。', 'CETE_INVALID_ARGS')
     }
+    if (item.dispatchMode === 'sequence') {
+      validateSequence(item.text, (bot.memberIds ?? []).map(id => this.store.requireBot(id)))
+    }
+  }
+
+  submit(target: string, item: OutgoingMessage) {
+    // Serialize validation and insertion with roster deletion across hosts.
+    withStoreLock(this.store.dataDir, () => {
+      const hash = submissionHash(item)
+      const existing = this.db.prepare('SELECT target,submission_hash FROM outbox WHERE id=?').get(item.id)
+      if (existing) {
+        if (existing.target !== target || existing.submission_hash !== hash) {
+          throw new CeteError('消息编号已使用，无法确认内容一致。', 'CETE_MESSAGE_CONFLICT')
+        }
+        return
+      }
+      this.validate(target, item)
+      this.db.prepare(`INSERT INTO outbox(id,target,payload,status,updated,submission_hash)
+        VALUES (?,?,?,'queued',?,?)`).run(item.id, target, JSON.stringify(item), Date.now(), hash)
+    })
     this.drain(target)
   }
 
   assertIdle(target?: string) {
-    const active = this.db.prepare(`SELECT 1 FROM outbox WHERE status!='done' AND (? IS NULL OR target=?) LIMIT 1`)
-      .get(target ?? null, target ?? null)
+    // Legacy orphaned deliveries must not block cleanup for surviving conversations.
+    const ids = target ? [target] : this.store.listBots().map(bot => bot.id)
+    const active = this.db.prepare(`SELECT 1 FROM outbox WHERE status!='done'
+      AND target IN (SELECT value FROM json_each(?)) LIMIT 1`).get(JSON.stringify(ids))
     if (active) throw new CeteError('请先处理待发消息或停止当前任务。', 'CETE_RUN_ACTIVE')
   }
 
@@ -104,9 +150,16 @@ export class MessageOutbox {
     } else if (action === 'remove') {
       changed = !!this.db.prepare("UPDATE outbox SET status='done',payload=NULL,updated=? WHERE target=? AND id=? AND status IN ('queued','interrupted')").run(now, target, id).changes
     } else if (action === 'edit' && typeof text === 'string') {
-      changed = !!this.db.prepare(`UPDATE outbox SET payload=json_set(payload,'$.text',?),updated=?
-        WHERE target=? AND id=? AND status IN ('queued','interrupted')
-        AND (? != '' OR json_array_length(payload,'$.attachmentIds')>0)`).run(text.trim(), now, target, id, text.trim()).changes
+      changed = withStoreLock(this.store.dataDir, () => {
+        const row = this.db.prepare(`SELECT payload FROM outbox WHERE target=? AND id=?
+          AND status IN ('queued','interrupted')`).get(target, id)
+        if (!row) return false
+        const item: OutgoingMessage = { ...JSON.parse(String(row.payload)), text: text.trim() }
+        this.validate(target, item)
+        return !!this.db.prepare(`UPDATE outbox SET payload=?,updated=?
+          WHERE target=? AND id=? AND status IN ('queued','interrupted') AND payload=?`)
+          .run(JSON.stringify(item), now, target, id, String(row.payload)).changes
+      })
     } else if (action === 'promote') {
       changed = !!this.db.prepare(`UPDATE outbox SET priority=?,updated=?,status='queued',error=NULL,cancelled=0
         WHERE target=? AND id=? AND status IN ('queued','interrupted')`).run(now, now, target, id).changes

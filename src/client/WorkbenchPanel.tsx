@@ -228,7 +228,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const { messages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh, composerText, setComposerText, pendingAtts,
     setPendingAtts, uploading, uploadFiles, sending, run, runs, relayQueue, draft, bannerError,
-    setBannerError, queuedMessages, sendingQueuedId, removeQueuedMessage, updateQueuedMessage, sendQueuedNow,
+    setBannerError, queuedMessages, removeQueuedMessage, updateQueuedMessage, sendQueuedNow,
     handleSend, handleResumeFromMessage, handleStop } = useRunStream(selectedId, selectedBot, scrollRef,
     setAtBottom, true, async target => {
       await refreshAll()
@@ -1626,13 +1626,13 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               <div className="cete_queue_bar" aria-label="排队待发消息">
                 {queuedMessages.map((item) => {
                   const isEditing = editingQueue?.id === item.id
-                  const isSendingItem = sendingQueuedId === item.id
-                  const saveEdit = () => {
-                    if (!editingQueue || isSendingItem) return
+                  const saveEdit = async () => {
+                    if (!editingQueue) return
                     const trimmed = editingQueue.text.trim()
                     if (!trimmed && item.attachmentIds.length === 0) return
-                    updateQueuedMessage(item.id, trimmed)
-                    setEditingQueue(null)
+                    if (await updateQueuedMessage(item.id, trimmed)) {
+                      setEditingQueue(current => current === editingQueue ? null : current)
+                    }
                   }
                   return (
                     <div key={item.id} className="cete_queue_item">
@@ -1645,7 +1645,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                           className="cete_queue_input"
                           aria-label="编辑排队消息"
                           value={editingQueue.text}
-                          disabled={isSendingItem}
                           autoFocus
                           onChange={(e) => setEditingQueue({ id: item.id, text: e.target.value })}
                           onKeyDown={(e) => {
@@ -1671,7 +1670,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                               className="cete_queue_action_btn"
                               data-tooltip="保存"
                               aria-label="保存排队消息"
-                              disabled={isSendingItem || (!editingQueue.text.trim() && item.attachmentIds.length === 0)}
+                              disabled={!editingQueue.text.trim() && item.attachmentIds.length === 0}
                               onClick={saveEdit}
                             >
                               <Icon name="check" size={14} />
@@ -1693,7 +1692,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                               className="cete_queue_action_btn"
                               data-tooltip="编辑"
                               aria-label="编辑排队消息"
-                              disabled={isSendingItem}
                               onClick={() => setEditingQueue({ id: item.id, text: item.text })}
                             >
                               <Icon name="dshEdit" size={14} />
@@ -1703,7 +1701,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                               className="cete_queue_action_btn"
                               data-tooltip="删除"
                               aria-label="删除排队消息"
-                              disabled={isSendingItem}
                               onClick={() => removeQueuedMessage(item.id)}
                             >
                               <Icon name="dshTrash" size={14} />
@@ -1713,7 +1710,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                               className="cete_queue_action_btn"
                               data-tooltip={item.error ? '重新发送' : '优先发送'}
                               aria-label={item.error ? '重新发送' : '优先发送'}
-                              disabled={isSendingItem}
                               onClick={() => sendQueuedNow(item.id)}
                             >
                               <Icon name="dshSend" size={14} />

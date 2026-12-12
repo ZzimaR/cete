@@ -15,6 +15,7 @@ interface ConversationPromptInput {
   speaker: BotRecord
   isRoom: boolean
   originalTaskContent: string
+  assignment?: string
   replyToBotName?: string
   compaction?: CompactionSummary | null
 }
@@ -102,11 +103,12 @@ export function buildChatHistory(input: ConversationPromptInput): ChatHistoryIte
   ]
 
   const last = entries.at(-1)
-  if (last && last.kind === 'peer') {
+  if (last?.kind === 'peer' || input.assignment) {
     const handoff = replyToBotName ? ` (@${replyToBotName} handed off to you.)` : ''
+    const assignment = input.assignment ? `\n\nTeammate assignment: ${input.assignment}` : ''
     out.push({
       role: 'user',
-      content: `[Turn cue for ${speaker.name}]: Respond to the User's original request while accounting for the teammate replies above.${handoff}\nOriginal user request:\n${originalTaskContent}`,
+      content: `[Turn cue for ${speaker.name}]: Respond to the User's original request while accounting for the teammate replies above.${handoff}\nOriginal user request:\n${originalTaskContent}${assignment}`,
     })
   }
   return out
@@ -148,5 +150,6 @@ export function buildAgentPrompt(input: ConversationPromptInput): string {
     sections.push(`Teammate replies so far in this turn:\n${peerLines.join('\n\n')}${handoff}`)
   }
 
+  if (input.assignment) sections.push(`Teammate assignment: ${input.assignment}`)
   return sections.join('\n\n')
 }

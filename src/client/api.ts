@@ -118,8 +118,8 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error(`Invalid response from ${url} (HTTP ${res.status})`)
   }
   if (!res.ok) {
-    const errObj = parsed as { error?: string } | null
-    throw new Error(errObj?.error || `Request failed (HTTP ${res.status})`)
+    const errObj = parsed as { error?: string; code?: string } | null
+    throw new Error(errObj?.error || `Request failed (HTTP ${res.status})`, { cause: errObj?.code })
   }
   return parsed as T
 }

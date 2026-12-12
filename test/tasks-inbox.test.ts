@@ -869,6 +869,52 @@ function controlledTeam(t: import('node:test').TestContext) {
   return { host, other, store, room, turns, dispatch, ask, lead, dev, qa, ctx }
 }
 
+test('native agent receives the public handoff objective on first attempt and retry', async t => {
+  const { host, store, ctx, lead, dev } = controlledTeam(t)
+  store.saveBot({ ...dev, mode: 'agent' })
+  const room = store.saveBot({ name: 'Handoff', kind: 'room', roomMode: 'relay', memberIds: [lead.id, dev.id] })
+  const original = ctx.get.bind(ctx)
+  const prompts: string[] = []
+  const agents = {
+    async create() {
+      return {
+        agent: {
+          ctx: {},
+          followup(message: unknown) { prompts.push(JSON.stringify(message)) },
+          async whenIdle() { if (prompts.length === 1) throw new Error('First attempt failed') },
+        },
+        dispose() {},
+      }
+    },
+  }
+  const llm = {
+    ...original('llm'),
+    async *stream(input: { messages: Array<{ role: string }> }) {
+      if (!input.messages.some(m => m.role === 'tool')) {
+        yield { type: 'block-end', index: 0, block: {
+          type: 'tool-call', id: 'handoff', name: 'cete_handoff',
+          arguments: JSON.stringify({ bot: dev.name, reason: 'Implement login only' }),
+        } }
+        yield { type: 'finish', reason: { kind: 'tool-calls' } }
+        return
+      }
+      yield { type: 'text-delta', index: 0, text: 'Over to Developer' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    },
+  }
+  Object.assign(ctx, { get: (key: string) => key === 'agents' ? agents : key === 'llm' ? llm : original(key) })
+  const first = await host.ask({ botIdOrName: room.id, text: '@Lead Build a site' })
+  const failed = first.replies.at(-1)!
+  assert.equal(failed.status, 'error')
+  const retry = await host.ask({ botIdOrName: room.id, resumeFromMessageId: failed.id })
+  assert.equal(retry.replies[0]?.status, 'done')
+  assert.equal(prompts.length, 2)
+  for (const prompt of prompts) {
+    assert.match(prompt, /Implement login only/)
+    assert.match(prompt, /Build a site/)
+  }
+})
+
 test('Remote steering reaches the model and remote cancellation fences late output', async t => {
   const { host, other, turns, dispatch, store, room } = controlledTeam(t)
   const first = dispatch('api')
@@ -1126,6 +1172,104 @@ test('Sequential dispatch waits for the previous assignee across recovery', asyn
   await waitUntil(() => turns.length === 3)
   turns[2]!.release()
   await waitUntil(() => host.tasks.countActiveTasks() === 0)
+})
+
+test('Interrupted deliveries block HTTP and tool deletion by name or ID across hosts', async t => {
+  const { host, other, dev, store } = controlledTeam(t)
+  const item = { id: 'delivery-block', text: 'retry me', attachmentIds: ['missing'], fileNames: [] }
+  host.outbox.submit(dev.id, item)
+  await waitUntil(() => !!host.outbox.snapshot(dev.id).queued[0]?.error)
+  const routes = createCeteFetchRoutes(other)
+  const remove = routes.find(r => r.path === '/api/cete/bots-delete')!
+  const post = (id: string) => remove.fetch(new Request('http://localhost/api/cete/bots-delete', {
+    method: 'POST', body: JSON.stringify({ id }),
+  }))
+  type Tool = { name: string; execute: (args: { action: string; name: string }) => Promise<unknown> }
+  const tools = new Map<string, Tool>()
+  registerCeteTools({ tools: { register(tool: Tool) { tools.set(tool.name, tool) } } } as never, other)
+  assert.equal((await post(dev.id)).status, 409)
+  assert.equal((await post(dev.name.toLowerCase())).status, 409)
+  await assert.rejects(tools.get('cete_bot_manage')!.execute({ action: 'delete', name: dev.name }), { code: 'CETE_RUN_ACTIVE' })
+  assert.equal(store.requireBot(dev.id).id, dev.id)
+  assert.throws(() => other.outbox.assertIdle(), { code: 'CETE_RUN_ACTIVE' })
+  host.outbox.change(dev.id, item.id, 'remove')
+  assert.equal((await post(dev.name)).status, 200)
+  assert.throws(() => host.outbox.submit(dev.id, { ...item, id: 'delivery-late' }), { code: 'CETE_NOT_FOUND' })
+})
+
+test('Legacy orphaned deliveries do not block global cleanup', async t => {
+  const { host, other, dev, store } = controlledTeam(t)
+  host.outbox.submit(dev.id, { id: 'delivery-old', text: 'old', attachmentIds: ['missing'], fileNames: [] })
+  await waitUntil(() => !!host.outbox.snapshot(dev.id).queued[0]?.error)
+  store.deleteBot(dev.id) // Simulate a previous host without an outbox guard.
+  other.outbox.assertIdle()
+  assert.equal(other.outbox.snapshot(dev.id).queued[0]?.text, 'old')
+})
+
+test('Outbox upgrades old rows without replaying deliveries whose payload was discarded', t => {
+  const { host, other, store, dev, ctx } = controlledTeam(t)
+  const db = host.tasks.database
+  const item = { id: 'legacy-pending', text: 'original', attachmentIds: [], fileNames: [] }
+  db.exec('ALTER TABLE outbox DROP COLUMN submission_hash')
+  const insert = db.prepare('INSERT INTO outbox(id,target,payload,status,updated) VALUES (?,?,?,?,?)')
+  insert.run(item.id, dev.id, JSON.stringify(item), 'interrupted', Date.now())
+  insert.run('legacy-finished', dev.id, null, 'done', Date.now())
+  host.dispose()
+  other.dispose()
+  const upgraded = new CeteRuntime(ctx as never, store)
+  afterTest(t, () => upgraded.dispose())
+  upgraded.outbox.submit(dev.id, item)
+  const conflict = { code: 'CETE_MESSAGE_CONFLICT' }
+  assert.throws(() => upgraded.outbox.submit(dev.id, { ...item, text: 'changed' }), conflict)
+  assert.throws(() => upgraded.outbox.submit(dev.id, { ...item, id: 'legacy-finished' }), conflict)
+  assert.equal(upgraded.outbox.snapshot(dev.id).queued[0]?.text, 'original')
+  assert.equal(upgraded.outbox.snapshot(dev.id).active, undefined)
+})
+
+test('Outbox retries compare the original content across hosts, edits and completion', async t => {
+  const { host, other, dev, qa, turns } = controlledTeam(t)
+  const item = { id: 'retry-original', text: 'first', attachmentIds: [], fileNames: [] }
+  host.outbox.submit(dev.id, item)
+  await waitUntil(() => turns.length === 1)
+  const conflict = { code: 'CETE_MESSAGE_CONFLICT' }
+  assert.throws(() => other.outbox.submit(qa.id, item), conflict)
+  assert.throws(() => other.outbox.submit(dev.id, { ...item, attachmentIds: ['new'] }), conflict)
+  assert.throws(() => other.outbox.submit(dev.id, { ...item, explicitSkillIds: ['new'] }), conflict)
+  assert.throws(() => other.outbox.submit(dev.id, { ...item, dispatchMode: 'parallel' }), conflict)
+  const queued = { ...item, id: 'retry-queued', text: 'second' }
+  host.outbox.submit(dev.id, queued)
+  other.outbox.change(dev.id, queued.id, 'edit', 'revised')
+  host.outbox.submit(dev.id, queued)
+  assert.equal(host.outbox.snapshot(dev.id).queued[0]?.text, 'revised')
+  turns[0]!.release()
+  await waitUntil(() => turns.length === 2)
+  turns[1]!.release()
+  await waitUntil(() => !host.outbox.snapshot(dev.id).active)
+  other.outbox.submit(dev.id, { ...item, dispatchMode: 'chat', explicitSkillIds: [] })
+  assert.throws(() => other.outbox.submit(dev.id, { ...item, text: 'different' }), conflict)
+  assert.equal(turns.length, 2)
+})
+
+test('Outbox rejects conflicting IDs and invalid sequence edits without changing the queue', async t => {
+  const { host, room, turns } = controlledTeam(t)
+  const route = createCeteFetchRoutes(host).find(r => r.path === '/api/cete/outbox')!
+  const post = (action: string, text: string) => route.fetch(new Request('http://localhost/api/cete/outbox?botId=' + room.id, {
+    method: 'POST', body: JSON.stringify({ action, text, id: 'sequence-edit', dispatchMode: 'sequence' }),
+  }))
+  host.outbox.submit(room.id, { id: 'hold-room', text: '@Lead hello', attachmentIds: [], fileNames: [] })
+  await waitUntil(() => turns.length === 1)
+  assert.equal((await post('submit', '@QA alone')).status, 400)
+  const original = '@Developer @QA deliver'
+  assert.equal((await post('submit', original)).status, 200)
+  assert.equal((await post('submit', '@QA @Developer other')).status, 409)
+  assert.equal((await post('edit', '@QA alone')).status, 400)
+  assert.equal((await post('edit', '   ')).status, 400)
+  assert.equal(host.outbox.snapshot(room.id).queued[0]?.text, original)
+  assert.equal((await post('edit', '@QA @Developer revised')).status, 200)
+  assert.equal(host.outbox.snapshot(room.id).queued[0]?.text, '@QA @Developer revised')
+  host.outbox.change(room.id, 'sequence-edit', 'remove')
+  turns[0]!.release()
+  await waitUntil(() => !host.outbox.snapshot(room.id).active)
 })
 
 test('Outbox survives lost streams, deduplicates retries and drains edits in priority order', async t => {

@@ -24,7 +24,6 @@ import type {
 } from '../shared/types.ts'
 import { type RawCeteConfig, readCeteConfig, type ResolvedCeteConfig } from './config.ts'
 import { CeteError, errorMessage, isAbortError } from './errors.ts'
-import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
 import { CeteSchedules } from './schedules.ts'
 import { CeteMemoryService } from './memory/service.ts'
 import { buildDeliveryStageSummary, cascadeFailDependents, reportTaskError } from './tasks/lifecycle.ts'
@@ -32,7 +31,7 @@ import {
   buildRoutingPrompt, speakerCapabilityHint, extractExplicitRoomMentions,
   isDirectAssignment, parseSpeakers, validateSequence,
 } from './collaboration/router.ts'
-import { planRoomContinuation, selectHandoffTargets, type QueuedTurn, type RoomTurnOutcome } from './collaboration/room-queue.ts'
+import { planRoomContinuation, type QueuedTurn } from './collaboration/room-queue.ts'
 import { combineSignals, combineSignalsWithWatchdog } from './watchdog.ts'
 import {
   TaskExecutor, MAX_ASYNC_HOPS, MAX_DM_CALLS_PER_RUN, TASK_LEASE_HEARTBEAT_MS,
@@ -42,12 +41,12 @@ import {
 import { CeteTaskInboxService } from './tasks/service.ts'
 import { buildAttachmentContext, resolveAttachments } from './context/attachments.ts'
 import { buildTurnContext } from './context/builder.ts'
-import { buildAgentPrompt, buildChatHistory, buildConversationEntries } from './context/conversation.ts'
+import { executeSpeakerTurn } from './turns/speaker.ts'
 import { ConversationMaintenance } from './context/maintenance.ts'
 import type { SkillDraft } from './skills/generator.ts'
 import type { CeteStore } from './store.ts'
 
-import { buildDmRosterHint, buildRoomContextHint } from './collaboration/prompts.ts'
+import { buildDmRosterHint } from './collaboration/prompts.ts'
 import { MAX_DM_DEPTH, type CollaborationTurnTools } from './collaboration/turn-tools.ts'
 import { listDshModels, resolveModelRoute } from './model-routing.ts'
 import { safeGetService } from './services.ts'
@@ -106,7 +105,6 @@ export interface AskResult {
 const MAX_TASKS_PER_CHAIN = 24
 
 const MAX_DM_MESSAGE_CHARS = 8_000
-const ROUNDTABLE_PASS_RE = /^`?\[PASS\]`?[.。!！]?$/i
 
 export class CeteRuntime {
   private recoveryTimer?: ReturnType<typeof setInterval>
@@ -136,7 +134,7 @@ export class CeteRuntime {
   ) {
     this.memory = new CeteMemoryService(this.store.dataDir)
     this.tasks = new CeteTaskInboxService(this.store.dataDir)
-    this.outbox = new MessageOutbox(this.tasks.database, options => this.ask(options))
+    this.outbox = new MessageOutbox(this.tasks.database, store, options => this.ask(options))
     this.scheduler = new AgentScheduler(store.dataDir, ownerId => {
       if (this.disposed) return
       try {
@@ -339,6 +337,15 @@ export class CeteRuntime {
 
   getStore(): CeteStore {
     return this.store
+  }
+
+  deleteBot(idOrName: string, deleteWorkspace = false) {
+    const result = this.store.deleteBot(idOrName, {
+      deleteWorkspace,
+      assertIdle: id => this.outbox.assertIdle(id),
+    })
+    const archivedMemories = this.memory.archiveByScope(result.deleted.kind, result.deleted.id)
+    return { ...result, archivedMemories }
   }
 
   getActiveRunsCount(): number {
@@ -1218,6 +1225,97 @@ export class CeteRuntime {
     return this.maintenance.compactHistory(botIdOrName, options)
   }
 
+  private handleTaskCommand(target: BotRecord, targetBot: BotRecord, text: string, originalTaskContent: string): MessageRecord | undefined {
+    const command = text.trimStart().slice(targetBot.name.length + 1).replace(/^[\s,，:：]+/, '').trim()
+    const control = parseTaskCommand(command)
+    if (!control) return
+    const candidates = this.tasks.listTasks({
+      conversationId: target.id, ownerId: targetBot.id, status: 'active', limit: 200,
+    }).filter(t => t.mode === 'async')
+    if (!candidates.length && !control.taskId) return
+    const selected = control.taskId ? candidates.find(t => t.id === control.taskId)
+      : candidates.length === 1 ? candidates[0] : undefined
+    let replyText: string
+    if (!candidates.length) {
+      replyText = '没有匹配的进行中任务，请在任务面板核对状态。'
+    } else if (!selected) {
+      replyText = [
+        '请指定任务后再操作，例如 `@' + targetBot.name + ' ' + candidates[0]!.id + ' 暂停`。本次未更改任何任务。',
+        ...candidates.map(t => `- ${t.id} · ${clip(t.objective, 68)}`),
+      ].join('\n')
+    } else if (control.action === 'cancel') {
+      this.cancelAsyncTask(selected.id)
+      replyText = `**[已停止后台任务 · ${selected.id}]** 已取消任务并中止等待它的下游任务。`
+    } else if (control.action === 'pause' && selected.status !== 'running') {
+      replyText = selected.status === 'paused' ? '该任务已暂停。' : '任务尚未开始，可在任务面板取消。'
+    } else if (control.action === 'pause') {
+      this.setTaskPaused(selected.id, true)
+      replyText = `**[已暂停 · ${selected.id}]** 下游继续等待。发送 \`@${targetBot.name} ${selected.id} 恢复\` 可从现有工作区继续。`
+    } else if (control.action === 'resume' && selected.status === 'paused') {
+      this.setTaskPaused(selected.id, false)
+      replyText = `**[已恢复 · ${selected.id}]** 将先检查已有成果，再继续执行。`
+    } else if (control.action !== 'steer') {
+      const live = this.getTaskLiveProgress(selected.id)
+      const info = live ? `已耗时 ${Math.round(live.elapsedMs / 1000)} 秒，工具调用 ${live.stepCount} 次。${live.previewText ?? ''}`
+        : selected.status === 'paused' ? '已暂停' : selected.status === 'waiting' ? '等待前置任务' : selected.status === 'pending' ? '等待空闲' : '正在后台执行'
+      replyText = `**[实时进度 · ${selected.id}]** ${info}`
+    } else {
+      const steered = this.steerAsyncTask(selected.id, originalTaskContent)
+      replyText = steered.delivered === 'live'
+        ? `**[已收到中途补充指令 · ${selected.id}]** 已实时注入当前执行会话，将在下一步前按新要求调整推进。`
+        : `**[已收到补充指令 · ${selected.id}]** 已加入补充队列，将在任务执行或恢复时处理。`
+    }
+    return this.taskAcknowledgement(target, targetBot, replyText)
+  }
+
+  private dispatchBackgroundTasks(
+    target: BotRecord, runId: string, dispatch: 'sequence' | 'parallel',
+    initialSpeakers: BotRecord[], originalTaskContent: string, coordinatorBot?: BotRecord,
+  ): MessageRecord {
+    const dispatched: CollabTaskRecord[] = []
+    this.tasks.transaction(() => {
+      for (const sp of initialSpeakers) {
+        const shouldWakeCoord = Boolean(coordinatorBot && coordinatorBot.id !== sp.id)
+        const t = this.dispatchAsyncTask({
+          ownerIdOrName: sp.id,
+          deferStart: true,
+          chainId: runId,
+          objective: originalTaskContent,
+          dependsOnTaskIds: dispatch === 'sequence' && dispatched.length ? [dispatched.at(-1)!.id] : undefined,
+          requesterId: 'user',
+          requesterName: '用户',
+          conversationId: target.id,
+          conversationName: target.name,
+          ...(shouldWakeCoord ? { notifyBotId: coordinatorBot!.id, notifyBotName: coordinatorBot!.name } : {}),
+          postResultToConversation: true,
+        })
+        dispatched.push(t)
+      }
+    })
+    for (const task of dispatched) {
+      if (task.status === 'pending') this.startReadyTask(task)
+    }
+    const ackBot = dispatched[0] ? initialSpeakers[0]! : target
+    const summaryLines = dispatched.map(t =>
+      `- **@${t.ownerName}**（任务 \`${t.id}\`，无进展超时阈值 ${t.timeoutSec ?? 180}s${t.notifyBotName ? `，完成后自动唤醒 @${t.notifyBotName}` : ''}）`,
+    )
+    const text = `**[已后台派发 · ${dispatch === 'sequence' ? '按点名顺序执行' : '并行执行'}]**\n${summaryLines.join('\n')}\n\n干活期间可随时查看实时进度，或在任务上点击「插话」补充要求。`
+    return this.taskAcknowledgement(target, ackBot, text)
+  }
+
+  private taskAcknowledgement(target: BotRecord, speaker: BotRecord, text: string): MessageRecord {
+    return this.store.appendMessage(target.id, {
+      role: 'bot',
+      senderId: speaker.id,
+      senderName: speaker.name,
+      senderColor: speaker.avatarColor,
+      ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
+      text,
+      modeUsed: speaker.mode,
+      status: 'done',
+    })
+  }
+
   async ask(options: AskOptions): Promise<AskResult> {
     if (options.signal?.aborted) {
       throw new CeteError('Run cancelled.', 'CETE_ABORTED')
@@ -1246,7 +1344,7 @@ export class CeteRuntime {
       if (options.signal) options.signal.removeEventListener('abort', onParentAbort)
     }
 
-    const releaseConversation = this.store.claimConversation(targetId)
+    const conversation = this.store.claimRun(targetId)
     let emitRunErrorOnThrow = false
     const replies: MessageRecord[] = []
     try {
@@ -1316,6 +1414,7 @@ export class CeteRuntime {
         initialSpeakers = [resumeSpeaker]
         queue = [{
           bot: resumeSpeaker,
+          objective: failedMsg.handoffObjective,
           ...(failedMsg.replyToBotId && failedMsg.replyToBotName
             ? { replyTo: { id: failedMsg.replyToBotId, name: failedMsg.replyToBotName } }
             : {}),
@@ -1378,107 +1477,16 @@ export class CeteRuntime {
           attachments.length ? buildAttachmentContext(this.store, attachments) : '',
         ].filter(Boolean).join('\n\n')
 
-        // Resolve the task from shared storage, including work owned by another host.
+        let ack: MessageRecord | undefined
         if (target.kind === 'room' && explicitUserMentions.length === 1 && dispatch === 'chat'
           && text.trimStart().toLowerCase().startsWith('@' + explicitUserMentions[0]!.name.toLowerCase())) {
-          const targetBot = explicitUserMentions[0]!
-          const candidates = this.tasks.listTasks({
-            conversationId: target.id, ownerId: targetBot.id, status: 'active', limit: 200,
-          }).filter(t => t.mode === 'async')
-          const command = text.trimStart().slice(targetBot.name.length + 1).replace(/^[\s,，:：]+/, '').trim()
-          const control = parseTaskCommand(command)
-          if (control && (candidates.length || control.taskId)) {
-            const selected = control.taskId ? candidates.find(t => t.id === control.taskId)
-              : candidates.length === 1 ? candidates[0] : undefined
-            let replyText: string
-            if (!candidates.length) {
-              replyText = '没有匹配的进行中任务，请在任务面板核对状态。'
-            } else if (!selected) {
-              replyText = [
-                '请指定任务后再操作，例如 `@' + targetBot.name + ' ' + candidates[0]!.id + ' 暂停`。本次未更改任何任务。',
-                ...candidates.map(t => `- ${t.id} · ${clip(t.objective, 68)}`),
-              ].join('\n')
-            } else if (control.action === 'cancel') {
-              this.cancelAsyncTask(selected.id)
-              replyText = `**[已停止后台任务 · ${selected.id}]** 已取消任务并中止等待它的下游任务。`
-            } else if (control.action === 'pause' && selected.status !== 'running') {
-              replyText = selected.status === 'paused' ? '该任务已暂停。' : '任务尚未开始，可在任务面板取消。'
-            } else if (control.action === 'pause') {
-              this.setTaskPaused(selected.id, true)
-              replyText = `**[已暂停 · ${selected.id}]** 下游继续等待。发送 \`@${targetBot.name} ${selected.id} 恢复\` 可从现有工作区继续。`
-            } else if (control.action === 'resume' && selected.status === 'paused') {
-              this.setTaskPaused(selected.id, false)
-              replyText = `**[已恢复 · ${selected.id}]** 将先检查已有成果，再继续执行。`
-            } else if (control.action !== 'steer') {
-              const live = this.getTaskLiveProgress(selected.id)
-              const info = live ? `已耗时 ${Math.round(live.elapsedMs / 1000)} 秒，工具调用 ${live.stepCount} 次。${live.previewText ?? ''}`
-                : selected.status === 'paused' ? '已暂停' : selected.status === 'waiting' ? '等待前置任务' : selected.status === 'pending' ? '等待空闲' : '正在后台执行'
-              replyText = `**[实时进度 · ${selected.id}]** ${info}`
-            } else {
-              const steered = this.steerAsyncTask(selected.id, originalTaskContent)
-              replyText = steered.delivered === 'live'
-                ? `**[已收到中途补充指令 · ${selected.id}]** 已实时注入当前执行会话，将在下一步前按新要求调整推进。`
-                : `**[已收到补充指令 · ${selected.id}]** 已加入补充队列，将在任务执行或恢复时处理。`
-            }
-            const ack = this.store.appendMessage(target.id, {
-              role: 'bot',
-              senderId: targetBot.id,
-              senderName: targetBot.name,
-              senderColor: targetBot.avatarColor,
-              ...(targetBot.avatarPreset ? { senderAvatar: targetBot.avatarPreset } : {}),
-              text: replyText,
-              modeUsed: targetBot.mode,
-              status: 'done',
-            })
-            emitRunErrorOnThrow = false
-            emit({ type: 'bot-done', runId, botId: targetBot.id, message: ack })
-            emit({ type: 'run-done', runId, replies: [ack] })
-            return { runId, target, userMessage, replies: [ack] }
-          }
+          ack = this.handleTaskCommand(target, explicitUserMentions[0]!, text, originalTaskContent)
+        } else if (target.kind === 'room' && background) {
+          ack = this.dispatchBackgroundTasks(target, runId, dispatch, initialSpeakers, originalTaskContent, coordinatorBot)
         }
-
-        // 2. Direct room async dispatch ("后台派活"): dispatch targeted specialist(s) in background
-        //    and return immediately so the user can monitor live progress, steer, or chat freely.
-        if (target.kind === 'room' && background) {
-          const dispatched: CollabTaskRecord[] = []
-          this.tasks.transaction(() => {
-            for (const sp of initialSpeakers) {
-              const shouldWakeCoord = Boolean(coordinatorBot && coordinatorBot.id !== sp.id)
-              const t = this.dispatchAsyncTask({
-                ownerIdOrName: sp.id,
-                deferStart: true,
-                chainId: runId,
-                objective: originalTaskContent,
-                dependsOnTaskIds: dispatch === 'sequence' && dispatched.length ? [dispatched.at(-1)!.id] : undefined,
-                requesterId: 'user',
-                requesterName: '用户',
-                conversationId: target.id,
-                conversationName: target.name,
-                ...(shouldWakeCoord ? { notifyBotId: coordinatorBot!.id, notifyBotName: coordinatorBot!.name } : {}),
-                postResultToConversation: true,
-              })
-              dispatched.push(t)
-            }
-          })
-          for (const task of dispatched) {
-            if (task.status === 'pending') this.startReadyTask(task)
-          }
-          const ackBot = dispatched[0] ? initialSpeakers[0]! : target
-          const summaryLines = dispatched.map(t =>
-            `- **@${t.ownerName}**（任务 \`${t.id}\`，无进展超时阈值 ${t.timeoutSec ?? 180}s${t.notifyBotName ? `，完成后自动唤醒 @${t.notifyBotName}` : ''}）`,
-          )
-          const ack = this.store.appendMessage(target.id, {
-            role: 'bot',
-            senderId: ackBot.id,
-            senderName: ackBot.name,
-            senderColor: ackBot.avatarColor,
-            ...(ackBot.avatarPreset ? { senderAvatar: ackBot.avatarPreset } : {}),
-            text: `**[已后台派发 · ${dispatch === 'sequence' ? '按点名顺序执行' : '并行执行'}]**\n${summaryLines.join('\n')}\n\n干活期间可随时查看实时进度，或在任务上点击「插话」补充要求。`,
-            modeUsed: ackBot.mode,
-            status: 'done',
-          })
+        if (ack) {
           emitRunErrorOnThrow = false
-          emit({ type: 'bot-done', runId, botId: ackBot.id, message: ack })
+          emit({ type: 'bot-done', runId, botId: ack.senderId!, message: ack })
           emit({ type: 'run-done', runId, replies: [ack] })
           return { runId, target, userMessage, replies: [ack] }
         }
@@ -1507,6 +1515,15 @@ export class CeteRuntime {
         emit({ type: 'dm-activity', runId, botId, senderName, active })
       }
 
+      const services = {
+        ctx: this.ctx, store: this.store, tasks: this.tasks, scheduler: this.scheduler,
+        memory: this.memory, maintenance: this.maintenance, agentRunner: this.agentRunner, chatRunner: this.chatRunner,
+      }
+      const run = {
+        runId, target, userMessage, originalTaskContent, options, cfg, signal: controller.signal, emit,
+        turnTimeoutSec, roomMode, maxTurns, coordinatorBot, collabContext, hostToolNames, replies,
+        resumeHistory, resumeContext, removePassedReply: conversation.removePassedReply,
+      }
       let turnsExecuted = 0
       let consecutivePasses = 0
 
@@ -1531,332 +1548,27 @@ export class CeteRuntime {
         }
         if (target.kind === 'room') emitQueueUpdate()
 
-        const continueRoom = (outcome: RoomTurnOutcome): void => {
-          if (target.kind !== 'room') return
-          const next = planRoomContinuation({
-            mode: roomMode,
-            current: item,
-            queue,
-            initialSpeakers,
-            turnsRemaining: maxTurns - turnsExecuted,
-            coordinator: coordinatorBot,
-            pendingSynthesis: pendingCoordinatorSynthesis,
-            outcome,
-          })
-          pendingCoordinatorSynthesis = next.pendingSynthesis
-          if (!next.added.length) return
-          queue.push(...next.added)
-          emitQueueUpdate()
-        }
-
-        const releaseAgent = await this.scheduler.acquire(speaker, controller.signal, () => {
-          emit({ type: 'agent-waiting', runId, botId: speaker.id, botName: speaker.name })
-        })
-        const turnStartedAt = Date.now()
-        let firstReasoningAt = 0
-        let firstTextAt = 0
-        let partialText = ''
-        let partialReasoning = ''
-        const partialSteps: ToolStep[] = []
-        let publicTask: CollabTaskRecord | undefined
-        let replyCommitted = false
-        let modelUsedForErr = ''
-        const speakerTimeoutSec = speaker.timeoutSec ?? turnTimeoutSec
-        const turnWatchdog = combineSignalsWithWatchdog(
-          controller.signal,
-          speakerTimeoutSec * 1000,
-          Math.max(speakerTimeoutSec * 1000 * 3, 1_800_000),
-        )
-        const turnController = turnWatchdog.controller
-        const cleanupTurn = turnWatchdog.cleanup
-
-        try {
-          collabContext.parentTaskId = undefined
-          if (item.objective && item.replyTo) {
-            publicTask = this.tasks.createTask({
-              conversationId: target.id, conversationName: target.name, mode: 'public',
-              ownerId: speaker.id, ownerName: speaker.name, objective: item.objective,
-              requesterId: item.replyTo.id, requesterName: item.replyTo.name,
-            })
-            this.tasks.markRunning(publicTask.id)
-            collabContext.parentTaskId = publicTask.id
-          }
-          const route = await resolveModelRoute(this.ctx, speaker, cfg)
-          const modelLabel = route.source === 'custom' ? `custom/${route.model}` : `${route.provider}/${route.model}`
-          modelUsedForErr = modelLabel
-
-          emit({
-            type: 'bot-start',
-            runId,
-            botId: speaker.id,
-            botName: speaker.name,
-            botColor: speaker.avatarColor,
-            ...(speaker.avatarPreset ? { botAvatar: speaker.avatarPreset } : {}),
-            mode: speaker.mode,
-            modelUsed: modelLabel,
-            ...(item.replyTo ? { replyToBotName: item.replyTo.name } : {}),
-            ...(target.kind === 'room' ? { turnIndex: turnsExecuted, maxTurns } : {}),
-          })
-
-          const turnsRemaining = maxTurns - turnsExecuted + 1
-          collabContext.allowHandoff = target.kind === 'room' && !speaker.deniedTools?.includes('cete_handoff') && (
-            (roomMode === 'relay' && turnsRemaining > 1) ||
-            (roomMode === 'coordinator' && speaker.id === coordinatorBot?.id && !item.isSynthesis && turnsRemaining >= 3)
-          )
-          collabContext.handoffTargets = []
-          collabContext.assignments = new Map()
-          const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
-          if (!stack.includes(speaker.id)) stack.push(speaker.id)
-          const canUseDmTool = route.source === 'dsh'
-            && stack.length < MAX_DM_DEPTH
-            && collabContext.dmBudget.remaining > 0
-            && !(speaker.deniedTools ?? []).includes('cete_dm')
-            && collabContext.peers.some(p => p.kind === 'bot' && p.id !== speaker.id && !stack.includes(p.id))
-          const roomHint = target.kind === 'room'
-            ? buildRoomContextHint(
-                speaker,
-                target,
-                allMembers,
-                roomMode,
-                turnsRemaining,
-                item.isSynthesis === true,
-                hostToolNames,
-                canUseDmTool,
-              )
-            : buildDmRosterHint(speaker, collabContext.peers, hostToolNames, canUseDmTool)
-          const basePrompt = speaker.canManageBots && (!speaker.systemPrompt.trim() || speaker.systemPrompt.trim() === LEGACY_BUTLER_PROMPT)
-            ? BUTLER_SYSTEM_PROMPT
-            : speaker.systemPrompt
-          // Apply naming guidance to existing Butler records as well as newly seeded ones.
-          const creationGuidance = speaker.canManageBots ? `\n\n${BUTLER_CREATION_GUIDANCE}` : ''
-          const builtContext = buildTurnContext({
-            speaker,
-            room: target.kind === 'room' ? target : undefined,
-            baseSystemPrompt: `${basePrompt}${creationGuidance}`,
-            userText: originalTaskContent || userMessage.text,
-            explicitSkillIds: userMessage.explicitSkillIds ?? options.explicitSkillIds,
-            allSkills: this.store.listSkills(),
-            memoryService: this.memory,
-            roomContextHint: roomHint || undefined,
-          })
-          const effectiveSystem = builtContext.systemPrompt.trim()
-          const turnContent = item.objective
-            ? originalTaskContent + '\n\nTeammate assignment: ' + item.objective : originalTaskContent
-
-          const callbacks: TurnStreamCallbacks = {
-            onReasoningDelta: (delta) => {
-              if (turnController.signal.aborted) return
-              turnWatchdog.touch()
-              if (!firstReasoningAt) firstReasoningAt = Date.now()
-              partialReasoning += delta
-              emit({ type: 'reasoning-delta', runId, botId: speaker.id, delta })
-            },
-            onTextDelta: (delta) => {
-              if (turnController.signal.aborted) return
-              turnWatchdog.touch()
-              if (!firstTextAt) firstTextAt = Date.now()
-              partialText += delta
-              emit({ type: 'text-delta', runId, botId: speaker.id, delta })
-            },
-            onToolCall: (step) => {
-              if (turnController.signal.aborted) return
-              turnWatchdog.touch()
-              partialSteps.push({ ...step })
-              emit({ type: 'tool-call', runId, botId: speaker.id, step })
-            },
-            onToolResult: (step) => {
-              if (turnController.signal.aborted) return
-              turnWatchdog.touch()
-              const idx = partialSteps.findIndex(s => s.callId === step.callId)
-              if (idx >= 0) partialSteps[idx] = { ...step }
-              else partialSteps.push({ ...step })
-              emit({ type: 'tool-result', runId, botId: speaker.id, step })
-            },
-          }
-
-          let output: TurnOutput
-          // Auto-compact older history when unsummarized overflow grows beyond the active window
-          const activeWindow = speaker.mode === 'agent' ? Math.min(cfg.maxHistoryMessages, 16) : cfg.maxHistoryMessages
-          let compaction = resumeHistory ? null : this.store.getCompaction(target.id)
-          const totalCount = this.store.getMessageCount(target.id)
-          if (!resumeHistory && totalCount > activeWindow + 6) {
-            const compacted = await this.compactHistory(target.id, {
-              keepRecent: Math.max(8, Math.min(activeWindow - 4, 14)),
-              signal: turnController.signal,
-            }).catch(() => null)
-            if (compacted) compaction = compacted.compaction
-          }
-
-          const isRoom = target.kind === 'room'
-          const messages = resumeHistory
-            ? [...resumeHistory, ...replies].slice(-activeWindow)
-            : this.store.getMessages(target.id, { limit: activeWindow })
-          const entries = buildConversationEntries(this.store, messages, {
-            speaker, isRoom, currentUserMessageId: userMessage.id, compaction,
-          })
-          const promptInput = {
-            entries, speaker, isRoom, originalTaskContent: turnContent, replyToBotName: item.replyTo?.name, compaction,
-          }
-          if (speaker.mode === 'agent' && route.source === 'dsh') {
-            const promptWithHistory = buildAgentPrompt(promptInput)
-            const turnImages = (resumeHistory ? userMessage.attachments ?? [] : attachments).filter(a => a.isImage)
-            output = await this.agentRunner.run(
-              speaker,
-              route,
-              effectiveSystem,
-              promptWithHistory,
-              turnController.signal,
-              callbacks,
-              stack,
-              collabContext,
-              options.parentSessionId,
-              options.delegationDepth,
-              turnImages.length > 0 ? turnImages : undefined,
-            )
-          } else {
-            const history = buildChatHistory(promptInput)
-            if (route.source === 'custom') {
-              output = await runCustomOpenAiTurn(this.store, route, effectiveSystem, history, turnController.signal, callbacks)
-            } else {
-              output = await this.chatRunner.run(
-                route,
-                effectiveSystem,
-                history,
-                turnController.signal,
-                callbacks,
-                canUseDmTool || collabContext.allowHandoff
-                  ? {
-                      senderBot: speaker,
-                      collabContext,
-                      cfg,
-                      dmCallStack: stack,
-                      parentSessionId: options.parentSessionId,
-                      delegationDepth: options.delegationDepth,
-                    }
-                  : undefined,
-              )
-            }
-          }
-
-          if (turnController.signal.aborted) throw new CeteError('Turn cancelled.', 'CETE_ABORTED')
-          // In roundtable mode, a member can reply `[PASS]` to yield without cluttering the thread.
-          if (target.kind === 'room' && roomMode === 'roundtable' && ROUNDTABLE_PASS_RE.test(output.text.trim())) {
-            consecutivePasses += 1
-            emit({
-              type: 'bot-pass',
-              runId,
-              botId: speaker.id,
-              botName: speaker.name,
-              round: item.round,
-            })
-            if (consecutivePasses >= initialSpeakers.length) break
-            continueRoom({ kind: 'pass' })
-            continue
-          }
+        const outcome = await executeSpeakerTurn(services, run, item, turnsExecuted, queue, replacesMessageId)
+        if (target.kind !== 'room') continue
+        if (outcome.kind === 'pass') {
+          if (++consecutivePasses >= initialSpeakers.length) break
+        } else if (outcome.kind === 'reply') {
           consecutivePasses = 0
-
-          const explicitHandoffTargets = selectHandoffTargets(
-            roomMode, queue, maxTurns - turnsExecuted, collabContext.handoffTargets ?? [],
-          )
-          const publicMentionNames = explicitHandoffTargets.map(m => m.name)
-
-          // Merge dynamically invoked Agent skills (via cete_skill_read) into ContextTrace
-          if (output.invokedSkillIds && output.invokedSkillIds.length > 0) {
-            builtContext.trace.invokedSkillIds = [...output.invokedSkillIds]
-            const allSkillMap = new Map(this.store.listSkills().map(s => [s.id, s]))
-            for (const sid of output.invokedSkillIds) {
-              if (!builtContext.trace.loadedSkills.some(ls => ls.id === sid)) {
-                const sk = allSkillMap.get(sid)
-                if (sk) {
-                  builtContext.trace.loadedSkills.push({
-                    id: sk.id,
-                    name: sk.name,
-                    mode: 'manual',
-                    reason: 'invoked',
-                  })
-                }
-              }
-            }
-          }
-
-          const saved = this.store.appendMessage(target.id, {
-            role: 'bot',
-            senderId: speaker.id,
-            senderName: speaker.name,
-            senderColor: speaker.avatarColor,
-            ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
-            ...(item.replyTo ? { replyToBotId: item.replyTo.id, replyToBotName: item.replyTo.name } : {}),
-            ...(publicMentionNames.length > 0 ? { mentionedBotNames: publicMentionNames } : {}),
-            ...(target.kind === 'room' ? { round: item.round } : {}),
-            ...(replacesMessageId && resumeContext ? { resumeContext } : {}),
-            text: output.text,
-            ...(output.reasoning ? { reasoning: output.reasoning } : {}),
-            ...(output.steps ? { steps: output.steps } : {}),
-            ...(firstReasoningAt ? { thinkingMs: (firstTextAt || Date.now()) - firstReasoningAt } : {}),
-            durationMs: Date.now() - turnStartedAt,
-            modelUsed: output.modelUsed,
-            modeUsed: speaker.mode,
-            ...(output.usage ? { usage: output.usage } : {}),
-            ...(builtContext.trace.loadedMemories.length > 0 || builtContext.trace.loadedSkills.length > 0
-              ? { contextTrace: builtContext.trace }
-              : {}),
-            status: 'done',
-          }, { replaceMessageId: replacesMessageId })
-          replyCommitted = true
-          replies.push(saved)
-          if (publicTask) this.tasks.markCompleted(publicTask.id, saved.text)
-          emit({
-            type: 'bot-done', runId, botId: speaker.id, message: saved,
-            ...(replacesMessageId ? { replacesMessageId } : {}),
-          })
-
-          continueRoom({ kind: 'reply', handoffs: explicitHandoffTargets, assignments: collabContext.assignments })
-        } catch (err) {
-          if (replyCommitted) throw err
-          const timedOut = turnWatchdog.timedOut() || (turnController.signal.aborted && !controller.signal.aborted)
-          const userAborted = controller.signal.aborted
-          const aborted = timedOut || userAborted || isAbortError(err)
-          const abortedReason: 'timeout' | 'user' | undefined = timedOut ? 'timeout' : (aborted ? 'user' : undefined)
-          const msg = timedOut
-            ? `单轮无进展超时（连续 ${speakerTimeoutSec} 秒无新进展或达安全上限），可在群组/角色设置中调高超时阈值。`
-            : errorMessage(err)
-          if (publicTask) {
-            if (userAborted) this.tasks.markCancelled(publicTask.id, '任务已由用户取消')
-            else this.tasks.markFailed(publicTask.id, msg, timedOut ? 'timeout' : 'error')
-          }
-          const savedErr = this.store.appendMessage(target.id, {
-            role: 'bot',
-            senderId: speaker.id,
-            senderName: speaker.name,
-            senderColor: speaker.avatarColor,
-            ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
-            ...(item.replyTo ? { replyToBotId: item.replyTo.id, replyToBotName: item.replyTo.name } : {}),
-            ...(target.kind === 'room' ? { round: item.round } : {}),
-            ...(replacesMessageId && resumeContext ? { resumeContext } : {}),
-            text: partialText.trim(),
-            ...(partialReasoning.trim() ? { reasoning: partialReasoning.trim() } : {}),
-            ...(partialSteps.length > 0 ? { steps: partialSteps } : {}),
-            ...(firstReasoningAt ? { thinkingMs: (firstTextAt || Date.now()) - firstReasoningAt } : {}),
-            durationMs: Date.now() - turnStartedAt,
-            ...(modelUsedForErr ? { modelUsed: modelUsedForErr } : {}),
-            modeUsed: speaker.mode,
-            status: aborted ? 'aborted' : 'error',
-            ...(abortedReason ? { abortedReason } : {}),
-            error: msg,
-          }, { replaceMessageId: replacesMessageId })
-          replies.push(savedErr)
-          emit({
-            type: 'bot-error', runId, botId: speaker.id, error: msg, message: savedErr,
-            ...(replacesMessageId ? { replacesMessageId } : {}),
-          })
-          if (target.kind === 'bot' || aborted) {
-            throw timedOut ? new CeteError(msg, 'CETE_ABORTED') : err
-          }
-          continueRoom({ kind: 'error' })
-        } finally {
-          cleanupTurn()
-          releaseAgent()
         }
+        const next = planRoomContinuation({
+          mode: roomMode,
+          current: item,
+          queue,
+          initialSpeakers,
+          turnsRemaining: maxTurns - turnsExecuted,
+          coordinator: coordinatorBot,
+          pendingSynthesis: pendingCoordinatorSynthesis,
+          outcome,
+        })
+        pendingCoordinatorSynthesis = next.pendingSynthesis
+        if (!next.added.length) continue
+        queue.push(...next.added)
+        emitQueueUpdate()
       }
 
       emitRunErrorOnThrow = false
@@ -1883,7 +1595,7 @@ export class CeteRuntime {
       cleanup()
       const afterDispatch = this.activeRuns.get(runId)?.afterDispatch
       this.activeRuns.delete(runId)
-      releaseConversation()
+      conversation.release()
       if (!this.disposed) afterDispatch?.()
     }
   }

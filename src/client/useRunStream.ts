@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import type { DispatchMode, DeliverySnapshot, OutgoingMessage, CeteStreamEvent, MessageRecord, PublicBotRecord, ToolStep } from '../shared/types.ts'
+import type { DispatchMode, CeteStreamEvent, MessageRecord, PublicBotRecord, ToolStep } from '../shared/types.ts'
 import { playAvatarCue, type AvatarState } from './avatars.tsx'
+import { useOutbox } from './useOutbox.ts'
 import { ceteApi } from './api.ts'
 import { useConversationState, useConversationDraft, useConversationHistory } from './conversation.ts'
 
@@ -38,8 +39,6 @@ interface RunState {
   consultations?: Map<string, string>
 }
 
-const EMPTY_QUEUE: OutgoingMessage[] = []
-
 function appendUniqueMessage(prev: MessageRecord[], next: MessageRecord): MessageRecord[] {
   const idx = prev.findIndex(m => m.id === next.id)
   if (idx >= 0) {
@@ -60,14 +59,10 @@ export function useRunStream(
 ) {
   const [sending, , , setSendingForId] = useConversationState(selectedId, false)
   const activeRequests = useRef(new Map<string, { controller: AbortController; watchId?: string; runId?: string }>())
-  const pendingSubmissions = useRef(new Map<string, { payload: string; id: string; busy: boolean }>())
-  const snapshots = useRef(new Map<string, DeliverySnapshot>())
-  const versions = useRef(new Map<string, number>())
   const [run, , runs, setRunForId] = useConversationState<RunState | null>(selectedId, null)
   const [relayQueue, , , setRelayQueueForId] = useConversationState<RelayQueueState | null>(selectedId, null)
   const [draft, , , setDraftForId] = useConversationState<StreamingDraft | null>(selectedId, null)
   const [bannerError, setBannerError, , setBannerErrorForId] = useConversationState(selectedId, '')
-  const [queuedMessages, , , setQueuedForId] = useConversationState<OutgoingMessage[]>(selectedId, EMPTY_QUEUE)
   const { messages, setMessages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh } = useConversationHistory(selectedId, scrollRef, setAtBottom, visible && !sending)
   const { composerText, setComposerText, pendingAtts, setPendingAtts, uploading, uploadFiles, uploadTargets }
@@ -75,8 +70,8 @@ export function useRunStream(
 
   const handleStop = () => {
     const request = activeRequests.current.get(selectedId)
-    const id = request?.watchId ?? snapshots.current.get(selectedId)?.active?.id
-    if (id) void changeQueue('stop', id)
+    const id = request?.watchId ?? activeId()
+    if (id) void stopDelivery(id)
     else if (request?.runId) void ceteApi.cancelRun(request.runId).catch(err => setBannerError(String(err)))
     else request?.controller.abort()
   }
@@ -147,6 +142,7 @@ export function useRunStream(
             setDraftForId(targetId, prev => prev ? { ...prev, steps: prev.steps.map(s => s.callId === ev.step.callId ? ev.step : s) } : prev)
             setRunForId(targetId, prev => prev ? { ...prev, phase: 'thinking', label: '整理结果…' } : prev)
           } else if (ev.type === 'bot-pass') {
+            if (ev.replacesMessageId) setMessages(prev => prev.filter(m => m.id !== ev.replacesMessageId))
             setDraftForId(targetId, null)
             setRunForId(targetId, prev => prev ? { ...prev, phase: 'thinking', label: `${ev.botName} 无补充，跳过…` } : prev)
           } else if (ev.type === 'bot-done' || ev.type === 'bot-error') {
@@ -191,53 +187,25 @@ export function useRunStream(
     }
   }
 
-  const sync = async (target: PublicBotRecord, body?: Record<string, unknown>) => {
-    const id = target.id
-    const version = (versions.current.get(id) ?? 0) + 1
-    versions.current.set(id, version)
-    const next = await ceteApi.outbox(id, body)
-    if (versions.current.get(id) !== version) return
-    const previous = snapshots.current.get(id)
-    snapshots.current.set(id, next)
-    setQueuedForId(id, next.queued.length ? next.queued : EMPTY_QUEUE)
-    if (previous?.revision !== next.revision || previous?.active?.id !== next.active?.id) {
-      void loadMessages(id)
-    }
-    if (activeRequests.current.has(id)) return
-    if (next.active?.local) {
-      void executeRun(target, next.active.id)
-    } else if (next.active) {
-      const label = next.active.waitingFor ? `@${next.active.waitingFor} 正在忙，已排队，空闲后继续` : '正在处理…'
-      setRunForId(id, { targetId: id, speakerId: id, phase: 'thinking', waiting: Boolean(next.active.waitingFor), label })
-      setSendingForId(id, true)
-    } else if (previous?.active || body?.action === 'submit' || (previous && previous.revision !== next.revision)) {
-      void onFinish(target)
-      setRunForId(id, null)
-      setSendingForId(id, false)
-    }
-  }
-
-  const refresh = useRef(sync)
-  refresh.current = sync
-  useEffect(() => {
-    if (!visible || !selectedBot) return
-    let disposed = false
-    let timer: number | undefined
-    const poll = async () => {
-      try {
-        if (!document.hidden) await refresh.current(selectedBot)
-      } catch { /* Keep the last known queue while reconnecting. */ }
-      if (!disposed) timer = window.setTimeout(poll, snapshots.current.get(selectedId)?.active ? 1200 : 4000)
-    }
-    void poll()
-    window.addEventListener('focus', pollOnce)
-    function pollOnce() { if (selectedBot) void refresh.current(selectedBot).catch(() => {}) }
-    return () => {
-      disposed = true
-      window.clearTimeout(timer)
-      window.removeEventListener('focus', pollOnce)
-    }
-  }, [selectedId, visible, Boolean(selectedBot)])
+  const { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow }
+    = useOutbox(selectedId, selectedBot, visible, setBannerError, (target, next, previous, submitted) => {
+      const id = target.id
+      if (previous?.revision !== next.revision || previous?.active?.id !== next.active?.id) {
+        void loadMessages(id)
+      }
+      if (activeRequests.current.has(id)) return
+      if (next.active?.local) {
+        void executeRun(target, next.active.id)
+      } else if (next.active) {
+        const label = next.active.waitingFor ? `@${next.active.waitingFor} 正在忙，已排队，空闲后继续` : '正在处理…'
+        setRunForId(id, { targetId: id, speakerId: id, phase: 'thinking', waiting: Boolean(next.active.waitingFor), label })
+        setSendingForId(id, true)
+      } else if (previous?.active || submitted || (previous && previous.revision !== next.revision)) {
+        void onFinish(target)
+        setRunForId(id, null)
+        setSendingForId(id, false)
+      }
+    })
 
   useEffect(() => () => {
     for (const request of activeRequests.current.values()) {
@@ -245,44 +213,17 @@ export function useRunStream(
     }
   }, [])
 
-  const changeQueue = async (action: string, id: string, text?: string) => {
-    if (!selectedBot) return
-    try {
-      await sync(selectedBot, { action, id, text })
-    } catch (error) { setBannerError(String(error)) }
-  }
-  const removeQueuedMessage = (id: string) => changeQueue('remove', id)
-  const updateQueuedMessage = (id: string, text: string) => changeQueue('edit', id, text)
-  const sendQueuedNow = (id: string) => changeQueue('promote', id)
-
   const handleSend = async (overrideText?: string, explicitSkillIds?: string[], dispatchMode: DispatchMode = 'chat') => {
     if (!selectedBot || uploadTargets.current.has(selectedId)) return
     const submitted = overrideText ?? composerText
     const text = submitted.trim()
     const attachmentIds = pendingAtts.map(a => a.id)
     if (!text && !attachmentIds.length) return
-    const message = { text, attachmentIds, explicitSkillIds, dispatchMode }
-    const payload = JSON.stringify(message)
-    const prior = pendingSubmissions.current.get(selectedId)
-    if (prior?.busy) {
-      setBannerError('正在确认上一条消息，请稍后发送。')
-      return
-    }
-    const id = prior?.payload === payload ? prior.id : Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
-    pendingSubmissions.current.set(selectedId, { payload, id, busy: true })
-    setBannerError('')
-    try {
-      await sync(selectedBot, { ...message, action: 'submit', id })
-      pendingSubmissions.current.delete(selectedId)
-      setComposerText(previous => previous === submitted ? '' : previous)
-      setPendingAtts(previous => previous.filter(a => !attachmentIds.includes(a.id)))
-      setAtBottom(true)
-      return true
-    } catch (error) {
-      pendingSubmissions.current.set(selectedId, { payload, id, busy: false })
-      setBannerError('发送未确认，可重试。' + String(error))
-      return false
-    }
+    if (!await submit({ text, attachmentIds, explicitSkillIds, dispatchMode })) return false
+    setComposerText(previous => previous === submitted ? '' : previous)
+    setPendingAtts(previous => previous.filter(a => !attachmentIds.includes(a.id)))
+    setAtBottom(true)
+    return true
   }
 
   const handleResumeFromMessage = async (messageId: string) => {
@@ -294,7 +235,7 @@ export function useRunStream(
     messages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh, composerText, setComposerText, pendingAtts,
     setPendingAtts, uploading, uploadFiles, sending, run, runs, relayQueue, draft, bannerError,
-    setBannerError, queuedMessages, sendingQueuedId: activeRequests.current.get(selectedId)?.watchId,
+    setBannerError, queuedMessages,
     removeQueuedMessage, updateQueuedMessage, sendQueuedNow,
     handleSend, handleResumeFromMessage, handleStop,
   }

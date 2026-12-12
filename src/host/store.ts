@@ -1028,10 +1028,11 @@ export class CeteStore {
     return saved
   }
 
-  deleteBot(idOrName: string, options?: { deleteWorkspace?: boolean }): { deleted: BotRecord; workspaceRemoved: boolean } {
+  deleteBot(idOrName: string, options?: { deleteWorkspace?: boolean; assertIdle?: (id: string) => void }): { deleted: BotRecord; workspaceRemoved: boolean } {
     const bot = this.requireBot(idOrName)
     return this.withIdleConversation(bot.id, () => {
       const target = this.requireBot(bot.id)
+      options?.assertIdle?.(target.id)
       const remaining = this.listBots()
         .filter(b => b.id !== target.id)
         .map(b => b.kind === 'room'
@@ -1281,6 +1282,7 @@ export class CeteStore {
         ...(msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? { mentionedBotNames: msg.mentionedBotNames } : {}),
         ...(typeof msg.round === 'number' && msg.round > 0 ? { round: msg.round } : {}),
         ...(msg.resumeContext ? { resumeContext: msg.resumeContext } : {}),
+        ...(msg.handoffObjective ? { handoffObjective: msg.handoffObjective } : {}),
         ...(msg.dmFromBotId ? { dmFromBotId: msg.dmFromBotId } : {}),
         ...(msg.dmFromBotName ? { dmFromBotName: msg.dmFromBotName } : {}),
         ...(msg.dmFromColor ? { dmFromColor: msg.dmFromColor } : {}),
@@ -1379,6 +1381,22 @@ export class CeteStore {
     return release
   }
 
+  claimRun(botId: string) {
+    const release = this.claimConversation(botId)
+    let active = true
+    return {
+      removePassedReply: (messageId: string) => {
+        if (!active) throw new Error('Conversation claim already released')
+        // The run already owns the conversation lock. Only serialize the history write.
+        withStoreLock(this.dir, () => this.deleteMessageLocked(botId, messageId, false))
+      },
+      release() {
+        active = false
+        release()
+      },
+    }
+  }
+
   isConversationBusy(botId: string): boolean {
     const release = tryClaimConversation(this.dir, botId)
     if (!release) return true
@@ -1409,21 +1427,23 @@ export class CeteStore {
 
   deleteMessage(botId: string, messageId: string, options?: { truncateAfter?: boolean }): { deletedCount: number; remaining: number } {
     botId = this.requireBot(botId).id
-    return this.withIdleConversation(botId, () => {
-      this.requireBot(botId)
-      const cleanId = String(messageId || '').trim()
-      if (!cleanId) throw new CeteError('Message id is required.', 'CETE_INVALID_ARGS')
-      const all = this.readAllMessages(botId)
-      const idx = all.findIndex(m => m.id === cleanId)
-      if (idx < 0) throw new CeteError(`Message "${cleanId}" not found.`, 'CETE_NOT_FOUND')
-      const next = options?.truncateAfter ? all.slice(0, idx) : [...all.slice(0, idx), ...all.slice(idx + 1)]
-      const compacted = this.getCompaction(botId)
-      if (compacted && all[idx]!.seq <= compacted.upToSeq) this.clearCompaction(botId)
-      const deletedCount = all.length - next.length
-      const revision = atomicWriteJson(this.historyPath(botId), next, true)
-      if (revision) this.persistHistorySummary(botId, revision, next)
-      return { deletedCount, remaining: next.length }
-    })
+    return this.withIdleConversation(botId, () => this.deleteMessageLocked(botId, messageId, !!options?.truncateAfter))
+  }
+
+  private deleteMessageLocked(botId: string, messageId: string, truncateAfter: boolean) {
+    this.requireBot(botId)
+    const cleanId = String(messageId || '').trim()
+    if (!cleanId) throw new CeteError('Message id is required.', 'CETE_INVALID_ARGS')
+    const all = this.readAllMessages(botId)
+    const idx = all.findIndex(m => m.id === cleanId)
+    if (idx < 0) throw new CeteError(`Message "${cleanId}" not found.`, 'CETE_NOT_FOUND')
+    const next = truncateAfter ? all.slice(0, idx) : [...all.slice(0, idx), ...all.slice(idx + 1)]
+    const compacted = this.getCompaction(botId)
+    if (compacted && all[idx]!.seq <= compacted.upToSeq) this.clearCompaction(botId)
+    const deletedCount = all.length - next.length
+    const revision = atomicWriteJson(this.historyPath(botId), next, true)
+    if (revision) this.persistHistorySummary(botId, revision, next)
+    return { deletedCount, remaining: next.length }
   }
 
   /**

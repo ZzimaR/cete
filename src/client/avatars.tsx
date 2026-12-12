@@ -1,19 +1,11 @@
 import React from 'react'
-import {
-  AVATAR_PRESETS,
-  avatarClip,
-  avatarPresetsFor,
-  getPreset,
-  hashSeed,
-  LETTER_PRESET,
-  resolvePresetId,
-  type AvatarCue,
-  type AvatarState,
-  type SpriteFrame,
-} from './avatar-sprites.ts'
+import { AVATAR_PRESETS, avatarPresetsFor, getPreset, hashSeed, LETTER_PRESET, resolvePresetId } from './avatars/presets.ts'
+import { avatarClip, type SpriteFrame } from './avatars/renderer.ts'
+import type { AvatarCue, AvatarState } from './avatars/motion.ts'
 
 export { AVATAR_PRESETS, avatarPresetsFor, getPreset, LETTER_PRESET, resolvePresetId }
-export type { AvatarCue, AvatarPreset, AvatarState } from './avatar-sprites.ts'
+export type { AvatarPreset } from './avatars/presets.ts'
+export type { AvatarCue, AvatarState }
 
 // ── Cue bus: one-shot reactions (done / error) addressed by avatar seed ──────
 

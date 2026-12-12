@@ -1,4 +1,3 @@
-import { validateSequence } from './collaboration/router.ts'
 import { resolveAttachments } from './context/attachments.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
@@ -27,6 +26,7 @@ function errorToStatus(err: unknown): number {
       case 'CETE_NOT_FOUND': return 404
       case 'CETE_INVALID_ARGS':
       case 'CETE_ATTACHMENT_ERROR': return 400
+      case 'CETE_MESSAGE_CONFLICT':
       case 'CETE_RUN_ACTIVE': return 409
       case 'CETE_MODEL_UNAVAILABLE':
       case 'CETE_AGENT_UNAVAILABLE': return 503
@@ -261,9 +261,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       fetch: wrap(async (req) => {
         const body = await readJson<{ id?: string; deleteWorkspace?: boolean }>(req)
         if (!body?.id) throw new CeteError('Missing bot id.', 'CETE_INVALID_ARGS')
-        runtime.outbox.assertIdle(body.id)
-        const { deleted, workspaceRemoved } = store.deleteBot(body.id, { deleteWorkspace: body.deleteWorkspace === true })
-        const archivedMemories = runtime.memory.archiveByScope(deleted.kind, deleted.id)
+        const { deleted, workspaceRemoved, archivedMemories } = runtime.deleteBot(body.id, body.deleteWorkspace === true)
         return jsonResponse({ ok: true, deletedId: deleted.id, workspaceRemoved, archivedMemories })
       }),
     },
@@ -416,14 +414,6 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           if (body.action === 'submit') {
             const text = typeof body.text === 'string' ? body.text.trim() : ''
             const attachments = resolveAttachments(store, body.attachmentIds, undefined, runtime.getConfig().maxAttachmentMb)
-            if (!text && !attachments.length) throw new CeteError('消息不能为空。', 'CETE_INVALID_ARGS')
-            if (body.dispatchMode && !['chat', 'parallel', 'sequence', 'coordinator'].includes(body.dispatchMode)) {
-              throw new CeteError('未知派活方式。', 'CETE_INVALID_ARGS')
-            }
-            if (body.dispatchMode === 'sequence') {
-              const members = (target.memberIds ?? []).map(id => store.requireBot(id))
-              validateSequence(text, members)
-            }
             runtime.outbox.submit(target.id, {
               id: body.id, text, attachmentIds: attachments.map(a => a.id), fileNames: attachments.map(a => a.fileName),
               explicitSkillIds: Array.isArray(body.explicitSkillIds) ? body.explicitSkillIds.map(String) : undefined,
