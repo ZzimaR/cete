@@ -1,5 +1,6 @@
 import { CeteError } from '../errors.ts'
 import { getDeniedAgentTools } from '../turns/agent-tool-policy.ts'
+import { shellTools } from '../../shared/permissionIssues.ts'
 import type { BotRecord, MessageRecord } from '../../shared/types.ts'
 import { clip } from '../text.ts'
 
@@ -80,7 +81,7 @@ export function describeBotCapabilities(
   const denied = new Set(getDeniedAgentTools(bot))
   const available = (name: string) => hostToolNames.has(name) && !denied.has(name)
   const hasWeb = available('web_search')
-  const hasShell = ['bash', 'shell', 'pwsh', 'powershell'].some(available)
+  const hasShell = shellTools.some(available)
   const hasFiles = available('read') && available('write') && available('edit')
   const caps: string[] = []
   if (hasWeb) caps.push('联网搜索')

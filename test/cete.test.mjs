@@ -46,6 +46,7 @@ function createMockCtx(overrides = {}) {
       currentSelection: () => ({ provider: 'mock-provider', model: 'mock-1' }),
     },
     agents: overrides.agents,
+    permissionPresets: overrides.permissionPresets,
     jobs: overrides.jobs,
   }
 
@@ -63,6 +64,94 @@ function createMockCtx(overrides = {}) {
     registeredTools,
   }
 }
+
+function permissionFixture(t) {
+  const dir = testTempDir(t, 'cete-permissions-')
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const started = []
+  const disposed = []
+  const presets = {
+    names: ['read-only', 'workspace-write', 'danger-full-access', 'custom'],
+    resolve(name) {
+      return { sandbox: name === 'auto' ? 'danger-full-access' : name, approval: name === 'danger-full-access' ? 'never' : 'ask' }
+    },
+    set(session, name) { session.permission = name },
+    current(session) { return session.permission },
+  }
+  const ctx = createMockCtx({
+    permissionPresets: presets,
+    agents: {
+      async create(opts) {
+        const session = { id: opts.sessionId, permission: 'host-default' }
+        return {
+          agent: {
+            session, ctx: {},
+            followup() { started.push({ ...session }) },
+            async whenIdle() {},
+          },
+          dispose() { disposed.push(session.id) },
+        }
+      },
+    },
+  })
+  const runtime = trackDisposable(t, new CeteRuntime(ctx, store, { backgroundModelMode: 'off' }))
+  const saveRoute = createCeteFetchRoutes(runtime).find(route => route.path === '/api/cete/bots-save')
+  const save = body => saveRoute.fetch(new Request('http://localhost/api/cete/bots-save', {
+    method: 'POST', body: JSON.stringify(body),
+  }))
+  return { store, runtime, presets, started, disposed, save, dir }
+}
+
+test('Agent permissions are host-advertised, persisted, scoped to each new session and resettable', async t => {
+  const { store, runtime, presets, started, save, dir } = permissionFixture(t)
+  assert.deepEqual((await runtime.getStatus()).permissionPresets, ['read-only', 'workspace-write', 'danger-full-access'])
+  const input = { name: 'Reader', mode: 'agent', permissionPreset: 'read-only' }
+  const saved = await save(input)
+  assert.equal(saved.status, 200)
+  const { bot } = await saved.json()
+  assert.equal(bot.permissionPreset, 'read-only')
+  store.saveBot({ id: bot.id, name: bot.name, description: 'updated' })
+  assert.equal(new CeteStore(dir, { seedDefaults: false }).requireBot(bot.id).permissionPreset, 'read-only')
+  const writer = store.saveBot({ name: 'Writer', mode: 'agent', permissionPreset: 'workspace-write' })
+  const room = store.saveBot({ name: 'Room', kind: 'room', memberIds: [bot.id, writer.id], roomMode: 'once' })
+  await runtime.ask({ botIdOrName: room.id, text: 'Use your own settings' })
+  assert.deepEqual(started.map(s => s.permission), ['read-only', 'workspace-write'])
+  assert.notEqual(started[0].id, started[1].id)
+  presets.names.push('auto')
+  assert.ok((await runtime.getStatus()).permissionPresets.includes('auto'))
+  for (const permissionPreset of ['danger-full-access', 'auto', null]) {
+    const result = await save({ ...input, id: bot.id, permissionPreset })
+    assert.equal(result.status, 200)
+    await runtime.ask({ botIdOrName: bot.id, text: 'Check' })
+    assert.equal(started.at(-1).permission, permissionPreset ?? 'host-default')
+  }
+  assert.equal(store.requireBot(bot.id).permissionPreset, undefined)
+  assert.equal(store.requireBot(writer.id).permissionPreset, 'workspace-write')
+})
+
+test('Unavailable or unconfirmed permissions prevent execution without falling back to broader access', async t => {
+  const { store, runtime, presets, started, disposed, save } = permissionFixture(t)
+  const input = { name: 'Review', mode: 'agent', permissionPreset: 'auto' }
+  assert.equal((await save(input)).status, 400)
+  assert.equal((await save({ ...input, permissionPreset: 'custom' })).status, 400)
+  assert.equal((await save({ ...input, mode: 'chat', permissionPreset: 'read-only' })).status, 400)
+  assert.equal((await save({ ...input, kind: 'room', permissionPreset: 'workspace-write' })).status, 400)
+  presets.names.push('auto')
+  assert.equal((await save(input)).status, 200)
+  presets.names.pop()
+  const bot = store.requireBot('Review')
+  const ask = () => runtime.ask({ botIdOrName: bot.id, text: 'Check' })
+  await assert.rejects(ask, { code: 'CETE_AGENT_UNAVAILABLE' })
+  presets.names.push('auto')
+  presets.set = () => {}
+  await assert.rejects(ask, { code: 'CETE_AGENT_UNAVAILABLE' })
+  assert.equal(started.length, 0)
+  presets.set = () => { throw new Error('service failed') }
+  await assert.rejects(ask, /智能体的执行权限/)
+  assert.equal(disposed.length, 3)
+  presets.resolve = () => ({ sandbox: 'danger-full-access', approval: 'never' })
+  assert.deepEqual(runtime.getPermissionPresets(), ['danger-full-access'])
+})
 
 test('package manifest & cordis.patch.yml match DSH bundle/client contract', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
@@ -1260,6 +1349,16 @@ test('native DSH approval compatibility: parentSession forwarding, agent/error s
                 type: 'assistant/message',
                 data: { message: { content: [{ type: 'text', text: 'Stopped because user rejected approval.' }] } },
               })
+            } else if (mode === 'acl') {
+              onEvent(null, { type: 'tool/call', data: { callId: 'acl', name: 'pwsh', arguments: '{}' } })
+              onEvent(null, {
+                type: 'tool/result',
+                data: {
+                  message: { toolCallId: 'acl', isError: true, content: 'x'.repeat(600) },
+                  error: { code: 'SANDBOX_PREPARATION_FAILED', message: 'SetNamedSecurityInfoW failed (Win32 5): grantWrite' },
+                },
+              })
+              onEvent(null, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Done' }] } } })
             } else if (mode === 'turn-error') {
               onEvent?.(null, {
                 type: 'turn/end',
@@ -1291,6 +1390,11 @@ test('native DSH approval compatibility: parentSession forwarding, agent/error s
   const savedMsg = store.getMessages(bot.id, { limit: 5 }).at(-1)
   assert.equal(savedMsg?.steps?.[0]?.status, 'error')
   assert.match(savedMsg?.steps?.[0]?.resultPreview || '', /APPROVAL_REJECTED/)
+
+  assert.equal(savedMsg.steps[0].permissionIssue, undefined)
+  mode = 'acl'
+  await runtime.ask({ botIdOrName: bot.id, text: 'show directory' })
+  assert.equal(store.getMessages(bot.id, { limit: 5 }).at(-1).steps[0].permissionIssue, 'workspace')
 
   // 2. turn/end error must throw CETE_RUN_FAILED instead of silently returning empty completion
   mode = 'turn-error'

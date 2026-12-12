@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useEffect, useRef } from 'react'
 import type { DeliverySnapshot, DispatchMode, OutgoingMessage, PublicBotRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
@@ -72,7 +73,7 @@ export function useOutbox(
     const payload = JSON.stringify(message)
     const prior = pendingSubmissions.current.get(selectedId)
     if (prior?.busy) {
-      setBannerError('正在确认上一条消息，请稍后发送。')
+      setBannerError(t("正在确认上一条消息，请稍后发送。"))
       return false
     }
     const id = prior?.payload === payload ? prior.id : Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
@@ -85,9 +86,9 @@ export function useOutbox(
     } catch (error) {
       pendingSubmissions.current.set(selectedId, { payload, id, busy: false })
       if (error instanceof Error && error.cause === 'CETE_MESSAGE_CONFLICT') {
-        setBannerError('消息编号冲突，请先核对队列和历史记录，避免重复发送。')
+        setBannerError(t("消息编号冲突，请先核对队列和历史记录，避免重复发送。"))
       } else {
-        setBannerError('发送未确认，可重试。' + String(error))
+        setBannerError(t("发送未确认，可重试。") + String(error))
       }
       return false
     }

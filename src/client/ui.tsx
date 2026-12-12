@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from './icons.tsx'
 
@@ -12,7 +13,7 @@ export function CeteSelect({
   value,
   options,
   onChange,
-  placeholder = '请选择…',
+  placeholder = t("请选择…"),
   disabled = false,
   ariaLabel,
   compact = false,

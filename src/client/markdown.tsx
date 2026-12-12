@@ -1,3 +1,4 @@
+import { displayBotName, t } from './i18n.ts'
 import React, { createContext, useContext, useMemo, useState } from 'react'
 import type { PublicBotRecord } from '../shared/types.ts'
 import { BotAvatar } from './avatars.tsx'
@@ -104,9 +105,10 @@ export function BotInlineChip({
   onSelect?: (id: string) => void
   compact?: boolean
 }) {
-  const kindLabel = bot.kind === 'room' ? '团队' : bot.mode === 'agent' ? 'Agent' : 'Chat'
+  const kindLabel = bot.kind === 'room' ? t("团队") : bot.mode === 'agent' ? 'Agent' : 'Chat'
   const desc = bot.description ? ` · ${bot.description}` : ''
-  const title = `${bot.name}（${kindLabel}${desc}）${onSelect ? ' — 点击前往对话' : ''}`
+  const name = displayBotName(bot.id, bot.name)
+  const title = `${name}（${kindLabel}${desc}）${onSelect ? t(" — 点击前往对话") : ''}`
   const chipStyle = bot.avatarColor
     ? ({ '--cete-chip-c': bot.avatarColor } as React.CSSProperties)
     : undefined
@@ -121,7 +123,7 @@ export function BotInlineChip({
         animate={false}
         className="cete_md_bot_avatar"
       />
-      <span className="cete_md_bot_name">{bot.name}</span>
+      <span className="cete_md_bot_name">{name}</span>
     </>
   )
   if (onSelect) {
@@ -130,7 +132,7 @@ export function BotInlineChip({
         type="button"
         className={`cete_md_bot_chip cete_md_bot_chip_btn${compact ? ' cete_md_bot_chip_compact' : ''}`}
         style={chipStyle}
-        aria-label={`打开 ${bot.name} 的对话`}
+        aria-label={t("打开 {name} 的对话", { name })}
         title={title}
         onClick={(e) => {
           e.stopPropagation()
@@ -166,7 +168,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
       <div className="cete_code_head">
         <span>{lang || 'text'}</span>
         <button type="button" className="cete_code_copy" onClick={onCopy}>
-          {copied ? '已复制' : '复制'}
+          {copied ? t("已复制") : t("复制")}
         </button>
       </div>
       <pre className="cete_code_pre">

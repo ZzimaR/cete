@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts'
 import React, { useEffect, useState } from 'react'
 import type { PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
@@ -89,72 +90,72 @@ export function SaveSkillModal({ conversation, messageId, fallbackText, onClose,
 
   return (
     <div className="cete_backdrop" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <section className="cete_modal cete_workspace_modal" role="dialog" aria-modal="true" aria-label="从对话创建技能">
+      <section className="cete_modal cete_workspace_modal" role="dialog" aria-modal="true" aria-label={t("从对话创建技能")}>
         <div className="cete_modal_head">
-          <div className="cete_modal_title">从对话创建技能</div>
-          <button type="button" className="cete_icon_btn" onClick={onClose} title="关闭"><Icon name="close" size={16} /></button>
+          <div className="cete_modal_title">{t("从对话创建技能")}</div>
+          <button type="button" className="cete_icon_btn" onClick={onClose} title={t("关闭")}><Icon name="close" size={16} /></button>
         </div>
         <form className="cete_modal_body" onSubmit={handleSubmit}>
           <div className="cete_field">
-            <span className="cete_label">提取范围</span>
+            <span className="cete_label">{t("提取范围")}</span>
             <div className="cete_segment">
               <button type="button" className="cete_segment_opt" data-active={scope === 'turn'} disabled={loading} onClick={() => setScope('turn')}>
-                当前任务（推荐）
+                {t("当前任务（推荐）")}
               </button>
               <button type="button" className="cete_segment_opt" data-active={scope === 'recent3'} disabled={loading} onClick={() => setScope('recent3')}>
-                最近 3 轮对话
+                {t("最近 3 轮对话")}
               </button>
             </div>
           </div>
           {loading ? (
-            <p className="cete_hint">已本地脱敏潜在密钥，正在结合选定对话提炼可复用技能草稿…</p>
+            <p className="cete_hint">{t("已本地脱敏潜在密钥，正在结合选定对话提炼可复用技能草稿…")}</p>
           ) : null}
           {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}
           <div className="cete_field_grid">
             <label className="cete_field">
-              技能名称
-              <input className="cete_input" required maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="例如：竞品分析报告" />
+              {t("技能名称")}
+              <input className="cete_input" required maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder={t("例如：竞品分析报告")} />
             </label>
             <label className="cete_field">
-              适用场景
-              <input className="cete_input" maxLength={200} value={description} onChange={e => setDescription(e.target.value)} placeholder="何时使用该技能" />
+              {t("适用场景")}
+              <input className="cete_input" maxLength={200} value={description} onChange={e => setDescription(e.target.value)} placeholder={t("何时使用该技能")} />
             </label>
           </div>
           <div className="cete_field_grid">
             <label className="cete_field">
-              触发关键词（逗号分隔）
-              <input className="cete_input" value={triggersText} onChange={e => setTriggersText(e.target.value)} placeholder="例如：竞品, 对比, 市场调研" />
+              {t("触发关键词（逗号分隔）")}
+              <input className="cete_input" value={triggersText} onChange={e => setTriggersText(e.target.value)} placeholder={t("例如：竞品, 对比, 市场调研")} />
             </label>
             <label className="cete_field">
-              标签（逗号分隔）
-              <input className="cete_input" value={tagsText} onChange={e => setTagsText(e.target.value)} placeholder="例如：产品, 分析" />
+              {t("标签（逗号分隔）")}
+              <input className="cete_input" value={tagsText} onChange={e => setTagsText(e.target.value)} placeholder={t("例如：产品, 分析")} />
             </label>
           </div>
           <label className="cete_field">
-            执行步骤与方法
+            {t("执行步骤与方法")}
             <textarea className="cete_textarea" required rows={6} maxLength={24000} value={instructions} onChange={e => setInstructions(e.target.value)} />
           </label>
           <div className="cete_field_grid">
             <label className="cete_field">
-              输出格式（可选）
+              {t("输出格式（可选）")}
               <textarea className="cete_textarea" rows={2} value={outputFormat} onChange={e => setOutputFormat(e.target.value)} />
             </label>
             <label className="cete_field">
-              验证要求（每行一条，可选）
+              {t("验证要求（每行一条，可选）")}
               <textarea className="cete_textarea" rows={2} value={validationText} onChange={e => setValidationText(e.target.value)} />
             </label>
           </div>
           {conversation.kind === 'bot' ? (
             <label className="cete_member_row">
               <input type="checkbox" checked={bindToCurrentBot} onChange={e => setBindToCurrentBot(e.target.checked)} />
-              同时为「{conversation.name}」启用（默认智能匹配）
+              {t("同时为「{name}」启用（默认智能匹配）", { name: conversation.name })}
             </label>
           ) : null}
           <div className="cete_workspace_actions">
             <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || loading || !name.trim() || !instructions.trim()}>
-              {saving ? '保存中...' : '保存技能'}
+              {saving ? t("保存中...") : t("保存技能")}
             </button>
-            <button type="button" className="cete_btn" onClick={onClose}>取消</button>
+            <button type="button" className="cete_btn" onClick={onClose}>{t("取消")}</button>
           </div>
         </form>
       </section>

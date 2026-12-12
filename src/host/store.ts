@@ -282,6 +282,7 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
       skillIds: normalizeSkillBindings(bot).map(b => b.skillId),
       skillBindings: normalizeSkillBindings(bot),
       ...(bot.deniedTools && bot.deniedTools.length > 0 ? { deniedTools: [...bot.deniedTools] } : {}),
+      ...(bot.permissionPreset ? { permissionPreset: bot.permissionPreset } : {}),
       ...(bot.canManageBots ? { canManageBots: true } : {}),
       roleMemory: {
         enabled: Boolean(bot.roleMemory?.enabled),
@@ -463,6 +464,7 @@ export interface SaveBotInput {
   skillIds?: string[]
   skillBindings?: SkillBinding[]
   deniedTools?: string[]
+  permissionPreset?: BotRecord['permissionPreset'] | null
   canManageBots?: boolean
   roleMemory?: Partial<RoleMemoryConfig>
   channelMemory?: string
@@ -883,6 +885,12 @@ export class CeteStore {
     const prevModel = existing?.modelConfig ?? { source: 'dsh' as const }
     const nextModelInput = input.modelConfig ?? {}
     const source = nextModelInput.source ?? prevModel.source ?? 'dsh'
+    const nativeAgent = mode === 'agent' && source === 'dsh'
+    if (input.permissionPreset != null && (!nativeAgent ||
+      !['read-only', 'workspace-write', 'danger-full-access', 'auto'].includes(input.permissionPreset))) {
+      throw new CeteError('仅原生 Agent 支持有效的 DSH 执行权限预设。', 'CETE_INVALID_ARGS')
+    }
+    const permissionPreset = input.permissionPreset === undefined ? existing?.permissionPreset : input.permissionPreset
     if (source !== 'dsh' && source !== 'custom') {
       throw new CeteError(`Invalid model source "${String(source)}".`, 'CETE_INVALID_ARGS')
     }
@@ -1011,6 +1019,7 @@ export class CeteStore {
       memberIds,
       ...(kind === 'bot' && skillIds.length > 0 ? { skillIds, skillBindings } : {}),
       ...(kind === 'bot' && deniedTools.length > 0 ? { deniedTools } : {}),
+      ...(nativeAgent && permissionPreset ? { permissionPreset } : {}),
       ...(kind === 'bot' && (input.canManageBots ?? existing?.canManageBots) ? { canManageBots: true } : {}),
       ...(kind === 'bot' && roleMemory ? { roleMemory } : {}),
       ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns, useRoleMemory, ...(channelMemory ? { channelMemory } : {}) } : {}),

@@ -140,6 +140,8 @@ export interface ContextTrace {
   estimatedTokens: number
 }
 
+export type AgentPermissionPreset = 'read-only' | 'workspace-write' | 'danger-full-access' | 'auto'
+
 export interface BotRecord {
   id: string
   name: string
@@ -160,6 +162,8 @@ export interface BotRecord {
   skillBindings?: SkillBinding[]
   /** Optional list of host/MCP tool names explicitly denied for this Agent role (bots only). */
   deniedTools?: string[]
+  /** Omit to keep the permission policy chosen by DSH for the new session. */
+  permissionPreset?: AgentPermissionPreset
   /** When true, this Agent bot is allowed to invoke `cete_bot_manage` to create/edit bots and teams on user request. */
   canManageBots?: boolean
   /** Per-role private manual editable instruction memory (opt-in, default disabled, bots only). */
@@ -227,6 +231,7 @@ export interface ToolStep {
   status: 'running' | 'done' | 'error'
   /** Short, truncated preview of the tool result text. */
   resultPreview?: string
+  permissionIssue?: import('./permissionIssues.ts').PermissionIssue
   /** For transparent cete_dm delegation: target teammate identity, reasoning, and nested tool steps. */
   dmTargetId?: string
   dmTargetName?: string
@@ -339,6 +344,7 @@ export interface AvailableModelInfo {
 }
 
 export interface CeteStatusSnapshot {
+  permissionPresets?: AgentPermissionPreset[]
   ok: true
   version: string
   dataDir: string
@@ -534,6 +540,6 @@ export interface OutgoingMessage {
 
 export interface DeliverySnapshot {
   queued: OutgoingMessage[]
-  active?: { id: string; local: boolean; waitingFor?: string }
+  active?: { id: string; local: boolean; waitingFor?: string; recoveryRemainingMs?: number }
   revision: number
 }

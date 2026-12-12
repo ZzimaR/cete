@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useEffect, useRef, type RefObject } from 'react'
 import type { DispatchMode, CeteStreamEvent, MessageRecord, PublicBotRecord, ToolStep } from '../shared/types.ts'
 import { playAvatarCue, type AvatarState } from './avatars.tsx'
@@ -36,6 +37,7 @@ interface RunState {
   phase: AvatarState
   label: string
   waiting?: boolean
+  recovering?: boolean
   consultations?: Map<string, string>
 }
 
@@ -83,7 +85,7 @@ export function useRunStream(
     setDraftForId(targetId, null)
     setRelayQueueForId(targetId, null)
     setAtBottom(true)
-    setRunForId(targetId, { targetId, speakerId: targetId, phase: 'thinking', label: resumeFromMessageId ? '断点续跑中…' : '准备中…' })
+    setRunForId(targetId, { targetId, speakerId: targetId, phase: 'thinking', label: resumeFromMessageId ? t("断点续跑中…") : t("准备中…") })
 
     const request: { controller: AbortController; runId?: string; watchId?: string } = {
       controller: new AbortController(), watchId,
@@ -98,7 +100,7 @@ export function useRunStream(
             request.runId = ev.runId
             setMessages(prev => appendUniqueMessage(prev, ev.userMessage))
           } else if (ev.type === 'agent-waiting') {
-            setRunForId(targetId, { targetId, speakerId: ev.botId, phase: 'thinking', waiting: true, label: `@${ev.botName} 正在忙，已排队，空闲后继续` })
+            setRunForId(targetId, { targetId, speakerId: ev.botId, phase: 'thinking', waiting: true, label: t("@{name} 正在忙，已排队，空闲后继续", { name: ev.botName }) })
           } else if (ev.type === 'queue-update') {
             setRelayQueueForId(targetId, {
               currentBotId: ev.currentBotId,
@@ -120,13 +122,13 @@ export function useRunStream(
               steps: [],
               startedAt: Date.now(),
             })
-            setRunForId(targetId, { targetId, speakerId: ev.botId, phase: 'thinking', label: ev.replyToBotName ? `回应 @${ev.replyToBotName}…` : '正在下潜…' })
+            setRunForId(targetId, { targetId, speakerId: ev.botId, phase: 'thinking', label: ev.replyToBotName ? t("回应 @{name}…", { name: ev.replyToBotName }) : t("正在下潜…") })
           } else if (ev.type === 'reasoning-delta') {
             setDraftForId(targetId, prev => prev ? { ...prev, reasoning: prev.reasoning + ev.delta, reasoningStartedAt: prev.reasoningStartedAt ?? Date.now() } : prev)
-            setRunForId(targetId, prev => prev && prev.label !== '深度思考中…' ? { ...prev, phase: 'thinking', label: '深度思考中…' } : prev)
+            setRunForId(targetId, prev => prev && prev.label !== t("深度思考中…") ? { ...prev, phase: 'thinking', label: t("深度思考中…") } : prev)
           } else if (ev.type === 'text-delta') {
             setDraftForId(targetId, prev => prev ? { ...prev, text: prev.text + ev.delta, textStartedAt: prev.textStartedAt ?? Date.now() } : prev)
-            setRunForId(targetId, prev => prev && prev.label !== '正在回复…' ? { ...prev, phase: 'working', label: '正在回复…' } : prev)
+            setRunForId(targetId, prev => prev && prev.label !== t("正在回复…") ? { ...prev, phase: 'working', label: t("正在回复…") } : prev)
           } else if (ev.type === 'dm-activity') {
             setRunForId(targetId, prev => {
               if (!prev) return prev
@@ -137,14 +139,22 @@ export function useRunStream(
             })
           } else if (ev.type === 'tool-call') {
             setDraftForId(targetId, prev => prev ? { ...prev, steps: [...prev.steps, ev.step] } : prev)
-            setRunForId(targetId, prev => prev ? { ...prev, phase: 'working', label: ev.step.name === 'cete_dm' ? '私信同事中…' : `调用 ${ev.step.name}` } : prev)
+            setRunForId(targetId, prev => {
+              if (!prev) return prev
+              const known: Record<string, string> = {
+                cete_handoff: t("移交发言"),
+                cete_delegate_async: t("派发后台任务"),
+                cete_task_status: t("查询任务状态"),
+              }
+              return { ...prev, phase: 'working', label: ev.step.name === 'cete_dm' ? t("私信同事中…") : known[ev.step.name] ?? t("调用 {name}", { name: ev.step.name }) }
+            })
           } else if (ev.type === 'tool-result') {
             setDraftForId(targetId, prev => prev ? { ...prev, steps: prev.steps.map(s => s.callId === ev.step.callId ? ev.step : s) } : prev)
-            setRunForId(targetId, prev => prev ? { ...prev, phase: 'thinking', label: '整理结果…' } : prev)
+            setRunForId(targetId, prev => prev ? { ...prev, phase: 'thinking', label: t("整理结果…") } : prev)
           } else if (ev.type === 'bot-pass') {
             if (ev.replacesMessageId) setMessages(prev => prev.filter(m => m.id !== ev.replacesMessageId))
             setDraftForId(targetId, null)
-            setRunForId(targetId, prev => prev ? { ...prev, phase: 'thinking', label: `${ev.botName} 无补充，跳过…` } : prev)
+            setRunForId(targetId, prev => prev ? { ...prev, phase: 'thinking', label: t("{name} 无补充，跳过…", { name: ev.botName }) } : prev)
           } else if (ev.type === 'bot-done' || ev.type === 'bot-error') {
             setDraftForId(targetId, null)
             const message = ev.message
@@ -196,8 +206,15 @@ export function useRunStream(
       if (activeRequests.current.has(id)) return
       if (next.active?.local) {
         void executeRun(target, next.active.id)
+      } else if (next.active?.recoveryRemainingMs !== undefined) {
+        const seconds = Math.ceil(next.active.recoveryRemainingMs / 1000)
+        const label = seconds > 0
+          ? `正在确认原宿主状态，距租约到期还有 ${seconds} 秒。若已中断，仅自动发送尚未开始的消息。`
+          : t("正在核对原宿主状态，待发消息将按顺序继续。")
+        setRunForId(id, { targetId: id, speakerId: id, phase: 'waiting', waiting: true, recovering: true, label })
+        setSendingForId(id, true)
       } else if (next.active) {
-        const label = next.active.waitingFor ? `@${next.active.waitingFor} 正在忙，已排队，空闲后继续` : '正在处理…'
+        const label = next.active.waitingFor ? t("@{name} 正在忙，已排队，空闲后继续", { name: next.active.waitingFor }) : t("正在处理…")
         setRunForId(id, { targetId: id, speakerId: id, phase: 'thinking', waiting: Boolean(next.active.waitingFor), label })
         setSendingForId(id, true)
       } else if (previous?.active || submitted || (previous && previous.revision !== next.revision)) {

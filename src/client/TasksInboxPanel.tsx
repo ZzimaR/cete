@@ -1,3 +1,4 @@
+import { displayBotName, getLocale, localize, t } from './i18n.ts'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CollabTaskRecord, InboxItemRecord, PublicBotRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
@@ -6,13 +7,21 @@ import { BotInlineChip, SafeMarkdown } from './markdown.tsx'
 
 function formatTimeAgo(ms: number): string {
   const diff = Math.max(0, Date.now() - ms)
-  if (diff < 60_000) return '刚刚'
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`
-  return new Date(ms).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  if (diff < 60_000) return t("刚刚")
+  if (diff < 3_600_000) return t("{count} 分钟前", { count: Math.floor(diff / 60_000) })
+  if (diff < 86_400_000) return t("{count} 小时前", { count: Math.floor(diff / 3_600_000) })
+  return new Date(ms).toLocaleDateString(getLocale() === 'en' ? 'en-GB' : 'zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-const STATUS_LABELS: Record<CollabTaskRecord['status'], string> = {
+function inboxTitle(item: InboxItemRecord): string {
+  const name = item.fromBotName ?? ''
+  if (item.kind === 'task_completed') return t("{name} 完成了后台任务", { name })
+  if (item.kind === 'task_failed' && item.title.includes('超时')) return t("{name} 的后台任务无进展超时", { name })
+  if (item.kind === 'task_failed') return t("{name} 的后台任务执行失败", { name })
+  return item.title
+}
+
+const STATUS_LABELS: Record<CollabTaskRecord['status'], string> = localize({
   pending: '等待空闲',
   running: '后台执行中',
   waiting: '等待前置依赖',
@@ -20,14 +29,14 @@ const STATUS_LABELS: Record<CollabTaskRecord['status'], string> = {
   completed: '已完成',
   failed: '失败',
   cancelled: '已取消',
-}
+})
 
-const TERMINATION_LABELS: Record<NonNullable<CollabTaskRecord['terminationReason']>, string> = {
+const TERMINATION_LABELS: Record<NonNullable<CollabTaskRecord['terminationReason']>, string> = localize({
   completed: '已完成',
   timeout: '无进展超时',
   user_cancelled: '人工取消',
   error: '执行报错',
-}
+})
 
 export function TasksInboxPanel({
   bots,
@@ -115,7 +124,7 @@ export function TasksInboxPanel({
   }
 
   return (
-    <section className="cete_tasks_panel" aria-label="任务与收件箱">
+    <section className="cete_tasks_panel" aria-label={t("任务与收件箱")}>
       <div className="cete_tasks_head">
         <div className="cete_segment" role="tablist">
           <button
@@ -126,7 +135,7 @@ export function TasksInboxPanel({
             onClick={() => setTab('inbox')}
           >
             <Icon name="mail" size={13} />
-            <span>收件箱</span>
+            <span>{t("收件箱")}</span>
             {unreadCount > 0 ? <span className="cete_tasks_badge">{unreadCount}</span> : null}
           </button>
           <button
@@ -137,7 +146,7 @@ export function TasksInboxPanel({
             onClick={() => setTab('tasks')}
           >
             <Icon name="clock" size={13} />
-            <span>任务中心</span>
+            <span>{t("任务中心")}</span>
             {activeCount > 0 ? <span className="cete_tasks_badge cete_tasks_badge_run">{activeCount}</span> : null}
           </button>
         </div>
@@ -148,13 +157,13 @@ export function TasksInboxPanel({
               className="cete_btn cete_btn_sm"
               onClick={() => void ceteApi.markAllInboxRead().then(() => loadAll(true))}
             >
-              全部已读
+              {t("全部已读")}
             </button>
           ) : null}
-          <button type="button" className="cete_icon_btn cete_icon_btn_sm" onClick={() => void loadAll()} title="刷新" aria-label="刷新">
+          <button type="button" className="cete_icon_btn cete_icon_btn_sm" onClick={() => void loadAll()} title={t("刷新")} aria-label={t("刷新")}>
             <Icon name="refresh" size={14} />
           </button>
-          <button type="button" className="cete_icon_btn cete_icon_btn_sm" onClick={onClose} title="返回对话" aria-label="返回对话">
+          <button type="button" className="cete_icon_btn cete_icon_btn_sm" onClick={onClose} title={t("返回对话")} aria-label={t("返回对话")}>
             <Icon name="x" size={14} />
           </button>
         </div>
@@ -165,10 +174,10 @@ export function TasksInboxPanel({
       {tab === 'inbox' ? (
         <div className="cete_tasks_list">
           {loading && inbox.length === 0 ? (
-            <div className="cete_tasks_empty">加载收件箱…</div>
+            <div className="cete_tasks_empty">{t("加载收件箱…")}</div>
           ) : inbox.length === 0 ? (
             <div className="cete_tasks_empty">
-              收件箱为空。派发后台异步任务后，同事完成或异常时会在这里持久通知你。
+              {t("收件箱为空。派发后台异步任务后，同事完成或异常时会在这里持久通知你。")}
             </div>
           ) : (
             inbox.map((item) => {
@@ -177,9 +186,9 @@ export function TasksInboxPanel({
                 <article key={item.id} className="cete_inbox_card" data-unread={!item.read}>
                   <header className="cete_inbox_card_head">
                     <div className="cete_inbox_card_meta">
-                      {!item.read ? <span className="cete_inbox_dot" aria-label="未读" /> : null}
+                      {!item.read ? <span className="cete_inbox_dot" aria-label={t("未读")} /> : null}
                       {fromBot ? <BotInlineChip bot={fromBot} onSelect={onSelectBot} compact /> : null}
-                      <strong className="cete_inbox_title">{item.title}</strong>
+                      <strong className="cete_inbox_title">{inboxTitle(item)}</strong>
                       <span className="cete_inbox_time">{formatTimeAgo(item.createdAtMs)}</span>
                     </div>
                     <div className="cete_inbox_card_actions">
@@ -193,7 +202,7 @@ export function TasksInboxPanel({
                             onClose()
                           }}
                         >
-                          前往会话
+                          {t("前往会话")}
                         </button>
                       ) : null}
                       {!item.read ? (
@@ -202,14 +211,14 @@ export function TasksInboxPanel({
                           className="cete_btn cete_btn_sm cete_btn_ghost"
                           onClick={() => void ceteApi.markInboxRead(item.id).then(() => loadAll(true))}
                         >
-                          已读
+                          {t("已读")}
                         </button>
                       ) : null}
                       <button
                         type="button"
                         className="cete_icon_btn cete_icon_btn_sm"
-                        title="删除通知"
-                        aria-label="删除通知"
+                        title={t("删除通知")}
+                        aria-label={t("删除通知")}
                         onClick={() => void ceteApi.deleteInboxItem(item.id).then(() => loadAll(true))}
                       >
                         <Icon name="x" size={13} />
@@ -231,21 +240,21 @@ export function TasksInboxPanel({
               className="cete_task_select"
               value={newOwnerId}
               onChange={e => setNewOwnerId(e.target.value)}
-              aria-label="选择执行智能体"
+              aria-label={t("选择执行智能体")}
             >
               {selectableBots.map(b => (
-                <option key={b.id} value={b.id}>{b.name}（{b.mode === 'agent' ? 'Agent' : 'Chat'}）</option>
+                <option key={b.id} value={b.id}>{displayBotName(b.id, b.name)}（{b.mode === 'agent' ? 'Agent' : 'Chat'}）</option>
               ))}
             </select>
             <input
               type="text"
               className="cete_task_input"
-              placeholder="派发一个后台异步任务（完成后自动推送到收件箱）…"
+              placeholder={t("派发一个后台异步任务（完成后自动推送到收件箱）…")}
               value={newObjective}
               onChange={e => setNewObjective(e.target.value)}
             />
             <button type="submit" className="cete_btn cete_btn_primary" disabled={creating || !newOwnerId || !newObjective.trim()}>
-              {creating ? '派发中…' : '后台派发'}
+              {creating ? t("派发中…") : t("后台派发")}
             </button>
           </form>
 
@@ -258,16 +267,16 @@ export function TasksInboxPanel({
                 data-active={statusFilter === f}
                 onClick={() => setStatusFilter(f)}
               >
-                {f === 'all' ? '全部' : f === 'active' ? '进行中' : '已完成'}
+                {f === 'all' ? t("全部") : f === 'active' ? t("进行中") : t("已完成")}
               </button>
             ))}
           </div>
 
           <div className="cete_tasks_list">
             {loading && tasks.length === 0 ? (
-              <div className="cete_tasks_empty">加载任务列表…</div>
+              <div className="cete_tasks_empty">{t("加载任务列表…")}</div>
             ) : tasks.length === 0 ? (
-              <div className="cete_tasks_empty">暂无任务记录。</div>
+              <div className="cete_tasks_empty">{t("暂无任务记录。")}</div>
             ) : (
               tasks.map((task) => {
                 const ownerBot = botById.get(task.ownerId)
@@ -282,11 +291,11 @@ export function TasksInboxPanel({
                           {isRunning ? <span className="cete_spinner" /> : null}
                           {task.terminationReason === 'timeout' ? TERMINATION_LABELS.timeout : STATUS_LABELS[task.status]}
                         </span>
-                        <span className="cete_task_mode">{task.mode === 'public' ? '公开接力' : task.mode === 'async' ? '后台异步' : '同步私信'}</span>
-                        {task.timeoutSec ? <span className="cete_task_mode">无进展阈值 {task.timeoutSec}s</span> : null}
-                        {task.dependsOnTaskIds?.length ? <span className="cete_task_mode">依赖 {task.dependsOnTaskIds.join(', ')}</span> : null}
-                        {task.notifyBotName ? <span className="cete_task_mode">完成后唤醒 @{task.notifyBotName}</span> : null}
-                        {reqBot ? <BotInlineChip bot={reqBot} onSelect={onSelectBot} compact /> : <span className="cete_task_who">{task.requesterName}</span>}
+                        <span className="cete_task_mode">{task.mode === 'public' ? t("公开接力") : task.mode === 'async' ? t("后台异步") : t("同步私信")}</span>
+                        {task.timeoutSec ? <span className="cete_task_mode">{t("无进展阈值 {seconds}s", { seconds: task.timeoutSec })}</span> : null}
+                        {task.dependsOnTaskIds?.length ? <span className="cete_task_mode">{t("依赖 {ids}", { ids: task.dependsOnTaskIds.join(', ') })}</span> : null}
+                        {task.notifyBotName ? <span className="cete_task_mode">{t("完成后唤醒 @{name}", { name: task.notifyBotName })}</span> : null}
+                        {reqBot ? <BotInlineChip bot={reqBot} onSelect={onSelectBot} compact /> : <span className="cete_task_who">{task.requesterId === 'user' ? t("用户") : task.requesterName}</span>}
                         <span className="cete_task_arrow">→</span>
                         {ownerBot ? <BotInlineChip bot={ownerBot} onSelect={onSelectBot} compact /> : <span className="cete_task_who">{task.ownerName}</span>}
                         <span className="cete_inbox_time">{formatTimeAgo(task.createdAtMs)}</span>
@@ -297,7 +306,7 @@ export function TasksInboxPanel({
                             onClick={() => void ceteApi.setTaskPaused(task.id, task.status === 'running')
                               .then(() => loadAll(true)).catch(err => setError(String(err)))}
                           >
-                            {task.status === 'paused' ? '恢复' : '暂停'}
+                            {task.status === 'paused' ? t("恢复") : t("暂停")}
                           </button>
                         ) : null}
                         {(isRunning || task.status === 'paused') && task.mode === 'async' ? (
@@ -306,7 +315,7 @@ export function TasksInboxPanel({
                             className="cete_btn cete_btn_sm cete_btn_danger"
                             onClick={() => void ceteApi.cancelAsyncTask(task.id).then(() => loadAll(true)).catch(err => setError(String(err)))}
                           >
-                            取消
+                            {t("取消")}
                           </button>
                         ) : null}
                         {task.result || task.error ? (
@@ -315,15 +324,15 @@ export function TasksInboxPanel({
                             className="cete_btn cete_btn_sm"
                             onClick={() => setExpandedTaskId(isOpen ? null : task.id)}
                           >
-                            {isOpen ? '收起结果' : '查看结果'}
+                            {isOpen ? t("收起结果") : t("查看结果")}
                           </button>
                         ) : null}
                         {!isRunning && task.status !== 'paused' ? (
                           <button
                             type="button"
                             className="cete_icon_btn cete_icon_btn_sm"
-                            title="删除记录"
-                            aria-label="删除记录"
+                            title={t("删除记录")}
+                            aria-label={t("删除记录")}
                             onClick={() => void ceteApi.deleteAsyncTask(task.id).then(() => loadAll(true)).catch(err => setError(String(err)))}
                           >
                             <Icon name="x" size={13} />

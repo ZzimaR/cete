@@ -1,16 +1,17 @@
+import { localize, t } from './i18n.ts'
 import React, { useEffect, useRef, useState } from 'react'
 import type { ContextTrace, ToolStep } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
 import { BotInlineChip, SafeMarkdown, useBotMention } from './markdown.tsx'
 
 export function formatDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms <= 0) return '0 秒'
-  if (ms < 100) return '<0.1 秒'
+  if (!Number.isFinite(ms) || ms <= 0) return t("0 秒")
+  if (ms < 100) return t("<0.1 秒")
   const s = ms / 1000
-  if (s < 10) return `${s.toFixed(1)} 秒`
-  if (s < 60) return `${Math.round(s)} 秒`
+  if (s < 10) return t("{seconds} 秒", { seconds: s.toFixed(1) })
+  if (s < 60) return t("{seconds} 秒", { seconds: Math.round(s) })
   const m = Math.floor(s / 60)
-  return `${m} 分 ${Math.round(s - m * 60)} 秒`
+  return t("{minutes} 分 {seconds} 秒", { minutes: m, seconds: Math.round(s - m * 60) })
 }
 
 /** Re-renders every `intervalMs` while `active` so live timers tick. */
@@ -56,9 +57,9 @@ export function ThinkingBlock({ text, live, startedAt, thinkingMs }: {
       <button type="button" className="cete_think_head" onClick={() => setOpen(v => !v)}>
         <Icon name="brain" size={14} />
         {live ? (
-          <span className="cete_shimmer">深度思考中</span>
+          <span className="cete_shimmer">{t("深度思考中")}</span>
         ) : (
-          <span>{elapsed > 0 ? `已深度思考（${formatDuration(elapsed)}）` : '思考过程'}</span>
+          <span>{elapsed > 0 ? t("已深度思考（{duration}）", { duration: formatDuration(elapsed) }) : t("思考过程")}</span>
         )}
         {live && elapsed > 0 ? <span className="cete_think_timer">{formatDuration(elapsed)}</span> : null}
         <Icon name="chevronDown" size={14} className="cete_think_chev" />
@@ -75,14 +76,14 @@ export function ThinkingBlock({ text, live, startedAt, thinkingMs }: {
 }
 
 const TOOL_DISPLAY_NAMES: Record<string, string> = {
-  cete_dm: '协作私信',
-  cete_handoff: '移交发言',
-  cete_delegate_async: '派发后台任务',
-  cete_task_status: '查询任务状态',
+  cete_dm: t("协作私信"),
+  cete_handoff: t("移交发言"),
+  cete_delegate_async: t("派发后台任务"),
+  cete_task_status: t("查询任务状态"),
 }
 
 function prettyToolName(name: string): string {
-  return TOOL_DISPLAY_NAMES[name] ?? name.replace(/^mcp__/, '').replace(/__/g, ' · ')
+  return t(TOOL_DISPLAY_NAMES[name] ?? name.replace(/^mcp__/, '').replace(/__/g, ' · '))
 }
 
 const ARG_SUMMARY_KEYS = ['command', 'file_path', 'path', 'pattern', 'query', 'url', 'prompt', 'description', 'name', 'id'] as const
@@ -143,11 +144,11 @@ export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean })
                   {step.status === 'running' ? <span className="cete_spinner" /> : <Icon name="mail" size={12} strokeWidth={2} />}
                 </span>
                 <span className="cete_dm_title">
-                  <span>协作私信 →</span>
+                  <span>{t("协作私信 →")}</span>
                   {dmBot
                     ? <BotInlineChip bot={dmBot} onSelect={mention.onSelect} compact />
-                    : <span>{step.dmTargetName || dmTarget || '队友'}</span>}
-                  {subStepCount > 0 ? <span className="cete_dm_subcount">· {subStepCount} 步工具</span> : null}
+                    : <span>{step.dmTargetName || dmTarget || t("队友")}</span>}
+                  {subStepCount > 0 ? <span className="cete_dm_subcount">· {t("{count} 步工具", { count: subStepCount })}</span> : null}
                 </span>
                 <span className="cete_step_args" title={dmMsg}>{dmMsg || summarizeArgs(step.argsPreview)}</span>
                 <span className="cete_step_dur">{formatDuration(dur)}</span>
@@ -155,7 +156,7 @@ export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean })
               <div className="cete_collapse" data-open={isOpen}>
                 <div className="cete_collapse_inner">
                   <div className="cete_step_body cete_dm_body">
-                    <div className="cete_step_label">委派 / 咨询内容</div>
+                    <div className="cete_step_label">{t("委派 / 咨询内容")}</div>
                     <div className="cete_dm_quote">{dmMsg || prettyArgs(step.argsPreview)}</div>
                     {step.subReasoning ? (
                       <div className="cete_dm_sub">
@@ -164,15 +165,15 @@ export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean })
                     ) : null}
                     {step.subSteps && step.subSteps.length > 0 ? (
                       <div className="cete_dm_sub">
-                        <div className="cete_dm_sub_label">{step.dmTargetName || dmTarget || '队友'} 的执行过程（{step.subSteps.length} 步）</div>
+                        <div className="cete_dm_sub_label">{t("{name} 的执行过程（{count} 步）", { name: step.dmTargetName || dmTarget || t("队友"), count: step.subSteps.length })}</div>
                         <ToolSteps steps={step.subSteps} live={false} />
                       </div>
                     ) : null}
                     {step.resultPreview !== undefined ? (
                       <>
-                        <div className="cete_step_label">{step.dmTargetName || dmTarget || '队友'} 回复</div>
+                        <div className="cete_step_label">{t("{name} 回复", { name: step.dmTargetName || dmTarget || t("队友") })}</div>
                         <div className="cete_dm_reply">
-                          <SafeMarkdown text={step.resultPreview.replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '') || '(空)'} />
+                          <SafeMarkdown text={step.resultPreview.replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '') || t("(空)")} />
                         </div>
                       </>
                     ) : null}
@@ -196,12 +197,12 @@ export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean })
             <div className="cete_collapse" data-open={isOpen}>
               <div className="cete_collapse_inner">
                 <div className="cete_step_body">
-                  <div className="cete_step_label">参数</div>
-                  <pre>{prettyArgs(step.argsPreview) || '(无)'}</pre>
+                  <div className="cete_step_label">{t("参数")}</div>
+                  <pre>{prettyArgs(step.argsPreview) || t("(无)")}</pre>
                   {step.resultPreview !== undefined ? (
                     <>
-                      <div className="cete_step_label">结果</div>
-                      <pre>{step.resultPreview || '(空)'}</pre>
+                      <div className="cete_step_label">{t("结果")}</div>
+                      <pre>{step.resultPreview || t("(空)")}</pre>
                     </>
                   ) : null}
                 </div>
@@ -248,18 +249,18 @@ export async function copyText(text: string): Promise<boolean> {
   return copyViaSelection(text)
 }
 
-const TRACE_SCOPE_LABEL: Record<'user' | 'bot' | 'room', string> = {
+const TRACE_SCOPE_LABEL: Record<'user' | 'bot' | 'room', string> = localize({
   user: '全局',
   bot: '角色',
   room: '群聊',
-}
+})
 
-const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', string> = {
+const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', string> = localize({
   always: '始终启用',
   explicit: '手动调用',
   matched: '智能匹配',
   invoked: '主动调用',
-}
+})
 
 export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }: {
   trace: ContextTrace
@@ -273,11 +274,11 @@ export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }
   return (
     <div className="cete_trace_wrap" data-open={open}>
       <button type="button" className="cete_trace_toggle" onClick={() => setOpen(v => !v)}>
-        {memCount > 0 ? <span className="cete_trace_pill"><Icon name="brain" size={12} /> 已加载 {memCount} 条记忆</span> : null}
+        {memCount > 0 ? <span className="cete_trace_pill"><Icon name="brain" size={12} /> {t("已加载 {count} 条记忆", { count: memCount })}</span> : null}
         {skillCount > 0 ? (
           <span className="cete_trace_pill">
             <Icon name="sparkle" size={12} />
-            {skillCount === 1 ? trace.loadedSkills[0]!.name : `已加载 ${skillCount} 个技能`}
+            {skillCount === 1 ? trace.loadedSkills[0]!.name : t("已加载 {count} 个技能", { count: skillCount })}
           </span>
         ) : null}
         <Icon name="chevronDown" size={13} className="cete_trace_chev" />
@@ -287,15 +288,15 @@ export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }
           {memCount > 0 ? (
             <div className="cete_trace_section">
               <div className="cete_trace_sec_head">
-                <strong>本轮已加载记忆</strong>
+                <strong>{t("本轮已加载记忆")}</strong>
                 {onOpenMemoryCenter ? (
-                  <button type="button" className="cete_link_btn" onClick={onOpenMemoryCenter}>管理记忆</button>
+                  <button type="button" className="cete_link_btn" onClick={onOpenMemoryCenter}>{t("管理记忆")}</button>
                 ) : null}
               </div>
               {trace.loadedMemories.map(m => (
                 <div className="cete_trace_item" key={m.id}>
                   <span className="cete_chip">{TRACE_SCOPE_LABEL[m.scope]}</span>
-                  <span>{m.preview}{m.truncated ? '（已按预算截断）' : ''}</span>
+                  <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>
                 </div>
               ))}
             </div>
@@ -303,15 +304,15 @@ export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }
           {skillCount > 0 ? (
             <div className="cete_trace_section">
               <div className="cete_trace_sec_head">
-                <strong>本轮已加载技能</strong>
+                <strong>{t("本轮已加载技能")}</strong>
                 {onOpenSkillCenter ? (
-                  <button type="button" className="cete_link_btn" onClick={onOpenSkillCenter}>管理技能</button>
+                  <button type="button" className="cete_link_btn" onClick={onOpenSkillCenter}>{t("管理技能")}</button>
                 ) : null}
               </div>
               {trace.loadedSkills.map(s => (
                 <div className="cete_trace_item" key={s.id}>
                   <span className="cete_chip">{TRACE_REASON_LABEL[s.reason]}</span>
-                  <span>{s.name}{s.truncated ? '（指令超长，已按预算截断）' : ''}</span>
+                  <span>{s.name}{s.truncated ? t("（指令超长，已按预算截断）") : ''}</span>
                 </div>
               ))}
             </div>
@@ -346,8 +347,8 @@ export function MessageActions({
       <button
         type="button"
         className="cete_icon_btn"
-        title="复制"
-        aria-label="复制"
+        title={t("复制")}
+        aria-label={t("复制")}
         onClick={() => {
           void copyText(text).then((ok) => {
             if (!ok) return
@@ -359,22 +360,22 @@ export function MessageActions({
         <Icon name={copied ? 'check' : 'copy'} size={15} />
       </button>
       {onRegenerate ? (
-        <button type="button" className="cete_icon_btn" title="重新生成" aria-label="重新生成" disabled={disabled} onClick={onRegenerate}>
+        <button type="button" className="cete_icon_btn" title={t("重新生成")} aria-label={t("重新生成")} disabled={disabled} onClick={onRegenerate}>
           <Icon name="refresh" size={14} />
         </button>
       ) : null}
       {onSaveMemory ? (
-        <button type="button" className="cete_icon_btn" title="保存为记忆" aria-label="保存为记忆" disabled={disabled} onClick={onSaveMemory}>
+        <button type="button" className="cete_icon_btn" title={t("保存为记忆")} aria-label={t("保存为记忆")} disabled={disabled} onClick={onSaveMemory}>
           <Icon name="brain" size={14} />
         </button>
       ) : null}
       {onSaveSkill ? (
-        <button type="button" className="cete_icon_btn" title="从对话沉淀为技能" aria-label="保存为技能" disabled={disabled} onClick={onSaveSkill}>
+        <button type="button" className="cete_icon_btn" title={t("从对话沉淀为技能")} aria-label={t("保存为技能")} disabled={disabled} onClick={onSaveSkill}>
           <Icon name="sparkle" size={14} />
         </button>
       ) : null}
       {onDelete ? (
-        <button type="button" className="cete_icon_btn" title="删除消息" aria-label="删除消息" disabled={disabled} onClick={onDelete}>
+        <button type="button" className="cete_icon_btn" title={t("删除消息")} aria-label={t("删除消息")} disabled={disabled} onClick={onDelete}>
           <Icon name="trash" size={14} />
         </button>
       ) : null}

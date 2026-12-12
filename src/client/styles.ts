@@ -702,6 +702,21 @@ export const CETE_CSS = `
 }
 @keyframes cete_caret { 50% { opacity: 0; } }
 
+.cete_permission_notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border-inline-start: 3px solid var(--cete-err);
+  background: color-mix(in srgb, var(--cete-err) 6%, transparent);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.cete_permission_notice > span { flex: 1 1 280px; min-width: 0; }
+.cete_permission_notice strong { display: block; }
 .cete_err_line {
   display: inline-flex;
   align-items: center;
@@ -1686,6 +1701,7 @@ select.cete_input { padding-right: 28px; }
 .cete_md_table th, .cete_md_table td {
   padding: 7px 12px;
   text-align: left;
+  overflow-wrap: normal;
   border-bottom: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08));
   vertical-align: top;
 }
@@ -1693,7 +1709,7 @@ select.cete_input { padding-right: 28px; }
   font-weight: 600;
   color: var(--dsw-alias-label-secondary, #4b5563);
   background: var(--dsw-alias-markdown-code-block, rgba(128, 128, 128, 0.06));
-  white-space: nowrap;
+  white-space: normal;
 }
 .cete_md_table tr:last-child td { border-bottom: 0; }
 .cete_md blockquote {

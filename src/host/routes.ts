@@ -239,6 +239,9 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       requestBody: 'buffered',
       fetch: wrap(async (req) => {
         const body = await readJson<SaveBotInput>(req)
+        if (body.permissionPreset != null && !runtime.getPermissionPresets().includes(body.permissionPreset)) {
+          throw new CeteError('当前 DSH 不支持所选执行权限，请刷新后重新选择。', 'CETE_INVALID_ARGS')
+        }
         const saved = store.saveBot(body)
         return jsonResponse({ ok: true, bot: toPublicBot(saved) })
       }),

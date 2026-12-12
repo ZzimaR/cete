@@ -1,4 +1,5 @@
 import { GROUP_AVATAR_PRESETS } from '../../shared/avatars.ts'
+import { localize } from '../i18n.ts'
 
 /**
  * Pixel-art sea-creature avatars (16×16 sprites) for Cete bots.
@@ -28,7 +29,7 @@ export interface AvatarPreset {
 export const OUTLINE = '#0b1020'
 export const SPOUT = { S: '#9be7ff', s: '#e8fbff' }
 
-export const AVATAR_PRESETS: AvatarPreset[] = [
+export const AVATAR_PRESETS = localize([
   {
     id: 'blue-whale',
     name: '蓝鲸',
@@ -366,7 +367,7 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
       '................',
     ],
   },
-]
+]) as AvatarPreset[]
 
 export function avatarPresetsFor(kind: 'bot' | 'room'): AvatarPreset[] {
   return AVATAR_PRESETS.filter(preset => Object.hasOwn(GROUP_AVATAR_PRESETS, preset.id) === (kind === 'room'))

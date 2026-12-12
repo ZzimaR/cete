@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
@@ -87,7 +88,7 @@ export function ProjectDrawer({
         channelMemory: memory,
       })
       onSaved(updated)
-      setSaveNotice('已保存，本频道所有成员可见')
+      setSaveNotice(t("已保存，本频道所有成员可见"))
       setTimeout(() => setSaveNotice(''), 2500)
     } catch (err) {
       setSaveNotice(err instanceof Error ? err.message : String(err))
@@ -119,11 +120,11 @@ export function ProjectDrawer({
   const dirty = memory.trim() !== (room.channelMemory ?? '').trim()
 
   return (
-    <aside className="cete_proj_drawer" aria-label="群聊面板">
+    <aside className="cete_proj_drawer" aria-label={t("群聊面板")}>
       <div className="cete_proj_drawer_head">
-        <span className="cete_proj_drawer_title">群聊面板</span>
+        <span className="cete_proj_drawer_title">{t("群聊面板")}</span>
         <div className="cete_proj_drawer_head_acts">
-          <button type="button" className="cete_icon_btn" onClick={onClose} aria-label="关闭群聊面板">
+          <button type="button" className="cete_icon_btn" onClick={onClose} aria-label={t("关闭群聊面板")}>
             <Icon name="close" size={14} />
           </button>
         </div>
@@ -132,15 +133,15 @@ export function ProjectDrawer({
       <div className="cete_proj_drawer_body">
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
-            <span>群备忘（群聊共享记忆）</span>
+            <span>{t("群备忘（群聊共享记忆）")}</span>
           </div>
-          <p className="cete_hint">记录群聊目标、约定或已确认结论，本群每位成员回复时都会自动参考。</p>
+          <p className="cete_hint">{t("记录群聊目标、约定或已确认结论，本群每位成员回复时都会自动参考。")}</p>
           <textarea
             className="cete_textarea"
             style={{ minHeight: 96 }}
             value={memory}
             onChange={e => setMemory(e.target.value)}
-            placeholder="例如：目标、背景资料、技术栈、输出规范或已拍板的决策…"
+            placeholder={t("例如：目标、背景资料、技术栈、输出规范或已拍板的决策…")}
             maxLength={8000}
           />
           <div className="cete_proj_drawer_row">
@@ -151,21 +152,21 @@ export function ProjectDrawer({
               disabled={saving || !dirty}
               onClick={() => void handleSaveMemory()}
             >
-              {saving ? '保存中…' : '保存备忘'}
+              {saving ? t("保存中…") : t("保存备忘")}
             </button>
           </div>
         </section>
 
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
-            <span>共享工作区</span>
+            <span>{t("共享工作区")}</span>
             <div className="cete_proj_drawer_sec_acts">
               <button
                 type="button"
                 className="cete_proj_btn"
                 onClick={() => { setEditingCwd(v => !v); setCwdError('') }}
               >
-                {editingCwd ? '取消' : (workspace?.isCustomCwd ? '更换目录' : '绑定目录')}
+                {editingCwd ? t("取消") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
               </button>
               {workspace?.workspaceDir ? (
                 <button
@@ -179,11 +180,11 @@ export function ProjectDrawer({
                     })
                   }}
                 >
-                  {copiedPath ? '已复制' : '复制路径'}
+                  {copiedPath ? t("已复制") : t("复制路径")}
                 </button>
               ) : null}
               <button type="button" className="cete_proj_btn" disabled={loadingFiles} onClick={() => void loadFiles()}>
-                {loadingFiles ? '…' : '刷新'}
+                {loadingFiles ? '…' : t("刷新")}
               </button>
             </div>
           </div>
@@ -193,14 +194,14 @@ export function ProjectDrawer({
                 className="cete_input"
                 value={cwdDraft}
                 onChange={e => setCwdDraft(e.target.value)}
-                placeholder="例如 ~/work/dsh-yanfield（留空恢复托管目录）"
+                placeholder={t("例如 ~/work/dsh-yanfield（留空恢复托管目录）")}
                 autoFocus
               />
               {cwdError ? <div className="cete_modal_error">{cwdError}</div> : null}
               <div className="cete_proj_drawer_row">
-                <span className="cete_hint">频道内所有 Agent 成员共用此目录</span>
+                <span className="cete_hint">{t("频道内所有 Agent 成员共用此目录")}</span>
                 <button type="submit" className="cete_btn cete_btn_primary" disabled={savingCwd}>
-                  {savingCwd ? '保存中…' : '保存目录'}
+                  {savingCwd ? t("保存中…") : t("保存目录")}
                 </button>
               </div>
             </form>
@@ -208,11 +209,11 @@ export function ProjectDrawer({
           {workspace ? (
             <>
               <div className="cete_proj_drawer_path" title={workspace.workspaceDir}>
-                <span className="cete_chip">{workspace.isCustomCwd ? '绑定目录' : '托管目录'}</span>
+                <span className="cete_chip">{workspace.isCustomCwd ? t("绑定目录") : t("托管目录")}</span>
                 <code>{workspace.workspaceDir}</code>
               </div>
               {!workspace.exists || workspace.files.length === 0 ? (
-                <div className="cete_hint">目录中还没有文件。Agent 成员在此频道创建或修改的文件会显示在这里。</div>
+                <div className="cete_hint">{t("目录中还没有文件。Agent 成员在此频道创建或修改的文件会显示在这里。")}</div>
               ) : (
                 <ul className="cete_proj_file_list">
                   {workspace.files.map(f => (
@@ -227,14 +228,14 @@ export function ProjectDrawer({
               )}
             </>
           ) : (
-            <div className="cete_hint">{loadingFiles ? '正在读取目录…' : '未能读取工作区目录。'}</div>
+            <div className="cete_hint">{loadingFiles ? t("正在读取目录…") : t("未能读取工作区目录。")}</div>
           )}
         </section>
 
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
-            <span>群成员 · {members.length}</span>
-            <button type="button" className="cete_proj_btn" onClick={onEditRoom}>增减成员</button>
+            <span>{t("群成员")} · {members.length}</span>
+            <button type="button" className="cete_proj_btn" onClick={onEditRoom}>{t("增减成员")}</button>
           </div>
           <div className="cete_proj_member_list">
             {members.map(m => (
@@ -252,7 +253,7 @@ export function ProjectDrawer({
                     <span>{m.name}</span>
                     {m.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
                   </div>
-                  <div className="cete_roster_pop_desc">{m.description || '群成员'}</div>
+                  <div className="cete_roster_pop_desc">{m.description || t("群成员")}</div>
                 </div>
                 <div className="cete_roster_pop_acts">
                   <button type="button" className="cete_mini_btn" title={`在频道里 @${m.name}`} onClick={() => onMention(m.name)}>@</button>

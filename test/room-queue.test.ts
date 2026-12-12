@@ -4,6 +4,9 @@ import test from 'node:test'
 import { planRoomContinuation, selectHandoffTargets } from '../src/host/collaboration/room-queue.ts'
 import { buildAgentPrompt, buildChatHistory } from '../src/host/context/conversation.ts'
 import type { BotRecord } from '../src/shared/types.ts'
+import { lastBlockedOperation, permissionIssue } from '../src/shared/permissionIssues.ts'
+import { executionHint } from '../src/host/turns/shell.ts'
+import { describeBotCapabilities } from '../src/host/collaboration/router.ts'
 
 const lead = { id: 'lead', name: 'Lead' } as BotRecord
 const alpha = { id: 'alpha', name: 'Alpha' } as BotRecord
@@ -77,6 +80,41 @@ test('roundtable starts another round after a pass within the remaining budget',
   }
   assert.deepEqual(planRoomContinuation(input).added, [{ bot: alpha, round: 2 }])
   assert.deepEqual(planRoomContinuation({ ...input, outcome: { kind: 'error' } }).added, [])
+})
+
+test('shell guidance follows the host OS and distinguishes launch errors from test failures', () => {
+  const agent = { ...alpha, mode: 'agent', modelConfig: { source: 'dsh' } } as BotRecord
+  for (const [platform, tool] of [['win32', 'pwsh'], ['darwin', 'zsh'], ['linux', 'sh']] as const) {
+    const hint = executionHint(platform)
+    assert.equal(hint.includes('SetNamedSecurityInfoW'), platform === 'win32')
+    assert.ok(hint.includes('--test-isolation=none'))
+    assert.equal(describeBotCapabilities(agent, new Set([tool])).hasShell, true)
+    assert.equal(describeBotCapabilities({ ...agent, deniedTools: [tool] }, new Set([tool])).hasShell, false)
+    assert.equal(permissionIssue(tool, 'spawn /path/to/node EACCES'), 'spawn')
+    assert.equal(permissionIssue(tool, 'spawn EPERM'), 'spawn')
+    assert.equal(permissionIssue(tool, 'AssertionError [ERR_ASSERTION]'), undefined)
+  }
+  assert.equal(permissionIssue('pwsh', 'SetNamedSecurityInfoW failed (Win32 5): grantWrite'), 'workspace')
+  assert.equal(permissionIssue('read', 'EACCES'), 'system')
+  assert.equal(permissionIssue('pwsh', 'windows-acl temp grant failed SetNamedSecurityInfoW (Win32 5)'), 'temp')
+  assert.equal(permissionIssue('write', 'FS_SANDBOX_DENIED'), 'sandbox')
+  assert.equal(permissionIssue('edit', 'file access denied under read-only mode'), 'sandbox')
+  assert.equal(permissionIssue('bash', 'APPROVAL_REJECTED: permission denied'), undefined)
+})
+
+test('permission notices identify the blocked teammate and ignore successful output', () => {
+  const step = { name: 'pwsh', status: 'error', callId: '1', startedAtMs: 1, argsPreview: '', resultPreview: 'spawn EPERM' } as const
+  assert.equal(lastBlockedOperation([{ ...step, status: 'done' }]), undefined)
+  assert.deepEqual(lastBlockedOperation([{ ...step, name: 'cete_dm', status: 'done', dmTargetId: 'beta', subSteps: [step] }]),
+    { tool: 'pwsh', issue: 'spawn', teammateId: 'beta' })
+})
+
+test('a roundtable retry with just one selected speaker does not repeat the same turn', () => {
+  const next = planRoomContinuation({
+    mode: 'roundtable', current: { bot: alpha, round: 2 }, initialSpeakers: [alpha],
+    turnsRemaining: 5, queue: [], pendingSynthesis: false, outcome: { kind: 'reply', handoffs: [] },
+  })
+  assert.deepEqual(next.added, [])
 })
 
 test('Workbench CSS custom properties resolve locally or have a fallback', () => {

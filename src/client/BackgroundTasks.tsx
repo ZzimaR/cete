@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
@@ -13,11 +14,11 @@ interface Props {
 }
 
 function progress(task: CollabTaskRecord): string {
-  if (task.status === 'pending') return '等待空闲'
-  if (task.status === 'paused') return '已暂停'
-  if (task.status === 'waiting') return '等待前置依赖'
+  if (task.status === 'pending') return t("等待空闲")
+  if (task.status === 'paused') return t("已暂停")
+  if (task.status === 'waiting') return t("等待前置依赖")
   const live = task.liveProgress
-  if (!live) return '后台执行中'
+  if (!live) return t("后台执行中")
   const seconds = Math.max(1, Math.round(live.elapsedMs / 1000))
   return `${seconds}s · ${live.stepCount}步${live.currentStep ? ' · ' + live.currentStep : ''}`
 }
@@ -97,15 +98,19 @@ export function BackgroundTasks({ conversationId, sending, activeCount, loadMess
   const running = tasks.filter(t => t.status === 'running').length
   const paused = tasks.filter(t => t.status === 'paused').length
   const waiting = tasks.length - running - paused
-  const summary = [running && `${running} 运行中`, waiting && `${waiting} 等待`, paused && `${paused} 暂停`].filter(Boolean).join(' · ')
+  const summary = [
+    running && t("{count} 运行中", { count: running }),
+    waiting && t("{count} 等待", { count: waiting }),
+    paused && t("{count} 暂停", { count: paused }),
+  ].filter(Boolean).join(' · ')
   return (
-    <div className="cete_bg_tasks_bar" aria-label="后台协作进度">
+    <div className="cete_bg_tasks_bar" aria-label={t("后台协作进度")}>
       <div className="cete_bg_tasks_head">
         {tasks.some(t => t.status === 'running') ? <span className="cete_spinner" /> : null}
         <button type="button" className="cete_bg_tasks_title" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          后台任务 {tasks.length} · {summary} {expanded ? '⌃' : '⌄'}
+          {t("后台任务 {count}", { count: tasks.length })} · {summary} {expanded ? '⌃' : '⌄'}
         </button>
-        <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>查看任务</button>
+        <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>{t("查看任务")}</button>
       </div>
       {expanded && <div className="cete_bg_tasks_list">
         {tasks.map(task => {
@@ -119,13 +124,13 @@ export function BackgroundTasks({ conversationId, sending, activeCount, loadMess
               {task.notifyBotName ? <span className="cete_bg_task_next">→ @{task.notifyBotName}</span> : null}
               {task.status === 'running' || task.status === 'paused' ? (
                 <button type="button" className="cete_bg_task_steer" disabled={disabled}
-                  title={task.status === 'paused' ? '从现有工作区继续执行' : '中断当前执行，保留任务和下游依赖'}
+                  title={task.status === 'paused' ? t("从现有工作区继续执行") : t("中断当前执行，保留任务和下游依赖")}
                   onClick={() => void control(task, 'toggle')}>
-                  {task.status === 'paused' ? '恢复' : '暂停'}
+                  {task.status === 'paused' ? t("恢复") : t("暂停")}
                 </button>
               ) : null}
               <button type="button" className="cete_bg_task_steer" disabled={disabled}
-                onClick={() => { setTargetId(task.id); setDraft('') }}>插话</button>
+                onClick={() => { setTargetId(task.id); setDraft('') }}>{t("插话")}</button>
               <button type="button" className="cete_bg_task_cancel" disabled={disabled}
                 aria-label={`取消 ${task.ownerName} 的后台任务 ${task.id}`} title={`取消 ${task.id}`}
                 onClick={() => void control(task, 'cancel')}>×</button>
@@ -142,8 +147,8 @@ export function BackgroundTasks({ conversationId, sending, activeCount, loadMess
             placeholder={`给 @${target.ownerName} 的 ${target.id} 补充指令…`}
             disabled={pending.has(target.id)} onChange={event => setDraft(event.target.value)} />
           <button type="submit" className="cete_btn cete_btn_sm cete_btn_primary"
-            disabled={!draft.trim() || pending.has(target.id)}>发送插话</button>
-          <button type="button" className="cete_btn cete_btn_sm" onClick={() => setTargetId('')}>取消</button>
+            disabled={!draft.trim() || pending.has(target.id)}>{t("发送插话")}</button>
+          <button type="button" className="cete_btn cete_btn_sm" onClick={() => setTargetId('')}>{t("取消")}</button>
         </form>
       ) : null}
     </div>
