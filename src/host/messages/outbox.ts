@@ -26,9 +26,11 @@ interface Row {
   status: string
   error?: string
   waiting?: string
+  expires: number | null
 }
 
 const leaseMs = 90_000
+const heartbeatMs = 2_000
 
 // Keep the original submission identity across edits and payload disposal.
 function submissionHash(item: OutgoingMessage): string {
@@ -38,6 +40,8 @@ function submissionHash(item: OutgoingMessage): string {
 }
 
 export class MessageOutbox {
+  private readonly startedAt = Date.now()
+  private nextExpiry = Infinity
   private readonly live = new Map<string, Delivery>()
   private readonly timer: ReturnType<typeof setInterval>
   private disposed = false
@@ -57,7 +61,9 @@ export class MessageOutbox {
       CREATE INDEX IF NOT EXISTS outbox_queue ON outbox(target, status, priority);
     `)
     withStoreLock(store.dataDir, () => {
-      if (!db.prepare('PRAGMA table_info(outbox)').all().some(column => column.name === 'submission_hash')) {
+      const columns = new Set(db.prepare('PRAGMA table_info(outbox)').all().map(column => column.name))
+      if (!columns.has('token')) db.exec('ALTER TABLE outbox ADD COLUMN token TEXT')
+      if (!columns.has('submission_hash')) {
         db.exec('ALTER TABLE outbox ADD COLUMN submission_hash TEXT')
       }
       const backfill = db.prepare('UPDATE outbox SET submission_hash=? WHERE id=? AND submission_hash IS NULL')
@@ -72,14 +78,19 @@ export class MessageOutbox {
             .get(Date.now() + leaseMs, id, delivery.token)
           if (!row || row.cancelled) delivery.controller.abort()
         }
-      } catch (err) { console.warn('[cete] delivery renewal failed', err) }
-    }, 2000)
+        // Only recover after the runtime has injected its execution services.
+        if (Date.now() >= this.nextExpiry) this.recover()
+      } catch (err) { console.warn('[cete] delivery heartbeat failed', err) }
+    }, heartbeatMs)
     this.timer.unref()
   }
 
   recover() {
     this.db.prepare(`UPDATE outbox SET status='interrupted', error='宿主中断，请核对历史后决定是否重发'
-      WHERE status='running' AND expires <= ?`).run(Date.now())
+      WHERE status='running' AND (expires IS NULL OR expires <= ?)`).run(Date.now())
+    // Recheck at the lease deadline instead of waiting for the next 30s task sweep.
+    const next = this.db.prepare("SELECT MIN(expires) AS deadline FROM outbox WHERE status='running'").get()
+    this.nextExpiry = Number(next?.deadline ?? Infinity)
     this.db.prepare("DELETE FROM outbox WHERE status='done' AND updated < ?").run(Date.now() - 7 * 86400000)
     for (const row of this.db.prepare("SELECT DISTINCT target FROM outbox WHERE status='queued'").all()) {
       this.drain(String(row.target))
@@ -133,7 +144,14 @@ export class MessageOutbox {
     }
     for (const row of rows) {
       if (row.status === 'running') {
-        snapshot.active = { id: row.id, local: this.live.has(row.id), waitingFor: row.waiting }
+        const local = this.live.get(row.id)?.token === row.token
+        const lastHeartbeat = (row.expires ?? 0) - leaseMs
+        const now = Date.now()
+        // A remote lease is not proof that its owner survived our restart.
+        const unconfirmed = !local && (lastHeartbeat <= this.startedAt || now - lastHeartbeat > 3 * heartbeatMs)
+        snapshot.active = unconfirmed
+          ? { id: row.id, local, recoveryRemainingMs: Math.max(0, (row.expires ?? 0) - now) }
+          : { id: row.id, local, waitingFor: row.waiting }
       } else {
         snapshot.queued.push({ ...JSON.parse(row.payload), error: row.error })
       }

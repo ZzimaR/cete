@@ -1211,6 +1211,7 @@ test('Outbox upgrades old rows without replaying deliveries whose payload was di
   const db = host.tasks.database
   const item = { id: 'legacy-pending', text: 'original', attachmentIds: [], fileNames: [] }
   db.exec('ALTER TABLE outbox DROP COLUMN submission_hash')
+  db.exec('ALTER TABLE outbox DROP COLUMN token')
   const insert = db.prepare('INSERT INTO outbox(id,target,payload,status,updated) VALUES (?,?,?,?,?)')
   insert.run(item.id, dev.id, JSON.stringify(item), 'interrupted', Date.now())
   insert.run('legacy-finished', dev.id, null, 'done', Date.now())
@@ -1310,6 +1311,52 @@ test('Outbox survives lost streams, deduplicates retries and drains edits in pri
   await waitUntil(() => !host.outbox.snapshot(dev.id).active)
   await submit('delivery-2', 'second')
   assert.deepEqual(store.getMessages(dev.id).filter(m => m.role === 'user').map(m => m.text), ['first', 'priority', 'second'])
+})
+
+test('Restart waits for the old lease, then delivers only untouched work without a second task sweep', async t => {
+  const { host, other, dev, turns } = controlledTeam(t)
+  const db = host.tasks.database
+  const insert = db.prepare('INSERT INTO outbox(id,target,payload,status,updated,expires,token) VALUES (?,?,?,?,?,?,?)')
+  for (const [id, status] of [['in-flight', 'running'], ['untouched', 'queued']]) {
+    const payload = JSON.stringify({ id, text: id, attachmentIds: [], fileNames: [] })
+    insert.run(id, dev.id, payload, status, Date.now(), Date.now() + 1000, 'old-owner')
+  }
+  other.startTaskRecovery()
+  const initial = other.outbox.snapshot(dev.id)
+  assert.equal(initial.active?.local, false)
+  assert.ok(initial.active!.recoveryRemainingMs! > 0)
+  assert.equal(initial.queued[0]?.id, 'untouched')
+  assert.equal(turns.length, 0)
+  await waitUntil(() => turns.length === 1, 6000)
+  const recovered = other.outbox.snapshot(dev.id)
+  assert.equal(recovered.active?.id, 'untouched')
+  assert.equal(recovered.active?.recoveryRemainingMs, undefined)
+  assert.equal(recovered.queued[0]?.id, 'in-flight')
+  assert.match(recovered.queued[0]!.error!, /宿主中断/)
+  assert.match(turns[0]!.prompt, /untouched/)
+  turns[0]!.release()
+  await waitUntil(() => !other.outbox.snapshot(dev.id).active)
+  other.recoverTasks()
+  assert.equal(turns.length, 1)
+})
+
+test('A renewed remote delivery remains stoppable and is never reclaimed early', async t => {
+  const { host, other, dev, turns } = controlledTeam(t)
+  host.outbox.submit(dev.id, { id: 'remote-live', text: 'busy', attachmentIds: [], fileNames: [] })
+  await waitUntil(() => turns.length === 1)
+  const renew = host.tasks.database.prepare("UPDATE outbox SET expires=? WHERE id='remote-live'")
+  renew.run(Date.now() + 40_000)
+  assert.ok(other.outbox.snapshot(dev.id).active?.recoveryRemainingMs)
+  renew.run(Date.now() + 90_000)
+  other.recoverTasks()
+  const active = other.outbox.snapshot(dev.id).active
+  assert.equal(active?.id, 'remote-live')
+  assert.equal(active?.local, false)
+  assert.equal(active?.recoveryRemainingMs, undefined)
+  other.outbox.change(dev.id, 'remote-live', 'stop')
+  await waitUntil(() => !!turns[0]?.signal?.aborted, 6000)
+  turns[0]!.release()
+  await waitUntil(() => !host.outbox.snapshot(dev.id).active)
 })
 
 test('Outbox recovery flags uncertain work and continues untouched messages', async t => {

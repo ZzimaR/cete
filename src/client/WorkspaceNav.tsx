@@ -1,3 +1,4 @@
+import { getLocale, localize, t } from './i18n.ts'
 import { useRef } from 'react'
 import type { WorkspaceTool } from './WorkspaceTools.tsx'
 import { Icon } from './icons.tsx'
@@ -17,31 +18,31 @@ type Props = {
   activeTasksCount?: number
 }
 
-const MORE_TOOLS = [
-  { tool: 'schedule', label: '定时任务', icon: 'clock' },
+const MORE_TOOLS = localize([
+  { tool: 'schedule', label: t("定时任务"), icon: 'clock' },
   { tool: 'host', label: '宿主工具', icon: 'wrench' },
-] as const
+] as const)
 
 export function WorkspaceNav({ assistantActive, assistantMissing, openingAssistant, openAssistantChat, mainView, setMainView, workspaceTool, setWorkspaceTool, unreadInboxCount = 0, activeTasksCount = 0 }: Props) {
   const more = useRef<HTMLDetailsElement>(null)
   const moreTrigger = useRef<HTMLElement>(null)
   return (
-    <nav className="cete_workspace_nav" aria-label="Cete 工作台">
+    <nav className="cete_workspace_nav" aria-label={t("Cete 工作台")}>
       <button
         type="button"
-        aria-label={assistantMissing ? '创建 Cete 管家' : 'Cete 管家 · 对话创建'}
-        title={assistantMissing ? '创建新的 Cete 管家' : 'Cete 管家（对话创建智能体与群聊）'}
+        aria-label={assistantMissing ? t("创建 Cete 管家") : t("Cete 管家 · 对话创建")}
+        title={assistantMissing ? t("创建新的 Cete 管家") : t("Cete 管家（对话创建智能体与群聊）")}
         data-active={mainView === 'chat' && assistantActive && !workspaceTool}
         disabled={openingAssistant}
         onClick={() => void openAssistantChat()}
       >
         <Icon name={assistantMissing ? 'plus' : 'sparkle'} size={15} />
-        <span>{assistantMissing ? '创建 Cete 管家' : 'Cete 管家'}</span>
+        <span>{assistantMissing ? t("创建 Cete 管家") : getLocale() === 'en' ? t("管家") : t("Cete 管家")}</span>
       </button>
       <button
         type="button"
-        aria-label="记忆中心"
-        title="记忆中心"
+        aria-label={t("记忆中心")}
+        title={t("记忆中心")}
         data-active={mainView === 'memory' && !workspaceTool}
         onClick={() => setMainView(mainView === 'memory' ? 'chat' : 'memory')}
       >
@@ -49,8 +50,8 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
       </button>
       <button
         type="button"
-        aria-label="技能中心"
-        title="技能中心"
+        aria-label={t("技能中心")}
+        title={t("技能中心")}
         data-active={mainView === 'skills' && !workspaceTool}
         onClick={() => setMainView(mainView === 'skills' ? 'chat' : 'skills')}
       >
@@ -58,8 +59,8 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
       </button>
       <button
         type="button"
-        aria-label="任务与收件箱"
-        title={unreadInboxCount > 0 ? `任务与收件箱（${unreadInboxCount} 条未读）` : activeTasksCount > 0 ? `任务与收件箱（${activeTasksCount} 个后台任务运行中）` : '任务与收件箱'}
+        aria-label={t("任务与收件箱")}
+        title={unreadInboxCount > 0 ? `任务与收件箱（${unreadInboxCount} 条未读）` : activeTasksCount > 0 ? `任务与收件箱（${activeTasksCount} 个后台任务运行中）` : t("任务与收件箱")}
         className="cete_nav_inbox_btn"
         data-active={mainView === 'tasks' && !workspaceTool}
         onClick={() => setMainView(mainView === 'tasks' ? 'chat' : 'tasks')}
@@ -71,7 +72,7 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
           <span className="cete_nav_badge cete_nav_badge_run">{activeTasksCount}</span>
         ) : null}
       </button>
-      <button type="button" aria-label="历史搜索" title="搜索历史消息" data-active={workspaceTool === 'search'} onClick={() => setWorkspaceTool('search')}>
+      <button type="button" aria-label={t("历史搜索")} title={t("搜索历史消息")} data-active={workspaceTool === 'search'} onClick={() => setWorkspaceTool('search')}>
         <Icon name="search" size={15} />
       </button>
       <details
@@ -87,7 +88,7 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
           moreTrigger.current?.focus()
         }}
       >
-        <summary ref={moreTrigger} aria-label="更多工作台工具" title="更多工作台工具">
+        <summary ref={moreTrigger} aria-label={t("更多工作台工具")} title={t("更多工作台工具")}>
           <Icon name="more" size={16} />
         </summary>
         <div className="cete_pop_menu">

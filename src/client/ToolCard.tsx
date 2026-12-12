@@ -1,3 +1,4 @@
+import { localize, t, useLocaleRefresh } from './i18n.ts'
 import { ensureCeteStyles } from './styles.ts'
 
 interface ToolViewProps {
@@ -13,16 +14,16 @@ interface ToolViewProps {
   useDisclosure: (defaultOpen?: boolean) => [boolean, () => void]
 }
 
-const TOOL_LABELS: Record<string, string> = {
-  cete_status: 'Cete 状态',
-  cete_bot_list: 'Cete 智能体列表',
-  cete_bot_manage: 'Cete 管理',
-  cete_history: 'Cete 历史记录',
-  cete_ask: 'Cete 对话',
-  cete_ask_team: 'Cete 并发询问',
-  cete_attachment_upload: 'Cete 上传附件',
-  cete_attachment_download: 'Cete 读取附件',
-}
+const TOOL_LABELS: Record<string, string> = localize({
+  cete_status: t("Cete 状态"),
+  cete_bot_list: t("Cete 智能体列表"),
+  cete_bot_manage: t("Cete 管理"),
+  cete_history: t("Cete 历史记录"),
+  cete_ask: t("Cete 对话"),
+  cete_ask_team: t("Cete 并发询问"),
+  cete_attachment_upload: t("Cete 上传附件"),
+  cete_attachment_download: t("Cete 读取附件"),
+})
 
 function safeParseJson(raw?: string): Record<string, unknown> {
   if (!raw) return {}
@@ -35,6 +36,7 @@ function safeParseJson(raw?: string): Record<string, unknown> {
 }
 
 export function CeteToolCard({ toolName, phase, block, useDisclosure }: ToolViewProps) {
+  useLocaleRefresh()
   ensureCeteStyles()
   const [open, toggle] = useDisclosure(false)
   const title = TOOL_LABELS[toolName] || toolName
@@ -55,13 +57,13 @@ export function CeteToolCard({ toolName, phase, block, useDisclosure }: ToolView
     const bots = Array.isArray(args.bots) ? args.bots.join(', ') : `${String(meta?.count || 0)} 个 Bot`
     summary = bots
   } else if (toolName === 'cete_bot_list') {
-    summary = meta ? `共 ${String(meta.count ?? 0)} 个条目` : '查询列表'
+    summary = meta ? `共 ${String(meta.count ?? 0)} 个条目` : t("查询列表")
   } else if (toolName === 'cete_bot_manage') {
     summary = `${String(meta?.action || args.action || '')} ${String(meta?.name || args.name || args.id || '')}`.trim()
   } else if (toolName === 'cete_history') {
     summary = `${String(meta?.name || args.bot || '')}${meta ? ` · ${String(meta.count ?? 0)} 条` : ''}`
   } else if (toolName === 'cete_status') {
-    summary = meta ? `${String(meta.botsCount ?? 0)} Bot · ${String(meta.roomsCount ?? 0)} 房间` : '检查状态'
+    summary = meta ? `${String(meta.botsCount ?? 0)} Bot · ${String(meta.roomsCount ?? 0)} 房间` : t("检查状态")
   } else {
     summary = String(meta?.fileName || args.filePath || args.attachmentId || '')
   }
@@ -79,18 +81,18 @@ export function CeteToolCard({ toolName, phase, block, useDisclosure }: ToolView
             data-tone={isError ? 'error' : 'model'}
             style={{ padding: '0 6px', fontSize: 10.5 }}
           >
-            {isError ? '失败' : '完成'}
+            {isError ? t("失败") : t("完成")}
           </span>
         )}
         <span className="cete_tool_title">{title}</span>
         <span className="cete_tool_summary">{summary}</span>
         <span style={{ fontSize: 11, color: 'var(--dsw-alias-label-caption, #9ca3af)' }}>
-          {open ? '收起' : '展开'}
+          {open ? t("收起") : t("展开")}
         </span>
       </button>
       {open ? (
         <div className="cete_tool_body">
-          {resultText || (argsRaw ? `Args: ${argsRaw}` : '执行中…')}
+          {resultText || (argsRaw ? `Args: ${argsRaw}` : t("执行中…"))}
         </div>
       ) : null}
     </div>

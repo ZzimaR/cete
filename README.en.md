@@ -10,17 +10,18 @@ Work one-on-one with a specialist or bring several agents into a **channel** wit
 
 [简体中文](README.md) · **English**
 
-> [!NOTE]
-> Cete is under active development. Bug reports, feature requests, and pull requests are welcome. Please include your environment and reproduction steps when reporting a bug. [Open an issue](https://github.com/ZzimaR/dsh-cete/issues/new/choose)
-
 [Install](#install) · [Demos](#demos) · [Architecture](#architecture) · [Collaboration modes](#collaboration-modes) · [Development](#data-and-development)
 
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/team-coordinator.gif" alt="A director coordinates storyboarding, narration, and review to deliver a 30-second script for one camera angle" width="860">
-  <br><sub>The team has one camera angle to film a 30-second desk-reset tip. The storyboard sets the action, the writer supplies the narration, and the reviewer flags a line the footage cannot support before the director finalizes the script. Recorded in DSH Web with scripted model responses and actual workbench actions.</sub>
+  <img src="docs/screenshots/en/team-coordinator.gif" alt="The product lead hands off an A/B test to an analyst and an experiment reviewer, then recommends holding the rollout." width="860">
+  <br><strong>Conversion is up 20%. Would you ship tonight?</strong> The coordinator asks two specialists to check the same data. Conversion fell on both mobile and desktop.
+  <br><sub>Recorded in DSH Web with deepseek-flash and sample data in the channel notes. Wait times shortened.</sub>
 </p>
+
+> [!NOTE]
+> Cete is under active development. Bug reports, feature requests, and pull requests are welcome. Please include your environment and reproduction steps when reporting a bug. [Open an issue](https://github.com/ZzimaR/dsh-cete/issues/new/choose)
 
 ## Install
 
@@ -30,7 +31,7 @@ Cete supports DSH Web and Desktop with DeepSeek Harness `>= 0.2.2-rc.5 <0.3.0`.
 2. Enter `dsh-cete` as the package name, then select **Install**.
 3. Enable the plugin if prompted, then open **Cete** in the sidebar. Restart DSH if prompted.
 
-Use the links at the top of this page to switch the documentation language. The workbench currently uses primarily Simplified Chinese, even when DSH is set to English.
+Use the links at the top of this page to switch the documentation language. The workbench follows the language in DSH Settings → General: Simplified Chinese or English.
 
 <details>
 <summary>Install from a GitHub release or a local build</summary>
@@ -57,6 +58,8 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 
 ## Demos
 
+All demos were recorded in DSH Web using deepseek-flash. Agents were configured for each task. The recordings show actual replies and tool calls with some waiting time removed.
+
 ### Set up a team and message a specialist
 
 Ask Cete Butler to set up the video team, then message the writer for two opening lines built around the same idea.
@@ -64,7 +67,7 @@ Ask Cete Butler to set up the video team, then message the writer for two openin
 <details>
 <summary>Demo: Set up a team and message a specialist</summary>
 <p align="center">
-  <img src="docs/screenshots/dm.gif" alt="Cete Butler creates a video production channel and four specialists, then the user messages the writer" width="860">
+  <img src="docs/screenshots/en/dm.gif" alt="Cete Butler creates a video production channel and four specialists, then the user messages the writer" width="860">
 </p>
 </details>
 
@@ -76,21 +79,22 @@ The writer saves a draft to a shared workspace. The reviewer spots a shot that r
 <details>
 <summary>Demo: Hand off work in a shared workspace</summary>
 <p align="center">
-  <img src="docs/screenshots/team-relay.gif" alt="A writer saves the script, a reviewer reads and critiques it, and the writer revises the same file" width="860">
+  <img src="docs/screenshots/en/team-relay.gif" alt="A writer saves the script, a reviewer reads and critiques it, and the writer revises the same file" width="860">
 </p>
 </details>
 
 
 ### Build and verify a software feature
 
-A task board loses its column order when reopened. One agent reproduces the failure and implements persistence. A second agent independently adds tests for a first visit and invalid saved data, then runs all three regression cases.
+A task board loses its column order when reopened. The engineer fixes persistence and hands off to QA to add tests for a first visit and invalid saved data. All three regression cases passed in a separate local Node.js run.
 
 <details>
 <summary>Demo: Build and verify a software feature</summary>
 <p align="center">
-  <img src="docs/screenshots/software-feature.gif" alt="Two agents reproduce and fix a task-board sorting bug, then run three regression tests in a shared workspace" width="860">
+  <img src="docs/screenshots/en/software-feature.gif" alt="An engineer fixes column ordering and hands off to QA to add regression tests in the shared workspace" width="860">
 </p>
 </details>
+
 ### Save and recall memory
 
 Save a preference in **Memory Center** for videos that viewers watch on mute. Ask for an ending in a later turn and the reviewer supplies a shot and an on-screen caption. Expand the reply’s context details to see the recalled preference. You can also save a memory from a message.
@@ -98,7 +102,7 @@ Save a preference in **Memory Center** for videos that viewers watch on mute. As
 <details>
 <summary>Demo: Save and recall memory</summary>
 <p align="center">
-  <img src="docs/screenshots/memory.gif" alt="The user saves a silent-viewing preference and checks it under the suggested ending" width="860">
+  <img src="docs/screenshots/en/memory.gif" alt="The user saves a silent-viewing preference and checks it under the suggested ending" width="860">
 </p>
 </details>
 
@@ -114,7 +118,7 @@ Invoke the storyboard skill with `/` to turn rough actions into a timed table wi
 <details>
 <summary>Demo: Reuse a skill</summary>
 <p align="center">
-  <img src="docs/screenshots/skills.gif" alt="The user inspects the storyboard skill, invokes it from the composer, and checks the skill loaded for that reply" width="860">
+  <img src="docs/screenshots/en/skills.gif" alt="The user inspects the storyboard skill, invokes it from the composer, and checks the skill loaded for that reply" width="860">
 </p>
 </details>
 
@@ -123,18 +127,18 @@ Invoke the storyboard skill with `/` to turn rough actions into a timed table wi
 
 Ask the reviewer in **Task Center** to compare two possible video titles, then switch back to the conversation. **Inbox** shows the recommended title and why someone can understand it in two seconds.
 
-The **群聊默认** setting at the top of the room controls who replies and how members collaborate. Send normally to use that setting. For a single message, open **＋** in the composer. Choose **后台并行** to start mentioned members together or **后台接力** to start each member after the preceding member succeeds. For sequential work, put the mentions first, e.g. `@Dev @QA Fix and verify the login flow`. **本次由总管带队** asks the first member to coordinate and summarize. Click the tag to cancel the override. It also clears after submission.
+**Channel default** at the top of the room controls who replies and how members collaborate. Send normally to use that setting. For a single message, open **＋** in the composer. Choose **Parallel** to start mentioned members together or **Sequence** to start each member after the preceding member succeeds. For sequential work, put the mentions first, e.g. `@Dev @QA Fix and verify the login flow`. **Coordinator for this message** asks the first member to coordinate and summarize. Click the tag to cancel the override. It also clears after submission.
 
-The host saves submissions and continues when the tab disconnects. Reopen the conversation to edit, remove or prioritize queued messages. Prioritizing leaves current work running. Busy native agents take turns across conversations. Check history before resending an interrupted message. Ordinary mentions start independent requests. Use **插话** or include the task ID to update an existing task.
+The host saves submissions and continues when the tab disconnects. Reopen the conversation to edit, remove or prioritize queued messages. Prioritizing leaves current work running. Busy native agents take turns across conversations. Check history before resending an interrupted message. Ordinary mentions start independent requests. Use **Steer** or include the task ID to update an existing task.
 
-- Use `@Dev progress` for a status update or **插话** on a task to add instructions.
+- Use `@Dev progress` for a status update or **Steer** on a task to add instructions.
 - Use `@Dev pause` and `@Dev resume`. Resuming starts a new turn with the original task, additional instructions and existing workspace files. Dependent tasks keep waiting during a pause.
 - Use `@Dev cancel` to stop the task and its waiting dependents. If a member has several tasks, specify the task ID shown in chat or use the controls on the task card.
 
 <details>
 <summary>Demo: Send work to the background</summary>
 <p align="center">
-  <img src="docs/screenshots/task-inbox.gif" alt="A video-title comparison runs in the background and its recommendation appears in Inbox" width="860">
+  <img src="docs/screenshots/en/task-inbox.gif" alt="A video-title comparison runs in the background and its recommendation appears in Inbox" width="860">
 </p>
 </details>
 
@@ -151,6 +155,14 @@ The host saves submissions and continues when the tab disconnects. Reopen the co
 | Skill bindings | Agent editor → Models and Skills | Always enabled, matched to the request, or manually invoked |
 
 Cete uses a managed workspace when the working directory is empty. DSH sandbox and approval settings govern file and command access. You can also mention or message individual teammates from the channel panel.
+
+In the agent editor, open **Advanced → Execution permissions** to select a DSH preset for each native Agent. Existing agents follow DSH by default. The editor lists supported read-only, workspace-write and full-access presets. Auto review appears only when its integration is active. Full access allows changes outside the workspace without DSH approval. Auto review uses a full-access sandbox with plugin-mediated approvals. Tool restrictions still apply.
+
+Changes affect new sessions for that agent, including DMs, room turns, consultations and background tasks. Members share the room directory but retain individual permissions. If a selected preset becomes unavailable, Cete blocks execution until the integration returns or you select another option.
+
+- **After a host restart**, the workbench shows how long the previous delivery lease has left. If the original host renews it, the Stop control returns. If the lease expires, Cete leaves the interrupted message for review and automatically sends only messages that have yet to start.
+- **Shell startup failures** on Windows with `SetNamedSecurityInfoW (Win32 5)` indicate that DSH could not prepare directory permissions. File operations may still work. Expand the tool details to check the path. Select **Check permissions** and try **View only** for queries. For writes, check the Windows permissions of the workspace and temp folder, or use a managed workspace. In channels, open **Channel workspace** to check the shared path. Cete never raises permissions or retries the operation automatically. Switching to a managed workspace does not move existing files.
+- **Test worker launch failures** can sometimes be diagnosed with `node --test --test-isolation=none` if the project runs plain `node --test` and the installed Node version supports it. Preserve the original test arguments and report this run separately from the default multiprocess test.
 
 </details>
 
@@ -193,7 +205,7 @@ Teammates can consult each other with `cete_dm`. The result is available to the 
 
 The workbench supports text and image attachments, queue and handoff status, expandable reasoning and tool steps, cancellation, long-context compaction, and per-turn timeouts from 10 to 1800 seconds. A failed or interrupted speaker can resume without restarting completed speakers. Image input requires a compatible model.
 
-An agent's **消息** (Messages) and **团队动态** (Team Activity) tabs show its direct messages and contributions across channels. Select an activity item to return to the original channel.
+An agent's **Messages** and **Team activity** tabs show its direct messages and contributions across channels. Select an activity item to return to the original channel.
 
 ## Day-to-day use
 

@@ -1,3 +1,4 @@
+import { t, useLocaleRefresh } from './i18n.ts'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { SKILL_TEMPLATES, type SkillTemplate } from '../shared/templates.ts'
 import type { CeteStatusSnapshot, SkillRecord } from '../shared/types.ts'
@@ -34,7 +35,7 @@ type CleanupTarget = 'history' | 'attachments' | 'workspaces'
 /** Parse a standard SKILL.md file (optional YAML frontmatter + markdown body). */
 function parseSkillMarkdown(raw: string, fallbackName: string): { name: string; description: string; instructions: string } {
   const text = raw.replace(/\r\n/g, '\n').trim()
-  let name = fallbackName.replace(/\.(md|markdown|txt)$/i, '').trim() || '未命名技能'
+  let name = fallbackName.replace(/\.(md|markdown|txt)$/i, '').trim() || t("未命名技能")
   let description = ''
   let body = text
 
@@ -55,6 +56,7 @@ function parseSkillMarkdown(raw: string, fallbackName: string): { name: string; 
 }
 
 export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
+  useLocaleRefresh()
   ensureCeteStyles()
   const [tab, setTab] = useState<SettingsTab>('skills')
   const [status, setStatus] = useState<CeteStatusSnapshot | null>(null)
@@ -152,7 +154,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
         { op: 'set', path: ['projectDefaultMaxTotalStages'], value: Math.min(Math.max(Number(projectDefaultMaxTotalStages) || 8, 2), 20) },
       ], form.state.revision)
       if (ok) void loadStatus()
-      setSavedNotice(ok ? (dataDirChanged ? '已保存（存储目录需重启宿主生效）' : '已保存') : '保存被拒绝，已刷新配置')
+      setSavedNotice(ok ? (dataDirChanged ? t("已保存（存储目录需重启宿主生效）") : t("已保存")) : t("保存被拒绝，已刷新配置"))
       setTimeout(() => setSavedNotice(''), 2500)
     } finally {
       setSaving(false)
@@ -218,7 +220,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
   const handleSaveSkill = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!skillName.trim() || !skillInstructions.trim()) {
-      setSkillError('技能名称和指令不能为空。')
+      setSkillError(t("技能名称和指令不能为空。"))
       return
     }
     setSkillSaving(true)
@@ -233,7 +235,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
       })
       resetSkillForm()
       await loadStatus()
-      setSkillNotice('已保存到技能中心')
+      setSkillNotice(t("已保存到技能中心"))
       setTimeout(() => setSkillNotice(''), 2500)
     } catch (err) {
       setSkillError(err instanceof Error ? err.message : String(err))
@@ -286,33 +288,33 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
 
   const CLEANUP_META: Record<CleanupTarget, { title: string; message: string; confirmLabel: string }> = {
     history: {
-      title: '清理全部对话历史',
-      message: '将清空所有智能体与团队房间的历史对话记录（不会删除角色本身）。此操作无法撤销。',
-      confirmLabel: '确认清理历史',
+      title: t("清理全部对话历史"),
+      message: t("将清空所有智能体与团队房间的历史对话记录（不会删除角色本身）。此操作无法撤销。"),
+      confirmLabel: t("确认清理历史"),
     },
     attachments: {
-      title: '清理附件缓存',
-      message: '将删除所有已上传的图片与文件附件缓存。历史消息中的附件将无法再预览。',
-      confirmLabel: '确认清理附件',
+      title: t("清理附件缓存"),
+      message: t("将删除所有已上传的图片与文件附件缓存。历史消息中的附件将无法再预览。"),
+      confirmLabel: t("确认清理附件"),
     },
     workspaces: {
-      title: '清理全部托管工作目录',
-      message: '将清空 Cete 托管的 workspaces 目录下的全部文件（不会影响你手动指定的外部项目目录）。此操作无法撤销。',
-      confirmLabel: '确认清理工作区',
+      title: t("清理全部托管工作目录"),
+      message: t("将清空 Cete 托管的 workspaces 目录下的全部文件（不会影响你手动指定的外部项目目录）。此操作无法撤销。"),
+      confirmLabel: t("确认清理工作区"),
     },
   }
 
   const TAB_META: Record<SettingsTab, { label: string; title: string; subtitle: string; icon: 'sparkle' | 'settings' | 'trash' }> = {
-    skills: { label: '技能中心', title: '技能中心', subtitle: '一键安装常用技能或导入 SKILL.md，在聊天框输入 / 快捷调用', icon: 'sparkle' },
-    preferences: { label: '通用设置', title: '通用设置', subtitle: '配置默认模型、Agent 执行开关与高级运行参数', icon: 'settings' },
-    storage: { label: '存储与诊断', title: '存储与诊断', subtitle: '查看运行状态，按需清理历史记录、附件缓存或托管工作区', icon: 'trash' },
+    skills: { label: t("技能中心"), title: t("技能中心"), subtitle: t("一键安装常用技能或导入 SKILL.md，在聊天框输入 / 快捷调用"), icon: 'sparkle' },
+    preferences: { label: t("通用设置"), title: t("通用设置"), subtitle: t("配置默认模型、Agent 执行开关与高级运行参数"), icon: 'settings' },
+    storage: { label: t("存储与诊断"), title: t("存储与诊断"), subtitle: t("查看运行状态，按需清理历史记录、附件缓存或托管工作区"), icon: 'trash' },
   }
 
   return (
     <div className="cete_cfg_shell">
-      <aside className="cete_cfg_nav" aria-label="设置分区">
-        <div id="cete-settings-title" className="cete_cfg_nav_title">Cete 设置</div>
-        <div className="cete_cfg_nav_list" role="tablist" aria-orientation="vertical" aria-label="设置分区">
+      <aside className="cete_cfg_nav" aria-label={t("设置分区")}>
+        <div id="cete-settings-title" className="cete_cfg_nav_title">{t("Cete 设置")}</div>
+        <div className="cete_cfg_nav_list" role="tablist" aria-orientation="vertical" aria-label={t("设置分区")}>
           {(['skills', 'preferences', 'storage'] as const).map(key => (
             <button
               key={key}
@@ -331,14 +333,14 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
         {openWorkbench ? (
           <div className="cete_cfg_nav_foot">
             <button type="button" className="cete_btn cete_btn_primary" style={{ width: '100%', justifyContent: 'center' }} onClick={openWorkbench}>
-              打开工作台
+              {t("打开工作台")}
             </button>
           </div>
         ) : onClose ? (
           <div className="cete_cfg_nav_foot">
             <button type="button" className="cete_btn" style={{ width: '100%', justifyContent: 'center' }} onClick={onClose}>
               <Icon name="arrowLeft" size={14} />
-              <span>返回工作台</span>
+              <span>{t("返回工作台")}</span>
             </button>
           </div>
         ) : null}
@@ -355,8 +357,8 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
               ref={closeBtnRef}
               type="button"
               className="cete_icon_btn"
-              aria-label="关闭设置"
-              title="关闭（Esc）"
+              aria-label={t("关闭设置")}
+              title={t("关闭（Esc）")}
               onClick={onClose}
             >
               <Icon name="close" size={16} />
@@ -370,8 +372,8 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
           <div className="cete_cfg_card">
             <div className="cete_cfg_head">
               <div>
-                <div className="cete_card_title">精选技能</div>
-                <div className="cete_topbar_sub">一键安装，在聊天框输入 / 即可快捷调用，或在角色中勾选启用</div>
+                <div className="cete_card_title">{t("精选技能")}</div>
+                <div className="cete_topbar_sub">{t("一键安装，在聊天框输入 / 即可快捷调用，或在角色中勾选启用")}</div>
               </div>
               <div className="cete_workspace_actions">
                 <input
@@ -389,7 +391,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
                   <Icon name="file" size={13} /> 导入 SKILL.md
                 </button>
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => { setEditingSkillId(''); setCustomEditorOpen(v => !v) }}>
-                  <Icon name="plus" size={13} /> {customEditorOpen ? '收起编辑器' : '自定义技能'}
+                  <Icon name="plus" size={13} /> {customEditorOpen ? t("收起编辑器") : t("自定义技能")}
                 </button>
               </div>
             </div>
@@ -401,22 +403,22 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
               <form className="cete_skill_form" onSubmit={handleSaveSkill}>
                 <div className="cete_field_grid">
                   <label className="cete_field">
-                    <span className="cete_label">技能名称</span>
-                    <input className="cete_input" value={skillName} onChange={e => setSkillName(e.target.value)} placeholder="例如：周报整理" maxLength={80} />
+                    <span className="cete_label">{t("技能名称")}</span>
+                    <input className="cete_input" value={skillName} onChange={e => setSkillName(e.target.value)} placeholder={t("例如：周报整理")} maxLength={80} />
                   </label>
                   <label className="cete_field">
-                    <span className="cete_label">简介</span>
-                    <input className="cete_input" value={skillDesc} onChange={e => setSkillDesc(e.target.value)} placeholder="一句话说明用途" maxLength={200} />
+                    <span className="cete_label">{t("简介")}</span>
+                    <input className="cete_input" value={skillDesc} onChange={e => setSkillDesc(e.target.value)} placeholder={t("一句话说明用途")} maxLength={200} />
                   </label>
                 </div>
                 <label className="cete_field">
-                  <span className="cete_label">技能指令（Markdown）</span>
-                  <textarea className="cete_textarea" value={skillInstructions} onChange={e => setSkillInstructions(e.target.value)} placeholder="编写步骤、模板或输出规范…" />
+                  <span className="cete_label">{t("技能指令（Markdown）")}</span>
+                  <textarea className="cete_textarea" value={skillInstructions} onChange={e => setSkillInstructions(e.target.value)} placeholder={t("编写步骤、模板或输出规范…")} />
                 </label>
                 <div className="cete_confirm_foot" style={{ display: 'flex' }}>
-                  <button type="button" className="cete_btn" onClick={resetSkillForm}>取消</button>
+                  <button type="button" className="cete_btn" onClick={resetSkillForm}>{t("取消")}</button>
                   <button type="submit" className="cete_btn cete_btn_primary" disabled={skillSaving}>
-                    {skillSaving ? '保存中…' : editingSkillId ? '更新技能' : '保存并安装'}
+                    {skillSaving ? t("保存中…") : editingSkillId ? t("更新技能") : t("保存并安装")}
                   </button>
                 </div>
               </form>
@@ -434,7 +436,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
                     <div className="cete_skill_card_desc">{tpl.description}</div>
                     <div className="cete_skill_card_foot">
                       {installed ? (
-                        <span className="cete_chip" data-tone="agent"><Icon name="check" size={11} /> 已安装</span>
+                        <span className="cete_chip" data-tone="agent"><Icon name="check" size={11} /> {t("已安装")}</span>
                       ) : (
                         <button
                           type="button"
@@ -442,7 +444,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
                           disabled={installingId === tpl.id}
                           onClick={() => void handleInstallTemplate(tpl)}
                         >
-                          {installingId === tpl.id ? '安装中…' : '安装'}
+                          {installingId === tpl.id ? t("安装中…") : t("安装")}
                         </button>
                       )}
                     </div>
@@ -454,10 +456,10 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
 
           <div className="cete_cfg_card">
             <div className="cete_cfg_head">
-              <div className="cete_card_title">已安装技能（{skills.length}）</div>
+              <div className="cete_card_title">{t("已安装技能（{count}）", { count: skills.length })}</div>
             </div>
             {skills.length === 0 ? (
-              <div className="cete_hint">还没有安装技能，可以从上方一键安装或导入 SKILL.md。</div>
+              <div className="cete_hint">{t("还没有安装技能，可以从上方一键安装或导入 SKILL.md。")}</div>
             ) : (
               <div className="cete_skill_installed_list">
                 {skills.map(sk => (
@@ -467,8 +469,8 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
                       <div className="cete_topbar_sub">{sk.description || sk.instructions.slice(0, 80)}</div>
                     </div>
                     <div className="cete_workspace_actions">
-                      <button type="button" className="cete_btn" onClick={() => handleEditSkill(sk)}>编辑</button>
-                      <button type="button" className="cete_btn cete_btn_danger" onClick={() => setDeleteSkillTarget(sk)}>移除</button>
+                      <button type="button" className="cete_btn" onClick={() => handleEditSkill(sk)}>{t("编辑")}</button>
+                      <button type="button" className="cete_btn cete_btn_danger" onClick={() => setDeleteSkillTarget(sk)}>{t("移除")}</button>
                     </div>
                   </div>
                 ))}
@@ -481,56 +483,56 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
       {tab === 'preferences' ? (
         form ? (
           <form className="cete_cfg_card" onSubmit={handleSave}>
-            <div className="cete_card_title">模型与执行偏好</div>
+            <div className="cete_card_title">{t("模型与执行偏好")}</div>
             <div className="cete_field_grid">
               <label className="cete_field">
-                <span className="cete_label">默认 Provider</span>
-                <input className="cete_input" value={defaultProvider} onChange={e => setDefaultProvider(e.target.value)} placeholder="留空跟随 DSH 默认" />
+                <span className="cete_label">{t("默认 Provider")}</span>
+                <input className="cete_input" value={defaultProvider} onChange={e => setDefaultProvider(e.target.value)} placeholder={t("留空跟随 DSH 默认")} />
               </label>
               <label className="cete_field">
-                <span className="cete_label">默认模型</span>
-                <input className="cete_input" value={defaultModel} onChange={e => setDefaultModel(e.target.value)} placeholder="留空跟随 DSH 默认" />
+                <span className="cete_label">{t("默认模型")}</span>
+                <input className="cete_input" value={defaultModel} onChange={e => setDefaultModel(e.target.value)} placeholder={t("留空跟随 DSH 默认")} />
               </label>
             </div>
 
             <label className="cete_member_row">
               <input type="checkbox" checked={enableAgentMode} onChange={e => setEnableAgentMode(e.target.checked)} />
-              <span>允许智能体启用 Agent 模式（调用宿主工具与文件）</span>
+              <span>{t("允许智能体启用 Agent 模式（调用宿主工具与文件）")}</span>
             </label>
 
-            <SmoothCollapse title="高级参数">
+            <SmoothCollapse title={t("高级参数")}>
                 <div className="cete_field_grid">
                   <label className="cete_field">
-                    <span className="cete_label">单轮超时（秒，10~1800，默认 300）</span>
+                    <span className="cete_label">{t("单轮超时（秒，10~1800，默认 300）")}</span>
                     <input className="cete_input" type="number" min={10} max={1800} value={defaultTimeoutSec} onChange={e => setDefaultTimeoutSec(e.target.value)} />
                   </label>
                   <label className="cete_field">
-                    <span className="cete_label">上下文条数上限（4~200）</span>
+                    <span className="cete_label">{t("上下文条数上限（4~200）")}</span>
                     <input className="cete_input" type="number" min={4} max={200} value={maxHistoryMessages} onChange={e => setMaxHistoryMessages(e.target.value)} />
                   </label>
                 </div>
                 <div className="cete_field_grid">
                   <label className="cete_field">
-                    <span className="cete_label">单附件上限（MiB，1~100）</span>
+                    <span className="cete_label">{t("单附件上限（MiB，1~100）")}</span>
                     <input className="cete_input" type="number" min={1} max={100} value={maxAttachmentMb} onChange={e => setMaxAttachmentMb(e.target.value)} />
                   </label>
                   <label className="cete_field">
-                    <span className="cete_label">存储目录（修改需重启宿主）</span>
+                    <span className="cete_label">{t("存储目录（修改需重启宿主）")}</span>
                     <input className="cete_input" value={dataDir} onChange={e => setDataDir(e.target.value)} placeholder="~/.dsh/cete" />
                   </label>
                 </div>
             </SmoothCollapse>
 
             <div className="cete_cfg_head" style={{ marginTop: 4 }}>
-              <span className="cete_topbar_sub">{savedNotice || (form.state.writable ? '' : '当前配置不可写')}</span>
+              <span className="cete_topbar_sub">{savedNotice || (form.state.writable ? '' : t("当前配置不可写"))}</span>
               <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || !form.state.writable}>
-                {saving ? '保存中…' : '保存设置'}
+                {saving ? t("保存中…") : t("保存设置")}
               </button>
             </div>
           </form>
         ) : (
           <div className="cete_cfg_card">
-            <div className="cete_hint">当前视图未挂载可写配置表单，请在 DSH 插件设置页中调整默认参数。</div>
+            <div className="cete_hint">{t("当前视图未挂载可写配置表单，请在 DSH 插件设置页中调整默认参数。")}</div>
           </div>
         )
       ) : null}
@@ -540,11 +542,11 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
           <div className="cete_cfg_card">
             <div className="cete_cfg_head">
               <div>
-                <div className="cete_card_title">运行状态</div>
+                <div className="cete_card_title">{t("运行状态")}</div>
                 <div className="cete_topbar_sub">
                   {status
                     ? `${status.botsCount} 个角色 · ${status.roomsCount} 个团队 · ${status.skillsCount} 个技能 · ${status.models.length} 个模型`
-                    : (statusError || '正在读取…')}
+                    : (statusError || t("正在读取…"))}
                 </div>
               </div>
               <button type="button" className="cete_btn" onClick={() => void loadStatus()}>
@@ -554,15 +556,15 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
             {status ? (
               <div className="cete_workspace_actions">
                 <span className="cete_badge" data-tone="model">
-                  默认模型：{status.defaultSelection ? status.defaultSelection.model : '未设置'}
+                  {t("默认模型：")}{status.defaultSelection ? status.defaultSelection.model : t("未设置")}
                 </span>
                 <span className="cete_badge" data-tone={status.hasAgents ? 'agent' : undefined}>
-                  Agent：{status.hasAgents ? '可用' : '不可用'}
+                  Agent：{status.hasAgents ? t("可用") : t("不可用")}
                 </span>
                 <span className="cete_badge" data-tone={status.hasApproval ? 'agent' : undefined}>
-                  宿主审批：{status.hasApproval ? '已接入' : '未挂载'}
+                  {t("宿主审批：")}{status.hasApproval ? t("已接入") : t("未挂载")}
                 </span>
-                <span className="cete_badge">目录：{status.dataDir}</span>
+                <span className="cete_badge">{t("目录：")}{status.dataDir}</span>
               </div>
             ) : null}
           </div>
@@ -570,31 +572,31 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
           <div className="cete_cfg_card">
             <div className="cete_cfg_head">
               <div>
-                <div className="cete_card_title">存储与缓存清理</div>
-                <div className="cete_topbar_sub">仅清理 Cete 托管目录，不会影响外部自定义路径</div>
+                <div className="cete_card_title">{t("存储与缓存清理")}</div>
+                <div className="cete_topbar_sub">{t("仅清理 Cete 托管目录，不会影响外部自定义路径")}</div>
               </div>
             </div>
             {cleanupNotice ? <div className="cete_hint" role="status">{cleanupNotice}</div> : null}
             <div className="cete_storage_grid">
               <div className="cete_skill_card">
-                <div className="cete_skill_card_name">对话历史</div>
-                <div className="cete_skill_card_desc">清空全部角色与团队的历史消息记录</div>
+                <div className="cete_skill_card_name">{t("对话历史")}</div>
+                <div className="cete_skill_card_desc">{t("清空全部角色与团队的历史消息记录")}</div>
                 <div className="cete_skill_card_foot">
-                  <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('history')}>清理历史</button>
+                  <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('history')}>{t("清理历史")}</button>
                 </div>
               </div>
               <div className="cete_skill_card">
-                <div className="cete_skill_card_name">附件缓存</div>
-                <div className="cete_skill_card_desc">删除已上传的图片与文件附件缓存</div>
+                <div className="cete_skill_card_name">{t("附件缓存")}</div>
+                <div className="cete_skill_card_desc">{t("删除已上传的图片与文件附件缓存")}</div>
                 <div className="cete_skill_card_foot">
-                  <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('attachments')}>清理附件</button>
+                  <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('attachments')}>{t("清理附件")}</button>
                 </div>
               </div>
               <div className="cete_skill_card">
-                <div className="cete_skill_card_name">托管工作区</div>
-                <div className="cete_skill_card_desc">清空 Cete 托管的 workspaces 临时产物</div>
+                <div className="cete_skill_card_name">{t("托管工作区")}</div>
+                <div className="cete_skill_card_desc">{t("清空 Cete 托管的 workspaces 临时产物")}</div>
                 <div className="cete_skill_card_foot">
-                  <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('workspaces')}>清理工作区</button>
+                  <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('workspaces')}>{t("清理工作区")}</button>
                 </div>
               </div>
             </div>
@@ -606,9 +608,9 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
 
       {deleteSkillTarget ? (
         <ConfirmDialog
-          title="移除技能"
+          title={t("移除技能")}
           message={`确定移除技能「${deleteSkillTarget.name}」吗？已绑定该技能的角色将自动取消绑定。`}
-          confirmLabel="确认移除"
+          confirmLabel={t("确认移除")}
           busy={deletingSkill}
           onConfirm={() => void confirmDeleteSkill()}
           onCancel={() => setDeleteSkillTarget(null)}

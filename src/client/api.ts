@@ -91,6 +91,7 @@ export interface BotSavePayload {
   skillIds?: string[]
   skillBindings?: SkillBinding[]
   deniedTools?: string[]
+  permissionPreset?: PublicBotRecord['permissionPreset'] | null
   roleMemory?: Partial<RoleMemoryConfig>
   channelMemory?: string
   useRoleMemory?: boolean

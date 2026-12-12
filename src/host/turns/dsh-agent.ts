@@ -1,3 +1,6 @@
+import { permissionIssue } from '../../shared/permissionIssues.ts'
+import { executionHint } from './shell.ts'
+import { applyAgentPermission } from './permissions.ts'
 import { describeBotCapabilities } from '../collaboration/router.ts'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
@@ -393,7 +396,7 @@ export class DshAgentRunner {
           }
 
           const workspaceHint = buildWorkspaceHint(workspace.cwd, workspace.isRoomShared)
-          const subagentHint = '\n\n[Execution & Runtime Hygiene]\n- Use Cete tools (`cete_handoff`, `cete_delegate_async`, `cete_dm`, `cete_task_status`) for teammate collaboration; NEVER wait on a Cete `task-*` ID with DSH `wait_agent`.\n- If shell startup fails with SetNamedSecurityInfoW/Win32 5, report that workspace permission setup prevented launch. Do not retry the same command, change ACLs or claim a test result. For spawn EPERM distinguish child process failure from a test assertion.\n- If an external CLI install, browser download, or cache write fails with EPERM/permission errors or stalls >30s, stop retrying the installer immediately and fall back to already-installed local runtimes/browsers or report the exact environment blocker.\n- When starting temporary HTTP/test servers via shell, bind their lifecycle to the command (e.g. `trap \'kill $PID\' EXIT` or `try/finally` close) so no orphan server processes remain.'
+          const subagentHint = executionHint(process.platform)
           const dmHint = dmEnabled
             ? (collabContext!.room
                 ? `\n\n[Private Room DM Tool]\nYou can privately consult or delegate to teammates in room "${collabContext!.room.name}" via the \`cete_dm\` tool without cluttering the room or mutating standalone histories (remaining room DM budget: ${collabContext!.dmBudget.remaining}). Available room teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`
@@ -422,6 +425,7 @@ export class DshAgentRunner {
       }
 
       const agent = handle.agent
+      if (bot.permissionPreset) applyAgentPermission(this.deps.ctx, agent.session, bot.permissionPreset)
       const steps: ToolStep[] = []
       let lastAssistantText = ''
       let lastAssistantReasoning = ''
@@ -489,25 +493,20 @@ export class DshAgentRunner {
         }
         if (anyEv?.type === 'tool/result' && anyEv.data) {
           const message = anyEv.data.message as { toolCallId?: string; isError?: boolean } | undefined
-          const errDetail = anyEv.data.error as { name?: string; code?: string; reason?: string } | undefined
+          const errDetail = anyEv.data.error as { name?: string; code?: string; reason?: string; message?: string } | undefined
           const callId = String(message?.toolCallId ?? '')
           const step = steps.find(st => st.callId === callId) ?? steps.findLast(st => st.status === 'running')
           if (step) {
-            step.status = message?.isError ? 'error' : 'done'
+            step.status = message?.isError || errDetail ? 'error' : 'done'
             const rawResult = toolResultText(message)
             const fallbackErr = errDetail
-              ? [errDetail.code, errDetail.reason].filter(Boolean).join(': ')
+              ? [errDetail.code, errDetail.reason || errDetail.message].filter(Boolean).join(': ')
               : ''
             const result = rawResult || fallbackErr
-            let diagnostic = ''
-            if (step.status === 'error' && /^(pwsh|powershell|shell|bash)$/.test(step.name)) {
-              if (/SetNamedSecurityInfoW/i.test(result) && /(?:win32|error)\D*5\b/i.test(result)) {
-                diagnostic = 'Windows 拒绝设置工作区权限，命令未启动。可在群聊面板或角色设置检查绑定目录。\n'
-              } else if (/spawn\s+EPERM/i.test(result)) {
-                diagnostic = '子进程启动被拒绝，请检查宿主执行环境。\n'
-              }
+            if (step.status === 'error') {
+              step.permissionIssue = permissionIssue(step.name, fallbackErr + '\n' + rawResult)
             }
-            step.resultPreview = clip(diagnostic + result, step.name === 'cete_dm' ? 8000 : 400)
+            step.resultPreview = clip(result, step.name === 'cete_dm' ? 8000 : 400)
             if (step.name === 'cete_dm') {
               const dmMeta = dmMetaQueue.shift()
               if (dmMeta) {

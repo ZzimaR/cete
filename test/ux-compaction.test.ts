@@ -68,6 +68,21 @@ test('a late model reply cannot succeed after the run is cancelled', async t => 
   }
 })
 
+test('three-member roundtable preserves independent votes and stops after verbatim repeats', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-rounds-'), { seedDefaults: false })
+  let calls = 0
+  const runtime = trackDisposable(t, new CeteRuntime(createMockCtx(() => {
+    calls++
+    return calls % 3 === 0 ? 'Capacity is 120.' : 'Budget is 6000.'
+  }) as never, store, { backgroundModelMode: 'off' }))
+  const memberIds = ['A', 'B', 'C'].map(name => store.saveBot({ name, kind: 'bot', mode: 'chat' }).id)
+  const room = store.saveBot({ name: 'Votes', kind: 'room', memberIds, roomMode: 'roundtable', maxTurns: 12 })
+  const result = await runtime.ask({ botIdOrName: room.id, text: 'Review' })
+  assert.deepEqual(result.replies.map(reply => reply.senderId), memberIds)
+  assert.equal(calls, 6)
+  assert.equal(store.getMessages(room.id).length, 4)
+})
+
 test('a roundtable retry that passes removes only the failed reply and reports its ID', async t => {
   const store = new CeteStore(testTempDir(t, 'cete-pass-'), { seedDefaults: false })
   const runtime = trackDisposable(t, new CeteRuntime(createMockCtx(() => '[PASS]') as never, store))

@@ -1,3 +1,5 @@
+import { displayBotName, displayTaskMessage, getLocale, localize, t, useLocaleRefresh } from './i18n.ts'
+import { lastBlockedOperation, permissionAdvice } from '../shared/permissionIssues.ts'
 import { WorkspaceNav, type MainView } from './WorkspaceNav.tsx'
 import { useRunStream, type StreamingDraft } from './useRunStream.ts'
 import { WorkspaceTools, type WorkspaceTool } from './WorkspaceTools.tsx'
@@ -10,6 +12,7 @@ import { BUTLER_DESCRIPTION, BUTLER_NAME, BUTLER_QUICK_PROMPTS, BUTLER_SYSTEM_PR
 import { RelayRibbon } from './RelayRibbon.tsx'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
+  ToolStep,
   DispatchMode,
   BotTeamActivityItem,
   CeteStatusSnapshot,
@@ -32,32 +35,33 @@ import { BackgroundTasks } from './BackgroundTasks.tsx'
 import { TasksInboxPanel } from './TasksInboxPanel.tsx'
 import { ProjectDrawer } from './ProjectDrawer.tsx'
 import { ensureCeteStyles } from './styles.ts'
-
-const SUGGESTIONS: Record<'chat' | 'agent' | 'room', string[]> = {
+const SUGGESTIONS: Record<'chat' | 'agent' | 'room', string[]> = localize({
   chat: ['帮我评审这段设计的边界条件', '用三句话解释 CAP 定理', '把下面这段话改得更简洁'],
   agent: ['看看当前目录有哪些文件', '帮我找出项目里所有 TODO', '检查 package.json 里的依赖版本'],
   room: ['大家围绕「单体 vs 微服务」互相讨论并收敛结论', '请 @Moby 先评审方案，再 @Lumi 总结要点', '给这个新功能起 5 个名字并互相挑刺'],
-}
+})
 
-const ROOM_MODE_META: Record<RoomMode, { label: string; short: string; desc: string; icon: 'relay' | 'repeat' | 'users' | 'sparkle' }> = {
+const ROOM_MODE_META: Record<RoomMode, { label: string; short: string; desc: string; icon: 'relay' | 'repeat' | 'users' | 'sparkle' }> = localize({
   relay: { label: '智能协作', short: '智能协作', desc: '自动选择合适的成员，可私信求助或交接', icon: 'relay' },
   coordinator: { label: '总管统筹', short: '总管', desc: '首位成员派工，成员各答一轮后由总管汇总', icon: 'sparkle' },
   roundtable: { label: '多轮圆桌', short: '圆桌', desc: '成员轮流讨论，没有补充就跳过', icon: 'repeat' },
   once: { label: '单轮发言', short: '单轮', desc: '每人依次回答一次', icon: 'users' },
-}
+})
 
-const DISPATCH_OPTIONS = [
+const DISPATCH_OPTIONS = localize([
   { mode: 'parallel', icon: 'layers', label: '后台并行', hint: '@ 多位成员，同时开工' },
   { mode: 'sequence', icon: 'arrowRight', label: '后台接力', hint: '开头依次 @ 成员，前一位成功后交接' },
   { mode: 'coordinator', icon: 'sparkle', label: '本次由总管带队', hint: '首位群成员分工并在群里汇总' },
-] as const
+] as const)
 
 function formatTime(ts: number): string {
   if (!ts) return ''
   try {
     const d = new Date(ts)
-    const hm = d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
-    return d.toDateString() === new Date().toDateString() ? hm : `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`
+    const english = getLocale() === 'en'
+    const hm = d.toLocaleTimeString(english ? 'en-GB' : 'zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+    if (d.toDateString() === new Date().toDateString()) return hm
+    return english ? `${d.getMonth() + 1}/${d.getDate()} ${hm}` : `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`
   } catch {
     return ''
   }
@@ -66,7 +70,7 @@ function formatTime(ts: number): string {
 function relativeTime(ts?: number): string {
   if (!ts) return ''
   const diff = Date.now() - ts
-  if (diff < 60_000) return '刚刚'
+  if (diff < 60_000) return t("刚刚")
   if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m`
   if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h`
   return `${Math.floor(diff / 86_400_000)}d`
@@ -81,7 +85,7 @@ function writeLastSeen(id: string, ts: number): void {
 }
 
 function modeLabel(bot: PublicBotRecord): string {
-  return bot.kind === 'room' ? '群聊' : bot.mode === 'agent' ? 'Agent · 执行' : 'Chat · 对话'
+  return bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? t("Agent · 执行") : t("Chat · 对话")
 }
 
 // Keep in sync with the `@media (max-width: 767px)` block in styles.ts.
@@ -109,6 +113,7 @@ export interface WorkbenchPanelProps {
 }
 
 export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
+  useLocaleRefresh()
   ensureCeteStyles()
 
   const [status, setStatus] = useState<CeteStatusSnapshot | null>(null)
@@ -136,7 +141,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [projectDrawerOpen, setProjectDrawerOpen] = useState(false)
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
 
-  const [editorMode, setEditorMode] = useState<{ open: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }>({ open: false })
+  const [editorMode, setEditorMode] = useState<{ open: boolean; permissions?: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }>({ open: false })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [clearConfirmBot, setClearConfirmBot] = useState<PublicBotRecord | null>(null)
   const [clearingMessages, setClearingMessages] = useState(false)
@@ -188,6 +193,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   selectedIdRef.current = selectedId
   botTabRef.current = botTab
   const selectedBot = bots.find(b => b.id === selectedId) ?? null
+  const selectedName = displayBotName(selectedBot?.id, selectedBot?.name ?? '')
+  const selectedDescription = selectedBot?.description === BUTLER_DESCRIPTION ? t(BUTLER_DESCRIPTION) : selectedBot?.description
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
   const extractPollTimerRef = useRef<number | null>(null)
@@ -297,7 +304,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         name: BUTLER_NAME,
         description: BUTLER_DESCRIPTION,
         avatarPreset: 'orca',
-        avatarEmoji: '助',
+        avatarEmoji: t("助"),
         avatarColor: '#4d6bfe',
         mode: 'agent',
         canManageBots: true,
@@ -494,10 +501,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     const top = el.scrollTop
     const movedUp = top < lastScrollTop.current
     lastScrollTop.current = top
-    if (movedUp) {
-      setAtBottom(false)
-    } else if (el.scrollHeight - top - el.clientHeight <= 4) {
+    // Collapsing a reasoning block can clamp scrollTop while still at the bottom.
+    if (el.scrollHeight - top - el.clientHeight <= 4) {
       setAtBottom(true)
+    } else if (movedUp) {
+      setAtBottom(false)
     }
   }
 
@@ -512,7 +520,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
   const handleSaveBot = async (payload: BotSavePayload) => {
     const saved = await ceteApi.saveBot(payload)
-    await refreshAll(saved.id)
+    await refreshAll(editorMode.permissions ? undefined : saved.id)
   }
 
   const handleDeleteBot = async (id: string, deleteWorkspace = false) => {
@@ -552,14 +560,14 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
   const modelBadgeText = selectedBot
     ? selectedBot.kind === 'room'
-      ? `${roomMembers.length} 名成员`
+      ? t("{count} 名成员", { count: roomMembers.length })
       : selectedBot.modelConfig.source === 'custom'
         ? `Custom · ${selectedBot.modelConfig.model || '未配置'}`
         : selectedBot.modelConfig.provider && selectedBot.modelConfig.model
           ? selectedBot.modelConfig.model
           : status?.defaultSelection
-            ? `默认 · ${status.defaultSelection.model}`
-            : 'DSH 默认模型'
+            ? t("默认 · {model}", { model: status.defaultSelection.model })
+            : t("DSH 默认模型")
     : ''
 
   // @mention autocomplete (rooms only) & /skill autocomplete (any conversation)
@@ -634,11 +642,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         {avatarFor(bot, 30, live.state, true)}
         <div className="cete_item_meta">
           <div className="cete_item_name">
-            <span>{bot.name}</span>
-            {bot.mode === 'agent' && bot.kind === 'bot' ? <span className="cete_agent_mark" title="Agent 模式 · 可调用工具"><Icon name="terminal" size={12} strokeWidth={1.9} /></span> : null}
+            <span>{displayBotName(bot.id, bot.name)}</span>
+            {bot.mode === 'agent' && bot.kind === 'bot' ? <span className="cete_agent_mark" title={t("Agent 模式 · 可调用工具")}><Icon name="terminal" size={12} strokeWidth={1.9} /></span> : null}
           </div>
           <div className="cete_item_sub" data-live={live.label !== undefined}>
-            {live.label ?? (bot.lastMessagePreview || bot.description || '暂无对话')}
+            {live.label ?? (displayTaskMessage(bot.lastMessagePreview ?? '') || (bot.description === BUTLER_DESCRIPTION ? t(BUTLER_DESCRIPTION) : bot.description) || t("暂无对话"))}
           </div>
         </div>
         <div className="cete_item_tail">
@@ -646,7 +654,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           <button
             type="button"
             className="cete_icon_btn cete_item_edit"
-            title="编辑"
+            title={t("编辑")}
             onClick={(e) => { e.stopPropagation(); setEditorMode({ open: true, target: bot }) }}
           >
             <Icon name="more" size={15} />
@@ -667,7 +675,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         <button
           type="button"
           className="cete_icon_btn"
-          title={kind === 'room' ? '新建群聊' : '新建智能体'}
+          title={kind === 'room' ? t("新建群聊") : t("新建智能体")}
           onClick={() => setEditorMode({ open: true, target: null, defaultKind: kind })}
         >
           <Icon name="plus" size={14} />
@@ -675,7 +683,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       </div>
       {!collapsed[key] ? (
         <div className="cete_section_list">
-          {items.length === 0 ? <div className="cete_section_empty">{q ? '没有匹配项' : '还没有条目'}</div> : items.map(renderRosterItem)}
+          {items.length === 0 ? <div className="cete_section_empty">{q ? t("没有匹配项") : t("还没有条目")}</div> : items.map(renderRosterItem)}
         </div>
       ) : null}
     </div>
@@ -741,9 +749,33 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     }
   }
 
+  const renderPermissionNotice = (sender: PublicBotRecord | null | undefined, steps: ToolStep[] = [], error?: string) => {
+    const blocked = lastBlockedOperation(steps)
+    const issue = blocked?.issue
+    const target = blocked?.teammateId === undefined ? sender : botById.get(blocked.teammateId)
+    const presetFailed = error?.includes('智能体的执行权限')
+    if (!issue && !presetFailed) return null
+    return (
+      <div className="cete_permission_notice" role="status">
+        <span>
+          <strong>{blocked ? t("{tool} 操作受限", { tool: blocked.tool }) : t("权限设置未生效")}</strong>
+          {issue ? t(permissionAdvice[issue]) : t("请检查 DSH 插件或重新选择执行权限。")}
+        </span>
+        {target?.kind === 'bot' && target.mode === 'agent' && target.modelConfig?.source !== 'custom' ? (
+          <button type="button" className="cete_btn" onClick={() => setEditorMode({ open: true, target, permissions: true })}>
+            {blocked?.teammateId ? t("检查 {name} 的权限", { name: target.name }) : t("检查执行权限")}
+          </button>
+        ) : null}
+        {selectedBot?.kind === 'room' && blocked?.teammateId === undefined && (issue === 'workspace' || issue === 'sandbox') ? (
+          <button type="button" className="cete_btn" onClick={() => setProjectDrawerOpen(true)}>{t("群工作目录")}</button>
+        ) : null}
+      </div>
+    )
+  }
+
   const renderBotMessage = (msg: MessageRecord) => {
     const sender = (msg.senderId && botById.get(msg.senderId)) || selectedBot
-    const senderName = msg.senderName || sender?.name || 'Bot'
+    const senderName = displayBotName(msg.senderId ?? sender?.id, msg.senderName || sender?.name || 'Bot')
     const failed = msg.status === 'error' || msg.status === 'aborted'
     const meta = [
       msg.modelUsed ? msg.modelUsed.split('/').pop() : '',
@@ -766,7 +798,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           {msg.replyToBotName ? (
             <span className="cete_handoff_pill" title={`由 @${msg.replyToBotName} 点名接力`}>
               <Icon name="cornerDownRight" size={11} strokeWidth={2} />
-              <span>接力 {teammateLink(msg.replyToBotName, msg.replyToBotId)}</span>
+              <span>{t("接力")} {teammateLink(msg.replyToBotName, msg.replyToBotId)}</span>
             </span>
           ) : null}
           <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
@@ -774,16 +806,17 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         <div className="cete_turn_body">
           {msg.reasoning ? <ThinkingBlock text={msg.reasoning} live={false} thinkingMs={msg.thinkingMs} /> : null}
           {msg.steps && msg.steps.length > 0 ? <ToolSteps steps={msg.steps} live={false} /> : null}
-          {msg.text ? <SafeMarkdown text={msg.text} /> : null}
+          {renderPermissionNotice(sender, msg.steps, msg.error)}
+          {msg.text ? <SafeMarkdown text={displayTaskMessage(msg.text)} /> : null}
           {failed ? (
             <div className="cete_err_line">
               <Icon name="x" size={14} strokeWidth={2.2} />
               <span>
-                {msg.abortedReason === 'timeout' || msg.error?.includes('超时')
-                  ? (msg.error || '单轮思考/执行超时，可在群组设置中调高单轮超时时间。')
+                {msg.abortedReason === 'timeout' || msg.error?.includes("超时")
+                  ? (msg.error || t("单轮思考/执行超时，可在群组设置中调高单轮超时时间。"))
                   : msg.status === 'aborted'
-                    ? '已中止'
-                    : msg.error || '执行失败'}
+                    ? t("已中止")
+                    : msg.error || t("执行失败")}
               </span>
               <span className="cete_err_actions">
                 <button
@@ -793,16 +826,16 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   onClick={() => void handleResumeFromMessage(msg.id)}
                 >
                   <Icon name="refresh" size={11} />
-                  <span>{selectedBot?.kind === 'room' ? '从此处继续' : '重试'}</span>
+                  <span>{selectedBot?.kind === 'room' ? t("从此处继续") : t("重试")}</span>
                 </button>
-                {(msg.abortedReason === 'timeout' || msg.error?.includes('超时')) && selectedBot ? (
+                {(msg.abortedReason === 'timeout' || msg.error?.includes("超时")) && selectedBot ? (
                   <button
                     type="button"
                     className="cete_err_action_btn"
                     onClick={() => setEditorMode({ open: true, target: selectedBot })}
                   >
                     <Icon name="clock" size={11} />
-                    <span>调高超时</span>
+                    <span>{t("调高超时")}</span>
                   </button>
                 ) : null}
               </span>
@@ -810,7 +843,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           ) : null}
           {!failed && msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? (
             <div className="cete_mentions_bar">
-              <span className="cete_mentions_label"><Icon name="relay" size={11} /> 传递给</span>
+              <span className="cete_mentions_label"><Icon name="relay" size={11} /> {t("传递给")}</span>
               {msg.mentionedBotNames.map((name) => {
                 const target = bots.find(b => b.kind === 'bot' && b.name.toLowerCase() === name.toLowerCase())
                 if (target) {
@@ -862,7 +895,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                 animate={false}
               />
               <Icon name="mail" size={12} />
-              <span className="cete_dm_in_from">来自同事 <strong>{msg.dmFromBotName}</strong> 的私信</span>
+              <span className="cete_dm_in_from">{t("来自同事")} <strong>{msg.dmFromBotName}</strong> {t("的私信")}</span>
               <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
               {fromBot ? (
                 <button
@@ -871,7 +904,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   onClick={() => selectItem(fromBot.id)}
                   title={`切换到 ${fromBot.name} 的对话`}
                 >
-                  查看对话 <Icon name="arrowRight" size={11} />
+                  {t("查看对话")} <Icon name="arrowRight" size={11} />
                 </button>
               ) : null}
             </div>
@@ -923,8 +956,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                 autoFocus
               />
               <div className="cete_edit_inline_acts">
-                <button type="button" className="cete_btn" onClick={() => setEditingMsg(null)}>取消</button>
-                <button type="button" className="cete_btn cete_btn_primary" disabled={!editingMsg.text.trim() || sending} onClick={() => void handleEditResend()}>保存并重发</button>
+                <button type="button" className="cete_btn" onClick={() => setEditingMsg(null)}>{t("取消")}</button>
+                <button type="button" className="cete_btn cete_btn_primary" disabled={!editingMsg.text.trim() || sending} onClick={() => void handleEditResend()}>{t("保存并重发")}</button>
               </div>
             </div>
           ) : (
@@ -963,8 +996,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               <button
                 type="button"
                 className="cete_icon_btn"
-                title="编辑并重发"
-                aria-label="编辑并重发"
+                title={t("编辑并重发")}
+                aria-label={t("编辑并重发")}
                 disabled={sending}
                 onClick={() => setEditingMsg({ id: msg.id, text: msg.text, explicitSkillIds: msg.explicitSkillIds })}
               >
@@ -974,8 +1007,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             <button
               type="button"
               className="cete_icon_btn"
-              title="删除消息"
-              aria-label="删除消息"
+              title={t("删除消息")}
+              aria-label={t("删除消息")}
               disabled={sending}
               onClick={() => void handleDeleteMessage(msg.id)}
             >
@@ -996,12 +1029,12 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       <div className="cete_turn" data-role="bot" data-live="true" data-relay={Boolean(d.replyToBotName)}>
         <div className="cete_turn_head">
           <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor} letter={d.botName.slice(0, 1)} size={22} state={phase} animate />
-          <span className="cete_turn_name">{d.botName}</span>
+          <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>
           {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {d.replyToBotName ? (
             <span className="cete_handoff_pill">
               <Icon name="cornerDownRight" size={11} strokeWidth={2} />
-              <span>接力 {teammateLink(d.replyToBotName)}</span>
+              <span>{t("接力")} {teammateLink(d.replyToBotName)}</span>
             </span>
           ) : null}
           <span className="cete_turn_time">{d.modelUsed.split('/').pop()}</span>
@@ -1011,10 +1044,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             <ThinkingBlock text={d.reasoning} live={!d.text} startedAt={d.reasoningStartedAt} thinkingMs={d.reasoningStartedAt ? (d.textStartedAt ?? Date.now()) - d.reasoningStartedAt : undefined} />
           ) : null}
           {d.steps.length > 0 ? <ToolSteps steps={d.steps} live /> : null}
+          {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (
             <div className="cete_streaming"><SafeMarkdown text={d.text} /><span className="cete_caret" /></div>
           ) : !d.reasoning && d.steps.length === 0 ? (
-            <DivingIndicator label={d.mode === 'agent' ? '正在下潜，准备调用工具…' : '正在下潜思考…'} />
+            <DivingIndicator label={d.mode === 'agent' ? t("正在下潜，准备调用工具…") : t("正在下潜思考…")} />
           ) : null}
         </div>
       </div>
@@ -1034,17 +1068,17 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const activeTeamActivity = teamActivity && selectedBot && teamActivity.botId === selectedBot.id ? teamActivity : null
 
   const defaultModelValue = !status
-    ? '连接中…'
+    ? t("连接中…")
     : status.defaultSelection?.model
       ? status.defaultSelection.model
       : status.hasLlm
-        ? 'DSH 默认'
-        : '未连接'
+        ? t("DSH 默认")
+        : t("未连接")
   const defaultModelTitle = status?.defaultSelection
     ? `默认模型（DSH 默认）：${status.defaultSelection.provider}/${status.defaultSelection.model}`
     : status?.hasLlm
-      ? '默认模型：跟随 DSH 默认'
-      : 'DSH LLM 未连接'
+      ? t("默认模型：跟随 DSH 默认")
+      : t("DSH LLM 未连接")
 
   const renderTeamActivity = (bot: PublicBotRecord) => {
     const items = activeTeamActivity?.items ?? []
@@ -1052,7 +1086,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       <div className="cete_activity_wrap" role="tabpanel" aria-label={`${bot.name} 的团队动态`}>
         <div className="cete_activity_bar">
           <div className="cete_activity_note">
-            <span className="cete_chip">只读</span>
+            <span className="cete_chip">{t("只读")}</span>
             <span>
               「{bot.name}」在团队里的回复，按时间倒序排列。点开来源房间可查看上下文。
             </span>
@@ -1064,21 +1098,21 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             onClick={() => void loadTeamActivity(bot.id)}
           >
             <Icon name="refresh" size={13} />
-            <span>{activityLoading ? '刷新中…' : '刷新'}</span>
+            <span>{activityLoading ? t("刷新中…") : t("刷新")}</span>
           </button>
         </div>
 
         {activityError ? (
           <div className="cete_banner" style={{ width: '100%', margin: 0 }}>
             <span>{activityError}</span>
-            <button type="button" className="cete_btn" onClick={() => void loadTeamActivity(bot.id)}>重试</button>
+            <button type="button" className="cete_btn" onClick={() => void loadTeamActivity(bot.id)}>{t("重试")}</button>
           </div>
         ) : activityLoading && !activeTeamActivity ? (
-          <div className="cete_hero"><DivingIndicator label="正在读取团队动态…" /></div>
+          <div className="cete_hero"><DivingIndicator label={t("正在读取团队动态…")} /></div>
         ) : items.length === 0 ? (
           <div className="cete_hero cete_activity_empty">
             {avatarFor(bot, 64, 'idle')}
-            <div className="cete_hero_title">暂无团队动态</div>
+            <div className="cete_hero_title">{t("暂无团队动态")}</div>
             <div className="cete_hero_desc">
               {bot.name} 在团队房间发言后，回复会出现在这里。
             </div>
@@ -1105,17 +1139,17 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                       />
                       <span className="cete_activity_room_name">{item.roomName}</span>
                       {!item.isCurrentMember ? (
-                        <span className="cete_chip" title="该角色已不在当前房间成员列表中">曾参与</span>
+                        <span className="cete_chip" title={t("该角色已不在当前房间成员列表中")}>{t("曾参与")}</span>
                       ) : null}
                       {item.viaDm ? (
                         <span className="cete_handoff_pill" title={`在房间内由 @${item.replyToBotName || '队友'} 通过协作私信委派`}>
                           <Icon name="mail" size={11} strokeWidth={2} />
-                          <span>协作私信 · {item.replyToBotName ? teammateLink(item.replyToBotName) : '队友'}</span>
+                          <span>{t("协作私信 · ")}{item.replyToBotName ? teammateLink(item.replyToBotName) : t("队友")}</span>
                         </span>
                       ) : item.replyToBotName ? (
                         <span className="cete_handoff_pill" title={`由 @${item.replyToBotName} 点名接力`}>
                           <Icon name="cornerDownRight" size={11} strokeWidth={2} />
-                          <span>接力 {teammateLink(item.replyToBotName)}</span>
+                          <span>{t("接力")} {teammateLink(item.replyToBotName)}</span>
                         </span>
                       ) : null}
                       <span className="cete_turn_time">{formatTime(item.timestampMs)}</span>
@@ -1126,7 +1160,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                       onClick={() => selectItem(item.roomId)}
                       title={`打开来源房间「${item.roomName}」`}
                     >
-                      <span>打开来源房间</span>
+                      <span>{t("打开来源房间")}</span>
                       <Icon name="arrowRight" size={12} />
                     </button>
                   </div>
@@ -1135,7 +1169,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                     {failed ? (
                       <div className="cete_err_line">
                         <Icon name="x" size={14} strokeWidth={2.2} />
-                        <span>{item.status === 'aborted' ? '已中止' : item.error || '执行失败'}</span>
+                        <span>{item.status === 'aborted' ? t("已中止") : item.error || t("执行失败")}</span>
                       </div>
                     ) : null}
                   </div>
@@ -1145,7 +1179,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             })}
             {activeTeamActivity?.hasMore ? (
               <div className="cete_activity_more">
-                已展示最近 {items.length} 条（共 {activeTeamActivity.total} 条），更早内容请打开对应团队房间查看。
+                {t("已展示最近 {count} 条（共 {total} 条），更早内容请打开对应团队房间查看。", { count: items.length, total: activeTeamActivity.total })}
               </div>
             ) : null}
           </div>
@@ -1167,12 +1201,12 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
         <button type="button" className="cete_new_btn" onClick={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })}>
           <Icon name="plus" size={15} />
-          <span>新建智能体</span>
+          <span>{t("新建智能体")}</span>
         </button>
 
         <div className="cete_search">
           <Icon name="search" size={14} />
-          <input placeholder="筛选智能体和群聊" value={search} onChange={e => setSearch(e.target.value)} />
+          <input placeholder={t("筛选智能体和群聊")} value={search} onChange={e => setSearch(e.target.value)} />
           {search ? <button type="button" className="cete_icon_btn" onClick={() => setSearch('')}><Icon name="close" size={12} /></button> : null}
         </div>
 
@@ -1190,15 +1224,15 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         />
 
         <div className="cete_sidebar_scroll">
-          {renderSection('bots', '智能体', soloBots, 'bot')}
-          {renderSection('rooms', '群聊', rooms, 'room')}
+          {renderSection('bots', t("智能体"), soloBots, 'bot')}
+          {renderSection('rooms', t("群聊"), rooms, 'room')}
         </div>
 
         <div className="cete_sidebar_foot">
           <div className="cete_foot_model_row" title={defaultModelTitle}>
             <span className="cete_status_dot" data-ok={Boolean(status?.hasLlm)} />
             <div className="cete_foot_model_info">
-              <span className="cete_foot_label">默认模型</span>
+              <span className="cete_foot_label">{t("默认模型")}</span>
               <span className="cete_foot_text">{defaultModelValue}</span>
             </div>
           </div>
@@ -1207,15 +1241,15 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               ref={settingsTriggerRef}
               type="button"
               className="cete_foot_settings_btn"
-              title="打开 Cete 设置"
+              title={t("打开 Cete 设置")}
               aria-haspopup="dialog"
               aria-expanded={settingsOpen}
               onClick={openSettings}
             >
               <Icon name="settings" size={14} />
-              <span>设置</span>
+              <span>{t("设置")}</span>
             </button>
-            <button type="button" className="cete_icon_btn" title="刷新" onClick={() => { void refreshAll(); if (selectedId) void loadMessages(selectedId) }}>
+            <button type="button" className="cete_icon_btn" title={t("刷新")} onClick={() => { void refreshAll(); if (selectedId) void loadMessages(selectedId) }}>
               <Icon name="refresh" size={14} />
             </button>
           </div>
@@ -1226,12 +1260,12 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       <section className="cete_main">
         <header className="cete_header" data-window-drag="">
           <div className="cete_header_left" data-window-drag-controls="">
-            <button type="button" className="cete_icon_btn" title={sidebarOpen ? '收起侧栏' : '展开侧栏'} onClick={() => setSidebarOpen(v => !v)}>
+            <button type="button" className="cete_icon_btn" title={sidebarOpen ? t("收起侧栏") : t("展开侧栏")} onClick={() => setSidebarOpen(v => !v)}>
               <Icon name="sidebar" size={16} />
             </button>
             {selectedBot ? (
               <>
-                <span className="cete_header_title" title={selectedBot.name}>{selectedBot.name}</span>
+                <span className="cete_header_title" title={selectedName}>{selectedName}</span>
                 <div className="cete_header_meta">
                   <span className="cete_chip" data-tone={selectedBot.kind === 'room' ? 'room' : selectedBot.mode === 'agent' ? 'agent' : undefined}>
                     {modeLabel(selectedBot)}
@@ -1246,11 +1280,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                           className="cete_mode_pill"
                           data-mode={activeMode}
                           disabled={sending}
-                          title="切换团队协作模式"
+                          title={t("切换团队协作模式")}
                           onClick={() => { setModeMenuOpen(v => !v) }}
                         >
                           <Icon name={meta.icon} size={12} />
-                          <span>群聊默认 · {meta.short}</span>
+                          <span>{t("群聊默认 · ")}{meta.short}</span>
                           <Icon name="chevronDown" size={11} />
                         </button>
                         {modeMenuOpen ? (
@@ -1309,7 +1343,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   className="cete_proj_drawer_toggle"
                   aria-expanded={projectDrawerOpen}
                   data-active={projectDrawerOpen}
-                  title="群聊面板（备忘、共享目录与成员）"
+                  title={t("群聊面板（备忘、共享目录与成员）")}
                   onClick={() => { setProjectDrawerOpen(v => !v); setModeMenuOpen(false) }}
                 >
                   <span className="cete_member_stack" aria-hidden="true">
@@ -1318,16 +1352,16 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                     ))}
                   </span>
                   <span className="cete_member_count" aria-hidden="true">{roomMembers.length}</span>
-                  <span>群聊面板</span>
+                  <span>{t("群聊面板")}</span>
                 </button>
               ) : null}
               <details key={selectedBot.id} className="cete_header_more">
-                <summary className="cete_icon_btn" aria-label="更多会话操作">⋯</summary>
+                <summary className="cete_icon_btn" aria-label={t("更多会话操作")}>⋯</summary>
                 <div className="cete_pop_menu">
                   <button type="button" className="cete_pop_opt" onClick={event => {
                     event.currentTarget.closest('details')?.removeAttribute('open')
                     setEditorMode({ open: true, target: selectedBot })
-                  }}>编辑</button>
+                  }}>{t("编辑")}</button>
                   <button type="button" className="cete_pop_opt" disabled={sending || compacting || loadingEarlier || isBotActivityTab || messages.length <= 4} onClick={event => {
                     event.currentTarget.closest('details')?.removeAttribute('open')
                     if (!selectedBot) return
@@ -1341,11 +1375,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                       })
                       .catch(err => setBannerError(err instanceof Error ? err.message : String(err)))
                       .finally(() => setCompacting(false))
-                  }}>{compacting ? '正在压缩…' : '压缩上下文'}</button>
+                  }}>{compacting ? t("正在压缩…") : t("压缩上下文")}</button>
                   <button type="button" className="cete_pop_opt" disabled={sending || loadingEarlier || isBotActivityTab || messages.length === 0} onClick={event => {
                     event.currentTarget.closest('details')?.removeAttribute('open')
                     void handleClearMessages()
-                  }}>清空记录</button>
+                  }}>{t("清空记录")}</button>
                 </div>
               </details>
             </div>
@@ -1383,7 +1417,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         <div className="cete_main_split">
         <div className="cete_main_chat_col">
         {selectedBot?.kind === 'bot' ? (
-          <div className="cete_thread_tabs" role="tablist" aria-label="智能体视图切换">
+          <div className="cete_thread_tabs" role="tablist" aria-label={t("智能体视图切换")}>
             <div className="cete_segment">
               <button
                 type="button"
@@ -1397,7 +1431,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   setBotTab('messages')
                 }}
               >
-                <span>消息</span>
+                <span>{t("消息")}</span>
               </button>
               <button
                 type="button"
@@ -1407,7 +1441,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                 data-active={botTab === 'activity'}
                 onClick={() => setBotTab('activity')}
               >
-                <span>团队动态</span>
+                <span>{t("团队动态")}</span>
                 {activeTeamActivity && activeTeamActivity.total > 0 ? (
                   <span className="cete_tab_count">{activeTeamActivity.total}</span>
                 ) : null}
@@ -1449,12 +1483,12 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         >
           <div className="cete_thread">
             {!loaded ? (
-              <div className="cete_hero"><DivingIndicator label="加载中…" /></div>
+              <div className="cete_hero"><DivingIndicator label={t("加载中…")} /></div>
             ) : !selectedBot ? (
               <div className="cete_hero">
                 <BotAvatar preset="pod" seed="pod" color="#1e3a8a" letter="C" size={88} animate />
-                <div className="cete_hero_title">欢迎来到 Cete </div>
-                <div className="cete_hero_desc">创建你的第一个智能体或团队，自由指定系统提示词、DSH 模型或自定义端点。</div>
+                <div className="cete_hero_title">{t("欢迎来到 Cete")} </div>
+                <div className="cete_hero_desc">{t("创建你的第一个智能体或团队，自由指定系统提示词、DSH 模型或自定义端点。")}</div>
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })}>
                   <Icon name="plus" size={14} /> 创建智能体
                 </button>
@@ -1464,17 +1498,17 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             ) : !historyReady && messages.length === 0 ? (
               <div className="cete_hero">
                 {historyError ? (
-                  <><div role="alert">{historyError}</div><button type="button" className="cete_btn" onClick={() => void loadMessages(selectedId)}>重试加载对话</button></>
-                ) : <DivingIndicator label="正在加载对话…" />}
+                  <><div role="alert">{historyError}</div><button type="button" className="cete_btn" onClick={() => void loadMessages(selectedId)}>{t("重试加载对话")}</button></>
+                ) : <DivingIndicator label={t("正在加载对话…")} />}
               </div>
             ) : messages.length === 0 && !sending ? (
               <div className="cete_hero">
                 {avatarFor(selectedBot, 88, botStateFor(selectedBot.id).state, true)}
-                <div className="cete_hero_title">{selectedBot.name}</div>
+                <div className="cete_hero_title">{selectedName}</div>
                 <div className="cete_hero_desc">
-                  {selectedBot.description || (selectedBot.kind === 'room'
-                    ? '输入消息让成员轮流发言，或用 @名字 点名。'
-                    : (selectedBot.mode === 'agent' ? 'Agent 可以读取和修改工作目录中的文件，也能调用宿主工具。' : 'Chat 可以分析材料并给出建议。需要修改文件时，请选择 Agent。'))}
+                  {selectedDescription || (selectedBot.kind === 'room'
+                    ? t("输入消息让成员轮流发言，或用 @名字 点名。")
+                    : (selectedBot.mode === 'agent' ? t("Agent 按执行权限使用文件和宿主工具。可在高级设置中调整。") : t("Chat 可以分析材料并给出建议。需要修改文件时，请选择 Agent。")))}
                 </div>
                 {selectedBot.kind === 'room' && roomMembers.length > 0 ? (
                   <div className="cete_hero_members">
@@ -1492,7 +1526,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   </div>
                 ) : null}
                 {selectedBot.canManageBots ? (
-                  <div className="cete_butler_grid" aria-label="Cete 管家快捷能力">
+                  <div className="cete_butler_grid" aria-label={t("Cete 管家快捷能力")}>
                     {BUTLER_QUICK_PROMPTS.map(item => (
                       <button
                         key={item.id}
@@ -1500,12 +1534,12 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                         className="cete_butler_card"
                         disabled={sending}
                         onClick={() => {
-                          setComposerText(item.prompt)
+                          setComposerText(t(item.prompt))
                           requestAnimationFrame(() => textareaRef.current?.focus())
                         }}
                       >
-                        <span className="cete_butler_card_title">{item.title}</span>
-                        <div className="cete_butler_card_desc">{item.desc}</div>
+                        <span className="cete_butler_card_title">{t(item.title)}</span>
+                        <div className="cete_butler_card_desc">{t(item.desc)}</div>
                       </button>
                     ))}
                   </div>
@@ -1524,7 +1558,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               <>
                 {hasEarlier ? (
                   <button type="button" className="cete_btn" disabled={loadingEarlier} onClick={() => void loadMessages(selectedId, messages[0]?.seq)}>
-                    {loadingEarlier ? '正在加载…' : '加载更早的消息'}
+                    {loadingEarlier ? t("正在加载…") : t("加载更早的消息")}
                   </button>
                 ) : null}
                 {historyError ? <div role="alert" className="cete_hint">{historyError}</div> : null}
@@ -1537,8 +1571,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                         onClick={() => setCompactionExpanded(v => !v)}
                       >
                         <Icon name="history" size={13} />
-                        <span>已压缩早期 {compaction.summarizedCount} 条对话（截至 #{compaction.upToSeq}）</span>
-                        <span className="cete_compact_toggle">{compactionExpanded ? '收起摘要' : '查看摘要'}</span>
+                        <span>{t("已压缩早期 {count} 条对话（截至 #{seq}）", { count: compaction.summarizedCount, seq: compaction.upToSeq })}</span>
+                        <span className="cete_compact_toggle">{compactionExpanded ? t("收起摘要") : t("查看摘要")}</span>
                       </button>
                       {compactionExpanded ? (
                         <div className="cete_compact_body">
@@ -1593,7 +1627,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   return rendered
                 })()}
                 {run?.targetId === selectedBot.id && draft ? renderDraft(draft) : sending && run?.targetId === selectedBot.id ? (
-                  <div className="cete_turn" data-role="bot"><DivingIndicator label="正在连接…" /></div>
+                  <div className="cete_turn" data-role="bot"><DivingIndicator label={t("正在连接…")} /></div>
                 ) : null}
               </>
             )}
@@ -1602,7 +1636,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         ) : null}
 
         {!isBotActivityTab && !atBottom && (messages.length > 0 || draft) ? (
-          <button type="button" className="cete_jump" onClick={scrollToBottom} title="回到底部">
+          <button type="button" className="cete_jump" onClick={scrollToBottom} title={t("回到底部")}>
             <Icon name="arrowDown" size={15} />
           </button>
         ) : null}
@@ -1610,7 +1644,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         {selectedBot && !isBotActivityTab ? (
           <div className="cete_composer_wrap">
             {run?.waiting ? <div className="cete_waiting" role="status">{run.label}</div> : queuesBehindDm ? (
-              <div className="cete_waiting" role="status">{selectedBot.name} 正在执行团队任务，私信将排队回复。</div>
+              <div className="cete_waiting" role="status">{t("{name} 正在执行团队任务，私信将排队回复。", { name: selectedName })}</div>
             ) : null}
             <BackgroundTasks
               key={selectedId}
@@ -1623,7 +1657,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               onOpen={() => setMainView('tasks')}
             />
             {queuedMessages.length > 0 ? (
-              <div className="cete_queue_bar" aria-label="排队待发消息">
+              <div className="cete_queue_bar" aria-label={t("排队待发消息")}>
                 {queuedMessages.map((item) => {
                   const isEditing = editingQueue?.id === item.id
                   const saveEdit = async () => {
@@ -1643,7 +1677,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                         <input
                           type="text"
                           className="cete_queue_input"
-                          aria-label="编辑排队消息"
+                          aria-label={t("编辑排队消息")}
                           value={editingQueue.text}
                           autoFocus
                           onChange={(e) => setEditingQueue({ id: item.id, text: e.target.value })}
@@ -1668,8 +1702,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                             <button
                               type="button"
                               className="cete_queue_action_btn"
-                              data-tooltip="保存"
-                              aria-label="保存排队消息"
+                              data-tooltip={t("保存")}
+                              aria-label={t("保存排队消息")}
                               disabled={!editingQueue.text.trim() && item.attachmentIds.length === 0}
                               onClick={saveEdit}
                             >
@@ -1678,8 +1712,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                             <button
                               type="button"
                               className="cete_queue_action_btn"
-                              data-tooltip="取消"
-                              aria-label="取消编辑"
+                              data-tooltip={t("取消")}
+                              aria-label={t("取消编辑")}
                               onClick={() => setEditingQueue(null)}
                             >
                               <Icon name="close" size={14} />
@@ -1690,8 +1724,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                             <button
                               type="button"
                               className="cete_queue_action_btn"
-                              data-tooltip="编辑"
-                              aria-label="编辑排队消息"
+                              data-tooltip={t("编辑")}
+                              aria-label={t("编辑排队消息")}
                               onClick={() => setEditingQueue({ id: item.id, text: item.text })}
                             >
                               <Icon name="dshEdit" size={14} />
@@ -1699,8 +1733,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                             <button
                               type="button"
                               className="cete_queue_action_btn"
-                              data-tooltip="删除"
-                              aria-label="删除排队消息"
+                              data-tooltip={t("删除")}
+                              aria-label={t("删除排队消息")}
                               onClick={() => removeQueuedMessage(item.id)}
                             >
                               <Icon name="dshTrash" size={14} />
@@ -1708,8 +1742,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                             <button
                               type="button"
                               className="cete_queue_action_btn"
-                              data-tooltip={item.error ? '重新发送' : '优先发送'}
-                              aria-label={item.error ? '重新发送' : '优先发送'}
+                              data-tooltip={item.error ? t("重新发送") : t("优先发送")}
+                              aria-label={item.error ? t("重新发送") : t("优先发送")}
                               onClick={() => sendQueuedNow(item.id)}
                             >
                               <Icon name="dshSend" size={14} />
@@ -1750,7 +1784,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   ))}
                 </div>
               ) : showSlash ? (
-                <div className="cete_mention_pop" role="listbox" aria-label="快捷技能">
+                <div className="cete_mention_pop" role="listbox" aria-label={t("快捷技能")}>
                   {slashOptions.map((sk, i) => (
                     <button
                       key={sk.id}
@@ -1838,7 +1872,9 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                     void sendComposer()
                   }
                 }}
-                placeholder={selectedBot.kind === 'room' ? `给「${selectedBot.name}」发消息（@ 点名，/ 调用技能）…` : `给 ${selectedBot.name} 发消息（/ 调用技能）…`}
+                placeholder={selectedBot.kind === 'room'
+                  ? t("给「{name}」发消息（@ 点名，/ 调用技能）…", { name: selectedBot.name })
+                  : t("给 {name} 发消息（/ 调用技能）…", { name: selectedName })}
               />
 
               <div className="cete_composer_foot">
@@ -1857,27 +1893,27 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                     if (!e.currentTarget.contains(e.relatedTarget)) setToolsOpen(false)
                   }} onKeyDown={e => { if (e.key === 'Escape') { setToolsOpen(false); textareaRef.current?.focus() } }}>
                     <button type="button" className="cete_icon_btn cete_tools_toggle" aria-expanded={toolsOpen}
-                      title="消息工具" aria-label="消息工具" onClick={() => setToolsOpen(open => !open)}>
+                      title={t("消息工具")} aria-label={t("消息工具")} onClick={() => setToolsOpen(open => !open)}>
                       {uploading ? <span className="cete_spinner" /> : <Icon name="plus" size={17} />}
                     </button>
                     {toolsOpen ? (
                       <div className="cete_pop_menu cete_tools_menu" onClick={() => setToolsOpen(false)}>
                         <button type="button" className="cete_pop_opt" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
-                          <span className="cete_pop_opt_title"><Icon name="paperclip" size={14} />添加附件</span>
+                          <span className="cete_pop_opt_title"><Icon name="paperclip" size={14} />{t("添加附件")}</span>
                         </button>
                         {selectedBot.kind === 'room' ? (
                           <button type="button" className="cete_pop_opt" onClick={() => insertShortcut('@')}>
-                            <span className="cete_pop_opt_title"><Icon name="users" size={14} />点名成员 @</span>
+                            <span className="cete_pop_opt_title"><Icon name="users" size={14} />{t("点名成员 @")}</span>
                           </button>
                         ) : null}
                         {skills.length ? (
                           <button type="button" className="cete_pop_opt" onClick={() => insertShortcut('/')}>
-                            <span className="cete_pop_opt_title"><Icon name="book" size={14} />调用技能 /</span>
+                            <span className="cete_pop_opt_title"><Icon name="book" size={14} />{t("调用技能 /")}</span>
                           </button>
                         ) : null}
                         {selectedBot.kind === 'room' ? (
                           <>
-                            <div className="cete_tools_heading">仅本条消息 · 发送后恢复群聊默认</div>
+                            <div className="cete_tools_heading">{t("仅本条消息 · 发送后恢复群聊默认")}</div>
                             {DISPATCH_OPTIONS.map(option => (
                               <button key={option.mode} type="button" className="cete_pop_opt" data-active={dispatchMode === option.mode}
                                 onClick={() => { setDispatchMode(option.mode); textareaRef.current?.focus() }}>
@@ -1891,11 +1927,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                     ) : null}
                   </div>
                   {selectedBot.kind === 'room' && dispatchOption ? (
-                    <button type="button" className="cete_dispatch_tag" title="取消本次安排，恢复群聊默认" onClick={() => setDispatchMode('chat')}>
+                    <button type="button" className="cete_dispatch_tag" title={t("取消本次安排，恢复群聊默认")} onClick={() => setDispatchMode('chat')}>
                       <Icon name={dispatchOption.icon} size={13} />{dispatchOption.label}<Icon name="close" size={12} />
                     </button>
                   ) : null}
-                  <span className="cete_composer_hint">{sending ? 'Enter 加入排队 · Shift+Enter 换行' : 'Enter 发送 · Shift+Enter 换行'}</span>
+                  <span className="cete_composer_hint">{sending ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
                 </div>
                 <div className="cete_composer_right">
                   {sending && (composerText.trim() || pendingAtts.length > 0) ? (
@@ -1904,13 +1940,13 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                       className="cete_btn"
                       disabled={uploading}
                       onClick={() => void sendComposer()}
-                      title="加入发送队列"
+                      title={t("加入发送队列")}
                     >
-                      排队发送
+                      {t("排队发送")}
                     </button>
                   ) : null}
-                  {sending ? (
-                    <button type="button" className="cete_send" data-stop="true" onClick={() => handleStop()} title="停止">
+                  {sending && run?.recovering ? null : sending ? (
+                    <button type="button" className="cete_send" data-stop="true" onClick={() => handleStop()} title={t("停止")}>
                       <Icon name="stop" size={18} />
                     </button>
                   ) : (
@@ -1919,7 +1955,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                       className="cete_send"
                       disabled={uploading || (!composerText.trim() && pendingAtts.length === 0)}
                       onClick={() => void sendComposer()}
-                      title="发送"
+                      title={t("发送")}
                     >
                       <Icon name="arrowUp" size={16} strokeWidth={2.2} />
                     </button>
@@ -1979,6 +2015,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
       {editorMode.open ? (
         <BotEditorModal
+          openPermissions={editorMode.permissions}
+          permissionPresets={status?.permissionPresets}
           initial={editorMode.target}
           defaultKind={editorMode.defaultKind}
           allBots={bots}
@@ -2014,9 +2052,9 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
       {clearConfirmBot ? (
         <ConfirmDialog
-          title="清空对话记录"
+          title={t("清空对话记录")}
           message={`确定要清空「${clearConfirmBot.name}」的全部对话记录吗？此操作无法撤销。`}
-          confirmLabel="确认清空"
+          confirmLabel={t("确认清空")}
           busy={clearingMessages}
           onConfirm={() => void confirmClearMessages()}
           onCancel={() => setClearConfirmBot(null)}

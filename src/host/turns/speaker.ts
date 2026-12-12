@@ -24,6 +24,15 @@ import type { TurnOutput, TurnStreamCallbacks } from './types.ts'
 
 const ROUNDTABLE_PASS_RE = /^`?\[PASS\]`?[.。!！]?$/i
 
+function isRoundtablePass(item: QueuedTurn, output: TurnOutput, replies: MessageRecord[]) {
+  const text = output.text.trim()
+  if (ROUNDTABLE_PASS_RE.test(text)) return true
+  // Preserve agreement between members, new tool evidence and corrections.
+  if (item.round <= 1 || !text || output.steps?.length) return false
+  const previous = replies.findLast(reply => reply.senderId === item.bot.id)
+  return previous?.status === 'done' && !previous.steps?.length && previous.text.trim() === text
+}
+
 interface SpeakerServices {
   ctx: Context
   store: CeteStore
@@ -275,8 +284,7 @@ export async function executeSpeakerTurn(
     const { output, trace } = await runModel(services, run, item, turnsExecuted, route, turnController.signal, callbacks)
 
     if (turnController.signal.aborted) throw new CeteError('Turn cancelled.', 'CETE_ABORTED')
-    // In roundtable mode, a member can reply `[PASS]` to yield without cluttering the thread.
-    if (target.kind === 'room' && roomMode === 'roundtable' && ROUNDTABLE_PASS_RE.test(output.text.trim())) {
+    if (roomMode === 'roundtable' && isRoundtablePass(item, output, replies)) {
       if (replacesMessageId) run.removePassedReply(replacesMessageId)
       replyCommitted = true
       if (publicTask) services.tasks.markCompleted(publicTask.id, output.text)

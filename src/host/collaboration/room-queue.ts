@@ -47,7 +47,7 @@ export function planRoomContinuation(input: {
   if (!queue.length && mode === 'coordinator' && coordinator && current.bot.id !== coordinator.id && pendingSynthesis) {
     return { added: [{ bot: coordinator, replyTo, round, isSynthesis: true }], pendingSynthesis: false }
   }
-  if (!queue.length && mode === 'roundtable' && outcome.kind !== 'error') {
+  if (!queue.length && mode === 'roundtable' && outcome.kind !== 'error' && initialSpeakers.length > 1) {
     return { added: initialSpeakers.slice(0, turnsRemaining).map(bot => ({ bot, round })), pendingSynthesis }
   }
   return { added: [], pendingSynthesis }

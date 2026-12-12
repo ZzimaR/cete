@@ -89,4 +89,4 @@ Additional suites:
    - Schedules only start after DSH execution services (`agentLoop`, `agentPresets`, `llm`) are injected (`src/host/index.ts`), and must release active claims on `runtime.dispose()`.
 5. **Conventions**:
    - Keep code identifiers, comments, and commit messages in **English**.
-   - Keep user-facing UI strings primarily in **Simplified Chinese**; `README.md` is Simplified Chinese and `README.en.md` is English.
+   - Keep user-facing UI source strings in **Simplified Chinese** and add the English in `src/client/en-strings.ts`. The workbench follows DSH's language. `README.md` is Simplified Chinese and `README.en.md` is English.

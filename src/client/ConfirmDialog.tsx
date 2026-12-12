@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useEffect } from 'react'
 import { Icon } from './icons.tsx'
 
@@ -18,8 +19,8 @@ export interface ConfirmDialogProps {
 export function ConfirmDialog({
   title,
   message,
-  confirmLabel = '确认',
-  cancelLabel = '取消',
+  confirmLabel = t("确认"),
+  cancelLabel = t("取消"),
   danger = true,
   busy = false,
   checkboxLabel,
@@ -58,7 +59,7 @@ export function ConfirmDialog({
       >
         <div className="cete_modal_head">
           <div id="cete-confirm-title" className="cete_modal_title" style={{ flex: 1 }}>{title}</div>
-          <button type="button" className="cete_icon_btn" disabled={busy} onClick={onCancel} aria-label="关闭">
+          <button type="button" className="cete_icon_btn" disabled={busy} onClick={onCancel} aria-label={t("关闭")}>
             <Icon name="close" size={16} />
           </button>
         </div>
@@ -86,7 +87,7 @@ export function ConfirmDialog({
             disabled={busy}
             onClick={onConfirm}
           >
-            {busy ? '处理中…' : confirmLabel}
+            {busy ? t("处理中…") : confirmLabel}
           </button>
         </div>
       </div>

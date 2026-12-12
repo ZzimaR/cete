@@ -1,3 +1,4 @@
+import { localize, t } from '../i18n.ts'
 import React, { useMemo, useState } from 'react'
 import type { PublicBotRecord, SkillRecord, SkillSource } from '../../shared/types.ts'
 import { SKILL_TEMPLATES } from '../../shared/templates.ts'
@@ -14,12 +15,12 @@ export interface SkillCenterProps {
 
 type SourceFilter = 'all' | SkillSource
 
-const SOURCE_LABELS: Record<SkillSource, string> = {
-  builtin: '内置模板',
-  manual: '手动创建',
-  learned: '对话沉淀',
-  imported: '导入',
-}
+const SOURCE_LABELS: Record<SkillSource, string> = localize({
+  builtin: t("内置模板"),
+  manual: t("手动创建"),
+  learned: t("对话沉淀"),
+  imported: t("导入"),
+})
 
 export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterProps) {
   const [filter, setFilter] = useState<SourceFilter>('all')
@@ -174,29 +175,29 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
     <div className="cete_center_view">
       <div className="cete_center_head">
         <div>
-          <h2 className="cete_center_title"><Icon name="sparkle" size={18} /> 技能中心</h2>
-          <p className="cete_hint">沉淀可复用的工作方法。技能支持「始终启用 / 智能匹配 / 手动调用」，也可以在输入框输入 <code>/</code> 直接调用。</p>
+          <h2 className="cete_center_title"><Icon name="sparkle" size={18} /> {t("技能中心")}</h2>
+          <p className="cete_hint">{t("沉淀可复用的工作方法。技能支持「始终启用 / 智能匹配 / 手动调用」，也可以在输入框输入")} <code>/</code> {t("直接调用。")}</p>
         </div>
         <div className="cete_center_actions">
           <button type="button" className="cete_btn" onClick={() => { setImportOpen(v => !v); setEditing(null) }}>
-            导入 SKILL.md
+            {t("导入 SKILL.md")}
           </button>
           <button type="button" className="cete_btn cete_btn_primary" onClick={() => { setImportOpen(false); openNew() }}>
-            <Icon name="plus" size={14} /> 创建技能
+            <Icon name="plus" size={14} /> {t("创建技能")}
           </button>
           {onClose ? (
-            <button type="button" className="cete_btn" onClick={onClose}>返回对话</button>
+            <button type="button" className="cete_btn" onClick={onClose}>{t("返回对话")}</button>
           ) : null}
         </div>
       </div>
 
       <div className="cete_center_toolbar">
-        <div className="cete_segment" role="tablist" aria-label="技能来源筛选">
+        <div className="cete_segment" role="tablist" aria-label={t("技能来源筛选")}>
           {([
-            ['all', `全部 (${skills.length})`],
-            ['manual', '手动创建'],
-            ['learned', '对话沉淀'],
-            ['builtin', '内置模板'],
+            ['all', `${t("全部")} (${skills.length})`],
+            ['manual', t("手动创建")],
+            ['learned', t("对话沉淀")],
+            ['builtin', t("内置模板")],
           ] as const).map(([key, label]) => (
             <button
               key={key}
@@ -217,8 +218,8 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
             type="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="搜索技能名称、触发词或标签..."
-            aria-label="搜索技能"
+            placeholder={t("搜索技能名称、触发词或标签...")}
+            aria-label={t("搜索技能")}
           />
         </div>
       </div>
@@ -228,13 +229,13 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
       {importOpen ? (
         <form className="cete_cfg_card cete_center_editor" onSubmit={handleImport}>
           <div className="cete_cfg_head">
-            <strong>导入 SKILL.md</strong>
-            <button type="button" className="cete_icon_btn" onClick={() => setImportOpen(false)} title="取消">
+            <strong>{t("导入 SKILL.md")}</strong>
+            <button type="button" className="cete_icon_btn" onClick={() => setImportOpen(false)} title={t("取消")}>
               <Icon name="close" size={15} />
             </button>
           </div>
           <label className="cete_field">
-            选择本地 .md 文件或直接粘贴内容
+            {t("选择本地 .md 文件或直接粘贴内容")}
             <input
               type="file"
               accept=".md,.markdown,.txt"
@@ -255,13 +256,13 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
           />
           <label className="cete_member_row">
             <input type="checkbox" checked={importOverwrite} onChange={e => setImportOverwrite(e.target.checked)} />
-            若存在同名技能，直接更新为新版本（保留旧版本历史）
+            {t("若存在同名技能，直接更新为新版本（保留旧版本历史）")}
           </label>
           <div className="cete_workspace_actions">
             <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || !importText.trim()}>
-              {saving ? '导入中...' : '确认导入'}
+              {saving ? t("导入中...") : t("确认导入")}
             </button>
-            <button type="button" className="cete_btn" onClick={() => setImportOpen(false)}>取消</button>
+            <button type="button" className="cete_btn" onClick={() => setImportOpen(false)}>{t("取消")}</button>
           </div>
         </form>
       ) : null}
@@ -269,29 +270,29 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
       {editing ? (
         <form className="cete_cfg_card cete_center_editor" onSubmit={handleSave}>
           <div className="cete_cfg_head">
-            <strong>{editing.id ? '编辑技能' : '创建技能'}</strong>
-            <button type="button" className="cete_icon_btn" onClick={() => setEditing(null)} title="取消">
+            <strong>{editing.id ? t("编辑技能") : t("创建技能")}</strong>
+            <button type="button" className="cete_icon_btn" onClick={() => setEditing(null)} title={t("取消")}>
               <Icon name="close" size={15} />
             </button>
           </div>
           <div className="cete_field_grid">
             <label className="cete_field">
-              技能名称
+              {t("技能名称")}
               <input
                 className="cete_input"
                 required
                 maxLength={80}
-                placeholder="例如：竞品分析"
+                placeholder={t("例如：竞品分析")}
                 value={editing.name}
                 onChange={e => setEditing({ ...editing, name: e.target.value })}
               />
             </label>
             <label className="cete_field">
-              适用场景（简短描述）
+              {t("适用场景（简短描述）")}
               <input
                 className="cete_input"
                 maxLength={200}
-                placeholder="例如：进行产品调研、竞品对比与市场定位分析"
+                placeholder={t("例如：进行产品调研、竞品对比与市场定位分析")}
                 value={editing.description ?? ''}
                 onChange={e => setEditing({ ...editing, description: e.target.value })}
               />
@@ -299,10 +300,10 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
           </div>
           <div className="cete_field_grid">
             <label className="cete_field">
-              触发关键词（逗号分隔，用于智能匹配）
+              {t("触发关键词（逗号分隔，用于智能匹配）")}
               <input
                 className="cete_input"
-                placeholder="例如：竞品, 竞品分析, 对比产品, 市场调研"
+                placeholder={t("例如：竞品, 竞品分析, 对比产品, 市场调研")}
                 value={(editing.triggers ?? []).join(', ')}
                 onChange={e => setEditing({
                   ...editing,
@@ -311,10 +312,10 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
               />
             </label>
             <label className="cete_field">
-              标签（逗号分隔）
+              {t("标签（逗号分隔）")}
               <input
                 className="cete_input"
-                placeholder="例如：产品, 调研"
+                placeholder={t("例如：产品, 调研")}
                 value={(editing.tags ?? []).join(', ')}
                 onChange={e => setEditing({
                   ...editing,
@@ -324,34 +325,34 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
             </label>
           </div>
           <label className="cete_field">
-            执行步骤与指令（Markdown）
+            {t("执行步骤与指令（Markdown）")}
             <textarea
               className="cete_textarea"
               required
               rows={6}
               maxLength={24000}
-              placeholder="1. 确认分析目标&#10;2. 收集官方资料&#10;3. 制作核心功能对比表&#10;4. 给出优先级建议"
+              placeholder={t("1. 确认分析目标&#10;2. 收集官方资料&#10;3. 制作核心功能对比表&#10;4. 给出优先级建议")}
               value={editing.instructions}
               onChange={e => setEditing({ ...editing, instructions: e.target.value })}
             />
           </label>
           <div className="cete_field_grid">
             <label className="cete_field">
-              输出格式（可选）
+              {t("输出格式（可选）")}
               <textarea
                 className="cete_textarea"
                 rows={3}
-                placeholder="例如：核心结论 → 功能对比表 → 差异分析 → 下一步建议"
+                placeholder={t("例如：核心结论 → 功能对比表 → 差异分析 → 下一步建议")}
                 value={editing.outputFormat ?? ''}
                 onChange={e => setEditing({ ...editing, outputFormat: e.target.value })}
               />
             </label>
             <label className="cete_field">
-              验证要求（每行一条，可选）
+              {t("验证要求（每行一条，可选）")}
               <textarea
                 className="cete_textarea"
                 rows={3}
-                placeholder="重要事实包含来源&#10;区分事实和推测&#10;不编造数据"
+                placeholder={t("重要事实包含来源&#10;区分事实和推测&#10;不编造数据")}
                 value={(editing.validation ?? []).join('\n')}
                 onChange={e => setEditing({
                   ...editing,
@@ -362,9 +363,9 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
           </div>
           <div className="cete_workspace_actions">
             <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || !editing.name.trim() || !editing.instructions.trim()}>
-              {saving ? '保存中...' : '保存技能'}
+              {saving ? t("保存中...") : t("保存技能")}
             </button>
-            <button type="button" className="cete_btn" onClick={() => setEditing(null)}>取消</button>
+            <button type="button" className="cete_btn" onClick={() => setEditing(null)}>{t("取消")}</button>
           </div>
         </form>
       ) : null}
@@ -373,7 +374,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
         {filtered.length === 0 ? (
           <div className="cete_cfg_card" style={{ gridColumn: '1 / -1' }}>
             <p className="cete_hint">
-              {query.trim() ? '没有匹配的技能。' : '技能库暂无技能。你可以点击「创建技能」，或直接从下方内置模板一键添加。'}
+              {query.trim() ? t("没有匹配的技能。") : t("技能库暂无技能。你可以点击「创建技能」，或直接从下方内置模板一键添加。")}
             </p>
           </div>
         ) : null}
@@ -387,7 +388,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
               </div>
               {skill.description ? <p className="cete_hint" style={{ margin: '4px 0 8px' }}>{skill.description}</p> : null}
               <div className="cete_memory_badges" style={{ marginBottom: 8 }}>
-                <span className="cete_chip">{usedBy} 个智能体已绑定</span>
+                <span className="cete_chip">{t("{count} 个智能体已绑定", { count: usedBy })}</span>
                 {skill.version && skill.version > 1 ? <span className="cete_chip">v{skill.version}</span> : null}
                 {(skill.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
               </div>
@@ -404,19 +405,19 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
                   requiredTools: skill.requiredTools ?? [],
                   source: skill.source ?? 'manual',
                 })}>
-                  编辑
+                  {t("编辑")}
                 </button>
                 <button type="button" className="cete_btn" onClick={() => void handleExport(skill)}>
-                  导出
+                  {t("导出")}
                 </button>
                 <button type="button" className="cete_btn" onClick={() => setRemoveTarget(skill)}>
-                  删除
+                  {t("删除")}
                 </button>
               </div>
               {skill.history && skill.history.length > 0 ? (
                 <details style={{ marginTop: 8 }}>
                   <summary className="cete_hint" style={{ cursor: 'pointer' }}>
-                    版本历史（当前 v{skill.version ?? 1}，共 {skill.history.length} 个历史版本）
+                    {t("版本历史（当前 v{version}，共 {count} 个历史版本）", { version: skill.version ?? 1, count: skill.history.length })}
                   </summary>
                   <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {skill.history.map(snap => (
@@ -428,7 +429,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
                           disabled={saving}
                           onClick={() => void handleRollback(skill, snap.version)}
                         >
-                          恢复此版本
+                          {t("恢复此版本")}
                         </button>
                       </div>
                     ))}
@@ -441,7 +442,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
       </div>
 
       <details className="cete_cfg_card" open={skills.length === 0}>
-        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>内置技能模板（一键添加到技能库）</summary>
+        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t("内置技能模板（一键添加到技能库）")}</summary>
         <div className="cete_skill_grid" style={{ marginTop: 10 }}>
           {SKILL_TEMPLATES.map(tpl => {
             const installed = existingNames.has(tpl.name.toLowerCase())
@@ -458,7 +459,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
                   disabled={saving || installed}
                   onClick={() => void installTemplate(tpl)}
                 >
-                  {installed ? '已添加' : '添加到技能库'}
+                  {installed ? t("已添加") : t("添加到技能库")}
                 </button>
               </div>
             )
@@ -468,9 +469,9 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
 
       {removeTarget ? (
         <ConfirmDialog
-          title="删除技能"
+          title={t("删除技能")}
           message={`确定删除技能「${removeTarget.name}」？已绑定该技能的智能体会自动解除绑定。`}
-          confirmLabel="确认删除"
+          confirmLabel={t("确认删除")}
           busy={saving}
           onConfirm={() => void handleDelete(removeTarget)}
           onCancel={() => setRemoveTarget(null)}

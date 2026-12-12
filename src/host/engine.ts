@@ -42,6 +42,7 @@ import { CeteTaskInboxService } from './tasks/service.ts'
 import { buildAttachmentContext, resolveAttachments } from './context/attachments.ts'
 import { buildTurnContext } from './context/builder.ts'
 import { executeSpeakerTurn } from './turns/speaker.ts'
+import { availablePermissionPresets } from './turns/permissions.ts'
 import { ConversationMaintenance } from './context/maintenance.ts'
 import type { SkillDraft } from './skills/generator.ts'
 import type { CeteStore } from './store.ts'
@@ -696,6 +697,10 @@ export class CeteRuntime {
     return this.maintenance.draftSkillFromConversation(botId, options)
   }
 
+  getPermissionPresets() {
+    return availablePermissionPresets(this.ctx)
+  }
+
   async getStatus(): Promise<CeteStatusSnapshot> {
     const bots = this.store.listBots()
     const skills = this.store.listSkills()
@@ -717,6 +722,7 @@ export class CeteRuntime {
       hasAgents: Boolean(safeGetService(this.ctx, 'agents')),
       hasJobs: Boolean(safeGetService(this.ctx, 'jobs')),
       hasApproval: Boolean(safeGetService(this.ctx, 'approval')),
+      permissionPresets: this.getPermissionPresets(),
       defaultSelection,
       models,
     }

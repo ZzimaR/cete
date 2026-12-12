@@ -2,6 +2,7 @@ import React from 'react'
 import { ConfigPage, type ConfigPageForm } from './ConfigPage.tsx'
 import { ensureCeteStyles } from './styles.ts'
 import { CeteToolCard } from './ToolCard.tsx'
+import { installLocaleBridge } from './i18n.ts'
 import { WorkbenchPanel } from './WorkbenchPanel.tsx'
 
 export const name = 'dsh-cete'
@@ -61,10 +62,16 @@ interface SubContextLike {
   configForms?: ConfigFormsLike
 }
 
+interface LocaleLike {
+  getSnapshot: () => { active?: string }
+  subscribe: (listener: () => void) => () => void
+}
+
 interface ClientContextLike {
   slots: SlotsLike
   get?: (k: string) => unknown
   configForms?: ConfigFormsLike
+  locale?: LocaleLike
   effect?: (fn: () => unknown, label?: string) => void
   inject?: (deps: string[], callback: (subCtx: SubContextLike) => void) => void
 }
@@ -120,6 +127,20 @@ function registerSafe(ctx: ClientContextLike, fn: () => unknown, label: string):
 
 export function apply(ctx: ClientContextLike): void {
   ensureCeteStyles()
+  registerSafe(ctx, () => {
+    try {
+      const localeService = ctx.locale ?? (typeof ctx.get === 'function' ? ctx.get('locale') as LocaleLike | undefined : undefined)
+      if (localeService && typeof localeService.getSnapshot === 'function' && typeof localeService.subscribe === 'function') {
+        return installLocaleBridge({
+          getLocale: () => String(localeService.getSnapshot()?.active ?? ''),
+          subscribe: listener => localeService.subscribe(listener),
+        })
+      }
+    } catch {
+      // Hosts without a locale service use the default locale.
+    }
+    return installLocaleBridge()
+  }, 'cete.locale')
 
   let layoutService: LayoutLike | null = null
   if (typeof ctx.inject === 'function') {

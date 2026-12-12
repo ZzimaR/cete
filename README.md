@@ -10,8 +10,6 @@
 
 把开发、调研、设计和复核交给不同角色。<br>
 1 对 1 专家私信，或把多位角色拉进同一个**群聊**，共享工作区文件、群备忘与接力协作。
-> [!NOTE]
-> Cete 还在持续打磨中，界面与行为会继续调整。遇到问题或有想法，欢迎在 [Issues](https://github.com/ZzimaR/dsh-cete/issues/new/choose) 里反馈——用「Bug 报告 / 功能建议」模板带上环境与复现步骤会快很多；也欢迎直接提 PR。目前项目由我一人维护，难免有疏漏，感谢你的理解与包涵～
 
 [![DSH 版本](https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-39748a?style=flat-square)](#安装)
 [![版本](https://img.shields.io/github/v/release/ZzimaR/dsh-cete?label=version&style=flat-square)](https://github.com/ZzimaR/dsh-cete/releases/latest)
@@ -22,13 +20,17 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/team-coordinator.gif" alt="编导召集分镜、口播、审校，定稿一条只用一个机位拍摄的 30 秒视频" width="860">
-  <br><sub>只有一个机位，怎么拍出一条 30 秒的桌面整理视频？分镜设计动作，口播配文案，审校指出画面支撑不了的承诺，编导交付定稿。素材录自 DSH Web，模型回复使用本地预设，界面操作实际执行。</sub>
+  <img src="docs/screenshots/team-coordinator.gif" alt="产品负责人通过两次公开交接，请数据分析师和实验复核员核对 A/B 测试，最终建议暂缓上线。" width="860">
+  <br><strong>下单率涨了 20%，今晚全量上线吗？</strong> 总管把同一份数据交给两位专家复核。拆开看，手机和电脑端的下单率都降了。
+  <br><sub>DSH Web 实录 · deepseek-flash · 群备忘使用示例数据，已缩短等待时间。</sub>
 </p>
+
+> [!NOTE]
+> Cete 还在持续打磨中，界面与行为会继续调整。遇到问题或有想法，欢迎在 [Issues](https://github.com/ZzimaR/dsh-cete/issues/new/choose) 里反馈——用「Bug 报告 / 功能建议」模板带上环境与复现步骤会快很多；也欢迎直接提 PR。目前项目由我一人维护，难免有疏漏，感谢你的理解与包涵～
 
 ## 安装
 
-需要 DeepSeek Harness `>= 0.2.2-rc.5 <0.3.0`，支持 DSH Web 与 Desktop。本文顶部可切换文档语言。插件工作台目前主要使用简体中文，切换 DSH 的语言后仍会看到中文工作台文案。
+需要 DeepSeek Harness `>= 0.2.2-rc.5 <0.3.0`，支持 DSH Web 与 Desktop。本文顶部可切换文档语言。工作台跟随 DSH「设置 → 通用」里的语言：简体中文或 English。
 
 1. 在 DSH 中打开 **插件 → 添加插件**。
 2. 在 **包名或地址** 中输入 `dsh-cete`（或搜索 **Cete**），点击 **安装**。
@@ -59,6 +61,8 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 
 ## 功能演示
 
+以下演示均在 DSH Web 中使用 deepseek-flash 实录。角色按任务配置，回复和工具调用来自实际运行，动图省略了部分等待过程。
+
 ### 1. 对话建队，找专家私信
 
 让 Cete 管家建好视频组，再私信口播鱼，请它为同一条视频写问题式和反差式两个开场。
@@ -81,11 +85,11 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 
 ### 3. 软件开发：让看板记住排序
 
-任务看板刷新后恢复默认顺序。工程鱼先跑出失败用例，再实现排序持久化。验收鱼独立补上首次打开和缓存异常的用例，最后运行三项回归。
+任务看板刷新后恢复默认顺序。工程鱼修复排序持久化，验收鱼补上首次打开和缓存损坏的测试。本地运行发现测试文件有引号错误，验收鱼根据报错修正后，三项回归在工作台外通过。
 <details>
 <summary>软件开发示例</summary>
 <p align="center">
-  <img src="docs/screenshots/software-feature.gif" alt="工程鱼复现看板排序问题并实现持久化，验收鱼独立补测并跑通三项回归" width="860">
+  <img src="docs/screenshots/software-feature.gif" alt="工程鱼修复看板排序，验收鱼补充测试并根据本地报错修正测试文件" width="860">
 </p>
 </details>
 
@@ -145,6 +149,14 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 | 技能绑定 | 智能体编辑器 → 模型与技能 | 始终启用、智能匹配或手动调用 |
 
 工作目录留空时使用 Cete 托管目录。文件和命令权限由 DSH 沙箱与审批策略控制。群聊面板也可以直接点名或私信成员。
+
+在「智能体编辑器 → 高级设置 → 执行权限」中，可以为每个原生 Agent 单独选择 DSH 权限。默认跟随 DSH，也可选择宿主提供的「仅可查看」「工作区内修改」「完全权限」。安装并启用对应插件后才会出现「自动审查」。完全权限允许修改工作区外的文件且无需 DSH 审批，自动审查则在完全访问沙箱下由插件处理审批。禁用工具列表仍然生效。
+
+设置只影响该角色后续新建的会话，包括私信、群聊发言、协作和后台任务。群聊共享工作目录，成员各自使用自己的执行权限。若已选预设不可用，Cete 会阻止该次执行，直到恢复插件或重新选择权限。
+
+- **宿主重启**后，若上一次发送仍持有租约，工作台会显示剩余等待时间。原宿主续租后可继续停止该任务。租约到期后，Cete 将中断的消息留给你核对，只自动发送尚未开始的消息。
+- **终端启动失败**时，Windows 上的 `SetNamedSecurityInfoW (Win32 5)` 表示 DSH 在准备目录权限时被拒绝，即使文件仍能读写。展开工具详情核对报错路径。点击消息上的「检查执行权限」，纯查询可试「仅可查看」。需要写入时，检查绑定目录和临时目录的 Windows 权限，或改用托管目录。群聊请从「群工作目录」检查共享路径。Cete 不会自动提权或重试。改用托管目录不会自动迁移原有文件。
+- **测试子进程被拒绝**时，若脚本直接运行 `node --test`，且当前 Node 支持，可以保留原测试参数并用 `node --test --test-isolation=none` 单独排查。单进程结果不能证明默认多进程测试通过。
 
 </details>
 

@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord, PublicBotRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
@@ -62,7 +63,7 @@ export function ConsultationCard({ task, origin, requester, onSelect }: {
       await ceteApi.steerConsultation(task.id, draft.trim())
       setDraft('')
       setEditing(false)
-      setNotice('已加入本次协作，当前一轮结束后处理。')
+      setNotice(t("已加入本次协作，当前一轮结束后处理。"))
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error))
     } finally {
@@ -77,11 +78,11 @@ export function ConsultationCard({ task, origin, requester, onSelect }: {
           <BotAvatar preset={requester.avatarPreset} seed={requester.id} color={requester.avatarColor}
             letter={requester.avatarEmoji} size={22} animate={false} />
         ) : <Icon name="mail" size={15} />}
-        <strong>正在为 {task.requesterName} 工作</strong>
+        <strong>{t("正在为 {name} 工作", { name: task.requesterName })}</strong>
         <span className="cete_consult_time">{formatDuration(live.elapsedMs)}</span>
         {origin ? (
           <button type="button" title={origin.name} onClick={() => onSelect(origin.id)}>
-            {origin.kind === 'room' ? '返回群聊' : '来源对话'} <Icon name="arrowRight" size={13} />
+            {origin.kind === 'room' ? t("返回群聊") : t("来源对话")} <Icon name="arrowRight" size={13} />
           </button>
         ) : null}
       </div>
@@ -89,26 +90,26 @@ export function ConsultationCard({ task, origin, requester, onSelect }: {
       <div className="cete_consult_actions">
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
           <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={13} />
-          {expanded ? '收起过程' : '查看执行过程'}{live.stepCount ? ' · ' + live.stepCount + ' 步' : ''}
+          {expanded ? t("收起过程") : t("查看执行过程")}{live.stepCount ? ' · ' + live.stepCount + ' 步' : ''}
         </button>
         {!expanded ? (
           <span className="cete_consult_now">
             <span className="cete_spinner" />
-            <span>{current ? current.name : live.previewText ? '正在撰写回复' : '正在处理'}</span>
+            <span>{current ? current.name : live.previewText ? t("正在撰写回复") : t("正在处理")}</span>
           </span>
         ) : null}
         {live.canSteer && !editing ? (
           <button type="button" onClick={() => { setEditing(true); setNotice('') }}>
-            <Icon name="plus" size={13} />补充要求
+            <Icon name="plus" size={13} />{t("补充要求")}
           </button>
         ) : null}
       </div>
       {expanded ? (
         <div className="cete_consult_detail">
-          {live.stepCount > steps.length ? <small>最近 {steps.length} 步</small> : null}
+          {live.stepCount > steps.length ? <small>{t("最近 {count} 步", { count: steps.length })}</small> : null}
           {steps.map((step, i) => (
             <div className="cete_consult_step" key={i} data-status={step.status}>
-              <span role="img" aria-label={{ running: '进行中', done: '已完成', error: '失败' }[step.status]}>
+              <span role="img" aria-label={{ running: t("进行中"), done: t("已完成"), error: t("失败") }[step.status]}>
                 {step.status === 'running' ? <span className="cete_spinner" /> :
                   <Icon name={step.status === 'done' ? 'check' : 'x'} size={13} />}
               </span>
@@ -119,23 +120,23 @@ export function ConsultationCard({ task, origin, requester, onSelect }: {
             </div>
           ))}
           {live.previewText ? (
-            <div className="cete_consult_preview"><span>回复预览</span>{live.previewText}</div>
+            <div className="cete_consult_preview"><span>{t("回复预览")}</span>{live.previewText}</div>
           ) : null}
-          {!steps.length && !live.previewText ? '等待工具调用或回复内容…' : null}
+          {!steps.length && !live.previewText ? t("等待工具调用或回复内容…") : null}
         </div>
       ) : null}
       {editing ? (
         <form ref={formRef} onSubmit={e => { e.preventDefault(); void submit() }}>
           <textarea autoFocus rows={1} value={draft} disabled={pending} onChange={e => setDraft(e.target.value)}
-            aria-label="补充要求" placeholder="补充这项任务的要求…" />
+            aria-label={t("补充要求")} placeholder={t("补充这项任务的要求…")} />
           <div className="cete_consult_footer">
-            <span>当前一轮结束后处理</span>
-            <button type="button" disabled={pending} onClick={() => { setEditing(false); setNotice('') }}>取消</button>
+            <span>{t("当前一轮结束后处理")}</span>
+            <button type="button" disabled={pending} onClick={() => { setEditing(false); setNotice('') }}>{t("取消")}</button>
             <button
               type="submit"
               className="cete_send"
-              title="提交补充"
-              aria-label="提交补充"
+              title={t("提交补充")}
+              aria-label={t("提交补充")}
               aria-busy={pending}
               disabled={pending || !draft.trim() || !live.canSteer}
             >
