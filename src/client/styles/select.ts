@@ -1,0 +1,253 @@
+export const selectStyles = `
+/* ── Inline Bot/Room Mention Chips in Markdown ── */
+.cete_md_bot_chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px 1px 3px;
+  margin: 0 2px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--cete-chip-c, var(--cete-accent)) 28%, var(--cete-line-strong));
+  background: color-mix(in srgb, var(--cete-chip-c, var(--cete-accent)) 9%, var(--cete-surface-2));
+  color: var(--cete-fg);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  vertical-align: -2px;
+  font-family: inherit;
+  text-decoration: none;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+}
+.cete_md_bot_chip_compact {
+  padding: 0 6px 0 2px;
+  gap: 4px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  vertical-align: -1px;
+}
+.cete_md_bot_chip_btn {
+  cursor: pointer;
+}
+.cete_md_bot_chip_btn:focus-visible {
+  outline: 2px solid var(--cete-chip-c, var(--cete-accent));
+  outline-offset: 2px;
+}
+.cete_md_bot_chip_btn::after {
+  content: '↗';
+  font-size: .85em;
+  opacity: .65;
+}
+.cete_md_bot_chip_btn:hover {
+  background: color-mix(in srgb, var(--cete-chip-c, var(--cete-accent)) 18%, var(--cete-surface-2));
+  border-color: color-mix(in srgb, var(--cete-chip-c, var(--cete-accent)) 55%, var(--cete-line-strong));
+  color: var(--cete-chip-c, var(--cete-accent));
+  transform: translateY(-0.5px);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--cete-chip-c, var(--cete-accent)) 18%, transparent);
+}
+.cete_md_bot_avatar {
+  flex-shrink: 0;
+  border-radius: 50% !important;
+}
+.cete_md_bot_name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_dm_title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+.cete_dm_subcount {
+  color: var(--cete-fg-4);
+  font-weight: 400;
+}
+
+/* ── Custom Dropdown (CeteSelect) ── */
+.cete_select {
+  position: relative;
+  width: 100%;
+}
+.cete_select_compact {
+  width: auto;
+  min-width: 112px;
+}
+.cete_inline_select_field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.cete_select_trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: var(--cete-r-sm, 9px);
+  border: 1px solid var(--cete-line-strong);
+  background: var(--cete-surface-2);
+  color: var(--cete-fg);
+  font-size: 13px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.cete_select_trigger:hover:not(:disabled) {
+  border-color: var(--cete-fg-3);
+  background: var(--cete-hover);
+}
+.cete_select[data-open="true"] .cete_select_trigger {
+  border-color: var(--cete-accent);
+  box-shadow: 0 0 0 2px var(--cete-accent-soft);
+}
+.cete_select_trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.cete_select_value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_select_chevron {
+  display: inline-flex;
+  color: var(--cete-fg-3);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  flex-shrink: 0;
+}
+.cete_select[data-open="true"] .cete_select_chevron {
+  transform: rotate(180deg);
+  color: var(--cete-accent);
+}
+.cete_select_menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  min-width: 180px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: var(--cete-r-md, 12px);
+  border: 1px solid var(--cete-line-strong);
+  background: var(--cete-surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: cete_select_in 0.14s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes cete_select_in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.cete_select_option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: var(--cete-r-sm, 8px);
+  background: transparent;
+  color: var(--cete-fg);
+  font-size: 13px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.cete_select_option:hover:not(:disabled) {
+  background: var(--cete-hover);
+}
+.cete_select_option[data-selected="true"] {
+  background: var(--cete-accent-soft);
+  color: var(--cete-accent);
+  font-weight: 500;
+}
+.cete_select_option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.cete_select_option_main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cete_select_option_label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_select_option_hint {
+  font-size: 11px;
+  color: var(--cete-fg-3);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--cete-surface-2);
+  flex-shrink: 0;
+}
+
+/* ── Smooth Collapsible Section (SmoothCollapse) ── */
+.cete_disclosure {
+  border-top: 1px solid var(--cete-line);
+  padding-top: 6px;
+}
+.cete_disclosure.cete_cfg_card {
+  border-top: 1px solid var(--cete-line);
+  padding: 10px 14px;
+}
+.cete_collapse_trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 2px;
+  border: none;
+  background: transparent;
+  color: var(--cete-fg-2);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+.cete_collapse_trigger:hover {
+  color: var(--cete-fg);
+}
+.cete_collapse_chevron {
+  display: inline-flex;
+  color: var(--cete-fg-3);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.14s ease;
+  flex-shrink: 0;
+}
+.cete_disclosure[data-open="true"] .cete_collapse_chevron {
+  transform: rotate(90deg);
+  color: var(--cete-accent);
+}
+.cete_collapse_region {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
+}
+.cete_disclosure[data-open="true"] .cete_collapse_region {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.cete_collapse_body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 0 4px;
+}
+`

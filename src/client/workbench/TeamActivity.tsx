@@ -1,0 +1,129 @@
+import { t } from '../i18n.ts'
+import React from 'react'
+import type { BotTeamActivityItem, PublicBotRecord } from '../../shared/types.ts'
+import { BotAvatar } from '../avatars.tsx'
+import { DivingIndicator, formatDuration } from '../chatParts.tsx'
+import { Icon } from '../icons.tsx'
+import { SafeMarkdown } from '../markdown.tsx'
+import { avatarFor, formatTime } from './display.tsx'
+
+interface Props {
+  activityLoading: boolean
+  activityError: string
+  selectItem: (id: string) => void
+  teammateLink: (name: string, id?: string) => React.ReactNode
+  loadTeamActivity: (id: string) => Promise<void>
+  activeTeamActivity: { items: BotTeamActivityItem[]; total: number; hasMore: boolean } | null
+  bot: PublicBotRecord
+}
+
+export function TeamActivity({
+  activityLoading, activityError, selectItem, teammateLink, loadTeamActivity,
+  activeTeamActivity, bot,
+}: Props) {
+  const items = activeTeamActivity?.items ?? []
+  return (
+    <div className="cete_activity_wrap" role="tabpanel" aria-label={`${bot.name} 的团队动态`}>
+      <div className="cete_activity_bar">
+        <div className="cete_activity_note">
+          <span className="cete_chip">{t("只读")}</span>
+          <span>
+            「{bot.name}」在团队里的回复，按时间倒序排列。点开来源房间可查看上下文。
+          </span>
+        </div>
+        <button
+          type="button"
+          className="cete_btn"
+          disabled={activityLoading}
+          onClick={() => void loadTeamActivity(bot.id)}
+        >
+          <Icon name="refresh" size={13} />
+          <span>{activityLoading ? t("刷新中…") : t("刷新")}</span>
+        </button>
+      </div>
+
+      {activityError ? (
+        <div className="cete_banner" style={{ width: '100%', margin: 0 }}>
+          <span>{activityError}</span>
+          <button type="button" className="cete_btn" onClick={() => void loadTeamActivity(bot.id)}>{t("重试")}</button>
+        </div>
+      ) : activityLoading && !activeTeamActivity ? (
+        <div className="cete_hero"><DivingIndicator label={t("正在读取团队动态…")} /></div>
+      ) : items.length === 0 ? (
+        <div className="cete_hero cete_activity_empty">
+          {avatarFor(bot, 64, 'idle')}
+          <div className="cete_hero_title">{t("暂无团队动态")}</div>
+          <div className="cete_hero_desc">
+            {bot.name} 在团队房间发言后，回复会出现在这里。
+          </div>
+        </div>
+      ) : (
+        <div className="cete_activity_list">
+          {items.map((item) => {
+            const failed = item.status === 'error' || item.status === 'aborted'
+            const meta = [
+              item.modelUsed ? item.modelUsed.split('/').pop() : '',
+              item.durationMs ? formatDuration(item.durationMs) : '',
+            ].filter(Boolean).join(' · ')
+            return (
+              <article key={`${item.roomId}:${item.messageId}`} className="cete_activity_card">
+                <div className="cete_activity_head">
+                  <div className="cete_activity_room">
+                    <BotAvatar
+                      preset={item.roomAvatar}
+                      seed={item.roomId}
+                      color={item.roomColor}
+                      letter={item.roomName.slice(0, 1).toUpperCase()}
+                      size={20}
+                      animate={false}
+                    />
+                    <span className="cete_activity_room_name">{item.roomName}</span>
+                    {!item.isCurrentMember ? (
+                      <span className="cete_chip" title={t("该角色已不在当前房间成员列表中")}>{t("曾参与")}</span>
+                    ) : null}
+                    {item.viaDm ? (
+                      <span className="cete_handoff_pill" title={`在房间内由 @${item.replyToBotName || '队友'} 通过协作私信委派`}>
+                        <Icon name="mail" size={11} strokeWidth={2} />
+                        <span>{t("协作私信 · ")}{item.replyToBotName ? teammateLink(item.replyToBotName) : t("队友")}</span>
+                      </span>
+                    ) : item.replyToBotName ? (
+                      <span className="cete_handoff_pill" title={`由 @${item.replyToBotName} 点名接力`}>
+                        <Icon name="cornerDownRight" size={11} strokeWidth={2} />
+                        <span>{t("接力")} {teammateLink(item.replyToBotName)}</span>
+                      </span>
+                    ) : null}
+                    <span className="cete_turn_time">{formatTime(item.timestampMs)}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="cete_activity_open_btn"
+                    onClick={() => selectItem(item.roomId)}
+                    title={`打开来源房间「${item.roomName}」`}
+                  >
+                    <span>{t("打开来源房间")}</span>
+                    <Icon name="arrowRight" size={12} />
+                  </button>
+                </div>
+                <div className="cete_activity_body">
+                  {item.text ? <SafeMarkdown text={item.text} /> : null}
+                  {failed ? (
+                    <div className="cete_err_line">
+                      <Icon name="x" size={14} strokeWidth={2.2} />
+                      <span>{item.status === 'aborted' ? t("已中止") : item.error || t("执行失败")}</span>
+                    </div>
+                  ) : null}
+                </div>
+                {meta ? <div className="cete_activity_meta">{meta}</div> : null}
+              </article>
+            )
+          })}
+          {activeTeamActivity?.hasMore ? (
+            <div className="cete_activity_more">
+              {t("已展示最近 {count} 条（共 {total} 条），更早内容请打开对应团队房间查看。", { count: items.length, total: activeTeamActivity.total })}
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  )
+}

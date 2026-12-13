@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { CETE_CSS } from '../src/client/styles.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { planRoomContinuation, selectHandoffTargets } from '../src/host/collaboration/room-queue.ts'
@@ -118,7 +118,7 @@ test('a roundtable retry with just one selected speaker does not repeat the same
 })
 
 test('Workbench CSS custom properties resolve locally or have a fallback', () => {
-  const css = readFileSync(new URL('../src/client/styles.ts', import.meta.url), 'utf8')
+  const css = CETE_CSS
   const definitions = new Set([...css.matchAll(/(--cete-[\w-]+)\s*:/g)].map(match => match[1]))
   const missing = [...css.matchAll(/var\((--cete-[\w-]+)\)/g)].filter(match => !definitions.has(match[1]))
   assert.deepEqual(missing.map(match => match[1]), [])

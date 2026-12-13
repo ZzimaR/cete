@@ -1,0 +1,207 @@
+import { localize, t } from '../i18n.ts'
+import React, { useState } from 'react'
+import type { CeteStatusSnapshot, PublicBotRecord, RoomMode } from '../../shared/types.ts'
+import { ceteApi } from '../api.ts'
+import { Icon } from '../icons.tsx'
+import { avatarFor, type EditorMode, type BotStateFor, type Conversation } from './display.tsx'
+
+const ROOM_MODE_META: Record<RoomMode, { label: string; short: string; desc: string; icon: 'relay' | 'repeat' | 'users' | 'sparkle' }> = localize({
+  relay: { label: '智能协作', short: '智能协作', desc: '自动选择合适的成员，可私信求助或交接', icon: 'relay' },
+  coordinator: { label: '总管统筹', short: '总管', desc: '首位成员派工，成员各答一轮后由总管汇总', icon: 'sparkle' },
+  roundtable: { label: '多轮圆桌', short: '圆桌', desc: '成员轮流讨论，没有补充就跳过', icon: 'repeat' },
+  once: { label: '单轮发言', short: '单轮', desc: '每人依次回答一次', icon: 'users' },
+})
+
+function modeLabel(bot: PublicBotRecord): string {
+  return bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? t("Agent · 执行") : t("Chat · 对话")
+}
+
+interface Props {
+  sidebarOpen: boolean
+  projectDrawerOpen: boolean
+  isBotActivityTab: boolean
+  modeMenuOpen: boolean
+  setSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>
+  setModeMenuOpen: React.Dispatch<React.SetStateAction<boolean>>
+  setProjectDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
+  setCompactionExpanded: React.Dispatch<React.SetStateAction<boolean>>
+  selectedName: string
+  roomMembers: PublicBotRecord[]
+  selectedBot: PublicBotRecord | null
+  status: CeteStatusSnapshot | null
+  botStateFor: BotStateFor
+  setEditorMode: (value: EditorMode) => void
+  handleClearMessages: () => void
+  refreshAll: (id?: string) => Promise<void>
+  conversation: Pick<Conversation,
+    'messages' | 'setCompaction' | 'loadingEarlier' | 'sending' | 'setBannerError'>
+}
+
+export function ConversationHeader({
+  sidebarOpen, projectDrawerOpen, isBotActivityTab, modeMenuOpen, setSidebarOpen,
+  setModeMenuOpen, setProjectDrawerOpen, setCompactionExpanded, selectedName, roomMembers,
+  selectedBot, status, botStateFor, setEditorMode, handleClearMessages, refreshAll,
+  conversation,
+}: Props) {
+  const { messages, setCompaction, loadingEarlier, sending, setBannerError } = conversation
+  const [compacting, setCompacting] = useState(false)
+  const handleQuickRoomMode = async (nextMode: RoomMode) => {
+    if (!selectedBot || selectedBot.kind !== 'room' || sending) return
+    setModeMenuOpen(false)
+    if ((selectedBot.roomMode ?? 'relay') === nextMode) return
+    try {
+      await ceteApi.saveBot({
+        id: selectedBot.id,
+        name: selectedBot.name,
+        kind: 'room',
+        roomMode: nextMode,
+        maxTurns: selectedBot.maxTurns ?? 8,
+      })
+      await refreshAll(selectedBot.id)
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const modelBadgeText = selectedBot
+    ? selectedBot.kind === 'room'
+      ? t("{count} 名成员", { count: roomMembers.length })
+      : selectedBot.modelConfig.source === 'custom'
+        ? `Custom · ${selectedBot.modelConfig.model || '未配置'}`
+        : selectedBot.modelConfig.provider && selectedBot.modelConfig.model
+          ? selectedBot.modelConfig.model
+          : status?.defaultSelection
+            ? t("默认 · {model}", { model: status.defaultSelection.model })
+            : t("DSH 默认模型")
+    : ''
+
+
+  return (
+    <header className="cete_header" data-window-drag="">
+      <div className="cete_header_left" data-window-drag-controls="">
+        <button type="button" className="cete_icon_btn" title={sidebarOpen ? t("收起侧栏") : t("展开侧栏")} onClick={() => setSidebarOpen(v => !v)}>
+          <Icon name="sidebar" size={16} />
+        </button>
+        {selectedBot ? (
+          <>
+            <span className="cete_header_title" title={selectedName}>{selectedName}</span>
+            <div className="cete_header_meta">
+              <span className="cete_chip" data-tone={selectedBot.kind === 'room' ? 'room' : selectedBot.mode === 'agent' ? 'agent' : undefined}>
+                {modeLabel(selectedBot)}
+              </span>
+              {selectedBot.kind === 'room' ? (() => {
+                const activeMode: RoomMode = selectedBot.roomMode ?? 'relay'
+                const meta = ROOM_MODE_META[activeMode]
+                return (
+                  <div className="cete_pop_anchor">
+                    <button
+                      type="button"
+                      className="cete_mode_pill"
+                      data-mode={activeMode}
+                      disabled={sending}
+                      title={t("切换团队协作模式")}
+                      onClick={() => { setModeMenuOpen(v => !v) }}
+                    >
+                      <Icon name={meta.icon} size={12} />
+                      <span>{t("群聊默认 · ")}{meta.short}</span>
+                      <Icon name="chevronDown" size={11} />
+                    </button>
+                    {modeMenuOpen ? (
+                      <div className="cete_pop_menu">
+                        {(['relay', 'coordinator', 'roundtable', 'once'] as RoomMode[]).map((m) => {
+                          const info = ROOM_MODE_META[m]
+                          return (
+                            <button
+                              key={m}
+                              type="button"
+                              className="cete_pop_opt"
+                              data-active={activeMode === m}
+                              onClick={() => void handleQuickRoomMode(m)}
+                            >
+                              <span className="cete_pop_opt_title">
+                                <Icon name={info.icon} size={13} />
+                                <span>{info.label}</span>
+                              </span>
+                              <span className="cete_pop_opt_desc">{info.desc}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
+                )
+              })() : (
+                <>
+                  {modelBadgeText ? <span className="cete_chip" data-tone="model">{modelBadgeText}</span> : null}
+                  {selectedBot.modelConfig.reasoningEffort ? (() => {
+                    const effId = selectedBot.modelConfig.reasoningEffort!
+                    const matchedModel = status?.models.find(m =>
+                      selectedBot.modelConfig.provider && selectedBot.modelConfig.model
+                        ? m.provider === selectedBot.modelConfig.provider && m.id === selectedBot.modelConfig.model
+                        : status.defaultSelection && m.provider === status.defaultSelection.provider && m.id === status.defaultSelection.model,
+                    )
+                    const effLabel = matchedModel?.reasoning?.efforts.find(e => e.id === effId)?.name ?? effId
+                    return (
+                      <span className="cete_chip" title={`思考程度：${effLabel}`}>
+                        <Icon name="brain" size={11} /> {effLabel}
+                      </span>
+                    )
+                  })() : null}
+                </>
+              )}
+            </div>
+          </>
+        ) : <span className="cete_header_title">Cete</span>}
+      </div>
+      {selectedBot ? (
+        <div className="cete_header_actions" data-window-drag-controls="">
+          {selectedBot.kind === 'room' ? (
+            <button
+              type="button"
+              className="cete_proj_drawer_toggle"
+              aria-expanded={projectDrawerOpen}
+              data-active={projectDrawerOpen}
+              title={t("群聊面板（备忘、共享目录与成员）")}
+              onClick={() => { setProjectDrawerOpen(v => !v); setModeMenuOpen(false) }}
+            >
+              <span className="cete_member_stack" aria-hidden="true">
+                {roomMembers.slice(0, 4).map(m => (
+                  <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 20, botStateFor(m.id).state)}</span>
+                ))}
+              </span>
+              <span className="cete_member_count" aria-hidden="true">{roomMembers.length}</span>
+              <span>{t("群聊面板")}</span>
+            </button>
+          ) : null}
+          <details key={selectedBot.id} className="cete_header_more">
+            <summary className="cete_icon_btn" aria-label={t("更多会话操作")}>⋯</summary>
+            <div className="cete_pop_menu">
+              <button type="button" className="cete_pop_opt" onClick={event => {
+                event.currentTarget.closest('details')?.removeAttribute('open')
+                setEditorMode({ open: true, target: selectedBot })
+              }}>{t("编辑")}</button>
+              <button type="button" className="cete_pop_opt" disabled={sending || compacting || loadingEarlier || isBotActivityTab || messages.length <= 4} onClick={event => {
+                event.currentTarget.closest('details')?.removeAttribute('open')
+                if (!selectedBot) return
+                setCompacting(true)
+                void ceteApi.compactHistory(selectedBot.id, Math.min(6, Math.max(2, Math.floor(messages.length / 2))))
+                  .then(res => {
+                    if (res.compaction) {
+                      setCompaction(res.compaction)
+                      setCompactionExpanded(true)
+                    }
+                  })
+                  .catch(err => setBannerError(err instanceof Error ? err.message : String(err)))
+                  .finally(() => setCompacting(false))
+              }}>{compacting ? t("正在压缩…") : t("压缩上下文")}</button>
+              <button type="button" className="cete_pop_opt" disabled={sending || loadingEarlier || isBotActivityTab || messages.length === 0} onClick={event => {
+                event.currentTarget.closest('details')?.removeAttribute('open')
+                void handleClearMessages()
+              }}>{t("清空记录")}</button>
+            </div>
+          </details>
+        </div>
+      ) : null}
+    </header>
+  )
+}

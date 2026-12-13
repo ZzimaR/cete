@@ -1,0 +1,288 @@
+export const knowledgeStyles = `
+/* ─── Memory Center & Skill Center ─── */
+.cete_center_view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 980px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.cete_center_head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.cete_center_title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.cete_center_actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cete_center_toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cete_center_filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 220px;
+  max-width: 420px;
+}
+.cete_center_editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cete_center_checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.cete_center_list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cete_memory_card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cete_memory_card_head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cete_memory_badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.cete_memory_actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cete_memory_content {
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.cete_skill_grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.cete_skill_card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* ─── Bot Editor Skill Bindings ─── */
+.cete_skill_bind_list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cete_skill_bind_row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cete_skill_bind_row .cete_member_pick {
+  flex: 1;
+}
+.cete_skill_mode_select {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.14));
+  background: var(--dsw-alias-bg-base, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+
+/* ─── Composer /skill Tag Chip ─── */
+.cete_skill_tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 14%, transparent);
+  color: var(--dsw-alias-state-business-primary, #4d6bfe);
+}
+
+/* ─── Context Trace Bar under Bot Replies ─── */
+.cete_trace_wrap {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cete_trace_toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.1));
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cete_trace_toggle:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.04));
+}
+.cete_trace_pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cete_trace_chev {
+  transition: transform 0.15s ease;
+}
+.cete_trace_wrap[data-open='true'] .cete_trace_chev {
+  transform: rotate(180deg);
+}
+.cete_trace_panel {
+  border-radius: 10px;
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.1));
+  background: var(--dsw-alias-bg-secondary, rgba(128, 128, 128, 0.05));
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.cete_trace_section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cete_trace_sec_head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.cete_trace_item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1.45;
+}
+.cete_link_btn {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--dsw-alias-state-business-primary, #4d6bfe);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cete_link_btn:hover {
+  text-decoration: underline;
+}
+
+/* ─── Inline Memory Suggestion Cards (inside chat thread) ─── */
+.cete_mem_suggest_list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 12px;
+  max-width: 540px;
+}
+.cete_mem_suggest {
+  border-radius: 12px;
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.22));
+  background: var(--dsw-alias-bg-secondary, rgba(128, 128, 128, 0.06));
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.cete_mem_suggest_head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cete_mem_suggest_title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--dsw-alias-label-secondary, #9ca3af);
+}
+.cete_mem_suggest_title strong {
+  color: var(--dsw-alias-label-primary, inherit);
+  font-weight: 600;
+}
+.cete_mem_suggest_body {
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: var(--dsw-alias-label-primary, inherit);
+}
+.cete_mem_suggest_diff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-base, rgba(0, 0, 0, 0.12));
+}
+.cete_mem_diff_old {
+  color: var(--dsw-alias-label-tertiary, #6b7280);
+  text-decoration: line-through;
+}
+.cete_mem_diff_new {
+  color: var(--dsw-alias-label-primary, inherit);
+  font-weight: 500;
+}
+.cete_mem_suggest_acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+.cete_mem_suggest_acts .cete_btn {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+`

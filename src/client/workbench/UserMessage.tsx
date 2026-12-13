@@ -1,0 +1,165 @@
+import { t } from '../i18n.ts'
+import React from 'react'
+import type { MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
+import { BotAvatar } from '../avatars.tsx'
+import { Icon } from '../icons.tsx'
+import { formatTime } from './display.tsx'
+
+export type MessageEdit = { id: string; text: string; explicitSkillIds?: string[] }
+
+interface Props {
+  msg: MessageRecord
+  botById: ReadonlyMap<string, PublicBotRecord>
+  editingMsg: MessageEdit | null
+  setEditingMsg: React.Dispatch<React.SetStateAction<MessageEdit | null>>
+  skills: SkillRecord[]
+  selectItem: (id: string) => void
+  setLightboxUrl: (url: string) => void
+  sending: boolean
+  handleEditResend: () => Promise<void>
+  handleDeleteMessage: (id: string) => Promise<void>
+}
+
+export function UserMessage({
+  msg, botById, editingMsg, setEditingMsg, skills, selectItem, setLightboxUrl, sending,
+  handleEditResend, handleDeleteMessage,
+}: Props) {
+  if (msg.dmFromBotName) {
+    const fromBot = msg.dmFromBotId ? botById.get(msg.dmFromBotId) : undefined
+    return (
+      <div data-cete-message="" className="cete_turn cete_dm_incoming" data-role="dm">
+        <div className="cete_dm_in_card">
+          <div className="cete_dm_in_head">
+            <BotAvatar
+              preset={msg.dmFromAvatar ?? fromBot?.avatarPreset}
+              seed={msg.dmFromBotId || msg.dmFromBotName}
+              color={msg.dmFromColor || fromBot?.avatarColor || '#4d6bfe'}
+              letter={msg.dmFromBotName.slice(0, 1).toUpperCase()}
+              size={18}
+              animate={false}
+            />
+            <Icon name="mail" size={12} />
+            <span className="cete_dm_in_from">{t("来自同事")} <strong>{msg.dmFromBotName}</strong> {t("的私信")}</span>
+            <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
+            {fromBot ? (
+              <button
+                type="button"
+                className="cete_dm_jump"
+                onClick={() => selectItem(fromBot.id)}
+                title={`切换到 ${fromBot.name} 的对话`}
+              >
+                {t("查看对话")} <Icon name="arrowRight" size={11} />
+              </button>
+            ) : null}
+          </div>
+          {msg.text ? <div className="cete_dm_in_text">{msg.text}</div> : null}
+        </div>
+      </div>
+    )
+  }
+  const isEditing = editingMsg?.id === msg.id
+  return (
+    <div data-cete-message="" className="cete_turn" data-role="user">
+      <div className="cete_user_bubble">
+        {isEditing ? (
+          <div className="cete_edit_inline">
+            {editingMsg.explicitSkillIds && editingMsg.explicitSkillIds.length > 0 ? (
+              <div className="cete_att_list" style={{ marginBottom: 6 }}>
+                {editingMsg.explicitSkillIds.map(sid => {
+                  const sk = skills.find(s => s.id === sid)
+                  return (
+                    <span key={sid} className="cete_skill_tag">
+                      <Icon name="sparkle" size={12} />
+                      <span>{sk?.name ?? sid}</span>
+                      <button
+                        type="button"
+                        className="cete_icon_btn cete_icon_btn_xs"
+                        onClick={() => setEditingMsg(prev => prev ? {
+                          ...prev,
+                          explicitSkillIds: (prev.explicitSkillIds ?? []).filter(x => x !== sid),
+                        } : null)}
+                      >
+                        <Icon name="close" size={11} />
+                      </button>
+                    </span>
+                  )
+                })}
+              </div>
+            ) : null}
+            <textarea
+              className="cete_textarea"
+              value={editingMsg.text}
+              onChange={e => setEditingMsg({ ...editingMsg, text: e.target.value })}
+              onKeyDown={e => {
+                if (e.key === 'Escape') setEditingMsg(null)
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault()
+                  void handleEditResend()
+                }
+              }}
+              autoFocus
+            />
+            <div className="cete_edit_inline_acts">
+              <button type="button" className="cete_btn" onClick={() => setEditingMsg(null)}>{t("取消")}</button>
+              <button type="button" className="cete_btn cete_btn_primary" disabled={!editingMsg.text.trim() || sending} onClick={() => void handleEditResend()}>{t("保存并重发")}</button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {msg.explicitSkillIds && msg.explicitSkillIds.length > 0 ? (
+              <div className="cete_att_list" style={{ marginBottom: 4 }}>
+                {msg.explicitSkillIds.map(sid => {
+                  const sk = skills.find(s => s.id === sid)
+                  return (
+                    <span key={sid} className="cete_skill_tag">
+                      <Icon name="sparkle" size={11} />
+                      <span>{sk?.name ?? sid}</span>
+                    </span>
+                  )
+                })}
+              </div>
+            ) : null}
+            {msg.text ? <div className="cete_user_text">{msg.text}</div> : null}
+            {msg.attachments && msg.attachments.length > 0 ? (
+              <div className="cete_att_list">
+                {msg.attachments.map(att => att.isImage ? (
+                  <img key={att.id} src={att.url} alt={att.fileName} className="cete_att_img" onClick={() => setLightboxUrl(att.url)} />
+                ) : (
+                  <a key={att.id} href={`${att.url}&download=1`} className="cete_att_chip" download={att.fileName}>
+                    <Icon name="file" size={13} /> {att.fileName}
+                  </a>
+                ))}
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
+      {!isEditing ? (
+        <div className="cete_user_actions">
+          {msg.text ? (
+            <button
+              type="button"
+              className="cete_icon_btn"
+              title={t("编辑并重发")}
+              aria-label={t("编辑并重发")}
+              disabled={sending}
+              onClick={() => setEditingMsg({ id: msg.id, text: msg.text, explicitSkillIds: msg.explicitSkillIds })}
+            >
+              <Icon name="edit" size={13} />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="cete_icon_btn"
+            title={t("删除消息")}
+            aria-label={t("删除消息")}
+            disabled={sending}
+            onClick={() => void handleDeleteMessage(msg.id)}
+          >
+            <Icon name="trash" size={13} />
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
