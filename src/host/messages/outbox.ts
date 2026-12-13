@@ -86,8 +86,12 @@ export class MessageOutbox {
   }
 
   recover() {
+    // Retire cancelled retries left by older hosts and stops whose owner exited.
+    const now = Date.now()
+    this.db.prepare(`UPDATE outbox SET status='done',payload=NULL,updated=?,waiting=NULL
+      WHERE cancelled=1 AND (status='queued' OR (status='running' AND (expires IS NULL OR expires <= ?)))`).run(now, now)
     this.db.prepare(`UPDATE outbox SET status='interrupted', error='宿主中断，请核对历史后决定是否重发'
-      WHERE status='running' AND (expires IS NULL OR expires <= ?)`).run(Date.now())
+      WHERE status='running' AND cancelled=0 AND (expires IS NULL OR expires <= ?)`).run(now)
     // Recheck at the lease deadline instead of waiting for the next 30s task sweep.
     const next = this.db.prepare("SELECT MIN(expires) AS deadline FROM outbox WHERE status='running'").get()
     this.nextExpiry = Number(next?.deadline ?? Infinity)
@@ -163,7 +167,13 @@ export class MessageOutbox {
     const now = Date.now()
     let changed = false
     if (action === 'stop') {
-      changed = !!this.db.prepare("UPDATE outbox SET cancelled=1 WHERE target=? AND id=? AND status='running'").run(target, id).changes
+      // A stop may arrive after a busy attempt has already returned to the queue.
+      // Keep running claims until their owner exits, but finish pending retries immediately.
+      changed = !!this.db.prepare(`UPDATE outbox SET cancelled=1,updated=?,
+        status=CASE WHEN status='queued' THEN 'done' ELSE status END,
+        payload=CASE WHEN status='queued' THEN NULL ELSE payload END
+        WHERE target=? AND id=? AND (status='running' OR (status='queued' AND token IS NOT NULL))`)
+        .run(now, target, id).changes
       if (changed) this.live.get(id)?.controller.abort()
     } else if (action === 'remove') {
       changed = !!this.db.prepare("UPDATE outbox SET status='done',payload=NULL,updated=? WHERE target=? AND id=? AND status IN ('queued','interrupted')").run(now, target, id).changes
@@ -200,7 +210,7 @@ export class MessageOutbox {
   private drain(target: string) {
     if (this.disposed) return
     const row = this.db.prepare(`UPDATE outbox SET status='running', token=?, expires=?, updated=?
-      WHERE rowid=(SELECT rowid FROM outbox WHERE target=? AND status='queued' ORDER BY priority DESC,rowid LIMIT 1)
+      WHERE rowid=(SELECT rowid FROM outbox WHERE target=? AND status='queued' AND cancelled=0 ORDER BY priority DESC,rowid LIMIT 1)
       AND NOT EXISTS (SELECT 1 FROM outbox WHERE target=? AND status='running') RETURNING id,payload,token`)
       .get(randomUUID(), Date.now() + leaseMs, Date.now(), target, target) as unknown as Row | undefined
     if (!row) return
@@ -242,9 +252,14 @@ export class MessageOutbox {
       for (const subscriber of delivery.subscribers) subscriber.close()
       if (!this.disposed) {
         const status = retry ? 'queued' : failure ? 'interrupted' : 'done'
-        this.db.prepare(`UPDATE outbox SET status=?,payload=?,error=?,updated=?,waiting=NULL
-          WHERE id=? AND token=? AND status='running'`).run(status, status === 'done' ? null : row.payload, failure ?? null, Date.now(), row.id, row.token)
-        if (retry) setTimeout(() => {
+        // Resolve concurrent stops in the same write that releases the claim.
+        const result = this.db.prepare(`UPDATE outbox SET
+          status=CASE WHEN cancelled=1 THEN 'done' ELSE ? END,
+          payload=CASE WHEN cancelled=1 OR ?='done' THEN NULL ELSE payload END,
+          error=CASE WHEN cancelled=1 THEN NULL ELSE ? END,updated=?,waiting=NULL
+          WHERE id=? AND token=? AND status='running' RETURNING status`)
+          .get(status, status, failure ?? null, Date.now(), row.id, row.token)
+        if (result?.status === 'queued') setTimeout(() => {
           try { this.drain(target) } catch (error) { console.warn('[cete] delivery retry failed', error) }
         }, 750).unref()
         else this.drain(target)
