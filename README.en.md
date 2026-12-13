@@ -15,9 +15,9 @@ Work one-on-one with a specialist or bring several agents into a **channel** wit
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/en/team-coordinator.gif" alt="The product lead hands off an A/B test to an analyst and an experiment reviewer, then recommends holding the rollout." width="860">
-  <br><strong>Conversion is up 20%. Would you ship tonight?</strong> The coordinator asks two specialists to check the same data. Conversion fell on both mobile and desktop.
-  <br><sub>Recorded in DSH Web with deepseek-flash and sample data in the channel notes. Wait times shortened.</sub>
+  <img src="docs/screenshots/en/software-feature.gif" alt="An engineer fixes column ordering and hands off to QA to add regression tests in the shared workspace" width="860">
+  <br><strong>Make a task board remember its column order.</strong> The engineer fixes persistence and hands off to QA to add tests for a first visit and invalid saved data. All three regression cases passed in a separate local Node.js run.
+  <br><sub>Recorded in DSH Web with deepseek-flash. Wait times shortened.</sub>
 </p>
 
 > [!NOTE]
@@ -84,14 +84,14 @@ The writer saves a draft to a shared workspace. The reviewer spots a shot that r
 </details>
 
 
-### Build and verify a software feature
+### Coordinate an A/B test review
 
-A task board loses its column order when reopened. The engineer fixes persistence and hands off to QA to add tests for a first visit and invalid saved data. All three regression cases passed in a separate local Node.js run.
+Conversion is up 20%. Would you ship tonight? The coordinator asks two specialists to check the same data. Conversion fell on both mobile and desktop. The channel notes use sample data.
 
 <details>
-<summary>Demo: Build and verify a software feature</summary>
+<summary>Demo: Coordinate an A/B test review</summary>
 <p align="center">
-  <img src="docs/screenshots/en/software-feature.gif" alt="An engineer fixes column ordering and hands off to QA to add regression tests in the shared workspace" width="860">
+  <img src="docs/screenshots/en/team-coordinator.gif" alt="The product lead hands off an A/B test to an analyst and an experiment reviewer, then recommends holding the rollout." width="860">
 </p>
 </details>
 

@@ -20,9 +20,9 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/team-coordinator.gif" alt="产品鱼担任总管，分别请分析鱼和复核鱼核对 A/B 测试，最终建议暂缓上线。" width="860">
-  <br><strong>下单率涨了 20%，今晚全量上线吗？</strong> 产品鱼请分析鱼核算整体涨幅。复核鱼按设备拆开一看，手机和电脑端的下单率都降了。
-  <br><sub>DSH Web 实录 · deepseek-flash · 群备忘使用示例数据，已缩短等待时间。</sub>
+  <img src="docs/screenshots/software-feature.gif" alt="工程鱼修复看板排序并交给验收鱼在共享工作区补充回归测试" width="860">
+  <br><strong>让任务看板记住排序。</strong> 工程鱼修复排序持久化，验收鱼补上首次打开、缓存损坏等情况的测试。在工作台外用 Node.js 运行，五项回归测试全部通过。
+  <br><sub>DSH Web 实录 · deepseek-flash · 已缩短等待时间。</sub>
 </p>
 
 > [!NOTE]
@@ -83,13 +83,13 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 </p>
 </details>
 
-### 3. 软件开发：让看板记住排序
+### 3. 总管协调：复核 A/B 测试
 
-任务看板刷新后恢复默认顺序。工程鱼修复排序持久化，验收鱼补上首次打开、缓存损坏等情况的测试。在工作台外用 Node.js 运行，五项回归测试全部通过。
+下单率涨了 20%，今晚全量上线吗？产品鱼请分析鱼核算整体涨幅。复核鱼按设备拆开一看，手机和电脑端的下单率都降了。群备忘使用示例数据。
 <details>
-<summary>软件开发示例</summary>
+<summary>A/B 测试复核示例</summary>
 <p align="center">
-  <img src="docs/screenshots/software-feature.gif" alt="工程鱼修复看板排序并交给验收鱼在共享工作区补充回归测试" width="860">
+  <img src="docs/screenshots/team-coordinator.gif" alt="产品鱼担任总管，分别请分析鱼和复核鱼核对 A/B 测试，最终建议暂缓上线。" width="860">
 </p>
 </details>
 
