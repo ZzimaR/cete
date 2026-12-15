@@ -25,7 +25,7 @@ Work one-on-one with a specialist or bring several agents into a **channel** wit
 
 ## Install
 
-Cete supports DSH Web and Desktop with DeepSeek Harness `>= 0.2.2-rc.5 <0.3.0`.
+Cete supports DSH Web and Desktop with DeepSeek Harness `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`.
 
 1. In DSH, open **Plugins → Add plugin**.
 2. Enter `dsh-cete` as the package name, then select **Install**.
@@ -214,6 +214,14 @@ Under **Settings → General → Message display**, turn on **Expand execution d
 - **History search.** Search saved direct messages and channel messages, preview matches in context, and jump to a conversation.
 - **Scheduled tasks.** Send a prompt to an agent or channel on a minute interval or standard five-field cron expression such as `0 9 * * *`. Cete runs up to four tasks concurrently. Missed runs coalesce into one when the host comes back online. Run records identify partial completion and failed speakers.
 - **Host tools.** View globally registered DSH tools. Configure external plugins and MCP apps in DSH. Availability in a turn depends on the session's permissions and approvals.
+
+## Usage and budgets
+
+Open **More workbench tools → Usage and budgets**. New calls are tracked locally in SQLite after upgrading. UTC ranges include today, this week (starting Monday), this month and all time. Compare the top 100 models, agents, rooms, tasks, chains or purposes and the last 30 active days. These views overlap.
+
+- Flash and V4 Pro estimates use [DeepSeek API pricing](https://api-docs.deepseek.com/quick_start/pricing) as of 2026-12-14, including UTC weekday peak rates without holiday adjustments or discounts. Cache writes use the uncached input rate. Set USD per million tokens by `provider/model`. Custom endpoints sharing a model name share rates. Changes apply only to future calls.
+- Set daily, monthly or per-task spending limits globally or for an agent or room. Inbox alerts fire at 80% and 100%. Optional blocking checks recorded costs before new Chat requests and Agent turns. Concurrent calls, steps in active Agent turns and unpriced calls can exceed a limit.
+- Costs exclude records missing prices or complete usage. An asterisk marks partial estimates. Internal retries and unreported work may be missing. Check provider invoices for actual charges.
 
 ## Tool interface
 

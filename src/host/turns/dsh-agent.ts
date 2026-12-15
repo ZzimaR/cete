@@ -1,3 +1,4 @@
+import { visibleTools } from './tool-catalog.ts'
 import { permissionIssue } from '../../shared/permissionIssues.ts'
 import { executionHint } from './shell.ts'
 import { applyAgentPermission } from './permissions.ts'
@@ -79,6 +80,7 @@ export class DshAgentRunner {
     if (!cfg.enableAgentMode) {
       throw new CeteError('Agent mode is disabled in Cete plugin settings.', 'CETE_AGENT_UNAVAILABLE')
     }
+    const record = route.meter?.()
     if (route.source !== 'dsh') {
       throw new CeteError(
         `Bot "${bot.name}" is in Agent mode, which requires a DSH model provider (source: "dsh").`,
@@ -156,16 +158,17 @@ export class DshAgentRunner {
           ...(route.maxTokens !== undefined ? { maxTokens: route.maxTokens } : {}),
         },
         signal,
-        setup: async (agentCtx: Context) => {
+        setup: async (agentCtx: Context, agentScope?: object) => {
           if (agentPreset && presets?.mount) await presets.mount(agentCtx, agentPreset)
           // Cete's own tools are global; without this an Agent bot can cete_ask itself and deadlock/recurse.
           // Also enforce per-role deniedTools and QA hard read-only write-tool restrictions.
           const tools = agentCtx.get('tools') as {
             restrict?: (f: { deny: string[] }) => () => void
             register?: (tool: unknown) => () => void
+            getAll?: () => readonly { name: string; description?: string }[]
             definitions?: () => readonly { name: string; description?: string }[]
           } | undefined
-          this.deps.recordDiscoveredPresetTools(tools?.definitions?.())
+          this.deps.recordDiscoveredPresetTools(visibleTools(tools, agentScope))
           if (tools && typeof tools.restrict === 'function') {
             applyToolDenyList(tools, getDeniedAgentTools(bot))
           }
@@ -402,7 +405,7 @@ export class DshAgentRunner {
                 ? `\n\n[Private Room DM Tool]\nYou can privately consult or delegate to teammates in room "${collabContext!.room.name}" via the \`cete_dm\` tool without cluttering the room or mutating standalone histories (remaining room DM budget: ${collabContext!.dmBudget.remaining}). Available room teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`
                 : `\n\n[Private Teammate DM Tool]\nYou can privately consult or delegate to workspace teammates via the \`cete_dm\` tool without mutating their standalone histories (remaining DM budget: ${collabContext!.dmBudget.remaining}). Available teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`)
             : ''
-          const actualTools = new Set(tools?.definitions?.().map(t => t.name) ?? [])
+          const actualTools = new Set(visibleTools(tools, agentScope).map(t => t.name))
           const capabilities = describeBotCapabilities(bot, actualTools)
           const toolHint = `\n\n[Current session tools] ${capabilities.summary}. Use the mounted tools as authoritative. History access is limited to this conversation. Distinguish shell launch errors from missing tools.`
           const fullSystem = `${effectiveSystem}${toolHint}${workspaceHint}${subagentHint}${dmHint}`.trim()
@@ -525,13 +528,14 @@ export class DshAgentRunner {
           type?: string
           data?: {
             message?: { content?: ContentBlock[] }
-            usage?: { inputTokens?: number; outputTokens?: number }
+            usage?: { inputTokens?: number; outputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number }
           }
         } | undefined
         if (ev?.type !== 'assistant/message') return
+        record?.(ev.data?.usage)
         if (ev.data?.usage) {
           hasUsage = true
-          totalInputTokens += Number(ev.data.usage.inputTokens || 0)
+          totalInputTokens += Number(ev.data.usage.inputTokens || 0) + (ev.data.usage.cacheReadTokens ?? 0) + (ev.data.usage.cacheWriteTokens ?? 0)
           totalOutputTokens += Number(ev.data.usage.outputTokens || 0)
         }
         const blocks = ev.data?.message?.content ?? []

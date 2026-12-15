@@ -4,6 +4,13 @@ import type { ResolvedRoute } from '../model-routing.ts'
 import type { CeteStore } from '../store.ts'
 import type { ChatHistoryItem, TurnOutput, TurnStreamCallbacks } from './types.ts'
 
+type OpenAIUsage = {
+  prompt_tokens?: number
+  completion_tokens?: number
+  prompt_cache_hit_tokens?: number
+  prompt_tokens_details?: { cached_tokens?: number }
+}
+
 export async function runCustomOpenAiTurn(
   store: Pick<CeteStore, 'readAttachmentBytes'>,
   route: ResolvedRoute,
@@ -12,6 +19,14 @@ export async function runCustomOpenAiTurn(
   signal: AbortSignal,
   callbacks?: TurnStreamCallbacks,
 ): Promise<TurnOutput> {
+  const record = route.meter?.()
+  const account = (usage?: OpenAIUsage) => {
+    const cached = usage?.prompt_tokens_details?.cached_tokens ?? usage?.prompt_cache_hit_tokens ?? 0
+    record?.({
+      inputTokens: usage?.prompt_tokens == null ? undefined : usage.prompt_tokens - cached,
+      cacheReadTokens: cached, outputTokens: usage?.completion_tokens,
+    })
+  }
   const endpoint = route.baseUrl!
 
   const messages: Array<{ role: string; content: string | Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> }> = []
@@ -38,6 +53,7 @@ export async function runCustomOpenAiTurn(
     model: route.model,
     messages,
     stream: true,
+    stream_options: { include_usage: true },
     ...(route.temperature !== undefined ? { temperature: route.temperature } : {}),
     ...(route.maxTokens !== undefined ? { max_tokens: route.maxTokens } : {}),
     ...(route.reasoningEffort ? { reasoning_effort: route.reasoningEffort } : {}),
@@ -63,8 +79,9 @@ export async function runCustomOpenAiTurn(
   if (!contentType.includes('text/event-stream') || !res.body) {
     const json = await res.json() as {
       choices?: Array<{ message?: { content?: string; reasoning_content?: string } }>
-      usage?: { prompt_tokens?: number; completion_tokens?: number }
+      usage?: OpenAIUsage
     }
+    account(json.usage)
     const msg = json.choices?.[0]?.message
     const text = msg?.content || ''
     const reasoning = msg?.reasoning_content || undefined
@@ -88,6 +105,7 @@ export async function runCustomOpenAiTurn(
   let buffer = ''
   let text = ''
   let reasoning = ''
+  let rawUsage: OpenAIUsage | undefined
   let usage: MessageUsage | undefined
 
   try {
@@ -105,7 +123,7 @@ export async function runCustomOpenAiTurn(
         try {
           const parsed = JSON.parse(data) as {
             choices?: Array<{ delta?: { content?: string; reasoning_content?: string } }>
-            usage?: { prompt_tokens?: number; completion_tokens?: number }
+            usage?: OpenAIUsage
           }
           const delta = parsed.choices?.[0]?.delta
           if (delta?.reasoning_content) {
@@ -117,6 +135,7 @@ export async function runCustomOpenAiTurn(
             callbacks?.onTextDelta?.(delta.content)
           }
           if (parsed.usage) {
+            rawUsage = parsed.usage
             usage = {
               inputTokens: parsed.usage.prompt_tokens,
               outputTokens: parsed.usage.completion_tokens,
@@ -129,6 +148,7 @@ export async function runCustomOpenAiTurn(
     }
   } finally {
     reader.releaseLock()
+    account(rawUsage)
   }
 
   return {

@@ -62,6 +62,8 @@ export const workspaceStyles = `
 .cete_workspace_more[open] summary { background: var(--cete-hover); color: var(--cete-fg); }
 .cete_workspace_more > .cete_pop_menu { left: auto; right: 0; width: 144px; }
 .cete_workspace_more .cete_pop_menu button {
+  width: 100%;
+  flex: none;
   justify-content: flex-start;
   gap: 8px;
   padding-inline: 8px;

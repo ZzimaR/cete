@@ -67,6 +67,15 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
 
   return [
     {
+      path: '/api/cete/usage',
+      methods: ['GET', 'POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        if (req.method === 'POST') runtime.usage.change(await readJson(req))
+        return jsonResponse(runtime.usage.report(new URL(req.url).searchParams.get('range')))
+      }),
+    },
+    {
       path: '/api/cete/status',
       methods: ['GET'],
       requestBody: 'buffered',

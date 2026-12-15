@@ -126,6 +126,11 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const ceteApi = {
+  usage(range: import('../shared/usage.ts').Range, change?: import('../shared/usage.ts').UsageChange) {
+    return fetchJson<import('../shared/usage.ts').UsageReport>('/api/cete/usage?range=' + range,
+      change ? { method: 'POST', body: JSON.stringify(change) } : undefined)
+  },
+
   getStatus(): Promise<CeteStatusSnapshot> {
     return fetchJson<CeteStatusSnapshot>('/api/cete/status')
   },

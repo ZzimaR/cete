@@ -1,3 +1,4 @@
+import { UsageCenter } from './UsageCenter.tsx'
 import { displayBotName, localize, t, useLocaleRefresh } from './i18n.ts'
 import { WorkspaceNav, type MainView } from './WorkspaceNav.tsx'
 import { useExpandedReplies } from './replyPreferences.ts'
@@ -492,7 +493,9 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           handleClearMessages={handleClearMessages} refreshAll={refreshAll}
           conversation={conversation} />
 
-        {mainView === 'memory' ? (
+        {mainView === 'usage' ? (
+          <UsageCenter bots={bots} onClose={() => setMainView('chat')} />
+        ) : mainView === 'memory' ? (
           <MemoryCenter
             bots={bots}
             onEditBot={bot => setEditorMode({ open: true, target: bot })}

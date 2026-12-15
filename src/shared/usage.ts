@@ -1,0 +1,12 @@
+export type Range = 'today' | 'week' | 'month' | 'all'
+export type Budget = { scope: string; period: 'day' | 'month' | 'task'; limit: number; block: boolean }
+export type Price = { model: string; input: number; cached: number; output: number }
+export type UsageChange = { budget: Budget } | { price: Price } | { removePrice: string }
+export type Totals = { input: number; cached: number; output: number; cost: number; saved: number; calls: number; unknown: number; missing: number }
+export type Breakdown = Totals & { label: string }
+export type UsageReport = {
+  totals: Totals
+  groups: Record<'day' | 'model' | 'bot' | 'room' | 'task' | 'chain' | 'kind', Breakdown[]>
+  prices: Price[]
+  budgets: (Budget & { spent: number })[]
+}

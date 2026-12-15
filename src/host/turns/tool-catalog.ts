@@ -4,6 +4,19 @@ import type { CeteStore } from '../store.ts'
 import { safeGetService } from '../services.ts'
 import { getDeniedAgentTools } from './agent-tool-policy.ts'
 
+type Definition = { name: string; description?: string }
+type Registry = { definitions?: (scope?: object) => readonly Definition[]; getAll?: (scope?: object) => readonly Definition[] }
+
+// DSH 0.3 exposes the selected root registry. A preset can mount it only inside the Agent scope.
+export function visibleTools(tools?: Registry, scope?: object) {
+  try {
+    return tools?.getAll?.(scope) ?? tools?.definitions?.(scope) ?? []
+  } catch (error) {
+    if (error instanceof Error && error.name === 'ToolRegistryUnavailableError') return []
+    throw error
+  }
+}
+
 // Shared discovery for routing and settings. Session tools are authoritative for the speaker.
 export class ToolCatalog {
   private readonly discoveredPresetTools = new Map<string, string>()
@@ -14,7 +27,7 @@ export class ToolCatalog {
   recordPreset(defs: readonly { name: string; description?: string }[] | undefined): void {
     if (!defs || defs.length === 0) return
     const globalNames = new Set(
-      (safeGetService<{ definitions?: () => readonly { name: string }[] }>(this.ctx, 'tools')?.definitions?.() ?? [])
+      visibleTools(safeGetService<Registry>(this.ctx, 'tools'))
         .map(t => t.name),
     )
     for (const def of defs) {
@@ -41,6 +54,7 @@ export class ToolCatalog {
           return () => {}
         },
         definitions: () => probeTools,
+        getAll: () => probeTools,
       }
       const probeCtx = {
         get: (key: string) => (key === 'tools' ? fakeTools : safeGetService(this.ctx, key)),
@@ -56,9 +70,9 @@ export class ToolCatalog {
   }
 
   list(): HostToolInfo[] {
-    const tools = safeGetService<{ definitions?: () => readonly { name: string; description?: string }[] }>(this.ctx, 'tools')
+    const tools = safeGetService<Registry>(this.ctx, 'tools')
     const merged = new Map<string, HostToolInfo>()
-    for (const tool of tools?.definitions?.() ?? []) {
+    for (const tool of visibleTools(tools)) {
       if (tool.name.startsWith('cete_')) continue
       merged.set(tool.name, { name: tool.name, description: tool.description ?? '', source: 'global' })
     }

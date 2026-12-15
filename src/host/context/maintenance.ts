@@ -26,6 +26,7 @@ export class ConversationMaintenance {
     private readonly store: CeteStore,
     private readonly memory: CeteMemoryService,
     private readonly chatRunner: DshChatRunner,
+    private readonly usage: import('../usage.ts').UsageLedger,
     private readonly getConfig: () => ResolvedCeteConfig,
     private readonly isDisposed: () => boolean,
   ) {}
@@ -64,6 +65,7 @@ export class ConversationMaintenance {
           : { modelConfig: { ...primaryBot.modelConfig, maxTokens: 1200 } }
 
       const route = await resolveModelRoute(this.ctx, routeBot, cfg)
+      route.meter = this.usage.meter(route, { kind: 'memory', room: target.kind === 'room' ? target.id : undefined, bot: target.kind === 'bot' ? target.id : doneReplies[0]?.senderId })
       if (this.isDisposed()) return 0
 
       const botIdForScope = target.kind === 'bot' ? target.id : (doneReplies[0]!.senderId ?? target.id)
@@ -213,6 +215,7 @@ export class ConversationMaintenance {
         : { modelConfig: { ...speakerBot.modelConfig, maxTokens: 2000 } }
 
     const route = await resolveModelRoute(this.ctx, routeBot, cfg)
+    route.meter = this.usage.meter(route, { kind: 'skill', room: target.kind === 'room' ? target.id : undefined, bot: 'id' in speakerBot ? speakerBot.id : undefined })
     const { controller, cleanup } = combineSignals(options?.signal, Math.min(cfg.defaultTimeoutSec, 120) * 1000)
     try {
       const prompt = buildSkillDraftPrompt(slice, options?.hint)
@@ -263,6 +266,7 @@ export class ConversationMaintenance {
       ? (this.store.getBot(target.memberIds[0] ?? '') ?? target)
       : target
     const route = await resolveModelRoute(this.ctx, routeBot, cfg)
+    route.meter = this.usage.meter(route, { kind: 'compact', room: target.kind === 'room' ? target.id : undefined, bot: routeBot.kind === 'bot' ? routeBot.id : undefined })
     const { controller, cleanup } = combineSignals(options?.signal, 45_000)
     try {
       const out = route.source === 'custom'

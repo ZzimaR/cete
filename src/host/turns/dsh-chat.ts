@@ -26,6 +26,31 @@ import { clip } from '../text.ts'
 import type { DshTurnImages } from './dsh-images.ts'
 import type { ChatHistoryItem, TurnOutput, TurnStreamCallbacks } from './types.ts'
 
+// Providers can ignore abort and leave next() pending indefinitely.
+async function* cancellable<T>(stream: AsyncIterable<T>, signal: AbortSignal) {
+  const iterator = stream[Symbol.asyncIterator]()
+  const cancelled = () => new CeteError('Turn cancelled.', 'CETE_ABORTED')
+  let done = false
+  try {
+    while (!signal.aborted) {
+      const pending = Promise.withResolvers<IteratorResult<T>>()
+      const stop = () => pending.reject(cancelled())
+      signal.addEventListener('abort', stop, { once: true })
+      try {
+        void iterator.next().then(pending.resolve, pending.reject)
+        const item = await pending.promise
+        if (item.done) { done = true; return }
+        if (!signal.aborted) yield item.value
+      } finally {
+        signal.removeEventListener('abort', stop)
+      }
+    }
+    throw cancelled()
+  } finally {
+    if (!done) void iterator.return?.().catch(() => {})
+  }
+}
+
 export class DshChatRunner {
   constructor(
     private readonly ctx: Context,
@@ -115,66 +140,73 @@ export class DshChatRunner {
         }
         const activeTools = activeToolsList.length > 0 ? activeToolsList : undefined
 
-        for await (const chunk of llm.stream({
-          provider: activeProvider,
-          model: route.model,
-          ...(route.reasoningEffort ? { reasoningEffort: ReasoningEffortId(route.reasoningEffort) } : {}),
-          ...(systemPrompt ? { system: systemPrompt } : {}),
-          messages: requestMessages,
-          ...(activeTools ? { tools: activeTools } : {}),
-          ...(route.temperature !== undefined ? { temperature: route.temperature } : {}),
-          ...(route.maxTokens !== undefined ? { maxTokens: route.maxTokens } : {}),
-          signal,
-        })) {
-          if (chunk.type === 'text-delta') {
-            deliveredAny = true
-            const prefix = text && !stepText ? '\n\n' : ''
-            stepText += chunk.text
-            text += `${prefix}${chunk.text}`
-            callbacks?.onTextDelta?.(`${prefix}${chunk.text}`)
-          } else if (chunk.type === 'reasoning-delta') {
-            deliveredAny = true
-            stepReasoning += chunk.text
-            reasoning += chunk.text
-            callbacks?.onReasoningDelta?.(chunk.text)
-          } else if (chunk.type === 'tool-call-delta') {
-            deliveredAny = true
-            const existing = pendingToolCalls.get(chunk.index)
-            if (existing) {
-              if (chunk.name) existing.name = chunk.name
-              existing.arguments += chunk.argumentsDelta
-            } else {
-              pendingToolCalls.set(chunk.index, {
-                id: chunk.id,
-                name: chunk.name ?? '',
-                arguments: chunk.argumentsDelta,
-              })
-            }
-          } else if (chunk.type === 'block-end' && chunk.block.type === 'tool-call') {
-            deliveredAny = true
-            completedToolCalls.push(chunk.block)
-            pendingToolCalls.delete(chunk.index)
-          } else if (chunk.type === 'usage') {
-            usage = {
-              inputTokens: (usage?.inputTokens ?? 0) + chunk.usage.inputTokens,
-              outputTokens: (usage?.outputTokens ?? 0) + chunk.usage.outputTokens,
-            }
-          } else if (chunk.type === 'finish') {
-            if (chunk.reason.kind === 'aborted') {
-              throw new CeteError(chunk.reason.failure?.message || 'LLM call aborted.', 'CETE_ABORTED')
-            }
-            if (chunk.reason.kind === 'error') {
-              const fail = chunk.reason.failure
-              if (!deliveredAny && activeProvider === OFFICIAL_PROVIDER_ROUTE && candidateProviders.length > 1 && isMissingCredentialError(fail)) {
-                lastError = new CeteError(fail?.message || 'Missing API key.', 'CETE_MODEL_UNAVAILABLE')
-                retryWithAccount = true
-                break
+        const record = route.meter?.(activeProvider)
+        let counters: import('@deepseek-ai/dsh-llm').TokenUsage | undefined
+        try {
+          for await (const chunk of cancellable(llm.stream({
+            provider: activeProvider,
+            model: route.model,
+            ...(route.reasoningEffort ? { reasoningEffort: ReasoningEffortId(route.reasoningEffort) } : {}),
+            ...(systemPrompt ? { system: systemPrompt } : {}),
+            messages: requestMessages,
+            ...(activeTools ? { tools: activeTools } : {}),
+            ...(route.temperature !== undefined ? { temperature: route.temperature } : {}),
+            ...(route.maxTokens !== undefined ? { maxTokens: route.maxTokens } : {}),
+            signal,
+          }), signal)) {
+            if (chunk.type === 'text-delta') {
+              deliveredAny = true
+              const prefix = text && !stepText ? '\n\n' : ''
+              stepText += chunk.text
+              text += `${prefix}${chunk.text}`
+              callbacks?.onTextDelta?.(`${prefix}${chunk.text}`)
+            } else if (chunk.type === 'reasoning-delta') {
+              deliveredAny = true
+              stepReasoning += chunk.text
+              reasoning += chunk.text
+              callbacks?.onReasoningDelta?.(chunk.text)
+            } else if (chunk.type === 'tool-call-delta') {
+              deliveredAny = true
+              const existing = pendingToolCalls.get(chunk.index)
+              if (existing) {
+                if (chunk.name) existing.name = chunk.name
+                existing.arguments += chunk.argumentsDelta
+              } else {
+                pendingToolCalls.set(chunk.index, {
+                  id: chunk.id,
+                  name: chunk.name ?? '',
+                  arguments: chunk.argumentsDelta,
+                })
               }
-              throw new CeteError(fail?.message || 'LLM call failed.', 'CETE_RUN_FAILED')
+            } else if (chunk.type === 'block-end' && chunk.block.type === 'tool-call') {
+              deliveredAny = true
+              completedToolCalls.push(chunk.block)
+              pendingToolCalls.delete(chunk.index)
+            } else if (chunk.type === 'usage') {
+              counters = chunk.usage
+              usage = {
+                inputTokens: (usage?.inputTokens ?? 0) + chunk.usage.inputTokens + (chunk.usage.cacheReadTokens ?? 0) + (chunk.usage.cacheWriteTokens ?? 0),
+                outputTokens: (usage?.outputTokens ?? 0) + chunk.usage.outputTokens,
+              }
+            } else if (chunk.type === 'finish') {
+              if (chunk.reason.kind === 'aborted') {
+                throw new CeteError(chunk.reason.failure?.message || 'LLM call aborted.', 'CETE_ABORTED')
+              }
+              if (chunk.reason.kind === 'error') {
+                const fail = chunk.reason.failure
+                if (!deliveredAny && activeProvider === OFFICIAL_PROVIDER_ROUTE && candidateProviders.length > 1 && isMissingCredentialError(fail)) {
+                  lastError = new CeteError(fail?.message || 'Missing API key.', 'CETE_MODEL_UNAVAILABLE')
+                  retryWithAccount = true
+                  break
+                }
+                throw new CeteError(fail?.message || 'LLM call failed.', 'CETE_RUN_FAILED')
+              }
             }
           }
+        } finally {
+          if (!retryWithAccount) record?.(counters)
         }
-
+        if (signal.aborted) throw new CeteError('Turn cancelled.', 'CETE_ABORTED')
         if (retryWithAccount) break
 
         // Collect any tool calls that came via tool-call-delta without a block-end
