@@ -228,6 +228,7 @@ export function TasksInboxPanel({
                 key={f}
                 type="button"
                 className="cete_filter_pill"
+                disabled={busy || creating}
                 data-active={statusFilter === f}
                 aria-pressed={statusFilter === f}
                 onClick={() => { setStatusFilter(f); list.current?.scrollTo(0, 0) }}

@@ -344,6 +344,19 @@ try {
         .every(el => el.scrollWidth <= el.clientWidth + 1)
     })
   }
+  // An in-flight mutation refreshes the filter it started under.
+  const deletion = gate()
+  await page.route('**/api/cete/tasks', async route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    await deletion.promise
+    await route.fulfill({ json: { ok: true } })
+  })
+  const completed = shell.locator('.cete_filter_pill').last()
+  await shell.getByRole('button', { name: '删除记录' }).click()
+  assert.equal(await completed.isDisabled(), true)
+  deletion.release()
+  await completed.click()
+  assert.equal(await completed.getAttribute('aria-pressed'), 'true')
   assert.deepEqual(errors, [])
   console.log('DSH Web browser regressions passed')
 } finally {
