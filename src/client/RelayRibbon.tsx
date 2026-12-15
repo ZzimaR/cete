@@ -16,7 +16,7 @@ export function RelayRibbon({ queue, run, bots, onStop, stopping }: Props) {
   const current = queue && bots.get(queue.currentBotId)
   const waiting = (queue?.queuedBotIds ?? []).map(id => bots.get(id)).filter((bot): bot is PublicBotRecord => !!bot)
   return (
-    <div className="cete_relay_ribbon">
+    <div className="cete_relay_ribbon" data-waiting={run.waiting || stopping}>
       <div className="cete_relay_chain">
         {queue && current && !run.waiting ? (
           <span className="cete_relay_active cete_relay_handoff" key={queue.turnIndex + ':' + current.id} aria-live="polite">

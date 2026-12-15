@@ -460,6 +460,10 @@ test('Real DSH ToolsService: deniedTools and built-in guards still enforce when 
     afterTest(t, async () => { await root.scope?.dispose?.() })
 
     const toolsService = root.get('tools' as never) as ToolsService
+    if ('setRoot' in toolsService) {
+      const { NativeToolRegistry } = await import('@deepseek-ai/dsh-tools/pipeline')
+      toolsService.setRoot(new NativeToolRegistry())
+    }
     for (const name of opts.globalTools) {
       toolsService.register(makeDummyTool(name))
     }
@@ -488,11 +492,11 @@ test('Real DSH ToolsService: deniedTools and built-in guards still enforce when 
               const scopeKey = { id: createOpts.sessionId }
               const scope = createScope(root, scopeKey)
               capturedScope = scopeKey
-              if (createOpts.setup) await createOpts.setup(scope.ctx)
+              if (createOpts.setup) await createOpts.setup(scope.ctx, scopeKey)
 
-              visibleTools = toolsService.definitions(scopeKey).map(d => d.name)
+              visibleTools = ('getAll' in toolsService ? toolsService.getAll(scopeKey) : toolsService.definitions(scopeKey)).map(d => d.name)
               for (const name of opts.globalTools) {
-                executable.set(name, toolsService.executable(name, scopeKey) !== undefined)
+                executable.set(name, ('getAll' in toolsService ? toolsService.get(name, scopeKey) : toolsService.executable(name, scopeKey)) !== undefined)
               }
 
               const listeners = new Map<string, Array<(...args: unknown[]) => void>>()

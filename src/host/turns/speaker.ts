@@ -36,6 +36,7 @@ function isRoundtablePass(item: QueuedTurn, output: TurnOutput, replies: Message
 interface SpeakerServices {
   ctx: Context
   store: CeteStore
+  usage: import('../usage.ts').UsageLedger
   tasks: CeteTaskInboxService
   scheduler: AgentScheduler
   memory: CeteMemoryService
@@ -234,6 +235,9 @@ export async function executeSpeakerTurn(
       collabContext.parentTaskId = publicTask.id
     }
     const route = await resolveModelRoute(services.ctx, speaker, cfg)
+    route.meter = services.usage.meter(route, {
+      bot: speaker.id, room: collabContext.room?.id, task: publicTask?.id, kind: speaker.mode,
+    })
     const modelLabel = route.source === 'custom' ? `custom/${route.model}` : `${route.provider}/${route.model}`
     modelUsedForErr = modelLabel
 

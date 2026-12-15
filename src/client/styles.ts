@@ -1,3 +1,4 @@
+import { usageStyles } from './styles/usage.ts'
 import { foundationStyles } from './styles/foundation.ts'
 import { sidebarStyles } from './styles/sidebar.ts'
 import { conversationStyles } from './styles/conversation.ts'
@@ -44,6 +45,7 @@ export const CETE_CSS = [
   knowledgeStyles,
   inboxBadgeStyles,
   taskStyles,
+  usageStyles,
   consultationsStyles,
   backgroundTasksStyles,
 ].join('\n')

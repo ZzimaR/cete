@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import type { WorkspaceTool } from './WorkspaceTools.tsx'
 import { Icon } from './icons.tsx'
 
-export type MainView = 'chat' | 'memory' | 'skills' | 'tasks'
+export type MainView = 'chat' | 'memory' | 'skills' | 'tasks' | 'usage'
 
 type Props = {
   assistantActive: boolean
@@ -92,6 +92,13 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
           <Icon name="more" size={16} />
         </summary>
         <div className="cete_pop_menu">
+          <button type="button" data-active={mainView === 'usage'} onClick={() => {
+            if (more.current) more.current.open = false
+            setMainView('usage')
+          }}>
+            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13V9 M8 13V3 M13 13V6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            {t("用量与预算")}
+          </button>
           {MORE_TOOLS.map(({ tool, label, icon }) => (
             <button key={tool} type="button" data-active={workspaceTool === tool} onClick={() => {
               if (more.current) more.current.open = false

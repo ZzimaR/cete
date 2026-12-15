@@ -1,3 +1,4 @@
+import { UsageLedger } from './usage.ts'
 import { parseTaskCommand } from './tasks/commands.ts'
 import { MessageOutbox } from './messages/outbox.ts'
 import { AgentScheduler } from './execution/scheduler.ts'
@@ -108,6 +109,7 @@ const MAX_TASKS_PER_CHAIN = 24
 const MAX_DM_MESSAGE_CHARS = 8_000
 
 export class CeteRuntime {
+  readonly usage: UsageLedger
   private recoveryTimer?: ReturnType<typeof setInterval>
   private readonly scheduler: AgentScheduler
   private readonly executor: TaskExecutor
@@ -135,6 +137,7 @@ export class CeteRuntime {
   ) {
     this.memory = new CeteMemoryService(this.store.dataDir)
     this.tasks = new CeteTaskInboxService(this.store.dataDir)
+    this.usage = new UsageLedger(this.tasks)
     this.outbox = new MessageOutbox(this.tasks.database, store, options => this.ask(options))
     this.scheduler = new AgentScheduler(store.dataDir, ownerId => {
       if (this.disposed) return
@@ -160,7 +163,7 @@ export class CeteRuntime {
     const images = new DshTurnImages(ctx, store)
     this.chatRunner = new DshChatRunner(ctx, images, collaboration)
     this.maintenance = new ConversationMaintenance(
-      ctx, store, this.memory, this.chatRunner, () => this.getConfig(), () => this.disposed,
+      ctx, store, this.memory, this.chatRunner, this.usage, () => this.getConfig(), () => this.disposed,
     )
     this.catalog = new ToolCatalog(ctx, store)
     this.agentRunner = new DshAgentRunner({
@@ -300,6 +303,7 @@ export class CeteRuntime {
     const route = await resolveModelRoute(this.ctx, { modelConfig: { source: 'dsh', maxTokens: 1800 } }, cfg)
     const { controller, cleanup } = combineSignals(signal, cfg.defaultTimeoutSec * 1000)
     try {
+      route.meter = this.usage.meter(route, { kind: 'team' })
       const output = await this.chatRunner.run(route, [
         'Draft a Cete role or project channel in the language of the user. Output only a JSON object.',
         'Schema: { "name": string, "description": string, "roles": [{ "name": string, "description": string, "mode": "chat" or "agent", "systemPrompt": string }] }.',
@@ -764,6 +768,7 @@ export class CeteRuntime {
 
       const { system, prompt } = buildRoutingPrompt(room, allMembers, hostToolNames, userText,
         this.store.getMessages(room.id, { limit: 5 }))
+      route.meter = this.usage.meter(route, { room: room.id, kind: 'routing' })
       const out = await this.chatRunner.run(
         route,
         system,
@@ -1065,6 +1070,10 @@ export class CeteRuntime {
     const startedAtMs = Date.now()
     try {
       const route = await resolveModelRoute(this.ctx, targetBot, cfg)
+      route.meter = this.usage.meter(route, {
+        bot: targetBot.id, room: collabContext.room?.id, task: collabContext.parentTaskId,
+        kind: isAsyncTask ? 'task' : 'dm',
+      })
       const hostToolNames = new Set((await this.listEffectiveHostTools()).map(t => t.name))
       const selfCaps = speakerCapabilityHint(targetBot)
       const whereHint = collabContext.room
@@ -1190,6 +1199,8 @@ export class CeteRuntime {
             : undefined,
         )
       }
+      // A provider can finish normally after ignoring a stall abort.
+      watchdog.controller.signal.throwIfAborted()
       if (output.invokedSkillIds && output.invokedSkillIds.length > 0) {
         built.trace.invokedSkillIds = [...output.invokedSkillIds]
         const allSkillMap = new Map(this.store.listSkills().map(s => [s.id, s]))
@@ -1523,7 +1534,7 @@ export class CeteRuntime {
 
       const services = {
         ctx: this.ctx, store: this.store, tasks: this.tasks, scheduler: this.scheduler,
-        memory: this.memory, maintenance: this.maintenance, agentRunner: this.agentRunner, chatRunner: this.chatRunner,
+        memory: this.memory, usage: this.usage, maintenance: this.maintenance, agentRunner: this.agentRunner, chatRunner: this.chatRunner,
       }
       const run = {
         runId, target, userMessage, originalTaskContent, options, cfg, signal: controller.signal, emit,

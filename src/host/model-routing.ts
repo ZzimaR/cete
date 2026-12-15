@@ -7,6 +7,7 @@ import { CeteError } from './errors.ts'
 import { safeGetService } from './services.ts'
 
 export interface ResolvedRoute {
+  meter?: import('./usage.ts').Meter
   source: 'dsh' | 'custom'
   provider: string
   model: string

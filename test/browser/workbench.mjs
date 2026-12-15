@@ -91,12 +91,38 @@ try {
   const hostMask = page.locator('[role=presentation] > [aria-hidden=true]').first()
   // The preview notice and sign-in sheet can appear back to back with identical masks.
   await page.addLocatorHandler(hostMask, async () => {
+    if (await shell.locator(".cete_backdrop").isVisible()) return
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
     else await hostMask.click({ position: { x: 4, y: 4 } })
   }, { noWaitAfter: true })
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
 
+
+  await shell.getByLabel('更多工作台工具').click()
+  await shell.getByRole('button', { name: '用量与预算' }).click()
+  const usage = shell.locator('.cete_usage')
+  await usage.getByText('预估费用', { exact: true }).first().waitFor()
+  await usage.locator('summary').filter({ hasText: '费用预算' }).click()
+  await usage.locator('[name=limit]').fill('3.25')
+  await usage.getByText('保存预算').click()
+  await usage.locator('.cete_usage_limit').filter({ hasText: '$3.25' }).waitFor()
+  await usage.locator('[name=limit]').fill('0')
+  await usage.getByText('保存预算').click()
+  await usage.locator('.cete_usage_limit').waitFor({ state: 'detached' })
+  await usage.locator('summary').filter({ hasText: '模型价格' }).click()
+  await usage.getByLabel('模型标识').fill('custom/browser-fixture')
+  for (const field of ['input', 'output', 'cached']) await usage.locator('[name=' + field + ']').fill('0.1')
+  await usage.getByText('保存价格').click()
+  await usage.getByText('移除自定义价格').click()
+  await usage.getByText('移除自定义价格').waitFor({ state: 'detached' })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.waitForFunction(() => {
+    const body = document.querySelector('.cete_usage_scroll')
+    return body && body.scrollWidth <= body.clientWidth + 1
+  })
+  await page.setViewportSize({ width: 1360, height: 850 })
+  await usage.getByLabel('关闭').click()
 
   const select = name => shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) }).click()
   const input = shell.locator('.cete_composer_input')
