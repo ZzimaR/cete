@@ -70,12 +70,24 @@ export function useRunStream(
   const { composerText, setComposerText, pendingAtts, setPendingAtts, uploading, uploadFiles, uploadTargets }
     = useConversationDraft(selectedId, activeRequests, setBannerError)
 
-  const handleStop = () => {
+  const [stopId, setStopId, , setStopIdForId] = useConversationState(selectedId, '')
+  const handleStop = async () => {
     const request = activeRequests.current.get(selectedId)
     const id = request?.watchId ?? activeId()
-    if (id) void stopDelivery(id)
-    else if (request?.runId) void ceteApi.cancelRun(request.runId).catch(err => setBannerError(String(err)))
-    else request?.controller.abort()
+    const key = id ?? request?.runId
+    if (!key) return request?.controller.abort()
+    setStopId(key)
+    const reset = () => setStopId(current => current === key ? '' : current)
+    if (id) {
+      if (!await stopDelivery(id)) reset()
+    } else {
+      try {
+        await ceteApi.cancelRun(key)
+      } catch (error) {
+        reset()
+        setBannerError(String(error))
+      }
+    }
   }
 
   const executeRun = async (target: PublicBotRecord, watchId?: string, resumeFromMessageId?: string) => {
@@ -189,6 +201,7 @@ export function useRunStream(
       if (!request.controller.signal.aborted && !watchId) setBannerErrorForId(targetId, String(err))
     } finally {
       activeRequests.current.delete(targetId)
+      setStopIdForId(targetId, '')
       setSendingForId(targetId, false)
       setDraftForId(targetId, null)
       setRelayQueueForId(targetId, null)
@@ -204,12 +217,13 @@ export function useRunStream(
         void loadMessages(id)
       }
       if (activeRequests.current.has(id)) return
+      if (next.active?.id !== previous?.active?.id) setStopIdForId(id, '')
       if (next.active?.local) {
         void executeRun(target, next.active.id)
       } else if (next.active?.recoveryRemainingMs !== undefined) {
         const seconds = Math.ceil(next.active.recoveryRemainingMs / 1000)
         const label = seconds > 0
-          ? `正在确认原宿主状态，距租约到期还有 ${seconds} 秒。若已中断，仅自动发送尚未开始的消息。`
+          ? t("正在核对执行状态，{seconds} 秒后重新检查。", { seconds })
           : t("正在核对原宿主状态，待发消息将按顺序继续。")
         setRunForId(id, { targetId: id, speakerId: id, phase: 'waiting', waiting: true, recovering: true, label })
         setSendingForId(id, true)
@@ -254,6 +268,6 @@ export function useRunStream(
     setPendingAtts, uploading, uploadFiles, sending, run, runs, relayQueue, draft, bannerError,
     setBannerError, queuedMessages,
     removeQueuedMessage, updateQueuedMessage, sendQueuedNow,
-    handleSend, handleResumeFromMessage, handleStop,
+    handleSend, handleResumeFromMessage, handleStop, stopping: Boolean(stopId),
   }
 }

@@ -6,6 +6,7 @@ import { ceteApi } from './api.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { SmoothCollapse } from './ui.tsx'
+import { setExpandedReplies, useExpandedReplies } from './replyPreferences.ts'
 import { ensureCeteStyles } from './styles.ts'
 
 export interface ConfigPageForm {
@@ -61,6 +62,8 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
   const [tab, setTab] = useState<SettingsTab>('skills')
   const [status, setStatus] = useState<CeteStatusSnapshot | null>(null)
   const [statusError, setStatusError] = useState('')
+  const expandedReplies = useExpandedReplies()
+  const [temporary, setTemporary] = useState(false)
   const [saving, setSaving] = useState(false)
   const [savedNotice, setSavedNotice] = useState('')
 
@@ -314,7 +317,18 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
     <div className="cete_cfg_shell">
       <aside className="cete_cfg_nav" aria-label={t("设置分区")}>
         <div id="cete-settings-title" className="cete_cfg_nav_title">{t("Cete 设置")}</div>
-        <div className="cete_cfg_nav_list" role="tablist" aria-orientation="vertical" aria-label={t("设置分区")}>
+        <div className="cete_cfg_nav_list" role="tablist" aria-orientation="vertical" aria-label={t("设置分区")}
+          onKeyDown={event => {
+            const tabs = Array.from(event.currentTarget.querySelectorAll('button'))
+            const index = tabs.indexOf(event.target as HTMLButtonElement)
+            const keys: Record<string, number> = { ArrowUp: index - 1, ArrowLeft: index - 1, ArrowDown: index + 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }
+            const next = keys[event.key]
+            if (typeof next !== 'number') return
+            event.preventDefault()
+            const button = tabs[(next + tabs.length) % tabs.length]
+            button?.focus()
+            button?.click()
+          }}>
           {(['skills', 'preferences', 'storage'] as const).map(key => (
             <button
               key={key}
@@ -322,6 +336,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
               role="tab"
               className="cete_cfg_nav_item"
               aria-selected={tab === key}
+              tabIndex={tab === key ? 0 : -1}
               data-active={tab === key}
               onClick={() => setTab(key)}
             >
@@ -479,6 +494,23 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
           </div>
         </>
       ) : null}
+
+      {tab === 'preferences' && (
+        <div className="cete_cfg_card">
+          <div className="cete_card_title">{t("消息显示")}</div>
+          <label className="cete_member_row cete_reply_preference">
+            <input type="checkbox" checked={expandedReplies}
+              onChange={event => setTemporary(!setExpandedReplies(event.target.checked))} />
+            <span>{t("默认展开执行过程和用量")}</span>
+          </label>
+          <div className="cete_pref_hint">
+            {t("开启后，在正文上方显示思考和工具记录，下方显示模型、耗时与 Token 用量。私聊和群聊立即生效，单条消息仍可独立切换。")}
+          </div>
+          <span className="cete_pref_hint" role="status">
+            {temporary ? t("浏览器禁止保存，仅本次有效。") : t("此偏好自动保存在当前浏览器。")}
+          </span>
+        </div>
+      )}
 
       {tab === 'preferences' ? (
         form ? (

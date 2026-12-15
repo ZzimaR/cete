@@ -36,6 +36,21 @@ try {
     await uploads.promise
     await route.continue()
   })
+  const roomSuggestions = gate()
+  const roomRequested = gate()
+  await page.route('**/api/cete/memories?*', async route => {
+    const query = new URL(route.request().url()).searchParams
+    const id = query.get('sourceConversationId')
+    if (query.get('status') !== 'pending' || (id !== dm.id && id !== room.id)) return route.continue()
+    if (id === room.id) {
+      roomRequested.release()
+      await roomSuggestions.promise
+    }
+    await route.fulfill({ json: { ok: true, memories: [{
+      id: 'suggestion-' + id, sourceConversationId: id, scope: 'user',
+      content: id === dm.id ? 'private suggestion' : 'team suggestion',
+    }] } })
+  })
   let syncStage = 'original'
   await page.route('**/api/cete/messages?*', async route => {
     const query = new URL(route.request().url()).searchParams
@@ -89,6 +104,7 @@ try {
   await shell.getByText('private history entry', { exact: true }).waitFor()
   await shell.getByRole('button', { name: '加载更早的消息' }).click()
   await shell.getByText('older history entry', { exact: true }).waitFor()
+  await shell.getByText('private suggestion', { exact: true }).waitFor()
   await input.fill('draft for Moby')
   const uploaded = page.waitForResponse(response => response.url().endsWith('/attachment-upload'))
   await shell.locator('input[type=file]').setInputFiles({
@@ -110,6 +126,16 @@ try {
   await select(dm.name)
   await shell.getByText('private.txt', { exact: true }).waitFor()
   assert.equal(await input.inputValue(), 'draft for Moby')
+  // A delayed room response must not replace suggestions for the reopened DM.
+  await roomRequested.promise
+  await shell.getByText('private suggestion', { exact: true }).waitFor()
+  const received = page.waitForResponse(response => response.url().includes('/api/cete/memories?')
+    && new URL(response.url()).searchParams.get('sourceConversationId') === room.id)
+  roomSuggestions.release()
+  await (await received).finished()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  assert.equal(await shell.getByText('team suggestion', { exact: true }).count(), 0)
+  assert.equal(await shell.getByText('private suggestion', { exact: true }).count(), 1)
   history.release()
   await select(room.name)
   await shell.getByText('history temporarily unavailable', { exact: true }).waitFor()
@@ -140,7 +166,11 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   const title = shell.locator('.cete_header_title')
   assert.equal(await title.innerText(), room.name)
-  assert.ok(await title.evaluate(el => el.scrollWidth <= el.clientWidth), 'Mobile room title should fit.')
+  // The host and workbench resize on different frames after the breakpoint changes.
+  await page.waitForFunction(() => {
+    const el = document.querySelector('.cete_shell .cete_header_title')
+    return el && el.clientWidth > 0 && el.scrollWidth <= el.clientWidth
+  }, undefined, { timeout: 2500 })
   const mode = shell.getByTitle('切换团队协作模式')
   assert.equal(await mode.isVisible(), true)
   assert.ok(await mode.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('.cete_header').getBoundingClientRect().bottom))
@@ -172,6 +202,8 @@ try {
   await input.fill('First message for queue')
   await input.press('Enter')
   await shell.getByTitle('停止', { exact: true }).waitFor()
+  assert.equal(await shell.getByTitle('停止', { exact: true }).count(), 1)
+  await shell.getByRole('button', { name: '排队发送', exact: true }).waitFor()
   await input.fill('Queued message to retry')
   await input.press('Enter')
   await shell.getByText(/queued send rejected by test/).waitFor()
@@ -207,6 +239,9 @@ try {
   await shell.locator('.cete_header_title').filter({ hasText: dm.name }).waitFor()
   await select(room.name)
   const panel = shell.getByRole('button', { name: '群聊面板', exact: true })
+  await shell.getByRole('button', { name: '本条安排' }).click()
+  await shell.getByText('后台并行', { exact: true }).click()
+  await shell.getByTitle('取消本次安排，恢复群聊默认').click()
   await panel.click()
   const path = shell.locator('.cete_proj_drawer_path')
   await path.waitFor()
@@ -223,24 +258,105 @@ try {
   await control('暂停').click()
   await control('恢复').click()
   await control('暂停').waitFor()
-  await control('插话').click()
+  await input.fill('preserve this draft')
+  await control('补充指令').click()
+  assert.equal(await input.isVisible(), false)
+  await bar.getByText(/Moby · Check the login flow/).waitFor()
   await bar.locator('input').fill('check both accounts')
-  await control('发送插话').click()
+  await control('提交补充').click()
   await bar.locator('input').waitFor({ state: 'detached' })
-  await control('插话').click()
+  assert.equal(await input.inputValue(), 'preserve this draft')
+  await bar.locator('.cete_bg_tasks_title').click()
+  await control('补充指令').click()
   await bar.locator('input').fill('room-only draft')
   await select(dm.name)
   await bar.waitFor({ state: 'detached' })
   await select(room.name)
   await bar.locator('.cete_bg_tasks_title').click()
-  await control('插话').click()
+  await control('补充指令').click()
   assert.equal(await bar.locator('input').inputValue(), '')
+  await control('取消').click()
+  await bar.locator('.cete_bg_tasks_title').click()
   await bar.locator('.cete_bg_task_cancel').click()
   await bar.waitFor({ state: 'detached' })
   assert.deepEqual(actions, [
     ['pause', task.id, undefined], ['resume', task.id, undefined],
     ['steer', task.id, 'check both accounts'], ['cancel', task.id, undefined],
   ])
+
+  // Reuse the message ID across conversations to catch disclosure state leaking between them.
+  const notice = { id: 'notice-1', conversationId: room.id, taskId: task.id, fromBotId: dm.id, fromBotName: dm.name,
+    kind: 'task_completed', title: 'Task done', body: '**Check passed**', read: true, createdAtMs: Date.now() }
+  const message = { id: 'result', seq: 1, role: 'bot', senderId: dm.id, senderName: dm.name, status: 'done',
+    text: '**[后台任务已完成 · ' + task.id + ']**\n\nCheck passed', timestampMs: Date.now(),
+    usage: { inputTokens: 42, outputTokens: 9 }, modelUsed: 'demo', durationMs: 200,
+    steps: [{ callId: 'a', name: 'read', status: 'done', argsPreview: '{}', startedAtMs: 1, endedAtMs: 5 }] }
+  await page.route('**/api/cete/messages?*', route => route.fulfill({ json: { messages: [message], hasMore: false } }))
+  await page.route('**/api/cete/inbox*', route => route.fulfill({ json: { items: [notice], unreadCount: 0 } }))
+  await page.route('**/api/cete/tasks*', route => route.fulfill({ json: { activeCount: 0, tasks: [
+    { ...task, status: 'completed', requesterId: 'user', result: notice.body, createdAtMs: 1, updatedAtMs: 2, completedAtMs: 2 },
+  ] } }))
+  await page.reload()
+  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+  await select(room.name)
+  const details = shell.locator('.cete_process')
+  await details.waitFor()
+  assert.equal(await details.evaluate(el => el.open), false)
+  await shell.locator('.cete_foot_settings_btn').click()
+  await shell.locator('.cete_cfg_nav_item').first().press('ArrowDown')
+  await shell.getByRole('checkbox', { name: '默认展开执行过程和用量' }).check()
+  await page.keyboard.press('Escape')
+  await shell.locator('.cete_foot_settings_btn:focus').waitFor()
+  await shell.locator('.cete_process[open] .cete_step_head').waitFor()
+  assert.match(await shell.locator('.cete_msg_meta').innerText(), /输入 42 tokens.*输出 9 tokens/)
+  await details.locator('summary').press('Enter')
+  await shell.locator('.cete_process:not([open])').waitFor()
+  assert.equal(await shell.locator('.cete_msg_meta').isVisible(), false)
+  await select(dm.name)
+  await shell.locator('.cete_process[open]').waitFor()
+  await page.reload()
+  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+  await select(room.name)
+  await shell.locator('.cete_process[open]').waitFor()
+  const inboxButton = shell.locator('.cete_nav_inbox_btn')
+  await inboxButton.click()
+  await shell.getByText('展开全文', { exact: true }).click()
+  await shell.locator('.cete_inbox_body strong').waitFor()
+  await shell.getByText('前往会话', { exact: true }).click()
+  await shell.locator('.cete_result_focus').waitFor()
+  await inboxButton.click()
+  await shell.locator('.cete_inbox_body').waitFor()
+  notice.taskId = 'task-removed'
+  await shell.locator('.cete_tasks_head_actions').getByTitle('刷新').click()
+  await shell.locator('.cete_inbox_title').filter({ hasText: '完成了后台任务' }).waitFor()
+  await shell.getByText('前往会话', { exact: true }).click()
+  await shell.getByText('返回收件箱', { exact: true }).click()
+  await shell.locator('.cete_inbox_body').waitFor()
+  await shell.locator('.cete_tasks_head [role=tab]').first().press('ArrowRight')
+  await shell.locator('.cete_timeline_toggle').click()
+  await shell.locator('.cete_timeline').waitFor()
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  for (const width of [768, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.waitForFunction(() => {
+      const panel = document.querySelector('.cete_tasks_panel')
+      return panel && [panel, ...panel.querySelectorAll('.cete_tasks_list,article,.cete_task_create')]
+        .every(el => el.scrollWidth <= el.clientWidth + 1)
+    })
+  }
+  // An in-flight mutation refreshes the filter it started under.
+  const deletion = gate()
+  await page.route('**/api/cete/tasks', async route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    await deletion.promise
+    await route.fulfill({ json: { ok: true } })
+  })
+  const completed = shell.locator('.cete_filter_pill').last()
+  await shell.getByRole('button', { name: '删除记录' }).click()
+  assert.equal(await completed.isDisabled(), true)
+  deletion.release()
+  await completed.click()
+  assert.equal(await completed.getAttribute('aria-pressed'), 'true')
   assert.deepEqual(errors, [])
   console.log('DSH Web browser regressions passed')
 } finally {

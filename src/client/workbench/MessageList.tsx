@@ -1,0 +1,346 @@
+import { displayBotName, displayTaskMessage, t } from '../i18n.ts'
+import { lastBlockedOperation, permissionAdvice } from '../../shared/permissionIssues.ts'
+import { type MainView } from '../WorkspaceNav.tsx'
+import { type StreamingDraft } from '../useRunStream.ts'
+import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
+import React, { useMemo, useState } from 'react'
+import type { ToolStep, MemoryRecord, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
+import { ceteApi } from '../api.ts'
+import { BotAvatar, type AvatarState } from '../avatars.tsx'
+import { ContextTraceBar, DivingIndicator, formatDuration, MessageActions, ThinkingBlock, ToolSteps } from '../chatParts.tsx'
+import { Icon } from '../icons.tsx'
+import { BotInlineChip, SafeMarkdown } from '../markdown.tsx'
+import { formatTime, type EditorMode, type Conversation } from './display.tsx'
+import { UserMessage, type MessageEdit } from './UserMessage.tsx'
+import { groupSuggestions } from './groupSuggestions.ts'
+
+interface Props {
+  expandedReplies: boolean
+  compactionExpanded: boolean
+  setProjectDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
+  setCompactionExpanded: React.Dispatch<React.SetStateAction<boolean>>
+  selectedId: string
+  bots: PublicBotRecord[]
+  selectedBot: PublicBotRecord
+  skills: SkillRecord[]
+  botById: ReadonlyMap<string, PublicBotRecord>
+  selectItem: (id: string) => void
+  setEditorMode: (value: EditorMode) => void
+  onResolved: () => void
+  refreshAll: (id?: string) => Promise<void>
+  teammateLink: (name: string, id?: string) => React.ReactNode
+  pendingSuggestions: MemoryRecord[]
+  setSaveSkillTarget: (value: { messageId?: string; text: string }) => void
+  setSaveMemoryTarget: (value: { messageId?: string; text: string }) => void
+  setLightboxUrl: (url: string) => void
+  setMainView: (view: MainView) => void
+  conversation: Pick<Conversation,
+    'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'draft' | 'setBannerError' | 'handleSend' | 'handleResumeFromMessage'>
+}
+
+export function MessageList({
+  expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
+  bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
+  teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
+  setMainView, conversation,
+}: Props) {
+  const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, draft, setBannerError, handleSend, handleResumeFromMessage } = conversation
+  const [editingMsg, setEditingMsg] = useState<MessageEdit | null>(null)
+
+  const handleDeleteMessage = async (messageId: string) => {
+    if (!selectedBot || sending) return
+    try {
+      await ceteApi.deleteMessage(selectedBot.id, messageId, false)
+      resetHistory()
+      await loadMessages(selectedBot.id)
+      await refreshAll(selectedBot.id)
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const handleRegenerateMessage = async (botMsg: MessageRecord) => {
+    if (!selectedBot || sending) return
+    // In a team room, retrying an aborted/failed reply resumes from that speaker without wiping earlier teammates
+    if (selectedBot.kind === 'room' && (botMsg.status === 'aborted' || botMsg.status === 'error')) {
+      await handleResumeFromMessage(botMsg.id)
+      return
+    }
+    const idx = messages.findIndex(m => m.id === botMsg.id)
+    if (idx < 0) return
+    // Find the preceding user message to replay
+    let userIdx = -1
+    for (let i = idx - 1; i >= 0; i -= 1) {
+      if (messages[i]!.role === 'user') {
+        userIdx = i
+        break
+      }
+    }
+    if (userIdx < 0) return
+    const userMsg = messages[userIdx]!
+    try {
+      await ceteApi.deleteMessage(selectedBot.id, userMsg.id, true)
+      resetHistory()
+      await loadMessages(selectedBot.id)
+      await handleSend(userMsg.text, userMsg.explicitSkillIds)
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const handleEditResend = async () => {
+    if (!selectedBot || !editingMsg || sending) return
+    const nextText = editingMsg.text.trim()
+    if (!nextText) return
+    const targetId = editingMsg.id
+    const nextSkills = editingMsg.explicitSkillIds && editingMsg.explicitSkillIds.length > 0
+      ? editingMsg.explicitSkillIds
+      : undefined
+    setEditingMsg(null)
+    try {
+      await ceteApi.deleteMessage(selectedBot.id, targetId, true)
+      resetHistory()
+      await loadMessages(selectedBot.id)
+      await handleSend(nextText, nextSkills)
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const renderPermissionNotice = (sender: PublicBotRecord | null | undefined, steps: ToolStep[] = [], error?: string) => {
+    const blocked = lastBlockedOperation(steps)
+    const issue = blocked?.issue
+    const target = blocked?.teammateId === undefined ? sender : botById.get(blocked.teammateId)
+    const presetFailed = error?.includes('智能体的执行权限')
+    if (!issue && !presetFailed) return null
+    return (
+      <div className="cete_permission_notice" role="status">
+        <span>
+          <strong>{blocked ? t("{tool} 操作受限", { tool: blocked.tool }) : t("权限设置未生效")}</strong>
+          {issue ? t(permissionAdvice[issue]) : t("请检查 DSH 插件或重新选择执行权限。")}
+        </span>
+        {target?.kind === 'bot' && target.mode === 'agent' && target.modelConfig?.source !== 'custom' ? (
+          <button type="button" className="cete_btn" onClick={() => setEditorMode({ open: true, target, permissions: true })}>
+            {blocked?.teammateId ? t("检查 {name} 的权限", { name: target.name }) : t("检查执行权限")}
+          </button>
+        ) : null}
+        {selectedBot?.kind === 'room' && blocked?.teammateId === undefined && (issue === 'workspace' || issue === 'sandbox') ? (
+          <button type="button" className="cete_btn" onClick={() => setProjectDrawerOpen(true)}>{t("群工作目录")}</button>
+        ) : null}
+      </div>
+    )
+  }
+
+  const renderBotMessage = (msg: MessageRecord) => {
+    const sender = (msg.senderId && botById.get(msg.senderId)) || selectedBot
+    const senderName = displayBotName(msg.senderId ?? sender?.id, msg.senderName || sender?.name || 'Bot')
+    const failed = msg.status === 'error' || msg.status === 'aborted'
+    const meta = [
+      msg.modelUsed ? msg.modelUsed.split('/').pop() : '',
+      msg.durationMs ? formatDuration(msg.durationMs) : '',
+      msg.usage?.inputTokens != null ? t("输入 {count} tokens", { count: msg.usage.inputTokens }) : '',
+      msg.usage?.outputTokens != null ? t("输出 {count} tokens", { count: msg.usage.outputTokens }) : '',
+    ].filter(Boolean).join(' · ')
+    const hasProcess = Boolean(msg.reasoning || msg.steps?.length || msg.contextTrace)
+    const above = expandedReplies && hasProcess
+    const processDetails = meta || hasProcess ? (
+      <details key={String(expandedReplies)} className="cete_process" open={expandedReplies || failed || msg.steps?.some(step => step.status === 'error') || undefined}>
+        <summary>
+          <Icon name="chevronDown" size={13} />
+          {msg.steps?.length ? t("查看过程 · {count} 次工具调用", { count: msg.steps.length }) : t("回复详情")}
+        </summary>
+        <div className="cete_process_body">
+          {!above && meta && <span className="cete_msg_meta">{meta}</span>}
+          {msg.reasoning && <ThinkingBlock text={msg.reasoning} live={false} thinkingMs={msg.thinkingMs} />}
+          {!!msg.steps?.length && <ToolSteps steps={msg.steps} live={false} />}
+          {msg.contextTrace && (
+            <ContextTraceBar trace={msg.contextTrace}
+              onOpenMemoryCenter={() => setMainView('memory')}
+              onOpenSkillCenter={() => setMainView('skills')} />
+          )}
+        </div>
+      </details>
+    ) : null
+    return (
+      <div key={selectedId + ":" + msg.id} data-cete-message={msg.id} className="cete_turn" data-role="bot" data-relay={Boolean(msg.replyToBotName)}>
+        <div className="cete_turn_head">
+          <BotAvatar
+            preset={msg.senderAvatar ?? sender?.avatarPreset}
+            seed={msg.senderId || sender?.id || senderName}
+            color={msg.senderColor || sender?.avatarColor || '#334155'}
+            letter={senderName.slice(0, 1).toUpperCase()}
+            size={26}
+            animate={false}
+          />
+          <span className="cete_turn_name">{senderName}</span>
+          {msg.modeUsed === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
+          {msg.replyToBotName ? (
+            <span className="cete_handoff_pill" title={`由 @${msg.replyToBotName} 点名接力`}>
+              <Icon name="cornerDownRight" size={11} strokeWidth={2} />
+              <span>{t("接力")} {teammateLink(msg.replyToBotName, msg.replyToBotId)}</span>
+            </span>
+          ) : null}
+          <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
+        </div>
+        {above && processDetails}
+        <div className="cete_turn_body">
+          {renderPermissionNotice(sender, msg.steps, msg.error)}
+          {msg.text ? <SafeMarkdown text={displayTaskMessage(msg.text)} /> : null}
+          {failed ? (
+            <div className="cete_err_line">
+              <Icon name="x" size={14} strokeWidth={2.2} />
+              <span>
+                {msg.abortedReason === 'timeout' || msg.error?.includes("超时")
+                  ? (msg.error || t("单轮思考/执行超时，可在群组设置中调高单轮超时时间。"))
+                  : msg.status === 'aborted'
+                    ? t("已中止")
+                    : msg.error || t("执行失败")}
+              </span>
+              <span className="cete_err_actions">
+                <button
+                  type="button"
+                  className="cete_err_action_btn"
+                  disabled={sending}
+                  onClick={() => void handleResumeFromMessage(msg.id)}
+                >
+                  <Icon name="refresh" size={11} />
+                  <span>{selectedBot?.kind === 'room' ? t("从此处继续") : t("重试")}</span>
+                </button>
+                {(msg.abortedReason === 'timeout' || msg.error?.includes("超时")) && selectedBot ? (
+                  <button
+                    type="button"
+                    className="cete_err_action_btn"
+                    onClick={() => setEditorMode({ open: true, target: selectedBot })}
+                  >
+                    <Icon name="clock" size={11} />
+                    <span>{t("调高超时")}</span>
+                  </button>
+                ) : null}
+              </span>
+            </div>
+          ) : null}
+          {!failed && msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? (
+            <div className="cete_mentions_bar">
+              <span className="cete_mentions_label"><Icon name="relay" size={11} /> {t("传递给")}</span>
+              {msg.mentionedBotNames.map((name) => {
+                const target = bots.find(b => b.kind === 'bot' && b.name.toLowerCase() === name.toLowerCase())
+                if (target) {
+                  return <BotInlineChip key={name} bot={target} onSelect={selectItem} compact />
+                }
+                return (
+                  <span key={name} className="cete_mention_pill">
+                    @{name}
+                  </span>
+                )
+              })}
+            </div>
+          ) : null}
+        </div>
+        <div className="cete_reply_footer">
+          {!above && processDetails}
+          {above && meta && <span className="cete_msg_meta">{meta}</span>}
+          <MessageActions
+            messageId={msg.id}
+            text={msg.text}
+            disabled={sending}
+            onRegenerate={() => void handleRegenerateMessage(msg)}
+            onSaveMemory={() => setSaveMemoryTarget({ messageId: msg.id, text: msg.text })}
+            onSaveSkill={() => setSaveSkillTarget({ messageId: msg.id, text: msg.text })}
+            onDelete={() => void handleDeleteMessage(msg.id)}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  const renderDraft = (d: StreamingDraft) => {
+    const speaker = botById.get(d.botId)
+    const phase: AvatarState = run?.speakerId === d.botId
+      ? run.waiting ? 'waiting' : run.phase
+      : d.text ? 'working' : 'thinking'
+    return (
+      <div className="cete_turn" data-role="bot" data-live="true" data-relay={Boolean(d.replyToBotName)}>
+        <div className="cete_turn_head">
+          <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor} letter={d.botName.slice(0, 1)} size={26} state={phase} animate />
+          <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>
+          {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
+          {d.replyToBotName ? (
+            <span className="cete_handoff_pill">
+              <Icon name="cornerDownRight" size={11} strokeWidth={2} />
+              <span>{t("接力")} {teammateLink(d.replyToBotName)}</span>
+            </span>
+          ) : null}
+          <span className="cete_turn_time">{formatTime(d.startedAt)}</span>
+        </div>
+        <div className="cete_turn_body">
+          {d.reasoning ? (
+            <ThinkingBlock text={d.reasoning} live={!d.text} startedAt={d.reasoningStartedAt} thinkingMs={d.reasoningStartedAt ? (d.textStartedAt ?? Date.now()) - d.reasoningStartedAt : undefined} />
+          ) : null}
+          {d.steps.length > 0 ? <ToolSteps steps={d.steps} live /> : null}
+          {renderPermissionNotice(speaker, d.steps)}
+          {d.text ? (
+            <div className="cete_streaming"><SafeMarkdown text={d.text} /><span className="cete_caret" /></div>
+          ) : !d.reasoning && d.steps.length === 0 ? (
+            <DivingIndicator label={d.mode === 'agent' ? t("正在下潜，准备调用工具…") : t("正在下潜思考…")} />
+          ) : null}
+        </div>
+      </div>
+    )
+  }
+
+  const dividerBar = compaction ? (
+    <div key="cete-compaction-bar" className="cete_compact_bar" data-open={compactionExpanded}>
+      <button
+        type="button"
+        className="cete_compact_head"
+        onClick={() => setCompactionExpanded(v => !v)}
+      >
+        <Icon name="history" size={13} />
+        <span>{t("已压缩早期 {count} 条对话（截至 #{seq}）", { count: compaction.summarizedCount, seq: compaction.upToSeq })}</span>
+        <span className="cete_compact_toggle">{compactionExpanded ? t("收起摘要") : t("查看摘要")}</span>
+      </button>
+      {compactionExpanded ? (
+        <div className="cete_compact_body">
+          <SafeMarkdown text={compaction.summary} />
+        </div>
+      ) : null}
+    </div>
+  ) : null
+
+  const { byMessage, unanchored } = useMemo(
+    () => groupSuggestions(messages, pendingSuggestions), [messages, pendingSuggestions],
+  )
+  let inserted = false
+  const rendered: React.ReactNode[] = []
+  for (const msg of messages) {
+    if (compaction && msg.seq > compaction.upToSeq && !inserted) {
+      rendered.push(dividerBar)
+      inserted = true
+    }
+    rendered.push(msg.role === 'user' ? (
+      <UserMessage key={selectedId + ':' + msg.id} msg={msg} botById={botById}
+        editingMsg={editingMsg} setEditingMsg={setEditingMsg} skills={skills}
+        selectItem={selectItem} setLightboxUrl={setLightboxUrl} sending={sending}
+        handleEditResend={handleEditResend} handleDeleteMessage={handleDeleteMessage} />
+    ) : renderBotMessage(msg))
+    const suggestions = byMessage.get(msg.id)
+    if (suggestions) {
+      rendered.push(<MemorySuggestionList key={'mem-sug-' + msg.id} suggestions={suggestions} bots={bots} onResolved={onResolved} />)
+    }
+  }
+  if (compaction && !inserted && messages.length) rendered.push(dividerBar)
+
+  return (
+    <>
+      {hasEarlier ? (
+        <button type="button" className="cete_btn" disabled={loadingEarlier} onClick={() => void loadMessages(selectedId, messages[0]?.seq)}>
+          {loadingEarlier ? t("正在加载…") : t("加载更早的消息")}
+        </button>
+      ) : null}
+      {historyError ? <div role="alert" className="cete_hint">{historyError}</div> : null}
+      {rendered}
+      {unanchored.length > 0 && <MemorySuggestionList suggestions={unanchored} bots={bots} onResolved={onResolved} />}
+      {run?.targetId === selectedBot.id && draft ? renderDraft(draft) : null}
+    </>
+  )
+}

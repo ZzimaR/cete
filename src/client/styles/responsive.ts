@@ -1,0 +1,57 @@
+export const responsiveStyles = `
+/* ── Narrow layout ──────────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  .cete_shell .cete_msg_actions .cete_icon_btn,
+  .cete_shell .cete_user_actions .cete_icon_btn { width: 44px; height: 44px; }
+  .cete_shell .cete_user_actions { opacity: 1; }
+  .cete_shell .cete_process summary { min-height: 44px; }
+  .cete_shell .cete_reply_footer { gap: 0; }
+  .cete_shell .cete_msg_actions { max-width: 100%; flex-wrap: wrap; }
+  .cete_shell .cete_task_input { font-size: 16px; }
+  .cete_shell .cete_composer_input { font-size: 16px; }
+  .cete_header {
+    height: auto;
+    min-height: max(52px, var(--dsh-frame-top-clearance, 52px));
+    padding-top: 8px;
+    padding-bottom: 8px;
+    align-items: flex-start;
+  }
+  .cete_header_left { flex: 1; flex-wrap: wrap; gap: 4px 8px; }
+  .cete_header_title { flex: 1; line-height: 28px; }
+  .cete_header_meta { flex: 0 0 100%; flex-wrap: wrap; gap: 4px; }
+  .cete_header_meta > .cete_chip[data-tone='model'] { display: none; }
+  .cete_header_actions .cete_member_stack { display: none; }
+  .cete_header .cete_mode_pill { white-space: nowrap; }
+  .cete_header_more > .cete_pop_menu { width: max-content; }
+  .cete_sidebar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 40;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  }
+  .cete_scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 39;
+    background: rgba(0, 0, 0, 0.36);
+    animation: cete_fade 0.16s ease both;
+  }
+  .cete_scroll { padding: 8px 14px 20px; }
+  .cete_composer_wrap { padding: 4px 12px 12px; }
+  .cete_thread_tabs { padding: 0 12px 8px; }
+  .cete_activity_bar { flex-direction: column; align-items: flex-start; }
+  .cete_settings_modal { width: calc(100vw - 16px); height: min(86vh, 640px); }
+  .cete_cfg_shell { flex-direction: column; min-height: 0; }
+  .cete_cfg_nav { width: 100%; flex-direction: row; align-items: center; border-right: none; border-bottom: 1px solid var(--cete-line); padding: 10px 12px; overflow-x: auto; }
+  .cete_cfg_nav_title, .cete_cfg_nav_foot { display: none; }
+  .cete_cfg_nav_list { flex-direction: row; gap: 4px; }
+  .cete_cfg_nav_item { width: auto; white-space: nowrap; }
+  .cete_cfg_nav_item[data-active='true'] { box-shadow: inset 0 -3px 0 var(--cete-accent); }
+  .cete_field_grid,
+  .cete_role_cards,
+  .cete_member_list { grid-template-columns: 1fr; }
+  .cete_user_bubble { max-width: 88%; }
+}
+`

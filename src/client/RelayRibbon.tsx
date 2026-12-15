@@ -5,26 +5,27 @@ import { Icon } from './icons.tsx'
 
 type Queue = { currentBotId: string; queuedBotIds: string[]; turnIndex: number; maxTurns: number }
 type Props = {
-  queue: Queue
-  run: { phase: AvatarState; label: string; waiting?: boolean } | null
+  stopping: boolean
+  queue: Queue | null
+  run: { phase: AvatarState; label: string; waiting?: boolean; recovering?: boolean }
   bots: ReadonlyMap<string, PublicBotRecord>
   onStop: () => void
 }
 
-export function RelayRibbon({ queue, run, bots, onStop }: Props) {
-  const current = bots.get(queue.currentBotId)
-  const waiting = queue.queuedBotIds.map(id => bots.get(id)).filter((bot): bot is PublicBotRecord => !!bot)
+export function RelayRibbon({ queue, run, bots, onStop, stopping }: Props) {
+  const current = queue && bots.get(queue.currentBotId)
+  const waiting = (queue?.queuedBotIds ?? []).map(id => bots.get(id)).filter((bot): bot is PublicBotRecord => !!bot)
   return (
     <div className="cete_relay_ribbon">
       <div className="cete_relay_chain">
-        {current ? (
+        {queue && current && !run.waiting ? (
           <span className="cete_relay_active cete_relay_handoff" key={queue.turnIndex + ':' + current.id} aria-live="polite">
             <span className="cete_relay_pulse" aria-hidden="true" />
-            <BotAvatar preset={current.avatarPreset} seed={current.id} color={current.avatarColor} letter={current.avatarEmoji} size={20} state={run?.waiting ? 'waiting' : run?.phase ?? 'thinking'} animate />
+            <BotAvatar preset={current.avatarPreset} seed={current.id} color={current.avatarColor} letter={current.avatarEmoji} size={20} state={run.phase} animate />
             <strong>{current.name}</strong>
-            <span className="cete_relay_phase">{run?.label ?? t("发言中…")}</span>
+            <span className="cete_relay_phase">{run.label}</span>
           </span>
-        ) : null}
+        ) : <span role="status" className="cete_relay_active"><span className="cete_relay_pulse" />{run.label}</span>}
         {waiting.length ? (
           <>
             <Icon name="arrowRight" size={12} className="cete_relay_sep" />
@@ -42,8 +43,12 @@ export function RelayRibbon({ queue, run, bots, onStop }: Props) {
         ) : null}
       </div>
       <div className="cete_relay_meta">
-        <span className="cete_relay_counter">{t("第 {current} / {total} 次", { current: queue.turnIndex, total: queue.maxTurns })}</span>
-        <button type="button" className="cete_relay_stop" onClick={onStop} title={t("停止讨论")}><Icon name="stop" size={11} /> {t("停止")}</button>
+        {queue && <span className="cete_relay_counter">{t("第 {current} 次发言 · 上限 {total}", { current: queue.turnIndex, total: queue.maxTurns })}</span>}
+        {!run.recovering && (
+          <button type="button" className="cete_relay_stop" onClick={onStop} disabled={stopping} title={t("停止")}>
+            <Icon name="stop" size={11} />{stopping ? t("正在停止…") : t("停止本轮")}
+          </button>
+        )}
       </div>
     </div>
   )

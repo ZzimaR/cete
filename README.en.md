@@ -209,6 +209,8 @@ An agent's **Messages** and **Team activity** tabs show its direct messages and 
 
 ## Day-to-day use
 
+Under **Settings → General → Message display**, turn on **Expand execution details and usage by default** to see tools above replies and the model, duration and available token counts below them. This browser remembers your preference for chats and rooms. You can still toggle individual replies.
+
 - **History search.** Search saved direct messages and channel messages, preview matches in context, and jump to a conversation.
 - **Scheduled tasks.** Send a prompt to an agent or channel on a minute interval or standard five-field cron expression such as `0 9 * * *`. Cete runs up to four tasks concurrently. Missed runs coalesce into one when the host comes back online. Run records identify partial completion and failed speakers.
 - **Host tools.** View globally registered DSH tools. Configure external plugins and MCP apps in DSH. Availability in a turn depends on the session's permissions and approvals.

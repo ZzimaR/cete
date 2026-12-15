@@ -1,5 +1,5 @@
 import { localize, t } from './i18n.ts'
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ContextTrace, ToolStep } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
 import { BotInlineChip, SafeMarkdown, useBotMention } from './markdown.tsx'
@@ -325,7 +325,6 @@ export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }
 
 export function MessageActions({
   text,
-  meta,
   disabled,
   onRegenerate,
   onSaveMemory,
@@ -334,7 +333,6 @@ export function MessageActions({
 }: {
   messageId: string
   text: string
-  meta?: React.ReactNode
   disabled?: boolean
   onRegenerate?: () => void
   onSaveMemory?: () => void
@@ -379,7 +377,6 @@ export function MessageActions({
           <Icon name="trash" size={14} />
         </button>
       ) : null}
-      {meta ? <span className="cete_msg_meta">{meta}</span> : null}
     </div>
   )
 }

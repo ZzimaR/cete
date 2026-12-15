@@ -1313,6 +1313,53 @@ test('Outbox survives lost streams, deduplicates retries and drains edits in pri
   assert.deepEqual(store.getMessages(dev.id).filter(m => m.role === 'user').map(m => m.text), ['first', 'priority', 'second'])
 })
 
+for (const timing of ['before requeue', 'during backoff'] as const) {
+  test(`Cross-host stop wins over a busy outbox retry ${timing}`, async t => {
+    const { host, other, dev, store, turns } = controlledTeam(t)
+    const item = { id: 'busy-stop', text: 'never execute', attachmentIds: [], fileNames: [] }
+    const release = store.claimConversation(dev.id)
+    try {
+      host.outbox.submit(dev.id, item)
+      if (timing === 'during backoff') {
+        await waitUntil(() => other.outbox.snapshot(dev.id).queued[0]?.id === item.id)
+      }
+      other.outbox.change(dev.id, item.id, 'stop')
+    } finally {
+      release()
+    }
+    await waitUntil(() => !host.outbox.snapshot(dev.id).active)
+    other.outbox.assertIdle(dev.id)
+    other.outbox.submit(dev.id, item)
+    host.outbox.submit(dev.id, { ...item, id: 'next-message', text: 'continue' })
+    await waitUntil(() => turns.length === 1)
+    turns[0]!.release()
+    await waitUntil(() => !host.outbox.snapshot(dev.id).active)
+    assert.deepEqual(store.getMessages(dev.id).filter(m => m.role === 'user').map(m => m.text), ['continue'])
+  })
+}
+
+test('Outbox recovery retires cancelled retries and expired stops but retries untouched busy messages', async t => {
+  const { host, other, dev, store, turns } = controlledTeam(t)
+  const insert = host.tasks.database.prepare(`INSERT INTO outbox(id,target,payload,status,updated,expires,cancelled)
+    VALUES (?,?,?,?,?,0,1)`)
+  for (const status of ['queued', 'running']) {
+    insert.run(status, dev.id, JSON.stringify({ id: status, text: status, attachmentIds: [] }), status, Date.now())
+  }
+  other.outbox.recover()
+  other.outbox.assertIdle(dev.id)
+  const release = store.claimConversation(dev.id)
+  try {
+    host.outbox.submit(dev.id, { id: 'busy-retry', text: 'retry me', attachmentIds: [], fileNames: [] })
+    await waitUntil(() => !!other.outbox.snapshot(dev.id).queued.length)
+  } finally {
+    release()
+  }
+  await waitUntil(() => turns.length === 1)
+  assert.match(turns[0]!.prompt, /retry me/)
+  turns[0]!.release()
+  await waitUntil(() => !host.outbox.snapshot(dev.id).active)
+})
+
 test('Restart waits for the old lease, then delivers only untouched work without a second task sweep', async t => {
   const { host, other, dev, turns } = controlledTeam(t)
   const db = host.tasks.database

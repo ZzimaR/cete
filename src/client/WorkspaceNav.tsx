@@ -60,7 +60,7 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
       <button
         type="button"
         aria-label={t("任务与收件箱")}
-        title={unreadInboxCount > 0 ? `任务与收件箱（${unreadInboxCount} 条未读）` : activeTasksCount > 0 ? `任务与收件箱（${activeTasksCount} 个后台任务运行中）` : t("任务与收件箱")}
+        title={unreadInboxCount > 0 ? t("任务与收件箱（{count} 条未读）", { count: unreadInboxCount }) : activeTasksCount > 0 ? t("任务与收件箱（{count} 个后台任务运行中）", { count: activeTasksCount }) : t("任务与收件箱")}
         className="cete_nav_inbox_btn"
         data-active={mainView === 'tasks' && !workspaceTool}
         onClick={() => setMainView(mainView === 'tasks' ? 'chat' : 'tasks')}

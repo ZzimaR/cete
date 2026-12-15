@@ -1,0 +1,58 @@
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import type { InboxItemRecord } from '../../shared/types.ts'
+import type { Conversation } from './display.tsx'
+
+export function useTaskJump(
+  selectedId: string,
+  visible: boolean,
+  scrollRef: RefObject<HTMLDivElement | null>,
+  setAtBottom: (value: boolean) => void,
+  conversation: Pick<Conversation, 'messages' | 'historyReady' | 'historyError' | 'loadingEarlier' | 'hasEarlier' | 'loadMessages'>,
+) {
+  const { messages, historyReady, historyError, loadingEarlier, hasEarlier, loadMessages } = conversation
+  const [jump, setJump] = useState<InboxItemRecord>()
+  const [jumpMissing, setJumpMissing] = useState(false)
+  const checkedJump = useRef<string | undefined>(undefined)
+
+  const startJump = (item: InboxItemRecord) => {
+    if (!item.taskId || (item.kind !== 'task_completed' && item.kind !== 'task_failed')) return
+    checkedJump.current = undefined
+    setJumpMissing(false)
+    setJump(item)
+  }
+
+  // Follow the persisted task marker, even when the result predates the loaded page.
+  useEffect(() => {
+    if (!jump?.taskId) return
+    if (!visible || selectedId !== jump.conversationId) {
+      setJump(undefined)
+      return
+    }
+    if (jumpMissing || !historyReady || loadingEarlier || historyError) return
+    const match = messages.find(message => message.role === 'bot'
+      && (!jump.fromBotId || message.senderId === jump.fromBotId)
+      && ['已完成', '超时终止', '执行失败'].some(state =>
+        message.text.startsWith(`**[后台任务${state} · ${jump.taskId}]**`)))
+    if (match) {
+      const node = scrollRef.current?.querySelector<HTMLElement>(`[data-cete-message="${CSS.escape(match.id)}"]`)
+      if (!node) return
+      setAtBottom(false)
+      node.tabIndex = -1
+      node.focus({ preventScroll: true })
+      node.scrollIntoView({ block: 'center' })
+      node.classList.add('cete_result_focus')
+      window.setTimeout(() => node.classList.remove('cete_result_focus'), 2400)
+      setJump(undefined)
+    } else if (checkedJump.current !== jump.id) {
+      checkedJump.current = jump.id
+      void loadMessages(selectedId).then(() => setJump(current => current === jump ? { ...jump } : current))
+    } else if (hasEarlier && messages[0] && messages[0].timestampMs >= jump.createdAtMs) {
+      void loadMessages(selectedId, messages[0].seq)
+    } else {
+      setJumpMissing(true)
+    }
+  }, [jump, jumpMissing, visible, selectedId, historyReady, historyError, loadingEarlier,
+    messages, hasEarlier, loadMessages, setAtBottom])
+
+  return { jump, jumpMissing, startJump, setJump }
+}
