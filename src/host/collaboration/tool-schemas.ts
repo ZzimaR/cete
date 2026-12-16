@@ -1,28 +1,41 @@
 import type { ToolSchema } from '@deepseek-ai/dsh-llm'
 
-export const CETE_DM_TOOL_SCHEMA: ToolSchema = {
-  name: 'cete_dm',
-  description: 'Privately consult or delegate a sub-task to another teammate Bot and receive their reply directly without cluttering public threads or mutating their standalone 1:1 history.',
-  parameters: {
-    type: 'object',
-    properties: {
-      bot: {
-        type: 'string',
-        description: 'Target teammate Bot name or ID (cannot be yourself or a room).',
+export const DM_MESSAGE_DESCRIPTION = 'Send only the current question, necessary context and requested scope. The reply returns automatically.'
+export const OBJECTIVE_DESCRIPTION = 'Copy the assigned inputs and output requirements exactly. Do not append extra instructions or suggest answers.'
+export const CONSULT_DESCRIPTION = 'Ask a teammate privately and wait for their reply. Use cete_delegate_async for background work.'
+
+type DmRecipient = { id: string, name: string }
+
+function dmRecipientValues(peers: readonly DmRecipient[]) {
+  return [...new Set(peers.flatMap(peer => [peer.name, peer.id]))]
+}
+
+export function createDmToolSchema(peers: readonly DmRecipient[]): ToolSchema {
+  return {
+    name: 'cete_dm',
+    description: CONSULT_DESCRIPTION,
+    parameters: {
+      type: 'object',
+      properties: {
+        bot: {
+          type: 'string',
+          enum: dmRecipientValues(peers),
+          description: 'Choose an available teammate by name or ID. Return your answer as text to reply to the requester.',
+        },
+        message: {
+          type: 'string',
+          description: DM_MESSAGE_DESCRIPTION,
+        },
       },
-      message: {
-        type: 'string',
-        description: 'State the assignment, necessary context and requested deliverable. A brief courteous closing is fine. Do not send a separate message just to thank or acknowledge a teammate.',
-      },
+      required: ['bot', 'message'],
+      additionalProperties: false,
     },
-    required: ['bot', 'message'],
-    additionalProperties: false,
-  },
+  }
 }
 
 export const CETE_HANDOFF_TOOL_SCHEMA: ToolSchema = {
   name: 'cete_handoff',
-  description: 'Explicitly transfer the public speaking floor in this Team Room to another room teammate so they reply publicly next. Use ONLY when that teammate should genuinely present the next public reply; do NOT use for thanking or casual references.',
+  description: 'Schedule the next public speaker (公开接力). Call once per requested speaker before finishing your own reply. A written @mention cannot do this. Never use for private consultation, attribution or thanks.',
   parameters: {
     type: 'object',
     properties: {
@@ -32,7 +45,7 @@ export const CETE_HANDOFF_TOOL_SCHEMA: ToolSchema = {
       },
       reason: {
         type: 'string',
-        description: 'Brief context or instruction for what the teammate should address publicly.',
+        description: OBJECTIVE_DESCRIPTION,
       },
     },
     required: ['bot', 'reason'],
@@ -40,46 +53,40 @@ export const CETE_HANDOFF_TOOL_SCHEMA: ToolSchema = {
   },
 }
 
+// Native DSH uses per-field required flags. Chat uses JSON Schema's required list.
+export const delegationParameters = {
+  bot: { type: 'string', required: true, description: 'Teammate name or ID.' },
+  inspectOnly: { type: 'boolean', required: true, description: 'True for read-only inspection without shell or delegation.' },
+  firstLineChoices: { type: 'array', required: true, items: { type: 'string' },
+    description: 'For an explicit first-line decision, copy all options in order. Use [] for all other formats.' },
+  objective: { type: 'string', required: true, description: OBJECTIVE_DESCRIPTION },
+  dependsOnTaskIds: { type: 'array', items: { type: 'string' }, description: 'Wait for these upstream Cete tasks.' },
+  autoNotifyMe: { type: 'boolean', description: 'Wake sender when tasks settle. Defaults to true in rooms.' },
+} as const
+
 export const CETE_DELEGATE_ASYNC_TOOL_SCHEMA: ToolSchema = {
   name: 'cete_delegate_async',
-  description: 'Assign a background asynchronous task to a teammate Bot and return immediately with a taskId. The teammate works independently without a fixed total-duration cutoff (only an inactivity stall threshold) and posts results directly to this channel & Inbox, automatically triggering dependent tasks or waking the coordinator when done. NEVER pass a Cete taskId to DSH wait_agent; finish your turn after delegating.',
+  description: 'Dispatch background work and return immediately. Results go to the Inbox. Never use wait_agent for Cete tasks.',
   parameters: {
     type: 'object',
-    properties: {
-      bot: {
-        type: 'string',
-        description: 'Target teammate Bot name or ID.',
-      },
-      objective: {
-        type: 'string',
-        description: 'Clear, self-contained task objective, artifact paths, and deliverable expectations.',
-      },
-      dependsOnTaskIds: {
-        type: 'array',
-        items: { type: 'string' },
-        description: 'Optional list of upstream Cete taskIds that must complete before this task automatically starts (e.g. QA waiting on Dev).',
-      },
-      autoNotifyMe: {
-        type: 'boolean',
-        description: 'When true (default in rooms), automatically wake you up to review/advance once this task (and any sibling tasks) settle.',
-      },
-    },
-    required: ['bot', 'objective'],
+    properties: Object.fromEntries(Object.entries(delegationParameters).map(([key, field]) => {
+      const { required, ...schema } = field as typeof field & { required?: boolean }
+      return [key, schema]
+    })),
+    required: Object.entries(delegationParameters).filter(([, field]) => 'required' in field && field.required).map(([key]) => key),
     additionalProperties: false,
   },
 }
 
+export const taskStatusParameters = {
+  taskId: { type: 'string', description: 'Task ID. Omit to list recent tasks.' },
+  field: { type: 'string', enum: ['objective', 'result'], description: 'Read this field as a page instead of a status summary.' },
+  query: { type: 'string', description: 'Optional exact case-sensitive text (up to 200 characters). With taskId and field, fetch one match with surrounding context. Prefer this for names, identifiers or specific evidence. Omit for sequential pages.' },
+  offset: { type: 'number', description: 'Start at 0. Pass nextOffset for another page or the next match of the same query. For searches stop at found=false.' },
+} as const
+
 export const CETE_TASK_STATUS_TOOL_SCHEMA: ToolSchema = {
   name: 'cete_task_status',
-  description: 'Check the status and result of a delegated task by taskId, or list recent tasks in the current conversation.',
-  parameters: {
-    type: 'object',
-    properties: {
-      taskId: {
-        type: 'string',
-        description: 'Optional specific task ID to inspect. Omit to list recent tasks.',
-      },
-    },
-    additionalProperties: false,
-  },
+  description: 'Check progress or read task instructions and completed results within this conversation.',
+  parameters: { type: 'object', properties: taskStatusParameters, additionalProperties: false },
 }

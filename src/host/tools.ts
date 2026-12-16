@@ -1,3 +1,4 @@
+import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -261,7 +262,12 @@ async function saveAttachmentForTool(
     const dest = resolve(rawSaveTo)
     const parent = dirname(dest)
     if (!existsSync(parent)) mkdirSync(parent, { recursive: true })
-    writeFileSync(dest, buffer)
+    try {
+      writeFileSync(dest, buffer, { flag: 'wx' })
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      throw new CeteError('文件冲突：目标已存在，请换一个保存路径。', 'CETE_ATTACHMENT_ERROR')
+    }
     return dest
   }
 
@@ -279,7 +285,7 @@ async function saveAttachmentForTool(
   const sandboxPolicy = resolveAgentSandboxPolicy(ctx, exec, fs)
   const target = await fs.resolve(rawSaveTo, { cwd, signal: exec.signal })
   const intent = await resolveFsWriteIntent(ctx, target, exec)
-  const outcome = await fs.writeText(target, textContent, intent, exec.signal, sandboxPolicy)
+  const outcome = await fs.writeText(target, textContent, intent ?? { kind: 'createIfAbsent' }, exec.signal, sandboxPolicy)
   if (outcome?.version) {
     emitFsObserved(ctx, target, { kind: 'present', version: outcome.version }, exec)
   }
@@ -456,7 +462,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
   // 3. cete_bot_manage
   disposers.push(ctx.tools.register(defineTool({
     name: 'cete_bot_manage',
-    description: 'Create, update, or delete an Cete Bot or Team Room.',
+    description: 'Create, update, or delete a Cete Bot or Team Room. Include a concise routing description and durable instructions for each new bot.',
     parameters: {
       action: { type: 'string', required: true, enum: ['create', 'update', 'delete'], description: 'Operation: create, update, or delete.' },
       id: { type: 'string', description: 'Bot or Room id (required for update/delete; optional for create).' },
@@ -464,7 +470,9 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       kind: { type: 'string', enum: ['bot', 'room'], description: 'Entity kind: bot (default) or room.' },
       mode: { type: 'string', enum: ['chat', 'agent'], description: 'Execution mode for bots: chat (fast LLM) or agent (DSH native agent with tools).' },
       description: { type: 'string', description: 'Short role description.' },
-      systemPrompt: { type: 'string', description: 'System prompt / persona for the Bot.' },
+      roleTemplate: { type: 'string', enum: ROLE_TEMPLATES.map(r => r.id), description: 'New bots only. Optional role baseline. Without a template provide a complete systemPrompt.' },
+      systemPrompt: { type: 'string', description: 'Long-term scope, limits, evidence and handoff. With roleTemplate supply only additional domain instructions.' },
+      channelMemory: { type: 'string', description: 'Room only. Shared project context, constraints and agreed workflow.' },
       avatarPreset: {
         type: 'string',
         enum: [...Object.keys(SEA_CREATURE_PRESETS), ...Object.keys(GROUP_AVATAR_PRESETS), 'letter'],
@@ -513,13 +521,22 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
         ? store.requireBot(String(args.id || args.name || '').trim())
         : undefined
 
+      const kind = args.kind ?? existing?.kind ?? 'bot'
+      const template = ROLE_TEMPLATES.find(r => r.id === args.roleTemplate)
+      if (template && (existing || kind === 'room')) {
+        throw new CeteError('职责模板只适用于新建智能体。', 'CETE_INVALID_ARGS')
+      }
+      const extra = args.systemPrompt?.trim()
       const saved = store.saveBot({
+        ...(template ? { mode: template.mode, description: template.description } : {}),
+        ...(kind === 'room' && args.channelMemory !== undefined ? { channelMemory: args.channelMemory } : {}),
         ...(existing ? { id: existing.id } : {}),
         name: String(args.name || existing?.name || '').trim(),
         ...(args.kind ? { kind: args.kind as BotKind } : {}),
         ...(args.mode ? { mode: args.mode as BotMode } : {}),
         ...(args.description !== undefined ? { description: args.description } : {}),
-        ...(args.systemPrompt !== undefined ? { systemPrompt: args.systemPrompt } : {}),
+        ...(template ? { systemPrompt: [template.prompt, extra].filter(Boolean).join('\n') }
+          : args.systemPrompt !== undefined ? { systemPrompt: args.systemPrompt } : {}),
         ...(args.avatarPreset !== undefined ? { avatarPreset: args.avatarPreset } : {}),
         ...(args.provider !== undefined || args.model !== undefined
           ? {
@@ -912,7 +929,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
     description: 'Inspect an Cete attachment or save it to a target local file path.',
     parameters: {
       attachmentId: { type: 'string', required: true, description: 'Cete attachment id.' },
-      saveTo: { type: 'string', description: 'Optional local destination path to write the attachment bytes.' },
+      saveTo: { type: 'string', description: 'Optional new destination path. Existing files require a version-checked DSH write intent.' },
     },
     isConcurrencySafe: (args) => !((args as { saveTo?: string })?.saveTo),
     timeoutMs: 30_000,

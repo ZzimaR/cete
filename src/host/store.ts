@@ -333,6 +333,12 @@ function migrateButlerBrand(bots: BotRecord[]): boolean {
       names.add(name.toLowerCase())
       changed = true
     }
+    // Only replace the exact previous stock prompt, never a user's edited version.
+    if (bot.id === 'bot-assistant' && createHash('sha256').update(bot.systemPrompt).digest('hex') ===
+        '836caf49f3a7ba229d8d25ef995f291c2e480c32670bbbd1582bf0a1a653d4ef') {
+      bot.systemPrompt = BUTLER_SYSTEM_PROMPT
+      changed = true
+    }
     for (const brand of legacyBrands) {
       const intro = `你是「${brand}管家（Cete Butler）」，${brand}（Cete）`
       if (bot.systemPrompt.trim() === LEGACY_BUTLER_PROMPT.replace('鲸歌', brand)) {
@@ -839,7 +845,8 @@ export class CeteStore {
         })
       })
       const team = draft.name?.trim() ? this.applyBotInput(bots, {
-        kind: 'room', name: draft.name, description: draft.description, memberIds: roles.map(role => role.id),
+        kind: 'room', name: draft.name, description: draft.description, roomMode: draft.roomMode,
+        channelMemory: draft.channelMemory, memberIds: roles.map(role => role.id),
       }) : undefined
       atomicWriteJson(this.botsFile, bots)
       return team ? [...roles, team] : roles

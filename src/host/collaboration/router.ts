@@ -57,7 +57,6 @@ interface BotCapabilityProfile {
   summary: string
   hasWeb: boolean
   hasShell: boolean
-  hasFiles: boolean
 }
 
 export function speakerCapabilityHint(bot: BotRecord): string {
@@ -75,14 +74,12 @@ export function describeBotCapabilities(
       summary: speakerCapabilityHint(bot),
       hasWeb: false,
       hasShell: false,
-      hasFiles: false,
     }
   }
   const denied = new Set(getDeniedAgentTools(bot))
   const available = (name: string) => hostToolNames.has(name) && !denied.has(name)
   const hasWeb = available('web_search')
   const hasShell = shellTools.some(available)
-  const hasFiles = available('read') && available('write') && available('edit')
   const caps: string[] = []
   if (hasWeb) caps.push('联网搜索')
   if (available('web_fetch')) caps.push('读取指定网页')
@@ -94,7 +91,7 @@ export function describeBotCapabilities(
   const summary = caps.length > 0
     ? `Agent · 支持${caps.join('、')}`
     : 'Agent · 工具能力尚未确认，以当前会话挂载为准'
-  return { summary, hasWeb, hasShell, hasFiles }
+  return { summary, hasWeb, hasShell }
 }
 
 export function communicationProfile(bot: BotRecord): string {
@@ -112,6 +109,43 @@ export function isDirectAssignment(text: string, mentions: BotRecord[], batch = 
     remaining = remaining.slice(member.name.length + 1).replace(/^[\s,，]+/, '')
     return true
   })
+}
+
+function maskQuotedText(text: string): string {
+  return text.replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"|`[^`\n]*`/gu, '…')
+}
+
+// Limit this to standalone prohibitions. Quoted examples do not set policy.
+export function forbidsPublicHandoff(text: string): boolean {
+  return /(?:^|[。！；，,.!;\n]|^@[^\s]+\s+)\s*(?:请)?(?:不要|禁止|别)(?:公开)?接力(?=\s*(?:$|[。！；，,.!;\n]))/u.test(maskQuotedText(text))
+}
+
+// Keep the original message for the speaker. Only mask quoted examples when deciding
+// whether a leading assignment is unambiguous enough to skip the router.
+export function directRoomSpeakers(text: string, mentioned: BotRecord[], batch: boolean): BotRecord[] {
+  if (!text.trimStart().startsWith('@')) return []
+  const unquoted = maskQuotedText(text)
+  const mentions = unquoted === text ? mentioned : extractExplicitRoomMentions(unquoted, mentioned)
+  if (isDirectAssignment(unquoted, mentions, batch)) return mentions
+  if (!batch && mentions.length > 1) {
+    const first = mentions[0]!
+    const body = unquoted.trimStart().slice(first.name.length + 1).trimStart()
+    if (isDirectAssignment(unquoted, [first]) && /^(?:请)?(?:私信|代问|私下咨询)\s*@/u.test(body)
+      && /(?:只由你|仅由你|你独自)(?:公开)?(?:答复|回复)[。！!]?$/u.test(body)) return [first]
+  }
+  return []
+}
+
+// Distinguish "let X look up ..." from "let X ask Y ...". Only restrict
+// unambiguous personal lookups. Delegations and follow-ups keep their tools.
+export function isPersonalLookup(text: string, speaker: BotRecord, members: BotRecord[]): boolean {
+  const request = text.trimStart().replace(/^(?:请)?(?:让|叫|由|@)\s*/u, '')
+  const name = speaker.name.toLowerCase()
+  if (!request.toLowerCase().startsWith(name)) return false
+  const body = request.slice(speaker.name.length).replace(/^[\s，,：:]+/u, '')
+  if (!/^(?:请)?(?:帮我|给我|自己|亲自)?(?:查一下|查查|查询|搜索|搜一下|搜搜|联网查|检索)/u.test(body)) return false
+  if (/@|私信|代问|转问|转交|同事|其他人|别人|团队|协作|委托|派发|后台|接力|分工|请教|找人|帮忙|联系|delegate|handoff/i.test(body)) return false
+  return !members.some(member => member.id !== speaker.id && body.toLowerCase().includes(member.name.toLowerCase()))
 }
 
 export function validateSequence(text: string, members: BotRecord[]): void {
@@ -144,10 +178,11 @@ export function buildRoutingPrompt(
     `You are a silent message router for team room "${room.name}".`,
     'Choose which team member(s) should respond to the latest user message. Output ONLY a JSON object: {"recipients":["BotID"],"responseOwner":"BotID","speakers":["BotID"]}.',
     'Rules:',
-    '1. If the user addresses or assigns a specific member by name (even without @, e.g. "让lumi查天气", "找Orca看看", "Moby你觉得呢"), return ONLY that member.',
+    '1. If the user addresses or assigns a specific member by name (even without @), return ONLY that member.',
     'Interpret the whole request. Names in quotes, examples, attribution, exclusions and private consultation instructions only identify public speakers when explicitly invited to reply publicly. A leading addressee may quote or consult other names without inviting them.',
+    'For a delegated chain, choose only the public owner. Leave private consultation and subsequent public handoffs to that owner. For an unassigned tool request prefer a member with the required capability.',
     '2. If the user asks a focused question or task best owned by one member (or follows up directly on one member\'s last message), return that single member.',
-    '3. If the user asks for group discussion, debate, brainstorming, or multiple opinions ("大家讨论一下", "你们怎么看"), return the relevant members (or all members).',
+    '3. If the user asks for group discussion, debate, brainstorming, or multiple opinions, return the relevant members (or all members).',
     '4. Use roster IDs. Recipients are addressed members; only speakers reply publicly. Default to the responseOwner alone unless multiple independent replies are requested. For closure needing no reply return {"speakers":[]}.',
     '',
     'Roster:',
@@ -174,6 +209,7 @@ export function parseSpeakers(response: string, allMembers: BotRecord[]): BotRec
   const seen = new Set<string>()
   const recipients = Array.isArray(parsed.recipients) ? parsed.recipients : []
   const owner = typeof parsed.responseOwner === 'string' && recipients.includes(parsed.responseOwner)
+    && allMembers.some(member => member.id === parsed.responseOwner)
     ? parsed.responseOwner : undefined
   const speakers = owner && parsed.speakers.length === 1 ? [owner] : parsed.speakers
   for (const rawName of speakers) {

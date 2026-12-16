@@ -7,6 +7,8 @@ import { CeteStore, migrateLegacyDataDir, resolveCeteDataDir } from './store.ts'
 import { registerCeteTools } from './tools.ts'
 
 export { Config }
+export type { AcceptancePolicy, Verdict } from './tasks/acceptance.ts'
+export type { TaskVerifier } from './tasks/executor.ts'
 export { CeteError } from './errors.ts'
 export { CeteRuntime, listDshModels } from './engine.ts'
 export { extractExplicitRoomMentions, resolveRoomMentionedMembers } from './collaboration/router.ts'

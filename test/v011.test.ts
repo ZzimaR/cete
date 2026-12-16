@@ -32,6 +32,7 @@ test('a previewed team writes all roles together and a conflicting name writes n
   const { store } = fixture(t)
   const draft = {
     name: 'Release team', description: 'Weekly project team',
+    roomMode: 'coordinator' as const, channelMemory: 'Keep the release reproducible.',
     roles: [
       { name: 'RD fixture', mode: 'agent' as const, description: 'Writes the module', systemPrompt: 'Verify changes.' },
       { name: 'QA fixture', mode: 'agent' as const, description: 'Checks the module', systemPrompt: 'Independently verify.' },
@@ -39,6 +40,9 @@ test('a previewed team writes all roles together and a conflicting name writes n
   }
   const saved = store.saveTeamDraft(draft)
   assert.deepEqual(saved[2]?.memberIds, [saved[0]?.id, saved[1]?.id])
+  assert.equal(saved[2]?.channelMemory, draft.channelMemory)
+  assert.equal(saved[2]?.roomMode, 'coordinator')
+  assert.ok(saved.slice(0, 2).every(role => !role.channelMemory && !role.systemPrompt.includes('release reproducible')))
   const number = store.listBots().length
   assert.throws(() => store.saveTeamDraft({
     ...draft,

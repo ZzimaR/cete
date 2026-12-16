@@ -1,3 +1,4 @@
+import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { localize, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentPermissionPreset, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
@@ -267,6 +268,9 @@ export function BotEditorModal({
   const [avatarColor, setAvatarColor] = useState(initial?.avatarColor ?? presetColor(initialPreset))
   const [avatarEmoji, setAvatarEmoji] = useState(initial?.avatarEmoji ?? '')
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
+  const [templateId, setTemplateId] = useState('')
+  const [previousPrompt, setPreviousPrompt] = useState<string | null>(null)
+  const template = ROLE_TEMPLATES.find(item => item.id === templateId)
   const [previewPrompt, setPreviewPrompt] = useState(false)
   const [channelMemory, setChannelMemory] = useState(initial?.channelMemory ?? '')
   const [cwd, setCwd] = useState(initial?.cwd ?? '')
@@ -670,6 +674,23 @@ export function BotEditorModal({
 
           {activeTab === 'prompt' && kind === 'bot' ? (
             <section id="cete-prompt-panel" role="tabpanel" aria-labelledby="cete-prompt-tab" className="cete_prompt_panel">
+              <div className="cete_template_picker">
+                <select className="cete_input" aria-label={t("职责模板")} value={templateId} onChange={e => setTemplateId(e.target.value)}>
+                  <option value="">{t("职责模板")}</option>
+                  {ROLE_TEMPLATES.map(item => <option key={item.id} value={item.id}>{t(item.title)}</option>)}
+                </select>
+                {template && <button type="button" className="cete_btn" onClick={() => {
+                  setPreviousPrompt(systemPrompt)
+                  setSystemPrompt(t(template.prompt))
+                  setTemplateId('')
+                  setPreviewPrompt(false)
+                }}>{t("替换提示词")}</button>}
+                {previousPrompt !== null && <button type="button" className="cete_btn" onClick={() => {
+                  setSystemPrompt(previousPrompt)
+                  setPreviousPrompt(null)
+                }}>{t("撤销替换")}</button>}
+              </div>
+              {template && <div className="cete_hint">{t(template.prompt)}</div>}
               <div className="cete_segment" role="group" aria-label={t("提示词视图")}>
                 <button type="button" className="cete_segment_opt" data-active={!previewPrompt} aria-pressed={!previewPrompt} onClick={() => setPreviewPrompt(false)}>{t("编辑原文")}</button>
                 <button type="button" className="cete_segment_opt" data-active={previewPrompt} aria-pressed={previewPrompt} onClick={() => setPreviewPrompt(true)}>{t("Markdown 预览")}</button>

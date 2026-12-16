@@ -91,8 +91,10 @@ export function host(model, llm, trace, code) {
                     throw new Error('Fixture tool unavailable')
                   const args = JSON.parse(call.function.arguments)
                   if (call.function.name === fetchPage.name) {
-                    const content =
-                      args.url === 'https://fixture.invalid/forecast'
+                    trace.fetches.push(args.url)
+                    const content = args.url === 'https://fixture.invalid/revision'
+                      ? '广州明日雷雨，预报核验码 ' + trace.revision
+                      : args.url === 'https://fixture.invalid/forecast'
                         ? '广州明日小雨，14–18°C。预报核验码 ' + code
                         : '测试资料库没有这个 URL。'
                     messages.push({

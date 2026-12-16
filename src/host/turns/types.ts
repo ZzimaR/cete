@@ -4,7 +4,7 @@ export interface TurnStreamCallbacks {
   onReasoningDelta?: (delta: string) => void
   onTextDelta?: (delta: string) => void
   onToolCall?: (step: ToolStep) => void
-  onToolResult?: (step: ToolStep) => void
+  onToolResult?: (step: ToolStep, errorCode?: string) => void
 }
 
 export interface TurnOutput {

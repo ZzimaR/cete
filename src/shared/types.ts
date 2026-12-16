@@ -422,6 +422,8 @@ export interface HistorySearchHit {
 }
 
 export interface TeamDraft {
+  roomMode?: RoomMode
+  channelMemory?: string
   name: string
   description: string
   roles: Array<{
@@ -478,7 +480,25 @@ export interface CollabTaskLiveProgress {
   canSteer?: boolean
 }
 
+export interface TaskAcceptance {
+  firstLineChoices?: string[]
+  criteria: string[]
+  maxReworks: number
+  reworks: { atMs: number; reason: string }[]
+  evidence?: string
+  manifest?: { name: string; bytes: number; sha256: string }[]
+}
+
+export type TaskTextField = 'objective' | 'result' | 'body'
+export interface TaskTextPage {
+  text: string
+  nextOffset?: number
+}
+
 export interface CollabTaskRecord {
+  objectiveMore?: boolean
+  resultMore?: boolean
+  acceptance?: TaskAcceptance
   id: string
   parentTaskId?: string
   chainId?: string
@@ -491,6 +511,9 @@ export interface CollabTaskRecord {
   objective: string
   mode: 'sync' | 'async' | 'public'
   status: CollabTaskStatus
+  pauseReason?: 'interrupted' | 'file_conflict' | 'verification'
+  verifierId?: string
+  inspectOnly?: boolean
   dependsOnTaskIds?: string[]
   notifyBotId?: string
   notifyBotName?: string
@@ -512,6 +535,7 @@ export interface CollabTaskRecord {
 export type InboxItemKind = 'task_completed' | 'task_failed' | 'task_assigned' | 'mention' | 'note'
 
 export interface InboxItemRecord {
+  bodyMore?: boolean
   id: string
   recipientId: string
   fromBotId?: string

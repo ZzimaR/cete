@@ -1,9 +1,10 @@
+import { TaskText } from './TaskText.tsx'
 import { displayBotName, getLocale, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { CollabTaskRecord, InboxItemRecord, PublicBotRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { Icon } from './icons.tsx'
-import { BotInlineChip, SafeMarkdown } from './markdown.tsx'
+import { BotInlineChip } from './markdown.tsx'
 import { CeteLogo } from './avatars.tsx'
 import { GuidanceForm } from './BackgroundTasks.tsx'
 import { TaskTimeline, taskStatus, stepSummary, taskGroup } from './TaskProgress.tsx'
@@ -78,12 +79,27 @@ export function TasksInboxPanel({
   const selectableBots = useMemo(() => bots.filter(b => b.kind === 'bot'), [bots])
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
   const [newOwnerId, setNewOwnerId] = useState<string>(() => selectableBots[0]?.id ?? '')
+  const [inspectOnly, setInspectOnly] = useState(false)
   const [newObjective, setNewObjective] = useState('')
   const [creating, setCreating] = useState(false)
 
   useEffect(() => {
     if (!newOwnerId && selectableBots[0]) setNewOwnerId(selectableBots[0].id)
   }, [newOwnerId, selectableBots])
+
+  const downloadVersion = async (task: CollabTaskRecord) => {
+    try {
+      const version = await ceteApi.acceptedVersion(task)
+      const url = URL.createObjectURL(new Blob([JSON.stringify(version, null, 2)], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.download = task.id + '.json'
+      link.href = url
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error))
+    }
+  }
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -93,11 +109,13 @@ export function TasksInboxPanel({
     try {
       await ceteApi.createAsyncTask({
         ownerIdOrName: newOwnerId,
-        objective: newObjective.trim(),
+        objective: newObjective,
+        inspectOnly,
         conversationId: newOwnerId,
         postResultToConversation: true,
       })
       setNewObjective('')
+      setInspectOnly(false)
       selectTab('tasks')
       if (statusFilter === 'all') await loadAll(true)
       else setStatusFilter('all')
@@ -217,6 +235,10 @@ export function TasksInboxPanel({
               value={newObjective}
               onChange={e => setNewObjective(e.target.value)}
             />
+            <label className="cete_task_inspect">
+              <input type="checkbox" checked={inspectOnly} onChange={e => setInspectOnly(e.target.checked)} />
+              {t("只读复核")}
+            </label>
             <button type="submit" className="cete_btn cete_btn_primary" disabled={creating || !newOwnerId || !newObjective.trim()}>
               {creating ? t("派发中…") : t("后台派发")}
             </button>
@@ -275,7 +297,13 @@ export function TasksInboxPanel({
                           aria-label={t("删除记录")} disabled={busy} onClick={() => void change(() => ceteApi.deleteAsyncTask(task.id))}>
                           <Icon name="trash" size={14} /></button>}
                       </header>
-                      <div className="cete_task_obj">{task.objective}</div>
+                      <div className="cete_task_obj">{task.inspectOnly && <strong>{t("只读复核")} · </strong>}{task.objective}{task.objectiveMore && '…'}</div>
+                      {task.status === 'paused' && task.pauseReason &&
+                        <span className="cete_task_note">{task.pauseReason === 'verification'
+                          ? t("请查看收件箱中的验收反馈，修正后再恢复。")
+                          : task.pauseReason === 'file_conflict'
+                          ? t("恢复前请核对文件的最新版本，保留他人的修改。")
+                          : t("恢复前请核对工作区和已执行的操作，避免重复执行。")}</span>}
                       {task.error && <div className="cete_tasks_err">{task.error}</div>}
                       {task.status === 'waiting' && !!dependencies?.length &&
                         <span className="cete_task_note">{t("等待 {names} 完成", { names: dependencies.join(', ') })}</span>}
@@ -298,8 +326,13 @@ export function TasksInboxPanel({
                         </>}
                       </footer>
                       {open && <>
-                        {task.result && <div className="cete_task_result"><SafeMarkdown text={task.result} /></div>}
+                        {task.objectiveMore && <TaskText key={task.updatedAtMs} id={task.id} field="objective" conversationId={task.conversationId} text={task.objective} more />}
+                        {task.result && <div className="cete_task_result">
+                          <TaskText id={task.id} field="result" conversationId={task.conversationId} text={task.result} more={task.resultMore} />
+                        </div>}
                         <TaskTimeline task={task} tasks={taskMap} />
+                        {!!task.acceptance?.manifest?.length && <button className="cete_text_action" type="button"
+                          onClick={() => void downloadVersion(task)}>{t("下载已验收版本（JSON）")}</button>}
                       </>}
                     </article>
                   )

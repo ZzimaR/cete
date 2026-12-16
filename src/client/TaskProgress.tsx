@@ -8,6 +8,12 @@ const labels: Record<Task['status'], string> = localize({
 })
 
 export function taskStatus(task: Task) {
+  if (task.status === 'completed' && task.verifierId) return t("验收通过")
+  if (task.status === 'paused') {
+    if (task.pauseReason === 'file_conflict') return t("文件冲突，已暂停")
+    if (task.pauseReason === 'verification') return t("验收未通过，已暂停")
+    if (task.pauseReason === 'interrupted') return t("执行中断，已暂停")
+  }
   return task.terminationReason === 'timeout' ? t("无进展超时") : labels[task.status]
 }
 
@@ -43,12 +49,24 @@ export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<s
             {related ? `@${related.ownerName} · ${related.objective} · ${taskStatus(related)}` : id}
           </li>
         })}
+        {task.acceptance?.firstLineChoices && <li><span>{t("交付首行选项")}</span>{task.acceptance.firstLineChoices.join(' · ')}</li>}
+        {task.acceptance?.criteria.map((item, index) =>
+          <li key={'criterion-' + index}><span>{t("验收标准")}</span>{item}</li>)}
         {task.startedAtMs != null && <li><time>{format(task.startedAtMs)}</time>{t("{name} 开始执行", { name: owner })}</li>}
+        {task.acceptance?.reworks.map((entry, index) => (
+          <li key={'retry-' + index}><time>{format(entry.atMs)}</time>
+            {t("自动返工 {count}/{limit}", { count: index + 1, limit: task.acceptance!.maxReworks })} · {entry.reason}
+          </li>
+        ))}
         {live?.recentSteps?.map((step, index) => (
           <li key={index} data-status={step.status}>
             <span>{step.status === 'done' ? t("已完成") : step.status === 'error' ? t("失败") : t("进行中")}</span>
             {step.name}
           </li>
+        ))}
+        {task.acceptance?.evidence && <li><span>{t("验收依据")}</span>{task.acceptance.evidence}</li>}
+        {task.acceptance?.manifest?.map(file => (
+          <li key={file.name} title={file.sha256}><span>{t("已归档")}</span>{file.name} · {file.bytes} B</li>
         ))}
         <li data-status={task.status}>
           <time>{format(task.completedAtMs ?? live?.lastActivityAtMs ?? task.updatedAtMs)}</time>

@@ -15,6 +15,7 @@ profile="$DSH_HOME/profiles/web"
 mkdir -p "$profile/node_modules" "$root/cete/evals"
 cp -R src test lib package.json icon.svg cordis.patch.yml locale "$root/cete/"
 cp evals/*.mjs "$root/cete/evals/"
+cp -R evals/roles evals/long "$root/cete/evals/"
 mkdir -p "$root/cete/node_modules"
 ln -s "$PWD/node_modules/react" "$root/cete/node_modules/react"
 ln -s "$root/cete" "$profile/node_modules/dsh-cete"
@@ -33,6 +34,7 @@ for attempt in {1..60}; do
     export CETE_WEB_URL
     CETE_WEB_URL="$(awk '/^dsh web: /{print $3; exit}' "$root/web.log")"
     node test/browser/workbench.mjs
+    node test/browser/wizard.mjs
     exit 0
   fi
   kill -0 "$pid" || break

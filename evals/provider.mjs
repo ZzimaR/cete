@@ -17,13 +17,13 @@ function wire(m) {
   return message
 }
 
-export function provider(model, trace) {
+export function provider(model, trace, apiKey) {
   async function complete(messages, tools, signal, maxTokens = 900) {
     const response = await fetch('https://api.deepseek.com/chat/completions', {
       method: 'POST',
       redirect: 'error',
       headers: {
-        Authorization: 'Bearer ' + process.env.DEEPSEEK_API_KEY,
+        Authorization: 'Bearer ' + apiKey,
         'Content-Type': 'application/json',
       },
       signal: AbortSignal.any([
@@ -34,7 +34,7 @@ export function provider(model, trace) {
         model,
         messages,
         temperature: 0,
-        max_tokens: Math.min(maxTokens, 1200),
+        max_tokens: maxTokens,
         thinking: { type: 'disabled' },
         ...(tools.length
           ? {
@@ -61,6 +61,9 @@ export function provider(model, trace) {
         ? { routerOutput: choice.message.content }
         : {}),
     })
+    if (choice.finish_reason !== 'stop' && choice.finish_reason !== 'tool_calls') {
+      throw new Error('Incomplete model response: ' + choice.finish_reason)
+    }
     return choice.message
   }
   return {

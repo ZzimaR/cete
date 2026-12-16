@@ -29,13 +29,9 @@ export function cascadeFailDependents(tasks: CeteTaskInboxService, settledTask: 
     for (const depTask of dependents) {
       if (visited.has(depTask.id)) continue
       visited.add(depTask.id)
-      const check = tasks.evaluateDependencies(depTask)
-      if (check.failedDeps.length > 0 || check.missingDepIds.length > 0) {
-        const failNames = [
-          ...check.failedDeps.map(d => `${d.id}(@${d.ownerName}:${d.status})`),
-          ...check.missingDepIds.map(id => `${id}(不存在)`),
-        ].join(', ')
-        const reason = `前置依赖任务未完成：${failNames}`
+      const { blockers } = tasks.evaluateDependencies(depTask)
+      if (blockers) {
+        const reason = `前置依赖任务未完成：${blockers}`
         const marked = tasks.failWaiting(depTask.id, reason)
         if (marked) {
           deliverTaskNotice(tasks, {
@@ -56,10 +52,8 @@ export function cascadeFailDependents(tasks: CeteTaskInboxService, settledTask: 
   }
 }
 
-export function buildDeliveryStageSummary(tasks: CeteTaskInboxService, conversationId: string, chainId?: string): string {
-  const recent = tasks.listTasks(
-    chainId ? { conversationId, chainId, limit: 24 } : { conversationId, limit: 12 },
-  ).reverse()
+export function buildDeliveryStageSummary(stages: readonly CollabTaskRecord[], chainId?: string): string {
+  const recent = stages.slice(0, chainId ? stages.length : 12).reverse()
   if (recent.length === 0) return ''
   const lines = recent.map(t => {
     const dur = t.startedAtMs && t.completedAtMs

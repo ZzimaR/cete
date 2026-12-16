@@ -1,3 +1,4 @@
+import { evaluationKey } from './key.mjs'
 import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -37,8 +38,7 @@ const selected = scenarios
 const repeat = Number(values.repeat)
 if (!selected.length || !Number.isSafeInteger(repeat) || repeat < 1)
   throw new Error('Invalid case or repeat')
-if (!values.replay && !process.env.DEEPSEEK_API_KEY)
-  throw new Error('Set DEEPSEEK_API_KEY in the environment')
+const apiKey = values.replay ? undefined : await evaluationKey()
 const previous = values.compare
   ? JSON.parse(await readFile(values.compare, 'utf8')).results
   : []
@@ -47,6 +47,16 @@ const out = resolve(
     join('evals/reports', new Date().toISOString().replaceAll(':', '-')),
 )
 await mkdir(out, { recursive: true })
+function captureStep(step) {
+  return {
+    name: step.name,
+    status: step.status,
+    target: step.dmTargetName,
+    result: step.resultPreview,
+    children: step.subSteps?.map(captureStep),
+  }
+}
+
 async function run(s, iteration) {
   const dir = await mkdtemp(join(tmpdir(), 'cete-eval-'))
   const started = Date.now()
@@ -55,6 +65,8 @@ async function run(s, iteration) {
     iteration,
     inputs: s.inputs,
     code: randomUUID().slice(0, 8),
+    revision: randomUUID().slice(0, 8),
+    fetches: [],
     calls: [],
     events: [],
     searches: [],
@@ -63,7 +75,7 @@ async function run(s, iteration) {
     inbox: [],
   }
   const store = new CeteStore(dir, { seedDefaults: false })
-  const llm = provider(values.model, trace)
+  const llm = provider(values.model, trace, apiKey)
   const rt = new CeteRuntime(
     host(values.model, llm, trace, trace.code),
     store,
@@ -96,6 +108,9 @@ async function run(s, iteration) {
     const target =
       s.target === 'room' ? room : bots.find((b) => b.name === s.target)
     for (const input of s.inputs) {
+      const searchesBefore = trace.searches.length
+      const fetchesBefore = trace.fetches.length
+      const existing = new Set(rt.tasks.listTasks({}).map(t => t.id))
       const result = await rt.ask({
         botIdOrName: target.id,
         text: input,
@@ -111,17 +126,15 @@ async function run(s, iteration) {
       })
       trace.turns.push({
         input,
+        searches: trace.searches.slice(searchesBefore),
+        fetches: trace.fetches.slice(fetchesBefore),
+        taskIds: rt.tasks.listTasks({}).filter(t => !existing.has(t.id)).map(t => t.id),
         replies: result.replies.map((r) => ({
           name: r.senderName,
           status: r.status,
           text: r.text,
           error: r.error,
-          tools: (r.steps || []).map((t) => ({
-            name: t.name,
-            status: t.status,
-            target: t.dmTargetName,
-            result: t.resultPreview,
-          })),
+          tools: (r.steps || []).map(captureStep),
         })),
       })
     }
@@ -134,6 +147,9 @@ async function run(s, iteration) {
     trace.tasks = rt.tasks
       .listTasks({})
       .map((t) => ({
+        id: t.id,
+        parentTaskId: t.parentTaskId,
+        chainId: t.chainId,
         mode: t.mode,
         owner: t.ownerName,
         requester: t.requesterName,
@@ -143,10 +159,10 @@ async function run(s, iteration) {
       }))
     trace.inbox = rt.tasks
       .listInbox({ recipientId: 'user' })
-      .map((i) => ({ kind: i.kind, fromBotName: i.fromBotName }))
+      .map((i) => ({ kind: i.kind, fromBotName: i.fromBotName, taskId: i.taskId, body: i.body }))
     if (
       trace.tasks.some((t) =>
-        ['running', 'pending', 'waiting'].includes(t.status),
+        ['running', 'pending', 'waiting', 'paused'].includes(t.status),
       )
     )
       trace.error = 'Background task did not terminate'
@@ -202,7 +218,12 @@ results.sort((a, b) => a.id.localeCompare(b.id) || a.iteration - b.iteration)
 const passed = results.filter((r) => !r.failures.length).length
 const count = (f) => results.reduce((n, r) => n + f(r), 0)
 const summary = {
-  scoredBy: 'deterministic checks v1',
+  scoredBy: 'deterministic checks v3',
+  missingCases: selected.filter((s) => !results.some((r) => r.id === s.id)).map((s) => s.id),
+  routerCalls: count((r) => r.calls.filter((c) => 'routerOutput' in c).length),
+  routerTokens: count((r) => r.calls.reduce((n, c) =>
+    n + ('routerOutput' in c ? c.tokens || 0 : 0), 0)),
+
   sourceReport: values.replay,
   publicReplies: count((r) =>
     r.turns.reduce((n, t) => n + t.replies.length, 0),

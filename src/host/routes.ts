@@ -129,18 +129,50 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
+      path: '/api/cete/task-text',
+      requestBody: 'buffered',
+      methods: ['GET'],
+      fetch: wrap(async req => {
+        const params = new URL(req.url).searchParams
+        const field = params.get('field')
+        if (field !== 'body' && field !== 'objective' && field !== 'result') {
+          throw new CeteError('Invalid content field.', 'CETE_INVALID_ARGS')
+        }
+        const scope = field === 'body' ? 'user' : params.get('conversationId') ?? ''
+        const download = params.get('download') === '1'
+        const page = runtime.tasks.readText(params.get('id') ?? '', scope, field, Number(params.get('offset') ?? 0), download)
+        if (!download) return jsonResponse(page)
+        return new Response(page.text, { headers: {
+          'content-type': 'text/plain; charset=utf-8',
+          'content-disposition': `attachment; filename="cete-${field}.txt"`,
+          'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+        } })
+      }),
+    },
+    {
       path: '/api/cete/tasks',
       methods: ['GET', 'POST'],
       requestBody: 'buffered',
       fetch: wrap(async (req) => {
         if (req.method === 'GET') {
           const params = new URL(req.url).searchParams
+          const version = params.get('acceptedVersion')
+          if (version !== null) {
+            const task = runtime.tasks.getTask(version, true)
+            if (!task || task.conversationId !== params.get('conversationId') || task.status !== 'completed') {
+              throw new CeteError('未找到已验收版本。', 'CETE_NOT_FOUND')
+            }
+            const artifacts = runtime.tasks.getAcceptedArtifacts(task.id)
+            if (!artifacts) throw new CeteError('未找到已验收版本。', 'CETE_NOT_FOUND')
+            return jsonResponse({ ok: true, taskId: task.id, manifest: task.acceptance?.manifest, artifacts })
+          }
           const rawStatus = params.get('status') ?? undefined
           const status = (rawStatus === 'active' || rawStatus === 'all' || rawStatus === 'pending' || rawStatus === 'running' || rawStatus === 'paused' || rawStatus === 'waiting' || rawStatus === 'completed' || rawStatus === 'failed' || rawStatus === 'cancelled')
             ? rawStatus as CollabTaskStatus | 'active' | 'all'
             : undefined
           const limit = params.get('limit') ? Number(params.get('limit')) : undefined
           const tasks = runtime.attachLiveProgress(runtime.tasks.listTasks({
+            preview: params.get('preview') === '1',
             status,
             ownerId: params.get('ownerId') ?? undefined,
             conversationId: params.get('conversationId') ?? undefined,
@@ -159,14 +191,18 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           dependsOnTaskIds?: string[]
           notifyBotId?: string
           notifyBotName?: string
+          firstLineChoices?: string[]
+          inspectOnly?: boolean
           postResultToConversation?: boolean
         }>(req)
         if (body.action === 'create') {
           const task = runtime.dispatchAsyncTask({
+            firstLineChoices: body.firstLineChoices,
+            inspectOnly: body.inspectOnly,
+            dependsOnTaskIds: body.dependsOnTaskIds,
             ownerIdOrName: String(body.ownerIdOrName ?? ''),
             objective: String(body.objective ?? ''),
             conversationId: body.conversationId,
-            dependsOnTaskIds: Array.isArray(body.dependsOnTaskIds) ? body.dependsOnTaskIds.map(String) : undefined,
             notifyBotId: body.notifyBotId,
             notifyBotName: body.notifyBotName,
             postResultToConversation: body.postResultToConversation,
@@ -204,6 +240,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           const unreadOnly = params.get('unreadOnly') === '1' || params.get('unreadOnly') === 'true'
           const limit = params.get('limit') ? Number(params.get('limit')) : undefined
           const items = runtime.tasks.listInbox({
+            preview: params.get('preview') === '1',
             recipientId: params.get('recipientId') ?? 'user',
             unreadOnly,
             ...(Number.isFinite(limit) ? { limit } : {}),

@@ -30,6 +30,7 @@ import { DeliveryQueue } from './workbench/DeliveryQueue.tsx'
 import { MessageComposer } from './workbench/MessageComposer.tsx'
 import { TeamActivity } from './workbench/TeamActivity.tsx'
 import { ConversationSidebar } from './workbench/ConversationSidebar.tsx'
+import { ButlerWizard } from './ButlerWizard.tsx'
 import { ConversationHeader } from './workbench/ConversationHeader.tsx'
 import { MessageList } from './workbench/MessageList.tsx'
 
@@ -88,6 +89,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [projectDrawerOpen, setProjectDrawerOpen] = useState(false)
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
 
+  const [wizardOpen, setWizardOpen] = useState(false)
   const [editorMode, setEditorMode] = useState<EditorMode>({ open: false })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [clearConfirmBot, setClearConfirmBot] = useState<PublicBotRecord | null>(null)
@@ -483,7 +485,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
       {/* ── Main ── */}
       <section className="cete_main">
-        <ConversationHeader sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
+        <ConversationHeader onCreateWithButler={() => setWizardOpen(true)} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
           isBotActivityTab={isBotActivityTab} modeMenuOpen={modeMenuOpen}
           setSidebarOpen={setSidebarOpen} setModeMenuOpen={setModeMenuOpen}
           setProjectDrawerOpen={setProjectDrawerOpen}
@@ -779,6 +781,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         />
       ) : null}
 
+      {wizardOpen && <ButlerWizard bots={bots} onClose={() => setWizardOpen(false)} onCreated={async id => {
+        setWizardOpen(false)
+        await refreshAll(id)
+        selectItem(id)
+      }} />}
       {editorMode.open ? (
         <BotEditorModal
           openPermissions={editorMode.permissions}

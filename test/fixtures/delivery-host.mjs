@@ -1,0 +1,61 @@
+import { resolve } from 'node:path'
+import { CeteRuntime, CeteStore } from '../../lib/index.js'
+
+// The model and the external DSH tool body are scripted. The Cete agent setup,
+// dispatch wrapper, event stream, task executor, store and SQLite are production code.
+export function deliveryHost(directory, execute) {
+  const store = new CeteStore(directory, { seedDefaults: false })
+  const services = {
+    agentDefaultModel: { currentSelection: () => ({ provider: 'fixture', model: 'delivery' }) },
+    llm: { listProviders: () => [{ id: 'fixture' }], listModels: async () => [{ id: 'delivery', provider: 'fixture' }] },
+    tools: { definitions: () => [] },
+    agents: {
+      async create(options) {
+        const listeners = new Map()
+        const cwd = options.meta.cwd
+        let system = ''
+        const ctx = {
+          on(event, fn) { listeners.set(event, fn); return () => listeners.delete(event) },
+          get(name) {
+            if (name === 'systemPrompt') return {
+              section(def) { system = def.text; return () => {} },
+            }
+            if (name === 'fs') return { resolve: async (path, opts) => ({ targetKey: resolve(opts.cwd, path) }) }
+            if (name === 'workingDirectory') return { ensure: async () => cwd }
+          },
+        }
+        await options.setup(ctx)
+        let prompt = ''
+        let call = 0
+        const emit = (type, data) => listeners.get('session/event')(null, { type, data })
+        const agent = {
+          ctx, session: { id: options.sessionId }, cancel() {},
+          followup(message) { prompt += message.content[0].text },
+          async whenIdle() {
+            const signal = options.signal
+            const progress = text => listeners.get('agent/assistant-stream')({ frame: { type: 'chunk', chunk: { type: 'text-delta', text } } })
+            async function tool(name, args, body) {
+              const callId = String(++call)
+              emit('tool/call', { name, callId, arguments: args })
+              const around = listeners.get('tools/execute')
+              try {
+                const result = around ? await around({ name, arguments: args, signal, agent }, body) : await body()
+                emit('tool/result', { message: { toolCallId: callId, content: 'ok' } })
+                return result
+              } catch (error) {
+                emit('tool/result', { message: { toolCallId: callId, isError: true, content: error.message }, error: { code: error.code } })
+                throw error
+              }
+            }
+            const finish = kind => listeners.get('agent/assistant-stream')({ frame: { type: 'chunk', chunk: { type: 'finish', reason: { kind } } } })
+            const result = await execute({ cwd, system, prompt, signal, progress, tool, finish, emit })
+            emit('assistant/message', { message: { content: [{ type: 'text', text: result }] } })
+          },
+        }
+        return { agent, dispose() {} }
+      },
+    },
+  }
+  const runtime = new CeteRuntime({ get: name => services[name] }, store, { backgroundModelMode: 'off', enableAgentMode: true })
+  return { runtime, store }
+}
