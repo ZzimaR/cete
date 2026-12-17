@@ -367,5 +367,73 @@ test('Partial review can inspect completed siblings but cannot write or launch a
   assert.equal(review().status, 'completed', review().error)
   assert.equal(review().inspectOnly, true)
   assert.deepEqual(review().dependsOnTaskIds, [first.id])
+  assert.equal(review().parentTaskId, undefined)
   assert.equal(checks.length, 4)
+})
+
+test('An expired runner cannot revive its lease before reconciliation', t => {
+  const { runtime, store } = deliveryHost(testTempDir(t, 'cete-expired-'), async () => 'unused')
+  trackDisposable(t, runtime)
+  const bot = store.saveBot({ name: 'Dev', kind: 'bot', mode: 'agent' })
+  const { id } = runtime.dispatchAsyncTask({ ownerIdOrName: bot.id, objective: 'stage', deferStart: true })
+  const { tasks } = runtime
+  tasks.claimAsync(id, 'old', Date.now() + 30000)
+  assert.equal(tasks.renewLease(id, 'old', Date.now() + 60000), true)
+  assert.equal(tasks.saveCheckpoint(id, 'old', 'valid'), true)
+  tasks.database.prepare('UPDATE collab_tasks SET lease_expires_at_ms = ? WHERE id = ?').run(Date.now() - 1, id)
+  assert.equal(tasks.renewLease(id, 'old', Date.now() + 60000), false)
+  assert.equal(tasks.saveCheckpoint(id, 'old', 'stale'), false)
+  assert.equal(tasks.finishAsync(id, 'old', '', 'stale'), undefined)
+  tasks.reconcileInterruptedTasks()
+  assert.equal(tasks.getTask(id).pauseReason, 'interrupted')
+  assert.equal(tasks.enqueueResume(id), true)
+  assert.equal(tasks.claimAsync(id, 'new', Date.now() + 60000).checkpoint, 'valid')
+})
+
+test('Deleting a cancelled sibling preserves read-only review across hosts until chain cleanup', async t => {
+  const dir = testTempDir(t, 'cete-deleted-stage-')
+  const { runtime, store } = deliveryHost(dir, async () => 'done')
+  trackDisposable(t, runtime)
+  const [lead, dev, qa] = ['Lead', 'Dev', 'QA'].map(name => store.saveBot({ name, kind: 'bot', mode: 'agent' }))
+  const room = store.saveBot({ name: 'Delivery', kind: 'room', memberIds: [lead.id, dev.id, qa.id] })
+  const input = { conversationId: room.id, chainId: 'parallel', notifyBotId: lead.id, objective: 'stage', deferStart: true }
+  const first = runtime.dispatchAsyncTask({ ...input, ownerIdOrName: dev.id })
+  const last = runtime.dispatchAsyncTask({ ...input, ownerIdOrName: qa.id })
+  runtime.cancelAsyncTask(first.id)
+  assert.equal(runtime.tasks.deleteTask(first.id), true)
+  const peer = trackDisposable(t, deliveryHost(dir, async () => 'done').runtime)
+  assert.equal(peer.tasks.hasDeletedCancellation(lead.id, input.chainId), false)
+  peer.recoverTasks()
+  const review = () => peer.tasks.listTasks({ ownerId: lead.id })[0]
+  await until(() => review()?.status === 'completed')
+  assert.equal(review().inspectOnly, true)
+  assert.deepEqual(review().dependsOnTaskIds, [last.id])
+  assert.equal(peer.tasks.deleteTask(last.id), true)
+  assert.equal(peer.tasks.hasDeletedCancellation(room.id, input.chainId), true)
+  assert.equal(peer.tasks.deleteTask(review().id), true)
+  assert.equal(peer.tasks.hasDeletedCancellation(room.id, input.chainId), false)
+})
+
+test('Queued handoffs retain the full parent delivery until the child settles', async t => {
+  const { runtime, store } = deliveryHost(testTempDir(t, 'cete-handoff-source-'), async () => 'done')
+  trackDisposable(t, runtime)
+  const [dev, qa] = ['Dev', 'QA'].map(name => store.saveBot({ name, kind: 'bot', mode: 'agent' }))
+  const room = store.saveBot({ name: 'Delivery', kind: 'room', memberIds: [dev.id, qa.id] })
+  const { id } = runtime.dispatchAsyncTask({ conversationId: room.id, ownerIdOrName: dev.id, objective: 'stage', deferStart: true })
+  const text = 'x'.repeat(7000) + 'END'
+  const parent = runtime.tasks.markCompleted(id, text)
+  const release = runtime.scheduler.tryAcquire(qa)
+  const child = () => runtime.tasks.listTasks({ ownerId: qa.id })[0]
+  try {
+    runtime.advanceAfterAsyncTask(parent, dev, { text, handoffTargets: [qa] }, true)
+    assert.equal(child().status, 'pending')
+    assert.equal(child().parentTaskId, id)
+    assert.ok(!child().objective.includes('END'))
+    assert.throws(() => runtime.tasks.deleteTask(id), /未结束的下游依赖/)
+    assert.equal(runtime.tasks.readText(id, room.id, 'result', 7000).text, 'END')
+  } finally {
+    release()
+  }
+  await until(() => child()?.status === 'completed')
+  assert.equal(runtime.tasks.deleteTask(id), true)
 })

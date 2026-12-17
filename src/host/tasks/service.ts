@@ -329,6 +329,24 @@ export class CeteTaskInboxService {
         if (!cols.has(col)) db.exec(sql)
       }
       db.exec('CREATE INDEX IF NOT EXISTS idx_collab_tasks_chain ON collab_tasks(chain_id, created_at_ms ASC)')
+      // Deleting a cancelled stage must not restore write access to a later review.
+      // Keep only the chain identity until its last record is removed.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS cancelled_task_chains (
+          conversation_id TEXT NOT NULL, chain_id TEXT NOT NULL,
+          PRIMARY KEY (conversation_id, chain_id)
+        );
+        CREATE TRIGGER IF NOT EXISTS remember_deleted_cancellation AFTER DELETE ON collab_tasks
+        WHEN OLD.chain_id IS NOT NULL
+        BEGIN
+          INSERT OR IGNORE INTO cancelled_task_chains
+            SELECT OLD.conversation_id, OLD.chain_id WHERE OLD.status = 'cancelled';
+          DELETE FROM cancelled_task_chains
+            WHERE conversation_id = OLD.conversation_id AND chain_id = OLD.chain_id
+            AND NOT EXISTS (SELECT 1 FROM collab_tasks
+              WHERE conversation_id = OLD.conversation_id AND chain_id = OLD.chain_id);
+        END;
+      `)
       db.exec('COMMIT')
     } catch (error) {
       db.exec('ROLLBACK')
@@ -519,6 +537,12 @@ export class CeteTaskInboxService {
     return Number(row?.cnt ?? 0)
   }
 
+  hasDeletedCancellation(conversationId: string, chainId: string): boolean {
+    return !!this.ensureDb().prepare(
+      'SELECT 1 FROM cancelled_task_chains WHERE conversation_id = ? AND chain_id = ?',
+    ).get(conversationId, chainId)
+  }
+
   claimAsync(id: string, runner: string, expires: number) {
     const now = Date.now()
     // Read the resume context from the same revision that granted this lease.
@@ -559,8 +583,8 @@ export class CeteTaskInboxService {
   saveCheckpoint(id: string, runner: string, checkpoint: string): boolean {
     return this.ensureDb().prepare(`
       UPDATE collab_tasks SET checkpoint = ?
-      WHERE id = ? AND runner_id = ? AND status = 'running'
-    `).run(checkpoint, id, runner).changes === 1
+      WHERE id = ? AND runner_id = ? AND status = 'running' AND lease_expires_at_ms > ?
+    `).run(checkpoint, id, runner, Date.now()).changes === 1
   }
 
   pauseAsync(id: string, runner: string | undefined, checkpoint?: string, reason?: CollabTaskRecord['pauseReason'], expectedGuidance?: string): boolean {
@@ -678,8 +702,8 @@ export class CeteTaskInboxService {
     const res = db.prepare(`
       UPDATE collab_tasks
       SET lease_expires_at_ms = ?, updated_at_ms = ?
-      WHERE id = ? AND runner_id = ? AND status IN ('pending', 'running')
-    `).run(leaseExpiresAtMs, now, id, runnerId)
+      WHERE id = ? AND runner_id = ? AND mode = 'async' AND status = 'running' AND lease_expires_at_ms > ?
+    `).run(leaseExpiresAtMs, now, id, runnerId, now)
     return Number(res.changes ?? 0) > 0
   }
 
@@ -845,13 +869,13 @@ export class CeteTaskInboxService {
       DELETE FROM collab_tasks
       WHERE id = ? AND status IN ('completed','failed','cancelled')
       AND NOT EXISTS (
-        SELECT 1 FROM collab_tasks AS downstream, json_each(downstream.depends_on_json) AS dep
-        WHERE dep.value = ? AND downstream.status IN ('pending','waiting','running','paused')
+        SELECT 1 FROM collab_tasks AS downstream
+        WHERE downstream.status IN ('pending','waiting','running','paused')
+          AND (downstream.parent_task_id = ? OR ? IN (SELECT value FROM json_each(downstream.depends_on_json)))
       )
-    `).run(id, id)
+    `).run(id, id, id)
     if (!res.changes && db.prepare(`
-      SELECT 1 FROM collab_tasks AS downstream, json_each(downstream.depends_on_json) AS dep
-      WHERE dep.value = ? AND downstream.status IN ('pending','waiting','running','paused')
+      SELECT 1 FROM collab_tasks WHERE id = ? AND status IN ('completed','failed','cancelled')
     `).get(id)) {
       throw new CeteError('该任务仍有未结束的下游依赖，暂时无法删除。', 'CETE_RUN_ACTIVE')
     }

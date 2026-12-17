@@ -657,7 +657,8 @@ export class CeteRuntime {
     const notifyBot = this.store.getBot(settledTask.notifyBotId)
     if (!notifyBot || notifyBot.kind !== 'bot') return
     // Persist the restriction and evidence links so a resumed review keeps the same scope.
-    const partialReview = !!scope.chainId && stages.some(t => t.status === 'cancelled')
+    const partialReview = !!scope.chainId && (stages.some(t => t.status === 'cancelled') ||
+      this.tasks.hasDeletedCancellation(scope.conversationId, scope.chainId))
     const completed = partialReview ? stages.filter(t => t.status === 'completed').map(t => t.id) : []
     if (settledTask.status === 'cancelled' && !completed.length) return
     const outcomeLine = settledTask.status === 'completed'
@@ -686,7 +687,8 @@ export class CeteRuntime {
         requesterName: owner.name,
         conversationId: settledTask.conversationId,
         conversationName: settledTask.conversationName,
-        parentTaskId: settledTask.id,
+        // A partial review may read only the completed stages listed as dependencies.
+        parentTaskId: partialReview ? undefined : settledTask.id,
         chainId: settledTask.chainId,
         hopCount: nextHop,
         postResultToConversation,
