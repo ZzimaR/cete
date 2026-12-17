@@ -2,7 +2,7 @@ import { coordinateFileWrites } from '../execution/file-writes.ts'
 import { visibleTools } from './tool-catalog.ts'
 import { permissionIssue } from '../../shared/permissionIssues.ts'
 import { executionHint } from './shell.ts'
-import { applyAgentPermission, registerAdditionalWritableRoots, supportsWritableRootRegistration, type WritableRootsRegistration } from './permissions.ts'
+import { applyAgentPermission, filterPhysicalDirectories, registerAdditionalWritableRoots, type WritableRootsRegistration } from './permissions.ts'
 import { describeBotCapabilities } from '../collaboration/router.ts'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
@@ -111,6 +111,7 @@ export class DshAgentRunner {
     const sessionId = `cete-${bot.id}-${randomUUID().slice(0, 8)}` as SessionId
     let handle: AgentHandle | undefined
     let writableRoots: WritableRootsRegistration | undefined
+    let registerSystemPrompt: ((registration?: WritableRootsRegistration) => void) | undefined
     let streamedText = ''
     let streamedReasoning = ''
     let textStepBreak = false
@@ -172,7 +173,7 @@ export class DshAgentRunner {
               return next()
             })
           } else coordinateFileWrites(agentCtx, this.deps.store.dataDir, workspace.cwd, liveState?.assertWriteAllowed, {
-            allowedRoots: [workspace.cwd, ...workspace.extraCwds],
+            allowedRoots: [workspace.cwd, ...filterPhysicalDirectories(workspace.extraCwds)],
             enforceRoots: workspace.extraCwds.length > 0 && bot.permissionPreset !== 'danger-full-access',
           })
           // Cete's own tools are global; without this an Agent bot can cete_ask itself and deadlock/recurse.
@@ -405,15 +406,6 @@ export class DshAgentRunner {
             } catch {}
           }
 
-          const canRegisterExtraRoots = workspace.extraCwds.length > 0 && !liveState?.inspectOnly && bot.permissionPreset !== 'read-only'
-          const nativeMultiRootSupported = canRegisterExtraRoots && supportsWritableRootRegistration(this.deps.ctx)
-          const workspaceHint = buildWorkspaceHint(
-            workspace.cwd,
-            workspace.isRoomShared,
-            workspace.extraCwds,
-            bot.permissionPreset,
-            nativeMultiRootSupported,
-          )
           const subagentHint = executionHint(process.platform)
           const dmHint = dmEnabled
             ? (collabContext!.room
@@ -425,17 +417,26 @@ export class DshAgentRunner {
           const actualTools = new Set(names.filter(name => !allowed || allowed.has(name)))
           const capabilities = describeBotCapabilities(bot, actualTools)
           const toolHint = `\n\n[Current session tools] ${capabilities.summary}. Use the mounted tools as authoritative. History access is limited to this conversation. Distinguish shell launch errors from missing tools.`
-          const fullSystem = `${effectiveSystem}${toolHint}${workspaceHint}${subagentHint}${dmHint}`.trim()
           const sp = agentCtx.get('systemPrompt') as {
             section?: (def: { name: string; order: number; interpolate: boolean; text: string }) => () => void
           } | undefined
-          if (fullSystem && sp && typeof sp.section === 'function') {
-            sp.section({
-              name: `cete:bot:${bot.id}`,
-              order: 15,
-              interpolate: false,
-              text: fullSystem,
-            })
+          registerSystemPrompt = (registration?: WritableRootsRegistration) => {
+            const workspaceHint = buildWorkspaceHint(
+              workspace.cwd,
+              workspace.isRoomShared,
+              workspace.extraCwds,
+              bot.permissionPreset,
+              registration,
+            )
+            const fullSystem = `${effectiveSystem}${toolHint}${workspaceHint}${subagentHint}${dmHint}`.trim()
+            if (fullSystem && sp && typeof sp.section === 'function') {
+              sp.section({
+                name: `cete:bot:${bot.id}`,
+                order: 15,
+                interpolate: false,
+                text: fullSystem,
+              })
+            }
           }
         },
       })
@@ -449,6 +450,7 @@ export class DshAgentRunner {
       if (workspace.extraCwds.length > 0 && !liveState?.inspectOnly && bot.permissionPreset !== 'read-only') {
         writableRoots = registerAdditionalWritableRoots(this.deps.ctx, agent.session, workspace.extraCwds)
       }
+      registerSystemPrompt?.(writableRoots)
       const steps: ToolStep[] = []
       let lastAssistantText = ''
       let lastAssistantReasoning = ''

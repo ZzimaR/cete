@@ -127,7 +127,7 @@ function destinations(name: string, args: unknown): string[] {
   if (name === 'write' || name === 'edit') path = input.file_path
   if (name === 'str_replace_editor' && input.command !== 'view') path = input.path
   if (name === 'cete_attachment_download') path = input.saveTo
-  return typeof path === 'string' && path.trim() ? [path.trim()] : []
+  return typeof path === 'string' && path.trim() ? [path] : []
 }
 
 // Lock only the native mutation body. DSH still owns permissions, sandboxing,

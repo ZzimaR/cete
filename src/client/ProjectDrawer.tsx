@@ -263,7 +263,11 @@ export function ProjectDrawer({
                 <code>{activeDir.workspaceDir}</code>
               </div>
               {activeDir.status === 'missing' || (!activeDir.status && !activeDir.exists) ? (
-                <div className="cete_hint">{t("目录不存在，请检查路径是否正确。")}</div>
+                <div className="cete_hint">
+                  {!activeDir.isCustomCwd
+                    ? t("首次执行 Agent 任务时将自动创建工作目录。")
+                    : t("目录不存在，请检查路径是否正确。")}
+                </div>
               ) : activeDir.status === 'not_dir' ? (
                 <div className="cete_hint">{t("指定路径不是文件夹，请填写目录路径。")}</div>
               ) : activeDir.status === 'unreadable' ? (

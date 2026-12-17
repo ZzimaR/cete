@@ -1,8 +1,9 @@
 import { realpathSync, statSync } from 'node:fs'
+import { relative } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { AgentHandle } from '@deepseek-ai/dsh-agent'
 import type { AgentPermissionPreset } from '../../shared/types.ts'
-import { CeteError } from '../errors.ts'
+import { CeteError, errorMessage } from '../errors.ts'
 import { safeGetService } from '../services.ts'
 
 type AgentSession = AgentHandle['agent']['session']
@@ -19,10 +20,19 @@ interface SandboxPolicyService {
   registerWritableRoot?(session: AgentSession, directory: string): () => void
 }
 
+export type SkippedWritableRootReason = 'missing' | 'not_dir' | 'symlink' | 'error'
+
+export interface SkippedWritableRoot {
+  dir: string
+  reason: SkippedWritableRootReason
+  physical?: string
+  detail?: string
+}
+
 export interface WritableRootsRegistration {
   supported: boolean
   registered: string[]
-  skipped: Array<{ dir: string; reason: 'missing' | 'not_dir' | 'error' }>
+  skipped: SkippedWritableRoot[]
   dispose(): void
 }
 
@@ -34,9 +44,50 @@ export function supportsWritableRootRegistration(ctx: Context): boolean {
 }
 
 /**
+ * Inspect whether `dir` is an existing physical (non-symlinked) directory matching DSH's
+ * `dsh-sandbox/roots.ts` contract (`relative(dir, realpathSync.native(dir)) === ''`).
+ */
+export function inspectPhysicalDirectory(dir: string): { ok: true; physical: string } | {
+  ok: false
+  reason: SkippedWritableRootReason
+  physical?: string
+  detail?: string
+} {
+  let physical: string
+  let st
+  try {
+    physical = realpathSync.native(dir)
+    st = statSync(physical)
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | undefined)?.code
+    if (code === 'ENOENT' || code === 'ENOTDIR') {
+      return { ok: false, reason: 'missing' }
+    }
+    return { ok: false, reason: 'error', detail: errorMessage(err) }
+  }
+  if (!st.isDirectory()) {
+    return { ok: false, reason: 'not_dir' }
+  }
+  if (relative(dir, physical) !== '') {
+    return { ok: false, reason: 'symlink', physical }
+  }
+  return { ok: true, physical }
+}
+
+/** Return only existing physical (non-symlinked) directories from `dirs`. */
+export function filterPhysicalDirectories(dirs: readonly string[]): string[] {
+  const out: string[] = []
+  for (const dir of dirs) {
+    const check = inspectPhysicalDirectory(dir)
+    if (check.ok) out.push(check.physical)
+  }
+  return out
+}
+
+/**
  * Register additional working directories with DSH's native sandboxPolicy for a live session.
- * DSH rejects missing, non-directory, and symlinked paths at execution time, so each entry
- * is verified as an existing directory and canonicalized via `realpathSync` before registration.
+ * Matches DSH's `dsh-sandbox/roots.ts` contract: rejects missing, non-directory, and symlinked
+ * paths rather than silently following symlinks whose target may change after configuration.
  */
 export function registerAdditionalWritableRoots(
   ctx: Context,
@@ -49,39 +100,30 @@ export function registerAdditionalWritableRoots(
   }
   const disposers: Array<() => void> = []
   const registered: string[] = []
-  const skipped: Array<{ dir: string; reason: 'missing' | 'not_dir' | 'error' }> = []
+  const skipped: SkippedWritableRoot[] = []
   const seen = new Set<string>()
   const keyOf = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p)
 
   for (const dir of extraCwds) {
-    let st
-    try {
-      st = statSync(dir)
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException | undefined)?.code
-      skipped.push({ dir, reason: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'error' })
+    const check = inspectPhysicalDirectory(dir)
+    if (!check.ok) {
+      skipped.push({
+        dir,
+        reason: check.reason,
+        ...(check.physical ? { physical: check.physical } : {}),
+        ...(check.detail ? { detail: check.detail } : {}),
+      })
       continue
     }
-    if (!st.isDirectory()) {
-      skipped.push({ dir, reason: 'not_dir' })
-      continue
-    }
-    let realDir: string
-    try {
-      realDir = realpathSync(dir)
-    } catch {
-      skipped.push({ dir, reason: 'error' })
-      continue
-    }
-    const key = keyOf(realDir)
+    const key = keyOf(check.physical)
     if (seen.has(key)) continue
     seen.add(key)
     try {
-      const off = service.registerWritableRoot(session, realDir)
+      const off = service.registerWritableRoot(session, check.physical)
       if (typeof off === 'function') disposers.push(off)
-      registered.push(realDir)
-    } catch {
-      skipped.push({ dir, reason: 'error' })
+      registered.push(check.physical)
+    } catch (err) {
+      skipped.push({ dir, reason: 'error', detail: errorMessage(err) })
     }
   }
 

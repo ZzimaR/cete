@@ -1,9 +1,9 @@
 import { atomicWriteJson, fileRevision, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, extname, isAbsolute, join, resolve } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import type {
   AttachmentRecord,
   BotKind,
@@ -259,6 +259,29 @@ export function normalizeAndValidateExtraCwds(raw: unknown, primaryCwd?: string)
     }
     const norm = normalizeAndValidateCwd(item)
     if (!norm) continue
+    // Reject symlinked additional directories at save time (matching DSH sandbox roots contract)
+    // so authorization cannot silently shift if a symlink target changes later.
+    try {
+      const st = lstatSync(norm)
+      if (st.isSymbolicLink()) {
+        let physicalHint = ''
+        try { physicalHint = ` (${realpathSync.native(norm)})` } catch {}
+        throw new CeteError(
+          `Additional working directory "${norm}" is a symlink; please specify the physical directory path${physicalHint}.`,
+          'CETE_INVALID_ARGS',
+        )
+      }
+      const physical = realpathSync.native(norm)
+      if (relative(norm, physical) !== '') {
+        throw new CeteError(
+          `Additional working directory "${norm}" contains a symlink; please specify the physical directory path (${physical}).`,
+          'CETE_INVALID_ARGS',
+        )
+      }
+    } catch (err) {
+      if (err instanceof CeteError) throw err
+      // Missing directories are allowed at save time and validated again when registering at execution time.
+    }
     const k = keyOf(norm)
     if (seen.has(k)) continue
     seen.add(k)
