@@ -166,7 +166,15 @@ The host saves submissions and continues when the tab disconnects. Reopen the co
 | Standing role memory | Agent editor → Advanced | The selected agent, subject to channel memory settings |
 | Skill bindings | Agent editor → Models and Skills | Always enabled, matched to the request, or manually invoked |
 
-Cete uses a managed workspace when the working directory is empty. DSH sandbox and approval settings govern file and command access. You can also mention or message individual teammates from the channel panel.
+**Work across directories**
+
+If your frontend and backend live in separate repositories, open **Channel panel → Shared workspace** and select **Link directory** or **Change directory**. Set `~/work/frontend` as the primary directory and add `~/work/backend` as an additional directory. Save, then switch tabs to browse files. The agent still starts in the primary directory regardless of which tab you view. Leave the primary directory blank to have Cete create a managed workspace on the first Agent run.
+
+- Add up to 10 directories, one absolute path or `~/` path per line. Use physical paths without symbolic links. If a saved directory becomes unavailable, the panel shows why. Correct the path before starting a new task that needs it.
+- Channels use their own primary and additional directories. They do not inherit members’ DM directories. Configure those separately under **Agent editor → Advanced**.
+- In workspace-write mode, Cete requests write access to additional directories for the current session on supported DSH hosts. On Windows, these additional grants apply only to file tools. Shell commands remain subject to DSH process sandbox and approval rules.
+
+**Execution permissions**
 
 In the agent editor, open **Advanced → Execution permissions** to select a DSH preset for each native Agent. Existing agents follow DSH by default. The editor lists supported read-only, workspace-write and full-access presets. Auto review appears only when its integration is active. Full access allows changes outside the workspace without DSH approval. Auto review uses a full-access sandbox with plugin-mediated approvals. Tool restrictions still apply.
 
@@ -223,6 +231,8 @@ An agent's **Messages** and **Team activity** tabs show its direct messages and 
 
 Under **Settings → General → Message display**, turn on **Expand execution details and usage by default** to see tools above replies and the model, duration and available token counts below them. This browser remembers your preference for chats and rooms. You can still toggle individual replies.
 
+When a turn includes multiple tool calls, select **Expand all** to inspect individual arguments and results. Scroll up to pause automatic scrolling while you read earlier calls. Scroll back to the bottom to follow new calls again.
+
 - **History search.** Search saved direct messages and channel messages, preview matches in context, and jump to a conversation.
 - **Scheduled tasks.** Send a prompt to an agent or channel on a minute interval or standard five-field cron expression such as `0 9 * * *`. Cete runs up to four tasks concurrently. Missed runs coalesce into one when the host comes back online. Run records identify partial completion and failed speakers.
 - **Host tools.** View globally registered DSH tools. Configure external plugins and MCP apps in DSH. Availability in a turn depends on the session's permissions and approvals.
@@ -243,6 +253,8 @@ Open **More workbench tools → Usage and budgets**. New calls are tracked local
 | `cete_bot_manage`, `cete_history` | Manage agents and channels, and read recent messages |
 | `cete_ask`, `cete_ask_team` | Ask a single agent, a channel, or multiple agents. Background execution is available with DSH jobs. |
 | `cete_attachment_upload`, `cete_attachment_download` | Save attachments, inspect metadata, and preview text |
+
+When creating or updating an agent or channel with `cete_bot_manage`, set `cwd` to the primary directory and pass an array of paths such as `["~/work/backend", "~/work/docs"]` in `extraCwds`. On update, omit `extraCwds` to keep the current list or pass `[]` to clear it.
 
 ## Data and development
 
