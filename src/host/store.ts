@@ -1,9 +1,10 @@
+import { inspectPhysicalDirectory } from './workspace-paths.ts'
 import { atomicWriteJson, fileRevision, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, extname, isAbsolute, join, resolve } from 'node:path'
 import type {
   AttachmentRecord,
   BotKind,
@@ -24,6 +25,9 @@ import type {
   SkillRecord,
   SkillSource,
   SkillVersionSnapshot,
+  WorkspaceFilesSnapshot,
+  WorkspaceDirStatus,
+  WorkspaceFileEntry,
 } from '../shared/types.ts'
 import { CeteError } from './errors.ts'
 import { normalizeSkillBindings } from './skills/resolver.ts'
@@ -240,7 +244,7 @@ const MAX_EXTRA_CWDS = 10
  * Excludes any path matching the primary working directory.
  * Rejects non-array values (other than undefined) and non-string items instead of silently clearing.
  */
-export function normalizeAndValidateExtraCwds(raw: unknown, primaryCwd?: string): string[] {
+export function normalizeExtraCwds(raw: unknown, primaryCwd?: string): string[] {
   if (raw === undefined) return []
   if (!Array.isArray(raw)) {
     throw new CeteError('Additional working directories (extraCwds) must be an array of path strings.', 'CETE_INVALID_ARGS')
@@ -259,29 +263,6 @@ export function normalizeAndValidateExtraCwds(raw: unknown, primaryCwd?: string)
     }
     const norm = normalizeAndValidateCwd(item)
     if (!norm) continue
-    // Reject symlinked additional directories at save time (matching DSH sandbox roots contract)
-    // so authorization cannot silently shift if a symlink target changes later.
-    try {
-      const st = lstatSync(norm)
-      if (st.isSymbolicLink()) {
-        let physicalHint = ''
-        try { physicalHint = ` (${realpathSync.native(norm)})` } catch {}
-        throw new CeteError(
-          `Additional working directory "${norm}" is a symlink; please specify the physical directory path${physicalHint}.`,
-          'CETE_INVALID_ARGS',
-        )
-      }
-      const physical = realpathSync.native(norm)
-      if (relative(norm, physical) !== '') {
-        throw new CeteError(
-          `Additional working directory "${norm}" contains a symlink; please specify the physical directory path (${physical}).`,
-          'CETE_INVALID_ARGS',
-        )
-      }
-    } catch (err) {
-      if (err instanceof CeteError) throw err
-      // Missing directories are allowed at save time and validated again when registering at execution time.
-    }
     const k = keyOf(norm)
     if (seen.has(k)) continue
     seen.add(k)
@@ -291,6 +272,23 @@ export function normalizeAndValidateExtraCwds(raw: unknown, primaryCwd?: string)
     }
   }
   return out
+}
+
+/** Validate new grants only. A stale saved path must not prevent unrelated edits. */
+export function normalizeAndValidateExtraCwds(raw: unknown, primaryCwd?: string, previous: readonly string[] = []): string[] {
+  const dirs = normalizeExtraCwds(raw, primaryCwd)
+  for (const dir of dirs) {
+    if (previous.includes(dir)) continue
+    const check = inspectPhysicalDirectory(dir)
+    if (!check.ok && check.reason === 'symlink') {
+      const hint = check.physical ? ` (${check.physical})` : ''
+      throw new CeteError(
+        `Additional working directory "${dir}" contains a symlink; please specify the physical directory path${hint}.`,
+        'CETE_INVALID_ARGS',
+      )
+    }
+  }
+  return dirs
 }
 
 /** Flatten markdown into a single readable line for roster subtitles. */
@@ -636,26 +634,20 @@ export class CeteStore {
     return workspaceDir
   }
 
-  private readWorkspaceDirEntries(workspaceDir: string): {
+  private readWorkspaceDirEntries(workspaceDir: string, isPrimary: boolean): {
     exists: boolean
-    status: 'ok' | 'missing' | 'not_dir' | 'unreadable'
-    files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }>
+    status: WorkspaceDirStatus
+    files: WorkspaceFileEntry[]
   } {
-    let st
-    try {
-      st = statSync(workspaceDir)
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException | undefined)?.code
-      if (code === 'ENOENT' || code === 'ENOTDIR') {
-        return { exists: false, status: 'missing', files: [] }
+    if (!isPrimary) {
+      const check = inspectPhysicalDirectory(workspaceDir)
+      if (!check.ok) {
+        const status = check.reason === 'error' ? 'unreadable' : check.reason
+        return { exists: status === 'not_dir' || status === 'symlink', status, files: [] }
       }
-      return { exists: false, status: 'unreadable', files: [] }
-    }
-    if (!st.isDirectory()) {
-      return { exists: true, status: 'not_dir', files: [] }
     }
     const IGNORED = new Set(['.git', 'node_modules', '.DS_Store', '.next', 'dist', '.cache'])
-    let entries: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> = []
+    const entries: WorkspaceFileEntry[] = []
     try {
       const raw = readdirSync(workspaceDir, { withFileTypes: true })
       for (const dirent of raw) {
@@ -668,39 +660,27 @@ export class CeteStore {
         entries.push({ name: dirent.name, kind, ...(size !== undefined ? { size } : {}) })
       }
       entries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'dir' ? -1 : 1))
-      if (entries.length > 60) entries = entries.slice(0, 60)
-    } catch {
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (code === 'ENOENT') return { exists: false, status: 'missing', files: [] }
+      if (code === 'ENOTDIR') return { exists: true, status: 'not_dir', files: [] }
       return { exists: true, status: 'unreadable', files: [] }
     }
-    return { exists: true, status: 'ok', files: entries }
+    return { exists: true, status: 'ok', files: entries.slice(0, 60) }
   }
 
-  listWorkspaceFiles(botId: string): {
-    workspaceDir: string
-    isCustomCwd: boolean
-    exists: boolean
-    status: 'ok' | 'missing' | 'not_dir' | 'unreadable'
-    files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }>
-    extraDirs?: Array<{
-      workspaceDir: string
-      isCustomCwd: boolean
-      isPrimary: boolean
-      exists: boolean
-      status: 'ok' | 'missing' | 'not_dir' | 'unreadable'
-      files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }>
-    }>
-  } {
+  listWorkspaceFiles(botId: string): WorkspaceFilesSnapshot {
     const bot = this.requireBot(botId)
     const customCwd = normalizeAndValidateCwd(bot.cwd)
     const isCustomCwd = Boolean(customCwd)
     const workspaceDir = customCwd ?? join(this.workspacesDir, bot.kind === 'room' ? 'rooms' : 'bots', bot.id.replace(/[^A-Za-z0-9._-]/g, '_'))
-    const primary = this.readWorkspaceDirEntries(workspaceDir)
-    const extraCwds = normalizeAndValidateExtraCwds(bot.extraCwds, workspaceDir)
+    const primary = this.readWorkspaceDirEntries(workspaceDir, true)
+    const extraCwds = normalizeExtraCwds(bot.extraCwds, workspaceDir)
     const extraDirs = extraCwds.map(dir => ({
       workspaceDir: dir,
       isCustomCwd: true,
       isPrimary: false,
-      ...this.readWorkspaceDirEntries(dir),
+      ...this.readWorkspaceDirEntries(dir, false),
     }))
     return {
       workspaceDir,
@@ -1098,8 +1078,8 @@ export class CeteStore {
       ? normalizeAndValidateCwd(input.cwd)
       : existing?.cwd
     const extraCwds = input.extraCwds !== undefined
-      ? normalizeAndValidateExtraCwds(input.extraCwds, cwd)
-      : normalizeAndValidateExtraCwds(existing?.extraCwds, cwd)
+      ? normalizeAndValidateExtraCwds(input.extraCwds, cwd, existing?.extraCwds)
+      : normalizeExtraCwds(existing?.extraCwds, cwd)
     const roleMemory = kind === 'bot'
       ? normalizeRoleMemory(input.roleMemory, existing?.roleMemory)
       : undefined

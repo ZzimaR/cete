@@ -1,5 +1,4 @@
-import { realpathSync, statSync } from 'node:fs'
-import { relative } from 'node:path'
+import { inspectPhysicalDirectory, type DirectoryIssue } from '../workspace-paths.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { AgentHandle } from '@deepseek-ai/dsh-agent'
 import type { AgentPermissionPreset } from '../../shared/types.ts'
@@ -20,14 +19,7 @@ interface SandboxPolicyService {
   registerWritableRoot?(session: AgentSession, directory: string): () => void
 }
 
-export type SkippedWritableRootReason = 'missing' | 'not_dir' | 'symlink' | 'error'
-
-export interface SkippedWritableRoot {
-  dir: string
-  reason: SkippedWritableRootReason
-  physical?: string
-  detail?: string
-}
+export type SkippedWritableRoot = DirectoryIssue & { dir: string }
 
 export interface WritableRootsRegistration {
   supported: boolean
@@ -37,52 +29,6 @@ export interface WritableRootsRegistration {
 }
 
 const supported: AgentPermissionPreset[] = ['read-only', 'workspace-write', 'danger-full-access', 'auto']
-
-export function supportsWritableRootRegistration(ctx: Context): boolean {
-  const service = safeGetService<SandboxPolicyService>(ctx, 'sandboxPolicy')
-  return typeof service?.registerWritableRoot === 'function'
-}
-
-/**
- * Inspect whether `dir` is an existing physical (non-symlinked) directory matching DSH's
- * `dsh-sandbox/roots.ts` contract (`relative(dir, realpathSync.native(dir)) === ''`).
- */
-export function inspectPhysicalDirectory(dir: string): { ok: true; physical: string } | {
-  ok: false
-  reason: SkippedWritableRootReason
-  physical?: string
-  detail?: string
-} {
-  let physical: string
-  let st
-  try {
-    physical = realpathSync.native(dir)
-    st = statSync(physical)
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException | undefined)?.code
-    if (code === 'ENOENT' || code === 'ENOTDIR') {
-      return { ok: false, reason: 'missing' }
-    }
-    return { ok: false, reason: 'error', detail: errorMessage(err) }
-  }
-  if (!st.isDirectory()) {
-    return { ok: false, reason: 'not_dir' }
-  }
-  if (relative(dir, physical) !== '') {
-    return { ok: false, reason: 'symlink', physical }
-  }
-  return { ok: true, physical }
-}
-
-/** Return only existing physical (non-symlinked) directories from `dirs`. */
-export function filterPhysicalDirectories(dirs: readonly string[]): string[] {
-  const out: string[] = []
-  for (const dir of dirs) {
-    const check = inspectPhysicalDirectory(dir)
-    if (check.ok) out.push(check.physical)
-  }
-  return out
-}
 
 /**
  * Register additional working directories with DSH's native sandboxPolicy for a live session.

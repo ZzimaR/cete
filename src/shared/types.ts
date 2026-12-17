@@ -407,7 +407,7 @@ export interface WorkspaceFileEntry {
   size?: number
 }
 
-export type WorkspaceDirStatus = 'ok' | 'missing' | 'not_dir' | 'unreadable'
+export type WorkspaceDirStatus = 'ok' | 'missing' | 'not_dir' | 'unreadable' | 'symlink'
 
 export interface WorkspaceDirSnapshot {
   workspaceDir: string

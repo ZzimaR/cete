@@ -75,7 +75,7 @@ test('Native DSH pipeline holds write claims through cancellation, exceptions an
       const results = await Promise.all([
         invoke(1, 'apply_patch', { input: '*** Begin Patch\n*** Update File: free\n*** Move to: ' + target + '\n@@\n-a\n+b\n*** End Patch' }),
         invoke(2, 'write', { file_path: './x/../' + target }),
-        invoke(3, 'cete_attachment_download', { saveTo: join(directory, target) }),
+        invoke(3, 'cete_attachment_download', { saveTo: `  ${join(directory, target)}  ` }),
         invoke(4, 'str_replace_editor', { command: 'insert', path: target }),
         invoke(5, 'write', { file_path: target }),
         invoke(1, 'read', { file_path: target }),

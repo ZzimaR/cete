@@ -1,5 +1,5 @@
 import type { AgentPermissionPreset, BotRecord } from '../../shared/types.ts'
-import { type CeteStore, normalizeAndValidateCwd, normalizeAndValidateExtraCwds } from '../store.ts'
+import { type CeteStore, normalizeAndValidateCwd, normalizeExtraCwds } from '../store.ts'
 import type { SkippedWritableRoot, WritableRootsRegistration } from '../turns/permissions.ts'
 
 export function resolveWorkingDirectory(store: CeteStore, speaker: BotRecord, room?: BotRecord): {
@@ -7,16 +7,9 @@ export function resolveWorkingDirectory(store: CeteStore, speaker: BotRecord, ro
   extraCwds: string[]
   isRoomShared: boolean
 } {
-  if (room) {
-    const explicitRoomCwd = normalizeAndValidateCwd(room.cwd)
-    const cwd = explicitRoomCwd ?? store.ensureManagedWorkspaceDir('room', room.id)
-    const extraCwds = normalizeAndValidateExtraCwds(room.extraCwds, cwd)
-    return { cwd, extraCwds, isRoomShared: true }
-  }
-  const explicitBotCwd = normalizeAndValidateCwd(speaker.cwd)
-  const cwd = explicitBotCwd ?? store.ensureManagedWorkspaceDir('bot', speaker.id)
-  const extraCwds = normalizeAndValidateExtraCwds(speaker.extraCwds, cwd)
-  return { cwd, extraCwds, isRoomShared: false }
+  const owner = room ?? speaker
+  const cwd = normalizeAndValidateCwd(owner.cwd) ?? store.ensureManagedWorkspaceDir(room ? 'room' : 'bot', owner.id)
+  return { cwd, extraCwds: normalizeExtraCwds(owner.extraCwds, cwd), isRoomShared: Boolean(room) }
 }
 
 function formatSkippedReason(item: SkippedWritableRoot): string {

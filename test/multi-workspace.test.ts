@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, symlinkSync, realpathSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, renameSync, unlinkSync, symlinkSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { isAbsolute, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { CeteStore, normalizeAndValidateExtraCwds } from '../src/host/store.ts'
 import { buildWorkspaceHint, resolveWorkingDirectory } from '../src/host/context/workspace.ts'
 import { coordinateFileWrites, isPathWithinRoots } from '../src/host/execution/file-writes.ts'
-import { filterPhysicalDirectories, registerAdditionalWritableRoots, supportsWritableRootRegistration } from '../src/host/turns/permissions.ts'
+import { registerAdditionalWritableRoots } from '../src/host/turns/permissions.ts'
 import { permissionIssue } from '../src/shared/permissionIssues.ts'
 
 function physicalTempDir(prefix: string): string {
@@ -191,9 +191,6 @@ test('registerAdditionalWritableRoots rejects swapped symlinks, handles host thr
     rmSync(swappedDir, { recursive: true, force: true })
     symlinkSync(redirectedTarget, swappedDir)
 
-    // filterPhysicalDirectories excludes the swapped symlink
-    assert.deepEqual(filterPhysicalDirectories([realDir, swappedDir, missingDir]), [realDir])
-
     const grantsBySession = new Map<object, Set<string>>()
     const sessionA = { id: 'sess-a' } as never
     const sessionB = { id: 'sess-b' } as never
@@ -218,7 +215,6 @@ test('registerAdditionalWritableRoots rejects swapped symlinks, handles host thr
       },
     }
 
-    assert.equal(supportsWritableRootRegistration(ctxWithPolicy as never), true)
     const regA = registerAdditionalWritableRoots(
       ctxWithPolicy as never,
       sessionA,
@@ -245,7 +241,6 @@ test('registerAdditionalWritableRoots rejects swapped symlinks, handles host thr
     assert.equal(grantsBySession.size, 0)
 
     const ctxWithoutPolicy = { get() { return undefined } }
-    assert.equal(supportsWritableRootRegistration(ctxWithoutPolicy as never), false)
     const unsupported = registerAdditionalWritableRoots(ctxWithoutPolicy as never, sessionA, [realDir])
     assert.equal(unsupported.supported, false)
     assert.deepEqual(unsupported.registered, [])
@@ -381,5 +376,77 @@ test('coordinateFileWrites uses DSH fs.processPath and preserves trailing spaces
     assert.equal(await handler!({ name: 'apply_patch', arguments: { input: patchToExtra }, signal }, async () => 'patched'), 'patched')
   } finally {
     rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('A stale directory stays editable without exposing its target or blocking other workspaces', t => {
+  const root = physicalTempDir('cete-stale-root-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const store = new CeteStore(join(root, 'data'))
+  const primary = join(root, 'main')
+  const stale = join(root, 'library')
+  const valid = join(root, 'docs')
+  const outside = join(root, 'other')
+  for (const dir of [primary, stale, valid, outside]) mkdirSync(dir)
+  writeFileSync(join(outside, 'private.txt'), 'hidden')
+  writeFileSync(join(valid, 'guide.md'), 'visible')
+  const bot = store.saveBot({ name: 'Agent', mode: 'agent', cwd: primary, extraCwds: [stale, valid] })
+  renameSync(stale, join(root, 'old'))
+  symlinkSync(outside, stale, 'dir')
+
+  // Both partial updates and the full editor payload retain unchanged paths.
+  store.saveBot({ id: bot.id, name: 'Renamed' })
+  const edited = store.saveBot({ id: bot.id, name: 'Edited', extraCwds: [stale, valid] })
+  assert.throws(() => store.saveBot({ name: 'New', extraCwds: [stale] }), /symlink/i)
+  assert.throws(() => normalizeAndValidateExtraCwds([join(stale, 'new')]), /symlink/i)
+  const snapshot = store.listWorkspaceFiles(bot.id)
+  assert.equal(snapshot.status, 'ok')
+  assert.equal(snapshot.extraDirs?.[0]?.status, 'symlink')
+  assert.deepEqual(snapshot.extraDirs?.[0]?.files, [])
+  assert.equal(snapshot.extraDirs?.[1]?.files[0]?.name, 'guide.md')
+
+  const workspace = resolveWorkingDirectory(store, edited)
+  const grants: string[] = []
+  const policy = { registerWritableRoot(_: unknown, dir: string) { grants.push(dir); return () => {} } }
+  const reg = registerAdditionalWritableRoots({ get: () => policy } as never, {} as never, workspace.extraCwds)
+  assert.deepEqual(grants, [valid])
+  assert.equal(reg.skipped[0]?.reason, 'symlink')
+  reg.dispose()
+  store.saveBot({ id: bot.id, name: edited.name, extraCwds: [valid] })
+  assert.throws(() => store.saveBot({ id: bot.id, name: edited.name, extraCwds: [stale, valid] }), /symlink/i)
+})
+
+test('Replacing an additional directory mid-turn never transfers the original grant', async t => {
+  const root = physicalTempDir('cete-pinned-root-')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const main = join(root, 'main')
+  const extra = join(root, 'extra')
+  const other = join(root, 'other')
+  for (const dir of [main, extra, other]) mkdirSync(dir)
+
+  for (const withResolver of [false, true]) {
+    let handler: (exec: object, next: () => Promise<string>) => Promise<string>
+    const ctx = {
+      on(_: string, fn: typeof handler) { handler = fn },
+      get(key: string) {
+        if (key !== 'fs' || !withResolver) return
+        return {
+          async resolve(path: string) { return { targetKey: join(realpathSync.native(dirname(path)), basename(path)) } },
+          processPath(target: { targetKey: string }) { return target.targetKey },
+        }
+      },
+    }
+    coordinateFileWrites(ctx as never, root, main, undefined, { allowedRoots: [main, extra], enforceRoots: true })
+    const write = (dir: string) => handler({
+      name: 'write', arguments: { file_path: join(dir, 'file') }, signal: new AbortController().signal,
+    }, async () => 'ok')
+    assert.equal(await write(extra), 'ok')
+    renameSync(extra, join(root, 'original'))
+    symlinkSync(other, extra, 'dir')
+    await assert.rejects(write(extra), { code: 'FS_WORKSPACE_DENIED' })
+    await assert.rejects(write(other), { code: 'FS_WORKSPACE_DENIED' })
+    assert.equal(await write(main), 'ok')
+    unlinkSync(extra)
+    renameSync(join(root, 'original'), extra)
   }
 })

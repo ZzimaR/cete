@@ -2,7 +2,7 @@ import { coordinateFileWrites } from '../execution/file-writes.ts'
 import { visibleTools } from './tool-catalog.ts'
 import { permissionIssue } from '../../shared/permissionIssues.ts'
 import { executionHint } from './shell.ts'
-import { applyAgentPermission, filterPhysicalDirectories, registerAdditionalWritableRoots, type WritableRootsRegistration } from './permissions.ts'
+import { applyAgentPermission, registerAdditionalWritableRoots, type WritableRootsRegistration } from './permissions.ts'
 import { describeBotCapabilities } from '../collaboration/router.ts'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
@@ -173,7 +173,7 @@ export class DshAgentRunner {
               return next()
             })
           } else coordinateFileWrites(agentCtx, this.deps.store.dataDir, workspace.cwd, liveState?.assertWriteAllowed, {
-            allowedRoots: [workspace.cwd, ...filterPhysicalDirectories(workspace.extraCwds)],
+            allowedRoots: [workspace.cwd, ...workspace.extraCwds],
             enforceRoots: workspace.extraCwds.length > 0 && bot.permissionPreset !== 'danger-full-access',
           })
           // Cete's own tools are global; without this an Agent bot can cete_ask itself and deadlock/recurse.

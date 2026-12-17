@@ -1,6 +1,6 @@
-import { lstatSync, readlinkSync, realpathSync } from 'node:fs'
+import { inspectPhysicalDirectory, physicalPath } from '../workspace-paths.ts'
 import { homedir } from 'node:os'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { tryClaimExecution } from '../persistence.ts'
 import { safeGetService } from '../services.ts'
@@ -16,13 +16,9 @@ interface FileResolver {
 }
 
 export interface FileWriteCoordinationOptions {
-  /** Authorized working directories (primary + extraCwds). */
-  allowedRoots?: string[]
-  /** When true, reject file mutations targeting paths outside `allowedRoots`. */
+  allowedRoots?: readonly string[]
   enforceRoots?: boolean
 }
-
-const MAX_SYMLINK_HOPS = 40
 
 function expandTilde(rawPath: string): string {
   if (rawPath === '~') return homedir()
@@ -37,76 +33,33 @@ function resolveFallbackPath(cwd: string, rawPath: string): string {
   return isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded)
 }
 
-/**
- * Canonicalize a target path while resolving symlinks—including dangling symlinks—
- * so a link pointing outside an authorized root cannot bypass boundary checks.
- * Returns `undefined` (fail closed) on symlink loops or unexpected filesystem errors.
- */
-function canonicalizePath(targetPath: string, depth = 0): string | undefined {
-  if (depth > MAX_SYMLINK_HOPS) return undefined
-  const abs = resolve(expandTilde(targetPath))
-  const suffix: string[] = []
-  let cur = abs
-
-  while (true) {
-    let st
-    try {
-      st = lstatSync(cur)
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException | undefined)?.code
-      if (code === 'ENOENT' || code === 'ENOTDIR') {
-        const parent = dirname(cur)
-        if (parent === cur) return suffix.length > 0 ? join(cur, ...suffix.reverse()) : cur
-        suffix.push(cur.slice(parent.length).replace(/^[/\\]+/, ''))
-        cur = parent
-        continue
-      }
-      return undefined
+// Only the primary directory may be an alias. Snapshot physical names once per
+// turn so replacing a configured directory cannot move the authorization boundary.
+function captureRoots(cwd: string, configured: readonly string[]): string[] {
+  const roots: string[] = []
+  for (const dir of configured) {
+    if (dir === cwd) {
+      const primary = physicalPath(dir)
+      if (primary) roots.push(primary)
+      continue
     }
-
-    if (st.isSymbolicLink()) {
-      try {
-        const real = realpathSync(cur)
-        return suffix.length > 0 ? join(real, ...suffix.reverse()) : real
-      } catch (err) {
-        const code = (err as NodeJS.ErrnoException | undefined)?.code
-        if (code !== 'ENOENT' && code !== 'ENOTDIR') return undefined
-        // Dangling symlink: resolve its link target relative to its parent and recurse.
-        try {
-          const linkTarget = readlinkSync(cur)
-          const resolvedLink = isAbsolute(linkTarget)
-            ? linkTarget
-            : resolve(dirname(cur), linkTarget)
-          const nextPath = suffix.length > 0 ? join(resolvedLink, ...suffix.reverse()) : resolvedLink
-          return canonicalizePath(nextPath, depth + 1)
-        } catch {
-          return undefined
-        }
-      }
-    }
-
-    try {
-      const real = realpathSync(cur)
-      return suffix.length > 0 ? join(real, ...suffix.reverse()) : real
-    } catch {
-      return undefined
-    }
+    const check = inspectPhysicalDirectory(dir)
+    if (check.ok) roots.push(check.physical)
   }
+  return roots
 }
 
-export function isPathWithinRoots(candidatePath: string, roots: readonly string[]): boolean {
-  if (roots.length === 0) return true
-  const canonicalCandidate = canonicalizePath(candidatePath)
-  if (!canonicalCandidate) return false
-  const cmpCandidate = process.platform === 'win32' ? canonicalCandidate.toLowerCase() : canonicalCandidate
-  for (const root of roots) {
-    const canonicalRoot = canonicalizePath(root)
-    if (!canonicalRoot) continue
-    const cmpRoot = process.platform === 'win32' ? canonicalRoot.toLowerCase() : canonicalRoot
-    const rel = relative(cmpRoot, cmpCandidate)
-    if (rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))) return true
-  }
-  return false
+export function isPathWithinRoots(candidatePath: string, physicalRoots: readonly string[]): boolean {
+  const candidate = physicalPath(candidatePath)
+  if (!candidate) return false
+  return physicalRoots.some(root => {
+    const rel = relative(root, candidate)
+    return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
+  })
+}
+
+export function attachmentSavePath(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
 }
 
 function throwWorkspaceDenied(rawPath: string): never {
@@ -126,7 +79,7 @@ function destinations(name: string, args: unknown): string[] {
   let path: unknown
   if (name === 'write' || name === 'edit') path = input.file_path
   if (name === 'str_replace_editor' && input.command !== 'view') path = input.path
-  if (name === 'cete_attachment_download') path = input.saveTo
+  if (name === 'cete_attachment_download') path = attachmentSavePath(input.saveTo)
   return typeof path === 'string' && path.trim() ? [path] : []
 }
 
@@ -139,9 +92,7 @@ export function coordinateFileWrites(
   assertWriteAllowed?: () => void,
   options?: FileWriteCoordinationOptions,
 ): void {
-  const allowedRoots = options?.enforceRoots && options.allowedRoots?.length
-    ? options.allowedRoots
-    : undefined
+  const allowedRoots = options?.enforceRoots ? captureRoots(defaultCwd, options.allowedRoots ?? []) : undefined
 
   ctx.on?.('tools/execute', async (exec, next) => {
     const paths = destinations(exec.name, exec.arguments)
@@ -152,27 +103,18 @@ export function coordinateFileWrites(
     const cwd = exec.agent && wd?.ensure ? await wd.ensure(exec.agent, signal) : defaultCwd
 
     const fs = safeGetService<FileResolver>(ctx, 'fs')
-    if (!fs?.resolve) {
-      if (allowedRoots) {
-        for (const rawPath of new Set(paths)) {
-          const candidate = resolveFallbackPath(cwd, rawPath)
-          if (!isPathWithinRoots(candidate, allowedRoots)) throwWorkspaceDenied(rawPath)
-        }
-      }
-      assertWriteAllowed?.()
-      return next()
-    }
     const keys = new Set<string>()
+    const destinationsToCheck: Array<[string, string]> = []
     for (const path of new Set(paths)) {
       signal.throwIfAborted()
-      const target = await fs.resolve(path, { cwd, signal })
+      const target = await fs?.resolve?.(path, { cwd, signal })
+      if (target) keys.add(target.targetKey)
       if (allowedRoots) {
-        const resolvedPath = typeof fs.processPath === 'function'
+        const destination = target && fs?.processPath
           ? fs.processPath(target)
-          : (target.displayPath ? resolveFallbackPath(cwd, target.displayPath) : resolveFallbackPath(cwd, path))
-        if (!isPathWithinRoots(resolvedPath, allowedRoots)) throwWorkspaceDenied(path)
+          : resolveFallbackPath(cwd, target?.displayPath ?? path)
+        destinationsToCheck.push([path, destination])
       }
-      keys.add(target.targetKey)
     }
     signal.throwIfAborted()
     const releases: Array<() => void> = []
@@ -186,6 +128,11 @@ export function coordinateFileWrites(
       }
       // Resolution can yield to a remote pause, cancellation or lease takeover.
       // Recheck after acquiring every target and immediately before dispatch.
+      if (allowedRoots) {
+        for (const [path, destination] of destinationsToCheck) {
+          if (!isPathWithinRoots(destination, allowedRoots)) throwWorkspaceDenied(path)
+        }
+      }
       assertWriteAllowed?.()
       return await next()
     } finally {

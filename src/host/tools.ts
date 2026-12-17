@@ -1,3 +1,4 @@
+import { attachmentSavePath } from './execution/file-writes.ts'
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
@@ -933,7 +934,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       attachmentId: { type: 'string', required: true, description: 'Cete attachment id.' },
       saveTo: { type: 'string', description: 'Optional new destination path. Existing files require a version-checked DSH write intent.' },
     },
-    isConcurrencySafe: (args) => !((args as { saveTo?: string })?.saveTo),
+    isConcurrencySafe: (args) => !attachmentSavePath((args as { saveTo?: string })?.saveTo),
     timeoutMs: 30_000,
     output: {
       schema: {
@@ -970,7 +971,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
     },
     async execute(args, exec) {
       const { record, buffer } = store.readAttachmentBytes(args.attachmentId)
-      const rawSaveTo = args.saveTo ? String(args.saveTo).trim() : ''
+      const rawSaveTo = attachmentSavePath(args.saveTo)
       const savedTo = rawSaveTo
         ? await saveAttachmentForTool(ctx, exec, record, buffer, rawSaveTo)
         : undefined

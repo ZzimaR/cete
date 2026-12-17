@@ -620,6 +620,7 @@ export const en: Record<string, string> = {
   "附加目录": "Extra",
   "目录不存在，请检查路径是否正确。": "Directory does not exist. Please check the path.",
   "首次执行 Agent 任务时将自动创建工作目录。": "The managed working directory will be created automatically on the first Agent run.",
+  "附加目录包含符号链接，已跳过。请改用实际目录路径。": "Skipped this additional directory because its path contains a symbolic link. Use the physical directory path.",
   "指定路径不是文件夹，请填写目录路径。": "The specified path is not a folder. Please enter a directory path.",
   "无法读取目录，请检查当前进程的访问权限。": "Unable to read this directory. Please check access permissions.",
   "{count} 步工具": "Tool steps: {count}",
