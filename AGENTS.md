@@ -90,3 +90,5 @@ Additional suites:
 5. **Conventions**:
    - Keep code identifiers, comments, and commit messages in **English**.
    - Keep user-facing UI source strings in **Simplified Chinese** and add the English in `src/client/en-strings.ts`. The workbench follows DSH's language. `README.md` is Simplified Chinese and `README.en.md` is English.
+   - Write release notes, changelog entries, and user-facing release announcements in **Simplified Chinese and English**. Give both languages the same coverage of changes, compatibility, upgrade steps, and known issues. Keep version numbers and links consistent.
+   - GitHub generates the release changelog from PR titles. Use a concise bilingual PR title and provide Chinese and English summaries in the description. When publishing, review the generated notes and add a bilingual summary if the PR list alone does not explain the changes in both languages.

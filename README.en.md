@@ -135,6 +135,8 @@ Ask the reviewer in **Task Center** to compare two possible video titles, then s
 
 **Channel default** at the top of the room controls who replies and how members collaborate. Send normally to use that setting. For a single message, open **＋** in the composer. Choose **Parallel** to start mentioned members together or **Sequence** to start each member after the preceding member succeeds. For sequential work, put the mentions first, e.g. `@Dev @QA Fix and verify the login flow`. **Coordinator for this message** asks the first member to coordinate and summarize. Click the tag to cancel the override. It also clears after submission.
 
+While a member is replying, paste a screenshot and press **Enter** to queue it. To start work with another member at the same time, begin your message with a mention such as `@QA Check the login flow` and click **Run in parallel**. Expand the background tasks above the composer to check progress or add instructions.
+
 The host saves submissions and continues when the tab disconnects. Reopen the conversation to edit, remove or prioritize queued messages. Prioritizing leaves current work running. Busy native agents take turns across conversations. Check history before resending an interrupted message. Ordinary mentions start independent requests. Use **Steer** or include the task ID to update an existing task.
 
 - Use `@Dev progress` for a status update or **Steer** on a task to add instructions.
