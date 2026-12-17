@@ -1,3 +1,4 @@
+import { realpathSync, statSync } from 'node:fs'
 import type { Context } from '@deepseek-ai/cordis'
 import type { AgentHandle } from '@deepseek-ai/dsh-agent'
 import type { AgentPermissionPreset } from '../../shared/types.ts'
@@ -14,7 +15,90 @@ interface PermissionPresets {
   current(session: AgentSession): string
 }
 
+interface SandboxPolicyService {
+  registerWritableRoot?(session: AgentSession, directory: string): () => void
+}
+
+export interface WritableRootsRegistration {
+  supported: boolean
+  registered: string[]
+  skipped: Array<{ dir: string; reason: 'missing' | 'not_dir' | 'error' }>
+  dispose(): void
+}
+
 const supported: AgentPermissionPreset[] = ['read-only', 'workspace-write', 'danger-full-access', 'auto']
+
+export function supportsWritableRootRegistration(ctx: Context): boolean {
+  const service = safeGetService<SandboxPolicyService>(ctx, 'sandboxPolicy')
+  return typeof service?.registerWritableRoot === 'function'
+}
+
+/**
+ * Register additional working directories with DSH's native sandboxPolicy for a live session.
+ * DSH rejects missing, non-directory, and symlinked paths at execution time, so each entry
+ * is verified as an existing directory and canonicalized via `realpathSync` before registration.
+ */
+export function registerAdditionalWritableRoots(
+  ctx: Context,
+  session: AgentSession,
+  extraCwds: readonly string[],
+): WritableRootsRegistration {
+  const service = safeGetService<SandboxPolicyService>(ctx, 'sandboxPolicy')
+  if (!session || typeof service?.registerWritableRoot !== 'function') {
+    return { supported: false, registered: [], skipped: [], dispose() {} }
+  }
+  const disposers: Array<() => void> = []
+  const registered: string[] = []
+  const skipped: Array<{ dir: string; reason: 'missing' | 'not_dir' | 'error' }> = []
+  const seen = new Set<string>()
+  const keyOf = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p)
+
+  for (const dir of extraCwds) {
+    let st
+    try {
+      st = statSync(dir)
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | undefined)?.code
+      skipped.push({ dir, reason: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'error' })
+      continue
+    }
+    if (!st.isDirectory()) {
+      skipped.push({ dir, reason: 'not_dir' })
+      continue
+    }
+    let realDir: string
+    try {
+      realDir = realpathSync(dir)
+    } catch {
+      skipped.push({ dir, reason: 'error' })
+      continue
+    }
+    const key = keyOf(realDir)
+    if (seen.has(key)) continue
+    seen.add(key)
+    try {
+      const off = service.registerWritableRoot(session, realDir)
+      if (typeof off === 'function') disposers.push(off)
+      registered.push(realDir)
+    } catch {
+      skipped.push({ dir, reason: 'error' })
+    }
+  }
+
+  let disposed = false
+  return {
+    supported: true,
+    registered,
+    skipped,
+    dispose() {
+      if (disposed) return
+      disposed = true
+      for (let i = disposers.length - 1; i >= 0; i--) {
+        try { disposers[i]!() } catch {}
+      }
+    },
+  }
+}
 
 function availableService(ctx: Context, name: AgentPermissionPreset) {
   const service = safeGetService<PermissionPresets>(ctx, 'permissionPresets')

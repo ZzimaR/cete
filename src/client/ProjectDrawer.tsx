@@ -131,6 +131,7 @@ export function ProjectDrawer({
           isCustomCwd: workspace.isCustomCwd,
           isPrimary: true,
           exists: workspace.exists,
+          status: workspace.status,
           files: workspace.files,
         },
         ...(workspace.extraDirs ?? []),
@@ -226,7 +227,7 @@ export function ProjectDrawer({
               />
               {cwdError ? <div className="cete_modal_error">{cwdError}</div> : null}
               <div className="cete_proj_drawer_row">
-                <span className="cete_hint">{t("多目录受工作目录边界与 DSH 审批共同保护")}</span>
+                <span className="cete_hint">{t("附加目录会同步注册到 DSH 权限，终端与最终执行仍由 DSH 控制")}</span>
                 <button type="submit" className="cete_btn cete_btn_primary" disabled={savingCwd}>
                   {savingCwd ? t("保存中…") : t("保存目录")}
                 </button>
@@ -261,7 +262,13 @@ export function ProjectDrawer({
                 </span>
                 <code>{activeDir.workspaceDir}</code>
               </div>
-              {!activeDir.exists || activeDir.files.length === 0 ? (
+              {activeDir.status === 'missing' || (!activeDir.status && !activeDir.exists) ? (
+                <div className="cete_hint">{t("目录不存在，请检查路径是否正确。")}</div>
+              ) : activeDir.status === 'not_dir' ? (
+                <div className="cete_hint">{t("指定路径不是文件夹，请填写目录路径。")}</div>
+              ) : activeDir.status === 'unreadable' ? (
+                <div className="cete_hint">{t("无法读取目录，请检查当前进程的访问权限。")}</div>
+              ) : activeDir.files.length === 0 ? (
                 <div className="cete_hint">{t("目录中还没有文件。Agent 成员在此频道创建或修改的文件会显示在这里。")}</div>
               ) : (
                 <ul className="cete_proj_file_list">

@@ -407,11 +407,14 @@ export interface WorkspaceFileEntry {
   size?: number
 }
 
+export type WorkspaceDirStatus = 'ok' | 'missing' | 'not_dir' | 'unreadable'
+
 export interface WorkspaceDirSnapshot {
   workspaceDir: string
   isCustomCwd: boolean
   isPrimary: boolean
   exists: boolean
+  status?: WorkspaceDirStatus
   files: WorkspaceFileEntry[]
 }
 
@@ -419,6 +422,7 @@ export interface WorkspaceFilesSnapshot {
   workspaceDir: string
   isCustomCwd: boolean
   exists: boolean
+  status?: WorkspaceDirStatus
   files: WorkspaceFileEntry[]
   extraDirs?: WorkspaceDirSnapshot[]
 }

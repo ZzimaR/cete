@@ -1,11 +1,18 @@
-import { existsSync, realpathSync } from 'node:fs'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { lstatSync, readlinkSync, realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { tryClaimExecution } from '../persistence.ts'
 import { safeGetService } from '../services.ts'
 
+interface DshFsTarget {
+  targetKey: string
+  displayPath?: string
+}
+
 interface FileResolver {
-  resolve(path: string, options: { cwd: string; signal: AbortSignal }): Promise<{ targetKey: string; path?: string; realPath?: string }>
+  resolve(path: string, options: { cwd: string; signal: AbortSignal }): Promise<DshFsTarget>
+  processPath?(target: DshFsTarget): string
 }
 
 export interface FileWriteCoordinationOptions {
@@ -15,37 +22,98 @@ export interface FileWriteCoordinationOptions {
   enforceRoots?: boolean
 }
 
-function canonicalizePath(targetPath: string): string {
-  const abs = resolve(targetPath)
+const MAX_SYMLINK_HOPS = 40
+
+function expandTilde(rawPath: string): string {
+  if (rawPath === '~') return homedir()
+  if (rawPath.startsWith('~/') || rawPath.startsWith('~\\')) {
+    return join(homedir(), rawPath.slice(2))
+  }
+  return rawPath
+}
+
+function resolveFallbackPath(cwd: string, rawPath: string): string {
+  const expanded = expandTilde(rawPath)
+  return isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded)
+}
+
+/**
+ * Canonicalize a target path while resolving symlinks—including dangling symlinks—
+ * so a link pointing outside an authorized root cannot bypass boundary checks.
+ * Returns `undefined` (fail closed) on symlink loops or unexpected filesystem errors.
+ */
+function canonicalizePath(targetPath: string, depth = 0): string | undefined {
+  if (depth > MAX_SYMLINK_HOPS) return undefined
+  const abs = resolve(expandTilde(targetPath))
   const suffix: string[] = []
   let cur = abs
+
   while (true) {
-    if (existsSync(cur)) {
+    let st
+    try {
+      st = lstatSync(cur)
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | undefined)?.code
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        const parent = dirname(cur)
+        if (parent === cur) return suffix.length > 0 ? join(cur, ...suffix.reverse()) : cur
+        suffix.push(cur.slice(parent.length).replace(/^[/\\]+/, ''))
+        cur = parent
+        continue
+      }
+      return undefined
+    }
+
+    if (st.isSymbolicLink()) {
       try {
         const real = realpathSync(cur)
         return suffix.length > 0 ? join(real, ...suffix.reverse()) : real
-      } catch {
-        return abs
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException | undefined)?.code
+        if (code !== 'ENOENT' && code !== 'ENOTDIR') return undefined
+        // Dangling symlink: resolve its link target relative to its parent and recurse.
+        try {
+          const linkTarget = readlinkSync(cur)
+          const resolvedLink = isAbsolute(linkTarget)
+            ? linkTarget
+            : resolve(dirname(cur), linkTarget)
+          const nextPath = suffix.length > 0 ? join(resolvedLink, ...suffix.reverse()) : resolvedLink
+          return canonicalizePath(nextPath, depth + 1)
+        } catch {
+          return undefined
+        }
       }
     }
-    const parent = dirname(cur)
-    if (parent === cur) return abs
-    suffix.push(cur.slice(parent.length).replace(/^[/\\]+/, ''))
-    cur = parent
+
+    try {
+      const real = realpathSync(cur)
+      return suffix.length > 0 ? join(real, ...suffix.reverse()) : real
+    } catch {
+      return undefined
+    }
   }
 }
 
 export function isPathWithinRoots(candidatePath: string, roots: readonly string[]): boolean {
   if (roots.length === 0) return true
   const canonicalCandidate = canonicalizePath(candidatePath)
+  if (!canonicalCandidate) return false
   const cmpCandidate = process.platform === 'win32' ? canonicalCandidate.toLowerCase() : canonicalCandidate
   for (const root of roots) {
     const canonicalRoot = canonicalizePath(root)
+    if (!canonicalRoot) continue
     const cmpRoot = process.platform === 'win32' ? canonicalRoot.toLowerCase() : canonicalRoot
     const rel = relative(cmpRoot, cmpCandidate)
-    if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return true
+    if (rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))) return true
   }
   return false
+}
+
+function throwWorkspaceDenied(rawPath: string): never {
+  throw Object.assign(
+    new Error(`FS_WORKSPACE_DENIED: 写入路径 "${rawPath}" 不在当前配置的工作目录范围内。请在工作目录设置中添加该目录或调整权限。`),
+    { code: 'FS_WORKSPACE_DENIED' },
+  )
 }
 
 function destinations(name: string, args: unknown): string[] {
@@ -83,20 +151,14 @@ export function coordinateFileWrites(
     signal.throwIfAborted()
     const cwd = exec.agent && wd?.ensure ? await wd.ensure(exec.agent, signal) : defaultCwd
 
-    if (allowedRoots) {
-      for (const rawPath of new Set(paths)) {
-        const candidate = isAbsolute(rawPath) ? rawPath : resolve(cwd, rawPath)
-        if (!isPathWithinRoots(candidate, allowedRoots)) {
-          throw Object.assign(
-            new Error(`FS_WORKSPACE_DENIED: 写入路径 "${rawPath}" 不在当前配置的工作目录范围内。请在工作目录设置中添加该目录或调整权限。`),
-            { code: 'FS_WORKSPACE_DENIED' },
-          )
-        }
-      }
-    }
-
     const fs = safeGetService<FileResolver>(ctx, 'fs')
     if (!fs?.resolve) {
+      if (allowedRoots) {
+        for (const rawPath of new Set(paths)) {
+          const candidate = resolveFallbackPath(cwd, rawPath)
+          if (!isPathWithinRoots(candidate, allowedRoots)) throwWorkspaceDenied(rawPath)
+        }
+      }
       assertWriteAllowed?.()
       return next()
     }
@@ -105,13 +167,10 @@ export function coordinateFileWrites(
       signal.throwIfAborted()
       const target = await fs.resolve(path, { cwd, signal })
       if (allowedRoots) {
-        const resolvedPath = target.realPath ?? target.path
-        if (resolvedPath && !isPathWithinRoots(resolvedPath, allowedRoots)) {
-          throw Object.assign(
-            new Error(`FS_WORKSPACE_DENIED: 写入路径 "${path}" 不在当前配置的工作目录范围内。请在工作目录设置中添加该目录或调整权限。`),
-            { code: 'FS_WORKSPACE_DENIED' },
-          )
-        }
+        const resolvedPath = typeof fs.processPath === 'function'
+          ? fs.processPath(target)
+          : (target.displayPath ? resolveFallbackPath(cwd, target.displayPath) : resolveFallbackPath(cwd, path))
+        if (!isPathWithinRoots(resolvedPath, allowedRoots)) throwWorkspaceDenied(path)
       }
       keys.add(target.targetKey)
     }

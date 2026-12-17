@@ -821,7 +821,7 @@ export function BotEditorModal({
                   placeholder={t("例如：\n~/work/shared-libs\n~/work/docs")}
                 />
                 <span className="cete_hint">
-                  {t("支持多项目协作。非完全访问模式下，文件写入将限制在主目录与附加目录内，并遵循 DSH 原生沙箱与审批策略。")}
+                  {t("支持多项目协作。附加目录会注册到 DSH 工作区可写目录；非完全访问模式下，Cete 文件工具写入限定在已配置目录内，终端与最终执行仍由 DSH 沙箱和审批控制。")}
                 </span>
               </label>
 
@@ -1054,7 +1054,7 @@ export function BotEditorModal({
                       placeholder={t("例如：\n~/work/shared-libs\n~/work/docs")}
                     />
                     <span className="cete_hint">
-                      {t("支持多项目协作。非完全访问模式下，文件写入将限制在主目录与附加目录内，并遵循 DSH 原生沙箱与审批策略。")}
+                      {t("支持多项目协作。附加目录会注册到 DSH 工作区可写目录；非完全访问模式下，Cete 文件工具写入限定在已配置目录内，终端与最终执行仍由 DSH 沙箱和审批控制。")}
                     </span>
                   </label>
                 </>

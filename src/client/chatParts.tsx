@@ -117,6 +117,8 @@ export function ToolSteps({ steps, live, defaultExpanded = true }: { steps: Tool
   const [expanded, setExpanded] = useState<string | null>(null)
   const [listOpen, setListOpen] = useState(defaultExpanded)
   const listRef = useRef<HTMLDivElement | null>(null)
+  const stickToBottomRef = useRef(true)
+  const prevOpenRef = useRef(listOpen)
   const mention = useBotMention()
   const runningCount = steps.filter(s => s.status === 'running').length
   const errorCount = steps.filter(s => s.status === 'error').length
@@ -127,10 +129,18 @@ export function ToolSteps({ steps, live, defaultExpanded = true }: { steps: Tool
   }, [defaultExpanded])
 
   useEffect(() => {
-    if (live && listOpen && listRef.current) {
+    const justOpened = !prevOpenRef.current && listOpen
+    prevOpenRef.current = listOpen
+    if (justOpened) stickToBottomRef.current = true
+    if (live && listOpen && listRef.current && (justOpened || stickToBottomRef.current)) {
       listRef.current.scrollTop = listRef.current.scrollHeight
     }
   }, [live, listOpen, steps.length])
+
+  const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 24
+  }
 
   if (steps.length === 0) return null
 
@@ -163,7 +173,11 @@ export function ToolSteps({ steps, live, defaultExpanded = true }: { steps: Tool
           <span className="cete_steps_toggle_hint">{listOpen ? t("收起") : t("展开全部")}</span>
         </button>
       ) : null}
-      <div ref={listRef} className={live && listOpen && steps.length > 1 ? 'cete_steps_scroll' : undefined}>
+      <div
+        ref={listRef}
+        className={live && listOpen && steps.length > 1 ? 'cete_steps_scroll' : undefined}
+        onScroll={live && listOpen && steps.length > 1 ? handleListScroll : undefined}
+      >
       {visibleSteps.map((step, i) => {
         const isOpen = expanded === step.callId
         const dur = (step.endedAtMs ?? now) - step.startedAtMs

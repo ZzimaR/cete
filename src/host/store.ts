@@ -238,9 +238,14 @@ const MAX_EXTRA_CWDS = 10
 /**
  * Validate, normalize, and deduplicate optional additional working directories.
  * Excludes any path matching the primary working directory.
+ * Rejects non-array values (other than undefined) and non-string items instead of silently clearing.
  */
-export function normalizeAndValidateExtraCwds(raw?: readonly string[], primaryCwd?: string): string[] {
-  if (!Array.isArray(raw) || raw.length === 0) return []
+export function normalizeAndValidateExtraCwds(raw: unknown, primaryCwd?: string): string[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) {
+    throw new CeteError('Additional working directories (extraCwds) must be an array of path strings.', 'CETE_INVALID_ARGS')
+  }
+  if (raw.length === 0) return []
   const keyOf = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p)
   const seen = new Set<string>()
   if (primaryCwd) {
@@ -249,7 +254,10 @@ export function normalizeAndValidateExtraCwds(raw?: readonly string[], primaryCw
   }
   const out: string[] = []
   for (const item of raw) {
-    const norm = normalizeAndValidateCwd(typeof item === 'string' ? item : String(item ?? ''))
+    if (typeof item !== 'string') {
+      throw new CeteError('Each entry in extraCwds must be a string path.', 'CETE_INVALID_ARGS')
+    }
+    const norm = normalizeAndValidateCwd(item)
     if (!norm) continue
     const k = keyOf(norm)
     if (seen.has(k)) continue
@@ -605,9 +613,23 @@ export class CeteStore {
     return workspaceDir
   }
 
-  private readWorkspaceDirEntries(workspaceDir: string): { exists: boolean; files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> } {
-    if (!existsSync(workspaceDir)) {
-      return { exists: false, files: [] }
+  private readWorkspaceDirEntries(workspaceDir: string): {
+    exists: boolean
+    status: 'ok' | 'missing' | 'not_dir' | 'unreadable'
+    files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }>
+  } {
+    let st
+    try {
+      st = statSync(workspaceDir)
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | undefined)?.code
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        return { exists: false, status: 'missing', files: [] }
+      }
+      return { exists: false, status: 'unreadable', files: [] }
+    }
+    if (!st.isDirectory()) {
+      return { exists: true, status: 'not_dir', files: [] }
     }
     const IGNORED = new Set(['.git', 'node_modules', '.DS_Store', '.next', 'dist', '.cache'])
     let entries: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> = []
@@ -625,17 +647,25 @@ export class CeteStore {
       entries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'dir' ? -1 : 1))
       if (entries.length > 60) entries = entries.slice(0, 60)
     } catch {
-      entries = []
+      return { exists: true, status: 'unreadable', files: [] }
     }
-    return { exists: true, files: entries }
+    return { exists: true, status: 'ok', files: entries }
   }
 
   listWorkspaceFiles(botId: string): {
     workspaceDir: string
     isCustomCwd: boolean
     exists: boolean
+    status: 'ok' | 'missing' | 'not_dir' | 'unreadable'
     files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }>
-    extraDirs?: Array<{ workspaceDir: string; isCustomCwd: boolean; isPrimary: boolean; exists: boolean; files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> }>
+    extraDirs?: Array<{
+      workspaceDir: string
+      isCustomCwd: boolean
+      isPrimary: boolean
+      exists: boolean
+      status: 'ok' | 'missing' | 'not_dir' | 'unreadable'
+      files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }>
+    }>
   } {
     const bot = this.requireBot(botId)
     const customCwd = normalizeAndValidateCwd(bot.cwd)

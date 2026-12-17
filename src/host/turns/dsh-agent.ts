@@ -2,7 +2,7 @@ import { coordinateFileWrites } from '../execution/file-writes.ts'
 import { visibleTools } from './tool-catalog.ts'
 import { permissionIssue } from '../../shared/permissionIssues.ts'
 import { executionHint } from './shell.ts'
-import { applyAgentPermission } from './permissions.ts'
+import { applyAgentPermission, registerAdditionalWritableRoots, supportsWritableRootRegistration, type WritableRootsRegistration } from './permissions.ts'
 import { describeBotCapabilities } from '../collaboration/router.ts'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
@@ -110,6 +110,7 @@ export class DshAgentRunner {
 
     const sessionId = `cete-${bot.id}-${randomUUID().slice(0, 8)}` as SessionId
     let handle: AgentHandle | undefined
+    let writableRoots: WritableRootsRegistration | undefined
     let streamedText = ''
     let streamedReasoning = ''
     let textStepBreak = false
@@ -404,7 +405,15 @@ export class DshAgentRunner {
             } catch {}
           }
 
-          const workspaceHint = buildWorkspaceHint(workspace.cwd, workspace.isRoomShared, workspace.extraCwds, bot.permissionPreset)
+          const canRegisterExtraRoots = workspace.extraCwds.length > 0 && !liveState?.inspectOnly && bot.permissionPreset !== 'read-only'
+          const nativeMultiRootSupported = canRegisterExtraRoots && supportsWritableRootRegistration(this.deps.ctx)
+          const workspaceHint = buildWorkspaceHint(
+            workspace.cwd,
+            workspace.isRoomShared,
+            workspace.extraCwds,
+            bot.permissionPreset,
+            nativeMultiRootSupported,
+          )
           const subagentHint = executionHint(process.platform)
           const dmHint = dmEnabled
             ? (collabContext!.room
@@ -437,6 +446,9 @@ export class DshAgentRunner {
 
       const agent = handle.agent
       if (bot.permissionPreset) applyAgentPermission(this.deps.ctx, agent.session, bot.permissionPreset)
+      if (workspace.extraCwds.length > 0 && !liveState?.inspectOnly && bot.permissionPreset !== 'read-only') {
+        writableRoots = registerAdditionalWritableRoots(this.deps.ctx, agent.session, workspace.extraCwds)
+      }
       const steps: ToolStep[] = []
       let lastAssistantText = ''
       let lastAssistantReasoning = ''
@@ -600,6 +612,7 @@ export class DshAgentRunner {
     } finally {
       this.historyScopes.delete(sessionId)
       signal.removeEventListener('abort', onAbort)
+      try { writableRoots?.dispose() } catch {}
       if (handle) {
         try { await handle.dispose() } catch {}
       }
