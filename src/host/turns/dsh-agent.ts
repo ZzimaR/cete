@@ -170,7 +170,10 @@ export class DshAgentRunner {
               if (!allowed.has(exec.name)) throw new CeteError('只读复核任务禁止执行此工具。', 'CETE_INVALID_ARGS')
               return next()
             })
-          } else coordinateFileWrites(agentCtx, this.deps.store.dataDir, workspace.cwd, liveState?.assertWriteAllowed)
+          } else coordinateFileWrites(agentCtx, this.deps.store.dataDir, workspace.cwd, liveState?.assertWriteAllowed, {
+            allowedRoots: [workspace.cwd, ...workspace.extraCwds],
+            enforceRoots: workspace.extraCwds.length > 0 && bot.permissionPreset !== 'danger-full-access',
+          })
           // Cete's own tools are global; without this an Agent bot can cete_ask itself and deadlock/recurse.
           // Also enforce per-role deniedTools and QA hard read-only write-tool restrictions.
           const tools = agentCtx.get('tools') as {
@@ -401,7 +404,7 @@ export class DshAgentRunner {
             } catch {}
           }
 
-          const workspaceHint = buildWorkspaceHint(workspace.cwd, workspace.isRoomShared)
+          const workspaceHint = buildWorkspaceHint(workspace.cwd, workspace.isRoomShared, workspace.extraCwds, bot.permissionPreset)
           const subagentHint = executionHint(process.platform)
           const dmHint = dmEnabled
             ? (collabContext!.room

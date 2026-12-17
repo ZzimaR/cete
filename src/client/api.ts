@@ -98,6 +98,7 @@ export interface BotSavePayload {
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
+  extraCwds?: string[]
   timeoutSec?: number | null
   canManageBots?: boolean
 }

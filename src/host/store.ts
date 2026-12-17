@@ -233,6 +233,35 @@ export function normalizeAndValidateCwd(raw?: string): string | undefined {
   return resolve(expanded)
 }
 
+const MAX_EXTRA_CWDS = 10
+
+/**
+ * Validate, normalize, and deduplicate optional additional working directories.
+ * Excludes any path matching the primary working directory.
+ */
+export function normalizeAndValidateExtraCwds(raw?: readonly string[], primaryCwd?: string): string[] {
+  if (!Array.isArray(raw) || raw.length === 0) return []
+  const keyOf = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p)
+  const seen = new Set<string>()
+  if (primaryCwd) {
+    const normPrimary = normalizeAndValidateCwd(primaryCwd)
+    if (normPrimary) seen.add(keyOf(normPrimary))
+  }
+  const out: string[] = []
+  for (const item of raw) {
+    const norm = normalizeAndValidateCwd(typeof item === 'string' ? item : String(item ?? ''))
+    if (!norm) continue
+    const k = keyOf(norm)
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(norm)
+    if (out.length > MAX_EXTRA_CWDS) {
+      throw new CeteError(`At most ${MAX_EXTRA_CWDS} additional working directories are supported.`, 'CETE_INVALID_ARGS')
+    }
+  }
+  return out
+}
+
 /** Flatten markdown into a single readable line for roster subtitles. */
 export function markdownPreview(text: string, max = 90): string {
   const out: string[] = []
@@ -296,6 +325,7 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
       ...(bot.channelMemory ? { channelMemory: bot.channelMemory } : {}),
     } : {}),
     ...(bot.cwd ? { cwd: bot.cwd } : {}),
+    ...(bot.extraCwds && bot.extraCwds.length > 0 ? { extraCwds: [...bot.extraCwds] } : {}),
     ...(typeof bot.timeoutSec === 'number' && bot.timeoutSec > 0 ? { timeoutSec: bot.timeoutSec } : {}),
     createdAtMs: bot.createdAtMs,
     updatedAtMs: bot.updatedAtMs,
@@ -478,6 +508,7 @@ export interface SaveBotInput {
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
+  extraCwds?: string[]
   timeoutSec?: number | null
 }
 
@@ -574,13 +605,9 @@ export class CeteStore {
     return workspaceDir
   }
 
-  listWorkspaceFiles(botId: string): { workspaceDir: string; isCustomCwd: boolean; exists: boolean; files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> } {
-    const bot = this.requireBot(botId)
-    const customCwd = normalizeAndValidateCwd(bot.cwd)
-    const isCustomCwd = Boolean(customCwd)
-    const workspaceDir = customCwd ?? join(this.workspacesDir, bot.kind === 'room' ? 'rooms' : 'bots', bot.id.replace(/[^A-Za-z0-9._-]/g, '_'))
+  private readWorkspaceDirEntries(workspaceDir: string): { exists: boolean; files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> } {
     if (!existsSync(workspaceDir)) {
-      return { workspaceDir, isCustomCwd, exists: false, files: [] }
+      return { exists: false, files: [] }
     }
     const IGNORED = new Set(['.git', 'node_modules', '.DS_Store', '.next', 'dist', '.cache'])
     let entries: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> = []
@@ -600,7 +627,34 @@ export class CeteStore {
     } catch {
       entries = []
     }
-    return { workspaceDir, isCustomCwd, exists: true, files: entries }
+    return { exists: true, files: entries }
+  }
+
+  listWorkspaceFiles(botId: string): {
+    workspaceDir: string
+    isCustomCwd: boolean
+    exists: boolean
+    files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }>
+    extraDirs?: Array<{ workspaceDir: string; isCustomCwd: boolean; isPrimary: boolean; exists: boolean; files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> }>
+  } {
+    const bot = this.requireBot(botId)
+    const customCwd = normalizeAndValidateCwd(bot.cwd)
+    const isCustomCwd = Boolean(customCwd)
+    const workspaceDir = customCwd ?? join(this.workspacesDir, bot.kind === 'room' ? 'rooms' : 'bots', bot.id.replace(/[^A-Za-z0-9._-]/g, '_'))
+    const primary = this.readWorkspaceDirEntries(workspaceDir)
+    const extraCwds = normalizeAndValidateExtraCwds(bot.extraCwds, workspaceDir)
+    const extraDirs = extraCwds.map(dir => ({
+      workspaceDir: dir,
+      isCustomCwd: true,
+      isPrimary: false,
+      ...this.readWorkspaceDirEntries(dir),
+    }))
+    return {
+      workspaceDir,
+      isCustomCwd,
+      ...primary,
+      ...(extraDirs.length > 0 ? { extraDirs } : {}),
+    }
   }
 
   listSkills(): SkillRecord[] {
@@ -990,6 +1044,9 @@ export class CeteStore {
     const cwd = input.cwd !== undefined
       ? normalizeAndValidateCwd(input.cwd)
       : existing?.cwd
+    const extraCwds = input.extraCwds !== undefined
+      ? normalizeAndValidateExtraCwds(input.extraCwds, cwd)
+      : normalizeAndValidateExtraCwds(existing?.extraCwds, cwd)
     const roleMemory = kind === 'bot'
       ? normalizeRoleMemory(input.roleMemory, existing?.roleMemory)
       : undefined
@@ -1031,6 +1088,7 @@ export class CeteStore {
       ...(kind === 'bot' && roleMemory ? { roleMemory } : {}),
       ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns, useRoleMemory, ...(channelMemory ? { channelMemory } : {}) } : {}),
       ...(cwd ? { cwd } : {}),
+      ...(extraCwds.length > 0 ? { extraCwds } : {}),
       ...(timeoutSec !== undefined ? { timeoutSec } : {}),
       createdAtMs: existing?.createdAtMs ?? now,
       updatedAtMs: now,

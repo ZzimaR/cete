@@ -25,7 +25,7 @@ export { normalizeSkillBindings, resolveSkillsForTurn } from './skills/resolver.
 export { exportSkillToMarkdown, parseSkillMarkdown } from './skills/importer.ts'
 export { buildTurnContext } from './context/builder.ts'
 export { estimateTokens } from './context/budget.ts'
-export { CeteStore, normalizeAndValidateCwd, resolveCeteDataDir } from './store.ts'
+export { CeteStore, normalizeAndValidateCwd, normalizeAndValidateExtraCwds, resolveCeteDataDir } from './store.ts'
 export { createCeteFetchRoutes, registerCeteRoutes } from './routes.ts'
 export { nextCronMs } from './schedules.ts'
 export { registerCeteTools } from './tools.ts'

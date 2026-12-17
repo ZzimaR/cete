@@ -172,7 +172,7 @@ export function ConversationHeader({
             >
               <span className="cete_member_stack" aria-hidden="true">
                 {roomMembers.slice(0, 4).map(m => (
-                  <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 20, botStateFor(m.id).state)}</span>
+                  <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 20, botStateFor(m.id).state, true)}</span>
                 ))}
               </span>
               <span className="cete_member_count" aria-hidden="true">{roomMembers.length}</span>

@@ -51,7 +51,7 @@ export function TeamActivity({
         <div className="cete_hero"><DivingIndicator label={t("正在读取团队动态…")} /></div>
       ) : items.length === 0 ? (
         <div className="cete_hero cete_activity_empty">
-          {avatarFor(bot, 64, 'idle')}
+          {avatarFor(bot, 64, 'idle', true)}
           <div className="cete_hero_title">{t("暂无团队动态")}</div>
           <div className="cete_hero_desc">
             {bot.name} 在团队房间发言后，回复会出现在这里。

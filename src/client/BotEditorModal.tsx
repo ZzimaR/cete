@@ -274,6 +274,7 @@ export function BotEditorModal({
   const [previewPrompt, setPreviewPrompt] = useState(false)
   const [channelMemory, setChannelMemory] = useState(initial?.channelMemory ?? '')
   const [cwd, setCwd] = useState(initial?.cwd ?? '')
+  const [extraCwdsText, setExtraCwdsText] = useState((initial?.extraCwds ?? []).join('\n'))
   const [timeoutSecText, setTimeoutSecText] = useState(initial?.timeoutSec ? String(initial.timeoutSec) : '')
 
   const [modelSource, setModelSource] = useState<'dsh' | 'custom'>(initial?.modelConfig.source ?? 'dsh')
@@ -441,11 +442,15 @@ export function BotEditorModal({
             content: roleMemoryContent.trim(),
           },
           cwd: mode === 'agent' ? cwd.trim() : '',
+          extraCwds: mode === 'agent'
+            ? extraCwdsText.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+            : [],
         } : {
           memberIds,
           roomMode,
           maxTurns: Math.min(Math.max(Math.round(maxTurns) || 8, 1), 16),
           cwd: cwd.trim(),
+          extraCwds: extraCwdsText.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
           channelMemory: channelMemory.trim(),
           useRoleMemory,
         }),
@@ -478,7 +483,7 @@ export function BotEditorModal({
   const previewSub = description.trim()
     || (kind === 'room' ? `${memberIds.length} 名成员` : mode === 'agent' ? t("Agent · 可调用 DSH 工具") : t("Chat · 轻量流式对话"))
   const advancedCount = [
-    mode === 'agent' && cwd.trim(),
+    mode === 'agent' && (cwd.trim() || extraCwdsText.trim()),
     mode === 'agent' && permission,
     mode === 'agent' && deniedToolsText.trim(),
     timeoutSecText.trim(),
@@ -807,6 +812,20 @@ export function BotEditorModal({
               </label>
 
               <label className="cete_field">
+                <span className="cete_label">{t("附加工作目录（可选，每行一个）")}</span>
+                <textarea
+                  className="cete_textarea"
+                  style={{ minHeight: 68 }}
+                  value={extraCwdsText}
+                  onChange={e => setExtraCwdsText(e.target.value)}
+                  placeholder={t("例如：\n~/work/shared-libs\n~/work/docs")}
+                />
+                <span className="cete_hint">
+                  {t("支持多项目协作。非完全访问模式下，文件写入将限制在主目录与附加目录内，并遵循 DSH 原生沙箱与审批策略。")}
+                </span>
+              </label>
+
+              <label className="cete_field">
                 <span className="cete_label">{t("群备忘（可选，本群所有成员共享）")}</span>
                 <textarea
                   className="cete_textarea"
@@ -1009,21 +1028,36 @@ export function BotEditorModal({
                 </label>
               ) : null}
               {mode === 'agent' ? (
-                <div className="cete_field_grid">
+                <>
+                  <div className="cete_field_grid">
+                    <label className="cete_field">
+                      <span className="cete_label">{t("工作目录（可选）")}</span>
+                      <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder={t("留空使用 Cete 托管目录（绝对路径或 ~/...）")} />
+                    </label>
+                    <label className="cete_field">
+                      <span className="cete_label">{t("禁用宿主工具（可选）")}</span>
+                      <input
+                        className="cete_input"
+                        value={deniedToolsText}
+                        onChange={e => setDeniedToolsText(e.target.value)}
+                        placeholder={t("逗号分隔工具名，例如：bash, write, edit")}
+                      />
+                    </label>
+                  </div>
                   <label className="cete_field">
-                    <span className="cete_label">{t("工作目录（可选）")}</span>
-                    <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder={t("留空使用 Cete 托管目录（绝对路径或 ~/...）")} />
-                  </label>
-                  <label className="cete_field">
-                    <span className="cete_label">{t("禁用宿主工具（可选）")}</span>
-                    <input
-                      className="cete_input"
-                      value={deniedToolsText}
-                      onChange={e => setDeniedToolsText(e.target.value)}
-                      placeholder={t("逗号分隔工具名，例如：bash, write, edit")}
+                    <span className="cete_label">{t("附加工作目录（可选，每行一个）")}</span>
+                    <textarea
+                      className="cete_textarea"
+                      style={{ minHeight: 64 }}
+                      value={extraCwdsText}
+                      onChange={e => setExtraCwdsText(e.target.value)}
+                      placeholder={t("例如：\n~/work/shared-libs\n~/work/docs")}
                     />
+                    <span className="cete_hint">
+                      {t("支持多项目协作。非完全访问模式下，文件写入将限制在主目录与附加目录内，并遵循 DSH 原生沙箱与审批策略。")}
+                    </span>
                   </label>
-                </div>
+                </>
               ) : null}
 
               <label className="cete_field">

@@ -95,6 +95,35 @@ export const projectStyles = `
   justify-content: space-between;
   gap: 8px;
 }
+.cete_proj_dir_tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.cete_proj_dir_tab {
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--cete-line);
+  background: var(--cete-surface-2);
+  color: var(--cete-fg-3);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_proj_dir_tab:hover {
+  background: var(--cete-hover);
+  color: var(--cete-fg);
+}
+.cete_proj_dir_tab[data-active="true"] {
+  background: var(--cete-accent-soft);
+  border-color: var(--cete-accent-ring);
+  color: var(--cete-accent);
+  font-weight: 500;
+}
 .cete_proj_drawer_path {
   display: flex;
   align-items: center;

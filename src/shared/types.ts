@@ -176,8 +176,10 @@ export interface BotRecord {
   roomMode?: RoomMode
   /** Maximum bot replies per user prompt in a room (default: 8, range 1..16). */
   maxTurns?: number
-  /** Working directory for mode === 'agent' bots, or explicit shared working directory for kind === 'room' (overrides member bot cwd; empty falls back to managed Cete workspace dir). Not a security sandbox. */
+  /** Primary working directory for mode === 'agent' bots, or explicit shared working directory for kind === 'room' (overrides member bot cwd; empty falls back to managed Cete workspace dir). Not a security sandbox. */
   cwd?: string
+  /** Optional additional working directories for multi-directory projects (absolute paths or ~/...). */
+  extraCwds?: string[]
   /** Optional per-turn timeout override in seconds (10..1800; empty inherits global defaultTimeoutSec). */
   timeoutSec?: number
   createdAtMs: number
@@ -405,11 +407,20 @@ export interface WorkspaceFileEntry {
   size?: number
 }
 
+export interface WorkspaceDirSnapshot {
+  workspaceDir: string
+  isCustomCwd: boolean
+  isPrimary: boolean
+  exists: boolean
+  files: WorkspaceFileEntry[]
+}
+
 export interface WorkspaceFilesSnapshot {
   workspaceDir: string
   isCustomCwd: boolean
   exists: boolean
   files: WorkspaceFileEntry[]
+  extraDirs?: WorkspaceDirSnapshot[]
 }
 
 export interface HistorySearchHit {

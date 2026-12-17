@@ -276,7 +276,7 @@ export function MessageList({
           {d.reasoning ? (
             <ThinkingBlock text={d.reasoning} live={!d.text} startedAt={d.reasoningStartedAt} thinkingMs={d.reasoningStartedAt ? (d.textStartedAt ?? Date.now()) - d.reasoningStartedAt : undefined} />
           ) : null}
-          {d.steps.length > 0 ? <ToolSteps steps={d.steps} live /> : null}
+          {d.steps.length > 0 ? <ToolSteps steps={d.steps} live defaultExpanded={expandedReplies} /> : null}
           {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (
             <div className="cete_streaming"><SafeMarkdown text={d.text} /><span className="cete_caret" /></div>
