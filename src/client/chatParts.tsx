@@ -113,14 +113,72 @@ function prettyArgs(raw: string): string {
   return obj ? JSON.stringify(obj, null, 2) : raw
 }
 
-export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean }) {
+export function ToolSteps({ steps, live, defaultExpanded = true }: { steps: ToolStep[]; live: boolean; defaultExpanded?: boolean }) {
   const [expanded, setExpanded] = useState<string | null>(null)
+  const [listOpen, setListOpen] = useState(defaultExpanded)
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const stickToBottomRef = useRef(true)
+  const prevOpenRef = useRef(listOpen)
   const mention = useBotMention()
-  const now = useTicker(live && steps.some(s => s.status === 'running'), 250)
+  const runningCount = steps.filter(s => s.status === 'running').length
+  const errorCount = steps.filter(s => s.status === 'error').length
+  const now = useTicker(live && runningCount > 0, 250)
+
+  useEffect(() => {
+    setListOpen(defaultExpanded)
+  }, [defaultExpanded])
+
+  useEffect(() => {
+    const justOpened = !prevOpenRef.current && listOpen
+    prevOpenRef.current = listOpen
+    if (justOpened) stickToBottomRef.current = true
+    if (live && listOpen && listRef.current && (justOpened || stickToBottomRef.current)) {
+      listRef.current.scrollTop = listRef.current.scrollHeight
+    }
+  }, [live, listOpen, steps.length])
+
+  const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 24
+  }
+
   if (steps.length === 0) return null
+
+  const collapsible = live && steps.length > 1
+  const collapsed = collapsible && !listOpen
+  const visibleSteps = collapsed
+    ? (() => {
+        const active = steps.filter(s => s.status === 'running')
+        if (active.length > 0) return active.slice(-2)
+        return [steps[steps.length - 1]!]
+      })()
+    : steps
+
   return (
-    <div className="cete_steps">
-      {steps.map((step, i) => {
+    <div className="cete_steps" data-collapsed={collapsed ? 'true' : undefined}>
+      {collapsible ? (
+        <button
+          type="button"
+          className="cete_steps_toggle"
+          aria-expanded={listOpen}
+          onClick={() => setListOpen(v => !v)}
+        >
+          <Icon name={listOpen ? 'chevronDown' : 'chevronRight'} size={13} />
+          <span className="cete_steps_toggle_label">
+            {runningCount > 0
+              ? t("正在执行 · {count} 次工具调用", { count: steps.length })
+              : t("已执行 {count} 次工具调用", { count: steps.length })}
+          </span>
+          {errorCount > 0 ? <span className="cete_steps_err">{t("{count} 项失败", { count: errorCount })}</span> : null}
+          <span className="cete_steps_toggle_hint">{listOpen ? t("收起") : t("展开全部")}</span>
+        </button>
+      ) : null}
+      <div
+        ref={listRef}
+        className={live && listOpen && steps.length > 1 ? 'cete_steps_scroll' : undefined}
+        onScroll={live && listOpen && steps.length > 1 ? handleListScroll : undefined}
+      >
+      {visibleSteps.map((step, i) => {
         const isOpen = expanded === step.callId
         const dur = (step.endedAtMs ?? now) - step.startedAtMs
         const isDm = step.name === 'cete_dm'
@@ -211,6 +269,7 @@ export function ToolSteps({ steps, live }: { steps: ToolStep[]; live: boolean })
           </div>
         )
       })}
+      </div>
     </div>
   )
 }

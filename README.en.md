@@ -56,6 +56,12 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
 3. Open a direct message from **Agents** or a shared workspace from **Channels** in the sidebar. In channels, use `@name` to choose the first teammate or let Cete route the request.
 
+### Create assistants and teams with Butler
+
+Open **Cete Butler → Creation wizard**. Describe what you need to generate a draft with the DSH model, or use a built-in template offline. For a team, add or remove members, choose the lead and edit each role before saving everything together. Cete opens the new conversation. For an existing assistant, preview a role template in the system prompt editor and undo a replacement before saving.
+
+For example, give an analyst ongoing responsibility for checking denominators and preserving raw data. Put quarterly aggregation in the project guidelines. Specify the files, evidence and recipient in each assignment. Select **Read-only review** for background reviews that must prevent edits. This also disables shell commands and further delegation.
+
 ## Demos
 
 All demos were recorded in DSH Web using deepseek-flash. Agents were configured for each task. The recordings show actual replies and tool calls with some waiting time removed.
@@ -132,6 +138,12 @@ Ask the reviewer in **Task Center** to compare two possible video titles, then s
 The host saves submissions and continues when the tab disconnects. Reopen the conversation to edit, remove or prioritize queued messages. Prioritizing leaves current work running. Busy native agents take turns across conversations. Check history before resending an interrupted message. Ordinary mentions start independent requests. Use **Steer** or include the task ID to update an existing task.
 
 - Use `@Dev progress` for a status update or **Steer** on a task to add instructions.
+- Cete agents sharing a data directory coordinate native DSH writes by file target. Patches claim all destinations before writing. Other files can proceed independently. This does not cover shell commands, external editors or separate data directories. A patch that has started writing has no automatic rollback.
+- Select **Read-only review** in Tasks to limit a task to inspection tools in DSH. Shell commands, writes and delegation are blocked. Assign any fixes separately. Other processes can still change files.
+- Hosts can register an independent check with `runtime.registerTaskVerifier(id, verify)` and pass `verifierId` to `dispatchAsyncTask`. Only acceptance releases dependencies and delivers completion notices. Rejection, exceptions, timeouts and unregistered verifiers pause the task. Ordinary tasks still complete on execution. Only tasks that pass a registered check display “Verification passed”.
+- Hosts can generate criteria before dispatch and allow up to three automatic revisions for explicitly retryable issues. Revisions are off by default. Expand a task to inspect criteria, revision history and evidence. If the verifier supplied text artifacts, download the accepted version as JSON. Deleting a task removes its version. Archiving leaves the workspace untouched. See the [integration example](evals/README.md).
+- Task objectives and final results are stored in full in local SQLite. The task panel and Inbox load long text on demand and offer a plain-text download. DSH roles with tool access can read task instructions and upstream results using `cete_task_status` and continue at `nextOffset`. Page size does not limit model output.
+- Background tasks checkpoint the last five tool names and statuses plus a redacted output excerpt after tool results and once per second when output changes. An expired host lease or a reported file version conflict pauses the task and triggers an Inbox notice. Check workspace changes and external actions before resuming. Checkpoints cannot roll back files or guarantee exactly-once effects.
 - Use `@Dev pause` and `@Dev resume`. Resuming starts a new turn with the original task, additional instructions and existing workspace files. Dependent tasks keep waiting during a pause.
 - Use `@Dev cancel` to stop the task and its waiting dependents. If a member has several tasks, specify the task ID shown in chat or use the controls on the task card.
 
@@ -245,6 +257,7 @@ Development requires Node.js 22+ and pnpm. Use a disposable DSH Web environment 
 ```bash
 pnpm install --frozen-lockfile
 pnpm run verify
+pnpm run test:long
 dsh plugin --profile web add "link:$(pwd)"
 dsh web
 ```

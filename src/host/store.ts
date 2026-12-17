@@ -1,3 +1,4 @@
+import { inspectPhysicalDirectory } from './workspace-paths.ts'
 import { atomicWriteJson, fileRevision, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
@@ -24,6 +25,9 @@ import type {
   SkillRecord,
   SkillSource,
   SkillVersionSnapshot,
+  WorkspaceFilesSnapshot,
+  WorkspaceDirStatus,
+  WorkspaceFileEntry,
 } from '../shared/types.ts'
 import { CeteError } from './errors.ts'
 import { normalizeSkillBindings } from './skills/resolver.ts'
@@ -233,6 +237,60 @@ export function normalizeAndValidateCwd(raw?: string): string | undefined {
   return resolve(expanded)
 }
 
+const MAX_EXTRA_CWDS = 10
+
+/**
+ * Validate, normalize, and deduplicate optional additional working directories.
+ * Excludes any path matching the primary working directory.
+ * Rejects non-array values (other than undefined) and non-string items instead of silently clearing.
+ */
+export function normalizeExtraCwds(raw: unknown, primaryCwd?: string): string[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) {
+    throw new CeteError('Additional working directories (extraCwds) must be an array of path strings.', 'CETE_INVALID_ARGS')
+  }
+  if (raw.length === 0) return []
+  const keyOf = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p)
+  const seen = new Set<string>()
+  if (primaryCwd) {
+    const normPrimary = normalizeAndValidateCwd(primaryCwd)
+    if (normPrimary) seen.add(keyOf(normPrimary))
+  }
+  const out: string[] = []
+  for (const item of raw) {
+    if (typeof item !== 'string') {
+      throw new CeteError('Each entry in extraCwds must be a string path.', 'CETE_INVALID_ARGS')
+    }
+    const norm = normalizeAndValidateCwd(item)
+    if (!norm) continue
+    const k = keyOf(norm)
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(norm)
+    if (out.length > MAX_EXTRA_CWDS) {
+      throw new CeteError(`At most ${MAX_EXTRA_CWDS} additional working directories are supported.`, 'CETE_INVALID_ARGS')
+    }
+  }
+  return out
+}
+
+/** Validate new grants only. A stale saved path must not prevent unrelated edits. */
+export function normalizeAndValidateExtraCwds(raw: unknown, primaryCwd?: string, previous: readonly string[] = []): string[] {
+  const dirs = normalizeExtraCwds(raw, primaryCwd)
+  for (const dir of dirs) {
+    if (previous.includes(dir)) continue
+    const check = inspectPhysicalDirectory(dir)
+    if (!check.ok && check.reason === 'symlink') {
+      const hint = check.physical ? ` (${check.physical})` : ''
+      throw new CeteError(
+        `Additional working directory "${dir}" contains a symlink; please specify the physical directory path${hint}.`,
+        'CETE_INVALID_ARGS',
+      )
+    }
+  }
+  return dirs
+}
+
 /** Flatten markdown into a single readable line for roster subtitles. */
 export function markdownPreview(text: string, max = 90): string {
   const out: string[] = []
@@ -296,6 +354,7 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
       ...(bot.channelMemory ? { channelMemory: bot.channelMemory } : {}),
     } : {}),
     ...(bot.cwd ? { cwd: bot.cwd } : {}),
+    ...(bot.extraCwds && bot.extraCwds.length > 0 ? { extraCwds: [...bot.extraCwds] } : {}),
     ...(typeof bot.timeoutSec === 'number' && bot.timeoutSec > 0 ? { timeoutSec: bot.timeoutSec } : {}),
     createdAtMs: bot.createdAtMs,
     updatedAtMs: bot.updatedAtMs,
@@ -331,6 +390,12 @@ function migrateButlerBrand(bots: BotRecord[]): boolean {
       for (let suffix = 2; names.has(name.toLowerCase()); suffix++) name = `${BUTLER_NAME} ${suffix}`
       bot.name = name
       names.add(name.toLowerCase())
+      changed = true
+    }
+    // Only replace the exact previous stock prompt, never a user's edited version.
+    if (bot.id === 'bot-assistant' && createHash('sha256').update(bot.systemPrompt).digest('hex') ===
+        '836caf49f3a7ba229d8d25ef995f291c2e480c32670bbbd1582bf0a1a653d4ef') {
+      bot.systemPrompt = BUTLER_SYSTEM_PROMPT
       changed = true
     }
     for (const brand of legacyBrands) {
@@ -472,6 +537,7 @@ export interface SaveBotInput {
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
+  extraCwds?: string[]
   timeoutSec?: number | null
 }
 
@@ -568,16 +634,20 @@ export class CeteStore {
     return workspaceDir
   }
 
-  listWorkspaceFiles(botId: string): { workspaceDir: string; isCustomCwd: boolean; exists: boolean; files: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> } {
-    const bot = this.requireBot(botId)
-    const customCwd = normalizeAndValidateCwd(bot.cwd)
-    const isCustomCwd = Boolean(customCwd)
-    const workspaceDir = customCwd ?? join(this.workspacesDir, bot.kind === 'room' ? 'rooms' : 'bots', bot.id.replace(/[^A-Za-z0-9._-]/g, '_'))
-    if (!existsSync(workspaceDir)) {
-      return { workspaceDir, isCustomCwd, exists: false, files: [] }
+  private readWorkspaceDirEntries(workspaceDir: string, isPrimary: boolean): {
+    exists: boolean
+    status: WorkspaceDirStatus
+    files: WorkspaceFileEntry[]
+  } {
+    if (!isPrimary) {
+      const check = inspectPhysicalDirectory(workspaceDir)
+      if (!check.ok) {
+        const status = check.reason === 'error' ? 'unreadable' : check.reason
+        return { exists: status === 'not_dir' || status === 'symlink', status, files: [] }
+      }
     }
     const IGNORED = new Set(['.git', 'node_modules', '.DS_Store', '.next', 'dist', '.cache'])
-    let entries: Array<{ name: string; kind: 'file' | 'dir'; size?: number }> = []
+    const entries: WorkspaceFileEntry[] = []
     try {
       const raw = readdirSync(workspaceDir, { withFileTypes: true })
       for (const dirent of raw) {
@@ -590,11 +660,34 @@ export class CeteStore {
         entries.push({ name: dirent.name, kind, ...(size !== undefined ? { size } : {}) })
       }
       entries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'dir' ? -1 : 1))
-      if (entries.length > 60) entries = entries.slice(0, 60)
-    } catch {
-      entries = []
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (code === 'ENOENT') return { exists: false, status: 'missing', files: [] }
+      if (code === 'ENOTDIR') return { exists: true, status: 'not_dir', files: [] }
+      return { exists: true, status: 'unreadable', files: [] }
     }
-    return { workspaceDir, isCustomCwd, exists: true, files: entries }
+    return { exists: true, status: 'ok', files: entries.slice(0, 60) }
+  }
+
+  listWorkspaceFiles(botId: string): WorkspaceFilesSnapshot {
+    const bot = this.requireBot(botId)
+    const customCwd = normalizeAndValidateCwd(bot.cwd)
+    const isCustomCwd = Boolean(customCwd)
+    const workspaceDir = customCwd ?? join(this.workspacesDir, bot.kind === 'room' ? 'rooms' : 'bots', bot.id.replace(/[^A-Za-z0-9._-]/g, '_'))
+    const primary = this.readWorkspaceDirEntries(workspaceDir, true)
+    const extraCwds = normalizeExtraCwds(bot.extraCwds, workspaceDir)
+    const extraDirs = extraCwds.map(dir => ({
+      workspaceDir: dir,
+      isCustomCwd: true,
+      isPrimary: false,
+      ...this.readWorkspaceDirEntries(dir, false),
+    }))
+    return {
+      workspaceDir,
+      isCustomCwd,
+      ...primary,
+      ...(extraDirs.length > 0 ? { extraDirs } : {}),
+    }
   }
 
   listSkills(): SkillRecord[] {
@@ -839,7 +932,8 @@ export class CeteStore {
         })
       })
       const team = draft.name?.trim() ? this.applyBotInput(bots, {
-        kind: 'room', name: draft.name, description: draft.description, memberIds: roles.map(role => role.id),
+        kind: 'room', name: draft.name, description: draft.description, roomMode: draft.roomMode,
+        channelMemory: draft.channelMemory, memberIds: roles.map(role => role.id),
       }) : undefined
       atomicWriteJson(this.botsFile, bots)
       return team ? [...roles, team] : roles
@@ -983,6 +1077,9 @@ export class CeteStore {
     const cwd = input.cwd !== undefined
       ? normalizeAndValidateCwd(input.cwd)
       : existing?.cwd
+    const extraCwds = input.extraCwds !== undefined
+      ? normalizeAndValidateExtraCwds(input.extraCwds, cwd, existing?.extraCwds)
+      : normalizeExtraCwds(existing?.extraCwds, cwd)
     const roleMemory = kind === 'bot'
       ? normalizeRoleMemory(input.roleMemory, existing?.roleMemory)
       : undefined
@@ -1024,6 +1121,7 @@ export class CeteStore {
       ...(kind === 'bot' && roleMemory ? { roleMemory } : {}),
       ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns, useRoleMemory, ...(channelMemory ? { channelMemory } : {}) } : {}),
       ...(cwd ? { cwd } : {}),
+      ...(extraCwds.length > 0 ? { extraCwds } : {}),
       ...(timeoutSec !== undefined ? { timeoutSec } : {}),
       createdAtMs: existing?.createdAtMs ?? now,
       updatedAtMs: now,

@@ -1,4 +1,4 @@
-import type { HistorySearchHit, ScheduledRun, ScheduledTask, TeamDraft } from '../shared/types.ts'
+import type { TaskTextPage, HistorySearchHit, ScheduledRun, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import type {
   BotTeamActivityResult,
   CeteStatusSnapshot,
@@ -98,6 +98,7 @@ export interface BotSavePayload {
   roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
+  extraCwds?: string[]
   timeoutSec?: number | null
   canManageBots?: boolean
 }
@@ -256,6 +257,13 @@ export const ceteApi = {
     return res.hits
   },
 
+  async draftTeam(prompt: string, singleRole: boolean, signal: AbortSignal): Promise<TeamDraft> {
+    const res = await fetchJson<{ draft: TeamDraft }>('/api/cete/team-draft', {
+      method: 'POST', body: JSON.stringify({ prompt, singleRole }), signal,
+    })
+    return res.draft
+  },
+
   async saveTeamDraft(draft: TeamDraft): Promise<PublicBotRecord[]> {
     const res = await fetchJson<{ bots: PublicBotRecord[] }>('/api/cete/team-draft-save', {
       method: 'POST', body: JSON.stringify(draft),
@@ -358,8 +366,12 @@ export const ceteApi = {
     )
   },
 
+  taskText(params: URLSearchParams, signal: AbortSignal) {
+    return fetchJson<TaskTextPage>('/api/cete/task-text?' + params, { signal })
+  },
+
   async listTasks(params?: { status?: CollabTaskStatus | 'active' | 'all'; ownerId?: string; conversationId?: string; limit?: number }): Promise<{ tasks: CollabTaskRecord[]; activeCount: number }> {
-    const qs = new URLSearchParams()
+    const qs = new URLSearchParams({ preview: '1' })
     if (params?.status) qs.set('status', params.status)
     if (params?.ownerId) qs.set('ownerId', params.ownerId)
     if (params?.conversationId) qs.set('conversationId', params.conversationId)
@@ -368,7 +380,12 @@ export const ceteApi = {
     return fetchJson<{ tasks: CollabTaskRecord[]; activeCount: number }>(`/api/cete/tasks${query ? `?${query}` : ''}`)
   },
 
-  async createAsyncTask(input: { ownerIdOrName: string; objective: string; conversationId?: string; postResultToConversation?: boolean }): Promise<CollabTaskRecord> {
+  async acceptedVersion(task: CollabTaskRecord) {
+    const params = new URLSearchParams({ acceptedVersion: task.id, conversationId: task.conversationId })
+    return fetchJson<{ taskId: string; artifacts: Record<string, string> }>('/api/cete/tasks?' + params)
+  },
+
+  async createAsyncTask(input: { inspectOnly?: boolean; ownerIdOrName: string; objective: string; conversationId?: string; postResultToConversation?: boolean }): Promise<CollabTaskRecord> {
     const res = await fetchJson<{ task: CollabTaskRecord }>('/api/cete/tasks', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -419,7 +436,7 @@ export const ceteApi = {
   },
 
   async listInbox(params?: { unreadOnly?: boolean; limit?: number }): Promise<{ items: InboxItemRecord[]; unreadCount: number }> {
-    const qs = new URLSearchParams()
+    const qs = new URLSearchParams({ preview: '1' })
     if (params?.unreadOnly) qs.set('unreadOnly', '1')
     if (params?.limit) qs.set('limit', String(params.limit))
     const query = qs.toString()

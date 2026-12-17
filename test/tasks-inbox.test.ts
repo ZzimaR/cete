@@ -119,7 +119,7 @@ test('Phase 4 & 5: explicit cete_handoff, async task delegation, persistent Inbo
                     type: 'tool-call',
                     id: 'call-async-1',
                     name: 'cete_delegate_async',
-                    arguments: JSON.stringify({ bot: 'Orca', objective: '后台调研竞品定价策略并输出要点' }),
+                    arguments: JSON.stringify({ bot: 'Orca', objective: '只读核对现有竞品定价资料并输出要点，不修改文件', inspectOnly: true, firstLineChoices: ['资料齐全', '资料不足'] }),
                   },
                 }
                 yield { type: 'finish', reason: { kind: 'tool-calls' } }
@@ -131,7 +131,7 @@ test('Phase 4 & 5: explicit cete_handoff, async task delegation, persistent Inbo
                 return
               }
               await new Promise(r => setTimeout(r, 30))
-              yield { type: 'text-delta', index: 0, text: '竞品调研完成：A 方案按席位收费，B 方案按用量计费。' }
+              yield { type: 'text-delta', index: 0, text: JSON.stringify({ evidence: 'A、B 计价单位不同', deliverable: '资料齐全\n竞品调研完成：A 方案按席位收费，B 方案按用量计费。' }) }
               yield { type: 'finish', reason: { kind: 'stop' } }
             },
           }
@@ -153,7 +153,9 @@ test('Phase 4 & 5: explicit cete_handoff, async task delegation, persistent Inbo
 
       const tasks = asyncRuntime.tasks.listTasks({ ownerId: botB.id })
       assert.equal(tasks[0]!.status, 'completed')
-      assert.match(tasks[0]!.result ?? '', /竞品调研完成/)
+      assert.equal(tasks[0]!.inspectOnly, true)
+      assert.deepEqual(tasks[0]!.acceptance?.firstLineChoices, ['资料齐全', '资料不足'])
+      assert.match(tasks[0]!.result ?? '', /^资料齐全\n竞品调研完成/)
 
       const inbox = asyncRuntime.tasks.listInbox({ recipientId: 'user' })
       assert.equal(inbox.length, 1)
@@ -828,7 +830,7 @@ test('P1 fixes: Chat steering is actually consumed by model, independent chains 
   )
 })
 
-function controlledTeam(t: import('node:test').TestContext) {
+function controlledTeam(t: import('node:test').TestContext, partialOutput?: string) {
   const dir = testTempDir(t, 'dsh-cete-tasks-test-')
   const store = new CeteStore(dir, { seedDefaults: false })
   const member = (name: string) => store.saveBot({ name, kind: 'bot', mode: 'chat' })
@@ -849,6 +851,7 @@ function controlledTeam(t: import('node:test').TestContext) {
           const gate = Promise.withResolvers<void>()
           const prompt = JSON.stringify(opts.messages)
           turns.push({ name, prompt, release: gate.resolve, signal: opts.signal })
+          if (partialOutput && turns.length === 1) yield { type: 'text-delta', index: 0, text: partialOutput }
           // Deliberately ignore abort to exercise stale results from an old runner.
           await gate.promise
           yield { type: 'text-delta', index: 0, text: prompt.includes('extra-check') ? 'extra-check done' : name + ' done' }
@@ -1044,6 +1047,33 @@ test('Task dependencies, parent links, owners and reviewers cannot cross room bo
   assert.ok(!turns[2]!.prompt.includes(foreign.id))
   turns[2]!.release()
   await waitUntil(() => host.tasks.countActiveTasks() === 0)
+})
+
+test('Batched dependencies preserve order, scope and fresh state across hosts', t => {
+  const { host, other, room, dev } = controlledTeam(t)
+  const create = (chainId: string, conversationId = room.id) => host.tasks.createTask({
+    conversationId, chainId, requesterId: 'user', requesterName: 'User',
+    ownerId: dev.id, ownerName: dev.name, objective: '  source\n'.repeat(12000),
+  }).id
+  const first = create('one')
+  const second = create('two')
+  const foreign = create('private', dev.id)
+  const check = (...dependsOnTaskIds: string[]) => host.tasks.evaluateDependencies({ conversationId: room.id, dependsOnTaskIds })
+  assert.equal(check(second, first).chainId, 'two')
+  assert.equal(check(second, first).ready, false)
+  other.tasks.markCompleted(second, '📦'.repeat(100000))
+  other.tasks.markCompleted(first, 'complete')
+  assert.equal(check(second, first).ready, true)
+  const broken = create('three')
+  const cancelled = create('four')
+  other.tasks.markFailed(broken, 'bad input')
+  other.tasks.markFailed(foreign, 'private failure')
+  other.tasks.markCancelled(cancelled)
+  const result = check(cancelled, second, foreign, broken, 'missing')
+  assert.equal(result.ready, false)
+  assert.deepEqual(result.missingDepIds, [foreign, 'missing'])
+  assert.deepEqual(result.failedDeps, [other.tasks.getTask(cancelled), other.tasks.getTask(broken)])
+  assert.equal(result.chainId, 'two')
 })
 
 test('Recovery claims a ready dependency once even with competing hosts', async t => {
@@ -1539,4 +1569,80 @@ test('A stalled Chat stream cannot complete a task or unlock dependents after th
   assert.ok(!other.tasks.listInbox().some(item => item.kind === 'task_completed'))
   assert.equal(result?.terminationReason, 'timeout')
   assert.equal(turns.length, 1)
+})
+
+test('Expired checkpoint pauses once across hosts and resumes without replaying a stale result', async t => {
+  const { host, other, store, ctx, room, qa, turns, dispatch } = controlledTeam(t, 'phase one complete')
+  const task = dispatch('build')
+  const next = host.dispatchAsyncTask({ ownerIdOrName: qa.id, conversationId: room.id, objective: 'verify', dependsOnTaskIds: [task.id] })
+  await waitUntil(() => turns.length === 1)
+  const runner = host.tasks.getTask(task.id)!.runnerId!
+  const snapshot = other.tasks.database.prepare('SELECT checkpoint FROM collab_tasks WHERE id = ?')
+  await waitUntil(() => String(snapshot.get(task.id)?.checkpoint).includes('phase one complete'))
+  other.recoverTasks()
+  assert.equal(other.tasks.getTask(task.id)?.status, 'running')
+  host.tasks.database.prepare('UPDATE collab_tasks SET lease_expires_at_ms=0 WHERE id=?').run(task.id)
+  const restarted = new CeteRuntime(ctx as never, store)
+  afterTest(t, () => restarted.dispose())
+  other.recoverTasks()
+  assert.equal(other.tasks.getTask(task.id)?.status, 'paused')
+  assert.equal(other.tasks.getTask(task.id)?.pauseReason, 'interrupted')
+  assert.equal(other.tasks.getTask(next.id)?.status, 'waiting')
+  assert.equal(other.tasks.listInbox().filter(item => item.taskId === task.id && item.kind === 'note').length, 1)
+  assert.equal(turns.length, 1)
+  other.steerAsyncTask(task.id, 'extra-check')
+  other.setTaskPaused(task.id, false)
+  await waitUntil(() => turns.length === 2)
+  assert.equal(other.tasks.getTask(task.id)?.pauseReason, undefined)
+  assert.match(turns[1]!.prompt, /phase one complete/)
+  assert.match(turns[1]!.prompt, /extra-check/)
+  assert.equal(host.tasks.saveCheckpoint(task.id, runner, 'stale'), false)
+  turns[0]!.release()
+  turns[1]!.release()
+  await waitUntil(() => turns.length === 3)
+  assert.equal(turns[2]!.name, 'QA')
+  assert.match(other.tasks.getTask(task.id)!.result!, /extra-check/)
+  turns[2]!.release()
+  await waitUntil(() => other.tasks.getTask(next.id)?.status === 'completed')
+})
+
+test('Native write conflict pauses before completion and resumes with redacted progress', async t => {
+  const { host, store, ctx, dev, dispatch } = controlledTeam(t)
+  store.saveBot({ ...dev, mode: 'agent' })
+  const original = ctx.get.bind(ctx)
+  const prompts: string[] = []
+  const agents = {
+    async create() {
+      const listeners = new Map<string, (...args: unknown[]) => void>()
+      return {
+        agent: {
+          ctx: { on(name: string, fn: (...args: unknown[]) => void) { listeners.set(name, fn) } },
+          followup(message: unknown) { prompts.push(JSON.stringify(message)) },
+          async whenIdle() {
+            if (prompts.length > 1) return
+            listeners.get('agent/assistant-stream')!({ frame: { type: 'chunk', chunk: {
+              type: 'text-delta', text: 'draft ready sk-1234567890123456789',
+            } } })
+            const emit = listeners.get('session/event')!
+            emit({}, { type: 'tool/call', data: { name: 'edit', callId: 'e', arguments: { content: 'private body' } } })
+            emit({}, { type: 'tool/result', data: { message: {
+              toolCallId: 'e', isError: true, content: [{ type: 'text', text: 'retry after reading' }],
+            }, error: { code: 'FS_STALE_VERSION' } } })
+          },
+        },
+        dispose() {},
+      }
+    },
+  }
+  Object.assign(ctx, { get: (key: string) => key === 'agents' ? agents : original(key) })
+  const task = dispatch('update file')
+  await waitUntil(() => host.tasks.getTask(task.id)?.status !== 'running')
+  assert.equal(host.tasks.getTask(task.id)?.status, 'paused')
+  assert.equal(host.tasks.getTask(task.id)?.pauseReason, 'file_conflict')
+  assert.match(host.tasks.listInbox()[0]!.title, /文件冲突/)
+  host.setTaskPaused(task.id, false)
+  await waitUntil(() => host.tasks.getTask(task.id)?.status === 'completed')
+  assert.match(prompts[1]!, /文件冲突/)
+  assert.match(prompts[1]!, /draft ready/)
+  assert.doesNotMatch(prompts[1]!, /sk-123|private body/)
 })

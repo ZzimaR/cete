@@ -1,3 +1,4 @@
+import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { localize, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentPermissionPreset, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
@@ -267,9 +268,13 @@ export function BotEditorModal({
   const [avatarColor, setAvatarColor] = useState(initial?.avatarColor ?? presetColor(initialPreset))
   const [avatarEmoji, setAvatarEmoji] = useState(initial?.avatarEmoji ?? '')
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
+  const [templateId, setTemplateId] = useState('')
+  const [previousPrompt, setPreviousPrompt] = useState<string | null>(null)
+  const template = ROLE_TEMPLATES.find(item => item.id === templateId)
   const [previewPrompt, setPreviewPrompt] = useState(false)
   const [channelMemory, setChannelMemory] = useState(initial?.channelMemory ?? '')
   const [cwd, setCwd] = useState(initial?.cwd ?? '')
+  const [extraCwdsText, setExtraCwdsText] = useState((initial?.extraCwds ?? []).join('\n'))
   const [timeoutSecText, setTimeoutSecText] = useState(initial?.timeoutSec ? String(initial.timeoutSec) : '')
 
   const [modelSource, setModelSource] = useState<'dsh' | 'custom'>(initial?.modelConfig.source ?? 'dsh')
@@ -437,11 +442,15 @@ export function BotEditorModal({
             content: roleMemoryContent.trim(),
           },
           cwd: mode === 'agent' ? cwd.trim() : '',
+          extraCwds: mode === 'agent'
+            ? extraCwdsText.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+            : [],
         } : {
           memberIds,
           roomMode,
           maxTurns: Math.min(Math.max(Math.round(maxTurns) || 8, 1), 16),
           cwd: cwd.trim(),
+          extraCwds: extraCwdsText.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
           channelMemory: channelMemory.trim(),
           useRoleMemory,
         }),
@@ -474,7 +483,7 @@ export function BotEditorModal({
   const previewSub = description.trim()
     || (kind === 'room' ? `${memberIds.length} 名成员` : mode === 'agent' ? t("Agent · 可调用 DSH 工具") : t("Chat · 轻量流式对话"))
   const advancedCount = [
-    mode === 'agent' && cwd.trim(),
+    mode === 'agent' && (cwd.trim() || extraCwdsText.trim()),
     mode === 'agent' && permission,
     mode === 'agent' && deniedToolsText.trim(),
     timeoutSecText.trim(),
@@ -670,6 +679,23 @@ export function BotEditorModal({
 
           {activeTab === 'prompt' && kind === 'bot' ? (
             <section id="cete-prompt-panel" role="tabpanel" aria-labelledby="cete-prompt-tab" className="cete_prompt_panel">
+              <div className="cete_template_picker">
+                <select className="cete_input" aria-label={t("职责模板")} value={templateId} onChange={e => setTemplateId(e.target.value)}>
+                  <option value="">{t("职责模板")}</option>
+                  {ROLE_TEMPLATES.map(item => <option key={item.id} value={item.id}>{t(item.title)}</option>)}
+                </select>
+                {template && <button type="button" className="cete_btn" onClick={() => {
+                  setPreviousPrompt(systemPrompt)
+                  setSystemPrompt(t(template.prompt))
+                  setTemplateId('')
+                  setPreviewPrompt(false)
+                }}>{t("替换提示词")}</button>}
+                {previousPrompt !== null && <button type="button" className="cete_btn" onClick={() => {
+                  setSystemPrompt(previousPrompt)
+                  setPreviousPrompt(null)
+                }}>{t("撤销替换")}</button>}
+              </div>
+              {template && <div className="cete_hint">{t(template.prompt)}</div>}
               <div className="cete_segment" role="group" aria-label={t("提示词视图")}>
                 <button type="button" className="cete_segment_opt" data-active={!previewPrompt} aria-pressed={!previewPrompt} onClick={() => setPreviewPrompt(false)}>{t("编辑原文")}</button>
                 <button type="button" className="cete_segment_opt" data-active={previewPrompt} aria-pressed={previewPrompt} onClick={() => setPreviewPrompt(true)}>{t("Markdown 预览")}</button>
@@ -782,6 +808,20 @@ export function BotEditorModal({
                 />
                 <span className="cete_hint">
                   {t("设置后将覆盖频道内 Agent 成员各自的目录；仅作为 DSH 原生工具默认工作路径，权限仍由 DSH 原生审批控制。")}
+                </span>
+              </label>
+
+              <label className="cete_field">
+                <span className="cete_label">{t("附加工作目录（可选，每行一个）")}</span>
+                <textarea
+                  className="cete_textarea"
+                  style={{ minHeight: 68 }}
+                  value={extraCwdsText}
+                  onChange={e => setExtraCwdsText(e.target.value)}
+                  placeholder={t("例如：\n~/work/shared-libs\n~/work/docs")}
+                />
+                <span className="cete_hint">
+                  {t("支持多项目协作。附加目录会注册到 DSH 工作区可写目录；非完全访问模式下，Cete 文件工具写入限定在已配置目录内，终端与最终执行仍由 DSH 沙箱和审批控制。")}
                 </span>
               </label>
 
@@ -988,21 +1028,36 @@ export function BotEditorModal({
                 </label>
               ) : null}
               {mode === 'agent' ? (
-                <div className="cete_field_grid">
+                <>
+                  <div className="cete_field_grid">
+                    <label className="cete_field">
+                      <span className="cete_label">{t("工作目录（可选）")}</span>
+                      <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder={t("留空使用 Cete 托管目录（绝对路径或 ~/...）")} />
+                    </label>
+                    <label className="cete_field">
+                      <span className="cete_label">{t("禁用宿主工具（可选）")}</span>
+                      <input
+                        className="cete_input"
+                        value={deniedToolsText}
+                        onChange={e => setDeniedToolsText(e.target.value)}
+                        placeholder={t("逗号分隔工具名，例如：bash, write, edit")}
+                      />
+                    </label>
+                  </div>
                   <label className="cete_field">
-                    <span className="cete_label">{t("工作目录（可选）")}</span>
-                    <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder={t("留空使用 Cete 托管目录（绝对路径或 ~/...）")} />
-                  </label>
-                  <label className="cete_field">
-                    <span className="cete_label">{t("禁用宿主工具（可选）")}</span>
-                    <input
-                      className="cete_input"
-                      value={deniedToolsText}
-                      onChange={e => setDeniedToolsText(e.target.value)}
-                      placeholder={t("逗号分隔工具名，例如：bash, write, edit")}
+                    <span className="cete_label">{t("附加工作目录（可选，每行一个）")}</span>
+                    <textarea
+                      className="cete_textarea"
+                      style={{ minHeight: 64 }}
+                      value={extraCwdsText}
+                      onChange={e => setExtraCwdsText(e.target.value)}
+                      placeholder={t("例如：\n~/work/shared-libs\n~/work/docs")}
                     />
+                    <span className="cete_hint">
+                      {t("支持多项目协作。附加目录会注册到 DSH 工作区可写目录；非完全访问模式下，Cete 文件工具写入限定在已配置目录内，终端与最终执行仍由 DSH 沙箱和审批控制。")}
+                    </span>
                   </label>
-                </div>
+                </>
               ) : null}
 
               <label className="cete_field">

@@ -1,7 +1,8 @@
+import { coordinateFileWrites } from '../execution/file-writes.ts'
 import { visibleTools } from './tool-catalog.ts'
 import { permissionIssue } from '../../shared/permissionIssues.ts'
 import { executionHint } from './shell.ts'
-import { applyAgentPermission } from './permissions.ts'
+import { applyAgentPermission, registerAdditionalWritableRoots, type WritableRootsRegistration } from './permissions.ts'
 import { describeBotCapabilities } from '../collaboration/router.ts'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
@@ -12,9 +13,9 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { BotRecord, PublicAttachment, ToolStep } from '../../shared/types.ts'
 import { registerAgentExperienceTools } from '../agent-tools.ts'
 import {
-  CETE_DELEGATE_ASYNC_TOOL_SCHEMA, CETE_HANDOFF_TOOL_SCHEMA, CETE_TASK_STATUS_TOOL_SCHEMA,
+  CETE_DELEGATE_ASYNC_TOOL_SCHEMA, CETE_HANDOFF_TOOL_SCHEMA, CETE_TASK_STATUS_TOOL_SCHEMA, DM_MESSAGE_DESCRIPTION, OBJECTIVE_DESCRIPTION, CONSULT_DESCRIPTION, delegationParameters, taskStatusParameters,
 } from '../collaboration/tool-schemas.ts'
-import { MAX_DM_DEPTH, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
+import { MAX_DM_DEPTH, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { buildWorkspaceHint, resolveWorkingDirectory } from '../context/workspace.ts'
 import { CeteError, errorMessage } from '../errors.ts'
@@ -109,6 +110,8 @@ export class DshAgentRunner {
 
     const sessionId = `cete-${bot.id}-${randomUUID().slice(0, 8)}` as SessionId
     let handle: AgentHandle | undefined
+    let writableRoots: WritableRootsRegistration | undefined
+    let registerSystemPrompt: ((registration?: WritableRootsRegistration) => void) | undefined
     let streamedText = ''
     let streamedReasoning = ''
     let textStepBreak = false
@@ -160,6 +163,19 @@ export class DshAgentRunner {
         signal,
         setup: async (agentCtx: Context, agentScope?: object) => {
           if (agentPreset && presets?.mount) await presets.mount(agentCtx, agentPreset)
+          const allowed = liveState?.inspectOnly
+            ? new Set(['read', 'glob', 'grep', 'list', 'cete_history', 'cete_task_status'])
+            : undefined
+          if (allowed) {
+            // An allowlist also excludes shell, unknown plugins and indirect delegation.
+            agentCtx.on('tools/execute', async (exec, next) => {
+              if (!allowed.has(exec.name)) throw new CeteError('只读复核任务禁止执行此工具。', 'CETE_INVALID_ARGS')
+              return next()
+            })
+          } else coordinateFileWrites(agentCtx, this.deps.store.dataDir, workspace.cwd, liveState?.assertWriteAllowed, {
+            allowedRoots: [workspace.cwd, ...workspace.extraCwds],
+            enforceRoots: workspace.extraCwds.length > 0 && bot.permissionPreset !== 'danger-full-access',
+          })
           // Cete's own tools are global; without this an Agent bot can cete_ask itself and deadlock/recurse.
           // Also enforce per-role deniedTools and QA hard read-only write-tool restrictions.
           const tools = agentCtx.get('tools') as {
@@ -237,12 +253,10 @@ export class DshAgentRunner {
             try {
               tools.register(defineTool({
                 name: 'cete_dm',
-                description: collabContext.room
-                  ? 'Send an ephemeral private direct message (DM) to another teammate Bot in the current team room and receive their reply without polluting standalone histories.'
-                  : 'Send an ephemeral private direct message (DM) to another teammate Bot in this workspace and receive their reply without polluting standalone histories.',
+                description: CONSULT_DESCRIPTION,
                 parameters: {
-                  bot: { type: 'string', required: true, description: 'Target teammate Bot name or ID (cannot be yourself or a room).' },
-                  message: { type: 'string', required: true, description: 'Private message or question to send to the teammate.' },
+                  bot: { type: 'string', required: true, description: `Available teammates (name or ID): ${peerBots.map(p => p.name).join(', ')}. Reply to the requester as text.` },
+                  message: { type: 'string', required: true, description: DM_MESSAGE_DESCRIPTION },
                 },
                 timeoutMs: 300_000,
                 output: {
@@ -284,12 +298,7 @@ export class DshAgentRunner {
               if (!collabContext.reviewOnly && !collabContext.privateConsultation && !bot.deniedTools?.includes('cete_delegate_async')) tools.register(defineTool({
                 name: 'cete_delegate_async',
                 description: CETE_DELEGATE_ASYNC_TOOL_SCHEMA.description,
-                parameters: {
-                  bot: { type: 'string', required: true, description: 'Target teammate Bot name or ID.' },
-                  objective: { type: 'string', required: true, description: 'Clear, self-contained task objective, artifact paths, and deliverable expectations.' },
-                  dependsOnTaskIds: { type: 'array', items: { type: 'string' }, description: 'Optional upstream Cete taskIds that must finish before this task starts automatically.' },
-                  autoNotifyMe: { type: 'boolean', description: 'When true (default in rooms), automatically wake you once this task and sibling tasks settle.' },
-                },
+                parameters: delegationParameters,
                 timeoutMs: 10_000,
                 output: {
                   schema: {
@@ -315,10 +324,7 @@ export class DshAgentRunner {
                     String(args.bot || ''),
                     String(args.objective || ''),
                     collabContext,
-                    {
-                      dependsOnTaskIds: Array.isArray(args.dependsOnTaskIds) ? args.dependsOnTaskIds.map(String) : undefined,
-                      autoNotifyMe: typeof args.autoNotifyMe === 'boolean' ? args.autoNotifyMe : undefined,
-                    },
+                    delegationOptions(args),
                   )
                   return {
                     taskId: task.id,
@@ -329,32 +335,34 @@ export class DshAgentRunner {
                   }
                 },
               }))
-              if (!bot.deniedTools?.includes('cete_task_status')) tools.register(defineTool({
-                name: 'cete_task_status',
-                description: CETE_TASK_STATUS_TOOL_SCHEMA.description,
-                parameters: {
-                  taskId: { type: 'string', description: 'Optional specific task ID to inspect.' },
-                },
-                timeoutMs: 10_000,
-                output: {
-                  schema: {
-                    type: 'object',
-                    additionalProperties: false,
-                    properties: {
-                      summary: { type: 'string', required: true },
-                    },
-                  },
-                  render(_args, value) {
-                    const v = value as { summary: string }
-                    return [{ type: 'text', text: v.summary }]
-                  },
-                },
-                execute: async (args) => ({
-                  summary: this.deps.collaboration.queryTaskStatusSummary(String(args.taskId || ''), collabContext),
-                }),
-              }))
               dmEnabled = true
             } catch {}
+          }
+
+          if (collabContext && (dmEnabled || collabContext.taskReadIds?.length) &&
+              tools?.register && !bot.deniedTools?.includes('cete_task_status')) {
+            tools.register(defineTool({
+              name: 'cete_task_status',
+              description: CETE_TASK_STATUS_TOOL_SCHEMA.description,
+              parameters: taskStatusParameters,
+              timeoutMs: 10_000,
+              output: {
+                schema: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    summary: { type: 'string', required: true },
+                  },
+                },
+                render(_args, value) {
+                  const v = value as { summary: string }
+                  return [{ type: 'text', text: v.summary }]
+                },
+              },
+              execute: async (args) => ({
+                summary: this.deps.collaboration.queryTaskStatusSummary(String(args.taskId || ''), collabContext, args.field, args.offset, args.query),
+              }),
+            }))
           }
 
           if (
@@ -370,7 +378,7 @@ export class DshAgentRunner {
                 description: CETE_HANDOFF_TOOL_SCHEMA.description,
                 parameters: {
                   bot: { type: 'string', required: true, description: 'Target room teammate Bot name or ID to take the next public turn.' },
-                  reason: { type: 'string', required: true, description: 'Brief context or instruction for what the teammate should address publicly.' },
+                  reason: { type: 'string', required: true, description: OBJECTIVE_DESCRIPTION },
                 },
                 timeoutMs: 10_000,
                 output: {
@@ -398,27 +406,37 @@ export class DshAgentRunner {
             } catch {}
           }
 
-          const workspaceHint = buildWorkspaceHint(workspace.cwd, workspace.isRoomShared)
           const subagentHint = executionHint(process.platform)
           const dmHint = dmEnabled
             ? (collabContext!.room
                 ? `\n\n[Private Room DM Tool]\nYou can privately consult or delegate to teammates in room "${collabContext!.room.name}" via the \`cete_dm\` tool without cluttering the room or mutating standalone histories (remaining room DM budget: ${collabContext!.dmBudget.remaining}). Available room teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`
                 : `\n\n[Private Teammate DM Tool]\nYou can privately consult or delegate to workspace teammates via the \`cete_dm\` tool without mutating their standalone histories (remaining DM budget: ${collabContext!.dmBudget.remaining}). Available teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`)
             : ''
-          const actualTools = new Set(visibleTools(tools, agentScope).map(t => t.name))
+          const names = visibleTools(tools, agentScope).map(t => t.name)
+          if (allowed) applyToolDenyList(tools, names.filter(name => !allowed.has(name)))
+          const actualTools = new Set(names.filter(name => !allowed || allowed.has(name)))
           const capabilities = describeBotCapabilities(bot, actualTools)
           const toolHint = `\n\n[Current session tools] ${capabilities.summary}. Use the mounted tools as authoritative. History access is limited to this conversation. Distinguish shell launch errors from missing tools.`
-          const fullSystem = `${effectiveSystem}${toolHint}${workspaceHint}${subagentHint}${dmHint}`.trim()
           const sp = agentCtx.get('systemPrompt') as {
             section?: (def: { name: string; order: number; interpolate: boolean; text: string }) => () => void
           } | undefined
-          if (fullSystem && sp && typeof sp.section === 'function') {
-            sp.section({
-              name: `cete:bot:${bot.id}`,
-              order: 15,
-              interpolate: false,
-              text: fullSystem,
-            })
+          registerSystemPrompt = (registration?: WritableRootsRegistration) => {
+            const workspaceHint = buildWorkspaceHint(
+              workspace.cwd,
+              workspace.isRoomShared,
+              workspace.extraCwds,
+              bot.permissionPreset,
+              registration,
+            )
+            const fullSystem = `${effectiveSystem}${toolHint}${workspaceHint}${subagentHint}${dmHint}`.trim()
+            if (fullSystem && sp && typeof sp.section === 'function') {
+              sp.section({
+                name: `cete:bot:${bot.id}`,
+                order: 15,
+                interpolate: false,
+                text: fullSystem,
+              })
+            }
           }
         },
       })
@@ -429,12 +447,17 @@ export class DshAgentRunner {
 
       const agent = handle.agent
       if (bot.permissionPreset) applyAgentPermission(this.deps.ctx, agent.session, bot.permissionPreset)
+      if (workspace.extraCwds.length > 0 && !liveState?.inspectOnly && bot.permissionPreset !== 'read-only') {
+        writableRoots = registerAdditionalWritableRoots(this.deps.ctx, agent.session, workspace.extraCwds)
+      }
+      registerSystemPrompt?.(writableRoots)
       const steps: ToolStep[] = []
       let lastAssistantText = ''
       let lastAssistantReasoning = ''
       let agentError: unknown = null
       let turnErrorMessage = ''
       let turnAborted = false
+      let lastFinish: string | undefined
       let totalInputTokens = 0
       let totalOutputTokens = 0
       let hasUsage = false
@@ -445,13 +468,14 @@ export class DshAgentRunner {
 
       const offStream = agentBus.on?.('agent/assistant-stream', (rawPayload) => {
         // DSH emits a single `{ agent, frame }` payload (see dsh-agent runtime-types); dispatch is agent-scoped.
-        const payload = rawPayload as { frame?: { type?: string; chunk?: { type?: string; text?: string } } } | undefined
+        const payload = rawPayload as { frame?: { type?: string; chunk?: { type?: string; text?: string; reason?: { kind?: string } } } } | undefined
         const frame = payload?.frame
         if (frame?.type === 'start') {
           textStepBreak = true
           return
         }
         if (frame?.type === 'chunk' && frame.chunk) {
+          if (frame.chunk.type === 'finish') lastFinish = frame.chunk.reason?.kind
           if (frame.chunk.type === 'text-delta' && frame.chunk.text) {
             // Separate text produced by successive steps (e.g. before and after a tool call).
             const delta = streamedText && textStepBreak ? `\n\n${frame.chunk.text}` : frame.chunk.text
@@ -476,6 +500,9 @@ export class DshAgentRunner {
           const reason = anyEv.data.reason as { kind?: string; error?: { message?: string } } | undefined
           if (reason?.kind === 'aborted') {
             turnAborted = true
+          } else if (reason?.kind === 'max-tokens' && lastFinish !== 'stop') {
+            // DSH also reports this when an earlier step hit the limit and a plugin continued.
+            turnErrorMessage = '模型达到输出上限，回复不完整。'
           } else if (reason?.kind === 'error') {
             turnErrorMessage = reason.error?.message || 'Agent turn failed.'
           }
@@ -520,7 +547,7 @@ export class DshAgentRunner {
               }
             }
             step.endedAtMs = Date.now()
-            callbacks?.onToolResult?.({ ...step })
+            callbacks?.onToolResult?.({ ...step }, errDetail?.code)
           }
           return
         }
@@ -575,9 +602,9 @@ export class DshAgentRunner {
       }
 
       const finalReasoning = (lastAssistantReasoning || streamedReasoning).trim()
-      const text = (lastAssistantText || streamedText).trim()
+      const text = lastAssistantText || streamedText
       return {
-        text: text || '(Agent completed without text output.)',
+        text: text.trim() ? text : '(Agent completed without text output.)',
         ...(finalReasoning ? { reasoning: finalReasoning } : {}),
         ...(steps.length > 0 ? { steps } : {}),
         ...(invokedSkillIds.size > 0 ? { invokedSkillIds: [...invokedSkillIds] } : {}),
@@ -587,6 +614,7 @@ export class DshAgentRunner {
     } finally {
       this.historyScopes.delete(sessionId)
       signal.removeEventListener('abort', onAbort)
+      try { writableRoots?.dispose() } catch {}
       if (handle) {
         try { await handle.dispose() } catch {}
       }

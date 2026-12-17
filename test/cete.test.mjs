@@ -410,6 +410,30 @@ test('all 8 cete_* tools execute cleanly and produce structured outputs & presen
   assert.equal(downloaded.previewText, 'sample file body')
 })
 
+test('attachment saves reject local collisions and preserve native version checks', async t => {
+  const dir = testTempDir(t, 'dsh-cete-files-')
+  const ctx = createMockCtx()
+  const store = new CeteStore(dir)
+  registerCeteTools(ctx, trackDisposable(t, new CeteRuntime(ctx, store)))
+  const attachment = store.saveAttachmentBuffer('example.txt', Buffer.from('first'), 100)
+  const download = ctx.registeredTools.find(tool => tool.name === 'cete_attachment_download')
+  const args = { attachmentId: attachment.id, saveTo: join(dir, 'target.txt') }
+  await download.execute(args, {})
+  writeFileSync(args.saveTo, 'someone else')
+  await assert.rejects(download.execute(args, {}), /文件冲突/)
+  assert.equal(readFileSync(args.saveTo, 'utf8'), 'someone else')
+  const intents = []
+  const fs = {
+    async resolve(displayPath) { return { displayPath } },
+    async writeText(_path, _content, intent) { intents.push(intent) },
+  }
+  const exec = { agent: { ctx: { get: key => key === 'fs' ? fs : undefined }, session: { meta: { cwd: dir } } } }
+  await download.execute(args, exec)
+  ctx.waterfall = async () => ({ kind: 'replaceIfVersion', version: 'v1' })
+  await download.execute(args, exec)
+  assert.deepEqual(intents, [{ kind: 'createIfAbsent' }, { kind: 'replaceIfVersion', version: 'v1' }])
+})
+
 test('Connection Fetch routes serve JSON, SSE streaming, and safe SVG attachment headers', async t => {
   const dir = testTempDir(t, 'dsh-cete-test-')
   const ctx = createMockCtx()
@@ -622,6 +646,7 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
   // 2. Relay mode: prose @Beta mentions do NOT trigger ping-pong loops; Semantic Router picks natural-language targets
   let turnCount = 0
   const systemsSeen = []
+  const offeredTools = []
   let decision = '{"speakers":["Beta"]}'
   const relayCtx = createMockCtx({
     llm: {
@@ -635,6 +660,7 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
         }
         turnCount += 1
         systemsSeen.push(opts.system || '')
+        offeredTools.push((opts.tools ?? []).map(tool => tool.name))
         const isAlpha = (opts.system || '').includes('You are Alpha.')
         const reply = isAlpha ? `Alpha turn ${turnCount}, thanks @Beta for the context` : `Beta turn ${turnCount}, credited @Alpha`
         yield { type: 'text-delta', index: 0, text: reply }
@@ -672,12 +698,43 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
   assert.equal(routedRes.replies.length, 1, 'semantic router should wake only Beta')
   assert.equal(routedRes.replies[0].senderName, 'Beta')
 
+  // A personal lookup cannot silently become a delegation. The restriction
+  // must not carry over to subsequent explicit consultation or public handoff.
+  for (const [text, collaboration] of [
+    ['让beta给我查查明天的情况', false],
+    ['@Beta 请帮我查询最新公告', false],
+    ['@Beta 好，现在可以代问 Alpha 了', true],
+    ['@Beta 查询这份公告，允许私信同事核实', true],
+    ['@Beta 搜索今天的资料，请 Alpha 负责公开答复', true],
+  ]) {
+    const result = await relayRuntime.ask({ botIdOrName: relayRoom.id, text })
+    assert.deepEqual(result.replies.map(r => r.senderName), ['Beta'])
+    for (const name of ['cete_dm', 'cete_handoff', 'cete_delegate_async'])
+      assert.equal(offeredTools.at(-1).includes(name), collaboration, text + ' / ' + name)
+  }
+  decision = '{"speakers":["Alpha","Beta"]}'
+  for (const [text, handoff] of [
+    ['@Beta 原样抄写「公开接力请 @Alpha 发言」。不要公开接力。', false],
+    ['@Beta 只私信 Alpha。禁止接力。', false],
+    ['@Beta 旧要求是“不要公开接力”。现在请公开接力给 Alpha。', true],
+    ['@Beta 请公开接力给 Alpha', true],
+  ]) {
+    const result = await relayRuntime.ask({ botIdOrName: relayRoom.id, text })
+    assert.deepEqual(result.replies.map(r => r.senderName), ['Beta'])
+    assert.equal(offeredTools.at(-1).includes('cete_handoff'), handoff)
+    assert.ok(offeredTools.at(-1).includes('cete_dm'))
+    assert.equal(result.replies[0].mentionedBotNames, undefined)
+  }
   const quoted = await relayRuntime.ask({
     botIdOrName: relayRoom.id,
     text: '@Beta 请原样回复「感谢 @Alpha 提供的数据」，只让 Beta 回复。',
   })
   assert.deepEqual(quoted.replies.map(r => r.senderName), ['Beta'])
   assert.match(systemsSeen.at(-1), /do not send a separate thank-you/)
+  const privateRequest = await relayRuntime.ask({
+    botIdOrName: relayRoom.id, text: '@Alpha 请私信 @Beta 核对，随后只由你回复。',
+  })
+  assert.deepEqual(privateRequest.replies.map(r => r.senderName), ['Alpha'])
   decision = JSON.stringify({ recipients: [botA.id, botB.id], responseOwner: botB.id, speakers: [botB.id] })
   assert.deepEqual((await relayRuntime.ask({botIdOrName: relayRoom.id, text: '由评审员答复'})).replies.map(r => r.senderName), ['Beta'])
   decision = '{"speakers":["Alpha","Beta"]}'
@@ -697,6 +754,11 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
       listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
       async *stream(opts) {
         if (Array.isArray(opts.tools) && opts.tools.some(t => t.name === 'cete_dm')) {
+          const recipients = opts.tools.find(t => t.name === 'cete_dm').parameters.properties.bot.enum
+          assert.ok(!recipients.includes(botA.id) && !recipients.includes('Alpha'))
+          const isCaller = opts.system.includes('You are Alpha.')
+          assert.equal(recipients.includes('Beta'), isCaller)
+          assert.equal(recipients.includes(botB.id), isCaller)
           dmToolSeen = true
         }
         const isAlpha = (opts.system || '').includes('You are Alpha.')
@@ -1792,4 +1854,41 @@ test('history cursor pages are exclusive and remain stable when a message arrive
   const first = store.getMessagePage(bot.id, { limit: 3, beforeSeq: previous.messages[0].seq })
   assert.deepEqual(first.messages.map(m => m.seq), [1, 2])
   assert.equal(first.hasMore, false)
+})
+
+test('Butler creates a specialized team without transferring project context into reusable roles or overwriting custom prompts', async t => {
+  const dir = testTempDir(t, 'cete-butler-roles-')
+  const ctx = createMockCtx()
+  const store = new CeteStore(dir)
+  const runtime = trackDisposable(t, new CeteRuntime(ctx, store))
+  registerCeteTools(ctx, runtime)
+  const manage = ctx.registeredTools.find(tool => tool.name === 'cete_bot_manage')
+  const invoke = args => manage.execute(args, { signal: new AbortController().signal })
+  const create = async (name, roleTemplate, extra) => {
+    await invoke({ action: 'create', name, roleTemplate, ...extra })
+    return store.requireBot(name)
+  }
+  const lead = await create('Lead', 'coordinator')
+  const dev = await create('Migration', 'developer', { systemPrompt: 'Preserve database constraints.' })
+  const reviewer = await create('Audit', 'reviewer', { mode: 'chat', description: 'Inspect supplied diffs.' })
+  assert.equal(lead.mode, 'chat')
+  assert.equal(dev.mode, 'agent')
+  assert.match(dev.systemPrompt, /根因[\s\S]*Preserve database constraints/)
+  assert.equal(reviewer.mode, 'chat')
+  assert.equal(reviewer.description, 'Inspect supplied diffs.')
+  assert.match(reviewer.systemPrompt, /不修改文件/)
+  const members = [lead.id, dev.id, reviewer.id]
+  await invoke({ action: 'create', kind: 'room', name: 'Migration review', memberIds: members,
+    roomMode: 'coordinator', channelMemory: 'Freeze schema at revision 41.' })
+  const room = store.requireBot('Migration review')
+  assert.deepEqual(room.memberIds, members)
+  assert.equal(room.channelMemory, 'Freeze schema at revision 41.')
+  await assert.rejects(async () => invoke({ action: 'update', id: dev.id, roleTemplate: 'editor' }), /新建智能体/)
+  await invoke({ action: 'update', id: dev.id, name: 'Migration engineer' })
+  store.saveBot({ id: 'bot-assistant', name: 'My Butler', systemPrompt: 'Custom creation rules' })
+  const reopened = new CeteStore(dir)
+  assert.equal(reopened.requireBot(dev.id).systemPrompt, dev.systemPrompt)
+  assert.equal(reopened.requireBot('bot-assistant').systemPrompt, 'Custom creation rules')
+  assert.ok(members.every(id => !reopened.requireBot(id).channelMemory))
+  await assert.rejects(runtime.draftTeam('Do not send sk-' + 'a'.repeat(36), true, new AbortController().signal), /凭据/)
 })

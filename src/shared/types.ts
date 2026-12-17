@@ -176,8 +176,10 @@ export interface BotRecord {
   roomMode?: RoomMode
   /** Maximum bot replies per user prompt in a room (default: 8, range 1..16). */
   maxTurns?: number
-  /** Working directory for mode === 'agent' bots, or explicit shared working directory for kind === 'room' (overrides member bot cwd; empty falls back to managed Cete workspace dir). Not a security sandbox. */
+  /** Primary working directory for mode === 'agent' bots, or explicit shared working directory for kind === 'room' (overrides member bot cwd; empty falls back to managed Cete workspace dir). Not a security sandbox. */
   cwd?: string
+  /** Optional additional working directories for multi-directory projects (absolute paths or ~/...). */
+  extraCwds?: string[]
   /** Optional per-turn timeout override in seconds (10..1800; empty inherits global defaultTimeoutSec). */
   timeoutSec?: number
   createdAtMs: number
@@ -405,11 +407,24 @@ export interface WorkspaceFileEntry {
   size?: number
 }
 
+export type WorkspaceDirStatus = 'ok' | 'missing' | 'not_dir' | 'unreadable' | 'symlink'
+
+export interface WorkspaceDirSnapshot {
+  workspaceDir: string
+  isCustomCwd: boolean
+  isPrimary: boolean
+  exists: boolean
+  status?: WorkspaceDirStatus
+  files: WorkspaceFileEntry[]
+}
+
 export interface WorkspaceFilesSnapshot {
   workspaceDir: string
   isCustomCwd: boolean
   exists: boolean
+  status?: WorkspaceDirStatus
   files: WorkspaceFileEntry[]
+  extraDirs?: WorkspaceDirSnapshot[]
 }
 
 export interface HistorySearchHit {
@@ -422,6 +437,8 @@ export interface HistorySearchHit {
 }
 
 export interface TeamDraft {
+  roomMode?: RoomMode
+  channelMemory?: string
   name: string
   description: string
   roles: Array<{
@@ -478,7 +495,25 @@ export interface CollabTaskLiveProgress {
   canSteer?: boolean
 }
 
+export interface TaskAcceptance {
+  firstLineChoices?: string[]
+  criteria: string[]
+  maxReworks: number
+  reworks: { atMs: number; reason: string }[]
+  evidence?: string
+  manifest?: { name: string; bytes: number; sha256: string }[]
+}
+
+export type TaskTextField = 'objective' | 'result' | 'body'
+export interface TaskTextPage {
+  text: string
+  nextOffset?: number
+}
+
 export interface CollabTaskRecord {
+  objectiveMore?: boolean
+  resultMore?: boolean
+  acceptance?: TaskAcceptance
   id: string
   parentTaskId?: string
   chainId?: string
@@ -491,6 +526,9 @@ export interface CollabTaskRecord {
   objective: string
   mode: 'sync' | 'async' | 'public'
   status: CollabTaskStatus
+  pauseReason?: 'interrupted' | 'file_conflict' | 'verification'
+  verifierId?: string
+  inspectOnly?: boolean
   dependsOnTaskIds?: string[]
   notifyBotId?: string
   notifyBotName?: string
@@ -512,6 +550,7 @@ export interface CollabTaskRecord {
 export type InboxItemKind = 'task_completed' | 'task_failed' | 'task_assigned' | 'mention' | 'note'
 
 export interface InboxItemRecord {
+  bodyMore?: boolean
   id: string
   recipientId: string
   fromBotId?: string

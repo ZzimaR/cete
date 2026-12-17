@@ -13,7 +13,7 @@ export type PermissionIssue = keyof typeof permissionAdvice
 
 export function permissionIssue(tool: string, detail: string): PermissionIssue | undefined {
   if (/APPROVAL_REJECTED|ApprovalError/i.test(detail)) return
-  if (/FS_SANDBOX_DENIED|file access denied under (read-only|workspace-write) mode/i.test(detail)) return 'sandbox'
+  if (/FS_SANDBOX_DENIED|FS_WORKSPACE_DENIED|file access denied under (read-only|workspace-write) mode/i.test(detail)) return 'sandbox'
   if (shellTools.some(name => name === tool)) {
     if (/SetNamedSecurityInfoW/i.test(detail) && /(?:win32|error)\D*5\b/i.test(detail)) {
       return /windows-acl temp/i.test(detail) ? 'temp' : 'workspace'

@@ -38,8 +38,11 @@ export function ProjectDrawer({
   const [copiedPath, setCopiedPath] = useState(false)
   const [editingCwd, setEditingCwd] = useState(false)
   const [cwdDraft, setCwdDraft] = useState(room.cwd ?? '')
+  const [extraCwdsDraft, setExtraCwdsDraft] = useState((room.extraCwds ?? []).join('\n'))
+  const [activeDirIdx, setActiveDirIdx] = useState(0)
   const [savingCwd, setSavingCwd] = useState(false)
   const [cwdError, setCwdError] = useState('')
+  const extraCwdsKey = (room.extraCwds ?? []).join('\n')
 
   useEffect(() => {
     setMemory(room.channelMemory ?? '')
@@ -47,9 +50,11 @@ export function ProjectDrawer({
 
   useEffect(() => {
     setCwdDraft(room.cwd ?? '')
+    setExtraCwdsDraft(extraCwdsKey)
+    setActiveDirIdx(0)
     setEditingCwd(false)
     setCwdError('')
-  }, [room.id, room.cwd])
+  }, [room.id, room.cwd, extraCwdsKey])
 
   useEffect(() => {
     setSaveNotice('')
@@ -75,7 +80,7 @@ export function ProjectDrawer({
     setWorkspace(null)
     void loadFiles()
     return () => filesRequest.current?.abort()
-  }, [loadFiles, room.cwd])
+  }, [loadFiles, room.cwd, extraCwdsKey])
 
   const handleSaveMemory = async () => {
     setSaving(true)
@@ -107,6 +112,7 @@ export function ProjectDrawer({
         name: room.name,
         kind: 'room',
         cwd: cwdDraft.trim(),
+        extraCwds: extraCwdsDraft.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
       })
       onSaved(updated)
       setEditingCwd(false)
@@ -118,6 +124,21 @@ export function ProjectDrawer({
   }
 
   const dirty = memory.trim() !== (room.channelMemory ?? '').trim()
+  const workspaceDirs = workspace
+    ? [
+        {
+          workspaceDir: workspace.workspaceDir,
+          isCustomCwd: workspace.isCustomCwd,
+          isPrimary: true,
+          exists: workspace.exists,
+          status: workspace.status,
+          files: workspace.files,
+        },
+        ...(workspace.extraDirs ?? []),
+      ]
+    : []
+  const activeDir = workspaceDirs[activeDirIdx] ?? workspaceDirs[0]
+  const dirBaseName = (dir: string) => dir.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || dir
 
   return (
     <aside className="cete_proj_drawer" aria-label={t("群聊面板")}>
@@ -168,12 +189,12 @@ export function ProjectDrawer({
               >
                 {editingCwd ? t("取消") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
               </button>
-              {workspace?.workspaceDir ? (
+              {activeDir?.workspaceDir ? (
                 <button
                   type="button"
                   className="cete_proj_btn"
                   onClick={() => {
-                    void copyText(workspace.workspaceDir).then(ok => {
+                    void copyText(activeDir.workspaceDir).then(ok => {
                       if (!ok) return
                       setCopiedPath(true)
                       setTimeout(() => setCopiedPath(false), 1500)
@@ -194,29 +215,70 @@ export function ProjectDrawer({
                 className="cete_input"
                 value={cwdDraft}
                 onChange={e => setCwdDraft(e.target.value)}
-                placeholder={t("例如 ~/work/dsh-yanfield（留空恢复托管目录）")}
+                placeholder={t("主目录，例如 ~/work/dsh-yanfield（留空恢复托管目录）")}
                 autoFocus
+              />
+              <textarea
+                className="cete_textarea"
+                style={{ minHeight: 60 }}
+                value={extraCwdsDraft}
+                onChange={e => setExtraCwdsDraft(e.target.value)}
+                placeholder={t("附加目录（可选，每行一个绝对路径或 ~/...）")}
               />
               {cwdError ? <div className="cete_modal_error">{cwdError}</div> : null}
               <div className="cete_proj_drawer_row">
-                <span className="cete_hint">{t("频道内所有 Agent 成员共用此目录")}</span>
+                <span className="cete_hint">{t("附加目录会同步注册到 DSH 权限，终端与最终执行仍由 DSH 控制")}</span>
                 <button type="submit" className="cete_btn cete_btn_primary" disabled={savingCwd}>
                   {savingCwd ? t("保存中…") : t("保存目录")}
                 </button>
               </div>
             </form>
           ) : null}
-          {workspace ? (
+          {activeDir ? (
             <>
-              <div className="cete_proj_drawer_path" title={workspace.workspaceDir}>
-                <span className="cete_chip">{workspace.isCustomCwd ? t("绑定目录") : t("托管目录")}</span>
-                <code>{workspace.workspaceDir}</code>
+              {workspaceDirs.length > 1 ? (
+                <div className="cete_proj_dir_tabs" role="tablist" aria-label={t("工作目录切换")}>
+                  {workspaceDirs.map((dir, idx) => (
+                    <button
+                      key={dir.workspaceDir}
+                      type="button"
+                      role="tab"
+                      aria-selected={idx === activeDirIdx}
+                      className="cete_proj_dir_tab"
+                      data-active={idx === activeDirIdx ? 'true' : undefined}
+                      title={dir.workspaceDir}
+                      onClick={() => setActiveDirIdx(idx)}
+                    >
+                      {dir.isPrimary ? t("主") : `+${idx}`} · {dirBaseName(dir.workspaceDir)}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <div className="cete_proj_drawer_path" title={activeDir.workspaceDir}>
+                <span className="cete_chip">
+                  {activeDir.isPrimary
+                    ? (activeDir.isCustomCwd ? t("主目录") : t("托管目录"))
+                    : t("附加目录")}
+                </span>
+                <code>{activeDir.workspaceDir}</code>
               </div>
-              {!workspace.exists || workspace.files.length === 0 ? (
+              {activeDir.status === 'missing' || (!activeDir.status && !activeDir.exists) ? (
+                <div className="cete_hint">
+                  {!activeDir.isCustomCwd
+                    ? t("首次执行 Agent 任务时将自动创建工作目录。")
+                    : t("目录不存在，请检查路径是否正确。")}
+                </div>
+              ) : activeDir.status === 'symlink' ? (
+                <div className="cete_hint">{t("附加目录包含符号链接，已跳过。请改用实际目录路径。")}</div>
+              ) : activeDir.status === 'not_dir' ? (
+                <div className="cete_hint">{t("指定路径不是文件夹，请填写目录路径。")}</div>
+              ) : activeDir.status === 'unreadable' ? (
+                <div className="cete_hint">{t("无法读取目录，请检查当前进程的访问权限。")}</div>
+              ) : activeDir.files.length === 0 ? (
                 <div className="cete_hint">{t("目录中还没有文件。Agent 成员在此频道创建或修改的文件会显示在这里。")}</div>
               ) : (
                 <ul className="cete_proj_file_list">
-                  {workspace.files.map(f => (
+                  {activeDir.files.map(f => (
                     <li key={f.name} className="cete_proj_file_item">
                       <span className="cete_proj_file_name" title={f.name}>
                         {f.kind === 'dir' ? '📁' : '📄'} {f.name}
@@ -246,7 +308,7 @@ export function ProjectDrawer({
                   color={m.avatarColor}
                   letter={m.avatarEmoji || m.name.slice(0, 1)}
                   size={24}
-                  animate={false}
+                  animate
                 />
                 <div className="cete_roster_pop_info">
                   <div className="cete_roster_pop_name">

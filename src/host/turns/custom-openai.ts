@@ -78,13 +78,18 @@ export async function runCustomOpenAiTurn(
   const contentType = res.headers.get('content-type') || ''
   if (!contentType.includes('text/event-stream') || !res.body) {
     const json = await res.json() as {
-      choices?: Array<{ message?: { content?: string; reasoning_content?: string } }>
+      error?: unknown
+      choices?: Array<{ finish_reason?: string | null; message?: { content?: string; reasoning_content?: string } }>
       usage?: OpenAIUsage
     }
     account(json.usage)
-    const msg = json.choices?.[0]?.message
-    const text = msg?.content || ''
-    const reasoning = msg?.reasoning_content || undefined
+    const choice = json.choices?.[0]
+    const text = choice?.message?.content
+    if (json.error || (choice?.finish_reason !== undefined && choice.finish_reason !== 'stop') ||
+        typeof text !== 'string' || !text.trim()) {
+      throw new CeteError('Custom model stopped without a complete text response.', 'CETE_RUN_FAILED')
+    }
+    const reasoning = choice?.message?.reasoning_content || undefined
     if (reasoning) callbacks?.onReasoningDelta?.(reasoning)
     if (text) callbacks?.onTextDelta?.(text)
     return {
@@ -108,51 +113,73 @@ export async function runCustomOpenAiTurn(
   let rawUsage: OpenAIUsage | undefined
   let usage: MessageUsage | undefined
 
+  let stopped = false
+  let ended = false
   try {
-    while (true) {
+    stream: while (true) {
       const { done, value } = await reader.read()
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
+      ended = done
+      buffer += decoder.decode(value, { stream: !done })
+      if (done && buffer) buffer += '\n'
       let idx: number
       while ((idx = buffer.indexOf('\n')) >= 0) {
         const line = buffer.slice(0, idx).trim()
         buffer = buffer.slice(idx + 1)
         if (!line.startsWith('data:')) continue
         const data = line.slice(5).trim()
-        if (!data || data === '[DONE]') continue
+        if (!data) continue
+        if (data === '[DONE]') {
+          stopped = true
+          break stream
+        }
+        let parsed: {
+          choices?: Array<{ delta?: { content?: string; reasoning_content?: string }; finish_reason?: string | null }>
+          usage?: OpenAIUsage
+          error?: unknown
+        }
         try {
-          const parsed = JSON.parse(data) as {
-            choices?: Array<{ delta?: { content?: string; reasoning_content?: string } }>
-            usage?: OpenAIUsage
-          }
-          const delta = parsed.choices?.[0]?.delta
-          if (delta?.reasoning_content) {
-            reasoning += delta.reasoning_content
-            callbacks?.onReasoningDelta?.(delta.reasoning_content)
-          }
-          if (delta?.content) {
-            text += delta.content
-            callbacks?.onTextDelta?.(delta.content)
-          }
-          if (parsed.usage) {
-            rawUsage = parsed.usage
-            usage = {
-              inputTokens: parsed.usage.prompt_tokens,
-              outputTokens: parsed.usage.completion_tokens,
-            }
-          }
+          parsed = JSON.parse(data)
         } catch {
-          // Ignore malformed SSE comment/keepalive chunk
+          throw new CeteError('Custom model returned malformed stream data.', 'CETE_RUN_FAILED')
+        }
+        if (!parsed || parsed.error) throw new CeteError('Custom model reported a stream error.', 'CETE_RUN_FAILED')
+        const choice = parsed.choices?.[0]
+        const delta = choice?.delta
+        if (delta?.reasoning_content) {
+          reasoning += delta.reasoning_content
+          callbacks?.onReasoningDelta?.(delta.reasoning_content)
+        }
+        if (delta?.content) {
+          text += delta.content
+          callbacks?.onTextDelta?.(delta.content)
+        }
+        if (parsed.usage) {
+          rawUsage = parsed.usage
+          usage = {
+            inputTokens: parsed.usage.prompt_tokens,
+            outputTokens: parsed.usage.completion_tokens,
+          }
+        }
+        if (choice?.finish_reason) {
+          if (choice.finish_reason !== 'stop') {
+            throw new CeteError('Custom model stopped without a complete text response.', 'CETE_RUN_FAILED')
+          }
+          stopped = true
         }
       }
+      if (done) break
+    }
+    if (!stopped || !text.trim()) {
+      throw new CeteError('Custom model stream ended without a complete response.', 'CETE_RUN_FAILED')
     }
   } finally {
+    if (!ended) await reader.cancel().catch(() => {})
     reader.releaseLock()
     account(rawUsage)
   }
 
   return {
-    text: text.trim(),
+    text,
     ...(reasoning.trim() ? { reasoning: reasoning.trim() } : {}),
     modelUsed: `custom/${route.model}`,
     ...(usage ? { usage } : {}),

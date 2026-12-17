@@ -77,7 +77,7 @@ export function ConversationSidebar({
         onClick={() => selectItem(bot.id)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectItem(bot.id) } }}
       >
-        {avatarFor(bot, 30, live.state, live.state !== 'idle')}
+        {avatarFor(bot, 30, live.state, true)}
         <div className="cete_item_meta">
           <div className="cete_item_name">
             <span>{displayBotName(bot.id, bot.name)}</span>

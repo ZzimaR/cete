@@ -320,6 +320,38 @@ export const conversationStyles = `
   overflow: hidden;
   background: color-mix(in srgb, var(--cete-fg) 1.5%, transparent);
 }
+.cete_steps_toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: none;
+  border-bottom: 0.5px solid var(--cete-line);
+  background: color-mix(in srgb, var(--cete-fg) 2.5%, transparent);
+  color: var(--cete-fg-3);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .cete_steps_toggle:hover { background: var(--cete-hover); color: var(--cete-fg-2); }
+}
+.cete_steps_toggle_label { font-weight: 500; color: var(--cete-fg-2); }
+.cete_steps_err {
+  font-size: 11px;
+  color: var(--cete-err);
+  background: color-mix(in srgb, var(--cete-err) 12%, transparent);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.cete_steps_toggle_hint { margin-left: auto; font-size: 11.5px; color: var(--cete-fg-4); }
+.cete_steps_scroll {
+  max-height: 280px;
+  overflow-y: auto;
+}
 .cete_step + .cete_step { border-top: 0.5px solid var(--cete-line); }
 .cete_step_head {
   width: 100%;

@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, RoomMode, ToolStep } from '../../shared/types.ts'
 import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../../shared/butler.ts'
 import { buildDmRosterHint, buildRoomContextHint } from '../collaboration/prompts.ts'
+import { forbidsPublicHandoff, isPersonalLookup } from '../collaboration/router.ts'
 import { selectHandoffTargets, type QueuedTurn, type RoomTurnOutcome } from '../collaboration/room-queue.ts'
 import { MAX_DM_DEPTH } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
@@ -74,15 +75,18 @@ async function runModel(
     userMessage, originalTaskContent, cfg, resumeHistory, replies } = run
   const speaker = item.bot
   const turnsRemaining = maxTurns - turnsExecuted + 1
-  collabContext.allowHandoff = target.kind === 'room' && !speaker.deniedTools?.includes('cete_handoff') && (
-    (roomMode === 'relay' && turnsRemaining > 1) ||
-    (roomMode === 'coordinator' && speaker.id === coordinatorBot?.id && !item.isSynthesis && turnsRemaining >= 3)
-  )
+  const personalLookup = speaker.mode === 'chat' && target.kind === 'room' && roomMode === 'relay'
+    && !item.replyTo && isPersonalLookup(userMessage.text, speaker, collabContext.peers)
+  collabContext.allowHandoff = !personalLookup && target.kind === 'room' && !forbidsPublicHandoff(userMessage.text)
+    && !speaker.deniedTools?.includes('cete_handoff') && (
+      (roomMode === 'relay' && turnsRemaining > 1) ||
+      (roomMode === 'coordinator' && speaker.id === coordinatorBot?.id && !item.isSynthesis && turnsRemaining >= 3)
+    )
   collabContext.handoffTargets = []
   collabContext.assignments = new Map()
   const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
   if (!stack.includes(speaker.id)) stack.push(speaker.id)
-  const canUseDmTool = route.source === 'dsh'
+  const canUseDmTool = !personalLookup && route.source === 'dsh'
     && stack.length < MAX_DM_DEPTH
     && collabContext.dmBudget.remaining > 0
     && !(speaker.deniedTools ?? []).includes('cete_dm')
@@ -97,12 +101,13 @@ async function runModel(
         item.isSynthesis === true,
         hostToolNames,
         canUseDmTool,
+        collabContext.allowHandoff && route.source === 'dsh',
       )
     : buildDmRosterHint(speaker, collabContext.peers, hostToolNames, canUseDmTool)
   const basePrompt = speaker.canManageBots && (!speaker.systemPrompt.trim() || speaker.systemPrompt.trim() === LEGACY_BUTLER_PROMPT)
     ? BUTLER_SYSTEM_PROMPT
     : speaker.systemPrompt
-  // Apply naming guidance to existing Butler records as well as newly seeded ones.
+  // Apply creation guidance to existing Butler records as well as newly seeded ones.
   const creationGuidance = speaker.canManageBots ? `\n\n${BUTLER_CREATION_GUIDANCE}` : ''
   const builtContext = buildTurnContext({
     speaker,
@@ -114,7 +119,9 @@ async function runModel(
     memoryService: services.memory,
     roomContextHint: roomHint || undefined,
   })
-  const effectiveSystem = builtContext.systemPrompt.trim()
+  const effectiveSystem = builtContext.systemPrompt.trim() + (personalLookup
+    ? '\nThis lookup was assigned directly to you. Explain your tool permissions and recommend an eligible teammate if you cannot perform it. Wait for the user to authorize contact.'
+    : '')
 
   let output: TurnOutput
   // Auto-compact older history when unsummarized overflow grows beyond the active window

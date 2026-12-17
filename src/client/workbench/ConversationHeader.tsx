@@ -17,6 +17,7 @@ function modeLabel(bot: PublicBotRecord): string {
 }
 
 interface Props {
+  onCreateWithButler: () => void
   sidebarOpen: boolean
   projectDrawerOpen: boolean
   isBotActivityTab: boolean
@@ -38,7 +39,7 @@ interface Props {
 }
 
 export function ConversationHeader({
-  sidebarOpen, projectDrawerOpen, isBotActivityTab, modeMenuOpen, setSidebarOpen,
+  onCreateWithButler, sidebarOpen, projectDrawerOpen, isBotActivityTab, modeMenuOpen, setSidebarOpen,
   setModeMenuOpen, setProjectDrawerOpen, setCompactionExpanded, selectedName, roomMembers,
   selectedBot, status, botStateFor, setEditorMode, handleClearMessages, refreshAll,
   conversation,
@@ -155,6 +156,11 @@ export function ConversationHeader({
       </div>
       {selectedBot ? (
         <div className="cete_header_actions" data-window-drag-controls="">
+          {selectedBot?.canManageBots && (
+            <button className="cete_btn cete_btn_sm" type="button" onClick={onCreateWithButler}>
+              <Icon name="sparkle" size={14} />{t("创建向导")}
+            </button>
+          )}
           {selectedBot.kind === 'room' ? (
             <button
               type="button"
@@ -166,7 +172,7 @@ export function ConversationHeader({
             >
               <span className="cete_member_stack" aria-hidden="true">
                 {roomMembers.slice(0, 4).map(m => (
-                  <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 20, botStateFor(m.id).state)}</span>
+                  <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 20, botStateFor(m.id).state, true)}</span>
                 ))}
               </span>
               <span className="cete_member_count" aria-hidden="true">{roomMembers.length}</span>

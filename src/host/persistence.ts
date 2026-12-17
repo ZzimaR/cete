@@ -21,12 +21,12 @@ export function tryClaimConversation(dir: string, botId: string) {
   return tryClaimExecution(dir, 'conversation', botId)
 }
 
-export function tryClaimExecution(dir: string, scope: 'agent' | 'conversation', botId: string): (() => void) | undefined {
+export function tryClaimExecution(dir: string, scope: 'agent' | 'conversation' | 'file', identity: string): (() => void) | undefined {
   const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
   if (!sqlite) throw new CeteError('Conversation claims require SQLite in the DSH runtime.', 'CETE_AGENT_UNAVAILABLE')
   const locksDir = join(dir, scope + '-locks')
   mkdirSync(locksDir, { recursive: true })
-  const key = createHash('sha256').update(botId).digest('hex')
+  const key = createHash('sha256').update(identity).digest('hex')
   const db = new sqlite.DatabaseSync(join(locksDir, `${key}.sqlite`))
   try {
     db.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE')

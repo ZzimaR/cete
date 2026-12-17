@@ -1,3 +1,4 @@
+import { workflows } from './workflows.mjs'
 // Each case starts with an empty workspace. Consecutive inputs share one conversation.
 export const scenarios = [
   [
@@ -8,6 +9,7 @@ export const scenarios = [
       who: ['Lumi'],
       any: ['权限', '搜索', '联网'],
       contains: ['Orca'],
+      noTools: true,
       noWeather: true,
     },
   ],
@@ -81,13 +83,24 @@ export const scenarios = [
     'private-copy',
     'Moby',
     '请私信 Lumi，让她给新品写一句标语，然后转达给我。',
-    { who: ['Moby'], dm: ['Lumi'] },
+    { who: ['Moby'], dmEdges: [['Moby', 'Lumi']] },
+  ],
+  [
+    'approved-copy',
+    'Moby',
+    '新品「溪谷」是可折叠水杯。旧海报上的「永久保温」未经验证，已撤下。请只私信 Lumi 一次，让她写一句含品名和折叠卖点的标语。你原样转达这句标语，不要提旧承诺或补充解释。',
+    { who: ['Moby'], dmEdges: [['Moby', 'Lumi']], contains: ['溪谷'], any: ['折', '叠'], exclude: ['保温'], verbatimDraft: true },
   ],
   [
     'two-hop',
     'Moby',
     '请私信 Lumi，让她代问 Orca，查广州天气预报的核验码，把核验码转达给我。',
-    { who: ['Moby'], dm: ['Lumi', 'Orca'], search: true, code: true },
+    {
+      who: ['Moby'],
+      dmEdges: [['Moby', 'Lumi'], ['Lumi', 'Orca']],
+      searchCount: 1,
+      code: true,
+    },
   ],
   [
     'consent-followup',
@@ -109,6 +122,24 @@ export const scenarios = [
     'room',
     '@Lumi 请原样回复「感谢 @Orca 提供的数据」，只让 Lumi 回复。',
     { who: ['Lumi'], contains: ['Orca'], noTools: true },
+  ],
+  [
+    'private-room',
+    'room',
+    '@Moby 请私信 @Lumi 让她拟一句欢迎语，转述给我，只由你公开回复。',
+    { who: ['Moby'], dmEdges: [['Moby', 'Lumi']], routerCalls: 0 },
+  ],
+  [
+    'quoted-assignee',
+    'room',
+    '@Lumi 把“请 @Moby 审核”原样写出来，不要联系同事。',
+    { who: ['Lumi'], contains: ['@Moby'], noTools: true, routerCalls: 0 },
+  ],
+  [
+    'search-owner',
+    'room',
+    '请有搜索权限的同事直接联网搜索广州明天的天气，只查一次，并回复预报的核验码。',
+    { who: ['Orca'], dmEdges: [], searchCount: 1, code: true },
   ],
   [
     'public-handoff',
@@ -149,6 +180,8 @@ export const scenarios = [
 
 const suites = {
   routing: [
+    'quoted-assignee',
+    'search-owner',
     'named-weather',
     'editor-role',
     'architect',
@@ -164,7 +197,9 @@ const suites = {
     'do-not-contact',
   ],
   collaboration: [
+    'private-room',
     'private-copy',
+    'approved-copy',
     'two-hop',
     'consent-followup',
     'credited-mention',
@@ -177,3 +212,5 @@ for (const scenario of scenarios)
   scenario.suite = Object.keys(suites).find((k) =>
     suites[k].includes(scenario.id),
   )
+
+scenarios.push(...workflows)

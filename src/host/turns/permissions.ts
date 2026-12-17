@@ -1,7 +1,8 @@
+import { inspectPhysicalDirectory, type DirectoryIssue } from '../workspace-paths.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { AgentHandle } from '@deepseek-ai/dsh-agent'
 import type { AgentPermissionPreset } from '../../shared/types.ts'
-import { CeteError } from '../errors.ts'
+import { CeteError, errorMessage } from '../errors.ts'
 import { safeGetService } from '../services.ts'
 
 type AgentSession = AgentHandle['agent']['session']
@@ -14,7 +15,78 @@ interface PermissionPresets {
   current(session: AgentSession): string
 }
 
+interface SandboxPolicyService {
+  registerWritableRoot?(session: AgentSession, directory: string): () => void
+}
+
+export type SkippedWritableRoot = DirectoryIssue & { dir: string }
+
+export interface WritableRootsRegistration {
+  supported: boolean
+  registered: string[]
+  skipped: SkippedWritableRoot[]
+  dispose(): void
+}
+
 const supported: AgentPermissionPreset[] = ['read-only', 'workspace-write', 'danger-full-access', 'auto']
+
+/**
+ * Register additional working directories with DSH's native sandboxPolicy for a live session.
+ * Matches DSH's `dsh-sandbox/roots.ts` contract: rejects missing, non-directory, and symlinked
+ * paths rather than silently following symlinks whose target may change after configuration.
+ */
+export function registerAdditionalWritableRoots(
+  ctx: Context,
+  session: AgentSession,
+  extraCwds: readonly string[],
+): WritableRootsRegistration {
+  const service = safeGetService<SandboxPolicyService>(ctx, 'sandboxPolicy')
+  if (!session || typeof service?.registerWritableRoot !== 'function') {
+    return { supported: false, registered: [], skipped: [], dispose() {} }
+  }
+  const disposers: Array<() => void> = []
+  const registered: string[] = []
+  const skipped: SkippedWritableRoot[] = []
+  const seen = new Set<string>()
+  const keyOf = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p)
+
+  for (const dir of extraCwds) {
+    const check = inspectPhysicalDirectory(dir)
+    if (!check.ok) {
+      skipped.push({
+        dir,
+        reason: check.reason,
+        ...(check.physical ? { physical: check.physical } : {}),
+        ...(check.detail ? { detail: check.detail } : {}),
+      })
+      continue
+    }
+    const key = keyOf(check.physical)
+    if (seen.has(key)) continue
+    seen.add(key)
+    try {
+      const off = service.registerWritableRoot(session, check.physical)
+      if (typeof off === 'function') disposers.push(off)
+      registered.push(check.physical)
+    } catch (err) {
+      skipped.push({ dir, reason: 'error', detail: errorMessage(err) })
+    }
+  }
+
+  let disposed = false
+  return {
+    supported: true,
+    registered,
+    skipped,
+    dispose() {
+      if (disposed) return
+      disposed = true
+      for (let i = disposers.length - 1; i >= 0; i--) {
+        try { disposers[i]!() } catch {}
+      }
+    },
+  }
+}
 
 function availableService(ctx: Context, name: AgentPermissionPreset) {
   const service = safeGetService<PermissionPresets>(ctx, 'permissionPresets')

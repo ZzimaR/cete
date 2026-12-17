@@ -51,6 +51,7 @@ export const taskStyles = `
   flex-direction: column;
   gap: 10px;
 }
+.cete_task_inspect { display: inline-flex; align-items: center; gap: 4px; }
 .cete_task_create {
   display: flex;
   align-items: center;
@@ -209,7 +210,7 @@ export const taskStyles = `
 .cete_result_missing { padding: 8px 16px; background: var(--cete-subtle); font-size: 13px; }
 @container tasks (max-width: 570px) {
   .cete_task_create { display: grid; grid-template-columns: minmax(0,1fr) auto; }
-  .cete_task_create input { grid-row: 1; grid-column: 1/-1; }
+  .cete_task_create > input { grid-row: 1; grid-column: 1/-1; }
   .cete_tasks_head_actions { margin-left: auto; }
   .cete_task_filters { flex-wrap: wrap; }
   .cete_inbox_card,.cete_task_card { padding: 10px 12px; }
