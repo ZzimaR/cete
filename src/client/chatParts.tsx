@@ -42,8 +42,7 @@ export function ThinkingBlock({ text, live, startedAt, thinkingMs }: {
   const prevLive = useRef(live)
 
   useEffect(() => {
-    // Auto-collapse once the answer starts streaming.
-    if (prevLive.current && !live) setOpen(false)
+    if (prevLive.current !== live) setOpen(live)
     prevLive.current = live
   }, [live])
 
@@ -51,7 +50,7 @@ export function ThinkingBlock({ text, live, startedAt, thinkingMs }: {
     if (live && open && bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight
   }, [text, live, open])
 
-  const elapsed = live && startedAt ? now - startedAt : (thinkingMs ?? 0)
+  const elapsed = (thinkingMs ?? 0) + (live && startedAt ? Math.max(0, now - startedAt) : 0)
   return (
     <div className="cete_think" data-live={live} data-open={open}>
       <button type="button" className="cete_think_head" onClick={() => setOpen(v => !v)}>

@@ -1,3 +1,4 @@
+import { updateThinking, type ThinkingTime } from '../../shared/thinking.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, RoomMode, ToolStep } from '../../shared/types.ts'
 import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../../shared/butler.ts'
@@ -200,8 +201,7 @@ export async function executeSpeakerTurn(
     emit({ type: 'agent-waiting', runId, botId: speaker.id, botName: speaker.name })
   })
   const turnStartedAt = Date.now()
-  let firstReasoningAt = 0
-  let firstTextAt = 0
+  let thinking: ThinkingTime = {}
   let partialText = ''
   let partialReasoning = ''
   const partialSteps: ToolStep[] = []
@@ -225,7 +225,7 @@ export async function executeSpeakerTurn(
     ...(item.replyTo ? { replyToBotId: item.replyTo.id, replyToBotName: item.replyTo.name } : {}),
     ...(target.kind === 'room' ? { round: item.round } : {}),
     ...(replacesMessageId && resumeContext ? { resumeContext } : {}),
-    ...(firstReasoningAt ? { thinkingMs: (firstTextAt || Date.now()) - firstReasoningAt } : {}),
+    thinkingMs: updateThinking(thinking, false).thinkingMs,
     durationMs: Date.now() - turnStartedAt,
     modeUsed: speaker.mode,
   })
@@ -265,20 +265,21 @@ export async function executeSpeakerTurn(
       onReasoningDelta: (delta) => {
         if (turnController.signal.aborted) return
         turnWatchdog.touch()
-        if (!firstReasoningAt) firstReasoningAt = Date.now()
+        thinking = updateThinking(thinking, true)
         partialReasoning += delta
         emit({ type: 'reasoning-delta', runId, botId: speaker.id, delta })
       },
       onTextDelta: (delta) => {
         if (turnController.signal.aborted) return
         turnWatchdog.touch()
-        if (!firstTextAt) firstTextAt = Date.now()
+        thinking = updateThinking(thinking, false)
         partialText += delta
         emit({ type: 'text-delta', runId, botId: speaker.id, delta })
       },
       onToolCall: (step) => {
         if (turnController.signal.aborted) return
         turnWatchdog.touch()
+        thinking = updateThinking(thinking, false)
         partialSteps.push({ ...step })
         emit({ type: 'tool-call', runId, botId: speaker.id, step })
       },

@@ -578,6 +578,7 @@ export interface OutgoingMessage {
 }
 
 export interface DeliverySnapshot {
+  historyRevision?: string
   queued: OutgoingMessage[]
   active?: { id: string; local: boolean; waitingFor?: string; recoveryRemainingMs?: number }
   revision: number

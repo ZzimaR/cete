@@ -25,14 +25,14 @@ export function useConversationState<T>(id: string, initial: T) {
 const EMPTY_ATTACHMENTS: PublicAttachment[] = []
 const EMPTY_HISTORY: MessageRecord[] = []
 
-export function useConversationDraft(selectedId: string, activeRequests: React.RefObject<ReadonlyMap<string, unknown>>, setBannerError: (error: string) => void) {
+export function useConversationDraft(selectedId: string, setBannerError: (error: string) => void) {
   const [composerText, setComposerText] = useConversationState(selectedId, '')
   const [pendingAtts, setPendingAtts] = useConversationState(selectedId, EMPTY_ATTACHMENTS)
   const uploadTargets = useRef(new Set<string>())
   const [uploading, setUploading] = useConversationState(selectedId, false)
   const uploadFiles = async (files: FileList | File[]) => {
     const arr = Array.from(files)
-    if (!selectedId || arr.length === 0 || uploadTargets.current.has(selectedId) || activeRequests.current.has(selectedId)) return
+    if (!selectedId || arr.length === 0 || uploadTargets.current.has(selectedId)) return
     uploadTargets.current.add(selectedId)
     setUploading(true)
     try {

@@ -1,3 +1,4 @@
+import { extractExplicitRoomMentions, isDirectAssignment } from '../../shared/mentions.ts'
 import { localize, t } from '../i18n.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
@@ -79,9 +80,13 @@ export function MessageComposer({
     setMentionIdx(0)
     textareaRef.current?.focus()
   }
-  const sendComposer = async () => {
+  const mentions = sending && selectedBot.kind === 'room' && composerText.trimStart().startsWith('@')
+    ? extractExplicitRoomMentions(composerText, roomMembers) : []
+  const direct = isDirectAssignment(composerText, mentions, true)
+  const parallel = direct && dispatchMode === 'parallel'
+  const sendComposer = async (mode = dispatchMode) => {
     const skillsToSend = selectedSkillIds.length > 0 ? [...selectedSkillIds] : undefined
-    if (await handleSend(undefined, skillsToSend, dispatchMode)) {
+    if (await handleSend(undefined, skillsToSend, mode)) {
       if (selectedIdRef.current !== selectedId) return
       if (skillsToSend) setSelectedSkillIds([])
       setDispatchMode('chat')
@@ -161,7 +166,7 @@ export function MessageComposer({
             <span key={att.id} className="cete_att_chip">
               <Icon name={att.isImage ? 'image' : 'file'} size={13} />
               <span>{att.fileName}</span>
-              <button type="button" className="cete_icon_btn cete_icon_btn_xs" disabled={sending} onClick={() => setPendingAtts(prev => prev.filter(x => x.id !== att.id))}>
+              <button type="button" className="cete_icon_btn cete_icon_btn_xs" onClick={() => setPendingAtts(prev => prev.filter(x => x.id !== att.id))}>
                 <Icon name="close" size={11} />
               </button>
             </span>
@@ -208,7 +213,9 @@ export function MessageComposer({
             void sendComposer()
           }
         }}
-        placeholder={sending ? t("输入下一条消息，本轮结束后发送…") : selectedBot.kind === 'room'
+        placeholder={sending
+          ? selectedBot.kind === 'room' ? t("开头 @ 成员可并行派发，普通消息将排队…") : t("输入下一条消息，本轮结束后发送…")
+          : selectedBot.kind === 'room'
           ? t("给「{name}」发消息…", { name: selectedBot.name })
           : t("给 {name} 发消息…", { name: selectedName })}
       />
@@ -287,18 +294,25 @@ export function MessageComposer({
               <Icon name={dispatchOption.icon} size={13} />{dispatchOption.label}<Icon name="close" size={12} />
             </button>
           ) : null}
-          <span className="cete_composer_hint">{sending ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
+          <span className="cete_composer_hint">{sending && !parallel ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
         </div>
         <div className="cete_composer_right">
+          {direct && dispatchMode === 'chat' && !selectedSkillIds.length && (
+            <button type="button" className="cete_btn" disabled={uploading}
+              title={t("让点名成员在后台处理，不打断当前回复")}
+              onClick={() => void sendComposer('parallel')}>
+              {t("并行派发")}
+            </button>
+          )}
           <button
             type="button"
             className="cete_send"
             data-queue={sending}
             disabled={uploading || (!composerText.trim() && pendingAtts.length === 0)}
             onClick={() => void sendComposer()}
-            title={sending ? t("加入发送队列") : t("发送")}
+            title={parallel ? t("并行派发") : sending ? t("加入发送队列") : t("发送")}
           >
-            {sending ? t("排队发送") : <Icon name="arrowUp" size={17} strokeWidth={2.2} />}
+            {parallel ? t("并行派发") : sending ? t("排队发送") : <Icon name="arrowUp" size={17} strokeWidth={2.2} />}
           </button>
         </div>
       </div>

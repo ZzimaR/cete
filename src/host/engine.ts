@@ -142,7 +142,16 @@ export class CeteRuntime {
     this.memory = new CeteMemoryService(this.store.dataDir)
     this.tasks = new CeteTaskInboxService(this.store.dataDir)
     this.usage = new UsageLedger(this.tasks)
-    this.outbox = new MessageOutbox(this.tasks.database, store, options => this.ask(options))
+    this.outbox = new MessageOutbox(this.tasks.database, store, options => this.ask(options), (room, members, item) => {
+      const attachments = resolveAttachments(store, item.attachmentIds, undefined, this.getConfig().maxAttachmentMb)
+      const objective = [item.text, attachments.length ? buildAttachmentContext(store, attachments) : '']
+        .filter(Boolean).join('\n\n')
+      store.appendMessage(room.id, {
+        role: 'user', text: item.text, attachments, explicitSkillIds: item.explicitSkillIds, status: 'done',
+      })
+      this.dispatchBackgroundTasks(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', members, objective,
+        room.roomMode === 'coordinator' ? store.requireBot(room.memberIds[0]!) : undefined)
+    })
     this.scheduler = new AgentScheduler(store.dataDir, ownerId => {
       if (this.disposed) return
       try {

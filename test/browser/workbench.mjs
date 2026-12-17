@@ -204,6 +204,20 @@ try {
   // Exercise the real task controls with deterministic responses, without a model call.
   await page.setViewportSize({ width: 1360, height: 850 })
   await select(dm.name)
+  // Hold a local stream open. A remote active snapshot alone does not exercise upload guards.
+  await page.evaluate(() => {
+    const original = window.fetch
+    window.fetch = (url, options) => {
+      if (url !== '/api/cete/send') return original(url, options)
+      const stream = new ReadableStream({
+        start(controller) {
+          window.emitCete = event => controller.enqueue(new TextEncoder().encode('data: ' + JSON.stringify(event) + '\n\n'))
+          window.endCete = () => { controller.close(); window.fetch = original }
+        },
+      })
+      return Promise.resolve(new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }))
+    }
+  })
   const queueRequests = []
   await page.unroute('**/api/cete/outbox?*')
   let snapshot = { revision: 1, queued: [] }
@@ -214,7 +228,7 @@ try {
       const body = req.postDataJSON()
       queueRequests.push(body)
       if (queueRequests.length === 1) {
-        snapshot.active = { id: body.id, local: false }
+        snapshot.active = { id: body.id, local: true }
       } else if (queueRequests.length === 2) {
         return route.fulfill({ status: 409, json: { error: 'queued send rejected by test' } })
       } else if (body.action === 'submit') {
@@ -230,6 +244,29 @@ try {
   await shell.getByTitle('停止', { exact: true }).waitFor()
   assert.equal(await shell.getByTitle('停止', { exact: true }).count(), 1)
   await shell.getByRole('button', { name: '排队发送', exact: true }).waitFor()
+  await page.waitForFunction(() => Boolean(window.emitCete))
+  await page.evaluate(dm => {
+    window.emitCete({ type: 'bot-start', botId: dm.id, botName: dm.name, mode: 'agent' })
+    window.emitCete({ type: 'reasoning-delta', delta: 'first thought' })
+  }, dm)
+  const thinking = shell.locator('.cete_think[data-live="true"][data-open="true"]')
+  await thinking.waitFor()
+  await page.evaluate(() => window.emitCete({ type: 'text-delta', delta: 'intermediate output' }))
+  await thinking.waitFor({ state: 'detached' })
+  await page.evaluate(() => window.emitCete({ type: 'reasoning-delta', delta: 'second thought' }))
+  await thinking.getByText(/second thought/).waitFor()
+  const paste = () => input.evaluate(async element => {
+    const data = new DataTransfer()
+    const blob = await new Promise(resolve => document.createElement('canvas').toBlob(resolve))
+    data.items.add(new File([blob], 'screenshot.png', { type: 'image/png' }))
+    element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }))
+  })
+  const chip = shell.locator('.cete_att_chip').filter({ hasText: 'screenshot.png' })
+  await paste()
+  await chip.locator('button').click()
+  await chip.waitFor({ state: 'detached' })
+  await paste()
+  await chip.waitFor()
   await input.fill('Queued message to retry')
   await input.press('Enter')
   await shell.getByText(/queued send rejected by test/).waitFor()
@@ -238,11 +275,32 @@ try {
   const queued = shell.locator('.cete_queue_item').filter({ hasText: 'Queued message to retry' })
   await queued.waitFor()
   assert.deepEqual(queueRequests[2], queueRequests[1])
+  assert.equal(queueRequests[2].attachmentIds.length, 1)
+  delete snapshot.active
+  await page.evaluate(() => window.endCete())
   await select(room.name)
   await select(dm.name)
   await queued.waitFor()
   await queued.getByRole('button', { name: '删除排队消息' }).click()
   await queued.waitFor({ state: 'detached' })
+
+  const roomRequests = []
+  const busyRoom = async route => {
+    const req = route.request()
+    if (new URL(req.url()).searchParams.get('botId') !== room.id) return route.fallback()
+    if (req.method() === 'POST') roomRequests.push(req.postDataJSON())
+    await route.fulfill({ json: { revision: 2, active: { id: 'busy-room', local: false }, queued: [] } })
+  }
+  await page.route('**/api/cete/outbox?*', busyRoom)
+  await select(room.name)
+  const member = bots.find(bot => room.memberIds.includes(bot.id))
+  await input.fill('@' + member.name + ' check independently')
+  await shell.getByRole('button', { name: '排队发送', exact: true }).waitFor()
+  await shell.getByRole('button', { name: '并行派发', exact: true }).click()
+  await page.waitForFunction(() => !document.querySelector('.cete_composer_input').value)
+  assert.equal(roomRequests[0].dispatchMode, 'parallel')
+  await page.unroute('**/api/cete/outbox?*', busyRoom)
+  await select(dm.name)
 
   const actions = []
   const task = { id: 'task-browser', ownerName: 'Moby', ownerId: dm.id, conversationId: room.id,

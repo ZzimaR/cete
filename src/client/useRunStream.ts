@@ -1,3 +1,4 @@
+import { updateThinking, type ThinkingTime } from '../shared/thinking.ts'
 import { t } from './i18n.ts'
 import { useEffect, useRef, type RefObject } from 'react'
 import type { DispatchMode, CeteStreamEvent, MessageRecord, PublicBotRecord, ToolStep } from '../shared/types.ts'
@@ -6,7 +7,7 @@ import { useOutbox } from './useOutbox.ts'
 import { ceteApi } from './api.ts'
 import { useConversationState, useConversationDraft, useConversationHistory } from './conversation.ts'
 
-export interface StreamingDraft {
+export interface StreamingDraft extends ThinkingTime {
   botId: string
   botName: string
   botColor: string
@@ -18,8 +19,6 @@ export interface StreamingDraft {
   text: string
   steps: ToolStep[]
   startedAt: number
-  reasoningStartedAt?: number
-  textStartedAt?: number
 }
 
 interface RelayQueueState {
@@ -68,7 +67,7 @@ export function useRunStream(
   const { messages, setMessages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh } = useConversationHistory(selectedId, scrollRef, setAtBottom, visible && !sending)
   const { composerText, setComposerText, pendingAtts, setPendingAtts, uploading, uploadFiles, uploadTargets }
-    = useConversationDraft(selectedId, activeRequests, setBannerError)
+    = useConversationDraft(selectedId, setBannerError)
 
   const [stopId, setStopId, , setStopIdForId] = useConversationState(selectedId, '')
   const handleStop = async () => {
@@ -136,10 +135,10 @@ export function useRunStream(
             })
             setRunForId(targetId, { targetId, speakerId: ev.botId, phase: 'thinking', label: ev.replyToBotName ? t("回应 @{name}…", { name: ev.replyToBotName }) : t("正在下潜…") })
           } else if (ev.type === 'reasoning-delta') {
-            setDraftForId(targetId, prev => prev ? { ...prev, reasoning: prev.reasoning + ev.delta, reasoningStartedAt: prev.reasoningStartedAt ?? Date.now() } : prev)
+            setDraftForId(targetId, prev => prev ? { ...prev, reasoning: prev.reasoning + ev.delta, ...updateThinking(prev, true) } : prev)
             setRunForId(targetId, prev => prev && prev.label !== t("深度思考中…") ? { ...prev, phase: 'thinking', label: t("深度思考中…") } : prev)
           } else if (ev.type === 'text-delta') {
-            setDraftForId(targetId, prev => prev ? { ...prev, text: prev.text + ev.delta, textStartedAt: prev.textStartedAt ?? Date.now() } : prev)
+            setDraftForId(targetId, prev => prev ? { ...prev, text: prev.text + ev.delta, ...updateThinking(prev, false) } : prev)
             setRunForId(targetId, prev => prev && prev.label !== t("正在回复…") ? { ...prev, phase: 'working', label: t("正在回复…") } : prev)
           } else if (ev.type === 'dm-activity') {
             setRunForId(targetId, prev => {
@@ -150,7 +149,7 @@ export function useRunStream(
               return { ...prev, consultations }
             })
           } else if (ev.type === 'tool-call') {
-            setDraftForId(targetId, prev => prev ? { ...prev, steps: [...prev.steps, ev.step] } : prev)
+            setDraftForId(targetId, prev => prev ? { ...prev, ...updateThinking(prev, false), steps: [...prev.steps, ev.step] } : prev)
             setRunForId(targetId, prev => {
               if (!prev) return prev
               const known: Record<string, string> = {
@@ -213,7 +212,8 @@ export function useRunStream(
   const { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow }
     = useOutbox(selectedId, selectedBot, visible, setBannerError, (target, next, previous, submitted) => {
       const id = target.id
-      if (previous?.revision !== next.revision || previous?.active?.id !== next.active?.id) {
+      if (previous?.revision !== next.revision || previous?.active?.id !== next.active?.id
+        || previous?.historyRevision !== next.historyRevision) {
         void loadMessages(id)
       }
       if (activeRequests.current.has(id)) return
