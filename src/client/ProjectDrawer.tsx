@@ -1,10 +1,11 @@
 import { t } from './i18n.ts'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import type { PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
+import type { AgentPermissionPreset, WorkspaceHost, PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { BotAvatar } from './avatars.tsx'
 import { copyText } from './chatParts.tsx'
 import { Icon } from './icons.tsx'
+import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 
 function formatSize(bytes?: number): string {
   if (bytes === undefined) return ''
@@ -13,19 +14,31 @@ function formatSize(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+function memberPermMeta(preset?: AgentPermissionPreset): { label: string; tone: 'muted' | 'warn' | 'ok' | 'err' } {
+  if (preset === 'read-only') return { label: t("仅查看"), tone: 'muted' }
+  if (preset === 'workspace-write') return { label: t("工作区"), tone: 'warn' }
+  if (preset === 'auto') return { label: t("自动审批"), tone: 'ok' }
+  if (preset === 'danger-full-access') return { label: t("完全访问"), tone: 'err' }
+  return { label: t("默认权限"), tone: 'muted' }
+}
+
 export function ProjectDrawer({
+  workspaceHost,
   room,
   members,
   onSaved,
   onEditRoom,
+  onEditMemberPermissions,
   onMention,
   onOpenBot,
   onClose,
 }: {
+  workspaceHost?: WorkspaceHost
   room: PublicBotRecord
   members: readonly PublicBotRecord[]
   onSaved: (updated: PublicBotRecord) => void
   onEditRoom: () => void
+  onEditMemberPermissions?: (member: PublicBotRecord) => void
   onMention: (name: string) => void
   onOpenBot: (id: string) => void
   onClose: () => void
@@ -36,9 +49,7 @@ export function ProjectDrawer({
   const [workspace, setWorkspace] = useState<WorkspaceFilesSnapshot | null>(null)
   const [loadingFiles, setLoadingFiles] = useState(false)
   const [copiedPath, setCopiedPath] = useState(false)
-  const [editingCwd, setEditingCwd] = useState(false)
-  const [cwdDraft, setCwdDraft] = useState(room.cwd ?? '')
-  const [extraCwdsDraft, setExtraCwdsDraft] = useState((room.extraCwds ?? []).join('\n'))
+  const [folders, setFolders] = useState<{ cwd: string; extraCwds: string[] } | null>(null)
   const [activeDirIdx, setActiveDirIdx] = useState(0)
   const [savingCwd, setSavingCwd] = useState(false)
   const [cwdError, setCwdError] = useState('')
@@ -49,10 +60,8 @@ export function ProjectDrawer({
   }, [room.id, room.channelMemory])
 
   useEffect(() => {
-    setCwdDraft(room.cwd ?? '')
-    setExtraCwdsDraft(extraCwdsKey)
     setActiveDirIdx(0)
-    setEditingCwd(false)
+    setFolders(null)
     setCwdError('')
   }, [room.id, room.cwd, extraCwdsKey])
 
@@ -82,7 +91,10 @@ export function ProjectDrawer({
     return () => filesRequest.current?.abort()
   }, [loadFiles, room.cwd, extraCwdsKey])
 
+  const dirty = memory.trim() !== (room.channelMemory ?? '').trim()
+
   const handleSaveMemory = async () => {
+    if (saving || !dirty) return
     setSaving(true)
     setSaveNotice('')
     try {
@@ -102,8 +114,9 @@ export function ProjectDrawer({
     }
   }
 
-  const handleSaveCwd = async (e: React.FormEvent) => {
+  const handleSaveCwd = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (!folders || savingCwd) return
     setSavingCwd(true)
     setCwdError('')
     try {
@@ -111,11 +124,10 @@ export function ProjectDrawer({
         id: room.id,
         name: room.name,
         kind: 'room',
-        cwd: cwdDraft.trim(),
-        extraCwds: extraCwdsDraft.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+        ...readWorkspaceFolders(e.currentTarget, folders.cwd, folders.extraCwds),
       })
       onSaved(updated)
-      setEditingCwd(false)
+      setFolders(null)
     } catch (err) {
       setCwdError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -123,7 +135,6 @@ export function ProjectDrawer({
     }
   }
 
-  const dirty = memory.trim() !== (room.channelMemory ?? '').trim()
   const workspaceDirs = workspace
     ? [
         {
@@ -139,7 +150,6 @@ export function ProjectDrawer({
     : []
   const activeDir = workspaceDirs[activeDirIdx] ?? workspaceDirs[0]
   const dirBaseName = (dir: string) => dir.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || dir
-
   return (
     <aside className="cete_proj_drawer" aria-label={t("群聊面板")}>
       <div className="cete_proj_drawer_head">
@@ -154,7 +164,16 @@ export function ProjectDrawer({
       <div className="cete_proj_drawer_body">
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
-            <span>{t("群备忘（群聊共享记忆）")}</span>
+            <span className="cete_proj_memo_title">
+              <span>{t("群备忘（群聊共享记忆）")}</span>
+              {dirty ? (
+                <span className="cete_proj_dirty_badge">
+                  <span className="cete_proj_dirty_dot" />
+                  {t("未保存")}
+                </span>
+              ) : null}
+            </span>
+            <span className="cete_hint">Ctrl+S</span>
           </div>
           <p className="cete_hint">{t("记录群聊目标、约定或已确认结论，本群每位成员回复时都会自动参考。")}</p>
           <textarea
@@ -162,6 +181,12 @@ export function ProjectDrawer({
             style={{ minHeight: 96 }}
             value={memory}
             onChange={e => setMemory(e.target.value)}
+            onKeyDown={e => {
+              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                e.preventDefault()
+                void handleSaveMemory()
+              }
+            }}
             placeholder={t("例如：目标、背景资料、技术栈、输出规范或已拍板的决策…")}
             maxLength={8000}
           />
@@ -185,9 +210,13 @@ export function ProjectDrawer({
               <button
                 type="button"
                 className="cete_proj_btn"
-                onClick={() => { setEditingCwd(v => !v); setCwdError('') }}
+                disabled={savingCwd}
+                onClick={() => {
+                  setCwdError('')
+                  setFolders(folders ? null : { cwd: room.cwd ?? '', extraCwds: room.extraCwds ?? [] })
+                }}
               >
-                {editingCwd ? t("取消") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
+                {folders ? t("取消") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
               </button>
               {activeDir?.workspaceDir ? (
                 <button
@@ -209,21 +238,13 @@ export function ProjectDrawer({
               </button>
             </div>
           </div>
-          {editingCwd ? (
+          {folders ? (
             <form className="cete_proj_cwd_form" onSubmit={handleSaveCwd}>
-              <input
-                className="cete_input"
-                value={cwdDraft}
-                onChange={e => setCwdDraft(e.target.value)}
-                placeholder={t("主目录，例如 ~/work/dsh-yanfield（留空恢复托管目录）")}
-                autoFocus
-              />
-              <textarea
-                className="cete_textarea"
-                style={{ minHeight: 60 }}
-                value={extraCwdsDraft}
-                onChange={e => setExtraCwdsDraft(e.target.value)}
-                placeholder={t("附加目录（可选，每行一个绝对路径或 ~/...）")}
+              <WorkspaceFoldersField
+                compact
+                host={workspaceHost}
+                {...folders}
+                onChange={(cwd, extraCwds) => setFolders({ cwd, extraCwds })}
               />
               {cwdError ? <div className="cete_modal_error">{cwdError}</div> : null}
               <div className="cete_proj_drawer_row">
@@ -281,7 +302,10 @@ export function ProjectDrawer({
                   {activeDir.files.map(f => (
                     <li key={f.name} className="cete_proj_file_item">
                       <span className="cete_proj_file_name" title={f.name}>
-                        {f.kind === 'dir' ? '📁' : '📄'} {f.name}
+                        <span className="cete_proj_file_ico" data-dir={f.kind === 'dir' || undefined}>
+                          <Icon name={f.kind === 'dir' ? 'folder' : 'file'} size={13} />
+                        </span>
+                        <span>{f.name}</span>
                       </span>
                       {f.size !== undefined ? <span className="cete_proj_file_size">{formatSize(f.size)}</span> : null}
                     </li>
@@ -300,31 +324,44 @@ export function ProjectDrawer({
             <button type="button" className="cete_proj_btn" onClick={onEditRoom}>{t("增减成员")}</button>
           </div>
           <div className="cete_proj_member_list">
-            {members.map(m => (
-              <div key={m.id} className="cete_roster_pop_row">
-                <BotAvatar
-                  preset={m.avatarPreset}
-                  seed={m.id}
-                  color={m.avatarColor}
-                  letter={m.avatarEmoji || m.name.slice(0, 1)}
-                  size={24}
-                  animate
-                />
-                <div className="cete_roster_pop_info">
-                  <div className="cete_roster_pop_name">
-                    <span>{m.name}</span>
-                    {m.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
+            {members.map(m => {
+              const perm = m.mode === 'agent' ? memberPermMeta(m.permissionPreset) : null
+              return (
+                <div key={m.id} className="cete_roster_pop_row">
+                  <BotAvatar
+                    preset={m.avatarPreset}
+                    seed={m.id}
+                    color={m.avatarColor}
+                    letter={m.avatarEmoji || m.name.slice(0, 1)}
+                    size={24}
+                    animate
+                  />
+                  <div className="cete_roster_pop_info">
+                    <div className="cete_roster_pop_name">
+                      <span>{m.name}</span>
+                      {perm ? (
+                        <button
+                          type="button"
+                          className="cete_perm_pill"
+                          data-tone={perm.tone}
+                          title={t("点击查看或调整 {name} 的执行权限", { name: m.name })}
+                          onClick={() => onEditMemberPermissions?.(m)}
+                        >
+                          {perm.label}
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="cete_roster_pop_desc">{m.description || t("群成员")}</div>
                   </div>
-                  <div className="cete_roster_pop_desc">{m.description || t("群成员")}</div>
+                  <div className="cete_roster_pop_acts">
+                    <button type="button" className="cete_mini_btn" title={`在频道里 @${m.name}`} onClick={() => onMention(m.name)}>@</button>
+                    <button type="button" className="cete_mini_btn" title={`私信 ${m.name}`} onClick={() => onOpenBot(m.id)}>
+                      <Icon name="mail" size={12} />
+                    </button>
+                  </div>
                 </div>
-                <div className="cete_roster_pop_acts">
-                  <button type="button" className="cete_mini_btn" title={`在频道里 @${m.name}`} onClick={() => onMention(m.name)}>@</button>
-                  <button type="button" className="cete_mini_btn" title={`私信 ${m.name}`} onClick={() => onOpenBot(m.id)}>
-                    <Icon name="mail" size={12} />
-                  </button>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </section>
       </div>

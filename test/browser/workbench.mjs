@@ -10,6 +10,56 @@ function gate() {
   const promise = new Promise(resolve => { release = resolve })
   return { promise, release }
 }
+
+async function checkWorkspaceFolders(page, shell, room) {
+  const drawer = shell.locator('.cete_proj_drawer')
+  const edit = drawer.getByRole('button', { name: /绑定目录|更换目录/ })
+  const add = drawer.getByText('添加工作目录', { exact: true })
+  const input = drawer.locator('.cete_folders_add_row input')
+  await edit.click()
+  for (const path of ['/tmp/API', '/tmp/api']) {
+    await add.click()
+    await input.fill(path)
+    await input.press('Enter')
+    await drawer.getByText(path, { exact: true }).waitFor()
+  }
+  await add.click()
+  await input.fill('D:/unconfirmed')
+  assert.equal(await drawer.locator('.cete_folder_help[open]').count(), 0)
+  await input.press('Enter')
+  await drawer.locator('.cete_folder_help[open]').getByText(/群内成员可能受影响/).waitFor()
+  assert.equal(await drawer.getByText('切换为自动审批').count(), 0)
+  await drawer.locator('.cete_proj_btn').filter({ hasText: '取消' }).click()
+  await edit.click()
+  // Inspect the outgoing request without granting any real directory access.
+  await page.route('**/api/cete/bots-save', route => route.fulfill({ json: { ok: true, bot: room } }), { times: 1 })
+  const saved = page.waitForRequest('**/api/cete/bots-save')
+  await drawer.getByText('保存目录', { exact: true }).click()
+  const payload = (await saved).postDataJSON()
+  assert.equal(payload.cwd, room.cwd ?? '')
+  assert.deepEqual(payload.extraCwds, room.extraCwds ?? [])
+  await drawer.locator('.cete_proj_cwd_form').waitFor({ state: 'detached' })
+
+  await drawer.getByText('增减成员').click()
+  const editor = shell.locator('.cete_editor_modal')
+  await editor.getByRole('tab', { name: /成员与协作/ }).click()
+  await editor.getByText('添加工作目录', { exact: true }).click()
+  const pending = editor.locator('.cete_folders_add_row input')
+  await pending.fill('/tmp/cancel')
+  await pending.press('Escape')
+  await pending.waitFor({ state: 'detached' })
+  await editor.getByRole('button', { name: '关闭', exact: true }).click()
+  await drawer.locator('.cete_perm_pill').first().click()
+  await editor.getByRole('radio', { name: /工作区内修改/ }).click()
+  await editor.getByText('添加工作目录', { exact: true }).click()
+  await pending.fill('D:/project')
+  await pending.press('Enter')
+  await editor.getByText('切换为自动审批', { exact: true }).click()
+  assert.equal(await editor.getByRole('radio', { name: /自动审批/ }).getAttribute('aria-checked'), 'true')
+  assert.equal(await editor.locator('.cete_folder_help[open]').count(), 0)
+  await editor.getByRole('button', { name: '关闭', exact: true }).click()
+}
+
 const browser = await chromium.launch({
   ...(process.env.CETE_BROWSER_CHANNEL ? { channel: process.env.CETE_BROWSER_CHANNEL } : {}),
 })
@@ -18,6 +68,14 @@ try {
   page.setDefaultTimeout(10000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+  // Simulate a Windows host independently of the browser or CI platform.
+  await page.route('**/api/cete/status', async route => {
+    const response = await route.fetch()
+    const status = await response.json()
+    status.workspaceHost = { platform: 'win32', systemDrive: 'C:' }
+    status.permissionPresets = ['read-only', 'workspace-write', 'auto']
+    await route.fulfill({ response, json: status })
+  })
   await page.goto(url)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
   const shell = page.locator('.cete_shell')
@@ -99,10 +157,19 @@ try {
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
 
 
+  // A truncated breakdown must still use the full period's token count.
+  await page.route('**/api/cete/usage?*', async route => {
+    const response = await route.fetch()
+    const data = await response.json()
+    data.totals.input = 100
+    data.groups.model = [{ ...data.totals, label: 'demo', input: 25 }]
+    await route.fulfill({ response, json: data })
+  }, { times: 1 })
   await shell.getByLabel('更多工作台工具').click()
   await shell.getByRole('button', { name: '用量与预算' }).click()
   const usage = shell.locator('.cete_usage')
   await usage.getByText('预估费用', { exact: true }).first().waitFor()
+  assert.equal(await usage.locator('.cete_usage_row_share').innerText(), '25%')
   await usage.locator('summary').filter({ hasText: '费用预算' }).click()
   await usage.locator('[name=limit]').fill('3.25')
   await usage.getByText('保存预算').click()
@@ -204,6 +271,20 @@ try {
   // Exercise the real task controls with deterministic responses, without a model call.
   await page.setViewportSize({ width: 1360, height: 850 })
   await select(dm.name)
+  // Hold a local stream open. A remote active snapshot alone does not exercise upload guards.
+  await page.evaluate(() => {
+    const original = window.fetch
+    window.fetch = (url, options) => {
+      if (url !== '/api/cete/send') return original(url, options)
+      const stream = new ReadableStream({
+        start(controller) {
+          window.emitCete = event => controller.enqueue(new TextEncoder().encode('data: ' + JSON.stringify(event) + '\n\n'))
+          window.endCete = () => { controller.close(); window.fetch = original }
+        },
+      })
+      return Promise.resolve(new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }))
+    }
+  })
   const queueRequests = []
   await page.unroute('**/api/cete/outbox?*')
   let snapshot = { revision: 1, queued: [] }
@@ -214,7 +295,7 @@ try {
       const body = req.postDataJSON()
       queueRequests.push(body)
       if (queueRequests.length === 1) {
-        snapshot.active = { id: body.id, local: false }
+        snapshot.active = { id: body.id, local: true }
       } else if (queueRequests.length === 2) {
         return route.fulfill({ status: 409, json: { error: 'queued send rejected by test' } })
       } else if (body.action === 'submit') {
@@ -230,6 +311,76 @@ try {
   await shell.getByTitle('停止', { exact: true }).waitFor()
   assert.equal(await shell.getByTitle('停止', { exact: true }).count(), 1)
   await shell.getByRole('button', { name: '排队发送', exact: true }).waitFor()
+  await page.waitForFunction(() => Boolean(window.emitCete))
+  await page.evaluate(dm => {
+    window.emitCete({ type: 'bot-start', botId: dm.id, botName: dm.name, mode: 'agent' })
+    window.emitCete({ type: 'reasoning-delta', delta: 'first thought' })
+  }, dm)
+  const thinking = shell.locator('.cete_think[data-live="true"][data-open="true"]')
+  await thinking.waitFor()
+  await page.evaluate(() => window.emitCete({ type: 'text-delta', delta: 'intermediate output' }))
+  await thinking.waitFor({ state: 'detached' })
+  await page.evaluate(() => window.emitCete({ type: 'reasoning-delta', delta: 'second thought' }))
+  await thinking.getByText(/second thought/).waitFor()
+  // Remount the chat as Windows Desktop, where native wheel scrolling can
+  // return to an old offset after jumping to the end of a long thread.
+  await page.evaluate(() => Object.defineProperty(navigator, 'userAgent', {
+    configurable: true, value: 'Mozilla/5.0 (Windows NT 10.0) Chrome/140 Electron/38',
+  }))
+  await shell.getByRole('button', { name: '技能中心', exact: true }).first().click()
+  await shell.locator('.cete_scroll').waitFor({ state: 'detached' })
+  await select(dm.name)
+  await thinking.waitFor()
+  await page.evaluate(() => {
+    delete navigator.userAgent
+    window.emitCete({ type: 'text-delta', delta: '\n\nLong reply paragraph.\n\n'.repeat(140) })
+  })
+  const scroll = shell.locator('.cete_scroll')
+  const jump = shell.locator('.cete_jump')
+  const gap = () => scroll.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)
+  await page.waitForFunction(() => document.querySelector('.cete_scroll').scrollTop > 2000)
+  // The reasoning collapse changes scrollHeight even when the wheel delta is exact.
+  await scroll.evaluate(el => Promise.allSettled(el.getAnimations({ subtree: true })
+    .filter(animation => animation.transitionProperty === 'grid-template-rows')
+    .map(animation => animation.finished)))
+  await scroll.hover()
+  await page.mouse.wheel(0, -1800)
+  await jump.waitFor()
+  await jump.click()
+  await jump.waitFor({ state: 'detached' })
+  await scroll.hover()
+  await page.mouse.wheel(0, -120)
+  await jump.waitFor()
+  assert.ok(Math.abs(await gap() - 120) <= 2)
+  const before = await scroll.evaluate(el => el.scrollTop)
+  await page.evaluate(() => window.emitCete({ type: 'text-delta', delta: '\n\nMore content' }))
+  await shell.getByText('More content', { exact: true }).waitFor()
+  assert.equal(await scroll.evaluate(el => el.scrollTop), before)
+  // A synthetic wheel has no browser default. Only the desktop handler moves it.
+  assert.equal(await scroll.evaluate(el => el.dispatchEvent(new WheelEvent('wheel', {
+    deltaY: 80, bubbles: true, cancelable: true,
+  }))), false)
+  assert.equal(await scroll.evaluate(el => el.scrollTop), before + 80)
+  await jump.click()
+  await page.evaluate(() => window.emitCete({ type: 'reasoning-delta', delta: 'thinking\n'.repeat(50) }))
+  const body = thinking.locator('.cete_think_body')
+  await body.waitFor()
+  assert.equal(await body.evaluate(el => {
+    el.scrollTop = 100
+    return el.dispatchEvent(new WheelEvent('wheel', { deltaY: -60, bubbles: true, cancelable: true }))
+  }), true)
+  const paste = () => input.evaluate(async element => {
+    const data = new DataTransfer()
+    const blob = await new Promise(resolve => document.createElement('canvas').toBlob(resolve))
+    data.items.add(new File([blob], 'screenshot.png', { type: 'image/png' }))
+    element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }))
+  })
+  const chip = shell.locator('.cete_att_chip').filter({ hasText: 'screenshot.png' })
+  await paste()
+  await chip.locator('button').click()
+  await chip.waitFor({ state: 'detached' })
+  await paste()
+  await chip.waitFor()
   await input.fill('Queued message to retry')
   await input.press('Enter')
   await shell.getByText(/queued send rejected by test/).waitFor()
@@ -238,11 +389,32 @@ try {
   const queued = shell.locator('.cete_queue_item').filter({ hasText: 'Queued message to retry' })
   await queued.waitFor()
   assert.deepEqual(queueRequests[2], queueRequests[1])
+  assert.equal(queueRequests[2].attachmentIds.length, 1)
+  delete snapshot.active
+  await page.evaluate(() => window.endCete())
   await select(room.name)
   await select(dm.name)
   await queued.waitFor()
   await queued.getByRole('button', { name: '删除排队消息' }).click()
   await queued.waitFor({ state: 'detached' })
+
+  const roomRequests = []
+  const busyRoom = async route => {
+    const req = route.request()
+    if (new URL(req.url()).searchParams.get('botId') !== room.id) return route.fallback()
+    if (req.method() === 'POST') roomRequests.push(req.postDataJSON())
+    await route.fulfill({ json: { revision: 2, active: { id: 'busy-room', local: false }, queued: [] } })
+  }
+  await page.route('**/api/cete/outbox?*', busyRoom)
+  await select(room.name)
+  const member = bots.find(bot => room.memberIds.includes(bot.id))
+  await input.fill('@' + member.name + ' check independently')
+  await shell.getByRole('button', { name: '排队发送', exact: true }).waitFor()
+  await shell.getByRole('button', { name: '并行派发', exact: true }).click()
+  await page.waitForFunction(() => !document.querySelector('.cete_composer_input').value)
+  assert.equal(roomRequests[0].dispatchMode, 'parallel')
+  await page.unroute('**/api/cete/outbox?*', busyRoom)
+  await select(dm.name)
 
   const actions = []
   const task = { id: 'task-browser', ownerName: 'Moby', ownerId: dm.id, conversationId: room.id,
@@ -274,6 +446,7 @@ try {
   assert.equal(await path.evaluate(el => getComputedStyle(el).borderRadius), '8px')
   assert.equal(await shell.locator('.cete_member_stack_btn').count(), 0)
   assert.ok(await shell.locator('.cete_proj_member_list button').count() > 0)
+  await checkWorkspaceFolders(page, shell, room)
   await panel.click()
   const bar = shell.locator('.cete_bg_tasks_bar')
   const control = name => bar.getByRole('button', { name, exact: true })

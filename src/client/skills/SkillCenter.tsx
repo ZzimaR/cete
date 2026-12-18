@@ -5,6 +5,8 @@ import { SKILL_TEMPLATES } from '../../shared/templates.ts'
 import { ceteApi, type SkillSavePayload } from '../api.ts'
 import { ConfirmDialog } from '../ConfirmDialog.tsx'
 import { Icon } from '../icons.tsx'
+import { TagChipsInput } from '../ui.tsx'
+import { avatarFor } from '../workbench/display.tsx'
 
 export interface SkillCenterProps {
   skills: SkillRecord[]
@@ -33,12 +35,14 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
   const [error, setError] = useState('')
   const [removeTarget, setRemoveTarget] = useState<SkillRecord | null>(null)
 
-  const usageCountBySkill = useMemo(() => {
-    const map = new Map<string, number>()
+  const botsBySkill = useMemo(() => {
+    const map = new Map<string, PublicBotRecord[]>()
     for (const bot of bots) {
       if (bot.kind !== 'bot') continue
       for (const sid of bot.skillIds ?? []) {
-        map.set(sid, (map.get(sid) ?? 0) + 1)
+        const list = map.get(sid)
+        if (list) list.push(bot)
+        else map.set(sid, [bot])
       }
     }
     return map
@@ -299,30 +303,24 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
             </label>
           </div>
           <div className="cete_field_grid">
-            <label className="cete_field">
-              {t("触发关键词（逗号分隔，用于智能匹配）")}
-              <input
-                className="cete_input"
-                placeholder={t("例如：竞品, 竞品分析, 对比产品, 市场调研")}
-                value={(editing.triggers ?? []).join(', ')}
-                onChange={e => setEditing({
-                  ...editing,
-                  triggers: e.target.value.split(/[,，]/).map(s => s.trim()).filter(Boolean),
-                })}
+            <div className="cete_field">
+              <span className="cete_label">{t("触发关键词（用于智能匹配）")}</span>
+              <TagChipsInput
+                ariaLabel={t("触发关键词")}
+                placeholder={t("例如：竞品分析、市场调研（回车添加）")}
+                values={editing.triggers ?? []}
+                onChange={triggers => setEditing({ ...editing, triggers })}
               />
-            </label>
-            <label className="cete_field">
-              {t("标签（逗号分隔）")}
-              <input
-                className="cete_input"
-                placeholder={t("例如：产品, 调研")}
-                value={(editing.tags ?? []).join(', ')}
-                onChange={e => setEditing({
-                  ...editing,
-                  tags: e.target.value.split(/[,，]/).map(s => s.trim()).filter(Boolean),
-                })}
+            </div>
+            <div className="cete_field">
+              <span className="cete_label">{t("标签")}</span>
+              <TagChipsInput
+                ariaLabel={t("标签")}
+                placeholder={t("例如：产品、调研（回车添加）")}
+                values={editing.tags ?? []}
+                onChange={tags => setEditing({ ...editing, tags })}
               />
-            </label>
+            </div>
           </div>
           <label className="cete_field">
             {t("执行步骤与指令（Markdown）")}
@@ -379,7 +377,8 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
           </div>
         ) : null}
         {filtered.map(skill => {
-          const usedBy = usageCountBySkill.get(skill.id) ?? 0
+          const boundBots = botsBySkill.get(skill.id) ?? []
+          const usedBy = boundBots.length
           return (
             <div className="cete_cfg_card cete_skill_card" key={skill.id}>
               <div className="cete_cfg_head">
@@ -388,7 +387,18 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
               </div>
               {skill.description ? <p className="cete_hint" style={{ margin: '4px 0 8px' }}>{skill.description}</p> : null}
               <div className="cete_memory_badges" style={{ marginBottom: 8 }}>
-                <span className="cete_chip">{t("{count} 个智能体已绑定", { count: usedBy })}</span>
+                {boundBots.length > 0 ? (
+                  <span className="cete_skill_bind_avatars" title={boundBots.map(b => b.name).join(' · ')}>
+                    <span className="cete_av_stack">
+                      {boundBots.slice(0, 5).map(b => (
+                        <span key={b.id} title={b.name}>{avatarFor(b, 20)}</span>
+                      ))}
+                    </span>
+                    <span className="cete_skill_bind_count">{t("{count} 位装备", { count: usedBy })}</span>
+                  </span>
+                ) : (
+                  <span className="cete_chip">{t("暂未绑定智能体")}</span>
+                )}
                 {skill.version && skill.version > 1 ? <span className="cete_chip">v{skill.version}</span> : null}
                 {(skill.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
               </div>

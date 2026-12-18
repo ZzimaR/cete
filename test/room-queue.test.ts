@@ -4,7 +4,7 @@ import test from 'node:test'
 import { planRoomContinuation, selectHandoffTargets } from '../src/host/collaboration/room-queue.ts'
 import { buildAgentPrompt, buildChatHistory } from '../src/host/context/conversation.ts'
 import type { BotRecord } from '../src/shared/types.ts'
-import { lastBlockedOperation, permissionIssue } from '../src/shared/permissionIssues.ts'
+import { lastBlockedOperation, permissionIssue, showWindowsGrantHint, workspaceAdvice } from '../src/shared/permissionIssues.ts'
 import { executionHint } from '../src/host/turns/shell.ts'
 import { describeBotCapabilities } from '../src/host/collaboration/router.ts'
 
@@ -122,4 +122,25 @@ test('Workbench CSS custom properties resolve locally or have a fallback', () =>
   const definitions = new Set([...css.matchAll(/(--cete-[\w-]+)\s*:/g)].map(match => match[1]))
   const missing = [...css.matchAll(/var\((--cete-[\w-]+)\)/g)].filter(match => !definitions.has(match[1]))
   assert.deepEqual(missing.map(match => match[1]), [])
+})
+
+test('workspace advice follows the host system drive and agent preset', () => {
+  const host = { platform: 'win32', systemDrive: 'E:' }
+  const paths = ['e:/project', 'C:\\shared']
+  assert.equal(showWindowsGrantHint(host, paths, ''), true)
+  assert.equal(showWindowsGrantHint(host, paths, 'workspace-write'), true)
+  assert.equal(showWindowsGrantHint(host, paths), true)
+  assert.equal(showWindowsGrantHint(host, ['e:/project']), false)
+  assert.equal(showWindowsGrantHint({ platform: 'win32' }, paths), false)
+  for (const mode of ['read-only', 'auto', 'danger-full-access'] as const) {
+    assert.equal(showWindowsGrantHint(host, paths, mode), false)
+  }
+  for (const platform of ['darwin', 'linux']) {
+    assert.ok(workspaceAdvice.has(platform))
+    assert.equal(showWindowsGrantHint({ ...host, platform }, paths), false)
+  }
+  assert.equal(permissionIssue('bash', 'touch: Operation not permitted'), 'system')
+  assert.equal(permissionIssue('bash', 'touch: Read-only file system'), 'readonly')
+  assert.equal(permissionIssue('write', 'EROFS: open'), 'readonly')
+  assert.equal(permissionIssue('write', 'FS_SANDBOX_DENIED: EROFS'), 'sandbox')
 })

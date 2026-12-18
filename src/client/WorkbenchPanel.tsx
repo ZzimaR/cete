@@ -402,6 +402,34 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     setAtBottom(true)
   }
 
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const desktop = /Windows.*Electron\//.test(navigator.userAgent)
+
+    // On Windows Desktop a wheel tick can restore a stale position even after
+    // Page Down or a jump to the latest message. Start from the visible offset.
+    const wheel = (event: WheelEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey ||
+        event.shiftKey || !event.deltaY || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return
+      for (const node of event.composedPath()) {
+        if (node === el) break
+        if (!(node instanceof HTMLElement) || node.scrollHeight <= node.clientHeight) continue
+        // Let native scrolling handle reasoning, tool output and text editors.
+        if (/^(auto|scroll)$/.test(getComputedStyle(node).overflowY) &&
+          (event.deltaY < 0 ? node.scrollTop > 0 : node.scrollTop + node.clientHeight < node.scrollHeight - 1)) return
+      }
+      if (event.deltaY < 0 && el.scrollTop > 0) setAtBottom(false)
+      if (!desktop || !event.cancelable) return
+      const scale = event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? el.clientHeight
+        : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? parseFloat(getComputedStyle(el).lineHeight) || 16 : 1
+      event.preventDefault()
+      el.scrollBy({ top: event.deltaY * scale, behavior: 'instant' })
+    }
+    el.addEventListener('wheel', wheel, { passive: !desktop })
+    return () => el.removeEventListener('wheel', wheel)
+  }, [mainView, setAtBottom])
+
   const handleSaveBot = async (payload: BotSavePayload) => {
     const saved = await ceteApi.saveBot(payload)
     await refreshAll(editorMode.permissions ? undefined : saved.id)
@@ -607,9 +635,6 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           className="cete_scroll"
           ref={scrollRef}
           onScroll={handleScroll}
-          onWheel={event => {
-            if (event.deltaY < 0 && event.currentTarget.scrollTop > 0) setAtBottom(false)
-          }}
         >
           <div className="cete_thread">
             {!loaded ? (
@@ -736,10 +761,12 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         </div>
         {selectedBot?.kind === 'room' && projectDrawerOpen ? (
           <ProjectDrawer
+            workspaceHost={status?.workspaceHost}
             room={selectedBot}
             members={roomMembers}
             onSaved={updated => setBots(prev => prev.map(b => b.id === updated.id ? updated : b))}
             onEditRoom={() => setEditorMode({ open: true, target: selectedBot })}
+            onEditMemberPermissions={member => setEditorMode({ open: true, target: member, permissions: true })}
             onMention={name => insertMention(name)}
             onOpenBot={id => selectItem(id)}
             onClose={() => setProjectDrawerOpen(false)}
@@ -788,6 +815,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       }} />}
       {editorMode.open ? (
         <BotEditorModal
+          workspaceHost={status?.workspaceHost}
           openPermissions={editorMode.permissions}
           permissionPresets={status?.permissionPresets}
           initial={editorMode.target}

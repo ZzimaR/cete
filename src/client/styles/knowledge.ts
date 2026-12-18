@@ -102,6 +102,39 @@ export const knowledgeStyles = `
   flex-direction: column;
   justify-content: space-between;
 }
+.cete_memory_scope_chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px 0 3px;
+  border-radius: 7px;
+  border: 1px solid var(--cete-line);
+  background: var(--cete-subtle);
+  color: var(--cete-fg);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.cete_memory_scope_chip[data-tone='room'] {
+  border-color: color-mix(in srgb, var(--cete-done) 28%, var(--cete-line));
+  background: color-mix(in srgb, var(--cete-done) 10%, transparent);
+}
+.cete_skill_bind_avatars {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 8px 2px 3px;
+  border-radius: 999px;
+  background: var(--cete-subtle);
+  border: 1px solid var(--cete-line);
+}
+.cete_skill_bind_count {
+  font-size: 11px;
+  color: var(--cete-fg-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
 
 /* ─── Bot Editor Skill Bindings ─── */
 .cete_skill_bind_list {

@@ -1281,6 +1281,62 @@ test('Outbox retries compare the original content across hosts, edits and comple
   assert.equal(turns.length, 2)
 })
 
+test('A cancelled foreground turn resumes its own prompt after parallel dispatch', async t => {
+  const { host, room, turns, store } = controlledTeam(t)
+  store.saveBot({ ...room, roomMode: 'once' })
+  const item = { id: 'foreground', text: 'original request', attachmentIds: [], fileNames: [] }
+  host.outbox.submit(room.id, item)
+  await waitUntil(() => turns.length === 1)
+  host.outbox.submit(room.id, { ...item, id: 'independent', text: '@QA independent work', dispatchMode: 'parallel' })
+  await waitUntil(() => turns.length === 2)
+  turns[0]!.release()
+  await waitUntil(() => turns.length === 3)
+  assert.equal(turns[2]!.name, 'Developer')
+  assert.doesNotMatch(turns[2]!.prompt, /independent work|已后台派发/)
+  host.outbox.change(room.id, item.id, 'stop')
+  turns[2]!.release()
+  await waitUntil(() => !host.outbox.snapshot(room.id).active)
+  const failed = store.getMessages(room.id).find(m => m.status === 'aborted')!
+  const checkpoint = store.getResumeContext(room.id, failed.id)
+  assert.equal(checkpoint.prevUser.text, item.text)
+  assert.deepEqual(checkpoint.preceding.map(m => m.text), [item.text, 'Lead done'])
+  const retry = host.ask({ botIdOrName: room.id, resumeFromMessageId: failed.id })
+  await waitUntil(() => turns.length === 4)
+  turns[3]!.release()
+  const result = await retry
+  assert.equal(result.userMessage.id, checkpoint.prevUser.id)
+  assert.match(turns[3]!.prompt, /original request/)
+  assert.match(turns[3]!.prompt, /Lead done/)
+  assert.doesNotMatch(turns[3]!.prompt, /independent work|已后台派发/)
+  turns[1]!.release()
+  await waitUntil(() => store.getMessages(room.id).some(m => m.text.includes('QA done')))
+})
+
+test('Direct parallel assignments run alongside a room reply without replacing its stream', async t => {
+  const { host, other, room, turns, store, dev, lead } = controlledTeam(t)
+  const item = { id: 'hold-room', text: '@Lead hello', attachmentIds: [], fileNames: [] }
+  host.outbox.submit(room.id, item)
+  await waitUntil(() => turns.length === 1)
+  const assignment = { ...item, id: 'parallel-room', text: '@Developer implement', dispatchMode: 'parallel' as const }
+  other.outbox.submit(room.id, assignment)
+  host.outbox.submit(room.id, assignment)
+  await waitUntil(() => turns.length === 2)
+  assert.deepEqual(turns.map(turn => turn.name), [lead.name, dev.name])
+  assert.equal(store.getMessages(room.id).filter(m => m.text === assignment.text).length, 1)
+  assert.equal(host.outbox.snapshot(room.id).active?.id, item.id)
+  assert.equal(host.outbox.snapshot(room.id).queued.length, 0)
+  host.outbox.submit(room.id, { ...item, id: 'still-queued', text: '@Developer later' })
+  assert.equal(host.outbox.snapshot(room.id).queued[0]?.id, 'still-queued')
+  host.outbox.change(room.id, 'still-queued', 'remove')
+  const before = host.outbox.snapshot(room.id).historyRevision
+  turns[1]!.release()
+  await waitUntil(() => store.getMessages(room.id).some(m => m.text.includes('Developer done')))
+  assert.notEqual(host.outbox.snapshot(room.id).historyRevision, before)
+  assert.equal(host.outbox.snapshot(room.id).active?.id, item.id)
+  turns[0]!.release()
+  await waitUntil(() => !host.outbox.snapshot(room.id).active)
+})
+
 test('Outbox rejects conflicting IDs and invalid sequence edits without changing the queue', async t => {
   const { host, room, turns } = controlledTeam(t)
   const route = createCeteFetchRoutes(host).find(r => r.path === '/api/cete/outbox')!

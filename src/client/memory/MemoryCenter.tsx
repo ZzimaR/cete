@@ -3,7 +3,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi, type MemorySavePayload } from '../api.ts'
 import { Icon } from '../icons.tsx'
-import { CeteSelect } from '../ui.tsx'
+import { CeteSelect, TagChipsInput } from '../ui.tsx'
+import { avatarFor } from '../workbench/display.tsx'
 
 export interface MemoryCenterProps {
   bots: PublicBotRecord[]
@@ -255,7 +256,12 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
                   value={editing.scopeId ?? ''}
                   onChange={v => setEditing({ ...editing, scopeId: v })}
                   placeholder={editing.scope === 'bot' ? t("选择智能体") : t("选择群聊")}
-                  options={(editing.scope === 'bot' ? soloBots : rooms).map(b => ({ value: b.id, label: b.name }))}
+                  options={(editing.scope === 'bot' ? soloBots : rooms).map(b => ({
+                    value: b.id,
+                    label: b.name,
+                    sub: b.description || undefined,
+                    leading: avatarFor(b, 20),
+                  }))}
                 />
               </div>
             ) : null}
@@ -296,18 +302,15 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
               onChange={e => setEditing({ ...editing, content: e.target.value })}
             />
           </label>
-          <label className="cete_field">
-            {t("标签（逗号分隔，可选）")}
-            <input
-              className="cete_input"
-              placeholder={t("例如：写作风格, 中文, 报告")}
-              value={(editing.tags ?? []).join(', ')}
-              onChange={e => setEditing({
-                ...editing,
-                tags: e.target.value.split(/[,，]/).map(s => s.trim()).filter(Boolean),
-              })}
+          <div className="cete_field">
+            <span className="cete_label">{t("标签（可选）")}</span>
+            <TagChipsInput
+              ariaLabel={t("标签")}
+              placeholder={t("例如：写作风格、中文、报告（回车添加）")}
+              values={editing.tags ?? []}
+              onChange={tags => setEditing({ ...editing, tags })}
             />
-          </label>
+          </div>
           <div className="cete_center_checks">
             <label className="cete_member_row">
               <input
@@ -346,14 +349,23 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
             </p>
           </div>
         ) : null}
-        {memories.map(mem => (
+        {memories.map(mem => {
+          const scopeEntity = mem.scope !== 'user' && mem.scopeId ? botById.get(mem.scopeId) : undefined
+          return (
           <div className="cete_cfg_card cete_memory_card" key={mem.id}>
             <div className="cete_memory_card_head">
               <div className="cete_memory_badges">
                 {mem.pinned ? <span className="cete_chip" data-tone="agent">{t("置顶")}</span> : null}
-                <span className="cete_chip" data-tone={mem.scope === 'room' ? 'room' : undefined}>
-                  {SCOPE_LABELS[mem.scope]} · {scopeTargetName(mem)}
-                </span>
+                {scopeEntity ? (
+                  <span className="cete_memory_scope_chip" data-tone={mem.scope === 'room' ? 'room' : undefined}>
+                    {avatarFor(scopeEntity, 18)}
+                    <span>{scopeTargetName(mem)}</span>
+                  </span>
+                ) : (
+                  <span className="cete_chip" data-tone={mem.scope === 'room' ? 'room' : undefined}>
+                    {SCOPE_LABELS[mem.scope]} · {scopeTargetName(mem)}
+                  </span>
+                )}
                 <span className="cete_chip">{TYPE_LABELS[mem.type]}</span>
                 {mem.dmOnly ? <span className="cete_chip">{t("仅单聊")}</span> : null}
                 {(mem.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
@@ -420,7 +432,8 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
               {mem.lastUsedAtMs ? ` · 最近加载 ${new Date(mem.lastUsedAtMs).toLocaleString()}` : ''}
             </div>
           </div>
-        ))}
+          )
+        })}
       </div>
 
       {tab !== 'archived' && (soloBots.some(b => b.roleMemory?.content?.trim()) || rooms.some(r => r.channelMemory?.trim())) ? (

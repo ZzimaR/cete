@@ -274,12 +274,12 @@ export function MessageList({
         </div>
         <div className="cete_turn_body">
           {d.reasoning ? (
-            <ThinkingBlock text={d.reasoning} live={!d.text} startedAt={d.reasoningStartedAt} thinkingMs={d.reasoningStartedAt ? (d.textStartedAt ?? Date.now()) - d.reasoningStartedAt : undefined} />
+            <ThinkingBlock text={d.reasoning} live={d.reasoningStartedAt !== undefined} startedAt={d.reasoningStartedAt} thinkingMs={d.thinkingMs} />
           ) : null}
           {d.steps.length > 0 ? <ToolSteps steps={d.steps} live defaultExpanded={expandedReplies} /> : null}
           {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (
-            <div className="cete_streaming"><SafeMarkdown text={d.text} /><span className="cete_caret" /></div>
+            <div className="cete_streaming"><SafeMarkdown text={d.text} />{d.reasoningStartedAt === undefined && <span className="cete_caret" />}</div>
           ) : !d.reasoning && d.steps.length === 0 ? (
             <DivingIndicator label={d.mode === 'agent' ? t("正在下潜，准备调用工具…") : t("正在下潜思考…")} />
           ) : null}

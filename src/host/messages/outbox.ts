@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { extractExplicitRoomMentions, isDirectAssignment } from '../../shared/mentions.ts'
 import { validateSequence } from '../collaboration/router.ts'
 import type { DatabaseSync } from 'node:sqlite'
-import type { CeteStreamEvent, DeliverySnapshot, OutgoingMessage } from '../../shared/types.ts'
+import type { BotRecord, CeteStreamEvent, DeliverySnapshot, OutgoingMessage } from '../../shared/types.ts'
 import type { AskOptions } from '../engine.ts'
 import { withStoreLock } from '../persistence.ts'
 import type { CeteStore } from '../store.ts'
@@ -50,6 +51,7 @@ export class MessageOutbox {
     private readonly db: DatabaseSync,
     private readonly store: CeteStore,
     private readonly ask: (options: AskOptions) => Promise<unknown>,
+    private readonly dispatchParallel: (room: BotRecord, members: BotRecord[], item: OutgoingMessage) => void,
   ) {
     db.exec(`
       CREATE TABLE IF NOT EXISTS outbox (
@@ -91,9 +93,9 @@ export class MessageOutbox {
     this.db.prepare(`UPDATE outbox SET status='done',payload=NULL,updated=?,waiting=NULL
       WHERE cancelled=1 AND (status='queued' OR (status='running' AND (expires IS NULL OR expires <= ?)))`).run(now, now)
     this.db.prepare(`UPDATE outbox SET status='interrupted', error='宿主中断，请核对历史后决定是否重发'
-      WHERE status='running' AND cancelled=0 AND (expires IS NULL OR expires <= ?)`).run(now)
+      WHERE status IN ('running','dispatching') AND cancelled=0 AND (expires IS NULL OR expires <= ?)`).run(now)
     // Recheck at the lease deadline instead of waiting for the next 30s task sweep.
-    const next = this.db.prepare("SELECT MIN(expires) AS deadline FROM outbox WHERE status='running'").get()
+    const next = this.db.prepare("SELECT MIN(expires) AS deadline FROM outbox WHERE status IN ('running','dispatching')").get()
     this.nextExpiry = Number(next?.deadline ?? Infinity)
     this.db.prepare("DELETE FROM outbox WHERE status='done' AND updated < ?").run(Date.now() - 7 * 86400000)
     for (const row of this.db.prepare("SELECT DISTINCT target FROM outbox WHERE status='queued'").all()) {
@@ -111,11 +113,12 @@ export class MessageOutbox {
     if (item.dispatchMode === 'sequence') {
       validateSequence(item.text, (bot.memberIds ?? []).map(id => this.store.requireBot(id)))
     }
+    return bot
   }
 
   submit(target: string, item: OutgoingMessage) {
     // Serialize validation and insertion with roster deletion across hosts.
-    withStoreLock(this.store.dataDir, () => {
+    const dispatch = withStoreLock(this.store.dataDir, () => {
       const hash = submissionHash(item)
       const existing = this.db.prepare('SELECT target,submission_hash FROM outbox WHERE id=?').get(item.id)
       if (existing) {
@@ -124,10 +127,31 @@ export class MessageOutbox {
         }
         return
       }
-      this.validate(target, item)
+      const bot = this.validate(target, item)
+      // A direct background assignment needs no second foreground run or stream.
+      if (bot.kind === 'room' && item.dispatchMode === 'parallel' && this.store.isConversationBusy(target)) {
+        const members = extractExplicitRoomMentions(item.text, bot.memberIds.map(id => this.store.requireBot(id)))
+        if (isDirectAssignment(item.text, members, true)) {
+          const now = Date.now()
+          this.db.prepare(`INSERT INTO outbox(id,target,payload,status,updated,submission_hash,expires)
+            VALUES (?,?,?,'dispatching',?,?,?)`).run(item.id, target, JSON.stringify(item), now, hash, now + leaseMs)
+          return () => this.dispatchParallel(bot, members, item)
+        }
+      }
       this.db.prepare(`INSERT INTO outbox(id,target,payload,status,updated,submission_hash)
         VALUES (?,?,?,'queued',?,?)`).run(item.id, target, JSON.stringify(item), Date.now(), hash)
     })
+    // Appending messages takes the store lock again. Keep the submission reserved
+    // across hosts until the synchronous task creation and acknowledgement finish.
+    if (dispatch) {
+      try {
+        dispatch()
+        this.db.prepare("UPDATE outbox SET status='done',payload=NULL,updated=? WHERE id=?").run(Date.now(), item.id)
+      } catch (error) {
+        this.db.prepare("UPDATE outbox SET status='interrupted',error=?,updated=? WHERE id=?")
+          .run(errorMessage(error), Date.now(), item.id)
+      }
+    }
     this.drain(target)
   }
 
@@ -148,6 +172,8 @@ export class MessageOutbox {
     }
     for (const row of rows) {
       if (row.status === 'running') {
+        // A short task can start and finish between two task-panel polls.
+        snapshot.historyRevision = this.store.historyRevision(target)
         const local = this.live.get(row.id)?.token === row.token
         const lastHeartbeat = (row.expires ?? 0) - leaseMs
         const now = Date.now()
@@ -156,7 +182,7 @@ export class MessageOutbox {
         snapshot.active = unconfirmed
           ? { id: row.id, local, recoveryRemainingMs: Math.max(0, (row.expires ?? 0) - now) }
           : { id: row.id, local, waitingFor: row.waiting }
-      } else {
+      } else if (row.status !== 'dispatching') {
         snapshot.queued.push({ ...JSON.parse(row.payload), error: row.error })
       }
     }

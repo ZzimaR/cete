@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react'
 import type { PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { Icon } from '../icons.tsx'
+import { TagChipsInput } from '../ui.tsx'
 
 export interface SaveSkillModalProps {
   conversation: PublicBotRecord
@@ -17,8 +18,8 @@ export function SaveSkillModal({ conversation, messageId, fallbackText, onClose,
   const [loading, setLoading] = useState(true)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
-  const [triggersText, setTriggersText] = useState('')
-  const [tagsText, setTagsText] = useState('')
+  const [triggers, setTriggers] = useState<string[]>([])
+  const [tags, setTags] = useState<string[]>([])
   const [instructions, setInstructions] = useState('')
   const [outputFormat, setOutputFormat] = useState('')
   const [validationText, setValidationText] = useState('')
@@ -35,8 +36,8 @@ export function SaveSkillModal({ conversation, messageId, fallbackText, onClose,
         if (ac.signal.aborted) return
         setName(draft.name)
         setDescription(draft.description)
-        setTriggersText(draft.triggers.join(', '))
-        setTagsText(draft.tags.join(', '))
+        setTriggers(draft.triggers)
+        setTags(draft.tags)
         setInstructions(draft.instructions)
         setOutputFormat(draft.outputFormat)
         setValidationText(draft.validation.join('\n'))
@@ -62,8 +63,8 @@ export function SaveSkillModal({ conversation, messageId, fallbackText, onClose,
         name: name.trim(),
         description: description.trim(),
         instructions: instructions.trim(),
-        triggers: triggersText.split(/[,，]/).map(s => s.trim()).filter(Boolean),
-        tags: tagsText.split(/[,，]/).map(s => s.trim()).filter(Boolean),
+        triggers,
+        tags,
         outputFormat: outputFormat.trim() || undefined,
         validation: validationText.split('\n').map(s => s.trim()).filter(Boolean),
         source: 'learned',
@@ -122,14 +123,24 @@ export function SaveSkillModal({ conversation, messageId, fallbackText, onClose,
             </label>
           </div>
           <div className="cete_field_grid">
-            <label className="cete_field">
-              {t("触发关键词（逗号分隔）")}
-              <input className="cete_input" value={triggersText} onChange={e => setTriggersText(e.target.value)} placeholder={t("例如：竞品, 对比, 市场调研")} />
-            </label>
-            <label className="cete_field">
-              {t("标签（逗号分隔）")}
-              <input className="cete_input" value={tagsText} onChange={e => setTagsText(e.target.value)} placeholder={t("例如：产品, 分析")} />
-            </label>
+            <div className="cete_field">
+              <span className="cete_label">{t("触发关键词")}</span>
+              <TagChipsInput
+                ariaLabel={t("触发关键词")}
+                values={triggers}
+                onChange={setTriggers}
+                placeholder={t("例如：竞品、市场调研（回车添加）")}
+              />
+            </div>
+            <div className="cete_field">
+              <span className="cete_label">{t("标签")}</span>
+              <TagChipsInput
+                ariaLabel={t("标签")}
+                values={tags}
+                onChange={setTags}
+                placeholder={t("例如：产品、分析（回车添加）")}
+              />
+            </div>
           </div>
           <label className="cete_field">
             {t("执行步骤与方法")}

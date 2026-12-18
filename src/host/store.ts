@@ -1292,7 +1292,8 @@ export class CeteStore {
     }
     const checkpoint = failedMsg.resumeContext
     const preceding = checkpoint
-      ? history.slice(0, targetIdx).filter(message => message.seq < checkpoint.beforeSeq)
+      ? history.slice(0, targetIdx).filter(message => message.seq < checkpoint.beforeSeq ||
+        (message.role === 'bot' && checkpoint.replyIds?.includes(message.id)))
       : history.slice(0, targetIdx)
     const prevUser = preceding.findLast(message =>
       message.role === 'user' && (!checkpoint || message.id === checkpoint.userMessageId),

@@ -1,13 +1,15 @@
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { localize, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import type { AgentPermissionPreset, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
+import type { AgentPermissionPreset, WorkspaceHost, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
 import { namedCreaturePreset } from '../shared/avatars.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { SafeMarkdown } from './markdown.tsx'
+import { CeteSelect, TagChipsInput } from './ui.tsx'
+import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 
 /** Tile colours: every preset's own ocean tone plus DeepSeek blue. */
 const SWATCHES = Array.from(new Set(['#4d6bfe', ...AVATAR_PRESETS.map(p => p.color)]))
@@ -195,13 +197,6 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
   )
 }
 
-const permissionLabels: Record<AgentPermissionPreset, string> = localize({
-  'read-only': t("仅可查看"),
-  'workspace-write': t("工作区内修改"),
-  'danger-full-access': t("完全权限"),
-  auto: t("自动审查（实验性）"),
-})
-
 const permissionHints: Record<AgentPermissionPreset, string> = localize({
   'read-only': 'DSH 沙箱默认禁止修改文件。仍可读取系统允许访问的文件。',
   'workspace-write': '可在当前工作区和 DSH 允许的目录内修改文件。群聊使用群工作目录。',
@@ -209,7 +204,33 @@ const permissionHints: Record<AgentPermissionPreset, string> = localize({
   auto: '使用完全访问沙箱，由 DSH 自动审查插件处理审批。',
 })
 
-export interface BotEditorModalProps {
+export const permissionCards: readonly {
+  id: AgentPermissionPreset
+  title: string
+  desc: string
+  danger?: boolean
+}[] = localize([
+  { id: 'read-only', title: '仅可查看', desc: '只读文件与检索，不可修改文件' },
+  { id: 'workspace-write', title: '工作区内修改', desc: '受系统沙箱保护，仅限工作目录内修改' },
+  { id: 'auto', title: '自动审批', desc: '使用完全访问沙箱，由 DSH 自动审查插件处理审批。' },
+  { id: 'danger-full-access', title: '完全访问', desc: '跳过沙箱与审批，仅用于高度可信任务', danger: true },
+] as const)
+
+const COMMON_DENIABLE_TOOLS: readonly { id: string; label: string }[] = localize([
+  { id: 'pwsh', label: '终端 (pwsh)' },
+  { id: 'bash', label: '终端 (bash)' },
+  { id: 'write', label: '新建文件 (write)' },
+  { id: 'edit', label: '编辑文件 (edit)' },
+  { id: 'apply_patch', label: '补丁修改 (patch)' },
+  { id: 'cete_dm', label: '私信队友 (cete_dm)' },
+  { id: 'cete_delegate_async', label: '派发后台任务' },
+  { id: 'cete_memory_write', label: '写入记忆' },
+] as const)
+
+const COMMON_TOOL_IDS = new Set(COMMON_DENIABLE_TOOLS.map(item => item.id))
+
+interface BotEditorModalProps {
+  workspaceHost?: WorkspaceHost
   openPermissions?: boolean
   permissionPresets?: AgentPermissionPreset[]
   initial?: PublicBotRecord | null
@@ -239,6 +260,7 @@ function presetColor(id: string): string {
 }
 
 export function BotEditorModal({
+  workspaceHost,
   openPermissions = false,
   permissionPresets = [],
   initial,
@@ -274,7 +296,7 @@ export function BotEditorModal({
   const [previewPrompt, setPreviewPrompt] = useState(false)
   const [channelMemory, setChannelMemory] = useState(initial?.channelMemory ?? '')
   const [cwd, setCwd] = useState(initial?.cwd ?? '')
-  const [extraCwdsText, setExtraCwdsText] = useState((initial?.extraCwds ?? []).join('\n'))
+  const [extraCwds, setExtraCwds] = useState<string[]>(initial?.extraCwds ?? [])
   const [timeoutSecText, setTimeoutSecText] = useState(initial?.timeoutSec ? String(initial.timeoutSec) : '')
 
   const [modelSource, setModelSource] = useState<'dsh' | 'custom'>(initial?.modelConfig.source ?? 'dsh')
@@ -300,7 +322,11 @@ export function BotEditorModal({
       ? initial.skillBindings
       : (initial?.skillIds ?? []).map(skillId => ({ skillId, mode: 'always' as const })),
   )
-  const [deniedToolsText, setDeniedToolsText] = useState<string>((initial?.deniedTools ?? []).join(', '))
+  const [deniedTools, setDeniedTools] = useState<string[]>(() => initial?.deniedTools ?? [])
+  const toggleDeniedTool = (toolId: string) => {
+    setDeniedTools(prev => (prev.includes(toolId) ? prev.filter(id => id !== toolId) : [...prev, toolId]))
+  }
+  const customDeniedTools = deniedTools.filter(id => !COMMON_TOOL_IDS.has(id))
   const [roleMemoryEnabled, setRoleMemoryEnabled] = useState<boolean>(Boolean(initial?.roleMemory?.enabled))
   const [roleMemoryContent, setRoleMemoryContent] = useState<string>(initial?.roleMemory?.content ?? '')
   const [useRoleMemory, setUseRoleMemory] = useState<boolean>(initial?.useRoleMemory !== false)
@@ -313,6 +339,10 @@ export function BotEditorModal({
   const nameRef = useRef<HTMLInputElement | null>(null)
 
   const soloBots = allBots.filter(b => b.kind === 'bot' && b.id !== initial?.id)
+  const joinedRooms = useMemo(
+    () => (kind === 'bot' && initial?.id ? allBots.filter(b => b.kind === 'room' && b.memberIds.includes(initial.id)) : []),
+    [allBots, kind, initial?.id],
+  )
   const letter = (avatarEmoji.trim() || name.trim().slice(0, 1) || 'A').toUpperCase()
 
   const activeDshModel = useMemo(() => {
@@ -343,7 +373,7 @@ export function BotEditorModal({
 
   useEffect(() => { nameRef.current?.focus() }, [])
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e: KeyboardEvent) => { if (!e.defaultPrevented && e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
@@ -377,7 +407,7 @@ export function BotEditorModal({
     setSkillBindings(prev => prev.map(b => b.skillId === id ? { ...b, mode: nextMode } : b))
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!name.trim()) {
       setError(t("请输入名称。"))
@@ -406,6 +436,7 @@ export function BotEditorModal({
       const tempNum = temperature.trim() !== '' ? Number(temperature) : undefined
       const maxTokNum = maxTokens.trim() !== '' ? Number(maxTokens) : undefined
 
+      const mergedFolders = readWorkspaceFolders(e.currentTarget, cwd, extraCwds)
       await onSave({
         ...(initial ? { id: initial.id } : {}),
         name: name.trim(),
@@ -434,23 +465,19 @@ export function BotEditorModal({
           skillIds: skillBindings.map(b => b.skillId),
           skillBindings,
           permissionPreset: mode === 'agent' && permission ? permission : null,
-          deniedTools: mode === 'agent'
-            ? deniedToolsText.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)
-            : [],
+          deniedTools: mode === 'agent' ? deniedTools : [],
           roleMemory: {
             enabled: roleMemoryEnabled,
             content: roleMemoryContent.trim(),
           },
-          cwd: mode === 'agent' ? cwd.trim() : '',
-          extraCwds: mode === 'agent'
-            ? extraCwdsText.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
-            : [],
+          cwd: mode === 'agent' ? mergedFolders.cwd : '',
+          extraCwds: mode === 'agent' ? mergedFolders.extraCwds : [],
         } : {
           memberIds,
           roomMode,
           maxTurns: Math.min(Math.max(Math.round(maxTurns) || 8, 1), 16),
-          cwd: cwd.trim(),
-          extraCwds: extraCwdsText.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+          cwd: mergedFolders.cwd,
+          extraCwds: mergedFolders.extraCwds,
           channelMemory: channelMemory.trim(),
           useRoleMemory,
         }),
@@ -483,9 +510,9 @@ export function BotEditorModal({
   const previewSub = description.trim()
     || (kind === 'room' ? `${memberIds.length} 名成员` : mode === 'agent' ? t("Agent · 可调用 DSH 工具") : t("Chat · 轻量流式对话"))
   const advancedCount = [
-    mode === 'agent' && (cwd.trim() || extraCwdsText.trim()),
+    mode === 'agent' && (cwd.trim() || extraCwds.length > 0),
     mode === 'agent' && permission,
-    mode === 'agent' && deniedToolsText.trim(),
+    mode === 'agent' && deniedTools.length > 0,
     timeoutSecText.trim(),
     roleMemoryEnabled || roleMemoryContent.trim(),
     temperature.trim() || maxTokens.trim(),
@@ -798,33 +825,14 @@ export function BotEditorModal({
                 </label>
               </div>
 
-              <label className="cete_field">
-                <span className="cete_label">{t("共享工作目录（可选）")}</span>
-                <input
-                  className="cete_input"
-                  value={cwd}
-                  onChange={e => setCwd(e.target.value)}
-                  placeholder={t("留空使用 Cete 托管的共享目录（需填绝对路径或 ~/...）")}
-                />
-                <span className="cete_hint">
-                  {t("设置后将覆盖频道内 Agent 成员各自的目录；仅作为 DSH 原生工具默认工作路径，权限仍由 DSH 原生审批控制。")}
-                </span>
-              </label>
-
-              <label className="cete_field">
-                <span className="cete_label">{t("附加工作目录（可选，每行一个）")}</span>
-                <textarea
-                  className="cete_textarea"
-                  style={{ minHeight: 68 }}
-                  value={extraCwdsText}
-                  onChange={e => setExtraCwdsText(e.target.value)}
-                  placeholder={t("例如：\n~/work/shared-libs\n~/work/docs")}
-                />
-                <span className="cete_hint">
-                  {t("支持多项目协作。附加目录会注册到 DSH 工作区可写目录；非完全访问模式下，Cete 文件工具写入限定在已配置目录内，终端与最终执行仍由 DSH 沙箱和审批控制。")}
-                </span>
-              </label>
-
+              <WorkspaceFoldersField
+                host={workspaceHost}
+                label={t("共享工作目录")}
+                hint={t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群内所有 Agent 成员共享此目录列表。")}
+                cwd={cwd}
+                extraCwds={extraCwds}
+                onChange={(nextCwd, nextExtra) => { setCwd(nextCwd); setExtraCwds(nextExtra) }}
+              />
               <label className="cete_field">
                 <span className="cete_label">{t("群备忘（可选，本群所有成员共享）")}</span>
                 <textarea
@@ -984,16 +992,17 @@ export function BotEditorModal({
                             <span className="cete_check">{on ? '✓' : null}</span>
                           </button>
                           {binding ? (
-                            <select
-                              className="cete_skill_mode_select"
-                              aria-label={`${sk.name} 加载模式`}
+                            <CeteSelect
+                              compact
+                              ariaLabel={`${sk.name} 加载模式`}
                               value={binding.mode}
-                              onChange={e => setSkillMode(sk.id, e.target.value as SkillLoadMode)}
-                            >
-                              <option value="auto">{t("智能匹配")}</option>
-                              <option value="always">{t("始终启用")}</option>
-                              <option value="manual">{t("手动调用")}</option>
-                            </select>
+                              onChange={next => setSkillMode(sk.id, next as SkillLoadMode)}
+                              options={[
+                                { value: 'auto', label: t("智能匹配") },
+                                { value: 'always', label: t("始终启用") },
+                                { value: 'manual', label: t("手动调用") },
+                              ]}
+                            />
                           ) : null}
                         </div>
                       )
@@ -1007,17 +1016,46 @@ export function BotEditorModal({
           {activeTab === 'advanced' && kind === 'bot' ? (
             <>
               {mode === 'agent' ? (
-                <label className="cete_field">
-                  <span className="cete_label">{t("执行权限")}</span>
-                  <select className="cete_input" autoFocus={openPermissions} aria-label={t("执行权限")} value={permission}
-                    disabled={!permissionPresets.length && !permission}
-                    onChange={e => setPermission(e.target.value as AgentPermissionPreset | '')}>
-                    <option value="">{t("跟随 DSH 默认设置")}</option>
-                    {missingPermission && permission ? (
-                      <option value={permission} disabled>{permissionLabels[permission]}{t("（当前不可用）")}</option>
-                    ) : null}
-                    {permissionPresets.map(name => <option key={name} value={name}>{permissionLabels[name]}</option>)}
-                  </select>
+                <div className="cete_field">
+                  <div className="cete_field_head_row">
+                    <span className="cete_label">{t("执行权限")}</span>
+                    <button
+                      type="button"
+                      className="cete_filter_pill cete_perm_default_btn"
+                      data-active={permission === ''}
+                      disabled={!permissionPresets.length && !permission}
+                      onClick={() => setPermission('')}
+                    >
+                      {t("跟随 DSH 默认设置")}
+                    </button>
+                  </div>
+                  <div className="cete_perm_grid" role="radiogroup" aria-label={t("执行权限")}>
+                    {permissionCards.map((card, idx) => {
+                      const available = permissionPresets.includes(card.id)
+                      const active = permission === card.id
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          autoFocus={openPermissions && (active || (!permission && idx === 0))}
+                          disabled={!available}
+                          className="cete_perm_card"
+                          data-active={active}
+                          data-danger={card.danger || undefined}
+                          onClick={() => setPermission(card.id)}
+                        >
+                          <span className="cete_perm_card_head">
+                            <span className="cete_perm_card_title">{card.title}</span>
+                            {card.danger ? <span className="cete_badge" data-tone="error">{t("高权限")}</span> : null}
+                            {!available ? <span className="cete_chip">{t("不可用")}</span> : null}
+                          </span>
+                          <span className="cete_perm_card_desc">{card.desc}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
                   <span className="cete_hint" role="status" style={missingPermission || permission === 'danger-full-access' ? { color: 'var(--cete-err)' } : undefined}>
                     {missingPermission ? t("所选预设已不可用，执行将暂停。请重新选择或恢复对应插件。")
                       : permission ? permissionHints[permission]
@@ -1025,38 +1063,61 @@ export function BotEditorModal({
                       : t("当前宿主未提供可选权限，将沿用 DSH 的会话设置。")}
                   </span>
                   <span className="cete_hint">{t("保存后适用于该智能体的新会话，包括群聊和后台任务。不会自动重试失败的操作。")}</span>
-                </label>
+                </div>
               ) : null}
               {mode === 'agent' ? (
                 <>
-                  <div className="cete_field_grid">
-                    <label className="cete_field">
-                      <span className="cete_label">{t("工作目录（可选）")}</span>
-                      <input className="cete_input" value={cwd} onChange={e => setCwd(e.target.value)} placeholder={t("留空使用 Cete 托管目录（绝对路径或 ~/...）")} />
-                    </label>
-                    <label className="cete_field">
-                      <span className="cete_label">{t("禁用宿主工具（可选）")}</span>
-                      <input
-                        className="cete_input"
-                        value={deniedToolsText}
-                        onChange={e => setDeniedToolsText(e.target.value)}
-                        placeholder={t("逗号分隔工具名，例如：bash, write, edit")}
-                      />
-                    </label>
-                  </div>
-                  <label className="cete_field">
-                    <span className="cete_label">{t("附加工作目录（可选，每行一个）")}</span>
-                    <textarea
-                      className="cete_textarea"
-                      style={{ minHeight: 64 }}
-                      value={extraCwdsText}
-                      onChange={e => setExtraCwdsText(e.target.value)}
-                      placeholder={t("例如：\n~/work/shared-libs\n~/work/docs")}
+                  <WorkspaceFoldersField
+                    label={t("工作目录")}
+                    hint={t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群聊目录在对应群内自动生效，自定义目录用于 1:1 私聊。")}
+                    cwd={cwd}
+                    extraCwds={extraCwds}
+                    onChange={(nextCwd, nextExtra) => { setCwd(nextCwd); setExtraCwds(nextExtra) }}
+                    inheritedRooms={joinedRooms}
+                    host={workspaceHost}
+                    permission={permission}
+                    onSelectAuto={permissionPresets.includes('auto') ? () => setPermission('auto') : undefined}
+                  />
+                  <div className="cete_field">
+                    <div className="cete_field_head_row">
+                      <span className="cete_label">
+                        {t("禁用宿主工具（可选）")}
+                        {deniedTools.length > 0 ? ` · ${deniedTools.length}` : ''}
+                      </span>
+                      {deniedTools.length > 0 ? (
+                        <button type="button" className="cete_folder_promote" onClick={() => setDeniedTools([])}>
+                          {t("全部放行")}
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="cete_tool_chips">
+                      {COMMON_DENIABLE_TOOLS.map(item => {
+                        const denied = deniedTools.includes(item.id)
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className="cete_tool_chip"
+                            data-denied={denied}
+                            aria-pressed={denied}
+                            onClick={() => toggleDeniedTool(item.id)}
+                          >
+                            {denied ? <Icon name="x" size={11} /> : null}
+                            <span>{item.label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <TagChipsInput
+                      values={customDeniedTools}
+                      ariaLabel={t("自定义禁用工具名")}
+                      placeholder={t("其他工具名，输入后按回车禁用…")}
+                      onChange={nextCustom => {
+                        const presetDenied = deniedTools.filter(id => COMMON_TOOL_IDS.has(id))
+                        setDeniedTools([...presetDenied, ...nextCustom.filter(id => !COMMON_TOOL_IDS.has(id))])
+                      }}
                     />
-                    <span className="cete_hint">
-                      {t("支持多项目协作。附加目录会注册到 DSH 工作区可写目录；非完全访问模式下，Cete 文件工具写入限定在已配置目录内，终端与最终执行仍由 DSH 沙箱和审批控制。")}
-                    </span>
-                  </label>
+                  </div>
                 </>
               ) : null}
 

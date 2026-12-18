@@ -93,7 +93,25 @@ export function ConversationHeader({
               {selectedBot.kind === 'room' ? (() => {
                 const activeMode: RoomMode = selectedBot.roomMode ?? 'relay'
                 const meta = ROOM_MODE_META[activeMode]
+                const cwdBase = selectedBot.cwd
+                  ? selectedBot.cwd.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || selectedBot.cwd
+                  : ''
+                const extraCount = selectedBot.extraCwds?.length ?? 0
                 return (
+                  <>
+                  {cwdBase ? (
+                    <button
+                      type="button"
+                      className="cete_header_cwd_pill"
+                      data-active={projectDrawerOpen}
+                      title={[selectedBot.cwd, ...(selectedBot.extraCwds ?? [])].join('\n')}
+                      onClick={() => { setProjectDrawerOpen(v => !v); setModeMenuOpen(false) }}
+                    >
+                      <Icon name="folder" size={12} />
+                      <span>{cwdBase}</span>
+                      {extraCount > 0 ? <span className="cete_header_cwd_extra">+{extraCount}</span> : null}
+                    </button>
+                  ) : null}
                   <div className="cete_pop_anchor">
                     <button
                       type="button"
@@ -130,6 +148,7 @@ export function ConversationHeader({
                       </div>
                     ) : null}
                   </div>
+                  </>
                 )
               })() : (
                 <>
