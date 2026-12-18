@@ -64,7 +64,7 @@ interface SpeakerRun {
   hostToolNames: ReadonlySet<string>
   replies: MessageRecord[]
   resumeHistory?: MessageRecord[]
-  resumeContext?: MessageRecord['resumeContext']
+  resumeContext: NonNullable<MessageRecord['resumeContext']>
   removePassedReply: (messageId: string) => void
 }
 
@@ -138,9 +138,12 @@ async function runModel(
   }
 
   const isRoom = target.kind === 'room'
-  const messages = resumeHistory
-    ? [...resumeHistory, ...replies].slice(-activeWindow)
-    : services.store.getMessages(target.id, { limit: activeWindow })
+  // Independent background assignments can append messages while a speaker waits.
+  const history = resumeHistory ?? services.store.getMessages(target.id, {
+    limit: activeWindow, beforeSeq: run.resumeContext.beforeSeq,
+  })
+  const messages = [...history, ...replies].slice(-activeWindow)
+  if (compaction && compaction.upToSeq >= userMessage.seq) compaction = null
   const entries = buildConversationEntries(services.store, messages, {
     speaker, isRoom, currentUserMessageId: userMessage.id, compaction,
   })
@@ -224,7 +227,6 @@ export async function executeSpeakerTurn(
     ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
     ...(item.replyTo ? { replyToBotId: item.replyTo.id, replyToBotName: item.replyTo.name } : {}),
     ...(target.kind === 'room' ? { round: item.round } : {}),
-    ...(replacesMessageId && resumeContext ? { resumeContext } : {}),
     thinkingMs: updateThinking(thinking, false).thinkingMs,
     durationMs: Date.now() - turnStartedAt,
     modeUsed: speaker.mode,
@@ -338,6 +340,7 @@ export async function executeSpeakerTurn(
     const saved = services.store.appendMessage(target.id, {
       role: 'bot',
       ...replyMetadata(),
+      ...(replacesMessageId ? { resumeContext } : {}),
       ...(publicMentionNames.length > 0 ? { mentionedBotNames: publicMentionNames } : {}),
       text: output.text,
       ...(output.reasoning ? { reasoning: output.reasoning } : {}),
@@ -374,6 +377,10 @@ export async function executeSpeakerTurn(
     const savedErr = services.store.appendMessage(target.id, {
       role: 'bot',
       ...replyMetadata(),
+      resumeContext: {
+        ...resumeContext,
+        replyIds: [...(resumeContext.replyIds ?? []), ...replies.map(reply => reply.id)],
+      },
       text: partialText.trim(),
       ...(item.objective ? { handoffObjective: item.objective } : {}),
       ...(partialReasoning.trim() ? { reasoning: partialReasoning.trim() } : {}),

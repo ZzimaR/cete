@@ -22,6 +22,7 @@ import type {
   CompactionSummary,
   HostToolInfo,
   MessageRecord,
+  OutgoingMessage,
   RoomMode,
   ToolStep,
   TeamDraft,
@@ -142,16 +143,10 @@ export class CeteRuntime {
     this.memory = new CeteMemoryService(this.store.dataDir)
     this.tasks = new CeteTaskInboxService(this.store.dataDir)
     this.usage = new UsageLedger(this.tasks)
-    this.outbox = new MessageOutbox(this.tasks.database, store, options => this.ask(options), (room, members, item) => {
-      const attachments = resolveAttachments(store, item.attachmentIds, undefined, this.getConfig().maxAttachmentMb)
-      const objective = [item.text, attachments.length ? buildAttachmentContext(store, attachments) : '']
-        .filter(Boolean).join('\n\n')
-      store.appendMessage(room.id, {
-        role: 'user', text: item.text, attachments, explicitSkillIds: item.explicitSkillIds, status: 'done',
-      })
-      this.dispatchBackgroundTasks(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', members, objective,
-        room.roomMode === 'coordinator' ? store.requireBot(room.memberIds[0]!) : undefined)
-    })
+    this.outbox = new MessageOutbox(this.tasks.database, store,
+      options => this.ask(options),
+      (room, members, item) => this.dispatchDuringRun(room, members, item),
+    )
     this.scheduler = new AgentScheduler(store.dataDir, ownerId => {
       if (this.disposed) return
       try {
@@ -1348,6 +1343,21 @@ export class CeteRuntime {
     return this.taskAcknowledgement(target, targetBot, replyText)
   }
 
+  private taskContent(message: MessageRecord): string {
+    const attachments = message.attachments ?? []
+    return [message.text, attachments.length ? buildAttachmentContext(this.store, attachments) : '']
+      .filter(Boolean).join('\n\n')
+  }
+
+  private dispatchDuringRun(room: BotRecord, members: BotRecord[], item: OutgoingMessage) {
+    const attachments = resolveAttachments(this.store, item.attachmentIds, undefined, this.getConfig().maxAttachmentMb)
+    const message = this.store.appendMessage(room.id, {
+      role: 'user', text: item.text, attachments, explicitSkillIds: item.explicitSkillIds, status: 'done',
+    })
+    const coordinator = room.roomMode === 'coordinator' ? this.store.requireBot(room.memberIds[0]!) : undefined
+    this.dispatchBackgroundTasks(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', members, this.taskContent(message), coordinator)
+  }
+
   private dispatchBackgroundTasks(
     target: BotRecord, runId: string, dispatch: 'sequence' | 'parallel',
     initialSpeakers: BotRecord[], originalTaskContent: string, coordinatorBot?: BotRecord,
@@ -1486,11 +1496,7 @@ export class CeteRuntime {
         resumeHistory = preceding
         resumeContext = checkpoint.resumeContext
         userMessage = prevUser
-        const userAtts = userMessage.attachments ?? []
-        originalTaskContent = [
-          userMessage.text,
-          userAtts.length ? buildAttachmentContext(this.store, userAtts) : '',
-        ].filter(Boolean).join('\n\n')
+        originalTaskContent = this.taskContent(userMessage)
         initialSpeakers = [resumeSpeaker]
         queue = [{
           bot: resumeSpeaker,
@@ -1554,10 +1560,7 @@ export class CeteRuntime {
         }
 
         if (controller.signal.aborted) throw new CeteError('Run cancelled.', 'CETE_ABORTED')
-        originalTaskContent = [
-          text,
-          attachments.length ? buildAttachmentContext(this.store, attachments) : '',
-        ].filter(Boolean).join('\n\n')
+        originalTaskContent = this.taskContent(userMessage)
 
         let ack: MessageRecord | undefined
         if (target.kind === 'room' && explicitUserMentions.length === 1 && dispatch === 'chat'
@@ -1604,7 +1607,8 @@ export class CeteRuntime {
       const run = {
         runId, target, userMessage, originalTaskContent, options, cfg, signal: controller.signal, emit,
         turnTimeoutSec, roomMode, maxTurns, coordinatorBot, collabContext, hostToolNames, replies,
-        resumeHistory, resumeContext, removePassedReply: conversation.removePassedReply,
+        resumeHistory, removePassedReply: conversation.removePassedReply,
+        resumeContext: resumeContext ?? { userMessageId: userMessage.id, beforeSeq: userMessage.seq + 1 },
       }
       let turnsExecuted = 0
       let consecutivePasses = 0

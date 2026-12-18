@@ -259,8 +259,8 @@ export interface MessageRecord {
   mentionedBotNames?: string[]
   /** Discussion round index (1-based) in room relay/roundtable runs. */
   round?: number
-  /** Original prompt and history boundary when a retry replaces an earlier reply. */
-  resumeContext?: { userMessageId: string; beforeSeq: number }
+  /** Original prompt, history boundary and same-run replies after that boundary. */
+  resumeContext?: { userMessageId: string; beforeSeq: number; replyIds?: string[] }
   handoffObjective?: string
   /** When role === 'user' in a bot's DM thread was actually sent by another bot via cete_dm. */
   dmFromBotId?: string
