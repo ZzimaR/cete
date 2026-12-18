@@ -10,6 +10,44 @@ function gate() {
   const promise = new Promise(resolve => { release = resolve })
   return { promise, release }
 }
+
+async function checkWorkspaceFolders(page, shell, room) {
+  const drawer = shell.locator('.cete_proj_drawer')
+  const edit = drawer.getByRole('button', { name: /绑定目录|更换目录/ })
+  const add = drawer.getByText('添加工作目录', { exact: true })
+  const input = drawer.locator('.cete_folders_add_row input')
+  await edit.click()
+  for (const path of ['/tmp/API', '/tmp/api']) {
+    await add.click()
+    await input.fill(path)
+    await input.press('Enter')
+    await drawer.getByText(path, { exact: true }).waitFor()
+  }
+  await add.click()
+  await input.fill('D:/unconfirmed')
+  assert.equal(await drawer.getByText(/Windows 权限提示/).count(), 0)
+  await drawer.locator('.cete_proj_btn').filter({ hasText: '取消' }).click()
+  await edit.click()
+  // Inspect the outgoing request without granting any real directory access.
+  await page.route('**/api/cete/bots-save', route => route.fulfill({ json: { ok: true, bot: room } }), { times: 1 })
+  const saved = page.waitForRequest('**/api/cete/bots-save')
+  await drawer.getByText('保存目录', { exact: true }).click()
+  const payload = (await saved).postDataJSON()
+  assert.equal(payload.cwd, room.cwd ?? '')
+  assert.deepEqual(payload.extraCwds, room.extraCwds ?? [])
+  await drawer.locator('.cete_proj_cwd_form').waitFor({ state: 'detached' })
+
+  await drawer.getByText('增减成员').click()
+  const editor = shell.locator('.cete_editor_modal')
+  await editor.getByRole('tab', { name: /成员与协作/ }).click()
+  await editor.getByText('添加工作目录', { exact: true }).click()
+  const pending = editor.locator('.cete_folders_add_row input')
+  await pending.fill('/tmp/cancel')
+  await pending.press('Escape')
+  await pending.waitFor({ state: 'detached' })
+  await editor.getByRole('button', { name: '关闭', exact: true }).click()
+}
+
 const browser = await chromium.launch({
   ...(process.env.CETE_BROWSER_CHANNEL ? { channel: process.env.CETE_BROWSER_CHANNEL } : {}),
 })
@@ -99,10 +137,19 @@ try {
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
 
 
+  // A truncated breakdown must still use the full period's token count.
+  await page.route('**/api/cete/usage?*', async route => {
+    const response = await route.fetch()
+    const data = await response.json()
+    data.totals.input = 100
+    data.groups.model = [{ ...data.totals, label: 'demo', input: 25 }]
+    await route.fulfill({ response, json: data })
+  }, { times: 1 })
   await shell.getByLabel('更多工作台工具').click()
   await shell.getByRole('button', { name: '用量与预算' }).click()
   const usage = shell.locator('.cete_usage')
   await usage.getByText('预估费用', { exact: true }).first().waitFor()
+  assert.equal(await usage.locator('.cete_usage_row_share').innerText(), '25%')
   await usage.locator('summary').filter({ hasText: '费用预算' }).click()
   await usage.locator('[name=limit]').fill('3.25')
   await usage.getByText('保存预算').click()
@@ -375,6 +422,7 @@ try {
   assert.equal(await path.evaluate(el => getComputedStyle(el).borderRadius), '8px')
   assert.equal(await shell.locator('.cete_member_stack_btn').count(), 0)
   assert.ok(await shell.locator('.cete_proj_member_list button').count() > 0)
+  await checkWorkspaceFolders(page, shell, room)
   await panel.click()
   const bar = shell.locator('.cete_bg_tasks_bar')
   const control = name => bar.getByRole('button', { name, exact: true })

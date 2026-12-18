@@ -4,28 +4,19 @@ import { BotAvatar } from './avatars.tsx'
 import { t } from './i18n.ts'
 import { Icon } from './icons.tsx'
 
-export function isWindowsNonSystemDrive(path: string): boolean {
-  return /^[d-z]:[\\/]/i.test(path.trim())
+const pendingPath = 'workspaceFolder'
+
+function appendFolder(cwd: string, extraCwds: string[], raw: string) {
+  // The host owns platform-specific path normalization and case folding.
+  const path = raw.trim()
+  if (!path || path === cwd || extraCwds.includes(path)) return { cwd, extraCwds }
+  return cwd ? { cwd, extraCwds: [...extraCwds, path] } : { cwd: path, extraCwds }
 }
 
-export function appendWorkspacePaths(
-  cwd: string,
-  extraCwds: readonly string[],
-  rawInput: string,
-): { cwd: string; extraCwds: string[] } {
-  const incoming = rawInput.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
-  if (incoming.length === 0) return { cwd, extraCwds: [...extraCwds] }
-  let nextCwd = cwd.trim()
-  const nextExtra = [...extraCwds]
-  const seen = new Set<string>([nextCwd, ...nextExtra].filter(Boolean).map(p => p.toLowerCase()))
-  for (const item of incoming) {
-    const key = item.toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-    if (!nextCwd) nextCwd = item
-    else nextExtra.push(item)
-  }
-  return { cwd: nextCwd, extraCwds: nextExtra }
+// Include an uncommitted path only while its input is present in the submitted form.
+export function readWorkspaceFolders(form: HTMLFormElement, cwd: string, extraCwds: string[]) {
+  const input = form.elements.namedItem(pendingPath)
+  return appendFolder(cwd, extraCwds, input instanceof HTMLInputElement ? input.value : '')
 }
 
 export interface WorkspaceFoldersFieldProps {
@@ -33,8 +24,6 @@ export interface WorkspaceFoldersFieldProps {
   hint?: string
   cwd: string
   extraCwds: string[]
-  draft: string
-  onDraftChange: (value: string) => void
   onChange: (nextCwd: string, nextExtraCwds: string[]) => void
   inheritedRooms?: readonly PublicBotRecord[]
   compact?: boolean
@@ -45,8 +34,6 @@ export function WorkspaceFoldersField({
   hint,
   cwd,
   extraCwds,
-  draft,
-  onDraftChange,
   onChange,
   inheritedRooms = [],
   compact = false,
@@ -59,14 +46,8 @@ export function WorkspaceFoldersField({
   }, [adding])
 
   const commitDraft = () => {
-    const trimmed = draft.trim()
-    if (!trimmed) {
-      setAdding(false)
-      return
-    }
-    const next = appendWorkspacePaths(cwd, extraCwds, trimmed)
+    const next = appendFolder(cwd, extraCwds, inputRef.current?.value ?? '')
     onChange(next.cwd, next.extraCwds)
-    onDraftChange('')
     setAdding(false)
   }
 
@@ -192,16 +173,16 @@ export function WorkspaceFoldersField({
               <input
                 ref={inputRef}
                 className="cete_input"
-                value={draft}
-                onChange={e => onDraftChange(e.target.value)}
+                name={pendingPath}
                 placeholder={t("输入绝对路径或 ~/...，按回车添加")}
                 onKeyDown={e => {
+                  if (e.nativeEvent.isComposing) return
                   if (e.key === 'Enter') {
                     e.preventDefault()
                     commitDraft()
                   } else if (e.key === 'Escape') {
                     e.preventDefault()
-                    onDraftChange('')
+                    e.stopPropagation()
                     setAdding(false)
                   }
                 }}
@@ -213,7 +194,7 @@ export function WorkspaceFoldersField({
                 type="button"
                 className="cete_icon_btn"
                 aria-label={t("取消")}
-                onClick={() => { onDraftChange(''); setAdding(false) }}
+                onClick={() => setAdding(false)}
               >
                 <Icon name="x" size={14} />
               </button>

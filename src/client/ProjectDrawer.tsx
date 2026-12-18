@@ -5,7 +5,7 @@ import { ceteApi } from './api.ts'
 import { BotAvatar } from './avatars.tsx'
 import { copyText } from './chatParts.tsx'
 import { Icon } from './icons.tsx'
-import { WorkspaceFoldersField, appendWorkspacePaths, isWindowsNonSystemDrive } from './WorkspaceFoldersField.tsx'
+import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 
 function formatSize(bytes?: number): string {
   if (bytes === undefined) return ''
@@ -47,10 +47,7 @@ export function ProjectDrawer({
   const [workspace, setWorkspace] = useState<WorkspaceFilesSnapshot | null>(null)
   const [loadingFiles, setLoadingFiles] = useState(false)
   const [copiedPath, setCopiedPath] = useState(false)
-  const [editingCwd, setEditingCwd] = useState(false)
-  const [cwdDraft, setCwdDraft] = useState(room.cwd ?? '')
-  const [extraCwdsDraft, setExtraCwdsDraft] = useState<string[]>(room.extraCwds ?? [])
-  const [folderDraft, setFolderDraft] = useState('')
+  const [folders, setFolders] = useState<{ cwd: string; extraCwds: string[] } | null>(null)
   const [activeDirIdx, setActiveDirIdx] = useState(0)
   const [savingCwd, setSavingCwd] = useState(false)
   const [cwdError, setCwdError] = useState('')
@@ -61,11 +58,8 @@ export function ProjectDrawer({
   }, [room.id, room.channelMemory])
 
   useEffect(() => {
-    setCwdDraft(room.cwd ?? '')
-    setExtraCwdsDraft(room.extraCwds ?? [])
-    setFolderDraft('')
     setActiveDirIdx(0)
-    setEditingCwd(false)
+    setFolders(null)
     setCwdError('')
   }, [room.id, room.cwd, extraCwdsKey])
 
@@ -118,22 +112,20 @@ export function ProjectDrawer({
     }
   }
 
-  const handleSaveCwd = async (e: React.FormEvent) => {
+  const handleSaveCwd = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (!folders || savingCwd) return
     setSavingCwd(true)
     setCwdError('')
     try {
-      const merged = appendWorkspacePaths(cwdDraft, extraCwdsDraft, folderDraft)
       const updated = await ceteApi.saveBot({
         id: room.id,
         name: room.name,
         kind: 'room',
-        cwd: merged.cwd,
-        extraCwds: merged.extraCwds,
+        ...readWorkspaceFolders(e.currentTarget, folders.cwd, folders.extraCwds),
       })
       onSaved(updated)
-      setFolderDraft('')
-      setEditingCwd(false)
+      setFolders(null)
     } catch (err) {
       setCwdError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -156,8 +148,6 @@ export function ProjectDrawer({
     : []
   const activeDir = workspaceDirs[activeDirIdx] ?? workspaceDirs[0]
   const dirBaseName = (dir: string) => dir.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || dir
-  const nonSystemDraft = [cwdDraft, ...extraCwdsDraft, folderDraft].find(isWindowsNonSystemDrive)
-
   return (
     <aside className="cete_proj_drawer" aria-label={t("群聊面板")}>
       <div className="cete_proj_drawer_head">
@@ -218,9 +208,13 @@ export function ProjectDrawer({
               <button
                 type="button"
                 className="cete_proj_btn"
-                onClick={() => { setEditingCwd(v => !v); setCwdError('') }}
+                disabled={savingCwd}
+                onClick={() => {
+                  setCwdError('')
+                  setFolders(folders ? null : { cwd: room.cwd ?? '', extraCwds: room.extraCwds ?? [] })
+                }}
               >
-                {editingCwd ? t("取消") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
+                {folders ? t("取消") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
               </button>
               {activeDir?.workspaceDir ? (
                 <button
@@ -242,24 +236,13 @@ export function ProjectDrawer({
               </button>
             </div>
           </div>
-          {editingCwd ? (
+          {folders ? (
             <form className="cete_proj_cwd_form" onSubmit={handleSaveCwd}>
               <WorkspaceFoldersField
                 compact
-                cwd={cwdDraft}
-                extraCwds={extraCwdsDraft}
-                draft={folderDraft}
-                onDraftChange={setFolderDraft}
-                onChange={(nextCwd, nextExtra) => { setCwdDraft(nextCwd); setExtraCwdsDraft(nextExtra) }}
+                {...folders}
+                onChange={(cwd, extraCwds) => setFolders({ cwd, extraCwds })}
               />
-              {nonSystemDraft ? (
-                <div className="cete_acl_warn" role="status">
-                  <span className="cete_acl_warn_text">
-                    <strong>{t("Windows 权限提示：")}</strong>
-                    {t("{path} 位于非系统盘，默认可能缺少当前用户的「完全控制」权限。群内使用「工作区内修改」的成员运行终端可能受限，建议将成员切换为「自动审批」或为该目录授予完全控制权限。", { path: nonSystemDraft })}
-                  </span>
-                </div>
-              ) : null}
               {cwdError ? <div className="cete_modal_error">{cwdError}</div> : null}
               <div className="cete_proj_drawer_row">
                 <span className="cete_hint">{t("附加目录会同步注册到 DSH 权限，终端与最终执行仍由 DSH 控制")}</span>

@@ -9,7 +9,7 @@ import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { SafeMarkdown } from './markdown.tsx'
 import { CeteSelect, TagChipsInput } from './ui.tsx'
-import { WorkspaceFoldersField, appendWorkspacePaths, isWindowsNonSystemDrive } from './WorkspaceFoldersField.tsx'
+import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 
 /** Tile colours: every preset's own ocean tone plus DeepSeek blue. */
 const SWATCHES = Array.from(new Set(['#4d6bfe', ...AVATAR_PRESETS.map(p => p.color)]))
@@ -208,12 +208,11 @@ export const permissionCards: readonly {
   id: AgentPermissionPreset
   title: string
   desc: string
-  badge?: string
   danger?: boolean
 }[] = localize([
   { id: 'read-only', title: '仅可查看', desc: '只读文件与检索，不可修改文件' },
   { id: 'workspace-write', title: '工作区内修改', desc: '受系统沙箱保护，仅限工作目录内修改' },
-  { id: 'auto', title: '自动审批', desc: 'DSH 智能审批把关，Windows 外置盘兼容最好', badge: '推荐' },
+  { id: 'auto', title: '自动审批', desc: '使用完全访问沙箱，由 DSH 自动审查插件处理审批。' },
   { id: 'danger-full-access', title: '完全访问', desc: '跳过沙箱与审批，仅用于高度可信任务', danger: true },
 ] as const)
 
@@ -296,7 +295,6 @@ export function BotEditorModal({
   const [channelMemory, setChannelMemory] = useState(initial?.channelMemory ?? '')
   const [cwd, setCwd] = useState(initial?.cwd ?? '')
   const [extraCwds, setExtraCwds] = useState<string[]>(initial?.extraCwds ?? [])
-  const [folderDraft, setFolderDraft] = useState('')
   const [timeoutSecText, setTimeoutSecText] = useState(initial?.timeoutSec ? String(initial.timeoutSec) : '')
 
   const [modelSource, setModelSource] = useState<'dsh' | 'custom'>(initial?.modelConfig.source ?? 'dsh')
@@ -373,7 +371,7 @@ export function BotEditorModal({
 
   useEffect(() => { nameRef.current?.focus() }, [])
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e: KeyboardEvent) => { if (!e.defaultPrevented && e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
@@ -407,7 +405,7 @@ export function BotEditorModal({
     setSkillBindings(prev => prev.map(b => b.skillId === id ? { ...b, mode: nextMode } : b))
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!name.trim()) {
       setError(t("请输入名称。"))
@@ -436,7 +434,7 @@ export function BotEditorModal({
       const tempNum = temperature.trim() !== '' ? Number(temperature) : undefined
       const maxTokNum = maxTokens.trim() !== '' ? Number(maxTokens) : undefined
 
-      const mergedFolders = appendWorkspacePaths(cwd, extraCwds, folderDraft)
+      const mergedFolders = readWorkspaceFolders(e.currentTarget, cwd, extraCwds)
       await onSave({
         ...(initial ? { id: initial.id } : {}),
         name: name.trim(),
@@ -510,29 +508,13 @@ export function BotEditorModal({
   const previewSub = description.trim()
     || (kind === 'room' ? `${memberIds.length} 名成员` : mode === 'agent' ? t("Agent · 可调用 DSH 工具") : t("Chat · 轻量流式对话"))
   const advancedCount = [
-    mode === 'agent' && (cwd.trim() || extraCwds.length > 0 || folderDraft.trim()),
+    mode === 'agent' && (cwd.trim() || extraCwds.length > 0),
     mode === 'agent' && permission,
     mode === 'agent' && deniedTools.length > 0,
     timeoutSecText.trim(),
     roleMemoryEnabled || roleMemoryContent.trim(),
     temperature.trim() || maxTokens.trim(),
   ].filter(Boolean).length
-
-  const activeWorkspacePaths = [
-    cwd,
-    ...extraCwds,
-    folderDraft,
-    ...(kind === 'bot' ? joinedRooms.flatMap(r => [r.cwd ?? '', ...(r.extraCwds ?? [])]) : []),
-  ].filter(Boolean)
-  const windowsNonSystemPath = activeWorkspacePaths.find(isWindowsNonSystemDrive)
-  const showBotAclWarn = Boolean(
-    kind === 'bot'
-    && mode === 'agent'
-    && windowsNonSystemPath
-    && permission !== 'auto'
-    && permission !== 'danger-full-access'
-    && permission !== 'read-only',
-  )
 
   return (
     <>
@@ -846,19 +828,8 @@ export function BotEditorModal({
                 hint={t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群内所有 Agent 成员共享此目录列表。")}
                 cwd={cwd}
                 extraCwds={extraCwds}
-                draft={folderDraft}
-                onDraftChange={setFolderDraft}
                 onChange={(nextCwd, nextExtra) => { setCwd(nextCwd); setExtraCwds(nextExtra) }}
               />
-              {windowsNonSystemPath ? (
-                <div className="cete_acl_warn" role="status">
-                  <span className="cete_acl_warn_text">
-                    <strong>{t("Windows 权限提示：")}</strong>
-                    {t("{path} 位于非系统盘，默认可能缺少当前用户的「完全控制」权限。群内使用「工作区内修改」的成员运行终端可能受限，建议将成员切换为「自动审批」或为该目录授予完全控制权限。", { path: windowsNonSystemPath })}
-                  </span>
-                </div>
-              ) : null}
-
               <label className="cete_field">
                 <span className="cete_label">{t("群备忘（可选，本群所有成员共享）")}</span>
                 <textarea
@@ -1074,7 +1045,6 @@ export function BotEditorModal({
                         >
                           <span className="cete_perm_card_head">
                             <span className="cete_perm_card_title">{card.title}</span>
-                            {card.badge && available ? <span className="cete_chip" data-tone="agent">{card.badge}</span> : null}
                             {card.danger ? <span className="cete_badge" data-tone="error">{t("高权限")}</span> : null}
                             {!available ? <span className="cete_chip">{t("不可用")}</span> : null}
                           </span>
@@ -1094,26 +1064,11 @@ export function BotEditorModal({
               ) : null}
               {mode === 'agent' ? (
                 <>
-                  {showBotAclWarn && windowsNonSystemPath ? (
-                    <div className="cete_acl_warn" role="status">
-                      <span className="cete_acl_warn_text">
-                        <strong>{t("Windows 权限提示：")}</strong>
-                        {t("{path} 位于非系统盘，默认可能缺少当前用户的「完全控制」权限，导致「工作区内修改」下终端无法启动。建议切换为「自动审批」，或为该目录授予完全控制权限。", { path: windowsNonSystemPath })}
-                      </span>
-                      {permissionPresets.includes('auto') ? (
-                        <button type="button" className="cete_btn cete_btn_primary" onClick={() => setPermission('auto')}>
-                          {t("切换为自动审批")}
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
                   <WorkspaceFoldersField
                     label={t("工作目录")}
                     hint={t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群聊目录在对应群内自动生效，自定义目录用于 1:1 私聊。")}
                     cwd={cwd}
                     extraCwds={extraCwds}
-                    draft={folderDraft}
-                    onDraftChange={setFolderDraft}
                     onChange={(nextCwd, nextExtra) => { setCwd(nextCwd); setExtraCwds(nextExtra) }}
                     inheritedRooms={joinedRooms}
                   />

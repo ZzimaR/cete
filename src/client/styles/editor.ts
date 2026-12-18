@@ -263,25 +263,6 @@ export const editorStyles = `
   font-size: 12.5px;
 }
 
-/* ── Proactive Windows non-system-drive ACL warning ── */
-.cete_acl_warn {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, #f59e0b 32%, var(--cete-line));
-  background: color-mix(in srgb, #f59e0b 10%, var(--cete-surface));
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--cete-fg-2);
-}
-.cete_acl_warn_text { flex: 1 1 240px; min-width: 0; }
-.cete_acl_warn_text strong { color: color-mix(in srgb, #f59e0b 75%, var(--cete-fg)); font-weight: 600; }
-.cete_acl_warn .cete_btn { height: 28px; padding: 0 10px; font-size: 12px; flex-shrink: 0; }
-
 /* ── Permission cards & tool toggle chips ── */
 .cete_field_head_row {
   display: flex;

@@ -92,7 +92,6 @@ export function UsageCenter({ bots, onClose }: { bots: PublicBotRecord[]; onClos
   const hoveredDay = activeDay ? days.find(d => d.label === activeDay) : undefined
   const rows = data?.groups[group] ?? []
   const maxRow = Math.max(1, ...rows.map(total))
-  const sumRow = Math.max(1, rows.reduce((acc, r) => acc + total(r), 0))
   const budget = data?.budgets.find(b => b.scope === scope && b.period === period)
   const price = data?.prices.find(p => p.model === model)
   const priceLabels = { input: t("未命中输入"), cached: t("缓存命中"), output: t("输出") }
@@ -331,7 +330,7 @@ export function UsageCenter({ bots, onClose }: { bots: PublicBotRecord[]; onClos
                       {rows.map(row => {
                         const rowTotal = total(row)
                         const barWidth = rowTotal > 0 ? Math.max(2, (rowTotal / maxRow) * 100) : 0
-                        const rowShare = share(rowTotal, sumRow)
+                        const rowShare = share(rowTotal, grandTotal)
                         return (
                           <tr key={row.label}>
                             <td>
@@ -347,7 +346,7 @@ export function UsageCenter({ bots, onClose }: { bots: PublicBotRecord[]; onClos
                                         ))}
                                       </span>
                                     </span>
-                                    <small className="cete_usage_row_share">{rowShare}</small>
+                                    <small className="cete_usage_row_share" title={t("占所选时段总用量的比例")}>{rowShare}</small>
                                   </div>
                                 </div>
                               </div>
