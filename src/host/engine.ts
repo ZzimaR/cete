@@ -732,6 +732,10 @@ export class CeteRuntime {
     return {
       ok: true,
       version: CETE_VERSION,
+      workspaceHost: {
+        platform: process.platform,
+        systemDrive: process.platform === 'win32' ? process.env.SystemDrive?.match(/^[a-z]:$/i)?.[0] : undefined,
+      },
       dataDir: this.store.dataDir,
       botsCount: bots.filter(b => b.kind === 'bot').length,
       roomsCount: bots.filter(b => b.kind === 'room').length,

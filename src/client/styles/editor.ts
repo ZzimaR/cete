@@ -202,6 +202,14 @@ export const editorStyles = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.cete_folder_help summary { cursor: pointer; }
+.cete_folder_help[open] {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.cete_folder_help[open] summary { font-weight: 600; margin-bottom: 4px; }
+.cete_folder_help button { margin-top: 6px; }
 .cete_folder_promote {
   border: none;
   background: transparent;

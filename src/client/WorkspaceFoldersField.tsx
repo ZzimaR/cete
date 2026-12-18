@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PublicBotRecord } from '../shared/types.ts'
+import { showWindowsGrantHint, workspaceAdvice } from '../shared/permissionIssues.ts'
+import type { AgentPermissionPreset, PublicBotRecord, WorkspaceHost } from '../shared/types.ts'
 import { BotAvatar } from './avatars.tsx'
 import { t } from './i18n.ts'
 import { Icon } from './icons.tsx'
@@ -26,6 +27,9 @@ export interface WorkspaceFoldersFieldProps {
   extraCwds: string[]
   onChange: (nextCwd: string, nextExtraCwds: string[]) => void
   inheritedRooms?: readonly PublicBotRecord[]
+  host?: WorkspaceHost
+  permission?: AgentPermissionPreset | ''
+  onSelectAuto?: () => void
   compact?: boolean
 }
 
@@ -36,6 +40,9 @@ export function WorkspaceFoldersField({
   extraCwds,
   onChange,
   inheritedRooms = [],
+  host,
+  permission,
+  onSelectAuto,
   compact = false,
 }: WorkspaceFoldersFieldProps) {
   const [adding, setAdding] = useState(false)
@@ -81,6 +88,9 @@ export function WorkspaceFoldersField({
   })
 
   const showDefaultManaged = !cwd.trim()
+  const paths = [cwd.trim(), ...extraCwds, ...inheritedEntries.filter(e => !e.isDefault).map(e => e.dir)].filter(Boolean)
+  const expand = host && showWindowsGrantHint(host, paths, permission)
+  const help = host && workspaceAdvice.get(host.platform)
 
   return (
     <div className="cete_field">
@@ -208,6 +218,19 @@ export function WorkspaceFoldersField({
         </div>
       </div>
       {hint ? <span className="cete_hint">{hint}</span> : null}
+      {paths.length && help ? (
+        <details className="cete_folder_help cete_hint" open={expand} key={expand ? 'grant' : 'help'}>
+          <summary>{expand ? t("Windows 非系统盘权限提示") : t("工作目录权限说明")}</summary>
+          <div>{t(help)}</div>
+          {expand && permission === undefined ? <div>{t("群内成员可能受影响。可在群聊面板点击成员的权限标签查看设置。")}</div> : null}
+          {expand && onSelectAuto ? (
+            <>
+              <div>{t("自动审批使用完全访问沙箱，保存后影响该智能体的私聊和所有群聊，仍受系统权限限制。")}</div>
+              <button type="button" className="cete_btn" onClick={onSelectAuto}>{t("切换为自动审批")}</button>
+            </>
+          ) : null}
+        </details>
+      ) : null}
     </div>
   )
 }

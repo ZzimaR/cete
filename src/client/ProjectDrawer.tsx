@@ -1,6 +1,6 @@
 import { t } from './i18n.ts'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import type { AgentPermissionPreset, PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
+import type { AgentPermissionPreset, WorkspaceHost, PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { BotAvatar } from './avatars.tsx'
 import { copyText } from './chatParts.tsx'
@@ -23,6 +23,7 @@ function memberPermMeta(preset?: AgentPermissionPreset): { label: string; tone: 
 }
 
 export function ProjectDrawer({
+  workspaceHost,
   room,
   members,
   onSaved,
@@ -32,6 +33,7 @@ export function ProjectDrawer({
   onOpenBot,
   onClose,
 }: {
+  workspaceHost?: WorkspaceHost
   room: PublicBotRecord
   members: readonly PublicBotRecord[]
   onSaved: (updated: PublicBotRecord) => void
@@ -240,6 +242,7 @@ export function ProjectDrawer({
             <form className="cete_proj_cwd_form" onSubmit={handleSaveCwd}>
               <WorkspaceFoldersField
                 compact
+                host={workspaceHost}
                 {...folders}
                 onChange={(cwd, extraCwds) => setFolders({ cwd, extraCwds })}
               />

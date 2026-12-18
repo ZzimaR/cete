@@ -25,7 +25,10 @@ async function checkWorkspaceFolders(page, shell, room) {
   }
   await add.click()
   await input.fill('D:/unconfirmed')
-  assert.equal(await drawer.getByText(/Windows 权限提示/).count(), 0)
+  assert.equal(await drawer.locator('.cete_folder_help[open]').count(), 0)
+  await input.press('Enter')
+  await drawer.locator('.cete_folder_help[open]').getByText(/群内成员可能受影响/).waitFor()
+  assert.equal(await drawer.getByText('切换为自动审批').count(), 0)
   await drawer.locator('.cete_proj_btn').filter({ hasText: '取消' }).click()
   await edit.click()
   // Inspect the outgoing request without granting any real directory access.
@@ -46,6 +49,15 @@ async function checkWorkspaceFolders(page, shell, room) {
   await pending.press('Escape')
   await pending.waitFor({ state: 'detached' })
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
+  await drawer.locator('.cete_perm_pill').first().click()
+  await editor.getByRole('radio', { name: /工作区内修改/ }).click()
+  await editor.getByText('添加工作目录', { exact: true }).click()
+  await pending.fill('D:/project')
+  await pending.press('Enter')
+  await editor.getByText('切换为自动审批', { exact: true }).click()
+  assert.equal(await editor.getByRole('radio', { name: /自动审批/ }).getAttribute('aria-checked'), 'true')
+  assert.equal(await editor.locator('.cete_folder_help[open]').count(), 0)
+  await editor.getByRole('button', { name: '关闭', exact: true }).click()
 }
 
 const browser = await chromium.launch({
@@ -56,6 +68,14 @@ try {
   page.setDefaultTimeout(10000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+  // Simulate a Windows host independently of the browser or CI platform.
+  await page.route('**/api/cete/status', async route => {
+    const response = await route.fetch()
+    const status = await response.json()
+    status.workspaceHost = { platform: 'win32', systemDrive: 'C:' }
+    status.permissionPresets = ['read-only', 'workspace-write', 'auto']
+    await route.fulfill({ response, json: status })
+  })
   await page.goto(url)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
   const shell = page.locator('.cete_shell')

@@ -345,7 +345,13 @@ export interface AvailableModelInfo {
   unavailableReason?: string
 }
 
+export interface WorkspaceHost {
+  platform: string
+  systemDrive?: string
+}
+
 export interface CeteStatusSnapshot {
+  workspaceHost?: WorkspaceHost
   permissionPresets?: AgentPermissionPreset[]
   ok: true
   version: string

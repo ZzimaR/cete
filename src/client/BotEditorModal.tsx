@@ -1,7 +1,7 @@
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { localize, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import type { AgentPermissionPreset, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
+import type { AgentPermissionPreset, WorkspaceHost, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
 import { namedCreaturePreset } from '../shared/avatars.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
@@ -230,6 +230,7 @@ const COMMON_DENIABLE_TOOLS: readonly { id: string; label: string }[] = localize
 const COMMON_TOOL_IDS = new Set(COMMON_DENIABLE_TOOLS.map(item => item.id))
 
 interface BotEditorModalProps {
+  workspaceHost?: WorkspaceHost
   openPermissions?: boolean
   permissionPresets?: AgentPermissionPreset[]
   initial?: PublicBotRecord | null
@@ -259,6 +260,7 @@ function presetColor(id: string): string {
 }
 
 export function BotEditorModal({
+  workspaceHost,
   openPermissions = false,
   permissionPresets = [],
   initial,
@@ -824,6 +826,7 @@ export function BotEditorModal({
               </div>
 
               <WorkspaceFoldersField
+                host={workspaceHost}
                 label={t("共享工作目录")}
                 hint={t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群内所有 Agent 成员共享此目录列表。")}
                 cwd={cwd}
@@ -1071,6 +1074,9 @@ export function BotEditorModal({
                     extraCwds={extraCwds}
                     onChange={(nextCwd, nextExtra) => { setCwd(nextCwd); setExtraCwds(nextExtra) }}
                     inheritedRooms={joinedRooms}
+                    host={workspaceHost}
+                    permission={permission}
+                    onSelectAuto={permissionPresets.includes('auto') ? () => setPermission('auto') : undefined}
                   />
                   <div className="cete_field">
                     <div className="cete_field_head_row">

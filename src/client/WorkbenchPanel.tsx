@@ -761,6 +761,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         </div>
         {selectedBot?.kind === 'room' && projectDrawerOpen ? (
           <ProjectDrawer
+            workspaceHost={status?.workspaceHost}
             room={selectedBot}
             members={roomMembers}
             onSaved={updated => setBots(prev => prev.map(b => b.id === updated.id ? updated : b))}
@@ -814,6 +815,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       }} />}
       {editorMode.open ? (
         <BotEditorModal
+          workspaceHost={status?.workspaceHost}
           openPermissions={editorMode.permissions}
           permissionPresets={status?.permissionPresets}
           initial={editorMode.target}
