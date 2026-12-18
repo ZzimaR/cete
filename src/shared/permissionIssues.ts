@@ -3,7 +3,7 @@ import type { ToolStep } from './types.ts'
 export const shellTools = ['bash', 'sh', 'zsh', 'shell', 'pwsh', 'powershell'] as const
 
 export const permissionAdvice = {
-  workspace: 'Windows 拒绝了 DSH 的目录授权，终端命令未启动。只需查询时可选「仅可查看」。需要写入时，请检查工作目录权限或使用托管目录。',
+  workspace: 'Windows 拒绝了 DSH 的目录授权，终端命令未启动。外置盘（如 D:/E:）目录通常缺少当前用户的「完全控制」权限；可为该目录补全权限、改用托管目录，或将执行权限切换为「自动审批」/「完全访问」。只需查询时可选「仅可查看」。',
   temp: 'Windows 拒绝了 DSH 的临时目录授权，终端命令未启动。请检查宿主临时目录的访问权限。',
   sandbox: 'DSH 沙箱阻止了文件操作。请核对目标路径、工作目录和智能体的执行权限。',
   spawn: '启动子进程被拒绝。请检查程序的执行权限和宿主限制，相关测试可能尚未运行。',

@@ -110,9 +110,22 @@ export const selectStyles = `
   cursor: not-allowed;
 }
 .cete_select_value {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+.cete_select_value_text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.cete_select_leading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
 .cete_select_chevron {
   display: inline-flex;
@@ -179,10 +192,31 @@ export const selectStyles = `
 .cete_select_option_main {
   display: flex;
   align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.cete_select_option_body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.cete_select_option_row {
+  display: flex;
+  align-items: center;
   gap: 6px;
   min-width: 0;
 }
 .cete_select_option_label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_select_option_sub {
+  font-size: 11px;
+  color: var(--cete-fg-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -249,5 +283,92 @@ export const selectStyles = `
   flex-direction: column;
   gap: 12px;
   padding: 10px 0 4px;
+}
+
+/* ── Tag Chips Input & Overlapping Avatar Stack ── */
+.cete_tag_input {
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
+  background: var(--dsw-alias-bg-base, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  cursor: text;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.cete_tag_input:focus-within {
+  border-color: color-mix(in srgb, var(--cete-accent) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cete-accent) 12%, transparent);
+}
+.cete_tag_chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 5px 0 8px;
+  border-radius: 6px;
+  background: var(--cete-accent-soft);
+  color: var(--cete-accent);
+  font-size: 12px;
+  font-weight: 500;
+  max-width: 100%;
+}
+.cete_tag_chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_tag_chip_x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.72;
+  cursor: pointer;
+}
+.cete_tag_chip_x:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--cete-err) 16%, transparent);
+  color: var(--cete-err);
+}
+.cete_tag_field {
+  flex: 1 1 90px;
+  min-width: 72px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--cete-fg);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+  padding: 0 2px;
+}
+.cete_tag_field::placeholder { color: var(--dsw-alias-label-caption, #9ca3af); }
+
+.cete_av_stack {
+  display: inline-flex;
+  align-items: center;
+}
+.cete_av_stack > * + * {
+  margin-left: -6px;
+}
+.cete_av_stack > * {
+  box-shadow: 0 0 0 2px var(--cete-surface), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  transition: transform 0.14s ease;
+}
+@media (hover: hover) {
+  .cete_av_stack > *:hover {
+    transform: translateY(-2px);
+    z-index: 4;
+  }
 }
 `

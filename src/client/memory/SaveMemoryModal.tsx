@@ -3,7 +3,8 @@ import React, { useState } from 'react'
 import type { MemoryScope, MemoryType, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { Icon } from '../icons.tsx'
-import { CeteSelect } from '../ui.tsx'
+import { CeteSelect, TagChipsInput } from '../ui.tsx'
+import { avatarFor } from '../workbench/display.tsx'
 
 export interface SaveMemoryModalProps {
   initialContent: string
@@ -22,7 +23,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
   const [content, setContent] = useState(initialContent.slice(0, 2000))
   const [pinned, setPinned] = useState(false)
   const [importance, setImportance] = useState(3)
-  const [tagsText, setTagsText] = useState('')
+  const [tags, setTags] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -40,7 +41,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
         ...(scope !== 'user' ? { scopeId } : {}),
         type,
         content: content.trim(),
-        tags: tagsText.split(/[,，]/).map(s => s.trim()).filter(Boolean),
+        tags,
         importance,
         pinned,
         sourceMessageId,
@@ -90,7 +91,12 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
                   ariaLabel={t("目标")}
                   value={scopeId}
                   onChange={setScopeId}
-                  options={(scope === 'bot' ? soloBots : rooms).map(b => ({ value: b.id, label: b.name }))}
+                  options={(scope === 'bot' ? soloBots : rooms).map(b => ({
+                    value: b.id,
+                    label: b.name,
+                    sub: b.description || undefined,
+                    leading: avatarFor(b, 20),
+                  }))}
                 />
               </div>
             ) : null}
@@ -136,10 +142,15 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
               onChange={e => setContent(e.target.value)}
             />
           </label>
-          <label className="cete_field">
-            {t("标签（逗号分隔，可选）")}
-            <input className="cete_input" value={tagsText} onChange={e => setTagsText(e.target.value)} placeholder={t("例如：偏好, 规范")} />
-          </label>
+          <div className="cete_field">
+            <span className="cete_label">{t("标签（可选）")}</span>
+            <TagChipsInput
+              ariaLabel={t("标签")}
+              values={tags}
+              onChange={setTags}
+              placeholder={t("例如：偏好、规范（回车添加）")}
+            />
+          </div>
           <label className="cete_member_row">
             <input type="checkbox" checked={pinned} onChange={e => setPinned(e.target.checked)} />
             {t("置顶此记忆（每次对话优先加载）")}

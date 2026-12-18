@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { CollabTaskRecord, InboxItemRecord, PublicBotRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { Icon } from './icons.tsx'
+import { CeteSelect } from './ui.tsx'
+import { avatarFor } from './workbench/display.tsx'
 import { BotInlineChip } from './markdown.tsx'
 import { CeteLogo } from './avatars.tsx'
 import { GuidanceForm } from './BackgroundTasks.tsx'
@@ -218,16 +220,19 @@ export function TasksInboxPanel({
       ) : (
         <div className="cete_tasks_body" role="tabpanel" aria-label={t("任务中心")}>
           {!recipient && <form className="cete_task_create" onSubmit={handleCreateTask}>
-            <select
-              className="cete_task_select"
+            <CeteSelect
+              compact
+              ariaLabel={t("选择执行智能体")}
               value={newOwnerId}
-              onChange={e => setNewOwnerId(e.target.value)}
-              aria-label={t("选择执行智能体")}
-            >
-              {selectableBots.map(b => (
-                <option key={b.id} value={b.id}>{displayBotName(b.id, b.name)}（{b.mode === 'agent' ? 'Agent' : 'Chat'}）</option>
-              ))}
-            </select>
+              onChange={setNewOwnerId}
+              options={selectableBots.map(b => ({
+                value: b.id,
+                label: displayBotName(b.id, b.name),
+                hint: b.mode === 'agent' ? 'Agent' : 'Chat',
+                sub: b.description || undefined,
+                leading: avatarFor(b, 20),
+              }))}
+            />
             <input
               type="text"
               className="cete_task_input" aria-label={t("任务内容")}

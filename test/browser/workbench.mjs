@@ -255,6 +255,49 @@ try {
   await thinking.waitFor({ state: 'detached' })
   await page.evaluate(() => window.emitCete({ type: 'reasoning-delta', delta: 'second thought' }))
   await thinking.getByText(/second thought/).waitFor()
+  // Remount the chat as Windows Desktop, where native wheel scrolling can
+  // return to an old offset after jumping to the end of a long thread.
+  await page.evaluate(() => Object.defineProperty(navigator, 'userAgent', {
+    configurable: true, value: 'Mozilla/5.0 (Windows NT 10.0) Chrome/140 Electron/38',
+  }))
+  await shell.getByRole('button', { name: '技能中心', exact: true }).first().click()
+  await shell.locator('.cete_scroll').waitFor({ state: 'detached' })
+  await select(dm.name)
+  await thinking.waitFor()
+  await page.evaluate(() => {
+    delete navigator.userAgent
+    window.emitCete({ type: 'text-delta', delta: '\n\nLong reply paragraph.\n\n'.repeat(140) })
+  })
+  const scroll = shell.locator('.cete_scroll')
+  const jump = shell.locator('.cete_jump')
+  const gap = () => scroll.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)
+  await page.waitForFunction(() => document.querySelector('.cete_scroll').scrollTop > 2000)
+  await scroll.hover()
+  await page.mouse.wheel(0, -1800)
+  await jump.waitFor()
+  await jump.click()
+  await jump.waitFor({ state: 'detached' })
+  await scroll.hover()
+  await page.mouse.wheel(0, -120)
+  await jump.waitFor()
+  assert.ok(Math.abs(await gap() - 120) <= 2)
+  const before = await scroll.evaluate(el => el.scrollTop)
+  await page.evaluate(() => window.emitCete({ type: 'text-delta', delta: '\n\nMore content' }))
+  await shell.getByText('More content', { exact: true }).waitFor()
+  assert.equal(await scroll.evaluate(el => el.scrollTop), before)
+  // A synthetic wheel has no browser default. Only the desktop handler moves it.
+  assert.equal(await scroll.evaluate(el => el.dispatchEvent(new WheelEvent('wheel', {
+    deltaY: 80, bubbles: true, cancelable: true,
+  }))), false)
+  assert.equal(await scroll.evaluate(el => el.scrollTop), before + 80)
+  await jump.click()
+  await page.evaluate(() => window.emitCete({ type: 'reasoning-delta', delta: 'thinking\n'.repeat(50) }))
+  const body = thinking.locator('.cete_think_body')
+  await body.waitFor()
+  assert.equal(await body.evaluate(el => {
+    el.scrollTop = 100
+    return el.dispatchEvent(new WheelEvent('wheel', { deltaY: -60, bubbles: true, cancelable: true }))
+  }), true)
   const paste = () => input.evaluate(async element => {
     const data = new DataTransfer()
     const blob = await new Promise(resolve => document.createElement('canvas').toBlob(resolve))

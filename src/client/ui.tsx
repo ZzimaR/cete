@@ -6,6 +6,8 @@ export interface SelectOption {
   value: string
   label: string
   hint?: string
+  sub?: string
+  leading?: React.ReactNode
   disabled?: boolean
 }
 
@@ -62,7 +64,10 @@ export function CeteSelect({
         disabled={disabled}
         onClick={() => setOpen(v => !v)}
       >
-        <span className="cete_select_value">{selected ? selected.label : placeholder}</span>
+        <span className="cete_select_value">
+          {selected?.leading ? <span className="cete_select_leading">{selected.leading}</span> : null}
+          <span className="cete_select_value_text">{selected ? selected.label : placeholder}</span>
+        </span>
         <span className="cete_select_chevron" aria-hidden="true">
           <Icon name="chevronDown" size={14} />
         </span>
@@ -86,8 +91,14 @@ export function CeteSelect({
                 }}
               >
                 <span className="cete_select_option_main">
-                  <span className="cete_select_option_label">{opt.label}</span>
-                  {opt.hint ? <span className="cete_select_option_hint">{opt.hint}</span> : null}
+                  {opt.leading ? <span className="cete_select_leading">{opt.leading}</span> : null}
+                  <span className="cete_select_option_body">
+                    <span className="cete_select_option_row">
+                      <span className="cete_select_option_label">{opt.label}</span>
+                      {opt.hint ? <span className="cete_select_option_hint">{opt.hint}</span> : null}
+                    </span>
+                    {opt.sub ? <span className="cete_select_option_sub">{opt.sub}</span> : null}
+                  </span>
                 </span>
                 {isSelected ? <Icon name="check" size={13} /> : null}
               </button>
@@ -95,6 +106,83 @@ export function CeteSelect({
           })}
         </div>
       ) : null}
+    </div>
+  )
+}
+
+export function TagChipsInput({
+  values,
+  onChange,
+  placeholder = t("输入后按回车添加…"),
+  ariaLabel,
+}: {
+  values: readonly string[]
+  onChange: (next: string[]) => void
+  placeholder?: string
+  ariaLabel?: string
+}) {
+  const [draft, setDraft] = useState('')
+  const inputRef = useRef<HTMLInputElement | null>(null)
+
+  const commit = (raw: string) => {
+    const parts = raw.split(/[,，\r\n]+/).map(s => s.trim()).filter(Boolean)
+    if (!parts.length) return
+    const next = [...values]
+    for (const part of parts) {
+      if (!next.includes(part)) next.push(part)
+    }
+    onChange(next)
+    setDraft('')
+  }
+
+  return (
+    <div
+      className="cete_tag_input"
+      onClick={() => inputRef.current?.focus()}
+    >
+      {values.map((tag, idx) => (
+        <span key={`${tag}:${idx}`} className="cete_tag_chip">
+          <span>{tag}</span>
+          <button
+            type="button"
+            className="cete_tag_chip_x"
+            aria-label={t("移除 {tag}", { tag })}
+            onClick={(e) => {
+              e.stopPropagation()
+              onChange(values.filter((_, i) => i !== idx))
+            }}
+          >
+            <Icon name="x" size={11} />
+          </button>
+        </span>
+      ))}
+      <input
+        ref={inputRef}
+        className="cete_tag_field"
+        value={draft}
+        aria-label={ariaLabel}
+        placeholder={values.length === 0 ? placeholder : t("继续添加…")}
+        onChange={e => setDraft(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ',' || e.key === '，') {
+            if (!draft.trim()) return
+            e.preventDefault()
+            commit(draft)
+          } else if (e.key === 'Backspace' && !draft && values.length > 0) {
+            onChange(values.slice(0, -1))
+          }
+        }}
+        onBlur={() => {
+          if (draft.trim()) commit(draft)
+        }}
+        onPaste={e => {
+          const text = e.clipboardData.getData('text')
+          if (/[,，\r\n]/.test(text)) {
+            e.preventDefault()
+            commit(draft + text)
+          }
+        }}
+      />
     </div>
   )
 }
