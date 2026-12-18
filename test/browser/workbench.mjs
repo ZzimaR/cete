@@ -339,6 +339,10 @@ try {
   const jump = shell.locator('.cete_jump')
   const gap = () => scroll.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)
   await page.waitForFunction(() => document.querySelector('.cete_scroll').scrollTop > 2000)
+  // The reasoning collapse changes scrollHeight even when the wheel delta is exact.
+  await scroll.evaluate(el => Promise.allSettled(el.getAnimations({ subtree: true })
+    .filter(animation => animation.transitionProperty === 'grid-template-rows')
+    .map(animation => animation.finished)))
   await scroll.hover()
   await page.mouse.wheel(0, -1800)
   await jump.waitFor()
