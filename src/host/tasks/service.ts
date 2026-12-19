@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import type {
-  TaskTextField, TaskTextPage,
+  TaskAcceptance, TaskTextField, TaskTextPage, ReviewEntry,
   CollabTaskRecord,
   CollabTaskStatus,
   CollabTaskTerminationReason,
@@ -19,6 +19,10 @@ const require = createRequire(import.meta.url)
 // Only list projections and read windows are bounded. SQLite holds the original text.
 const PREVIEW = 800
 const PAGE = 6000
+
+// Append the decision in the same guarded write that pauses or reserves a retry.
+const WITH_REVIEW = `CASE WHEN ? IS NULL THEN acceptance_json ELSE json_insert(
+  json_insert(acceptance_json, '$.reviews', json('[]')), '$.reviews[#]', json(?)) END`
 
 export interface CreateCollabTaskInput {
   wakeKey?: string
@@ -47,6 +51,7 @@ export interface CreateCollabTaskInput {
 }
 
 export interface ListCollabTasksFilter {
+  reviewsOnly?: boolean
   preview?: boolean
   status?: CollabTaskStatus | 'active' | 'all'
   ownerId?: string
@@ -494,6 +499,7 @@ export class CeteTaskInboxService {
     const clauses: string[] = []
     const params: Array<string | number> = []
 
+    if (filter.reviewsOnly) clauses.push("json_extract(acceptance_json, '$.reviewer.id') IS NOT NULL")
     if (filter.status === 'active') {
       clauses.push(`status IN ('pending', 'running', 'waiting', 'paused')`)
     } else if (filter.status && filter.status !== 'all') {
@@ -580,6 +586,16 @@ export class CeteTaskInboxService {
     `).get(id, runner, Date.now())
   }
 
+  // A plan is part of the task lease, never a proposal from the worker.
+  saveReviewPlan(id: string, runner: string, guidance: string, acceptance: TaskAcceptance): boolean {
+    return this.ensureDb().prepare(`
+      UPDATE collab_tasks SET acceptance_json = ?, updated_at_ms = ?
+      WHERE id = ? AND runner_id = ? AND status = 'running' AND lease_expires_at_ms > ?
+        AND guidance = ? AND json_extract(acceptance_json, '$.plan') IS NULL
+        AND json_extract(acceptance_json, '$.checks') IS NULL
+    `).run(JSON.stringify(acceptance), Date.now(), id, runner, Date.now(), guidance).changes === 1
+  }
+
   saveCheckpoint(id: string, runner: string, checkpoint: string): boolean {
     return this.ensureDb().prepare(`
       UPDATE collab_tasks SET checkpoint = ?
@@ -587,13 +603,16 @@ export class CeteTaskInboxService {
     `).run(checkpoint, id, runner, Date.now()).changes === 1
   }
 
-  pauseAsync(id: string, runner: string | undefined, checkpoint?: string, reason?: CollabTaskRecord['pauseReason'], expectedGuidance?: string): boolean {
+  pauseAsync(id: string, runner: string | undefined, checkpoint?: string, reason?: CollabTaskRecord['pauseReason'], expectedGuidance?: string, review?: ReviewEntry): boolean {
+    const entry = review ? JSON.stringify(review) : null
     return this.ensureDb().prepare(`
       UPDATE collab_tasks SET status = 'paused', runner_id = NULL, lease_expires_at_ms = NULL,
+        acceptance_json = ${WITH_REVIEW},
         pause_reason = ?, checkpoint = COALESCE(?, NULLIF(checkpoint, ''), '暂停前尚无进度记录。'), updated_at_ms = ?
       WHERE id = ? AND mode = 'async' AND status = 'running' AND runner_id IS ?
         AND (? IS NULL OR (guidance = ? AND lease_expires_at_ms > ?))
-    `).run(reason ?? null, checkpoint ?? null, Date.now(), id, runner ?? null,
+    `).run(entry, entry,
+      reason ?? null, checkpoint ?? null, Date.now(), id, runner ?? null,
       expectedGuidance ?? null, expectedGuidance ?? null, Date.now()).changes === 1
   }
 
@@ -630,21 +649,22 @@ export class CeteTaskInboxService {
   }
 
   // Reserve the attempt before running it. A new host must never reset the budget.
-  reserveRework(id: string, runner: string, guidance: string, reason: string): CollabTaskRecord | undefined {
+  reserveRework(id: string, runner: string, guidance: string, reason: string, review?: ReviewEntry): CollabTaskRecord | undefined {
     const now = Date.now()
+    const entry = review ? JSON.stringify(review) : null
     const row = this.ensureDb().prepare(`
       UPDATE collab_tasks SET updated_at_ms = ?,
-        acceptance_json = json_insert(acceptance_json, '$.reworks[#]', json_object('atMs', ?, 'reason', ?))
+        acceptance_json = json_insert(${WITH_REVIEW}, '$.reworks[#]', json_object('atMs', ?, 'reason', ?))
       WHERE id = ? AND status = 'running' AND runner_id = ? AND guidance = ?
         AND lease_expires_at_ms > ? AND verifier_id IS NOT NULL
         AND json_array_length(acceptance_json, '$.reworks') < json_extract(acceptance_json, '$.maxReworks')
       RETURNING *
-    `).get(now, now, reason, id, runner, guidance, now) as unknown as TaskRow | undefined
+    `).get(now, entry, entry, now, reason, id, runner, guidance, now) as unknown as TaskRow | undefined
     return row && rowToTask(row)
   }
 
   finishVerified(task: CollabTaskRecord, runner: string, guidance: string, text: string,
-    delivery: ReturnType<typeof prepareDelivery>): CollabTaskRecord | undefined {
+    delivery: ReturnType<typeof prepareDelivery>, review?: ReviewEntry): CollabTaskRecord | undefined {
     let completed: CollabTaskRecord | undefined
     this.transaction(() => {
       completed = this.commitResult(task.id, runner, guidance, text, undefined, task.verifierId)
@@ -654,6 +674,7 @@ export class CeteTaskInboxService {
       }
       if (completed.acceptance || delivery.payload || delivery.evidence) {
         const state = completed.acceptance ?? { criteria: [], maxReworks: 0, reworks: [] }
+        if (review) state.reviews = [...(state.reviews ?? []), review]
         completed.acceptance = { ...state, evidence: delivery.evidence, manifest: delivery.manifest }
         this.ensureDb().prepare('UPDATE collab_tasks SET acceptance_json = ? WHERE id = ?')
           .run(JSON.stringify(completed.acceptance), task.id)

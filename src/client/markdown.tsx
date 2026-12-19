@@ -1,3 +1,4 @@
+import { createMentionIndex } from '../shared/mentions.ts'
 import { displayBotName, t } from './i18n.ts'
 import React, { createContext, useContext, useMemo, useState } from 'react'
 import type { PublicBotRecord } from '../shared/types.ts'
@@ -25,47 +26,18 @@ async function copyCodeText(text: string): Promise<boolean> {
   }
 }
 
-export interface BotMentionCtxValue {
+export interface BotMentionCtxValue extends ReturnType<typeof createMentionIndex<PublicBotRecord>> {
   byId: ReadonlyMap<string, PublicBotRecord>
-  byLowerName: ReadonlyMap<string, PublicBotRecord>
-  nameRe: RegExp | null
   onSelect?: (id: string) => void
 }
 
-const EMPTY_BOT_MAP: ReadonlyMap<string, PublicBotRecord> = new Map()
-const EMPTY_MENTION: BotMentionCtxValue = { byId: EMPTY_BOT_MAP, byLowerName: EMPTY_BOT_MAP, nameRe: null }
+const EMPTY_MENTION: BotMentionCtxValue = { byId: new Map(), ...createMentionIndex<PublicBotRecord>([]) }
 const BotMentionContext = typeof createContext === 'function'
   ? createContext<BotMentionCtxValue>(EMPTY_MENTION)
   : null
 
 export function useBotMention(): BotMentionCtxValue {
   return BotMentionContext ? useContext(BotMentionContext) : EMPTY_MENTION
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function buildBotNameMentionRegex(bots: readonly PublicBotRecord[]): RegExp | null {
-  const names = [...new Set(
-    bots
-      .map(b => b.name.trim())
-      .filter(Boolean),
-  )].sort((a, b) => b.length - a.length)
-  if (names.length === 0) return null
-
-  const parts = names.map((name) => {
-    const escaped = escapeRegExp(name)
-    if (name.length === 1) return '@' + escaped + '(?![a-zA-Z0-9_])'
-    const startsAsciiWord = /^[A-Za-z0-9_]/.test(name)
-    const endsAsciiWord = /[A-Za-z0-9_]$/.test(name)
-    const rightBound = endsAsciiWord ? '(?![A-Za-z0-9_])' : ''
-    if (startsAsciiWord) {
-      return `(?:(?<![A-Za-z0-9_.+%-])@${escaped}${rightBound}|(?<![A-Za-z0-9_@])${escaped}${rightBound})`
-    }
-    return `@?${escaped}${rightBound}`
-  })
-  return new RegExp(`(${parts.join('|')})`, 'giu')
 }
 
 export function BotMentionProvider({
@@ -78,17 +50,9 @@ export function BotMentionProvider({
   children: React.ReactNode
 }) {
   const value = useMemo<BotMentionCtxValue>(() => {
-    const byId = new Map<string, PublicBotRecord>()
-    const byLowerName = new Map<string, PublicBotRecord>()
-    for (const b of bots) {
-      byId.set(b.id, b)
-      const lower = b.name.trim().toLowerCase()
-      if (lower && !byLowerName.has(lower)) byLowerName.set(lower, b)
-    }
     return {
-      byId,
-      byLowerName,
-      nameRe: buildBotNameMentionRegex(bots),
+      byId: new Map(bots.map(bot => [bot.id, bot])),
+      ...createMentionIndex(bots),
       onSelect: onSelectBot,
     }
   }, [bots, onSelectBot])
@@ -181,28 +145,33 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
 // Order matters: code spans first so markup inside them stays literal.
 const INLINE_RE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\((<[^>]*>|[^)\s]+)\)|(https?:\/\/[^\s<>()\u3000-\u303f\uff00-\uffef]+[^\s<>().,;:!?'"\u3000-\u303f\uff00-\uffef])|(?<![A-Za-z0-9_-])((?:bot|room)-[a-z0-9]{6,20})(?![A-Za-z0-9_-])/
 
+// Structured references keep their identity after a rename. Never rebind a deleted member by name.
+export function MemberChip({ id, name, passive }: { id?: string; name: string; passive?: boolean }) {
+  const mention = useBotMention()
+  const bot = id ? mention.byId.get(id) : undefined
+  return bot ? <BotInlineChip compact bot={bot} onSelect={passive ? undefined : mention.onSelect} /> : <>{name}</>
+}
+
+export function MentionText({ text }: { text: string }) {
+  return <>{renderPlainWithBotMentions(text, 'user', useBotMention(), true)}</>
+}
+
 function renderPlainWithBotMentions(
   segment: string,
   keyPrefix: string,
   mention: BotMentionCtxValue,
+  compact = false,
 ): React.ReactNode[] {
-  if (!segment || !mention.nameRe) return [segment]
+  const matches = mention.matchNames(segment)
+  if (!matches.length) return [segment]
   const out: React.ReactNode[] = []
-  const re = new RegExp(mention.nameRe.source, mention.nameRe.flags)
-  let lastIndex = 0
-  let hitIdx = 0
-  let m: RegExpExecArray | null
-  while ((m = re.exec(segment)) !== null) {
-    const raw = m[1] ?? m[0]
-    const cleanName = raw.replace(/^@+/, '').trim().toLowerCase()
-    const matchedBot = mention.byLowerName.get(cleanName)
-    if (!matchedBot) continue
-    if (m.index > lastIndex) out.push(segment.slice(lastIndex, m.index))
-    out.push(<BotInlineChip key={`${keyPrefix}-m${hitIdx++}`} bot={matchedBot} onSelect={mention.onSelect} />)
-    lastIndex = m.index + m[0].length
+  let offset = 0
+  for (const { member, index, end } of matches) {
+    out.push(segment.slice(offset, index), <BotInlineChip key={keyPrefix + '-' + index}
+      bot={member} compact={compact} onSelect={mention.onSelect} />)
+    offset = end
   }
-  if (lastIndex === 0) return [segment]
-  if (lastIndex < segment.length) out.push(segment.slice(lastIndex))
+  out.push(segment.slice(offset))
   return out
 }
 
@@ -222,8 +191,7 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
     const k = `${keyPrefix}-${idx++}`
     if (m[1] !== undefined) {
       const codeText = m[2]!.replace(/^ (.*) $/, '$1')
-      const trimmed = codeText.trim()
-      const matchedBot = mention.byId.get(trimmed) ?? mention.byLowerName.get(trimmed.replace(/^@+/, '').toLowerCase())
+      const matchedBot = mention.byId.get(codeText.trim())
       if (matchedBot) {
         nodes.push(<BotInlineChip key={k} bot={matchedBot} onSelect={mention.onSelect} />)
       } else {
@@ -241,7 +209,7 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
         nodes.push(<a key={k} href={href} target="_blank" rel="noreferrer">{renderInline(m[7], k, EMPTY_MENTION)}</a>)
       } else {
         // Local paths can't be opened from the web client; show them as a file reference.
-        nodes.push(<span key={k} className="cete_md_ref" title={href}>{renderInline(m[7], k, mention)}</span>)
+        nodes.push(<span key={k} className="cete_md_ref" title={href}>{renderInline(m[7], k, EMPTY_MENTION)}</span>)
       }
     } else if (m[9] !== undefined) {
       nodes.push(<a key={k} href={m[9]} target="_blank" rel="noreferrer">{m[9]}</a>)

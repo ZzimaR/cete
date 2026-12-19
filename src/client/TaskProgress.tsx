@@ -1,5 +1,7 @@
 import type { CollabTaskRecord as Task } from '../shared/types.ts'
-import { displayBotName, getLocale, localize, t } from './i18n.ts'
+import { MemberChip, MentionText } from './markdown.tsx'
+import { getLocale, localize, t } from './i18n.ts'
+import { DeliveryFiles } from './DeliveryPreview.tsx'
 import { Icon } from './icons.tsx'
 
 const labels: Record<Task['status'], string> = localize({
@@ -26,34 +28,41 @@ export function taskGroup(task: Task) {
 export function stepSummary(task: Task) {
   const live = task.liveProgress
   if (!live || task.status !== 'running') return taskStatus(task)
+  if (live.reviewing && task.acceptance?.reviewer) return <><MemberChip {...task.acceptance.reviewer} /> {live.planning ? t("正在制定方案") : t("正在验收")}</>
   return [t("{seconds} 秒 · {count} 步", { seconds: Math.max(1, Math.round(live.elapsedMs / 1000)), count: live.stepCount }),
     live.currentStep].filter(Boolean).join(' · ')
+}
+
+export function reviewSummary(reason: string) {
+  return reason.split('\n', 1)[0]!.replace(/^系统核对未通过[:：]\s*/, '')
 }
 
 export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<string, Task> }) {
   const format = (ms: number) => new Date(ms).toLocaleString(getLocale() === 'en' ? 'en-GB' : 'zh-CN',
     { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
-  const requester = task.requesterId === 'user' ? t("用户") : displayBotName(task.requesterId, task.requesterName)
-  const owner = displayBotName(task.ownerId, task.ownerName)
+  const requester = task.requesterId === 'user' ? t("用户") : <MemberChip id={task.requesterId} name={task.requesterName} />
+  const owner = <MemberChip id={task.ownerId} name={task.ownerName} />
   const live = task.liveProgress
+  const reviewer = task.acceptance?.reviewer
   const linked = new Set([task.parentTaskId, ...(task.dependsOnTaskIds ?? [])])
-  return (
-    <div className="cete_timeline">
+  const history = (
+    <>
       <ol aria-label={t("协作时间线")}>
-        <li><time>{format(task.createdAtMs)}</time>{t("{from} 委派给 {to}", { from: requester, to: owner })}</li>
+        <li><time>{format(task.createdAtMs)}</time>{requester} {t("委派给")} {owner}</li>
         {Array.from(linked, id => {
           if (!id) return null
           const related = tasks.get(id)
           return <li key={id}>
             <span>{id === task.parentTaskId ? t("上级任务") : t("前置任务")}</span>
-            {related ? `@${related.ownerName} · ${related.objective} · ${taskStatus(related)}` : id}
+            {related ? <><MemberChip id={related.ownerId} name={related.ownerName} /> · <MentionText text={related.objective} /> · {taskStatus(related)}</> : id}
           </li>
         })}
         {task.acceptance?.firstLineChoices && <li><span>{t("交付首行选项")}</span>{task.acceptance.firstLineChoices.join(' · ')}</li>}
         {task.acceptance?.criteria.map((item, index) =>
-          <li key={'criterion-' + index}><span>{t("验收标准")}</span>{item}</li>)}
-        {task.startedAtMs != null && <li><time>{format(task.startedAtMs)}</time>{t("{name} 开始执行", { name: owner })}</li>}
-        {task.acceptance?.reworks.map((entry, index) => (
+          <li key={'criterion-' + index}><span>{t("验收标准")}</span><MentionText text={item} /></li>)}
+        {task.startedAtMs != null && <li><time>{format(task.startedAtMs)}</time>{owner} {t("开始执行")}</li>}
+        {reviewer && <li><span>{t("只读验收人")}</span><MemberChip {...reviewer} /> · {t("返工 ≤ {count} 次", { count: task.acceptance!.maxReworks })}</li>}
+        {!reviewer && task.acceptance?.reworks.map((entry, index) => (
           <li key={'retry-' + index}><time>{format(entry.atMs)}</time>
             {t("自动返工 {count}/{limit}", { count: index + 1, limit: task.acceptance!.maxReworks })} · {entry.reason}
           </li>
@@ -64,7 +73,7 @@ export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<s
             {step.name}
           </li>
         ))}
-        {task.acceptance?.evidence && <li><span>{t("验收依据")}</span>{task.acceptance.evidence}</li>}
+        {!reviewer && task.acceptance?.evidence && <li><span>{t("验收依据")}</span>{task.acceptance.evidence}</li>}
         {task.acceptance?.manifest?.map(file => (
           <li key={file.name} title={file.sha256}><span>{t("已归档")}</span>{file.name} · {file.bytes} B</li>
         ))}
@@ -78,9 +87,59 @@ export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<s
         <Icon name="history" size={13} />
         {task.mode === 'public' ? t("公开接力") : task.mode === 'async' ? t("后台异步") : t("同步私信")}
         {task.timeoutSec ? <span>{t("无进展阈值 {seconds}s", { seconds: task.timeoutSec })}</span> : null}
-        {task.notifyBotName && <span>{t("完成后唤醒 @{name}", { name: task.notifyBotName })}</span>}
+        {task.notifyBotName && <span>{t("完成后唤醒")} <MemberChip id={task.notifyBotId} name={task.notifyBotName} /></span>}
         <code>{task.id}</code>
       </div>
-    </div>
+    </>
   )
+  const reviews = task.acceptance?.reviews
+  const checks = task.acceptance?.checks
+  const plan = task.acceptance?.plan
+  const scope = (plan || checks) && <details className="cete_review_plan">
+    <summary><Icon name="chevronRight" size={13} />{plan?.scope === 'limited' ? t("仅只读复核，未运行回归测试") : t("验收方案")}</summary>
+    {plan && <div className="cete_review_full">{plan.summary}</div>}
+    {checks && <dl>
+      {!!checks.files.length && <><dt>{t("交付文件")}</dt><dd><DeliveryFiles task={task} /></dd></>}
+      {checks.command && <><dt>{t("局部检查")}</dt><dd><code>{checks.command}</code></dd></>}
+      {checks.projectCommand && <><dt>{t("工程回归")}</dt><dd><code>{checks.projectCommand}</code></dd></>}
+    </dl>}
+  </details>
+  if (!reviews?.length) return <div className={scope ? "cete_timeline cete_reviews" : "cete_timeline"}>{scope}{history}</div>
+  return <div className="cete_timeline cete_reviews">
+    <div className="cete_review_team">
+      {owner}{reviewer && <><Icon name="arrowRight" size={14} /><MemberChip {...reviewer} /></>}
+      <time>{new Date(task.createdAtMs).toLocaleDateString(getLocale() === 'en' ? 'en-GB' : 'zh-CN', { month: 'numeric', day: 'numeric' })}</time>
+    </div>
+    {scope}
+    {reviews.map((entry, index) => {
+      const accepted = entry.outcome === 'accepted'
+      const command = checks?.projectCommand ?? checks?.command
+      const verified = accepted && entry.proofs?.length
+      const reason = reviewSummary(entry.reason)
+      return <div className="cete_review_entry" key={entry.atMs + '-' + index} data-outcome={entry.outcome}>
+        <div className="cete_review_heading">
+          <b>{t("第 {count} 版", { count: index + 1 })}</b>
+          <span>{accepted ? t("验收通过") : entry.outcome === 'returned' ? t("退回返工") : t("已暂停")}</span>
+          <time title={format(entry.atMs)}>{format(entry.atMs).slice(-5)}</time>
+        </div>
+        {verified ? <div className="cete_review_summary">
+          {index === reviews.length - 1 && <DeliveryFiles task={task} />}
+          {command && entry.proofs?.includes(command + ' · exit 0') && <span><Icon name="check" size={14} />{checks?.projectCommand ? t("工程验收通过") : t("命令通过")}</span>}
+        </div> : <div className="cete_review_excerpt"><MentionText text={reason} /></div>}
+        <details>
+          <summary><Icon name="chevronRight" size={13} />{t("验收详情")}</summary>
+          <div className="cete_review_full"><MentionText text={entry.reason} /></div>
+          {!!entry.proofs?.length && <details>
+            <summary><Icon name="chevronRight" size={13} />{t("系统核对记录")}</summary>
+            {entry.proofs.map(proof => <div key={proof}><code>{proof}</code></div>)}
+          </details>}
+          <details><summary><Icon name="chevronRight" size={13} />{t("提交摘要")}</summary><MentionText text={entry.preview} /></details>
+        </details>
+      </div>
+    })}
+    <details className="cete_review_history">
+      <summary><Icon name="chevronRight" size={13} />{t("任务与归档记录")}</summary>
+      {history}
+    </details>
+  </div>
 }

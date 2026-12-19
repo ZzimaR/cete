@@ -1,3 +1,5 @@
+import type { JobRegistry, JobSettledData } from '@deepseek-ai/dsh-jobs'
+import { ShellJobTracker } from './shell-job.ts'
 import { coordinateFileWrites } from '../execution/file-writes.ts'
 import { visibleTools } from './tool-catalog.ts'
 import { permissionIssue } from '../../shared/permissionIssues.ts'
@@ -109,6 +111,7 @@ export class DshAgentRunner {
     }
 
     const sessionId = `cete-${bot.id}-${randomUUID().slice(0, 8)}` as SessionId
+    let jobs: ShellJobTracker | undefined
     let handle: AgentHandle | undefined
     let writableRoots: WritableRootsRegistration | undefined
     let registerSystemPrompt: ((registration?: WritableRootsRegistration) => void) | undefined
@@ -163,6 +166,19 @@ export class DshAgentRunner {
         signal,
         setup: async (agentCtx: Context, agentScope?: object) => {
           if (agentPreset && presets?.mount) await presets.mount(agentCtx, agentPreset)
+          const audit = liveState?.inspectOnly ? undefined : liveState?.audit
+          if (audit?.commands.length) {
+            const registry = safeGetService<JobRegistry>(agentCtx, 'jobs')
+            if (registry) jobs = new ShellJobTracker(registry, sessionId, audit.commands)
+            agentCtx.on('tools/execute', async (exec, next) => {
+              const record = await audit.observe(exec.name, exec.arguments)
+              exec.signal.throwIfAborted()
+              const result = await next()
+              const pending = record?.(result)
+              if (pending) jobs?.track(pending, exec.callId, exec.name)
+              return result
+            })
+          }
           const allowed = liveState?.inspectOnly
             ? new Set(['read', 'glob', 'grep', 'list', 'cete_history', 'cete_task_status'])
             : undefined
@@ -496,6 +512,10 @@ export class DshAgentRunner {
 
       const offSessionEvent = agentBus.on?.('session/event', (_session, rawEvent) => {
         const anyEv = rawEvent as { type?: string; data?: Record<string, unknown> } | undefined
+        if (anyEv?.type === 'job/settled' && anyEv.data) {
+          jobs?.settled(anyEv.data as unknown as JobSettledData)
+          return
+        }
         if (anyEv?.type === 'turn/end' && anyEv.data) {
           const reason = anyEv.data.reason as { kind?: string; error?: { message?: string } } | undefined
           if (reason?.kind === 'aborted') {
@@ -587,6 +607,7 @@ export class DshAgentRunner {
           this.deps.forwardGuidance(liveState)
         }
         await agent.whenIdle()
+        if (!turnAborted && !agentError && !turnErrorMessage) await jobs?.finish(signal)
       } finally {
         if (liveState) liveState.agent = undefined
         try { offStream?.() } catch {}

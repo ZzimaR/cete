@@ -3,7 +3,7 @@ import type { CollabTaskRecord, InboxItemRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { taskGroup } from './TaskProgress.tsx'
 
-export type TaskFilter = 'all' | 'active' | 'completed'
+export type TaskFilter = 'all' | 'active' | 'completed' | 'review'
 
 export function useTaskCenter(
   statusFilter: TaskFilter,
@@ -32,6 +32,10 @@ export function useTaskCenter(
       if (taskRes.activeCount > taskRes.tasks.filter(task => taskGroup(task) === 'active' || task.status === 'paused').length) {
         const running = await ceteApi.listTasks({ status: 'active', limit: 200 })
         for (const task of running.tasks) rows.set(task.id, task)
+      }
+      if (statusFilter === 'review') {
+        const reviewed = await ceteApi.listTasks({ reviewsOnly: true, limit: 100 })
+        for (const task of reviewed.tasks) rows.set(task.id, task)
       }
       if (statusFilter === 'completed') {
         const completed = await ceteApi.listTasks({ status: 'completed', limit: 100 })

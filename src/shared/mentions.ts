@@ -1,40 +1,39 @@
-/**
- * Extract only explicitly `@Name`-mentioned members in order of first appearance.
- * Unlike `resolveRoomMentionedMembers`, returns `[]` when no member is explicitly mentioned,
- * and optionally excludes a bot (e.g. the speaker itself) to prevent self-pings.
- */
+// Prose and code are not identities. Only an explicit @name in text can address a member.
+export function createMentionIndex<T extends { name: string }>(members: readonly T[]) {
+  const byLowerName = new Map<string, T>()
+  for (const member of members) {
+    const name = member.name.trim().toLowerCase()
+    if (name && !byLowerName.has(name)) byLowerName.set(name, member)
+  }
+  const names = [...byLowerName.keys()].sort((a, b) => b.length - a.length)
+    .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  // Skip literal spans before looking for the longest matching name.
+  const literal = /```[\s\S]*?(?:```|$)|`[^`\n]*`|https?:\/\/[^\s<>，。]+/
+  const pattern = new RegExp(literal.source + '|(?<![\\w.+%/@-])@(' + names.join('|') +
+    ')(?=$|[\\s,，。:：;；!?！？)）\\]、]|\\.(?!\\w))', 'giu')
+  const matchNames = (text: string) => {
+    const matches: { member: T; index: number; end: number }[] = []
+    if (!names.length || !text.includes('@')) return matches
+    for (const match of text.matchAll(pattern)) {
+      const member = match[1] && byLowerName.get(match[1].toLowerCase())
+      if (member) matches.push({ member, index: match.index, end: match.index + match[0].length })
+    }
+    return matches
+  }
+  return { byLowerName, matchNames }
+}
+
 export function extractExplicitRoomMentions<T extends { id: string; name: string }>(
   text: string,
   members: T[],
   excludeBotId?: string,
 ): T[] {
-  if (!text || members.length === 0) return []
-  const candidates = excludeBotId ? members.filter(m => m.id !== excludeBotId) : members
-  if (candidates.length === 0) return []
-  // Match longest name first so `@Architect Pro` is not shadowed by `@Architect`
-  const sorted = [...candidates].sort((a, b) => b.name.length - a.name.length)
-  const hits: Array<{ member: T; index: number }> = []
-  const seen = new Set<string>()
-  const occupied: Array<[number, number]> = []
-
-  for (const member of sorted) {
-    const escaped = member.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const re = new RegExp(`@${escaped}(?=$|[\\s,，。.:：;；!?！？)）\\]])`, 'giu')
-    let match: RegExpExecArray | null
-    while ((match = re.exec(text)) !== null) {
-      const start = match.index
-      const end = start + match[0].length
-      if (occupied.some(([s, e]) => start < e && end > s)) continue
-      occupied.push([start, end])
-      if (!seen.has(member.id)) {
-        seen.add(member.id)
-        hits.push({ member, index: start })
-      }
-      break
-    }
+  if (!text.includes('@')) return []
+  const hits = new Map<string, T>()
+  for (const { member } of createMentionIndex(members).matchNames(text)) {
+    if (member.id !== excludeBotId) hits.set(member.id, member)
   }
-  hits.sort((a, b) => a.index - b.index)
-  return hits.map(h => h.member)
+  return [...hits.values()]
 }
 
 // A name quoted later in the prompt does not make that member an assignee.
@@ -46,4 +45,24 @@ export function isDirectAssignment(text: string, mentions: { name: string }[], b
     remaining = remaining.slice(member.name.length + 1).replace(/^[\s,，]+/, '')
     return true
   })
+}
+
+// Suggestions are local and opt-in. Never convert a normal send into a background task.
+export function suggestReview<T extends { id: string; name: string }>(text: string, members: T[]) {
+  const [worker, reviewer, extra] = extractExplicitRoomMentions(text, members)
+  const input = text.trim()
+  if (!worker || !reviewer || extra || !input.startsWith('@' + worker.name)) return
+  const body = input.slice(worker.name.length + 1).trim()
+  const index = body.indexOf('@' + reviewer.name)
+  if (index < 1) return
+  const before = body.slice(0, index).trim()
+  const after = body.slice(index + reviewer.name.length + 1).trim()
+  const match = /^(?:进行)?(?:独立|只读)?(?:验收|复核)(?:[，,。\s]*(?:不通过(?:就|则)?|最多|自动)*返工\s*([0123零一二两三])\s*次)?[。.!！\s]*$/u.exec(after)
+  const assign = /[，,。；;\s](?:(?:做完|完成|完成后|做完后|然后|再)\s*)?(?:交给|请|让|由)\s*$/u.exec(before)
+  if (!match || !assign || !assign.index) return
+  const objective = before.slice(0, assign.index).trim().replace(/[，,；;]+$/u, '')
+  if (!objective || /(?:不要|无需|别|禁止|不必|不用)$/u.test(objective)) return
+  const count = match[1]?.replace('两', '二')
+  const limit = count ? (/^\d$/.test(count) ? Number(count) : '零一二三'.indexOf(count)) : 1
+  return { worker, reviewer, limit, text: '@' + worker.name + ' @' + reviewer.name + ' ' + objective }
 }

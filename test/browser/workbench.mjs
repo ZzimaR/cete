@@ -60,6 +60,106 @@ async function checkWorkspaceFolders(page, shell, room) {
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
 }
 
+async function openWorkbench(page, shell) {
+  // The new-profile host welcome sheet can remain open over the workbench.
+  const hostMask = page.locator('[role=presentation] > [aria-hidden=true]').first()
+  // The preview notice and sign-in sheet can appear back to back with identical masks.
+  await page.addLocatorHandler(hostMask, async () => {
+    if (await shell.locator(".cete_backdrop").isVisible()) return
+    const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
+    if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
+    else await hostMask.click({ position: { x: 4, y: 4 } })
+  }, { noWaitAfter: true })
+  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+}
+
+async function checkMentions(page, room, bots) {
+  const shell = page.locator('.cete_shell')
+  const [worker, reviewer] = room.memberIds.map(id => bots.find(bot => bot.id === id))
+  const extra = ['Types', '工程鱼'].map((name, i) => ({ ...worker, name, id: 'bot-example' + i }))
+  const messages = [
+    { id: 'user', seq: 0, role: 'user', timestampMs: 1, text: '@工程鱼 请检查 Types，保留 `@Types` 和 mail@Types.com' },
+    { id: 'review', seq: 1, role: 'bot', timestampMs: 2, senderId: worker.id, senderName: worker.name,
+      replyToBotId: reviewer.id, replyToBotName: reviewer.name, status: 'done',
+      text: '**Types and docs**\n\ntypes.ts · 工程鱼 · `Types` · `@Types` · mail@Types.com · [Types](types.ts)\n\n' +
+        '**@types**，请 @工程鱼 复核 `' + reviewer.id + '`。\n\n```ts\n@Types\n```' },
+  ]
+  await page.route('**/api/cete/bots', route => route.fulfill({ json: { bots: [...bots, ...extra] } }))
+  await page.route('**/api/cete/messages?*', route => route.fulfill({ json: { messages, hasMore: false } }))
+  await page.reload()
+  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+  await shell.locator('.cete_item').filter({ hasText: room.name }).click()
+  const reply = shell.locator('[data-cete-message="review"]')
+  const body = reply.locator('.cete_turn_body')
+  await body.locator('strong').first().waitFor()
+  assert.equal(await body.locator('strong').first().innerText(), 'Types and docs')
+  assert.deepEqual(await body.locator('.cete_md_bot_name').allTextContents(), ['Types', '工程鱼', reviewer.name])
+  assert.equal(await body.locator('.cete_md_bot_avatar').count(), 3)
+  assert.equal(await reply.locator('.cete_handoff_pill .cete_md_bot_name').innerText(), reviewer.name)
+  assert.deepEqual(await shell.locator('.cete_user_text .cete_md_bot_name').allTextContents(), ['工程鱼'])
+  await body.locator('.cete_md_bot_chip_btn').first().click()
+  await shell.locator('.cete_header_title').getByText('Types', { exact: true }).waitFor()
+}
+
+async function checkGuide(browser, room, bots) {
+  const page = await browser.newPage()
+  page.setDefaultTimeout(8000)
+  const shell = page.locator('.cete_shell')
+  const input = shell.locator('.cete_composer_input')
+  const guide = shell.getByRole('button', { name: '使用指南' })
+  const sends = []
+  page.on('request', req => {
+    if (req.method() === 'POST' && /api\/cete\/(outbox|ask|runs)/.test(req.url())) sends.push(req.url())
+  })
+  try {
+    await page.goto(url)
+    await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
+    await openWorkbench(page, shell)
+    await shell.locator('.cete_item').filter({ hasText: room.name }).click()
+    await shell.locator('.cete_starters').waitFor()
+    const worker = bots.find(bot => room.memberIds.includes(bot.id))
+    const draft = '@' + worker.name + ' 帮我改进登录页的错误提示，保留原有逻辑。'
+    await input.fill(draft)
+    await shell.getByRole('button', { name: /加入验收/ }).click()
+    const withReviewer = await input.inputValue()
+    assert.ok(withReviewer.startsWith('@' + worker.name + ' @'))
+    await shell.getByText('知道了', { exact: true }).click()
+    await guide.click()
+    assert.equal(await shell.locator('.cete_starter:disabled').count(), 4)
+    await shell.getByText('返回会话', { exact: true }).click()
+    await shell.locator('.cete_item').filter({ hasText: worker.name }).first().click()
+    await shell.locator('.cete_suggest_item').first().click()
+    assert.ok(await input.inputValue())
+    assert.equal(await shell.locator('.cete_dispatch_tag').count(), 0)
+    await shell.locator('.cete_item').filter({ hasText: room.name }).click()
+    assert.equal(await input.inputValue(), withReviewer)
+    await shell.getByTitle('取消本次安排，恢复群聊默认').click()
+    assert.equal(await input.inputValue(), draft)
+    await input.fill('')
+    await guide.click()
+    await shell.getByText('关联本地项目', { exact: true }).click()
+    const editor = shell.locator('.cete_editor_modal')
+    await editor.getByText('共享工作目录', { exact: true }).waitFor()
+    await editor.getByRole('button', { name: '关闭', exact: true }).click()
+    await shell.locator('[data-mode=review]').click()
+    await shell.locator('.cete_dispatch_tag').first().waitFor()
+    assert.equal(await shell.locator('.cete_review_tip').count(), 0)
+    assert.equal((await input.inputValue()).split('@').length, 3)
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.waitForFunction(() => {
+      const box = document.querySelector('.cete_composer')
+      const text = box.querySelector('textarea')
+      return box.clientWidth < 360 && box.scrollWidth <= box.clientWidth &&
+        text.scrollHeight <= text.clientHeight + 1 && text.clientHeight < 150
+    })
+    assert.deepEqual(sends, [])
+    await page.setViewportSize({ width: 1280, height: 850 })
+    await checkMentions(page, room, bots)
+  } finally {
+    await page.close()
+  }
+}
+
 const browser = await chromium.launch({
   ...(process.env.CETE_BROWSER_CHANNEL ? { channel: process.env.CETE_BROWSER_CHANNEL } : {}),
 })
@@ -83,6 +183,8 @@ try {
   const dm = bots.find(bot => bot.name === 'Moby')
   const room = bots.find(bot => bot.name === '鲸群议会')
   assert.ok(dm && room, 'The profile must have its seeded bot and room.')
+
+  await checkGuide(browser, room, bots)
 
   const uploads = gate()
   const uploadStarted = gate()
@@ -145,16 +247,7 @@ try {
     calls.push({ ...route.request().postDataJSON(), botId: new URL(route.request().url()).searchParams.get('botId') })
     await route.fulfill({ status: 409, json: { error: 'send rejected by test' } })
   })
-  // The new-profile host welcome sheet can remain open over the workbench.
-  const hostMask = page.locator('[role=presentation] > [aria-hidden=true]').first()
-  // The preview notice and sign-in sheet can appear back to back with identical masks.
-  await page.addLocatorHandler(hostMask, async () => {
-    if (await shell.locator(".cete_backdrop").isVisible()) return
-    const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
-    if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
-    else await hostMask.click({ position: { x: 4, y: 4 } })
-  }, { noWaitAfter: true })
-  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+  await openWorkbench(page, shell)
 
 
   // A truncated breakdown must still use the full period's token count.
@@ -413,10 +506,38 @@ try {
   await shell.getByRole('button', { name: '并行派发', exact: true }).click()
   await page.waitForFunction(() => !document.querySelector('.cete_composer_input').value)
   assert.equal(roomRequests[0].dispatchMode, 'parallel')
+  const reviewer = bots.find(bot => room.memberIds.includes(bot.id) && bot.id !== member.id)
+  await shell.getByRole('button', { name: '本条安排' }).click()
+  await shell.getByText('交付验收', { exact: true }).click()
+  await shell.getByRole('button', { name: '试填一个例子' }).click()
+  assert.match(await input.inputValue(), /写一份周报/)
+  assert.equal(roomRequests.length, 1)
+  await input.fill('@' + member.name + ' @' + reviewer.name + ' review this memo')
+  const roles = shell.locator('.cete_review_roles .cete_md_bot_name')
+  assert.deepEqual(await roles.allTextContents(), [member.name, reviewer.name])
+  await shell.getByTitle('点击切换自动返工上限（0–3 次）').click()
+  await input.press('Enter')
+  await page.waitForFunction(() => !document.querySelector('.cete_composer_input').value)
+  assert.equal(roomRequests[1].dispatchMode, 'review')
+  assert.equal(roomRequests[1].reviewReworks, 2)
+  assert.equal(await shell.locator('.cete_review_roles').count(), 0)
+  const requestReview = '@' + member.name + ' 修复登录，做完让 @' + reviewer.name + ' 验收，最多返工两次。'
+  await input.fill(requestReview)
+  const suggestion = shell.getByRole('button', { name: /改用交付验收/ })
+  await suggestion.click()
+  assert.equal(await input.inputValue(), '@' + member.name + ' @' + reviewer.name + ' 修复登录')
+  await shell.getByTitle('取消本次安排，恢复群聊默认').click()
+  assert.equal(await input.inputValue(), requestReview)
+  await suggestion.click()
+  await input.press('Enter')
+  await page.waitForFunction(() => !document.querySelector('.cete_composer_input').value)
+  assert.equal(roomRequests[2].reviewReworks, 2)
+  assert.equal(roomRequests[2].dispatchMode, 'review')
   await page.unroute('**/api/cete/outbox?*', busyRoom)
   await select(dm.name)
 
   const actions = []
+  let waiting
   const task = { id: 'task-browser', ownerName: 'Moby', ownerId: dm.id, conversationId: room.id,
     mode: 'async', status: 'running', objective: 'Check the login flow' }
   await page.route('**/api/cete/tasks*', async route => {
@@ -431,7 +552,8 @@ try {
       return
     }
     const visible = new URL(request.url()).searchParams.get('conversationId') === room.id && task.status !== 'cancelled'
-    await route.fulfill({ json: { ok: true, tasks: visible ? [task] : [], activeCount: Number(visible) } })
+    const rows = waiting ? [waiting, task] : [task]
+    await route.fulfill({ json: { ok: true, tasks: visible ? rows : [], activeCount: visible ? rows.length : 0 } })
   })
   await select(dm.name)
   await shell.locator('.cete_header_title').filter({ hasText: dm.name }).waitFor()
@@ -441,6 +563,63 @@ try {
   await shell.getByText('后台并行', { exact: true }).click()
   await shell.getByTitle('取消本次安排，恢复群聊默认').click()
   await panel.click()
+  const project = shell.locator('.cete_room_tasks')
+  waiting = { ...task, id: 'next', status: 'waiting', objective: 'Publish', dependsOnTaskIds: [task.id] }
+  await project.getByRole('button', { name: '刷新本群任务' }).click()
+  await project.getByRole('button', { name: '进行中 2' }).waitFor()
+  assert.equal(await project.locator('.cete_room_subject').first().innerText(), task.objective)
+  waiting = undefined
+  await project.getByRole('button', { name: '刷新本群任务' }).click()
+  await project.getByRole('button', { name: '进行中 1' }).waitFor()
+  await project.locator('.cete_room_subject').click()
+  await project.locator('.cete_timeline .cete_md_bot_avatar').first().waitFor()
+  assert.equal(await project.locator('.cete_room_people .cete_md_bot_name').innerText(), 'Moby')
+  const refreshRoom = project.getByRole('button', { name: '刷新本群任务' })
+  task.acceptance = { checks: { files: ['login.ts'], command: 'pnpm test' }, criteria: [], reworks: [], maxReworks: 1 }
+  task.liveProgress = { reviewing: true }
+  await refreshRoom.click()
+  await project.getByText('正在验收', { exact: true }).first().waitFor()
+  assert.equal(await project.locator('.cete_room_checks strong').count(), 0)
+  task.status = 'completed'
+  task.acceptance.reviewer = reviewer
+  task.acceptance.reviews = [{ atMs: Date.now(), outcome: 'accepted', reason: 'verified '.repeat(80), preview: 'ok', proofs: ['pnpm test · exit 0'] }]
+  delete task.liveProgress
+  await refreshRoom.click()
+  await project.locator('.cete_room_checks').getByText('exit 0', { exact: true }).waitFor()
+  assert.equal(await project.locator('.cete_room_subject').getAttribute('aria-expanded'), 'true')
+  assert.match(await project.locator('[aria-pressed=true]').innerText(), /已结束/)
+  const record = project.locator('.cete_review_entry')
+  assert.equal(await record.locator('.cete_review_full').isVisible(), false)
+  await page.route('**/api/cete/tasks?reviewTask=*', route => {
+    const params = new URL(route.request().url()).searchParams
+    assert.equal(params.get('conversationId'), room.id)
+    assert.equal(params.get('file'), 'login.ts')
+    return route.fulfill({ json: { text: '<b>plain text</b>' } })
+  }, { times: 1 })
+  await record.getByRole('button', { name: 'login.ts' }).click()
+  const preview = shell.locator('.cete_file_preview')
+  assert.equal(await preview.locator('pre').innerText(), '<b>plain text</b>')
+  await page.keyboard.press('Escape')
+  await preview.waitFor({ state: 'detached' })
+  await record.getByText('验收详情', { exact: true }).click()
+  assert.equal(await record.locator('.cete_review_full').isVisible(), true)
+  await record.getByText('系统核对记录', { exact: true }).click()
+  assert.equal(await record.locator('code').innerText(), 'pnpm test · exit 0')
+  await project.locator('.cete_room_subject').click()
+  assert.equal(await project.getByText('命令通过', { exact: true }).isVisible(), true)
+  assert.doesNotMatch(await project.innerText(), /exit 0|verified|pnpm test/)
+  task.acceptance.checks.projectCommand = 'pnpm test:integration'
+  await refreshRoom.click()
+  await project.getByText('命令通过', { exact: true }).waitFor({ state: 'hidden' })
+  assert.equal(await project.getByText('工程验收通过', { exact: true }).count(), 0)
+  task.acceptance.reviews[0].proofs.push('pnpm test:integration · exit 0')
+  await refreshRoom.click()
+  await project.getByText('工程验收通过', { exact: true }).waitFor()
+  assert.doesNotMatch(await project.innerText(), /exit 0|verified|pnpm test/)
+  delete task.acceptance
+  task.status = 'running'
+  await refreshRoom.click()
+  await project.locator('.cete_room_people').getByText('后台执行中').waitFor()
   const path = shell.locator('.cete_proj_drawer_path')
   await path.waitFor()
   assert.equal(await path.evaluate(el => getComputedStyle(el).borderRadius), '8px')
@@ -460,7 +639,8 @@ try {
   await input.fill('preserve this draft')
   await control('补充指令').click()
   assert.equal(await input.isVisible(), false)
-  await bar.getByText(/Moby · Check the login flow/).waitFor()
+  await bar.locator('.cete_steer_recipient .cete_md_bot_name').filter({ hasText: 'Moby' }).waitFor()
+  assert.match(await bar.locator('.cete_steer_recipient').innerText(), /Check the login flow/)
   await bar.locator('input').fill('check both accounts')
   await control('提交补充').click()
   await bar.locator('input').waitFor({ state: 'detached' })
@@ -490,7 +670,9 @@ try {
     text: '**[后台任务已完成 · ' + task.id + ']**\n\nCheck passed', timestampMs: Date.now(),
     usage: { inputTokens: 42, outputTokens: 9 }, modelUsed: 'demo', durationMs: 200,
     steps: [{ callId: 'a', name: 'read', status: 'done', argsPreview: '{}', startedAtMs: 1, endedAtMs: 5 }] }
-  await page.route('**/api/cete/messages?*', route => route.fulfill({ json: { messages: [message], hasMore: false } }))
+  const addressed = { id: 'addressed', seq: 0, role: 'user', timestampMs: 1,
+    text: '@Moby 你好，联系 test@Moby.com，保留 `@Moby` 和 @MobyExtra' }
+  await page.route('**/api/cete/messages?*', route => route.fulfill({ json: { messages: [addressed, message], hasMore: false } }))
   await page.route('**/api/cete/inbox*', route => route.fulfill({ json: { items: [notice], unreadCount: 0 } }))
   await page.route('**/api/cete/tasks*', route => route.fulfill({ json: { activeCount: 0, tasks: [
     { ...task, status: 'completed', requesterId: 'user', result: notice.body, createdAtMs: 1, updatedAtMs: 2, completedAtMs: 2 },
@@ -498,6 +680,10 @@ try {
   await page.reload()
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   await select(room.name)
+  const addressedBubble = shell.locator('.cete_user_text').filter({ hasText: 'test@Moby.com' })
+  await addressedBubble.waitFor()
+  assert.deepEqual(await addressedBubble.locator('.cete_md_bot_name').allTextContents(), ['Moby'])
+  assert.equal(await addressedBubble.locator('.cete_md_bot_avatar').count(), 1)
   const details = shell.locator('.cete_process')
   await details.waitFor()
   assert.equal(await details.evaluate(el => el.open), false)

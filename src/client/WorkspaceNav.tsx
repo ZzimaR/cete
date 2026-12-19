@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import type { WorkspaceTool } from './WorkspaceTools.tsx'
 import { Icon } from './icons.tsx'
 
-export type MainView = 'chat' | 'memory' | 'skills' | 'tasks' | 'usage'
+export type MainView = 'guide' | 'chat' | 'memory' | 'skills' | 'tasks' | 'usage'
 
 type Props = {
   assistantActive: boolean

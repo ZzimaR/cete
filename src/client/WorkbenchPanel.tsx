@@ -23,11 +23,14 @@ import { BotInlineChip, BotMentionProvider } from './markdown.tsx'
 import { ConsultationCard, useConsultations } from './ConsultationCard.tsx'
 import { BackgroundTasks } from './BackgroundTasks.tsx'
 import { TasksInboxPanel, type TaskView } from './TasksInboxPanel.tsx'
+import { DeliveryPreview } from './DeliveryPreview.tsx'
 import { ProjectDrawer } from './ProjectDrawer.tsx'
 import { ensureCeteStyles } from './styles.ts'
 import { avatarFor, type EditorMode } from './workbench/display.tsx'
 import { DeliveryQueue } from './workbench/DeliveryQueue.tsx'
-import { MessageComposer } from './workbench/MessageComposer.tsx'
+import { useConversationState } from './conversation.ts'
+import { Guide, RoomExamples } from './workbench/Guide.tsx'
+import { MessageComposer, type Arrangement } from './workbench/MessageComposer.tsx'
 import { TeamActivity } from './workbench/TeamActivity.tsx'
 import { ConversationSidebar } from './workbench/ConversationSidebar.tsx'
 import { ButlerWizard } from './ButlerWizard.tsx'
@@ -36,10 +39,9 @@ import { MessageList } from './workbench/MessageList.tsx'
 
 import { useTaskJump } from './workbench/useTaskJump.ts'
 import { usePendingSuggestions } from './workbench/usePendingSuggestions.ts'
-const SUGGESTIONS: Record<'chat' | 'agent' | 'room', string[]> = localize({
+const SUGGESTIONS: Record<'chat' | 'agent', string[]> = localize({
   chat: ['帮我评审这段设计的边界条件', '用三句话解释 CAP 定理', '把下面这段话改得更简洁'],
   agent: ['看看当前目录有哪些文件', '帮我找出项目里所有 TODO', '检查 package.json 里的依赖版本'],
-  room: ['大家围绕「单体 vs 微服务」互相讨论并收敛结论', '请 @Moby 先评审方案，再 @Lumi 总结要点', '给这个新功能起 5 个名字并互相挑刺'],
 })
 
 // Keep in sync with the `@media (max-width: 767px)` block in styles/responsive.ts.
@@ -77,6 +79,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [selectedId, setSelectedId] = useState<string>('')
   const expandedReplies = useExpandedReplies()
   const taskView = useRef<TaskView>({ tab: 'inbox', filter: 'all', scroll: 0 })
+  const [arrangement, setArrangement] = useConversationState<Arrangement>(selectedId, { mode: 'chat' })
   const [mainView, setMainView] = useState<MainView>('chat')
   const [workspaceTool, setWorkspaceTool] = useState<WorkspaceTool | null>(null)
   const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([])
@@ -157,7 +160,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     })
   const { messages, historyReady, historyError, loadingEarlier, scrollAnchor, loadMessages,
     resetHistory, setHistoryRefresh, setComposerText, sending, run, runs, relayQueue, draft, bannerError,
-    setBannerError, handleSend, handleStop, stopping } = conversation
+    setBannerError, handleStop, stopping } = conversation
   const { jump, jumpMissing, startJump, setJump } = useTaskJump(
     selectedId, mainView === 'chat' && botTab === 'messages', scrollRef, setAtBottom, conversation,
   )
@@ -476,7 +479,18 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     return { state: 'idle' }
   }
 
-  const kindKey: 'chat' | 'agent' | 'room' = selectedBot?.kind === 'room' ? 'room' : selectedBot?.mode === 'agent' ? 'agent' : 'chat'
+  const fillExample = sending || conversation.composerText.trim() || conversation.pendingAtts.length || conversation.uploading || selectedSkillIds.length
+    ? undefined : (text: string, mode: Arrangement['mode'] = 'chat') => {
+      setMainView('chat')
+      setArrangement({ mode })
+      setComposerText(text)
+      requestAnimationFrame(() => textareaRef.current?.focus())
+    }
+  const openGuide = () => {
+    setMainView('guide')
+    setWorkspaceTool(null)
+    if (narrow) setSidebarOpen(false)
+  }
   const isBotActivityTab = Boolean(selectedBot?.kind === 'bot' && botTab === 'activity')
   const receivingDm = [...runs.values()].some(r => r?.consultations?.has(selectedId))
   const consultations = useConsultations(
@@ -494,7 +508,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       <ConversationSidebar settingsOpen={settingsOpen} selectedId={selectedId} bots={bots}
         selectedBot={selectedBot} settingsTriggerRef={settingsTriggerRef} status={status}
         botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
-        openSettings={openSettings}
+        openSettings={openSettings} onGuide={openGuide}
         onRefresh={() => { void refreshAll(); if (selectedId) void loadMessages(selectedId) }}
         conversation={conversation}>
         <WorkspaceNav
@@ -512,6 +526,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       </ConversationSidebar>
 
       {/* ── Main ── */}
+      <DeliveryPreview view={mainView + selectedId}>
       <section className="cete_main">
         <ConversationHeader onCreateWithButler={() => setWizardOpen(true)} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
           isBotActivityTab={isBotActivityTab} modeMenuOpen={modeMenuOpen}
@@ -523,7 +538,18 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           handleClearMessages={handleClearMessages} refreshAll={refreshAll}
           conversation={conversation} />
 
-        {mainView === 'usage' ? (
+        {mainView === 'guide' ? (
+          <Guide bot={selectedBot} members={roomMembers} fill={fillExample}
+            room={bots.find(bot => bot.kind === 'room' && bot.memberIds.length >= 2)} selectRoom={selectItem} actions={{
+            chat: () => setMainView('chat'),
+            team: () => setWizardOpen(true),
+            workspace: () => setEditorMode({ open: true, target: selectedBot, workspace: true }),
+            tasks: () => setMainView('tasks'),
+            memory: () => setMainView('memory'),
+            skills: () => setMainView('skills'),
+            schedule: () => setWorkspaceTool('schedule'),
+          }} />
+        ) : mainView === 'usage' ? (
           <UsageCenter bots={bots} onClose={() => setMainView('chat')} />
         ) : mainView === 'memory' ? (
           <MemoryCenter
@@ -643,10 +669,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               <div className="cete_hero">
                 <BotAvatar preset="pod" seed="pod" color="#1e3a8a" letter="C" size={88} animate />
                 <div className="cete_hero_title">{t("欢迎来到 Cete")} </div>
-                <div className="cete_hero_desc">{t("创建你的第一个智能体或团队，自由指定系统提示词、DSH 模型或自定义端点。")}</div>
+                <div className="cete_hero_desc">{t("先创建一位助手，或请管家帮你组建团队。")}</div>
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })}>
-                  <Icon name="plus" size={14} /> 创建智能体
+                  <Icon name="plus" size={14} /> {t("创建智能体")}
                 </button>
+                <button type="button" className="cete_text_action" onClick={() => setWizardOpen(true)}>{t("组建团队")}</button>
               </div>
             ) : isBotActivityTab && selectedBot ? (
               <TeamActivity activityLoading={activityLoading} activityError={activityError}
@@ -664,7 +691,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                 <div className="cete_hero_title">{selectedName}</div>
                 <div className="cete_hero_desc">
                   {selectedDescription || (selectedBot.kind === 'room'
-                    ? t("输入消息让成员轮流发言，或用 @名字 点名。")
+                    ? t("直接发给大家，或点头像邀请成员发言。")
                     : (selectedBot.mode === 'agent' ? t("Agent 按执行权限使用文件和宿主工具。可在高级设置中调整。") : t("Chat 可以分析材料并给出建议。需要修改文件时，请选择 Agent。")))}
                 </div>
                 {selectedBot.kind === 'room' && roomMembers.length > 0 ? (
@@ -689,21 +716,23 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                         key={item.id}
                         type="button"
                         className="cete_butler_card"
-                        disabled={sending}
-                        onClick={() => {
-                          setComposerText(t(item.prompt))
-                          requestAnimationFrame(() => textareaRef.current?.focus())
-                        }}
+                        disabled={!fillExample}
+                        onClick={() => fillExample?.(t(item.prompt))}
                       >
                         <span className="cete_butler_card_title">{t(item.title)}</span>
                         <div className="cete_butler_card_desc">{t(item.desc)}</div>
                       </button>
                     ))}
                   </div>
+                ) : selectedBot.kind === 'room' ? (
+                  roomMembers.length >= 2 ? <RoomExamples members={roomMembers} fill={fillExample} /> :
+                    <button type="button" className="cete_btn" onClick={() => setEditorMode({ open: true, target: selectedBot })}>
+                      <Icon name="plus" size={14} />{t("邀请成员一起协作")}
+                    </button>
                 ) : (
                   <div className="cete_suggest">
-                    {SUGGESTIONS[kindKey].map(s => (
-                      <button key={s} type="button" className="cete_suggest_item" onClick={() => void handleSend(s)} disabled={sending}>
+                    {SUGGESTIONS[selectedBot.mode === 'agent' ? 'agent' : 'chat'].map(s => (
+                      <button key={s} type="button" className="cete_suggest_item" onClick={() => fillExample?.(s)} disabled={!fillExample}>
                         <Icon name="sparkle" size={13} />
                         <span>{s}</span>
                       </button>
@@ -752,7 +781,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               }}
             />
             <DeliveryQueue conversation={conversation} />
-            <MessageComposer selectedName={selectedName} selectedId={selectedId}
+            <MessageComposer arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
               roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
               selectedSkillIds={selectedSkillIds} setSelectedSkillIds={setSelectedSkillIds}
               textareaRef={textareaRef} selectedIdRef={selectedIdRef} conversation={conversation} />
@@ -761,6 +790,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         </div>
         {selectedBot?.kind === 'room' && projectDrawerOpen ? (
           <ProjectDrawer
+            revision={(messages.at(-1)?.id ?? "") + "/" + (status?.activeTasksCount ?? 0)}
             workspaceHost={status?.workspaceHost}
             room={selectedBot}
             members={roomMembers}
@@ -775,6 +805,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         </div>
         )}
       </section>
+      </DeliveryPreview>
 
       {saveMemoryTarget && selectedBot ? (
         <SaveMemoryModal
@@ -816,7 +847,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       {editorMode.open ? (
         <BotEditorModal
           workspaceHost={status?.workspaceHost}
-          openPermissions={editorMode.permissions}
+          openPermissions={editorMode.permissions} openWorkspace={editorMode.workspace}
           permissionPresets={status?.permissionPresets}
           initial={editorMode.target}
           defaultKind={editorMode.defaultKind}

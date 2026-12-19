@@ -244,6 +244,7 @@ export interface ToolStep {
 }
 
 export interface MessageRecord {
+  reviewTaskId?: string
   seq: number
   id: string
   role: 'user' | 'bot'
@@ -492,6 +493,8 @@ export interface HostToolInfo {
 }
 
 export interface CollabTaskLiveProgress {
+  reviewing?: boolean
+  planning?: boolean
   elapsedMs: number
   lastActivityAtMs: number
   stepCount: number
@@ -501,7 +504,25 @@ export interface CollabTaskLiveProgress {
   canSteer?: boolean
 }
 
+export interface DeliveryChecks {
+  files: string[]
+  projectCommand?: string
+  command?: string
+}
+
+export interface ReviewEntry {
+  proofs?: string[]
+  atMs: number
+  preview: string
+  reason: string
+  outcome: 'returned' | 'paused' | 'accepted'
+}
+
 export interface TaskAcceptance {
+  plan?: { scope: 'project' | 'limited' | 'content'; summary: string; workspace: string }
+  checks?: DeliveryChecks
+  reviewer?: { id: string; name: string }
+  reviews?: ReviewEntry[]
   firstLineChoices?: string[]
   criteria: string[]
   maxReworks: number
@@ -571,7 +592,7 @@ export interface InboxItemRecord {
   createdAtMs: number
 }
 
-export type DispatchMode = 'chat' | 'parallel' | 'sequence' | 'coordinator'
+export type DispatchMode = 'chat' | 'parallel' | 'review' | 'sequence' | 'coordinator'
 
 export interface OutgoingMessage {
   id: string
@@ -580,6 +601,7 @@ export interface OutgoingMessage {
   fileNames: string[]
   explicitSkillIds?: string[]
   dispatchMode?: DispatchMode
+  reviewReworks?: number
   error?: string
 }
 

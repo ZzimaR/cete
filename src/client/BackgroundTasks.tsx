@@ -1,3 +1,4 @@
+import { MemberChip, MentionText } from './markdown.tsx'
 import { stepSummary } from './TaskProgress.tsx'
 import { t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
@@ -109,10 +110,10 @@ export function BackgroundTasks({ conversationId, sending, activeCount, loadMess
           return (
             <span key={task.id} className="cete_bg_task_chip" data-status={task.status}
               title={task.liveProgress?.previewText || task.objective}>
-              <strong>@{task.ownerName}</strong>
-              <span className="cete_bg_objective" title={task.id}>{task.objective}</span>
+              <MemberChip id={task.ownerId} name={task.ownerName} />
+              <span className="cete_bg_objective" title={task.id}><MentionText text={task.objective} /></span>
               <span>{stepSummary(task)}</span>
-              {task.notifyBotName ? <span className="cete_bg_task_next">→ @{task.notifyBotName}</span> : null}
+              {task.notifyBotName ? <span className="cete_bg_task_next">→ <MemberChip id={task.notifyBotId} name={task.notifyBotName} /></span> : null}
               {task.status === 'running' || task.status === 'paused' ? (
                 <button type="button" className="cete_bg_task_steer" disabled={disabled}
                   title={task.status === 'paused' ? t("从现有工作区继续执行") : t("中断当前执行，保留任务和下游依赖")}
@@ -153,7 +154,7 @@ export function GuidanceForm({ recipient, active, busy, draft, setDraft, onDismi
       if (active && !busy && draft.trim()) onSubmit()
     }}>
       <strong className="cete_steer_recipient" title={recipient.objective}>
-        {t("补充给 @{name} · {task}", { name: recipient.ownerName, task: recipient.objective })}
+        {t("补充给")} <MemberChip id={recipient.ownerId} name={recipient.ownerName} passive /> · <MentionText text={recipient.objective} />
       </strong>
       {!active && <span role="alert">{t("任务已不在执行列表中，请复制保留你的补充内容。")}</span>}
       <input type="text" className="cete_bg_steer_input" value={draft} autoFocus

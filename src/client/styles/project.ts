@@ -116,6 +116,37 @@ export const projectStyles = `
   flex-direction: column;
   gap: 18px;
 }
+.cete_room_tasks { flex: none; min-width: 0; }
+.cete_room_filters,.cete_room_people,.cete_room_subject { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.cete_room_filters { background: var(--cete-subtle); padding: 3px; gap: 2px; border-radius: 9px; }
+.cete_room_filters .cete_filter_pill { flex: 1; justify-content: center; padding: 5px 2px; font: inherit; font-size: 12px; border: 0; border-radius: 6px; color: var(--cete-fg-2); background: transparent; }
+.cete_room_filters .cete_filter_pill[data-active=true] { color: var(--cete-accent); background: var(--cete-surface); box-shadow: 0 1px 4px #0001; font-weight: 600; }
+.cete_room_filters button:disabled { opacity: .6; cursor: default; }
+.cete_room_checks, .cete_room_checks span { display: flex; align-items: center; min-width: 0; gap: 5px; }
+.cete_room_checks { gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--cete-fg-3); }
+.cete_room_checks[data-expanded=false] { flex-wrap: nowrap; }
+.cete_room_checks[data-expanded=false] span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cete_room_checks[data-expanded=false] span + span { flex: none; }
+.cete_room_checks[data-expanded=false] svg { vertical-align: -2px; margin-right: 5px; }
+.cete_room_result summary { cursor: pointer; color: var(--cete-fg-2); }
+.cete_room_row .cete_review_team { display: none; }
+.cete_room_checks svg { flex: none; }
+.cete_room_checks strong { font-weight: 500; }
+.cete_room_list { max-height: 38vh; overflow: auto; font-size: 13px; }
+.cete_room_row { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; padding: 11px 1px; overflow-wrap: anywhere; }
+.cete_room_row .cete_hint { color: var(--cete-fg-2); line-height: 1.6; }
+.cete_room_row + .cete_room_row { border-top: 1px solid var(--cete-line); }
+.cete_room_row .cete_task_status { margin-left: auto; font-size: 12px; border-radius: 6px; padding: 2px 6px; }
+.cete_room_people { color: var(--cete-fg-3); }
+.cete_room_people .cete_md_bot_name { max-width: 68px; }
+.cete_room_subject { text-align: left; color: var(--cete-fg); cursor: pointer; flex-wrap: nowrap; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; line-height: 1.55; }
+.cete_room_subject:hover { color: var(--cete-accent); }
+.cete_room_subject span { flex: 1; min-width: 0; white-space: pre-line; }
+.cete_room_subject[aria-expanded=false] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cete_room_subject[aria-expanded=true] svg { transform: rotate(180deg); }
+.cete_room_row .cete_timeline { padding: 10px; }
+.cete_room_row .cete_timeline li > :first-child { display: block; }
+.cete_room_row .cete_proj_btn { justify-self: start; }
 .cete_proj_drawer_sec {
   display: flex;
   flex-direction: column;

@@ -33,6 +33,7 @@ interface Props {
   botStateFor: BotStateFor
   selectItem: (id: string) => void
   setEditorMode: (value: EditorMode) => void
+  onGuide: () => void
   openSettings: () => void
   onRefresh: () => void
   children: React.ReactNode
@@ -42,7 +43,7 @@ interface Props {
 
 export function ConversationSidebar({
   settingsOpen, selectedId, bots, selectedBot, settingsTriggerRef, status, botStateFor,
-  selectItem, setEditorMode, openSettings, onRefresh, children, conversation,
+  selectItem, setEditorMode, onGuide, openSettings, onRefresh, children, conversation,
 }: Props) {
   const { run } = conversation
   const [search, setSearch] = useState('')
@@ -146,6 +147,9 @@ export function ConversationSidebar({
       <div className="cete_brand" data-window-drag="">
         <span className="cete_brand_logo"><CeteLogo size={26} active={Boolean(run)} /></span>
         <span className="cete_brand_name">Cete</span>
+        <button type="button" className="cete_guide_link" onClick={onGuide} aria-label={t("使用指南")}>
+          <Icon name="book" size={14} />{t("指南")}
+        </button>
       </div>
 
       <button type="button" className="cete_new_btn" onClick={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })}>

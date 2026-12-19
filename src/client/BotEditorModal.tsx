@@ -231,6 +231,7 @@ const COMMON_TOOL_IDS = new Set(COMMON_DENIABLE_TOOLS.map(item => item.id))
 
 interface BotEditorModalProps {
   workspaceHost?: WorkspaceHost
+  openWorkspace?: boolean
   openPermissions?: boolean
   permissionPresets?: AgentPermissionPreset[]
   initial?: PublicBotRecord | null
@@ -261,6 +262,7 @@ function presetColor(id: string): string {
 
 export function BotEditorModal({
   workspaceHost,
+  openWorkspace = false,
   openPermissions = false,
   permissionPresets = [],
   initial,
@@ -275,7 +277,7 @@ export function BotEditorModal({
 }: BotEditorModalProps) {
   const isEdit = Boolean(initial)
   const [kind, setKind] = useState<'bot' | 'room'>(initial?.kind ?? defaultKind)
-  const [activeTab, setActiveTab] = useState<'basic' | 'prompt' | 'model' | 'advanced'>(openPermissions ? 'advanced' : 'basic')
+  const [activeTab, setActiveTab] = useState<'basic' | 'prompt' | 'model' | 'advanced'>(openPermissions || (openWorkspace && kind === 'bot') ? 'advanced' : openWorkspace ? 'model' : 'basic')
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [mode, setMode] = useState<'chat' | 'agent'>(initial?.mode ?? 'chat')

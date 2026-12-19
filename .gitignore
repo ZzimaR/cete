@@ -8,3 +8,4 @@ evals/reports/
 
 # Local evaluation credentials
 /.env.local
+promo-video/

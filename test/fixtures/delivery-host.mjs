@@ -15,7 +15,12 @@ export function deliveryHost(directory, execute) {
         const cwd = options.meta.cwd
         let system = ''
         const ctx = {
-          on(event, fn) { listeners.set(event, fn); return () => listeners.delete(event) },
+          on(event, fn) {
+            const previous = listeners.get(event)
+            listeners.set(event, previous && event === 'tools/execute'
+              ? (exec, next) => previous(exec, () => fn(exec, next)) : fn)
+            return () => listeners.delete(event)
+          },
           get(name) {
             if (name === 'systemPrompt') return {
               section(def) { system = def.text; return () => {} },

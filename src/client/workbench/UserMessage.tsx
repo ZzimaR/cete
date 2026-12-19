@@ -1,6 +1,7 @@
 import { t } from '../i18n.ts'
 import React from 'react'
 import type { MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
+import { MentionText } from '../markdown.tsx'
 import { BotAvatar } from '../avatars.tsx'
 import { Icon } from '../icons.tsx'
 import { formatTime } from './display.tsx'
@@ -52,7 +53,7 @@ export function UserMessage({
               </button>
             ) : null}
           </div>
-          {msg.text ? <div className="cete_dm_in_text">{msg.text}</div> : null}
+          {msg.text ? <div className="cete_dm_in_text"><MentionText text={msg.text} /></div> : null}
         </div>
       </div>
     )
@@ -119,7 +120,7 @@ export function UserMessage({
                 })}
               </div>
             ) : null}
-            {msg.text ? <div className="cete_user_text">{msg.text}</div> : null}
+            {msg.text ? <div className="cete_user_text"><MentionText text={msg.text} /></div> : null}
             {msg.attachments && msg.attachments.length > 0 ? (
               <div className="cete_att_list">
                 {msg.attachments.map(att => att.isImage ? (
