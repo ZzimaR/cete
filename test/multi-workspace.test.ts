@@ -9,6 +9,18 @@ import { coordinateFileWrites, isPathWithinRoots } from '../src/host/execution/f
 import { registerAdditionalWritableRoots } from '../src/host/turns/permissions.ts'
 import { permissionIssue } from '../src/shared/permissionIssues.ts'
 
+// Windows needs an explicit directory type and may deny symlinks without
+// Developer Mode. Junctions still exercise real NTFS redirection, loops and
+// dangling targets. Keep native symlinks wherever the OS allows them.
+function createTestLink(target: string, path: string, type: 'dir' | 'file' = 'dir') {
+  try {
+    symlinkSync(target, path, type)
+  } catch (error) {
+    if (process.platform !== 'win32' || (error as NodeJS.ErrnoException).code !== 'EPERM') throw error
+    symlinkSync(target, path, 'junction')
+  }
+}
+
 function physicalTempDir(prefix: string): string {
   return mkdtempSync(join(realpathSync.native(tmpdir()), prefix))
 }
@@ -23,7 +35,7 @@ test('normalizeAndValidateExtraCwds deduplicates, excludes primary, rejects inva
     mkdirSync(primary, { recursive: true })
     mkdirSync(extraA, { recursive: true })
     mkdirSync(extraB, { recursive: true })
-    symlinkSync(extraA, linkToA)
+    createTestLink(extraA, linkToA)
 
     const res = normalizeAndValidateExtraCwds([primary, extraA, extraA, extraB, '  '], primary)
     assert.deepEqual(res, [extraA, extraB])
@@ -189,7 +201,7 @@ test('registerAdditionalWritableRoots rejects swapped symlinks, handles host thr
   try {
     // Replace a previously real directory with a symlink pointing elsewhere
     rmSync(swappedDir, { recursive: true, force: true })
-    symlinkSync(redirectedTarget, swappedDir)
+    createTestLink(redirectedTarget, swappedDir)
 
     const grantsBySession = new Map<object, Set<string>>()
     const sessionA = { id: 'sess-a' } as never
@@ -260,19 +272,19 @@ test('coordinateFileWrites uses DSH fs.processPath and preserves trailing spaces
   mkdirSync(extraDir, { recursive: true })
   mkdirSync(outsideDir, { recursive: true })
 
-  // Create symlinks: valid inside, valid outside, dangling outside, and loop
-  const linkToExtra = join(primaryDir, 'link-inside')
-  const linkToOutside = join(primaryDir, 'link-outside')
-  const danglingOutside = join(primaryDir, 'dangling-outside')
-  const loopA = join(primaryDir, 'loop-a')
-  const loopB = join(primaryDir, 'loop-b')
-  symlinkSync(extraDir, linkToExtra)
-  symlinkSync(outsideDir, linkToOutside)
-  symlinkSync(join(outsideDir, 'never-created.txt'), danglingOutside)
-  symlinkSync(loopB, loopA)
-  symlinkSync(loopA, loopB)
-
   try {
+    // Create symlinks: valid inside, valid outside, dangling outside, and loop
+    const linkToExtra = join(primaryDir, 'link-inside')
+    const linkToOutside = join(primaryDir, 'link-outside')
+    const danglingOutside = join(primaryDir, 'dangling-outside')
+    const loopA = join(primaryDir, 'loop-a')
+    const loopB = join(primaryDir, 'loop-b')
+    createTestLink(extraDir, linkToExtra)
+    createTestLink(outsideDir, linkToOutside)
+    createTestLink(join(outsideDir, 'never-created.txt'), danglingOutside, 'file')
+    createTestLink(loopB, loopA)
+    createTestLink(loopA, loopB)
+
     // Dot-dot prefixed filenames inside root must be allowed
     assert.equal(isPathWithinRoots(join(primaryDir, '..cache', 'test.txt'), [primaryDir, extraDir]), true)
     assert.equal(isPathWithinRoots(join(primaryDir, '..config'), [primaryDir, extraDir]), true)
@@ -392,7 +404,7 @@ test('A stale directory stays editable without exposing its target or blocking o
   writeFileSync(join(valid, 'guide.md'), 'visible')
   const bot = store.saveBot({ name: 'Agent', mode: 'agent', cwd: primary, extraCwds: [stale, valid] })
   renameSync(stale, join(root, 'old'))
-  symlinkSync(outside, stale, 'dir')
+  createTestLink(outside, stale, 'dir')
 
   // Both partial updates and the full editor payload retain unchanged paths.
   store.saveBot({ id: bot.id, name: 'Renamed' })
@@ -442,7 +454,7 @@ test('Replacing an additional directory mid-turn never transfers the original gr
     }, async () => 'ok')
     assert.equal(await write(extra), 'ok')
     renameSync(extra, join(root, 'original'))
-    symlinkSync(other, extra, 'dir')
+    createTestLink(other, extra, 'dir')
     await assert.rejects(write(extra), { code: 'FS_WORKSPACE_DENIED' })
     await assert.rejects(write(other), { code: 'FS_WORKSPACE_DENIED' })
     assert.equal(await write(main), 'ok')

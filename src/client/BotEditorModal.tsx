@@ -1,5 +1,5 @@
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
-import { localize, t } from './i18n.ts'
+import { displayBotName, localize, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentPermissionPreset, WorkspaceHost, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
@@ -231,6 +231,7 @@ const COMMON_TOOL_IDS = new Set(COMMON_DENIABLE_TOOLS.map(item => item.id))
 
 interface BotEditorModalProps {
   workspaceHost?: WorkspaceHost
+  openWorkspace?: boolean
   openPermissions?: boolean
   permissionPresets?: AgentPermissionPreset[]
   initial?: PublicBotRecord | null
@@ -261,6 +262,7 @@ function presetColor(id: string): string {
 
 export function BotEditorModal({
   workspaceHost,
+  openWorkspace = false,
   openPermissions = false,
   permissionPresets = [],
   initial,
@@ -275,7 +277,7 @@ export function BotEditorModal({
 }: BotEditorModalProps) {
   const isEdit = Boolean(initial)
   const [kind, setKind] = useState<'bot' | 'room'>(initial?.kind ?? defaultKind)
-  const [activeTab, setActiveTab] = useState<'basic' | 'prompt' | 'model' | 'advanced'>(openPermissions ? 'advanced' : 'basic')
+  const [activeTab, setActiveTab] = useState<'basic' | 'prompt' | 'model' | 'advanced'>(openPermissions || (openWorkspace && kind === 'bot') ? 'advanced' : openWorkspace ? 'model' : 'basic')
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [mode, setMode] = useState<'chat' | 'agent'>(initial?.mode ?? 'chat')
@@ -397,16 +399,6 @@ export function BotEditorModal({
     setMemberIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
   }
 
-  const toggleSkill = (id: string) => {
-    setSkillBindings(prev => prev.some(b => b.skillId === id)
-      ? prev.filter(b => b.skillId !== id)
-      : [...prev, { skillId: id, mode: 'auto' }])
-  }
-
-  const setSkillMode = (id: string, nextMode: SkillLoadMode) => {
-    setSkillBindings(prev => prev.map(b => b.skillId === id ? { ...b, mode: nextMode } : b))
-  }
-
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!name.trim()) {
@@ -506,9 +498,10 @@ export function BotEditorModal({
     }
   }
 
-  const kindWord = kind === 'room' ? t("群聊") : t("智能体")
+  const room = kind === 'room'
+  const title = isEdit ? t(room ? "编辑群聊" : "编辑智能体") : t(room ? "新建群聊" : "新建智能体")
   const previewSub = description.trim()
-    || (kind === 'room' ? `${memberIds.length} 名成员` : mode === 'agent' ? t("Agent · 可调用 DSH 工具") : t("Chat · 轻量流式对话"))
+    || (room ? t("{count} 名成员", { count: memberIds.length }) : mode === 'agent' ? t("Agent · 可调用 DSH 工具") : t("Chat · 轻量流式对话"))
   const advancedCount = [
     mode === 'agent' && (cwd.trim() || extraCwds.length > 0),
     mode === 'agent' && permission,
@@ -534,7 +527,7 @@ export function BotEditorModal({
           />
           <div className="cete_modal_title_wrap">
             <div id="cete-editor-title" className="cete_modal_title">
-              {name.trim() || (isEdit ? `编辑${kindWord}` : `新建${kindWord}`)}
+              {name.trim() || title}
             </div>
             <div className="cete_modal_sub">{previewSub}</div>
           </div>
@@ -576,7 +569,7 @@ export function BotEditorModal({
             data-active={activeTab === 'model'}
             onClick={() => setActiveTab('model')}
           >
-            {kind === 'room' ? `成员与协作（${memberIds.length}）` : t("模型与技能")}
+            {kind === 'room' ? t("成员与协作（{count}）", { count: memberIds.length }) : t("模型与技能")}
           </button>
           {kind === 'bot' ? (
             <button
@@ -599,10 +592,10 @@ export function BotEditorModal({
               {!isEdit ? (
                 <div className="cete_segment" role="tablist">
                   <button type="button" className="cete_segment_opt" data-active={kind === 'bot'} onClick={() => { switchKind('bot'); setActiveTab('basic') }}>
-                    <Icon name="sparkle" size={13} /> 智能体
+                    <Icon name="sparkle" size={13} /> {t("智能体")}
                   </button>
                   <button type="button" className="cete_segment_opt" data-active={kind === 'room'} onClick={() => { switchKind('room'); setActiveTab('basic') }}>
-                    <Icon name="users" size={13} /> 群聊
+                    <Icon name="users" size={13} /> {t("群聊")}
                   </button>
                 </div>
               ) : null}
@@ -651,10 +644,10 @@ export function BotEditorModal({
                       className="cete_av_pick"
                       data-active={avatarPreset === p.id}
                       onClick={() => choosePreset(p.id)}
-                      title={p.name}
+                      title={t(p.name)}
                     >
                       <BotAvatar preset={p.id} seed={p.id} color={avatarPreset === p.id ? avatarColor : p.color} letter="" size={38} animate={avatarPreset === p.id} />
-                      <span>{p.name}</span>
+                      <span>{t(p.name)}</span>
                     </button>
                   ))}
                   <button
@@ -758,9 +751,9 @@ export function BotEditorModal({
                       const order = memberIds.indexOf(bot.id)
                       const on = order >= 0
                       return (
-                        <button key={bot.id} type="button" className="cete_member_pick" data-active={on} onClick={() => toggleMember(bot.id)} title={on ? `第 ${order + 1} 位发言` : undefined}>
+                        <button key={bot.id} type="button" className="cete_member_pick" data-active={on} onClick={() => toggleMember(bot.id)} title={on ? t("第 {order} 位发言", { order: order + 1 }) : undefined}>
                           <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} />
-                          <span>{bot.name}</span>
+                          <span>{displayBotName(bot.id, bot.name)}</span>
                           <span className="cete_check">{on ? order + 1 : null}</span>
                         </button>
                       )
@@ -774,16 +767,16 @@ export function BotEditorModal({
                 <span className="cete_label">{t("协作模式")}</span>
                 <div className="cete_segment cete_segment_4">
                   <button type="button" className="cete_segment_opt" data-active={roomMode === 'relay'} onClick={() => setRoomMode('relay')}>
-                    <Icon name="relay" size={12} /> 智能协作
+                    <Icon name="relay" size={12} /> {t("智能协作")}
                   </button>
                   <button type="button" className="cete_segment_opt" data-active={roomMode === 'coordinator'} onClick={() => setRoomMode('coordinator')}>
-                    <Icon name="sparkle" size={12} /> 总管
+                    <Icon name="sparkle" size={12} /> {t("总管")}
                   </button>
                   <button type="button" className="cete_segment_opt" data-active={roomMode === 'roundtable'} onClick={() => setRoomMode('roundtable')}>
-                    <Icon name="repeat" size={12} /> 圆桌
+                    <Icon name="repeat" size={12} /> {t("圆桌")}
                   </button>
                   <button type="button" className="cete_segment_opt" data-active={roomMode === 'once'} onClick={() => setRoomMode('once')}>
-                    <Icon name="users" size={12} /> 单轮
+                    <Icon name="users" size={12} /> {t("单轮")}
                   </button>
                 </div>
                 <span className="cete_hint">
@@ -927,7 +920,7 @@ export function BotEditorModal({
               {effortOptions.length > 0 ? (
                 <div className="cete_field">
                   <span className="cete_label cete_label_icon">
-                    <Icon name="brain" size={12} /> 思考程度
+                    <Icon name="brain" size={12} /> {t("思考程度")}
                   </span>
                   <div className="cete_segment cete_segment_wrap" role="radiogroup" aria-label={t("思考程度")}>
                     <button
@@ -957,7 +950,7 @@ export function BotEditorModal({
                       if (picked?.description) return picked.description
                       if (modelSource === 'dsh' && activeDshModel?.reasoning?.defaultEffort) {
                         const defName = effortOptions.find(e => e.id === activeDshModel.reasoning?.defaultEffort)?.name ?? activeDshModel.reasoning.defaultEffort
-                        return `留空跟随模型默认（当前默认：${defName}）。`
+                        return t("留空跟随模型默认（当前默认：{name}）。", { name: defName })
                       }
                       return modelSource === 'custom'
                         ? t("通过 OpenAI 兼容参数 reasoning_effort 传递，默认不传。")
@@ -969,47 +962,7 @@ export function BotEditorModal({
                 <div className="cete_hint">{t("当前所选模型未提供可调节的思考程度。")}</div>
               ) : null}
 
-              <div className="cete_field">
-                <span className="cete_label">{t("专属技能（已选 {count}）", { count: skillBindings.length })}</span>
-                {skills.length === 0 ? (
-                  <div className="cete_hint">{t("可在工作台「技能」中心创建技能或一键添加模板。")}</div>
-                ) : (
-                  <div className="cete_skill_bind_list">
-                    {skills.map(sk => {
-                      const binding = skillBindings.find(b => b.skillId === sk.id)
-                      const on = Boolean(binding)
-                      return (
-                        <div key={sk.id} className="cete_skill_bind_row" data-active={on}>
-                          <button
-                            type="button"
-                            className="cete_member_pick"
-                            data-active={on}
-                            onClick={() => toggleSkill(sk.id)}
-                            title={sk.description || sk.instructions.slice(0, 120)}
-                          >
-                            <Icon name="sparkle" size={13} />
-                            <span>{sk.name}</span>
-                            <span className="cete_check">{on ? '✓' : null}</span>
-                          </button>
-                          {binding ? (
-                            <CeteSelect
-                              compact
-                              ariaLabel={`${sk.name} 加载模式`}
-                              value={binding.mode}
-                              onChange={next => setSkillMode(sk.id, next as SkillLoadMode)}
-                              options={[
-                                { value: 'auto', label: t("智能匹配") },
-                                { value: 'always', label: t("始终启用") },
-                                { value: 'manual', label: t("手动调用") },
-                              ]}
-                            />
-                          ) : null}
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
+              <SkillBindings skills={skills} skillBindings={skillBindings} setSkillBindings={setSkillBindings} />
             </>
           ) : null}
 
@@ -1178,14 +1131,14 @@ export function BotEditorModal({
                 onClick={() => { setDeleteWorkspace(false); setDeleteDialogOpen(true) }}
                 disabled={saving}
               >
-                <Icon name="trash" size={14} /> 删除
+                <Icon name="trash" size={14} /> {t("删除")}
               </button>
             ) : null}
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="cete_btn" onClick={onClose} disabled={saving}>{t("取消")}</button>
             <button type="submit" className="cete_btn cete_btn_primary" disabled={saving}>
-              {saving ? t("保存中…") : isEdit ? t("保存") : `创建${kindWord}`}
+              {saving ? t("保存中…") : isEdit ? t("保存") : t(room ? "创建群聊" : "创建智能体")}
             </button>
           </div>
         </div>
@@ -1193,10 +1146,10 @@ export function BotEditorModal({
     </div>
       {deleteDialogOpen && initial ? (
         <ConfirmDialog
-          title={`删除${kindWord}`}
+          title={t(room ? "删除群聊" : "删除智能体")}
           message={initial.canManageBots
-            ? `确定删除「${initial.name}」及其聊天记录吗？删除后可从侧栏创建新的管家，原配置和聊天记录无法恢复。`
-            : `确定删除「${initial.name}」及其聊天记录吗？此操作无法撤销。`}
+            ? t("确定删除「{name}」及其聊天记录吗？删除后可从侧栏创建新的管家，原配置和聊天记录无法恢复。", { name: initial.name })
+            : t("确定删除「{name}」及其聊天记录吗？此操作无法撤销。", { name: initial.name })}
           confirmLabel={t("确认删除")}
           busy={saving}
           checkboxLabel={t("同时清理 Cete 托管工作目录（workspace，不影响外部自定义路径）")}
@@ -1207,5 +1160,65 @@ export function BotEditorModal({
         />
       ) : null}
     </>
+  )
+}
+
+function SkillBindings({ skills, skillBindings, setSkillBindings }: {
+  skills: SkillRecord[]
+  skillBindings: SkillBinding[]
+  setSkillBindings: React.Dispatch<React.SetStateAction<SkillBinding[]>>
+}) {
+  const toggleSkill = (id: string) => {
+    setSkillBindings(prev => prev.some(b => b.skillId === id)
+      ? prev.filter(b => b.skillId !== id)
+      : [...prev, { skillId: id, mode: 'auto' }])
+  }
+
+  const setSkillMode = (id: string, nextMode: SkillLoadMode) => {
+    setSkillBindings(prev => prev.map(b => b.skillId === id ? { ...b, mode: nextMode } : b))
+  }
+
+  return (
+    <div className="cete_field">
+      <span className="cete_label">{t("专属技能（已选 {count}）", { count: skillBindings.length })}</span>
+      {skills.length === 0 ? (
+        <div className="cete_hint">{t("可在工作台「技能」中心创建技能或一键添加模板。")}</div>
+      ) : (
+        <div className="cete_skill_bind_list">
+          {skills.map(sk => {
+            const binding = skillBindings.find(b => b.skillId === sk.id)
+            const on = Boolean(binding)
+            return (
+              <div key={sk.id} className="cete_skill_bind_row" data-active={on}>
+                <button
+                  type="button"
+                  className="cete_member_pick"
+                  data-active={on}
+                  onClick={() => toggleSkill(sk.id)}
+                  title={sk.description || sk.instructions.slice(0, 120)}
+                >
+                  <Icon name="sparkle" size={13} />
+                  <span>{sk.name}</span>
+                  <span className="cete_check">{on ? '✓' : null}</span>
+                </button>
+                {binding ? (
+                  <CeteSelect
+                    compact
+                    ariaLabel={t("{name} 加载模式", { name: sk.name })}
+                    value={binding.mode}
+                    onChange={next => setSkillMode(sk.id, next as SkillLoadMode)}
+                    options={[
+                      { value: 'auto', label: t("智能匹配") },
+                      { value: 'always', label: t("始终启用") },
+                      { value: 'manual', label: t("手动调用") },
+                    ]}
+                  />
+                ) : null}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
   )
 }

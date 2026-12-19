@@ -237,3 +237,35 @@ test('Remote pause and cancellation fence stale native writes before the next he
   assert.equal(runtime.tasks.getTask(cancelled).status, 'cancelled')
   assert.equal(peer.tasks.listInbox().filter(n => n.kind === 'task_completed').length, 1)
 })
+
+test('Live progress never publishes credentials split across deltas or raw tool arguments', async t => {
+  const token = 'sk-' + 'z'.repeat(900)
+  const gate = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  const { runtime, store } = deliveryHost(testTempDir(t, 'cete-live-'), async ({ progress, tool }) => {
+    progress('Checking\n' + token.slice(0, 10))
+    await tool('read', { file_path: token }, async () => {
+      started.resolve()
+      await gate.promise
+    })
+    progress(token.slice(10))
+    progress('\npassword:\nzzz-value\nbatch complete')
+    await finish.promise
+    return 'ok'
+  })
+  trackDisposable(t, runtime)
+  afterTest(t, () => { gate.resolve(); finish.resolve() })
+  const bot = store.saveBot({ kind: 'bot', name: 'Worker', mode: 'agent' })
+  const { id } = runtime.dispatchAsyncTask({ ownerIdOrName: bot.id, objective: 'check' })
+  await started.promise
+  const live = () => runtime.attachLiveProgress([runtime.tasks.getTask(id)])[0].liveProgress
+  assert.equal(live().recentSteps[0].name, 'read')
+  assert.doesNotMatch(JSON.stringify(live()), /zzz|file_path/)
+  gate.resolve()
+  await until(() => live()?.recentSteps[0].status === 'done', 'tool result')
+  assert.doesNotMatch(JSON.stringify(live()), /zzz|file_path/)
+  assert.match(live().previewText, /batch complete/)
+  finish.resolve()
+  await until(() => runtime.tasks.getTask(id).status === 'completed', 'completion')
+})

@@ -370,14 +370,25 @@ export const ceteApi = {
     return fetchJson<TaskTextPage>('/api/cete/task-text?' + params, { signal })
   },
 
-  async listTasks(params?: { status?: CollabTaskStatus | 'active' | 'all'; ownerId?: string; conversationId?: string; limit?: number }): Promise<{ tasks: CollabTaskRecord[]; activeCount: number }> {
+  async listTasks(params?: { reviewsOnly?: boolean; status?: CollabTaskStatus | 'active' | 'all'; ownerId?: string; conversationId?: string; limit?: number }): Promise<{ tasks: CollabTaskRecord[]; activeCount: number }> {
     const qs = new URLSearchParams({ preview: '1' })
+    if (params?.reviewsOnly) qs.set('reviewsOnly', '1')
     if (params?.status) qs.set('status', params.status)
     if (params?.ownerId) qs.set('ownerId', params.ownerId)
     if (params?.conversationId) qs.set('conversationId', params.conversationId)
     if (params?.limit) qs.set('limit', String(params.limit))
     const query = qs.toString()
     return fetchJson<{ tasks: CollabTaskRecord[]; activeCount: number }>(`/api/cete/tasks${query ? `?${query}` : ''}`)
+  },
+
+  previewDelivery(reviewTask: string, conversationId: string, file: string, signal: AbortSignal) {
+    const params = new URLSearchParams({ reviewTask, conversationId, file })
+    return fetchJson<{ text: string | null }>('/api/cete/tasks?' + params, { signal })
+  },
+
+  reviewTask(reviewTask: string, conversationId: string, signal: AbortSignal) {
+    const params = new URLSearchParams({ reviewTask, conversationId })
+    return fetchJson<{ task: CollabTaskRecord }>('/api/cete/tasks?' + params, { signal })
   },
 
   async acceptedVersion(task: CollabTaskRecord) {

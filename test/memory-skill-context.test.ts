@@ -828,6 +828,9 @@ test('P0/P1/P2 regressions: stale dismiss cannot delete active memory, exact sea
   assert.deepEqual(searchMemories(mem, { botId: 'bot-s', queryText: '白帆' }), [], 'archived match must not fall back to unrelated pinned memory')
 
   // P1: Local redaction strips secrets BEFORE sending to background model
+  const args = JSON.stringify({ apiKey: 'fixturecredentials', password: 'othercredentials' })
+  assert.equal(containsSecretPattern(args), true)
+  assert.doesNotMatch(redactSecrets(args), /credentials/)
   const redacted = redactSecrets('测试 sk-1234567890abcdef123456 和 password=supersecretvalue123')
   assert.ok(!redacted.includes('sk-1234567890abcdef123456'))
   assert.ok(!redacted.includes('supersecretvalue123'))

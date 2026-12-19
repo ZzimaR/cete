@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { extractExplicitRoomMentions, isDirectAssignment } from '../../shared/mentions.ts'
-import { validateSequence } from '../collaboration/router.ts'
+import { reviewAssignment, validateSequence } from '../collaboration/router.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { BotRecord, CeteStreamEvent, DeliverySnapshot, OutgoingMessage } from '../../shared/types.ts'
 import type { AskOptions } from '../engine.ts'
@@ -37,6 +37,7 @@ const heartbeatMs = 2_000
 function submissionHash(item: OutgoingMessage): string {
   return createHash('sha256').update(JSON.stringify([
     item.text.trim(), item.attachmentIds, item.explicitSkillIds ?? [], item.dispatchMode ?? 'chat',
+    ...(item.dispatchMode === 'review' ? [item.reviewReworks ?? 1] : []),
   ])).digest('hex')
 }
 
@@ -107,8 +108,11 @@ export class MessageOutbox {
     const bot = this.store.listBots().find(bot => bot.id === target)
     if (!bot) throw new CeteError('目标会话已删除。', 'CETE_NOT_FOUND')
     if (!item.text.trim() && !item.attachmentIds.length) throw new CeteError('消息不能为空。', 'CETE_INVALID_ARGS')
-    if (item.dispatchMode !== undefined && !['chat', 'parallel', 'sequence', 'coordinator'].includes(item.dispatchMode)) {
+    if (item.dispatchMode !== undefined && !['chat', 'parallel', 'sequence', 'review', 'coordinator'].includes(item.dispatchMode)) {
       throw new CeteError('未知派活方式。', 'CETE_INVALID_ARGS')
+    }
+    if (item.dispatchMode === 'review') {
+      reviewAssignment(item.text, (bot.memberIds ?? []).map(id => this.store.requireBot(id)), item.reviewReworks)
     }
     if (item.dispatchMode === 'sequence') {
       validateSequence(item.text, (bot.memberIds ?? []).map(id => this.store.requireBot(id)))
@@ -267,7 +271,7 @@ export class MessageOutbox {
     try {
       await this.ask({
         botIdOrName: target, text: item.text, attachmentIds: item.attachmentIds,
-        explicitSkillIds: item.explicitSkillIds, dispatchMode: item.dispatchMode,
+        explicitSkillIds: item.explicitSkillIds, dispatchMode: item.dispatchMode, reviewReworks: item.reviewReworks,
         signal: delivery.controller.signal, onEvent,
       })
     } catch (error) {

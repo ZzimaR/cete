@@ -3,7 +3,20 @@ import type { CollabTaskRecord, InboxItemRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { taskGroup } from './TaskProgress.tsx'
 
-export type TaskFilter = 'all' | 'active' | 'completed'
+export type TaskFilter = 'all' | 'active' | 'completed' | 'review'
+
+export function isActiveTask(task: CollabTaskRecord) {
+  return taskGroup(task) === 'active' || task.status === 'paused'
+}
+
+export async function recentTasks(conversationId?: string) {
+  const page = await ceteApi.listTasks({ conversationId, status: 'all', limit: 100 })
+  if (page.activeCount <= page.tasks.filter(isActiveTask).length) return page
+  const active = await ceteApi.listTasks({ conversationId, status: 'active', limit: 200 })
+  const rows = new Map(page.tasks.map(task => [task.id, task]))
+  for (const task of active.tasks) rows.set(task.id, task)
+  return { tasks: [...rows.values()], activeCount: active.activeCount }
+}
 
 export function useTaskCenter(
   statusFilter: TaskFilter,
@@ -25,13 +38,12 @@ export function useTaskCenter(
     try {
       const [inbRes, taskRes] = await Promise.all([
         ceteApi.listInbox({ limit: 80 }),
-        ceteApi.listTasks({ status: 'all', limit: 100 }),
+        recentTasks(),
       ])
-      // Older tasks can remain active after they leave the recent history page.
       const rows = new Map(taskRes.tasks.map(task => [task.id, task]))
-      if (taskRes.activeCount > taskRes.tasks.filter(task => taskGroup(task) === 'active' || task.status === 'paused').length) {
-        const running = await ceteApi.listTasks({ status: 'active', limit: 200 })
-        for (const task of running.tasks) rows.set(task.id, task)
+      if (statusFilter === 'review') {
+        const reviewed = await ceteApi.listTasks({ reviewsOnly: true, limit: 100 })
+        for (const task of reviewed.tasks) rows.set(task.id, task)
       }
       if (statusFilter === 'completed') {
         const completed = await ceteApi.listTasks({ status: 'completed', limit: 100 })
@@ -52,13 +64,19 @@ export function useTaskCenter(
   }, [onUnreadChange, statusFilter])
 
   useEffect(() => {
+    const resume = () => { if (!document.hidden) void loadAll(true) }
     void loadAll()
-    return () => { generation.current++ }
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      generation.current++
+      document.removeEventListener('visibilitychange', resume)
+    }
   }, [loadAll])
 
+  const progressing = tasks.some(task => taskGroup(task) === 'active')
   // Schedule the next poll only after the previous snapshot has settled.
   useEffect(() => {
-    if ((activeCount <= 0 && !syncError) || busy) return
+    if ((!progressing && !syncError) || busy) return
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
@@ -67,7 +85,7 @@ export function useTaskCenter(
     }
     timer = setTimeout(poll, 3000)
     return () => { stopped = true; clearTimeout(timer) }
-  }, [activeCount, loadAll, busy, syncError])
+  }, [progressing, loadAll, busy, syncError])
 
   const change = async (action: () => Promise<unknown>) => {
     if (busy) return

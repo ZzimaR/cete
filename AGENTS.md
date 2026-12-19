@@ -9,7 +9,7 @@ Cete is a Cordis-based DSH plugin (`dsh-cete`) that provides:
 - **Collaboration modes**: `coordinator` (lead delegates & summarizes), `relay` (`@mention` handoffs), `roundtable` (multi-turn with `[PASS]`), and `single_round`, plus private teammate consultation (`cete_dm`) and async task delegation with a persistent Inbox.
 - **Unified context, memory & skills**: 3-tier SQLite FTS5 memory (`user`, `bot`, `room`), structured skills (`always` / `auto` / `manual` + `SKILL.md` import/export), long-context compaction, and scheduled tasks (interval / 5-field cron).
 
-Target runtime: Node.js `>=22`, pnpm, DeepSeek Harness `>=0.2.2-rc.5 <0.3.0`.
+Target runtime: Node.js `>=22`, pnpm, DeepSeek Harness `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`.
 
 ## Repository Layout
 
@@ -30,7 +30,7 @@ src/
     context/            # Unified turn context builder (builder.ts) & token budgets (budget.ts)
     memory/             # SQLite FTS5 memory service, CJK/trigram retrieval, background extraction
     skills/             # Skill resolution, draft generation, SKILL.md import/export
-    tasks/              # Async delegated task lifecycle & persistent Inbox
+    tasks/              # Async tasks, progress redaction, delivery checks, reviews & persistent Inbox
   client/               # Browser CJS bundle -> lib/client.js (wrapped for window.__ModuleLoader__)
     index.tsx           # Client plugin entry: registers DSH UI slots (Workbench, Config, ToolCard)
     WorkbenchPanel.tsx  # Main workbench layout & state orchestration
@@ -45,6 +45,8 @@ src/
 test/                   # Node built-in test runner (*.test.mjs, *.test.ts) & Playwright (test/browser/)
 evals/                  # Live DeepSeek API evaluation harness (see evals/README.md; reports gitignored)
 locale/                 # Plugin i18n JSON (zh.json, en.json)
+CHANGELOG.md            # Bilingual release notes
+docs/guide{,.en}.md     # Chinese and English user guides
 docs/screenshots/       # Demo GIFs/PNGs and market-icon.png (referenced by README & DSH Market)
 ```
 
@@ -69,6 +71,7 @@ Important: Several tests import the built artifacts (`lib/index.js`, `lib/client
 
 Additional suites:
 - **Browser tests**: `CETE_WEB_URL="..." pnpm run test:browser` (and `test:browser:live` with a live model). Requires Playwright Chromium (`pnpm exec playwright install chromium`) and a disposable DSH Web host.
+- **Butler wizard**: `CETE_WEB_URL="..." node test/browser/wizard.mjs` against the same disposable host.
 - **Live model evals**: `DEEPSEEK_API_KEY=... pnpm eval:smoke` or `pnpm eval:full` (hits DeepSeek API, incurs cost; outputs to gitignored `evals/reports/`).
 
 ## Architecture & Invariants
@@ -90,5 +93,5 @@ Additional suites:
 5. **Conventions**:
    - Keep code identifiers, comments, and commit messages in **English**.
    - Keep user-facing UI source strings in **Simplified Chinese** and add the English in `src/client/en-strings.ts`. The workbench follows DSH's language. `README.md` is Simplified Chinese and `README.en.md` is English.
-   - Write release notes, changelog entries, and user-facing release announcements in **Simplified Chinese and English**. Give both languages the same coverage of changes, compatibility, upgrade steps, and known issues. Keep version numbers and links consistent.
+   - Write release notes, entries in `CHANGELOG.md`, and user-facing release announcements in **Simplified Chinese and English**. Give both languages the same coverage of changes, compatibility, upgrade steps, and known issues. Keep version numbers and links consistent.
    - GitHub generates the release changelog from PR titles. Use a concise bilingual PR title and provide Chinese and English summaries in the description. When publishing, review the generated notes and add a bilingual summary if the PR list alone does not explain the changes in both languages.

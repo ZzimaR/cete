@@ -24,7 +24,7 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\bAIza[0-9A-Za-z_-]{30,}\b/,
   /\bBearer\s+[A-Za-z0-9._-]{20,}\b/i,
   /-----BEGIN\s+[A-Z0-9 ]*PRIVATE KEY-----/,
-  /(?:api[_-]?key|secret|password|passwd|access[_-]?token)\s*[:=]\s*['"]?[A-Za-z0-9._/+=-]{10,}/i,
+  /(?:api[_-]?key|secret|password|passwd|access[_-]?token)["']?\s*[:=]\s*['"]?[A-Za-z0-9._/+=-]{10,}/i,
 ]
 
 const TRIVIAL_CHAT_RE = /^(?:好(?:的|哒|嘞)?|行|ok|okay|yes|no|嗯+|谢谢|感谢|明白|了解|收到|继续|再试试|你好|嗨|hi|hello|thanks?|thx)[。！!?.？\s]*$/i
@@ -50,7 +50,7 @@ export function redactSecrets(text: string): string {
   out = out.replace(/\bAKIA[0-9A-Z]{16}\b/g, '[REDACTED_KEY]')
   out = out.replace(/\bAIza[0-9A-Za-z_-]{30,}\b/g, '[REDACTED_KEY]')
   out = out.replace(/\bBearer\s+[A-Za-z0-9._-]{20,}\b/gi, 'Bearer [REDACTED_TOKEN]')
-  out = out.replace(/((?:api[_-]?key|secret|password|passwd|access[_-]?token)\s*[:=]\s*['"]?)[A-Za-z0-9._/+=-]{10,}/gi, '$1[REDACTED]')
+  out = out.replace(/((?:api[_-]?key|secret|password|passwd|access[_-]?token)["']?\s*[:=]\s*['"]?)[A-Za-z0-9._/+=-]{10,}/gi, '$1[REDACTED]')
   return out
 }
 

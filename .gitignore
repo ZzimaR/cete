@@ -5,6 +5,8 @@ lib/
 *.log
 
 evals/reports/
+/tmp/
+/promo-video/
 
 # Local evaluation credentials
 /.env.local

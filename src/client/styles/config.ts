@@ -16,6 +16,11 @@ export const configStyles = `
   gap: 12px;
 }
 
+.cete_cfg_card .cete_badge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .cete_cfg_head {
   display: flex;
   align-items: center;

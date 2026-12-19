@@ -1,3 +1,4 @@
+import { redactSecrets } from '../memory/extraction.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   createAssistantMessage,
@@ -256,7 +257,7 @@ export class DshChatRunner {
           const step: ToolStep = {
             callId: String(tc.id || `call-${steps.length + 1}`),
             name: tc.name,
-            argsPreview: clip(tc.arguments || '{}', 1200),
+            argsPreview: clip(redactSecrets(tc.arguments || '{}'), 1200),
             status: 'running',
             startedAtMs: Date.now(),
           }

@@ -30,8 +30,21 @@ export function displayBotName(id: string | undefined, name: string): string {
 }
 
 export function displayTaskMessage(text: string): string {
-  return text.replace(/^(\*\*)?\[(后台任务已完成|后台任务超时终止|后台任务执行失败) · task-/, (_, bold, status) =>
-    `${bold ?? ''}[${t(status)} · task-`)
+  if (locale !== 'en') return text
+  return text
+    .replace(/^(\*\*)?\[(后台任务已完成|后台任务超时终止|后台任务执行失败) · task-/, (_, bold, status) =>
+      `${bold ?? ''}[${t(status)} · task-`)
+    .replace(/^\*\*\[已后台派发 · (按点名顺序执行|并行执行)\]/, (_, mode) =>
+      '**[' + t("已后台派发") + ' · ' + t(mode) + ']')
+    .replace(/^\*\*\[交付验收\]\*\* (@.+?) 执行，(@.+?) 只读验收，最多返工 (\d+) 次。任务 /, (_, worker, reviewer, count) =>
+      '**[' + t("交付验收") + ']** ' + worker + ' ' + t("执行，{reviewer} 只读验收，最多返工 {count} 次。任务", { reviewer, count }) + ' ')
+    .replace(/^(\*\*\[Background task completed · task-[\w-]+\]\*\*\n\n@.+?) 已只读验收 · (\d+) 次返工/, (_, header, count) =>
+      header + ' ' + t("已只读验收 · {count} 次返工", { count }))
+    .replace(/^\*\*\[(已暂停|已恢复|已停止后台任务) · (task-[\w-]+)\]\*\* (.+)$/, (_, status, id, body) => {
+      const command = /下游继续等待。发送 (`@.+`) 可从现有工作区继续。/.exec(body)
+      return '**[' + t(status) + ' · ' + id + ']** ' + (command
+        ? t("下游继续等待。发送 {command} 可从现有工作区继续。", { command: command[1]! }) : t(body))
+    })
 }
 
 export function subscribeLocale(listener: () => void): () => void {
@@ -57,7 +70,7 @@ export function installLocaleBridge(bridge?: {
 }
 
 export function t(zh: string, params?: Record<string, string | number>): string {
-  const template = locale === 'en' ? (en[zh] ?? zh) : zh
+  const template = locale === 'en' && Object.hasOwn(en, zh) ? en[zh]! : zh
   if (!params) return template
   return template.replace(/\{(\w+)\}/g, (match, name: string) => {
     const value = params[name]

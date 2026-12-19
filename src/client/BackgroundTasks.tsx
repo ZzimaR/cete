@@ -1,87 +1,100 @@
-import { stepSummary } from './TaskProgress.tsx'
+import { MemberChip, MentionText } from './markdown.tsx'
+import { taskGroup, stepSummary } from './TaskProgress.tsx'
 import { t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
+import { isActiveTask, recentTasks } from './useTaskCenter.ts'
 
-interface Props {
-  conversationId: string
-  sending: boolean
-  activeCount: number
-  loadMessages: (id: string) => Promise<void>
-  refreshAll: () => Promise<void>
-  onError: (message: string) => void
-  onOpen: () => void
-}
-
-// The parent keys this component by conversation to isolate drafts and in-flight controls.
-export function BackgroundTasks({ conversationId, sending, activeCount, loadMessages, refreshAll, onError, onOpen }: Props) {
-  const [expanded, setExpanded] = useState(false)
-  const [tasks, setTasks] = useState<CollabTaskRecord[]>([])
-  const [recipient, setRecipient] = useState<CollabTaskRecord>()
-  const [draft, setDraft] = useState('')
-  const [pending, setPending] = useState(new Set<string>())
+// The task bar and room drawer share one snapshot and one poll per conversation.
+export function useConversationTasks(
+  id: string, drawer: boolean, sending: boolean, lastMessage: string | undefined,
+  loadMessages: (id: string) => Promise<void>, refreshAll: () => Promise<void>,
+) {
+  const [page, setPage] = useState<{ id: string; tasks: CollabTaskRecord[]; truncated: boolean }>()
   const [revision, setRevision] = useState(0)
-  const mounted = useRef(false)
-  const previous = useRef('')
-  const busy = sending || activeCount > 0
-  const target = tasks.find(task => task.id === recipient?.id)
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(new Set<string>())
+  const previous = useRef({ id: '', signature: '' })
+  const refresh = () => setRevision(value => value + 1)
 
   useEffect(() => {
-    mounted.current = true
-    return () => { mounted.current = false }
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
+    if (!id) return
+    let stopped = false
     let timer: number | undefined
-    const poll = async () => {
+    async function poll() {
+      if (document.hidden) return
       try {
-        const result = await ceteApi.listTasks({ conversationId, status: 'active', limit: 200 })
-        if (cancelled) return
-        const active = result.tasks.filter(t => t.mode === 'async')
-        const signature = active.map(t => t.id + ':' + t.status).join(',')
-        if (previous.current && previous.current !== signature) {
-          void loadMessages(conversationId)
-          // Preserve any new selection made while these requests are in flight.
+        const result = drawer ? await recentTasks(id)
+          : await ceteApi.listTasks({ conversationId: id, status: 'active', limit: 200 })
+        if (stopped) return
+        const tasks = result.tasks.filter(task => task.mode === 'async' && task.conversationId === id)
+        const active = tasks.filter(isActiveTask)
+        const signature = active.map(task => task.id + ':' + task.status).sort().join(',')
+        if (previous.current.id === id && previous.current.signature && previous.current.signature !== signature) {
+          void loadMessages(id)
           void refreshAll()
         }
-        previous.current = signature
-        setTasks(active)
-        if (!busy && !active.length) return
+        previous.current = { id, signature }
+        setPage({ id, tasks, truncated: result.activeCount > result.tasks.filter(isActiveTask).length })
+        setError('')
+        if (!sending && !active.some(task => taskGroup(task) === 'active')) return
       } catch {
-        // Keep the last snapshot on transient failures and retry without overlapping requests.
+        if (stopped) return
+        setError(t("暂时无法同步本群任务"))
       }
-      if (!cancelled) timer = window.setTimeout(poll, 3000)
+      timer = window.setTimeout(poll, 3000)
     }
+    const resume = () => { if (!document.hidden) refresh() }
+    document.addEventListener('visibilitychange', resume)
     void poll()
     return () => {
-      cancelled = true
+      stopped = true
       window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', resume)
     }
-  }, [conversationId, busy, revision, loadMessages, refreshAll])
+  }, [id, drawer, sending, lastMessage, revision, loadMessages, refreshAll])
 
-  async function control(task: CollabTaskRecord, action: 'toggle' | 'cancel' | 'steer') {
+  async function change(task: CollabTaskRecord, action: 'toggle' | 'cancel' | 'steer', draft = '') {
     if (pending.has(task.id)) return
     setPending(prev => new Set(prev).add(task.id))
     try {
       if (action === 'cancel') await ceteApi.cancelAsyncTask(task.id)
       else if (action === 'toggle') await ceteApi.setTaskPaused(task.id, task.status === 'running')
-      else {
-        await ceteApi.steerAsyncTask(task.id, draft.trim())
-        setRecipient(prev => prev?.id === task.id ? undefined : prev)
-      }
-    } catch (error) {
-      if (mounted.current) onError(error instanceof Error ? error.message : String(error))
+      else await ceteApi.steerAsyncTask(task.id, draft.trim())
+      refresh()
+      return true
     } finally {
-      if (mounted.current) {
-        setPending(prev => {
-          const next = new Set(prev)
-          next.delete(task.id)
-          return next
-        })
-        setRevision(value => value + 1)
-      }
+      setPending(prev => {
+        const next = new Set(prev)
+        next.delete(task.id)
+        return next
+      })
+    }
+  }
+
+  return { page: page?.id === id ? page : undefined, refresh, error, pending, change }
+}
+
+export type ConversationTasks = ReturnType<typeof useConversationTasks>
+
+export function BackgroundTasks({ state, onError, onOpen }: {
+  state: ConversationTasks
+  onError: (message: string) => void
+  onOpen: () => void
+}) {
+  const { page, pending, change } = state
+  const tasks = page?.tasks.filter(isActiveTask) ?? []
+  const [expanded, setExpanded] = useState(false)
+  const [recipient, setRecipient] = useState<CollabTaskRecord>()
+  const [draft, setDraft] = useState('')
+  const target = tasks.find(task => task.id === recipient?.id)
+
+  async function control(task: CollabTaskRecord, action: 'toggle' | 'cancel' | 'steer') {
+    try {
+      if (await change(task, action, draft) && action === 'steer') setRecipient(undefined)
+    } catch (error) {
+      onError(error instanceof Error ? error.message : String(error))
     }
   }
 
@@ -104,15 +117,16 @@ export function BackgroundTasks({ conversationId, sending, activeCount, loadMess
         <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>{t("查看任务")}</button>
       </div>}
       {expanded && <div className="cete_bg_tasks_list">
+        {page?.truncated && <span className="cete_hint">{t("任务较多，已优先显示运行中的任务。")}</span>}
         {tasks.map(task => {
           const disabled = pending.has(task.id)
           return (
             <span key={task.id} className="cete_bg_task_chip" data-status={task.status}
               title={task.liveProgress?.previewText || task.objective}>
-              <strong>@{task.ownerName}</strong>
-              <span className="cete_bg_objective" title={task.id}>{task.objective}</span>
+              <MemberChip id={task.ownerId} name={task.ownerName} />
+              <span className="cete_bg_objective" title={task.id}><MentionText text={task.objective} /></span>
               <span>{stepSummary(task)}</span>
-              {task.notifyBotName ? <span className="cete_bg_task_next">→ @{task.notifyBotName}</span> : null}
+              {task.notifyBotName ? <span className="cete_bg_task_next">→ <MemberChip id={task.notifyBotId} name={task.notifyBotName} /></span> : null}
               {task.status === 'running' || task.status === 'paused' ? (
                 <button type="button" className="cete_bg_task_steer" disabled={disabled}
                   title={task.status === 'paused' ? t("从现有工作区继续执行") : t("中断当前执行，保留任务和下游依赖")}
@@ -153,7 +167,7 @@ export function GuidanceForm({ recipient, active, busy, draft, setDraft, onDismi
       if (active && !busy && draft.trim()) onSubmit()
     }}>
       <strong className="cete_steer_recipient" title={recipient.objective}>
-        {t("补充给 @{name} · {task}", { name: recipient.ownerName, task: recipient.objective })}
+        {t("补充给")} <MemberChip id={recipient.ownerId} name={recipient.ownerName} passive /> · <MentionText text={recipient.objective} />
       </strong>
       {!active && <span role="alert">{t("任务已不在执行列表中，请复制保留你的补充内容。")}</span>}
       <input type="text" className="cete_bg_steer_input" value={draft} autoFocus

@@ -1,3 +1,5 @@
+import { previewDelivery } from './tasks/delivery-audit.ts'
+import { resolveWorkingDirectory } from './context/workspace.ts'
 import { resolveAttachments } from './context/attachments.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
@@ -156,6 +158,26 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       fetch: wrap(async (req) => {
         if (req.method === 'GET') {
           const params = new URL(req.url).searchParams
+          const reviewId = params.get('reviewTask')
+          if (reviewId !== null) {
+            const task = runtime.tasks.getTask(reviewId, true)
+            if (!task?.acceptance?.reviewer || task.status !== 'completed' ||
+              task.conversationId !== params.get('conversationId')) {
+              throw new CeteError('未找到验收记录。', 'CETE_NOT_FOUND')
+            }
+            const file = params.get('file')
+            if (file !== null) {
+              const room = store.getBot(task.conversationId)
+              const owner = store.getBot(task.ownerId)
+              if (!room || room.kind !== 'room' || !owner) throw new CeteError('未找到工作区。', 'CETE_NOT_FOUND')
+              const { cwd } = resolveWorkingDirectory(store, owner, room)
+              const text = await previewDelivery(cwd, task.acceptance, file)
+              const response = jsonResponse({ text: text ?? null })
+              response.headers.set('Cache-Control', 'no-store')
+              return response
+            }
+            return jsonResponse({ ok: true, task })
+          }
           const version = params.get('acceptedVersion')
           if (version !== null) {
             const task = runtime.tasks.getTask(version, true)
@@ -173,13 +195,14 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           const limit = params.get('limit') ? Number(params.get('limit')) : undefined
           const tasks = runtime.attachLiveProgress(runtime.tasks.listTasks({
             preview: params.get('preview') === '1',
+            reviewsOnly: params.get('reviewsOnly') === '1',
             status,
             ownerId: params.get('ownerId') ?? undefined,
             conversationId: params.get('conversationId') ?? undefined,
             parentTaskId: params.get('parentTaskId') ?? undefined,
             ...(Number.isFinite(limit) ? { limit } : {}),
           }))
-          return jsonResponse({ ok: true, tasks, activeCount: runtime.tasks.countActiveTasks() })
+          return jsonResponse({ ok: true, tasks, activeCount: runtime.tasks.countActiveTasks(params.get('conversationId') ?? undefined) })
         }
         const body = await readJson<{
           action: 'create' | 'cancel' | 'delete' | 'steer' | 'steer-dm' | 'pause' | 'resume'
@@ -189,6 +212,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           objective?: string
           conversationId?: string
           dependsOnTaskIds?: string[]
+          reviewerId?: string
+          reviewReworks?: number
           notifyBotId?: string
           notifyBotName?: string
           firstLineChoices?: string[]
@@ -200,6 +225,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             firstLineChoices: body.firstLineChoices,
             inspectOnly: body.inspectOnly,
             dependsOnTaskIds: body.dependsOnTaskIds,
+            reviewerId: body.reviewerId,
+            reviewReworks: body.reviewReworks,
             ownerIdOrName: String(body.ownerIdOrName ?? ''),
             objective: String(body.objective ?? ''),
             conversationId: body.conversationId,
@@ -455,7 +482,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         if (req.method === 'POST') {
           const body = await readJson<{
             action: string; id: string; text?: string; attachmentIds?: string[]
-            explicitSkillIds?: string[]; dispatchMode?: DispatchMode
+            explicitSkillIds?: string[]; dispatchMode?: DispatchMode; reviewReworks?: number
           }>(req)
           if (!body || typeof body.id !== 'string' || !/^[a-zA-Z0-9_-]{8,100}$/.test(body.id)) {
             throw new CeteError('消息编号无效。', 'CETE_INVALID_ARGS')
@@ -466,7 +493,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             runtime.outbox.submit(target.id, {
               id: body.id, text, attachmentIds: attachments.map(a => a.id), fileNames: attachments.map(a => a.fileName),
               explicitSkillIds: Array.isArray(body.explicitSkillIds) ? body.explicitSkillIds.map(String) : undefined,
-              dispatchMode: body.dispatchMode,
+              dispatchMode: body.dispatchMode, reviewReworks: body.reviewReworks,
             })
           } else {
             runtime.outbox.change(target.id, body.id, body.action, body.text)

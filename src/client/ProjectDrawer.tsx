@@ -5,6 +5,8 @@ import { ceteApi } from './api.ts'
 import { BotAvatar } from './avatars.tsx'
 import { copyText } from './chatParts.tsx'
 import { Icon } from './icons.tsx'
+import type { ConversationTasks } from './BackgroundTasks.tsx'
+import { RoomTasks } from './RoomTasks.tsx'
 import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 
 function formatSize(bytes?: number): string {
@@ -23,6 +25,7 @@ function memberPermMeta(preset?: AgentPermissionPreset): { label: string; tone: 
 }
 
 export function ProjectDrawer({
+  taskState,
   workspaceHost,
   room,
   members,
@@ -33,6 +36,7 @@ export function ProjectDrawer({
   onOpenBot,
   onClose,
 }: {
+  taskState: ConversationTasks
   workspaceHost?: WorkspaceHost
   room: PublicBotRecord
   members: readonly PublicBotRecord[]
@@ -162,6 +166,7 @@ export function ProjectDrawer({
       </div>
 
       <div className="cete_proj_drawer_body">
+        <RoomTasks key={room.id} id={room.id} state={taskState} />
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
             <span className="cete_proj_memo_title">

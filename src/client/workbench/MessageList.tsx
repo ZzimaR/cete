@@ -1,3 +1,4 @@
+import { ReviewReceipt } from '../ReviewReceipt.tsx'
 import { displayBotName, displayTaskMessage, t } from '../i18n.ts'
 import { lastBlockedOperation, permissionAdvice } from '../../shared/permissionIssues.ts'
 import { type MainView } from '../WorkspaceNav.tsx'
@@ -186,6 +187,7 @@ export function MessageList({
         <div className="cete_turn_body">
           {renderPermissionNotice(sender, msg.steps, msg.error)}
           {msg.text ? <SafeMarkdown text={displayTaskMessage(msg.text)} /> : null}
+          {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId} />}
           {failed ? (
             <div className="cete_err_line">
               <Icon name="x" size={14} strokeWidth={2.2} />

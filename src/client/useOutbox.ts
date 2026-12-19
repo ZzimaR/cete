@@ -6,7 +6,7 @@ import { useConversationState } from './conversation.ts'
 
 const EMPTY_QUEUE: OutgoingMessage[] = []
 
-type Submission = Pick<OutgoingMessage, 'text' | 'attachmentIds' | 'explicitSkillIds'> & { dispatchMode: DispatchMode }
+type Submission = Pick<OutgoingMessage, 'text' | 'attachmentIds' | 'explicitSkillIds' | 'reviewReworks'> & { dispatchMode: DispatchMode }
 
 export function useOutbox(
   selectedId: string,

@@ -6,11 +6,11 @@ import { ceteApi } from './api.ts'
 import { Icon } from './icons.tsx'
 import { CeteSelect } from './ui.tsx'
 import { avatarFor } from './workbench/display.tsx'
-import { BotInlineChip } from './markdown.tsx'
+import { BotInlineChip, MemberChip, MentionText } from './markdown.tsx'
 import { CeteLogo } from './avatars.tsx'
 import { GuidanceForm } from './BackgroundTasks.tsx'
-import { TaskTimeline, taskStatus, stepSummary, taskGroup } from './TaskProgress.tsx'
-import { useTaskCenter, type TaskFilter } from './useTaskCenter.ts'
+import { TaskTimeline, taskStatus, stepSummary, taskGroup, reviewSummary } from './TaskProgress.tsx'
+import { isActiveTask, useTaskCenter, type TaskFilter } from './useTaskCenter.ts'
 import { InboxCard } from './InboxCard.tsx'
 
 export type TaskView = { tab: 'inbox' | 'tasks'; filter: TaskFilter; scroll: number; expanded?: string }
@@ -128,8 +128,11 @@ export function TasksInboxPanel({
     }
   }
 
-  const filtered = tasks.filter(task => statusFilter === 'all'
-    || (statusFilter === 'completed' ? task.status === 'completed' : taskGroup(task) === 'active' || task.status === 'paused'))
+  const filtered = tasks.filter(task => {
+    if (statusFilter === 'review') return !!task.acceptance?.reviewer
+    if (statusFilter === 'completed') return task.status === 'completed'
+    return statusFilter === 'all' || isActiveTask(task)
+  })
   const groups = [
     { id: 'attention', label: t("需处理") },
     { id: 'active', label: t("执行中") },
@@ -250,7 +253,7 @@ export function TasksInboxPanel({
           </form>}
 
           <div className="cete_task_filters">
-            {(['all', 'active', 'completed'] as const).map(f => (
+            {(['all', 'active', 'completed', 'review'] as const).map(f => (
               <button
                 key={f}
                 type="button"
@@ -260,7 +263,7 @@ export function TasksInboxPanel({
                 aria-pressed={statusFilter === f}
                 onClick={() => { setStatusFilter(f); list.current?.scrollTo(0, 0) }}
               >
-                {f === 'all' ? t("全部") : f === 'active' ? t("进行中") : t("已完成")}
+                {f === 'all' ? t("全部") : f === 'active' ? t("进行中") : f === 'review' ? t("交付验收") : t("已完成")}
               </button>
             ))}
           </div>
@@ -272,6 +275,7 @@ export function TasksInboxPanel({
               setRecipient(undefined)
             })} />}
           <div {...listProps}>
+            {activeCount > tasks.filter(isActiveTask).length && <div className="cete_hint">{t("任务较多，已优先显示运行中的任务。")}</div>}
             {!filtered.length && <div className="cete_tasks_empty"><CeteLogo size={40} />{loading ? t("加载任务列表…") : t("暂无任务记录。")}</div>}
             {groups.map(group => {
               const rows = filtered.filter(task => taskGroup(task) === group.id)
@@ -292,6 +296,10 @@ export function TasksInboxPanel({
                       <header className="cete_task_card_head">
                         <div className="cete_task_card_meta">
                           {owner ? <BotInlineChip bot={owner} onSelect={onSelectBot} compact /> : task.ownerName}
+                          {task.acceptance?.reviewer && <span className="cete_task_note">
+                            → <MemberChip {...task.acceptance.reviewer} />
+                            {task.acceptance.reworks.length > 0 && <> · {t("返工 {count} 次", { count: task.acceptance.reworks.length })}</>}
+                          </span>}
                           <span className="cete_task_status" data-status={task.status}>
                             {task.status === 'running' && <span className="cete_spinner" />}
                             {taskStatus(task)}
@@ -302,16 +310,16 @@ export function TasksInboxPanel({
                           aria-label={t("删除记录")} disabled={busy} onClick={() => void change(() => ceteApi.deleteAsyncTask(task.id))}>
                           <Icon name="trash" size={14} /></button>}
                       </header>
-                      <div className="cete_task_obj">{task.inspectOnly && <strong>{t("只读复核")} · </strong>}{task.objective}{task.objectiveMore && '…'}</div>
-                      {task.status === 'paused' && task.pauseReason &&
+                      <div className="cete_task_obj">{task.inspectOnly && <strong>{t("只读复核")} · </strong>}<MentionText text={task.objective} />{task.objectiveMore && '…'}</div>
+                      {task.status === 'paused' && task.pauseReason && !(open && task.pauseReason === 'verification' && task.acceptance?.reviews?.length) &&
                         <span className="cete_task_note">{task.pauseReason === 'verification'
-                          ? t("请查看收件箱中的验收反馈，修正后再恢复。")
+                          ? reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("请查看收件箱中的验收反馈，修正后再恢复。")
                           : task.pauseReason === 'file_conflict'
                           ? t("恢复前请核对文件的最新版本，保留他人的修改。")
                           : t("恢复前请核对工作区和已执行的操作，避免重复执行。")}</span>}
                       {task.error && <div className="cete_tasks_err">{task.error}</div>}
                       {task.status === 'waiting' && !!dependencies?.length &&
-                        <span className="cete_task_note">{t("等待 {names} 完成", { names: dependencies.join(', ') })}</span>}
+                        <span className="cete_task_note"><MentionText text={t("等待 {names} 完成", { names: dependencies.join(', ') })} /></span>}
                       {task.liveProgress && !open && <span className="cete_task_note">{stepSummary(task)}</span>}
                       <footer className="cete_inbox_card_actions">
                         <button type="button" className="cete_text_action cete_timeline_toggle" aria-expanded={open}

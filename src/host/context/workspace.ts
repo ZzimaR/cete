@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import type { AgentPermissionPreset, BotRecord } from '../../shared/types.ts'
 import { type CeteStore, normalizeAndValidateCwd, normalizeExtraCwds } from '../store.ts'
 import type { SkippedWritableRoot, WritableRootsRegistration } from '../turns/permissions.ts'
@@ -10,6 +11,10 @@ export function resolveWorkingDirectory(store: CeteStore, speaker: BotRecord, ro
   const owner = room ?? speaker
   const cwd = normalizeAndValidateCwd(owner.cwd) ?? store.ensureManagedWorkspaceDir(room ? 'room' : 'bot', owner.id)
   return { cwd, extraCwds: normalizeExtraCwds(owner.extraCwds, cwd), isRoomShared: Boolean(room) }
+}
+
+export function reviewWorkspace(store: CeteStore, owner: BotRecord, room: BotRecord): string {
+  return realpathSync.native(resolveWorkingDirectory(store, owner, room).cwd)
 }
 
 function formatSkippedReason(item: SkippedWritableRoot): string {

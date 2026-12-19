@@ -1,8 +1,8 @@
 import { TaskText } from './TaskText.tsx'
+import { BotInlineChip, MentionText } from './markdown.tsx'
 import { t } from './i18n.ts'
 import type { CollabTaskRecord, InboxItemRecord, PublicBotRecord } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
-import { BotInlineChip } from './markdown.tsx'
 import { taskStatus } from './TaskProgress.tsx'
 
 function inboxTitle(item: InboxItemRecord): string {
@@ -44,9 +44,9 @@ export function InboxCard({
           <Icon name="trash" size={14} />
         </button>
       </header>
-      <strong className="cete_inbox_title">{task?.objective || inboxTitle(item)}</strong>
+      <strong className="cete_inbox_title"><MentionText text={task?.objective || inboxTitle(item)} /></strong>
       {open ? <div className="cete_inbox_body"><TaskText id={item.id} field="body" text={item.body} more={item.bodyMore} /></div>
-        : <div className="cete_inbox_preview">{item.body.replace(/\*\*|^#{1,6} /gm, '')}</div>}
+        : <div className="cete_inbox_preview"><MentionText text={item.body.replace(/\*\*|^#{1,6} /gm, '')} /></div>}
       <footer className="cete_inbox_card_actions">
         <button type="button" className="cete_text_action" aria-expanded={open} onClick={event => onToggle(event.currentTarget)}>
           {open ? t("收起全文") : t("展开全文")} <Icon name="chevronDown" size={13} />

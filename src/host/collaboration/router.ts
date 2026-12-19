@@ -1,3 +1,4 @@
+import { parseChecks, requireCommandSupport } from '../tasks/delivery-audit.ts'
 import { CeteError } from '../errors.ts'
 import { getDeniedAgentTools } from '../turns/agent-tool-policy.ts'
 import { shellTools } from '../../shared/permissionIssues.ts'
@@ -99,6 +100,21 @@ export function isPersonalLookup(text: string, speaker: BotRecord, members: BotR
   if (!/^(?:请)?(?:帮我|给我|自己|亲自)?(?:查一下|查查|查询|搜索|搜一下|搜搜|联网查|检索)/u.test(body)) return false
   if (/@|私信|代问|转问|转交|同事|其他人|别人|团队|协作|委托|派发|后台|接力|分工|请教|找人|帮忙|联系|delegate|handoff/i.test(body)) return false
   return !members.some(member => member.id !== speaker.id && body.toLowerCase().includes(member.name.toLowerCase()))
+}
+
+export function reviewAssignment(text: string, members: BotRecord[], limit = 1) {
+  const mentions = extractExplicitRoomMentions(text, members)
+  const [owner, reviewer] = mentions
+  if (!owner || !reviewer || mentions.length !== 2 || !isDirectAssignment(text, mentions, true)) {
+    throw new CeteError('请在开头依次 @ 执行人和验收人，选择两位不同的群成员。', 'CETE_INVALID_ARGS')
+  }
+  let objective = text.trimStart()
+  for (const member of mentions) objective = objective.slice(member.name.length + 1).replace(/^[\s,，:：]+/, '')
+  if (!objective || objective.startsWith('@') || !Number.isInteger(limit) || limit < 0 || limit > 3) {
+    throw new CeteError('请在两位成员后写明任务要求，自动返工可选 0 到 3 次。', 'CETE_INVALID_ARGS')
+  }
+  requireCommandSupport(parseChecks(objective), owner.mode === 'agent' && owner.modelConfig.source !== 'custom')
+  return { owner, reviewer, objective, limit }
 }
 
 export function validateSequence(text: string, members: BotRecord[]): void {

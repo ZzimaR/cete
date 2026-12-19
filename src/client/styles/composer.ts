@@ -80,6 +80,21 @@ export const composerStyles = `
   font-size: 11px;
   color: var(--cete-fg-3);
 }
+.cete_review_roles {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 12px;
+  color: var(--cete-fg-3);
+  overflow-wrap: anywhere;
+}
+.cete_check_help { margin-left: auto; }
+.cete_check_help summary { color: var(--cete-accent); cursor: pointer; }
+.cete_check_help[open] { flex-basis: 100%; line-height: 1.6; }
+.cete_check_help p { margin: 5px 0; }
+.cete_check_help code { display: block; color: var(--cete-fg-2); }
+.cete_review_roles .cete_text_action { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .cete_dispatch_tag {
   display: inline-flex;
   flex: none;

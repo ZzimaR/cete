@@ -1,282 +1,62 @@
 <div align="center">
 
-<img src="icon.svg" alt="Cete logo with a whale and calf" width="88" height="88">
+<img src="icon.svg" alt="Cete" width="72">
 
 # Cete
 
-**A multi-agent workbench for DeepSeek Harness.**
+**Bring AI specialists into one channel and work on a shared project in DeepSeek Harness.**
 
-Work one-on-one with a specialist or bring several agents into a **channel** with a shared workspace, channel notes, and task handoffs.
+[简体中文](README.md) · [Updates](#updates) · [Install](#install) · [User guide](docs/guide.en.md) · [Feedback](https://github.com/ZzimaR/dsh-cete/issues/new/choose)
 
-[简体中文](README.md) · **English**
+**Four agents, one shared queue.** Watch the team add priority scheduling to [p-limit](https://github.com/sindresorhus/p-limit) in a local copy, then fix an ordering bug after a follow-up.
 
-[Install](#install) · [Demos](#demos) · [Architecture](#architecture) · [Collaboration modes](#collaboration-modes) · [Development](#data-and-development)
+<img src="docs/screenshots/en/software-feature.gif" width="850" alt="Pico reproduces the missing API, Orca implements priority queues, Coral adds types and docs, and Lumi runs integration tests">
+
+<sub>Live DSH Web recording · DeepSeek Flash · 25 fps · Waits shortened · <a href="docs/screenshots/en/software-feature.png">View result</a></sub>
 
 </div>
 
-<p align="center">
-  <img src="docs/screenshots/en/software-feature.gif" alt="An engineer fixes column ordering and hands off to QA to add regression tests in the shared workspace" width="860">
-  <br><strong>Make a task board remember its column order.</strong> The engineer fixes persistence and hands off to QA to add tests for a first visit and invalid saved data. All three regression cases passed in a separate local Node.js run.
-  <br><sub>Recorded in DSH Web with deepseek-flash. Wait times shortened.</sub>
-</p>
+## Updates
 
-> [!NOTE]
-> Cete is under active development. Bug reports, feature requests, and pull requests are welcome. Please include your environment and reproduction steps when reporting a bug. [Open an issue](https://github.com/ZzimaR/dsh-cete/issues/new/choose)
+**v0.2.0 · Delivery review**　[Full changelog and upgrade notes](CHANGELOG.md#english) · [Published releases](https://github.com/ZzimaR/dsh-cete/releases)
+
+- **Describe the outcome.** In an existing project, the reviewer inspects the code read-only and proposes checks. A native DSH Agent runs them within its permissions. See the scope in the channel.
+- **Send regressions back to the author.** After a failed test, Cete requests a revision within your limit and reruns local and project checks. Missing exit evidence pauses the task without spending a retry.
+- **Inspect the result.** Expand review history to see why each revision came back. Click a file to read it alongside the conversation if it still matches the verified version.
+- **Track work in the channel.** Filter tasks by status and pause, resume or steer each one. Running tasks stay visible even with a long backlog of paused work.
+- **Try a draft.** New channels and the sidebar guide offer examples with your teammates. You decide when to send. Existing drafts stay intact.
+
+<div align="center">
+
+<img src="docs/screenshots/en/delivery-review.gif" width="760" alt="Dev implements board sorting, QA catches a bug across accounts, and the user opens the verified file">
+
+<sub>Recorded in DSH Web with sample tasks and review data · <a href="docs/screenshots/en/delivery-review.png">View still</a></sub>
+
+</div>
 
 ## Install
 
-Cete supports DSH Web and Desktop with DeepSeek Harness `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`.
+Supports DSH Web and Desktop with `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`.
 
-1. In DSH, open **Plugins → Add plugin**.
-2. Enter `dsh-cete` as the package name, then select **Install**.
-3. Enable the plugin if prompted, then open **Cete** in the sidebar. Restart DSH if prompted.
+Open **Plugins → Add plugin**, search for `dsh-cete`, install and enable it. To upgrade, check for updates in Plugins and restart if prompted. [Local install and source build](docs/guide.en.md#install)
 
-Use the links at the top of this page to switch the documentation language. The workbench follows the language in DSH Settings → General: Simplified Chinese or English.
+## Start with one message
 
-<details>
-<summary>Install from a GitHub release or a local build</summary>
+1. Ask **Cete Butler** to create a developer and a reviewer. Use native **Agent** roles for file access. In their channel, open **Guide → Connect a local project**, choose the working folder and save.
+2. Type `@Dev Remember my board order after a refresh. Keep each account’s settings separate.` Use a teammate’s actual name. Click **Add reviewer**, check the roles and send.
+3. Follow progress in **Channel panel → Room tasks**. On delivery, click **View review history** for the plan, feedback and test results.
 
-You can also supply the `dsh-cete.tgz` asset URL from [GitHub Releases](https://github.com/ZzimaR/dsh-cete/releases/latest), or build a local package.
+Checks cover only the selected files and tests. Cete flags missing regression coverage. Reviews and retries use additional model calls. Previews support UTF-8 text up to 256 KiB. The reply archive excludes workspace source files.
 
-```bash
-pnpm install --frozen-lockfile
-bundle_dir="$(mktemp -d)"
-version="$(node -p 'require("./package.json").version')"
-pnpm pack --pack-destination "$bundle_dir"
-printf '%s\n' "$bundle_dir/dsh-cete-$version.tgz"
-```
+## More ways to use Cete
 
-For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$version.tgz"` and restart the Web host. In Desktop, select the package or enter its URL in the app.
-
-</details>
-
-## Get started
-
-1. Open **Cete** in the DSH sidebar and ask Cete Butler to set up a team. You can also create a specialist or channel with the sidebar’s add buttons.
-2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
-3. Open a direct message from **Agents** or a shared workspace from **Channels** in the sidebar. In channels, use `@name` to choose the first teammate or let Cete route the request.
-
-### Create assistants and teams with Butler
-
-Open **Cete Butler → Creation wizard**. Describe what you need to generate a draft with the DSH model, or use a built-in template offline. For a team, add or remove members, choose the lead and edit each role before saving everything together. Cete opens the new conversation. For an existing assistant, preview a role template in the system prompt editor and undo a replacement before saving.
-
-For example, give an analyst ongoing responsibility for checking denominators and preserving raw data. Put quarterly aggregation in the project guidelines. Specify the files, evidence and recipient in each assignment. Select **Read-only review** for background reviews that must prevent edits. This also disables shell commands and further delegation.
-
-## Demos
-
-All demos were recorded in DSH Web using deepseek-flash. Agents were configured for each task. The recordings show actual replies and tool calls with some waiting time removed.
-
-### Set up a team and message a specialist
-
-Ask Cete Butler to set up the video team, then message the writer for two opening lines built around the same idea.
-
-<details>
-<summary>Demo: Set up a team and message a specialist</summary>
-<p align="center">
-  <img src="docs/screenshots/en/dm.gif" alt="Cete Butler creates a video production channel and four specialists, then the user messages the writer" width="860">
-</p>
-</details>
-
-
-### Hand off work in a shared workspace
-
-The writer saves a draft to a shared workspace. The reviewer spots a shot that requires a second camera angle, suggests a change, and hands the script back for revision. Open the channel panel to see the updated file.
-
-<details>
-<summary>Demo: Hand off work in a shared workspace</summary>
-<p align="center">
-  <img src="docs/screenshots/en/team-relay.gif" alt="A writer saves the script, a reviewer reads and critiques it, and the writer revises the same file" width="860">
-</p>
-</details>
-
-
-### Coordinate an A/B test review
-
-Conversion is up 20%. Would you ship tonight? The coordinator asks two specialists to check the same data. Conversion fell on both mobile and desktop. The channel notes use sample data.
-
-<details>
-<summary>Demo: Coordinate an A/B test review</summary>
-<p align="center">
-  <img src="docs/screenshots/en/team-coordinator.gif" alt="The product lead hands off an A/B test to an analyst and an experiment reviewer, then recommends holding the rollout." width="860">
-</p>
-</details>
-
-### Save and recall memory
-
-Save a preference in **Memory Center** for videos that viewers watch on mute. Ask for an ending in a later turn and the reviewer supplies a shot and an on-screen caption. Expand the reply’s context details to see the recalled preference. You can also save a memory from a message.
-
-<details>
-<summary>Demo: Save and recall memory</summary>
-<p align="center">
-  <img src="docs/screenshots/en/memory.gif" alt="The user saves a silent-viewing preference and checks it under the suggested ending" width="860">
-</p>
-</details>
-
-
-- **User memory** holds preferences across conversations, such as putting essential information in on-screen captions.
-- **Role memory** holds experience tied to one specialist.
-- **Channel memory** holds decisions scoped to a channel. For instructions every member should see on each turn, use **Channel Notes** in the channel panel.
-
-### Reuse a skill
-
-Invoke the storyboard skill with `/` to turn rough actions into a timed table with shots and narration. Create a skill, install a template, or import a `SKILL.md` in **Skill Center**. Bind a skill in **Models and Skills** for recurring use.
-
-<details>
-<summary>Demo: Reuse a skill</summary>
-<p align="center">
-  <img src="docs/screenshots/en/skills.gif" alt="The user inspects the storyboard skill, invokes it from the composer, and checks the skill loaded for that reply" width="860">
-</p>
-</details>
-
-
-### Send work to the background
-
-Ask the reviewer in **Task Center** to compare two possible video titles, then switch back to the conversation. **Inbox** shows the recommended title and why someone can understand it in two seconds.
-
-**Channel default** at the top of the room controls who replies and how members collaborate. Send normally to use that setting. For a single message, open **＋** in the composer. Choose **Parallel** to start mentioned members together or **Sequence** to start each member after the preceding member succeeds. For sequential work, put the mentions first, e.g. `@Dev @QA Fix and verify the login flow`. **Coordinator for this message** asks the first member to coordinate and summarize. Click the tag to cancel the override. It also clears after submission.
-
-While a member is replying, paste a screenshot and press **Enter** to queue it. To start work with another member at the same time, begin your message with a mention such as `@QA Check the login flow` and click **Run in parallel**. Expand the background tasks above the composer to check progress or add instructions.
-
-The host saves submissions and continues when the tab disconnects. Reopen the conversation to edit, remove or prioritize queued messages. Prioritizing leaves current work running. Busy native agents take turns across conversations. Check history before resending an interrupted message. Ordinary mentions start independent requests. Use **Steer** or include the task ID to update an existing task.
-
-- Use `@Dev progress` for a status update or **Steer** on a task to add instructions.
-- Cete agents sharing a data directory coordinate native DSH writes by file target. Patches claim all destinations before writing. Other files can proceed independently. This does not cover shell commands, external editors or separate data directories. A patch that has started writing has no automatic rollback.
-- Select **Read-only review** in Tasks to limit a task to inspection tools in DSH. Shell commands, writes and delegation are blocked. Assign any fixes separately. Other processes can still change files.
-- Hosts can register an independent check with `runtime.registerTaskVerifier(id, verify)` and pass `verifierId` to `dispatchAsyncTask`. Only acceptance releases dependencies and delivers completion notices. Rejection, exceptions, timeouts and unregistered verifiers pause the task. Ordinary tasks still complete on execution. Only tasks that pass a registered check display “Verification passed”.
-- Hosts can generate criteria before dispatch and allow up to three automatic revisions for explicitly retryable issues. Revisions are off by default. Expand a task to inspect criteria, revision history and evidence. If the verifier supplied text artifacts, download the accepted version as JSON. Deleting a task removes its version. Archiving leaves the workspace untouched. See the [integration example](evals/README.md).
-- Task objectives and final results are stored in full in local SQLite. The task panel and Inbox load long text on demand and offer a plain-text download. DSH roles with tool access can read task instructions and upstream results using `cete_task_status` and continue at `nextOffset`. Page size does not limit model output.
-- Background tasks checkpoint the last five tool names and statuses plus a redacted output excerpt after tool results and once per second when output changes. An expired host lease or a reported file version conflict pauses the task and triggers an Inbox notice. Check workspace changes and external actions before resuming. Checkpoints cannot roll back files or guarantee exactly-once effects.
-- Use `@Dev pause` and `@Dev resume`. Resuming starts a new turn with the original task, additional instructions and existing workspace files. Dependent tasks keep waiting during a pause.
-- Use `@Dev cancel` to stop the task and its waiting dependents. If a member has several tasks, specify the task ID shown in chat or use the controls on the task card.
-
-<details>
-<summary>Demo: Send work to the background</summary>
-<p align="center">
-  <img src="docs/screenshots/en/task-inbox.gif" alt="A video-title comparison runs in the background and its recommendation appears in Inbox" width="860">
-</p>
-</details>
-
-
-<details>
-<summary>Workspace, memory, and skill settings</summary>
-
-| Setting | Where to find it | Scope |
-| --- | --- | --- |
-| Shared working directory | Channel panel or channel editor | Agents in the current channel |
-| Agent working directory | Agent editor → Advanced | Direct messages with that agent |
-| Channel notes | Channel panel or channel editor | All members in the current channel |
-| Standing role memory | Agent editor → Advanced | The selected agent, subject to channel memory settings |
-| Skill bindings | Agent editor → Models and Skills | Always enabled, matched to the request, or manually invoked |
-
-**Work across directories**
-
-If your frontend and backend live in separate repositories, open **Channel panel → Shared workspace** and select **Link directory** or **Change directory**. Set `~/work/frontend` as the primary directory and add `~/work/backend` as an additional directory. Save, then switch tabs to browse files. The agent still starts in the primary directory regardless of which tab you view. Leave the primary directory blank to have Cete create a managed workspace on the first Agent run.
-
-- Add up to 10 directories, one absolute path or `~/` path per line. Use physical paths without symbolic links. If a saved directory becomes unavailable, the panel shows why. Correct the path before starting a new task that needs it.
-- Channels use their own primary and additional directories. They do not inherit members’ DM directories. Configure those separately under **Agent editor → Advanced**.
-- In workspace-write mode, Cete requests write access to additional directories for the current session on supported DSH hosts. On Windows, these additional grants apply only to file tools. Shell commands remain subject to DSH process sandbox and approval rules.
-
-**Execution permissions**
-
-In the agent editor, open **Advanced → Execution permissions** to select a DSH preset for each native Agent. Existing agents follow DSH by default. The editor lists supported read-only, workspace-write and full-access presets. Auto review appears only when its integration is active. Full access allows changes outside the workspace without DSH approval. Auto review uses a full-access sandbox with plugin-mediated approvals. Tool restrictions still apply.
-
-Changes affect new sessions for that agent, including DMs, room turns, consultations and background tasks. Members share the room directory but retain individual permissions. If a selected preset becomes unavailable, Cete blocks execution until the integration returns or you select another option.
-
-- **After a host restart**, the workbench shows how long the previous delivery lease has left. If the original host renews it, the Stop control returns. If the lease expires, Cete leaves the interrupted message for review and automatically sends only messages that have yet to start.
-- **Workspace permissions** reflect the DSH host OS. Windows may show a reminder for a non-system drive even when access works. Where supported, select **Switch to Auto** in the agent’s advanced settings and save to apply it. On macOS, check Files & Folders for the app launching DSH. On Linux, check directory access and read-only mounts. Auto cannot override OS permissions.
-- **Shell startup failures** on Windows with `SetNamedSecurityInfoW (Win32 5)` indicate that DSH could not prepare directory permissions. File operations may still work. Expand the tool details to check the path. Select **Check permissions** and try **View only** for queries. For writes, check the Windows permissions of the workspace and temp folder, or use a managed workspace. In channels, open **Channel workspace** to check the shared path. Cete never raises permissions or retries the operation automatically. Switching to a managed workspace does not move existing files.
-- **Test worker launch failures** can sometimes be diagnosed with `node --test --test-isolation=none` if the project runs plain `node --test` and the installed Node version supports it. Preserve the original test arguments and report this run separately from the default multiprocess test.
-
-</details>
-
-## Architecture
-
-Cete assembles context for each speaker. Memory brings in relevant information, skills supply reusable instructions, and Agent mode connects to DSH tools.
-
-```mermaid
-flowchart TD
-    Entry["Cete Workbench<br/>Direct messages · Channels · Tasks"]
-    Routing["Collaboration<br/>Speaker selection · Handoffs · Private consultation"]
-    Memory["Memory recall<br/>User · Role · Channel"]
-    Standing["Standing context<br/>Role instructions · Channel notes"]
-    Skills["Skill selection<br/>Always enabled · Smart match · Manual invocation"]
-    Context["Per-turn context"]
-    Run["Chat or Agent execution"]
-    Tools["DSH tools<br/>Workspace files · Commands · Approvals"]
-    Replies["Conversation reply<br/>Loaded memories and skills"]
-    Inbox["Background task result<br/>Task Center · Inbox"]
-    Entry --> Routing --> Context
-    Memory --> Context
-    Standing --> Context
-    Skills --> Context
-    Context --> Run
-    Run --> Replies
-    Run -->|"Agent mode"| Tools
-    Run -->|"Background task"| Inbox
-```
-
-## Collaboration modes
-
-| Mode | When to use it |
+| Workflow | What you can do |
 | --- | --- |
-| **Coordinator** | Give a request to the first member. They delegate through `cete_handoff` and synthesize the specialists’ replies. |
-| **Smart collaboration** | Let Cete route your request based on intent, or use `@name` to select a teammate. Members can explicitly hand off the next public turn. |
-| **Roundtable** | Ask members to discuss an issue over several rounds. They can use `[PASS]` when they have nothing to add. |
-| **Single round** | Get one reply from each selected member in order. |
+| [Private chats and group discussions](docs/screenshots/en/dm.gif) | Ask a specialist, let a lead delegate, or run a roundtable to compare ideas. |
+| [Parallel work and handoffs](docs/screenshots/en/team-relay.gif) | Research two topics at once or have an editor wait for a draft. Share project folders and notes. |
+| [Background work](docs/screenshots/en/task-inbox.gif) | Add instructions, pause or resume a task. Schedule recurring work and collect results in Inbox. |
+| [Memory](docs/screenshots/en/memory.gif) and [skills](docs/screenshots/en/skills.gif) | Keep personal, role and channel preferences separate. Turn a routine into a skill and invoke it with `/`. |
 
-Teammates can consult each other with `cete_dm`. The result is available to the current task, and members can also use clickable mentions in their public replies.
+Cete stores conversations and managed workspaces under `$DSH_HOME/cete` by default. Model requests go to the configured service. Review teammate permissions before connecting a directory.
 
-The workbench supports text and image attachments, queue and handoff status, expandable reasoning and tool steps, cancellation, long-context compaction, and per-turn timeouts from 10 to 1800 seconds. A failed or interrupted speaker can resume without restarting completed speakers. Image input requires a compatible model.
-
-An agent's **Messages** and **Team activity** tabs show its direct messages and contributions across channels. Select an activity item to return to the original channel.
-
-## Day-to-day use
-
-Under **Settings → General → Message display**, turn on **Expand execution details and usage by default** to see tools above replies and the model, duration and available token counts below them. This browser remembers your preference for chats and rooms. You can still toggle individual replies.
-
-When a turn includes multiple tool calls, select **Expand all** to inspect individual arguments and results. Scroll up to pause automatic scrolling while you read earlier calls. Scroll back to the bottom to follow new calls again.
-
-- **History search.** Search saved direct messages and channel messages, preview matches in context, and jump to a conversation.
-- **Scheduled tasks.** Send a prompt to an agent or channel on a minute interval or standard five-field cron expression such as `0 9 * * *`. Cete runs up to four tasks concurrently. Missed runs coalesce into one when the host comes back online. Run records identify partial completion and failed speakers.
-- **Host tools.** View globally registered DSH tools. Configure external plugins and MCP apps in DSH. Availability in a turn depends on the session's permissions and approvals.
-
-## Usage and budgets
-
-Open **More workbench tools → Usage and budgets**. New calls are tracked locally in SQLite after upgrading. UTC ranges include today, this week (starting Monday), this month and all time. Compare the top 100 models, agents, rooms, tasks, chains or purposes and the last 30 active days. These views overlap.
-
-- Flash and V4 Pro estimates use [DeepSeek API pricing](https://api-docs.deepseek.com/quick_start/pricing) as of 2026-12-14, including UTC weekday peak rates without holiday adjustments or discounts. Cache writes use the uncached input rate. Set USD per million tokens by `provider/model`. Custom endpoints sharing a model name share rates. Changes apply only to future calls.
-- Set daily, monthly or per-task spending limits globally or for an agent or room. Inbox alerts fire at 80% and 100%. Optional blocking checks recorded costs before new Chat requests and Agent turns. Concurrent calls, steps in active Agent turns and unpriced calls can exceed a limit.
-- Costs exclude records missing prices or complete usage. An asterisk marks partial estimates. Internal retries and unreported work may be missing. Check provider invoices for actual charges.
-
-## Tool interface
-
-| DSH tools | Purpose |
-| --- | --- |
-| `cete_status`, `cete_bot_list` | Inspect runtime status, models, agents, and channels |
-| `cete_bot_manage`, `cete_history` | Manage agents and channels, and read recent messages |
-| `cete_ask`, `cete_ask_team` | Ask a single agent, a channel, or multiple agents. Background execution is available with DSH jobs. |
-| `cete_attachment_upload`, `cete_attachment_download` | Save attachments, inspect metadata, and preview text |
-
-When creating or updating an agent or channel with `cete_bot_manage`, set `cwd` to the primary directory and pass an array of paths such as `["~/work/backend", "~/work/docs"]` in `extraCwds`. On update, omit `extraCwds` to keep the current list or pass `[]` to clear it.
-
-## Data and development
-
-The workbench calls the host-side Cete Runtime through `/api/cete/*` and receives run events over SSE. A shared context builder loads memory and skills for direct messages, channels, and scheduled runs. SQLite FTS5 supports scoped memory retrieval. The task service manages background delegation, and the scheduler manages recurring runs.
-
-Cete stores conversations, agents, skills, channel notes, attachments, and managed workspaces on the host under `$DSH_HOME/cete` by default. Back up this directory and any separately bound local directories. Chat sends requests to the selected OpenAI-compatible endpoint when one is configured. Agent uses the host's model and tools.
-
-When changing a custom endpoint, enter the API key for the new service. Host administrators can set `CETE_MODEL_ENV_BINDINGS` to map permitted environment variable names to service URLs, for example `{"MY_PROVIDER_API_KEY":"https://provider.example/v1"}`. Enter the variable name in the agent editor. Cete reads it only when the configured URL matches. Use the final endpoint URL because custom requests reject redirects.
-
-Development requires Node.js 22+ and pnpm. Use a disposable DSH Web environment for development and browser tests.
-
-```bash
-pnpm install --frozen-lockfile
-pnpm run verify
-pnpm run test:long
-dsh plugin --profile web add "link:$(pwd)"
-dsh web
-```
-
-Install Chromium with `pnpm exec playwright install chromium`. Then run `CETE_WEB_URL="..." pnpm run test:browser` with the URL printed by the disposable Web host.
-
-Released under the [MIT License](LICENSE).
+[User guide and demos](docs/guide.en.md) · [Development and tests](docs/guide.en.md#data-and-development) · [Tool interface](docs/guide.en.md#tool-interface) · [MIT](LICENSE)

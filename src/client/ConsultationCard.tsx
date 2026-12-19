@@ -2,7 +2,7 @@ import { t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord, PublicBotRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
-import { formatDuration, summarizeArgs } from './chatParts.tsx'
+import { formatDuration } from './chatParts.tsx'
 import { BotAvatar } from './avatars.tsx'
 import { Icon } from './icons.tsx'
 
@@ -90,7 +90,7 @@ export function ConsultationCard({ task, origin, requester, onSelect }: {
       <div className="cete_consult_actions">
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
           <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={13} />
-          {expanded ? t("收起过程") : t("查看执行过程")}{live.stepCount ? ' · ' + live.stepCount + ' 步' : ''}
+          {expanded ? t("收起过程") : t("查看执行过程")}{live.stepCount ? ' · ' + t("{count} 步工具", { count: live.stepCount }) : ''}
         </button>
         {!expanded ? (
           <span className="cete_consult_now">
@@ -113,10 +113,7 @@ export function ConsultationCard({ task, origin, requester, onSelect }: {
                 {step.status === 'running' ? <span className="cete_spinner" /> :
                   <Icon name={step.status === 'done' ? 'check' : 'x'} size={13} />}
               </span>
-              <span>
-                {summarizeArgs(step.argsPreview ?? '') || step.name}
-                {step.argsPreview ? <code>{step.name}</code> : null}
-              </span>
+              <span>{step.name}</span>
             </div>
           ))}
           {live.previewText ? (

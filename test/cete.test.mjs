@@ -586,6 +586,7 @@ test('lib/client.js loads via window.__ModuleLoader__ and registers all DSH UI s
   const fakeReact = {
     Fragment: Symbol('Fragment'),
     createElement: () => null,
+    createContext: value => ({ Provider: () => null, value }),
     useState: (init) => [init, () => {}],
     useEffect: () => {},
     useCallback: (fn) => fn,
@@ -623,6 +624,16 @@ test('lib/client.js loads via window.__ModuleLoader__ and registers all DSH UI s
   assert.ok(slotRegistrations.some(r => r.name === 'plugins.bundle.config' && r.key === 'dsh-cete'))
   const toolViews = slotRegistrations.filter(r => r.name === 'tool.call.toolview')
   assert.equal(toolViews.length, 8)
+})
+
+test('Only explicit mentions in prose identify members, in order and without duplicates', () => {
+  const members = ['Types', '工程鱼', 'Dev', 'Dev Ops', 'C++', 'X'].map(name => ({ id: name, name }))
+  const names = text => extractExplicitRoomMentions(text, members).map(m => m.name)
+  assert.deepEqual(names('Types and docs, src/types.ts, 工程鱼, @Types.ts, @TypesExtra'), [])
+  assert.deepEqual(names('mail@Types.com a@X @Types/pkg https://test.io/u/@Types'), [])
+  assert.deepEqual(names('`@Types`\n```js\n@Dev\n```\n@工程鱼，检查 @DEV OPS、@C++ 和 @X。@工程鱼'), ['工程鱼', 'Dev Ops', 'C++', 'X'])
+  assert.deepEqual(names('Ask @Types. Then @dev and @TYPES!'), ['Types', 'Dev'])
+  assert.deepEqual(extractExplicitRoomMentions('@Dev Ops go', members, 'Dev Ops'), [])
 })
 
 test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm with cycle guard', async t => {
