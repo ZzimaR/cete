@@ -12,9 +12,9 @@ async function until(check) {
   }
 }
 
-function setup(t, execute) {
+function setup(t, execute, jobs) {
   const dir = testTempDir(t, 'cete-room-review-')
-  const { runtime, store } = deliveryHost(dir, execute)
+  const { runtime, store } = deliveryHost(dir, execute, jobs)
   trackDisposable(t, runtime)
   const [worker, reviewer, other] = ['Writer', 'Editor', 'Reader'].map(name =>
     store.saveBot({ name, kind: 'bot', mode: 'agent' }))
@@ -164,6 +164,29 @@ test('Malformed votes and exhausted rework pause without unlocking downstream ta
   runtime.setTaskPaused(id, false)
   await until(() => runtime.tasks.getTask(next.id).status === 'completed')
   assert.deepEqual(task().acceptance.reviews.map(r => r.outcome), ['paused', 'paused', 'accepted'])
+})
+
+test('Guidance during background settlement reaches the next worker turn', async t => {
+  const waiting = Promise.withResolvers()
+  const done = Promise.withResolvers()
+  const jobs = {
+    get: (id, owner) => ({ id, owner, label: 'check', kind: 'bash', status: 'running' }),
+    wait() { waiting.resolve(); return done.promise },
+  }
+  const { runtime, input } = setup(t, async ({ prompt, tool, cwd }) => {
+    if (prompt.includes('[独立只读验收]')) return accepted
+    const revised = prompt.includes('new condition')
+    await tool('bash', { command: 'check' }, async () => ({ value: revised
+      ? { cwd, kind: 'foreground', exitCode: 0 }
+      : { cwd, kind: 'background', jobId: 'first' } }))
+    return revised ? 'revised' : 'original'
+  }, jobs)
+  const { id } = runtime.dispatchAsyncTask({ ...input, objective: 'write memo\nCheck command: check' })
+  await waiting.promise
+  runtime.steerAsyncTask(id, 'new condition')
+  done.resolve({ status: 'cancelled' })
+  await until(() => ['completed', 'paused'].includes(runtime.tasks.getTask(id).status))
+  assert.equal(runtime.tasks.getTask(id).result, 'revised')
 })
 
 test('Steering invalidates a pending review and cancellation discards a late approval', async t => {

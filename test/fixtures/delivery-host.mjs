@@ -3,7 +3,7 @@ import { CeteRuntime, CeteStore } from '../../lib/index.js'
 
 // The model and the external DSH tool body are scripted. The Cete agent setup,
 // dispatch wrapper, event stream, task executor, store and SQLite are production code.
-export function deliveryHost(directory, execute) {
+export function deliveryHost(directory, execute, jobs) {
   const store = new CeteStore(directory, { seedDefaults: false })
   const services = {
     agentDefaultModel: { currentSelection: () => ({ provider: 'fixture', model: 'delivery' }) },
@@ -22,6 +22,7 @@ export function deliveryHost(directory, execute) {
             return () => listeners.delete(event)
           },
           get(name) {
+            if (name === 'jobs') return jobs
             if (name === 'systemPrompt') return {
               section(def) { system = def.text; return () => {} },
             }
@@ -44,7 +45,7 @@ export function deliveryHost(directory, execute) {
               emit('tool/call', { name, callId, arguments: args })
               const around = listeners.get('tools/execute')
               try {
-                const result = around ? await around({ name, arguments: args, signal, agent }, body) : await body()
+                const result = around ? await around({ name, arguments: args, signal, agent, callId }, body) : await body()
                 emit('tool/result', { message: { toolCallId: callId, content: 'ok' } })
                 return result
               } catch (error) {

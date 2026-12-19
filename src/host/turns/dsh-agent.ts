@@ -607,6 +607,8 @@ export class DshAgentRunner {
           this.deps.forwardGuidance(liveState)
         }
         await agent.whenIdle()
+        // Once idle, leave new guidance queued for the next turn while jobs settle.
+        if (liveState) liveState.agent = undefined
         if (!turnAborted && !agentError && !turnErrorMessage) await jobs?.finish(signal)
       } finally {
         if (liveState) liveState.agent = undefined
