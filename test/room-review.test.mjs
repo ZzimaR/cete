@@ -202,6 +202,20 @@ test('Review never forwards suspected credentials or archives them', async t => 
   assert.equal(runtime.tasks.getAcceptedArtifacts(id), undefined)
 })
 
+test('A queued review cannot move its checks to a different workspace', async t => {
+  let calls = 0
+  const { runtime, store, input, room } = setup(t, async () => { calls++; return 'memo' })
+  const upstream = runtime.dispatchAsyncTask({ ...input, reviewerId: undefined, deferStart: true })
+  const { id } = runtime.dispatchAsyncTask({
+    ...input, objective: 'write memo\nCheck command: pnpm test', dependsOnTaskIds: [upstream.id],
+  })
+  store.saveBot({ ...room, cwd: testTempDir(t, 'cete-other-project-') })
+  runtime.tasks.markCompleted(upstream.id, 'ready')
+  runtime.recoverTasks()
+  await until(() => runtime.tasks.getTask(id).status === 'paused')
+  assert.equal(calls, 0)
+})
+
 test('Removing a reviewer before a queued task starts prevents worker side effects', async t => {
   let calls = 0
   const { runtime, store, input, worker, other, room } = setup(t, async () => { calls++; return 'memo' })

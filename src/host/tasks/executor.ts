@@ -1,4 +1,4 @@
-import { resolveWorkingDirectory } from '../context/workspace.ts'
+import { reviewWorkspace } from '../context/workspace.ts'
 import { DeliveryAudit, parseReviewPlan, reviewPlanPrompt } from './delivery-audit.ts'
 import { randomUUID } from 'node:crypto'
 import type { AgentHandle } from '@deepseek-ai/dsh-agent'
@@ -471,9 +471,15 @@ export class TaskExecutor {
         name: task.requesterName,
       }
       let acceptance = task.acceptance
+      // Bind both manual and inferred checks before any worker or reviewer turn.
+      const workspace = room && acceptance?.reviewer ? reviewWorkspace(this.store, owner, room) : undefined
+      if (workspace && acceptance?.workspace !== workspace) {
+        this.pauseForVerification(task, liveState, '验收方案对应的工作区已变更，请恢复原目录或重新派发。', guidance)
+        return
+      }
       const run = (prompt: string) => {
         const checks = acceptance?.checks
-        if (checks && room) liveState.audit = new DeliveryAudit(resolveWorkingDirectory(this.store, owner, room).cwd, checks, controller.signal)
+        if (checks && workspace) liveState.audit = new DeliveryAudit(workspace, checks, controller.signal)
         return this.runTurn(senderStub, owner,
           (task.inspectOnly ? '[只读复核] 不得修改文件、执行命令或派发工作。按本次任务要求交付，不额外附加审查报告。\n' : '') + prompt + acceptanceContext(acceptance, owner.mode === 'chat', task.inspectOnly),
           { ...collabContext, handoffTargets: [], assignments: new Map() }, cfg, liveState, effectiveTimeoutSec)
@@ -496,15 +502,10 @@ export class TaskExecutor {
       })
       const context = upstream.length ? '\n\n[前置交付摘要，仅供核验]\n' + upstream.join('\n') : ''
       if (room && acceptance?.reviewer && !task.inspectOnly && owner.mode === 'agent' && owner.modelConfig.source !== 'custom') {
-        const workspace = resolveWorkingDirectory(this.store, owner, room).cwd
-        if (acceptance.plan && acceptance.plan.workspace !== workspace) {
-          this.pauseForVerification(task, liveState, '验收方案对应的工作区已变更，请恢复原目录或重新派发。', guidance)
-          return
-        }
         if (!acceptance.plan && !acceptance.checks && (room.cwd || this.store.listWorkspaceFiles(room.id).files.length)) {
           const request = reviewPlanPrompt + '\n' + JSON.stringify({ platform: process.platform, objective: redactSecrets(latestObjective + guidance), upstream: redactSecrets(context) })
           const result = await this.consultReviewer(task, owner, guidance, collabContext, liveState, request,
-            reply => parseReviewPlan(reply, workspace))
+            parseReviewPlan)
           liveState.assertWriteAllowed()
           if ('ok' in result) {
             this.pauseForVerification(task, liveState, result.reason)

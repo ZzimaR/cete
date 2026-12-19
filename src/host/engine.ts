@@ -6,6 +6,7 @@ import { MessageOutbox } from './messages/outbox.ts'
 import { AgentScheduler } from './execution/scheduler.ts'
 import { clip } from './text.ts'
 import { estimateTokens } from './context/budget.ts'
+import { reviewWorkspace } from './context/workspace.ts'
 import manifest from '../../package.json'
 import { createHash, randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
@@ -517,9 +518,10 @@ export class CeteRuntime {
     const policy = input.verifierId ? this.acceptancePolicies.get(input.verifierId) : undefined
     const checks = reviewer ? parseChecks(input.reviewText ?? objective) : undefined
     requireCommandSupport(checks, owner.mode === 'agent' && owner.modelConfig.source !== 'custom' && !input.inspectOnly)
-    const acceptance = reviewer ? {
+    const acceptance = reviewer && room ? {
       ...planAcceptance({ criteria: () => ['逐项核对任务要求，给出可核验的依据。'], maxReworks: input.reviewReworks ?? 1 }, objective),
       reviewer: { id: reviewer.id, name: reviewer.name },
+      workspace: reviewWorkspace(this.store, owner, room),
       checks,
     } : policy ? planAcceptance(policy, objective) : undefined
     const task = this.tasks.createTask({

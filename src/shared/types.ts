@@ -519,7 +519,8 @@ export interface ReviewEntry {
 }
 
 export interface TaskAcceptance {
-  plan?: { scope: 'project' | 'limited' | 'content'; summary: string; workspace: string }
+  workspace?: string
+  plan?: { scope: 'project' | 'limited' | 'content'; summary: string }
   checks?: DeliveryChecks
   reviewer?: { id: string; name: string }
   reviews?: ReviewEntry[]

@@ -46,11 +46,11 @@ export const reviewPlanPrompt = [
   '无可靠回归入口时返回 {"scope":"limited","files":["相对路径"],"summary":"缺失原因和可核对范围"}，不要编造测试或将开发任务降为纯文本。',
 ].join('\n')
 
-export function parseReviewPlan(reply: string, workspace: string): Pick<TaskAcceptance, 'plan' | 'checks'> | undefined {
+export function parseReviewPlan(reply: string): Pick<TaskAcceptance, 'plan' | 'checks'> | undefined {
   try {
     const { scope, summary, files, command, projectCommand } = JSON.parse(reply.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'))
     if (typeof summary !== 'string' || !summary.trim() || summary.length > 400 || containsSecretPattern(summary)) return
-    const plan = { scope, summary: summary.trim(), workspace }
+    const plan = { scope, summary: summary.trim() }
     if (scope === 'content') return !files?.length && !command && !projectCommand ? { plan } : undefined
     if (scope !== 'project' && scope !== 'limited') return
     if (!Array.isArray(files) || !files.length || files.length > 64 ||
@@ -109,10 +109,12 @@ async function fingerprint(root: string, file: string, budget: { left: number; b
 export async function previewDelivery(cwd: string, acceptance: TaskAcceptance, file: string) {
   const last = acceptance.reviews?.at(-1)
   if (last?.outcome !== 'accepted' || !last.proofs?.length || !acceptance.checks?.files.includes(file) ||
-    (acceptance.plan && acceptance.plan.workspace !== cwd) || parseChecks('交付文件：' + file)?.files[0] !== file) return
+    parseChecks('交付文件：' + file)?.files[0] !== file) return
   try {
+    const root = await realpath(cwd)
+    if (acceptance.workspace !== root) return
     const chunks: Buffer[] = []
-    const proof = await fingerprint(await realpath(cwd), file, { left: 256 * 1024, buffer: Buffer.alloc(16384) },
+    const proof = await fingerprint(root, file, { left: 256 * 1024, buffer: Buffer.alloc(16384) },
       undefined, chunk => chunks.push(Buffer.from(chunk)))
     if (!last.proofs.includes(proof)) return
     const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
@@ -157,8 +159,9 @@ export class DeliveryAudit {
     const input = args as { command?: string; run_in_background?: boolean } | undefined
     if (!input?.command || !this.commands.includes(input.command)) return
     const command = input.command
-    // A failed project gate belongs to this revision. Only a new worker turn can clear it.
-    if (command === this.checks.projectCommand && this.attempts.get(command)?.exitCode) return
+    // A pending or failed project gate must not be displaced by a faster retry.
+    const previous = this.attempts.get(command)
+    if (command === this.checks.projectCommand && previous && previous.exitCode !== 0) return
     // Replacing the entry detaches any late callback from a superseded run.
     const attempt: Attempt = {}
     this.attempts.set(command, attempt)
@@ -179,7 +182,10 @@ export class DeliveryAudit {
         aborted?: boolean; stopped?: unknown; sandbox?: { denied?: boolean; runnerFailed?: boolean }
       } } | undefined
       const value = output?.value
-      if (!value?.cwd || !isAbsolute(value.cwd) || relative(this.root, value.cwd)) return
+      if (!value?.cwd || !isAbsolute(value.cwd)) return
+      try {
+        if (realpathSync.native(value.cwd) !== this.root) return
+      } catch { return } // A missing working directory cannot certify a command.
       if (value.sandbox?.denied || value.sandbox?.runnerFailed) {
         attempt.blocked = '验收命令受沙箱限制或沙箱启动失败。请检查执行环境后恢复。'
         return

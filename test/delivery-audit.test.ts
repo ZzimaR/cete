@@ -23,16 +23,17 @@ test('Delivery previews require the reviewed root and bounded UTF-8 text, and ma
   const checks = { files: ['note.txt'] }
   for (const value of ['line\n'.repeat(4000) + 'sk-' + 'z'.repeat(24), 'a\0b', Buffer.from([0xff]), 'a'.repeat(256 * 1024 + 1)]) {
     writeFileSync(join(cwd, 'note.txt'), value)
-    const { proofs } = await new DeliveryAudit(cwd, checks).verify()
+    const audit = new DeliveryAudit(cwd, checks)
+    const { proofs } = await audit.verify()
     const acceptance = {
       checks, criteria: [], maxReworks: 1, reworks: [],
-      plan: { workspace: cwd, scope: 'project' as const, summary: '' },
+      workspace: audit.root,
       reviews: [{ outcome: 'accepted' as const, proofs, atMs: 1, reason: '', preview: '' }],
     }
     const result = await previewDelivery(cwd, acceptance, 'note.txt')
     if (typeof value === 'string' && value.startsWith('line')) assert.equal(result, 'line\n'.repeat(4000) + '[REDACTED_API_KEY]')
     else assert.equal(result, undefined)
-    acceptance.plan.workspace = join(cwd, 'other')
+    acceptance.workspace = join(cwd, 'other')
     assert.equal(await previewDelivery(cwd, acceptance, 'note.txt'), undefined)
   }
 })
@@ -51,6 +52,21 @@ test('File proof refuses traversal, aliases, empty, oversized and missing files'
   }
   for (const file of ['empty', 'large', 'alias/private', 'missing']) {
     assert.ok((await new DeliveryAudit(dir, { files: [file] }).verify()).reason)
+  }
+})
+
+test('Shell receipts and workspace aliases must resolve to the same physical directory', async t => {
+  const root = testTempDir(t, 'cete-shell-root-')
+  const cwd = join(root, 'work')
+  const alias = join(root, 'alias')
+  mkdirSync(cwd)
+  symlinkSync(cwd, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  const command = 'node --test'
+  const audit = new DeliveryAudit(alias, { files: [], command })
+  for (const dir of [root, alias]) {
+    const record = await audit.observe('bash', { command })
+    record!({ value: { kind: 'foreground', cwd: dir, exitCode: 0 } })
+    assert.equal((await audit.verify()).reason === undefined, dir === alias)
   }
 })
 
@@ -187,6 +203,19 @@ test('Project checks bind both commands to the same delivery and separate backgr
   pending[0]!.settle(0)
   assert.deepEqual((await audit.verify()).proofs.slice(1), ['DSH job · unit-job', 'unit · exit 0', 'DSH job · integration-job', 'integration · exit 0'])
   assert.deepEqual(new DeliveryAudit(cwd, { ...checks, projectCommand: 'unit' }).commands, ['unit'])
+})
+
+test('A second project invocation cannot replace an outstanding background check', async t => {
+  const cwd = realpathSync.native(testTempDir(t, 'cete-pending-gate-'))
+  writeFileSync(join(cwd, 'module.js'), 'project')
+  const audit = new DeliveryAudit(cwd, { files: ['module.js'], projectCommand: 'suite' })
+  const pending = (await audit.observe('bash', { command: 'suite' }))!({
+    value: { kind: 'background', cwd, jobId: 'original' },
+  })!
+  const repeated = await audit.observe('bash', { command: 'suite' })
+  repeated?.({ value: { kind: 'foreground', cwd, exitCode: 0 } })
+  pending.settle(1)
+  assert.match((await audit.verify()).reason!, /工程验收退出码为 1/)
 })
 
 test('A failed project gate cannot be cleared by a second invocation within the same submission', async t => {
