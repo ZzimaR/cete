@@ -18,11 +18,12 @@
 
 ## Updates
 
-**v0.1.6 · Delivery review**　[Published releases](https://github.com/ZzimaR/dsh-cete/releases)
+**v0.2.0 · Delivery review**　[Full changelog and upgrade notes](CHANGELOG.md#english) · [Published releases](https://github.com/ZzimaR/dsh-cete/releases)
 
 - **Describe the outcome.** In an existing project, the reviewer inspects the code read-only and proposes checks. A native DSH Agent runs them within its permissions. See the scope in the channel.
 - **Send regressions back to the author.** After a failed test, Cete requests a revision within your limit and reruns local and project checks. Missing exit evidence pauses the task without spending a retry.
 - **Inspect the result.** Expand review history to see why each revision came back. Click a file to read it alongside the conversation if it still matches the verified version.
+- **Track work in the channel.** Filter tasks by status and pause, resume or steer each one. Running tasks stay visible even with a long backlog of paused work.
 - **Try a draft.** New channels and the sidebar guide offer examples with your teammates. You decide when to send. Existing drafts stay intact.
 
 <div align="center">

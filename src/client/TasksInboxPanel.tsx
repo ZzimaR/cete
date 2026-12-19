@@ -9,8 +9,8 @@ import { avatarFor } from './workbench/display.tsx'
 import { BotInlineChip, MemberChip, MentionText } from './markdown.tsx'
 import { CeteLogo } from './avatars.tsx'
 import { GuidanceForm } from './BackgroundTasks.tsx'
-import { TaskTimeline, taskStatus, stepSummary, taskGroup } from './TaskProgress.tsx'
-import { useTaskCenter, type TaskFilter } from './useTaskCenter.ts'
+import { TaskTimeline, taskStatus, stepSummary, taskGroup, reviewSummary } from './TaskProgress.tsx'
+import { isActiveTask, useTaskCenter, type TaskFilter } from './useTaskCenter.ts'
 import { InboxCard } from './InboxCard.tsx'
 
 export type TaskView = { tab: 'inbox' | 'tasks'; filter: TaskFilter; scroll: number; expanded?: string }
@@ -131,7 +131,7 @@ export function TasksInboxPanel({
   const filtered = tasks.filter(task => {
     if (statusFilter === 'review') return !!task.acceptance?.reviewer
     if (statusFilter === 'completed') return task.status === 'completed'
-    return statusFilter === 'all' || taskGroup(task) === 'active' || task.status === 'paused'
+    return statusFilter === 'all' || isActiveTask(task)
   })
   const groups = [
     { id: 'attention', label: t("需处理") },
@@ -275,6 +275,7 @@ export function TasksInboxPanel({
               setRecipient(undefined)
             })} />}
           <div {...listProps}>
+            {activeCount > tasks.filter(isActiveTask).length && <div className="cete_hint">{t("任务较多，已优先显示运行中的任务。")}</div>}
             {!filtered.length && <div className="cete_tasks_empty"><CeteLogo size={40} />{loading ? t("加载任务列表…") : t("暂无任务记录。")}</div>}
             {groups.map(group => {
               const rows = filtered.filter(task => taskGroup(task) === group.id)
@@ -296,7 +297,8 @@ export function TasksInboxPanel({
                         <div className="cete_task_card_meta">
                           {owner ? <BotInlineChip bot={owner} onSelect={onSelectBot} compact /> : task.ownerName}
                           {task.acceptance?.reviewer && <span className="cete_task_note">
-                            → <MemberChip {...task.acceptance.reviewer} /> · {t("返工 {count} 次", { count: task.acceptance.reworks.length })}
+                            → <MemberChip {...task.acceptance.reviewer} />
+                            {task.acceptance.reworks.length > 0 && <> · {t("返工 {count} 次", { count: task.acceptance.reworks.length })}</>}
                           </span>}
                           <span className="cete_task_status" data-status={task.status}>
                             {task.status === 'running' && <span className="cete_spinner" />}
@@ -309,9 +311,9 @@ export function TasksInboxPanel({
                           <Icon name="trash" size={14} /></button>}
                       </header>
                       <div className="cete_task_obj">{task.inspectOnly && <strong>{t("只读复核")} · </strong>}<MentionText text={task.objective} />{task.objectiveMore && '…'}</div>
-                      {task.status === 'paused' && task.pauseReason &&
+                      {task.status === 'paused' && task.pauseReason && !(open && task.pauseReason === 'verification' && task.acceptance?.reviews?.length) &&
                         <span className="cete_task_note">{task.pauseReason === 'verification'
-                          ? task.acceptance?.reviews?.at(-1)?.reason ?? t("请查看收件箱中的验收反馈，修正后再恢复。")
+                          ? reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("请查看收件箱中的验收反馈，修正后再恢复。")
                           : task.pauseReason === 'file_conflict'
                           ? t("恢复前请核对文件的最新版本，保留他人的修改。")
                           : t("恢复前请核对工作区和已执行的操作，避免重复执行。")}</span>}

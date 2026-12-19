@@ -1,3 +1,4 @@
+import { describeProgress, type TaskProgress } from './progress.ts'
 import { reviewWorkspace } from '../context/workspace.ts'
 import { DeliveryAudit, parseReviewPlan, reviewPlanPrompt } from './delivery-audit.ts'
 import { randomUUID } from 'node:crypto'
@@ -10,7 +11,7 @@ import type { CeteStore } from '../store.ts'
 import { containsSecretPattern, redactSecrets } from '../memory/extraction.ts'
 import { clip } from '../text.ts'
 import { deliverTaskNotice, reportTaskError } from './lifecycle.ts'
-import { ROOM_REVIEW, parseRoomVerdict, acceptanceContext, renderChatDelivery, resultHeading, prepareDelivery, type Verdict } from './acceptance.ts'
+import { ROOM_REVIEW, upstreamContext, reworkPrompt, parseRoomVerdict, acceptanceContext, renderChatDelivery, resultHeading, prepareDelivery, type Verdict } from './acceptance.ts'
 import type { CeteTaskInboxService } from './service.ts'
 
 export const MAX_ASYNC_HOPS = 12
@@ -26,36 +27,6 @@ function isFileConflict(step: ToolStep, errorCode?: string): boolean {
   // Some DSH hosts only forward the rendered error in the tool message.
   return /FS_STALE_VERSION|FS_ALREADY_EXISTS|FS_CONFLICT|EEXIST|file changed since it was read|file no longer exists|文件冲突/i
     .test(`${errorCode ?? ''} ${step.resultPreview ?? ''}`)
-}
-
-export interface TaskProgress {
-  startedAtMs: number
-  lastActivityAtMs: number
-  stepCount: number
-  recentSteps: ToolStep[]
-  previewText: string
-}
-
-export function describeProgress(live: TaskProgress, canSteer: boolean): CollabTaskLiveProgress {
-  const runningStep = [...live.recentSteps].reverse().find(s => s.status === 'running')
-  const lastStep = runningStep ?? live.recentSteps[live.recentSteps.length - 1]
-  return {
-    elapsedMs: Math.max(0, Date.now() - live.startedAtMs),
-    lastActivityAtMs: live.lastActivityAtMs,
-    stepCount: live.stepCount,
-    ...(lastStep ? { currentStep: `${lastStep.name}${lastStep.status === 'running' ? ' (运行中)' : ''}` } : {}),
-    ...(live.recentSteps.length > 0
-      ? {
-          recentSteps: live.recentSteps.slice(-5).map(s => ({
-            name: s.name,
-            status: s.status,
-            argsPreview: clip(s.argsPreview, 120),
-          })),
-        }
-      : {}),
-    ...(live.previewText.trim() ? { previewText: live.previewText.trim().slice(-240) } : {}),
-    canSteer,
-  }
 }
 
 export interface ActiveAsyncTaskState extends TaskProgress {
@@ -484,23 +455,7 @@ export class TaskExecutor {
           (task.inspectOnly ? '[只读复核] 不得修改文件、执行命令或派发工作。按本次任务要求交付，不额外附加审查报告。\n' : '') + prompt + acceptanceContext(acceptance, owner.mode === 'chat', task.inspectOnly),
           { ...collabContext, handoffTargets: [], assignments: new Map() }, cfg, liveState, effectiveTimeoutSec)
       }
-      const dependencies = task.dependsOnTaskIds ?? []
-      const summarySize = Math.min(800, Math.max(60, Math.floor(3600 / Math.max(1, dependencies.length))))
-      const upstream = dependencies.flatMap(id => {
-        const previous = this.tasks.getTask(id, true)
-        if (previous?.conversationId !== task.conversationId || previous.status !== 'completed') return []
-        // Preserve indentation and record boundaries in code and structured evidence.
-        const excerpt = Array.from(previous.result ?? '')
-        const more = previous.resultMore || excerpt.length > summarySize
-        const proof = previous.acceptance?.evidence
-        const names = previous.acceptance?.manifest?.map(file => file.name).join(', ')
-        return [[
-          `@${previous.ownerName} (${id}):\n${excerpt.slice(0, summarySize).join('')}${more ? '\n…' : ''}`,
-          proof && '验收依据：' + clip(proof, 500),
-          names && '归档文件：' + clip(names, 300),
-        ].filter(Boolean).join('\n')]
-      })
-      const context = upstream.length ? '\n\n[前置交付摘要，仅供核验]\n' + upstream.join('\n') : ''
+      const context = upstreamContext(task, id => this.tasks.getTask(id, true))
       if (room && acceptance?.reviewer && !task.inspectOnly && owner.mode === 'agent' && owner.modelConfig.source !== 'custom') {
         if (!acceptance.plan && !acceptance.checks && (room.cwd || this.store.listWorkspaceFiles(room.id).files.length)) {
           const request = reviewPlanPrompt + '\n' + JSON.stringify({ platform: process.platform, objective: redactSecrets(latestObjective + guidance), upstream: redactSecrets(context) })
@@ -550,14 +505,8 @@ export class TaskExecutor {
               const reserved = this.tasks.reserveRework(task.id, runner, checkedGuidance, verdict.reason, entry('returned'))
               if (reserved?.acceptance) {
                 acceptance = reserved.acceptance
-                const retry = [
-                  `[后台异步任务 #${task.id} · 返工 ${acceptance.reworks.length}/${acceptance.maxReworks}]`,
-                  latestObjective + context + checkedGuidance,
-                  '上一版未通过验收。先根据验收反馈定位第一个偏差，对照输入契约、实际值和期望值验证假设。若相同偏差持续出现，换一种解释再验证，不要重复同一修改。保留正确成果，避免重复外部操作。',
-                  clip(redactSecrets(text), 3000),
-                ].join('\n\n')
                 // Rejected proposals must not schedule handoffs from the old attempt.
-                dmOut = await run(retry)
+                dmOut = await run(reworkPrompt(task.id, acceptance, latestObjective + context + checkedGuidance, text))
                 continue
               }
             }

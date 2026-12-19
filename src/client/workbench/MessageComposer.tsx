@@ -241,7 +241,7 @@ export function MessageComposer({
             <p>{t("想指定检查项？可另起一行写交付文件或验收命令。")}</p>
           </details>
           {showReviewTip && <div className="cete_review_tip">
-            <span>{t("已有项目先拟验收方案，没通过按设定次数返工。")}</span>
+            <span>{t("未通过时，会按你设置的次数自动返工。")}</span>
             <button type="button" className="cete_text_action" onClick={() => {
               setShowReviewTip(false)
               try { localStorage.setItem('cete:review-tip', '1') } catch {}

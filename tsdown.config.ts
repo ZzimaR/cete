@@ -1,6 +1,14 @@
-import { defineConfig } from 'tsdown'
+import { defineConfig, type Options } from 'tsdown'
 
 const CLIENT_PACKAGE_ID = 'dsh-cete'
+
+// tsdown 0.12 emits empty legacy options that Rolldown 1 no longer accepts.
+const inputOptions: Options['inputOptions'] = options => {
+  for (const key of ['define', 'inject']) {
+    const value = Reflect.get(options, key)
+    if (value && !Object.keys(value).length) Reflect.deleteProperty(options, key)
+  }
+}
 
 /**
  * Wraps the compiled CJS browser bundle in DSH's lazy-CJS module loader registration:
@@ -30,6 +38,7 @@ function dshClientLoaderWrapper(id: string) {
 export default defineConfig([
   {
     entry: { index: 'src/host/index.ts' },
+    inputOptions,
     outDir: 'lib',
     format: ['esm'],
     platform: 'node',
@@ -45,6 +54,7 @@ export default defineConfig([
   },
   {
     entry: { client: 'src/client/index.tsx' },
+    inputOptions,
     outDir: 'lib',
     format: ['cjs'],
     platform: 'browser',

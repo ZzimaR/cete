@@ -38,7 +38,8 @@ export function DeliveryPreview({ view, children }: { view: string; children: Re
   }, [selection])
   const close = () => {
     select(undefined)
-    selection?.trigger.focus()
+    // The drawer is hidden while the preview occupies a narrow column.
+    requestAnimationFrame(() => selection?.trigger.focus())
   }
   return <OpenFile.Provider value={next => { setText(undefined); select(next) }}>
     <div className="cete_inspect">

@@ -164,6 +164,7 @@ export class DeliveryAudit {
     if (command === this.checks.projectCommand && previous && previous.exitCode !== 0) return
     // Replacing the entry detaches any late callback from a superseded run.
     const attempt: Attempt = {}
+    this.attempts.delete(command)
     this.attempts.set(command, attempt)
     const snapshot = await this.snapshot()
     this.signal?.throwIfAborted()
@@ -239,7 +240,8 @@ export class DeliveryAudit {
     }
     if (reason) return { proofs, reason }
     const snapshot = JSON.stringify(proofs)
-    for (const command of this.commands) {
+    // Record invocation order, even if parallel jobs settle in reverse.
+    for (const command of new Set([...this.attempts.keys(), ...this.commands])) {
       const attempt = this.attempts.get(command)
       const label = command === this.checks.projectCommand ? '工程验收' : '验收命令'
       if (attempt?.exitCode == null) return { proofs, blocked: true, reason: '未取得主工作区内' + label + '的执行结果。请确认命令可以安全重跑后恢复。' }

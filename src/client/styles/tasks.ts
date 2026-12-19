@@ -209,6 +209,7 @@ export const taskStyles = `
 .cete_reviews, .cete_room_tasks { font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif); font-size: 13px; color: var(--cete-fg); }
 .cete_reviews { padding: 16px 18px 12px; border: 1px solid var(--cete-line); background: var(--cete-surface); overflow-wrap: anywhere; line-height: 1.6; }
 .cete_review_team, .cete_review_heading, .cete_review_summary, .cete_review_summary span, .cete_reviews summary { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cete_task_card .cete_review_team { display: none; }
 .cete_review_team { color: var(--cete-fg-3); margin-bottom: 16px; }
 .cete_reviews :is(.cete_review_team,.cete_review_heading) time { margin-left: auto; font-size: 12px; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
 :is(.cete_review_team,.cete_room_people) .cete_md_bot_chip { margin: 0; background: transparent; border: 0; padding: 1px 2px; font-size: 12px; gap: 5px; }
@@ -237,8 +238,6 @@ export const taskStyles = `
 .cete_review_plan { margin-bottom: 14px; }
 .cete_review_plan > summary { font-size: 13px; color: var(--cete-fg-2); font-weight: 600; gap: 5px; }
 .cete_review_plan[open] { background: var(--cete-subtle); border-radius: 10px; padding: 10px 13px; }
-.cete_review_plan[open] ~ .cete_review_entry .cete_delivery_files { display: none; }
-.cete_review_plan[open] ~ .cete_review_entry .cete_review_summary:not(:has(> span)) { display: none; }
 .cete_reviews .cete_delivery_files, .cete_delivery_files details[open] { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .cete_delivery_files button { font: inherit; font-weight: 500; background: var(--cete-accent-soft); color: var(--cete-accent); display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 6px; padding: 3px 8px; cursor: pointer; min-width: 0; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
 .cete_delivery_files button:hover { text-decoration: underline; }
@@ -251,7 +250,7 @@ export const taskStyles = `
 .cete_file_preview [role=status] { padding: 10px 16px; color: var(--cete-fg-2); font-size: 12px; background: var(--cete-subtle); }
 .cete_file_preview pre { font: 14px/1.7 Consolas, 'SFMono-Regular', monospace; padding: 16px; margin: 0; overflow: auto; tab-size: 2; flex: 1; user-select: text; }
 @container inspect (max-width: 790px) {
-  .cete_file_preview { position: absolute; inset: 0 0 0 auto; width: min(100%,480px); z-index: 25; box-shadow: -8px 0 28px #0001; }
+  .cete_file_preview { position: absolute; inset: 0 0 0 auto; width: 100%; z-index: 31; box-shadow: -8px 0 28px #0001; }
 }
 .cete_review_plan dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; margin: 10px 0 2px; font-size: 13px; }
 .cete_review_plan dt { color: var(--cete-fg-3); }
@@ -265,7 +264,8 @@ export const taskStyles = `
 .cete_result_missing { padding: 8px 16px; background: var(--cete-subtle); font-size: 13px; }
 @container tasks (max-width: 570px) {
   .cete_task_create { display: grid; grid-template-columns: minmax(0,1fr) auto; }
-  .cete_task_create > input { grid-row: 1; grid-column: 1/-1; }
+  .cete_task_create > input, .cete_task_create > button[type=submit] { grid-column: 1/-1; }
+  .cete_task_create > input { grid-row: 1; }
   .cete_tasks_head_actions { margin-left: auto; }
   .cete_task_filters { flex-wrap: wrap; }
   .cete_inbox_card,.cete_task_card { padding: 10px 12px; }
@@ -276,7 +276,9 @@ export const taskStyles = `
 }
 @media (max-width: 767px) {
   .cete_tasks_panel { padding: 8px 10px; gap: 6px; overflow-y: auto; }
-  .cete_tasks_panel :is(button, select, input) { min-height: 44px; min-width: 44px; }
+  .cete_tasks_panel :is(button, select, input:not([type=checkbox])) { min-height: 44px; min-width: 44px; }
+  .cete_task_inspect { min-height: 44px; }
+  .cete_task_inspect input { width: 16px; height: 16px; }
   .cete_tasks_list { flex: 1 0 175px; overscroll-behavior: auto; }
   .cete_tasks_body { min-height: 340px; }
 }

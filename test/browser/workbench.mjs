@@ -155,6 +155,21 @@ async function checkGuide(browser, room, bots) {
     assert.deepEqual(sends, [])
     await page.setViewportSize({ width: 1280, height: 850 })
     await checkMentions(page, room, bots)
+
+    await page.evaluate(() => localStorage.setItem('cete.locale', 'en'))
+    await page.reload()
+    await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+    await shell.locator('.cete_new_btn').click()
+    await editor.getByRole('button', { name: 'Channel', exact: true }).click()
+    await editor.getByRole('button', { name: 'Create channel', exact: true }).waitFor()
+    await editor.getByRole('tab', { name: /Members and collaboration/ }).click()
+    const modes = editor.locator('.cete_segment_4')
+    await modes.getByRole('button', { name: 'Smart collaboration' }).waitFor()
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.waitForFunction(() => {
+      const group = document.querySelector('.cete_segment_4')
+      return group && group.clientWidth <= 360 && group.scrollWidth <= group.clientWidth + 1
+    })
   } finally {
     await page.close()
   }
@@ -538,8 +553,10 @@ try {
 
   const actions = []
   let waiting
+  let taskReads = 0
   const task = { id: 'task-browser', ownerName: 'Moby', ownerId: dm.id, conversationId: room.id,
-    mode: 'async', status: 'running', objective: 'Check the login flow' }
+    mode: 'async', status: 'running', objective: 'Check the login flow', requesterId: 'user',
+    createdAtMs: Date.now(), updatedAtMs: Date.now() }
   await page.route('**/api/cete/tasks*', async route => {
     const request = route.request()
     if (request.method() === 'POST') {
@@ -552,8 +569,9 @@ try {
       return
     }
     const visible = new URL(request.url()).searchParams.get('conversationId') === room.id && task.status !== 'cancelled'
+    if (visible) taskReads++
     const rows = waiting ? [waiting, task] : [task]
-    await route.fulfill({ json: { ok: true, tasks: visible ? rows : [], activeCount: visible ? rows.length : 0 } })
+    await route.fulfill({ json: { ok: true, tasks: visible ? rows : [], activeCount: visible ? rows.filter(row => row.status !== 'completed').length : 0 } })
   })
   await select(dm.name)
   await shell.locator('.cete_header_title').filter({ hasText: dm.name }).waitFor()
@@ -576,10 +594,11 @@ try {
   assert.equal(await project.locator('.cete_room_people .cete_md_bot_name').innerText(), 'Moby')
   const refreshRoom = project.getByRole('button', { name: '刷新本群任务' })
   task.acceptance = { checks: { files: ['login.ts'], command: 'pnpm test' }, criteria: [], reworks: [], maxReworks: 1 }
-  task.liveProgress = { reviewing: true }
+  task.liveProgress = { reviewing: true, elapsedMs: 6000, stepCount: 2, lastActivityAtMs: Date.now() }
   await refreshRoom.click()
   await project.getByText('正在验收', { exact: true }).first().waitFor()
   assert.equal(await project.locator('.cete_room_checks strong').count(), 0)
+  assert.doesNotMatch(await project.innerText(), /Invalid Date|NaN|\{count\}/)
   task.status = 'completed'
   task.acceptance.reviewer = reviewer
   task.acceptance.reviews = [{ atMs: Date.now(), outcome: 'accepted', reason: 'verified '.repeat(80), preview: 'ok', proofs: ['pnpm test · exit 0'] }]
@@ -596,11 +615,27 @@ try {
     assert.equal(params.get('file'), 'login.ts')
     return route.fulfill({ json: { text: '<b>plain text</b>' } })
   }, { times: 1 })
+  await project.locator('.cete_review_plan summary').click()
+  assert.equal(await project.locator('.cete_delivery_files button').count(), 1)
   await record.getByRole('button', { name: 'login.ts' }).click()
   const preview = shell.locator('.cete_file_preview')
   assert.equal(await preview.locator('pre').innerText(), '<b>plain text</b>')
+  assert.ok(await shell.locator('.cete_main_chat_col').evaluate(el => el.clientWidth >= 320))
+  for (const zoom of [1.25, 1.5, 1]) {
+    await page.evaluate(scale => { document.body.style.zoom = scale === 1 ? '' : String(scale) }, zoom)
+    if (zoom > 1) assert.ok(await preview.evaluate(el => el.clientWidth >= el.parentElement.clientWidth - 2))
+    await preview.getByRole('button', { name: '关闭预览' }).click({ trial: true })
+    assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  }
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await preview.getByRole('button', { name: '关闭预览' }).click({ trial: true })
+    assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  }
+  await page.setViewportSize({ width: 1360, height: 850 })
   await page.keyboard.press('Escape')
   await preview.waitFor({ state: 'detached' })
+  await record.locator('.cete_delivery_files button:focus').waitFor()
   await record.getByText('验收详情', { exact: true }).click()
   assert.equal(await record.locator('.cete_review_full').isVisible(), true)
   await record.getByText('系统核对记录', { exact: true }).click()
@@ -634,6 +669,10 @@ try {
   assert.equal((await bar.boundingBox()).width, (await shell.locator('.cete_composer').boundingBox()).width)
   await bar.locator('.cete_bg_tasks_title').click()
   await control('暂停').click()
+  await control('恢复').waitFor()
+  const pausedReads = taskReads
+  await page.waitForTimeout(3300)
+  assert.equal(taskReads, pausedReads, 'paused tasks must not keep the conversation poll running')
   await control('恢复').click()
   await control('暂停').waitFor()
   await input.fill('preserve this draft')
@@ -688,6 +727,9 @@ try {
   await details.waitFor()
   assert.equal(await details.evaluate(el => el.open), false)
   await shell.locator('.cete_foot_settings_btn').click()
+  await shell.getByRole('tab', { name: '存储与诊断' }).click()
+  await shell.locator('.cete_cfg_card .cete_badge').first().waitFor()
+  assert.ok(await shell.locator('.cete_cfg_card').first().evaluate(el => el.scrollWidth <= el.clientWidth + 1))
   await shell.locator('.cete_cfg_nav_item').first().press('ArrowDown')
   await shell.getByRole('checkbox', { name: '默认展开执行过程和用量' }).check()
   await page.keyboard.press('Escape')
@@ -724,6 +766,8 @@ try {
   for (const width of [768, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await page.waitForFunction(() => {
+      const box = document.querySelector('.cete_task_inspect input')
+      if (!box || box.clientWidth > 22 || (box.parentElement.clientHeight < 44 && innerWidth < 768)) return false
       const panel = document.querySelector('.cete_tasks_panel')
       return panel && [panel, ...panel.querySelectorAll('.cete_tasks_list,article,.cete_task_create')]
         .every(el => el.scrollWidth <= el.clientWidth + 1)

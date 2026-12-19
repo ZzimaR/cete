@@ -34,7 +34,11 @@ export function stepSummary(task: Task) {
 }
 
 export function reviewSummary(reason: string) {
-  return reason.split('\n', 1)[0]!.replace(/^系统核对未通过[:：]\s*/, '')
+  const line = reason.split('\n', 1)[0]!.replace(/^系统核对未通过[:：]\s*/, '')
+  if (getLocale() !== 'en') return line
+  const exit = /^(工程验收|验收命令)退出码为 (-?\d+)。$/.exec(line)
+  if (exit) return t("检查未通过，退出码为 {code}。", { code: exit[2]! })
+  return t(line)
 }
 
 export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<string, Task> }) {
@@ -95,11 +99,13 @@ export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<s
   const reviews = task.acceptance?.reviews
   const checks = task.acceptance?.checks
   const plan = task.acceptance?.plan
-  const scope = (plan || checks) && <details className="cete_review_plan">
+  const last = reviews?.at(-1)
+  const filesInReceipt = last?.outcome === 'accepted' && !!last.proofs?.length
+  const scope = (plan || checks?.command || checks?.projectCommand || (checks && !filesInReceipt)) && <details className="cete_review_plan">
     <summary><Icon name="chevronRight" size={13} />{plan?.scope === 'limited' ? t("仅只读复核，未运行回归测试") : t("验收方案")}</summary>
     {plan && <div className="cete_review_full">{plan.summary}</div>}
     {checks && <dl>
-      {!!checks.files.length && <><dt>{t("交付文件")}</dt><dd><DeliveryFiles task={task} /></dd></>}
+      {!filesInReceipt && !!checks.files.length && <><dt>{t("交付文件")}</dt><dd><DeliveryFiles task={task} /></dd></>}
       {checks.command && <><dt>{t("局部检查")}</dt><dd><code>{checks.command}</code></dd></>}
       {checks.projectCommand && <><dt>{t("工程回归")}</dt><dd><code>{checks.projectCommand}</code></dd></>}
     </dl>}
@@ -131,6 +137,8 @@ export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<s
           <div className="cete_review_full"><MentionText text={entry.reason} /></div>
           {!!entry.proofs?.length && <details>
             <summary><Icon name="chevronRight" size={13} />{t("系统核对记录")}</summary>
+            {checks?.command && checks.projectCommand && checks.command !== checks.projectCommand &&
+              <p>{t("命令按发起顺序列出，完成顺序可能不同。")}</p>}
             {entry.proofs.map(proof => <div key={proof}><code>{proof}</code></div>)}
           </details>}
           <details><summary><Icon name="chevronRight" size={13} />{t("提交摘要")}</summary><MentionText text={entry.preview} /></details>

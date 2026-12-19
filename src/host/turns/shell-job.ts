@@ -1,6 +1,8 @@
+import type { Context } from '@deepseek-ai/cordis'
+import { safeGetService } from '../services.ts'
 import type { JobId, JobRegistry, JobSettledData, JobView } from '@deepseek-ai/dsh-jobs'
 import type { SessionId } from '@deepseek-ai/dsh-session'
-import type { PendingCommand } from '../tasks/delivery-audit.ts'
+import type { DeliveryAudit, PendingCommand } from '../tasks/delivery-audit.ts'
 
 // The session identifies the creating tool call. Only the host registry supplies
 // the numeric exit code. Neither job_output nor the assistant's reply is evidence.
@@ -61,4 +63,18 @@ export class ShellJobTracker {
       signal.throwIfAborted()
     }
   }
+}
+
+export function trackShellChecks(agentCtx: Context, sessionId: SessionId, audit: DeliveryAudit) {
+  const registry = safeGetService<JobRegistry>(agentCtx, 'jobs')
+  const jobs = registry ? new ShellJobTracker(registry, sessionId, audit.commands) : undefined
+  agentCtx.on('tools/execute', async (exec, next) => {
+    const record = await audit.observe(exec.name, exec.arguments)
+    exec.signal.throwIfAborted()
+    const result = await next()
+    const pending = record?.(result)
+    if (pending) jobs?.track(pending, exec.callId, exec.name)
+    return result
+  })
+  return jobs
 }

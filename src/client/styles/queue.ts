@@ -223,6 +223,10 @@ export const queueStyles = `
   grid-template-columns: repeat(4, minmax(0, 1fr));
   width: 100%;
 }
+.cete_segment_4 .cete_segment_opt { height: auto; min-height: 32px; justify-content: center; padding: 3px 6px; }
+@media (max-width: 560px) {
+  .cete_segment_4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .cete_workspace_actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cete_workspace_actions .cete_input { flex: 1; min-width: 120px; }
 .cete_history_excerpt { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }

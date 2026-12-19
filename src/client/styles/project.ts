@@ -1,6 +1,7 @@
 export const projectStyles = `
 /* ── Project Channel Split & Slide-over Drawer ── */
 .cete_main_split {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -81,7 +82,7 @@ export const projectStyles = `
   flex: none;
 }
 .cete_proj_drawer {
-  width: 310px;
+  width: min(310px, 100%);
   flex-shrink: 0;
   border-left: 1px solid var(--cete-line);
   background: var(--cete-surface);
@@ -126,7 +127,7 @@ export const projectStyles = `
 .cete_room_checks { gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--cete-fg-3); }
 .cete_room_checks[data-expanded=false] { flex-wrap: nowrap; }
 .cete_room_checks[data-expanded=false] span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cete_room_checks[data-expanded=false] span + span { flex: none; }
+.cete_room_checks[data-expanded=false] span + span { flex: none; max-width: 65%; }
 .cete_room_checks[data-expanded=false] svg { vertical-align: -2px; margin-right: 5px; }
 .cete_room_result summary { cursor: pointer; color: var(--cete-fg-2); }
 .cete_room_row .cete_review_team { display: none; }
@@ -143,6 +144,9 @@ export const projectStyles = `
 .cete_room_subject:hover { color: var(--cete-accent); }
 .cete_room_subject span { flex: 1; min-width: 0; white-space: pre-line; }
 .cete_room_subject[aria-expanded=false] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .cete_room_subject svg { transition: transform .15s ease; }
+}
 .cete_room_subject[aria-expanded=true] svg { transform: rotate(180deg); }
 .cete_room_row .cete_timeline { padding: 10px; }
 .cete_room_row .cete_timeline li > :first-child { display: block; }
@@ -326,11 +330,12 @@ export const projectStyles = `
   flex-direction: column;
   gap: 6px;
 }
-@media (max-width: 900px) {
+@container conversation (max-width: 660px) {
+  .cete_main:has(+ .cete_file_preview) .cete_proj_drawer { display: none; }
   .cete_proj_drawer {
     position: absolute;
     right: 0;
-    top: 48px;
+    top: 0;
     bottom: 0;
     z-index: 30;
     box-shadow: -8px 0 24px rgba(0, 0, 0, 0.16);

@@ -202,7 +202,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             parentTaskId: params.get('parentTaskId') ?? undefined,
             ...(Number.isFinite(limit) ? { limit } : {}),
           }))
-          return jsonResponse({ ok: true, tasks, activeCount: runtime.tasks.countActiveTasks() })
+          return jsonResponse({ ok: true, tasks, activeCount: runtime.tasks.countActiveTasks(params.get('conversationId') ?? undefined) })
         }
         const body = await readJson<{
           action: 'create' | 'cancel' | 'delete' | 'steer' | 'steer-dm' | 'pause' | 'resume'

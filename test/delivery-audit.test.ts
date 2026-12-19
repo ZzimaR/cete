@@ -202,6 +202,10 @@ test('Project checks bind both commands to the same delivery and separate backgr
   assert.equal((await audit.verify()).blocked, true)
   pending[0]!.settle(0)
   assert.deepEqual((await audit.verify()).proofs.slice(1), ['DSH job · unit-job', 'unit · exit 0', 'DSH job · integration-job', 'integration · exit 0'])
+  const reverse = new DeliveryAudit(cwd, checks)
+  ;(await reverse.observe('bash', { command: 'integration' }))!(pass)
+  ;(await reverse.observe('bash', { command: 'unit' }))!(pass)
+  assert.deepEqual((await reverse.verify()).proofs.slice(1), ['integration · exit 0', 'unit · exit 0'])
   assert.deepEqual(new DeliveryAudit(cwd, { ...checks, projectCommand: 'unit' }).commands, ['unit'])
 })
 

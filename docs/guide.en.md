@@ -1,6 +1,6 @@
 # Cete user guide
 
-[Home](../README.en.md) · [简体中文](guide.md)
+[Home](../README.en.md) · [简体中文](guide.md) · [Changelog](../CHANGELOG.md#english)
 
 ## Install
 
@@ -11,6 +11,8 @@ Cete supports DSH Web and Desktop with DeepSeek Harness `>=0.2.2-rc.5 <0.3.0 || 
 3. Enable the plugin if prompted, then open **Cete** in the sidebar. Restart DSH if prompted.
 
 Use the links at the top of this page to switch the documentation language. The workbench follows the language in DSH Settings → General: Simplified Chinese or English.
+
+**Upgrading from v0.1.5** — Let tasks finish writing files before restarting the host. Update Cete in **Plugins** and restart if prompted. No manual migration is required. If a task was interrupted, check the workspace and Inbox before resuming it.
 
 <details>
 <summary>Install from a GitHub release or a local build</summary>
@@ -54,7 +56,8 @@ Ask Cete Butler to set up the video team, then message the writer for two openin
 <details>
 <summary>Demo: Set up a team and message a specialist</summary>
 <p align="center">
-  <img src="screenshots/en/dm.gif" alt="Cete Butler creates a video production channel and four specialists, then the user messages the writer" width="860">
+  <img src="screenshots/en/dm.gif" alt="Cete Butler creates a video production channel and four specialists, then the user messages the writer" width="860"><br>
+  <a href="screenshots/en/dm.png">View still image</a>
 </p>
 </details>
 
@@ -66,7 +69,8 @@ The writer saves a draft to a shared workspace. The reviewer spots a shot that r
 <details>
 <summary>Demo: Hand off work in a shared workspace</summary>
 <p align="center">
-  <img src="screenshots/en/team-relay.gif" alt="A writer saves the script, a reviewer reads and critiques it, and the writer revises the same file" width="860">
+  <img src="screenshots/en/team-relay.gif" alt="A writer saves the script, a reviewer reads and critiques it, and the writer revises the same file" width="860"><br>
+  <a href="screenshots/en/team-relay.png">View still image</a>
 </p>
 </details>
 
@@ -78,7 +82,8 @@ Conversion is up 20%. Would you ship tonight? The coordinator asks two specialis
 <details>
 <summary>Demo: Coordinate an A/B test review</summary>
 <p align="center">
-  <img src="screenshots/en/team-coordinator.gif" alt="The product lead hands off an A/B test to an analyst and an experiment reviewer, then recommends holding the rollout." width="860">
+  <img src="screenshots/en/team-coordinator.gif" alt="The product lead hands off an A/B test to an analyst and an experiment reviewer, then recommends holding the rollout." width="860"><br>
+  <a href="screenshots/en/team-coordinator.png">View still image</a>
 </p>
 </details>
 
@@ -89,7 +94,8 @@ Save a preference in **Memory Center** for videos that viewers watch on mute. As
 <details>
 <summary>Demo: Save and recall memory</summary>
 <p align="center">
-  <img src="screenshots/en/memory.gif" alt="The user saves a silent-viewing preference and checks it under the suggested ending" width="860">
+  <img src="screenshots/en/memory.gif" alt="The user saves a silent-viewing preference and checks it under the suggested ending" width="860"><br>
+  <a href="screenshots/en/memory.png">View still image</a>
 </p>
 </details>
 
@@ -105,7 +111,8 @@ Invoke the storyboard skill with `/` to turn rough actions into a timed table wi
 <details>
 <summary>Demo: Reuse a skill</summary>
 <p align="center">
-  <img src="screenshots/en/skills.gif" alt="The user inspects the storyboard skill, invokes it from the composer, and checks the skill loaded for that reply" width="860">
+  <img src="screenshots/en/skills.gif" alt="The user inspects the storyboard skill, invokes it from the composer, and checks the skill loaded for that reply" width="860"><br>
+  <a href="screenshots/en/skills.png">View still image</a>
 </p>
 </details>
 
@@ -128,7 +135,21 @@ For independent review, choose **＋ → Review delivery** in a room and type `@
 
 Common Chinese requests such as `@开发 修复登录，做完让 @测试 验收，最多返工两次。` offer a local suggestion. Click it to preview the assignment before sending. Suggestions make no model calls. Pressing Enter without accepting sends a normal message. Expand **View review history** on the final room reply, or filter **Tasks** by **Review delivery**.
 
-Select **Try an example** to fill an editable draft with two room members. Nothing is sent automatically. In the room panel, **Room tasks** groups work by attention needed, active and finished. Active work appears ahead of tasks waiting on dependencies. Expand a title to see results, review history and pause or resume controls. An expanded task follows its status across groups. Cards prioritize file names. Only an accepted delivery with matching command evidence shows **Command passed**. Expand the task for the original command and `exit 0`. Open **Review details** for the full assessment, submission summary and verification records. A sandbox denial, a child process blocked by permissions or a missing command result pauses the task without spending a revision. Cete follows the original job if the host moves a command to the background. If the host cannot supply a verifiable exit code, check the job before rerunning it. A malformed verdict triggers one additional read-only review, which may incur model charges. A second invalid verdict pauses the task. Resume after checking the environment, or send a new assignment to change the command. Notes, workspace files and members remain below.
+Select **Try an example** to fill an editable draft with two channel members. You decide when to send it.
+
+**Track a delivery**
+
+- Open **Channel panel → Room tasks**. Running tasks appear ahead of work waiting on dependencies. Each active-task request returns up to 200 items. If the list is incomplete, the panel shows a notice.
+- Expand a task to see the result, review history and controls. The task stays open as its status changes. You can resume a paused task directly. When only paused tasks remain, use **Refresh room tasks** to check for changes from another host.
+- **Command passed** requires both approval and a matching successful command result. Expand the task to see the original command and `exit 0`. Open **Review details** for feedback, a submission summary and verification records.
+- On narrow screens, the file preview temporarily covers the conversation. Press **Esc** to return to the file button.
+
+**When a review pauses**
+
+- A sandbox denial, a blocked child process or an unverifiable command result pauses the task without spending a revision. Cete follows the original job if the host moves it to the background. Inspect the job before rerunning it.
+- A malformed verdict triggers one more read-only review, which may incur model charges. A second invalid verdict pauses the task. Check the environment before resuming. Send a new assignment to change the command.
+
+**Plan checks for a project**
 
 Use **Review delivery** in an existing project room, e.g. `@Dev @QA Support paragraphs in help text while keeping old behavior`. Without explicit checks, the reviewer inspects the workspace read-only before a native worker starts. Expand the task or receipt to see the saved plan. Rework and resume reuse it, and a changed workspace pauses delivery. Coverage is limited to selected files and tests. Missing regression coverage is marked. Empty managed workspaces and non-native workers keep the original review flow. DSH permissions and approvals still apply.
 
@@ -156,7 +177,8 @@ The host saves submissions and continues when the tab disconnects. Reopen the co
 <details>
 <summary>Demo: Send work to the background</summary>
 <p align="center">
-  <img src="screenshots/en/task-inbox.gif" alt="A video-title comparison runs in the background and its recommendation appears in Inbox" width="860">
+  <img src="screenshots/en/task-inbox.gif" alt="A video-title comparison runs in the background and its recommendation appears in Inbox" width="860"><br>
+  <a href="screenshots/en/task-inbox.png">View still image</a>
 </p>
 </details>
 
@@ -282,5 +304,7 @@ dsh web
 ```
 
 Install Chromium with `pnpm exec playwright install chromium`. Then run `CETE_WEB_URL="..." pnpm run test:browser` with the URL printed by the disposable Web host.
+
+Run the Butler wizard separately with `CETE_WEB_URL="..." node test/browser/wizard.mjs`. The [live model evaluations](../evals/README.md) make paid API calls and are separate from `pnpm run verify`.
 
 Released under the [MIT License](../LICENSE).

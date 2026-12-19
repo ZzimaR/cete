@@ -1702,3 +1702,28 @@ test('Native write conflict pauses before completion and resumes with redacted p
   assert.match(prompts[1]!, /draft ready/)
   assert.doesNotMatch(prompts[1]!, /sk-123|private body/)
 })
+
+test('Active pages prioritize running tasks and count only the requested room', async t => {
+  const { host, room, qa } = controlledTeam(t)
+  const tasks = host.tasks
+  const create = (conversationId: string) => tasks.createTask({
+    conversationId, ownerId: qa.id, ownerName: qa.name, requesterId: 'user', requesterName: 'User', objective: 'test',
+  })
+  const first = create(room.id)
+  assert.ok(tasks.claimAsync(first.id, 'runner', Date.now() + 60000))
+  tasks.transaction(() => {
+    for (let i = 0; i < 200; i++) {
+      const id = create(room.id).id
+      tasks.claimAsync(id, 'runner', Date.now() + 60000)
+      assert.ok(tasks.pauseAsync(id, 'runner'))
+    }
+    create(qa.id)
+  })
+  const route = createCeteFetchRoutes(host).find(item => item.path === '/api/cete/tasks')!
+  const response = await route.fetch(new Request('http://localhost/api/cete/tasks?status=active&limit=200&conversationId=' + room.id))
+  const page = await response.json()
+  assert.equal(page.activeCount, 201)
+  assert.equal(page.tasks.length, 200)
+  assert.equal(page.tasks[0].id, first.id)
+  assert.equal(tasks.countActiveTasks(), 202)
+})

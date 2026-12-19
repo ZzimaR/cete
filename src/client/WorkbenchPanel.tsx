@@ -21,7 +21,7 @@ import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { BotInlineChip, BotMentionProvider } from './markdown.tsx'
 import { ConsultationCard, useConsultations } from './ConsultationCard.tsx'
-import { BackgroundTasks } from './BackgroundTasks.tsx'
+import { BackgroundTasks, useConversationTasks } from './BackgroundTasks.tsx'
 import { TasksInboxPanel, type TaskView } from './TasksInboxPanel.tsx'
 import { DeliveryPreview } from './DeliveryPreview.tsx'
 import { ProjectDrawer } from './ProjectDrawer.tsx'
@@ -492,6 +492,10 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     if (narrow) setSidebarOpen(false)
   }
   const isBotActivityTab = Boolean(selectedBot?.kind === 'bot' && botTab === 'activity')
+  const conversationTasks = useConversationTasks(
+    mainView === 'chat' && !isBotActivityTab && selectedBot ? selectedId : '',
+    projectDrawerOpen, sending, messages.at(-1)?.id, loadMessages, refreshAll,
+  )
   const receivingDm = [...runs.values()].some(r => r?.consultations?.has(selectedId))
   const consultations = useConsultations(
     mainView === 'chat' && selectedBot?.kind === 'bot' ? selectedBot.id : undefined, receivingDm,
@@ -769,11 +773,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             ) : null}
             <BackgroundTasks
               key={selectedId}
-              conversationId={selectedId}
-              sending={sending}
-              activeCount={status?.activeTasksCount ?? 0}
-              loadMessages={loadMessages}
-              refreshAll={refreshAll}
+              state={conversationTasks}
               onError={setBannerError}
               onOpen={() => {
                 taskView.current = { tab: 'tasks', filter: 'active', scroll: 0 }
@@ -790,7 +790,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         </div>
         {selectedBot?.kind === 'room' && projectDrawerOpen ? (
           <ProjectDrawer
-            revision={(messages.at(-1)?.id ?? "") + "/" + (status?.activeTasksCount ?? 0)}
+            taskState={conversationTasks}
             workspaceHost={status?.workspaceHost}
             room={selectedBot}
             members={roomMembers}

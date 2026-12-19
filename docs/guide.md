@@ -1,6 +1,6 @@
 # Cete 使用手册
 
-[返回首页](../README.md) · [English](guide.en.md)
+[返回首页](../README.md) · [English](guide.en.md) · [更新日志](../CHANGELOG.md#简体中文)
 
 ## 安装
 
@@ -9,6 +9,8 @@
 1. 在 DSH 中打开 **插件 → 添加插件**。
 2. 在 **包名或地址** 中输入 `dsh-cete`（或搜索 **Cete**），点击 **安装**。
 3. 安装后如果出现 **立即启用**，点击它；左侧导航出现 **Cete** 后即可打开。如果 DSH 提示重启，完全退出后重新打开。
+
+**从 v0.1.5 升级**　先等任务完成文件写入，再到 **插件** 页更新 Cete，按提示重启宿主。无需手动迁移数据。若任务中途被打断，请先核对工作区和收件箱再恢复。
 
 <details>
 <summary>从 GitHub Release 或源码本地安装</summary>
@@ -51,7 +53,8 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 <details>
 <summary>对话建队示例</summary>
 <p align="center">
-  <img src="screenshots/dm.gif" alt="Cete 管家创建视频创作室与四个角色，用户私信口播鱼比较两个开场" width="860">
+  <img src="screenshots/dm.gif" alt="Cete 管家创建视频创作室与四个角色，用户私信口播鱼比较两个开场" width="860"><br>
+  <a href="screenshots/dm.png">查看静态图</a>
 </p>
 </details>
 
@@ -61,7 +64,8 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 <details>
 <summary>共享工作区接力示例</summary>
 <p align="center">
-  <img src="screenshots/team-relay.gif" alt="脚本鱼写文件，审片鱼读稿提出修订，脚本鱼按意见改写同一份文件" width="860">
+  <img src="screenshots/team-relay.gif" alt="脚本鱼写文件，审片鱼读稿提出修订，脚本鱼按意见改写同一份文件" width="860"><br>
+  <a href="screenshots/team-relay.png">查看静态图</a>
 </p>
 </details>
 
@@ -71,7 +75,8 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 <details>
 <summary>A/B 测试复核示例</summary>
 <p align="center">
-  <img src="screenshots/team-coordinator.gif" alt="产品鱼担任总管，分别请分析鱼和复核鱼核对 A/B 测试，最终建议暂缓上线。" width="860">
+  <img src="screenshots/team-coordinator.gif" alt="产品鱼担任总管，分别请分析鱼和复核鱼核对 A/B 测试，最终建议暂缓上线。" width="860"><br>
+  <a href="screenshots/team-coordinator.png">查看静态图</a>
 </p>
 </details>
 
@@ -81,7 +86,8 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 <details>
 <summary>记忆示例</summary>
 <p align="center">
-  <img src="screenshots/memory.gif" alt="保存无声播放的字幕偏好，随后查看结尾设计和召回的记忆" width="860">
+  <img src="screenshots/memory.gif" alt="保存无声播放的字幕偏好，随后查看结尾设计和召回的记忆" width="860"><br>
+  <a href="screenshots/memory.png">查看静态图</a>
 </p>
 </details>
 
@@ -95,7 +101,8 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 <details>
 <summary>分镜表技能示例</summary>
 <p align="center">
-  <img src="screenshots/skills.gif" alt="查看分镜表技能，通过斜杠调用，再检查本轮加载记录" width="860">
+  <img src="screenshots/skills.gif" alt="查看分镜表技能，通过斜杠调用，再检查本轮加载记录" width="860"><br>
+  <a href="screenshots/skills.png">查看静态图</a>
 </p>
 </details>
 
@@ -118,7 +125,21 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 
 也可以先写 `@开发 修复登录，做完让 @测试 验收，最多返工两次。`，点输入框上方的建议，再核对分工并发送。建议只在本机识别常见中文句式，不调用模型。直接按 Enter 仍按普通聊天发送。群内最终回复可展开「查看验收记录」，任务中心可单独筛选「交付验收」。
 
-第一次使用时可点「试填一个例子」，会用本群两位成员填入可编辑的草稿，不会自动发送。「群聊面板 → 本群任务」可切换需处理、进行中和已结束。进行中的任务会优先展示正在执行的工作，等待前置依赖的任务排在后面，点任务标题展开结果、验收记录及暂停或恢复操作。展开中的任务会随状态切换分组。卡片优先显示文件名。只有验收通过且有对应的命令成功记录时，才会显示「命令通过」。点开任务可见原命令和 `exit 0`。在「验收详情」里可以查看完整意见、提交摘要和系统核对记录。遇到沙箱拒绝、命令因权限无法启动子进程，或无法确认原命令的执行结果时，系统会暂停并保留返工次数。长命令转入后台时，Cete 会继续跟踪原任务。若宿主没有提供可核验的退出码，先检查后台结果再决定是否重跑。验收回复格式无效时，仅额外请求一次只读复核，可能产生模型费用。若仍无有效结论，任务暂停。检查环境后可以恢复，若要更换命令则重新派发。下方仍可使用群备忘、共享工作区和成员列表。
+第一次使用时可点 **试填一个例子**，用本群两位成员填入可编辑的草稿，确认后再发送。
+
+**跟进交付**
+
+- 打开 **群聊面板 → 本群任务**。运行中的任务排在等待前置任务的工作之前。每次活跃任务查询最多返回 200 条，列表未显示全部任务时会有提示。
+- 点任务标题可展开结果、验收记录和操作按钮。任务切换分组时仍保持展开。暂停的任务可以直接恢复。若只剩暂停任务，工作台停止定时查询，点 **刷新本群任务** 可查看其他宿主的更新。
+- 只有验收通过且有匹配的命令成功记录时，才会显示 **命令通过**。展开任务可见原命令和 `exit 0`。打开 **验收详情** 可查看完整意见、提交摘要和系统核对记录。
+- 窄屏上，文件预览会暂时覆盖会话区。按 **Esc** 关闭预览，焦点回到文件按钮。
+
+**验收暂停时怎么处理**
+
+- 遇到沙箱拒绝、权限阻止子进程启动或无法核实命令结果时，任务会暂停并保留返工次数。长命令转入后台时，Cete 会跟踪原作业。请先核对后台结果再决定是否重跑。
+- 验收回复格式无效时，系统会再请求一次只读复核，可能产生模型费用。若仍无有效结论，任务暂停。检查环境后可以恢复，若要更换命令则重新派发。
+
+**为已有项目制定检查方案**
 
 在已有项目的群聊中使用 **交付验收**，例如 `@开发鱼 @验收鱼 支持多段帮助文本，保持旧版兼容`。未手写核对项时，原生执行人开工前，验收人先只读查看工作区，拟定并保存本单的验收方案。展开任务或验收记录可查看范围。返工和恢复沿用该方案，工作区改变时暂停。仅核对列出的文件和选定的测试，找不到可靠测试时标明限制。空的托管目录、非原生执行人沿用原有复核。测试通过原有 DSH 工具执行，仍受当前权限和审批策略约束。
 
@@ -146,7 +167,8 @@ Web 命令行可执行 `dsh plugin --profile web add "$bundle_dir/dsh-cete-$vers
 <details>
 <summary>后台派发示例</summary>
 <p align="center">
-  <img src="screenshots/task-inbox.gif" alt="后台比较两个视频标题，切回对话，再从收件箱查看选择依据" width="860">
+  <img src="screenshots/task-inbox.gif" alt="后台比较两个视频标题，切回对话，再从收件箱查看选择依据" width="860"><br>
+  <a href="screenshots/task-inbox.png">查看静态图</a>
 </p>
 </details>
 
@@ -271,5 +293,7 @@ dsh web
 ```
 
 浏览器回归需使用装有候选包的独立 DSH Web profile。先运行 `pnpm exec playwright install chromium`，再用 DSH 启动时给出的本地地址运行 `CETE_WEB_URL="..." pnpm run test:browser`。
+
+管家向导可用 `CETE_WEB_URL="..." node test/browser/wizard.mjs` 单独验证。[真实模型评测](../evals/README.md) 会调用付费 API，需单独运行，不包含在 `pnpm run verify` 中。
 
 开源许可见 [MIT License](../LICENSE)。

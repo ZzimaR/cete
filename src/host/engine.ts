@@ -1,7 +1,7 @@
 import { ASSIGNMENT_GUIDANCE, DELIVERY_GUIDANCE, ROLE_DESIGN } from '../shared/roles.ts'
 import { containsSecretPattern } from './memory/extraction.ts'
 import { UsageLedger } from './usage.ts'
-import { parseTaskCommand } from './tasks/commands.ts'
+import { taskCommandReply } from './tasks/commands.ts'
 import { MessageOutbox } from './messages/outbox.ts'
 import { AgentScheduler } from './execution/scheduler.ts'
 import { clip } from './text.ts'
@@ -41,7 +41,7 @@ import { planRoomContinuation, type QueuedTurn } from './collaboration/room-queu
 import { combineSignals, combineSignalsWithWatchdog } from './watchdog.ts'
 import {
   TaskExecutor, type TaskVerifier, MAX_ASYNC_HOPS, MAX_DM_CALLS_PER_RUN, TASK_LEASE_HEARTBEAT_MS,
-  describeProgress, MAX_STEER_FOLLOWUPS, type TaskProgress,
+  MAX_STEER_FOLLOWUPS,
   type ActiveAsyncTaskState, type CollaborationContext, type TeammateResult,
 } from './tasks/executor.ts'
 import { parseChecks, requireCommandSupport } from './tasks/delivery-audit.ts'
@@ -64,7 +64,8 @@ import { runCustomOpenAiTurn } from './turns/custom-openai.ts'
 import { DshAgentRunner } from './turns/dsh-agent.ts'
 import { DshChatRunner } from './turns/dsh-chat.ts'
 import { DshTurnImages } from './turns/dsh-images.ts'
-import type { TurnOutput, TurnStreamCallbacks } from './turns/types.ts'
+import { describeProgress, taskActivity, type TaskProgress } from './tasks/progress.ts'
+import type { TurnOutput } from './turns/types.ts'
 
 export { listDshModels } from './model-routing.ts'
 export const CETE_VERSION = manifest.version
@@ -1058,7 +1059,6 @@ export class CeteRuntime {
         signal.throwIfAborted()
         applied = dm.guidance
         dm.rounds++
-        progress.previewText = ''
         const revised = await run([
           '原始协作任务：', dmText,
           '上一轮阶段性结果：', clip(dmOut.text, 4000),
@@ -1212,38 +1212,9 @@ export class CeteRuntime {
             ? `[来自同事 ${senderBot.name} 在房间「${collabContext.room.name}」的私信，直接用正文回复，系统会自动送达。缺少必要信息时直接写出问题，不要调用 cete_dm 回问发件人]:\n${dmText}`
             : `[来自同事 ${senderBot.name} 的私信，直接用正文回复，系统会自动送达。缺少必要信息时直接写出问题，不要调用 cete_dm 回问发件人]:\n${dmText}`)
 
-      const activityCallbacks: TurnStreamCallbacks = {
-        onTextDelta: (delta) => {
-          watchdog.touch()
-          if (liveState) {
-            liveState.lastActivityAtMs = Date.now()
-            liveState.previewText = (liveState.previewText + delta).slice(-600)
-          }
-        },
-        onReasoningDelta: () => {
-          watchdog.touch()
-          if (liveState) liveState.lastActivityAtMs = Date.now()
-        },
-        onToolCall: (step) => {
-          watchdog.touch()
-          if (liveState) {
-            liveState.lastActivityAtMs = Date.now()
-            liveState.stepCount += 1
-            liveState.recentSteps.push({ ...step })
-            if (liveState.recentSteps.length > 30) liveState.recentSteps.shift()
-          }
-        },
-        onToolResult: (step, errorCode) => {
-          watchdog.touch()
-          if (liveState) {
-            liveState.lastActivityAtMs = Date.now()
-            const idx = liveState.recentSteps.findIndex(s => s.callId === step.callId)
-            if (idx >= 0) liveState.recentSteps[idx] = { ...step }
-            else liveState.recentSteps.push({ ...step })
-            if (turnOptions?.liveState) this.executor.recordStep(turnOptions.liveState, step, errorCode)
-          }
-        },
-      }
+      const activityCallbacks = taskActivity(liveState, () => watchdog.touch(), (step, code) => {
+        if (turnOptions?.liveState) this.executor.recordStep(turnOptions.liveState, step, code)
+      })
 
       let output: TurnOutput
       if (targetBot.mode === 'agent' && route.source === 'dsh') {
@@ -1332,49 +1303,6 @@ export class CeteRuntime {
     return this.maintenance.compactHistory(botIdOrName, options)
   }
 
-  private handleTaskCommand(target: BotRecord, targetBot: BotRecord, text: string, originalTaskContent: string): MessageRecord | undefined {
-    const command = text.trimStart().slice(targetBot.name.length + 1).replace(/^[\s,，:：]+/, '').trim()
-    const control = parseTaskCommand(command)
-    if (!control) return
-    const candidates = this.tasks.listTasks({
-      preview: true, conversationId: target.id, ownerId: targetBot.id, status: 'active', limit: 200,
-    }).filter(t => t.mode === 'async')
-    if (!candidates.length && !control.taskId) return
-    const selected = control.taskId ? candidates.find(t => t.id === control.taskId)
-      : candidates.length === 1 ? candidates[0] : undefined
-    let replyText: string
-    if (!candidates.length) {
-      replyText = '没有匹配的进行中任务，请在任务面板核对状态。'
-    } else if (!selected) {
-      replyText = [
-        '请指定任务后再操作，例如 `@' + targetBot.name + ' ' + candidates[0]!.id + ' 暂停`。本次未更改任何任务。',
-        ...candidates.map(t => `- ${t.id} · ${clip(t.objective, 68)}`),
-      ].join('\n')
-    } else if (control.action === 'cancel') {
-      this.cancelAsyncTask(selected.id)
-      replyText = `**[已停止后台任务 · ${selected.id}]** 已取消任务并中止等待它的下游任务。`
-    } else if (control.action === 'pause' && selected.status !== 'running') {
-      replyText = selected.status === 'paused' ? '该任务已暂停。' : '任务尚未开始，可在任务面板取消。'
-    } else if (control.action === 'pause') {
-      this.setTaskPaused(selected.id, true)
-      replyText = `**[已暂停 · ${selected.id}]** 下游继续等待。发送 \`@${targetBot.name} ${selected.id} 恢复\` 可从现有工作区继续。`
-    } else if (control.action === 'resume' && selected.status === 'paused') {
-      this.setTaskPaused(selected.id, false)
-      replyText = `**[已恢复 · ${selected.id}]** 将先检查已有成果，再继续执行。`
-    } else if (control.action !== 'steer') {
-      const live = this.getTaskLiveProgress(selected.id)
-      const info = live ? `已耗时 ${Math.round(live.elapsedMs / 1000)} 秒，工具调用 ${live.stepCount} 次。${live.previewText ?? ''}`
-        : selected.status === 'paused' ? '已暂停' : selected.status === 'waiting' ? '等待前置任务' : selected.status === 'pending' ? '等待空闲' : '正在后台执行'
-      replyText = `**[实时进度 · ${selected.id}]** ${info}`
-    } else {
-      const steered = this.steerAsyncTask(selected.id, originalTaskContent)
-      replyText = steered.delivered === 'live'
-        ? `**[已收到中途补充指令 · ${selected.id}]** 已实时注入当前执行会话，将在下一步前按新要求调整推进。`
-        : `**[已收到补充指令 · ${selected.id}]** 已加入补充队列，将在任务执行或恢复时处理。`
-    }
-    return this.taskAcknowledgement(target, targetBot, replyText)
-  }
-
   private taskContent(message: MessageRecord): string {
     const attachments = message.attachments ?? []
     return [message.text, attachments.length ? buildAttachmentContext(this.store, attachments) : '']
@@ -1418,10 +1346,8 @@ export class CeteRuntime {
       if (task.status === 'pending') this.startReadyTask(task)
     }
     const ackBot = dispatched[0] ? initialSpeakers[0]! : target
-    const summaryLines = dispatched.map(t =>
-      `- **@${t.ownerName}**（任务 \`${t.id}\`，无进展超时阈值 ${t.timeoutSec ?? 180}s${t.notifyBotName ? `，完成后自动唤醒 @${t.notifyBotName}` : ''}）`,
-    )
-    const text = `**[已后台派发 · ${dispatch === 'sequence' ? '按点名顺序执行' : '并行执行'}]**\n${summaryLines.join('\n')}\n\n干活期间可随时查看实时进度，或在任务上点击「插话」补充要求。`
+    const names = dispatched.map(task => '@' + task.ownerName).join(dispatch === 'sequence' ? ' → ' : ' · ')
+    const text = '**[已后台派发 · ' + (dispatch === 'sequence' ? '按点名顺序执行' : '并行执行') + ']** ' + names
     return this.taskAcknowledgement(target, ackBot, text)
   }
 
@@ -1609,7 +1535,9 @@ export class CeteRuntime {
             `**[交付验收]** @${review.owner.name} 执行，@${review.reviewer.name} 只读验收，最多返工 ${review.limit} 次。任务 \`${task.id}\``)
         } else if (target.kind === 'room' && explicitUserMentions.length === 1 && dispatch === 'chat'
           && text.trimStart().toLowerCase().startsWith('@' + explicitUserMentions[0]!.name.toLowerCase())) {
-          ack = this.handleTaskCommand(target, explicitUserMentions[0]!, text, originalTaskContent)
+          const recipient = explicitUserMentions[0]!
+          const reply = taskCommandReply(this, target.id, recipient, text, originalTaskContent)
+          if (reply) ack = this.taskAcknowledgement(target, recipient, reply)
         } else if (target.kind === 'room' && background) {
           ack = this.dispatchBackgroundTasks(target, runId, dispatch, initialSpeakers, originalTaskContent, coordinatorBot)
         }

@@ -51,6 +51,7 @@ export interface CreateCollabTaskInput {
 }
 
 export interface ListCollabTasksFilter {
+  taskId?: string
   reviewsOnly?: boolean
   preview?: boolean
   status?: CollabTaskStatus | 'active' | 'all'
@@ -499,6 +500,10 @@ export class CeteTaskInboxService {
     const clauses: string[] = []
     const params: Array<string | number> = []
 
+    if (filter.taskId) {
+      clauses.push('id = ?')
+      params.push(filter.taskId)
+    }
     if (filter.reviewsOnly) clauses.push("json_extract(acceptance_json, '$.reviewer.id') IS NOT NULL")
     if (filter.status === 'active') {
       clauses.push(`status IN ('pending', 'running', 'waiting', 'paused')`)
@@ -524,16 +529,19 @@ export class CeteTaskInboxService {
     }
 
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
+    // Prioritize active work before LIMIT, even when newer tasks are paused.
+    const priority = filter.status === 'active' ? "CASE status WHEN 'running' THEN 0 WHEN 'pending' THEN 1 WHEN 'waiting' THEN 2 ELSE 3 END, " : ''
     const limit = Math.min(Math.max(filter.limit ?? 60, 1), 200)
     const rows = db.prepare(
-      `SELECT ${filter.preview ? TASK_PREVIEW : '*'} FROM collab_tasks ${where} ORDER BY created_at_ms DESC LIMIT ?`,
+      `SELECT ${filter.preview ? TASK_PREVIEW : '*'} FROM collab_tasks ${where} ORDER BY ${priority}created_at_ms DESC LIMIT ?`,
     ).all(...params, limit) as unknown as TaskRow[]
     return rows.map(rowToTask)
   }
 
-  countActiveTasks(): number {
+  countActiveTasks(conversationId?: string): number {
     const db = this.ensureDb()
-    const row = db.prepare(`SELECT COUNT(*) AS cnt FROM collab_tasks WHERE status IN ('pending', 'running', 'waiting', 'paused')`).get() as { cnt: number } | undefined
+    const row = db.prepare(`SELECT COUNT(*) AS cnt FROM collab_tasks WHERE status IN ('pending', 'running', 'waiting', 'paused') AND (? IS NULL OR conversation_id = ?)`)
+      .get(conversationId || null, conversationId || null) as { cnt: number } | undefined
     return Number(row?.cnt ?? 0)
   }
 

@@ -1,0 +1,55 @@
+# Cete 更新日志 / Changelog
+
+[简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/dsh-cete/releases)
+
+## v0.2.0 · 交付验收 / Delivery review
+
+### 简体中文
+
+与 [v0.1.5](https://github.com/ZzimaR/dsh-cete/releases/tag/v0.1.5) 相比，群聊可以把执行和验收交给两位成员。交付后，你可以核对每一版的反馈、测试结果和文件。
+
+#### 交付与返工
+
+- 在群聊输入框选 **＋ → 交付验收**，依次点名执行人和验收人。验收人只读复核。每次派发可设置 0–3 次自动返工，默认 1 次。
+- 在已有项目中，如果没有手动指定检查项，验收人可在原生 Agent 开工前拟定检查方案。也可以在消息中指定交付文件、局部验收命令和工程验收命令。
+- 执行人按 DSH 权限运行检查。返工后重新核对文件和全部指定测试。命令转入后台时跟踪原作业，缺少可信退出码时暂停并保留返工机会。验收中补充的新要求会交给执行人处理。
+- 从群聊回复展开验收记录，或在任务中心筛选 **交付验收**。点文件名可只读预览仍与验收版本一致的 UTF-8 文本，单个文件上限为 256 KiB。
+
+#### 工作台与可靠性
+
+- **指南** 用本群成员生成可编辑的分工、接力和验收示例，保留已有草稿。发送前可核对分工。
+- **本群任务** 支持按状态查看、补充要求、暂停和恢复。修复大量暂停任务挤掉运行中任务的问题。任务条和群面板共用一次刷新，只有暂停任务时停止定时查询。
+- 修复文件预览挤压聊天区、长路径溢出和小屏操作错位。关闭预览后焦点回到文件按钮。补齐英文编辑器和任务状态文案。
+- 实时进度和检查点会遮蔽识别到的分片凭据。最近工具步骤只展示名称和状态。修复并行检查结果顺序不稳定的问题。
+
+#### 兼容性、升级与限制
+
+- 支持 DSH Web 和 Desktop，兼容范围为 `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`。源码构建需要 Node.js 22+ 和 pnpm。
+- 从 v0.1.5 升级时，先让正在写文件的任务结束，再在 DSH 插件页更新 Cete 并按提示重启。无需手动迁移数据。源码用户可按[本地安装说明](docs/guide.md#安装)构建并安装。
+- 复核与返工会增加模型用量。检查范围以方案为准，模型可能误判。Chat 和自定义模型只能复核收到的内容。工作区文件不会随回复归档，暂停或返工也不会撤销已发生的写入。
+
+### English
+
+Changes since [v0.1.5](https://github.com/ZzimaR/dsh-cete/releases/tag/v0.1.5)
+
+You can now assign work and review to two different members in a channel. After delivery, you can inspect feedback on each revision, test results and files.
+
+#### Delivery and revisions
+
+- Choose **＋ → Review delivery** in a channel. Mention the worker first and the read-only reviewer second. Allow 0–3 automatic revisions per assignment. The default is one.
+- In an existing project, the reviewer can plan checks before a native Agent starts if you have not specified them. You can also list deliverable files, a local check and a project check in the message.
+- The worker runs checks under DSH permissions and repeats all required checks after each revision. Cete follows the original background job. A missing verifiable exit code pauses work without spending a revision. Instructions added during review go back to the worker.
+- Expand the review history on the channel reply or filter **Tasks** by **Review delivery**. Click a file to preview it read-only if it still matches the reviewed version. Previews support UTF-8 text up to 256 KiB per file.
+
+#### Workbench and reliability
+
+- The **Guide** fills in editable examples for parallel work, handoffs and reviews using channel members. Existing drafts stay intact. Check the assignments before sending.
+- **Room tasks** groups work by status and lets you steer, pause or resume individual tasks. A large backlog of paused tasks no longer hides running work. The task bar and channel panel share updates and stop polling when only paused tasks remain.
+- Fixed cramped conversations beside file previews, overflowing paths and misplaced controls on small screens. Closing a preview restores focus to the file button. Updated English editor labels and task messages.
+- Live progress and checkpoints mask recognized credentials split across streamed text. Recent tool steps show only names and statuses. Parallel checks now appear in a consistent order.
+
+#### Compatibility, upgrade and limits
+
+- Supports DSH Web and Desktop with `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`. Source builds require Node.js 22+ and pnpm.
+- To upgrade from v0.1.5, let active file writes finish, update Cete in DSH Plugins and restart if prompted. No manual data migration is required. For source builds, follow the [local installation instructions](docs/guide.en.md#install).
+- Reviews and revisions require additional model calls. Coverage is limited to the review plan and models can make mistakes. Chat and custom models can only review supplied content. The reply archive excludes workspace files. Pausing or requesting revisions does not undo writes.

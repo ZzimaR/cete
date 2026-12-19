@@ -1,5 +1,6 @@
-import type { JobRegistry, JobSettledData } from '@deepseek-ai/dsh-jobs'
-import { ShellJobTracker } from './shell-job.ts'
+import { redactSecrets } from '../memory/extraction.ts'
+import type { JobSettledData } from '@deepseek-ai/dsh-jobs'
+import { type ShellJobTracker, trackShellChecks } from './shell-job.ts'
 import { coordinateFileWrites } from '../execution/file-writes.ts'
 import { visibleTools } from './tool-catalog.ts'
 import { permissionIssue } from '../../shared/permissionIssues.ts'
@@ -167,18 +168,7 @@ export class DshAgentRunner {
         setup: async (agentCtx: Context, agentScope?: object) => {
           if (agentPreset && presets?.mount) await presets.mount(agentCtx, agentPreset)
           const audit = liveState?.inspectOnly ? undefined : liveState?.audit
-          if (audit?.commands.length) {
-            const registry = safeGetService<JobRegistry>(agentCtx, 'jobs')
-            if (registry) jobs = new ShellJobTracker(registry, sessionId, audit.commands)
-            agentCtx.on('tools/execute', async (exec, next) => {
-              const record = await audit.observe(exec.name, exec.arguments)
-              exec.signal.throwIfAborted()
-              const result = await next()
-              const pending = record?.(result)
-              if (pending) jobs?.track(pending, exec.callId, exec.name)
-              return result
-            })
-          }
+          if (audit?.commands.length) jobs = trackShellChecks(agentCtx, sessionId, audit)
           const allowed = liveState?.inspectOnly
             ? new Set(['read', 'glob', 'grep', 'list', 'cete_history', 'cete_task_status'])
             : undefined
@@ -533,7 +523,7 @@ export class DshAgentRunner {
           const step: ToolStep = {
             callId: callId || `call-${steps.length + 1}`,
             name: String(anyEv.data.name ?? 'tool'),
-            argsPreview: clip(typeof anyEv.data.arguments === 'string' ? anyEv.data.arguments : JSON.stringify(anyEv.data.arguments ?? {}), 1200),
+            argsPreview: clip(redactSecrets(typeof anyEv.data.arguments === 'string' ? anyEv.data.arguments : JSON.stringify(anyEv.data.arguments ?? {})), 1200),
             status: 'running',
             startedAtMs: Date.now(),
           }
