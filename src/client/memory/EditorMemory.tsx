@@ -1,3 +1,5 @@
+import { SupportLabel } from './MemoryDetails.tsx'
+import { LifetimeBadge } from './MemoryLifetime.tsx'
 import { useEffect, useState } from 'react'
 import type { MemoryRecord, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
@@ -88,6 +90,7 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
               {m.lessonKind && !room && !m.dmOnly && <span className="cete_chip">
                 {t("仅限{room}", { room: bots.find(b => b.id === m.sourceConversationId)?.name ?? t("原群聊") })}
               </span>}
+              <SupportLabel item={m} /> <LifetimeBadge item={m} />
               {m.dmOnly && <span className="cete_chip">{t("仅单聊")}</span>}</span>
           </div>)}
           {!active.length && <div className="cete_hint">{t("暂无可引用的记录")}</div>}

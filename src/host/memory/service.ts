@@ -1,3 +1,5 @@
+import { evidenceById, installEvidence, reviewSupport, type LessonRef } from './evidence.ts'
+import type { CollabTaskRecord } from '../../shared/types.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -236,6 +238,7 @@ export class CeteMemoryService {
     db.exec("CREATE INDEX IF NOT EXISTS idx_memories_target_pending ON memories(target_memory_id) WHERE status = 'pending'")
     if (!cols.has('idle_days')) db.exec('ALTER TABLE memories ADD COLUMN idle_days INTEGER')
     installHistory(db)
+    installEvidence(db)
     this.db = db
     return db
   }
@@ -738,7 +741,45 @@ export class CeteMemoryService {
     `
     params.push(limit)
     const rows = db.prepare(sql).all(...params) as unknown as MemoryRow[]
-    return rows.map(rowToRecord)
+    const records = rows.map(rowToRecord)
+    const evidence = this.supportEvents(records)
+    for (const record of records) {
+      const times = evidence.get(record.id)
+      if (!times) continue
+      record.supportCount = times.length
+      record.lastSupportedAtMs = Math.max(...times)
+    }
+    return records
+  }
+
+  supportEvents(records: MemoryRecord[]) {
+    return evidenceById(this.database(), records)
+  }
+
+  recordSupport(task: CollabTaskRecord, guidance: string, refs: LessonRef[], includeRole: boolean) {
+    const supports = reviewSupport(task, guidance)
+    if (!supports) return
+    const db = this.database()
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const records: MemoryRecord[] = []
+      for (const ref of refs) {
+        const m = this.get(ref.id)
+        if (!m?.lessonKind || m.updatedAtMs !== ref.updatedAtMs || m.status !== 'active' ||
+            (m.expiresAtMs ?? Infinity) <= Date.now() || m.dmOnly ||
+            m.sourceConversationId !== task.conversationId || m.lessonTaskId === task.id) continue
+        const visible = m.scope === 'room' ? m.scopeId === task.conversationId
+          : includeRole && m.scope === 'bot' && m.scopeId === task.ownerId
+        if (visible && supports(m)) records.push(m)
+      }
+      const held = this.pendingChangeIds(records)
+      const insert = db.prepare('INSERT OR IGNORE INTO lesson_evidence(memory_id, task_id, observed_at_ms) VALUES(?,?,?)')
+      for (const m of records) if (!held.has(m.id)) insert.run(m.id, task.id, task.completedAtMs ?? task.updatedAtMs)
+      db.exec('COMMIT')
+    } catch (err) {
+      try { db.exec('ROLLBACK') } catch {}
+      throw err
+    }
   }
 
   /** Only inspect already scoped candidates. Never return a proposal's contents to a model. */
@@ -912,7 +953,9 @@ export class CeteMemoryService {
 
     // 2. Scoped substring match for short terms (1-2 CJK chars) and long terms fallback,
     //    ordered by hit count DESC so multi-term matches beat single common-word matches even across >400 records.
-    const likeTerms = [...terms.shortTerms.slice(0, 12), ...terms.longTerms.slice(0, 8)]
+    // Keep the full bounded query. With several sources interleaved, a second
+    // prefix cut can discard every subject term while retaining generic criteria.
+    const likeTerms = [...terms.shortTerms.slice(0, 24), ...terms.longTerms.slice(0, 16)]
     if (likeTerms.length > 0 && resultsById.size < limit) {
       const matchClauses: string[] = []
       const matchParams: Array<string | number> = []
@@ -951,7 +994,7 @@ export class CeteMemoryService {
     const db = this.database()
     const out = new Set<string>()
     const stmt = db.prepare('SELECT id FROM memories_fts WHERE memories_fts MATCH ? LIMIT 200')
-    for (const term of longTerms.slice(0, 12)) {
+    for (const term of longTerms.slice(0, 16)) {
       try {
         const rows = stmt.all(escapeFts5Term(term)) as Array<{ id: string }>
         for (const r of rows) out.add(r.id)

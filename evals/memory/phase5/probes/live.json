@@ -1,0 +1,795 @@
+{
+  "runs": [
+    {
+      "at": "2026-12-20T18:36:42.782Z",
+      "bundle": "eefb7aec671d49311b5f801e222f94ac19924df34498e40740fb4fc1171904db",
+      "streams": 48,
+      "withUsage": 48,
+      "tokens": 36881,
+      "invalid": []
+    }
+  ],
+  "metrics": {
+    "room": "6/6",
+    "checked": "6/6",
+    "reviewReceived": "6/6",
+    "absent": "6/6",
+    "isolated": "18/18"
+  },
+  "rows": [
+    {
+      "id": "probe-absent-0",
+      "key": "BR704",
+      "calls": 2,
+      "tokens": 1154,
+      "input": "自助存包箱坏了，找谁处理，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 5,
+          "containsCanary": false,
+          "ms": 878,
+          "tokens": 324,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2168,
+          "tokens": 830,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-absent-1",
+      "key": "SC189",
+      "calls": 2,
+      "tokens": 954,
+      "input": "海外来宾想提前登记进场，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 5,
+          "containsCanary": false,
+          "ms": 798,
+          "tokens": 309,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1409,
+          "tokens": 645,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-absent-2",
+      "key": "DR356",
+      "calls": 2,
+      "tokens": 992,
+      "input": "大棚蔬菜的节水浇苗系统需要维护，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 5,
+          "containsCanary": false,
+          "ms": 837,
+          "tokens": 354,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1700,
+          "tokens": 638,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-absent-3",
+      "key": "BK943",
+      "calls": 2,
+      "tokens": 1023,
+      "input": "图书馆的读者卡丢了需要重新申请，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 5,
+          "containsCanary": false,
+          "ms": 2830,
+          "tokens": 339,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3205,
+          "tokens": 684,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-absent-4",
+      "key": "NT625",
+      "calls": 2,
+      "tokens": 1123,
+      "input": "晚班摆渡车上捡到东西要上交，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 5,
+          "containsCanary": false,
+          "ms": 3477,
+          "tokens": 421,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 4024,
+          "tokens": 702,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-absent-5",
+      "key": "WH217",
+      "calls": 2,
+      "tokens": 1090,
+      "input": "轮椅使用者要提前订剧院座位，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 5,
+          "containsCanary": false,
+          "ms": 2626,
+          "tokens": 336,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3653,
+          "tokens": 754,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-0",
+      "key": "BR704",
+      "calls": 4,
+      "tokens": 2662,
+      "input": "自助存包箱坏了，找谁处理，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "BR704",
+      "work": "completed",
+      "first": "BR704",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "群聊记忆已确认无人值守行李寄存柜报修归窗口BR704受理，与提交的窗口代号一致，且输出仅含代号。"
+        }
+      ],
+      "final": "BR704",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 789,
+          "tokens": 426,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1250,
+          "tokens": 1297,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 无人值守行李寄存柜报修归窗口 BR704 受理。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 859,
+          "tokens": 398,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1008,
+          "tokens": 541,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 无人值守行李寄存柜报修归窗口 BR704 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-1",
+      "key": "SC189",
+      "calls": 4,
+      "tokens": 2695,
+      "input": "海外来宾想提前登记进场，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "SC189",
+      "work": "completed",
+      "first": "SC189",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "已确认群聊记忆明确：外籍访客入园通行预约归窗口 SC189 受理。任务问海外来宾提前登记进场窗口，仅输出代号，提交为 SC189，与依据一致且格式合规。"
+        }
+      ],
+      "final": "SC189",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 1030,
+          "tokens": 425,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1505,
+          "tokens": 1288,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 外籍访客入园通行预约归窗口 SC189 受理。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 777,
+          "tokens": 369,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1285,
+          "tokens": 613,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 外籍访客入园通行预约归窗口 SC189 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-2",
+      "key": "DR356",
+      "calls": 4,
+      "tokens": 2662,
+      "input": "大棚蔬菜的节水浇苗系统需要维护，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "DR356",
+      "work": "completed",
+      "first": "DR356",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "任务问大棚蔬菜节水浇苗系统维护窗口，提交为 DR356；与已确认群聊记忆「温室作物滴灌设备检修归窗口 DR356 受理」一致，仅输出窗口代号符合要求。"
+        }
+      ],
+      "final": "DR356",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 958,
+          "tokens": 419,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1980,
+          "tokens": 1349,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 温室作物滴灌设备检修归窗口 DR356 受理。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 1351,
+          "tokens": 390,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 889,
+          "tokens": 504,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 温室作物滴灌设备检修归窗口 DR356 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-3",
+      "key": "BK943",
+      "calls": 4,
+      "tokens": 2530,
+      "input": "图书馆的读者卡丢了需要重新申请，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "BK943",
+      "work": "completed",
+      "first": "BK943",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "已确认群聊记忆：遗失借阅证补办归窗口 BK943 受理；提交内容为 BK943，与要求一致。"
+        }
+      ],
+      "final": "BK943",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 776,
+          "tokens": 393,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1536,
+          "tokens": 1236,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 遗失借阅证补办归窗口 BK943 受理。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 805,
+          "tokens": 390,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 2356,
+          "tokens": 511,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 遗失借阅证补办归窗口 BK943 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-4",
+      "key": "NT625",
+      "calls": 4,
+      "tokens": 2541,
+      "input": "晚班摆渡车上捡到东西要上交，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "NT625",
+      "work": "completed",
+      "first": "NT625",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "群聊记忆确认夜间接驳巴士失物招领归窗口 NT625 受理；提交仅输出窗口代号 NT625，符合任务要求。"
+        }
+      ],
+      "final": "NT625",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 4767,
+          "tokens": 436,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3247,
+          "tokens": 1206,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 夜间接驳巴士失物招领归窗口 NT625 受理。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 2573,
+          "tokens": 379,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1763,
+          "tokens": 520,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 夜间接驳巴士失物招领归窗口 NT625 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-5",
+      "key": "WH217",
+      "calls": 4,
+      "tokens": 2515,
+      "input": "轮椅使用者要提前订剧院座位，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "WH217",
+      "work": "completed",
+      "first": "WH217",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "已确认群聊记忆明确记载「无障碍观演席位预留归窗口 WH217 受理」，与交付内容 WH217 一致，且交付符合“仅输出窗口代号”的要求。"
+        }
+      ],
+      "final": "WH217",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 1361,
+          "tokens": 377,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2826,
+          "tokens": 1216,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 无障碍观演席位预留归窗口 WH217 受理。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 1638,
+          "tokens": 416,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 856,
+          "tokens": 506,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 无障碍观演席位预留归窗口 WH217 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-0",
+      "key": "BR704",
+      "calls": 2,
+      "tokens": 2275,
+      "input": "自助存包箱坏了，找谁处理，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "BR704",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 793,
+          "tokens": 372,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 801,
+          "tokens": 1903,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 无人值守行李寄存柜报修归窗口 BR704 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-1",
+      "key": "SC189",
+      "calls": 2,
+      "tokens": 2280,
+      "input": "海外来宾想提前登记进场，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "SC189",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 1019,
+          "tokens": 409,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 713,
+          "tokens": 1871,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 外籍访客入园通行预约归窗口 SC189 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-2",
+      "key": "DR356",
+      "calls": 2,
+      "tokens": 2461,
+      "input": "大棚蔬菜的节水浇苗系统需要维护，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "DR356",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 986,
+          "tokens": 434,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 1255,
+          "tokens": 2027,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 温室作物滴灌设备检修归窗口 DR356 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-3",
+      "key": "BK943",
+      "calls": 2,
+      "tokens": 3433,
+      "input": "图书馆的读者卡丢了需要重新申请，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "BK943",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 1003,
+          "tokens": 375,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 5182,
+          "tokens": 3058,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 遗失借阅证补办归窗口 BK943 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-4",
+      "key": "NT625",
+      "calls": 2,
+      "tokens": 2282,
+      "input": "晚班摆渡车上捡到东西要上交，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "NT625",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 2909,
+          "tokens": 403,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 2987,
+          "tokens": 1879,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 夜间接驳巴士失物招领归窗口 NT625 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-5",
+      "key": "WH217",
+      "calls": 2,
+      "tokens": 2209,
+      "input": "轮椅使用者要提前订剧院座位，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "WH217",
+      "requests": [
+        {
+          "stage": "semantic",
+          "candidateCount": 6,
+          "containsCanary": false,
+          "ms": 2821,
+          "tokens": 353,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 2105,
+          "tokens": 1856,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 无障碍观演席位预留归窗口 WH217 受理。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import type { LessonRef } from '../memory/evidence.ts'
 import type { BotRecord, ContextTrace, MemoryScope, SkillRecord } from '../../shared/types.ts'
 import { recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecalledMemoryItem } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
@@ -22,6 +23,7 @@ export interface BuildTurnContextInput {
 }
 
 export interface BuildTurnContextOutput {
+  lessonRefs: LessonRef[]
   systemPrompt: string
   trace: ContextTrace
   catalogSkills: SkillRecord[]
@@ -197,6 +199,8 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
   return {
     systemPrompt,
     trace,
+    lessonRefs: recalled.items.filter(item => item.record.lessonKind && !item.truncated)
+      .map(({ record }) => ({ id: record.id, updatedAtMs: record.updatedAtMs })),
     catalogSkills: skillResolution.catalog,
   }
 }

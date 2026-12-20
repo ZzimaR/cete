@@ -1,4 +1,6 @@
 // Disposable DSH evaluation plugin. Run only via the dedicated evaluation launcher.
+import { holdout } from './phase5/holdout.mjs'
+import { calendar } from './phase5/calendar.mjs'
 import { revisions } from './phase4/revisions.mjs'
 import { probes } from './phase4/probes.mjs'
 import { mkdtempSync, appendFileSync, mkdirSync, readFileSync } from 'node:fs'
@@ -9,9 +11,10 @@ const host = new URL({
   phase1: '../../tmp/phase1-source/lib/index.js',
   phase2: '../../tmp/phase2-host.mjs',
   phase3: '../../tmp/phase3-host.mjs',
-  phase4: '../../lib/index.js',
-}[process.env.CETE_MEMORY_STAGE || 'phase4'], import.meta.url)
-const { CeteRuntime, CeteStore, listDshModels } = await import(host.href)
+  phase4: '../../tmp/phase4-host.mjs',
+  phase5: '../../lib/index.js',
+}[process.env.CETE_MEMORY_STAGE || 'phase5'], import.meta.url)
+const { CeteRuntime, CeteStore, listDshModels, recallMemories } = await import(host.href)
 
 export const name = 'cete-memory-eval'
 export const inject = ['llm', 'tools', 'agentDefaultModel']
@@ -568,6 +571,14 @@ async function main(ctx) {
   if (process.env.CETE_MEMORY_PART === 'revisions') {
     jobs.length = 0
     revisions(ctx, jobs, scenario)
+  }
+  if (process.env.CETE_MEMORY_PART === 'calendar') {
+    jobs.length = 0
+    calendar(ctx, jobs, scenario)
+  }
+  if (process.env.CETE_MEMORY_PART === 'holdout') {
+    jobs.length = 0
+    holdout(ctx, jobs, scenario, recallMemories)
   }
   await jobs.shift()()
   const workers = Array.from({ length: 2 }, async () => {

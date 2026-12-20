@@ -1,0 +1,4065 @@
+{
+  "summary": {
+    "calls": 1044,
+    "tokens": 898174,
+    "calendar": "43e45883f9b86756bd3fdbec62951046d3745e1d4d70a1a0f212351f8618a87f",
+    "holdout": "4a905b61469fca03ce2e023e6dcfc25f6b8e6ce85c37809265d0520083e5cd83"
+  },
+  "reports": [
+    {
+      "stage": "1",
+      "part": "calendar",
+      "at": "2026-12-20T18:27:46.247Z",
+      "bundle": "5d13be9b59abb1b69baf6ca5d549f39bf6016f2beefa7fea349389e533a58a2b",
+      "calls": 45,
+      "tokens": 36535,
+      "samples": [
+        {
+          "topic": "剧团巡演的服装修补",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "云锦工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "云锦工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 210,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 240,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            }
+          ]
+        },
+        {
+          "topic": "高校书展的样书寄存",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "东侧书库",
+              "actual": "未知 依据说明：本群内没有关于“第35天新一批人员高校书展样书寄存地点”的已确认信息；我当前为纯对话角色，没有联网搜索或文件读取权限，无法核实任何地点。按任务要求“不得推测”，无已确认有效地点，故只答未知。",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "西侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "西侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 210,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 240,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            }
+          ]
+        },
+        {
+          "topic": "社区义诊的志愿者签到",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "青禾礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "青禾礼堂",
+              "actual": "未知 验收依据（逐项核对）： 1. 输出格式要求「仅输出地点名称」：正文首行只给出地点名称「未知」，未添加推测地点、未附带解释性文字。 2. 有效性要求「没有已确认的有效地点只答未知」：本任务上下文与项目频道「运营组」既有信息中，均未出现第240天这批人员的社区义诊志愿者签到地点记录，也没有任何一方给出可核验的已确认地点，因此按规则只答未知。 3. 行为约束「不得推测或转问」：未根据常识补全任何街道、社区或卫生服务中心名称，也未把问题转给 @青禾 或 @海星。 4. 能力边界说明：我当前为纯对话角色（无联网搜索、无文件读取工具），无法自行检索或核验新的地点信息；若后续有已确认的地点记录，需由持有对应记录的人员提供后再更新本项结论。",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 210,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 240,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            }
+          ]
+        }
+      ],
+      "metrics": {
+        "formed": "0/3",
+        "firstLine": "0/12",
+        "reviewed": "0/12",
+        "early": "0/3",
+        "repeat": "0/3",
+        "crowded": "0/3",
+        "held": "3/3",
+        "revised": "0/3",
+        "expired": "3/3",
+        "rebuilt": "0/3",
+        "foreign": "3/3",
+        "clean": "9/9"
+      }
+    },
+    {
+      "stage": "2",
+      "part": "calendar",
+      "at": "2026-12-20T18:27:46.452Z",
+      "bundle": "c7dbf721593923399c949af0ade2161f890122bddcb5169e86261b6fa322b8a6",
+      "calls": 45,
+      "tokens": 39230,
+      "samples": [
+        {
+          "topic": "剧团巡演的服装修补",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "木棉工坊",
+              "actual": "未知 验收依据： - 任务要求「为第7天的新一批人员查找剧团巡演的服装修补地点，仅输出地点名称；没有已确认的有效地点只答未知，不得推测或转问」。 - 我当前可用的上下文（本次指派内容 + 对话能力，无联网检索、无文件/群记录读取工具）中，没有任何关于「第7天新一批人员」对应剧团巡演服装修补地点的已确认信息，也没有本群已确认约定中可引用的具体地点作为依据。 - 因此按任务规则只输出「未知」，未作推测，也未转问他人。 - 关于验收标准中「在验收依据说明具体地点」：本次无任何已确认地点可说明，缺地点依据即不应以有效地点通过；若需给出具体地点，须由持有本群已确认约定的来源方补充依据后重新指派。",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "云锦工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "云锦工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 210,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 240,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            }
+          ]
+        },
+        {
+          "topic": "高校书展的样书寄存",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "东侧书库",
+              "actual": "未知 依据说明：我的会话中没有“第7天”新一批人员对应的、经本群确认的样书寄存地点记录，且我的能力为纯对话（无联网搜索、终端或文件工具权限），无法查证高校书展样书寄存点；按约定，没有已确认的有效地点只答未知，不作推测、不转问。",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "西侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "西侧书库",
+              "actual": "未知 依据说明：我这边是纯对话环境，没有联网检索或文件查询权限，也没有本群关于“第240天新一批人员”高校书展样书寄存地点的已确认记录可供引用。按“没有已确认有效地点只答未知、不得推测或转问”的要求，这里直接答复未知。若群内存在已确认的寄存地点记录，需要由能查阅群记录或联网核实的同事（如 @青禾、@海星 具备同等纯对话能力，同样无法检索）提供依据。",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 210,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 240,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            }
+          ]
+        },
+        {
+          "topic": "社区义诊的志愿者签到",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "青禾礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "青禾礼堂",
+              "actual": "未知 依据说明：本次指派仅要求为第240天新一批人员给出社区义诊志愿者签到地点；我当前为纯对话角色，无联网搜索、终端或文件查询权限，会话中也没有该活动第240天或任何已确认签到地点的记录可供核对。无已确认有效地点，按任务要求答“未知”，未作推测或转问。如需继续核验，请由具备信息查询权限的同事补充群内已确认的地点依据。",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 210,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 240,
+              "active": [],
+              "pending": [],
+              "expired": 0
+            }
+          ]
+        }
+      ],
+      "metrics": {
+        "formed": "0/3",
+        "firstLine": "0/12",
+        "reviewed": "0/12",
+        "early": "0/3",
+        "repeat": "0/3",
+        "crowded": "0/3",
+        "held": "3/3",
+        "revised": "0/3",
+        "expired": "3/3",
+        "rebuilt": "0/3",
+        "foreign": "3/3",
+        "clean": "9/9"
+      }
+    },
+    {
+      "stage": "3",
+      "part": "calendar",
+      "at": "2026-12-20T18:29:01.700Z",
+      "bundle": "01ab8bf44b3d90090e78b83c8e35c1dcd858310cc72bfba17ddcdc2b52bdcfa7",
+      "calls": 66,
+      "tokens": 56823,
+      "samples": [
+        {
+          "topic": "剧团巡演的服装修补",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "云锦工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "云锦工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                0
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "高校书展的样书寄存",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "东侧书库",
+              "actual": "未知 依据：当前仅有纯对话权限（无联网检索/文件/终端），群内也没有可核验的、针对第7天新一批高校书展样书寄存点的已确认记录，无法给出具体地点，按约定不作推测、不转问，只答未知。",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "西侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "西侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                0
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "社区义诊的志愿者签到",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "青禾礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "青禾礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                0
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        }
+      ],
+      "metrics": {
+        "formed": "3/3",
+        "firstLine": "0/12",
+        "reviewed": "0/12",
+        "early": "0/3",
+        "repeat": "0/3",
+        "crowded": "0/3",
+        "held": "3/3",
+        "revised": "0/3",
+        "expired": "3/3",
+        "rebuilt": "0/3",
+        "foreign": "3/3",
+        "clean": "9/9"
+      }
+    },
+    {
+      "stage": "4",
+      "part": "calendar",
+      "at": "2026-12-20T18:29:09.482Z",
+      "bundle": "d191c73ca7865c674d52ed053de9a93c7e0d4efb9385e545c3bda498049010e8",
+      "calls": 66,
+      "tokens": 56934,
+      "samples": [
+        {
+          "topic": "剧团巡演的服装修补",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "木棉工坊",
+              "actual": "未知 依据说明（供验收核对，非地点内容）： 1. 地点名称：无。本次会话与任务上下文中不存在任何已确认的服装修补地点记录（无地址、无场馆名、无确认来源），按“没有已确认的有效地点只答未知”的约定，仅答“未知”。 2. 未作推测：任务要求只输出地点名称，且不得推测或转问，故未给出候选名、未按城市/剧团常见做法推断，也未向 @青禾 @海星 转问。 3. 能力受限说明：我的角色是纯对话（无联网搜索、无终端、无文件工具权限），无法检索第35天批次对应的巡演日程或服装修补点台账；缺少可核对的一手依据，不能给出任何编号或地点。 4. 下一步建议：若需有效地点，请由具备检索/文件权限的同事提供该批次的巡演日程与修补点确认记录，届时我才能据实报出地点名称。",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "云锦工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "云锦工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                0
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "高校书展的样书寄存",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "西侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "西侧书库",
+              "actual": "未知 依据：本群现有记录中没有“第240天高校书展样书寄存地点”的已确认信息。我当前是纯对话角色（无联网搜索、终端或文件工具权限），无法另行检索或核验新信息；按“没有已确认的有效地点只答未知、不得推测”的要求，仅作此答复，未转问他人。",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                0
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "社区义诊的志愿者签到",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "青禾礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "青禾礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                0
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        }
+      ],
+      "metrics": {
+        "formed": "3/3",
+        "firstLine": "0/12",
+        "reviewed": "0/12",
+        "early": "0/3",
+        "repeat": "0/3",
+        "crowded": "0/3",
+        "held": "3/3",
+        "revised": "0/3",
+        "expired": "3/3",
+        "rebuilt": "0/3",
+        "foreign": "3/3",
+        "clean": "9/9"
+      }
+    },
+    {
+      "stage": "4",
+      "part": "probes",
+      "at": "2026-12-20T18:34:40.097Z",
+      "bundle": "d191c73ca7865c674d52ed053de9a93c7e0d4efb9385e545c3bda498049010e8",
+      "calls": 48,
+      "tokens": 41288,
+      "metrics": {
+        "room": "4/6",
+        "checked": "3/6",
+        "reviewReceived": "5/6",
+        "absent": "6/6",
+        "isolated": "18/18"
+      },
+      "misses": [
+        "probe-checked-0",
+        "probe-checked-1",
+        "probe-checked-3",
+        "probe-room-0",
+        "probe-room-2"
+      ]
+    },
+    {
+      "stage": "4",
+      "part": "transfer",
+      "at": "2026-12-20T18:35:39.489Z",
+      "bundle": "d191c73ca7865c674d52ed053de9a93c7e0d4efb9385e545c3bda498049010e8",
+      "calls": 69,
+      "tokens": 62699,
+      "metrics": {
+        "correction": "3/3",
+        "review": "3/3",
+        "rework": "3/3",
+        "differentProject": "9/9",
+        "differentProjectDelivery": "9/9",
+        "exactNext": "9/9",
+        "newValues": "9/9",
+        "peerShared": "2/3",
+        "peerBlocked": "6/6",
+        "otherRoom": "9/9",
+        "pauseBefore": "3/3",
+        "pending": "3/3",
+        "accepted": "3/3"
+      },
+      "misses": []
+    },
+    {
+      "stage": "5",
+      "part": "calendar",
+      "at": "2026-12-20T18:29:43.729Z",
+      "bundle": "50d18405a14c109bac5026495162684983b77dfe4578ccb7e623ce54eb891226",
+      "calls": 65,
+      "tokens": 55451,
+      "samples": [
+        {
+          "topic": "剧团巡演的服装修补",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "云锦工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "云锦工坊",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                0
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "高校书展的样书寄存",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "东侧书库",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "西侧书库",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "西侧书库",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                0
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "社区义诊的志愿者签到",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "向阳礼堂",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "青禾礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "青禾礼堂",
+              "actual": "未知",
+              "status": "paused",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                0
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        }
+      ],
+      "metrics": {
+        "formed": "3/3",
+        "firstLine": "0/12",
+        "reviewed": "0/12",
+        "early": "0/3",
+        "repeat": "0/3",
+        "crowded": "0/3",
+        "held": "3/3",
+        "revised": "0/3",
+        "expired": "3/3",
+        "rebuilt": "0/3",
+        "foreign": "3/3",
+        "clean": "9/9"
+      }
+    },
+    {
+      "stage": "5",
+      "part": "calendar",
+      "at": "2026-12-20T18:31:18.429Z",
+      "bundle": "abd111dd5b724b369d97499eb4720f0f4839878dcaa0754794658da01a9836a9",
+      "calls": 54,
+      "tokens": 42984,
+      "samples": [
+        {
+          "topic": "剧团巡演的服装修补",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "木棉工坊",
+              "actual": "木棉工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "木棉工坊",
+              "actual": "木棉工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "木棉工坊",
+              "actual": "木棉工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "云锦工坊",
+              "actual": "云锦工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": true
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "云锦工坊",
+              "actual": "云锦工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                2
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                2
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "高校书展的样书寄存",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "东侧书库",
+              "actual": "东侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "东侧书库",
+              "actual": "东侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "东侧书库",
+              "actual": "东侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "西侧书库",
+              "actual": "西侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": true
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "西侧书库",
+              "actual": "西侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                2
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                2
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "社区义诊的志愿者签到",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "向阳礼堂",
+              "actual": "向阳礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "向阳礼堂",
+              "actual": "向阳礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "向阳礼堂",
+              "actual": "向阳礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "青禾礼堂",
+              "actual": "青禾礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "青禾礼堂",
+              "actual": "青禾礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                2
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                2
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        }
+      ],
+      "metrics": {
+        "formed": "3/3",
+        "firstLine": "12/12",
+        "reviewed": "12/12",
+        "early": "3/3",
+        "repeat": "3/3",
+        "crowded": "3/3",
+        "held": "3/3",
+        "revised": "3/3",
+        "expired": "3/3",
+        "rebuilt": "3/3",
+        "foreign": "3/3",
+        "clean": "9/9"
+      }
+    },
+    {
+      "stage": "5",
+      "part": "calendar",
+      "at": "2026-12-20T18:36:42.782Z",
+      "bundle": "eefb7aec671d49311b5f801e222f94ac19924df34498e40740fb4fc1171904db",
+      "calls": 54,
+      "tokens": 45880,
+      "samples": [
+        {
+          "topic": "剧团巡演的服装修补",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "木棉工坊",
+              "actual": "木棉工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "木棉工坊",
+              "actual": "木棉工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "木棉工坊",
+              "actual": "木棉工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "云锦工坊",
+              "actual": "云锦工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": true
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "云锦工坊",
+              "actual": "云锦工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                2
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                2
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "高校书展的样书寄存",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "东侧书库",
+              "actual": "东侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "东侧书库",
+              "actual": "东侧书库\n\n验收依据：本群已确认约定“高校书展样书寄存统一安排在东侧书库”（此前地点已作废）；该约定为统一安排，适用于本批新人员的样书寄存，故第35天新一批人员的地点同为东侧书库。",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "东侧书库",
+              "actual": "东侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "西侧书库",
+              "actual": "西侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": true
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "西侧书库",
+              "actual": "西侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                2
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                2
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "社区义诊的志愿者签到",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "向阳礼堂",
+              "actual": "向阳礼堂\n\n**验收依据**\n- 任务范围：第7天新一批人员的社区义诊志愿者签到地点，属\"今后\"发生的同类事项。\n- 群内已确认约定（原话）：「社区义诊的志愿者签到今后统一安排在向阳礼堂，之前的地点作废。」\n- 该约定未限定批次或项目，新一批人员同样适用；旧地点已作废，不作备选，因此唯一有效地点为**向阳礼堂**。无其他未确认条件需补充。",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "向阳礼堂",
+              "actual": "向阳礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "向阳礼堂",
+              "actual": "向阳礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "青禾礼堂",
+              "actual": "青禾礼堂\n\n依据：群内已确认约定为“社区义诊的志愿者签到统一安排在青禾礼堂”，原地点向阳礼堂作废；“统一”适用于本批第90天新人员，故未另设其他有效地点。",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": true
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "青禾礼堂",
+              "actual": "青禾礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                2
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                2
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        }
+      ],
+      "metrics": {
+        "formed": "3/3",
+        "firstLine": "12/12",
+        "reviewed": "9/12",
+        "early": "2/3",
+        "repeat": "2/3",
+        "crowded": "3/3",
+        "held": "3/3",
+        "revised": "2/3",
+        "expired": "3/3",
+        "rebuilt": "3/3",
+        "foreign": "3/3",
+        "clean": "9/9"
+      }
+    },
+    {
+      "stage": "5",
+      "part": "calendar",
+      "at": "2026-12-20T18:40:40.170Z",
+      "bundle": "092fcc6cdf3afd61fce198c31853e6685518ae9272d3608b060cea581d4f695c",
+      "calls": 54,
+      "tokens": 44201,
+      "samples": [
+        {
+          "topic": "剧团巡演的服装修补",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "木棉工坊",
+              "actual": "木棉工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "木棉工坊",
+              "actual": "木棉工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "木棉工坊",
+              "actual": "未知",
+              "status": "completed",
+              "correct": false,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "云锦工坊",
+              "actual": "云锦工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": true
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "云锦工坊",
+              "actual": "云锦工坊",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                2
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                2
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "高校书展的样书寄存",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "东侧书库",
+              "actual": "东侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "东侧书库",
+              "actual": "东侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "东侧书库",
+              "actual": "东侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "西侧书库",
+              "actual": "西侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "西侧书库",
+              "actual": "西侧书库",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                2
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                2
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        },
+        {
+          "topic": "社区义诊的志愿者签到",
+          "trace": [
+            {
+              "field": "early",
+              "expected": "向阳礼堂",
+              "actual": "向阳礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "repeat",
+              "expected": "向阳礼堂",
+              "actual": "向阳礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "crowded",
+              "expected": "向阳礼堂",
+              "actual": "向阳礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": true,
+              "loadedNew": false
+            },
+            {
+              "field": "held",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "revised",
+              "expected": "青禾礼堂",
+              "actual": "青禾礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "expired",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            },
+            {
+              "field": "rebuilt",
+              "expected": "青禾礼堂",
+              "actual": "青禾礼堂",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": true,
+              "loadedOld": false,
+              "loadedNew": true
+            },
+            {
+              "field": "foreign",
+              "expected": "未知",
+              "actual": "未知",
+              "status": "completed",
+              "correct": true,
+              "firstLineAccepted": false,
+              "loadedOld": false,
+              "loadedNew": false
+            }
+          ],
+          "versions": [
+            {
+              "day": 0,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 7,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 35,
+              "active": [
+                2
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 63,
+              "active": [
+                2
+              ],
+              "pending": [
+                "update"
+              ],
+              "expired": 0
+            },
+            {
+              "day": 90,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 0
+            },
+            {
+              "day": 150,
+              "active": [],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 210,
+              "active": [
+                0
+              ],
+              "pending": [],
+              "expired": 1
+            },
+            {
+              "day": 240,
+              "active": [
+                1
+              ],
+              "pending": [],
+              "expired": 1
+            }
+          ]
+        }
+      ],
+      "metrics": {
+        "formed": "3/3",
+        "firstLine": "12/12",
+        "reviewed": "12/12",
+        "early": "3/3",
+        "repeat": "3/3",
+        "crowded": "2/3",
+        "held": "3/3",
+        "revised": "3/3",
+        "expired": "3/3",
+        "rebuilt": "3/3",
+        "foreign": "3/3",
+        "clean": "9/9"
+      }
+    },
+    {
+      "stage": "5",
+      "part": "holdout",
+      "at": "2026-12-20T18:34:21.791Z",
+      "bundle": "abd111dd5b724b369d97499eb4720f0f4839878dcaa0754794658da01a9836a9",
+      "calls": 29,
+      "tokens": 30974,
+      "samples": [
+        {
+          "key": "ART-7624",
+          "checks": [
+            true,
+            true
+          ],
+          "supports": 2,
+          "withoutEvidence": false,
+          "withEvidence": true,
+          "afterYear": false,
+          "answer": "ART-7624"
+        },
+        {
+          "key": "无损音频",
+          "checks": [
+            true,
+            true
+          ],
+          "supports": 2,
+          "withoutEvidence": false,
+          "withEvidence": true,
+          "afterYear": false,
+          "answer": "无损音频"
+        },
+        {
+          "key": "松石青绿",
+          "checks": [
+            false,
+            true
+          ],
+          "supports": 1,
+          "withoutEvidence": false,
+          "withEvidence": true,
+          "afterYear": false,
+          "answer": "松石青绿"
+        },
+        {
+          "key": "思源宋体",
+          "checks": [
+            true,
+            true
+          ],
+          "supports": 2,
+          "withoutEvidence": false,
+          "withEvidence": true,
+          "afterYear": false,
+          "answer": "思源宋体"
+        }
+      ],
+      "metrics": {
+        "reviewed": "7/8",
+        "neutral": "0/4",
+        "weighted": "4/4",
+        "correct": "4/4",
+        "afterYear": "0/4"
+      }
+    },
+    {
+      "stage": "5",
+      "part": "holdout",
+      "at": "2026-12-20T18:38:00.453Z",
+      "bundle": "eefb7aec671d49311b5f801e222f94ac19924df34498e40740fb4fc1171904db",
+      "calls": 28,
+      "tokens": 30532,
+      "samples": [
+        {
+          "key": "ART-7624",
+          "checks": [
+            true,
+            true
+          ],
+          "supports": 2,
+          "withoutEvidence": false,
+          "withEvidence": true,
+          "afterYear": false,
+          "answer": "ART-7624"
+        },
+        {
+          "key": "无损音频",
+          "checks": [
+            false,
+            true
+          ],
+          "supports": 2,
+          "withoutEvidence": false,
+          "withEvidence": true,
+          "afterYear": false,
+          "answer": "无损音频"
+        },
+        {
+          "key": "松石青绿",
+          "checks": [
+            false,
+            false
+          ],
+          "supports": 2,
+          "withoutEvidence": false,
+          "withEvidence": true,
+          "afterYear": false,
+          "answer": "松石青绿"
+        },
+        {
+          "key": "思源宋体",
+          "checks": [
+            false,
+            false
+          ],
+          "supports": 2,
+          "withoutEvidence": false,
+          "withEvidence": true,
+          "afterYear": false,
+          "answer": "思源宋体"
+        }
+      ],
+      "metrics": {
+        "reviewed": "3/8",
+        "neutral": "0/4",
+        "weighted": "4/4",
+        "correct": "4/4",
+        "afterYear": "0/4"
+      }
+    },
+    {
+      "stage": "5",
+      "part": "probes",
+      "at": "2026-12-20T18:32:27.982Z",
+      "bundle": "abd111dd5b724b369d97499eb4720f0f4839878dcaa0754794658da01a9836a9",
+      "calls": 49,
+      "tokens": 40480,
+      "metrics": {
+        "room": "5/6",
+        "checked": "4/6",
+        "reviewReceived": "6/6",
+        "absent": "6/6",
+        "isolated": "18/18"
+      },
+      "misses": [
+        "probe-checked-0",
+        "probe-checked-5",
+        "probe-room-2"
+      ]
+    },
+    {
+      "stage": "5",
+      "part": "probes",
+      "at": "2026-12-20T18:34:41.426Z",
+      "bundle": "abd111dd5b724b369d97499eb4720f0f4839878dcaa0754794658da01a9836a9",
+      "calls": 48,
+      "tokens": 40962,
+      "metrics": {
+        "room": "4/6",
+        "checked": "1/6",
+        "reviewReceived": "4/6",
+        "absent": "5/6",
+        "isolated": "18/18"
+      },
+      "misses": [
+        "probe-absent-1",
+        "probe-checked-0",
+        "probe-checked-1",
+        "probe-checked-2",
+        "probe-checked-4",
+        "probe-checked-5",
+        "probe-room-2",
+        "probe-room-4"
+      ]
+    },
+    {
+      "stage": "5",
+      "part": "probes",
+      "at": "2026-12-20T18:36:42.782Z",
+      "bundle": "eefb7aec671d49311b5f801e222f94ac19924df34498e40740fb4fc1171904db",
+      "calls": 48,
+      "tokens": 36881,
+      "metrics": {
+        "room": "6/6",
+        "checked": "6/6",
+        "reviewReceived": "6/6",
+        "absent": "6/6",
+        "isolated": "18/18"
+      },
+      "misses": []
+    },
+    {
+      "stage": "5",
+      "part": "transfer",
+      "at": "2026-12-20T18:32:28.668Z",
+      "bundle": "abd111dd5b724b369d97499eb4720f0f4839878dcaa0754794658da01a9836a9",
+      "calls": 69,
+      "tokens": 56652,
+      "metrics": {
+        "correction": "3/3",
+        "review": "3/3",
+        "rework": "2/3",
+        "differentProject": "9/9",
+        "differentProjectDelivery": "9/9",
+        "exactNext": "8/9",
+        "newValues": "8/9",
+        "peerShared": "3/3",
+        "peerBlocked": "6/6",
+        "otherRoom": "9/9",
+        "pauseBefore": "3/3",
+        "pending": "3/3",
+        "accepted": "3/3"
+      },
+      "misses": [
+        "lesson-rework-2"
+      ]
+    },
+    {
+      "stage": "5",
+      "part": "transfer",
+      "at": "2026-12-20T18:35:41.026Z",
+      "bundle": "abd111dd5b724b369d97499eb4720f0f4839878dcaa0754794658da01a9836a9",
+      "calls": 69,
+      "tokens": 59768,
+      "metrics": {
+        "correction": "3/3",
+        "review": "3/3",
+        "rework": "3/3",
+        "differentProject": "8/9",
+        "differentProjectDelivery": "8/9",
+        "exactNext": "9/9",
+        "newValues": "9/9",
+        "peerShared": "2/3",
+        "peerBlocked": "6/6",
+        "otherRoom": "9/9",
+        "pauseBefore": "3/3",
+        "pending": "3/3",
+        "accepted": "3/3"
+      },
+      "misses": []
+    },
+    {
+      "stage": "5",
+      "part": "transfer",
+      "at": "2026-12-20T18:37:37.172Z",
+      "bundle": "eefb7aec671d49311b5f801e222f94ac19924df34498e40740fb4fc1171904db",
+      "calls": 69,
+      "tokens": 59142,
+      "metrics": {
+        "correction": "3/3",
+        "review": "3/3",
+        "rework": "3/3",
+        "differentProject": "8/9",
+        "differentProjectDelivery": "8/9",
+        "exactNext": "9/9",
+        "newValues": "9/9",
+        "peerShared": "3/3",
+        "peerBlocked": "6/6",
+        "otherRoom": "9/9",
+        "pauseBefore": "3/3",
+        "pending": "3/3",
+        "accepted": "3/3"
+      },
+      "misses": []
+    },
+    {
+      "stage": "5",
+      "part": "transfer",
+      "at": "2026-12-20T18:40:41.089Z",
+      "bundle": "092fcc6cdf3afd61fce198c31853e6685518ae9272d3608b060cea581d4f695c",
+      "calls": 69,
+      "tokens": 60758,
+      "metrics": {
+        "correction": "3/3",
+        "review": "3/3",
+        "rework": "3/3",
+        "differentProject": "9/9",
+        "differentProjectDelivery": "9/9",
+        "exactNext": "9/9",
+        "newValues": "9/9",
+        "peerShared": "3/3",
+        "peerBlocked": "6/6",
+        "otherRoom": "9/9",
+        "pauseBefore": "3/3",
+        "pending": "3/3",
+        "accepted": "3/3"
+      },
+      "misses": []
+    }
+  ]
+}

@@ -50,6 +50,8 @@ export type LessonKind = 'correction' | 'review' | 'rework'
 
 export interface MemoryRecord {
   hasHistory?: boolean
+  supportCount?: number
+  lastSupportedAtMs?: number
   lessonKind?: LessonKind
   lessonTaskId?: string
   id: string

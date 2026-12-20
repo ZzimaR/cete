@@ -1,9 +1,9 @@
 # Run a disposable DSH Web process, with no persistent profile edits.
 param(
-  [ValidateSet('probes','revisions','base','followup','operations','history','contrast','lessons','transfer','continuity','retry-revision-2')]
+  [ValidateSet('holdout','calendar','probes','revisions','base','followup','operations','history','contrast','lessons','transfer','continuity','retry-revision-2')]
   [string]$Part = 'base',
-  [ValidateSet('phase1','phase2','phase3','phase4')]
-  [string]$Stage = 'phase4'
+  [ValidateSet('phase1','phase2','phase3','phase4','phase5')]
+  [string]$Stage = 'phase5'
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path

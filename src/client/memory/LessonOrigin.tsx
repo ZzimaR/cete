@@ -39,28 +39,17 @@ export function LessonOrigin({ item, bots, onOpen }: {
 }
 
 export function LessonHistory({ item }: { item: MemoryRecord }) {
-  const [open, setOpen] = useState(false)
   const [task, setTask] = useState<CollabTaskRecord | null>()
   const { lessonTaskId: taskId, sourceConversationId: conversationId, scopeId: ownerId } = item
   useEffect(() => {
-    if (!open || !taskId || !conversationId || !ownerId) return
+    if (!taskId || !conversationId || !ownerId) return
     let current = true
     setTask(undefined)
     void ceteApi.listTasks({ taskId, conversationId, ownerId, status: 'all', limit: 1 }).then(({ tasks }) => {
       if (current) setTask(tasks.find(t => t.id === taskId && t.ownerId === ownerId && t.conversationId === conversationId) ?? null)
     }).catch(() => { if (current) setTask(null) })
     return () => { current = false }
-  }, [open, taskId, conversationId, ownerId])
-  return <>
-    <div className="cete_lesson_footer">
-      <span className="cete_hint">{item.lastUsedAtMs ? t("最近引用于 {date}", { date: new Date(item.lastUsedAtMs).toLocaleString() })
-        : t("记录于 {date}", { date: new Date(item.createdAtMs).toLocaleString() })}</span>
-      {taskId && conversationId && ownerId && <button type="button" className="cete_text_action"
-        title={taskId} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? t("收起来源") : t("查看来源")}<Icon name="chevronDown" size={14} />
-      </button>}
-    </div>
-    {open && (task ? <TaskTimeline task={task} tasks={new Map()} />
-      : <div role="status" className="cete_hint">{task === null ? t("无法读取原任务，经验仍可管理。") : t("加载中…")}</div>)}
-  </>
+  }, [taskId, conversationId, ownerId])
+  return task ? <TaskTimeline task={task} tasks={new Map()} />
+    : <div role="status" className="cete_hint">{task === null ? t("无法读取原任务，经验仍可管理。") : t("加载中…")}</div>
 }

@@ -117,6 +117,9 @@ try {
   await nav.getByRole('button', { name: '记忆中心' }).click()
   const center = shell.locator('.cete_memory_center')
   const revisions = center.locator('.cete_memory_card').filter({ hasText: '复购率以当月实付人数' })
+  await revisions.getByRole('button', { name: '置顶', exact: true }).click()
+  await revisions.getByRole('button', { name: '取消置顶' }).click()
+  await revisions.getByRole('button', { name: '置顶', exact: true }).waitFor()
   await revisions.getByRole('button', { name: '修订记录' }).click()
   await revisions.getByText('复购率以当月下单人数为分母。', { exact: true }).waitFor()
   await revisions.getByText('用此版编辑').click()
@@ -141,14 +144,29 @@ try {
   await revisions.getByText('用此版编辑').waitFor()
   for (const width of [1360, 360, 320]) {
     await page.setViewportSize({ width, height: width > 400 ? 940 : 840 })
+    await page.mouse.move(0, 0)
     await center.evaluate(el => { el.scrollTop = 0 })
     await center.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations === 1).map(a => a.finished.catch(() => {}))))
     assert.deepEqual(await center.evaluate(el => [el, ...el.querySelectorAll('.cete_memory_card,.cete_center_toolbar,.cete_version_row,.cete_segment')]
       .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+    if (process.env.CETE_SHOTS && width > 320) await revisions.screenshot({ path: process.env.CETE_SHOTS + '/revision-' + width + '.png', animations: 'disabled' })
     if (process.env.CETE_SHOTS && width > 320) await center.screenshot({ path: process.env.CETE_SHOTS + '/lifetime-' + width + '.png', animations: 'disabled' })
   }
   await page.setViewportSize(desktop)
+  // Exercise the badge without requiring a live model in the browser suite.
+  const lessonList = '**/api/cete/memories?*lessonsOnly=1*'
+  await page.route(lessonList, async route => {
+    const response = await route.fetch()
+    const json = await response.json()
+    for (const m of json.memories) if (m.lessonTaskId === 'task-795c3d') {
+      m.supportCount = 2
+      m.lastSupportedAtMs = Date.now()
+    }
+    await route.fulfill({ response, json })
+  })
   await center.getByRole('tab', { name: '经验学习' }).click()
+  await center.getByText('验收佐证 2 次').waitFor()
+  assert.match(await center.locator('.cete_support').getAttribute('title'), /最近 32 次/)
   await center.getByText('验收退回', { exact: true }).waitFor()
   assert.equal(await center.locator('.cete_memory_card').count(), 3)
   assert.equal(await center.getByText('仅该成员在本群使用', { exact: true }).count(), 2)
@@ -161,6 +179,7 @@ try {
     if (process.env.CETE_SHOTS && width > 320) await center.screenshot({ path: process.env.CETE_SHOTS + '/lessons-' + width + '.png', animations: 'disabled' })
   }
   await page.setViewportSize(desktop)
+  await page.unroute(lessonList)
   await center.getByRole('button', { name: '确认记住' }).click()
   await center.getByRole('button', { name: '确认记住' }).waitFor({ state: 'detached' })
   const rework = center.locator('.cete_memory_card').filter({ hasText: '返工通过' })

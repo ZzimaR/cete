@@ -2,8 +2,9 @@ import { localize, t } from '../i18n.ts'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi, type MemorySavePayload } from '../api.ts'
-import { LifetimeBadge, LifetimeEditor, RevisionHistory } from './MemoryLifetime.tsx'
-import { LessonHistory, LessonOrigin } from './LessonOrigin.tsx'
+import { LifetimeBadge, LifetimeEditor } from './MemoryLifetime.tsx'
+import { MemoryDetails, MemoryDiff } from './MemoryDetails.tsx'
+import { LessonOrigin } from './LessonOrigin.tsx'
 import { Icon } from '../icons.tsx'
 import { CeteSelect, TagChipsInput } from '../ui.tsx'
 import { avatarFor } from '../workbench/display.tsx'
@@ -394,10 +395,11 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
           </div>
         ) : null}
         {memories.map(mem => {
+          const pinLabel = mem.pinned ? t("取消置顶") : t("置顶")
           const scopeEntity = mem.scope !== 'user' && mem.scopeId ? botById.get(mem.scopeId) : undefined
           return (
           <div className="cete_cfg_card cete_memory_card" key={mem.id}>
-            <div className="cete_memory_card_head">
+            <div className="cete_memory_card_head" data-compact={mem.status === 'active' && tab !== 'expired'}>
               <div className="cete_memory_badges">
                 {mem.pinned ? <span className="cete_chip" data-tone="agent">{t("置顶")}</span> : null}
                 {mem.lessonKind ? <LessonOrigin item={mem} bots={bots} onOpen={onEditBot} /> : <>
@@ -436,15 +438,13 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                   </>
                 ) : mem.status !== 'archived' ? (
                   <>
-                    {tab !== 'expired' && <button type="button" className="cete_btn" onClick={() => void togglePin(mem)}>
-                      {mem.pinned ? t("取消置顶") : t("置顶")}
-                    </button>}
-                    <button type="button" className="cete_btn" onClick={() => edit(mem)}>
-                      {tab === 'expired' ? t("重新启用") : t("编辑")}
-                    </button>
-                    <button type="button" className="cete_btn" onClick={() => void handleArchiveAction(mem, 'archive')}>
-                      {t("归档")}
-                    </button>
+                    {tab !== 'expired' && <button type="button" className="cete_icon_btn" title={pinLabel} aria-label={pinLabel}
+                      data-active={mem.pinned} onClick={() => void togglePin(mem)}><Icon name="pin" size={16} /></button>}
+                    {tab === 'expired' ? <button type="button" className="cete_btn" onClick={() => edit(mem)}>{t("重新启用")}</button>
+                      : <button type="button" className="cete_icon_btn" title={t("编辑")} aria-label={t("编辑")}
+                        onClick={() => edit(mem)}><Icon name="edit" size={16} /></button>}
+                    <button type="button" className="cete_icon_btn" title={t("归档")} aria-label={t("归档")}
+                      onClick={() => void handleArchiveAction(mem, 'archive')}><Icon name="archive" size={16} /></button>
                   </>
                 ) : (
                   <>
@@ -463,18 +463,11 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
               <div className="cete_hint">{t("待确认期间暂停引用原记录，忽略后恢复。")}</div>
             ) : null}
             {mem.previousContent ? (
-              <div className="cete_mem_suggest_diff">
-                <div className="cete_mem_diff_old">{t("原有：")}{mem.previousContent}</div>
-                {mem.suggestedAction !== 'archive' ? <div className="cete_mem_diff_new">{t("建议：")}{mem.content}</div> : null}
-              </div>
+              <MemoryDiff item={mem} />
             ) : (
               <div className="cete_memory_content">{mem.content}</div>
             )}
-            {mem.hasHistory && <RevisionHistory item={mem} onEdit={text => edit(mem, text)} />}
-            {mem.lessonKind ? <LessonHistory item={mem} /> : <div className="cete_hint">
-              {t("重要度 {score}/5 · 更新于 {date}", { score: mem.importance, date: new Date(mem.updatedAtMs).toLocaleString() })}
-              {mem.lastUsedAtMs ? ` · 最近加载 ${new Date(mem.lastUsedAtMs).toLocaleString()}` : ''}
-            </div>}
+            <MemoryDetails item={mem} onEdit={text => edit(mem, text)} />
           </div>
           )
         })}

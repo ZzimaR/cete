@@ -120,6 +120,10 @@ Background workers and reviewers independently retrieve memories using the task 
 
 #### Review lessons in Memory Center
 
+**Supporting reviews** count later tasks where the worker loaded this version in full, a different member accepted the first submission, and a specific detail appeared in the lesson, delivery and review. Loading alone, generic approvals and rework do not count. Each task counts once, up to the latest 32 per version. A textual match cannot establish that the rule is correct.
+
+Support raises the priority of relevant lessons within their existing scope. Each observation loses half its weight every 60 days. Turning off agent memory leaves shared channel rules available. Editing the text, archiving or reactivating an expired lesson clears old support. Opening an earlier version for editing only changes the record when you save it.
+
 Open **Memory → Lessons** to see rules learned from corrections, returned work and accepted revisions. **View source** expands the task and review timeline. If the original task is deleted, you can still edit, archive or delete its lessons. Check the channel, agent and visibility before approving a suggestion.
 
 - Corrections to shared rules in a channel stay in that channel. Corrections in DMs stay in the agent’s DMs. Manual mode and disabled background extraction prevent automatic learning.

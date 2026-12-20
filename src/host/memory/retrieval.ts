@@ -1,3 +1,4 @@
+import { supportBonus } from './evidence.ts'
 import type { MemoryRecord } from '../../shared/types.ts'
 import { estimateTokens } from '../context/budget.ts'
 import type { CeteMemoryService } from './service.ts'
@@ -209,6 +210,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   for (const p of pinned) candidateMap.delete(p.id)
   const regularPool = [...candidateMap.values()]
 
+  const events = service.supportEvents(regularPool)
   const scored = regularPool.map(record => {
     const lowerContent = record.content.toLowerCase()
     const lowerTags = (record.tags ?? []).map(t => t.toLowerCase())
@@ -238,6 +240,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
       + importanceNorm * 0.20
       + updatedNorm * 0.15
       + usedNorm * 0.15
+      + (relevance > 0 ? supportBonus(events.get(record.id), now) : 0)
 
     return { record, relevance, score }
   })

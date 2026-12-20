@@ -1,3 +1,4 @@
+import { MemoryDiff } from './MemoryDetails.tsx'
 import { localize, t } from '../i18n.ts'
 import { useState } from 'react'
 import type { MemoryRecord, MemoryScope, PublicBotRecord } from '../../shared/types.ts'
@@ -78,12 +79,7 @@ function SuggestionCard({ item, bots, onResolved }: {
       </div>
 
       {item.suggestedPinned !== undefined ? <div className="cete_hint">{t("确认后将{action}此记忆", { action: item.suggestedPinned ? t("置顶") : t("取消置顶") })}</div> : null}
-      {item.previousContent ? (
-        <div className="cete_mem_suggest_diff">
-          <div className="cete_mem_diff_old">{t("原有：")}{item.previousContent}</div>
-          {action !== 'archive' ? <div className="cete_mem_diff_new">{t("更新：")}{content}</div> : null}
-        </div>
-      ) : null}
+      {item.previousContent && <MemoryDiff item={item} content={content} />}
 
       {item.previousContent && (action === 'archive' || item.content !== item.previousContent) ? (
         <div className="cete_hint">{t("待确认期间暂停引用原记录，忽略后恢复。")}</div>

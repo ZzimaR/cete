@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
 import type { MemoryRecord } from '../../shared/types.ts'
-import { ceteApi, type MemorySavePayload } from '../api.ts'
+import type { MemorySavePayload } from '../api.ts'
 import { t } from '../i18n.ts'
 import { CeteSelect } from '../ui.tsx'
 
@@ -51,33 +50,4 @@ export function LifetimeBadge({ item }: { item: MemoryRecord }) {
     {expired ? t("已于 {date} 过期", { date }) : item.idleDays
       ? t("{days} 天未引用后过期", { days: item.idleDays }) : t("保留至 {date}", { date })}
   </span>
-}
-
-export function RevisionHistory({ item, onEdit }: { item: MemoryRecord; onEdit: (text: string) => void }) {
-  const [open, setOpen] = useState(false)
-  const [versions, setVersions] = useState<Awaited<ReturnType<typeof ceteApi.memoryHistory>>['history'] | null>()
-  useEffect(() => {
-    if (!open) return
-    let current = true
-    setVersions(undefined)
-    void ceteApi.memoryHistory(item.id).then(({ history }) => {
-      if (current) setVersions(history)
-    }).catch(() => { if (current) setVersions(null) })
-    return () => { current = false }
-  }, [item.id, item.updatedAtMs, open])
-  return <div className="cete_versions">
-    <button type="button" className="cete_text_action" aria-expanded={open} onClick={() => setOpen(!open)}>
-      {open ? t("收起修订记录") : t("修订记录")}
-    </button>
-    {open && <div className="cete_version_list">
-      <div className="cete_hint">{versions === null ? t("无法读取修订记录。") : versions === undefined
-        ? t("加载中…") : t("仅保留最近 5 个旧版本。旧版本不参与自动召回。")}</div>
-      {versions?.map((version, index) => <div className="cete_version_row" key={index}>
-        <span className="cete_hint">{new Date(version.replacedAtMs).toLocaleString()}</span>
-        <span>{version.content}</span>
-        {item.status === 'active' && <button type="button" className="cete_text_action"
-          onClick={() => onEdit(version.content)}>{t("用此版编辑")}</button>}
-      </div>)}
-    </div>}
-  </div>
 }

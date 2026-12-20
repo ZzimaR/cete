@@ -165,11 +165,11 @@ export class CeteRuntime {
         undefined, undefined, { isAsyncTask: true, timeoutSec, allowHandoff: context.allowHandoff, liveState: live },
       ),
       (task, owner, output, post) => this.advanceAfterAsyncTask(task, owner, output, post),
-      (task, guidance) => {
+      (task, guidance, refs) => {
         void this.maintenance.learnFromTask(task, guidance, () => {
           const current = this.tasks.getTask(task.id)
           return current?.status === task.status && current.updatedAtMs === task.updatedAtMs
-        })
+        }, refs)
       },
     )
     const collaboration: CollaborationTurnTools = {
@@ -1320,6 +1320,7 @@ export class CeteRuntime {
         ...(output.reasoning?.trim() ? { reasoning: output.reasoning.trim() } : {}),
         ...(output.steps && output.steps.length > 0 ? { steps: output.steps } : {}),
         contextTrace: built.trace,
+        lessonRefs: built.lessonRefs,
         durationMs: Date.now() - startedAtMs,
         ...(output.modelUsed ? { modelUsed: output.modelUsed } : {}),
         ...(output.usage ? { usage: output.usage } : {}),

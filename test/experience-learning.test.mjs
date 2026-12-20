@@ -13,7 +13,7 @@ const content = '计算有效率时，分母使用签收人数。'
 const evidence = '有效率分母使用签收人数'
 const lesson = { topic: '有效率', evidence, content }
 
-function setup(t, config = {}, generate = () => lesson) {
+function setup(t, config = {}, generate = () => lesson, delivery = 'submission-private-marker') {
   const store = new CeteStore(testTempDir(t, 'cete-lessons-'), { seedDefaults: false })
   const calls = []
   let reviews = 0
@@ -29,7 +29,7 @@ function setup(t, config = {}, generate = () => lesson) {
         text = JSON.stringify({ decision: reviews++ ? 'accept' : 'return', evidence })
       } else {
         systems.push(req.system)
-        text = 'submission-private-marker'
+        text = delivery
       }
       yield { type: 'text-delta', text }
       yield { type: 'finish', reason: { kind: 'stop' } }
@@ -46,8 +46,8 @@ function setup(t, config = {}, generate = () => lesson) {
   const context = (speaker = worker, channel = room) => buildTurnContext({
     speaker, room: channel ?? undefined, allSkills: [], userText: '计算有效率', baseSystemPrompt: '', memoryService: rt.memory,
   }).systemPrompt
-  async function run(reviewReworks) {
-    const { id } = rt.dispatchAsyncTask({ conversationId: room.id, ownerIdOrName: worker.id, objective: '计算有效率',
+  async function run(reviewReworks, postResultToConversation = true) {
+    const { id } = rt.dispatchAsyncTask({ conversationId: room.id, ownerIdOrName: worker.id, objective: '计算有效率', postResultToConversation,
       ...(reviewReworks == null ? {} : { reviewerId: reviewer.id, reviewReworks }) })
     for (let i = 0; i < 800; i++) {
       const task = rt.tasks.getTask(id)
@@ -255,4 +255,38 @@ test('A shared tag by itself never causes an unrelated rule to be replaced', asy
   const pending = memories().find(m => m.status === 'pending')
   assert.equal(pending.suggestedAction, 'add')
   assert.equal(pending.targetMemoryId, undefined)
+})
+
+test('A rework forms a lesson, a later first-pass review corroborates it even on private delivery', async t => {
+  const { rt, store, run, memories, room, calls } = setup(t, {}, () => lesson, '按签收人数为分母计算。')
+  await run(1)
+  assert.equal(memories()[0].supportCount, undefined)
+  const before = store.getMessages(room.id, { limit: 100 }).length
+  const second = await run(0, false)
+  assert.equal(second.status, 'completed')
+  assert.equal(store.getMessages(room.id, { limit: 100 }).length, before)
+  assert.equal(memories()[0].supportCount, 1)
+  await run()
+  assert.equal(memories()[0].supportCount, 1)
+  assert.equal(calls.length, 1)
+})
+
+for (const config of [{ memoryWritePolicy: 'manual' }, { backgroundModelMode: 'off' }]) {
+  test('Learning disabled also suppresses review support ' + JSON.stringify(config), async t => {
+    const { rt, room, run, memories } = setup(t, config, () => lesson, '签收人数')
+    rt.memory.create({ content, lessonKind: 'correction', scope: 'room', scopeId: room.id, sourceConversationId: room.id })
+    await run(0)
+    assert.equal((await run(0)).status, 'completed')
+    assert.equal(memories()[0].supportCount, undefined)
+  })
+}
+
+test('A quoted subject survives a generic review without authorizing invented scope or padding invalid advice', () => {
+  const input = taskLessonInput({ objective: '核对新城专刊的有效率', status: 'paused',
+    acceptance: { reviewer: { id: 'editor' }, reviews: [{ outcome: 'paused', reason: evidence }] } }, '')
+  const parse = (appliesTo, text = content) => parseTaskLesson(JSON.stringify({ ...lesson, appliesTo, content: text }), input)
+  assert.equal(parse('新城专刊').content, '新城专刊 · ' + content)
+  assert.equal(parse('新城专刊', '新城专刊' + content).content, '新城专刊' + content)
+  assert.equal(parse('别的专刊'), undefined)
+  assert.equal(parse('新城专刊', '有效率'), undefined)
 })

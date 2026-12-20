@@ -1,3 +1,4 @@
+import type { LessonRef } from '../memory/evidence.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BotRecord, CollabTaskRecord, CompactionSummary, MessageRecord } from '../../shared/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
@@ -225,12 +226,19 @@ export class ConversationMaintenance {
   }
 
   /** Use committed review feedback, never a reviewer's private context or the submission. */
-  async learnFromTask(task: CollabTaskRecord, guidance: string, current: () => boolean): Promise<void> {
+  async learnFromTask(task: CollabTaskRecord, guidance: string, current: () => boolean, refs?: LessonRef[]): Promise<void> {
     const id = task.conversationId
     const cfg = this.getConfig()
     if (this.isDisposed() || cfg.backgroundModelMode === 'off' || cfg.memoryWritePolicy === 'manual') return
     this.extractingCounts.set(id, (this.extractingCounts.get(id) ?? 0) + 1)
     try {
+      if (refs?.length && task.status === 'completed' && current()) {
+        const room = this.store.getBot(id)
+        if (room?.kind === 'room' && room.memberIds.includes(task.ownerId) &&
+            room.memberIds.includes(task.acceptance?.reviewer?.id ?? '')) {
+          this.memory.recordSupport(task, guidance, refs, room.useRoleMemory !== false)
+        }
+      }
       const input = taskLessonInput(task, guidance)
       if (!input) return
       const allowed = () => {

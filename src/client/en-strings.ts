@@ -1,4 +1,12 @@
 export const en: Record<string, string> = {
+  "重要度 {score}/5": "Importance {score}/5",
+  "最近加载于 {date}": "Last loaded {date}",
+  "更新于 {date}": "Updated {date}",
+  "验收佐证 {count} 次": "Supporting reviews: {count}",
+  "最近佐证于 {date}。仅统计当前版本最近 32 次有具体依据的一次通过。": "Last supported {date}. Counts up to 32 first-pass reviews with matching evidence for this version.",
+  "原内容": "Original",
+  "建议内容": "Proposed",
+  "{date} 前的版本": "Before {date}",
   "语义匹配": "Semantic match",
   "语义召回": "Semantic recall",
   "关键词匹配不足时，由后台模型筛选可见记忆。可能增加响应时间和模型用量。": "When keywords are insufficient, the background model ranks visible memories. This can add latency and model usage.",

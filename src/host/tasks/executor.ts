@@ -1,3 +1,4 @@
+import type { LessonRef } from '../memory/evidence.ts'
 import { describeProgress, type TaskProgress } from './progress.ts'
 import { parseQuestion } from './questions.ts'
 import { reviewWorkspace } from '../context/workspace.ts'
@@ -83,6 +84,7 @@ export interface CollaborationContext {
 }
 
 export interface TeammateResult {
+  lessonRefs?: LessonRef[]
   text: string
   reasoning?: string
   steps?: ToolStep[]
@@ -141,7 +143,7 @@ export class TaskExecutor {
     // On a host without the verifier, retain the previous runner's recovery context.
     const checkpoint = guidance === undefined ? undefined : [note, this.snapshot(live)].filter(Boolean).join('\n')
     if (!this.tasks.pauseAsync(task.id, live.runner, checkpoint, 'verification', guidance, review)) return false
-    if (review && this.learn) this.learnAfterCommit(task, guidance ?? '', review)
+    if (review && this.learn) this.learnAfterCommit(task, guidance ?? '', { pause: review })
     deliverTaskNotice(this.tasks, {
       taskId: task.id, conversationId: task.conversationId, fromBotId: task.ownerId,
       fromBotName: task.ownerName, kind: 'note', title: '后台任务已暂停，等待重新验收', body: note,
@@ -164,17 +166,17 @@ export class TaskExecutor {
     private readonly advanceAfterAsyncTask: (
       task: CollabTaskRecord, owner: BotRecord, output: TeammateResult | undefined, post: boolean,
     ) => void,
-    private readonly learn?: (task: CollabTaskRecord, guidance: string) => void,
+    private readonly learn?: (task: CollabTaskRecord, guidance: string, refs?: LessonRef[]) => void,
   ) {}
 
-  private learnAfterCommit(task: CollabTaskRecord, guidance: string, pause?: ReviewEntry) {
+  private learnAfterCommit(task: CollabTaskRecord, guidance: string, { pause, refs }: { pause?: ReviewEntry; refs?: LessonRef[] }) {
     try {
       if (pause) {
         const stored = this.tasks.getTask(task.id)
         if (stored?.status !== 'paused' || stored.acceptance?.reviews?.at(-1)?.atMs !== pause.atMs) return
         task = stored
       }
-      this.learn?.(task, guidance)
+      this.learn?.(task, guidance, refs)
     } catch { /* A committed review must survive memory service errors. */ }
   }
 
@@ -290,7 +292,7 @@ export class TaskExecutor {
         })),
         contextTrace: output.contextTrace,
       }
-      if (this.tasks.queueReview(task.id, live.runner, guidance, { text, proofs, durationMs, usage, modelUsed, ...trace })) return
+      if (this.tasks.queueReview(task.id, live.runner, guidance, { text, proofs, durationMs, usage, modelUsed, lessonRefs: output.lessonRefs, ...trace })) return
       return { ok: false, reason: '任务要求已更新。' }
     }
     if (audit && !await audit.matchesSubmission(proofs)) {
@@ -661,7 +663,7 @@ export class TaskExecutor {
           })
         } catch (error) { reportTaskError('conversation delivery failed', error, task.id) }
       }
-      this.learnAfterCommit(completed, liveState.guidance)
+      this.learnAfterCommit(completed, liveState.guidance, { refs: dmOut.lessonRefs })
       this.advanceAfterAsyncTask(completed, owner, dmOut, postResultToConversation)
     } catch (err) {
       if (this.disposed || controller.signal.aborted) return
