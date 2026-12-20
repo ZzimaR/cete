@@ -1,3 +1,6 @@
+import { warm } from './phase11/warm.mjs'
+import { scrutiny } from './phase11/scrutiny.mjs'
+import { trust } from './phase11/trust.mjs'
 // Disposable DSH evaluation plugin. Run only via the dedicated evaluation launcher.
 import { adapt } from './phase10/adapt.mjs'
 import { repeat } from './phase10/repeat.mjs'
@@ -31,8 +34,9 @@ const host = new URL({
   phase7: '../../tmp/phase7-host.mjs',
   phase8: '../../tmp/phase8-host.mjs',
   phase9: '../../tmp/phase9-host.mjs',
-  phase10: '../../lib/index.js',
-}[process.env.CETE_MEMORY_STAGE || 'phase10'], import.meta.url)
+  phase10: '../../tmp/phase10-host.mjs',
+  phase11: '../../lib/index.js',
+}[process.env.CETE_MEMORY_STAGE || 'phase11'], import.meta.url)
 const { CeteRuntime, CeteStore, listDshModels, recallMemories } = await import(host.href)
 
 export const name = 'cete-memory-eval'
@@ -599,7 +603,7 @@ async function main(ctx) {
     jobs.length = 0
     holdout(ctx, jobs, scenario, recallMemories)
   }
-  const experiment = { adapt, repeat, calibration, selective, audit, audience, challenge, organize, varied, synthesis, competition, boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
+  const experiment = { warm, scrutiny, trust, adapt, repeat, calibration, selective, audit, audience, challenge, organize, varied, synthesis, competition, boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
   if (experiment) {
     jobs.length = 0
     experiment(ctx, jobs, scenario)

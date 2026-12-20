@@ -748,9 +748,9 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const body = await readJson<{ action: string; id: string; version: number; conversationId: string; messageId: string }>(req)
         if (body?.action === 'reset' && typeof body.id === 'string' && Number.isSafeInteger(body.version)) {
           runtime.memory.feedback.reset(body.id, body.version)
-        } else if (body?.action === 'misused' && typeof body.id === 'string' &&
+        } else if ((body?.action === 'misused' || body?.action === 'withdraw') && typeof body.id === 'string' &&
             typeof body.conversationId === 'string' && typeof body.messageId === 'string') {
-          runtime.reportMemoryMisuse(body.conversationId, body.messageId, body.id)
+          runtime.reportMemoryMisuse(body.conversationId, body.messageId, body.id, body.action === 'withdraw')
         } else throw new CeteError('反馈参数无效。', 'CETE_INVALID_ARGS')
         return jsonResponse({ ok: true })
       }),

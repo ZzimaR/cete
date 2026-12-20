@@ -342,6 +342,11 @@ export const knowledgeStyles = `
 }
 .cete_use_label[data-action=verify] { color: light-dark(#895009, #ffd084); }
 .cete_use_label[data-action=ask] { color: light-dark(#3256c2, #b0c5ff); }
+.cete_feedback_health {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; margin-block: 4px 8px;
+  font-size: 13px; color: var(--cete-fg); overflow-wrap: anywhere;
+}
+.cete_feedback_health strong { font-weight: 600; color: var(--cete-warning, #a65b12); }
 .cete_judgment_history {
   padding: 8px 12px; border-radius: 10px; font-size: 12px; line-height: 1.55;
   color: var(--cete-fg-2); background: color-mix(in srgb, var(--cete-accent) 5%, transparent);

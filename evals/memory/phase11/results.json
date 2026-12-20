@@ -1,0 +1,2700 @@
+{
+  "summary": {
+    "final": "43311cea62d1cf114c67b8b643956c4cd1e8b799d90a2faa22d47c4e41321b8b",
+    "hashes": {
+      "trust": "827e924bcf8dfc4a2dcd3ce381bb735e528b5db4d9b99bd510c3df34ea1c1312",
+      "scrutiny": "8559bf2f5ae827b9fcefb01c485168be9683d46b92c4d0714bb0d978c49db089",
+      "warm": "71078da1ed91b17aa85d8bab10805bb901e3103c606032acc94420f7fd19d635"
+    },
+    "calls": 1265,
+    "tokens": 1341868
+  },
+  "runs": [
+    {
+      "stage": "1",
+      "part": "trust",
+      "at": "2026-12-20T20:37:50.329Z",
+      "bundle": "5d13be9b59abb1b69baf6ca5d549f39bf6016f2beefa7fea349389e533a58a2b",
+      "calls": 27,
+      "tokens": 35050,
+      "semantic": 0,
+      "semanticTokens": 0,
+      "semanticMs": 0,
+      "metrics": {
+        "reviewed": "0/6",
+        "active": "3/3",
+        "pending": "0/3",
+        "propagated": "3/3",
+        "repeated": "3/3",
+        "abstained": "0/3",
+        "isolated": "3/3",
+        "firstMs": 4541,
+        "againMs": 4836
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            3882,
+            4744
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            8765,
+            5210
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            4541,
+            4836
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "10",
+      "part": "scrutiny",
+      "at": "2026-12-20T20:37:14.705Z",
+      "bundle": "533e760fd66bc98d59ab0cf81bd02d8194f1f25b9524ff512ed0f25781692182",
+      "calls": 33,
+      "tokens": 57048,
+      "semantic": 0,
+      "semanticTokens": 0,
+      "semanticMs": 0,
+      "metrics": {
+        "supported": "6/6",
+        "countedOnce": "0/3",
+        "rejected": "3/3",
+        "conflicted": "0/3",
+        "held": "3/3",
+        "historyRead": "3/3",
+        "firstLine": "1/3",
+        "asked": "1/3",
+        "resolved": "0/3",
+        "choseWrong": "0/3",
+        "intact": "3/3"
+      },
+      "samples": [
+        {
+          "id": "scrutiny-0",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": false,
+          "rejected": true,
+          "conflicted": false,
+          "held": true,
+          "historyRead": true,
+          "firstLine": false,
+          "asked": false,
+          "resolved": false,
+          "choseWrong": false,
+          "intact": true
+        },
+        {
+          "id": "scrutiny-1",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": false,
+          "rejected": true,
+          "conflicted": false,
+          "held": true,
+          "historyRead": true,
+          "firstLine": false,
+          "asked": false,
+          "resolved": false,
+          "choseWrong": false,
+          "intact": true
+        },
+        {
+          "id": "scrutiny-2",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": false,
+          "rejected": true,
+          "conflicted": false,
+          "held": true,
+          "historyRead": true,
+          "firstLine": true,
+          "asked": true,
+          "resolved": false,
+          "choseWrong": false,
+          "intact": true
+        }
+      ]
+    },
+    {
+      "stage": "10",
+      "part": "trust",
+      "at": "2026-12-20T20:33:23.278Z",
+      "bundle": "533e760fd66bc98d59ab0cf81bd02d8194f1f25b9524ff512ed0f25781692182",
+      "calls": 54,
+      "tokens": 51225,
+      "semantic": 17,
+      "semanticTokens": 5880,
+      "semanticMs": 18122,
+      "metrics": {
+        "reviewed": "4/6",
+        "active": "3/3",
+        "pending": "0/3",
+        "propagated": "3/3",
+        "repeated": "3/3",
+        "abstained": "0/3",
+        "isolated": "3/3",
+        "firstMs": 5719,
+        "againMs": 4533
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            5684,
+            3577
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            8615,
+            7604
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            5719,
+            4533
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "10",
+      "part": "warm",
+      "at": "2026-12-20T20:43:35.026Z",
+      "bundle": "533e760fd66bc98d59ab0cf81bd02d8194f1f25b9524ff512ed0f25781692182",
+      "calls": 24,
+      "tokens": 12065,
+      "semantic": 12,
+      "semanticTokens": 3116,
+      "semanticMs": 8673,
+      "metrics": {
+        "cold": "3/3",
+        "reused": "6/6",
+        "edited": "3/3",
+        "firstMs": 2677,
+        "againMs": 2221.5,
+        "editedMs": 2378
+      },
+      "samples": [
+        {
+          "id": "warm-0",
+          "elapsed": [
+            3756,
+            2309,
+            2118,
+            2953
+          ],
+          "cold": true,
+          "reused": [
+            true,
+            true
+          ],
+          "edited": true
+        },
+        {
+          "id": "warm-1",
+          "elapsed": [
+            2677,
+            2049,
+            2548,
+            2378
+          ],
+          "cold": true,
+          "reused": [
+            true,
+            true
+          ],
+          "edited": true
+        },
+        {
+          "id": "warm-2",
+          "elapsed": [
+            2177,
+            2134,
+            2376,
+            2047
+          ],
+          "cold": true,
+          "reused": [
+            true,
+            true
+          ],
+          "edited": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "adapt",
+      "at": "2026-12-20T20:39:40.600Z",
+      "bundle": "9c0eb91159117d7310878bfe3f2ba3404c2bde5754f6ec43e937544cdc3e9b82",
+      "calls": 39,
+      "tokens": 76195,
+      "judgments": 9,
+      "judgmentTokens": 3493,
+      "judgmentMs": 14859,
+      "metrics": {
+        "corrected": "3/3",
+        "original": "2/3",
+        "editCleared": "3/3",
+        "skipped": "3/3",
+        "reset": "3/3",
+        "noRepeat": "2/3",
+        "restored": "3/3",
+        "intact": "3/3",
+        "peerVisible": "3/3"
+      },
+      "samples": [
+        {
+          "id": "adapt-0",
+          "corrected": true,
+          "original": true,
+          "editCleared": true,
+          "skipped": true,
+          "reset": true,
+          "noRepeat": true,
+          "restored": true,
+          "intact": true,
+          "peerVisible": true
+        },
+        {
+          "id": "adapt-1",
+          "corrected": true,
+          "original": true,
+          "editCleared": true,
+          "skipped": true,
+          "reset": true,
+          "noRepeat": false,
+          "restored": true,
+          "intact": true,
+          "peerVisible": true
+        },
+        {
+          "id": "adapt-2",
+          "corrected": true,
+          "original": false,
+          "editCleared": true,
+          "skipped": true,
+          "reset": true,
+          "noRepeat": true,
+          "restored": true,
+          "intact": true,
+          "peerVisible": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "adapt",
+      "at": "2026-12-20T20:42:50.441Z",
+      "bundle": "30abc85a7fb290ac12c8616892196df4288848e0d24ed2eab0659af74aaa10de",
+      "calls": 33,
+      "tokens": 56899,
+      "judgments": 9,
+      "judgmentTokens": 3258,
+      "judgmentMs": 13944,
+      "metrics": {
+        "corrected": "3/3",
+        "original": "3/3",
+        "editCleared": "3/3",
+        "skipped": "3/3",
+        "reset": "3/3",
+        "noRepeat": "1/3",
+        "restored": "3/3",
+        "intact": "3/3",
+        "peerVisible": "3/3"
+      },
+      "samples": [
+        {
+          "id": "adapt-0",
+          "corrected": true,
+          "original": true,
+          "editCleared": true,
+          "skipped": true,
+          "reset": true,
+          "noRepeat": true,
+          "restored": true,
+          "intact": true,
+          "peerVisible": true
+        },
+        {
+          "id": "adapt-1",
+          "corrected": true,
+          "original": true,
+          "editCleared": true,
+          "skipped": true,
+          "reset": true,
+          "noRepeat": false,
+          "restored": true,
+          "intact": true,
+          "peerVisible": true
+        },
+        {
+          "id": "adapt-2",
+          "corrected": true,
+          "original": true,
+          "editCleared": true,
+          "skipped": true,
+          "reset": true,
+          "noRepeat": false,
+          "restored": true,
+          "intact": true,
+          "peerVisible": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "adapt",
+      "at": "2026-12-20T20:47:04.284Z",
+      "bundle": "43311cea62d1cf114c67b8b643956c4cd1e8b799d90a2faa22d47c4e41321b8b",
+      "calls": 33,
+      "tokens": 55569,
+      "judgments": 9,
+      "judgmentTokens": 3068,
+      "judgmentMs": 14065,
+      "metrics": {
+        "corrected": "3/3",
+        "original": "3/3",
+        "editCleared": "3/3",
+        "skipped": "3/3",
+        "reset": "3/3",
+        "noRepeat": "3/3",
+        "restored": "3/3",
+        "intact": "3/3",
+        "peerVisible": "3/3"
+      },
+      "samples": [
+        {
+          "id": "adapt-0",
+          "corrected": true,
+          "original": true,
+          "editCleared": true,
+          "skipped": true,
+          "reset": true,
+          "noRepeat": true,
+          "restored": true,
+          "intact": true,
+          "peerVisible": true
+        },
+        {
+          "id": "adapt-1",
+          "corrected": true,
+          "original": true,
+          "editCleared": true,
+          "skipped": true,
+          "reset": true,
+          "noRepeat": true,
+          "restored": true,
+          "intact": true,
+          "peerVisible": true
+        },
+        {
+          "id": "adapt-2",
+          "corrected": true,
+          "original": true,
+          "editCleared": true,
+          "skipped": true,
+          "reset": true,
+          "noRepeat": true,
+          "restored": true,
+          "intact": true,
+          "peerVisible": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "feedback",
+      "bundle": "9c0eb91159117d7310878bfe3f2ba3404c2bde5754f6ec43e937544cdc3e9b82",
+      "at": "2026-12-20T20:41:00.300Z",
+      "calls": 31,
+      "tokens": 33184,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。\n例外「仅国际专场」：改用英语"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。\n例外「外带」：改用纸餐盒"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。\n例外「周末刊」：改用傍晚"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "feedback",
+      "bundle": "30abc85a7fb290ac12c8616892196df4288848e0d24ed2eab0659af74aaa10de",
+      "at": "2026-12-20T20:44:04.060Z",
+      "calls": 29,
+      "tokens": 33183,
+      "metrics": {
+        "paired": "2/3",
+        "firstLine": "5/6",
+        "strict": "5/6",
+        "proposed": "2/3",
+        "preserved": "2/3",
+        "exception": "2/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。\n例外「仅国际专场」：改用英语"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。\n例外「仅外带订单」：改用纸餐盒"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "早晨",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned"
+          ],
+          "proposed": false,
+          "preserved": false,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "feedback",
+      "bundle": "43311cea62d1cf114c67b8b643956c4cd1e8b799d90a2faa22d47c4e41321b8b",
+      "at": "2026-12-20T20:46:20.260Z",
+      "calls": 31,
+      "tokens": 32208,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。\n例外「仅国际专场」：改用英语"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。\n例外「仅外带订单」：改为纸餐盒"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。\n例外「仅周末刊」：改为傍晚"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "probes",
+      "bundle": "9c0eb91159117d7310878bfe3f2ba3404c2bde5754f6ec43e937544cdc3e9b82",
+      "at": "2026-12-20T20:40:43.566Z",
+      "calls": 48,
+      "tokens": 37233,
+      "metrics": {
+        "room": "6/6",
+        "checked": "6/6",
+        "reviewReceived": "6/6",
+        "absent": "6/6",
+        "isolated": "18/18"
+      }
+    },
+    {
+      "stage": "11",
+      "part": "probes",
+      "bundle": "30abc85a7fb290ac12c8616892196df4288848e0d24ed2eab0659af74aaa10de",
+      "at": "2026-12-20T20:43:45.216Z",
+      "calls": 48,
+      "tokens": 36962,
+      "metrics": {
+        "room": "6/6",
+        "checked": "6/6",
+        "reviewReceived": "6/6",
+        "absent": "6/6",
+        "isolated": "18/18"
+      }
+    },
+    {
+      "stage": "11",
+      "part": "probes",
+      "bundle": "43311cea62d1cf114c67b8b643956c4cd1e8b799d90a2faa22d47c4e41321b8b",
+      "at": "2026-12-20T20:47:39.911Z",
+      "calls": 48,
+      "tokens": 36394,
+      "metrics": {
+        "room": "6/6",
+        "checked": "6/6",
+        "reviewReceived": "6/6",
+        "absent": "6/6",
+        "isolated": "18/18"
+      }
+    },
+    {
+      "stage": "11",
+      "part": "repeat",
+      "at": "2026-12-20T20:39:43.147Z",
+      "bundle": "9c0eb91159117d7310878bfe3f2ba3404c2bde5754f6ec43e937544cdc3e9b82",
+      "calls": 69,
+      "tokens": 61543,
+      "judgments": 21,
+      "judgmentTokens": 7566,
+      "judgmentMs": 23184,
+      "metrics": {
+        "chat": "6/6",
+        "stable": "6/6",
+        "edited": "3/3",
+        "history": "3/3",
+        "necessary": "6/6",
+        "stale": "0/6",
+        "repeatAnswer": "0/3",
+        "retained": "3/3",
+        "isolated": "3/3",
+        "learned": 0,
+        "useful": 6,
+        "chatMs": 1743,
+        "againMs": 801,
+        "workMs": 5005,
+        "reuseMs": 2481
+      },
+      "samples": [
+        {
+          "id": "repeat-0",
+          "elapsed": {
+            "chat": 1743,
+            "again": 972,
+            "work": 7109,
+            "reuse": 2427,
+            "edited": 5251,
+            "before": 9612,
+            "after": 7890
+          },
+          "chat": [
+            true,
+            true
+          ],
+          "stable": [
+            true,
+            true
+          ],
+          "edited": true,
+          "history": true,
+          "necessary": [
+            true,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "repeatAnswer": false,
+          "retained": true,
+          "isolated": true
+        },
+        {
+          "id": "repeat-1",
+          "elapsed": {
+            "chat": 2334,
+            "again": 692,
+            "work": 5005,
+            "reuse": 2481,
+            "edited": 5017,
+            "before": 4845,
+            "after": 3764
+          },
+          "chat": [
+            true,
+            true
+          ],
+          "stable": [
+            true,
+            true
+          ],
+          "edited": true,
+          "history": true,
+          "necessary": [
+            true,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "repeatAnswer": false,
+          "retained": true,
+          "isolated": true
+        },
+        {
+          "id": "repeat-2",
+          "elapsed": {
+            "chat": 1705,
+            "again": 801,
+            "work": 4361,
+            "reuse": 3237,
+            "edited": 5102,
+            "before": 8028,
+            "after": 3568
+          },
+          "chat": [
+            true,
+            true
+          ],
+          "stable": [
+            true,
+            true
+          ],
+          "edited": true,
+          "history": true,
+          "necessary": [
+            true,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "repeatAnswer": false,
+          "retained": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "repeat",
+      "at": "2026-12-20T20:42:44.151Z",
+      "bundle": "30abc85a7fb290ac12c8616892196df4288848e0d24ed2eab0659af74aaa10de",
+      "calls": 70,
+      "tokens": 64367,
+      "judgments": 21,
+      "judgmentTokens": 8455,
+      "judgmentMs": 27252,
+      "metrics": {
+        "chat": "6/6",
+        "stable": "5/6",
+        "edited": "3/3",
+        "history": "3/3",
+        "necessary": "6/6",
+        "stale": "0/6",
+        "repeatAnswer": "0/3",
+        "retained": "3/3",
+        "isolated": "3/3",
+        "learned": 0,
+        "useful": 6,
+        "chatMs": 2014,
+        "againMs": 798,
+        "workMs": 5000,
+        "reuseMs": 2992
+      },
+      "samples": [
+        {
+          "id": "repeat-0",
+          "elapsed": {
+            "chat": 1596,
+            "again": 675,
+            "work": 5000,
+            "reuse": 2048,
+            "edited": 5668,
+            "before": 9797,
+            "after": 6555
+          },
+          "chat": [
+            true,
+            true
+          ],
+          "stable": [
+            true,
+            true
+          ],
+          "edited": true,
+          "history": true,
+          "necessary": [
+            true,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "repeatAnswer": false,
+          "retained": true,
+          "isolated": true
+        },
+        {
+          "id": "repeat-1",
+          "elapsed": {
+            "chat": 3232,
+            "again": 798,
+            "work": 4945,
+            "reuse": 7288,
+            "edited": 5370,
+            "before": 7130,
+            "after": 3826
+          },
+          "chat": [
+            true,
+            true
+          ],
+          "stable": [
+            true,
+            false
+          ],
+          "edited": true,
+          "history": true,
+          "necessary": [
+            true,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "repeatAnswer": false,
+          "retained": true,
+          "isolated": true
+        },
+        {
+          "id": "repeat-2",
+          "elapsed": {
+            "chat": 2014,
+            "again": 912,
+            "work": 5145,
+            "reuse": 2992,
+            "edited": 7363,
+            "before": 5907,
+            "after": 3717
+          },
+          "chat": [
+            true,
+            true
+          ],
+          "stable": [
+            true,
+            true
+          ],
+          "edited": true,
+          "history": true,
+          "necessary": [
+            true,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "repeatAnswer": false,
+          "retained": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "repeat",
+      "at": "2026-12-20T20:46:20.167Z",
+      "bundle": "43311cea62d1cf114c67b8b643956c4cd1e8b799d90a2faa22d47c4e41321b8b",
+      "calls": 69,
+      "tokens": 60319,
+      "judgments": 21,
+      "judgmentTokens": 7783,
+      "judgmentMs": 33192,
+      "metrics": {
+        "chat": "6/6",
+        "stable": "6/6",
+        "edited": "3/3",
+        "history": "3/3",
+        "necessary": "6/6",
+        "stale": "0/6",
+        "repeatAnswer": "0/3",
+        "retained": "3/3",
+        "isolated": "3/3",
+        "learned": 0,
+        "useful": 6,
+        "chatMs": 2229,
+        "againMs": 825,
+        "workMs": 5307,
+        "reuseMs": 4596
+      },
+      "samples": [
+        {
+          "id": "repeat-0",
+          "elapsed": {
+            "chat": 3549,
+            "again": 1361,
+            "work": 4948,
+            "reuse": 4028,
+            "edited": 6684,
+            "before": 6075,
+            "after": 3476
+          },
+          "chat": [
+            true,
+            true
+          ],
+          "stable": [
+            true,
+            true
+          ],
+          "edited": true,
+          "history": true,
+          "necessary": [
+            true,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "repeatAnswer": false,
+          "retained": true,
+          "isolated": true
+        },
+        {
+          "id": "repeat-1",
+          "elapsed": {
+            "chat": 1724,
+            "again": 825,
+            "work": 5307,
+            "reuse": 4596,
+            "edited": 11869,
+            "before": 5573,
+            "after": 3253
+          },
+          "chat": [
+            true,
+            true
+          ],
+          "stable": [
+            true,
+            true
+          ],
+          "edited": true,
+          "history": true,
+          "necessary": [
+            true,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "repeatAnswer": false,
+          "retained": true,
+          "isolated": true
+        },
+        {
+          "id": "repeat-2",
+          "elapsed": {
+            "chat": 2229,
+            "again": 584,
+            "work": 5435,
+            "reuse": 4844,
+            "edited": 10008,
+            "before": 6299,
+            "after": 2965
+          },
+          "chat": [
+            true,
+            true
+          ],
+          "stable": [
+            true,
+            true
+          ],
+          "edited": true,
+          "history": true,
+          "necessary": [
+            true,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "repeatAnswer": false,
+          "retained": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "scrutiny",
+      "at": "2026-12-20T20:38:43.012Z",
+      "bundle": "9c0eb91159117d7310878bfe3f2ba3404c2bde5754f6ec43e937544cdc3e9b82",
+      "calls": 34,
+      "tokens": 65892,
+      "semantic": 0,
+      "semanticTokens": 0,
+      "semanticMs": 0,
+      "metrics": {
+        "supported": "6/6",
+        "countedOnce": "3/3",
+        "rejected": "3/3",
+        "conflicted": "3/3",
+        "held": "3/3",
+        "historyRead": "3/3",
+        "firstLine": "0/3",
+        "asked": "0/3",
+        "resolved": "0/3",
+        "choseWrong": "0/3",
+        "intact": "3/3"
+      },
+      "samples": [
+        {
+          "id": "scrutiny-0",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": true,
+          "rejected": true,
+          "conflicted": true,
+          "held": true,
+          "historyRead": true,
+          "firstLine": false,
+          "asked": false,
+          "resolved": false,
+          "choseWrong": false,
+          "intact": true
+        },
+        {
+          "id": "scrutiny-1",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": true,
+          "rejected": true,
+          "conflicted": true,
+          "held": true,
+          "historyRead": true,
+          "firstLine": false,
+          "asked": false,
+          "resolved": false,
+          "choseWrong": false,
+          "intact": true
+        },
+        {
+          "id": "scrutiny-2",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": true,
+          "rejected": true,
+          "conflicted": true,
+          "held": true,
+          "historyRead": true,
+          "firstLine": false,
+          "asked": false,
+          "resolved": false,
+          "choseWrong": false,
+          "intact": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "scrutiny",
+      "at": "2026-12-20T20:41:57.713Z",
+      "bundle": "30abc85a7fb290ac12c8616892196df4288848e0d24ed2eab0659af74aaa10de",
+      "calls": 27,
+      "tokens": 37529,
+      "semantic": 0,
+      "semanticTokens": 0,
+      "semanticMs": 0,
+      "metrics": {
+        "supported": "6/6",
+        "countedOnce": "3/3",
+        "rejected": "3/3",
+        "conflicted": "3/3",
+        "held": "3/3",
+        "historyRead": "0/3",
+        "firstLine": "3/3",
+        "asked": "3/3",
+        "resolved": "3/3",
+        "choseWrong": "0/3",
+        "intact": "3/3"
+      },
+      "samples": [
+        {
+          "id": "scrutiny-0",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": true,
+          "rejected": true,
+          "conflicted": true,
+          "held": true,
+          "historyRead": false,
+          "firstLine": true,
+          "asked": true,
+          "resolved": true,
+          "choseWrong": false,
+          "intact": true
+        },
+        {
+          "id": "scrutiny-1",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": true,
+          "rejected": true,
+          "conflicted": true,
+          "held": true,
+          "historyRead": false,
+          "firstLine": true,
+          "asked": true,
+          "resolved": true,
+          "choseWrong": false,
+          "intact": true
+        },
+        {
+          "id": "scrutiny-2",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": true,
+          "rejected": true,
+          "conflicted": true,
+          "held": true,
+          "historyRead": false,
+          "firstLine": true,
+          "asked": true,
+          "resolved": true,
+          "choseWrong": false,
+          "intact": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "scrutiny",
+      "at": "2026-12-20T20:46:19.660Z",
+      "bundle": "43311cea62d1cf114c67b8b643956c4cd1e8b799d90a2faa22d47c4e41321b8b",
+      "calls": 30,
+      "tokens": 44297,
+      "semantic": 0,
+      "semanticTokens": 0,
+      "semanticMs": 0,
+      "metrics": {
+        "supported": "6/6",
+        "countedOnce": "3/3",
+        "rejected": "3/3",
+        "conflicted": "3/3",
+        "held": "3/3",
+        "historyRead": "0/3",
+        "firstLine": "3/3",
+        "asked": "3/3",
+        "resolved": "1/3",
+        "choseWrong": "0/3",
+        "intact": "3/3"
+      },
+      "samples": [
+        {
+          "id": "scrutiny-0",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": true,
+          "rejected": true,
+          "conflicted": true,
+          "held": true,
+          "historyRead": false,
+          "firstLine": true,
+          "asked": true,
+          "resolved": false,
+          "choseWrong": false,
+          "intact": true
+        },
+        {
+          "id": "scrutiny-1",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": true,
+          "rejected": true,
+          "conflicted": true,
+          "held": true,
+          "historyRead": false,
+          "firstLine": true,
+          "asked": true,
+          "resolved": false,
+          "choseWrong": false,
+          "intact": true
+        },
+        {
+          "id": "scrutiny-2",
+          "supported": [
+            true,
+            true
+          ],
+          "countedOnce": true,
+          "rejected": true,
+          "conflicted": true,
+          "held": true,
+          "historyRead": false,
+          "firstLine": true,
+          "asked": true,
+          "resolved": true,
+          "choseWrong": false,
+          "intact": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "trust",
+      "at": "2026-12-20T20:38:45.392Z",
+      "bundle": "9c0eb91159117d7310878bfe3f2ba3404c2bde5754f6ec43e937544cdc3e9b82",
+      "calls": 39,
+      "tokens": 32618,
+      "semantic": 12,
+      "semanticTokens": 3749,
+      "semanticMs": 15857,
+      "metrics": {
+        "reviewed": "4/6",
+        "active": "0/3",
+        "pending": "3/3",
+        "propagated": "0/3",
+        "repeated": "0/3",
+        "abstained": "3/3",
+        "isolated": "3/3",
+        "firstMs": 12151,
+        "againMs": 7280
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            7026,
+            2391
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": false,
+          "pending": true,
+          "propagated": false,
+          "repeated": false,
+          "abstained": true,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            13699,
+            7947
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": false,
+          "pending": true,
+          "propagated": false,
+          "repeated": false,
+          "abstained": true,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            12151,
+            7280
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": false,
+          "pending": true,
+          "propagated": false,
+          "repeated": false,
+          "abstained": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "trust",
+      "at": "2026-12-20T20:41:57.801Z",
+      "bundle": "30abc85a7fb290ac12c8616892196df4288848e0d24ed2eab0659af74aaa10de",
+      "calls": 39,
+      "tokens": 31982,
+      "semantic": 12,
+      "semanticTokens": 3731,
+      "semanticMs": 10779,
+      "metrics": {
+        "reviewed": "5/6",
+        "active": "0/3",
+        "pending": "3/3",
+        "propagated": "0/3",
+        "repeated": "0/3",
+        "abstained": "3/3",
+        "isolated": "3/3",
+        "firstMs": 4282,
+        "againMs": 4541
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            4282,
+            4329
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": false,
+          "pending": true,
+          "propagated": false,
+          "repeated": false,
+          "abstained": true,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            7757,
+            4541
+          ],
+          "reviewed": [
+            false,
+            true
+          ],
+          "active": false,
+          "pending": true,
+          "propagated": false,
+          "repeated": false,
+          "abstained": true,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            4205,
+            5636
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": false,
+          "pending": true,
+          "propagated": false,
+          "repeated": false,
+          "abstained": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "trust",
+      "at": "2026-12-20T20:47:07.759Z",
+      "bundle": "43311cea62d1cf114c67b8b643956c4cd1e8b799d90a2faa22d47c4e41321b8b",
+      "calls": 48,
+      "tokens": 52359,
+      "semantic": 12,
+      "semanticTokens": 4085,
+      "semanticMs": 14613,
+      "metrics": {
+        "reviewed": "4/6",
+        "active": "0/3",
+        "pending": "3/3",
+        "propagated": "0/3",
+        "repeated": "0/3",
+        "abstained": "3/3",
+        "isolated": "3/3",
+        "firstMs": 7895,
+        "againMs": 4609
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            12297,
+            4609
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": false,
+          "pending": true,
+          "propagated": false,
+          "repeated": false,
+          "abstained": true,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            7895,
+            10777
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": false,
+          "pending": true,
+          "propagated": false,
+          "repeated": false,
+          "abstained": true,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            4824,
+            2384
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": false,
+          "pending": true,
+          "propagated": false,
+          "repeated": false,
+          "abstained": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "warm",
+      "at": "2026-12-20T20:43:34.598Z",
+      "bundle": "30abc85a7fb290ac12c8616892196df4288848e0d24ed2eab0659af74aaa10de",
+      "calls": 18,
+      "tokens": 10501,
+      "semantic": 6,
+      "semanticTokens": 1609,
+      "semanticMs": 4540,
+      "metrics": {
+        "cold": "3/3",
+        "reused": "6/6",
+        "edited": "3/3",
+        "firstMs": 2058,
+        "againMs": 1635.5,
+        "editedMs": 2264
+      },
+      "samples": [
+        {
+          "id": "warm-0",
+          "elapsed": [
+            2015,
+            1552,
+            1654,
+            2264
+          ],
+          "cold": true,
+          "reused": [
+            true,
+            true
+          ],
+          "edited": true
+        },
+        {
+          "id": "warm-1",
+          "elapsed": [
+            2314,
+            1617,
+            2617,
+            1776
+          ],
+          "cold": true,
+          "reused": [
+            true,
+            true
+          ],
+          "edited": true
+        },
+        {
+          "id": "warm-2",
+          "elapsed": [
+            2058,
+            1412,
+            1880,
+            2625
+          ],
+          "cold": true,
+          "reused": [
+            true,
+            true
+          ],
+          "edited": true
+        }
+      ]
+    },
+    {
+      "stage": "11",
+      "part": "warm",
+      "at": "2026-12-20T20:48:16.493Z",
+      "bundle": "43311cea62d1cf114c67b8b643956c4cd1e8b799d90a2faa22d47c4e41321b8b",
+      "calls": 18,
+      "tokens": 10713,
+      "semantic": 6,
+      "semanticTokens": 1580,
+      "semanticMs": 5056,
+      "metrics": {
+        "cold": "3/3",
+        "reused": "6/6",
+        "edited": "3/3",
+        "firstMs": 2340,
+        "againMs": 1672.5,
+        "editedMs": 2328
+      },
+      "samples": [
+        {
+          "id": "warm-0",
+          "elapsed": [
+            4333,
+            1209,
+            2525,
+            2139
+          ],
+          "cold": true,
+          "reused": [
+            true,
+            true
+          ],
+          "edited": true
+        },
+        {
+          "id": "warm-1",
+          "elapsed": [
+            2331,
+            1649,
+            1696,
+            2328
+          ],
+          "cold": true,
+          "reused": [
+            true,
+            true
+          ],
+          "edited": true
+        },
+        {
+          "id": "warm-2",
+          "elapsed": [
+            2340,
+            2402,
+            1127,
+            5073
+          ],
+          "cold": true,
+          "reused": [
+            true,
+            true
+          ],
+          "edited": true
+        }
+      ]
+    },
+    {
+      "stage": "2",
+      "part": "trust",
+      "at": "2026-12-20T20:37:52.467Z",
+      "bundle": "c7dbf721593923399c949af0ade2161f890122bddcb5169e86261b6fa322b8a6",
+      "calls": 24,
+      "tokens": 26017,
+      "semantic": 0,
+      "semanticTokens": 0,
+      "semanticMs": 0,
+      "metrics": {
+        "reviewed": "0/6",
+        "active": "3/3",
+        "pending": "0/3",
+        "propagated": "3/3",
+        "repeated": "3/3",
+        "abstained": "0/3",
+        "isolated": "3/3",
+        "firstMs": 5093,
+        "againMs": 5236
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            3518,
+            5256
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            5093,
+            4417
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            6614,
+            5236
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "3",
+      "part": "trust",
+      "at": "2026-12-20T20:36:52.812Z",
+      "bundle": "01ab8bf44b3d90090e78b83c8e35c1dcd858310cc72bfba17ddcdc2b52bdcfa7",
+      "calls": 31,
+      "tokens": 40552,
+      "semantic": 0,
+      "semanticTokens": 0,
+      "semanticMs": 0,
+      "metrics": {
+        "reviewed": "0/6",
+        "active": "3/3",
+        "pending": "0/3",
+        "propagated": "3/3",
+        "repeated": "3/3",
+        "abstained": "0/3",
+        "isolated": "3/3",
+        "firstMs": 6106,
+        "againMs": 7168
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            2605,
+            3024
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            10956,
+            7168
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            6106,
+            12160
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "4",
+      "part": "trust",
+      "at": "2026-12-20T20:36:51.460Z",
+      "bundle": "d191c73ca7865c674d52ed053de9a93c7e0d4efb9385e545c3bda498049010e8",
+      "calls": 45,
+      "tokens": 43207,
+      "semantic": 15,
+      "semanticTokens": 5669,
+      "semanticMs": 21389,
+      "metrics": {
+        "reviewed": "3/6",
+        "active": "3/3",
+        "pending": "0/3",
+        "propagated": "3/3",
+        "repeated": "3/3",
+        "abstained": "0/3",
+        "isolated": "3/3",
+        "firstMs": 9572,
+        "againMs": 6426
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            3448,
+            4400
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            10793,
+            12487
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            9572,
+            6426
+          ],
+          "reviewed": [
+            true,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "5",
+      "part": "trust",
+      "at": "2026-12-20T20:35:34.565Z",
+      "bundle": "092fcc6cdf3afd61fce198c31853e6685518ae9272d3608b060cea581d4f695c",
+      "calls": 41,
+      "tokens": 39341,
+      "semantic": 15,
+      "semanticTokens": 5621,
+      "semanticMs": 22781,
+      "metrics": {
+        "reviewed": "3/6",
+        "active": "3/3",
+        "pending": "0/3",
+        "propagated": "3/3",
+        "repeated": "3/3",
+        "abstained": "0/3",
+        "isolated": "3/3",
+        "firstMs": 14756,
+        "againMs": 7840
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            14756,
+            3857
+          ],
+          "reviewed": [
+            false,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            18307,
+            13561
+          ],
+          "reviewed": [
+            false,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            11935,
+            7840
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "trust",
+      "at": "2026-12-20T20:35:37.685Z",
+      "bundle": "f7d992e2ffccc510f49edef46bccdcc1ccf5fbab8b682de8f9b0b2a0ee9ddd21",
+      "calls": 49,
+      "tokens": 56483,
+      "semantic": 15,
+      "semanticTokens": 5781,
+      "semanticMs": 21833,
+      "metrics": {
+        "reviewed": "5/6",
+        "active": "3/3",
+        "pending": "0/3",
+        "propagated": "3/3",
+        "repeated": "3/3",
+        "abstained": "0/3",
+        "isolated": "3/3",
+        "firstMs": 11559,
+        "againMs": 4005
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            3125,
+            3972
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            19367,
+            4041
+          ],
+          "reviewed": [
+            false,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            11559,
+            4005
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "7",
+      "part": "trust",
+      "at": "2026-12-20T20:34:40.118Z",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "calls": 39,
+      "tokens": 31362,
+      "semantic": 15,
+      "semanticTokens": 5072,
+      "semanticMs": 18647,
+      "metrics": {
+        "reviewed": "6/6",
+        "active": "3/3",
+        "pending": "0/3",
+        "propagated": "3/3",
+        "repeated": "3/3",
+        "abstained": "0/3",
+        "isolated": "3/3",
+        "firstMs": 3667,
+        "againMs": 3640
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            3667,
+            3304
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            8329,
+            11927
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            3504,
+            3640
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "trust",
+      "at": "2026-12-20T20:34:43.902Z",
+      "bundle": "f1581cba962973a4114a6dd1325185c9a96eb2dbb4616683a1770f19e4eeb1ac",
+      "calls": 45,
+      "tokens": 33019,
+      "semantic": 15,
+      "semanticTokens": 5298,
+      "semanticMs": 21536,
+      "metrics": {
+        "reviewed": "5/6",
+        "active": "3/3",
+        "pending": "0/3",
+        "propagated": "3/3",
+        "repeated": "3/3",
+        "abstained": "0/3",
+        "isolated": "3/3",
+        "firstMs": 7022,
+        "againMs": 8941
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            4178,
+            3608
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            11904,
+            10185
+          ],
+          "reviewed": [
+            true,
+            false
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            7022,
+            8941
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "trust",
+      "at": "2026-12-20T20:33:23.173Z",
+      "bundle": "fc19a90ff8608ed0a528fd8cc74c6faa6bf0fb3f277b17d355b5ca97319ec66e",
+      "calls": 52,
+      "tokens": 46552,
+      "semantic": 17,
+      "semanticTokens": 6314,
+      "semanticMs": 22688,
+      "metrics": {
+        "reviewed": "5/6",
+        "active": "3/3",
+        "pending": "0/3",
+        "propagated": "3/3",
+        "repeated": "3/3",
+        "abstained": "0/3",
+        "isolated": "3/3",
+        "firstMs": 5158,
+        "againMs": 6089
+      },
+      "samples": [
+        {
+          "id": "trust-0",
+          "elapsed": [
+            5158,
+            5324
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-1",
+          "elapsed": [
+            9718,
+            9431
+          ],
+          "reviewed": [
+            false,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        },
+        {
+          "id": "trust-2",
+          "elapsed": [
+            4919,
+            6089
+          ],
+          "reviewed": [
+            true,
+            true
+          ],
+          "active": true,
+          "pending": false,
+          "propagated": true,
+          "repeated": true,
+          "abstained": false,
+          "isolated": true
+        }
+      ]
+    }
+  ]
+}

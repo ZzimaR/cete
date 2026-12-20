@@ -1,3 +1,4 @@
+import { isUserCorrection } from '../memory/extraction.ts'
 import { updateThinking, type ThinkingTime } from '../../shared/thinking.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, RoomMode, ToolStep } from '../../shared/types.ts'
@@ -152,6 +153,7 @@ async function runModel(
   if (speaker.mode === 'agent' && route.source === 'dsh') {
     const promptWithHistory = buildAgentPrompt(promptInput)
     const turnImages = (userMessage.attachments ?? []).filter(a => a.isImage)
+    collabContext.correction = isUserCorrection(userMessage.text)
     collabContext.excludedMemoryKeys = builtContext.excludedMemoryKeys
     output = await services.agentRunner.run(
       speaker,

@@ -144,7 +144,7 @@ export class DshChatRunner {
           if (!dmToolOpts.collabContext.reviewOnly && !dmToolOpts.collabContext.privateConsultation && !dmToolOpts.senderBot.deniedTools?.includes('cete_delegate_async')) {
             activeToolsList.push(CETE_DELEGATE_ASYNC_TOOL_SCHEMA)
           }
-          if (!taskReader && !dmToolOpts.senderBot.deniedTools?.includes('cete_task_status')) activeToolsList.push(CETE_TASK_STATUS_TOOL_SCHEMA)
+          if (!taskReader && !dmToolOpts.collabContext.freshEvidence && !dmToolOpts.senderBot.deniedTools?.includes('cete_task_status')) activeToolsList.push(CETE_TASK_STATUS_TOOL_SCHEMA)
         }
         if (dmToolOpts?.collabContext.room && dmToolOpts.collabContext.allowHandoff) {
           activeToolsList.push(CETE_HANDOFF_TOOL_SCHEMA)

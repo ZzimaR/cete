@@ -59,7 +59,7 @@ function setup(t, config = {}, generate = () => lesson, delivery = 'submission-p
   return { rt, store, worker, reviewer, room, other, memories, context, calls, run, systems }
 }
 
-test('A returned and then accepted delivery teaches the original worker in this channel only', async t => {
+test('Confirming a lesson after a returned and then accepted delivery teaches the original worker in this channel only', async t => {
   const { rt, worker, reviewer, room, other, memories, context, calls, run, systems } = setup(t)
   rt.memory.create({ scope: 'bot', scopeId: reviewer.id, content: 'reviewer-private-marker', pinned: true })
   const task = await run(1)
@@ -68,7 +68,9 @@ test('A returned and then accepted delivery teaches the original worker in this 
   assert.doesNotMatch(calls[0], /submission-private-marker|reviewer-private-marker/)
   const [m] = memories()
   assert.deepEqual([m.lessonKind, m.lessonTaskId, m.scopeId, m.sourceConversationId, m.status],
-    ['rework', task.id, worker.id, room.id, 'active'])
+    ['rework', task.id, worker.id, room.id, 'pending'])
+  assert.doesNotMatch(context(), /签收人数/)
+  rt.memory.confirmPending(m.id, { action:'approve' })
   assert.match(context(), /签收人数/)
   for (const value of [context(worker, other), context(worker, null), context(reviewer), context(worker, { ...room, useRoleMemory: false })])
     assert.doesNotMatch(value, /签收人数/)
@@ -137,6 +139,11 @@ test('A correction stays in its conversation even if the model tries to widen it
     const message = { role: 'user', id: 'request', seq: 1, text: '分母应该是签收人数', status: 'done' }
     assert.equal(await rt.extractMemoriesForRun(target, message, [{ role: 'bot', id: 'reply', senderId: worker.id, status: 'done', text: '收到' }]), 1)
     assert.equal(rt.memory.list({ scope: 'user' }).length, 0)
+    const entry = memories().find(m => m.sourceConversationId === target.id)
+    assert.equal(entry.status, 'pending')
+    assert.doesNotMatch(context(reviewer), /签收人数/)
+    assert.doesNotMatch(context(worker, scope === 'bot' ? null : room), /签收人数/)
+    rt.memory.confirmPending(entry.id, { action:'approve' })
     if (scope === 'bot') {
       assert.equal(memories()[0].dmOnly, true)
       assert.match(context(worker, null), /签收人数/)
@@ -261,6 +268,8 @@ test('A rework forms a lesson, a later first-pass review corroborates it even on
   const { rt, store, run, memories, room, calls } = setup(t, {}, () => lesson, '按签收人数为分母计算。')
   await run(1)
   assert.equal(memories()[0].supportCount, undefined)
+  assert.equal(memories()[0].status, 'pending')
+  rt.memory.confirmPending(memories()[0].id, { action:'approve' })
   const before = store.getMessages(room.id, { limit: 100 }).length
   const second = await run(0, false)
   assert.equal(second.status, 'completed')

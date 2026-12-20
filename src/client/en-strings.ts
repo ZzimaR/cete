@@ -1,4 +1,13 @@
 export const en: Record<string, string> = {
+  "同一请求的反馈有分歧，已暂停引用，等待新依据": "Feedback conflicts on this request. The record is withheld pending fresh evidence.",
+  "两名以上验收成员分别支持这项判断": "At least two reviewers supported this judgment.",
+  "只撤回本次标记，保留其他反馈。": "Undo this report only. Other feedback is preserved.",
+  "撤回反馈": "Undo report",
+  "{count} 项判断有分歧，暂不引用": "Conflicting judgments withheld · {count}",
+  "{count} 项需重新核对": "Recheck needed · {count}",
+  "{count} 项缺少第二位验收人佐证": "Awaiting a second reviewer · {count}",
+  "{count} 项获多方佐证": "Supported by multiple reviewers · {count}",
+  "反馈已保留，确认后才会作为长期经验使用。": "Feedback saved. Confirm to use it as a lasting lesson.",
   "此前出现过误用或退回，需核对适用范围": "Check applicability after a previous misuse or return.",
   "已答复，记忆已变化，未保存提问偏好。": "Answer submitted. The memory changed, so the preference was not saved.",
   "下次同样任务缺少依据时，说明未知，不再追问": "For identical tasks without evidence, report the gap without asking again",

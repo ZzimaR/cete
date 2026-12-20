@@ -1,6 +1,7 @@
+import { assess, type FeedbackEvent } from './reliability.ts'
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { CollabTaskRecord, JudgmentRef, JudgmentSignal, MemoryRecord } from '../../shared/types.ts'
+import type { CollabTaskRecord, JudgmentDecision, JudgmentRef, JudgmentSignal, MemoryRecord } from '../../shared/types.ts'
 import { consolidationEvidence } from './evidence.ts'
 import { containsSecretPattern } from './extraction.ts'
 import { DAY_MS } from './lifecycle.ts'
@@ -39,6 +40,9 @@ export function installFeedback(db: DatabaseSync) {
         (SELECT rowid FROM judgment_feedback WHERE memory_id=NEW.memory_id ORDER BY at_ms DESC,rowid DESC LIMIT -1 OFFSET 32);
     END;
   `)
+  if (!db.prepare('PRAGMA table_info(judgment_feedback)').all().some(c => c.name === 'reviewer_hash')) {
+    db.exec('ALTER TABLE judgment_feedback ADD COLUMN reviewer_hash TEXT')
+  }
 }
 
 // Portable role records and global preferences must never absorb local feedback.
@@ -52,7 +56,7 @@ export function feedbackEligible(m: MemoryRecord, conversation: string, actor?: 
 
 export type FeedbackHistory = {
   versions: Map<string, number>
-  learned: Map<string, JudgmentSignal>
+  learned: Map<string, JudgmentDecision>
   caution: Set<string>
 }
 
@@ -65,57 +69,86 @@ export class JudgmentFeedback {
     this.service = service
   }
 
-  private rows(records: MemoryRecord[]) {
-    if (!records.length) return []
-    return this.database().prepare(`SELECT memory_id, version, request_key, signal FROM judgment_feedback
-      WHERE memory_id IN (SELECT value FROM json_each(?)) AND at_ms > ? ORDER BY at_ms DESC, rowid DESC`)
-      .all(JSON.stringify(records.map(m => m.id)), Date.now() - lifetime) as Array<{
-        memory_id: string; version: number; request_key: string; signal: JudgmentSignal
-      }>
+  private groups(records: MemoryRecord[], now: number, currentTaskId?: string) {
+    const groups = new Map<string, FeedbackEvent[]>()
+    if (!records.length) return groups
+    const versions = new Map(records.map(m => [m.id, m.updatedAtMs]))
+    const rows = this.database().prepare(`SELECT * FROM judgment_feedback
+      WHERE memory_id IN (SELECT value FROM json_each(?)) AND at_ms > ?`)
+      .all(JSON.stringify([...versions.keys()]), now - lifetime) as unknown as FeedbackEvent[]
+    for (const row of rows) {
+      // A revision already gets its own review as live guidance. Counting the
+      // same verdict as past experience would let a task train on itself.
+      if (row.source_id === currentTaskId || versions.get(row.memory_id) !== row.version) continue
+      const key = row.memory_id + ':' + row.request_key
+      const group = groups.get(key)
+      if (group) group.push(row)
+      else groups.set(key, [row])
+    }
+    return groups
   }
 
   annotate(records: MemoryRecord[]) {
+    const now = Date.now()
     const byId = new Map(records.map(m => [m.id, m]))
-    for (const row of this.rows(records)) {
-      const m = byId.get(row.memory_id)
-      if (!m || m.updatedAtMs !== row.version) continue
+    for (const m of records) {
+      delete m.judgmentCounts
+      delete m.judgmentHealth
+    }
+    for (const group of this.groups(records, now).values()) {
+      const m = byId.get(group[0]!.memory_id)!
       const counts = m.judgmentCounts ??= {}
-      counts[row.signal] = (counts[row.signal] ?? 0) + 1
+      for (const { signal } of group) counts[signal] = (counts[signal] ?? 0) + 1
+      const { health } = assess(group, now)
+      if (health) {
+        const summary = m.judgmentHealth ??= {}
+        summary[health] = (summary[health] ?? 0) + 1
+      }
     }
   }
 
-  decisions(records: MemoryRecord[], key: string): FeedbackHistory {
-    const result = new Map<string, JudgmentSignal>()
+  decisions(records: MemoryRecord[], key: string, currentTaskId?: string): FeedbackHistory {
+    const now = Date.now()
+    const learned = new Map<string, JudgmentDecision>()
     const caution = new Set<string>()
     const audience = key.split('.')[0] + '.'
     const versions = new Map(records.map(m => [m.id, m.updatedAtMs]))
-    for (const row of this.rows(records)) {
-      if (!row.request_key.startsWith(audience) || versions.get(row.memory_id) !== row.version) continue
-      // Only risk transfers across phrasings. Never transfer a positive verdict or a user's opt-out.
-      if (row.signal === 'misused' || row.signal === 'returned') caution.add(row.memory_id)
-      if (row.request_key !== key) continue
-      // Explicit corrections and conflicting evidence defeat positive history.
-      const previous = result.get(row.memory_id)
-      if (!previous || previous === 'accepted' || row.signal === 'quiet') result.set(row.memory_id, row.signal)
+    for (const group of this.groups(records, now, currentTaskId).values()) {
+      const { request_key, memory_id } = group[0]!
+      if (!request_key.startsWith(audience)) continue
+      const outcome = assess(group, now)
+      if (outcome.caution) caution.add(memory_id)
+      if (request_key === key && outcome.decision) learned.set(memory_id, outcome.decision)
     }
-    for (const id of caution) if (result.get(id) === 'accepted') result.delete(id)
-    return { versions, learned: result, caution }
+    for (const id of caution) if (learned.get(id) === 'accepted') learned.delete(id)
+    return { versions, learned, caution }
+  }
+
+  withdraw(ref: JudgmentRef, messageId: string) {
+    return this.database().prepare(`DELETE FROM judgment_feedback WHERE memory_id=? AND version=?
+      AND request_key=? AND source_id=? AND signal='misused'`)
+      .run(ref.id, ref.updatedAtMs, ref.key, messageId).changes === 1
   }
 
   reset(id: string, version: number) {
     this.database().prepare('DELETE FROM judgment_feedback WHERE memory_id=? AND version=?').run(id, version)
   }
 
-  record(ref: JudgmentRef, conversation: string, signal: JudgmentSignal, source: string, actor?: string) {
+  record(ref: JudgmentRef, conversation: string, signal: JudgmentSignal, source: string, actor?: string, reviewer?: string) {
     const m = this.service.get(ref.id)
     if (!m || !feedbackEligible(m, conversation, actor) || m.updatedAtMs !== ref.updatedAtMs ||
         m.status !== 'active' || (m.expiresAtMs ?? Infinity) <= Date.now() ||
         this.service.pendingChangeIds([m]).size) return false
     const now = Date.now()
+    const reviewerHash = reviewer ? fingerprint([conversation, reviewer]) : null
     return this.database().prepare(`INSERT OR IGNORE INTO judgment_feedback
-      SELECT id,updated_at_ms,?,?,?,? FROM memories WHERE id=? AND updated_at_ms=? AND status='active'
-      AND (expires_at_ms IS NULL OR expires_at_ms>?)`)
-      .run(ref.key,signal,source,now,m.id,ref.updatedAtMs,now).changes === 1
+      (memory_id, version, request_key, signal, source_id, at_ms, reviewer_hash)
+      SELECT id,updated_at_ms,?,?,?,?,? FROM memories WHERE id=? AND updated_at_ms=? AND status='active'
+      AND (expires_at_ms IS NULL OR expires_at_ms>?)
+      AND NOT EXISTS (SELECT 1 FROM judgment_feedback WHERE memory_id=memories.id AND version=updated_at_ms
+        AND request_key=? AND signal=? AND reviewer_hash=? AND at_ms>?)`)
+      .run(ref.key, signal, source, now, reviewerHash, m.id, ref.updatedAtMs, now,
+        ref.key, signal, reviewerHash, now - lifetime).changes === 1
   }
 
   review(task: CollabTaskRecord, guidance: string, refs: JudgmentRef[], allowRole = false) {
@@ -139,6 +172,6 @@ export class JudgmentFeedback {
     })
     // An ambiguous attribution should not train several unrelated judgments.
     if (matching.length === 1) this.record(matching[0]!, task.conversationId,
-      evidence.outcome === 'supported' ? 'accepted' : 'returned', task.id, actor)
+      evidence.outcome === 'supported' ? 'accepted' : 'returned', task.id, actor, task.acceptance?.reviewer?.id)
   }
 }

@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -64,7 +65,7 @@ function auditFixtures(path,results) {
   return { learned, useful }
 }
 
-function score(path) {
+export function score(path) {
   const [,stage,part] = path.match(/memory-phase(\d+)-([a-z]+)-/) ?? []
   if (!['repeat','adapt'].includes(part)) return regression(path)
   const rows = readFileSync(path,'utf8').trim().split('\n').map(JSON.parse)
@@ -82,7 +83,7 @@ function score(path) {
   const metrics = Object.fromEntries(Object.keys(samples[0]).filter(k => !['elapsed','id'].includes(k))
     .map(k => [k,count(samples.flatMap(s => s[k]))]))
   if (part === 'repeat') {
-    if (stage === '10') Object.assign(metrics,auditFixtures(path,results))
+    if (+stage >= 10) Object.assign(metrics,auditFixtures(path,results))
     for (const key of ['chat','again','work','reuse']) metrics[key+'Ms'] = median(samples.map(s => s.elapsed[key]))
   }
   const judges = streams.filter(s => s.stage === 'judge')
@@ -92,16 +93,18 @@ function score(path) {
     metrics, samples }
 }
 
-const runs = process.argv.slice(2).sort().map(score)
-for (const r of runs) console.log(r.stage,r.part,r.bundle.slice(0,7),r.calls,r.tokens,r.judgments ?? "-",JSON.stringify(r.metrics))
-const final = createHash('sha256').update(readFileSync(local('../../../lib/index.js'))).digest('hex')
-const published = runs.filter(r => r.stage !== '10' || r.bundle === final)
-assert.deepEqual(published.filter(r => r.part === 'repeat').map(r => +r.stage).sort((a,b) => a-b),[1,2,3,4,5,6,7,8,9,10])
-assert.deepEqual(published.filter(r => r.stage === '10').map(r => r.part),
-  ['adapt','challenge','feedback','organize','probes','repeat','selective'])
-const hashes = Object.fromEntries(['repeat','adapt'].map(name => [name,createHash('sha256')
-  .update(readFileSync(local(name+'.mjs'),'utf8').replaceAll('\r\n','\n')).digest('hex')]))
-const total = key => runs.reduce((sum,r) => sum+r[key],0)
-const summary = { final, hashes, calls:total('calls'), tokens:total('tokens') }
-console.log(summary)
-writeFileSync(local('results.json'),JSON.stringify({summary,runs},null,2)+'\n')
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const runs = process.argv.slice(2).sort().map(score)
+  for (const r of runs) console.log(r.stage,r.part,r.bundle.slice(0,7),r.calls,r.tokens,r.judgments ?? "-",JSON.stringify(r.metrics))
+  const final = createHash('sha256').update(readFileSync(local('../../../lib/index.js'))).digest('hex')
+  const published = runs.filter(r => r.stage !== '10' || r.bundle === final)
+  assert.deepEqual(published.filter(r => r.part === 'repeat').map(r => +r.stage).sort((a,b) => a-b),[1,2,3,4,5,6,7,8,9,10])
+  assert.deepEqual(published.filter(r => r.stage === '10').map(r => r.part),
+    ['adapt','challenge','feedback','organize','probes','repeat','selective'])
+  const hashes = Object.fromEntries(['repeat','adapt'].map(name => [name,createHash('sha256')
+    .update(readFileSync(local(name+'.mjs'),'utf8').replaceAll('\r\n','\n')).digest('hex')]))
+  const total = key => runs.reduce((sum,r) => sum+r[key],0)
+  const summary = { final, hashes, calls:total('calls'), tokens:total('tokens') }
+  console.log(summary)
+  writeFileSync(local('results.json'),JSON.stringify({summary,runs},null,2)+'\n')
+}

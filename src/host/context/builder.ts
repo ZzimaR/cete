@@ -12,6 +12,7 @@ export interface BuildTurnContextInput {
   room?: BotRecord
   baseSystemPrompt: string
   userText: string
+  currentTaskId?: string
   memoryQueries?: string[]
   independentReview?: boolean
   inspectOnly?: boolean
@@ -132,7 +133,7 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
   }
 
   // 3. Structured memory recall (scope-filtered + hybrid FTS5/short-word + strict token budget)
-  const { selected, excluded, needsCurrent, single, reason, source } = selectForTurn(recalled?.items ?? [], input.judgments, input.history)
+  const { selected, excluded, needsCurrent, single, reason, source } = selectForTurn(recalled?.items ?? [], input.judgments, input.history, input.answeredRefs)
   if (selected.length) {
     parts.push(formatStructuredMemories(selected))
     memoryService?.markUsed(selected.filter(item => !item.sourceIds).map(item => item.record.id))
@@ -148,12 +149,14 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
   }
   const quiet = !recalled?.withheld && reason === 'quiet'
   const mode = input.independentReview || input.inspectOnly || quiet ? 'readonly' : input.clarification ?? 'chat'
-  const gap = needsCurrent ? 'current' : recalled?.withheld ? 'conflict' : undefined
+  const gap = reason === 'conflict' ? 'conflict' : needsCurrent ? 'current' : recalled?.withheld ? 'conflict' : undefined
   if (recalled?.withheld) {
     parts.push('\n\n[记忆更新待确认] 另有待确认或互相冲突的记录已排除，未展示给你。不得从历史猜测。')
   }
   if (needsCurrent) {
-    parts.push(reason === 'misused' || reason === 'returned'
+    parts.push(reason === 'conflict'
+      ? '\n\n[需要新依据] 反馈有分歧。独立验收和其他反馈对同一依据的判断不一致，已暂时排除。只用本次的新依据，不得从旧回复猜测。'
+      : reason === 'misused' || reason === 'returned'
       ? '\n\n[需要新依据] 相同请求中，先前依据曾被指出误用或受到独立验收质疑。已排除相关记忆，不得从历史回复或其他成员处照搬旧结论。'
       : '\n\n[需要新依据] 本次涉及可能变化的事实，历史记录无法证明现状，已排除。不得沿用旧值。')
   }
@@ -162,6 +165,9 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
   }
   if (quiet) parts.push('\n用户已要求此任务缺少当前依据时不再追问。按本次格式说明未知，不能沿用上次答复。')
   if (gap || selected.some(i => i.use.action === 'verify')) {
+    if (gap && mode === 'tool') {
+      parts.push('\n旧任务的提交与验收不能消除当前缺口。没有可核实的新依据时，先调用 cete_ask_user 求证，再继续任务。')
+    }
     parts.push('\n\n[核对方式] 先核对本次材料和可用的权威来源，用户已明确或已答复的事项不要重复询问。不能用记忆或提交者的断言证明现状。仅缺少影响结论的必要信息时，' +
       (mode === 'tool' ? '单独调用 cete_ask_user，只简短询问缺失的事实或选择，不增加交付要求，不要以最终回复代替提问。'
         : mode === 'readonly' ? '指出依据不足或按要求返回未知，不得向用户提问。'

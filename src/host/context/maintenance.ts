@@ -1,3 +1,4 @@
+import { SelectionCache } from '../memory/selection-cache.ts'
 import { feedbackEligible, requestKey } from '../memory/feedback.ts'
 import { JudgmentCache, canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/judgment.ts'
 import { ORGANIZATION_SYSTEM } from '../memory/organization.ts'
@@ -33,6 +34,7 @@ import type { DshChatRunner } from '../turns/dsh-chat.ts'
 import { combineSignals } from '../watchdog.ts'
 
 export class ConversationMaintenance {
+  private readonly ranks = new SelectionCache<number>()
   private readonly cache = new JudgmentCache()
   private readonly extractingCounts = new Map<string, number>()
 
@@ -62,6 +64,7 @@ export class ConversationMaintenance {
     const options = recallOptions({ ...input, room: liveRoom() })
     const semanticMatches = await selectSemanticMatches(this.memory, options, prompt =>
       this.runMemoryModel(target, input.speaker.id, SEMANTIC_SYSTEM, prompt, signal, 8000),
+      { key: requestKey(options, !!input.memoryQueries), cache: this.ranks },
     ).catch(() => undefined)
     signal.throwIfAborted()
     if (this.isDisposed()) throw new CeteError('Runtime disposed.', 'CETE_ABORTED')
@@ -74,10 +77,10 @@ export class ConversationMaintenance {
     const scoped = recallOptions(turn)
     const recalled = recallMemories(this.memory, scoped)
     const key = requestKey(scoped, !!input.memoryQueries)
-    const records = recalled.items.filter(i => !i.truncated && !i.sourceIds &&
+    const records = recalled.items.filter(i => !i.sourceIds &&
       feedbackEligible(i.record, target.id, input.speaker.id)).map(i => i.record)
     const learn = cfg.memoryWritePolicy !== 'manual' && !input.independentReview
-    const history = learn ? this.memory.feedback.decisions(records, key) : undefined
+    const history = learn ? this.memory.feedback.decisions(records, key, input.currentTaskId) : undefined
     const feedback = history && { feedbackKey: input.inspectOnly ? undefined : key, history }
     if (!recalled.items.some(canJudge)) return assembleContext({ ...turn, ...feedback }, recalled)
     const answered = new Set(records.filter(m => input.answeredRefs?.some(ref =>
@@ -91,7 +94,11 @@ export class ConversationMaintenance {
     const current = { ...input, room: liveRoom() }
     if (!enabled() || key !== requestKey(recallOptions(current), !!input.memoryQueries) ||
         cfg.memoryWritePolicy !== this.getConfig().memoryWritePolicy) return buildTurnContext(current)
-    return buildTurnContext({ ...current, semanticMatches, judgments, ...feedback })
+    const latest = learn ? this.memory.feedback.decisions(records, key, input.currentTaskId) : undefined
+    // Another host can record or withdraw a vote while the classifier is running.
+    const valid = judgments && new Map([...judgments].filter(([id]) =>
+      history?.learned.get(id) === latest?.learned.get(id) && history?.caution.has(id) === latest?.caution.has(id)))
+    return buildTurnContext({ ...current, semanticMatches, judgments: valid, ...feedback, history: latest })
   }
 
   isExtractingMemories(conversationId: string): boolean {
@@ -194,7 +201,7 @@ export class ConversationMaintenance {
         if (s.action === 'add' && this.memory.hasSimilarPendingOrActive(s.scope, scopeId, s.content, correction ? target.id : undefined)) {
           continue
         }
-        const autoSaveAdd = cfg.memoryWritePolicy === 'auto' && this.getConfig().memoryWritePolicy === 'auto' && s.action === 'add'
+        const autoSaveAdd = !correction && cfg.memoryWritePolicy === 'auto' && this.getConfig().memoryWritePolicy === 'auto' && s.action === 'add'
         this.memory.create({
           scope: s.scope,
           scopeId,
@@ -312,7 +319,7 @@ export class ConversationMaintenance {
         const room = this.store.getBot(id)
         if (room?.kind === 'room' && room.memberIds.includes(task.ownerId) &&
             room.memberIds.includes(task.acceptance?.reviewer?.id ?? '')) {
-          this.memory.feedback.review(task, guidance, refs.judgmentRefs ?? [], room.useRoleMemory !== false)
+          if (cfg.semanticRecall) this.memory.feedback.review(task, guidance, refs.judgmentRefs ?? [], room.useRoleMemory !== false)
           if (refs.consolidationIds?.length) this.memory.consolidations.recordReview(task, guidance, refs.consolidationIds, room.useRoleMemory !== false)
           if (refs.lessonRefs?.length && task.status === 'completed') {
             this.memory.recordSupport(task, guidance, refs.lessonRefs, room.useRoleMemory !== false)
@@ -346,14 +353,13 @@ export class ConversationMaintenance {
         if (latest?.status !== 'active' || latest.updatedAtMs !== previous.updatedAtMs ||
             (latest.expiresAtMs ?? Infinity) <= Date.now() || this.memory.pendingChangeIds([latest]).size) return
       }
-      // A tag alone is never sufficient to overwrite a different project.
-      const overlap = pool.some(record => lesson.tags.some(tag => record.tags?.includes(tag)))
-      const active = !previous && !overlap && input.kind !== 'review' && cfg.memoryWritePolicy === 'auto' && this.getConfig().memoryWritePolicy === 'auto'
+      // The same reviewer returning and accepting a revision is one source.
+      // Only an explicit confirmation can publish a new lesson from feedback.
       this.memory.create({
         scope: 'bot', scopeId: task.ownerId, sourceConversationId: id,
         lessonKind: input.kind, lessonTaskId: task.id, type: 'constraint',
         content: lesson.content, tags: lesson.tags, importance: 4,
-        status: active ? 'active' : 'pending', suggestedAction: active ? undefined : previous ? 'update' : 'add',
+        status: 'pending', suggestedAction: previous ? 'update' : 'add',
         targetMemoryId: previous?.id, previousContent: previous?.content,
       })
     } catch {

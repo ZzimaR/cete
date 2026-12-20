@@ -288,7 +288,7 @@ export const ceteApi = {
   },
 
   async memoryFeedback(input: { action: 'reset'; id: string; version: number } |
-      { action: 'misused'; id: string; conversationId: string; messageId: string }) {
+      { action: 'misused' | 'withdraw'; id: string; conversationId: string; messageId: string }) {
     await fetchJson('/api/cete/memory-feedback', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input),
     })

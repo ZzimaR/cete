@@ -1,5 +1,6 @@
+import { SelectionCache } from './selection-cache.ts'
 import { fingerprint, type FeedbackHistory } from './feedback.ts'
-import type { JudgmentSignal } from '../../shared/types.ts'
+import type { JudgmentDecision, JudgmentRef } from '../../shared/types.ts'
 import { duplicateKey } from './diversity.ts'
 import { defaultUse, type MemoryUse } from '../../shared/memory-use.ts'
 import { containsSecretPattern } from './extraction.ts'
@@ -17,21 +18,7 @@ export const JUDGMENT_SYSTEM = [
 const labels = ['ignore', 'historical', 'durable', 'current', 'verify'] as const
 type Label = typeof labels[number]
 
-// Cache successful classifications only, never user text, generated answers or memory values.
-export class JudgmentCache {
-  private readonly entries = new Map<string, { labels: Label[]; until: number }>()
-
-  read(key: string) {
-    const entry = this.entries.get(key)
-    if (entry && entry.until > Date.now()) return entry.labels
-    this.entries.delete(key)
-  }
-
-  put(key: string, labels: Label[]) {
-    if (this.entries.size >= 256) this.entries.delete(this.entries.keys().next().value!)
-    this.entries.set(key, { labels, until: Date.now() + 10 * 60_000 })
-  }
-}
+export class JudgmentCache extends SelectionCache<Label> {}
 
 type Prior = {
   key: string
@@ -39,7 +26,7 @@ type Prior = {
   history?: FeedbackHistory
   answered?: Set<string>
 }
-type Judgment = { updated: number; content: string; label: Label; learned?: JudgmentSignal; cached?: boolean }
+type Judgment = { updated: number; content: string; label: Label; learned?: JudgmentDecision; cached?: boolean }
 export type Judgments = ReadonlyMap<string, Judgment>
 
 export function canJudge(item: RecalledMemoryItem) {
@@ -97,18 +84,23 @@ function parseLabels(raw: string, count: number): Label[] | undefined {
 
 export type SelectedMemory = RecalledMemoryItem & { use: MemoryUse }
 
-export function selectForTurn(items: RecalledMemoryItem[], judgments?: Judgments, history?: FeedbackHistory) {
+export function selectForTurn(items: RecalledMemoryItem[], judgments?: Judgments, history?: FeedbackHistory,
+  answered?: JudgmentRef[]) {
   const selected: SelectedMemory[] = []
   const excluded = new Set<string>()
   const gaps: RecalledMemoryItem[] = []
-  let source: JudgmentSignal | 'cache' | undefined
+  let source: JudgmentDecision | 'cache' | undefined
   for (const item of items) {
     const { record } = item
     const judgment = judgments?.get(record.id)
-    const rule = !item.truncated && !item.sourceIds && !canJudge(item) &&
-      history?.versions.get(record.id) === record.updatedAtMs
-    const decision = rule && history?.learned.get(record.id)
-    if (decision === 'misused' || decision === 'returned' || decision === 'quiet') {
+    const current = !item.sourceIds && history?.versions.get(record.id) === record.updatedAtMs
+    if (!item.sourceIds && answered?.some(ref => ref.id === record.id && ref.updatedAtMs === record.updatedAtMs)) {
+      excluded.add(duplicateKey(record))
+      continue
+    }
+    // Exclusions survive a missing classifier, malformed model output or a smaller token budget.
+    const decision = current && history?.learned.get(record.id)
+    if (decision === 'conflict' || decision === 'misused' || decision === 'returned' || decision === 'quiet') {
       excluded.add(duplicateKey(record))
       gaps.push(item)
       continue
@@ -127,10 +119,11 @@ export function selectForTurn(items: RecalledMemoryItem[], judgments?: Judgments
         use = { action: 'use', reason: label }
       }
     }
-    if (rule && history?.caution.has(record.id)) use = { action: 'verify', reason: 'disputed' }
+    if (current && history?.caution.has(record.id) && use.reason !== 'historical') use = { action: 'verify', reason: 'disputed' }
     selected.push({ ...item, use })
   }
   const single = gaps.length === 1 ? gaps[0] : undefined
-  const reason = single && (judgments?.get(single.record.id)?.learned ?? history?.learned.get(single.record.id))
+  const reason = single && history?.versions.get(single.record.id) === single.record.updatedAtMs
+    ? history.learned.get(single.record.id) : undefined
   return { selected, excluded, needsCurrent: !!gaps.length, single, reason, source: reason ?? source }
 }

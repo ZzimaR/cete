@@ -128,11 +128,13 @@ Background workers and reviewers independently retrieve memories using the task 
 
 **Judgment feedback** helps a member learn when a memory was misapplied. Enable semantic recall and background inference, with memory writes set to suggestions or automatic.
 
-- Open the memory list in reply details and choose **Report misuse**. The same member will exclude that record on identical requests in this conversation. A different phrasing only prompts verification. The original rules, conditions and exceptions remain available. DMs, room chat, background work and independent review use separate judgments.
+- Choose **Report misuse** in reply details. **Undo report** immediately retracts that report alone. A single report or return excludes the record on matching requests for 24 hours, then prompts verification. A different phrasing only prompts verification. DMs, room chat, background work and independent review use separate judgments.
+- **Judgment feedback** groups outcomes by member and request. Repeated identical verdicts by one reviewer count once for the same version and request. Reuse based on feedback requires support from at least two distinct reviewers and no contradictory evidence. Legacy votes without reviewer attribution remain visible but cannot establish independent support.
+- **Conflicting judgments** indicate support and opposing feedback for the same request. Cete withholds the disputed record and looks to current material, referenced tasks, dependencies or a fresh answer. Two distinct returns also keep the record withheld until evidence expires, the record changes or feedback is reset. Feedback alone cannot rewrite the original.
 - A review counts when the independent reviewer clearly supports or challenges a delivery and the evidence points to one record. Reviewers do not inherit worker feedback. Global preferences, portable role memories and consolidated summaries are excluded from this learning.
 - When a background question is linked to a single missing source, you can choose **For identical tasks without evidence, report the gap without asking again**. It is off by default. This applies only to that member and task in the current conversation. Your reply does not become the next answer. Changed inputs may require fresh clarification.
 - **Judgment feedback** in Memory Center aggregates up to 32 recent events over 30 days for the current version. **Reset feedback** clears the feedback of all members for that version while preserving the original and review history. Editing, archiving or deleting invalidates prior feedback.
-- The running process can reuse a valid classification for identical inputs for up to ten minutes. The cache stores fingerprints and labels only. Resetting feedback leaves chat and task history intact.
+- The running process can reuse valid classifications and nonempty semantic matches for identical inputs and visible candidates for up to ten minutes. The cache stores fingerprints, candidate indices and labels only. Resetting feedback leaves chat and task history intact.
 
 **Memory guidance for this turn** is available in the reply details. Memory Center shows the default guidance. Each turn also considers whether the question concerns the past or present and what new evidence is available.
 
@@ -161,7 +163,7 @@ Open **Memory → Lessons** to see rules learned from corrections, returned work
 
 - Corrections to shared rules in a channel stay in that channel. Corrections in DMs stay in the agent’s DMs. Manual mode and disabled background extraction prevent automatic learning.
 - Corrections to a channel task, reviewer feedback and lessons from revisions apply only to the original worker in that channel. Disabling agent memory for the channel prevents these task lessons from being extracted or recalled.
-- A failed review can only create a pending suggestion. After an accepted revision, Cete can extract a rule from review evidence. Suggest mode requires approval. Auto mode can add new rules directly. Updates require approval. Extraction runs in the background, so an immediate follow-up may start before a lesson is ready.
+- Lessons from user corrections, failed reviews and accepted revisions require approval even in auto mode. The agent memory save tool also proposes suggestions on correction turns and in background tasks. Check the source and confirm or dismiss. Manual mode is unchanged. Extraction runs in the background, so an immediate follow-up may start before a lesson is ready.
 - Lessons remind agents what to check. Current user requests take priority and reviewers still need evidence from this delivery. Review suggestions for lasting relevance before accepting.
 
 ### Reuse a skill

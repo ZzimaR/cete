@@ -83,6 +83,7 @@ function SuggestionCard({ item, bots, onResolved }: {
         </span>
       </div>
 
+      {item.lessonKind && <div className="cete_hint">{t("反馈已保留，确认后才会作为长期经验使用。")}</div>}
       {item.suggestedPinned !== undefined ? <div className="cete_hint">{t("确认后将{action}此记忆", { action: item.suggestedPinned ? t("置顶") : t("取消置顶") })}</div> : null}
       {item.previousContent && <MemoryDiff item={item} content={content} />}
 

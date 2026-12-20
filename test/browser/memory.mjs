@@ -387,8 +387,9 @@ async function checkJudgment(page, shell, db, bot, room) {
   const { requestKey } = await import('../../src/host/memory/feedback.ts')
   const key = requestKey({ roomId:target.id, botId:bot.id, queryText:userText, includeBotMemory:false }, false)
   const ref = { id:note.id, updatedAtMs:note.updatedAtMs, key }
-  for (const [i, signal] of ['accepted','accepted','needed'].entries()) {
-    db.feedback.record({ ...ref, key:key + i },target.id,signal,'fixture-' + i)
+  for (const [i, signal] of ['accepted','returned','needed'].entries()) {
+    db.feedback.record({ ...ref, key:key + (i === 2 ? '-ask' : '-task') },
+      target.id,signal,'fixture-' + i,bot.id,'reviewer-' + i)
   }
   const judgments = new Map([[note.id, { label:'durable', cached:true, content:note.content, updated:note.updatedAtMs }]])
   save('我会按新增会员人数除以到店人数计算，试营业门店单列。请确认本周的到店人数。', context({ feedbackKey:key, judgments }))
@@ -414,12 +415,20 @@ async function checkJudgment(page, shell, db, bot, room) {
   }
   await trace.locator('.cete_use_record').filter({ hasText:'门店签到表' }).getByText('这条用错了').click()
   await trace.getByText('已反馈，同样请求将重新核实').waitFor()
+  if (process.env.CETE_SHOTS) await trace.screenshot({
+    path: process.env.CETE_SHOTS + '/feedback-undo.png', animations:'disabled' })
+  await trace.getByText('撤回反馈').click()
+  await trace.getByText('撤回反馈').waitFor({ state:'detached' })
+  await trace.locator('.cete_use_record').filter({ hasText:'门店签到表' }).getByText('这条用错了').click()
+  await trace.getByText('撤回反馈').waitFor()
   await trace.getByText('管理记忆').click()
   const center = shell.locator('.cete_memory_center')
   await center.getByRole('tab', { name: '群聊记忆' }).click()
   await center.locator('.cete_memory_card').filter({ hasText: '532' }).getByText('需向你求证').waitFor()
   const card = center.locator('.cete_memory_card').filter({ hasText:'门店签到表' })
   await card.getByText('用错反馈').waitFor()
+  await card.getByText('1 项判断有分歧，暂不引用').waitFor()
+  await card.getByText('1 项需重新核对').waitFor()
   for (const width of [320,360,1360]) {
     await page.setViewportSize({ width, height:900 })
     await page.mouse.move(0,0)

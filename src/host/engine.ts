@@ -316,14 +316,15 @@ export class CeteRuntime {
     return cfg.memoryWritePolicy !== 'manual' && cfg.semanticRecall && cfg.backgroundModelMode !== 'off'
   }
 
-  reportMemoryMisuse(conversationId: string, messageId: string, memoryId: string) {
+  reportMemoryMisuse(conversationId: string, messageId: string, memoryId: string, withdraw = false) {
     const target = this.store.getBot(conversationId)
     const reply = target && this.store.getMessagesAround(conversationId, messageId, 0)?.at(-1)
     const ref = reply?.contextTrace?.loadedMemories.find(m => m.id === memoryId)?.judgmentRef
     if (!this.canLearnJudgments() || !target || !ref || ref.id !== memoryId || reply?.role !== 'bot' ||
         reply.status !== 'done' || (target.kind === 'room' && !target.memberIds.includes(reply.senderId ?? '')) ||
-        !this.memory.feedback.record(ref, conversationId, 'misused', reply.id,
-          target.useRoleMemory !== false ? reply.senderId : undefined)) {
+        !(withdraw ? this.memory.feedback.withdraw(ref, reply.id) :
+          this.memory.feedback.record(ref, conversationId, 'misused', reply.id,
+            target.useRoleMemory !== false ? reply.senderId : undefined))) {
       throw new CeteError('记忆或反馈状态已变化，请刷新后查看。', 'CETE_INVALID_ARGS')
     }
   }
@@ -945,6 +946,11 @@ export class CeteRuntime {
   private queryTaskStatusSummary(rawTaskId: string, collabContext: CollaborationContext, field?: unknown, offset: unknown = 0, query?: unknown): string {
     const taskId = rawTaskId.trim()
     if (collabContext.reviewOnly && !collabContext.taskReadIds?.includes(taskId)) return '仅可读取分配给本次复核的任务。'
+    if (collabContext.freshEvidence && taskId !== collabContext.parentTaskId &&
+        !collabContext.taskReadIds?.includes(taskId) && (!taskId || !collabContext.parentTaskId ||
+          this.tasks.getTask(taskId, true)?.parentTaskId !== collabContext.parentTaskId)) {
+      return '历史交付无法证明本次结论。请核对本次材料、指定依赖或向用户求证。'
+    }
     if (field !== undefined || query !== undefined) {
       if (!taskId || (field !== 'objective' && field !== 'result') || typeof offset !== 'number') {
         throw new CeteError('Invalid task text request.', 'CETE_INVALID_ARGS')
@@ -1268,6 +1274,7 @@ export class CeteRuntime {
         clarification: askUser ? 'tool' : 'readonly',
         independentReview: turnOptions?.liveState?.reviewing,
         inspectOnly: turnOptions?.liveState?.inspectOnly,
+        currentTaskId: isAsyncTask ? turnOptions?.liveState?.taskId : undefined,
         answeredRefs: isAsyncTask ? collabContext.answeredRefs : undefined,
         memoryQueries: isAsyncTask ? collabContext.memoryQueries : undefined,
         allSkills: this.store.listSkills(),
@@ -1275,6 +1282,11 @@ export class CeteRuntime {
         roomContextHint: dmSystemHint,
       }, watchdog.controller.signal)
       childCollab.excludedMemoryKeys = built.excludedMemoryKeys
+      if (isAsyncTask && !childCollab.reviewOnly && (built.trace.memoryGap || collabContext.answeredRefs?.length)) {
+        childCollab.freshEvidence = true
+        const explicit = collabContext.memoryQueries?.flatMap(text => text.match(/\btask-[\w-]+/g) ?? []) ?? []
+        if (explicit.length) childCollab.taskReadIds = [...new Set([...(childCollab.taskReadIds ?? []), ...explicit])]
+      }
       if (turnOptions?.liveState && askUser) {
         turnOptions.liveState.questionRef = built.questionRef
         turnOptions.liveState.quiet = built.trace.judgmentSource === 'quiet'

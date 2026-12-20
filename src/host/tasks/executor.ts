@@ -80,10 +80,13 @@ export interface CollaborationContext {
   assignments?: Map<string, string>
   privateConsultation?: boolean
   taskReadIds?: string[]
+  /** A prior delivery is not a fresh source for a disputed or time-sensitive fact. */
+  freshEvidence?: boolean
   taskReadBudget?: number
   taskObjective?: string
-  /** Separate business inputs from instructions, submissions and other agents' evidence. */
+  correction?: boolean
   answeredRefs?: JudgmentRef[]
+  /** Separate business inputs from instructions, submissions and other agents' evidence. */
   memoryQueries?: string[]
   excludedMemoryKeys?: ReadonlySet<string>
 }
