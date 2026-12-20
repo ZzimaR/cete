@@ -1,5 +1,5 @@
 import type { BotRecord, ContextTrace, MemoryScope, SkillRecord } from '../../shared/types.ts'
-import { recallMemories, type RecalledMemoryItem } from '../memory/retrieval.ts'
+import { recallMemories, type RecallMemoriesOptions, type RecalledMemoryItem } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
 import { estimateTokens, truncateToTokenBudget } from './budget.ts'
@@ -9,6 +9,8 @@ export interface BuildTurnContextInput {
   room?: BotRecord
   baseSystemPrompt: string
   userText: string
+  memoryQueries?: string[]
+  semanticMatches?: ReadonlyMap<string, string>
   explicitSkillIds?: string[]
   allSkills: SkillRecord[]
   memoryService?: CeteMemoryService
@@ -44,10 +46,30 @@ function formatStructuredMemories(items: RecalledMemoryItem[]): string {
   for (const scope of ['user', 'bot', 'room'] as const) {
     const list = byScope[scope]
     if (list.length === 0) continue
-    const lines = list.map(item => `- ${item.record.pinned ? '[置顶] ' : ''}[${item.record.type}] ${item.content}`)
+    const lines = list.map(({ record, content }) => {
+      const label = record.lessonKind === 'rework' ? '本群返工已验证的做法'
+        : record.lessonKind === 'correction' ? '用户纠正' : record.lessonKind === 'review' ? '用户已确认的验收经验' : record.type
+      return `- ${record.pinned ? '[置顶] ' : ''}[${label}] ${content}`
+    })
     sections.push(`### ${SCOPE_LABELS[scope]}\n${lines.join('\n')}`)
   }
+  if (items.some(item => item.record.lessonKind)) {
+    sections.push('经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。')
+  }
   return `\n\n[已加载记忆（按当前上下文召回）]\n请参考以下已确认记忆，如与当前用户最新指令冲突，以最新指令为准。\n\n${sections.join('\n\n')}`
+}
+
+export function recallOptions(input: BuildTurnContextInput): RecallMemoriesOptions {
+  return {
+    botId: input.speaker.id,
+    roomId: input.room?.id,
+    includeBotMemory: input.room?.useRoleMemory !== false,
+    queryText: input.memoryQueries?.[0] ?? input.userText,
+    additionalQueries: input.memoryQueries?.slice(1),
+    holdPendingChanges: true,
+    tokenBudget: input.memoryTokenBudget ?? 1500,
+    semanticMatches: input.semanticMatches,
+  }
 }
 
 /**
@@ -80,18 +102,15 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
 
   // 3. Structured memory recall (scope-filtered + hybrid FTS5/short-word + strict token budget)
   const recalled = memoryService
-    ? recallMemories(memoryService, {
-        botId: speaker.id,
-        roomId: room?.id,
-        includeBotMemory: allowBotMemory,
-        queryText: userText,
-        tokenBudget: input.memoryTokenBudget ?? 1500,
-      })
+    ? recallMemories(memoryService, recallOptions(input))
     : { memories: [], items: [], estimatedTokens: 0 }
 
   if (recalled.items.length > 0) {
     parts.push(formatStructuredMemories(recalled.items))
     memoryService?.markUsed(recalled.memories.map(m => m.id))
+  }
+  if (recalled.withheld) {
+    parts.push('\n\n[记忆更新待确认] 相关旧记录已暂停引用。请以本次明确要求或用户答复为准；缺少依据时请说明未知或提示用户在记忆中心确认，不能从历史猜测。')
   }
 
   // 4. Progressive skill resolution (always / explicit / auto-matched) with strict token budget
@@ -161,6 +180,7 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
       scope: item.record.scope,
       type: item.record.type,
       preview: previewText(item.content),
+      ...(item.semantic && { semantic: true }),
       ...(item.record.pinned ? { pinned: true } : {}),
       ...(item.truncated ? { truncated: true } : {}),
     })),

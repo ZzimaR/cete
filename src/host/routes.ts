@@ -738,7 +738,10 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const sourceConversationId = url.searchParams.get('sourceConversationId') || undefined
         const query = url.searchParams.get('query') || undefined
         const limitRaw = Number(url.searchParams.get('limit') || 200)
+        const availability = url.searchParams.get('availability')
         const memories = runtime.memory.list({
+          ...(availability === 'current' || availability === 'expired' ? { availability } : {}),
+          lessonsOnly: url.searchParams.get('lessonsOnly') === '1',
           ...(scope ? { scope } : {}),
           ...(scopeId ? { scopeId } : {}),
           status,
@@ -753,6 +756,15 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           counts: runtime.memory.counts(),
           ...(sourceConversationId ? { extracting: runtime.isExtractingMemories(sourceConversationId) } : {}),
         })
+      }),
+    },
+    {
+      path: '/api/cete/memories-history',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const id = new URL(req.url, 'http://localhost').searchParams.get('id') ?? ''
+        return jsonResponse({ ok: true, history: runtime.memory.history(id) })
       }),
     },
     {

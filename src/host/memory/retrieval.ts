@@ -1,5 +1,5 @@
 import type { MemoryRecord } from '../../shared/types.ts'
-import { estimateTokens, truncateToTokenBudget } from '../context/budget.ts'
+import { estimateTokens } from '../context/budget.ts'
 import type { CeteMemoryService } from './service.ts'
 
 export interface RecallMemoriesOptions {
@@ -7,6 +7,10 @@ export interface RecallMemoriesOptions {
   roomId?: string
   includeBotMemory?: boolean
   queryText: string
+  semanticMatches?: ReadonlyMap<string, string>
+  additionalQueries?: string[]
+  /** Hold unresolved revisions out of model context, before charging the token budget. */
+  holdPendingChanges?: boolean
   maxRegular?: number
   maxPinned?: number
   tokenBudget?: number
@@ -15,6 +19,7 @@ export interface RecallMemoriesOptions {
 export interface RecalledMemoryItem {
   record: MemoryRecord
   content: string
+  semantic?: boolean
   truncated?: boolean
 }
 
@@ -22,6 +27,7 @@ export interface RecallMemoriesResult {
   memories: MemoryRecord[]
   items: RecalledMemoryItem[]
   estimatedTokens: number
+  withheld?: boolean
 }
 
 const STOP_WORDS = new Set([
@@ -79,6 +85,55 @@ export function extractSearchTerms(text: string): { shortTerms: string[]; longTe
   return { shortTerms, longTerms, allTerms: [...longTerms, ...shortTerms] }
 }
 
+// Keep the objective first but reserve search terms for guidance, answers and review criteria.
+function recallTerms(query: string, extra: string[] = []) {
+  const primary = extractSearchTerms(query)
+  if (!extra.length) return primary
+  const others = extra.slice(0, 20).map(text => extractSearchTerms(text.slice(0, 2048)))
+  function mix(field: 'shortTerms' | 'longTerms', cap: number) {
+    const chosen = new Set(primary[field].slice(0, 5))
+    for (let i = 0; i < cap && chosen.size < cap; i++) {
+      for (const source of [primary, ...others]) {
+        const term = source[field][i]
+        if (term) chosen.add(term)
+        if (chosen.size === cap) break
+      }
+    }
+    return [...chosen]
+  }
+  const shortTerms = mix('shortTerms', 24)
+  const longTerms = mix('longTerms', 16)
+  return { shortTerms, longTerms, allTerms: [...longTerms, ...shortTerms] }
+}
+
+// Keep both boundaries and the best matching passage. Avoid cutting a long record
+// down to its preamble when the concluding condition is what matters.
+export function memoryExcerpt(text: string, terms: string[], budget: number) {
+  if (estimateTokens(text) <= budget) return text
+  const marker = ' … '
+  const lower = text.toLowerCase()
+  const anchors = terms.map(term => lower.indexOf(term)).filter(i => i >= 0)
+  const middle = anchors.find(i => i > text.length / 4 && i < text.length * 0.75)
+  const join = (size: number) => {
+    const edge = Math.floor(size / (middle === undefined ? 2 : 3))
+    const chunks = [text.slice(0, edge)]
+    if (middle !== undefined) {
+      const offset = Math.max(edge, Math.min(middle - Math.floor(edge / 3), text.length - 2 * edge))
+      chunks.push(text.slice(offset, offset + edge))
+    }
+    chunks.push(text.slice(text.length - edge))
+    return chunks.map(chunk => chunk.replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, '')).join(marker)
+  }
+  let low = 0
+  let high = text.length
+  while (low < high) {
+    const n = Math.ceil((low + high) / 2)
+    if (estimateTokens(join(n)) <= budget) low = n
+    else high = n - 1
+  }
+  return join(low)
+}
+
 function recencyScore(timestampMs: number | undefined, nowMs: number): number {
   if (!timestampMs) return 0.2
   const ageDays = Math.max(0, (nowMs - timestampMs) / 86_400_000)
@@ -116,7 +171,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     .sort((a, b) => scopePriority(b.scope) - scopePriority(a.scope) || b.importance - a.importance || b.updatedAtMs - a.updatedAtMs)
     .slice(0, maxPinned)
 
-  const { shortTerms, longTerms, allTerms } = extractSearchTerms(options.queryText)
+  const { shortTerms, longTerms, allTerms } = recallTerms(options.queryText, options.additionalQueries)
 
   // Merge candidates from SQL keyword/FTS5 matches + important preferences (or recent if no query terms)
   const candidateMap = new Map<string, MemoryRecord>()
@@ -134,6 +189,15 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     }
   }
 
+  // Reload the selected rows under live SQL visibility, expiration and pending-change rules.
+  const semantic = new Set<string>()
+  if (options.semanticMatches?.size) {
+    for (const rec of service.queryScopedRecent(scopeOpts, 64)) {
+      if (options.semanticMatches.get(rec.id) !== rec.content) continue
+      candidateMap.set(rec.id, rec)
+      semantic.add(rec.id)
+    }
+  }
   for (const p of pinned) candidateMap.delete(p.id)
   const regularPool = [...candidateMap.values()]
 
@@ -156,6 +220,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
       relevance = Math.min(1, hits / Math.max(2, Math.min(allTerms.length, 6)))
     }
 
+    if (semantic.has(record.id)) relevance = 1
     const importanceNorm = (record.importance - 1) / 4
     const updatedNorm = recencyScore(record.updatedAtMs, now)
     const usedNorm = recencyScore(record.lastUsedAtMs, now)
@@ -179,18 +244,26 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     || b.record.updatedAtMs - a.record.updatedAtMs,
   )
 
+  const changes = options.holdPendingChanges
+    ? service.pendingChangeIds([...pinned, ...eligible.map(item => item.record)])
+    : undefined
+  let withheld = false
   const OVERHEAD_TOKENS = 12
   const MIN_TRUNCATED_CONTENT_TOKENS = 32
   const items: RecalledMemoryItem[] = []
   let usedTokens = 0
 
   const tryAdd = (rec: MemoryRecord): boolean => {
+    if (changes?.has(rec.id)) {
+      withheld = true
+      return false
+    }
     const remaining = tokenBudget - usedTokens
     if (remaining <= OVERHEAD_TOKENS) return false
 
     const rawCost = estimateTokens(rec.content) + OVERHEAD_TOKENS
     if (rawCost <= remaining) {
-      items.push({ record: rec, content: rec.content })
+      items.push({ record: rec, content: rec.content, ...(semantic.has(rec.id) && { semantic: true }) })
       usedTokens += rawCost
       return true
     }
@@ -198,10 +271,10 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     // Strict budget enforcement: truncate even the first/pinned memory if it exceeds remaining budget
     const allowedContentTokens = remaining - OVERHEAD_TOKENS
     if (allowedContentTokens < MIN_TRUNCATED_CONTENT_TOKENS) return false
-    const clipped = truncateToTokenBudget(rec.content, allowedContentTokens)
+    const clipped = memoryExcerpt(rec.content, allTerms, allowedContentTokens)
     if (!clipped.trim()) return false
     const clippedCost = Math.min(remaining, estimateTokens(clipped) + OVERHEAD_TOKENS)
-    items.push({ record: rec, content: clipped, truncated: true })
+    items.push({ record: rec, content: clipped, truncated: true, ...(semantic.has(rec.id) && { semantic: true }) })
     usedTokens += clippedCost
     return true
   }
@@ -223,6 +296,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     memories: items.map(i => i.record),
     items,
     estimatedTokens: usedTokens,
+    ...(withheld ? { withheld } : {}),
   }
 }
 

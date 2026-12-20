@@ -104,6 +104,21 @@ Save a preference in **Memory Center** for videos that viewers watch on mute. As
 - **Role memory** holds experience tied to one specialist.
 - **Channel memory** holds decisions scoped to a channel. For instructions every member should see on each turn, use **Channel Notes** in the channel panel.
 
+Open **Agent memory** when editing an agent. The switch controls the standing instructions you write. You can save the text while the switch is off. Agent experience is retrieved separately when relevant. Under **Channel memory**, edit shared notes and choose whether members can use their own agent memory. Turning this off preserves channel notes and shared records. DM-only records stay out of channels.
+
+After a member lists numbered options in a channel, you can reply to the same member with “就用第二种吧” (use the second option). With background extraction enabled, Cete can capture a lasting decision for that channel. Suggest mode asks for confirmation, auto mode can save new entries, and manual mode skips extraction. Content changes and proposed archives put the old record on hold. Confirming applies the change and dismissing restores the original. These actions take effect immediately. Use **Save** for notes and switches.
+
+Background workers and reviewers independently retrieve memories using the task objective, guidance, user answers and review criteria. They can check the same confirmed channel rules while keeping their own agent experience separate. Reviewers still need to verify deliverables and files.
+
+#### Review lessons in Memory Center
+
+Open **Memory → Lessons** to see rules learned from corrections, returned work and accepted revisions. **View source** expands the task and review timeline. If the original task is deleted, you can still edit, archive or delete its lessons. Check the channel, agent and visibility before approving a suggestion.
+
+- Corrections to shared rules in a channel stay in that channel. Corrections in DMs stay in the agent’s DMs. Manual mode and disabled background extraction prevent automatic learning.
+- Corrections to a channel task, reviewer feedback and lessons from revisions apply only to the original worker in that channel. Disabling agent memory for the channel prevents these task lessons from being extracted or recalled.
+- A failed review can only create a pending suggestion. After an accepted revision, Cete can extract a rule from review evidence. Suggest mode requires approval. Auto mode can add new rules directly. Updates require approval. Extraction runs in the background, so an immediate follow-up may start before a lesson is ready.
+- Lessons remind agents what to check. Current user requests take priority and reviewers still need evidence from this delivery. Review suggestions for lasting relevance before accepting.
+
 ### Reuse a skill
 
 Invoke the storyboard skill with `/` to turn rough actions into a timed table with shots and narration. Create a skill, install a template, or import a `SKILL.md` in **Skill Center**. Bind a skill in **Models and Skills** for recurring use.

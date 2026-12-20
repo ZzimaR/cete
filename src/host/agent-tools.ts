@@ -20,6 +20,8 @@ export interface RegisterAgentExperienceToolsOptions {
 }
 
 function isMemoryAccessible(mem: MemoryRecord, bot: BotRecord, room: BotRecord | undefined, allowBotMemory: boolean): boolean {
+  if (mem.status !== 'active' || (mem.expiresAtMs != null && mem.expiresAtMs <= Date.now())) return false
+  if (mem.lessonKind && mem.sourceConversationId !== (room?.id ?? bot.id)) return false
   if (mem.scope === 'user') return true
   if (mem.scope === 'bot') {
     if (!allowBotMemory || mem.scopeId !== bot.id) return false
@@ -70,13 +72,15 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
     execute: async (args) => {
       const query = String(args.query ?? '').trim()
       const limit = Math.min(Math.max(Number(args.limit) || 8, 1), 20)
-      const matched = searchMemories(memoryService, {
+      const candidates = searchMemories(memoryService, {
         botId: bot.id,
         roomId: room?.id,
         includeBotMemory: allowBotMemory,
         queryText: query,
         limit,
       })
+      const changes = memoryService.pendingChangeIds(candidates)
+      const matched = candidates.filter(m => !changes.has(m.id))
       if (matched.length === 0) {
         return { summary: '未找到相关记忆。' }
       }
@@ -112,16 +116,17 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       const reqScope = args.scope as MemoryScope | undefined
       const items: MemoryRecord[] = []
       if (!reqScope || reqScope === 'user') {
-        items.push(...memoryService.list({ scope: 'user', status: 'active', limit }))
+        items.push(...memoryService.list({ scope: 'user', status: 'active', availability: 'current', limit }))
       }
       if ((!reqScope || reqScope === 'bot') && allowBotMemory) {
-        items.push(...memoryService.list({ scope: 'bot', scopeId: bot.id, status: 'active', limit })
-          .filter(m => !(room && m.dmOnly)))
+        items.push(...memoryService.list({ scope: 'bot', scopeId: bot.id, status: 'active', availability: 'current', limit })
+          .filter(m => isMemoryAccessible(m, bot, room, allowBotMemory)))
       }
       if ((!reqScope || reqScope === 'room') && room) {
-        items.push(...memoryService.list({ scope: 'room', scopeId: room.id, status: 'active', limit }))
+        items.push(...memoryService.list({ scope: 'room', scopeId: room.id, status: 'active', availability: 'current', limit }))
       }
-      const clipped = items.slice(0, limit)
+      const changes = memoryService.pendingChangeIds(items)
+      const clipped = items.filter(m => !changes.has(m.id) && (m.expiresAtMs == null || m.expiresAtMs > Date.now())).slice(0, limit)
       if (clipped.length === 0) return { summary: '当前作用域暂无活跃记忆。' }
       return {
         summary: clipped
@@ -235,6 +240,8 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           previousContent: existing.content,
           dmOnly: existing.dmOnly,
           sourceConversationId: conversationId,
+          lessonKind: existing.lessonKind,
+          lessonTaskId: existing.lessonTaskId,
         })
         return { summary: `已提交记忆更新建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效: ${content}` }
       },
@@ -276,6 +283,8 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           previousContent: existing.content,
           dmOnly: existing.dmOnly,
           sourceConversationId: conversationId,
+          lessonKind: existing.lessonKind,
+          lessonTaskId: existing.lessonTaskId,
         })
         return { summary: `已提交归档记忆建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效。` }
       },

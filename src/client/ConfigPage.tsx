@@ -91,6 +91,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
   const [defaultTimeoutSec, setDefaultTimeoutSec] = useState(String(currentVal.defaultTimeoutSec ?? 120))
   const [maxHistoryMessages, setMaxHistoryMessages] = useState(String(currentVal.maxHistoryMessages ?? 40))
   const [maxAttachmentMb, setMaxAttachmentMb] = useState(String(currentVal.maxAttachmentMb ?? 25))
+  const [semanticRecall, setSemanticRecall] = useState(Boolean(currentVal.semanticRecall ?? true))
   const [enableAgentMode, setEnableAgentMode] = useState(Boolean(currentVal.enableAgentMode ?? true))
   const [dataDir, setDataDir] = useState(String(currentVal.dataDir ?? ''))
   const [projectDefaultMaxQaReturns, setProjectDefaultMaxQaReturns] = useState(String(currentVal.projectDefaultMaxQaReturns ?? 2))
@@ -104,6 +105,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
     setDefaultTimeoutSec(String(v.defaultTimeoutSec ?? 120))
     setMaxHistoryMessages(String(v.maxHistoryMessages ?? 40))
     setMaxAttachmentMb(String(v.maxAttachmentMb ?? 25))
+    setSemanticRecall(Boolean(v.semanticRecall ?? true))
     setEnableAgentMode(Boolean(v.enableAgentMode ?? true))
     setDataDir(String(v.dataDir ?? ''))
     setProjectDefaultMaxQaReturns(String(v.projectDefaultMaxQaReturns ?? 2))
@@ -151,6 +153,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
         { op: 'set', path: ['defaultTimeoutSec'], value: Math.min(Math.max(Number(defaultTimeoutSec) || 300, 10), 1800) },
         { op: 'set', path: ['maxHistoryMessages'], value: Math.min(Math.max(Number(maxHistoryMessages) || 40, 4), 200) },
         { op: 'set', path: ['maxAttachmentMb'], value: Math.min(Math.max(Number(maxAttachmentMb) || 25, 1), 100) },
+        { op: 'set', path: ['semanticRecall'], value: semanticRecall },
         { op: 'set', path: ['enableAgentMode'], value: enableAgentMode },
         { op: 'set', path: ['dataDir'], value: nextDataDir },
         { op: 'set', path: ['projectDefaultMaxQaReturns'], value: Math.min(Math.max(Number(projectDefaultMaxQaReturns.trim() || '2'), 0), 10) },
@@ -531,6 +534,12 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
               <input type="checkbox" checked={enableAgentMode} onChange={e => setEnableAgentMode(e.target.checked)} />
               <span>{t("允许智能体启用 Agent 模式（调用宿主工具与文件）")}</span>
             </label>
+
+            <label className="cete_member_row">
+              <input type="checkbox" checked={semanticRecall} onChange={e => setSemanticRecall(e.target.checked)} />
+              <span>{t("语义召回")}</span>
+            </label>
+            <div className="cete_hint">{t("关键词匹配不足时，由后台模型筛选可见记忆。可能增加响应时间和模型用量。")}</div>
 
             <SmoothCollapse title={t("高级参数")}>
                 <div className="cete_field_grid">

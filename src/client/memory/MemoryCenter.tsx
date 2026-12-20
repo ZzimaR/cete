@@ -2,18 +2,20 @@ import { localize, t } from '../i18n.ts'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi, type MemorySavePayload } from '../api.ts'
+import { LessonHistory, LessonOrigin } from './LessonOrigin.tsx'
 import { Icon } from '../icons.tsx'
 import { CeteSelect, TagChipsInput } from '../ui.tsx'
 import { avatarFor } from '../workbench/display.tsx'
 
 export interface MemoryCenterProps {
+  revision?: number
   bots: PublicBotRecord[]
   onEditBot: (bot: PublicBotRecord) => void
   onClose?: () => void
   onChanged?: () => void
 }
 
-type TabKey = 'all' | 'user' | 'bot' | 'room' | 'pending' | 'archived'
+type TabKey = 'lessons' | 'all' | 'user' | 'bot' | 'room' | 'pending' | 'archived'
 
 const SCOPE_LABELS: Record<MemoryScope, string> = localize({
   user: t("全局偏好"),
@@ -21,7 +23,7 @@ const SCOPE_LABELS: Record<MemoryScope, string> = localize({
   room: t("群聊记忆"),
 })
 
-const TYPE_LABELS: Record<MemoryType, string> = localize({
+export const TYPE_LABELS: Record<MemoryType, string> = localize({
   preference: '偏好',
   fact: '事实',
   decision: '决策',
@@ -29,7 +31,7 @@ const TYPE_LABELS: Record<MemoryType, string> = localize({
   summary: '摘要',
 })
 
-export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCenterProps) {
+export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: MemoryCenterProps) {
   const [tab, setTab] = useState<TabKey>('all')
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<MemoryType | ''>('')
@@ -39,7 +41,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
   const [hasLoaded, setHasLoaded] = useState(false)
   const loadSeqRef = React.useRef(0)
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState<MemorySavePayload | null>(null)
+  const [editing, setEditing] = useState<(MemorySavePayload & { fixedScope?: boolean }) | null>(null)
   const [saving, setSaving] = useState(false)
 
   const soloBots = useMemo(() => bots.filter(b => b.kind === 'bot'), [bots])
@@ -54,13 +56,17 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
       const status: MemoryStatus = tab === 'archived' ? 'archived' : tab === 'pending' ? 'pending' : 'active'
       const scope: MemoryScope | undefined = tab === 'user' || tab === 'bot' || tab === 'room' ? tab : undefined
       const res = await ceteApi.listMemories({
-        status,
+        status: tab === 'lessons' ? 'all' : status,
+        lessonsOnly: tab === 'lessons',
         ...(scope ? { scope } : {}),
         ...(typeFilter ? { type: typeFilter } : {}),
         ...(query.trim() ? { query: query.trim() } : {}),
       })
       if (loadSeqRef.current !== seq) return
-      setMemories(res.memories)
+      setMemories(tab === 'lessons'
+        ? res.memories.filter(m => m.lessonKind && m.status !== 'archived')
+          .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'))
+        : res.memories)
       setCounts(res.counts)
       setHasLoaded(true)
     } catch (err) {
@@ -74,7 +80,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
   useEffect(() => {
     const timer = window.setTimeout(() => { void load() }, query ? 180 : 0)
     return () => window.clearTimeout(timer)
-  }, [load, query])
+  }, [load, query, revision])
 
   const openNew = () => {
     const defaultScope: MemoryScope = tab === 'bot' ? 'bot' : tab === 'room' ? 'room' : 'user'
@@ -96,8 +102,9 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
     setSaving(true)
     setError('')
     try {
+      const { fixedScope: _fixedScope, ...fields } = editing
       await ceteApi.saveMemory({
-        ...editing,
+        ...fields,
         content: editing.content.trim(),
         scopeId: editing.scope === 'user' ? undefined : editing.scopeId,
       })
@@ -156,7 +163,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
   }
 
   return (
-    <div className="cete_center_view">
+    <div className="cete_center_view cete_memory_center">
       <div className="cete_center_head">
         <div>
           <h2 className="cete_center_title"><Icon name="brain" size={18} /> {t("记忆中心")}</h2>
@@ -176,6 +183,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
         <div className="cete_segment" role="tablist" aria-label={t("记忆作用域筛选")}>
           {([
             ['all', `${t("全部")} (${counts.active})`],
+            ['lessons', t("经验学习")],
             ['user', t("全局偏好")],
             ['bot', t("角色记忆")],
             ['room', t("群聊记忆")],
@@ -231,6 +239,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
             </button>
           </div>
           <div className="cete_field_grid">
+            {!editing.fixedScope && <>
             <div className="cete_field">
               <span className="cete_label">{t("作用域")}</span>
               <CeteSelect
@@ -265,6 +274,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
                 />
               </div>
             ) : null}
+            </>}
             <div className="cete_field">
               <span className="cete_label">{t("类型")}</span>
               <CeteSelect
@@ -320,7 +330,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
               />
               {t("置顶（每次优先加载）")}
             </label>
-            {editing.scope === 'bot' ? (
+            {editing.scope === 'bot' && !editing.fixedScope ? (
               <label className="cete_member_row">
                 <input
                   type="checkbox"
@@ -340,12 +350,18 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
         </form>
       ) : null}
 
+      {tab === 'lessons' && (
+        <div className="cete_lesson_help">
+          <Icon name="book" size={16} />
+          <span>{t("退回意见需确认后才会引用。返工经验只用于原执行人在本群的同类任务。")}</span>
+        </div>
+      )}
       <div className="cete_center_list">
         {!hasLoaded && loading ? <p className="cete_hint">{t("加载中...")}</p> : null}
         {hasLoaded && memories.length === 0 ? (
           <div className="cete_cfg_card">
             <p className="cete_hint">
-              {query.trim() ? t("没有匹配的记忆条目。") : t("还没有结构化记忆。点击右上角「新增记忆」，或在任意对话消息下点击「保存为记忆」。")}
+              {query.trim() ? t("没有匹配的记忆条目。") : tab === 'lessons' ? t("这里会显示从纠正、验收退回和返工中学到的做法。") : t("还没有结构化记忆。点击右上角「新增记忆」，或在任意对话消息下点击「保存为记忆」。")}
             </p>
           </div>
         ) : null}
@@ -356,11 +372,14 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
             <div className="cete_memory_card_head">
               <div className="cete_memory_badges">
                 {mem.pinned ? <span className="cete_chip" data-tone="agent">{t("置顶")}</span> : null}
+                {mem.lessonKind ? <LessonOrigin item={mem} bots={bots} onOpen={onEditBot} /> : <>
                 {scopeEntity ? (
-                  <span className="cete_memory_scope_chip" data-tone={mem.scope === 'room' ? 'room' : undefined}>
+                  <button type="button" className="cete_memory_scope_chip"
+                    onClick={() => onEditBot(scopeEntity)}
+                    title={t("打开{name}的记忆设置", { name: scopeTargetName(mem) })} data-tone={mem.scope === 'room' ? 'room' : undefined}>
                     {avatarFor(scopeEntity, 18)}
                     <span>{scopeTargetName(mem)}</span>
-                  </span>
+                  </button>
                 ) : (
                   <span className="cete_chip" data-tone={mem.scope === 'room' ? 'room' : undefined}>
                     {SCOPE_LABELS[mem.scope]} · {scopeTargetName(mem)}
@@ -368,7 +387,9 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
                 )}
                 <span className="cete_chip">{TYPE_LABELS[mem.type]}</span>
                 {mem.dmOnly ? <span className="cete_chip">{t("仅单聊")}</span> : null}
-                {(mem.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
+                </>}
+                {mem.lessonKind && mem.status === 'pending' && <span className="cete_chip">{t("待确认")}</span>}
+                {!mem.lessonKind && (mem.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
               </div>
               <div className="cete_memory_actions">
                 {mem.status === 'pending' ? (
@@ -391,6 +412,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
                     </button>
                     <button type="button" className="cete_btn" onClick={() => setEditing({
                       id: mem.id,
+                      fixedScope: Boolean(mem.lessonKind),
                       scope: mem.scope,
                       scopeId: mem.scopeId,
                       type: mem.type,
@@ -419,6 +441,9 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
               </div>
             </div>
             {mem.suggestedPinned !== undefined ? <div className="cete_hint">{t("确认后将{action}此记忆", { action: mem.suggestedPinned ? t("置顶") : t("取消置顶") })}</div> : null}
+            {mem.status === 'pending' && mem.previousContent && (mem.suggestedAction === 'archive' || mem.content !== mem.previousContent) ? (
+              <div className="cete_hint">{t("待确认期间暂停引用原记录，忽略后恢复。")}</div>
+            ) : null}
             {mem.previousContent ? (
               <div className="cete_mem_suggest_diff">
                 <div className="cete_mem_diff_old">{t("原有：")}{mem.previousContent}</div>
@@ -427,16 +452,16 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
             ) : (
               <div className="cete_memory_content">{mem.content}</div>
             )}
-            <div className="cete_hint">
+            {mem.lessonKind ? <LessonHistory item={mem} /> : <div className="cete_hint">
               {t("重要度 {score}/5 · 更新于 {date}", { score: mem.importance, date: new Date(mem.updatedAtMs).toLocaleString() })}
               {mem.lastUsedAtMs ? ` · 最近加载 ${new Date(mem.lastUsedAtMs).toLocaleString()}` : ''}
-            </div>
+            </div>}
           </div>
           )
         })}
       </div>
 
-      {tab !== 'archived' && (soloBots.some(b => b.roleMemory?.content?.trim()) || rooms.some(r => r.channelMemory?.trim())) ? (
+      {tab !== 'archived' && tab !== 'lessons' && (soloBots.some(b => b.roleMemory?.content?.trim()) || rooms.some(r => r.channelMemory?.trim())) ? (
         <details className="cete_cfg_card">
           <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t("固定角色说明与频道备忘（兼容旧版配置）")}</summary>
           <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>

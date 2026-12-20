@@ -355,6 +355,7 @@ export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }
               {trace.loadedMemories.map(m => (
                 <div className="cete_trace_item" key={m.id}>
                   <span className="cete_chip">{TRACE_SCOPE_LABEL[m.scope]}</span>
+                  {m.semantic && <span className="cete_chip">{t("语义匹配")}</span>}
                   <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>
                 </div>
               ))}

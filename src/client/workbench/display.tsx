@@ -3,7 +3,7 @@ import type { useRunStream } from '../useRunStream.ts'
 import type { PublicBotRecord } from '../../shared/types.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
 
-export type EditorMode = { open: boolean; permissions?: boolean; workspace?: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }
+export type EditorMode = { open: boolean; permissions?: boolean; workspace?: boolean; memory?: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }
 export type BotStateFor = (id: string) => { state: AvatarState; label?: string }
 export type Conversation = ReturnType<typeof useRunStream>
 

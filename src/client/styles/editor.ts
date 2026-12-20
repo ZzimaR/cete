@@ -1,4 +1,64 @@
 export const editorStyles = `
+
+.cete_editor_memory {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.cete_editor_memory .cete_textarea { min-height: 72px; resize: vertical; }
+.cete_editor_modal .cete_editor_memory .cete_hint { font-size: 12px; line-height: 1.5; color: var(--cete-fg-2); }
+.cete_memory_control, .cete_memory_line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cete_memory_line label, .cete_editor_memory strong { font-size: 14px; font-weight: 600; }
+.cete_memory_control {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--cete-subtle);
+}
+.cete_memory_control .cete_hint, .cete_memory_records > .cete_hint { margin-top: 3px; }
+.cete_memory_switch {
+  flex: none;
+  border: 0;
+  border-radius: 20px;
+  width: 38px;
+  height: 22px;
+  padding: 3px;
+  background: var(--cete-fg-3);
+  cursor: pointer;
+}
+.cete_memory_switch:focus-visible { outline: 2px solid var(--cete-accent); outline-offset: 3px; }
+.cete_memory_switch::after {
+  display: block;
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+.cete_memory_switch[aria-checked=true] { background: var(--cete-accent); }
+.cete_memory_switch[aria-checked=true]::after { transform: translateX(16px); }
+.cete_memory_records { border-top: 1px solid var(--cete-line); padding-top: 16px; }
+.cete_memory_entry { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; }
+.cete_memory_entry > span:first-child { flex: none; color: var(--cete-accent); background: var(--cete-accent-soft); }
+.cete_memory_entry > span:last-child { white-space: pre-wrap; }
+.cete_memory_entry span .cete_chip { margin-left: 6px; }
+.cete_editor_memory .cete_mem_suggest_list { margin: 8px 0 18px; max-width: none; }
+.cete_tab_short { display: none; }
+@media (max-width: 540px) {
+  .cete_tab_short { display: inline; }
+  .cete_tab_full { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .cete_editor_modal .cete_modal_tabs { flex-wrap: wrap; }
+  .cete_editor_modal .cete_modal_tab { gap: 3px; padding: 7px 5px; font-size: 12px; }
+  .cete_memory_control { padding: 10px; }
+}
+
 /* ── Tabbed BotEditorModal ── */
 .cete_editor_modal {
   width: min(680px, calc(100vw - 48px));

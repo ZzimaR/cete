@@ -49,7 +49,6 @@ import { parseChecks, requireCommandSupport } from './tasks/delivery-audit.ts'
 import { ROOM_REVIEW, planAcceptance, roomCriteria, withFirstLineChoices, type AcceptancePolicy } from './tasks/acceptance.ts'
 import { CeteTaskInboxService } from './tasks/service.ts'
 import { buildAttachmentContext, resolveAttachments } from './context/attachments.ts'
-import { buildTurnContext } from './context/builder.ts'
 import { executeSpeakerTurn } from './turns/speaker.ts'
 import { availablePermissionPresets } from './turns/permissions.ts'
 import { ConversationMaintenance } from './context/maintenance.ts'
@@ -166,6 +165,12 @@ export class CeteRuntime {
         undefined, undefined, { isAsyncTask: true, timeoutSec, allowHandoff: context.allowHandoff, liveState: live },
       ),
       (task, owner, output, post) => this.advanceAfterAsyncTask(task, owner, output, post),
+      (task, guidance) => {
+        void this.maintenance.learnFromTask(task, guidance, () => {
+          const current = this.tasks.getTask(task.id)
+          return current?.status === task.status && current.updatedAtMs === task.updatedAtMs
+        })
+      },
     )
     const collaboration: CollaborationTurnTools = {
       executeDelegateAsync: this.executeDelegateAsync.bind(this),
@@ -1223,15 +1228,16 @@ export class CeteRuntime {
         : isAsyncTask
         ? `\n\n[Background Project Task Context]\nYou are "${targetBot.name}" (${selfCaps}) executing an independent background task assigned by ${whereHint}.\nYour work runs asynchronously without a fixed total-time cutoff (only an inactivity stall guard of ${stallTimeoutSec}s while idle). When finished, your reply is posted directly to the channel and Inbox.\n${DELIVERY_GUIDANCE}${allowHandoff ? '\nUse cete_handoff for an authorized next stage. ' + ASSIGNMENT_GUIDANCE : ''}${childRosterHint}`
         : `\n\n[Private Teammate DM Context]\nYou are "${targetBot.name}" (${selfCaps}) receiving a private direct message from ${whereHint}.\nYour final reply returns automatically. Never DM the requester back. Use the returned evidence directly. Stop once it answers the request unless independent corroboration is requested. Return only the requested facts or the blocker. Consult an available teammate only for missing expertise or tools.${childRosterHint}`
-      const built = buildTurnContext({
+      const built = await this.maintenance.buildContext({
         speaker: targetBot,
         room: collabContext.room,
         baseSystemPrompt: targetBot.systemPrompt,
         userText: dmText,
+        memoryQueries: isAsyncTask ? collabContext.memoryQueries : undefined,
         allSkills: this.store.listSkills(),
         memoryService: this.memory,
         roomContextHint: dmSystemHint + (askUser ? '\nIf a necessary user decision or missing fact blocks this task, call cete_ask_user alone before any dependent actions. Do not ask in a final reply. Answers resume the task. Never request secrets or use this for tool permissions.' : ''),
-      })
+      }, watchdog.controller.signal)
       const effectiveSystem = built.systemPrompt.trim()
       const dmPrompt = isAsyncTask
         ? (collabContext.room

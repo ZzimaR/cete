@@ -51,6 +51,8 @@ export interface SkillDraftPayload {
 }
 
 export interface MemorySavePayload {
+  idleDays?: number | null
+  expectedUpdatedAtMs?: number
   id?: string
   scope: MemoryScope
   scopeId?: string
@@ -284,7 +286,15 @@ export const ceteApi = {
     )
   },
 
+  async memoryHistory(id: string) {
+    return fetchJson<{ history: Array<{ content: string; replacedAtMs: number }> }>(
+      '/api/cete/memories-history?id=' + encodeURIComponent(id),
+    )
+  },
+
   async listMemories(filter?: {
+    availability?: 'current' | 'expired'
+    lessonsOnly?: boolean
     scope?: MemoryScope
     scopeId?: string
     status?: MemoryStatus | 'all'
@@ -292,30 +302,32 @@ export const ceteApi = {
     sourceConversationId?: string
     query?: string
     limit?: number
-  }): Promise<{ memories: MemoryRecord[]; counts: { active: number; pending: number; archived: number }; extracting?: boolean }> {
+  }): Promise<{ memories: MemoryRecord[]; counts: { active: number; pending: number; archived: number; expired?: number }; extracting?: boolean }> {
     const qs = new URLSearchParams()
     if (filter?.scope) qs.set('scope', filter.scope)
     if (filter?.scopeId) qs.set('scopeId', filter.scopeId)
     if (filter?.status) qs.set('status', filter.status)
     if (filter?.type) qs.set('type', filter.type)
+    if (filter?.availability) qs.set('availability', filter.availability)
+    if (filter?.lessonsOnly) qs.set('lessonsOnly', '1')
     if (filter?.sourceConversationId) qs.set('sourceConversationId', filter.sourceConversationId)
     if (filter?.query) qs.set('query', filter.query)
     if (filter?.limit) qs.set('limit', String(filter.limit))
     const queryStr = qs.toString()
-    return fetchJson<{ memories: MemoryRecord[]; counts: { active: number; pending: number; archived: number }; extracting?: boolean }>(
+    return fetchJson<{ memories: MemoryRecord[]; counts: { active: number; pending: number; archived: number; expired?: number }; extracting?: boolean }>(
       `/api/cete/memories${queryStr ? `?${queryStr}` : ''}`,
     )
   },
 
-  async saveMemory(payload: MemorySavePayload): Promise<{ memory: MemoryRecord; counts: { active: number; pending: number; archived: number } }> {
-    return fetchJson<{ memory: MemoryRecord; counts: { active: number; pending: number; archived: number } }>(
+  async saveMemory(payload: MemorySavePayload): Promise<{ memory: MemoryRecord; counts: { active: number; pending: number; archived: number; expired?: number } }> {
+    return fetchJson<{ memory: MemoryRecord; counts: { active: number; pending: number; archived: number; expired?: number } }>(
       '/api/cete/memories-save',
       { method: 'POST', body: JSON.stringify(payload) },
     )
   },
 
-  async memoryAction(id: string, action: 'archive' | 'restore' | 'remove' = 'archive'): Promise<{ counts: { active: number; pending: number; archived: number } }> {
-    return fetchJson<{ counts: { active: number; pending: number; archived: number } }>(
+  async memoryAction(id: string, action: 'archive' | 'restore' | 'remove' = 'archive'): Promise<{ counts: { active: number; pending: number; archived: number; expired?: number } }> {
+    return fetchJson<{ counts: { active: number; pending: number; archived: number; expired?: number } }>(
       '/api/cete/memories-delete',
       { method: 'POST', body: JSON.stringify({ id, action }) },
     )
@@ -329,8 +341,8 @@ export const ceteApi = {
     type?: MemoryType
     content?: string
     pinned?: boolean
-  }): Promise<{ applied?: MemoryRecord; dismissed?: boolean; alreadyHandled?: boolean; stale?: boolean; reason?: string; counts: { active: number; pending: number; archived: number } }> {
-    return fetchJson<{ applied?: MemoryRecord; dismissed?: boolean; alreadyHandled?: boolean; stale?: boolean; reason?: string; counts: { active: number; pending: number; archived: number } }>(
+  }): Promise<{ applied?: MemoryRecord; dismissed?: boolean; alreadyHandled?: boolean; stale?: boolean; reason?: string; counts: { active: number; pending: number; archived: number; expired?: number } }> {
+    return fetchJson<{ applied?: MemoryRecord; dismissed?: boolean; alreadyHandled?: boolean; stale?: boolean; reason?: string; counts: { active: number; pending: number; archived: number; expired?: number } }>(
       '/api/cete/memories-confirm',
       { method: 'POST', body: JSON.stringify(payload) },
     )

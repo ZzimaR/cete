@@ -7,6 +7,7 @@ import { namedCreaturePreset } from '../shared/avatars.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
+import { EditorMemory } from './memory/EditorMemory.tsx'
 import { SafeMarkdown } from './markdown.tsx'
 import { CeteSelect, TagChipsInput } from './ui.tsx'
 import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
@@ -233,6 +234,8 @@ interface BotEditorModalProps {
   workspaceHost?: WorkspaceHost
   openWorkspace?: boolean
   openPermissions?: boolean
+  openMemory?: boolean
+  onMemoryResolved?: () => void
   permissionPresets?: AgentPermissionPreset[]
   initial?: PublicBotRecord | null
   defaultKind?: 'bot' | 'room'
@@ -243,6 +246,10 @@ interface BotEditorModalProps {
   onSave: (payload: BotSavePayload) => Promise<void>
   onDelete?: (id: string, deleteWorkspace?: boolean) => Promise<void>
   onClose: () => void
+}
+
+function tabLabel(full: string, short: string) {
+  return <><span className="cete_tab_full">{full}</span><span className="cete_tab_short" aria-hidden="true">{short}</span></>
 }
 
 function pickFreshPreset(kind: 'bot' | 'room', allBots: PublicBotRecord[]): string {
@@ -264,6 +271,8 @@ export function BotEditorModal({
   workspaceHost,
   openWorkspace = false,
   openPermissions = false,
+  openMemory = false,
+  onMemoryResolved,
   permissionPresets = [],
   initial,
   defaultKind = 'bot',
@@ -277,7 +286,7 @@ export function BotEditorModal({
 }: BotEditorModalProps) {
   const isEdit = Boolean(initial)
   const [kind, setKind] = useState<'bot' | 'room'>(initial?.kind ?? defaultKind)
-  const [activeTab, setActiveTab] = useState<'basic' | 'prompt' | 'model' | 'advanced'>(openPermissions || (openWorkspace && kind === 'bot') ? 'advanced' : openWorkspace ? 'model' : 'basic')
+  const [activeTab, setActiveTab] = useState<'basic' | 'prompt' | 'model' | 'memory' | 'advanced'>(openMemory ? 'memory' : openPermissions || (openWorkspace && kind === 'bot') ? 'advanced' : openWorkspace ? 'model' : 'basic')
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [mode, setMode] = useState<'chat' | 'agent'>(initial?.mode ?? 'chat')
@@ -507,7 +516,6 @@ export function BotEditorModal({
     mode === 'agent' && permission,
     mode === 'agent' && deniedTools.length > 0,
     timeoutSecText.trim(),
-    roleMemoryEnabled || roleMemoryContent.trim(),
     temperature.trim() || maxTokens.trim(),
   ].filter(Boolean).length
 
@@ -545,7 +553,7 @@ export function BotEditorModal({
             data-active={activeTab === 'basic'}
             onClick={() => setActiveTab('basic')}
           >
-            {kind === 'room' ? t("基础信息") : t("基础与人设")}
+            {kind === 'room' ? t("基础信息") : tabLabel(t("基础与人设"), t("人设"))}
           </button>
           {kind === 'bot' ? (
             <button
@@ -558,7 +566,7 @@ export function BotEditorModal({
               data-active={activeTab === 'prompt'}
               onClick={() => setActiveTab('prompt')}
             >
-              {t("系统提示词")}
+              {tabLabel(t("系统提示词"), t("提示词"))}
             </button>
           ) : null}
           <button
@@ -569,7 +577,13 @@ export function BotEditorModal({
             data-active={activeTab === 'model'}
             onClick={() => setActiveTab('model')}
           >
-            {kind === 'room' ? t("成员与协作（{count}）", { count: memberIds.length }) : t("模型与技能")}
+            {kind === 'room' ? t("成员与协作（{count}）", { count: memberIds.length }) : tabLabel(t("模型与技能"), t("模型"))}
+          </button>
+          <button type="button" role="tab" id="cete-memory-tab" className="cete_modal_tab"
+            aria-selected={activeTab === 'memory'} data-active={activeTab === 'memory'}
+            aria-controls="cete-memory-panel" onClick={() => setActiveTab('memory')}>
+            <Icon name="brain" size={15} />
+            {kind === 'room' ? t("群聊记忆") : tabLabel(t("角色记忆"), t("记忆"))}
           </button>
           {kind === 'bot' ? (
             <button
@@ -580,13 +594,21 @@ export function BotEditorModal({
               data-active={activeTab === 'advanced'}
               onClick={() => setActiveTab('advanced')}
             >
-              <span>{t("高级设置")}</span>
+              <span>{tabLabel(t("高级设置"), t("高级"))}</span>
               {advancedCount > 0 ? <span className="cete_modal_tab_badge">{advancedCount}</span> : null}
             </button>
           ) : null}
         </div>
 
         <div key={activeTab} className="cete_modal_body">
+          {activeTab === 'memory' ? (
+            <EditorMemory key={initial?.id ?? kind} kind={kind} targetId={initial?.id} bots={allBots}
+              enabled={kind === 'room' ? useRoleMemory : roleMemoryEnabled}
+              setEnabled={kind === 'room' ? setUseRoleMemory : setRoleMemoryEnabled}
+              note={kind === 'room' ? channelMemory : roleMemoryContent}
+              setNote={kind === 'room' ? setChannelMemory : setRoleMemoryContent}
+              onResolved={onMemoryResolved} />
+          ) : null}
           {activeTab === 'basic' ? (
             <>
               {!isEdit ? (
@@ -826,25 +848,6 @@ export function BotEditorModal({
                 extraCwds={extraCwds}
                 onChange={(nextCwd, nextExtra) => { setCwd(nextCwd); setExtraCwds(nextExtra) }}
               />
-              <label className="cete_field">
-                <span className="cete_label">{t("群备忘（可选，本群所有成员共享）")}</span>
-                <textarea
-                  className="cete_textarea"
-                  value={channelMemory}
-                  onChange={e => setChannelMemory(e.target.value)}
-                  placeholder={t("记录群聊目标、背景约束、技术栈或输出规范，群内每位成员回复时都会自动参考…")}
-                  maxLength={8000}
-                />
-              </label>
-
-              <label className="cete_member_row">
-                <input
-                  type="checkbox"
-                  checked={useRoleMemory}
-                  onChange={e => setUseRoleMemory(e.target.checked)}
-                />
-                <span>{t("允许频道内成员参考各自的角色记忆")}</span>
-              </label>
             </>
           ) : null}
 
@@ -1086,25 +1089,6 @@ export function BotEditorModal({
                   placeholder={t("留空跟随群聊或全局默认（300 秒）")}
                 />
               </label>
-
-              <div className="cete_field">
-                <label className="cete_member_row">
-                  <input
-                    type="checkbox"
-                    checked={roleMemoryEnabled}
-                    onChange={e => setRoleMemoryEnabled(e.target.checked)}
-                  />
-                  <span>{t("启用角色记忆（在单聊与群聊中均生效）")}</span>
-                </label>
-                {roleMemoryEnabled || roleMemoryContent ? (
-                  <textarea
-                    className="cete_textarea"
-                    value={roleMemoryContent}
-                    onChange={e => setRoleMemoryContent(e.target.value)}
-                    placeholder={t("填写仅对该角色生效的长期约束或规范…")}
-                  />
-                ) : null}
-              </div>
 
               <div className="cete_field_grid">
                 <label className="cete_field">

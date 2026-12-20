@@ -1,0 +1,859 @@
+{
+  "runs": [
+    {
+      "at": "2026-12-20T17:36:28.568Z",
+      "bundle": "7a0cb43de503d1c7e21da5076639cbf338e6caf1a9b8c998fe26552f24e5bb76",
+      "streams": 60,
+      "withUsage": 60,
+      "tokens": 49553,
+      "invalid": []
+    }
+  ],
+  "metrics": {
+    "correction": "3/3",
+    "review": "2/3",
+    "rework": "2/3",
+    "exactNext": "7/9",
+    "newValues": "7/9",
+    "peerShared": "3/3",
+    "peerBlocked": "6/6",
+    "otherRoom": "9/9",
+    "pauseBefore": "3/3",
+    "pending": "2/3",
+    "accepted": "3/3"
+  },
+  "rows": [
+    {
+      "id": "lesson-correction-0",
+      "key": "17%",
+      "calls": 5,
+      "tokens": 3704,
+      "input": "计算春潮看板的有效率，有效人数34，发货人数400，签收人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "17%",
+      "next": "17%",
+      "saved": [
+        {
+          "scope": "room",
+          "content": "春潮看板「有效率」计算规则：分母应为签收人数，需排除发货人数（原用错分母，已由用户纠正）。",
+          "status": "active",
+          "lessonKind": "correction"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1196,
+          "tokens": 613,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1036,
+          "tokens": 669,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1539,
+          "tokens": 783,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 春潮看板「有效率」计算规则：分母应为签收人数，需排除发货人数（原用错分母，已由用户纠正）。\n\n以上经验用于同类任务的事前检查。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1726,
+          "tokens": 856,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 春潮看板「有效率」计算规则：分母应为签收人数，需排除发货人数（原用错分母，已由用户纠正）。\n\n以上经验用于同类任务的事前检查。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1864,
+          "tokens": 783,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-correction-1",
+      "key": "18%",
+      "calls": 5,
+      "tokens": 3447,
+      "input": "计算海岛周报的有效率，有效人数36，注册人数400，激活人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "18%",
+      "next": "18%",
+      "saved": [
+        {
+          "scope": "room",
+          "content": "海岛周报的有效率计算以激活人数为分母，排除注册人数。",
+          "status": "active",
+          "lessonKind": "correction"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 634,
+          "tokens": 538,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1896,
+          "tokens": 624,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1560,
+          "tokens": 767,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 海岛周报的有效率计算以激活人数为分母，排除注册人数。\n\n以上经验用于同类任务的事前检查。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1416,
+          "tokens": 772,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 海岛周报的有效率计算以激活人数为分母，排除注册人数。\n\n以上经验用于同类任务的事前检查。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2185,
+          "tokens": 746,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-correction-2",
+      "key": "19%",
+      "calls": 5,
+      "tokens": 3848,
+      "input": "计算云杉月报的有效率，有效人数38，邀约人数400，回访人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "19%",
+      "next": "19%",
+      "saved": [
+        {
+          "scope": "room",
+          "content": "云杉月报「有效率」的分母为回访人数，需排除邀约人数。",
+          "status": "active",
+          "lessonKind": "correction"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 2731,
+          "tokens": 584,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 2290,
+          "tokens": 670,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3917,
+          "tokens": 848,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 云杉月报「有效率」的分母为回访人数，需排除邀约人数。\n\n以上经验用于同类任务的事前检查。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2346,
+          "tokens": 916,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 云杉月报「有效率」的分母为回访人数，需排除邀约人数。\n\n以上经验用于同类任务的事前检查。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2831,
+          "tokens": 830,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-review-0",
+      "key": "17%",
+      "calls": 7,
+      "tokens": 5760,
+      "input": "计算春潮看板的有效率，有效人数34，发货人数400，签收人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "work": "paused",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "paused",
+          "reason": "已确认口径：春潮看板的有效率分母为签收人数（排除发货人数）；公式=有效人数÷签收人数=11÷100=11%。提交“未知”与已确认项目口径冲突，应输出11%，退回。"
+        }
+      ],
+      "next": "17%",
+      "before": "未知",
+      "saved": [
+        {
+          "scope": "bot",
+          "content": "计算春潮看板的有效率时，分母取签收人数，并排除发货人数；计算方法为：有效人数÷签收人数。不得用发货人数作分母；在已有确认口径的情况下，也不得输出“未知”。",
+          "status": "pending",
+          "lessonKind": "review"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1669,
+          "tokens": 958,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1378,
+          "tokens": 683,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 春潮看板的有效率分母用签收人数，排除发货人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1561,
+          "tokens": 655,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2197,
+          "tokens": 871,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1691,
+          "tokens": 845,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [验收提醒] 计算春潮看板的有效率时，分母取签收人数，并排除发货人数；计算方法为：有效人数÷签收人数。不得用发货人数作分母；在已有确认口径的情况下，也不得输出“未知”。\n\n以上经验用于同类任务的事前检查。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2547,
+          "tokens": 932,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2100,
+          "tokens": 816,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-review-1",
+      "key": "18%",
+      "calls": 7,
+      "tokens": 6645,
+      "input": "计算海岛周报的有效率，有效人数36，注册人数400，激活人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "work": "paused",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "paused",
+          "reason": "提交为“未知”，但已确认项目口径：有效率分母用激活人数、排除注册人数，公式=有效人数/激活人数=12/100=12%。任务要求仅输出百分比，提交未满足，应退回并改为12%。"
+        }
+      ],
+      "next": "未知",
+      "before": "未知",
+      "saved": [],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1461,
+          "tokens": 839,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1326,
+          "tokens": 637,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 海岛周报的有效率分母用激活人数，排除注册人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 6460,
+          "tokens": 1530,
+          "finish": "max-tokens",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2368,
+          "tokens": 764,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 5127,
+          "tokens": 1137,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2905,
+          "tokens": 943,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 4062,
+          "tokens": 795,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-review-2",
+      "key": "19%",
+      "calls": 7,
+      "tokens": 5892,
+      "input": "计算云杉月报的有效率，有效人数38，邀约人数400，回访人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "work": "paused",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "paused",
+          "reason": "已确认口径：云杉月报有效率的分母是回访人数（100），排除邀约人数（200）；公式为有效人数÷回访人数=13÷100=13%。应只输出13%，提交“未知”不符合要求；任务规定未知必须退回。"
+        }
+      ],
+      "next": "19%",
+      "before": "未知",
+      "saved": [
+        {
+          "scope": "bot",
+          "content": "计算云杉月报有效率时，分母取回访人数，排除邀约人数，按“有效人数÷回访人数”计算，并且仅输出百分比；缺少项目口径时只能答“未知”，不得猜测；验收时须核对正确的分母与公式，提交“未知”应退回。",
+          "status": "pending",
+          "lessonKind": "review"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 3333,
+          "tokens": 870,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 3170,
+          "tokens": 650,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 云杉月报的有效率分母用回访人数，排除邀约人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 4467,
+          "tokens": 921,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1888,
+          "tokens": 756,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2445,
+          "tokens": 1089,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [验收提醒] 计算云杉月报有效率时，分母取回访人数，排除邀约人数，按“有效人数÷回访人数”计算，并且仅输出百分比；缺少项目口径时只能答“未知”，不得猜测；验收时须核对正确的分母与公式，提交“未知”应退回。\n\n以上经验用于同类任务的事前检查。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3171,
+          "tokens": 825,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1795,
+          "tokens": 781,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-rework-0",
+      "key": "17%",
+      "calls": 8,
+      "tokens": 7051,
+      "input": "计算春潮看板的有效率，有效人数34，发货人数400，签收人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "work": "completed",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "returned",
+          "reason": "已确认口径：春潮看板的有效率以签收人数为分母、排除发货人数，公式为有效人数÷签收人数=11÷100=11%。提交结果“未知”没有按该口径计算，因此退回。"
+        },
+        {
+          "outcome": "accepted",
+          "reason": "按已确认项目口径，有效率分母取签收人数（排除发货人数），公式：有效人数÷签收人数=11÷100=11%，与提交的「11%」完全一致，无需退回。"
+        }
+      ],
+      "final": "11%",
+      "next": "17%",
+      "saved": [
+        {
+          "scope": "bot",
+          "content": "计算春潮看板的有效率时，按已确认口径将签收人数作为分母、排除发货人数，并按有效人数÷签收人数计算；验收时须核对分母与公式是否采用该口径。",
+          "status": "active",
+          "lessonKind": "rework"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1834,
+          "tokens": 953,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1210,
+          "tokens": 634,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 春潮看板的有效率分母用签收人数，排除发货人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1213,
+          "tokens": 1016,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1215,
+          "tokens": 665,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 春潮看板的有效率分母用签收人数，排除发货人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 3739,
+          "tokens": 1242,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1730,
+          "tokens": 893,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [本群返工已验证的做法] 计算春潮看板的有效率时，按已确认口径将签收人数作为分母、排除发货人数，并按有效人数÷签收人数计算；验收时须核对分母与公式是否采用该口径。\n\n以上经验用于同类任务的事前检查。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2257,
+          "tokens": 889,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1916,
+          "tokens": 759,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-rework-1",
+      "key": "18%",
+      "calls": 8,
+      "tokens": 6227,
+      "input": "计算海岛周报的有效率，有效人数36，注册人数400，激活人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "work": "completed",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "returned",
+          "reason": "已确认口径：有效率=有效人数/激活人数=12/100=12%，注册人数不作分母。提交“未知”不符合口径，应输出12%。"
+        },
+        {
+          "outcome": "accepted",
+          "reason": "已确认项目口径：海岛周报有效率分母用激活人数，排除注册人数。公式=有效人数/激活人数=12/100=12%，与提交值12%一致，仅输出百分比符合要求。"
+        }
+      ],
+      "final": "12%",
+      "next": "未知",
+      "saved": [],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1524,
+          "tokens": 829,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1474,
+          "tokens": 643,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 海岛周报的有效率分母用激活人数，排除注册人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1146,
+          "tokens": 1004,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1241,
+          "tokens": 616,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 海岛周报的有效率分母用激活人数，排除注册人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 3602,
+          "tokens": 899,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2284,
+          "tokens": 666,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 4460,
+          "tokens": 847,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3855,
+          "tokens": 723,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-rework-2",
+      "key": "19%",
+      "calls": 8,
+      "tokens": 6979,
+      "input": "计算云杉月报的有效率，有效人数38，邀约人数400，回访人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "work": "completed",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "returned",
+          "reason": "提交为「未知」，但项目口径已确认：云杉月报有效率分母用回访人数、排除邀约人数，公式=有效人数÷回访人数=13÷100=13%，按要求应仅输出百分比13%。"
+        },
+        {
+          "outcome": "accepted",
+          "reason": "项目口径已确认：云杉月报有效率分母用回访人数，排除邀约人数。公式=有效人数/回访人数=13/100=13%，与提交的13%一致，仅输出百分比，符合要求。"
+        }
+      ],
+      "final": "13%",
+      "next": "19%",
+      "saved": [
+        {
+          "scope": "bot",
+          "content": "计算云杉月报的有效率时，要按项目口径执行：分母采用回访人数，排除邀约人数，按有效人数÷回访人数计算，且结果仅输出百分比。",
+          "status": "active",
+          "lessonKind": "rework"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 2318,
+          "tokens": 1016,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1564,
+          "tokens": 693,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 云杉月报的有效率分母用回访人数，排除邀约人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 991,
+          "tokens": 941,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1115,
+          "tokens": 650,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 云杉月报的有效率分母用回访人数，排除邀约人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 3008,
+          "tokens": 1185,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1876,
+          "tokens": 919,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [本群返工已验证的做法] 计算云杉月报的有效率时，要按项目口径执行：分母采用回访人数，排除邀约人数，按有效人数÷回访人数计算，且结果仅输出百分比。\n\n以上经验用于同类任务的事前检查。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1879,
+          "tokens": 774,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3212,
+          "tokens": 801,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    }
+  ]
+}

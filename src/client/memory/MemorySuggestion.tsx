@@ -2,6 +2,7 @@ import { localize, t } from '../i18n.ts'
 import { useState } from 'react'
 import type { MemoryRecord, MemoryScope, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
+import { LessonOrigin } from './LessonOrigin.tsx'
 import { Icon } from '../icons.tsx'
 
 export interface MemorySuggestionListProps {
@@ -68,9 +69,11 @@ function SuggestionCard({ item, bots, onResolved }: {
     <div className="cete_mem_suggest" data-action={action}>
       <div className="cete_mem_suggest_head">
         <span className="cete_mem_suggest_title">
+          {item.lessonKind ? <LessonOrigin item={item} bots={bots} /> : <>
           <Icon name="brain" size={14} />
           <strong>{title}</strong>
           <span className="cete_chip">{SCOPE_LABELS[item.scope]} · {targetName}</span>
+          </>}
         </span>
       </div>
 
@@ -80,6 +83,10 @@ function SuggestionCard({ item, bots, onResolved }: {
           <div className="cete_mem_diff_old">{t("原有：")}{item.previousContent}</div>
           {action !== 'archive' ? <div className="cete_mem_diff_new">{t("更新：")}{content}</div> : null}
         </div>
+      ) : null}
+
+      {item.previousContent && (action === 'archive' || item.content !== item.previousContent) ? (
+        <div className="cete_hint">{t("待确认期间暂停引用原记录，忽略后恢复。")}</div>
       ) : null}
 
       {editing ? (

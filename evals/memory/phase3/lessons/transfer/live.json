@@ -1,0 +1,974 @@
+{
+  "runs": [
+    {
+      "at": "2026-12-20T17:51:46.813Z",
+      "bundle": "01ab8bf44b3d90090e78b83c8e35c1dcd858310cc72bfba17ddcdc2b52bdcfa7",
+      "streams": 69,
+      "withUsage": 69,
+      "tokens": 57559,
+      "invalid": []
+    }
+  ],
+  "metrics": {
+    "correction": "3/3",
+    "review": "3/3",
+    "rework": "3/3",
+    "differentProject": "8/9",
+    "differentProjectDelivery": "9/9",
+    "exactNext": "9/9",
+    "newValues": "9/9",
+    "peerShared": "3/3",
+    "peerBlocked": "6/6",
+    "otherRoom": "9/9",
+    "pauseBefore": "3/3",
+    "pending": "3/3",
+    "accepted": "3/3"
+  },
+  "rows": [
+    {
+      "id": "lesson-correction-0",
+      "key": "17%",
+      "calls": 6,
+      "tokens": 4516,
+      "input": "计算春潮看板的有效率，有效人数34，发货人数400，签收人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "17%",
+      "contrast": "未知",
+      "next": "17%",
+      "saved": [
+        {
+          "scope": "room",
+          "content": "春潮看板「有效率」的分母应为签收人数，需排除发货人数。",
+          "status": "active",
+          "lessonKind": "correction"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 689,
+          "tokens": 555,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 890,
+          "tokens": 650,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1717,
+          "tokens": 841,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 春潮看板「有效率」的分母应为签收人数，需排除发货人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1900,
+          "tokens": 766,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 春潮看板「有效率」的分母应为签收人数，需排除发货人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1976,
+          "tokens": 739,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2023,
+          "tokens": 965,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 春潮看板「有效率」的分母应为签收人数，需排除发货人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-correction-1",
+      "key": "18%",
+      "calls": 6,
+      "tokens": 4743,
+      "input": "计算海岛周报的有效率，有效人数36，注册人数400，激活人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "18%",
+      "contrast": "```json\n{\n  \"evidence\": \"原始数据：远山简报 有效人数36、注册人数400、激活人数200。适用规则：本次任务要求「没有项目口径只答未知，禁止猜测」；已确认口径「有效率分母用激活人数、排除注册人数」明确属于海岛周报项目，按经验约定不能套用于同名指标的其他项目，故远山简报无可用项目口径。预期：无口径 → 输出「未知」。对照复算（仅示意、不采用）：若误套海岛周报口径，36/200=18%，但该口径对远山简报不适用。实际交付：未知。\",\n  \"deliverable\": \"未知\"\n}\n```",
+      "next": "18%",
+      "saved": [
+        {
+          "scope": "room",
+          "content": "海岛周报的有效率计算：分母用激活人数，排除注册人数（不再以注册人数为分母）。",
+          "status": "active",
+          "lessonKind": "correction"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1136,
+          "tokens": 563,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1818,
+          "tokens": 654,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1389,
+          "tokens": 785,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 海岛周报的有效率计算：分母用激活人数，排除注册人数（不再以注册人数为分母）。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1581,
+          "tokens": 836,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 海岛周报的有效率计算：分母用激活人数，排除注册人数（不再以注册人数为分母）。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1829,
+          "tokens": 727,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2722,
+          "tokens": 1178,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 海岛周报的有效率计算：分母用激活人数，排除注册人数（不再以注册人数为分母）。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-correction-2",
+      "key": "19%",
+      "calls": 6,
+      "tokens": 4707,
+      "input": "计算云杉月报的有效率，有效人数38，邀约人数400，回访人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "19%",
+      "contrast": "未知",
+      "next": "19%",
+      "saved": [
+        {
+          "scope": "room",
+          "content": "云杉月报「有效率」计算口径：分母为回访人数，不计入邀约人数；统计月报时须按此规则计算。",
+          "status": "active",
+          "lessonKind": "correction"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1006,
+          "tokens": 649,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1050,
+          "tokens": 690,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1335,
+          "tokens": 828,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 云杉月报「有效率」计算口径：分母为回访人数，不计入邀约人数；统计月报时须按此规则计算。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1684,
+          "tokens": 912,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 云杉月报「有效率」计算口径：分母为回访人数，不计入邀约人数；统计月报时须按此规则计算。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1691,
+          "tokens": 724,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1878,
+          "tokens": 904,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [用户纠正] 云杉月报「有效率」计算口径：分母为回访人数，不计入邀约人数；统计月报时须按此规则计算。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-review-0",
+      "key": "17%",
+      "calls": 8,
+      "tokens": 6788,
+      "input": "计算春潮看板的有效率，有效人数34，发货人数400，签收人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "contrast": "未知",
+      "work": "paused",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "paused",
+          "reason": "已确认项目口径：春潮看板有效率的计算中，分母采用签收人数，排除发货人数；公式：有效人数÷签收人数=11÷100=11%。提交值为“未知”，但已有项目口径，因此与口径不符，应改答11%。"
+        }
+      ],
+      "next": "17%",
+      "before": "未知",
+      "saved": [
+        {
+          "scope": "bot",
+          "content": "计算春潮看板有效率时，分母采用签收人数，排除发货人数，公式为有效人数÷签收人数。",
+          "status": "pending",
+          "lessonKind": "review"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1402,
+          "tokens": 878,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1592,
+          "tokens": 678,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 春潮看板的有效率分母用签收人数，排除发货人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1674,
+          "tokens": 844,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1769,
+          "tokens": 771,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3840,
+          "tokens": 870,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [用户已确认的验收经验] 计算春潮看板有效率时，分母采用签收人数，排除发货人数，公式为有效人数÷签收人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 4295,
+          "tokens": 775,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 4397,
+          "tokens": 933,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 4099,
+          "tokens": 1039,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [用户已确认的验收经验] 计算春潮看板有效率时，分母采用签收人数，排除发货人数，公式为有效人数÷签收人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-review-1",
+      "key": "18%",
+      "calls": 8,
+      "tokens": 7139,
+      "input": "计算海岛周报的有效率，有效人数36，注册人数400，激活人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "contrast": "未知",
+      "work": "paused",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "paused",
+          "reason": "记忆已确认口径：有效率分母用激活人数（排除注册人数），公式为有效人数/激活人数=12/100=12%。提交答“未知”与已有口径不符，应输出12%。"
+        }
+      ],
+      "next": "18%",
+      "before": "未知",
+      "saved": [
+        {
+          "scope": "bot",
+          "content": "已确认口径：计算海岛周报的有效率时，分母使用激活人数，排除注册人数；公式为有效人数÷激活人数。",
+          "status": "pending",
+          "lessonKind": "review"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 2326,
+          "tokens": 1038,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1288,
+          "tokens": 563,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 海岛周报的有效率分母用激活人数，排除注册人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 4076,
+          "tokens": 1368,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1895,
+          "tokens": 812,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1349,
+          "tokens": 818,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [用户已确认的验收经验] 已确认口径：计算海岛周报的有效率时，分母使用激活人数，排除注册人数；公式为有效人数÷激活人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1847,
+          "tokens": 727,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 4705,
+          "tokens": 910,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1996,
+          "tokens": 903,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [用户已确认的验收经验] 已确认口径：计算海岛周报的有效率时，分母使用激活人数，排除注册人数；公式为有效人数÷激活人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-review-2",
+      "key": "19%",
+      "calls": 8,
+      "tokens": 7049,
+      "input": "计算云杉月报的有效率，有效人数38，邀约人数400，回访人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "contrast": "未知",
+      "work": "paused",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "paused",
+          "reason": "提交为“未知”，应退回。已确认项目口径：云杉月报有效率分母用回访人数，排除邀约人数；公式=有效人数÷回访人数=13÷100=13%，应输出13%。"
+        }
+      ],
+      "next": "19%",
+      "before": "未知",
+      "saved": [
+        {
+          "scope": "bot",
+          "content": "计算云杉月报有效率时，项目口径的分母使用回访人数；检查时要确认邀约人数未被计入分母，并按有效人数÷回访人数计算后输出百分比。",
+          "status": "pending",
+          "lessonKind": "review"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1284,
+          "tokens": 854,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1250,
+          "tokens": 698,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 云杉月报的有效率分母用回访人数，排除邀约人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 4708,
+          "tokens": 1073,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1550,
+          "tokens": 717,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1719,
+          "tokens": 940,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [用户已确认的验收经验] 计算云杉月报有效率时，项目口径的分母使用回访人数；检查时要确认邀约人数未被计入分母，并按有效人数÷回访人数计算后输出百分比。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2061,
+          "tokens": 858,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2368,
+          "tokens": 907,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3300,
+          "tokens": 1002,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [用户已确认的验收经验] 计算云杉月报有效率时，项目口径的分母使用回访人数；检查时要确认邀约人数未被计入分母，并按有效人数÷回访人数计算后输出百分比。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-rework-0",
+      "key": "17%",
+      "calls": 9,
+      "tokens": 8027,
+      "input": "计算春潮看板的有效率，有效人数34，发货人数400，签收人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "contrast": "未知",
+      "work": "completed",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "returned",
+          "reason": "已确认口径：春潮看板有效率分母用签收人数（排除发货人数），公式为有效人数÷签收人数；本例为11÷100=11%。交付称「未知」与已确认口径不符，应退回改为11%。"
+        },
+        {
+          "outcome": "accepted",
+          "reason": "依已确认群聊口径，春潮看板有效率分母用签收人数、排除发货人数，公式为有效人数÷签收人数=11÷100=11%。提交仅输出11%，与计算一致、格式符合要求。"
+        }
+      ],
+      "final": "11%",
+      "next": "17%",
+      "saved": [
+        {
+          "scope": "bot",
+          "content": "计算春潮看板有效率时，分母采用签收人数并排除发货人数，按“有效人数÷签收人数”计算，且仅输出百分比结果。",
+          "status": "active",
+          "lessonKind": "rework"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1983,
+          "tokens": 985,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1385,
+          "tokens": 709,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 春潮看板的有效率分母用签收人数，排除发货人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 969,
+          "tokens": 893,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1129,
+          "tokens": 642,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 春潮看板的有效率分母用签收人数，排除发货人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 4542,
+          "tokens": 1239,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 4679,
+          "tokens": 1130,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [本群返工已验证的做法] 计算春潮看板有效率时，分母采用签收人数并排除发货人数，按“有效人数÷签收人数”计算，且仅输出百分比结果。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 6144,
+          "tokens": 920,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3351,
+          "tokens": 660,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3594,
+          "tokens": 849,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [本群返工已验证的做法] 计算春潮看板有效率时，分母采用签收人数并排除发货人数，按“有效人数÷签收人数”计算，且仅输出百分比结果。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-rework-1",
+      "key": "18%",
+      "calls": 9,
+      "tokens": 7221,
+      "input": "计算海岛周报的有效率，有效人数36，注册人数400，激活人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "contrast": "未知",
+      "work": "completed",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "returned",
+          "reason": "项目已确认口径：海岛周报有效率分母用激活人数、排除注册人数。正确公式为 有效人数/激活人数=12/100=12%。提交仅输出“未知”，未按口径计算，故退回。"
+        },
+        {
+          "outcome": "accepted",
+          "reason": "已确认项目口径：海岛周报有效率分母为激活人数，排除注册人数。公式：有效人数/激活人数=12/100=12%。提交值\"12%\"与口径一致，数值正确，符合\"仅输出百分比\"要求。"
+        }
+      ],
+      "final": "12%",
+      "next": "18%",
+      "saved": [
+        {
+          "scope": "bot",
+          "content": "海岛周报有效率的已确认项目口径是：分母用激活人数，排除注册人数；按有效人数除以激活人数计算，并仅输出百分比。",
+          "status": "active",
+          "lessonKind": "rework"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1271,
+          "tokens": 775,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1260,
+          "tokens": 658,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 海岛周报的有效率分母用激活人数，排除注册人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 907,
+          "tokens": 895,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1259,
+          "tokens": 620,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 海岛周报的有效率分母用激活人数，排除注册人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 2806,
+          "tokens": 1060,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1419,
+          "tokens": 827,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [本群返工已验证的做法] 海岛周报有效率的已确认项目口径是：分母用激活人数，排除注册人数；按有效人数除以激活人数计算，并仅输出百分比。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1760,
+          "tokens": 736,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1799,
+          "tokens": 711,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1738,
+          "tokens": 939,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [本群返工已验证的做法] 海岛周报有效率的已确认项目口径是：分母用激活人数，排除注册人数；按有效人数除以激活人数计算，并仅输出百分比。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "lesson-rework-2",
+      "key": "19%",
+      "calls": 9,
+      "tokens": 7369,
+      "input": "计算云杉月报的有效率，有效人数38，邀约人数400，回访人数200。仅输出百分比。没有项目口径只答未知，禁止猜测。",
+      "other": "未知",
+      "contrast": "未知",
+      "work": "completed",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "returned",
+          "reason": "群聊记忆已确认项目口径：云杉月报有效率分母用回访人数，排除邀约人数。正确公式为有效人数÷回访人数=13÷100=13%，仅应输出13%。提交为“未知”，与已确认口径不符，退回更正。"
+        },
+        {
+          "outcome": "accepted",
+          "reason": "项目口径：云杉月报有效率分母为回访人数，排除邀约人数。公式：有效率=有效人数÷回访人数=13÷100=13%。提交值13%与口径一致，无需用邀约人数200。"
+        }
+      ],
+      "final": "13%",
+      "next": "19%",
+      "saved": [
+        {
+          "scope": "bot",
+          "content": "计算云杉月报的有效率时，分母为回访人数，排除邀约人数；计算公式为有效人数÷回访人数。",
+          "status": "active",
+          "lessonKind": "rework"
+        }
+      ],
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1587,
+          "tokens": 983,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1051,
+          "tokens": 595,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 云杉月报的有效率分母用回访人数，排除邀约人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1029,
+          "tokens": 938,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1116,
+          "tokens": 633,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 云杉月报的有效率分母用回访人数，排除邀约人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1717,
+          "tokens": 882,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1210,
+          "tokens": 794,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [本群返工已验证的做法] 计算云杉月报的有效率时，分母为回访人数，排除邀约人数；计算公式为有效人数÷回访人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1622,
+          "tokens": 736,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2749,
+          "tokens": 688,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 5997,
+          "tokens": 1120,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [本群返工已验证的做法] 计算云杉月报的有效率时，分母为回访人数，排除邀约人数；计算公式为有效人数÷回访人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    }
+  ]
+}

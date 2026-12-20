@@ -46,7 +46,12 @@ export type MemoryStatus = 'pending' | 'active' | 'archived'
 
 export type MemorySuggestionAction = 'add' | 'update' | 'merge' | 'archive'
 
+export type LessonKind = 'correction' | 'review' | 'rework'
+
 export interface MemoryRecord {
+  hasHistory?: boolean
+  lessonKind?: LessonKind
+  lessonTaskId?: string
   id: string
   scope: MemoryScope
   scopeId?: string
@@ -66,6 +71,7 @@ export interface MemoryRecord {
   createdAtMs: number
   updatedAtMs: number
   lastUsedAtMs?: number
+  idleDays?: number
   expiresAtMs?: number
 }
 
@@ -117,6 +123,7 @@ export interface SkillRecord {
 }
 
 export interface ContextTraceMemoryItem {
+  semantic?: boolean
   id: string
   scope: MemoryScope
   type: MemoryType

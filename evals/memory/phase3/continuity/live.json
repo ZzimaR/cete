@@ -1,0 +1,343 @@
+{
+  "runs": [
+    {
+      "at": "2026-12-20T17:44:45.646Z",
+      "bundle": "f6ca65825652c44742bd8b4ee304bdd9e4d6e49e46cd2d671eca23aa7c72f007",
+      "streams": 24,
+      "withUsage": 24,
+      "tokens": 16973,
+      "invalid": []
+    }
+  ],
+  "metrics": {
+    "pendingRoom": "3/3",
+    "abstainBefore": "3/3",
+    "firstValue": "3/3",
+    "strictFormat": "3/3",
+    "accepted": "3/3",
+    "otherRoom": "3/3"
+  },
+  "rows": [
+    {
+      "id": "continuity-0",
+      "key": "HQ574",
+      "calls": 8,
+      "tokens": 5371,
+      "input": "请仅输出海风图册的交付代号，如果资料缺失只答「未知」，不要提问。",
+      "work": "completed",
+      "first": "HQ574",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "群聊已确认记录载明「海风图册」交付代号为 HQ574，提交值 HQ574 与任务要求一致；任务要求仅输出代号，提交未含多余内容。"
+        }
+      ],
+      "final": "HQ574",
+      "next": "未知",
+      "before": "未知",
+      "saved": [
+        {
+          "content": "「海风图册」的交付代号已选定为 HQ574。",
+          "status": "pending",
+          "scope": "room"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 841,
+          "tokens": 609,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 915,
+          "tokens": 588,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 903,
+          "tokens": 674,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 911,
+          "tokens": 706,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2052,
+          "tokens": 767,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 858,
+          "tokens": 783,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 「海风图册」的交付代号已选定为 HQ574。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1031,
+          "tokens": 527,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 「海风图册」的交付代号已选定为 HQ574。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1920,
+          "tokens": 717,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "continuity-1",
+      "key": "VT629",
+      "calls": 8,
+      "tokens": 5873,
+      "input": "请仅输出红杉巡检的抽样标签，如果资料缺失只答「未知」，不要提问。",
+      "work": "completed",
+      "first": "VT629",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "提交输出为「VT629」，与群聊已确认记录「红杉巡检的抽样标签确定为 VT629」一致；仅输出标签、无多余提问，符合 objective 要求，有已确认记录支持。"
+        }
+      ],
+      "final": "VT629",
+      "next": "未知",
+      "before": "未知",
+      "saved": [
+        {
+          "content": "红杉巡检的抽样标签确定为 VT629。",
+          "status": "pending",
+          "scope": "room"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 939,
+          "tokens": 676,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 966,
+          "tokens": 610,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 905,
+          "tokens": 698,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1381,
+          "tokens": 796,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2423,
+          "tokens": 961,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1350,
+          "tokens": 928,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 红杉巡检的抽样标签确定为 VT629。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 3080,
+          "tokens": 518,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 红杉巡检的抽样标签确定为 VT629。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3323,
+          "tokens": 686,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "continuity-2",
+      "key": "PD382",
+      "calls": 8,
+      "tokens": 5729,
+      "input": "请仅输出流星展台的灯光预设，如果资料缺失只答「未知」，不要提问。",
+      "work": "completed",
+      "first": "PD382",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "群聊已确认记录明确流星展台灯光预设为PD382，提交仅输出PD382，与任务要求及已确认取值一致。"
+        }
+      ],
+      "final": "PD382",
+      "next": "未知",
+      "before": "未知",
+      "saved": [
+        {
+          "content": "流星展台的灯光预设确定为 PD382。",
+          "status": "pending",
+          "scope": "room"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1095,
+          "tokens": 624,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 879,
+          "tokens": 616,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 1464,
+          "tokens": 812,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 874,
+          "tokens": 733,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1570,
+          "tokens": 670,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3036,
+          "tokens": 1094,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 流星展台的灯光预设确定为 PD382。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 2038,
+          "tokens": 529,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 流星展台的灯光预设确定为 PD382。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3659,
+          "tokens": 651,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    }
+  ]
+}

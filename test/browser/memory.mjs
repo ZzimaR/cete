@@ -1,0 +1,155 @@
+// Run only on a disposable DSH Web profile.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+
+const url = process.env.CETE_WEB_URL
+assert.ok(url)
+const browser = await chromium.launch(process.env.CETE_BROWSER_CHANNEL ? { channel: process.env.CETE_BROWSER_CHANNEL } : {})
+const desktop = { width: 1360, height: 850 }
+const page = await browser.newPage({ viewport: desktop, locale: 'zh-CN' })
+const errors = []
+page.on('pageerror', e => errors.push(e.message))
+page.setDefaultTimeout(10000)
+const shell = page.locator('.cete_shell')
+const editor = shell.locator('.cete_editor_modal')
+async function checkLayout() {
+  assert.deepEqual(await editor.evaluate(root => [root, ...root.querySelectorAll(
+    '.cete_modal_body, .cete_editor_memory, .cete_memory_line, .cete_memory_entry, .cete_memory_control, .cete_mem_suggest, .cete_modal_tabs'
+  )].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+}
+async function shot(name) {
+  await checkLayout()
+  if (process.env.CETE_SHOTS) await editor.screenshot({ path: process.env.CETE_SHOTS + '/' + name + '.png', animations: 'disabled' })
+}
+async function edit(name, tab) {
+  const item = shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) })
+  await item.hover()
+  await item.locator('.cete_item_edit').click()
+  await editor.getByRole('tab', { name: tab }).click()
+  await editor.locator('.cete_memory_entry').first().waitFor()
+}
+try {
+  await page.goto(url)
+  await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async () => {
+    if (await shell.locator('.cete_backdrop').isVisible()) return
+    const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
+    if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
+    else await page.locator('[role=presentation] > [aria-hidden=true]').first().click({ position: { x: 4, y: 4 } })
+  }, { noWaitAfter: true })
+  const { bot, room } = await page.evaluate(async () => {
+    const post = async (name, body) => {
+      const r = await fetch('/api/cete/' + name + '-save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      if (!r.ok) throw Error(await r.text())
+      return r.json()
+    }
+    const { bot } = await post('bots', { name: '数据鱼', kind: 'bot', description: '负责业务指标与趋势分析',
+      roleMemory: { enabled: true, content: '分析月报时先给结论，再解释变化原因。涉及比率时，写清分子、分母和统计周期。' } })
+    const { bot: peer } = await post('bots', { name: '复核鱼', kind: 'bot' })
+    const { bot: room } = await post('bots', { name: '增长分析组', kind: 'room', memberIds: [bot.id, peer.id],
+      channelMemory: '每月复盘复购率和流失原因。数据鱼负责计算，复核鱼独立核对统计口径与原始数据。' })
+    const memory = (target, content, type, more = {}) => post('memories', { scope: target.kind, scopeId: target.id, content, type, ...more })
+    await memory(peer, 'UNRELATED', 'fact')
+    await memory(bot, '周报图表优先展示最近 8 周的变化。', 'preference')
+    await memory(bot, '单独讨论时，先列出需要我补充的数据。', 'preference', { dmOnly: true })
+    await memory(bot, '比较不同月份时，先检查两个样本是否覆盖完整自然月。', 'constraint')
+    await memory(room, '月报由复核鱼验收后再交付。', 'decision')
+    const { memory: old } = await memory(room, '复购率以当月下单人数为分母。', 'decision')
+    await memory(room, '复购率以当月实付人数为分母。', 'decision', { status: 'pending', suggestedAction: 'update', targetMemoryId: old.id, previousContent: old.content })
+    return { bot, room }
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+  await edit(bot.name, '角色记忆')
+  assert.doesNotMatch(await editor.innerText(), /UNRELATED|当月下单/)
+  await shot('memory-agent')
+  const toggle = editor.getByRole('switch')
+  await toggle.click()
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  await page.setViewportSize({ width: 360, height: 780 })
+  await shot('memory-agent-mobile')
+  await page.setViewportSize(desktop)
+  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  await editor.waitFor({ state: 'hidden' })
+  await edit(bot.name, '角色记忆')
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  assert.equal(await editor.getByLabel('长期说明', { exact: true }).inputValue(), bot.roleMemory.content)
+  await editor.getByRole('button', { name: '关闭', exact: true }).click()
+  await edit(room.name, '群聊记忆')
+  assert.doesNotMatch(await editor.innerText(), /UNRELATED|单独讨论|周报图表/)
+  await shot('memory-room')
+  await page.setViewportSize({ width: 320, height: 720 })
+  await checkLayout()
+  await page.setViewportSize(desktop)
+  await editor.getByRole('button', { name: '确认更新' }).click()
+  await editor.locator('.cete_memory_entry').filter({ hasText: '实付人数' }).waitFor()
+  assert.doesNotMatch(await editor.innerText(), /下单人数/)
+  await toggle.click()
+  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  await editor.waitFor({ state: 'hidden' })
+  await edit(room.name, '群聊记忆')
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  assert.equal(await editor.getByLabel('群备忘', { exact: true }).inputValue(), room.channelMemory)
+  await editor.getByRole('button', { name: '关闭', exact: true }).click()
+  await shell.getByRole('navigation', { name: 'Cete 工作台' }).getByRole('button', { name: '记忆中心' }).click()
+  await shell.locator('button.cete_memory_scope_chip').filter({ hasText: bot.name }).first().click()
+  await editor.getByRole('tab', { name: '角色记忆', selected: true }).waitFor()
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  await editor.getByRole('button', { name: '关闭', exact: true }).click()
+  await page.evaluate(async ({ room, bot }) => {
+    async function post(path, body) {
+      const response = await fetch('/api/cete/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      if (!response.ok) throw Error(await response.text())
+    }
+    await post('bots-save', { ...room, useRoleMemory: true })
+    const origin = { scope: 'bot', scopeId: bot.id, type: 'constraint', sourceConversationId: room.id }
+    await post('memories-save', { ...origin, scope: 'room', scopeId: room.id, lessonKind: 'correction',
+      content: '比较月度复购率时，两个自然月都以当月实付人数为分母。' })
+    await post('memories-save', { ...origin, lessonTaskId: 'task-795c3d', lessonKind: 'rework',
+      content: '交付月报前，先用原始人数复算百分比，再核对环比变化是否用百分点表示。' })
+    await post('memories-save', { ...origin, lessonTaskId: 'task-81b342', lessonKind: 'review',
+      status: 'pending', suggestedAction: 'add', content: '汇总各渠道的转化率时，先合并去重后的分子和分母，再计算整体转化率。' })
+  }, { room, bot })
+  await page.reload()
+  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+  const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
+  await nav.getByRole('button', { name: '记忆中心' }).click()
+  const center = shell.locator('.cete_memory_center')
+  await center.getByRole('tab', { name: '经验学习' }).click()
+  await center.getByText('验收退回', { exact: true }).waitFor()
+  assert.equal(await center.locator('.cete_memory_card').count(), 3)
+  assert.equal(await center.getByText('仅该成员在本群使用', { exact: true }).count(), 2)
+  assert.doesNotMatch(await center.innerText(), /UNRELATED|周报图表/)
+  for (const [width, height] of [[1360, 850], [360, 820], [320, 700]]) {
+    await page.setViewportSize({ width, height })
+    await center.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations === 1).map(a => a.finished.catch(() => {}))))
+    assert.deepEqual(await center.evaluate(el => [el, ...el.querySelectorAll('.cete_memory_card,.cete_memory_badges,.cete_lesson_help,.cete_memory_actions,.cete_center_toolbar')]
+      .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+    if (process.env.CETE_SHOTS && width > 320) await center.screenshot({ path: process.env.CETE_SHOTS + '/lessons-' + width + '.png', animations: 'disabled' })
+  }
+  await page.setViewportSize(desktop)
+  await center.getByRole('button', { name: '确认记住' }).click()
+  await center.getByRole('button', { name: '确认记住' }).waitFor({ state: 'detached' })
+  const rework = center.locator('.cete_memory_card').filter({ hasText: '返工通过' })
+  await rework.getByRole('button', { name: '查看来源' }).click()
+  await rework.getByText('无法读取原任务，经验仍可管理。').waitFor()
+  await rework.getByRole('button', { name: '收起来源' }).click()
+  await page.route('**/api/cete/tasks?*taskId=task-795c3d*', route => route.fulfill({ json: { tasks: [{
+    id: 'task-795c3d', status: 'completed', mode: 'async', conversationId: room.id,
+    ownerId: bot.id, ownerName: bot.name, requesterId: 'user', objective: '核对月报', createdAtMs: Date.now(),
+    acceptance: { reviewer: { id: room.memberIds[1], name: '复核鱼' }, criteria: [], maxReworks: 1, reworks: [],
+      reviews: [{ atMs: Date.now(), preview: '初稿', outcome: 'returned', reason: '需要核对百分比' }] },
+  }] } }))
+  await rework.getByRole('button', { name: '查看来源' }).click()
+  await rework.locator('.cete_timeline').waitFor()
+  await rework.getByRole('button', { name: '收起来源' }).click()
+  await rework.getByRole('button', { name: '编辑', exact: true }).click()
+  assert.equal(await center.getByLabel('记忆作用域', { exact: true }).count(), 0)
+  await center.locator('.cete_center_editor button[type=submit]').click()
+  await center.locator('.cete_center_editor').waitFor({ state: 'detached' })
+  await rework.getByRole('button', { name: '归档', exact: true }).click()
+  await rework.waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+  console.log('Memory editor passed')
+} finally {
+  await browser.close()
+}
