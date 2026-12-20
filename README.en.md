@@ -18,7 +18,9 @@
 
 ## Updates
 
-**v0.2.0 · Delivery review**　[Full changelog and upgrade notes](CHANGELOG.md#english) · [Published releases](https://github.com/ZzimaR/dsh-cete/releases)
+**v0.2.1 · Room tasks and review queues**　[Full changelog and upgrade notes](CHANGELOG.md#english) · [Published releases](https://github.com/ZzimaR/dsh-cete/releases)
+
+- **Follow assignments and reviews.** Answer questions in Flow and inspect checklist evidence in Results. Workers can take other tasks while a review is queued.
 
 - **Describe the outcome.** In an existing project, the reviewer inspects the code read-only and proposes checks. A native DSH Agent runs them within its permissions. See the scope in the channel.
 - **Send regressions back to the author.** After a failed test, Cete requests a revision within your limit and reruns local and project checks. Missing exit evidence pauses the task without spending a retry.
