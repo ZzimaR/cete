@@ -46,7 +46,7 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
         data-active={mainView === 'memory' && !workspaceTool}
         onClick={() => setMainView(mainView === 'memory' ? 'chat' : 'memory')}
       >
-        <Icon name="brain" size={15} />
+        <Icon name="brain" size={15} /><span className="cete_nav_label">{t("记忆")}</span>
       </button>
       <button
         type="button"
@@ -55,7 +55,7 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
         data-active={mainView === 'skills' && !workspaceTool}
         onClick={() => setMainView(mainView === 'skills' ? 'chat' : 'skills')}
       >
-        <Icon name="layers" size={15} />
+        <Icon name="layers" size={15} /><span className="cete_nav_label">{t("技能")}</span>
       </button>
       <button
         type="button"
@@ -65,7 +65,7 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
         data-active={mainView === 'tasks' && !workspaceTool}
         onClick={() => setMainView(mainView === 'tasks' ? 'chat' : 'tasks')}
       >
-        <Icon name="mail" size={15} />
+        <Icon name="mail" size={15} /><span className="cete_nav_label">{t("收件箱")}</span>
         {unreadInboxCount > 0 ? (
           <span className="cete_nav_badge">{unreadInboxCount > 99 ? '99+' : unreadInboxCount}</span>
         ) : activeTasksCount > 0 ? (
@@ -73,7 +73,7 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
         ) : null}
       </button>
       <button type="button" aria-label={t("历史搜索")} title={t("搜索历史消息")} data-active={workspaceTool === 'search'} onClick={() => setWorkspaceTool('search')}>
-        <Icon name="search" size={15} />
+        <Icon name="search" size={15} /><span className="cete_nav_label">{t("搜索")}</span>
       </button>
       <details
         className="cete_workspace_more"
@@ -89,7 +89,7 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
         }}
       >
         <summary ref={moreTrigger} aria-label={t("更多工作台工具")} title={t("更多工作台工具")}>
-          <Icon name="more" size={16} />
+          <Icon name="more" size={16} /><span className="cete_nav_label">{t("更多")}</span>
         </summary>
         <div className="cete_pop_menu">
           <button type="button" data-active={mainView === 'usage'} onClick={() => {

@@ -189,15 +189,20 @@ export const conversationStyles = `
 .cete_user_bubble .cete_att_list:first-child { margin-top: 0; }
 
 .cete_turn_head {
+  position: relative;
+  padding-inline-end: 48px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-bottom: 12px;
   min-width: 0;
 }
 .cete_turn_body, .cete_user_text { font-size: max(15px, 1em); }
-.cete_turn_head { flex-wrap: wrap; }
+.cete_turn_body .cete_md { line-height: 1.85; }
+.cete_turn_body .cete_md .cete_md_bot_chip { margin-inline: 6px; max-width: calc(100% - 12px); vertical-align: middle; }
 .cete_turn_name { overflow-wrap: anywhere; font-size: 14px; font-weight: 600; color: var(--cete-fg); }
+.cete_turn_head > .cete_turn_time { position: absolute; inset-inline-end: 0; top: 5px; white-space: nowrap; }
 .cete_turn_time { margin-left: auto; font-size: 12px; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
 .cete_turn_body {
   display: flex;

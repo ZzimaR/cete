@@ -522,7 +522,7 @@ export function BotEditorModal({
   return (
     <>
     <div className="cete_backdrop cete_editor_backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) onClose() }}>
-      <form className="cete_modal cete_editor_modal" role="dialog" aria-modal="true" aria-labelledby="cete-editor-title" onMouseDown={e => e.stopPropagation()} onSubmit={handleSubmit}>
+      <form className="cete_modal cete_editor_modal" data-compact={activeTab === 'advanced' && mode === 'chat'} role="dialog" aria-modal="true" aria-labelledby="cete-editor-title" onMouseDown={e => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="cete_modal_head">
           <BotAvatar
             preset={avatarPreset}

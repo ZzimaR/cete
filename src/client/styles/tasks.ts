@@ -256,13 +256,68 @@ export const taskStyles = `
 .cete_delivery_files button svg { flex: none; }
 .cete_review_plan dt { align-self: start; line-height: 25px; }
 .cete_inspect { container: inspect / inline-size; flex: 1; min-width: 0; display: flex; position: relative; }
-.cete_file_preview { display: flex; flex-direction: column; width: 44%; min-width: 0; background: var(--cete-surface); border-left: 1px solid var(--cete-line); }
-.cete_file_preview header { display: flex; align-items: center; gap: 8px; padding: 10px 16px; min-height: 52px; border-bottom: 1px solid var(--cete-line); }
-.cete_file_preview header strong { flex: 1; overflow-wrap: anywhere; }
-.cete_file_preview [role=status] { padding: 10px 16px; color: var(--cete-fg-2); font-size: 12px; background: var(--cete-subtle); }
-.cete_file_preview pre { font: 14px/1.7 Consolas, 'SFMono-Regular', monospace; padding: 16px; margin: 0; overflow: auto; tab-size: 2; flex: 1; user-select: text; }
+.cete_file_preview {
+  display: flex; flex-direction: column; width: 48%; min-width: 0; min-height: 0;
+  background: var(--cete-surface); border-left: 1px solid var(--cete-line);
+}
+.cete_file_preview > header {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 16px; min-height: 52px;
+  border-bottom: 1px solid var(--cete-line);
+}
+.cete_file_kind {
+  display: grid; place-items: center; height: 22px; min-width: 22px; padding: 0 4px;
+  border-radius: 5px; background: #3269b9; color: white; font: 700 11px/1 var(--cete-mono);
+}
+.cete_file_kind:is([data-lang=js],[data-lang=jsx],[data-lang=mjs],[data-lang=cjs]) { background: #f5d74b; color: #372b08; }
+.cete_file_kind[data-lang=md] { background: var(--cete-fg-2); color: var(--cete-surface); }
+.cete_file_preview header strong { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 600; }
+.cete_file_notice { padding: 24px 16px; line-height: 1.65; color: var(--cete-fg-2); }
+.cete_file_tools, .cete_file_preview footer {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px; flex-wrap: wrap;
+  color: var(--cete-fg-3); font-size: 12px; background: var(--cete-subtle);
+}
+.cete_file_tools { border-bottom: 1px solid var(--cete-line); }
+.cete_file_tools > :first-child, .cete_file_preview footer span:first-child { margin-right: auto; }
+.cete_file_tools > span { margin-left: 4px; }
+.cete_file_tools button {
+  display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; min-height: 28px; cursor: pointer;
+  font: inherit; color: inherit; background: transparent; border: none; border-radius: 6px;
+}
+.cete_file_tools button:hover { background: var(--cete-hover); color: var(--cete-fg); }
+.cete_file_tools button[aria-pressed=true] { background: var(--cete-accent-soft); color: var(--cete-accent); }
+.cete_file_modes { display: flex; gap: 3px; }
+.cete_file_preview footer { border-top: 1px solid var(--cete-line); gap: 14px; padding: 8px 16px; }
+.cete_file_doc, .cete_file_source {
+  min-height: 0; margin: 0; overflow: auto; flex: 1; user-select: text; overscroll-behavior: contain;
+}
+.cete_file_source {
+  --gutter: calc(var(--digits) * 1ch + 32px);
+  padding: 14px 12px 24px 14px;
+  font: 13.5px/1.72 Consolas, 'SFMono-Regular', monospace; tab-size: 2; white-space: pre;
+}
+.cete_file_source:has(.cete_source_line) {
+  padding-left: calc(var(--gutter) + 14px);
+  background: linear-gradient(var(--cete-line), var(--cete-line)) calc(var(--gutter) - 1px) 0 / 1px 100% no-repeat local;
+}
+.cete_file_source[data-wrap=true] { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cete_source_line::before {
+  content: attr(data-number); display: inline-block; vertical-align: top; text-align: right;
+  box-sizing: border-box; width: var(--gutter); margin-left: calc(-14px - var(--gutter)); margin-right: 14px;
+  padding-right: 12px; color: var(--cete-fg-4); user-select: none;
+}
+.cete_source_line:hover::before { color: var(--cete-accent); }
+.cete_file_doc { padding: 22px clamp(16px, 3cqw, 36px); font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
+.cete_file_doc > .cete_md { max-width: 780px; margin: auto; }
+.cete_file_doc .cete_md h1 { font-size: 1.6em; padding-bottom: 12px; border-bottom: 1px solid var(--cete-line); }
+.cete_file_doc .cete_md h2 { font-size: 1.22em; margin: 24px 0 12px; }
+.cete_file_doc .cete_md :is(ul,ol) { padding-left: 22px; }
+.cete_file_preview:has(> header[data-wide=true]) { position: absolute; inset: 0; width: 100%; z-index: 31; }
 @container inspect (max-width: 790px) {
-  .cete_file_preview { position: absolute; inset: 0 0 0 auto; width: 100%; z-index: 31; box-shadow: -8px 0 28px #0001; }
+  .cete_file_preview { position: absolute; inset: 0; width: 100%; z-index: 31; }
+  .cete_file_preview .cete_file_expand { display: none; }
+  .cete_file_tools button, .cete_file_preview > header button { min-height: 34px; }
+  .cete_file_source { --gutter: calc(var(--digits) * 1ch + 20px); font-size: 13px; }
+  .cete_source_line::before { padding-right: 8px; }
 }
 .cete_review_plan dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; margin: 10px 0 2px; font-size: 13px; }
 .cete_review_plan dt { color: var(--cete-fg-3); }
@@ -313,4 +368,18 @@ export const taskStyles = `
   .cete_tasks_list { flex: 1 0 175px; overscroll-behavior: auto; }
   .cete_tasks_body { min-height: 340px; }
 }
+.cete_task_card > .cete_question { border: none; padding: 0; background: transparent; }
+.cete_task_card .cete_question_text { font-size: 14px; }
+@container tasks (max-width: 375px) {
+  .cete_tasks_head { gap: 4px; }
+  .cete_task_card_meta { gap: 4px; }
+  .cete_task_card_meta .cete_task_status { padding-inline: 5px; }
+  .cete_tasks_head .cete_segment_opt { padding-inline: 7px; gap: 3px; }
+  .cete_tasks_head .cete_segment_opt svg { display: none; }
+  .cete_tasks_head .cete_tasks_badge { margin-left: 0; }
+  .cete_tasks_head_actions { gap: 2px; }
+}
+.cete_reviews[data-compact=true] .cete_review_entry { margin: 0; padding: 0 0 8px; }
+.cete_reviews[data-compact=true] .cete_review_entry::before { display: none; }
+.cete_reviews[data-compact=true] .cete_review_summary { margin-top: 0; }
 `

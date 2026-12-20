@@ -325,10 +325,10 @@ export const collaborationStyles = `
 .cete_handoff_pill {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
   min-height: 21px;
   max-width: 100%;
-  padding: 2px 7px;
+  padding: 4px 8px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--cete-accent) 10%, transparent);
   color: var(--cete-accent);
@@ -337,7 +337,13 @@ export const collaborationStyles = `
   white-space: nowrap;
 }
 .cete_handoff_pill > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cete_handoff_pill .cete_md_bot_chip { vertical-align: middle; }
+.cete_handoff_pill > span:has(> .cete_md_bot_chip) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  overflow: visible;
+}
+.cete_handoff_pill .cete_md_bot_chip { margin: 0; }
 .cete_mentions_bar {
   display: flex;
   flex-wrap: wrap;
@@ -372,52 +378,68 @@ export const collaborationStyles = `
 }
 
 /* Dedicated DM Tool Step & Incoming Teammate DM Card */
-.cete_dm_step {
-  border-color: color-mix(in srgb, var(--cete-done) 26%, var(--cete-line)) !important;
-  background: color-mix(in srgb, var(--cete-done) 5%, var(--cete-surface)) !important;
+.cete_steps:has(> :only-child > .cete_dm_step:only-child) {
+  border: 0;
+  background: transparent;
 }
-.cete_dm_step > .cete_step_head { position: relative; isolation: isolate; }
+.cete_dm_step > .cete_step_head {
+  position: relative;
+  isolation: isolate;
+  height: auto;
+  min-height: 38px;
+  padding: 5px 10px;
+  gap: 8px;
+  border-radius: 8px;
+}
 .cete_dm_toggle { flex: none; font: inherit; color: inherit; padding: 0; border: none; background: none; cursor: pointer; }
-.cete_dm_icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--cete-done) 14%, transparent);
-  color: var(--cete-done);
-  flex: none;
-}
+.cete_dm_icon { display: inline-flex; color: var(--cete-fg-3); flex: none; }
+.cete_dm_step[data-status='error'] .cete_dm_icon { color: var(--cete-err); }
 .cete_dm_title {
   min-width: 0;
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--cete-done);
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--cete-fg-2);
   white-space: nowrap;
 }
-.cete_dm_body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.cete_dm_title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cete_step_body.cete_dm_body {
+  padding: 6px 10px 10px;
+  gap: 16px;
 }
-.cete_dm_quote,
-.cete_dm_reply {
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: pre-wrap;
+.cete_dm_turn {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--cete-fg);
   overflow-wrap: anywhere;
 }
-.cete_dm_quote {
-  background: var(--cete-subtle);
-  color: var(--cete-fg-2);
+.cete_dm_speaker {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  margin-bottom: 4px;
 }
-.cete_dm_reply {
-  background: color-mix(in srgb, var(--cete-done) 8%, var(--cete-surface));
-  border: 1px solid color-mix(in srgb, var(--cete-done) 18%, transparent);
-  color: var(--cete-fg);
+.cete_dm_speaker > .cete_md_bot_chip {
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+}
+.cete_dm_speaker > .cete_md_bot_chip::before,
+.cete_dm_speaker > .cete_md_bot_chip::after { display: none; }
+.cete_dm_speaker .cete_md_bot_avatar { margin-inline-end: 8px; }
+.cete_dm_speaker .cete_md_bot_name { max-width: none; }
+.cete_dm_speaker:has(.cete_md_bot_avatar) + * { padding-inline-start: 30px; }
+.cete_dm_quote { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cete_dm_reply > .cete_md > :last-child { margin-bottom: 0; }
+.cete_dm_body > .cete_dm_sub { margin-top: 0; }
+@media (max-width: 600px) {
+  .cete_dm_step > .cete_step_head { padding-inline: 2px; gap: 6px; }
+  .cete_step_body.cete_dm_body { padding: 6px 2px 4px; }
+  .cete_dm_speaker:has(.cete_md_bot_avatar) + * { padding-inline-start: 0; }
+  .cete_dm_speaker { margin-bottom: 6px; }
 }
 
 .cete_dm_incoming {

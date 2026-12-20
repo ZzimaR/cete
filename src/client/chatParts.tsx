@@ -2,7 +2,7 @@ import { localize, t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ContextTrace, ToolStep } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
-import { BotInlineChip, MemberLabel, SafeMarkdown, useBotMention } from './markdown.tsx'
+import { BotInlineChip, SafeMarkdown, useBotMention } from './markdown.tsx'
 
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return t("0 秒")
@@ -112,7 +112,13 @@ function prettyArgs(raw: string): string {
   return obj ? JSON.stringify(obj, null, 2) : raw
 }
 
-export function ToolSteps({ steps, live, defaultExpanded = true }: { steps: ToolStep[]; live: boolean; defaultExpanded?: boolean }) {
+export function ToolSteps({ steps, live, defaultExpanded = true, senderId, senderName }: {
+  steps: ToolStep[]
+  live: boolean
+  defaultExpanded?: boolean
+  senderId?: string
+  senderName?: string
+}) {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [listOpen, setListOpen] = useState(defaultExpanded)
   const listRef = useRef<HTMLDivElement | null>(null)
@@ -194,28 +200,39 @@ export function ToolSteps({ steps, live, defaultExpanded = true }: { steps: Tool
 
         if (isDm) {
           const subStepCount = step.subSteps?.length ?? 0
+          const sender = senderId ? mention.byId.get(senderId) : undefined
+          const recipientName = step.dmTargetName || dmTarget || t("队友")
           const target = dmBot ? <BotInlineChip bot={dmBot} onSelect={mention.onSelect} compact />
-            : <span>{step.dmTargetName || dmTarget || t("队友")}</span>
+            : <span>{recipientName}</span>
           return (
             <div key={`${step.callId}-${i}`} className="cete_step cete_dm_step" data-status={step.status}>
               <div className="cete_step_head">
                 <span className="cete_dm_icon">
-                  {step.status === 'running' ? <span className="cete_spinner" /> : <Icon name="mail" size={12} strokeWidth={2} />}
+                  {step.status === 'running' ? <span className="cete_spinner" /> : <Icon name="mail" size={15} strokeWidth={2} />}
                 </span>
                 <span className="cete_dm_title">
                   <button type="button" className="cete_dm_toggle" aria-expanded={isOpen}
-                    onClick={() => setExpanded(isOpen ? null : step.callId)}>{t("协作私信 →")}</button>
-                  {target}
-                  {subStepCount > 0 ? <span className="cete_dm_subcount">· {t("{count} 步工具", { count: subStepCount })}</span> : null}
+                    onClick={() => setExpanded(isOpen ? null : step.callId)}>{t("协作私信")}</button>
+                  {(!isOpen || step.resultPreview === undefined) && target}
+                  {!isOpen && subStepCount > 0 ? <span className="cete_dm_subcount">· {t("{count} 步工具", { count: subStepCount })}</span> : null}
                 </span>
-                <span className="cete_step_args" title={dmMsg}>{dmMsg || summarizeArgs(step.argsPreview)}</span>
+                <span className="cete_step_args" title={dmMsg}>{!isOpen && dmMsg}</span>
                 <span className="cete_step_dur">{formatDuration(dur)}</span>
+                <Icon name={isOpen ? "chevronDown" : "chevronRight"} size={14} />
               </div>
-              <div className="cete_collapse" data-open={isOpen}>
+              <div className="cete_collapse" data-open={isOpen} inert={!isOpen}>
                 <div className="cete_collapse_inner">
                   <div className="cete_step_body cete_dm_body">
-                    <div className="cete_step_label">{t("委派 / 咨询内容")}</div>
-                    <div className="cete_dm_quote">{dmMsg || prettyArgs(step.argsPreview)}</div>
+                    {dmMsg && <div className="cete_dm_turn">
+                      <div className="cete_dm_speaker">
+                        {sender ? <BotInlineChip bot={sender} onSelect={mention.onSelect} avatarSize={22} /> : senderName || t("提问")}
+                      </div>
+                      <div className="cete_dm_quote">{dmMsg}</div>
+                    </div>}
+                    {!dmMsg && summarizeArgs(step.argsPreview).trim() && <details>
+                      <summary>{t("参数")}</summary>
+                      <div className="cete_dm_quote">{prettyArgs(step.argsPreview)}</div>
+                    </details>}
                     {step.subReasoning ? (
                       <div className="cete_dm_sub">
                         <ThinkingBlock text={step.subReasoning} live={false} />
@@ -223,17 +240,19 @@ export function ToolSteps({ steps, live, defaultExpanded = true }: { steps: Tool
                     ) : null}
                     {step.subSteps && step.subSteps.length > 0 ? (
                       <div className="cete_dm_sub">
-                        <div className="cete_dm_sub_label"><MemberLabel template={t("{name} 的执行过程（{count} 步）", { count: step.subSteps.length })}>{target}</MemberLabel></div>
-                        <ToolSteps steps={step.subSteps} live={false} />
+                        <div className="cete_dm_sub_label">{t("执行过程（{count} 步）", { count: step.subSteps.length })}</div>
+                        <ToolSteps steps={step.subSteps} live={false} senderId={dmBot?.id} senderName={recipientName} />
                       </div>
                     ) : null}
                     {step.resultPreview !== undefined ? (
-                      <>
-                        <div className="cete_step_label"><MemberLabel template={t("{name} 回复")}>{target}</MemberLabel></div>
+                      <div className="cete_dm_turn">
+                        <div className="cete_dm_speaker">
+                          {dmBot ? <BotInlineChip bot={dmBot} onSelect={mention.onSelect} avatarSize={22} /> : recipientName}
+                        </div>
                         <div className="cete_dm_reply">
                           <SafeMarkdown text={step.resultPreview.replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '') || t("(空)")} />
                         </div>
-                      </>
+                      </div>
                     ) : null}
                   </div>
                 </div>

@@ -1,4 +1,4 @@
-import { previewDelivery } from './tasks/delivery-audit.ts'
+import { previewDelivery, previewWorkspaceFile } from './tasks/delivery-audit.ts'
 import { resolveWorkingDirectory } from './context/workspace.ts'
 import { resolveAttachments } from './context/attachments.ts'
 import type { Context } from '@deepseek-ai/cordis'
@@ -342,6 +342,19 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
+      path: '/api/cete/workspace-preview',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        const params = new URL(req.url, 'http://localhost').searchParams
+        const file = params.get('file') ?? ''
+        const { workspaceDir, files } = store.listWorkspaceFiles(params.get('botId') ?? '', true)
+        const text = files.some(entry => entry.kind === 'file' && entry.name === file)
+          ? await previewWorkspaceFile(workspaceDir, file) : undefined
+        return jsonResponse({ text: text ?? null })
+      }),
+    },
+    {
       path: '/api/cete/workspace-files',
       methods: ['GET'],
       requestBody: 'buffered',
@@ -349,7 +362,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const url = new URL(req.url, 'http://localhost')
         const botId = url.searchParams.get('botId')?.trim()
         if (!botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
-        return jsonResponse({ ok: true, ...store.listWorkspaceFiles(botId) })
+        return jsonResponse({ ok: true, ...store.listWorkspaceFiles(botId, url.searchParams.get('preview') === '1') })
       }),
     },
     {

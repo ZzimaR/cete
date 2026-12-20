@@ -4,13 +4,14 @@ import { lastBlockedOperation, permissionAdvice } from '../../shared/permissionI
 import { type MainView } from '../WorkspaceNav.tsx'
 import { type StreamingDraft } from '../useRunStream.ts'
 import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import type { ToolStep, MemoryRecord, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
 import { ContextTraceBar, DivingIndicator, formatDuration, MessageActions, ThinkingBlock, ToolSteps } from '../chatParts.tsx'
 import { Icon } from '../icons.tsx'
-import { BotInlineChip, SafeMarkdown } from '../markdown.tsx'
+import { isPreviewName } from '../../shared/workspacePreview.ts'
+import { BotInlineChip, SafeMarkdown, type WorkspaceLinks } from '../markdown.tsx'
 import { formatTime, type EditorMode, type Conversation } from './display.tsx'
 import { UserMessage, type MessageEdit } from './UserMessage.tsx'
 import { groupSuggestions } from './groupSuggestions.ts'
@@ -47,6 +48,24 @@ export function MessageList({
 }: Props) {
   const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, draft, setBannerError, handleSend, handleResumeFromMessage } = conversation
   const [editingMsg, setEditingMsg] = useState<MessageEdit | null>(null)
+
+  const [links, setLinks] = useState<WorkspaceLinks>()
+  const lastMessage = messages.at(-1)?.id
+  useEffect(() => {
+    if (!lastMessage) return
+    const controller = new AbortController()
+    void ceteApi.listWorkspaceFiles(selectedId, controller.signal, true).then(snapshot => {
+      if (controller.signal.aborted) return
+      const files = snapshot.files.filter(f => f.kind === 'file' && isPreviewName(f.name)
+        && f.size && f.size <= 256 * 1024).map(f => f.name)
+      // Match complete names, including before Chinese prose, without taking suffixes of paths or emails.
+      const alternatives = files.sort((a, b) => b.length - a.length).map(name => name.replaceAll('.', '\\.')).join('|')
+      const pattern = new RegExp('(?<![\\w.@/\\\\-])(?:' + alternatives + ')(?![\\w@/\\\\-]|\\.\\w)', 'gu')
+      setLinks(files.length ? { room: selectedId, names: new Set(files), pattern } : undefined)
+    }).catch(() => { if (!controller.signal.aborted) setLinks(undefined) })
+    return () => controller.abort()
+  }, [selectedId, selectedBot.cwd, lastMessage])
+  const workspace = links?.room === selectedId ? links : undefined
 
   const handleDeleteMessage = async (messageId: string) => {
     if (!selectedBot || sending) return
@@ -140,9 +159,12 @@ export function MessageList({
     const marker = `**[后台任务已完成 · ${msg.reviewTaskId}]**\n\n`
     const review = msg.reviewTaskId && !failed && msg.text?.startsWith(marker)
       ? /^(@[^\r\n]+) 已只读验收 · (\d+) 次返工\n\n/.exec(msg.text.slice(marker.length)) : null
-    const taskSender = msg.senderId && (msg.reviewTaskId || /^\*\*\[后台任务(?:已完成|执行失败|超时终止) · task-/.test(msg.text))
+    const taskHeader = !review && /^\*\*\[(后台任务已完成|后台任务执行失败|后台任务超时终止) · (task-[\w-]+)\]\*\*\r?\n+/.exec(msg.text)
+    const taskSender = msg.senderId && (msg.reviewTaskId || taskHeader)
       ? botById.get(msg.senderId) : undefined
-    const body = review ? msg.text.slice(marker.length + review[0].length) : displayTaskMessage(msg.text || '')
+    const body = review ? msg.text.slice(marker.length + review[0].length)
+      : taskHeader ? msg.text.slice(taskHeader[0].length)
+      : displayTaskMessage(msg.text || '')
     const meta = [
       msg.modelUsed ? msg.modelUsed.split('/').pop() : '',
       msg.durationMs ? formatDuration(msg.durationMs) : '',
@@ -160,7 +182,8 @@ export function MessageList({
         <div className="cete_process_body">
           {!above && meta && <span className="cete_msg_meta">{meta}</span>}
           {msg.reasoning && <ThinkingBlock text={msg.reasoning} live={false} thinkingMs={msg.thinkingMs} />}
-          {!!msg.steps?.length && <ToolSteps steps={msg.steps} live={false} />}
+          {!!msg.steps?.length && <ToolSteps steps={msg.steps} live={false}
+            senderId={msg.senderId ?? (sender?.kind === 'bot' ? sender.id : undefined)} senderName={msg.senderName} />}
           {msg.contextTrace && (
             <ContextTraceBar trace={msg.contextTrace}
               onOpenMemoryCenter={() => setMainView('memory')}
@@ -183,6 +206,7 @@ export function MessageList({
           />
           <span className="cete_turn_name">{senderName}</span>
           </>}
+          {taskHeader && <span className="cete_chip" title={taskHeader[2]}>{t(taskHeader[1]!)}</span>}
           {review && <span className="cete_review_passed" title={msg.reviewTaskId}>
             <Icon name="check" size={13} strokeWidth={2.4} />{t("验收通过")}
           </span>}
@@ -198,7 +222,7 @@ export function MessageList({
         {above && processDetails}
         <div className="cete_turn_body">
           {renderPermissionNotice(sender, msg.steps, msg.error)}
-          {body ? <SafeMarkdown text={body} /> : null}
+          {body ? <SafeMarkdown workspace={workspace} text={body} /> : null}
           {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId}
             reviewer={review?.[1]} reviewerId={msg.reviewerBotId} revisions={review?.[2]} />}
           {failed ? (
@@ -291,10 +315,10 @@ export function MessageList({
           {d.reasoning ? (
             <ThinkingBlock text={d.reasoning} live={d.reasoningStartedAt !== undefined} startedAt={d.reasoningStartedAt} thinkingMs={d.thinkingMs} />
           ) : null}
-          {d.steps.length > 0 ? <ToolSteps steps={d.steps} live defaultExpanded={expandedReplies} /> : null}
+          {d.steps.length > 0 ? <ToolSteps steps={d.steps} senderId={d.botId} senderName={d.botName} live defaultExpanded={expandedReplies} /> : null}
           {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (
-            <div className="cete_streaming"><SafeMarkdown text={d.text} />{d.reasoningStartedAt === undefined && <span className="cete_caret" />}</div>
+            <div className="cete_streaming"><SafeMarkdown workspace={workspace} text={d.text} />{d.reasoningStartedAt === undefined && <span className="cete_caret" />}</div>
           ) : !d.reasoning && d.steps.length === 0 ? (
             <DivingIndicator label={d.mode === 'agent' ? t("正在下潜，准备调用工具…") : t("正在下潜思考…")} />
           ) : null}

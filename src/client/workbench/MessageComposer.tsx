@@ -303,6 +303,8 @@ export function MessageComposer({
         }}
         placeholder={dispatchMode === 'review' ? t("@执行人 @验收人 写明任务和验收要求…") : sending
           ? selectedBot.kind === 'room' ? t("开头 @ 成员可并行派发，普通消息将排队…") : t("输入下一条消息，本轮结束后发送…")
+          : (selectedBot.kind === 'room' ? selectedBot.name : selectedName).length > 14
+          ? t("发送消息…")
           : selectedBot.kind === 'room'
           ? t("给「{name}」发消息…", { name: selectedBot.name })
           : t("给 {name} 发消息…", { name: selectedName })}

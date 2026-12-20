@@ -248,4 +248,16 @@ export const activityStyles = `
 .cete_activity_empty {
   margin-top: max(24px, 5vh);
 }
+.cete_cfg_save {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px clamp(16px, 3vw, 24px);
+  border-top: 1px solid var(--cete-line);
+  color: var(--cete-fg-3);
+  font-size: 13px;
+}
+.cete_cfg_save button { flex: none; }
 `

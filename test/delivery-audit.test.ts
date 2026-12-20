@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { truncateSync, mkdirSync, symlinkSync, writeFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { ShellJobTracker } from '../src/host/turns/shell-job.ts'
-import { DeliveryAudit, parseChecks, previewDelivery } from '../src/host/tasks/delivery-audit.ts'
+import { DeliveryAudit, parseChecks, previewDelivery, previewWorkspaceFile } from '../src/host/tasks/delivery-audit.ts'
 import { suggestReview } from '../src/shared/mentions.ts'
 import { testTempDir } from './fixtures/cleanup.ts'
 
@@ -15,6 +15,26 @@ test('Suggestions recognize explicit review requests without converting ordinary
   assert.equal(result?.limit, 2)
   for (const input of ['@开发 @测试 修复登录', '@开发 不要让 @测试 验收', '@开发 讨论 @测试 验收', '@开发 做完，让 @开发 验收', '@开发 修改，让 @测试 验收，返工五次']) {
     assert.equal(suggestReview(input, members), undefined)
+  }
+})
+
+test('Chat previews read only bounded source and document files in the primary directory', async t => {
+  const root = testTempDir(t, 'cete-chat-preview-')
+  const cwd = join(root, 'work')
+  mkdirSync(cwd)
+  writeFileSync(join(root, 'outside.js'), 'outside')
+  writeFileSync(join(cwd, 'index.d.ts'), 'export type Item = string')
+  assert.equal(await previewWorkspaceFile(cwd, 'index.d.ts'), 'export type Item = string')
+  assert.equal(await previewWorkspaceFile(realpathSync.native(cwd), 'index.d.ts'), 'export type Item = string')
+  const alias = join(root, 'linked-workspace')
+  symlinkSync(cwd, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  assert.equal(await previewWorkspaceFile(alias, 'index.d.ts'), undefined)
+  for (const file of ['../outside.js', '..\\outside.js', join(root, 'outside.js'), 'missing.md']) {
+    assert.equal(await previewWorkspaceFile(cwd, file), undefined)
+  }
+  for (const [name, value] of [['.hidden.md', 'hidden'], ['binary.txt', 'a\0b'], ['big.js', 'a'.repeat(262145)]] as const) {
+    writeFileSync(join(cwd, name), value)
+    assert.equal(await previewWorkspaceFile(cwd, name), undefined)
   }
 })
 
