@@ -120,6 +120,12 @@ Background workers and reviewers independently retrieve memories using the task 
 
 #### Review lessons in Memory Center
 
+**Automatic organization** checks recent memories in one audience after group conversations, DMs and background tasks. With the suggest or auto write policy and an enabled background model, changes to the selected versions can trigger model calls and consume quota. Manual mode or disabling the background model stops new scans. Review results in Memory Center.
+
+- **Suggested summary** lets you inspect sources, edit the draft, accept or dismiss. Even auto mode requires confirmation. Check defaults, exceptions, numbers and scope.
+- **Possible conflict** pauses automatic recall of disputed records and identical copies for the same audience. Expand originals to edit or archive outdated notes. Choose **Keep both** for a false alarm. The system preserves all originals.
+- **Review evidence** comes from subsequent independently reviewed tasks. Workers can use a summary while reviewers check the originals available to them. Matching evidence from a first-pass acceptance supports the summary. A return or pause with matching evidence suspends it and restores eligible originals. Inspect the review, ungroup and consolidate again as needed. Evidence for a single delivery cannot establish that a rule applies universally.
+
 **Consolidate memories** appears in Memory Center when at least two eligible notes share an audience. Select 2–6 shared notes in one room, private notes for one agent, or lessons for one member in one room. Use active, unpinned notes without pending changes. Global preferences and portable role memories stay separate.
 
 - Write one line or select **Generate draft** to send the selected text to the configured background model. Check applicability, quantities, restrictions and negations before selecting **Confirm summary**. Resolve conflicting actions for the same condition first. Cete attaches structured exceptions verbatim.

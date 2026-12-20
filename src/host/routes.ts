@@ -768,6 +768,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           ok: true,
           memories,
           consolidations: runtime.memory.consolidations.visible(memories),
+          findings: runtime.memory.organization.visible(memories),
           counts: runtime.memory.counts(),
           ...(sourceConversationId ? { extracting: runtime.isExtractingMemories(sourceConversationId) } : {}),
         })
@@ -779,6 +780,10 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       requestBody: 'buffered',
       fetch: wrap(async req => {
         const body = await readJson<{ action: string; sources: MemorySource[]; summary: string; id: string }>(req)
+        if (body?.action === 'dismiss' && typeof body.id === 'string') {
+          runtime.memory.organization.dismiss(body.id)
+          return jsonResponse({ ok: true })
+        }
         if (body?.action === 'draft') return jsonResponse({ ok: true, summary: await runtime.draftConsolidation(body.sources) })
         if (body?.action === 'save') return jsonResponse({ ok: true, group: runtime.memory.consolidations.save(body.sources, body.summary) })
         if (body?.action !== 'release' || typeof body.id !== 'string') throw new CeteError('Invalid action.', 'CETE_INVALID_ARGS')

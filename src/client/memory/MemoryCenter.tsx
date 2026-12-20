@@ -1,5 +1,5 @@
 import { ConsolidatedList } from './ConsolidatedList.tsx'
-import type { Consolidation } from '../../shared/consolidation.ts'
+import type { Consolidation, Finding } from '../../shared/consolidation.ts'
 import { formatRule, readRule, type LessonRule } from '../../shared/lesson-rules.ts'
 import { RuleEditor, ruleError, RuleText } from './LessonRule.tsx'
 import { localize, t } from '../i18n.ts'
@@ -42,6 +42,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<MemoryType | ''>('')
   const [memories, setMemories] = useState<MemoryRecord[]>([])
+  const [findings, setFindings] = useState<Finding[]>([])
   const [groups, setGroups] = useState<Consolidation[]>([])
   const [counts, setCounts] = useState({ active: 0, pending: 0, archived: 0, expired: 0 })
   const [hasLoaded, setHasLoaded] = useState(false)
@@ -72,6 +73,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
       })
       if (loadSeqRef.current !== seq) return
       setGroups(res.consolidations ?? [])
+      setFindings(res.findings ?? [])
       setMemories(tab === 'lessons'
         ? res.memories.filter(m => m.lessonKind && m.status !== 'archived')
           .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'))
@@ -400,7 +402,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
             </p>
           </div>
         ) : null}
-        <ConsolidatedList key={JSON.stringify([tab, typeFilter, query])} records={memories} groups={groups} bots={bots}
+        <ConsolidatedList key={JSON.stringify([tab, typeFilter, query])} records={memories} groups={groups} findings={findings} bots={bots}
           onOpen={onEditBot} onChange={() => { void load(); onChanged?.() }}>
           {mem => {
             const pinLabel = mem.pinned ? t("取消置顶") : t("置顶")

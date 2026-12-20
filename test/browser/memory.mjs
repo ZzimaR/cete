@@ -289,6 +289,71 @@ try {
   await group.getByRole('button', { name: '解除归纳' }).click()
   await group.waitFor({ state: 'detached' })
   await center.locator('.cete_memory_card').filter({ hasText: '预售订单' }).waitFor()
+  if (process.env.CETE_MEMORY_FIXTURE_DIR) {
+    const { CeteMemoryService } = await import('../../lib/index.js')
+    const db = new CeteMemoryService(process.env.CETE_MEMORY_FIXTURE_DIR)
+    const refresh = async () => {
+      await center.getByRole('tab', { name: '全局偏好' }).click()
+      await center.getByRole('tab', { name: '群聊记忆' }).click()
+    }
+    try {
+      const scope = { scope: 'room', scopeId: room.id }
+      const notes = db.list(scope).filter(m => m.content.includes('预售订单') || m.content.includes('实付人数为零'))
+      assert.equal(notes.length, 2)
+      for (const time of ['周一上午 10 点', '周三下午 2 点']) {
+        notes.push(db.create({ ...scope, content: '增长月报固定在每月首个' + time + '提交。' }))
+      }
+      await db.organization.discover(notes, () => true, async () => JSON.stringify({ findings: [
+        { kind: 'merge', text: summary, indices: [0,1] },
+        { kind: 'conflict', text: '增长月报的提交时间有两种约定，需要核对。', indices: [2,3] },
+      ] }))
+      await refresh()
+      const panel = center.locator('.cete_organization')
+      await panel.getByText('可能冲突').waitFor()
+      for (const width of [320, 360, 1360]) {
+        await page.setViewportSize({ width, height: 1000 })
+        const assertFits = async () => assert.deepEqual(await panel.evaluate(el => [el,...el.querySelectorAll(
+          'section,details,.cete_finding_footer,.cete_memory_actions,.cete_rule,.cete_memory_card,.cete_memory_badges')]
+          .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => [n.className,n.clientWidth,n.scrollWidth])), [])
+        await assertFits()
+        for (const button of await panel.locator('summary').all()) {
+          await button.click()
+          await panel.locator('.cete_memory_card').first().waitFor()
+          await assertFits()
+          await button.click()
+          await panel.locator('.cete_memory_card').first().waitFor({ state: 'detached' })
+        }
+        await page.mouse.move(0, 0)
+        if (process.env.CETE_SHOTS && width !== 320) await panel.screenshot({ path: process.env.CETE_SHOTS + '/organization-' + width + '.png', animations: 'disabled' })
+      }
+      await panel.getByRole('button', { name: '确认无冲突' }).click()
+      await panel.getByText('可能冲突').waitFor({ state: 'detached' })
+      await panel.getByRole('button', { name: '修改建议' }).click()
+      await panel.getByLabel('共同做法').fill('复购率统一按当月实付人数计算。')
+      await panel.getByRole('button', { name: '采纳归纳' }).click()
+      await center.getByText('等待后续任务验证').waitFor()
+      const [projection] = db.consolidations.visible(db.list(scope))
+      const review = outcome => db.consolidations.recordReview({
+        id: 'task-' + outcome, ownerId: bot.id, conversationId: room.id, objective: '月报数据口径',
+        status: outcome === 'accepted' ? 'completed' : 'paused', result: '当月实付人数',
+        acceptance: { reviewer: { id: room.memberIds[1] }, criteria: [], reworks: [],
+          reviews: [{ outcome, preview: '当月实付人数', atMs: Date.now(), reason: outcome === 'accepted' ? '已核对当月实付人数' : '当月实付人数与本次核对口径不符' }] },
+      }, '', [projection.id], true)
+      review('accepted')
+      await refresh()
+      await group.getByText('独立验收佐证 1 次').waitFor()
+      if (process.env.CETE_SHOTS) await group.screenshot({ path: process.env.CETE_SHOTS + '/validated.png', animations: 'disabled' })
+      review('paused')
+      await refresh()
+      await group.getByText('验收出现异议，已暂停归纳并恢复原文。').waitFor()
+      await group.getByText('查看验证记录').click()
+      await group.getByText(/task-paused/).click()
+      await group.getByText('无法读取原任务，经验仍可管理。').waitFor()
+      await group.getByText(/task-paused/).click()
+      if (process.env.CETE_SHOTS) await group.screenshot({ path: process.env.CETE_SHOTS + '/challenged.png', animations: 'disabled' })
+      assert.equal(db.organization.visible(db.list(scope)).length, 0)
+    } finally { db.dispose() }
+  }
   assert.deepEqual(errors, [])
   console.log('Memory editor passed')
 } finally {

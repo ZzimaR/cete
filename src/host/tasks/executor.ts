@@ -1,4 +1,4 @@
-import type { LessonRef } from '../memory/evidence.ts'
+import type { RecallEvidence } from '../memory/evidence.ts'
 import { describeProgress, type TaskProgress } from './progress.ts'
 import { parseQuestion } from './questions.ts'
 import { reviewWorkspace } from '../context/workspace.ts'
@@ -83,8 +83,7 @@ export interface CollaborationContext {
   memoryQueries?: string[]
 }
 
-export interface TeammateResult {
-  lessonRefs?: LessonRef[]
+export interface TeammateResult extends RecallEvidence {
   text: string
   reasoning?: string
   steps?: ToolStep[]
@@ -138,12 +137,12 @@ export class TaskExecutor {
     }
   }
 
-  private pauseForVerification(task: CollabTaskRecord, live: ActiveAsyncTaskState, reason: string, guidance?: string, review?: ReviewEntry): boolean {
+  private pauseForVerification(task: CollabTaskRecord, live: ActiveAsyncTaskState, reason: string, guidance?: string, review?: ReviewEntry, refs?: RecallEvidence): boolean {
     const note = '验收未通过：' + reason
     // On a host without the verifier, retain the previous runner's recovery context.
     const checkpoint = guidance === undefined ? undefined : [note, this.snapshot(live)].filter(Boolean).join('\n')
     if (!this.tasks.pauseAsync(task.id, live.runner, checkpoint, 'verification', guidance, review)) return false
-    if (review && this.learn) this.learnAfterCommit(task, guidance ?? '', { pause: review })
+    if (review && this.learn) this.learnAfterCommit(task, guidance ?? '', { pause: review, refs })
     deliverTaskNotice(this.tasks, {
       taskId: task.id, conversationId: task.conversationId, fromBotId: task.ownerId,
       fromBotName: task.ownerName, kind: 'note', title: '后台任务已暂停，等待重新验收', body: note,
@@ -166,10 +165,10 @@ export class TaskExecutor {
     private readonly advanceAfterAsyncTask: (
       task: CollabTaskRecord, owner: BotRecord, output: TeammateResult | undefined, post: boolean,
     ) => void,
-    private readonly learn?: (task: CollabTaskRecord, guidance: string, refs?: LessonRef[]) => void,
+    private readonly learn?: (task: CollabTaskRecord, guidance: string, refs?: RecallEvidence) => void,
   ) {}
 
-  private learnAfterCommit(task: CollabTaskRecord, guidance: string, { pause, refs }: { pause?: ReviewEntry; refs?: LessonRef[] }) {
+  private learnAfterCommit(task: CollabTaskRecord, guidance: string, { pause, refs }: { pause?: ReviewEntry; refs?: RecallEvidence }) {
     try {
       if (pause) {
         const stored = this.tasks.getTask(task.id)
@@ -292,7 +291,7 @@ export class TaskExecutor {
         })),
         contextTrace: output.contextTrace,
       }
-      if (this.tasks.queueReview(task.id, live.runner, guidance, { text, proofs, durationMs, usage, modelUsed, lessonRefs: output.lessonRefs, ...trace })) return
+      if (this.tasks.queueReview(task.id, live.runner, guidance, { text, proofs, durationMs, usage, modelUsed, lessonRefs: output.lessonRefs, consolidationIds: output.consolidationIds, ...trace })) return
       return { ok: false, reason: '任务要求已更新。' }
     }
     if (audit && !await audit.matchesSubmission(proofs)) {
@@ -577,7 +576,12 @@ export class TaskExecutor {
             if (verdict.retryable && candidate.acceptance) {
               const reserved = this.tasks.reserveRework(task.id, runner, checkedGuidance, verdict.reason, entry('returned'))
               // A reviewer releases its slot. Only the worker may run the next revision.
-              if (reserved?.status === 'pending') return
+              if (reserved?.status === 'pending') {
+                if (dmOut.consolidationIds?.length) this.learnAfterCommit(reserved, checkedGuidance, {
+                  refs: { consolidationIds: dmOut.consolidationIds },
+                })
+                return
+              }
               if (reserved?.acceptance) {
                 acceptance = reserved.acceptance
                 // Rejected proposals must not schedule handoffs from the old attempt.
@@ -585,7 +589,7 @@ export class TaskExecutor {
                 continue
               }
             }
-            if (this.pauseForVerification(task, liveState, verdict.reason, checkedGuidance, entry('paused'))) return
+            if (this.pauseForVerification(task, liveState, verdict.reason, checkedGuidance, entry('paused'), { consolidationIds: dmOut.consolidationIds })) return
           } else {
             dmOut.text = text
             try {
@@ -663,7 +667,7 @@ export class TaskExecutor {
           })
         } catch (error) { reportTaskError('conversation delivery failed', error, task.id) }
       }
-      this.learnAfterCommit(completed, liveState.guidance, { refs: dmOut.lessonRefs })
+      this.learnAfterCommit(completed, liveState.guidance, { refs: { lessonRefs: dmOut.lessonRefs, consolidationIds: dmOut.consolidationIds } })
       this.advanceAfterAsyncTask(completed, owner, dmOut, postResultToConversation)
     } catch (err) {
       if (this.disposed || controller.signal.aborted) return

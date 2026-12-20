@@ -41,8 +41,13 @@ export function LessonOrigin({ item, bots, onOpen }: {
 }
 
 export function LessonHistory({ item }: { item: MemoryRecord }) {
+  return <ReviewHistory taskId={item.lessonTaskId} conversationId={item.sourceConversationId} ownerId={item.scopeId} />
+}
+
+export function ReviewHistory({ taskId, conversationId, ownerId }: {
+  taskId?: string; conversationId?: string; ownerId?: string
+}) {
   const [task, setTask] = useState<CollabTaskRecord | null>()
-  const { lessonTaskId: taskId, sourceConversationId: conversationId, scopeId: ownerId } = item
   useEffect(() => {
     if (!taskId || !conversationId || !ownerId) return
     let current = true

@@ -1,4 +1,4 @@
-import type { Consolidation, MemorySource } from '../shared/consolidation.ts'
+import type { Consolidation, Finding, MemorySource } from '../shared/consolidation.ts'
 import type { TaskTextPage, HistorySearchHit, ScheduledRun, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import type {
   BotTeamActivityResult,
@@ -303,7 +303,7 @@ export const ceteApi = {
     sourceConversationId?: string
     query?: string
     limit?: number
-  }): Promise<{ memories: MemoryRecord[]; consolidations?: Consolidation[]; counts: { active: number; pending: number; archived: number; expired?: number }; extracting?: boolean }> {
+  }): Promise<{ memories: MemoryRecord[]; consolidations?: Consolidation[]; findings?: Finding[]; counts: { active: number; pending: number; archived: number; expired?: number }; extracting?: boolean }> {
     const qs = new URLSearchParams()
     if (filter?.scope) qs.set('scope', filter.scope)
     if (filter?.scopeId) qs.set('scopeId', filter.scopeId)
@@ -315,13 +315,13 @@ export const ceteApi = {
     if (filter?.query) qs.set('query', filter.query)
     if (filter?.limit) qs.set('limit', String(filter.limit))
     const queryStr = qs.toString()
-    return fetchJson<{ memories: MemoryRecord[]; consolidations?: Consolidation[]; counts: { active: number; pending: number; archived: number; expired?: number }; extracting?: boolean }>(
+    return fetchJson<{ memories: MemoryRecord[]; consolidations?: Consolidation[]; findings?: Finding[]; counts: { active: number; pending: number; archived: number; expired?: number }; extracting?: boolean }>(
       `/api/cete/memories${queryStr ? `?${queryStr}` : ''}`,
     )
   },
 
   async consolidateMemory(payload: { action: 'draft'; sources: MemorySource[] } |
-    { action: 'save'; sources: MemorySource[]; summary: string } | { action: 'release'; id: string }) {
+    { action: 'save'; sources: MemorySource[]; summary: string } | { action: 'release' | 'dismiss'; id: string }) {
     return fetchJson<{ summary?: string; group?: Consolidation }>('/api/cete/memories-consolidate',
       { method: 'POST', body: JSON.stringify(payload) })
   },

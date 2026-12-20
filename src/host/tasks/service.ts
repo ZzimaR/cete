@@ -1,4 +1,4 @@
-import type { LessonRef } from '../memory/evidence.ts'
+import type { RecallEvidence } from '../memory/evidence.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -23,9 +23,8 @@ const PREVIEW = 800
 const PAGE = 6000
 
 // Only a claimed reviewer may load the unpublished candidate, never a task list or status tool.
-export interface ReviewSubmission extends Pick<MessageRecord, 'text' | 'durationMs' | 'modelUsed' | 'usage' | 'steps' | 'contextTrace' | 'reasoning'> {
+export interface ReviewSubmission extends RecallEvidence, Pick<MessageRecord, 'text' | 'durationMs' | 'modelUsed' | 'usage' | 'steps' | 'contextTrace' | 'reasoning'> {
   proofs: string[]
-  lessonRefs?: LessonRef[]
 }
 
 // Append the decision in the same guarded write that pauses or reserves a retry.

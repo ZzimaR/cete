@@ -2,7 +2,22 @@ import type { MemoryRecord } from './types.ts'
 import { readRule, type LessonException } from './lesson-rules.ts'
 
 export type MemorySource = Pick<MemoryRecord, 'id' | 'updatedAtMs'>
+export interface Finding {
+  id: string
+  kind: 'merge' | 'conflict'
+  text: string
+  sources: MemorySource[]
+}
+
+export interface ConsolidationCheck {
+  taskId: string
+  ownerId: string
+  outcome: 'supported' | 'challenged'
+  atMs: number
+}
+
 export interface Consolidation {
+  checks?: ConsolidationCheck[]
   id: string
   sources: MemorySource[]
   summary: string

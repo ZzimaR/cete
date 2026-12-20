@@ -1,4 +1,24 @@
 export const knowledgeStyles = `
+.cete_organization { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.cete_finding[data-kind=conflict] .cete_lesson_source,
+.cete_group_checks[data-challenged=true] strong { color: light-dark(#a05a09, #ffbe6a); }
+.cete_conflicting_notes { display: grid; gap: 6px; min-width: 0; }
+.cete_conflicting_notes > div {
+  padding: 9px 12px; border-radius: 8px; font-size: 14px; color: var(--cete-fg-2);
+  background: var(--cete-hover); white-space: pre-wrap; line-height: 1.55;
+}
+.cete_finding_footer, .cete_group_checks {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+  font-size: 13px; min-width: 0;
+}
+.cete_group_checks strong { color: var(--cete-done); font-weight: 550; }
+.cete_finding_footer { border-top: 1px solid var(--cete-line); padding-top: 12px; }
+.cete_finding_footer .cete_memory_actions { margin-inline-start: auto; align-items: center; }
+.cete_consolidation :is(.cete_finding_footer,.cete_group_checks) details { min-width: 0; padding: 0; border: 0; }
+.cete_consolidation :is(.cete_finding_footer,.cete_group_checks) details[open] { flex-basis: 100%; }
+.cete_group_checks .cete_memory_link { text-align: start; white-space: normal; max-width: 100%; }
+.cete_finding :is(.cete_memory_content, .cete_conflicting_notes > div, .cete_hint) { text-wrap: pretty; }
+.cete_finding .cete_input { min-width: 0; width: 100%; }
 .cete_memory_link.cete_organize { align-self: flex-start; color: var(--cete-accent); font-size: 13px; }
 .cete_cfg_card.cete_consolidation { min-width: 0; gap: 14px; overflow-wrap: anywhere; }
 .cete_consolidation :is(summary, .cete_memory_link) { font-size: 13px; }

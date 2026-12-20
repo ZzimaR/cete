@@ -19,6 +19,7 @@ export interface RecallMemoriesOptions {
   /** Hold unresolved revisions out of model context, before charging the token budget. */
   holdPendingChanges?: boolean
   originalsOnly?: boolean
+  independentReview?: boolean
   maxRegular?: number
   maxPinned?: number
   tokenBudget?: number
@@ -31,6 +32,7 @@ export interface RecalledMemoryItem {
   truncated?: boolean
   conditional?: boolean
   sourceIds?: string[]
+  consolidationId?: string
 }
 
 export interface RecallMemoriesResult {
@@ -266,8 +268,9 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     ? service.pendingChangeIds([...pinned, ...eligible.map(item => item.record)])
     : undefined
   const groups = new Map<string, Consolidation>()
-  if (!options.originalsOnly) {
+  if (!options.originalsOnly && !options.independentReview) {
     for (const group of service.consolidations.visible(eligible.map(e => e.record))) {
+      if (group.checks?.some(c => c.outcome === 'challenged')) continue
       for (const source of group.sources) groups.set(source.id, group)
     }
   }
@@ -298,7 +301,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const rawCost = estimateTokens(content) + OVERHEAD_TOKENS
     if (rawCost <= remaining) {
       seen.add(key)
-      items.push({ record: rec, content, ...(sourceIds && { sourceIds }), ...(conditional && { conditional }), ...(semantic.has(rec.id) && { semantic: true }) })
+      items.push({ record: rec, content, ...(sourceIds && { sourceIds, consolidationId: groups.get(rec.id)!.id }), ...(conditional && { conditional }), ...(semantic.has(rec.id) && { semantic: true }) })
       usedTokens += rawCost
       return true
     }

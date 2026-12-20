@@ -1,3 +1,4 @@
+import { conflictTargets, installOrganization, MemoryOrganization } from './organization.ts'
 import { Consolidations, installConsolidations } from './consolidation.ts'
 import { evidenceById, installEvidence, reviewSupport, type LessonRef } from './evidence.ts'
 import type { CollabTaskRecord } from '../../shared/types.ts'
@@ -180,6 +181,7 @@ export class CeteMemoryService {
 
   constructor(private readonly dataDir: string) {}
 
+  readonly organization = new MemoryOrganization(() => this.database(), this)
   readonly consolidations = new Consolidations(() => this.database(), this)
 
   private filename(): string {
@@ -243,6 +245,7 @@ export class CeteMemoryService {
     installHistory(db)
     installEvidence(db)
     installConsolidations(db)
+    installOrganization(db)
     this.db = db
     return db
   }
@@ -787,24 +790,30 @@ export class CeteMemoryService {
   }
 
   /** Only inspect already scoped candidates. Never return a proposal's contents to a model. */
-  pendingChangeIds(records: MemoryRecord[]): Set<string> {
+  pendingChangeIds(records: MemoryRecord[], includeConflicts = true): Set<string> {
     if (!records.length) return new Set()
+    // Expand holds to identical copies within the same audience only. An
+    // extra copy must not reintroduce a disputed fact through a partial hit.
+    const now = Date.now()
     const rows = this.database().prepare(`
-      SELECT DISTINCT visible.id FROM memories p
-      JOIN memories m ON p.target_memory_id = m.id
-      JOIN memories visible ON visible.scope = m.scope AND visible.scope_id IS m.scope_id
-        AND visible.dm_only = m.dm_only AND visible.content = m.content
+      WITH held(id) AS (
+        SELECT m.id FROM memories p JOIN memories m ON p.target_memory_id = m.id
+        WHERE m.status='active' AND (m.expires_at_ms IS NULL OR m.expires_at_ms > ?)
+          AND p.status='pending' AND p.suggested_action IN ('update','merge','archive')
+          AND (m.lesson_kind IS NULL OR p.source_conversation_id IS m.source_conversation_id)
+          AND p.scope=m.scope AND p.scope_id IS m.scope_id AND p.dm_only=m.dm_only
+          AND (p.previous_content IS NULL OR trim(p.previous_content)=trim(m.content))
+          AND (p.expires_at_ms IS NULL OR p.expires_at_ms > ?)
+          AND (p.suggested_action='archive' OR trim(p.content)<>trim(m.content))
+        ${includeConflicts ? 'UNION ALL ' + conflictTargets : ''}
+      )
+      SELECT DISTINCT visible.id FROM held JOIN memories m ON held.id=m.id
+      JOIN memories visible ON visible.scope=m.scope AND visible.scope_id IS m.scope_id
+        AND visible.dm_only=m.dm_only AND visible.content=m.content
         AND (m.scope <> 'bot' OR (CASE WHEN visible.lesson_kind IS NOT NULL THEN visible.source_conversation_id END)
           IS (CASE WHEN m.lesson_kind IS NOT NULL THEN m.source_conversation_id END))
-      WHERE visible.id IN (SELECT value FROM json_each(?)) AND m.status = 'active'
-        AND (m.expires_at_ms IS NULL OR m.expires_at_ms > ?)
-        AND p.status = 'pending' AND p.suggested_action IN ('update','merge','archive')
-        AND (m.lesson_kind IS NULL OR p.source_conversation_id IS m.source_conversation_id)
-        AND p.scope = m.scope AND p.scope_id IS m.scope_id AND p.dm_only = m.dm_only
-        AND (p.previous_content IS NULL OR trim(p.previous_content) = trim(m.content))
-        AND (p.expires_at_ms IS NULL OR p.expires_at_ms > ?)
-        AND (p.suggested_action = 'archive' OR trim(p.content) <> trim(m.content))
-    `).all(JSON.stringify(records.map(m => m.id)), Date.now(), Date.now()) as Array<{ id: string }>
+      WHERE visible.id IN (SELECT value FROM json_each(?))
+    `).all(now, now, ...(includeConflicts ? [now] : []), JSON.stringify(records.map(m => m.id))) as Array<{ id: string }>
     return new Set(rows.map(row => row.id))
   }
 

@@ -1,6 +1,7 @@
+import { ORGANIZATION_SYSTEM } from '../memory/organization.ts'
 import type { MemorySource } from '../../shared/consolidation.ts'
 import { CONSOLIDATION_SYSTEM, parseSummary } from '../memory/consolidation.ts'
-import type { LessonRef } from '../memory/evidence.ts'
+import type { RecallEvidence } from '../memory/evidence.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BotRecord, CollabTaskRecord, CompactionSummary, MessageRecord } from '../../shared/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
@@ -192,10 +193,35 @@ export class ConversationMaintenance {
       // Background extraction must never disrupt the main conversation
       return 0
     } finally {
+      if (!options?.signal?.aborted) await this.organize(target.id, doneReplies[0]?.senderId).catch(() => {})
       const next = (this.extractingCounts.get(target.id) ?? 1) - 1
       if (next <= 0) this.extractingCounts.delete(target.id)
       else this.extractingCounts.set(target.id, next)
     }
+  }
+
+  // Each request sees a single audience. Recheck live policy, membership and
+  // source versions after any model call. Background failures never block work.
+  private async organize(targetId: string, speakerId?: string) {
+    const target = this.store.getBot(targetId)
+    if (!target || this.isDisposed()) return
+    const scan = async (role: boolean) => {
+      const allowed = () => {
+        const cfg = this.getConfig()
+        const live = this.store.getBot(targetId)
+        return !this.isDisposed() && cfg.memoryWritePolicy !== 'manual' && cfg.backgroundModelMode !== 'off' &&
+          live?.kind === target.kind && (!role || Boolean(speakerId && live.useRoleMemory !== false &&
+            live.memberIds.includes(speakerId) && this.store.getBot(speakerId)?.kind === 'bot'))
+      }
+      if (!allowed()) return
+      const records = this.memory.list(role
+        ? { scope: 'bot', scopeId: speakerId, sourceConversationId: target.id, lessonsOnly: true, availability: 'current', limit: 32 }
+        : { scope: target.kind, scopeId: target.id, availability: 'current', limit: 32 })
+      await this.memory.organization.discover(records.filter(m => role ? !m.dmOnly : target.kind === 'room' || m.dmOnly),
+        allowed, prompt => this.runMemoryModel(target, role ? speakerId : undefined, ORGANIZATION_SYSTEM, prompt))
+    }
+    await scan(false).catch(() => {})
+    if (target.kind === 'room' && speakerId) await scan(true).catch(() => {})
   }
 
   async draftConsolidation(sources: MemorySource[]) {
@@ -249,19 +275,23 @@ export class ConversationMaintenance {
   }
 
   /** Use committed review feedback, never a reviewer's private context or the submission. */
-  async learnFromTask(task: CollabTaskRecord, guidance: string, current: () => boolean, refs?: LessonRef[]): Promise<void> {
+  async learnFromTask(task: CollabTaskRecord, guidance: string, current: () => boolean, refs?: RecallEvidence): Promise<void> {
     const id = task.conversationId
     const cfg = this.getConfig()
     if (this.isDisposed() || cfg.backgroundModelMode === 'off' || cfg.memoryWritePolicy === 'manual') return
     this.extractingCounts.set(id, (this.extractingCounts.get(id) ?? 0) + 1)
     try {
-      if (refs?.length && task.status === 'completed' && current()) {
+      if (refs && current()) {
         const room = this.store.getBot(id)
         if (room?.kind === 'room' && room.memberIds.includes(task.ownerId) &&
             room.memberIds.includes(task.acceptance?.reviewer?.id ?? '')) {
-          this.memory.recordSupport(task, guidance, refs, room.useRoleMemory !== false)
+          if (refs.consolidationIds?.length) this.memory.consolidations.recordReview(task, guidance, refs.consolidationIds, room.useRoleMemory !== false)
+          if (refs.lessonRefs?.length && task.status === 'completed') {
+            this.memory.recordSupport(task, guidance, refs.lessonRefs, room.useRoleMemory !== false)
+          }
         }
       }
+      if (task.status === 'pending') return
       const input = taskLessonInput(task, guidance)
       if (!input) return
       const allowed = () => {
@@ -301,6 +331,7 @@ export class ConversationMaintenance {
     } catch {
       // Learning must not change task completion, retry, or review state.
     } finally {
+      if (task.status !== 'pending') await this.organize(id, task.ownerId).catch(() => {})
       const count = (this.extractingCounts.get(id) ?? 1) - 1
       if (count) this.extractingCounts.set(id, count)
       else this.extractingCounts.delete(id)

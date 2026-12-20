@@ -11,6 +11,7 @@ export interface BuildTurnContextInput {
   baseSystemPrompt: string
   userText: string
   memoryQueries?: string[]
+  independentReview?: boolean
   semanticMatches?: SemanticSelection
   explicitSkillIds?: string[]
   allSkills: SkillRecord[]
@@ -24,6 +25,7 @@ export interface BuildTurnContextInput {
 
 export interface BuildTurnContextOutput {
   lessonRefs: LessonRef[]
+  consolidationIds: string[]
   systemPrompt: string
   trace: ContextTrace
   catalogSkills: SkillRecord[]
@@ -72,6 +74,7 @@ export function recallOptions(input: BuildTurnContextInput): RecallMemoriesOptio
     queryText: input.memoryQueries?.[0] ?? input.userText,
     additionalQueries: input.memoryQueries?.slice(1),
     holdPendingChanges: true,
+    independentReview: input.independentReview,
     tokenBudget: input.memoryTokenBudget ?? 1500,
     semanticMatches: input.semanticMatches,
   }
@@ -115,7 +118,7 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
     memoryService?.markUsed(recalled.items.filter(item => !item.sourceIds).map(item => item.record.id))
   }
   if (recalled.withheld) {
-    parts.push('\n\n[记忆更新待确认] 相关旧记录已暂停引用。请以本次明确要求或用户答复为准；缺少依据时请说明未知或提示用户在记忆中心确认，不能从历史猜测。')
+    parts.push('\n\n[记忆更新待确认] 另有待确认或互相冲突的记录已排除，未展示给你。上方已加载的记忆仍然有效。以用户当前要求为准，若已加载的信息不足，请说明未知或提示用户核对，不得从历史猜测。')
   }
 
   // 4. Progressive skill resolution (always / explicit / auto-matched) with strict token budget
@@ -203,6 +206,7 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
   return {
     systemPrompt,
     trace,
+    consolidationIds: recalled.items.flatMap(item => item.consolidationId ? [item.consolidationId] : []),
     lessonRefs: recalled.items.filter(item => item.record.lessonKind && !item.truncated && !item.sourceIds)
       .map(({ record }) => ({ id: record.id, updatedAtMs: record.updatedAtMs })),
     catalogSkills: skillResolution.catalog,

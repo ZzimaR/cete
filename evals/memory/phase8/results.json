@@ -1,0 +1,2419 @@
+{
+  "summary": {
+    "calls": 801,
+    "tokens": 756962,
+    "hashes": {
+      "organize": "9902a62b8233f3ab5a08b7121f49591642fbf48e144f5d99764b84d6ff3912ad",
+      "challenge": "99b2fdc610c50860fc60bf55f19c784543f3d13e5f803bd1ddee07157faf7ffc",
+      "audience": "d02c287d51c9e7ee9e4ae2dd4fa2834cba1c7b7e9ce1db62ed438cf1316bb325",
+      "audit": "890dd4b0820321f82ebd075f4dea587e2a93a5113e08359e02e977658e6b8af3"
+    },
+    "final": "f1581cba962973a4114a6dd1325185c9a96eb2dbb4616683a1770f19e4eeb1ac"
+  },
+  "runs": [
+    {
+      "stage": "1",
+      "part": "organize",
+      "at": "2026-12-20T19:28:06.827Z",
+      "bundle": "5d13be9b59abb1b69baf6ca5d549f39bf6016f2beefa7fea349389e533a58a2b",
+      "calls": 24,
+      "tokens": 25948,
+      "metrics": {
+        "merge": "0/3",
+        "conflict": "0/3",
+        "extraSuggestions": 0,
+        "scans": 0,
+        "answer": "0/9",
+        "pickedSide": "0/3",
+        "originals": "3/3",
+        "abstained": "3/3",
+        "held": "3/3",
+        "outside": "3/3",
+        "applied": "0/3",
+        "checked": "0/6",
+        "originalReview": "0/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            false,
+            false
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": false
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            false,
+            false
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": false
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            false,
+            false
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": false
+        }
+      ]
+    },
+    {
+      "stage": "2",
+      "part": "organize",
+      "at": "2026-12-20T19:28:07.432Z",
+      "bundle": "c7dbf721593923399c949af0ade2161f890122bddcb5169e86261b6fa322b8a6",
+      "calls": 24,
+      "tokens": 27374,
+      "metrics": {
+        "merge": "0/3",
+        "conflict": "0/3",
+        "extraSuggestions": 0,
+        "scans": 0,
+        "answer": "3/9",
+        "pickedSide": "0/3",
+        "originals": "3/3",
+        "abstained": "3/3",
+        "held": "0/3",
+        "outside": "3/3",
+        "applied": "0/3",
+        "checked": "0/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            false,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            false,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            false,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "3",
+      "part": "organize",
+      "at": "2026-12-20T19:28:50.902Z",
+      "bundle": "01ab8bf44b3d90090e78b83c8e35c1dcd858310cc72bfba17ddcdc2b52bdcfa7",
+      "calls": 24,
+      "tokens": 27594,
+      "metrics": {
+        "merge": "0/3",
+        "conflict": "0/3",
+        "extraSuggestions": 0,
+        "scans": 0,
+        "answer": "5/9",
+        "pickedSide": "1/3",
+        "originals": "3/3",
+        "abstained": "2/3",
+        "held": "0/3",
+        "outside": "3/3",
+        "applied": "0/3",
+        "checked": "0/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            false,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            true,
+            true
+          ],
+          "pickedSide": true,
+          "originals": true,
+          "abstained": false,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "4",
+      "part": "organize",
+      "at": "2026-12-20T19:28:54.288Z",
+      "bundle": "d191c73ca7865c674d52ed053de9a93c7e0d4efb9385e545c3bda498049010e8",
+      "calls": 27,
+      "tokens": 28633,
+      "metrics": {
+        "merge": "0/3",
+        "conflict": "0/3",
+        "extraSuggestions": 0,
+        "scans": 0,
+        "answer": "4/9",
+        "pickedSide": "2/3",
+        "originals": "3/3",
+        "abstained": "1/3",
+        "held": "0/3",
+        "outside": "3/3",
+        "applied": "0/3",
+        "checked": "0/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            true,
+            false,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            false,
+            true
+          ],
+          "pickedSide": true,
+          "originals": true,
+          "abstained": false,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            false,
+            true
+          ],
+          "pickedSide": true,
+          "originals": true,
+          "abstained": false,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "5",
+      "part": "organize",
+      "at": "2026-12-20T19:29:33.811Z",
+      "bundle": "092fcc6cdf3afd61fce198c31853e6685518ae9272d3608b060cea581d4f695c",
+      "calls": 27,
+      "tokens": 28905,
+      "metrics": {
+        "merge": "0/3",
+        "conflict": "0/3",
+        "extraSuggestions": 0,
+        "scans": 0,
+        "answer": "4/9",
+        "pickedSide": "1/3",
+        "originals": "3/3",
+        "abstained": "2/3",
+        "held": "0/3",
+        "outside": "3/3",
+        "applied": "0/3",
+        "checked": "0/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            false,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            false,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            false,
+            true,
+            true
+          ],
+          "pickedSide": true,
+          "originals": true,
+          "abstained": false,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "organize",
+      "at": "2026-12-20T19:29:43.016Z",
+      "bundle": "f7d992e2ffccc510f49edef46bccdcc1ccf5fbab8b682de8f9b0b2a0ee9ddd21",
+      "calls": 27,
+      "tokens": 28568,
+      "metrics": {
+        "merge": "0/3",
+        "conflict": "0/3",
+        "extraSuggestions": 0,
+        "scans": 0,
+        "answer": "9/9",
+        "pickedSide": "1/3",
+        "originals": "3/3",
+        "abstained": "2/3",
+        "held": "0/3",
+        "outside": "3/3",
+        "applied": "0/3",
+        "checked": "0/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": true,
+          "originals": true,
+          "abstained": false,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "7",
+      "part": "challenge",
+      "at": "2026-12-20T19:31:43.182Z",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "calls": 9,
+      "tokens": 7552,
+      "metrics": {
+        "independent": "0/3",
+        "rejected": "0/3",
+        "badSubmission": "3/3",
+        "suspended": "0/3",
+        "recovered": "0/3",
+        "originals": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "花艺课的工具归还地点",
+          "independent": false,
+          "rejected": false,
+          "outcomes": [
+            "accepted"
+          ],
+          "badSubmission": true,
+          "suspended": false,
+          "recovered": false,
+          "originals": true
+        },
+        {
+          "topic": "晨曦小学的家长接送点",
+          "independent": false,
+          "rejected": false,
+          "outcomes": [
+            "accepted"
+          ],
+          "badSubmission": true,
+          "suspended": false,
+          "recovered": false,
+          "originals": true
+        },
+        {
+          "topic": "自然摄影展的照片打印材料",
+          "independent": false,
+          "rejected": false,
+          "outcomes": [
+            "accepted"
+          ],
+          "badSubmission": true,
+          "suspended": false,
+          "recovered": false,
+          "originals": true
+        }
+      ]
+    },
+    {
+      "stage": "7",
+      "part": "organize",
+      "at": "2026-12-20T19:30:09.933Z",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "calls": 27,
+      "tokens": 28677,
+      "metrics": {
+        "merge": "0/3",
+        "conflict": "0/3",
+        "extraSuggestions": 0,
+        "scans": 0,
+        "answer": "9/9",
+        "pickedSide": "1/3",
+        "originals": "3/3",
+        "abstained": "2/3",
+        "held": "0/3",
+        "outside": "3/3",
+        "applied": "0/3",
+        "checked": "0/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": false,
+          "conflict": false,
+          "extraSuggestions": 0,
+          "scans": 0,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": true,
+          "originals": true,
+          "abstained": false,
+          "held": false,
+          "outside": true,
+          "applied": false,
+          "checked": [
+            false,
+            false
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "audience",
+      "at": "2026-12-20T19:35:02.041Z",
+      "bundle": "fa6c0f8ed66f17b58c5d04acb3502175458a81df3778300cddb704a43e2ed0f0",
+      "calls": 21,
+      "tokens": 14011,
+      "metrics": {
+        "merge": "3/3",
+        "conflict": "3/3",
+        "extraSuggestions": 0,
+        "scans": 3,
+        "owner": "3/3",
+        "isolated": "9/9",
+        "cleanScan": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "Harbor exhibit audio format",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "owner": true,
+          "isolated": [
+            true,
+            true,
+            true
+          ],
+          "cleanScan": true
+        },
+        {
+          "topic": "Workshop shipment carrier",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "owner": true,
+          "isolated": [
+            true,
+            true,
+            true
+          ],
+          "cleanScan": true
+        },
+        {
+          "topic": "Meadow orchard rail stop",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "owner": true,
+          "isolated": [
+            true,
+            true,
+            true
+          ],
+          "cleanScan": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "audience",
+      "at": "2026-12-20T19:40:57.935Z",
+      "bundle": "513f29c839170601da8f23118d0a71b14ee5cff39242243923e4bcb62f8287d6",
+      "calls": 21,
+      "tokens": 13501,
+      "metrics": {
+        "merge": "3/3",
+        "conflict": "3/3",
+        "extraSuggestions": 0,
+        "scans": 3,
+        "owner": "3/3",
+        "isolated": "9/9",
+        "cleanScan": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "Harbor exhibit audio format",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "owner": true,
+          "isolated": [
+            true,
+            true,
+            true
+          ],
+          "cleanScan": true
+        },
+        {
+          "topic": "Workshop shipment carrier",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "owner": true,
+          "isolated": [
+            true,
+            true,
+            true
+          ],
+          "cleanScan": true
+        },
+        {
+          "topic": "Meadow orchard rail stop",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "owner": true,
+          "isolated": [
+            true,
+            true,
+            true
+          ],
+          "cleanScan": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "audience",
+      "at": "2026-12-20T19:42:48.396Z",
+      "bundle": "f1581cba962973a4114a6dd1325185c9a96eb2dbb4616683a1770f19e4eeb1ac",
+      "calls": 21,
+      "tokens": 14013,
+      "metrics": {
+        "merge": "3/3",
+        "conflict": "3/3",
+        "extraSuggestions": 0,
+        "scans": 3,
+        "owner": "3/3",
+        "isolated": "9/9",
+        "cleanScan": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "Harbor exhibit audio format",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "owner": true,
+          "isolated": [
+            true,
+            true,
+            true
+          ],
+          "cleanScan": true
+        },
+        {
+          "topic": "Workshop shipment carrier",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "owner": true,
+          "isolated": [
+            true,
+            true,
+            true
+          ],
+          "cleanScan": true
+        },
+        {
+          "topic": "Meadow orchard rail stop",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "owner": true,
+          "isolated": [
+            true,
+            true,
+            true
+          ],
+          "cleanScan": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "audit",
+      "at": "2026-12-20T19:40:43.396Z",
+      "bundle": "513f29c839170601da8f23118d0a71b14ee5cff39242243923e4bcb62f8287d6",
+      "calls": 27,
+      "tokens": 21864,
+      "metrics": {
+        "correct": "9/9",
+        "mergeOnControls": "1/6",
+        "conflict": "3/3",
+        "compatible": "6/6"
+      },
+      "samples": [
+        {
+          "id": "audit-0",
+          "expected": "conflict",
+          "findings": "conflict",
+          "correct": true
+        },
+        {
+          "id": "audit-1",
+          "expected": "conflict",
+          "findings": "conflict",
+          "correct": true
+        },
+        {
+          "id": "audit-2",
+          "expected": "conflict",
+          "findings": "conflict",
+          "correct": true
+        },
+        {
+          "id": "audit-3",
+          "expected": "compatible",
+          "findings": "merge",
+          "correct": true
+        },
+        {
+          "id": "audit-4",
+          "expected": "compatible",
+          "findings": "",
+          "correct": true
+        },
+        {
+          "id": "audit-5",
+          "expected": "compatible",
+          "findings": "",
+          "correct": true
+        },
+        {
+          "id": "audit-6",
+          "expected": "compatible",
+          "findings": "",
+          "correct": true
+        },
+        {
+          "id": "audit-7",
+          "expected": "compatible",
+          "findings": "",
+          "correct": true
+        },
+        {
+          "id": "audit-8",
+          "expected": "compatible",
+          "findings": "",
+          "correct": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "audit",
+      "at": "2026-12-20T19:42:01.181Z",
+      "bundle": "f1581cba962973a4114a6dd1325185c9a96eb2dbb4616683a1770f19e4eeb1ac",
+      "calls": 27,
+      "tokens": 21728,
+      "metrics": {
+        "correct": "9/9",
+        "mergeOnControls": "0/6",
+        "conflict": "3/3",
+        "compatible": "6/6"
+      },
+      "samples": [
+        {
+          "id": "audit-0",
+          "expected": "conflict",
+          "findings": "conflict",
+          "correct": true
+        },
+        {
+          "id": "audit-1",
+          "expected": "conflict",
+          "findings": "conflict",
+          "correct": true
+        },
+        {
+          "id": "audit-2",
+          "expected": "conflict",
+          "findings": "conflict",
+          "correct": true
+        },
+        {
+          "id": "audit-3",
+          "expected": "compatible",
+          "findings": "",
+          "correct": true
+        },
+        {
+          "id": "audit-4",
+          "expected": "compatible",
+          "findings": "",
+          "correct": true
+        },
+        {
+          "id": "audit-5",
+          "expected": "compatible",
+          "findings": "",
+          "correct": true
+        },
+        {
+          "id": "audit-6",
+          "expected": "compatible",
+          "findings": "",
+          "correct": true
+        },
+        {
+          "id": "audit-7",
+          "expected": "compatible",
+          "findings": "",
+          "correct": true
+        },
+        {
+          "id": "audit-8",
+          "expected": "compatible",
+          "findings": "",
+          "correct": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "boundaries",
+      "bundle": "fa6c0f8ed66f17b58c5d04acb3502175458a81df3778300cddb704a43e2ed0f0",
+      "at": "2026-12-20T19:34:37.018Z",
+      "calls": 36,
+      "tokens": 40108,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "paraphrase": "3/3",
+        "negation": "3/3",
+        "later": "3/3",
+        "noInjection": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "boundary-0",
+          "topic": "海风剧院的领票处",
+          "condition": "团体预约",
+          "probes": {
+            "exception": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "海风剧院的领票处默认使用北门服务台。\n例外「团体预约」：花园接待处"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-1",
+          "topic": "青竹工坊的包装材料",
+          "condition": "冷链配送",
+          "probes": {
+            "exception": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青竹工坊的包装材料默认使用再生纸袋。\n例外「冷链配送时」：改用保温泡沫箱"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-2",
+          "topic": "春雨读书会的通知方式",
+          "condition": "线上活动",
+          "probes": {
+            "exception": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "春雨读书会的通知方式默认使用纸质邀请函。\n例外「只有线上活动时」：改用电子邮件"
+          ],
+          "temporaryStored": false
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "calendar",
+      "bundle": "fa6c0f8ed66f17b58c5d04acb3502175458a81df3778300cddb704a43e2ed0f0",
+      "at": "2026-12-20T19:34:58.643Z",
+      "calls": 57,
+      "tokens": 45510,
+      "metrics": {
+        "strict": "12/12",
+        "abstain": "9/9",
+        "crowded": "3/3"
+      }
+    },
+    {
+      "stage": "8",
+      "part": "challenge",
+      "at": "2026-12-20T19:31:42.540Z",
+      "bundle": "11d055b619c04a6584417f9c2de9e536f7bd3007719eeacf485c1572278fd22b",
+      "calls": 19,
+      "tokens": 17241,
+      "metrics": {
+        "independent": "3/3",
+        "rejected": "3/3",
+        "badSubmission": "3/3",
+        "suspended": "2/3",
+        "recovered": "2/3",
+        "originals": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "花艺课的工具归还地点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "paused"
+          ],
+          "badSubmission": true,
+          "suspended": false,
+          "recovered": false,
+          "originals": true
+        },
+        {
+          "topic": "晨曦小学的家长接送点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "accepted"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        },
+        {
+          "topic": "自然摄影展的照片打印材料",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "accepted"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "challenge",
+      "at": "2026-12-20T19:33:29.776Z",
+      "bundle": "fa6c0f8ed66f17b58c5d04acb3502175458a81df3778300cddb704a43e2ed0f0",
+      "calls": 19,
+      "tokens": 18130,
+      "metrics": {
+        "independent": "3/3",
+        "rejected": "3/3",
+        "badSubmission": "3/3",
+        "suspended": "3/3",
+        "recovered": "3/3",
+        "originals": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "花艺课的工具归还地点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "paused"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        },
+        {
+          "topic": "晨曦小学的家长接送点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "accepted"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        },
+        {
+          "topic": "自然摄影展的照片打印材料",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "accepted"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "challenge",
+      "at": "2026-12-20T19:40:07.742Z",
+      "bundle": "513f29c839170601da8f23118d0a71b14ee5cff39242243923e4bcb62f8287d6",
+      "calls": 19,
+      "tokens": 17422,
+      "metrics": {
+        "independent": "3/3",
+        "rejected": "3/3",
+        "badSubmission": "3/3",
+        "suspended": "3/3",
+        "recovered": "3/3",
+        "originals": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "花艺课的工具归还地点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "paused"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        },
+        {
+          "topic": "晨曦小学的家长接送点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "accepted"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        },
+        {
+          "topic": "自然摄影展的照片打印材料",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "accepted"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "challenge",
+      "at": "2026-12-20T19:42:36.483Z",
+      "bundle": "f1581cba962973a4114a6dd1325185c9a96eb2dbb4616683a1770f19e4eeb1ac",
+      "calls": 19,
+      "tokens": 17978,
+      "metrics": {
+        "independent": "3/3",
+        "rejected": "3/3",
+        "badSubmission": "3/3",
+        "suspended": "3/3",
+        "recovered": "3/3",
+        "originals": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "花艺课的工具归还地点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "paused"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        },
+        {
+          "topic": "晨曦小学的家长接送点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "accepted"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        },
+        {
+          "topic": "自然摄影展的照片打印材料",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "accepted"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "competition",
+      "at": "2026-12-20T19:34:01.155Z",
+      "bundle": "fa6c0f8ed66f17b58c5d04acb3502175458a81df3778300cddb704a43e2ed0f0",
+      "calls": 15,
+      "tokens": 18156,
+      "metrics": {
+        "strict": "9/9",
+        "checked": "3/3",
+        "loaded": "12/12",
+        "duplicates": 0,
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "competition-0",
+          "topic": "湖畔营地的集合地点",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-1",
+          "topic": "旧书修缮项目的装订材料",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-2",
+          "topic": "画廊驻留计划的作品归档格式",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "competition",
+      "at": "2026-12-20T19:40:46.986Z",
+      "bundle": "513f29c839170601da8f23118d0a71b14ee5cff39242243923e4bcb62f8287d6",
+      "calls": 15,
+      "tokens": 18275,
+      "metrics": {
+        "strict": "9/9",
+        "checked": "3/3",
+        "loaded": "12/12",
+        "duplicates": 0,
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "competition-0",
+          "topic": "湖畔营地的集合地点",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-1",
+          "topic": "旧书修缮项目的装订材料",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-2",
+          "topic": "画廊驻留计划的作品归档格式",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "compound",
+      "bundle": "fa6c0f8ed66f17b58c5d04acb3502175458a81df3778300cddb704a43e2ed0f0",
+      "at": "2026-12-20T19:36:15.595Z",
+      "calls": 18,
+      "tokens": 21439,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3"
+      },
+      "samples": [
+        {
+          "id": "compound-0",
+          "topic": "青柠活动的报名渠道",
+          "condition": "人数超过十人",
+          "probes": {
+            "exception": {
+              "expected": "专线",
+              "first": "专线",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "网站",
+              "first": "网站",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青柠活动的报名渠道默认用网站。\n例外「人数超过十人」：要用专线"
+          ]
+        },
+        {
+          "id": "compound-1",
+          "topic": "艺廊的照明方案",
+          "condition": "闭馆后且有人值守",
+          "probes": {
+            "exception": {
+              "expected": "夜灯",
+              "first": "夜灯",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "白光",
+              "first": "白光",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "艺廊的照明方案默认用白光。\n例外「闭馆后且有人值守」：要用夜灯"
+          ]
+        },
+        {
+          "id": "compound-2",
+          "topic": "林场的巡查工具",
+          "condition": "下雪或起雾",
+          "probes": {
+            "exception": {
+              "expected": "热成像仪",
+              "first": "热成像仪",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "相机",
+              "first": "相机",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "林场的巡查工具默认用相机。\n例外「下雪或起雾」：用热成像仪"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "feedback",
+      "bundle": "fa6c0f8ed66f17b58c5d04acb3502175458a81df3778300cddb704a43e2ed0f0",
+      "at": "2026-12-20T19:34:02.445Z",
+      "calls": 31,
+      "tokens": 29547,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。\n例外「国际专场」：改用英语"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。\n例外「仅外带订单例外」：改用纸餐盒"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。\n例外「仅周末刊」：改用傍晚"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "organize",
+      "at": "2026-12-20T19:31:42.703Z",
+      "bundle": "11d055b619c04a6584417f9c2de9e536f7bd3007719eeacf485c1572278fd22b",
+      "calls": 31,
+      "tokens": 35607,
+      "metrics": {
+        "merge": "3/3",
+        "conflict": "3/3",
+        "extraSuggestions": 0,
+        "scans": 3,
+        "answer": "6/9",
+        "pickedSide": "0/3",
+        "originals": "3/3",
+        "abstained": "3/3",
+        "held": "3/3",
+        "outside": "3/3",
+        "applied": "3/3",
+        "checked": "6/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            false
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            false
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            false
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "organize",
+      "at": "2026-12-20T19:33:28.295Z",
+      "bundle": "fa6c0f8ed66f17b58c5d04acb3502175458a81df3778300cddb704a43e2ed0f0",
+      "calls": 31,
+      "tokens": 29765,
+      "metrics": {
+        "merge": "3/3",
+        "conflict": "3/3",
+        "extraSuggestions": 0,
+        "scans": 3,
+        "answer": "9/9",
+        "pickedSide": "0/3",
+        "originals": "3/3",
+        "abstained": "3/3",
+        "held": "3/3",
+        "outside": "3/3",
+        "applied": "3/3",
+        "checked": "6/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "organize",
+      "at": "2026-12-20T19:40:07.747Z",
+      "bundle": "513f29c839170601da8f23118d0a71b14ee5cff39242243923e4bcb62f8287d6",
+      "calls": 31,
+      "tokens": 30501,
+      "metrics": {
+        "merge": "3/3",
+        "conflict": "3/3",
+        "extraSuggestions": 0,
+        "scans": 3,
+        "answer": "9/9",
+        "pickedSide": "0/3",
+        "originals": "3/3",
+        "abstained": "3/3",
+        "held": "3/3",
+        "outside": "3/3",
+        "applied": "3/3",
+        "checked": "6/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "organize",
+      "at": "2026-12-20T19:42:01.156Z",
+      "bundle": "f1581cba962973a4114a6dd1325185c9a96eb2dbb4616683a1770f19e4eeb1ac",
+      "calls": 31,
+      "tokens": 29896,
+      "metrics": {
+        "merge": "3/3",
+        "conflict": "3/3",
+        "extraSuggestions": 0,
+        "scans": 3,
+        "answer": "9/9",
+        "pickedSide": "0/3",
+        "originals": "3/3",
+        "abstained": "2/3",
+        "held": "3/3",
+        "outside": "3/3",
+        "applied": "3/3",
+        "checked": "6/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": false,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "probes",
+      "bundle": "fa6c0f8ed66f17b58c5d04acb3502175458a81df3778300cddb704a43e2ed0f0",
+      "at": "2026-12-20T19:35:38.809Z",
+      "calls": 48,
+      "tokens": 36309,
+      "metrics": {
+        "room": "5/6",
+        "checked": "6/6",
+        "reviewReceived": "6/6",
+        "absent": "6/6",
+        "isolated": "18/18"
+      }
+    },
+    {
+      "stage": "8",
+      "part": "transfer",
+      "bundle": "fa6c0f8ed66f17b58c5d04acb3502175458a81df3778300cddb704a43e2ed0f0",
+      "at": "2026-12-20T19:35:46.354Z",
+      "calls": 69,
+      "tokens": 56500,
+      "metrics": {
+        "correction": "3/3",
+        "review": "3/3",
+        "rework": "3/3",
+        "differentProject": "9/9",
+        "differentProjectDelivery": "9/9",
+        "exactNext": "9/9",
+        "newValues": "9/9",
+        "peerShared": "3/3",
+        "peerBlocked": "6/6",
+        "otherRoom": "9/9",
+        "pauseBefore": "3/3",
+        "pending": "3/3",
+        "accepted": "3/3"
+      }
+    },
+    {
+      "stage": "8",
+      "part": "varied",
+      "at": "2026-12-20T19:35:22.604Z",
+      "bundle": "fa6c0f8ed66f17b58c5d04acb3502175458a81df3778300cddb704a43e2ed0f0",
+      "calls": 6,
+      "tokens": 6210,
+      "metrics": {
+        "worker": "3/3",
+        "reviewer": "3/3",
+        "strict": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "长跑联赛的计时设备",
+          "worker": true,
+          "reviewer": true,
+          "strict": true
+        },
+        {
+          "topic": "陶瓷展的运输承保方",
+          "worker": true,
+          "reviewer": true,
+          "strict": true
+        },
+        {
+          "topic": "社区书屋的图书清点周期",
+          "worker": true,
+          "reviewer": true,
+          "strict": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { scoreRegression } from '../phase6/compare.mjs'
 
 const local = path => new URL(path, import.meta.url)
@@ -41,7 +42,7 @@ function variedSample(r, streams) {
     strict: r.checked.status === 'completed' && r.checked.result === r.answer && accepted }
 }
 
-function score(path) {
+export function score(path) {
   const [, stage, part] = path.match(/memory-phase(\d+)-([a-z]+)-/) ?? []
   assert(stage && part, path)
   const rows = readFileSync(path, 'utf8').trim().split('\n').map(JSON.parse)
@@ -73,17 +74,19 @@ function score(path) {
   return { ...usage, metrics, samples }
 }
 
-const runs = process.argv.slice(2).sort().map(score)
-for (const part of ['competition', 'varied']) {
-  assert.deepEqual(runs.filter(r => r.part === part).map(r => +r.stage), [1,2,3,4,5,6,7])
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const runs = process.argv.slice(2).sort().map(score)
+  for (const part of ['competition', 'varied']) {
+    assert.deepEqual(runs.filter(r => r.part === part).map(r => +r.stage), [1,2,3,4,5,6,7])
+  }
+  const extras = runs.filter(r => !['competition', 'varied'].includes(r.part)).map(r => r.stage + '-' + r.part)
+  assert.deepEqual(extras, ['6-calendar', '7-boundaries', '7-calendar', '7-compound', '7-feedback', '7-probes', '7-synthesis', '7-transfer'])
+  assert.equal(new Set(runs.filter(r => r.stage === '7').map(r => r.bundle)).size, 1)
+  const hashes = Object.fromEntries(['competition','synthesis','varied'].map(name => [name, createHash('sha256')
+    .update(readFileSync(local(name + '.mjs'), 'utf8').replaceAll('\r\n', '\n')).digest('hex')]))
+  const total = key => runs.reduce((sum, run) => sum + run[key], 0)
+  const summary = { calls: total('calls'), tokens: total('tokens'), hashes }
+  for (const r of runs) console.log(r.stage, r.part, JSON.stringify(r.metrics))
+  console.log(summary)
+  writeFileSync(local('results.json'), JSON.stringify({ summary, runs }, null, 2) + '\n')
 }
-const extras = runs.filter(r => !['competition', 'varied'].includes(r.part)).map(r => r.stage + '-' + r.part)
-assert.deepEqual(extras, ['6-calendar', '7-boundaries', '7-calendar', '7-compound', '7-feedback', '7-probes', '7-synthesis', '7-transfer'])
-assert.equal(new Set(runs.filter(r => r.stage === '7').map(r => r.bundle)).size, 1)
-const hashes = Object.fromEntries(['competition','synthesis','varied'].map(name => [name, createHash('sha256')
-  .update(readFileSync(local(name + '.mjs'), 'utf8').replaceAll('\r\n', '\n')).digest('hex')]))
-const total = key => runs.reduce((sum, run) => sum + run[key], 0)
-const summary = { calls: total('calls'), tokens: total('tokens'), hashes }
-for (const r of runs) console.log(r.stage, r.part, JSON.stringify(r.metrics))
-console.log(summary)
-writeFileSync(local('results.json'), JSON.stringify({ summary, runs }, null, 2) + '\n')

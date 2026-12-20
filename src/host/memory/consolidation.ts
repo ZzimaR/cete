@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { MemoryRecord } from '../../shared/types.ts'
+import { consolidationEvidence } from './evidence.ts'
+import type { ConsolidationCheck } from '../../shared/consolidation.ts'
+import type { CollabTaskRecord, MemoryRecord } from '../../shared/types.ts'
 import { collectExceptions, consolidationScope, MAX_SOURCES, MAX_SUMMARY, type Consolidation, type MemorySource } from '../../shared/consolidation.ts'
 import { CeteError } from '../errors.ts'
 import { containsSecretPattern } from './extraction.ts'
@@ -18,6 +20,13 @@ export function installConsolidations(db: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS memory_consolidations (
       id TEXT PRIMARY KEY, summary TEXT NOT NULL, sources TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS consolidation_checks (
+      group_id TEXT NOT NULL, task_id TEXT NOT NULL, owner_id TEXT NOT NULL, outcome TEXT NOT NULL,
+      at_ms INTEGER NOT NULL, PRIMARY KEY(group_id, task_id)
+    );
+    CREATE TRIGGER IF NOT EXISTS release_checks AFTER DELETE ON memory_consolidations BEGIN
+      DELETE FROM consolidation_checks WHERE group_id = OLD.id;
+    END;
     CREATE TABLE IF NOT EXISTS consolidation_members (
       memory_id TEXT PRIMARY KEY, group_id TEXT NOT NULL
     );
@@ -101,6 +110,36 @@ export class Consolidations {
     this.database().prepare('DELETE FROM memory_consolidations WHERE id=?').run(id)
   }
 
+  // Check the worker's original submission against a committed peer verdict.
+  // Never infer success from task status alone, or credit individual sources.
+  recordReview(task: CollabTaskRecord, guidance: string, ids: string[], includeRole: boolean) {
+    const evidence = consolidationEvidence(task, guidance)
+    if (!evidence || !ids.length) return
+    const db = this.database()
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const read = db.prepare('SELECT memory_id FROM consolidation_members WHERE group_id = ?')
+      const insert = db.prepare('INSERT OR IGNORE INTO consolidation_checks VALUES (?,?,?,?,?)')
+      for (const id of new Set(ids)) {
+        const refs = read.all(id) as Array<{ memory_id: string }>
+        const members = refs.map(ref => this.service.require(ref.memory_id))
+        if (members.some(m => m.dmOnly || m.lessonTaskId === task.id || (m.scope === 'room'
+          ? m.scopeId !== task.conversationId
+          : !includeRole || m.scope !== 'bot' || m.scopeId !== task.ownerId || m.sourceConversationId !== task.conversationId))) continue
+        const group = this.visible(members).find(g => g.id === id)
+        if (!group || group.checks?.some(c => c.outcome === 'challenged')) continue
+        const facts = [group.summary, ...collectExceptions(members)!.map(e => e.action)]
+        if (!facts.some(evidence.matches)) continue
+        insert.run(id, task.id, task.ownerId, evidence.outcome, evidence.atMs)
+        db.prepare('DELETE FROM consolidation_checks WHERE group_id=? AND rowid IN (SELECT rowid FROM consolidation_checks WHERE group_id=? ORDER BY at_ms DESC, rowid DESC LIMIT -1 OFFSET 32)').run(id, id)
+      }
+      db.exec('COMMIT')
+    } catch (err) {
+      db.exec('ROLLBACK')
+      throw err
+    }
+  }
+
   // Only project a group when every current source is already in this
   // caller's visible result. Never expand a partial hit by unscoped ID.
   visible(records: MemoryRecord[]): Consolidation[] {
@@ -122,7 +161,9 @@ export class Consolidations {
         members.push(m)
       }
       if (new Set(members.map(consolidationScope)).size !== 1) return []
-      return [{ ...row, sources }]
+      const checks = this.database().prepare(`SELECT task_id AS taskId, owner_id AS ownerId, outcome, at_ms AS atMs
+        FROM consolidation_checks WHERE group_id=? ORDER BY at_ms DESC, rowid DESC`).all(row.id) as unknown as ConsolidationCheck[]
+      return [{ ...row, sources, checks }]
     })
   }
 }

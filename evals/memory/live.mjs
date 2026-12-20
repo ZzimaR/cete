@@ -1,4 +1,8 @@
 // Disposable DSH evaluation plugin. Run only via the dedicated evaluation launcher.
+import { audit } from './phase8/holdout.mjs'
+import { audience } from './phase8/audience.mjs'
+import { challenge } from './phase8/challenge.mjs'
+import { organize } from './phase8/organize.mjs'
 import { varied } from './phase7/varied.mjs'
 import { synthesis } from './phase7/synthesis.mjs'
 import { competition } from './phase7/competition.mjs'
@@ -20,8 +24,9 @@ const host = new URL({
   phase4: '../../tmp/phase4-host.mjs',
   phase5: '../../tmp/phase5-host.mjs',
   phase6: '../../tmp/phase6-host.mjs',
-  phase7: '../../lib/index.js',
-}[process.env.CETE_MEMORY_STAGE || 'phase7'], import.meta.url)
+  phase7: '../../tmp/phase7-host.mjs',
+  phase8: '../../lib/index.js',
+}[process.env.CETE_MEMORY_STAGE || 'phase8'], import.meta.url)
 const { CeteRuntime, CeteStore, listDshModels, recallMemories } = await import(host.href)
 
 export const name = 'cete-memory-eval'
@@ -56,7 +61,7 @@ function observe(ctx, id) {
           .filter((b) => b.type === 'text')
           .map((b) => b.text)
           .join('\n')
-        const stage = system.includes('[Memory consolidation]') ? 'draft' : system.includes('[Memory relevance]') ? 'semantic' : system.includes('memory curator')
+        const stage = system.includes('[Memory organization]') ? 'organize' : system.includes('[Memory consolidation]') ? 'draft' : system.includes('[Memory relevance]') ? 'semantic' : system.includes('memory curator')
           ? 'extract'
           : input.includes('[独立只读验收]')
             ? 'review'
@@ -588,7 +593,7 @@ async function main(ctx) {
     jobs.length = 0
     holdout(ctx, jobs, scenario, recallMemories)
   }
-  const experiment = { varied, synthesis, competition, boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
+  const experiment = { audit, audience, challenge, organize, varied, synthesis, competition, boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
   if (experiment) {
     jobs.length = 0
     experiment(ctx, jobs, scenario)

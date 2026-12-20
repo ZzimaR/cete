@@ -3,6 +3,11 @@ import type { CollabTaskRecord, MemoryRecord } from '../../shared/types.ts'
 import { containsSecretPattern, isOneOff } from './extraction.ts'
 import { DAY_MS } from './lifecycle.ts'
 
+export interface RecallEvidence {
+  lessonRefs?: LessonRef[]
+  consolidationIds?: string[]
+}
+
 export type LessonRef = Pick<MemoryRecord, 'id' | 'updatedAtMs'>
 
 // A shared, concrete detail is corroboration, not a claim of causation. Do not
@@ -19,17 +24,49 @@ export function reviewSupport(task: CollabTaskRecord, guidance: string) {
   const given = [task.objective, guidance, ...acceptance.criteria, ...(task.answers ?? []).map(a => a.answer)]
     .join('\n').toLowerCase()
   if (isOneOff(given) || isOneOff(review.reason)) return
-  const result = task.result.toLowerCase()
+  return sharedDetails(task.result, review.reason, given)
+}
+
+function sharedDetails(submission: string, reason: string, given: string) {
+  const result = submission.toLowerCase()
   const anchors = new Set<string>()
-  for (const match of review.reason.toLowerCase().matchAll(/(?=([\p{Script=Han}]{4}))|\b[a-z0-9_-]{6,}\b/gu)) {
+  for (const match of reason.toLowerCase().matchAll(/(?=([\p{Script=Han}]{4}))|\b[a-z0-9_-]{6,}\b/gu)) {
     const value = match[1] ?? match[0]
     if (/[\p{L}\p{N}]/u.test(value) && !given.includes(value) && result.includes(value)) anchors.add(value)
   }
   if (!anchors.size) return
   const details = [...anchors]
-  return (record: MemoryRecord) => {
+  return (record: Pick<MemoryRecord, 'content'>) => {
     const text = record.content.toLowerCase()
     return !containsSecretPattern(text) && details.some(value => text.includes(value))
+  }
+}
+
+// A challenge pauses a projection for human review. It is not a finding
+// that the original facts were wrong. Reworked deliveries cannot vote twice.
+export function consolidationEvidence(task: CollabTaskRecord, guidance: string) {
+  const acceptance = task.acceptance
+  const reviewer = acceptance?.reviewer?.id
+  const review = acceptance?.reviews?.at(-1)
+  if (!acceptance || !reviewer || reviewer === task.ownerId || !review || task.inspectOnly) return
+  const positive = review.outcome === 'accepted'
+  if (positive) {
+    if (task.status !== 'completed' || acceptance.reviews?.length !== 1 || acceptance.reworks.length) return
+  } else if (!(review.outcome === 'returned' && task.status === 'pending' ||
+               review.outcome === 'paused' && task.status === 'paused')) return
+
+  const submission = positive ? task.result : review.preview
+  const given = [task.objective, guidance, ...acceptance.criteria, ...(task.answers ?? []).map(a => a.answer)].join('\n').toLowerCase()
+  if (!submission || [given, submission, review.reason].some(text => containsSecretPattern(text) || isOneOff(text))) return
+  const heading = submission.trim().split('\n')[0]!.trim().replace(/[。.!！]+$/, '')
+  const quoted = heading.length >= 2 && heading.length <= 120 && /[\p{L}\p{N}]/u.test(heading) &&
+    review.reason.includes(heading) && !given.includes(heading.toLowerCase())
+  const matches = sharedDetails(submission, review.reason, given)
+  if (!quoted && !matches) return
+  return {
+    outcome: positive ? 'supported' : 'challenged',
+    atMs: review.atMs,
+    matches: (content: string) => (quoted && content.includes(heading)) || matches?.({ content }),
   }
 }
 
