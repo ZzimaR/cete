@@ -329,7 +329,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
               required
               rows={6}
               maxLength={24000}
-              placeholder={t("1. 确认分析目标&#10;2. 收集官方资料&#10;3. 制作核心功能对比表&#10;4. 给出优先级建议")}
+              placeholder={t("1. 确认分析目标\n2. 收集官方资料\n3. 制作核心功能对比表\n4. 给出优先级建议")}
               value={editing.instructions}
               onChange={e => setEditing({ ...editing, instructions: e.target.value })}
             />
@@ -350,7 +350,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
               <textarea
                 className="cete_textarea"
                 rows={3}
-                placeholder={t("重要事实包含来源&#10;区分事实和推测&#10;不编造数据")}
+                placeholder={t("重要事实包含来源\n区分事实和推测\n不编造数据")}
                 value={(editing.validation ?? []).join('\n')}
                 onChange={e => setEditing({
                   ...editing,
@@ -369,7 +369,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
       ) : null}
 
       <div className="cete_skill_grid">
-        {filtered.length === 0 ? (
+        {!editing && !importOpen && filtered.length === 0 ? (
           <div className="cete_cfg_card" style={{ gridColumn: '1 / -1' }}>
             <p className="cete_hint">
               {query.trim() ? t("没有匹配的技能。") : t("技能库暂无技能。你可以点击「创建技能」，或直接从下方内置模板一键添加。")}
@@ -451,21 +451,21 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
         })}
       </div>
 
-      <details className="cete_cfg_card" open={skills.length === 0}>
+      <details className="cete_templates" open={skills.length === 0}>
         <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t("内置技能模板（一键添加到技能库）")}</summary>
         <div className="cete_skill_grid" style={{ marginTop: 10 }}>
           {SKILL_TEMPLATES.map(tpl => {
             const installed = existingNames.has(tpl.name.toLowerCase())
             return (
-              <div className="cete_cfg_card" key={tpl.id}>
+              <div className="cete_skill_card" key={tpl.id}>
                 <div className="cete_cfg_head">
                   <strong>{tpl.name}</strong>
                   <span className="cete_chip">{tpl.category}</span>
                 </div>
-                <p className="cete_hint" style={{ margin: '4px 0 8px' }}>{tpl.description}</p>
+                <p className="cete_skill_card_desc">{tpl.description}</p>
                 <button
                   type="button"
-                  className="cete_btn"
+                  className="cete_btn cete_btn_sm"
                   disabled={saving || installed}
                   onClick={() => void installTemplate(tpl)}
                 >

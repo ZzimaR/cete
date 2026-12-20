@@ -301,7 +301,7 @@ try {
     await page.setViewportSize(desktop)
   }
   await drawer.locator('.cete_delivery_files button').click()
-  await shell.locator('.cete_file_preview pre').waitFor()
+  await shell.locator('.cete_file_preview :is(.cete_file_source, .cete_file_doc)').waitFor()
   await button(shell, '关闭预览').click()
   await button(drawer, '查看流程').click()
   await drawer.locator('.cete_flow_map [aria-pressed=true]').getByText(report.objective).waitFor()
@@ -309,7 +309,7 @@ try {
   await shell.locator('.cete_result_focus').waitFor()
   await button(shell, '查看验收记录').click()
   await receipt.locator('.cete_findings').waitFor()
-  await checkChips(receipt.locator('.cete_review_team'), [lead.name, qa.name])
+  assert.equal(await receipt.locator('.cete_review_team, .cete_review_heading').count(), 0)
   await checkChips(receipt.locator('.cete_receipt_bar'), [qa.name])
   await checkChips(turn.locator('.cete_turn_head'), [lead.name])
   await page.mouse.move(2, 2)
@@ -346,7 +346,7 @@ try {
   assert.equal(focused.width, settled.width)
   assert.equal(focused.height, settled.height)
   await capture('cete-checklist')
-  await checkHover(chatLink(receipt.locator('.cete_review_team'), qa))
+  await checkHover(chatLink(receipt.locator('.cete_receipt_bar'), qa))
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await button(receipt, '收起验收记录').click()
@@ -373,7 +373,7 @@ try {
     await page.evaluate(value => { document.body.style.zoom = value === 1 ? '' : String(value) }, zoom)
     await checkLayout(turn)
   }
-  await chatLink(receipt.locator('.cete_review_team'), qa).click()
+  await chatLink(receipt.locator('.cete_receipt_bar'), qa).click()
   await title.filter({ hasText: qa.name }).waitFor()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await button(shell, '群聊面板').click()

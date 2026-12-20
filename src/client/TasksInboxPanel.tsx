@@ -322,7 +322,7 @@ export function TasksInboxPanel({
                           ? t("恢复前请核对文件的最新版本，保留他人的修改。")
                           : t("恢复前请核对工作区和已执行的操作，避免重复执行。")}</span>}
                       {task.error && <div className="cete_tasks_err">{task.error}</div>}
-                      {task.question && <TaskQuestion key={task.question.id} task={task} refresh={() => void loadAll(true)} />}
+                      {task.question && <TaskQuestion showMeta={false} key={task.question.id} task={task} refresh={() => void loadAll(true)} />}
                       {task.status === 'waiting' && !!dependencies?.length &&
                         <span className="cete_task_note cete_task_dependencies">
                           <MemberLabel template={t("等待 {names} 完成")}>

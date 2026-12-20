@@ -101,7 +101,7 @@ select.cete_input { padding-right: 28px; }
 .cete_field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .cete_label { font-size: 12px; font-weight: 500; color: var(--dsw-alias-label-secondary, #4b5563); }
 .cete_label_icon { display: inline-flex; align-items: center; gap: 5px; }
-.cete_hint { font-size: 11.5px; color: var(--dsw-alias-label-caption, #9ca3af); line-height: 1.5; }
+.cete_hint { font-size: 12.5px; color: var(--cete-fg-3, var(--dsw-alias-label-secondary, #616b7b)); line-height: 1.6; }
 .cete_field_grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .cete_member_row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 

@@ -342,10 +342,10 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
 
       <div className="cete_center_list">
         {!hasLoaded && loading ? <p className="cete_hint">{t("加载中...")}</p> : null}
-        {hasLoaded && memories.length === 0 ? (
+        {hasLoaded && !editing && memories.length === 0 ? (
           <div className="cete_cfg_card">
             <p className="cete_hint">
-              {query.trim() ? t("没有匹配的记忆条目。") : t("还没有结构化记忆。点击右上角「新增记忆」，或在任意对话消息下点击「保存为记忆」。")}
+              {query.trim() ? t("没有匹配的记忆条目。") : t("还没有结构化记忆。点击「新增记忆」，或在任意对话消息下点击「保存为记忆」。")}
             </p>
           </div>
         ) : null}

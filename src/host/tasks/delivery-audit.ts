@@ -1,3 +1,4 @@
+import { isPreviewName } from '../../shared/workspacePreview.ts'
 import { createHash } from 'node:crypto'
 import { constants, realpathSync } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
@@ -121,10 +122,23 @@ export async function previewDelivery(cwd: string, acceptance: TaskAcceptance, f
   try {
     const root = await realpath(cwd)
     if (acceptance.workspace !== root) return
+    return readPreview(root, file, last.proofs)
+  } catch {
+    return
+  }
+}
+
+export async function previewWorkspaceFile(cwd: string, file: string) {
+  if (!isPreviewName(file)) return
+  return readPreview(cwd, file)
+}
+
+async function readPreview(root: string, file: string, proofs?: string[]) {
+  try {
     const chunks: Buffer[] = []
     const proof = await fingerprint(root, file, { left: 256 * 1024, buffer: Buffer.alloc(16384) },
       undefined, chunk => chunks.push(Buffer.from(chunk)))
-    if (!last.proofs.includes(proof)) return
+    if (proofs && !proofs.includes(proof)) return
     const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
     if (!text.includes('\0')) return redactSecrets(text)
   } catch {

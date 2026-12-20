@@ -172,6 +172,13 @@ test('CeteStore persists extraCwds, distinguishes uncreated managed dir, reports
     assert.equal(snapshot.extraDirs?.[2]?.status, 'not_dir')
     assert.equal(snapshot.extraDirs?.[2]?.exists, true)
 
+    // A full drawer must not prevent a chat link to a source file.
+    for (let i = 0; i < 60; i++) mkdirSync(join(primaryDir, 'folder-' + i))
+    assert.equal(store.listWorkspaceFiles(room.id).files.some(f => f.name === 'index.ts'), false)
+    const preview = store.listWorkspaceFiles(room.id, true)
+    assert.equal(preview.files.some(f => f.name === 'index.ts'), true)
+    assert.equal(preview.extraDirs, undefined)
+
     // Explicit empty array clears extraCwds
     store.saveBot({ id: bot.id, name: bot.name, extraCwds: [] })
     assert.equal(store.requireBot(bot.id).extraCwds, undefined)

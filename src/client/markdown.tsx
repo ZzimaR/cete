@@ -1,10 +1,12 @@
+import { WorkspaceLink } from './WorkspaceLink.tsx'
+import { SourceLines } from './SourceLines.tsx'
 import { createMentionIndex } from '../shared/mentions.ts'
 import { displayBotName, t } from './i18n.ts'
 import React, { createContext, useContext, useMemo, useState } from 'react'
 import type { PublicBotRecord } from '../shared/types.ts'
 import { BotAvatar } from './avatars.tsx'
 
-async function copyCodeText(text: string): Promise<boolean> {
+export async function copyCodeText(text: string): Promise<boolean> {
   try {
     if (navigator?.clipboard?.writeText) {
       await navigator.clipboard.writeText(text)
@@ -26,7 +28,10 @@ async function copyCodeText(text: string): Promise<boolean> {
   }
 }
 
+export type WorkspaceLinks = { room: string; names: Set<string>; pattern: RegExp }
+
 export interface BotMentionCtxValue extends ReturnType<typeof createMentionIndex<PublicBotRecord>> {
+  workspace?: WorkspaceLinks
   byId: ReadonlyMap<string, PublicBotRecord>
   onSelect?: (id: string) => void
 }
@@ -64,10 +69,12 @@ export function BotInlineChip({
   bot,
   onSelect,
   compact = false,
+  avatarSize,
 }: {
   bot: PublicBotRecord
   onSelect?: (id: string) => void
   compact?: boolean
+  avatarSize?: number
 }) {
   const kindLabel = bot.kind === 'room' ? t("团队") : bot.mode === 'agent' ? 'Agent' : 'Chat'
   const desc = bot.description ? ` · ${bot.description}` : ''
@@ -83,7 +90,7 @@ export function BotInlineChip({
         seed={bot.id}
         color={bot.avatarColor}
         letter={bot.avatarEmoji || bot.name.slice(0, 1)}
-        size={compact ? 14 : 16}
+        size={avatarSize ?? (compact ? 14 : 16)}
         animate={false}
         className="cete_md_bot_avatar"
       />
@@ -119,6 +126,7 @@ export function BotInlineChip({
 }
 
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
+  const [wrap, setWrap] = useState(true)
   const [copied, setCopied] = useState(false)
   const onCopy = () => {
     void copyCodeText(code).then((ok) => {
@@ -131,12 +139,15 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
     <div className="cete_code_block">
       <div className="cete_code_head">
         <span>{lang || 'text'}</span>
+        <button type="button" className="cete_code_wrap" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>
+          {t("自动换行")}
+        </button>
         <button type="button" className="cete_code_copy" onClick={onCopy}>
           {copied ? t("已复制") : t("复制")}
         </button>
       </div>
-      <pre className="cete_code_pre">
-        <code>{code}</code>
+      <pre className="cete_code_pre" data-wrap={wrap}>
+        <code><SourceLines text={code} lang={lang} /></code>
       </pre>
     </div>
   )
@@ -181,6 +192,21 @@ function renderPlainWithBotMentions(
   return out
 }
 
+function renderProse(text: string, key: string, mention: BotMentionCtxValue) {
+  const workspace = mention.workspace
+  if (!workspace) return renderPlainWithBotMentions(text, key, mention)
+  const out: React.ReactNode[] = []
+  let offset = 0
+  for (const match of text.matchAll(workspace.pattern)) {
+    const file = match[0]
+    out.push(...renderPlainWithBotMentions(text.slice(offset, match.index), key + '-' + offset, mention),
+      <WorkspaceLink key={key + '-file-' + match.index} room={workspace.room} file={file}>{file}</WorkspaceLink>)
+    offset = match.index + file.length
+  }
+  out.push(...renderPlainWithBotMentions(text.slice(offset), key + '-' + offset, mention))
+  return out
+}
+
 function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxValue): React.ReactNode[] {
   const nodes: React.ReactNode[] = []
   let rest = text
@@ -188,11 +214,11 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
   while (rest.length > 0) {
     const m = INLINE_RE.exec(rest)
     if (!m) {
-      nodes.push(...renderPlainWithBotMentions(rest, `${keyPrefix}-t${idx++}`, mention))
+      nodes.push(...renderProse(rest, `${keyPrefix}-t${idx++}`, mention))
       break
     }
     if (m.index > 0) {
-      nodes.push(...renderPlainWithBotMentions(rest.slice(0, m.index), `${keyPrefix}-t${idx++}`, mention))
+      nodes.push(...renderProse(rest.slice(0, m.index), `${keyPrefix}-t${idx++}`, mention))
     }
     const k = `${keyPrefix}-${idx++}`
     if (m[1] !== undefined) {
@@ -201,7 +227,10 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
       if (matchedBot) {
         nodes.push(<BotInlineChip key={k} bot={matchedBot} onSelect={mention.onSelect} />)
       } else {
-        nodes.push(<code key={k}>{codeText}</code>)
+        const file = codeText.replace(/^\.\//, '')
+        nodes.push(mention.workspace?.names.has(file)
+          ? <WorkspaceLink key={k} room={mention.workspace.room} file={file}>{codeText}</WorkspaceLink>
+          : <code key={k}>{codeText}</code>)
       }
     } else if (m[3] !== undefined || m[4] !== undefined) {
       nodes.push(<strong key={k}>{renderInline(m[3] ?? m[4]!, k, mention)}</strong>)
@@ -214,8 +243,11 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
       if (/^https?:\/\//i.test(href)) {
         nodes.push(<a key={k} href={href} target="_blank" rel="noreferrer">{renderInline(m[7], k, EMPTY_MENTION)}</a>)
       } else {
-        // Local paths can't be opened from the web client; show them as a file reference.
-        nodes.push(<span key={k} className="cete_md_ref" title={href}>{renderInline(m[7], k, EMPTY_MENTION)}</span>)
+        const file = href.replace(/^\.\//, '')
+        const label = renderInline(m[7], k, EMPTY_MENTION)
+        nodes.push(mention.workspace?.names.has(file)
+          ? <WorkspaceLink key={k} room={mention.workspace.room} file={file}>{label}</WorkspaceLink>
+          : <span key={k} title={href}>{label}</span>)
       }
     } else if (m[9] !== undefined) {
       nodes.push(<a key={k} href={m[9]} target="_blank" rel="noreferrer">{m[9]}</a>)
@@ -326,10 +358,10 @@ function isBlockStart(line: string, nextLine: string | undefined): boolean {
 /**
  * Lightweight, XSS-safe Markdown renderer (pure React elements, zero HTML injection).
  */
-function Markdown({ text, botMentions = true }: { text: string; botMentions?: boolean }) {
+function Markdown({ text, botMentions = true, workspace }: { text: string; botMentions?: boolean; workspace?: WorkspaceLinks }) {
   const context = BotMentionContext ? useContext(BotMentionContext) : EMPTY_MENTION
-  const mention = botMentions ? context : EMPTY_MENTION
   const blocks = useMemo(() => {
+    const mention = botMentions ? { ...context, workspace } : EMPTY_MENTION
     const out: React.ReactNode[] = []
     const lines = String(text || '').replace(/\r\n/g, '\n').split('\n')
     let i = 0
@@ -380,7 +412,7 @@ function Markdown({ text, botMentions = true }: { text: string; botMentions?: bo
           qLines.push((lines[i] ?? '').replace(/^>\s?/, ''))
           i += 1
         }
-        out.push(<blockquote key={`b-${key++}`}><SafeMarkdown text={qLines.join('\n')} /></blockquote>)
+        out.push(<blockquote key={`b-${key++}`}><SafeMarkdown botMentions={botMentions} workspace={workspace} text={qLines.join('\n')} /></blockquote>)
         continue
       }
 
@@ -432,7 +464,7 @@ function Markdown({ text, botMentions = true }: { text: string; botMentions?: bo
       out.push(<p key={`b-${key++}`}>{renderMultiline(para.join('\n'), `p-${key}`, mention)}</p>)
     }
     return out
-  }, [text, mention])
+  }, [text, context, botMentions, workspace])
 
   return <div className="cete_md">{blocks}</div>
 }

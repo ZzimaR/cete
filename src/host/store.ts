@@ -1,3 +1,4 @@
+import { isPreviewName } from '../shared/workspacePreview.ts'
 import { inspectPhysicalDirectory } from './workspace-paths.ts'
 import { atomicWriteJson, fileRevision, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
@@ -634,7 +635,7 @@ export class CeteStore {
     return workspaceDir
   }
 
-  private readWorkspaceDirEntries(workspaceDir: string, isPrimary: boolean): {
+  private readWorkspaceDirEntries(workspaceDir: string, isPrimary: boolean, previewOnly = false): {
     exists: boolean
     status: WorkspaceDirStatus
     files: WorkspaceFileEntry[]
@@ -652,10 +653,17 @@ export class CeteStore {
       const raw = readdirSync(workspaceDir, { withFileTypes: true })
       for (const dirent of raw) {
         if (IGNORED.has(dirent.name)) continue
+        if (previewOnly && (!dirent.isFile() || !isPreviewName(dirent.name))) continue
         const kind = dirent.isDirectory() ? 'dir' : 'file'
         let size: number | undefined
         if (kind === 'file') {
-          try { size = statSync(join(workspaceDir, dirent.name)).size } catch {}
+          try {
+            const stat = statSync(join(workspaceDir, dirent.name))
+            if (previewOnly && (stat.nlink !== 1 || !stat.size || stat.size > 256 * 1024)) continue
+            size = stat.size
+          } catch {
+            if (previewOnly) continue
+          }
         }
         entries.push({ name: dirent.name, kind, ...(size !== undefined ? { size } : {}) })
       }
@@ -666,15 +674,17 @@ export class CeteStore {
       if (code === 'ENOTDIR') return { exists: true, status: 'not_dir', files: [] }
       return { exists: true, status: 'unreadable', files: [] }
     }
-    return { exists: true, status: 'ok', files: entries.slice(0, 60) }
+    return { exists: true, status: 'ok', files: entries.slice(0, previewOnly ? 256 : 60) }
   }
 
-  listWorkspaceFiles(botId: string): WorkspaceFilesSnapshot {
+  listWorkspaceFiles(botId: string, previewOnly = false): WorkspaceFilesSnapshot {
     const bot = this.requireBot(botId)
     const customCwd = normalizeAndValidateCwd(bot.cwd)
     const isCustomCwd = Boolean(customCwd)
     const workspaceDir = customCwd ?? join(this.workspacesDir, bot.kind === 'room' ? 'rooms' : 'bots', bot.id.replace(/[^A-Za-z0-9._-]/g, '_'))
-    const primary = this.readWorkspaceDirEntries(workspaceDir, true)
+    const primary = this.readWorkspaceDirEntries(workspaceDir, true, previewOnly)
+    // Chat links only need eligible files in the primary workspace, independent of the drawer limit.
+    if (previewOnly) return { workspaceDir, isCustomCwd, ...primary }
     const extraCwds = normalizeExtraCwds(bot.extraCwds, workspaceDir)
     const extraDirs = extraCwds.map(dir => ({
       workspaceDir: dir,
