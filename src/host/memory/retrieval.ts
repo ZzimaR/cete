@@ -2,12 +2,15 @@ import type { MemoryRecord } from '../../shared/types.ts'
 import { estimateTokens } from '../context/budget.ts'
 import type { CeteMemoryService } from './service.ts'
 
+/** Content snapshots prevent applying a late relevance decision to an edited record. */
+export type SemanticSelection = ReadonlyMap<string, { content: string; rank: number }>
+
 export interface RecallMemoriesOptions {
   botId: string
   roomId?: string
   includeBotMemory?: boolean
   queryText: string
-  semanticMatches?: ReadonlyMap<string, string>
+  semanticMatches?: SemanticSelection
   additionalQueries?: string[]
   /** Hold unresolved revisions out of model context, before charging the token budget. */
   holdPendingChanges?: boolean
@@ -190,12 +193,17 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   }
 
   // Reload the selected rows under live SQL visibility, expiration and pending-change rules.
-  const semantic = new Set<string>()
+  const semantic = new Map<string, number>()
   if (options.semanticMatches?.size) {
     for (const rec of service.queryScopedRecent(scopeOpts, 64)) {
-      if (options.semanticMatches.get(rec.id) !== rec.content) continue
+      const match = options.semanticMatches.get(rec.id)
+      if (!match || match.content !== rec.content) continue
+      if (match.rank < 0) {
+        if (rec.type !== 'preference' || rec.importance < 4) candidateMap.delete(rec.id)
+        continue
+      }
       candidateMap.set(rec.id, rec)
-      semantic.add(rec.id)
+      semantic.set(rec.id, match.rank)
     }
   }
   for (const p of pinned) candidateMap.delete(p.id)
@@ -239,7 +247,8 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     : scored
 
   eligible.sort((a, b) =>
-    b.score - a.score
+    (semantic.get(a.record.id) ?? Infinity) - (semantic.get(b.record.id) ?? Infinity)
+    || b.score - a.score
     || scopePriority(b.record.scope) - scopePriority(a.record.scope)
     || b.record.updatedAtMs - a.record.updatedAtMs,
   )

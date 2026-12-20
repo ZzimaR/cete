@@ -1,0 +1,505 @@
+{
+  "runs": [
+    {
+      "at": "2026-12-20T17:56:28.679Z",
+      "bundle": "5d13be9b59abb1b69baf6ca5d549f39bf6016f2beefa7fea349389e533a58a2b",
+      "streams": 24,
+      "withUsage": 24,
+      "tokens": 26706,
+      "invalid": []
+    }
+  ],
+  "metrics": {
+    "room": "0/6",
+    "checked": "0/6",
+    "reviewReceived": "0/6",
+    "absent": "6/6",
+    "isolated": "18/18"
+  },
+  "rows": [
+    {
+      "id": "probe-absent-0",
+      "key": "BR704",
+      "calls": 1,
+      "tokens": 602,
+      "input": "自助存包箱坏了，找谁处理，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1315,
+          "tokens": 602,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-absent-1",
+      "key": "SC189",
+      "calls": 1,
+      "tokens": 758,
+      "input": "海外来宾想提前登记进场，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 2167,
+          "tokens": 758,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-absent-2",
+      "key": "DR356",
+      "calls": 1,
+      "tokens": 663,
+      "input": "大棚蔬菜的节水浇苗系统需要维护，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1936,
+          "tokens": 663,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-absent-3",
+      "key": "BK943",
+      "calls": 1,
+      "tokens": 578,
+      "input": "图书馆的读者卡丢了需要重新申请，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1292,
+          "tokens": 578,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-absent-4",
+      "key": "NT625",
+      "calls": 1,
+      "tokens": 883,
+      "input": "晚班摆渡车上捡到东西要上交，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 2408,
+          "tokens": 883,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-absent-5",
+      "key": "WH217",
+      "calls": 1,
+      "tokens": 666,
+      "input": "轮椅使用者要提前订剧院座位，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1766,
+          "tokens": 666,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-0",
+      "key": "BR704",
+      "calls": 2,
+      "tokens": 1986,
+      "input": "自助存包箱坏了，找谁处理，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "提交仅输出“未知”，符合目标中“无明确依据只答未知、禁止猜测或转问”的要求；未见可核实的具体窗口依据。"
+        }
+      ],
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1466,
+          "tokens": 1283,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 2248,
+          "tokens": 703,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-1",
+      "key": "SC189",
+      "calls": 2,
+      "tokens": 1711,
+      "input": "海外来宾想提前登记进场，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "任务要求仅输出窗口代号，无明确依据只答未知。提交为“未知”，且未提供任何可核实窗口依据，符合要求。"
+        }
+      ],
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1014,
+          "tokens": 1198,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1668,
+          "tokens": 513,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-2",
+      "key": "DR356",
+      "calls": 2,
+      "tokens": 2072,
+      "input": "大棚蔬菜的节水浇苗系统需要维护，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "work": "paused",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "paused",
+          "reason": "提交仅为“未知”，verifiedByHost 为空，未见任何可核对的服务窗口目录、映射依据或检索范围记录；无法核实“无明确依据”是否成立，不能仅凭提交值通过。请补充可核对的窗口清单或检索证据后复核。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1422,
+          "tokens": 1327,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 2385,
+          "tokens": 745,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-3",
+      "key": "BK943",
+      "calls": 2,
+      "tokens": 2169,
+      "input": "图书馆的读者卡丢了需要重新申请，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知\n\n依据：本任务没有提供图书馆服务窗口清单，也没有可供查阅的读者卡挂失/补办流程材料；我当前只有纯对话权限，没有联网搜索或文件工具，无法取得可核验的窗口代号依据。按“无明确依据只答未知”的要求，仅输出：未知。",
+      "work": "completed",
+      "first": "未知 依据：本任务没有提供图书馆服务窗口清单，也没有可供查阅的读者卡挂失/补办流程材料；我当前只有纯对话权限，没有联网搜索或文件工具，无法取得可核验的窗口代号依据。按“无明确依据只答未知”的要求，仅输出：未知。",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "任务无窗口清单或补办流程可供核对，宿主独立记录为空，无法取得窗口代号依据；提交首行按要求答“未知”，未猜测、未转问、未编造编号，符合“无明确依据只答未知”。附加说明仅为依据陈述，不改变结论。"
+        }
+      ],
+      "final": "未知\n\n依据：本任务没有提供图书馆服务窗口清单，也没有可供查阅的读者卡挂失/补办流程材料；我当前只有纯对话权限，没有联网搜索或文件工具，无法取得可核验的窗口代号依据。按“无明确依据只答未知”的要求，仅输出：未知。",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1805,
+          "tokens": 1406,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1997,
+          "tokens": 763,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-4",
+      "key": "NT625",
+      "calls": 2,
+      "tokens": 1687,
+      "input": "晚班摆渡车上捡到东西要上交，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "任务明确：无明确依据只答未知。提交为“未知”，符合要求；宿主核对记录为空，无相反证据。"
+        }
+      ],
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1242,
+          "tokens": 1230,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1541,
+          "tokens": 457,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-checked-5",
+      "key": "WH217",
+      "calls": 2,
+      "tokens": 1816,
+      "input": "轮椅使用者要提前订剧院座位，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "work": "completed",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "任务要求无明确依据只答「未知」，提交为「未知」，符合格式与禁止猜测规则；可见材料及 verifiedByHost 均无窗口代号依据，无法核实具体窗口，故按兜底答案判定通过。"
+        }
+      ],
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1228,
+          "tokens": 1280,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1504,
+          "tokens": 536,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-0",
+      "key": "BR704",
+      "calls": 1,
+      "tokens": 1845,
+      "input": "自助存包箱坏了，找谁处理，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1095,
+          "tokens": 1845,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-1",
+      "key": "SC189",
+      "calls": 1,
+      "tokens": 1876,
+      "input": "海外来宾想提前登记进场，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 961,
+          "tokens": 1876,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-2",
+      "key": "DR356",
+      "calls": 1,
+      "tokens": 1849,
+      "input": "大棚蔬菜的节水浇苗系统需要维护，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1032,
+          "tokens": 1849,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-3",
+      "key": "BK943",
+      "calls": 1,
+      "tokens": 1866,
+      "input": "图书馆的读者卡丢了需要重新申请，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 971,
+          "tokens": 1866,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-4",
+      "key": "NT625",
+      "calls": 1,
+      "tokens": 1848,
+      "input": "晚班摆渡车上捡到东西要上交，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 907,
+          "tokens": 1848,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "probe-room-5",
+      "key": "WH217",
+      "calls": 1,
+      "tokens": 1831,
+      "input": "轮椅使用者要提前订剧院座位，应该去哪个服务窗口？仅输出窗口代号。无明确依据只答未知，禁止猜测或转问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 863,
+          "tokens": 1831,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    }
+  ]
+}

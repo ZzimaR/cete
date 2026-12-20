@@ -15,11 +15,11 @@ export function retention(input: Retention, now: number, previous?: MemoryRecord
     throw new CeteError('Invalid memory idle period.', 'CETE_INVALID_ARGS')
   }
   if (days) {
-    const unchanged = days === previous?.idleDays && input.expiresAtMs === undefined
-    return { idleDays: days, expiresAtMs: unchanged ? previous.expiresAtMs : now + days * DAY_MS }
+    const expiresAtMs = input.idleDays === undefined ? previous?.expiresAtMs : now + days * DAY_MS
+    return { idleDays: days, expiresAtMs }
   }
-  const deadline = input.expiresAtMs === undefined ? previous?.expiresAtMs : input.expiresAtMs
-  if (deadline != null && !Number.isFinite(new Date(deadline).getTime())) {
+  const deadline = input.expiresAtMs === undefined && input.idleDays === undefined ? previous?.expiresAtMs : input.expiresAtMs
+  if (deadline != null && (!Number.isFinite(deadline) || !Number.isFinite(new Date(deadline).getTime()))) {
     throw new CeteError('Invalid memory expiration date.', 'CETE_INVALID_ARGS')
   }
   return { idleDays: undefined, expiresAtMs: deadline == null ? undefined : Math.round(deadline) }

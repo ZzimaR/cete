@@ -1,4 +1,12 @@
 export const knowledgeStyles = `
+.cete_lifetime { font-size: 12px; color: var(--cete-fg-2); }
+.cete_lifetime[data-expired=true] { color: light-dark(#97580a, #ffbe6a); }
+.cete_versions .cete_text_action { margin: 0; font-size: 12px; }
+.cete_version_list { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--cete-accent) 5%, transparent); }
+.cete_version_row { padding-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; font-size: 13px; }
+.cete_version_row > span:nth-child(2) { flex: 1 1 220px; white-space: pre-wrap; min-width: 0; }
+.cete_memory_center .cete_center_editor input { min-width: 0; max-width: 100%; }
+.cete_memory_center .cete_center_editor { scroll-margin-block-start: 12px; }
 /* ─── Memory Center & Skill Center ─── */
 .cete_memory_center .cete_center_filters input { min-width: 0; }
 .cete_memory_center .cete_center_list { min-width: 0; }

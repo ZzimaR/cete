@@ -6,7 +6,7 @@ export const TASK_LESSON_SYSTEM = [
   '只输出 JSON 对象 {"topic":"原文中的主题词","evidence":"依据中的连续短原文","content":"下次同类工作的检查规则"}。无可复用的明确规则返回 {}。',
   '从用户纠正或验收反馈提炼一条具体的做法。验收未通过时只能提出检查建议。返工后以通过时的核对依据为准。',
   'topic 必须逐字出现在任务或依据中，且要写进 content。evidence 必须逐字出自依据，不得来自任务目标。',
-  '明确区分已确定的规则和仍需核实的条件。若依据明确给出了项目规则，用陈述句写出项目名称、适用事项和规则，不要把确定的事实改成“若”或“需先确认”。不复述本次输出格式或验收流程。',
+  '明确区分已确定的规则和仍需核实的条件。若依据明确给出了项目规则，用陈述句写出项目名称、适用事项和规则，不要把确定的事实改成“若”或“需先确认”。只写一条独立成立的业务规则，省去答复方式、输出格式和验收流程。',
   'content 用原语言，保留具体项目名、适用条件和正确做法。保留明确的计算口径、排除项或检查顺序。不得凭空补充规则。',
   '用除以或 ÷ 表达比率。只记方法，不记示例数字、编号、具体结果、人员、文件路径、单次例外、工具操作或权限。不把缺资料推断成业务规则。',
 ].join('\n')
@@ -55,22 +55,28 @@ export function revisionPrompt(input: LessonInput, prior: MemoryRecord[]) {
   })
 }
 
+function reusableMethod(value: string) {
+  // Normalize inline division in prose without allowing file paths or URLs.
+  const formula = /计算|公式|分母|比率/.test(value)
+    ? value.trim().replace(/(?<=\p{Script=Han})\s*\/\s*(?=\p{Script=Han})/gu, '÷')
+    : value.trim()
+  // A review can require a specific answer format. Never carry a ban on abstaining into later tasks.
+  const abstentionBan = /(?:不得|不许|禁止|不能|不可|不应|避免|不要)[^。；]{0,48}(?:未知|不确定|不知道|无法确定)|(?:must not|do not|never).{0,48}(?:unknown|unsure|uncertain)/i
+  const ban = formula.search(abstentionBan)
+  if (ban < 0) return formula
+  // Keep only complete preceding clauses. Never splice across a rejected instruction.
+  const prefix = formula.slice(0, ban)
+  const boundary = Math.max(prefix.lastIndexOf('。'), prefix.lastIndexOf('；'), prefix.lastIndexOf(';'), prefix.lastIndexOf('. '))
+  return boundary < 0 ? '' : prefix.slice(0, boundary).trimEnd() + (/[a-z]$/i.test(prefix.slice(0, boundary)) ? '.' : '。')
+}
+
 export function parseTaskLesson(text: string, input: LessonInput, prior: MemoryRecord[] = []) {
   let row: Record<string, unknown>
   try { row = JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi, '')) }
   catch { return }
   if (!row || typeof row.topic !== 'string' || typeof row.content !== 'string' || typeof row.evidence !== 'string') return
   const topic = row.topic.trim()
-  // Normalize inline division in prose without allowing file paths or URLs.
-  const formula = /计算|公式|分母|比率/.test(row.content)
-    ? row.content.trim().replace(/(?<=\p{Script=Han})\s*\/\s*(?=\p{Script=Han})/gu, '÷')
-    : row.content.trim()
-  // A review can require a specific answer format. Never carry a ban on abstaining into later tasks.
-  const abstentionBan = /(?:不得|不许|禁止|不能|不可|不应|避免|不要)[^。；]{0,48}(?:未知|不确定|不知道|无法确定)|(?:must not|do not|never).{0,48}(?:unknown|unsure|uncertain)/i
-  const content = abstentionBan.test(formula)
-    ? formula.replace(/[；;。][^；;。]+。?$/, match => abstentionBan.test(match) ? '。' : match)
-    : formula
-  if (abstentionBan.test(content)) return
+  const content = reusableMethod(row.content)
   const quote = row.evidence.trim()
   // A percentage conversion is part of the formula, unlike this job's inputs and result.
   const literals = content.replace(/(?:×|\*)\s*100\s*[%％]/g, '')

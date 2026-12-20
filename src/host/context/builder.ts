@@ -1,5 +1,5 @@
 import type { BotRecord, ContextTrace, MemoryScope, SkillRecord } from '../../shared/types.ts'
-import { recallMemories, type RecallMemoriesOptions, type RecalledMemoryItem } from '../memory/retrieval.ts'
+import { recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecalledMemoryItem } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
 import { estimateTokens, truncateToTokenBudget } from './budget.ts'
@@ -10,7 +10,7 @@ export interface BuildTurnContextInput {
   baseSystemPrompt: string
   userText: string
   memoryQueries?: string[]
-  semanticMatches?: ReadonlyMap<string, string>
+  semanticMatches?: SemanticSelection
   explicitSkillIds?: string[]
   allSkills: SkillRecord[]
   memoryService?: CeteMemoryService

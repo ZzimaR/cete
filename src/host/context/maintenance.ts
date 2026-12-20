@@ -42,17 +42,25 @@ export class ConversationMaintenance {
   async buildContext(input: BuildTurnContextInput, signal: AbortSignal) {
     const cfg = this.getConfig()
     if (!cfg.semanticRecall || cfg.backgroundModelMode === 'off' || !input.memoryService) return buildTurnContext(input)
+    signal.throwIfAborted()
     const target = input.room ?? input.speaker
-    const semanticMatches = await selectSemanticMatches(this.memory, recallOptions(input), prompt =>
+    const liveRoom = () => {
+      if (!input.room) return
+      const current = this.store.getBot(input.room.id)
+      if (!current?.memberIds.includes(input.speaker.id)) {
+        throw new CeteError('Conversation or member no longer available.', 'CETE_NOT_FOUND')
+      }
+      return current
+    }
+    const options = recallOptions({ ...input, room: liveRoom() })
+    const semanticMatches = await selectSemanticMatches(this.memory, options, prompt =>
       this.runMemoryModel(target, input.speaker.id, SEMANTIC_SYSTEM, prompt, signal, 8000),
     ).catch(() => undefined)
     signal.throwIfAborted()
     if (this.isDisposed()) throw new CeteError('Runtime disposed.', 'CETE_ABORTED')
-    const current = this.store.getBot(target.id)
-    if (!current || (input.room && !current.memberIds.includes(input.speaker.id))) {
-      throw new CeteError('Conversation or member no longer available.', 'CETE_NOT_FOUND')
-    }
-    return buildTurnContext({ ...input, room: input.room ? current : undefined, semanticMatches })
+    const latest = this.getConfig()
+    return buildTurnContext({ ...input, room: liveRoom(),
+      semanticMatches: latest.semanticRecall && latest.backgroundModelMode !== 'off' ? semanticMatches : undefined })
   }
 
   isExtractingMemories(conversationId: string): boolean {
@@ -97,6 +105,7 @@ export class ConversationMaintenance {
         includeBotMemory: allowBotScope,
         queryText: choiceContext ?? userMessage.text,
         additionalQueries: topic ? [topic] : undefined,
+        holdPendingChanges: true,
         maxRegular: 16,
         maxPinned: 8,
         tokenBudget: 2400,
@@ -109,8 +118,9 @@ export class ConversationMaintenance {
       if (correction) {
         // Reworded corrections may have no lexical overlap with the decision they replace.
         const prior = this.memory.list({ scope: target.kind, scopeId: target.id, availability: 'current', limit: 16 })
+        const held = this.memory.pendingChangeIds(prior)
         for (const record of prior) {
-          if (target.kind === 'bot' && !record.dmOnly) continue
+          if (held.has(record.id) || (target.kind === 'bot' && !record.dmOnly)) continue
           if (record.content.length <= 320 && !containsSecretPattern(record.content)) existingById.set(record.id, record)
           if (existingById.size >= 12) break
         }
@@ -186,7 +196,7 @@ export class ConversationMaintenance {
 
   private async runMemoryModel(target: BotRecord, senderId: string | undefined, system: string, prompt: string, signal?: AbortSignal, timeoutMs = 45_000) {
     const cfg = this.getConfig()
-    const maxTokens = system === TASK_LESSON_SYSTEM ? 2400 : 1200
+    const maxTokens = system === TASK_LESSON_SYSTEM ? 4096 : 1200
     const primaryBot = target.kind === 'bot'
       ? target
       : (this.store.getBot(senderId ?? '') ?? { modelConfig: { source: 'dsh' as const } })
@@ -240,7 +250,11 @@ export class ConversationMaintenance {
       const lesson = parseTaskLesson(text, input, prior)
       if (!lesson || this.memory.hasSimilarPendingOrActive('bot', task.ownerId, lesson.content, id)) return
       const previous = lesson.previous
-      if (previous && this.memory.get(previous.id)?.updatedAtMs !== previous.updatedAtMs) return
+      if (previous) {
+        const latest = this.memory.get(previous.id)
+        if (latest?.status !== 'active' || latest.updatedAtMs !== previous.updatedAtMs ||
+            (latest.expiresAtMs ?? Infinity) <= Date.now() || this.memory.pendingChangeIds([latest]).size) return
+      }
       // A tag alone is never sufficient to overwrite a different project.
       const overlap = pool.some(record => record.tags?.includes(lesson.tags[0]!))
       const active = !previous && !overlap && input.kind !== 'review' && cfg.memoryWritePolicy === 'auto' && this.getConfig().memoryWritePolicy === 'auto'

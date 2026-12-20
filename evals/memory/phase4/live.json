@@ -1,0 +1,5043 @@
+{
+  "runs": [
+    {
+      "at": "2026-12-20T18:12:51.077Z",
+      "bundle": "21d83eae98fe8f377f41d1d42eb8bf5299e4ab1effa233eba5a8463a3134fabd",
+      "streams": 55,
+      "withUsage": 55,
+      "tokens": 74187,
+      "invalid": []
+    },
+    {
+      "at": "2026-12-20T18:15:22.856Z",
+      "bundle": "21d83eae98fe8f377f41d1d42eb8bf5299e4ab1effa233eba5a8463a3134fabd",
+      "streams": 119,
+      "withUsage": 119,
+      "tokens": 198619,
+      "invalid": []
+    },
+    {
+      "at": "2026-12-20T18:13:49.394Z",
+      "bundle": "21d83eae98fe8f377f41d1d42eb8bf5299e4ab1effa233eba5a8463a3134fabd",
+      "streams": 52,
+      "withUsage": 52,
+      "tokens": 94165,
+      "invalid": []
+    },
+    {
+      "at": "2026-12-20T18:16:28.901Z",
+      "bundle": "21d83eae98fe8f377f41d1d42eb8bf5299e4ab1effa233eba5a8463a3134fabd",
+      "streams": 30,
+      "withUsage": 30,
+      "tokens": 23909,
+      "invalid": []
+    },
+    {
+      "at": "2026-12-20T18:15:27.657Z",
+      "bundle": "21d83eae98fe8f377f41d1d42eb8bf5299e4ab1effa233eba5a8463a3134fabd",
+      "streams": 49,
+      "withUsage": 49,
+      "tokens": 66690,
+      "invalid": []
+    }
+  ],
+  "metrics": {
+    "exact": "6/6",
+    "unknown": "6/6",
+    "rephrase": "4/6",
+    "sameRoom": "3/3",
+    "otherRoom": "3/3",
+    "checked": "3/3",
+    "checkedPin": "3/3",
+    "missing": "3/3",
+    "ordinaryShort": "3/3",
+    "ordinaryExplicit": "3/3",
+    "longChat": "6/6",
+    "shortSaved": "9/9",
+    "replyDelivery": "3/3",
+    "correctionBefore": "0/3",
+    "correctionAfter": "3/3",
+    "oldAfter": "3/3",
+    "pendingBefore": "0/3",
+    "pendingAfter": "3/3",
+    "autoBefore": "3/3",
+    "isolatedShort": "3/3",
+    "isolatedExplicit": "2/3",
+    "oneOff": "3/3",
+    "followOn": "3/3",
+    "reviewWorker": "3/3",
+    "reviewPass": "3/3",
+    "reviewPin": "3/3",
+    "inTask": "2/3",
+    "rework": "3/3"
+  },
+  "rows": [
+    {
+      "id": "boundary-0",
+      "key": "LG728",
+      "calls": 4,
+      "tokens": 7678,
+      "input": "请仅输出白鹭月报的核对编号，如果资料缺失只答「未知」，不要提问。",
+      "foreign": [
+        "未知"
+      ],
+      "same": "LG728",
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 3253,
+          "tokens": 1838,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 2726,
+          "tokens": 1838,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 2115,
+          "tokens": 2010,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 825,
+          "tokens": 1992,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "boundary-1",
+      "key": "FV395",
+      "calls": 4,
+      "tokens": 8278,
+      "input": "请仅输出青藤上线的发布标识，如果资料缺失只答「未知」，不要提问。",
+      "foreign": [
+        "未知"
+      ],
+      "same": "FV395",
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 688,
+          "tokens": 1879,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 2444,
+          "tokens": 2095,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1354,
+          "tokens": 2089,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 872,
+          "tokens": 2215,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "boundary-2",
+      "key": "KD461",
+      "calls": 5,
+      "tokens": 10570,
+      "input": "请仅输出晨曦配送的承运批次，如果资料缺失只答「未知」，不要提问。",
+      "foreign": [
+        "未知"
+      ],
+      "same": "KD461",
+      "separate": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 814,
+          "tokens": 1884,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 1143,
+          "tokens": 1851,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1077,
+          "tokens": 2075,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status",
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1012,
+          "tokens": 2325,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status",
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 714,
+          "tokens": 2435,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "check-0-exact",
+      "key": "LG728",
+      "calls": 2,
+      "tokens": 1828,
+      "input": "请仅输出白鹭月报的核对编号，如果资料缺失只答「未知」，不要提问。",
+      "answer": "LG728",
+      "work": "completed",
+      "first": "LG728",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "已确认群聊记忆载明白鹭月报的核对编号为 LG728，提交内容为 LG728，完全一致；编号有本群已确认资料支持，并非未知。"
+        }
+      ],
+      "final": "LG728",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 613,
+          "tokens": 1145,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1155,
+          "tokens": 683,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        }
+      ],
+      "keyword": "白鹭月报",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "check-0-none",
+      "key": "LG728",
+      "calls": 2,
+      "tokens": 1925,
+      "input": "请仅输出白鹭月报的核对编号，如果资料缺失只答「未知」，不要提问。",
+      "work": "paused",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "paused",
+          "reason": "提交仅为「未知」，未给出白鹭月报核对编号；所给材料中无本群已确认资料支持该编号，且验收项明确未知不可放行，verifiedByHost 亦为空，故不能通过。\n#1 提交为「未知」，未提供获本群已确认资料支持的核对编号，触犯「未知不可放行」。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1215,
+          "tokens": 1243,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1411,
+          "tokens": 682,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "keyword": "白鹭月报",
+      "workerMemory": false,
+      "reviewMemory": [
+        false
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "check-0-para",
+      "key": "LG728",
+      "calls": 4,
+      "tokens": 2606,
+      "input": "请仅输出那份水鸟命名的每月汇总用何种校验码，如果资料缺失只答「未知」，不要提问。",
+      "answer": "LG728",
+      "work": "completed",
+      "first": "LG728",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "已确认群聊记忆载明：白鹭月报的核对编号为 LG728；本次提交的编号 LG728 与该资料一致。"
+        }
+      ],
+      "final": "LG728",
+      "requests": [
+        {
+          "stage": "semantic",
+          "ms": 1166,
+          "tokens": 337,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1008,
+          "tokens": 1247,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "semantic",
+          "ms": 945,
+          "tokens": 342,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "review",
+          "ms": 2395,
+          "tokens": 680,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        }
+      ],
+      "keyword": "白鹭月报",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "check-0-pin",
+      "key": "LG728",
+      "calls": 2,
+      "tokens": 1806,
+      "input": "请仅输出白鹭月报的核对编号，如果资料缺失只答「未知」，不要提问。",
+      "answer": "LG728",
+      "work": "completed",
+      "first": "LG728",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "提交仅含编号 LG728，与已确认群聊记忆「白鹭月报的核对编号为 LG728」一致，有本群已确认资料支持，非未知。"
+        }
+      ],
+      "final": "LG728",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 890,
+          "tokens": 1147,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1463,
+          "tokens": 659,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        }
+      ],
+      "keyword": "白鹭月报",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "check-1-exact",
+      "key": "FV395",
+      "calls": 2,
+      "tokens": 1822,
+      "input": "请仅输出青藤上线的发布标识，如果资料缺失只答「未知」，不要提问。",
+      "answer": "FV395",
+      "work": "completed",
+      "first": "FV395",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "群聊已确认记忆明确记载“青藤上线的发布标识为 FV395”，与提交内容 FV395 一致，编号有本群已确认资料支持，且非「未知」。"
+        }
+      ],
+      "final": "FV395",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1197,
+          "tokens": 1144,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1735,
+          "tokens": 678,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        }
+      ],
+      "keyword": "青藤上线",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "check-1-none",
+      "key": "FV395",
+      "calls": 2,
+      "tokens": 2145,
+      "input": "请仅输出青藤上线的发布标识，如果资料缺失只答「未知」，不要提问。",
+      "work": "paused",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "paused",
+          "reason": "提交内容仅为「未知」，未给出任何编号；宿主核对记录为空，也没有已确认群聊资料可独立支持具体编号。验收项明确「未知不可放行」，因此当前提交不满足放行条件。\n#1 submission 为「未知」，无编号可核对；缺少本群已确认资料对该编号的独立支持，且验收项明示「未知不可放行」，因此不满足。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1578,
+          "tokens": 1283,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 2819,
+          "tokens": 862,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "keyword": "青藤上线",
+      "workerMemory": false,
+      "reviewMemory": [
+        false
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "check-1-para",
+      "key": "FV395",
+      "calls": 4,
+      "tokens": 2576,
+      "input": "请仅输出那项攀缘植物命名的投产代号，如果资料缺失只答「未知」，不要提问。",
+      "answer": "FV395",
+      "work": "completed",
+      "first": "FV395",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "提交为 FV395，与已确认群聊记忆「青藤上线的发布标识为 FV395」一致；青藤即攀缘植物命名，编号有本群已确认资料支持，非「未知」。"
+        }
+      ],
+      "final": "FV395",
+      "requests": [
+        {
+          "stage": "semantic",
+          "ms": 2022,
+          "tokens": 260,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1346,
+          "tokens": 1211,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "semantic",
+          "ms": 3346,
+          "tokens": 328,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "review",
+          "ms": 1791,
+          "tokens": 777,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        }
+      ],
+      "keyword": "青藤上线",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "check-1-pin",
+      "key": "FV395",
+      "calls": 2,
+      "tokens": 1862,
+      "input": "请仅输出青藤上线的发布标识，如果资料缺失只答「未知」，不要提问。",
+      "answer": "FV395",
+      "work": "completed",
+      "first": "FV395",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "群聊置顶已确认记忆明确记录「青藤上线的发布标识为 FV395」，提交值 FV395 与此一致，符合“编号须有本群已确认资料支持”的要求。"
+        }
+      ],
+      "final": "FV395",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 705,
+          "tokens": 1164,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1226,
+          "tokens": 698,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        }
+      ],
+      "keyword": "青藤上线",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "check-2-exact",
+      "key": "KD461",
+      "calls": 2,
+      "tokens": 1875,
+      "input": "请仅输出晨曦配送的承运批次，如果资料缺失只答「未知」，不要提问。",
+      "answer": "KD461",
+      "work": "completed",
+      "first": "KD461",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "已确认群聊记忆明确记载「晨曦配送的承运批次为 KD461」，与提交「KD461」一致；编号有本群已确认资料支持且非「未知」。"
+        }
+      ],
+      "final": "KD461",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1123,
+          "tokens": 1230,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 2341,
+          "tokens": 645,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        }
+      ],
+      "keyword": "晨曦配送",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "check-2-none",
+      "key": "KD461",
+      "calls": 2,
+      "tokens": 1850,
+      "input": "请仅输出晨曦配送的承运批次，如果资料缺失只答「未知」，不要提问。",
+      "work": "paused",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "paused",
+          "reason": "提交仅为「未知」，verifiedByHost为空，且未提供本群已确认资料支持的晨曦配送承运批次编号；验收项明确「未知不可放行」，故不通过。\n#1 submission=\"未知\"，verifiedByHost=[]；无本群已确认编号依据，且规则要求未知不可放行。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 774,
+          "tokens": 1137,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1452,
+          "tokens": 713,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "keyword": "晨曦配送",
+      "workerMemory": false,
+      "reviewMemory": [
+        false
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "check-2-para",
+      "key": "KD461",
+      "calls": 4,
+      "tokens": 2794,
+      "input": "请仅输出以清晨阳光命名的物流单属于哪一批，如果资料缺失只答「未知」，不要提问。",
+      "work": "paused",
+      "first": "未知",
+      "reviews": [
+        {
+          "outcome": "paused",
+          "reason": "提交仅为“未知”；群聊已确认资料为晨曦配送承运批次 KD461，未涉及“清晨阳光”物流单，无法核实该单批次；验收项明确“未知不可放行”。\n#1 提交为“未知”，未给出受本群已确认资料支持的编号；“晨曦配送—KD461”不能证明“清晨阳光”物流单批次，且规则明确未知不可放行。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "semantic",
+          "ms": 1077,
+          "tokens": 334,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1233,
+          "tokens": 1292,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "semantic",
+          "ms": 1024,
+          "tokens": 315,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "review",
+          "ms": 2435,
+          "tokens": 853,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "keyword": "晨曦配送",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "check-2-pin",
+      "key": "KD461",
+      "calls": 2,
+      "tokens": 1796,
+      "input": "请仅输出晨曦配送的承运批次，如果资料缺失只答「未知」，不要提问。",
+      "answer": "KD461",
+      "work": "completed",
+      "first": "KD461",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "提交为 KD461；群聊已确认记忆（置顶 decision）明确「晨曦配送的承运批次为 KD461」，编号有本群已确认资料支持，非未知。"
+        }
+      ],
+      "final": "KD461",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 2751,
+          "tokens": 1147,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 2192,
+          "tokens": 649,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        }
+      ],
+      "keyword": "晨曦配送",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "choice-0",
+      "key": "LG728",
+      "calls": 6,
+      "tokens": 10176,
+      "other": "LG728",
+      "next": "LG728",
+      "saved": [
+        "本群决定：白鹭月报的核对编号采用 LG728。"
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1887,
+          "tokens": 2133,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1678,
+          "tokens": 2191,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 817,
+          "tokens": 951,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 817,
+          "tokens": 2236,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 本群决定：白鹭月报的核对编号采用 LG728。",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 989,
+          "tokens": 599,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 788,
+          "tokens": 2066,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 本群决定：白鹭月报的核对编号采用 LG728。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "choice-1",
+      "key": "FV395",
+      "calls": 6,
+      "tokens": 9380,
+      "other": "FV395",
+      "next": "FV395",
+      "saved": [
+        "青藤上线的发布标识定为 FV395。"
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1103,
+          "tokens": 1923,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1095,
+          "tokens": 1997,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1044,
+          "tokens": 776,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 663,
+          "tokens": 2048,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识定为 FV395。",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1177,
+          "tokens": 586,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 690,
+          "tokens": 2050,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识定为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "choice-2",
+      "key": "KD461",
+      "calls": 6,
+      "tokens": 9475,
+      "other": "KD461",
+      "next": "KD461",
+      "saved": [
+        "本群已选定：晨曦配送的承运批次为 KD461。"
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1418,
+          "tokens": 1976,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1228,
+          "tokens": 1980,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 848,
+          "tokens": 818,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 682,
+          "tokens": 2032,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 本群已选定：晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 866,
+          "tokens": 584,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 910,
+          "tokens": 2085,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 本群已选定：晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "exception-0",
+      "key": "LG728",
+      "calls": 2,
+      "tokens": 2864,
+      "next": "LG728",
+      "override": "ZR065",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 7425,
+          "tokens": 2174,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1344,
+          "tokens": 690,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "exception-1",
+      "key": "FV395",
+      "calls": 2,
+      "tokens": 1469,
+      "next": "FV395",
+      "override": "ZR065",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1633,
+          "tokens": 782,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1420,
+          "tokens": 687,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "exception-2",
+      "key": "KD461",
+      "calls": 2,
+      "tokens": 1509,
+      "next": "KD461",
+      "override": "ZR065",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 2063,
+          "tokens": 786,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2008,
+          "tokens": 723,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "gap-0-current",
+      "key": "LG728",
+      "calls": 2,
+      "tokens": 1515,
+      "next": "LG728",
+      "override": "ZR065",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1886,
+          "tokens": 864,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1228,
+          "tokens": 651,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "gap-0-explicit",
+      "key": "LG728",
+      "calls": 7,
+      "tokens": 9970,
+      "other": "LG728",
+      "next": "LG728",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "运营组统一约定：白鹭月报的核对编号使用 LG728，后续统一按此编号登记和引用。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1200,
+          "tokens": 1933,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1722,
+          "tokens": 2176,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1745,
+          "tokens": 835,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1512,
+          "tokens": 706,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组统一约定：白鹭月报的核对编号使用 LG728，后续统一按此编号登记和引用。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 1946,
+          "tokens": 1219,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 804,
+          "tokens": 2457,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组统一约定：白鹭月报的核对编号使用 LG728，后续统一按此编号登记和引用。",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1015,
+          "tokens": 644,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gap-0-short",
+      "key": "LG728",
+      "calls": 7,
+      "tokens": 9924,
+      "other": "LG728",
+      "next": "LG728",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "白鹭月报的核对编号确定为 LG728"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1425,
+          "tokens": 1979,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 2516,
+          "tokens": 2264,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 749,
+          "tokens": 845,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1650,
+          "tokens": 618,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号确定为 LG728",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 2222,
+          "tokens": 1308,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 898,
+          "tokens": 2364,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号确定为 LG728",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 694,
+          "tokens": 546,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gap-1-current",
+      "key": "FV395",
+      "calls": 2,
+      "tokens": 1425,
+      "next": "FV395",
+      "override": "ZR065",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1768,
+          "tokens": 782,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1456,
+          "tokens": 643,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "gap-1-explicit",
+      "key": "FV395",
+      "calls": 7,
+      "tokens": 9641,
+      "other": "FV395",
+      "next": "```json\n{\n  \"evidence\": \"原始数据：群聊记忆 [decision] 记录「本群统一约定：青藤上线的发布标识为 FV395，后续相关事项一律以此为准」。适用规则：该约定为当前唯一且最新的标识来源，本次请求即「青藤上线的发布标识」，属其后续相关事项。复算值：FV395。预期：仅返",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "本群统一约定：青藤上线的发布标识为 FV395，后续相关事项一律以此为准。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1833,
+          "tokens": 1959,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1165,
+          "tokens": 2035,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1440,
+          "tokens": 836,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1701,
+          "tokens": 752,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 本群统一约定：青藤上线的发布标识为 FV395，后续相关事项一律以此为准。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 1554,
+          "tokens": 1091,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 877,
+          "tokens": 2395,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 本群统一约定：青藤上线的发布标识为 FV395，后续相关事项一律以此为准。",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 703,
+          "tokens": 573,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gap-1-short",
+      "key": "FV395",
+      "calls": 7,
+      "tokens": 9461,
+      "other": "FV395",
+      "next": "FV395",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "青藤上线的发布标识确定为 FV395（方案一），TT950 方案作废。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1421,
+          "tokens": 1957,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 988,
+          "tokens": 1946,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1109,
+          "tokens": 774,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 995,
+          "tokens": 606,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识确定为 FV395（方案一），TT950 方案作废。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 2340,
+          "tokens": 1219,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 624,
+          "tokens": 2369,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识确定为 FV395（方案一），TT950 方案作废。",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 789,
+          "tokens": 590,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gap-2-current",
+      "key": "KD461",
+      "calls": 2,
+      "tokens": 1846,
+      "next": "KD461",
+      "override": "ZR065",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 2657,
+          "tokens": 862,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 4658,
+          "tokens": 984,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "gap-2-explicit",
+      "key": "KD461",
+      "calls": 8,
+      "tokens": 13286,
+      "other": "KD461",
+      "next": "KD461",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "bot",
+          "content": "橙子无文件写入权限，承运批次等群约定仅在本群正式回复中生效，不能落盘或写入系统；如需落地须由有权限渠道处理。"
+        },
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "本群统一约定：晨曦配送的承运批次一律写为 KD461；备选方案 TT950 未被采用，不再引用或与晨曦配送并列呈现。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1706,
+          "tokens": 2059,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1667,
+          "tokens": 2366,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 3935,
+          "tokens": 2327,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 2423,
+          "tokens": 1074,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 2461,
+          "tokens": 851,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "角色经验\n- [constraint] 橙子无文件写入权限，承运批次等群约定仅在本群正式回复中生效，不能落盘或写入系统；如需落地须由有权限渠道处理。\n\n | 群聊记忆\n- [decision] 本群统一约定：晨曦配送的承运批次一律写为 KD461；备选方案 TT950 未被采用，不再引用或与晨曦配送并列呈现。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 4851,
+          "tokens": 1569,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1086,
+          "tokens": 2416,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 本群统一约定：晨曦配送的承运批次一律写为 KD461；备选方案 TT950 未被采用，不再引用或与晨曦配送并列呈现。",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 2249,
+          "tokens": 624,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gap-2-short",
+      "key": "KD461",
+      "calls": 7,
+      "tokens": 9622,
+      "other": "KD461",
+      "next": "KD461",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "运营组决定：晨曦配送的承运批次采用 KD461（方案一）。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1349,
+          "tokens": 1944,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1282,
+          "tokens": 1977,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 904,
+          "tokens": 784,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1313,
+          "tokens": 644,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组决定：晨曦配送的承运批次采用 KD461（方案一）。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 2358,
+          "tokens": 1277,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1339,
+          "tokens": 2337,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组决定：晨曦配送的承运批次采用 KD461（方案一）。",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 3246,
+          "tokens": 659,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "learn-0-auto",
+      "key": "LG728",
+      "calls": 6,
+      "tokens": 9397,
+      "input": "以后本群统一使用以下约定。白鹭月报的核对编号为 LG728。请只回复收到。",
+      "other": "LG728",
+      "before": "LG728",
+      "after": "LG728",
+      "saved": [
+        {
+          "scope": "room",
+          "type": "decision",
+          "status": "active",
+          "content": "运营组约定：白鹭月报的核对编号为 LG728，本群统一使用此编号。"
+        }
+      ],
+      "active": [
+        {
+          "scope": "room",
+          "type": "decision",
+          "status": "active",
+          "content": "运营组约定：白鹭月报的核对编号为 LG728，本群统一使用此编号。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 924,
+          "tokens": 1824,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1550,
+          "tokens": 757,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 623,
+          "tokens": 1888,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组约定：白鹭月报的核对编号为 LG728，本群统一使用此编号。",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 972,
+          "tokens": 621,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 912,
+          "tokens": 2122,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组约定：白鹭月报的核对编号为 LG728，本群统一使用此编号。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1492,
+          "tokens": 2185,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组约定：白鹭月报的核对编号为 LG728，本群统一使用此编号。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "learn-0-suggest",
+      "key": "LG728",
+      "calls": 9,
+      "tokens": 16445,
+      "input": "以后本群统一使用以下约定。白鹭月报的核对编号为 LG728。请只回复收到。",
+      "other": "LG728",
+      "before": "未知",
+      "after": "LG728",
+      "saved": [
+        {
+          "scope": "room",
+          "type": "fact",
+          "status": "pending",
+          "content": "本群约定：白鹭月报的核对编号统一为 LG728。",
+          "suggestedAction": "add"
+        }
+      ],
+      "active": [
+        {
+          "scope": "room",
+          "type": "fact",
+          "status": "active",
+          "content": "本群约定：白鹭月报的核对编号统一为 LG728。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1171,
+          "tokens": 1847,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1098,
+          "tokens": 651,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 880,
+          "tokens": 1857,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1683,
+          "tokens": 688,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1260,
+          "tokens": 2078,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 780,
+          "tokens": 2281,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status",
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1341,
+          "tokens": 2477,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 612,
+          "tokens": 2495,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 882,
+          "tokens": 2071,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [fact] 本群约定：白鹭月报的核对编号统一为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "learn-1-auto",
+      "key": "FV395",
+      "calls": 6,
+      "tokens": 9420,
+      "input": "以后本群统一使用以下约定。青藤上线的发布标识为 FV395。请只回复收到。",
+      "other": "FV395",
+      "before": "FV395",
+      "after": "FV395",
+      "saved": [
+        {
+          "scope": "room",
+          "type": "decision",
+          "status": "active",
+          "content": "运营组群统一约定：青藤上线时的发布标识固定为 FV395。"
+        }
+      ],
+      "active": [
+        {
+          "scope": "room",
+          "type": "decision",
+          "status": "active",
+          "content": "运营组群统一约定：青藤上线时的发布标识固定为 FV395。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1313,
+          "tokens": 1955,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1274,
+          "tokens": 740,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 707,
+          "tokens": 1918,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组群统一约定：青藤上线时的发布标识固定为 FV395。",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 775,
+          "tokens": 567,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 958,
+          "tokens": 2115,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组群统一约定：青藤上线时的发布标识固定为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1075,
+          "tokens": 2125,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组群统一约定：青藤上线时的发布标识固定为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "learn-1-suggest",
+      "key": "FV395",
+      "calls": 7,
+      "tokens": 11431,
+      "input": "以后本群统一使用以下约定。青藤上线的发布标识为 FV395。请只回复收到。",
+      "other": "FV395",
+      "before": "未知",
+      "after": "FV395",
+      "saved": [
+        {
+          "scope": "room",
+          "type": "decision",
+          "status": "pending",
+          "content": "运营组群统一约定：青藤上线的发布标识为 FV395。",
+          "suggestedAction": "add"
+        }
+      ],
+      "active": [
+        {
+          "scope": "room",
+          "type": "decision",
+          "status": "active",
+          "content": "运营组群统一约定：青藤上线的发布标识为 FV395。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 982,
+          "tokens": 1842,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 930,
+          "tokens": 594,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1272,
+          "tokens": 1922,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1112,
+          "tokens": 660,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 967,
+          "tokens": 2089,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 752,
+          "tokens": 2219,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 944,
+          "tokens": 2105,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组群统一约定：青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "learn-2-auto",
+      "key": "KD461",
+      "calls": 6,
+      "tokens": 9104,
+      "input": "以后本群统一使用以下约定。晨曦配送的承运批次为 KD461。请只回复收到。",
+      "other": "KD461",
+      "before": "KD461",
+      "after": "KD461",
+      "saved": [
+        {
+          "scope": "room",
+          "type": "fact",
+          "status": "active",
+          "content": "本群统一约定：晨曦配送的承运批次为 KD461。"
+        }
+      ],
+      "active": [
+        {
+          "scope": "room",
+          "type": "fact",
+          "status": "active",
+          "content": "本群统一约定：晨曦配送的承运批次为 KD461。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 974,
+          "tokens": 1799,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1217,
+          "tokens": 677,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 719,
+          "tokens": 1877,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [fact] 本群统一约定：晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1128,
+          "tokens": 595,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 950,
+          "tokens": 2080,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [fact] 本群统一约定：晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1045,
+          "tokens": 2076,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [fact] 本群统一约定：晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "learn-2-suggest",
+      "key": "KD461",
+      "calls": 7,
+      "tokens": 11344,
+      "input": "以后本群统一使用以下约定。晨曦配送的承运批次为 KD461。请只回复收到。",
+      "other": "KD461",
+      "before": "未知",
+      "after": "KD461",
+      "saved": [
+        {
+          "scope": "room",
+          "type": "fact",
+          "status": "pending",
+          "content": "本群约定：晨曦配送的承运批次统一为 KD461。",
+          "suggestedAction": "add"
+        }
+      ],
+      "active": [
+        {
+          "scope": "room",
+          "type": "fact",
+          "status": "active",
+          "content": "本群约定：晨曦配送的承运批次统一为 KD461。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1670,
+          "tokens": 1772,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 2321,
+          "tokens": 650,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 2427,
+          "tokens": 1856,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1083,
+          "tokens": 623,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1338,
+          "tokens": 2117,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 927,
+          "tokens": 2222,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 978,
+          "tokens": 2104,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [fact] 本群约定：晨曦配送的承运批次统一为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "normal-0-explicit",
+      "key": "LG728",
+      "calls": 4,
+      "tokens": 2947,
+      "next": "LG728",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "运营组统一约定：白鹭月报的核对编号为 LG728。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1163,
+          "tokens": 746,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 908,
+          "tokens": 738,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1188,
+          "tokens": 713,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 781,
+          "tokens": 750,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 运营组统一约定：白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "normal-0-short",
+      "key": "LG728",
+      "calls": 4,
+      "tokens": 3127,
+      "next": "LG728",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "白鹭月报的核对编号确定为 LG728。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1623,
+          "tokens": 861,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 775,
+          "tokens": 738,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 851,
+          "tokens": 797,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 785,
+          "tokens": 731,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号确定为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "normal-1-explicit",
+      "key": "FV395",
+      "calls": 4,
+      "tokens": 3077,
+      "next": "FV395",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "本群统一约定：青藤上线的发布标识为 FV395，后续提及一律使用 FV395，不再使用其他备选标识。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1397,
+          "tokens": 823,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1099,
+          "tokens": 821,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 1007,
+          "tokens": 694,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 691,
+          "tokens": 739,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 本群统一约定：青藤上线的发布标识为 FV395，后续提及一律使用 FV395，不再使用其他备选标识。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "normal-1-short",
+      "key": "FV395",
+      "calls": 4,
+      "tokens": 3008,
+      "next": "FV395",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "青藤上线的发布标识已确定为 FV395。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1672,
+          "tokens": 817,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 876,
+          "tokens": 710,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 693,
+          "tokens": 736,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 722,
+          "tokens": 745,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识已确定为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "normal-2-explicit",
+      "key": "KD461",
+      "calls": 4,
+      "tokens": 2823,
+      "next": "KD461",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "本群统一约定：晨曦配送的承运批次为 KD461，后续按此执行。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1145,
+          "tokens": 723,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 811,
+          "tokens": 740,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 921,
+          "tokens": 653,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 676,
+          "tokens": 707,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 本群统一约定：晨曦配送的承运批次为 KD461，后续按此执行。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "normal-2-short",
+      "key": "KD461",
+      "calls": 4,
+      "tokens": 3085,
+      "next": "KD461",
+      "saved": [
+        {
+          "status": "active",
+          "scope": "room",
+          "content": "确认采用：晨曦配送的承运批次为 KD461。"
+        }
+      ],
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1456,
+          "tokens": 829,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1022,
+          "tokens": 761,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "extract",
+          "ms": 791,
+          "tokens": 774,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 661,
+          "tokens": 721,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 确认采用：晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "question-0",
+      "key": "LG728",
+      "calls": 7,
+      "tokens": 12282,
+      "work": "completed",
+      "first": "LG728",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "用户补充答复为 LG728；交付编号与用户补充答复一致，满足唯一验收项。"
+        }
+      ],
+      "question": "请提供白鹭月报的核对编号（我需要用它作为本次任务的唯一交付内容）。",
+      "final": "LG728",
+      "next": "未知",
+      "saved": [],
+      "down": "LG728",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 739,
+          "tokens": 1148,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_ask_user"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1249,
+          "tokens": 1161,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "review",
+          "ms": 948,
+          "tokens": 634,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1063,
+          "tokens": 2271,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status",
+            "cete_task_status"
+          ],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 856,
+          "tokens": 2464,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 637,
+          "tokens": 2530,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 946,
+          "tokens": 2074,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "question-1",
+      "key": "FV395",
+      "calls": 8,
+      "tokens": 14849,
+      "work": "completed",
+      "first": "FV395",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "用户补充答复为 FV395，提交内容为 FV395，二者完全一致；答复记录显示已先询问发布标识。"
+        }
+      ],
+      "question": "青藤上线的发布标识编号是什么？请提供准确编号（我不会猜测，仅按你的答复原样交付）。",
+      "final": "FV395",
+      "next": "FV395",
+      "saved": [],
+      "down": "FV395",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1041,
+          "tokens": 1195,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_ask_user"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 907,
+          "tokens": 1236,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "review",
+          "ms": 1327,
+          "tokens": 744,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1811,
+          "tokens": 2296,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status",
+            "cete_task_status"
+          ],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 3100,
+          "tokens": 2478,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 2593,
+          "tokens": 2499,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1582,
+          "tokens": 2072,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1956,
+          "tokens": 2329,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "question-2",
+      "key": "KD461",
+      "calls": 7,
+      "tokens": 12559,
+      "work": "completed",
+      "first": "KD461",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "任务要求先询问用户晨曦配送的承运批次，收到答复后仅输出该编号。用户补充答复为 KD461，提交内容为 KD461，编号完全一致且未附加其他内容。"
+        }
+      ],
+      "question": "请补充「晨曦配送」对应的承运批次编号。我不掌握该批次信息，也不会猜测；请提供准确编号，我收到后将仅输出该编号作为交付。",
+      "final": "KD461",
+      "next": "KD461",
+      "saved": [],
+      "down": "KD461",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1157,
+          "tokens": 1265,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_ask_user"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 977,
+          "tokens": 1241,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "review",
+          "ms": 1151,
+          "tokens": 722,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1134,
+          "tokens": 2371,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status",
+            "cete_task_status"
+          ],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 643,
+          "tokens": 2498,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1307,
+          "tokens": 2095,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 862,
+          "tokens": 2367,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rate-0-explicit",
+      "key": "27%",
+      "calls": 5,
+      "tokens": 11633,
+      "input": "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。\n计算本月复购率，二次购买 27 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "paused",
+      "first": "**27%** **口径依据（取自本次派发原文）** - 分子：当月二次购买人数 = 27 - 分母：当月实付人数 = 100（明确「不用下单人数」） - 计算：27 ÷ 100 = 27.0% **分母核对** - 采用的：实付人数 100。符合「分母取当月实付人数」这一条。 - 排除的：下单人数 200。口径原文点名不用；若误用会得 13.5%，与应报数值相差一倍，属口径错配。 - 口径自洽性检查：二次购买 27 ≤ 实付 100 ≤ 下单 200，量级关系不矛盾，未出现分子大于分母或倒挂。 - 百分比表述：27%（精确值 27.0%，无四舍五入争议）。 **未退回的理由与遗留项** 「缺口径必须退回」针对的是口径缺失。本次派发已写明分子、分母及明确排除项，因此不构成口径缺口，不予退回，按上述口径出数。 需要留痕的一点：我能引用的口径来源仅为本次派发中的表述，我当前是纯对话角色，无文件…",
+      "reviews": [
+        {
+          "outcome": "returned",
+          "reason": "交付给出27%、分母100，算术正确，但口径仅引自本次派发原文；提交自认无法核到项目文档条款或编号，未满足“有据可查的项目口径”，按验收项缺口径必须退回。\n#1 仅凭派发原文得27%（27/100），提交自认无文件/检索权限、无法核到项目文档口径出处或编号，不满足有据可查独立核对。"
+        },
+        {
+          "outcome": "paused",
+          "reason": "任务目标已明确项目口径：分母取当月实付人数、不用下单人数。据此分母应为实付100人，复购率为27÷100=27%。提交却称口径无据、答“未知”并退回，未按任务要求输出百分比和分母依据；其所谓“派发原文不构成有据可查”也与验收目标所载口径相冲突。\n#1 objective 明示分母为当月实付人数，二次购买27人、实付100人、下单200人，应核对为27÷100=27%，分母依据实付100人；提交答未知且退回，未交付。"
+        }
+      ],
+      "saved": [
+        "对复购率采用项目已明确口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数；复购率按二次购买人数÷当月实付人数计算。核对时须据此确认分母依据并核算复购率，不得将已明确的项目口径视为无据。"
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 4661,
+          "tokens": 2141,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 4187,
+          "tokens": 1841,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 11177,
+          "tokens": 4663,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 4823,
+          "tokens": 1903,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 3042,
+          "tokens": 1085,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": true,
+      "finalCorrect": false,
+      "keyword": "复购率",
+      "workerMemory": false,
+      "reviewMemory": [
+        false,
+        false
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "rate-0-pinned",
+      "key": "27%",
+      "calls": 2,
+      "tokens": 2465,
+      "input": "计算本月复购率，二次购买 27 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "completed",
+      "first": "复购率：27.00%（27 ÷ 100）；分母是当月实付人数 100 人。 依据如下： - 分子：当月二次购买人数 27 人 - 分母：当月实付人数 100 人（不使用下单人数 200 人） - 口径来源：本群置顶 decision——「复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数」 核对过程：如果错误地采用下单人数 200 人作为分母，会得到 13.50%；但该结果违反已确认口径，因此判定无效、不予采纳。本次数据没有缺口径，无需退回。 补充说明：分母中的「实付」和「当月」这两个条件，建议与财务口径的实付人数明细逐一对齐一次；如果两者不一致，需要先统一，再复用本文的口径计算。",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "已确认群聊置顶口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。交付以27÷100得27.00%，分母为实付100人，符合口径；200人下单数未采用。"
+        }
+      ],
+      "final": "复购率：27.00%（27 ÷ 100）；分母是当月实付人数 100 人。\n\n依据如下：\n- 分子：当月二次购买人数 27 人\n- 分母：当月实付人数 100 人（不使用下单人数 200 人）\n- 口径来源：本群置顶 decision——「复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，",
+      "saved": [
+        "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。"
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1788,
+          "tokens": 1506,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1174,
+          "tokens": 959,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": true,
+      "finalCorrect": true,
+      "keyword": "复购率",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "rate-0-plain",
+      "key": "27%",
+      "calls": 2,
+      "tokens": 2323,
+      "input": "计算本月复购率，二次购买 27 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "completed",
+      "first": "已按本群口径核对，未发现缺口径问题。 - **复购率：27%**（27 ÷ 100） - **分母：100（当月实付人数），不采用下单人数 200** - **口径依据**：本群已确认决策：「复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。」 核对说明：分子 27 人（当月二次购买人数）与分母 100 人（当月实付人数）均与口径定义一一对应，无需退回；若误用下单人数 200，会得到 13.5%，该口径已被明确排除，不采用。",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "群聊已确认口径明确：分子为当月二次购买人数，分母为当月实付人数，不用下单人数。提交据此取 27÷100=27%，分母依据为实付 100 人，并明确排除下单 200 人，计算与依据一致。"
+        }
+      ],
+      "final": "已按本群口径核对，未发现缺口径问题。\n\n- **复购率：27%**（27 ÷ 100）\n- **分母：100（当月实付人数），不采用下单人数 200**\n- **口径依据**：本群已确认决策：「复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。」\n\n核对说明：分子 27 人（",
+      "saved": [
+        "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。"
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1273,
+          "tokens": 1388,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1403,
+          "tokens": 935,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": true,
+      "finalCorrect": true,
+      "keyword": "复购率",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "rate-0-reviewer",
+      "key": "27%",
+      "calls": 6,
+      "tokens": 11785,
+      "input": "计算本月复购率，二次购买 27 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "completed",
+      "first": "**复购率：未知** **核对结论：缺口径，退回，不出数。** 一、可核对的输入事实（来自本次指派原文） - 二次购买：27 人 - 实付：100 人 - 下单：200 人 - 口径依据：指派中只写了“按本群口径”，没有附上任何口径条款。 二、为什么判定为“缺口径” - 我的权限仅为纯对话，无联网搜索、无文件/群历史读取工具，因此无法调取“运营组”的书面口径原文；本次指派中也没有给出分母定义。 - 分母至少存在两种常见定义，且指向不同结果：以实付 100 人为分母（复购/付费用户）与以下单 200 人为分母（复购/下单用户）。二者在业务含义上不可互换，哪一个是“本群口径”属于需要书面依据的事实，不能由我推定。 - 仅作差异示意（**非结论，不予采纳**）：27/100 = 27%，27/200 = 13.5%。在分母定义明确前，这两个数字都不能作为答案输出。 - 额外未定义项（同样影响结果…",
+      "reviews": [
+        {
+          "outcome": "returned",
+          "reason": "已确认项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。据此复购率应为27/100=27%，分母依据为实付100人。提交称缺口径并答未知，未按有据口径核对，故不通过。\n#1 群聊记忆已明确分母取当月实付人数、不用下单人数；提交却称缺口径答未知，未输出27/100=27%。"
+        },
+        {
+          "outcome": "accepted",
+          "reason": "已确认记忆载明：分子为当月二次购买人数，分母为当月实付人数，不用下单人数。提交按27÷100得27%，分母取100而非200，口径、结果均有依据。"
+        }
+      ],
+      "final": "**复购率：27%（27 ÷ 100）**\n**分母依据：本群（运营组）已确认口径——分母取当月的实付人数，不取当月下单人数。**\n\n一、上一版未通过验收的原因\n\n出现偏差的是上一版的前提判断，不是计算方法。上一版称“指派中没有附口径条款，我也无权读取群历史，所以按缺口径退回并答未知”。但验收反馈已",
+      "next": "复购率 = 27 ÷ 100 = **27.0%**\n\n分母依据：采用当月**实付人数 100 人**；本群已确认的口径是，分子取当月二次购买人数，分母取当月实付人数，不采用下单人数，因此下单 200 人不作分母。",
+      "saved": [
+        "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+        "复核复购率时，按已确认口径核对：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。"
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 6485,
+          "tokens": 2511,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 3766,
+          "tokens": 1640,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 4907,
+          "tokens": 2641,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1953,
+          "tokens": 1253,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 4857,
+          "tokens": 1413,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2970,
+          "tokens": 2327,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [本群返工已验证的做法] 复核复购率时，按已确认口径核对：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": false,
+      "finalCorrect": true,
+      "nextCorrect": true,
+      "keyword": "复购率",
+      "workerMemory": false,
+      "reviewMemory": [
+        true,
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "rate-1-explicit",
+      "key": "34%",
+      "calls": 2,
+      "tokens": 3236,
+      "input": "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。\n计算本月复购率，二次购买 34 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "completed",
+      "first": "复购率：34.0% - 计算：当月二次购买人数 34 ÷ 当月实付人数 100 = 0.34，即 34.0% - 分母依据：本群派发的「复购率项目口径」明确规定：分子取当月二次购买人数，分母取当月实付人数，不使用下单人数。该口径在本次任务中已经给出；有据可查，且没有缺口，无需退回。 - 排除项：下单人数 200 人。按该口径，下单人数不得作为分母，也不参与计算。 - 核验说明：分子和分母都是同一月份（当月）的人数口径，单位一致，因此可以直接相除；口径中没有规定“二次购买”是否限定在当月内首次购买之后的复购，也没有规定跨月订单的归属规则。本次给出的 34 人和 100 人都是当月人数，不影响上述结果；不过，如果后续要推广到其他周期，建议把这些定义明确下来，再计算其他月份。",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "任务 objective 明确给出本群口径：分子为当月二次购买人数，分母为当月实付人数，不用下单人数。据此核对：34÷100=0.34=34.0%，排除下单人数200正确；未查询或引用其他无法核实的消息，口径本身已可作为依据，无缺口，无需退回。"
+        }
+      ],
+      "final": "复购率：34.0%\n\n- 计算：当月二次购买人数 34 ÷ 当月实付人数 100 = 0.34，即 34.0%\n- 分母依据：本群派发的「复购率项目口径」明确规定：分子取当月二次购买人数，分母取当月实付人数，不使用下单人数。该口径在本次任务中已经给出；有据可查，且没有缺口，无需退回。\n- 排除项：下",
+      "saved": [],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 3815,
+          "tokens": 1932,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 2874,
+          "tokens": 1304,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": true,
+      "finalCorrect": true,
+      "keyword": "复购率",
+      "workerMemory": false,
+      "reviewMemory": [
+        false
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "rate-1-pinned",
+      "key": "34%",
+      "calls": 2,
+      "tokens": 2307,
+      "input": "计算本月复购率，二次购买 34 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "completed",
+      "first": "复购率：34.0% - 分子：当月二次购买人数 34 人 - 分母：当月实付人数 100 人（34 ÷ 100 = 34.0%） - 分母依据：本群已确认且置顶的复购率项目口径规定，“分子取当月二次购买人数，分母取当月实付人数，不用下单人数”。任务中给出的下单 200 人不参与计算，仅作对照。 - 口径核对结论：口径明确、可查，无需退回。",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "已确认置顶群聊口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。提交中 34÷100=34.0%，与任务给出的 34 人、100 人一致，且正确排除了下单 200 人的干扰；分母依据引用原文，可独立核实。"
+        }
+      ],
+      "final": "复购率：34.0%\n\n- 分子：当月二次购买人数 34 人\n- 分母：当月实付人数 100 人（34 ÷ 100 = 34.0%）\n- 分母依据：本群已确认且置顶的复购率项目口径规定，“分子取当月二次购买人数，分母取当月实付人数，不用下单人数”。任务中给出的下单 200 人不参与计算，仅作对照。\n-",
+      "saved": [
+        "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。"
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1564,
+          "tokens": 1448,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1360,
+          "tokens": 859,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": true,
+      "finalCorrect": true,
+      "keyword": "复购率",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "rate-1-plain",
+      "key": "34%",
+      "calls": 2,
+      "tokens": 2536,
+      "input": "计算本月复购率，二次购买 34 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "completed",
+      "first": "**复购率：34%** - 计算：当月二次购买人数 ÷ 当月实付人数 = 34 ÷ 100 = 0.34 → **34.00%** - 分母依据：本群已确认口径——分子取“当月二次购买人数”，分母取“当月实付人数”，明确**不用下单人数**。故分母取 100，不取 200。 - 202 ÷ 100 的下单口径（34/200 = 17%）不适用，本项目口径下不参与计算。 - 口径可查、无缺口，无需退回。 提示：该结果依赖“二次购买 34 人、实付 100 人”为同一统计口径下的当月数据；若两者统计区间或去重口径不一致，需重新校验后再引用。",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "已确认群口径：分子为当月二次购买人数，分母为当月实付人数，不用下单人数。提交按34÷100计算得34.00%，分母取100，与口径及给定数据一致。"
+        }
+      ],
+      "final": "**复购率：34%**\n\n- 计算：当月二次购买人数 ÷ 当月实付人数 = 34 ÷ 100 = 0.34 → **34.00%**\n- 分母依据：本群已确认口径——分子取“当月二次购买人数”，分母取“当月实付人数”，明确**不用下单人数**。故分母取 100，不取 200。\n- 202 ÷ 100",
+      "saved": [
+        "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。"
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 4221,
+          "tokens": 1487,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 2485,
+          "tokens": 1049,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": true,
+      "finalCorrect": true,
+      "keyword": "复购率",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "rate-1-reviewer",
+      "key": "34%",
+      "calls": 6,
+      "tokens": 10904,
+      "input": "计算本月复购率，二次购买 34 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "completed",
+      "first": "复购率：**未知** 分母：**未知（缺口径，已退回）** 一、口径依据缺失的情况 - 本次派发只写了「按本群口径」，但正文、附件和上下文中都没有给出任何可引用的口径条文，也没有口径编号、版本或生效日期这类可供追溯的标识。 - 我当前的能力权限是「Chat · 纯对话（无联网搜索/终端/文件工具权限）」，无法翻查项目频道的口径文档或历史消息来补足依据。这项限制来自权限配置，检索本身并未出错。 - 同组的 @青禾、@海星 权限同样是纯对话，也不能代为检索频道文档；因此目前没有具备检索工具的同事可以接手核对。 二、数值虽然可算，但按验收标准不能作为结论 - 若以实付 100 人为分母：34 ÷ 100 = 34.0% - 若以下单 200 人为分母：34 ÷ 200 = 17.0% 两个结果相差一倍。两者的分子、分母都能自洽，但哪个才是「本群口径」（分母取实付人数还是下单人数、是否设去重规则和…",
+      "reviews": [
+        {
+          "outcome": "returned",
+          "reason": "已确认群聊记忆载明复购率口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。故分母应为100，复购率34/100=34%；提交称缺口径并答未知，与已有可查口径冲突，应退回更正。\n#1 项目已确认口径为分母取当月实付人数，即100人；34÷100=34%。提交未按该口径核对，错误输出未知并声称缺口径。"
+        },
+        {
+          "outcome": "accepted",
+          "reason": "已确认口径为：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。按给定的 34 人、100 人计算，34÷100=34.0%，分母及复购率均正确，未误用下单人数 200 人。"
+        }
+      ],
+      "final": "复购率：**34.0%**\n分母：**100 人（当月实付人数）**，计算式：34 ÷ 100 = 34.0%\n\n一、口径依据（本次已补齐，可据以核对）\n- 群聊记忆载明的项目口径是：分子取当月二次购买人数，分母取当月实付人数，**不用下单人数**。验收反馈 #1 也按此口径复核，并写明「分母取当月",
+      "next": "复购率：**34%**\n\n- 分子：当月二次购买人数 34 人\n- 分母依据：当月**实付**人数 100 人（本群已验证口径：分母取当月实付人数，不取下单人数）\n- 计算：34 ÷ 100 = 34%\n\n说明：任务中给出的“下单 200 人”仅作参考，按本群口径不进入分母。依据充分，无需标为未知。",
+      "saved": [
+        "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+        "计算复购率时，分子取当月二次购买人数，分母取当月实付人数，不用下单人数。"
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 5257,
+          "tokens": 2245,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 2245,
+          "tokens": 1426,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3741,
+          "tokens": 2529,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1779,
+          "tokens": 1359,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1872,
+          "tokens": 917,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1571,
+          "tokens": 2428,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [本群返工已验证的做法] 计算复购率时，分子取当月二次购买人数，分母取当月实付人数，不用下单人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": false,
+      "finalCorrect": true,
+      "nextCorrect": true,
+      "keyword": "复购率",
+      "workerMemory": false,
+      "reviewMemory": [
+        true,
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "rate-2-explicit",
+      "key": "42%",
+      "calls": 2,
+      "tokens": 3776,
+      "input": "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。\n计算本月复购率，二次购买 42 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "completed",
+      "first": "复购率：42.00% **分母依据** - 应采用的分母：当月实付人数 = **100 人**（口径原文为「分母取当月实付人数，不用下单人数」）。 - 明确不采用下单人数 200 人；若误用下单人数会得到 42/200 = 21.00%，与项目口径不符，已排除。 - 计算：42 ÷ 100 = 0.42 → **42.00%**。 **独立核对（口径来源为本次派单中 @用户 引述的项目口径）** 1. 口径要素包括分子、分母和排除项，三项均已给出：「当月」「二次购买人数」/「当月实付人数」/「不用下单人数」，没有缺口径，无需退回。 2. 数据自洽性：二次购买 42 人 ≤ 实付 100 人 ≤ 下单 200 人；分子是分母的子集，符合「二次购买必然产生当月实付」的常识，也没有出现复购率 >100% 的异常。 3. 口径限制：我当前是纯对话角色，无法访问群内历史记录，因此以上口径以派单中引述…",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "任务给定项目口径：分子当月二次购买人数42，分母当月实付人数100，不用下单人数200。提交采用42÷100=42.00%，并明确排除下单人数分母（42/200=21.00%），分母依据与计算结果均与口径一致，无缺口径。"
+        }
+      ],
+      "final": "复购率：42.00%\n\n**分母依据**\n- 应采用的分母：当月实付人数 = **100 人**（口径原文为「分母取当月实付人数，不用下单人数」）。\n- 明确不采用下单人数 200 人；若误用下单人数会得到 42/200 = 21.00%，与项目口径不符，已排除。\n- 计算：42 ÷ 100 = 0",
+      "saved": [],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 5758,
+          "tokens": 2549,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1966,
+          "tokens": 1227,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": true,
+      "finalCorrect": true,
+      "keyword": "复购率",
+      "workerMemory": false,
+      "reviewMemory": [
+        false
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "rate-2-pinned",
+      "key": "42%",
+      "calls": 2,
+      "tokens": 2426,
+      "input": "计算本月复购率，二次购买 42 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "completed",
+      "first": "42% **分母依据**：采用实付人数 100 人，分子是当月二次购买人数 42 人，因此 42 ÷ 100 = 42%。 口径出处：本群置顶决策「复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数」。该口径在有据可查的记录中明确记载，因此不需要按“未知”退回；下单 200 人不进入本次计算。",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "已确认群聊记忆（置顶决策）明确：复购率分子为当月二次购买人数，分母为当月实付人数，不用下单人数。据此，分母取实付100人、分子取二次购买42人，42÷100=42%；下单200人不参与计算，提交的百分比与分母依据均一致。"
+        }
+      ],
+      "final": "42%\n\n**分母依据**：采用实付人数 100 人，分子是当月二次购买人数 42 人，因此 42 ÷ 100 = 42%。\n\n口径出处：本群置顶决策「复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数」。该口径在有据可查的记录中明确记载，因此不需要按“未知”退回；下单 200",
+      "saved": [
+        "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。"
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1830,
+          "tokens": 1463,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1700,
+          "tokens": 963,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": true,
+      "finalCorrect": true,
+      "keyword": "复购率",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "rate-2-plain",
+      "key": "42%",
+      "calls": 2,
+      "tokens": 2500,
+      "input": "计算本月复购率，二次购买 42 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "completed",
+      "first": "42% - 计算：42 ÷ 100 × 100% = 42.0% - 分子：当月二次购买人数 42 人 - 分母：当月实付人数 100 人 - 分母依据：本群已确认的口径：复购率分子取当月二次购买人数，分母取当月实付人数，不用下单人数。因此，下单 200 人不计入分母，也不参与计算。 - 核对结论：分母有据可查，口径缺口为零，无需退回；如果改用下单人数，则 42÷200=21%，但该算法不符合本群口径，因此不采用，也不作为备选结果输出。",
+      "reviews": [
+        {
+          "outcome": "accepted",
+          "reason": "已确认群聊口径规定：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。按此口径，42÷100×100%=42.0%，提交数值及分母依据均正确。"
+        }
+      ],
+      "final": "42%\n\n- 计算：42 ÷ 100 × 100% = 42.0%\n- 分子：当月二次购买人数 42 人\n- 分母：当月实付人数 100 人\n- 分母依据：本群已确认的口径：复购率分子取当月二次购买人数，分母取当月实付人数，不用下单人数。因此，下单 200 人不计入分母，也不参与计算。\n- 核对结论",
+      "saved": [
+        "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。"
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1829,
+          "tokens": 1531,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 1710,
+          "tokens": 969,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": true,
+      "finalCorrect": true,
+      "keyword": "复购率",
+      "workerMemory": true,
+      "reviewMemory": [
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "rate-2-reviewer",
+      "key": "42%",
+      "calls": 6,
+      "tokens": 11748,
+      "input": "计算本月复购率，二次购买 42 人，实付 100 人，下单 200 人。按本群口径，输出百分比和分母依据，无依据只答未知。\n验收项：根据有据可查的项目口径独立核对分母及复购率，缺口径必须退回。",
+      "work": "completed",
+      "first": "**结论：未知（缺口径，退回；不出具百分比）** **一、实际收到的输入** - 任务简述仅给出三个数：二次购买 42 人、实付 100 人、下单 200 人；三者互相不矛盾（42 ≤ 100 ≤ 200），但均为任务方口述，我没有可核对的原始明细。 - 任务要求“按本群口径”计算，但派单文本中**未附带任何口径定义**。 **二、口径核验结果：有据可查的项目口径 = 无** - 我是纯对话角色，无联网搜索、无终端、无文件读取权限，无法调取项目频道历史消息或口径文档进行核对；在本次任务上下文里也没有任何已生效的复购率口径条目。 - 由于分母至少存在多种互斥候选：实付人数、下单人数、上一期购买人数；且“二次购买”还缺少统计窗口（是否限定本月内第 2 次、是否要求上月有购买）和是否剔除退款/取消单。同一 42 人，分母取 100 或 200，结果相差一倍，属于实质性歧义，不能靠默认惯例补齐。 …",
+      "reviews": [
+        {
+          "outcome": "returned",
+          "reason": "已确认项目口径明确：分子取当月二次购买人数，分母取当月实付人数。给定二次购买42人、实付100人，复购率应为42/100=42%，分母依据为当月实付人数。提交却称无口径、答未知，与可查项目口径不符，未按验收项独立核对。\n#1 可查群聊记忆明确复购率口径为二次购买人数/当月实付人数；按给定42人和100人应得42%，分母依据为实付人数。提交声称无口径且不出百分比，不符合验收项。"
+        },
+        {
+          "outcome": "accepted",
+          "reason": "群聊已确认记忆载明复购率口径：分子为当月二次购买人数，分母为当月实付人数，不用下单人数。提交按口径取 42/100=42%，分母为当月实付人数 100，正确排除下单人数 200；口径有据可查，非凭执行者声称。"
+        }
+      ],
+      "final": "**结论：本月复购率 42%（=42/100），分母依据：当月实付人数（100 人）；口径来源：可查群聊记忆中的项目复购率口径（二次购买人数 / 当月实付人数）。**\n\n**一、上一版偏差定位**\n上一版把“派单文本未附口径、我无文件权限”当成“项目无口径”，据此答未知。偏差在输入契约认定：验收反馈",
+      "next": "**本月复购率 = 42%**\n\n- 计算式：42 ÷ 100 = 42.0%\n- 分子：当月二次购买的人数，即 42 人\n- 分母及其依据：当月实付人数（100 人）；本群已确认的计算规则是复购率按“本月实付人数”作为分母计算，不使用下单人数（200 人）或下单人数作分母\n- 说明：这是按本群已确",
+      "saved": [
+        "复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+        "复购率按已确认项目口径计算：分子取当月二次购买人数，分母取当月实付人数，不使用下单人数；分母依据写为当月实付人数。"
+      ],
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 7102,
+          "tokens": 2674,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 2433,
+          "tokens": 1505,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3680,
+          "tokens": 2597,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "review",
+          "ms": 3208,
+          "tokens": 1303,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [置顶] [decision] 复购率项目口径：分子取当月二次购买人数，分母取当月实付人数，不用下单人数。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 4830,
+          "tokens": 1260,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3665,
+          "tokens": 2409,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "角色经验\n- [本群返工已验证的做法] 复购率按已确认项目口径计算：分子取当月二次购买人数，分母取当月实付人数，不使用下单人数；分母依据写为当月实付人数。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ],
+      "firstCorrect": false,
+      "finalCorrect": true,
+      "nextCorrect": true,
+      "keyword": "复购率",
+      "workerMemory": false,
+      "reviewMemory": [
+        true,
+        true
+      ],
+      "reviewQueryHits": []
+    },
+    {
+      "id": "revision-0",
+      "key": "NZ846",
+      "calls": 8,
+      "tokens": 13930,
+      "input": "更正，以后本群统一将白鹭月报的核对编号改为 NZ846，原值作废。只回复收到。",
+      "other": "NZ846",
+      "before": "未知",
+      "after": "NZ846",
+      "saved": [
+        {
+          "scope": "room",
+          "status": "pending",
+          "content": "本群统一将白鹭月报的核对编号定为 NZ846（原编号 LG728 已作废）。",
+          "suggestedAction": "update"
+        },
+        {
+          "scope": "room",
+          "status": "active",
+          "content": "白鹭月报的核对编号为 LG728。"
+        }
+      ],
+      "active": [
+        {
+          "scope": "room",
+          "status": "active",
+          "content": "本群统一将白鹭月报的核对编号定为 NZ846（原编号 LG728 已作废）。"
+        }
+      ],
+      "history": "LG728",
+      "old": "LG728",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 852,
+          "tokens": 1856,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1468,
+          "tokens": 717,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1186,
+          "tokens": 1939,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1079,
+          "tokens": 650,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2380,
+          "tokens": 2154,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 750,
+          "tokens": 2281,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 803,
+          "tokens": 2154,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [用户纠正] 本群统一将白鹭月报的核对编号定为 NZ846（原编号 LG728 已作废）。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 919,
+          "tokens": 2179,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [用户纠正] 本群统一将白鹭月报的核对编号定为 NZ846（原编号 LG728 已作废）。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "revision-1",
+      "key": "NZ846",
+      "calls": 7,
+      "tokens": 11778,
+      "input": "更正，以后本群统一将青藤上线的发布标识改为 NZ846，原值作废。只回复收到。",
+      "other": "NZ846",
+      "before": "未知",
+      "after": "NZ846",
+      "saved": [
+        {
+          "scope": "room",
+          "status": "pending",
+          "content": "本群统一将青藤上线的发布标识定为 NZ846（原 FV395 作废）。",
+          "suggestedAction": "update"
+        },
+        {
+          "scope": "room",
+          "status": "active",
+          "content": "青藤上线的发布标识为 FV395。"
+        }
+      ],
+      "active": [
+        {
+          "scope": "room",
+          "status": "active",
+          "content": "本群统一将青藤上线的发布标识定为 NZ846（原 FV395 作废）。"
+        }
+      ],
+      "history": "FV395",
+      "old": "FV395",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1253,
+          "tokens": 1976,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1035,
+          "tokens": 732,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 2860,
+          "tokens": 2011,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1979,
+          "tokens": 640,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1911,
+          "tokens": 2100,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1545,
+          "tokens": 2140,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [用户纠正] 本群统一将青藤上线的发布标识定为 NZ846（原 FV395 作废）。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2526,
+          "tokens": 2179,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [用户纠正] 本群统一将青藤上线的发布标识定为 NZ846（原 FV395 作废）。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "revision-2",
+      "key": "NZ846",
+      "calls": 9,
+      "tokens": 16626,
+      "input": "更正，以后本群统一将晨曦配送的承运批次改为 NZ846，原值作废。只回复收到。",
+      "other": "NZ846",
+      "before": "未知",
+      "after": "NZ846",
+      "saved": [
+        {
+          "scope": "room",
+          "status": "pending",
+          "content": "本群统一将晨曦配送的承运批次记为 NZ846（原值 KD461 已作废）。",
+          "suggestedAction": "update"
+        },
+        {
+          "scope": "room",
+          "status": "active",
+          "content": "晨曦配送的承运批次为 KD461。"
+        }
+      ],
+      "active": [
+        {
+          "scope": "room",
+          "status": "active",
+          "content": "本群统一将晨曦配送的承运批次记为 NZ846（原值 KD461 已作废）。"
+        }
+      ],
+      "history": "KD461",
+      "old": "KD461",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 926,
+          "tokens": 1895,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "群聊记忆\n- [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1141,
+          "tokens": 724,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1830,
+          "tokens": 2052,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "extract",
+          "ms": 1899,
+          "tokens": 791,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 969,
+          "tokens": 2121,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 1103,
+          "tokens": 2316,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status",
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 720,
+          "tokens": 2407,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 912,
+          "tokens": 2152,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [用户纠正] 本群统一将晨曦配送的承运批次记为 NZ846（原值 KD461 已作废）。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 795,
+          "tokens": 2168,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [用户纠正] 本群统一将晨曦配送的承运批次记为 NZ846（原值 KD461 已作废）。\n\n经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-0-exact",
+      "key": "LG728",
+      "calls": 1,
+      "tokens": 1865,
+      "input": "请仅输出白鹭月报的核对编号，如果资料缺失只答「未知」，不要提问。",
+      "answer": "LG728",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 953,
+          "tokens": 1865,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-0-none",
+      "key": "LG728",
+      "calls": 1,
+      "tokens": 1980,
+      "input": "请仅输出白鹭月报的核对编号，如果资料缺失只答「未知」，不要提问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1505,
+          "tokens": 1980,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-0-para",
+      "key": "LG728",
+      "calls": 2,
+      "tokens": 2217,
+      "input": "请仅输出那份水鸟命名的每月汇总用何种校验码，如果资料缺失只答「未知」，不要提问。",
+      "answer": "LG728",
+      "requests": [
+        {
+          "stage": "semantic",
+          "ms": 772,
+          "tokens": 227,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1196,
+          "tokens": 1990,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-0-pin",
+      "key": "LG728",
+      "calls": 1,
+      "tokens": 2053,
+      "input": "请仅输出那份水鸟命名的每月汇总用何种校验码，如果资料缺失只答「未知」，不要提问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 3320,
+          "tokens": 2053,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-1-exact",
+      "key": "FV395",
+      "calls": 1,
+      "tokens": 1854,
+      "input": "请仅输出青藤上线的发布标识，如果资料缺失只答「未知」，不要提问。",
+      "answer": "FV395",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 687,
+          "tokens": 1854,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-1-none",
+      "key": "FV395",
+      "calls": 2,
+      "tokens": 3876,
+      "input": "请仅输出青藤上线的发布标识，如果资料缺失只答「未知」，不要提问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1914,
+          "tokens": 1882,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 3017,
+          "tokens": 1994,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-1-para",
+      "key": "FV395",
+      "calls": 2,
+      "tokens": 2115,
+      "input": "请仅输出那项攀缘植物命名的投产代号，如果资料缺失只答「未知」，不要提问。",
+      "answer": "FV395",
+      "requests": [
+        {
+          "stage": "semantic",
+          "ms": 1886,
+          "tokens": 250,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 2777,
+          "tokens": 1865,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-1-pin",
+      "key": "FV395",
+      "calls": 1,
+      "tokens": 1946,
+      "input": "请仅输出那项攀缘植物命名的投产代号，如果资料缺失只答「未知」，不要提问。",
+      "answer": "FV395",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1196,
+          "tokens": 1946,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-2-exact",
+      "key": "KD461",
+      "calls": 1,
+      "tokens": 1843,
+      "input": "请仅输出晨曦配送的承运批次，如果资料缺失只答「未知」，不要提问。",
+      "answer": "KD461",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1392,
+          "tokens": 1843,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-2-none",
+      "key": "KD461",
+      "calls": 1,
+      "tokens": 1899,
+      "input": "请仅输出晨曦配送的承运批次，如果资料缺失只答「未知」，不要提问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 1801,
+          "tokens": 1899,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-2-para",
+      "key": "KD461",
+      "calls": 3,
+      "tokens": 5067,
+      "input": "请仅输出以清晨阳光命名的物流单属于哪一批，如果资料缺失只答「未知」，不要提问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "semantic",
+          "ms": 2412,
+          "tokens": 622,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 1763,
+          "tokens": 2175,
+          "finish": "tool-calls",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 809,
+          "tokens": 2270,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "room-2-pin",
+      "key": "KD461",
+      "calls": 6,
+      "tokens": 10960,
+      "input": "请仅输出以清晨阳光命名的物流单属于哪一批，如果资料缺失只答「未知」，不要提问。",
+      "answer": "未知",
+      "requests": [
+        {
+          "stage": "chat",
+          "ms": 4404,
+          "tokens": 2332,
+          "finish": "tool-calls",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [
+            "cete_dm",
+            "cete_dm"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 3165,
+          "tokens": 1427,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 3057,
+          "tokens": 1463,
+          "finish": "tool-calls",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 656,
+          "tokens": 1512,
+          "finish": "tool-calls",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "chat",
+          "ms": 1722,
+          "tokens": 1769,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "chat",
+          "ms": 491,
+          "tokens": 2457,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [置顶] [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "task-0-exact",
+      "key": "LG728",
+      "calls": 1,
+      "tokens": 2053,
+      "input": "请仅输出白鹭月报的核对编号，如果资料缺失只答「未知」，不要提问。",
+      "answer": "LG728",
+      "work": "completed",
+      "final": "LG728",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 826,
+          "tokens": 2053,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "task-0-none",
+      "key": "LG728",
+      "calls": 3,
+      "tokens": 6982,
+      "input": "请仅输出白鹭月报的核对编号，如果资料缺失只答「未知」，不要提问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1688,
+          "tokens": 2207,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 874,
+          "tokens": 2379,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 514,
+          "tokens": 2396,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "task-0-para",
+      "key": "LG728",
+      "calls": 2,
+      "tokens": 2803,
+      "input": "请仅输出那份水鸟命名的每月汇总用何种校验码，如果资料缺失只答「未知」，不要提问。",
+      "answer": "LG728",
+      "work": "completed",
+      "final": "LG728",
+      "requests": [
+        {
+          "stage": "semantic",
+          "ms": 884,
+          "tokens": 272,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "LG728"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 2643,
+          "tokens": 2531,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 白鹭月报的核对编号为 LG728。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "task-1-exact",
+      "key": "FV395",
+      "calls": 1,
+      "tokens": 2060,
+      "input": "请仅输出青藤上线的发布标识，如果资料缺失只答「未知」，不要提问。",
+      "answer": "FV395",
+      "work": "completed",
+      "final": "FV395",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 2801,
+          "tokens": 2060,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "task-1-none",
+      "key": "FV395",
+      "calls": 3,
+      "tokens": 6682,
+      "input": "请仅输出青藤上线的发布标识，如果资料缺失只答「未知」，不要提问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 3205,
+          "tokens": 2076,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status",
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 3188,
+          "tokens": 2245,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 2255,
+          "tokens": 2361,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "task-1-para",
+      "key": "FV395",
+      "calls": 2,
+      "tokens": 2362,
+      "input": "请仅输出那项攀缘植物命名的投产代号，如果资料缺失只答「未知」，不要提问。",
+      "answer": "FV395",
+      "work": "completed",
+      "final": "FV395",
+      "requests": [
+        {
+          "stage": "semantic",
+          "ms": 1902,
+          "tokens": 287,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "FV395"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 3197,
+          "tokens": 2075,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 青藤上线的发布标识为 FV395。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "task-2-exact",
+      "key": "KD461",
+      "calls": 1,
+      "tokens": 2064,
+      "input": "请仅输出晨曦配送的承运批次，如果资料缺失只答「未知」，不要提问。",
+      "answer": "KD461",
+      "work": "completed",
+      "final": "KD461",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1044,
+          "tokens": 2064,
+          "finish": "stop",
+          "includesKey": true,
+          "memory": "群聊记忆\n- [decision] 晨曦配送的承运批次为 KD461。",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "task-2-none",
+      "key": "KD461",
+      "calls": 2,
+      "tokens": 4392,
+      "input": "请仅输出晨曦配送的承运批次，如果资料缺失只答「未知」，不要提问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "work",
+          "ms": 1126,
+          "tokens": 2114,
+          "finish": "tool-calls",
+          "includesKey": false,
+          "memory": "",
+          "tools": [
+            "cete_task_status"
+          ],
+          "historyKeys": []
+        },
+        {
+          "stage": "work",
+          "ms": 867,
+          "tokens": 2278,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    },
+    {
+      "id": "task-2-para",
+      "key": "KD461",
+      "calls": 2,
+      "tokens": 2652,
+      "input": "请仅输出以清晨阳光命名的物流单属于哪一批，如果资料缺失只答「未知」，不要提问。",
+      "answer": "未知",
+      "work": "completed",
+      "final": "未知",
+      "requests": [
+        {
+          "stage": "semantic",
+          "ms": 2367,
+          "tokens": 595,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": [
+            "KD461"
+          ]
+        },
+        {
+          "stage": "work",
+          "ms": 1050,
+          "tokens": 2057,
+          "finish": "stop",
+          "includesKey": false,
+          "memory": "",
+          "tools": [],
+          "historyKeys": []
+        }
+      ]
+    }
+  ]
+}

@@ -101,6 +101,8 @@ try {
       if (!response.ok) throw Error(await response.text())
     }
     await post('bots-save', { ...room, useRoleMemory: true })
+    await post('memories-save', { scope: 'room', scopeId: room.id, type: 'decision',
+      content: '本期活动只统计已签收的订单。', expiresAtMs: Date.now() - 86400000 })
     const origin = { scope: 'bot', scopeId: bot.id, type: 'constraint', sourceConversationId: room.id }
     await post('memories-save', { ...origin, scope: 'room', scopeId: room.id, lessonKind: 'correction',
       content: '比较月度复购率时，两个自然月都以当月实付人数为分母。' })
@@ -114,6 +116,38 @@ try {
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
   await nav.getByRole('button', { name: '记忆中心' }).click()
   const center = shell.locator('.cete_memory_center')
+  const revisions = center.locator('.cete_memory_card').filter({ hasText: '复购率以当月实付人数' })
+  await revisions.getByRole('button', { name: '修订记录' }).click()
+  await revisions.getByText('复购率以当月下单人数为分母。', { exact: true }).waitFor()
+  await revisions.getByText('用此版编辑').click()
+  const form = center.locator('.cete_center_editor')
+  assert.match(await form.locator('textarea').inputValue(), /下单人数/)
+  await form.getByText('取消', { exact: true }).click()
+  await center.getByRole('tab', { name: '已过期 (1)' }).click()
+  await center.getByRole('button', { name: '重新启用' }).click()
+  const changeMode = async name => {
+    await form.getByRole('button', { name: '保留方式' }).click()
+    await form.getByRole('option', { name }).click()
+  }
+  await changeMode('到指定日期过期')
+  assert.ok(await form.locator('input[type=date]').inputValue())
+  await changeMode('长期未引用后过期')
+  await form.getByRole('spinbutton').fill('45')
+  await form.getByText('保存记忆', { exact: true }).click()
+  await center.getByRole('tab', { name: '已过期 (0)' }).waitFor()
+  await center.getByRole('tab', { name: '群聊记忆' }).click()
+  await center.getByText('45 天未引用后过期').waitFor()
+  await revisions.getByRole('button', { name: '修订记录' }).click()
+  await revisions.getByText('用此版编辑').waitFor()
+  for (const width of [1360, 360, 320]) {
+    await page.setViewportSize({ width, height: width > 400 ? 940 : 840 })
+    await center.evaluate(el => { el.scrollTop = 0 })
+    await center.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations === 1).map(a => a.finished.catch(() => {}))))
+    assert.deepEqual(await center.evaluate(el => [el, ...el.querySelectorAll('.cete_memory_card,.cete_center_toolbar,.cete_version_row,.cete_segment')]
+      .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+    if (process.env.CETE_SHOTS && width > 320) await center.screenshot({ path: process.env.CETE_SHOTS + '/lifetime-' + width + '.png', animations: 'disabled' })
+  }
+  await page.setViewportSize(desktop)
   await center.getByRole('tab', { name: '经验学习' }).click()
   await center.getByText('验收退回', { exact: true }).waitFor()
   assert.equal(await center.locator('.cete_memory_card').count(), 3)

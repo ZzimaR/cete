@@ -2,6 +2,7 @@ import { localize, t } from '../i18n.ts'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi, type MemorySavePayload } from '../api.ts'
+import { LifetimeBadge, LifetimeEditor, RevisionHistory } from './MemoryLifetime.tsx'
 import { LessonHistory, LessonOrigin } from './LessonOrigin.tsx'
 import { Icon } from '../icons.tsx'
 import { CeteSelect, TagChipsInput } from '../ui.tsx'
@@ -15,7 +16,7 @@ export interface MemoryCenterProps {
   onChanged?: () => void
 }
 
-type TabKey = 'lessons' | 'all' | 'user' | 'bot' | 'room' | 'pending' | 'archived'
+type TabKey = 'expired' | 'lessons' | 'all' | 'user' | 'bot' | 'room' | 'pending' | 'archived'
 
 const SCOPE_LABELS: Record<MemoryScope, string> = localize({
   user: t("全局偏好"),
@@ -36,12 +37,13 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<MemoryType | ''>('')
   const [memories, setMemories] = useState<MemoryRecord[]>([])
-  const [counts, setCounts] = useState({ active: 0, pending: 0, archived: 0 })
-  const [loading, setLoading] = useState(true)
+  const [counts, setCounts] = useState({ active: 0, pending: 0, archived: 0, expired: 0 })
   const [hasLoaded, setHasLoaded] = useState(false)
   const loadSeqRef = React.useRef(0)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<(MemorySavePayload & { fixedScope?: boolean }) | null>(null)
+  const editor = React.useRef<HTMLFormElement>(null)
+  useEffect(() => { if (editing) editor.current?.scrollIntoView({ block: 'nearest' }) }, [editing?.id, Boolean(editing)])
   const [saving, setSaving] = useState(false)
 
   const soloBots = useMemo(() => bots.filter(b => b.kind === 'bot'), [bots])
@@ -50,7 +52,6 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
 
   const load = useCallback(async () => {
     const seq = ++loadSeqRef.current
-    if (!hasLoaded) setLoading(true)
     setError('')
     try {
       const status: MemoryStatus = tab === 'archived' ? 'archived' : tab === 'pending' ? 'pending' : 'active'
@@ -58,6 +59,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
       const res = await ceteApi.listMemories({
         status: tab === 'lessons' ? 'all' : status,
         lessonsOnly: tab === 'lessons',
+        availability: tab === 'expired' ? 'expired' : tab === 'archived' || tab === 'pending' ? undefined : 'current',
         ...(scope ? { scope } : {}),
         ...(typeFilter ? { type: typeFilter } : {}),
         ...(query.trim() ? { query: query.trim() } : {}),
@@ -67,20 +69,28 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
         ? res.memories.filter(m => m.lessonKind && m.status !== 'archived')
           .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'))
         : res.memories)
-      setCounts(res.counts)
-      setHasLoaded(true)
+      setCounts({ ...res.counts, expired: res.counts.expired ?? 0 })
     } catch (err) {
       if (loadSeqRef.current !== seq) return
       setError(err instanceof Error ? err.message : String(err))
     } finally {
-      if (loadSeqRef.current === seq) setLoading(false)
+      if (loadSeqRef.current === seq) setHasLoaded(true)
     }
-  }, [tab, typeFilter, query, hasLoaded])
+  }, [tab, typeFilter, query])
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void load() }, query ? 180 : 0)
     return () => window.clearTimeout(timer)
   }, [load, query, revision])
+
+  const switchTab = (next: TabKey) => {
+    if (next === tab) return
+    loadSeqRef.current++
+    setEditing(null)
+    setMemories([])
+    setHasLoaded(false)
+    setTab(next)
+  }
 
   const openNew = () => {
     const defaultScope: MemoryScope = tab === 'bot' ? 'bot' : tab === 'room' ? 'room' : 'user'
@@ -93,6 +103,16 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
       tags: [],
       importance: 3,
       pinned: false,
+    })
+  }
+
+  const edit = (mem: MemoryRecord, content = mem.content) => {
+    const expired = (mem.expiresAtMs ?? Infinity) <= Date.now()
+    setEditing({
+      id: mem.id, expectedUpdatedAtMs: mem.updatedAtMs, fixedScope: Boolean(mem.lessonKind),
+      scope: mem.scope, scopeId: mem.scopeId, type: mem.type, content,
+      tags: mem.tags ?? [], importance: mem.importance, pinned: mem.pinned, dmOnly: mem.dmOnly,
+      idleDays: expired ? null : mem.idleDays, expiresAtMs: expired ? null : mem.expiresAtMs,
     })
   }
 
@@ -122,6 +142,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
     try {
       await ceteApi.saveMemory({
         id: mem.id,
+        expectedUpdatedAtMs: mem.updatedAtMs,
         scope: mem.scope,
         scopeId: mem.scopeId,
         content: mem.content,
@@ -188,6 +209,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
             ['bot', t("角色记忆")],
             ['room', t("群聊记忆")],
             ['pending', `${t("待确认")} (${counts.pending})`],
+            ['expired', t("已过期") + ' (' + counts.expired + ')'],
             ['archived', `${t("已归档")} (${counts.archived})`],
           ] as const).map(([key, label]) => (
             <button
@@ -197,7 +219,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
               className="cete_segment_opt"
               aria-selected={tab === key}
               data-active={tab === key}
-              onClick={() => setTab(key)}
+              onClick={() => switchTab(key)}
             >
               {label}
             </button>
@@ -231,7 +253,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
       {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}
 
       {editing ? (
-        <form className="cete_cfg_card cete_center_editor" onSubmit={handleSave}>
+        <form ref={editor} className="cete_cfg_card cete_center_editor" onSubmit={handleSave}>
           <div className="cete_cfg_head">
             <strong>{editing.id ? t("编辑记忆") : t("新增记忆")}</strong>
             <button type="button" className="cete_icon_btn" onClick={() => setEditing(null)} title={t("取消")}>
@@ -299,7 +321,9 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                 ]}
               />
             </div>
+            <LifetimeEditor value={editing} onChange={lifetime => setEditing({ ...editing, ...lifetime })} />
           </div>
+          <div className="cete_hint">{t("过期后停止引用，仍可在「已过期」中重新启用。")}</div>
           <label className="cete_field">
             {t("记忆内容")}
             <textarea
@@ -356,12 +380,16 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
           <span>{t("退回意见需确认后才会引用。返工经验只用于原执行人在本群的同类任务。")}</span>
         </div>
       )}
+      {tab === 'expired' && <div className="cete_lesson_help">
+        <Icon name="history" size={15} />
+        <span>{t("过期记忆已停止引用。重新启用前可以修改内容和保留方式。")}</span>
+      </div>}
       <div className="cete_center_list">
-        {!hasLoaded && loading ? <p className="cete_hint">{t("加载中...")}</p> : null}
+        {!hasLoaded ? <p className="cete_hint">{t("加载中...")}</p> : null}
         {hasLoaded && !editing && memories.length === 0 ? (
           <div className="cete_cfg_card">
             <p className="cete_hint">
-              {query.trim() ? t("没有匹配的记忆条目。") : tab === 'lessons' ? t("这里会显示从纠正、验收退回和返工中学到的做法。") : t("还没有结构化记忆。点击「新增记忆」，或在任意对话消息下点击「保存为记忆」。")}
+              {query.trim() ? t("没有匹配的记忆条目。") : tab === 'expired' ? t("没有已过期的记忆。") : tab === 'lessons' ? t("这里会显示从纠正、验收退回和返工中学到的做法。") : t("还没有结构化记忆。点击「新增记忆」，或在任意对话消息下点击「保存为记忆」。")}
             </p>
           </div>
         ) : null}
@@ -388,13 +416,14 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                 <span className="cete_chip">{TYPE_LABELS[mem.type]}</span>
                 {mem.dmOnly ? <span className="cete_chip">{t("仅单聊")}</span> : null}
                 </>}
+                <LifetimeBadge item={mem} />
                 {mem.lessonKind && mem.status === 'pending' && <span className="cete_chip">{t("待确认")}</span>}
                 {!mem.lessonKind && (mem.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
               </div>
               <div className="cete_memory_actions">
                 {mem.status === 'pending' ? (
                   <>
-                    <button type="button" className="cete_btn cete_btn_primary" onClick={() => void handlePendingConfirm(mem, 'approve')}>
+                    <button type="button" disabled={(mem.expiresAtMs ?? Infinity) <= Date.now()} className="cete_btn cete_btn_primary" onClick={() => void handlePendingConfirm(mem, 'approve')}>
                       {mem.suggestedAction === 'update' || mem.suggestedAction === 'merge'
                         ? t("确认更新")
                         : mem.suggestedAction === 'archive'
@@ -407,22 +436,11 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                   </>
                 ) : mem.status !== 'archived' ? (
                   <>
-                    <button type="button" className="cete_btn" onClick={() => void togglePin(mem)}>
+                    {tab !== 'expired' && <button type="button" className="cete_btn" onClick={() => void togglePin(mem)}>
                       {mem.pinned ? t("取消置顶") : t("置顶")}
-                    </button>
-                    <button type="button" className="cete_btn" onClick={() => setEditing({
-                      id: mem.id,
-                      fixedScope: Boolean(mem.lessonKind),
-                      scope: mem.scope,
-                      scopeId: mem.scopeId,
-                      type: mem.type,
-                      content: mem.content,
-                      tags: mem.tags ?? [],
-                      importance: mem.importance,
-                      pinned: mem.pinned,
-                      dmOnly: mem.dmOnly,
-                    })}>
-                      {t("编辑")}
+                    </button>}
+                    <button type="button" className="cete_btn" onClick={() => edit(mem)}>
+                      {tab === 'expired' ? t("重新启用") : t("编辑")}
                     </button>
                     <button type="button" className="cete_btn" onClick={() => void handleArchiveAction(mem, 'archive')}>
                       {t("归档")}
@@ -452,6 +470,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
             ) : (
               <div className="cete_memory_content">{mem.content}</div>
             )}
+            {mem.hasHistory && <RevisionHistory item={mem} onEdit={text => edit(mem, text)} />}
             {mem.lessonKind ? <LessonHistory item={mem} /> : <div className="cete_hint">
               {t("重要度 {score}/5 · 更新于 {date}", { score: mem.importance, date: new Date(mem.updatedAtMs).toLocaleString() })}
               {mem.lastUsedAtMs ? ` · 最近加载 ${new Date(mem.lastUsedAtMs).toLocaleString()}` : ''}
@@ -461,7 +480,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
         })}
       </div>
 
-      {tab !== 'archived' && tab !== 'lessons' && (soloBots.some(b => b.roleMemory?.content?.trim()) || rooms.some(r => r.channelMemory?.trim())) ? (
+      {tab !== 'expired' && tab !== 'archived' && tab !== 'lessons' && (soloBots.some(b => b.roleMemory?.content?.trim()) || rooms.some(r => r.channelMemory?.trim())) ? (
         <details className="cete_cfg_card">
           <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t("固定角色说明与频道备忘（兼容旧版配置）")}</summary>
           <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>

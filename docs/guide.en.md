@@ -110,6 +110,14 @@ After a member lists numbered options in a channel, you can reply to the same me
 
 Background workers and reviewers independently retrieve memories using the task objective, guidance, user answers and review criteria. They can check the same confirmed channel rules while keeping their own agent experience separate. Reviewers still need to verify deliverables and files.
 
+#### Semantic recall and retention
+
+**Settings → General settings** includes a **Semantic recall** switch, enabled by default. When keyword results are weak, the background model can select relevant excerpts visible to the current agent. This can add one model request per context, increasing latency and usage. Disabling the background model also disables semantic recall. Workers and reviewers retrieve independently. The submission itself is excluded from review queries. Expand a reply’s context details to see semantic matches.
+
+- Memories are kept indefinitely by default. Choose a fixed end date or an inactivity period when creating or editing one. Loading an entry into context or finding it through the agent search tool renews an inactivity period. Browsing the list does not. Pinned records also respect expiry.
+- In **Memory Center → Expired**, review the content and retention settings before saving to reactivate a memory. Expiry and archiving stop recall. Existing chats, tasks and reviews remain intact.
+- Open **Revision history** on an updated memory to inspect up to five previous versions. **Edit from this version** fills the editor for review before saving. Historical text does not participate in automatic recall. Changing visibility or permanently deleting the memory clears its versions.
+
 #### Review lessons in Memory Center
 
 Open **Memory → Lessons** to see rules learned from corrections, returned work and accepted revisions. **View source** expands the task and review timeline. If the original task is deleted, you can still edit, archive or delete its lessons. Check the channel, agent and visibility before approving a suggestion.

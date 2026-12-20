@@ -1,4 +1,5 @@
 // Disposable DSH evaluation plugin. Run only via the dedicated evaluation launcher.
+import { revisions } from './phase4/revisions.mjs'
 import { probes } from './phase4/probes.mjs'
 import { mkdtempSync, appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -563,6 +564,10 @@ async function main(ctx) {
   if (process.env.CETE_MEMORY_PART === 'probes') {
     jobs.length = 0
     probes(ctx, jobs, scenario)
+  }
+  if (process.env.CETE_MEMORY_PART === 'revisions') {
+    jobs.length = 0
+    revisions(ctx, jobs, scenario)
   }
   await jobs.shift()()
   const workers = Array.from({ length: 2 }, async () => {

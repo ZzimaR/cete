@@ -404,7 +404,7 @@ export class CeteMemoryService {
     db.exec('BEGIN IMMEDIATE')
     try {
       const latest = this.require(id)
-      if (latest.idleDays && patch.expiresAtMs === undefined && patch.idleDays === undefined) updated.expiresAtMs = latest.expiresAtMs
+      if (latest.idleDays && patch.idleDays === undefined) updated.expiresAtMs = latest.expiresAtMs
       if (latest.updatedAtMs !== (patch.expectedUpdatedAtMs ?? existing.updatedAtMs) || latest.status !== existing.status) {
         throw new CeteError('该记忆已变更，请刷新后重试。', 'CETE_INVALID_ARGS')
       }
@@ -542,13 +542,16 @@ export class CeteMemoryService {
           throw new CeteError(`Memory content must be ${MAX_MEMORY_CONTENT_CHARS} characters or fewer.`, 'CETE_INVALID_ARGS')
         }
         const nextType = input.type !== undefined ? normalizeType(input.type) : target.type
+        const tags = pending.tags?.length ? pending.tags : target.tags
         const promote = pending.lessonKind && (pending.scope === 'room' || pending.dmOnly || target.lessonKind)
         const nextPinned = input.pinned !== undefined ? Boolean(input.pinned) : (pending.suggestedPinned ?? target.pinned)
         db.prepare(`
-          UPDATE memories SET content = ?, type = ?, pinned = ?, updated_at_ms = ?,
+          UPDATE memories SET content = ?, type = ?, pinned = ?, updated_at_ms = ?, tags_json = ?,
+            expires_at_ms = CASE WHEN idle_days IS NULL THEN expires_at_ms ELSE ? + idle_days * ? END,
             lesson_kind = ?, lesson_task_id = ?, source_conversation_id = ?, source_message_id = ?
           WHERE id = ? AND status = 'active'
         `).run(nextContent, nextType, nextPinned ? 1 : 0, Math.max(now, target.updatedAtMs + 1),
+          tags?.length ? JSON.stringify(tags) : null, now, DAY_MS,
           (promote ? pending.lessonKind : target.lessonKind) ?? null, (promote ? pending.lessonTaskId : target.lessonTaskId) ?? null,
           (promote ? pending.sourceConversationId : target.sourceConversationId) ?? null,
           (promote ? pending.sourceMessageId : target.sourceMessageId) ?? null, target.id)
@@ -671,7 +674,10 @@ export class CeteMemoryService {
 
   counts() {
     const db = this.database()
-    const rows = db.prepare("SELECT CASE WHEN status = 'active' AND expires_at_ms <= ? THEN 'expired' ELSE status END AS state, COUNT(*) AS cnt FROM memories GROUP BY state").all(Date.now()) as Array<{ state: string; cnt: number }>
+    const rows = db.prepare(`
+      SELECT CASE WHEN status = 'active' AND expires_at_ms <= ? THEN 'expired' ELSE status END AS state,
+        COUNT(*) AS cnt FROM memories GROUP BY state
+    `).all(Date.now()) as Array<{ state: string; cnt: number }>
     const out = { active: 0, pending: 0, archived: 0, expired: 0 }
     for (const row of rows) {
       if (Object.hasOwn(out, row.state)) out[row.state as keyof typeof out] = Number(row.cnt)

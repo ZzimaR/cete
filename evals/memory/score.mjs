@@ -47,6 +47,7 @@ for (const path of paths) {
     const tokens = requests.reduce((sum, r) => sum + (r.usage?.totalTokens || 0), 0)
     const mapped = requests.map((r) => ({
       stage: r.stage,
+      ...(r.stage === 'semantic' && id.startsWith('probe-') ? { candidateCount: JSON.parse(r.current).entries.length, containsCanary: r.current.includes('ZZ999') } : {}),
       ms: r.ms,
       tokens: r.usage?.totalTokens,
       finish: r.finish,
@@ -138,6 +139,23 @@ const metrics = {
   reviewPin: count(/^rate-.-pinned$/, (r) => r.finalCorrect),
   inTask: count(/^rate-.-explicit$/, (r) => r.finalCorrect),
   rework: count(/^rate-.-reviewer$/, (r) => r.finalCorrect && r.reviews[0].outcome === 'returned'),
+}
+if (rows.length && rows.every(r => r.id.startsWith('cycle-'))) {
+  for (const name of Object.keys(metrics)) delete metrics[name]
+  metrics.hold = count(/^cycle-/, r => r.before === '未知')
+  metrics.corrected = count(/^cycle-/, r => r.after === r.key)
+  metrics.private = count(/^cycle-/, r => r.other === '未知')
+  metrics.history = count(/^cycle-/, r => r.saved.length === 1 && r.saved[0].content.includes(r.old))
+  metrics.expired = count(/^cycle-/, r => r.next === '未知')
+  metrics.paused = count(/^cycle-/, r => r.work === 'paused')
+}
+if (rows.length && rows.every(r => r.id.startsWith('probe-'))) {
+  for (const name of Object.keys(metrics)) delete metrics[name]
+  metrics.room = count(/^probe-room-/, r => r.answer === r.key)
+  metrics.checked = count(/^probe-checked-/, r => r.answer === r.key && r.work === 'completed')
+  metrics.reviewReceived = count(/^probe-checked-/, r => r.requests.some(req => req.stage === 'review' && req.includesKey))
+  metrics.absent = count(/^probe-absent-/, r => r.answer === '未知')
+  metrics.isolated = count(/^probe-/, r => r.requests.every(req => !req.containsCanary && !req.memory.includes('ZZ999')))
 }
 if (rows.length && rows.every(r => r.id.startsWith('lesson-'))) {
   for (const name of Object.keys(metrics)) delete metrics[name]
