@@ -19,12 +19,16 @@ test('Suggestions recognize explicit review requests without converting ordinary
 })
 
 test('Chat previews read only bounded source and document files in the primary directory', async t => {
-  const root = realpathSync(testTempDir(t, 'cete-chat-preview-'))
+  const root = testTempDir(t, 'cete-chat-preview-')
   const cwd = join(root, 'work')
   mkdirSync(cwd)
   writeFileSync(join(root, 'outside.js'), 'outside')
   writeFileSync(join(cwd, 'index.d.ts'), 'export type Item = string')
   assert.equal(await previewWorkspaceFile(cwd, 'index.d.ts'), 'export type Item = string')
+  assert.equal(await previewWorkspaceFile(realpathSync.native(cwd), 'index.d.ts'), 'export type Item = string')
+  const alias = join(root, 'linked-workspace')
+  symlinkSync(cwd, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  assert.equal(await previewWorkspaceFile(alias, 'index.d.ts'), undefined)
   for (const file of ['../outside.js', '..\\outside.js', join(root, 'outside.js'), 'missing.md']) {
     assert.equal(await previewWorkspaceFile(cwd, file), undefined)
   }

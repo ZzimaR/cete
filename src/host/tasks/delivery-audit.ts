@@ -130,7 +130,17 @@ export async function previewDelivery(cwd: string, acceptance: TaskAcceptance, f
 
 export async function previewWorkspaceFile(cwd: string, file: string) {
   if (!isPreviewName(file)) return
-  return readPreview(cwd, file)
+  try {
+    // Use the same native path representation as fingerprint, including Windows short paths.
+    const dir = await lstat(cwd)
+    if (!dir.isDirectory() || dir.isSymbolicLink()) return
+    const root = await realpath(cwd)
+    const resolved = await lstat(root)
+    if (dir.dev !== resolved.dev || dir.ino !== resolved.ino) return
+    return readPreview(root, file)
+  } catch {
+    return
+  }
 }
 
 async function readPreview(root: string, file: string, proofs?: string[]) {
