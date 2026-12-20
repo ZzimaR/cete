@@ -4,6 +4,20 @@ export const DM_MESSAGE_DESCRIPTION = 'Send only the current question, necessary
 export const OBJECTIVE_DESCRIPTION = 'Copy the assigned inputs and output requirements exactly. Do not append extra instructions or suggest answers.'
 export const CONSULT_DESCRIPTION = 'Ask a teammate privately and wait for their reply. Use cete_delegate_async for background work.'
 
+export const questionParameters = {
+  question: { type: 'string', required: true, description: 'One blocking question and its impact, up to 800 characters. Never request secrets.' },
+  options: { type: 'array', items: { type: 'string' }, description: 'Optional, up to six distinct choices of at most 160 characters each. Free text is always available.' },
+} as const
+
+export const CETE_ASK_USER_TOOL_SCHEMA: ToolSchema = {
+  name: 'cete_ask_user',
+  description: 'Pause this background task until the user answers. Call alone, only for a missing decision or fact. Do not request tool approval.',
+  parameters: {
+    type: 'object', additionalProperties: false, required: ['question'],
+    properties: { question: { type: 'string', description: questionParameters.question.description }, options: questionParameters.options },
+  },
+}
+
 type DmRecipient = { id: string, name: string }
 
 function dmRecipientValues(peers: readonly DmRecipient[]) {

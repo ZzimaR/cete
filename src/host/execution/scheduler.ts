@@ -12,6 +12,11 @@ export class AgentScheduler {
 
   tryAcquire(bot: BotRecord, ticket?: symbol): (() => void) | undefined {
     if (bot.mode !== 'agent' || bot.modelConfig.source === 'custom') return () => {}
+    return this.tryExclusive(bot, ticket)
+  }
+
+  // Reviews are serialized per reviewer, including Chat models. Ordinary Chat stays concurrent.
+  tryExclusive(bot: BotRecord, ticket?: symbol): (() => void) | undefined {
     if (this.held.has(bot.id)) return
     const queue = this.waiters.get(bot.id)
     if (queue?.size && queue.values().next().value !== ticket) return

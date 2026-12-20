@@ -1,0 +1,48 @@
+import type { CollabTaskRecord as Task } from '../shared/types.ts'
+
+export function links(task: Task) {
+  return [...new Set([...(task.dependsOnTaskIds ?? []), ...(task.parentTaskId ? [task.parentTaskId] : [])])]
+}
+
+// A chain groups parallel work. Only explicit links create edges, including
+// dependencies joining different chains in the same room.
+export function taskFlows(tasks: Task[], room: string) {
+  const groups = new Map<string, Task[]>()
+  const roots = new Map<string, string>()
+  function root(key: string): string {
+    const parent = roots.get(key)
+    if (!parent) return key
+    const result = root(parent)
+    roots.set(key, result)
+    return result
+  }
+  const local = tasks.filter(task => task.conversationId === room && task.mode === 'async')
+  const keys = new Map(local.map(task => [task.id, task.chainId ? 'chain:' + task.chainId : 'task:' + task.id]))
+  for (const task of local) {
+    const target = root(keys.get(task.id)!)
+    for (const id of links(task)) {
+      const key = keys.get(id)
+      if (key && root(key) !== target) roots.set(root(key), target)
+    }
+  }
+  for (const task of local) {
+    const key = root(keys.get(task.id)!)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(task)
+  }
+  const active = (tasks: Task[]) => tasks.some(task => ['pending', 'running', 'waiting', 'paused'].includes(task.status))
+  return [...groups.values()].sort((a, b) => Number(active(b)) - Number(active(a)))
+}
+
+export function layoutFlow(tasks: Task[]) {
+  const remaining = new Map(tasks.map(task => [task.id, task]))
+  const missing = tasks.some(task => links(task).some(id => !remaining.has(id)))
+  const levels: Task[][] = []
+  while (remaining.size) {
+    const ready = [...remaining.values()].filter(task => !links(task).some(id => remaining.has(id)))
+    if (!ready.length) return { levels: [...levels, [...remaining.values()]], missing, cycle: true }
+    levels.push(ready.sort((a, b) => a.createdAtMs - b.createdAtMs))
+    for (const task of ready) remaining.delete(task.id)
+  }
+  return { levels, missing, cycle: false }
+}

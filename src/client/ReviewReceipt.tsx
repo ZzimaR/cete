@@ -1,13 +1,44 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { t } from './i18n.ts'
 import { TaskTimeline } from './TaskProgress.tsx'
+import { Icon } from './icons.tsx'
+import { MemberChip, MentionText } from './markdown.tsx'
 
-export function ReviewReceipt({ id, conversationId }: { id: string; conversationId: string }) {
+export function ReviewReceipt({ id, conversationId, reviewer, reviewerId, revisions }: {
+  id: string; conversationId: string; reviewer?: string; reviewerId?: string; revisions?: string
+}) {
   const [open, setOpen] = useState(false)
   const [task, setTask] = useState<CollabTaskRecord>()
   const [failed, setFailed] = useState(false)
+  const receipt = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const panel = receipt.current
+    const turn = panel?.closest<HTMLElement>('.cete_turn')
+    const viewport = panel?.closest<HTMLElement>('.cete_scroll')
+    if (!open || !task || !panel || !turn || !viewport) return
+    // Leave the surrounding message in view when it fits. A larger review
+    // starts at its heading so the reader can scroll down through revisions.
+    const reveal = () => {
+      const available = viewport.clientHeight - 48
+      if (turn.offsetHeight <= available) turn.scrollIntoView({ block: 'nearest' })
+      else if (turn.getBoundingClientRect().bottom - panel.getBoundingClientRect().top <= available) {
+        turn.scrollIntoView({ block: 'end' })
+      } else panel.scrollIntoView({ block: 'start' })
+    }
+    reveal()
+    let width = viewport.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (width === viewport.clientWidth) return
+      width = viewport.clientWidth
+      const bounds = viewport.getBoundingClientRect()
+      const pos = panel.getBoundingClientRect()
+      if (pos.top >= bounds.top - 1 && pos.top <= bounds.bottom) reveal()
+    })
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [open, task])
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
@@ -16,11 +47,18 @@ export function ReviewReceipt({ id, conversationId }: { id: string; conversation
     }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
   }, [open, id, conversationId])
-  return <div className="cete_review_receipt">
-    <button className="cete_text_action" type="button" aria-expanded={open}
-      onClick={() => { setTask(undefined); setFailed(false); setOpen(!open) }}>
-      {open ? t("收起验收记录") : t("查看验收记录")}
-    </button>
+  const identity = reviewerId ?? task?.acceptance?.reviewer?.id
+  return <div className="cete_review_receipt" ref={receipt}>
+    <div className="cete_receipt_bar">
+      {reviewer && revisions && <span>
+        {identity ? <MemberChip id={identity} name={reviewer.slice(1)} /> : <MentionText text={reviewer} />}
+        {' '}{t("已只读验收 · {count} 次返工", { count: revisions })}
+      </span>}
+      <button className="cete_text_action" type="button" aria-expanded={open}
+        onClick={() => { setTask(undefined); setFailed(false); setOpen(!open) }}>
+        {open ? t("收起验收记录") : t("查看验收记录")}<Icon name="chevronDown" size={14} />
+      </button>
+    </div>
     {open && (task ? <TaskTimeline task={task} tasks={new Map()} /> :
       <div role="status">{failed ? t("无法读取验收记录，请确认任务仍存在。") : t("加载中…")}</div>)}
   </div>

@@ -1382,6 +1382,7 @@ export class CeteStore {
         id: msg.id ?? `msg-${randomUUID().slice(0, 12)}`,
         role: msg.role,
         ...(msg.reviewTaskId ? { reviewTaskId: msg.reviewTaskId } : {}),
+        ...(msg.reviewerBotId ? { reviewerBotId: msg.reviewerBotId } : {}),
         ...(msg.senderId ? { senderId: msg.senderId } : {}),
         ...(msg.senderName ? { senderName: msg.senderName } : {}),
         ...(msg.senderColor ? { senderColor: msg.senderColor } : {}),

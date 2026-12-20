@@ -131,16 +131,43 @@ For independent review, choose **＋ → Review delivery** in a room and type `@
 
 - Both members share one background task. The reviewer cannot run commands, write files or delegate. Choose a DSH Agent with read access to check workspace files. Chat and custom models can only check the supplied content. Reviews and revisions use additional model calls.
 - The room receives the approved result. Open **Inbox → Tasks → View result** for submission previews, feedback, evidence and the approved text download. The archive excludes workspace files. Model judgments can be wrong. The worker runs the tests and the reviewer checks the evidence read-only.
-- Exhausted retries, a busy reviewer or an invalid verdict pause the task. Check the inbox and workspace before adding instructions and resuming. The worker continues and resubmits. Previous file changes are not rolled back.
+- Each reviewer handles one review at a time. Queued tasks show **Waiting for review planning** or **Submitted, awaiting review**. The worker can take other work. Review starts automatically when the reviewer is free. Waiting consumes no revisions and does not repeat commands. SQLite temporarily holds the submission and receipts. Cete rechecks declared files before and after review. Command-only receipts cover the run at submission time.
+- Pause, resume or cancel queued work. Additional instructions invalidate the old submission and return it to the worker. Queued work survives restart. Interrupted read-only reviews can retry after the lease expires. Exhausted revisions, changed files or invalid verdicts pause the task. Check the inbox and workspace before resuming. Previous file changes are not rolled back.
 
 Common Chinese requests such as `@开发 修复登录，做完让 @测试 验收，最多返工两次。` offer a local suggestion. Click it to preview the assignment before sending. Suggestions make no model calls. Pressing Enter without accepting sends a normal message. Expand **View review history** on the final room reply, or filter **Tasks** by **Review delivery**.
 
 Select **Try an example** to fill an editable draft with two channel members. You decide when to send it.
 
+**Answer a background task**
+
+When a fact or decision blocks work, a tool-enabled DSH Chat or native Agent worker can call `cete_ask_user`. For example, “Should repeat purchases count orders or payments?” The task shows **Awaiting your answer**. Dependent tasks wait while unrelated work continues.
+
+Click a choice above the conversation composer, in **Room tasks**, Tasks or the Inbox. You can also enter a custom answer and select **Answer and resume**. A new turn resumes the original task with its review plan and revision history. Questions and answers stay in the task timeline and go to the worker and reviewer. Keep credentials out of your answers. Questions survive refreshes and restarts, and accept only one answer each.
+
+Read-only inspections, reviewers, custom endpoints and roles that deny this tool cannot ask this way. Ordinary chat and question marks in text do not suspend work. Answers grant no tool permissions.
+
+**Review checklist**
+
+Choose **Review delivery**, mention two members and click **Add review item**. Put each requirement on its own line.
+
+```text
+@Analyst @Reviewer Compare repeat purchase rates across two months
+Review item: Use the same definition in both months
+Review item: Include numerators, denominators and recalculated rates
+```
+
+Use up to 12 distinct items, 256 characters per item and 3,000 in total. The task keeps the checklist. The reviewer supplies evidence and a verdict of met, unmet or unverified for each item. Missing items, duplicate IDs or conflicting decisions trigger one read-only retry and then pause. Valid returns use the existing revision budget. If you omit the checklist, pre-work planning in an existing project can propose one. Tasks without items keep the overall review. Check model judgments against the separate file and command records.
+
+**Channel panel and Room watch**
+
+- **Overview** keeps room tasks, notes, workspace and members together. **Flow** groups recent background tasks by assignment. Solid lines show prerequisites and dashed lines show delegation. Select a node to see its history, answer questions, add instructions, pause or resume.
+- **Results** lists submissions awaiting review and completed background work. Expand an entry to see each review and the final text, download the text, locate the room message or inspect the workflow. A file preview still requires the reviewed fingerprint. Unpublished submissions cannot be downloaded. Earlier results load in batches of 30.
+- While the workbench is visible, **Room watch** checks unfinished room tasks locally. The sidebar flags questions, missing members, exceptional pauses, planning or review queues of 30 minutes or more and tasks with at least two revisions. Click a notice to open the corresponding node. The blocked count covers direct dependents only. Checks run every 30 seconds or every 10 seconds when expanded. They make no model calls or automatic task changes.
+
 **Track a delivery**
 
 - Open **Channel panel → Room tasks**. Running tasks appear ahead of work waiting on dependencies. Each active-task request returns up to 200 items. If the list is incomplete, the panel shows a notice.
-- Expand a task to see the result, review history and controls. The task stays open as its status changes. You can resume a paused task directly. When only paused tasks remain, use **Refresh room tasks** to check for changes from another host.
+- Expand a task to see the result, review history and controls. The task stays open as its status changes. Pending questions continue syncing. When only ordinary paused tasks remain, use **Refresh room tasks** to check for changes from another host.
 - **Command passed** requires both approval and a matching successful command result. Expand the task to see the original command and `exit 0`. Open **Review details** for feedback, a submission summary and verification records.
 - On narrow screens, the file preview temporarily covers the conversation. Press **Esc** to return to the file button.
 

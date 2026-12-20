@@ -32,6 +32,8 @@ export function displayBotName(id: string | undefined, name: string): string {
 export function displayTaskMessage(text: string): string {
   if (locale !== 'en') return text
   return text
+    .replace(/^\*\*\[等待用户答复 · (task-[\w-]+)\]\*\* ([\s\S]+)\n请在后台任务或收件箱中回答，答复后自动继续。$/, (_, id, question) =>
+      '**[' + t("等你答复") + ' · ' + id + ']** ' + question + '\n' + t("请在后台任务或收件箱中回答，答复后自动继续。"))
     .replace(/^(\*\*)?\[(后台任务已完成|后台任务超时终止|后台任务执行失败) · task-/, (_, bold, status) =>
       `${bold ?? ''}[${t(status)} · task-`)
     .replace(/^\*\*\[已后台派发 · (按点名顺序执行|并行执行)\]/, (_, mode) =>

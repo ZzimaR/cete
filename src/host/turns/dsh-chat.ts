@@ -15,7 +15,7 @@ import {
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { BotRecord, MessageUsage, ToolStep } from '../../shared/types.ts'
 import {
-  CETE_DELEGATE_ASYNC_TOOL_SCHEMA, createDmToolSchema, CETE_HANDOFF_TOOL_SCHEMA, CETE_TASK_STATUS_TOOL_SCHEMA,
+  CETE_ASK_USER_TOOL_SCHEMA, CETE_DELEGATE_ASYNC_TOOL_SCHEMA, createDmToolSchema, CETE_HANDOFF_TOOL_SCHEMA, CETE_TASK_STATUS_TOOL_SCHEMA,
 } from '../collaboration/tool-schemas.ts'
 import { MAX_DM_DEPTH, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
@@ -67,6 +67,7 @@ export class DshChatRunner {
     signal: AbortSignal,
     callbacks?: TurnStreamCallbacks,
     dmToolOpts?: {
+      askUser?: (input: Record<string, unknown>) => void
       senderBot: BotRecord
       collabContext: CollaborationContext
       cfg: ResolvedCeteConfig
@@ -127,7 +128,7 @@ export class DshChatRunner {
       const readBudget = dmToolOpts?.collabContext.taskReadBudget ?? 10000
       const pages: { index: number; tokens: number; callId: ToolCallId }[] = []
       let pageTokens = 0
-      const maxLoops = taskReader ? 64 : dmToolsEnabled || dmToolOpts?.collabContext.allowHandoff ? MAX_DM_CALLS_PER_RUN + 2 : 1
+      const maxLoops = taskReader ? 64 : dmToolsEnabled || dmToolOpts?.collabContext.allowHandoff || dmToolOpts?.askUser ? MAX_DM_CALLS_PER_RUN + 2 : 1
 
       for (let loopIdx = 0; loopIdx < maxLoops; loopIdx += 1) {
         let finished = false
@@ -137,6 +138,7 @@ export class DshChatRunner {
         const completedToolCalls: ToolCallBlock[] = []
 
         const activeToolsList: ToolSchema[] = []
+        if (dmToolOpts?.askUser) activeToolsList.push(CETE_ASK_USER_TOOL_SCHEMA)
         if (dmToolsEnabled && dmToolOpts && dmToolOpts.collabContext.dmBudget.remaining > 0) {
           activeToolsList.push(createDmToolSchema(dmPeers))
           if (!dmToolOpts.collabContext.reviewOnly && !dmToolOpts.collabContext.privateConsultation && !dmToolOpts.senderBot.deniedTools?.includes('cete_delegate_async')) {
@@ -272,7 +274,12 @@ export class DshChatRunner {
             if (!parsedArgs || typeof parsedArgs !== 'object' || Array.isArray(parsedArgs)) {
               throw new CeteError(`Invalid arguments for ${tc.name}.`, 'CETE_INVALID_ARGS')
             }
-            if (tc.name === 'cete_handoff') {
+            if (tc.name === 'cete_ask_user' && dmToolOpts.askUser) {
+              if (completedToolCalls.length !== 1) throw new CeteError('请单独调用提问工具。', 'CETE_INVALID_ARGS')
+              signal.throwIfAborted()
+              dmToolOpts.askUser(parsedArgs)
+              return { text: '', modelUsed: `${activeProvider}/${route.model}` }
+            } else if (tc.name === 'cete_handoff') {
               const hRes = this.collaboration.executeRoomHandoff(
                 dmToolOpts.senderBot,
                 String(parsedArgs.bot ?? ''),

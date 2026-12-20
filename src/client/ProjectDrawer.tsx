@@ -7,6 +7,8 @@ import { copyText } from './chatParts.tsx'
 import { Icon } from './icons.tsx'
 import type { ConversationTasks } from './BackgroundTasks.tsx'
 import { RoomTasks } from './RoomTasks.tsx'
+import { RoomFlow, RoomResults } from './RoomWork.tsx'
+import type { PatrolIssue, CollabTaskRecord } from '../shared/types.ts'
 import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 
 function formatSize(bytes?: number): string {
@@ -25,6 +27,7 @@ function memberPermMeta(preset?: AgentPermissionPreset): { label: string; tone: 
 }
 
 export function ProjectDrawer({
+  focus, onJump,
   taskState,
   workspaceHost,
   room,
@@ -37,6 +40,8 @@ export function ProjectDrawer({
   onClose,
 }: {
   taskState: ConversationTasks
+  focus?: PatrolIssue
+  onJump: (task: CollabTaskRecord) => void
   workspaceHost?: WorkspaceHost
   room: PublicBotRecord
   members: readonly PublicBotRecord[]
@@ -48,6 +53,14 @@ export function ProjectDrawer({
   onClose: () => void
 }) {
   const [memory, setMemory] = useState(room.channelMemory ?? '')
+  const [tab, setTab] = useState<'overview' | 'flow' | 'results'>('overview')
+  const [target, setTarget] = useState<string>()
+  useEffect(() => {
+    if (focus?.conversationId === room.id) {
+      setTarget(focus.taskId)
+      setTab('flow')
+    }
+  }, [focus, room.id])
   const [saving, setSaving] = useState(false)
   const [saveNotice, setSaveNotice] = useState('')
   const [workspace, setWorkspace] = useState<WorkspaceFilesSnapshot | null>(null)
@@ -155,7 +168,7 @@ export function ProjectDrawer({
   const activeDir = workspaceDirs[activeDirIdx] ?? workspaceDirs[0]
   const dirBaseName = (dir: string) => dir.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || dir
   return (
-    <aside className="cete_proj_drawer" aria-label={t("群聊面板")}>
+    <aside className="cete_proj_drawer" aria-label={t("群聊面板")} data-view={tab}>
       <div className="cete_proj_drawer_head">
         <span className="cete_proj_drawer_title">{t("群聊面板")}</span>
         <div className="cete_proj_drawer_head_acts">
@@ -165,7 +178,18 @@ export function ProjectDrawer({
         </div>
       </div>
 
-      <div className="cete_proj_drawer_body">
+      <div className="cete_panel_tabs" role="group" aria-label={t("群聊视图")}>
+        {(['overview', 'flow', 'results'] as const).map(view =>
+          <button key={view} type="button" aria-pressed={tab === view} onClick={() => setTab(view)}>
+            <Icon name={view === 'overview' ? 'layers' : view === 'flow' ? 'relay' : 'file'} size={14} />
+            {view === 'overview' ? t("概览") : view === 'flow' ? t("流程") : t("成果")}
+          </button>)}
+      </div>
+      {tab !== 'overview' && <div className="cete_proj_drawer_body cete_work" key={tab}>
+        {tab === 'flow' ? <RoomFlow id={room.id} state={taskState} target={target} setTarget={setTarget} onJump={onJump} />
+          : <RoomResults id={room.id} state={taskState} onJump={onJump} onFlow={task => { setTarget(task.id); setTab('flow') }} />}
+      </div>}
+      <div className="cete_proj_drawer_body" style={tab === 'overview' ? undefined : { display: 'none' }}>
         <RoomTasks key={room.id} id={room.id} state={taskState} />
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">

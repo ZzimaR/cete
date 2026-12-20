@@ -146,10 +146,16 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
 const INLINE_RE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\((<[^>]*>|[^)\s]+)\)|(https?:\/\/[^\s<>()\u3000-\u303f\uff00-\uffef]+[^\s<>().,;:!?'"\u3000-\u303f\uff00-\uffef])|(?<![A-Za-z0-9_-])((?:bot|room)-[a-z0-9]{6,20})(?![A-Za-z0-9_-])/
 
 // Structured references keep their identity after a rename. Never rebind a deleted member by name.
-export function MemberChip({ id, name, passive }: { id?: string; name: string; passive?: boolean }) {
+export function MemberChip({ id, name }: { id?: string; name: string }) {
   const mention = useBotMention()
   const bot = id ? mention.byId.get(id) : undefined
-  return bot ? <BotInlineChip compact bot={bot} onSelect={passive ? undefined : mention.onSelect} /> : <>{name}</>
+  return bot ? <BotInlineChip compact bot={bot} onSelect={mention.onSelect} /> : <span className="cete_missing_member" title={name}>{name}</span>
+}
+
+// Keep translated word order without converting a known identity into an @name lookup.
+export function MemberLabel({ template, children }: { template: string; children: React.ReactNode }) {
+  const [before, after] = template.split(/\{names?\}/)
+  return <>{before}{children}{after}</>
 }
 
 export function MentionText({ text }: { text: string }) {

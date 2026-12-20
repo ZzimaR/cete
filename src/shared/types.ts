@@ -245,6 +245,7 @@ export interface ToolStep {
 
 export interface MessageRecord {
   reviewTaskId?: string
+  reviewerBotId?: string
   seq: number
   id: string
   role: 'user' | 'bot'
@@ -510,7 +511,14 @@ export interface DeliveryChecks {
   command?: string
 }
 
+export interface ReviewFinding {
+  id: number
+  status: 'pass' | 'fail' | 'unverified'
+  evidence: string
+}
+
 export interface ReviewEntry {
+  findings?: ReviewFinding[]
   proofs?: string[]
   atMs: number
   preview: string
@@ -519,6 +527,7 @@ export interface ReviewEntry {
 }
 
 export interface TaskAcceptance {
+  itemized?: boolean
   workspace?: string
   plan?: { scope: 'project' | 'limited' | 'content'; summary: string }
   checks?: DeliveryChecks
@@ -538,7 +547,30 @@ export interface TaskTextPage {
   nextOffset?: number
 }
 
+export interface PatrolIssue {
+  taskId: string
+  conversationId: string
+  ownerId: string
+  ownerName: string
+  objective: string
+  reason: 'answer' | 'missing' | 'review' | 'plan' | 'rework' | 'verification' | 'file_conflict' | 'interrupted'
+  minutes: number
+  reworks: number
+  blocked: number
+}
+
+export interface TaskQuestion {
+  id: string
+  question: string
+  options: string[]
+  askedAtMs: number
+}
+
 export interface CollabTaskRecord {
+  question?: TaskQuestion
+  answers?: (TaskQuestion & { answer: string; answeredAtMs: number })[]
+  reviewPhase?: 'plan' | 'review'
+  reviewQueuedAtMs?: number
   objectiveMore?: boolean
   resultMore?: boolean
   acceptance?: TaskAcceptance
@@ -575,7 +607,7 @@ export interface CollabTaskRecord {
   updatedAtMs: number
 }
 
-export type InboxItemKind = 'task_completed' | 'task_failed' | 'task_assigned' | 'mention' | 'note'
+export type InboxItemKind = 'task_completed' | 'task_failed' | 'task_assigned' | 'task_question' | 'mention' | 'note'
 
 export interface InboxItemRecord {
   bodyMore?: boolean

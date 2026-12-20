@@ -326,8 +326,9 @@ export const collaborationStyles = `
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  height: 19px;
-  padding: 0 7px;
+  min-height: 21px;
+  max-width: 100%;
+  padding: 2px 7px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--cete-accent) 10%, transparent);
   color: var(--cete-accent);
@@ -335,6 +336,8 @@ export const collaborationStyles = `
   font-weight: 500;
   white-space: nowrap;
 }
+.cete_handoff_pill > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cete_handoff_pill .cete_md_bot_chip { vertical-align: middle; }
 .cete_mentions_bar {
   display: flex;
   flex-wrap: wrap;
@@ -373,6 +376,8 @@ export const collaborationStyles = `
   border-color: color-mix(in srgb, var(--cete-done) 26%, var(--cete-line)) !important;
   background: color-mix(in srgb, var(--cete-done) 5%, var(--cete-surface)) !important;
 }
+.cete_dm_step > .cete_step_head { position: relative; isolation: isolate; }
+.cete_dm_toggle { flex: none; font: inherit; color: inherit; padding: 0; border: none; background: none; cursor: pointer; }
 .cete_dm_icon {
   display: inline-flex;
   align-items: center;
@@ -385,6 +390,7 @@ export const collaborationStyles = `
   flex: none;
 }
 .cete_dm_title {
+  min-width: 0;
   font-weight: 600;
   font-size: 12px;
   color: var(--cete-done);

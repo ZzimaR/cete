@@ -280,6 +280,7 @@ test('Host checks use the exact native command and current file, reject spoofed 
   assert.match(task.acceptance.reviews[1].reason, /退出码为 1/)
   assert.match(task.acceptance.reviews[2].proofs[0], /memo.txt · 4 B · SHA-256 [a-f0-9]{64}/)
   assert.equal(store.getMessages(room.id).at(-1).reviewTaskId, id)
+  assert.equal(store.getMessages(room.id).at(-1).reviewerBotId, task.acceptance.reviewer.id)
   runtime.dispatchAsyncTask({ ...input, reviewerId: undefined, deferStart: true })
   const route = createCeteFetchRoutes(runtime).find(r => r.path === '/api/cete/tasks')
   const read = query => route.fetch(new Request('http://localhost/api/cete/tasks?' + query))

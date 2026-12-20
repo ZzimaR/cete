@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { InboxItemRecord } from '../../shared/types.ts'
 import type { Conversation } from './display.tsx'
 
+type Jump = Pick<InboxItemRecord, 'id' | 'taskId' | 'kind' | 'conversationId' | 'fromBotId' | 'createdAtMs'> & { fromResults?: boolean }
+
 export function useTaskJump(
   selectedId: string,
   visible: boolean,
@@ -10,11 +12,11 @@ export function useTaskJump(
   conversation: Pick<Conversation, 'messages' | 'historyReady' | 'historyError' | 'loadingEarlier' | 'hasEarlier' | 'loadMessages'>,
 ) {
   const { messages, historyReady, historyError, loadingEarlier, hasEarlier, loadMessages } = conversation
-  const [jump, setJump] = useState<InboxItemRecord>()
+  const [jump, setJump] = useState<Jump>()
   const [jumpMissing, setJumpMissing] = useState(false)
   const checkedJump = useRef<string | undefined>(undefined)
 
-  const startJump = (item: InboxItemRecord) => {
+  const startJump = (item: Jump) => {
     if (!item.taskId || (item.kind !== 'task_completed' && item.kind !== 'task_failed')) return
     checkedJump.current = undefined
     setJumpMissing(false)

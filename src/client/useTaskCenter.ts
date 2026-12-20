@@ -73,7 +73,7 @@ export function useTaskCenter(
     }
   }, [loadAll])
 
-  const progressing = tasks.some(task => taskGroup(task) === 'active')
+  const progressing = tasks.some(task => task.question || taskGroup(task) === 'active')
   // Schedule the next poll only after the previous snapshot has settled.
   useEffect(() => {
     if ((!progressing && !syncError) || busy) return
