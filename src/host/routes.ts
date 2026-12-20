@@ -159,6 +159,21 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         if (req.method === 'GET') {
           const params = new URL(req.url).searchParams
           const reviewId = params.get('reviewTask')
+          if (params.get('patrol') === '1') {
+            const rooms = new Map(store.listBots().filter(bot => bot.kind === 'room').map(room => [room.id, new Set(room.memberIds)]))
+            const response = jsonResponse({ issues: runtime.tasks.patrol(rooms) })
+            response.headers.set('Cache-Control', 'no-store')
+            return response
+          }
+          if (params.get('results') === '1') {
+            const room = store.getBot(params.get('conversationId') ?? '')
+            if (!room || room.kind !== 'room' || room.id !== params.get('conversationId')) {
+              throw new CeteError('未找到群聊。', 'CETE_NOT_FOUND')
+            }
+            const tasks = runtime.tasks.listTasks({ conversationId: room.id, results: true, preview: true,
+              beforeResult: params.get('before') ?? undefined, limit: 31 })
+            return jsonResponse({ tasks: tasks.slice(0, 30), more: tasks.length > 30 })
+          }
           if (reviewId !== null) {
             const task = runtime.tasks.getTask(reviewId, true)
             if (!task?.acceptance?.reviewer || task.status !== 'completed' ||
@@ -196,6 +211,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           const tasks = runtime.attachLiveProgress(runtime.tasks.listTasks({
             preview: params.get('preview') === '1',
             reviewsOnly: params.get('reviewsOnly') === '1',
+            taskId: params.get('taskId') ?? undefined,
+            chainId: params.get('chainId') ?? undefined,
             status,
             ownerId: params.get('ownerId') ?? undefined,
             conversationId: params.get('conversationId') ?? undefined,
@@ -205,7 +222,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           return jsonResponse({ ok: true, tasks, activeCount: runtime.tasks.countActiveTasks(params.get('conversationId') ?? undefined) })
         }
         const body = await readJson<{
-          action: 'create' | 'cancel' | 'delete' | 'steer' | 'steer-dm' | 'pause' | 'resume'
+          action: 'create' | 'cancel' | 'delete' | 'steer' | 'steer-dm' | 'pause' | 'resume' | 'answer'
+          questionId?: string
           taskId?: string
           message?: string
           ownerIdOrName?: string
@@ -235,6 +253,10 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             postResultToConversation: body.postResultToConversation,
           })
           return jsonResponse({ ok: true, task })
+        }
+        if (body.action === 'answer' && typeof body.taskId === 'string' && typeof body.conversationId === 'string' && typeof body.questionId === 'string') {
+          runtime.answerTask(body.taskId, body.conversationId, body.questionId, body.message)
+          return jsonResponse({ ok: true })
         }
         if (body.action === 'steer-dm' && body.taskId) {
           return jsonResponse({ ok: true, ...runtime.steerConsultation(body.taskId, String(body.message ?? '')) })

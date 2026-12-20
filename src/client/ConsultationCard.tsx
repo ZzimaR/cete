@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord, PublicBotRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { formatDuration } from './chatParts.tsx'
-import { BotAvatar } from './avatars.tsx'
+import { BotInlineChip, MemberLabel } from './markdown.tsx'
 import { Icon } from './icons.tsx'
 
 export function useConsultations(ownerId: string | undefined, receiving: boolean) {
@@ -74,11 +74,9 @@ export function ConsultationCard({ task, origin, requester, onSelect }: {
   return (
     <article className="cete_consult">
       <div className="cete_consult_head">
-        {requester ? (
-          <BotAvatar preset={requester.avatarPreset} seed={requester.id} color={requester.avatarColor}
-            letter={requester.avatarEmoji} size={22} animate={false} />
-        ) : <Icon name="mail" size={15} />}
-        <strong>{t("正在为 {name} 工作", { name: task.requesterName })}</strong>
+        <strong><MemberLabel template={t("正在为 {name} 工作")}>
+          {requester ? <BotInlineChip bot={requester} compact onSelect={onSelect} /> : task.requesterName}
+        </MemberLabel></strong>
         <span className="cete_consult_time">{formatDuration(live.elapsedMs)}</span>
         {origin ? (
           <button type="button" title={origin.name} onClick={() => onSelect(origin.id)}>

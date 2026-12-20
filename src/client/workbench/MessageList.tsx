@@ -136,6 +136,13 @@ export function MessageList({
     const sender = (msg.senderId && botById.get(msg.senderId)) || selectedBot
     const senderName = displayBotName(msg.senderId ?? sender?.id, msg.senderName || sender?.name || 'Bot')
     const failed = msg.status === 'error' || msg.status === 'aborted'
+    // Keep the persisted marker intact for task jumps, search and copying.
+    const marker = `**[后台任务已完成 · ${msg.reviewTaskId}]**\n\n`
+    const review = msg.reviewTaskId && !failed && msg.text?.startsWith(marker)
+      ? /^(@[^\r\n]+) 已只读验收 · (\d+) 次返工\n\n/.exec(msg.text.slice(marker.length)) : null
+    const taskSender = msg.senderId && (msg.reviewTaskId || /^\*\*\[后台任务(?:已完成|执行失败|超时终止) · task-/.test(msg.text))
+      ? botById.get(msg.senderId) : undefined
+    const body = review ? msg.text.slice(marker.length + review[0].length) : displayTaskMessage(msg.text || '')
     const meta = [
       msg.modelUsed ? msg.modelUsed.split('/').pop() : '',
       msg.durationMs ? formatDuration(msg.durationMs) : '',
@@ -165,6 +172,7 @@ export function MessageList({
     return (
       <div key={selectedId + ":" + msg.id} data-cete-message={msg.id} className="cete_turn" data-role="bot" data-relay={Boolean(msg.replyToBotName)}>
         <div className="cete_turn_head">
+          {taskSender ? <BotInlineChip bot={taskSender} compact onSelect={selectItem} /> : <>
           <BotAvatar
             preset={msg.senderAvatar ?? sender?.avatarPreset}
             seed={msg.senderId || sender?.id || senderName}
@@ -174,6 +182,10 @@ export function MessageList({
             animate={false}
           />
           <span className="cete_turn_name">{senderName}</span>
+          </>}
+          {review && <span className="cete_review_passed" title={msg.reviewTaskId}>
+            <Icon name="check" size={13} strokeWidth={2.4} />{t("验收通过")}
+          </span>}
           {msg.modeUsed === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {msg.replyToBotName ? (
             <span className="cete_handoff_pill" title={`由 @${msg.replyToBotName} 点名接力`}>
@@ -186,8 +198,9 @@ export function MessageList({
         {above && processDetails}
         <div className="cete_turn_body">
           {renderPermissionNotice(sender, msg.steps, msg.error)}
-          {msg.text ? <SafeMarkdown text={displayTaskMessage(msg.text)} /> : null}
-          {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId} />}
+          {body ? <SafeMarkdown text={body} /> : null}
+          {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId}
+            reviewer={review?.[1]} reviewerId={msg.reviewerBotId} revisions={review?.[2]} />}
           {failed ? (
             <div className="cete_err_line">
               <Icon name="x" size={14} strokeWidth={2.2} />

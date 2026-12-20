@@ -2,6 +2,22 @@
 
 [简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/dsh-cete/releases)
 
+## v0.2.1 · 群聊任务与验收队列 / Room tasks and review queues
+
+### 简体中文
+
+- 在群面板的**流程**里查看任务依赖和委派关系，在**成果**里按页查看交付记录。侧栏会提示待答复、长时间排队和异常暂停的任务。
+- 同一验收人按队列制定方案、复核交稿。等待期间执行人可处理其他任务。支持逐项验收并记录依据，复核前后会重新核对声明的文件。
+- 原生后台任务可暂停提问，答复后从检查点继续。取消任务时，收件箱会把对应的提问标为已读。
+- 兼容范围与 v0.2.0 相同。等正在写文件的任务结束后，在 DSH 插件页更新并按提示重启，无需手动迁移。只读复核和自定义模型不支持主动提问。命令记录只反映交稿时的运行结果。
+
+### English
+
+- Follow dependencies and delegation in **Flow** and browse delivery history in **Results**. Room watch flags questions, long queues and unexpected pauses in the sidebar.
+- Each reviewer queues planning and delivery checks so workers can take other tasks while waiting. Reviewers can record evidence per checklist item. Cete rechecks declared files before and after review.
+- Native background tasks can pause for a question and resume from a checkpoint after you answer. Cancelling a task marks its questions as read in the inbox.
+- Compatibility is unchanged from v0.2.0. Let file writes finish, update Cete in DSH and restart when prompted. No manual migration is needed. Read-only reviews and custom models cannot ask questions. Command receipts reflect the run at submission time.
+
 ## v0.2.0 · 交付验收 / Delivery review
 
 ### 简体中文

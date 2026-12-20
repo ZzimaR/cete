@@ -5,6 +5,7 @@ import type {
   CeteStreamEvent,
   DeliverySnapshot,
   CollabTaskRecord,
+  PatrolIssue,
   CollabTaskStatus,
   CompactionSummary,
   InboxItemRecord,
@@ -370,8 +371,19 @@ export const ceteApi = {
     return fetchJson<TaskTextPage>('/api/cete/task-text?' + params, { signal })
   },
 
-  async listTasks(params?: { reviewsOnly?: boolean; status?: CollabTaskStatus | 'active' | 'all'; ownerId?: string; conversationId?: string; limit?: number }): Promise<{ tasks: CollabTaskRecord[]; activeCount: number }> {
+  patrol(signal: AbortSignal) {
+    return fetchJson<{ issues: PatrolIssue[] }>('/api/cete/tasks?patrol=1', { signal })
+  },
+
+  results(conversationId: string, before: string, signal: AbortSignal) {
+    const params = new URLSearchParams({ conversationId, before, results: '1' })
+    return fetchJson<{ tasks: CollabTaskRecord[]; more: boolean }>('/api/cete/tasks?' + params, { signal })
+  },
+
+  async listTasks(params?: { chainId?: string; taskId?: string; reviewsOnly?: boolean; status?: CollabTaskStatus | 'active' | 'all'; ownerId?: string; conversationId?: string; limit?: number }): Promise<{ tasks: CollabTaskRecord[]; activeCount: number }> {
     const qs = new URLSearchParams({ preview: '1' })
+    if (params?.taskId) qs.set('taskId', params.taskId)
+    if (params?.chainId) qs.set('chainId', params.chainId)
     if (params?.reviewsOnly) qs.set('reviewsOnly', '1')
     if (params?.status) qs.set('status', params.status)
     if (params?.ownerId) qs.set('ownerId', params.ownerId)
@@ -403,6 +415,14 @@ export const ceteApi = {
       body: JSON.stringify({ action: 'create', ...input }),
     })
     return res.task
+  },
+
+  async answerTask(taskId: string, conversationId: string, questionId: string, message: string) {
+    await fetchJson('/api/cete/tasks', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'answer', taskId, conversationId, questionId, message }),
+    })
   },
 
   async setTaskPaused(taskId: string, pause: boolean): Promise<CollabTaskRecord> {

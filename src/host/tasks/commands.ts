@@ -41,7 +41,10 @@ export function taskCommandReply(
     runtime.cancelAsyncTask(selected.id)
     return `**[已停止后台任务 · ${selected.id}]** 已取消任务并中止等待它的下游任务。`
   }
-  if (control.action === 'pause' && selected.status !== 'running') {
+  if (selected.question) {
+    return `**[等待用户答复 · ${selected.id}]** ${selected.question.question}\n请在后台任务或收件箱中回答，答复后自动继续。`
+  }
+  if (control.action === 'pause' && selected.status !== 'running' && !(selected.status === 'pending' && selected.reviewPhase)) {
     return selected.status === 'paused' ? '该任务已暂停。' : '任务尚未开始，可在任务面板取消。'
   }
   if (control.action === 'pause') {
@@ -55,7 +58,8 @@ export function taskCommandReply(
   if (control.action !== 'steer') {
     const live = runtime.getTaskLiveProgress(selected.id)
     const info = live ? `已耗时 ${Math.round(live.elapsedMs / 1000)} 秒，工具调用 ${live.stepCount} 次。${live.previewText ?? ''}`
-      : selected.status === 'paused' ? '已暂停' : selected.status === 'waiting' ? '等待前置任务' : selected.status === 'pending' ? '等待空闲' : '正在后台执行'
+      : selected.status === 'paused' ? '已暂停' : selected.reviewPhase === 'plan' ? '等待制定验收方案' : selected.reviewPhase ? '已交稿，等待验收'
+      : selected.status === 'waiting' ? '等待前置任务' : selected.status === 'pending' ? '等待空闲' : '正在后台执行'
     return `**[实时进度 · ${selected.id}]** ${info}`
   }
   const steered = runtime.steerAsyncTask(selected.id, originalTaskContent)

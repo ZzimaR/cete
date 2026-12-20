@@ -15,7 +15,7 @@ export function DeliveryFiles({ task }: { task: CollabTaskRecord }) {
   const ready = task.status === 'completed' && task.acceptance?.reviewer && last?.outcome === 'accepted' && last.proofs?.length
   const list = files.map(file => ready ?
     <button key={file} type="button" onClick={e => open({ taskId: task.id, room: task.conversationId, file, trigger: e.currentTarget })}>
-      <Icon name="file" size={14} /><span>{file}</span>
+      <Icon name="file" size={14} /><span title={file}>{file}</span>
     </button> : <span key={file}>{file}</span>)
   return <div className="cete_delivery_files">
     {files.length > 3 ? <details><summary><Icon name="chevronRight" size={14} />{t("{count} 个文件", { count: files.length })}</summary>{list}</details> : list}

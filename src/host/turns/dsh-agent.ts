@@ -16,6 +16,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { BotRecord, PublicAttachment, ToolStep } from '../../shared/types.ts'
 import { registerAgentExperienceTools } from '../agent-tools.ts'
 import {
+  CETE_ASK_USER_TOOL_SCHEMA, questionParameters,
   CETE_DELEGATE_ASYNC_TOOL_SCHEMA, CETE_HANDOFF_TOOL_SCHEMA, CETE_TASK_STATUS_TOOL_SCHEMA, DM_MESSAGE_DESCRIPTION, OBJECTIVE_DESCRIPTION, CONSULT_DESCRIPTION, delegationParameters, taskStatusParameters,
 } from '../collaboration/tool-schemas.ts'
 import { MAX_DM_DEPTH, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
@@ -345,6 +346,22 @@ export class DshAgentRunner {
             } catch {}
           }
 
+          const askUser = liveState?.askUser
+          if (askUser && tools?.register) {
+            tools.register(defineTool({
+              name: 'cete_ask_user', description: CETE_ASK_USER_TOOL_SCHEMA.description,
+              parameters: questionParameters, timeoutMs: 10_000,
+              output: {
+                schema: { type: 'object', additionalProperties: false, properties: { paused: { type: 'boolean', required: true } } },
+                render: () => [{ type: 'text', text: '等待用户答复。' }],
+              },
+              execute: async args => {
+                signal.throwIfAborted()
+                askUser(args)
+                return { paused: true }
+              },
+            }))
+          }
           if (collabContext && (dmEnabled || collabContext.taskReadIds?.length) &&
               tools?.register && !bot.deniedTools?.includes('cete_task_status')) {
             tools.register(defineTool({

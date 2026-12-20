@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createCeteFetchRoutes } from '../lib/index.js'
+import { deliveryHost } from './fixtures/delivery-host.mjs'
+import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
+import { parseRoomVerdict, roomCriteria } from '../src/host/tasks/acceptance.ts'
+import { parseReviewPlan } from '../src/host/tasks/delivery-audit.ts'
+import { taskFlows, layoutFlow } from '../src/client/taskFlow.ts'
+
+function setup(t, run = () => assert.fail('unexpected turn')) {
+  const { runtime, store } = deliveryHost(testTempDir(t, 'cete-work-'), run)
+  trackDisposable(t, runtime)
+  const [owner, reviewer] = ['Analyst', 'Editor'].map(name => store.saveBot({ name, kind: 'bot', mode: 'agent' }))
+  const room = store.saveBot({ name: 'Report', kind: 'room', memberIds: [owner.id, reviewer.id] })
+  const route = createCeteFetchRoutes(runtime).find(r => r.path === '/api/cete/tasks')
+  const read = async params => route.fetch(new Request('http://localhost/api/cete/tasks?' + new URLSearchParams(params)))
+  const seed = { conversationId: room.id, ownerId: owner.id, ownerName: owner.name, requesterId: 'user',
+    requesterName: 'User', objective: 'summary', mode: 'async' }
+  const create = extra => runtime.tasks.createTask({ ...seed, ...extra })
+  return { runtime, store, room, owner, reviewer, read, create }
+}
+
+async function until(check) {
+  for (let i = 0; i < 650; i++) {
+    if (check()) return
+    await delay(10)
+  }
+  assert.fail('Timed out: ' + check)
+}
+
+const a = { id: 1, status: 'pass', evidence: 'Table A row 5' }
+const b = { id: 2, status: 'pass', evidence: 'Table B row 3' }
+const vote = (findings, decision = 'accept') => JSON.stringify({ decision, evidence: 'Compared sources', findings })
+
+test('Required checks reject missing, duplicate, mismatched, unsafe and contradictory decisions', () => {
+  assert.deepEqual(roomCriteria('intro\n验收项：数量\nReview item: dates'), ['数量', 'dates'])
+  for (const text of ['验收项：', 'Review item:  A\n验收项：A', '验收项：sk-abcdefghijklmnopqrst',
+    '验收项：' + 'x'.repeat(257), Array.from({ length: 13 }, (_, i) => 'Review item: ' + i).join('\n')]) {
+    assert.throws(() => roomCriteria(text))
+  }
+  for (const invalid of [undefined, [a], [a, a], [a, { ...b, id: 0 }], [a, { ...b, id: 3 }],
+    [a, { ...b, status: 'unverified' }], [a, { ...b, status: 'fail' }], [a, { ...b, id: '2' }],
+    [a, { ...b, evidence: ' ' }], [a, { ...b, evidence: 'sk-abcdefghijklmnopqrst' }]]) {
+    assert.equal(parseRoomVerdict(vote(invalid), 'memo', 2), undefined)
+  }
+  assert.deepEqual(parseRoomVerdict(vote([b, a]), 'memo', 2).findings, [a, b])
+  assert.equal(parseRoomVerdict(vote(undefined), 'memo').ok, true)
+  const proposal = JSON.stringify({ scope: 'content', summary: 'Inspect', criteria: ['row A'] })
+  assert.equal(parseReviewPlan(proposal, true).criteria, undefined)
+  assert.deepEqual(parseReviewPlan(proposal).criteria, ['row A'])
+  assert.equal(parseReviewPlan(JSON.stringify({ scope: 'content', summary: 'Inspect', criteria: ['A\nB'] })), undefined)
+})
+
+test('Room outbox preserves manual items through planning, invalid vote, rework and published receipt', async t => {
+  const turns = []
+  let votes = 0
+  const { runtime, store, room, read } = setup(t, ({ prompt }) => {
+    if (prompt.includes('[制定验收方案]')) {
+      turns.push('plan')
+      return JSON.stringify({ scope: 'content', summary: 'Inspect the source tables', criteria: ['wrong'] })
+    }
+    if (prompt.includes('[独立只读验收]')) {
+      turns.push('review')
+      assert.match(prompt, /"criteria":\[\{"id":1,"text":"rows"\},\{"id":2,"text":"dates"\}/)
+      if (++votes === 1) return vote([a])
+      if (votes === 2) return vote([a, { ...b, status: 'unverified', evidence: 'Need a timestamp' }], 'return')
+      return vote([b, a])
+    }
+    if (votes) assert.match(prompt, /Need a timestamp/)
+    turns.push('work')
+    return votes ? 'updated table' : 'draft'
+  })
+  writeFileSync(join(store.ensureManagedWorkspaceDir('room', room.id), 'source.txt'), 'base')
+  const item = { id: 'items', dispatchMode: 'review', text: '@Analyst @Editor compare\n验收项：rows\nReview item: dates', attachmentIds: [], fileNames: [] }
+  assert.throws(() => runtime.outbox.submit(room.id, { ...item, id: 'bad', text: item.text + '\n验收项：rows' }), /验收项/)
+  runtime.outbox.submit(room.id, item)
+  await until(() => runtime.tasks.listTasks()[0]?.status === 'completed')
+  const task = runtime.tasks.listTasks()[0]
+  assert.deepEqual(turns, ['plan', 'work', 'review', 'review', 'work', 'review'])
+  assert.equal(task.acceptance.reworks.length, 1)
+  const receipt = await (await read({ conversationId: room.id, reviewTask: task.id })).json()
+  const [first, last] = receipt.task.acceptance.reviews
+  assert.equal(first.findings[1].status, 'unverified')
+  assert.deepEqual(last.findings, [a, b])
+  assert.equal((await read({ conversationId: 'other', reviewTask: task.id })).status, 404)
+  const page = await (await read({ conversationId: room.id, results: '1' })).json()
+  assert.equal(page.tasks[0].result, 'updated table')
+  assert.deepEqual(page.tasks[0].acceptance.reviews, [first, last])
+})
+
+test('Automatically planned criteria gate completion and downstream execution after two malformed reviews', async t => {
+  let calls = 0
+  const { runtime, store, room, owner, reviewer } = setup(t, ({ prompt }) => {
+    if (prompt.includes('[制定验收方案]')) return JSON.stringify({ scope: 'content', summary: 'Check', criteria: ['rows', 'dates'] })
+    if (prompt.includes('[独立只读验收]')) return vote([a])
+    calls++
+    return 'incomplete'
+  })
+  writeFileSync(join(store.ensureManagedWorkspaceDir('room', room.id), 'base.txt'), 'data')
+  const input = { conversationId: room.id, ownerIdOrName: owner.id, objective: 'analyze' }
+  const first = runtime.dispatchAsyncTask({ ...input, reviewerId: reviewer.id })
+  const second = runtime.dispatchAsyncTask({ ...input, dependsOnTaskIds: [first.id] })
+  await until(() => runtime.tasks.getTask(first.id).status === 'paused')
+  const current = runtime.tasks.getTask(first.id)
+  assert.deepEqual(current.acceptance.criteria, ['rows', 'dates'])
+  assert.equal(current.acceptance.reworks.length, 0)
+  assert.equal(current.acceptance.reviews[0].outcome, 'paused')
+  assert.equal(calls, 1)
+  assert.equal(runtime.tasks.getTask(second.id).status, 'waiting')
+})
+
+test('Results pages are scoped, stable for timestamp ties, bounded, and exclude queued submissions and sync work', async t => {
+  const { runtime, room, owner, read, create } = setup(t)
+  const complete = input => runtime.tasks.markCompleted(create(input).id, 'x'.repeat(1000))
+  const expected = new Set(Array.from({ length: 37 }, () => complete({}).id))
+  complete({ mode: 'sync' })
+  const other = complete({ conversationId: owner.id })
+  create({})
+  const params = { results: '1', conversationId: room.id }
+  const first = await (await read(params)).json()
+  assert.equal(first.tasks.length, 30)
+  assert.ok(first.more && first.tasks.every(task => task.resultMore))
+  const second = await (await read({ ...params, before: first.tasks.at(-1).id })).json()
+  assert.equal(second.more, false)
+  assert.deepEqual(new Set([...first.tasks, ...second.tasks].map(task => task.id)), expected)
+  assert.deepEqual((await (await read({ ...params, before: other.id })).json()).tasks, [])
+  assert.equal((await read({ ...params, conversationId: owner.id })).status, 404)
+})
+
+test('Patrol observes room issues, queue age and downstream impact without exposing pre-review text', async t => {
+  const { runtime, room, owner, reviewer, create, read } = setup(t)
+  const tasks = runtime.tasks
+  const acceptance = { reviewer: { id: reviewer.id, name: reviewer.name }, criteria: ['inspect'], maxReworks: 2, reworks: [] }
+  const claim = extra => tasks.claimAsync(create(extra).id, 'test', Date.now() + 60000).task
+  const queued = claim({ acceptance })
+  tasks.queueReview(queued.id, 'test', '', { text: 'unpublished memo', proofs: [] })
+  const planning = claim({ acceptance })
+  tasks.queueReview(planning.id, 'test', '')
+  const asking = claim({})
+  tasks.askUser(asking, 'test', '', { question: 'private question', options: [] })
+  create({ dependsOnTaskIds: [asking.id] })
+  const paused = claim({})
+  tasks.pauseAsync(paused.id, 'test')
+  const broken = claim({})
+  tasks.pauseAsync(broken.id, 'test', '', 'verification')
+  create({ acceptance: { ...acceptance, reworks: [{}, {}] } })
+  create({ ownerId: 'lost' })
+  create({ ownerId: 'lost', conversationId: owner.id })
+  const rooms = new Map([[room.id, new Set(room.memberIds)]])
+  const start = tasks.getTask(queued.id).reviewQueuedAtMs
+  assert.equal(tasks.patrol(rooms, start + 1799999).some(item => item.taskId === queued.id), false)
+  assert.equal(tasks.patrol(rooms, start + 1800000).find(item => item.taskId === queued.id).reason, 'review')
+  assert.ok(tasks.patrol(rooms, start + 1810000).some(item => item.reason === 'plan'))
+  const { issues } = await (await read({ patrol: '1' })).json()
+  assert.deepEqual(issues.map(item => item.reason).sort(), ['answer', 'missing', 'rework', 'verification'])
+  assert.equal(issues[0].blocked, 1)
+  assert.equal(issues[0].ownerId, owner.id)
+  assert.equal(issues.find(item => item.reason === 'missing').ownerId, 'lost')
+  assert.doesNotMatch(JSON.stringify(issues), /private question|unpublished memo/)
+  tasks.markCancelled(asking.id)
+  assert.equal(tasks.patrol(rooms).some(item => item.taskId === asking.id), false)
+})
+
+test('Flow layout merges related chains only within a room and handles forks, missing links and cycles', () => {
+  const node = (id, extra = {}) => ({ id, mode: 'async', conversationId: 'A', status: 'completed', chainId: id, ...extra })
+  const flows = taskFlows([node('solo'), node('remote', { conversationId: 'B', chainId: '1' }), node('1'), node('2', { chainId: '1' }),
+    node('3', { dependsOnTaskIds: ['1', '2'], status: 'waiting' }), node('4', { parentTaskId: '3' })], 'A')
+  assert.equal(flows.length, 2)
+  assert.deepEqual(layoutFlow(flows[0]).levels.map(row => row.map(n => n.id)), [['1', '2'], ['3'], ['4']])
+  assert.ok(layoutFlow([node('1', { parentTaskId: 'gone' })]).missing)
+  assert.ok(layoutFlow([node('1', { parentTaskId: '2' }), node('2', { parentTaskId: '1' })]).cycle)
+})

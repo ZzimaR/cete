@@ -10,6 +10,9 @@ const labels: Record<Task['status'], string> = localize({
 })
 
 export function taskStatus(task: Task) {
+  if (task.question) return t("等你答复")
+  if (task.reviewPhase && task.status === 'pending') return task.reviewPhase === 'plan' ? t("等待制定验收方案") : t("已交稿，等待验收")
+  if (task.reviewPhase && task.status === 'running') return task.reviewPhase === 'plan' ? t("正在制定方案") : t("正在验收")
   if (task.status === 'completed' && task.verifierId) return t("验收通过")
   if (task.status === 'paused') {
     if (task.pauseReason === 'file_conflict') return t("文件冲突，已暂停")
@@ -41,6 +44,21 @@ export function reviewSummary(reason: string) {
   return t(line)
 }
 
+export function ReviewChecklist({ task, index }: { task: Task; index: number }) {
+  const findings = task.acceptance?.reviews?.[index]?.findings
+  if (!findings?.length) return null
+  return <div className="cete_findings" aria-label={t("逐项验收")}>
+    {findings.map(item => <div key={item.id} data-state={item.status}>
+      <span role="img" aria-label={item.status === 'pass' ? t("已满足") : item.status === 'fail' ? t("未满足") : t("无法核实")}>
+        <Icon name={item.status === 'pass' ? 'check' : item.status === 'fail' ? 'x' : 'clock'} size={13} />
+      </span>
+      <div><strong><MentionText text={task.acceptance!.criteria[item.id - 1] ?? ''} /></strong>
+        <p>{item.status !== 'pass' && <b>{item.status === 'fail' ? t("未满足") : t("无法核实")} · </b>}<MentionText text={item.evidence} /></p>
+      </div>
+    </div>)}
+  </div>
+}
+
 export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<string, Task> }) {
   const format = (ms: number) => new Date(ms).toLocaleString(getLocale() === 'en' ? 'en-GB' : 'zh-CN',
     { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -65,6 +83,12 @@ export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<s
         {task.acceptance?.criteria.map((item, index) =>
           <li key={'criterion-' + index}><span>{t("验收标准")}</span><MentionText text={item} /></li>)}
         {task.startedAtMs != null && <li><time>{format(task.startedAtMs)}</time>{owner} {t("开始执行")}</li>}
+        {task.answers?.map(item => <li key={item.id}>
+          <time>{format(item.answeredAtMs)}</time>{owner} <MentionText text={item.question} />
+          <strong>{t("你的答复")}</strong> <MentionText text={item.answer} />
+        </li>)}
+        {task.reviewQueuedAtMs != null && <li><time>{format(task.reviewQueuedAtMs)}</time>
+          {task.reviewPhase === 'plan' ? t("等待制定验收方案") : t("已交稿，等待验收")}</li>}
         {reviewer && <li><span>{t("只读验收人")}</span><MemberChip {...reviewer} /> · {t("返工 ≤ {count} 次", { count: task.acceptance!.maxReworks })}</li>}
         {!reviewer && task.acceptance?.reworks.map((entry, index) => (
           <li key={'retry-' + index}><time>{format(entry.atMs)}</time>
@@ -77,7 +101,7 @@ export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<s
             {step.name}
           </li>
         ))}
-        {!reviewer && task.acceptance?.evidence && <li><span>{t("验收依据")}</span>{task.acceptance.evidence}</li>}
+        {!reviewer && task.acceptance?.evidence && <li><span>{t("验收依据")}</span><MentionText text={task.acceptance.evidence} /></li>}
         {task.acceptance?.manifest?.map(file => (
           <li key={file.name} title={file.sha256}><span>{t("已归档")}</span>{file.name} · {file.bytes} B</li>
         ))}
@@ -132,6 +156,7 @@ export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<s
           {index === reviews.length - 1 && <DeliveryFiles task={task} />}
           {command && entry.proofs?.includes(command + ' · exit 0') && <span><Icon name="check" size={14} />{checks?.projectCommand ? t("工程验收通过") : t("命令通过")}</span>}
         </div> : <div className="cete_review_excerpt"><MentionText text={reason} /></div>}
+        <ReviewChecklist task={task} index={index} />
         <details>
           <summary><Icon name="chevronRight" size={13} />{t("验收详情")}</summary>
           <div className="cete_review_full"><MentionText text={entry.reason} /></div>

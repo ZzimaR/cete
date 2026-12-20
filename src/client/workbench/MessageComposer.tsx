@@ -1,5 +1,5 @@
 import { extractExplicitRoomMentions, isDirectAssignment, suggestReview } from '../../shared/mentions.ts'
-import { BotInlineChip } from '../markdown.tsx'
+import { MemberChip } from '../markdown.tsx'
 import { localize, t } from '../i18n.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
@@ -211,34 +211,47 @@ export function MessageComposer({
       {partner && worker && !showSlash && !showMention && <div className="cete_review_roles">
         <button type="button" className="cete_text_action" onClick={() => {
           selectReview('@' + worker.name + ' @' + partner.name + ' ' + body, 1)
-        }}><Icon name="check" size={13} />{t("加入验收")} · <BotInlineChip bot={partner} compact /></button>
+        }}><Icon name="check" size={13} />{t("加入验收")}</button>
+        <MemberChip id={partner.id} name={partner.name} />
       </div>}
       {suggestion && <div className="cete_review_roles">
         <button type="button" className="cete_text_action" onClick={() => {
           selectReview(suggestion.text, suggestion.limit)
-        }}>{t("改用交付验收")} · <BotInlineChip bot={suggestion.reviewer} compact /> {t("只读复核")} · {t("返工 ≤ {count} 次", { count: suggestion.limit })}</button>
+        }}>{t("改用交付验收")}</button>
+        <MemberChip id={suggestion.reviewer.id} name={suggestion.reviewer.name} />
+        <span>{t("只读复核")} · {t("返工 ≤ {count} 次", { count: suggestion.limit })}</span>
       </div>}
       {dispatchMode === 'review' && (
         <div className="cete_review_roles" aria-live="polite">
           {direct && mentions.length === 2 ? <>
-            <span>{t("执行")} <BotInlineChip bot={mentions[0]!} compact /></span>
+            <span>{t("执行")} <MemberChip id={mentions[0]!.id} name={mentions[0]!.name} /></span>
             <Icon name="arrowRight" size={13} />
-            <span>{t("只读验收")} <BotInlineChip bot={mentions[1]!} compact /></span>
+            <span>{t("只读验收")} <MemberChip id={mentions[1]!.id} name={mentions[1]!.name} /></span>
+            <button type="button" className="cete_text_action" onClick={() => {
+              const prefix = t("验收项：")
+              if (!composerText.trimEnd().endsWith(prefix.trim())) setComposerText(composerText.trimEnd() + '\n' + prefix)
+              requestAnimationFrame(() => {
+                const input = textareaRef.current
+                input?.focus()
+                input?.setSelectionRange(input.value.length, input.value.length)
+              })
+            }}><Icon name="plus" size={12} />{t("添加验收项")}</button>
           </> : !first || !second ? t("再邀请一位成员，就能互相验收了。")
             : direct && mentions.length === 1 ? <>
-              <BotInlineChip bot={mentions[0]!} compact />
+              <MemberChip id={mentions[0]!.id} name={mentions[0]!.name} />
               {t("来执行，再 @ 一位同事帮忙检查。")}
             </> : <>
               {composerText.trim() ? t("先 @ 执行人，再 @ 只读验收人") : t("一位同事动手，另一位帮你把关。")}
               {!composerText.trim() && <button type="button" className="cete_text_action" onClick={() => {
-                setComposerText('@' + first.name + ' @' + second.name + ' ' + t("写一份周报，列出进展、风险和下周计划。"))
+                setComposerText('@' + first.name + ' @' + second.name + ' ' + t("写一份周报，列出进展、风险和下周计划。") + '\n' +
+                  t("验收项：每项进展附上数据来源") + '\n' + t("验收项：下周计划写明负责人和日期"))
                 textareaRef.current?.focus()
               }}>{t("试填一个例子")}</button>}
             </>}
           <details className="cete_check_help">
             <summary>{t("如何验收")}</summary>
             <p>{t("已有项目会先拟定检查方案。点开群聊面板里的任务，可查看测试范围和每次返工记录。")}</p>
-            <p>{t("想指定检查项？可另起一行写交付文件或验收命令。")}</p>
+            <p>{t("每行一个验收项，全部有依据且通过才会交付。也可另起一行写交付文件或验收命令。")}</p>
           </details>
           {showReviewTip && <div className="cete_review_tip">
             <span>{t("未通过时，会按你设置的次数自动返工。")}</span>

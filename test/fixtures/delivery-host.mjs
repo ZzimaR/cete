@@ -12,6 +12,7 @@ export function deliveryHost(directory, execute, jobs) {
     agents: {
       async create(options) {
         const listeners = new Map()
+        const registered = new Map()
         const cwd = options.meta.cwd
         let system = ''
         const ctx = {
@@ -22,6 +23,7 @@ export function deliveryHost(directory, execute, jobs) {
             return () => listeners.delete(event)
           },
           get(name) {
+            if (name === 'tools') return { register(def) { registered.set(def.name, def); return () => registered.delete(def.name) } }
             if (name === 'jobs') return jobs
             if (name === 'systemPrompt') return {
               section(def) { system = def.text; return () => {} },
@@ -54,7 +56,7 @@ export function deliveryHost(directory, execute, jobs) {
               }
             }
             const finish = kind => listeners.get('agent/assistant-stream')({ frame: { type: 'chunk', chunk: { type: 'finish', reason: { kind } } } })
-            const result = await execute({ cwd, system, prompt, signal, progress, tool, finish, emit })
+            const result = await execute({ cwd, system, prompt, signal, progress, tool, finish, emit, registered })
             emit('assistant/message', { message: { content: [{ type: 'text', text: result }] } })
           },
         }

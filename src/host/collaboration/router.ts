@@ -1,4 +1,5 @@
 import { parseChecks, requireCommandSupport } from '../tasks/delivery-audit.ts'
+import { roomCriteria } from '../tasks/acceptance.ts'
 import { CeteError } from '../errors.ts'
 import { getDeniedAgentTools } from '../turns/agent-tool-policy.ts'
 import { shellTools } from '../../shared/permissionIssues.ts'
@@ -113,6 +114,7 @@ export function reviewAssignment(text: string, members: BotRecord[], limit = 1) 
   if (!objective || objective.startsWith('@') || !Number.isInteger(limit) || limit < 0 || limit > 3) {
     throw new CeteError('请在两位成员后写明任务要求，自动返工可选 0 到 3 次。', 'CETE_INVALID_ARGS')
   }
+  roomCriteria(objective)
   requireCommandSupport(parseChecks(objective), owner.mode === 'agent' && owner.modelConfig.source !== 'custom')
   return { owner, reviewer, objective, limit }
 }

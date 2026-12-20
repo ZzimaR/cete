@@ -5,12 +5,14 @@ import { t } from './i18n.ts'
 import { MemberChip, MentionText } from './markdown.tsx'
 import { reviewSummary, stepSummary, taskGroup, taskStatus, TaskTimeline } from './TaskProgress.tsx'
 import { TaskText } from './TaskText.tsx'
+import { TaskQuestion } from './TaskQuestion.tsx'
 import { Icon } from './icons.tsx'
 
 const groups = ['attention', 'active', 'ended'] as const
 type Group = typeof groups[number]
 
 function phase(task: CollabTaskRecord) {
+  if (task.question || task.reviewPhase) return taskStatus(task)
   if (task.status === 'paused') return t("已暂停")
   if (task.status === 'running') {
     if (task.liveProgress?.planning) return t("正在制定方案")
@@ -90,6 +92,7 @@ export function RoomTasks({ id, state }: { id: string; state: ConversationTasks 
           {(open !== task.id || !task.acceptance?.reviews?.length) && task.status === 'paused' && task.pauseReason === 'verification' &&
             <div className="cete_hint"><MentionText text={reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("请查看收件箱中的验收反馈，修正后再恢复。")} /></div>}
           {open === task.id && <>
+            {task.question && <TaskQuestion task={task} key={task.question.id} refresh={state.refresh} reply={state.reply(task.question.id)} />}
             <details className="cete_room_result">
               <summary>{t("任务要求")}</summary>
               <TaskText id={task.id} field="objective" conversationId={id} text={task.objective} more={task.objectiveMore} />
@@ -101,7 +104,7 @@ export function RoomTasks({ id, state }: { id: string; state: ConversationTasks 
             </details>}
             <TaskTimeline task={task} tasks={linked} />
           </>}
-          {(task.status === 'paused' || (open === task.id && task.status === 'running')) &&
+          {!task.question && (task.status === 'paused' || (open === task.id && (task.status === 'running' || task.reviewPhase))) &&
             <button type="button" className="cete_proj_btn" disabled={state.pending.has(task.id)} onClick={async () => {
               setError('')
               try {

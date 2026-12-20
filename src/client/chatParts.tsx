@@ -2,7 +2,7 @@ import { localize, t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ContextTrace, ToolStep } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
-import { BotInlineChip, SafeMarkdown, useBotMention } from './markdown.tsx'
+import { BotInlineChip, MemberLabel, SafeMarkdown, useBotMention } from './markdown.tsx'
 
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return t("0 秒")
@@ -186,30 +186,31 @@ export function ToolSteps({ steps, live, defaultExpanded = true }: { steps: Tool
         const dmMsg = typeof dmArgs?.message === 'string' ? dmArgs.message.trim() : ''
         const dmBot = isDm
           ? (
-              (step.dmTargetId ? mention.byId.get(step.dmTargetId) : undefined)
-              ?? (step.dmTargetName ? mention.byLowerName.get(step.dmTargetName.trim().toLowerCase()) : undefined)
+              step.dmTargetId ? mention.byId.get(step.dmTargetId)
+              : (step.dmTargetName ? mention.byLowerName.get(step.dmTargetName.trim().toLowerCase()) : undefined)
               ?? (dmTarget ? (mention.byId.get(dmTarget) ?? mention.byLowerName.get(dmTarget.replace(/^@+/, '').toLowerCase())) : undefined)
             )
           : undefined
 
         if (isDm) {
           const subStepCount = step.subSteps?.length ?? 0
+          const target = dmBot ? <BotInlineChip bot={dmBot} onSelect={mention.onSelect} compact />
+            : <span>{step.dmTargetName || dmTarget || t("队友")}</span>
           return (
             <div key={`${step.callId}-${i}`} className="cete_step cete_dm_step" data-status={step.status}>
-              <button type="button" className="cete_step_head" onClick={() => setExpanded(isOpen ? null : step.callId)}>
+              <div className="cete_step_head">
                 <span className="cete_dm_icon">
                   {step.status === 'running' ? <span className="cete_spinner" /> : <Icon name="mail" size={12} strokeWidth={2} />}
                 </span>
                 <span className="cete_dm_title">
-                  <span>{t("协作私信 →")}</span>
-                  {dmBot
-                    ? <BotInlineChip bot={dmBot} onSelect={mention.onSelect} compact />
-                    : <span>{step.dmTargetName || dmTarget || t("队友")}</span>}
+                  <button type="button" className="cete_dm_toggle" aria-expanded={isOpen}
+                    onClick={() => setExpanded(isOpen ? null : step.callId)}>{t("协作私信 →")}</button>
+                  {target}
                   {subStepCount > 0 ? <span className="cete_dm_subcount">· {t("{count} 步工具", { count: subStepCount })}</span> : null}
                 </span>
                 <span className="cete_step_args" title={dmMsg}>{dmMsg || summarizeArgs(step.argsPreview)}</span>
                 <span className="cete_step_dur">{formatDuration(dur)}</span>
-              </button>
+              </div>
               <div className="cete_collapse" data-open={isOpen}>
                 <div className="cete_collapse_inner">
                   <div className="cete_step_body cete_dm_body">
@@ -222,13 +223,13 @@ export function ToolSteps({ steps, live, defaultExpanded = true }: { steps: Tool
                     ) : null}
                     {step.subSteps && step.subSteps.length > 0 ? (
                       <div className="cete_dm_sub">
-                        <div className="cete_dm_sub_label">{t("{name} 的执行过程（{count} 步）", { name: step.dmTargetName || dmTarget || t("队友"), count: step.subSteps.length })}</div>
+                        <div className="cete_dm_sub_label"><MemberLabel template={t("{name} 的执行过程（{count} 步）", { count: step.subSteps.length })}>{target}</MemberLabel></div>
                         <ToolSteps steps={step.subSteps} live={false} />
                       </div>
                     ) : null}
                     {step.resultPreview !== undefined ? (
                       <>
-                        <div className="cete_step_label">{t("{name} 回复", { name: step.dmTargetName || dmTarget || t("队友") })}</div>
+                        <div className="cete_step_label"><MemberLabel template={t("{name} 回复")}>{target}</MemberLabel></div>
                         <div className="cete_dm_reply">
                           <SafeMarkdown text={step.resultPreview.replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '') || t("(空)")} />
                         </div>

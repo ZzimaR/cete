@@ -19,12 +19,14 @@ import { DivingIndicator } from './chatParts.tsx'
 import { ConfigPage, type ConfigPageForm } from './ConfigPage.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
-import { BotInlineChip, BotMentionProvider } from './markdown.tsx'
+import { BotInlineChip, BotMentionProvider, MemberLabel } from './markdown.tsx'
 import { ConsultationCard, useConsultations } from './ConsultationCard.tsx'
 import { BackgroundTasks, useConversationTasks } from './BackgroundTasks.tsx'
 import { TasksInboxPanel, type TaskView } from './TasksInboxPanel.tsx'
 import { DeliveryPreview } from './DeliveryPreview.tsx'
 import { ProjectDrawer } from './ProjectDrawer.tsx'
+import { RoomPatrol } from './RoomPatrol.tsx'
+import type { PatrolIssue } from '../shared/types.ts'
 import { ensureCeteStyles } from './styles.ts'
 import { avatarFor, type EditorMode } from './workbench/display.tsx'
 import { DeliveryQueue } from './workbench/DeliveryQueue.tsx'
@@ -90,6 +92,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   useEffect(() => { setSidebarOpen(!narrow) }, [narrow])
   const [globalError, setGlobalError] = useState('')
   const [projectDrawerOpen, setProjectDrawerOpen] = useState(false)
+  const [patrolTarget, setPatrolTarget] = useState<PatrolIssue>()
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
 
   const [wizardOpen, setWizardOpen] = useState(false)
@@ -376,6 +379,14 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     setActivityError('')
   }, [selectedId])
 
+  useEffect(() => {
+    if (patrolTarget?.conversationId === selectedId) setProjectDrawerOpen(true)
+    else setPatrolTarget(undefined)
+  }, [patrolTarget, selectedId])
+  useEffect(() => {
+    if (!projectDrawerOpen) setPatrolTarget(undefined)
+  }, [projectDrawerOpen])
+
   const insertMention = (name: string) => {
     setComposerText(t => `${t}${t && !/\s$/.test(t) ? ' ' : ''}@${name} `)
     setProjectDrawerOpen(false)
@@ -527,6 +538,13 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           unreadInboxCount={status?.unreadInboxCount ?? 0}
           activeTasksCount={status?.activeTasksCount ?? 0}
         />
+        <RoomPatrol botById={botById} onOpen={id => {
+          setProjectDrawerOpen(false)
+          selectItem(id)
+        }} onSelect={issue => {
+          selectItem(issue.conversationId)
+          setPatrolTarget({ ...issue })
+        }} />
       </ConversationSidebar>
 
       {/* ── Main ── */}
@@ -642,12 +660,18 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
         {jump && jumpMissing && (
           <div className="cete_result_missing" role="status">
-            <span>{t("会话中未找到原消息，收件箱仍可查看通知。")}</span>
+            <span>{jump.fromResults ? t("会话中未找到原消息，成果仍保留在群聊面板。") : t("会话中未找到原消息，收件箱仍可查看通知。")}</span>
             <button type="button" className="cete_text_action" onClick={() => {
+              if (jump.fromResults) {
+                setJump(undefined)
+                setPatrolTarget(undefined)
+                setProjectDrawerOpen(true)
+                return
+              }
               taskView.current.expanded = jump.id
               setJump(undefined)
               setMainView('tasks')
-            }}>{t("返回收件箱")}</button>
+            }}>{jump.fromResults ? t("群聊面板") : t("返回收件箱")}</button>
             <button type="button" className="cete_icon_btn" aria-label={t("关闭")} onClick={() => setJump(undefined)}>
               <Icon name="close" size={14} />
             </button>
@@ -769,7 +793,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         {selectedBot && !isBotActivityTab ? (
           <div className="cete_composer_wrap">
             {!sending && queuesBehindDm ? (
-              <div className="cete_waiting" role="status">{t("{name} 正在执行团队任务，私信将排队回复。", { name: selectedName })}</div>
+              <div className="cete_waiting" role="status">
+                <MemberLabel template={t("{name} 正在执行团队任务，私信将排队回复。")}>
+                  <BotInlineChip bot={selectedBot} compact onSelect={selectItem} />
+                </MemberLabel>
+              </div>
             ) : null}
             <BackgroundTasks
               key={selectedId}
@@ -790,6 +818,13 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         </div>
         {selectedBot?.kind === 'room' && projectDrawerOpen ? (
           <ProjectDrawer
+            key={selectedId}
+            focus={patrolTarget}
+            onJump={task => {
+              setProjectDrawerOpen(false)
+              startJump({ id: task.id, taskId: task.id, fromBotId: task.ownerId, conversationId: selectedId,
+                createdAtMs: task.createdAtMs, kind: 'task_completed', fromResults: true })
+            }}
             taskState={conversationTasks}
             workspaceHost={status?.workspaceHost}
             room={selectedBot}

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { CollabTaskRecord, TaskAcceptance } from '../../shared/types.ts'
+import type { CollabTaskRecord, ReviewFinding, TaskAcceptance } from '../../shared/types.ts'
 import { CeteError } from '../errors.ts'
 import { containsSecretPattern, redactSecrets } from '../memory/extraction.ts'
 import { clip } from '../text.ts'
@@ -12,18 +12,55 @@ export interface AcceptancePolicy {
   maxReworks?: number
 }
 
-export type Verdict =
+export type Verdict = { findings?: ReviewFinding[] } & (
   | { ok: true; evidence?: string; artifacts?: Record<string, string> }
   | { ok: false; reason: string; retryable?: boolean }
+)
 
-export function parseRoomVerdict(reply: string, delivery: string): Verdict | undefined {
+// Freeze the original assignment's checklist before work starts. Later submissions
+// and reviewer replies may supply evidence but cannot renumber the checklist.
+export function roomCriteria(text: string) {
+  const criteria: string[] = []
+  for (const line of text.split(/\r?\n/)) {
+    const match = /^(?:验收项|Review item)\s*[:：]\s*(.*)$/i.exec(line.trim())
+    if (!match) continue
+    const item = match[1]!.trim()
+    if (!item || item.length > 256 || containsSecretPattern(item) || criteria.includes(item) ||
+        criteria.length === 12 || [...criteria, item].join('\n').length > 3000) {
+      throw new CeteError('验收项须非空、互不重复且不含密钥。最多 12 项，每项最多 256 字，合计不超过 3000 字。', 'CETE_INVALID_ARGS')
+    }
+    criteria.push(item)
+  }
+  return criteria
+}
+
+function readFindings(items: unknown, count: number): ReviewFinding[] | undefined {
+  if (!Array.isArray(items) || items.length !== count) return
+  const findings = new Map<number, ReviewFinding>()
+  for (const item of items) {
+    const { id, status, evidence } = item ?? {}
+    if (!Number.isInteger(id) || id < 1 || id > count || findings.has(id) ||
+        !['pass', 'fail', 'unverified'].includes(status) ||
+        typeof evidence !== 'string' || !evidence.trim() || evidence.length > 600 || containsSecretPattern(evidence)) return
+    findings.set(id, { id, status, evidence: evidence.trim() })
+  }
+  return [...findings.values()].sort((a, b) => a.id - b.id)
+}
+
+export function parseRoomVerdict(reply: string, delivery: string, itemCount = 0): Verdict | undefined {
   try {
     const value = JSON.parse(reply.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'))
     const reason = typeof value?.evidence === 'string' ? clip(redactSecrets(value.evidence).trim(), 800) : ''
-    if (reason && value.decision === 'accept') {
-      return { ok: true, evidence: reason, artifacts: { 'delivery.txt': delivery } }
+    const findings = itemCount ? readFindings(value?.findings, itemCount) : undefined
+    if (itemCount && !findings) return
+    const gaps = findings?.filter(item => item.status !== 'pass')
+    if (reason && value.decision === 'accept' && !gaps?.length) {
+      return { ok: true, evidence: reason, artifacts: { 'delivery.txt': delivery }, ...(findings && { findings }) }
     }
-    if (reason && value.decision === 'return') return { ok: false, retryable: true, reason }
+    if (reason && value.decision === 'return') {
+      const feedback = gaps?.map(item => `#${item.id} ${clip(item.evidence, 180)}`) ?? []
+      return { ok: false, retryable: true, reason: [reason, ...feedback].join('\n'), ...(findings && { findings }) }
+    }
   } catch { /* A malformed review must never approve a delivery. */ }
   return undefined
 }

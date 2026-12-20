@@ -2,9 +2,10 @@ export const selectStyles = `
 /* ── Inline Bot/Room Mention Chips in Markdown ── */
 .cete_md_bot_chip {
   display: inline-flex;
+  max-width: calc(100% - 4px);
+  min-width: 0;
   align-items: center;
-  gap: 5px;
-  padding: 1px 8px 1px 3px;
+  padding: 1px 8px;
   margin: 0 2px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--cete-chip-c, var(--cete-accent)) 28%, var(--cete-line-strong));
@@ -16,39 +17,62 @@ export const selectStyles = `
   vertical-align: -2px;
   font-family: inherit;
   text-decoration: none;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 .cete_md_bot_chip_compact {
-  padding: 0 6px 0 2px;
-  gap: 4px;
-  font-size: 11.5px;
+  padding: 2px 8px;
+  font-size: 12px;
   line-height: 1.45;
   vertical-align: -1px;
 }
 .cete_md_bot_chip_btn {
+  --chip-tone: var(--cete-chip-c, var(--cete-accent));
   cursor: pointer;
+  padding-inline: 2px;
 }
 .cete_md_bot_chip_btn:focus-visible {
-  outline: 2px solid var(--cete-chip-c, var(--cete-accent));
+  --chip-jump-opacity: 1;
+  outline: 2px solid var(--chip-tone);
   outline-offset: 2px;
 }
-.cete_md_bot_chip_btn::after {
-  content: '↗';
-  font-size: .85em;
-  opacity: .65;
+/* Shrink the two gutters equally before truncating the name. */
+.cete_md_bot_chip_btn::before, .cete_md_bot_chip_btn::after {
+  content: '';
+  width: 6px;
+  flex: 0 1000000 auto;
+  min-width: 0;
 }
-.cete_md_bot_chip_btn:hover {
-  background: color-mix(in srgb, var(--cete-chip-c, var(--cete-accent)) 18%, var(--cete-surface-2));
-  border-color: color-mix(in srgb, var(--cete-chip-c, var(--cete-accent)) 55%, var(--cete-line-strong));
-  color: var(--cete-chip-c, var(--cete-accent));
-  transform: translateY(-0.5px);
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--cete-chip-c, var(--cete-accent)) 18%, transparent);
+/* Reuse the avatar footprint so the label never moves or loses text space. */
+.cete_md_bot_chip_btn .cete_md_bot_avatar::before {
+  content: '↗';
+  position: absolute; inset: 0; z-index: 1;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--chip-tone) 70%, #111827);
+  color: white;
+  font: 600 12px/1 sans-serif;
+  pointer-events: none;
+  opacity: var(--chip-jump-opacity, 0);
+  transition: opacity 120ms ease;
+}
+@media (hover: hover) {
+  .cete_md_bot_chip_btn:hover {
+    --chip-jump-opacity: 1;
+    background-color: color-mix(in srgb, var(--chip-tone) 14%, var(--cete-surface));
+    border-color: color-mix(in srgb, var(--chip-tone) 55%, var(--cete-line));
+    color: color-mix(in srgb, var(--chip-tone) 45%, var(--cete-fg));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cete_md_bot_chip_btn, .cete_md_bot_chip_btn .cete_md_bot_avatar::before { transition: none; }
 }
 .cete_md_bot_avatar {
   flex-shrink: 0;
+  margin-inline-end: 5px;
   border-radius: 50% !important;
 }
+.cete_md_bot_chip_compact .cete_md_bot_avatar { margin-inline-end: 4px; }
 .cete_md_bot_name {
+  min-width: 0;
   max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;

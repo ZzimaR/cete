@@ -34,7 +34,7 @@ export const consultationsStyles = `
 }
 .cete_consult_now { min-width: 0; color: var(--cete-fg-3); margin-left: 4px; }
 .cete_consult .cete_spinner { flex: none; color: var(--cete-accent); }
-.cete_consult button:where([type='button']) {
+.cete_consult button:where([type='button']:not(.cete_md_bot_chip)) {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -56,7 +56,7 @@ export const consultationsStyles = `
 .cete_consult button:where([type='button']):hover:not(:disabled) { background: color-mix(in srgb, var(--cete-fg) 9%, var(--cete-surface)); }
 .cete_consult button:where([type='button']):active:not(:disabled) { transform: scale(.97); }
 .cete_consult button:where([type='button']):disabled { opacity: .5; cursor: default; }
-.cete_consult_head button, .cete_consult_actions button:last-child, .cete_consult_footer button:first-of-type { margin-left: auto; }
+.cete_consult_head > button, .cete_consult_actions button:last-child, .cete_consult_footer button:first-of-type { margin-left: auto; }
 .cete_consult_actions button[aria-expanded] { margin-left: 0; padding-left: 7px; }
 .cete_consult_actions button[aria-expanded='true'] { background: var(--cete-active); box-shadow: none; }
 .cete_consult_detail { margin-top: 10px; padding: 2px 2px 0; }
