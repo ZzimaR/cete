@@ -549,7 +549,7 @@ export class CeteRuntime {
     const items = reviewer ? roomCriteria(input.reviewText ?? objective) : []
     requireCommandSupport(checks, owner.mode === 'agent' && owner.modelConfig.source !== 'custom' && !input.inspectOnly)
     const acceptance = reviewer && room ? {
-      ...planAcceptance({ criteria: () => items.length ? items : ['逐项核对任务要求，给出可核验的依据。'], maxReworks: input.reviewReworks ?? 1 }, objective),
+      ...planAcceptance({ criteria: () => items.length ? items : ['执行人严格按任务指定的内容和格式交付。验收人逐项独立核对，在验收记录中给出可核验的依据。'], maxReworks: input.reviewReworks ?? 1 }, objective),
       ...(items.length > 0 && { itemized: true }),
       reviewer: { id: reviewer.id, name: reviewer.name },
       workspace: reviewWorkspace(this.store, owner, room),

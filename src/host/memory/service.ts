@@ -640,7 +640,7 @@ export class CeteMemoryService {
   }
 
   retireReviewSuggestion(taskId: string): void {
-    this.database().prepare("DELETE FROM memories WHERE lesson_task_id = ? AND lesson_kind = 'review' AND status = 'pending' AND suggested_action = 'add'").run(taskId)
+    this.database().prepare("DELETE FROM memories WHERE lesson_task_id = ? AND lesson_kind = 'review' AND status = 'pending' AND suggested_action IN ('add','update')").run(taskId)
   }
 
   remove(id: string): boolean {

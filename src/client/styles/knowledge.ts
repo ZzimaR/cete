@@ -1,4 +1,22 @@
 export const knowledgeStyles = `
+.cete_rule, .cete_rule_editor { display: grid; min-width: 0; gap: 10px; overflow-wrap: anywhere; }
+.cete_rule_row { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.cete_rule_row > span:first-child { color: var(--cete-fg-3); font-size: 12px; font-weight: 500; }
+.cete_rule_row[data-exception] > span:first-child { color: var(--cete-accent); }
+.cete_rule_row strong { font-weight: 550; }
+.cete_rule_row svg { display: inline-block; margin-inline: 8px; vertical-align: -2px; color: var(--cete-fg-3); }
+.cete_rule_editor { container-type: inline-size; }
+.cete_rule_editor .cete_memory_link { font-size: 13px; justify-self: start; color: var(--cete-accent); }
+.cete_rule_inputs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 10px; align-items: end; }
+.cete_rule_inputs .cete_field, .cete_rule_inputs input { min-width: 0; width: 100%; }
+.cete_rule_inputs .cete_icon_btn { align-self: end; }
+@container (max-width: 400px) {
+  .cete_rule_inputs { grid-template-columns: minmax(0, 1fr) auto; }
+  .cete_rule_inputs .cete_field:nth-child(2) { grid-area: 2 / 1 / 3 / 3; }
+}
+@media (max-width: 540px) {
+  .cete_rule_row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
 .cete_lifetime { font-size: 12px; color: var(--cete-fg-2); }
 .cete_lifetime[data-expired=true] { color: light-dark(#97580a, #ffbe6a); }
 .cete_memory_meta, .cete_memory_links, .cete_version_head, .cete_support {

@@ -1,3 +1,4 @@
+import { readRule } from '../../shared/lesson-rules.ts'
 import { supportBonus } from './evidence.ts'
 import type { MemoryRecord } from '../../shared/types.ts'
 import { estimateTokens } from '../context/budget.ts'
@@ -25,6 +26,7 @@ export interface RecalledMemoryItem {
   content: string
   semantic?: boolean
   truncated?: boolean
+  conditional?: boolean
 }
 
 export interface RecallMemoriesResult {
@@ -273,13 +275,22 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const remaining = tokenBudget - usedTokens
     if (remaining <= OVERHEAD_TOKENS) return false
 
-    const rawCost = estimateTokens(rec.content) + OVERHEAD_TOKENS
+    // Model-facing conditions are predicates, not quoted entity names.
+    // Budget the exact presentation and keep each rule indivisible.
+    const rule = rec.lessonKind && readRule(rec.content)
+    const conditional = Boolean(rule && rule.exceptions.length)
+    const content = rule && conditional
+      ? [rule.base, ...rule.exceptions.map(e => '  例外：' + e.when + ' → ' + e.action)].join('\n')
+      : rec.content
+    const rawCost = estimateTokens(content) + OVERHEAD_TOKENS
     if (rawCost <= remaining) {
-      items.push({ record: rec, content: rec.content, ...(semantic.has(rec.id) && { semantic: true }) })
+      items.push({ record: rec, content, ...(conditional && { conditional }), ...(semantic.has(rec.id) && { semantic: true }) })
       usedTokens += rawCost
       return true
     }
 
+    // A partial rule could silently drop an exception and invert the answer.
+    if (conditional) return false
     // Strict budget enforcement: truncate even the first/pinned memory if it exceeds remaining budget
     const allowedContentTokens = remaining - OVERHEAD_TOKENS
     if (allowedContentTokens < MIN_TRUNCATED_CONTENT_TOKENS) return false

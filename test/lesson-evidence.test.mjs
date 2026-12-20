@@ -33,6 +33,7 @@ test('Only a concrete detail beyond the request supports a fully loaded, current
       .map(x => ({ acceptance: { ...review, ...x } }))]) {
     db.recordSupport(task('rejected', patch), '', refs, true)
   }
+  db.recordSupport(task('temporary'), '仅限本次', refs, true)
   db.recordSupport(task('echo'), '请使用深海靛蓝', refs, true)
   assert.equal(count(db, m), 0)
   db.recordSupport(task('ok'), '', refs, true)

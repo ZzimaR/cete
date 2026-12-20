@@ -148,7 +148,7 @@ export class ConversationMaintenance {
           : ['user', 'bot'],
       )
       const scopes = correction ? new Set([target.kind]) : choiceContext ? new Set<'room'>(['room']) : allowedScopes
-      const parsed = parseExtractionSuggestions(rawText, existingById, scopes)
+      const parsed = parseExtractionSuggestions(rawText, existingById, scopes, correction ? userMessage.text : undefined)
       const suggestions = choiceContext
         ? parsed.filter(s => s.type === 'decision' && s.action !== 'archive').slice(0, 1)
         : correction ? parsed.slice(0, 1) : parsed
@@ -252,19 +252,21 @@ export class ConversationMaintenance {
       const pool = this.memory.list({ scope: 'bot', scopeId: task.ownerId, sourceConversationId: id,
         availability: 'current', lessonsOnly: true })
       const held = this.memory.pendingChangeIds(pool)
-      const prior = pool.filter(m => !held.has(m.id) && !m.dmOnly && !containsSecretPattern(m.content)).slice(0, 12)
+      const prior = pool.filter(m => !held.has(m.id) && !m.dmOnly && m.content.length <= 600 && !containsSecretPattern(m.content)).slice(0, 12)
       const text = await this.runMemoryModel(room, task.ownerId, TASK_LESSON_SYSTEM, revisionPrompt(input, prior))
       if (this.isDisposed() || !allowed() || this.getConfig().memoryWritePolicy === 'manual' || this.getConfig().backgroundModelMode === 'off') return
       const lesson = parseTaskLesson(text, input, prior)
-      if (!lesson || this.memory.hasSimilarPendingOrActive('bot', task.ownerId, lesson.content, id)) return
+      if (!lesson) return
       const previous = lesson.previous
+      if (previous ? previous.content === lesson.content
+        : this.memory.hasSimilarPendingOrActive('bot', task.ownerId, lesson.content, id)) return
       if (previous) {
         const latest = this.memory.get(previous.id)
         if (latest?.status !== 'active' || latest.updatedAtMs !== previous.updatedAtMs ||
             (latest.expiresAtMs ?? Infinity) <= Date.now() || this.memory.pendingChangeIds([latest]).size) return
       }
       // A tag alone is never sufficient to overwrite a different project.
-      const overlap = pool.some(record => record.tags?.includes(lesson.tags[0]!))
+      const overlap = pool.some(record => lesson.tags.some(tag => record.tags?.includes(tag)))
       const active = !previous && !overlap && input.kind !== 'review' && cfg.memoryWritePolicy === 'auto' && this.getConfig().memoryWritePolicy === 'auto'
       this.memory.create({
         scope: 'bot', scopeId: task.ownerId, sourceConversationId: id,

@@ -1,3 +1,4 @@
+import { RuleText } from './LessonRule.tsx'
 import { SupportLabel } from './MemoryDetails.tsx'
 import { LifetimeBadge } from './MemoryLifetime.tsx'
 import { useEffect, useState } from 'react'
@@ -86,7 +87,7 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
           <div className="cete_hint">{room ? t("仅本群按需引用。可在记忆中心管理全部记录。") : t("按需引用，独立于长期说明。可在记忆中心管理全部记录。")}</div>
           {active.map(m => <div className="cete_memory_entry" key={m.id}>
             <span className="cete_chip">{m.lessonKind ? lessonLabel(m.lessonKind) : TYPE_LABELS[m.type]}</span>
-            <span>{m.content}
+            <span>{m.lessonKind ? <RuleText content={m.content} /> : m.content}
               {m.lessonKind && !room && !m.dmOnly && <span className="cete_chip">
                 {t("仅限{room}", { room: bots.find(b => b.id === m.sourceConversationId)?.name ?? t("原群聊") })}
               </span>}

@@ -1,4 +1,7 @@
 // Disposable DSH evaluation plugin. Run only via the dedicated evaluation launcher.
+import { compound } from './phase6/compound.mjs'
+import { feedback } from './phase6/feedback.mjs'
+import { boundaries } from './phase6/boundaries.mjs'
 import { holdout } from './phase5/holdout.mjs'
 import { calendar } from './phase5/calendar.mjs'
 import { revisions } from './phase4/revisions.mjs'
@@ -12,8 +15,9 @@ const host = new URL({
   phase2: '../../tmp/phase2-host.mjs',
   phase3: '../../tmp/phase3-host.mjs',
   phase4: '../../tmp/phase4-host.mjs',
-  phase5: '../../lib/index.js',
-}[process.env.CETE_MEMORY_STAGE || 'phase5'], import.meta.url)
+  phase5: '../../tmp/phase5-host.mjs',
+  phase6: '../../lib/index.js',
+}[process.env.CETE_MEMORY_STAGE || 'phase6'], import.meta.url)
 const { CeteRuntime, CeteStore, listDshModels, recallMemories } = await import(host.href)
 
 export const name = 'cete-memory-eval'
@@ -579,6 +583,11 @@ async function main(ctx) {
   if (process.env.CETE_MEMORY_PART === 'holdout') {
     jobs.length = 0
     holdout(ctx, jobs, scenario, recallMemories)
+  }
+  const experiment = { boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
+  if (experiment) {
+    jobs.length = 0
+    experiment(ctx, jobs, scenario)
   }
   await jobs.shift()()
   const workers = Array.from({ length: 2 }, async () => {

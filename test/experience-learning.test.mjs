@@ -13,7 +13,7 @@ const content = '计算有效率时，分母使用签收人数。'
 const evidence = '有效率分母使用签收人数'
 const lesson = { topic: '有效率', evidence, content }
 
-function setup(t, config = {}, generate = () => lesson, delivery = 'submission-private-marker') {
+function setup(t, config = {}, generate = () => lesson, delivery = 'submission-private-marker', feedback = evidence) {
   const store = new CeteStore(testTempDir(t, 'cete-lessons-'), { seedDefaults: false })
   const calls = []
   let reviews = 0
@@ -26,7 +26,7 @@ function setup(t, config = {}, generate = () => lesson, delivery = 'submission-p
         calls.push(JSON.stringify(req.messages))
         text = JSON.stringify(await generate(req))
       } else if (req.system.includes('[独立只读验收]')) {
-        text = JSON.stringify({ decision: reviews++ ? 'accept' : 'return', evidence })
+        text = JSON.stringify({ decision: reviews++ ? 'accept' : 'return', evidence: feedback })
       } else {
         systems.push(req.system)
         text = delivery
@@ -290,3 +290,22 @@ test('A quoted subject survives a generic review without authorizing invented sc
   assert.equal(parse('别的专刊'), undefined)
   assert.equal(parse('新城专刊', '有效率'), undefined)
 })
+
+for (const retries of [0, 1]) {
+  test('A conditional review stays pending and is limited to its original worker after ' + retries + ' retries', async t => {
+    const generate = () => ({ replaces: 0, exception: { when: '线下活动', action: '使用核销人数' } })
+    const { rt, run, worker, reviewer, room, other, context, memories } =
+      setup(t, {}, generate, '未复核', '仅线下活动使用核销人数，其他有效率仍按签收人数。')
+    const original = rt.memory.create({ scope: 'bot', scopeId: worker.id, sourceConversationId: room.id,
+      lessonKind: 'rework', content })
+    await run(retries)
+    const suggestion = memories().find(m => m.status === 'pending')
+    assert.equal(suggestion.targetMemoryId, original.id)
+    assert.equal(suggestion.lessonKind, retries ? 'rework' : 'review')
+    assert.doesNotMatch(context(), /核销人数|签收人数/)
+    rt.memory.confirmPending(suggestion.id, { action: 'approve' })
+    assert.match(context(), /签收人数[\s\S]*核销人数/)
+    for (const text of [context(reviewer), context(worker, other), context(worker, null),
+      context(worker, { ...room, useRoleMemory: false })]) assert.doesNotMatch(text, /核销人数|签收人数/)
+  })
+}

@@ -1,3 +1,4 @@
+import { extendRule, readRule } from '../../shared/lesson-rules.ts'
 import type {
   MemoryRecord,
   MemoryScope,
@@ -57,15 +58,19 @@ export function redactSecrets(text: string): string {
 /**
  * Local heuristic pre-filter to avoid firing background LLM calls on trivial chatter.
  */
+export function isOneOff(text: string) {
+  return /仅限?本次|这次例外|临时特例|这次临时|这一次|仅限?这次|只限这次|本次特例|只限本次|just this once|this time only|one[- ]off exception/i.test(text)
+}
+
 export function isUserCorrection(text: string): boolean {
   const value = text.replace(/^@\S+\s+/, '').trim()
-  return !containsSecretPattern(value) && !/[?？]$/.test(value) && !/(?:仅限本次|这次例外|临时|这一次|仅这次|只限这次|本次特例|just this once)/i.test(value) &&
+  return !containsSecretPattern(value) && !/[?？]$/.test(value) && !isOneOff(value) && !value.includes('临时') &&
     /(?:纠正|更正|弄错了|算错了|写错了|说反了|应该[是用按]|不是.{1,60}(?:而是|[，, ]是)|别再|错了[，,。]|correction:|you (?:got|used) .{1,60}wrong|instead of)/i.test(value)
 }
 
 export function shouldAttemptMemoryExtraction(userText: string, replies: MessageRecord[]): boolean {
   const cleanUser = String(userText ?? '').trim()
-  if (/(?:仅限本次|这次例外|仅这次|这次临时|仅本次有效|just this once)/i.test(cleanUser)) return false
+  if (isOneOff(cleanUser)) return false
   if (isUserCorrection(cleanUser)) return true
   if (!cleanUser || cleanUser.length < 8) return false
   if (TRIVIAL_CHAT_RE.test(cleanUser)) return false
@@ -163,6 +168,7 @@ export function buildMemoryExtractionPrompt(options: {
     '',
     ...(options.correction ? [
       '本轮用户明确纠正了做法。只提炼一条可复用的正确规则，保留主题和适用条件，避免记录错误做法、一次性要求或猜测。替换已有规则必须 UPDATE，只写当前生效的内容，旧版本由系统单独保存。',
+      '如果用户只限定了已有规则的适用范围、其他情况继续沿用，请用 MERGE 并在该项增加 exception 对象 {"when":"条件的连续原文","action":"该情况下应采用的做法或取值原文"}，两项均从本轮用户原话逐字复制，条件只摘录能独立判断的最短完整短语，省去外层引导词，保留否定、数量和逻辑关系。必须指定原规则 targetMemoryId。无需在 content 重写原规则。不要把一次性要求、全面替换或无关事项当成例外。',
       options.isRoom ? '仅可使用 scope=room。' : '仅可使用 scope=bot，仅限本次单聊。',
     ] : []),
     '## 本轮用户输入',
@@ -180,6 +186,7 @@ export function parseExtractionSuggestions(
   rawText: string,
   existingById: Map<string, MemoryRecord>,
   allowedScopes: Set<MemoryScope>,
+  correctionSource?: string,
 ): ExtractedMemorySuggestion[] {
   const cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
   let parsed: unknown
@@ -209,9 +216,8 @@ export function parseExtractionSuggestions(
               : null
     if (!action) continue
 
-    const content = String(rec.content ?? '').trim().slice(0, 400)
-    if (!content && action !== 'archive') continue
-    if (containsSecretPattern(content)) continue
+    let content = String(rec.content ?? '').trim().slice(0, 400)
+    if (containsSecretPattern(content) || (rec.exception == null && readRule(content).exceptions.length)) continue
 
     let targetMemoryId: string | undefined
     let previousContent: string | undefined
@@ -229,6 +235,13 @@ export function parseExtractionSuggestions(
     }
 
     if (!allowedScopes.has(scope)) continue
+    if (rec.exception != null) {
+      if (!correctionSource || isOneOff(correctionSource) || !previousContent || action === 'archive' || containsSecretPattern(correctionSource)) continue
+      const combined = extendRule(previousContent, rec.exception, correctionSource)
+      if (!combined || containsSecretPattern(combined)) continue
+      content = combined
+    }
+    if (!content && action !== 'archive') continue
 
     const rawType = String(rec.type ?? 'fact').trim()
     const type: MemoryType =

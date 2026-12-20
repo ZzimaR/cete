@@ -55,6 +55,9 @@ function formatStructuredMemories(items: RecalledMemoryItem[]): string {
     })
     sections.push(`### ${SCOPE_LABELS[scope]}\n${lines.join('\n')}`)
   }
+  if (items.some(item => item.conditional)) {
+    sections.push('带例外条件的经验中，首行是默认做法。按语义核对例外条件，保留否定、数量、且与或等逻辑。限定范围的用语并非名称的一部分，无需逐字匹配。条件被否定或属于常规情况时遵循默认做法。满足时只在该条件下采用例外做法。条件冲突或缺少判断所需信息时，先澄清或说明未知。')
+  }
   if (items.some(item => item.record.lessonKind)) {
     sections.push('经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。')
   }

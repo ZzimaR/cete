@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { CollabTaskRecord, MemoryRecord } from '../../shared/types.ts'
-import { containsSecretPattern } from './extraction.ts'
+import { containsSecretPattern, isOneOff } from './extraction.ts'
 import { DAY_MS } from './lifecycle.ts'
 
 export type LessonRef = Pick<MemoryRecord, 'id' | 'updatedAtMs'>
@@ -18,6 +18,7 @@ export function reviewSupport(task: CollabTaskRecord, guidance: string) {
 
   const given = [task.objective, guidance, ...acceptance.criteria, ...(task.answers ?? []).map(a => a.answer)]
     .join('\n').toLowerCase()
+  if (isOneOff(given) || isOneOff(review.reason)) return
   const result = task.result.toLowerCase()
   const anchors = new Set<string>()
   for (const match of review.reason.toLowerCase().matchAll(/(?=([\p{Script=Han}]{4}))|\b[a-z0-9_-]{6,}\b/gu)) {

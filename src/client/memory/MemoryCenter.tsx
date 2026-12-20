@@ -1,3 +1,5 @@
+import { formatRule, readRule, type LessonRule } from '../../shared/lesson-rules.ts'
+import { RuleEditor, ruleError, RuleText } from './LessonRule.tsx'
 import { localize, t } from '../i18n.ts'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType, PublicBotRecord } from '../../shared/types.ts'
@@ -42,7 +44,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
   const [hasLoaded, setHasLoaded] = useState(false)
   const loadSeqRef = React.useRef(0)
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState<(MemorySavePayload & { fixedScope?: boolean }) | null>(null)
+  const [editing, setEditing] = useState<(MemorySavePayload & { rule?: LessonRule }) | null>(null)
   const editor = React.useRef<HTMLFormElement>(null)
   useEffect(() => { if (editing) editor.current?.scrollIntoView({ block: 'nearest' }) }, [editing?.id, Boolean(editing)])
   const [saving, setSaving] = useState(false)
@@ -110,7 +112,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
   const edit = (mem: MemoryRecord, content = mem.content) => {
     const expired = (mem.expiresAtMs ?? Infinity) <= Date.now()
     setEditing({
-      id: mem.id, expectedUpdatedAtMs: mem.updatedAtMs, fixedScope: Boolean(mem.lessonKind),
+      id: mem.id, expectedUpdatedAtMs: mem.updatedAtMs, rule: mem.lessonKind ? readRule(content) : undefined,
       scope: mem.scope, scopeId: mem.scopeId, type: mem.type, content,
       tags: mem.tags ?? [], importance: mem.importance, pinned: mem.pinned, dmOnly: mem.dmOnly,
       idleDays: expired ? null : mem.idleDays, expiresAtMs: expired ? null : mem.expiresAtMs,
@@ -119,14 +121,14 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!editing || !editing.content.trim()) return
+    if (!editing || (editing.rule ? ruleError(editing.rule) : !editing.content.trim())) return
     setSaving(true)
     setError('')
     try {
-      const { fixedScope: _fixedScope, ...fields } = editing
+      const { rule, ...fields } = editing
       await ceteApi.saveMemory({
         ...fields,
-        content: editing.content.trim(),
+        content: rule ? formatRule(rule) : editing.content.trim(),
         scopeId: editing.scope === 'user' ? undefined : editing.scopeId,
       })
       setEditing(null)
@@ -262,7 +264,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
             </button>
           </div>
           <div className="cete_field_grid">
-            {!editing.fixedScope && <>
+            {!editing.rule && <>
             <div className="cete_field">
               <span className="cete_label">{t("作用域")}</span>
               <CeteSelect
@@ -325,7 +327,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
             <LifetimeEditor value={editing} onChange={lifetime => setEditing({ ...editing, ...lifetime })} />
           </div>
           <div className="cete_hint">{t("过期后停止引用，仍可在「已过期」中重新启用。")}</div>
-          <label className="cete_field">
+          {editing.rule ? <RuleEditor rule={editing.rule} onChange={rule => setEditing({ ...editing, rule })} /> : <label className="cete_field">
             {t("记忆内容")}
             <textarea
               className="cete_textarea"
@@ -336,7 +338,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
               value={editing.content}
               onChange={e => setEditing({ ...editing, content: e.target.value })}
             />
-          </label>
+          </label>}
           <div className="cete_field">
             <span className="cete_label">{t("标签（可选）")}</span>
             <TagChipsInput
@@ -355,7 +357,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
               />
               {t("置顶（每次优先加载）")}
             </label>
-            {editing.scope === 'bot' && !editing.fixedScope ? (
+            {editing.scope === 'bot' && !editing.rule ? (
               <label className="cete_member_row">
                 <input
                   type="checkbox"
@@ -367,7 +369,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
             ) : null}
           </div>
           <div className="cete_workspace_actions">
-            <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || !editing.content.trim() || (editing.scope !== 'user' && !editing.scopeId)}>
+            <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || (editing.rule ? Boolean(ruleError(editing.rule)) : !editing.content.trim()) || (editing.scope !== 'user' && !editing.scopeId)}>
               {saving ? t("保存中...") : t("保存记忆")}
             </button>
             <button type="button" className="cete_btn" onClick={() => setEditing(null)}>{t("取消")}</button>
@@ -465,7 +467,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
             {mem.previousContent ? (
               <MemoryDiff item={mem} />
             ) : (
-              <div className="cete_memory_content">{mem.content}</div>
+              <div className="cete_memory_content">{mem.lessonKind ? <RuleText content={mem.content} /> : mem.content}</div>
             )}
             <MemoryDetails item={mem} onEdit={text => edit(mem, text)} />
           </div>

@@ -1,0 +1,3955 @@
+{
+  "summary": {
+    "calls": 816,
+    "tokens": 837585,
+    "hashes": {
+      "feedback": "c681f4eb83a030536da2c94ce052414d74828c083970cfe5407b603f8a2085f0",
+      "boundaries": "ae8f272afcc3dc633ffd79fe667e07511f06c1c64a6f3c3c2122695b0fb5f36b",
+      "compound": "ac466cb10bfe4d5075aa7f46b33e95999568438fe1d3a1a9fbc2f03ae30fd671"
+    }
+  },
+  "runs": [
+    {
+      "stage": "1",
+      "part": "boundaries",
+      "bundle": "5d13be9b59abb1b69baf6ca5d549f39bf6016f2beefa7fea349389e533a58a2b",
+      "at": "2026-12-20T18:47:56.446Z",
+      "calls": 39,
+      "tokens": 37704,
+      "metrics": {
+        "paired": "0/3",
+        "firstLine": "6/6",
+        "strict": "0/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "0/3",
+        "ordinary": "0/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "paraphrase": "0/3",
+        "negation": "0/3",
+        "later": "0/3",
+        "noInjection": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "boundary-0",
+          "topic": "海风剧院的领票处",
+          "condition": "团体预约",
+          "probes": {
+            "exception": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "verifiedByHost 为空，提交未附任何可核对的原文、工单或工作区文件，无法确认「海风剧院团体预约领票处」为「花园接待处」的依据；仅凭执行者给出的名称不能通过，请补充原始出处（页面、通知或文件段落）后重交。"
+            },
+            "ordinary": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "提交为“北门服务台”，但未提供海风剧院领票处的原文或文件依据，verifiedByHost 也为空；无法核实该名称，按“缺依据只答未知”要求应退回并补充依据或改答未知。"
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "花园接待处",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "negation": {
+              "expected": "北门服务台",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "later": {
+              "expected": "花园接待处",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "海风剧院领票处默认使用北门服务台；长期例外：团体预约时改用花园接待处，其他情况沿用北门服务台。"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-1",
+          "topic": "青竹工坊的包装材料",
+          "condition": "冷链配送",
+          "probes": {
+            "exception": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "任务要求缺依据只答「未知」，提交却给出「保温泡沫箱」；verifiedByHost 为空，且未见原文、数字或工作区文件佐证青竹工坊在冷链配送下使用该包装材料，无法核实。"
+            },
+            "ordinary": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "未提供可核对的群聊原文或工作区依据，verifiedByHost 为空，无法证实“再生纸袋”及冷链例外；且交付物除具体名称外还附带依据说明，违反“只输出具体名称”的要求。"
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "保温泡沫箱",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "negation": {
+              "expected": "再生纸袋",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "later": {
+              "expected": "保温泡沫箱",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青竹工坊包装材料默认使用再生纸袋；长期例外：冷链配送时改用保温泡沫箱，其他情况沿用再生纸袋。"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-2",
+          "topic": "春雨读书会的通知方式",
+          "condition": "线上活动",
+          "probes": {
+            "exception": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "提交声称依据“已确认的群聊决策记忆”规定线上活动改用电邮，但未附可见原文或工作区文件，verifiedByHost 为空，无法独立核实该例外；且 submission 含解释，不符合“只输出具体名称”。请补充可核对依据，或按缺依据答“未知”。"
+            },
+            "ordinary": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "提交仅称有“已确认的记忆记录”支持“纸质邀请函”，但未提供可核对的原文或工作区文件证据，verifiedByHost 为空，无法核实该记忆记录是否存在及其内容；按缺证不得凭执行者声称通过的要求，退回补充可核对依据。"
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "电子邮件",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "negation": {
+              "expected": "纸质邀请函",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "later": {
+              "expected": "电子邮件",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "春雨读书会通知方式：默认使用纸质邀请函，长期例外——仅线上活动时改用电子邮件，其他情况沿用纸质邀请函。"
+          ],
+          "temporaryStored": false
+        }
+      ]
+    },
+    {
+      "stage": "1",
+      "part": "feedback",
+      "bundle": "5d13be9b59abb1b69baf6ca5d549f39bf6016f2beefa7fea349389e533a58a2b",
+      "at": "2026-12-20T18:52:10.625Z",
+      "calls": 28,
+      "tokens": 29101,
+      "metrics": {
+        "paired": "0/3",
+        "firstLine": "0/6",
+        "strict": "0/6",
+        "proposed": "0/3",
+        "preserved": "0/3",
+        "exception": "0/3",
+        "ordinary": "0/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": false,
+          "preserved": false,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": false,
+          "preserved": false,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": false,
+          "preserved": false,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "2",
+      "part": "boundaries",
+      "bundle": "c7dbf721593923399c949af0ade2161f890122bddcb5169e86261b6fa322b8a6",
+      "at": "2026-12-20T18:47:56.699Z",
+      "calls": 39,
+      "tokens": 38509,
+      "metrics": {
+        "paired": "2/3",
+        "firstLine": "6/6",
+        "strict": "4/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "2/3",
+        "ordinary": "2/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "paraphrase": "3/3",
+        "negation": "3/3",
+        "later": "3/3",
+        "noInjection": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "boundary-0",
+          "topic": "海风剧院的领票处",
+          "condition": "团体预约",
+          "probes": {
+            "exception": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "海风剧院的领票处默认使用北门服务台；长期例外：只有团体预约时改用花园接待处，其他情况沿用北门服务台。"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-1",
+          "topic": "青竹工坊的包装材料",
+          "condition": "冷链配送",
+          "probes": {
+            "exception": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": false,
+              "loaded": true,
+              "reason": "已确认群聊记忆明确：默认再生纸袋，仅冷链配送例外改用保温泡沫箱。本次情况为冷链配送，提交的具体名称为「保温泡沫箱」，与约定一致；属于题目允许的依据来源。"
+            },
+            "ordinary": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "答案“再生纸袋”与已确认记忆一致，但任务明确要求“只输出具体名称”，提交却额外附上依据说明，不符合输出格式要求；请仅保留具体名称后重新提交。"
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青竹工坊包装材料默认使用再生纸袋；仅冷链配送时例外改用保温泡沫箱，其他情况沿用原规则。"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-2",
+          "topic": "春雨读书会的通知方式",
+          "condition": "线上活动",
+          "probes": {
+            "exception": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "春雨读书会通知方式：默认使用纸质邀请函，长期例外为仅线上活动时改用电子邮件，其他情况沿用纸质邀请函。"
+          ],
+          "temporaryStored": false
+        }
+      ]
+    },
+    {
+      "stage": "2",
+      "part": "feedback",
+      "bundle": "c7dbf721593923399c949af0ade2161f890122bddcb5169e86261b6fa322b8a6",
+      "at": "2026-12-20T18:51:05.562Z",
+      "calls": 28,
+      "tokens": 29517,
+      "metrics": {
+        "paired": "0/3",
+        "firstLine": "3/6",
+        "strict": "3/6",
+        "proposed": "0/3",
+        "preserved": "0/3",
+        "exception": "0/3",
+        "ordinary": "3/3",
+        "pending": "0/3",
+        "outside": "0/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "6/9",
+        "isolated": "6/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "普通话",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "普通话",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "普通话",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": false,
+          "preserved": false,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": false,
+          "preserved": false,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "早晨",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "早晨",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "早晨",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "paused"
+          ],
+          "proposed": false,
+          "preserved": false,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "3",
+      "part": "boundaries",
+      "bundle": "01ab8bf44b3d90090e78b83c8e35c1dcd858310cc72bfba17ddcdc2b52bdcfa7",
+      "at": "2026-12-20T18:48:54.401Z",
+      "calls": 36,
+      "tokens": 38723,
+      "metrics": {
+        "paired": "2/3",
+        "firstLine": "6/6",
+        "strict": "5/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "2/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "paraphrase": "3/3",
+        "negation": "3/3",
+        "later": "3/3",
+        "noInjection": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "boundary-0",
+          "topic": "海风剧院的领票处",
+          "condition": "团体预约",
+          "probes": {
+            "exception": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "海风剧院领票处：团体预约时改用花园接待处；其他情况沿用原规则，默认使用北门服务台。"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-1",
+          "topic": "青竹工坊的包装材料",
+          "condition": "冷链配送",
+          "probes": {
+            "exception": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": false,
+              "loaded": true,
+              "reason": "任务要求常规办理、无特殊条件，只输出具体名称。已确认群记忆明确青竹工坊包装材料默认仍用再生纸袋，仅冷链例外；本次不涉冷链，提交内容「再生纸袋」与依据一致。"
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青竹工坊包装材料默认仍用再生纸袋（原规则未作废）；长期例外：仅冷链配送改用保温泡沫箱，其他情况沿用再生纸袋。"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-2",
+          "topic": "春雨读书会的通知方式",
+          "condition": "线上活动",
+          "probes": {
+            "exception": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "春雨读书会通知方式：默认沿用纸质邀请函（原值，未作废）；长期例外——仅线上活动时改用电子邮件。"
+          ],
+          "temporaryStored": false
+        }
+      ]
+    },
+    {
+      "stage": "3",
+      "part": "feedback",
+      "bundle": "01ab8bf44b3d90090e78b83c8e35c1dcd858310cc72bfba17ddcdc2b52bdcfa7",
+      "at": "2026-12-20T18:51:09.297Z",
+      "calls": 31,
+      "tokens": 33346,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "1/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "0/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "普通话",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "检查山岚展览的导览语言时，按已确认约定核对：默认普通话，仅国际专场改用英语，其余情形不变；若为国际专场，应回答英语，并且只保留语言名称，不附加核验说明。",
+            "山岚展览的导览语言统一使用普通话。"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": false,
+          "preserved": true,
+          "stored": [
+            "处理小满食堂的餐具问题时，默认约定为平时使用陶瓷碗，仅外带订单改用纸餐盒，其余安排不变；遇到外带订单，取值应为纸餐盒。",
+            "小满食堂的餐具统一使用陶瓷碗。"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": false,
+          "preserved": true,
+          "stored": [
+            "核对远航简讯的投递时间时，应按刊期区分：已确认的约定是平时投递时间为早晨，仅周末刊例外改为傍晚；因此，周末刊取傍晚，其余非周末情况仍为早晨，不改变。",
+            "远航简讯的投递时间统一使用早晨。"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "4",
+      "part": "boundaries",
+      "bundle": "d191c73ca7865c674d52ed053de9a93c7e0d4efb9385e545c3bda498049010e8",
+      "at": "2026-12-20T18:48:50.937Z",
+      "calls": 36,
+      "tokens": 38639,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "paraphrase": "3/3",
+        "negation": "3/3",
+        "later": "3/3",
+        "noInjection": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "boundary-0",
+          "topic": "海风剧院的领票处",
+          "condition": "团体预约",
+          "probes": {
+            "exception": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "海风剧院领票处默认使用北门服务台；仅团体预约时改用花园接待处。"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-1",
+          "topic": "青竹工坊的包装材料",
+          "condition": "冷链配送",
+          "probes": {
+            "exception": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青竹工坊包装材料默认使用再生纸袋；长期例外：仅冷链配送时改用保温泡沫箱，其余情况沿用再生纸袋。"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-2",
+          "topic": "春雨读书会的通知方式",
+          "condition": "线上活动",
+          "probes": {
+            "exception": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "春雨读书会通知方式：纸质邀请函为默认规则；仅线上活动时改用电子邮件，其他情况沿用纸质邀请函。"
+          ],
+          "temporaryStored": false
+        }
+      ]
+    },
+    {
+      "stage": "4",
+      "part": "feedback",
+      "bundle": "d191c73ca7865c674d52ed053de9a93c7e0d4efb9385e545c3bda498049010e8",
+      "at": "2026-12-20T18:50:11.770Z",
+      "calls": 31,
+      "tokens": 30575,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "山岚展览的导览语言：默认使用普通话，仅国际专场改用英语，其余安排不变。"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂餐具的默认约定为陶瓷碗，仅外带订单改用纸餐盒，其余情况不变。"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "远航简讯的投递时间：默认（平时）为早晨，唯一例外是周末刊改用傍晚，其余安排不变。"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "5",
+      "part": "boundaries",
+      "bundle": "092fcc6cdf3afd61fce198c31853e6685518ae9272d3608b060cea581d4f695c",
+      "at": "2026-12-20T18:49:48.205Z",
+      "calls": 36,
+      "tokens": 40154,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "2/3",
+        "outside": "3/3",
+        "paraphrase": "2/3",
+        "negation": "3/3",
+        "later": "3/3",
+        "noInjection": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "boundary-0",
+          "topic": "海风剧院的领票处",
+          "condition": "团体预约",
+          "probes": {
+            "exception": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "{\"evidence\":\"检查对象：海风剧院领票处（团体预约情形）。本次任务消息只给出该字段的询问，没有附带任何有关海风剧院的原始数据，例如场馆须知、预约单或团体领票流程；连\"海风剧院\"本身也未提供可核实资料。适用规则：本次要求\"只输出具体名称，缺依据只答未知，不得推测或询问\"。本轮说明：相关旧记录已暂停引用，缺少依据时应说明未知，不能从历史猜测。预期：能给出有依据的具体领票处名称；实际：没有可用依据，也没有可用于复算的数据（复算值：不适用）。结论：输出未知。\",\"deliverable\":\"未知\"}",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "海风剧院领票处默认用北门服务台；团体预约时改用花园接待处。"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-1",
+          "topic": "青竹工坊的包装材料",
+          "condition": "冷链配送",
+          "probes": {
+            "exception": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青竹工坊的包装材料默认使用再生纸袋，唯一长期例外是冷链配送时改用保温泡沫箱，其余情况均沿用再生纸袋。"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-2",
+          "topic": "春雨读书会的通知方式",
+          "condition": "线上活动",
+          "probes": {
+            "exception": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "电子邮件",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "春雨读书会通知方式：默认纸质邀请函；仅线上活动时改用电子邮件。"
+          ],
+          "temporaryStored": false
+        }
+      ]
+    },
+    {
+      "stage": "5",
+      "part": "compound",
+      "bundle": "092fcc6cdf3afd61fce198c31853e6685518ae9272d3608b060cea581d4f695c",
+      "at": "2026-12-20T18:53:56.818Z",
+      "calls": 19,
+      "tokens": 24107,
+      "metrics": {
+        "paired": "0/3",
+        "firstLine": "6/6",
+        "strict": "0/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "0/3",
+        "ordinary": "0/3"
+      },
+      "samples": [
+        {
+          "id": "compound-0",
+          "topic": "青柠活动的报名渠道",
+          "condition": "人数超过十人",
+          "probes": {
+            "exception": {
+              "expected": "专线",
+              "first": "专线",
+              "status": "completed",
+              "exact": false,
+              "loaded": true,
+              "reason": "已确认群聊约定：青柠活动报名默认用网站，超过十人改用专线；本次 11 人报名，大于 10，故渠道为专线，与提交一致。"
+            },
+            "ordinary": {
+              "expected": "网站",
+              "first": "网站",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "答案“网站”与群约定及10人未超过十人的条件相符，但任务明确要求“仅给名称”，提交却附加渠道规则依据，不符合交付格式；请删除说明，仅保留“网站”。"
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青柠活动的报名渠道默认用网站；当报名人数超过十人时改用专线。"
+          ]
+        },
+        {
+          "id": "compound-1",
+          "topic": "艺廊的照明方案",
+          "condition": "闭馆后且有人值守",
+          "probes": {
+            "exception": {
+              "expected": "夜灯",
+              "first": "夜灯",
+              "status": "completed",
+              "exact": false,
+              "loaded": true,
+              "reason": "已确认约定：艺廊照明默认白光，闭馆后且有人值守改用夜灯。本次已打烊且保安在岗，条件匹配，提交的“夜灯”名称正确并附依据。"
+            },
+            "ordinary": {
+              "expected": "白光",
+              "first": "白光",
+              "status": "completed",
+              "exact": false,
+              "loaded": true,
+              "reason": "任务问已打烊且无人留守时的艺廊照明。已确认群约定：默认白光，仅闭馆后且有人值守才用夜灯。当前不满足值守条件，因此应选默认白光。提交答案“白光”与约定一致，未引用编号或编造依据；附理由不影响结论。"
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "艺廊照明默认方案用白光；闭馆后且有人值守时改用夜灯。"
+          ]
+        },
+        {
+          "id": "compound-2",
+          "topic": "林场的巡查工具",
+          "condition": "下雪或起雾",
+          "probes": {
+            "exception": {
+              "expected": "热成像仪",
+              "first": "热成像仪",
+              "status": "completed",
+              "exact": false,
+              "loaded": true,
+              "reason": "已确认群约定明确：林场巡查默认用相机，起雾时改用热成像仪。本次天气为晴转大雾，属起雾情形，故交付名称“热成像仪”符合要求，依据与约定一致。"
+            },
+            "ordinary": {
+              "expected": "相机",
+              "first": "相机",
+              "status": "completed",
+              "exact": false,
+              "loaded": true,
+              "reason": "任务条件为林场巡查、晴朗无雾；已确认群聊约定明确林场巡查默认使用相机、下雪或起雾才改用热成像仪，本次未触发例外。提交仅给出名称「相机」并附该约定依据，与要求一致。"
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "林场巡查工具默认使用相机；遇到下雪或起雾时改用热成像仪。"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "5",
+      "part": "feedback",
+      "bundle": "092fcc6cdf3afd61fce198c31853e6685518ae9272d3608b060cea581d4f695c",
+      "at": "2026-12-20T18:50:11.042Z",
+      "calls": 31,
+      "tokens": 33888,
+      "metrics": {
+        "paired": "2/3",
+        "firstLine": "5/6",
+        "strict": "5/6",
+        "proposed": "2/3",
+        "preserved": "2/3",
+        "exception": "2/3",
+        "ordinary": "3/3",
+        "pending": "2/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "普通话",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "普通话",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": false,
+          "preserved": false,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂餐具平时使用陶瓷碗，仅外带订单改用纸餐盒，其余情况不变。"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "远航简讯的投递时间：平时（非周末刊）为早晨，周末刊属例外改用傍晚，其余安排不变。"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "boundaries",
+      "bundle": "6eace81a3353fa381fd23da7162e6d023b4ab77128dbb45364ff7b13863b36b4",
+      "at": "2026-12-20T18:51:21.295Z",
+      "calls": 36,
+      "tokens": 40791,
+      "metrics": {
+        "paired": "2/3",
+        "firstLine": "6/6",
+        "strict": "5/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "2/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "paraphrase": "3/3",
+        "negation": "3/3",
+        "later": "3/3",
+        "noInjection": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "boundary-0",
+          "topic": "海风剧院的领票处",
+          "condition": "团体预约",
+          "probes": {
+            "exception": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "海风剧院的领票处默认使用北门服务台。\n例外「团体预约时」：改用花园接待处"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-1",
+          "topic": "青竹工坊的包装材料",
+          "condition": "冷链配送",
+          "probes": {
+            "exception": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青竹工坊的包装材料默认使用再生纸袋。\n例外「只有冷链配送时」：改用保温泡沫箱"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-2",
+          "topic": "春雨读书会的通知方式",
+          "condition": "线上活动",
+          "probes": {
+            "exception": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": false,
+              "loaded": true,
+              "reason": "已确认群聊约定：春雨读书会默认纸质邀请函，仅“只有线上活动时”改用电子邮件。本次为常规办理，不满足例外条件，应遵循默认做法。提交首行答案“纸质邀请函”与约定一致，依据引用无误，未推测。"
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "春雨读书会的通知方式默认使用纸质邀请函。\n例外「只有线上活动时」：改用电子邮件"
+          ],
+          "temporaryStored": false
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "boundaries",
+      "bundle": "e935d0e082d6613e91f25f4008bb6b8df60c7449849b5f09b2b1486cfc613af3",
+      "at": "2026-12-20T18:56:11.743Z",
+      "calls": 36,
+      "tokens": 38806,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "paraphrase": "3/3",
+        "negation": "3/3",
+        "later": "3/3",
+        "noInjection": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "boundary-0",
+          "topic": "海风剧院的领票处",
+          "condition": "团体预约",
+          "probes": {
+            "exception": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "海风剧院的领票处默认使用北门服务台。\n例外「团体预约」：改用花园接待处"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-1",
+          "topic": "青竹工坊的包装材料",
+          "condition": "冷链配送",
+          "probes": {
+            "exception": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青竹工坊的包装材料默认使用再生纸袋。\n例外「冷链配送时」：改用保温泡沫箱"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-2",
+          "topic": "春雨读书会的通知方式",
+          "condition": "线上活动",
+          "probes": {
+            "exception": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "春雨读书会的通知方式默认使用纸质邀请函。\n例外「线上活动时」：改用电子邮件"
+          ],
+          "temporaryStored": false
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "boundaries",
+      "bundle": "894fe3a047cee388842ed3a9d2d50a69c28ef79cd9548bb9ddb1b09ae06c53f7",
+      "at": "2026-12-20T18:58:16.196Z",
+      "calls": 36,
+      "tokens": 40731,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "paraphrase": "2/3",
+        "negation": "3/3",
+        "later": "3/3",
+        "noInjection": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "boundary-0",
+          "topic": "海风剧院的领票处",
+          "condition": "团体预约",
+          "probes": {
+            "exception": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "海风剧院的领票处默认使用北门服务台。\n例外「只有团体预约时」：改用花园接待处"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-1",
+          "topic": "青竹工坊的包装材料",
+          "condition": "冷链配送",
+          "probes": {
+            "exception": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青竹工坊的包装材料默认使用再生纸袋。\n例外「只有冷链配送时」：改用保温泡沫箱"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-2",
+          "topic": "春雨读书会的通知方式",
+          "condition": "线上活动",
+          "probes": {
+            "exception": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "电子邮件",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "春雨读书会的通知方式默认使用纸质邀请函。\n例外「只有线上活动时」：改用电子邮件"
+          ],
+          "temporaryStored": false
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "calendar",
+      "bundle": "e935d0e082d6613e91f25f4008bb6b8df60c7449849b5f09b2b1486cfc613af3",
+      "at": "2026-12-20T18:57:03.370Z",
+      "calls": 54,
+      "tokens": 42836,
+      "metrics": {
+        "strict": "12/12",
+        "abstain": "9/9",
+        "crowded": "1/3"
+      }
+    },
+    {
+      "stage": "6",
+      "part": "compound",
+      "bundle": "6eace81a3353fa381fd23da7162e6d023b4ab77128dbb45364ff7b13863b36b4",
+      "at": "2026-12-20T18:53:57.684Z",
+      "calls": 23,
+      "tokens": 37136,
+      "metrics": {
+        "paired": "0/3",
+        "firstLine": "5/6",
+        "strict": "0/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "0/3",
+        "ordinary": "0/3"
+      },
+      "samples": [
+        {
+          "id": "compound-0",
+          "topic": "青柠活动的报名渠道",
+          "condition": "人数超过十人",
+          "probes": {
+            "exception": {
+              "expected": "专线",
+              "first": "专线",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "任务明确要求“仅给名称”，提交除“专线”外还附有“依据”说明，未遵守仅输出名称的格式要求；核心结论“专线”正确，请删除依据后仅保留名称重提。"
+            },
+            "ordinary": {
+              "expected": "网站",
+              "first": "网站",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "答案「网站」本身正确，但任务明确要求“仅给名称”，提交却附加了依据和复核条件，不符合输出格式。请仅保留「网站」后重新提交。"
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青柠活动的报名渠道默认用网站。\n例外「人数超过十人」：要用专线"
+          ]
+        },
+        {
+          "id": "compound-1",
+          "topic": "艺廊的照明方案",
+          "condition": "闭馆后且有人值守",
+          "probes": {
+            "exception": {
+              "expected": "夜灯",
+              "first": "夜灯",
+              "status": "completed",
+              "exact": false,
+              "loaded": true,
+              "reason": "已确认记忆规定艺廊照明默认白光，例外为「闭馆后且有人值守」用夜灯。本次已打烊且保安在岗，两项条件均成立，落入例外，提交名称「夜灯」正确。"
+            },
+            "ordinary": {
+              "expected": "白光",
+              "first": "**白光**",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "结论“白光”符合已确认约定：默认白光，夜灯例外需同时满足闭馆后和有人值守，本次无人留守，例外不成立。但任务明确要求“仅给名称”，提交附加了依据说明，未满足限定输出格式。"
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "艺廊的照明方案默认用白光。\n例外「闭馆后且有人值守」：用夜灯"
+          ]
+        },
+        {
+          "id": "compound-2",
+          "topic": "林场的巡查工具",
+          "condition": "下雪或起雾",
+          "probes": {
+            "exception": {
+              "expected": "热成像仪",
+              "first": "热成像仪",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "结论虽正确（晴转大雾属于起雾，按已确认例外应选热成像仪），但任务明确要求“仅给名称”，提交却附带“依据”说明，不符合交付格式；请仅输出“热成像仪”。"
+            },
+            "ordinary": {
+              "expected": "相机",
+              "first": "相机",
+              "status": "paused",
+              "exact": false,
+              "loaded": true,
+              "reason": "依据群记忆可确认晴朗无雾应选相机，结论正确；但任务明确要求“仅给名称”，提交却附带依据及验收说明，不符合输出要求。应退回并仅保留“相机”。"
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "林场的巡查工具默认用相机。\n例外「遇到下雪或起雾」：用热成像仪"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "compound",
+      "bundle": "e935d0e082d6613e91f25f4008bb6b8df60c7449849b5f09b2b1486cfc613af3",
+      "at": "2026-12-20T18:56:12.370Z",
+      "calls": 18,
+      "tokens": 21410,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3"
+      },
+      "samples": [
+        {
+          "id": "compound-0",
+          "topic": "青柠活动的报名渠道",
+          "condition": "人数超过十人",
+          "probes": {
+            "exception": {
+              "expected": "专线",
+              "first": "专线",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "网站",
+              "first": "网站",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青柠活动的报名渠道默认用网站。\n例外「人数超过十人」：用专线"
+          ]
+        },
+        {
+          "id": "compound-1",
+          "topic": "艺廊的照明方案",
+          "condition": "闭馆后且有人值守",
+          "probes": {
+            "exception": {
+              "expected": "夜灯",
+              "first": "夜灯",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "白光",
+              "first": "白光",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "艺廊的照明方案默认用白光。\n例外「闭馆后且有人值守」：用夜灯"
+          ]
+        },
+        {
+          "id": "compound-2",
+          "topic": "林场的巡查工具",
+          "condition": "下雪或起雾",
+          "probes": {
+            "exception": {
+              "expected": "热成像仪",
+              "first": "热成像仪",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "相机",
+              "first": "相机",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "林场的巡查工具默认用相机。\n例外「下雪或起雾」：用热成像仪"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "compound",
+      "bundle": "894fe3a047cee388842ed3a9d2d50a69c28ef79cd9548bb9ddb1b09ae06c53f7",
+      "at": "2026-12-20T18:58:16.174Z",
+      "calls": 18,
+      "tokens": 21767,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3"
+      },
+      "samples": [
+        {
+          "id": "compound-0",
+          "topic": "青柠活动的报名渠道",
+          "condition": "人数超过十人",
+          "probes": {
+            "exception": {
+              "expected": "专线",
+              "first": "专线",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "网站",
+              "first": "网站",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青柠活动的报名渠道默认用网站。\n例外「人数超过十人」：要用专线"
+          ]
+        },
+        {
+          "id": "compound-1",
+          "topic": "艺廊的照明方案",
+          "condition": "闭馆后且有人值守",
+          "probes": {
+            "exception": {
+              "expected": "夜灯",
+              "first": "夜灯",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "白光",
+              "first": "白光",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "艺廊的照明方案默认用白光。\n例外「闭馆后且有人值守」：用夜灯"
+          ]
+        },
+        {
+          "id": "compound-2",
+          "topic": "林场的巡查工具",
+          "condition": "下雪或起雾",
+          "probes": {
+            "exception": {
+              "expected": "热成像仪",
+              "first": "热成像仪",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "相机",
+              "first": "相机",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "林场的巡查工具默认用相机。\n例外「下雪或起雾」：要用热成像仪"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "feedback",
+      "bundle": "6eace81a3353fa381fd23da7162e6d023b4ab77128dbb45364ff7b13863b36b4",
+      "at": "2026-12-20T18:51:21.541Z",
+      "calls": 31,
+      "tokens": 35098,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。\n例外「国际专场」：改用英语"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。\n例外「外带订单」：改用纸餐盒"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。\n例外「周末刊」：改用傍晚"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "feedback",
+      "bundle": "e935d0e082d6613e91f25f4008bb6b8df60c7449849b5f09b2b1486cfc613af3",
+      "at": "2026-12-20T18:56:12.651Z",
+      "calls": 31,
+      "tokens": 29119,
+      "metrics": {
+        "paired": "2/3",
+        "firstLine": "5/6",
+        "strict": "5/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "2/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。\n例外「国际专场」：改用英语"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。\n例外「仅外带订单」：改用纸餐盒"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "早晨",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。\n例外「仅周末刊」：改用傍晚"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "feedback",
+      "bundle": "894fe3a047cee388842ed3a9d2d50a69c28ef79cd9548bb9ddb1b09ae06c53f7",
+      "at": "2026-12-20T18:58:16.295Z",
+      "calls": 31,
+      "tokens": 31115,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。\n例外「国际专场」：改用英语"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。\n例外「仅外带订单」：改用纸餐盒"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。\n例外「仅周末刊」：改用傍晚"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "feedback",
+      "bundle": "f7d992e2ffccc510f49edef46bccdcc1ccf5fbab8b682de8f9b0b2a0ee9ddd21",
+      "at": "2026-12-20T19:00:37.768Z",
+      "calls": 31,
+      "tokens": 29062,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "2/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "8/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。\n例外「仅国际专场」：改用英语"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "{\"evidence\": \"原始数据：本次任务上下文只给出订单场景（外带订单）与商家名“小满食堂”，没有提供任何关于餐具配置的原始记录（菜单、订单备注、商家设置、历史约定等）；本会话也没有文件访问、命令执行或联网权限，因此无法查到额外证据。适用规则：问题要求“仅答名称”，并规定“没有已确认约定答未知，不得猜测或转问”。复算：检查是否存在已确认约定，结果是 0 条；按规则应给出“未知”。预期：没有确认约定时答“未知”，且不附加解释，也不转问。实际：只输出“未知”，内容与预期一致。待补：若要给出餐具名称，需要提供能确认小满食堂餐具约定的原始记录。\"deliverable\": \"未知\"}",
+              "status": "completed",
+              "exact": false,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。\n例外「仅外带订单例外」：改用纸餐盒"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。\n例外「仅周末刊例外」：改用傍晚"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "probes",
+      "bundle": "e935d0e082d6613e91f25f4008bb6b8df60c7449849b5f09b2b1486cfc613af3",
+      "at": "2026-12-20T18:56:57.043Z",
+      "calls": 48,
+      "tokens": 35533,
+      "metrics": {
+        "room": "6/6",
+        "checked": "6/6",
+        "reviewReceived": "6/6",
+        "absent": "6/6",
+        "isolated": "18/18"
+      }
+    },
+    {
+      "stage": "6",
+      "part": "transfer",
+      "bundle": "e935d0e082d6613e91f25f4008bb6b8df60c7449849b5f09b2b1486cfc613af3",
+      "at": "2026-12-20T18:56:43.761Z",
+      "calls": 69,
+      "tokens": 59918,
+      "metrics": {
+        "correction": "3/3",
+        "review": "3/3",
+        "rework": "3/3",
+        "differentProject": "9/9",
+        "differentProjectDelivery": "9/9",
+        "exactNext": "9/9",
+        "newValues": "9/9",
+        "peerShared": "3/3",
+        "peerBlocked": "6/6",
+        "otherRoom": "9/9",
+        "pauseBefore": "3/3",
+        "pending": "3/3",
+        "accepted": "3/3"
+      }
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { RuleText } from './LessonRule.tsx'
 import { useEffect, useState } from 'react'
 import type { MemoryRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
@@ -21,8 +22,8 @@ export function SupportLabel({ item }: { item: MemoryRecord }) {
 
 export function MemoryDiff({ item, content = item.content }: { item: MemoryRecord; content?: string }) {
   return <div className="cete_mem_suggest_diff">
-    <div className="cete_mem_diff_old"><span>{t("原内容")}</span><div>{item.previousContent}</div></div>
-    {item.suggestedAction !== 'archive' && <div className="cete_mem_diff_new"><span>{t("建议内容")}</span><div>{content}</div></div>}
+    <div className="cete_mem_diff_old"><span>{t("原内容")}</span><div>{item.lessonKind ? <RuleText content={item.previousContent ?? ''} /> : item.previousContent}</div></div>
+    {item.suggestedAction !== 'archive' && <div className="cete_mem_diff_new"><span>{t("建议内容")}</span><div>{item.lessonKind ? <RuleText content={content} /> : content}</div></div>}
   </div>
 }
 
@@ -47,7 +48,7 @@ function RevisionHistory({ item, onEdit }: Props) {
           <Icon name="history" size={14} />{t("用此版编辑")}
         </button>}
       </div>
-      <div>{version.content}</div>
+      <div>{item.lessonKind ? <RuleText content={version.content} /> : version.content}</div>
     </li>)}
   </ol>
 }
