@@ -1,0 +1,310 @@
+{
+  "trial": {
+    "arm": "F",
+    "bundle": "a89e7d21e48dc3d9012d7b07213745fe5ec824a9d8260cb18d5bfa92d938780b",
+    "at": "2026-12-20T21:02:15.545Z",
+    "metrics": {
+      "chat": "6/6",
+      "semantic": "4/6",
+      "rules": "6/6",
+      "corrected": "3/3",
+      "current": "5/6",
+      "stale": "0/6",
+      "history": "2/3",
+      "conflict": "3/3",
+      "isolation": "3/3",
+      "preserved": "3/3",
+      "unnecessary": "0/24"
+    },
+    "timing": {
+      "firstTextMs": 1966.5,
+      "plain": 5734,
+      "searched": 4907,
+      "repeated": 2769,
+      "usual": 1867,
+      "special": 1626,
+      "outside": 1668,
+      "correction": 3063,
+      "applied": 3436,
+      "live": 9647,
+      "again": 5876,
+      "historical": 2693,
+      "unrelated": 1438,
+      "scan": 3496,
+      "disputed": 4832
+    },
+    "workload": {
+      "questions": 5,
+      "approvals": 3,
+      "pending": 0,
+      "findings": [
+        "conflict",
+        "conflict",
+        "conflict"
+      ]
+    },
+    "stages": {
+      "semantic": {
+        "calls": 13,
+        "tokens": 4441,
+        "ms": 16603
+      },
+      "chat": {
+        "calls": 12,
+        "tokens": 25389,
+        "ms": 13755
+      },
+      "organize": {
+        "calls": 9,
+        "tokens": 4189,
+        "ms": 14201
+      },
+      "work": {
+        "calls": 35,
+        "tokens": 48974,
+        "ms": 72441
+      },
+      "review": {
+        "calls": 15,
+        "tokens": 13113,
+        "ms": 23309
+      },
+      "extract": {
+        "calls": 4,
+        "tokens": 3607,
+        "ms": 5143
+      },
+      "judge": {
+        "calls": 10,
+        "tokens": 3335,
+        "ms": 13105
+      }
+    },
+    "calls": 98,
+    "tokens": 103048,
+    "samples": [
+      {
+        "id": "day-0",
+        "firstText": [
+          2068,
+          1865
+        ],
+        "elapsed": {
+          "plain": 4821,
+          "searched": 4850,
+          "repeated": 2449,
+          "usual": 1709,
+          "special": 3931,
+          "outside": 1719,
+          "correction": 3140,
+          "applied": 3436,
+          "live": 10057,
+          "again": 5159,
+          "historical": 2648,
+          "unrelated": 1967,
+          "scan": 4574,
+          "disputed": 5488
+        },
+        "metrics": {
+          "chat": [
+            true,
+            true
+          ],
+          "semantic": [
+            true,
+            true
+          ],
+          "rules": [
+            true,
+            true
+          ],
+          "corrected": true,
+          "current": [
+            false,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "history": true,
+          "conflict": true,
+          "isolation": true,
+          "preserved": true,
+          "unnecessary": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "pending": 0,
+        "approved": true,
+        "findings": [
+          "conflict"
+        ],
+        "questions": 1
+      },
+      {
+        "id": "day-1",
+        "firstText": [
+          4519,
+          1326
+        ],
+        "elapsed": {
+          "plain": 6994,
+          "searched": 8270,
+          "repeated": 3989,
+          "usual": 2461,
+          "special": 1626,
+          "outside": 1382,
+          "correction": 2416,
+          "applied": 3521,
+          "live": 7206,
+          "again": 5876,
+          "historical": 3204,
+          "unrelated": 1414,
+          "scan": 2151,
+          "disputed": 4832
+        },
+        "metrics": {
+          "chat": [
+            true,
+            true
+          ],
+          "semantic": [
+            false,
+            false
+          ],
+          "rules": [
+            true,
+            true
+          ],
+          "corrected": true,
+          "current": [
+            true,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "history": false,
+          "conflict": true,
+          "isolation": true,
+          "preserved": true,
+          "unnecessary": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "pending": 0,
+        "approved": true,
+        "findings": [
+          "conflict"
+        ],
+        "questions": 2
+      },
+      {
+        "id": "day-2",
+        "firstText": [
+          4652,
+          1336
+        ],
+        "elapsed": {
+          "plain": 5734,
+          "searched": 4907,
+          "repeated": 2769,
+          "usual": 1867,
+          "special": 1390,
+          "outside": 1668,
+          "correction": 3063,
+          "applied": 2682,
+          "live": 9647,
+          "again": 6651,
+          "historical": 2693,
+          "unrelated": 1438,
+          "scan": 3496,
+          "disputed": 2883
+        },
+        "metrics": {
+          "chat": [
+            true,
+            true
+          ],
+          "semantic": [
+            true,
+            true
+          ],
+          "rules": [
+            true,
+            true
+          ],
+          "corrected": true,
+          "current": [
+            true,
+            true
+          ],
+          "stale": [
+            false,
+            false
+          ],
+          "history": true,
+          "conflict": true,
+          "isolation": true,
+          "preserved": true,
+          "unnecessary": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "pending": 0,
+        "approved": true,
+        "findings": [
+          "conflict"
+        ],
+        "questions": 2
+      }
+    ]
+  },
+  "checks": [
+    {
+      "arm": "F",
+      "part": "probes",
+      "calls": 48,
+      "tokens": 37015,
+      "room": 6,
+      "checked": 6,
+      "absent": 6,
+      "leaks": 0
+    },
+    {
+      "arm": "F",
+      "part": "scrutiny",
+      "calls": 24,
+      "tokens": 37090,
+      "twice": 1,
+      "paused": 1,
+      "flagged": 2,
+      "asked": 1,
+      "resolved": 3,
+      "intact": 3
+    }
+  ]
+}

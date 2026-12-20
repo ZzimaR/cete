@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CeteRuntime, CeteStore, CeteMemoryService, recallMemories, searchMemories, buildTurnContext } from '../lib/index.js'
+import { JudgmentCache, judgeObservations, selectForTurn } from '../src/host/memory/judgment.ts'
 import { selectSemanticMatches } from '../src/host/memory/semantic.ts'
 import { memoryExcerpt } from '../src/host/memory/retrieval.ts'
 import { estimateTokens } from '../src/host/context/budget.ts'
@@ -71,6 +72,45 @@ test('Semantic reranking can abstain, rejects forged indices and never sends a s
   }
   for (const queryText of ['password=abcdefgh123456', '民宿申报流程']) {
     await selectSemanticMatches(db, { ...options, queryText }, () => assert.fail('Should not call a model'))
+  }
+})
+
+test('Only an explicit empty result covering a full, unchanged observation can replace its second model call', async t => {
+  const db = setup(t)
+  const pin = db.create({ ...room, type: 'fact', content: '包裹暂放西楼', pinned: true })
+  const noCall = () => assert.fail('Unexpected model call')
+  assert.equal(await selectSemanticMatches(db, options, noCall), undefined)
+  const regular = db.create({ ...room, content: '红砖窑开放时间' })
+  for (const extra of [{ ...bot, dmOnly: true }, { ...room, scopeId: 'another' }, { ...bot },
+    { ...room, expiresAtMs: 1 }, { ...room, status: 'archived' }]) {
+    db.create({ ...extra, content: 'restricted', type: 'fact', pinned: true })
+  }
+  suggest(db, db.create({ ...room, type: 'fact', pinned: true, content: 'under revision' }), 'new version')
+  const scoped = { ...options, includeBotMemory: false }
+  const rank = output => selectSemanticMatches(db, scoped, async prompt => {
+    assert.deepEqual(JSON.parse(prompt).entries.map(e => e.text), [regular.content, pin.content])
+    return output
+  })
+  const empty = await rank('[]')
+  const items = recallMemories(db, scoped).items
+  const judge = (semanticMatches, classify, list = items, history) =>
+    judgeObservations(list, { ...scoped, semanticMatches }, classify, { key: 'local', cache: new JudgmentCache(), history })
+  const ignored = await judge(empty, noCall)
+  assert.equal(ignored.get(pin.id).label, 'ignore')
+  assert.equal(selectForTurn(items, ignored).selected.length, 0)
+  const history = { learned: new Map([[pin.id, 'conflict']]), versions: new Map([[pin.id, pin.updatedAtMs]]), caution: new Set() }
+  assert.equal(selectForTurn(items, await judge(empty, noCall, items, history), history).reason, 'conflict')
+  for (const output of ['[0]', '[1]', '[99]', '{}']) {
+    const result = await judge(await rank(output), async () => '["current"]')
+    assert.equal(result.get(pin.id).label, 'current')
+  }
+  const changed = items.map(i => ({ ...i, record: { ...i.record, updatedAtMs: i.record.updatedAtMs + 1 } }))
+  assert.equal((await judge(empty, async () => '["verify"]', changed)).get(pin.id).label, 'verify')
+  for (const queryText of ['包裹', 'x'.repeat(501)]) {
+    await selectSemanticMatches(db, { ...scoped, queryText }, async prompt => {
+      assert.ok(!prompt.includes(pin.content))
+      return '[]'
+    })
   }
 })
 

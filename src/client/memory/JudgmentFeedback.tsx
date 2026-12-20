@@ -65,7 +65,6 @@ export function JudgmentHistory({ item, reload }: { item: MemoryRecord; reload: 
       </button>
     </div>
     {!confirm && health && <div className="cete_feedback_health">
-      {!!health.conflict && <strong>{t("{count} 项判断有分歧，暂不引用", { count: health.conflict })}</strong>}
       {!!health.caution && <span>{t("{count} 项需重新核对", { count: health.caution })}</span>}
       {!!health.limited && <span>{t("{count} 项缺少第二位验收人佐证", { count: health.limited })}</span>}
       {!!health.supported && <span>{t("{count} 项获多方佐证", { count: health.supported })}</span>}

@@ -1,3 +1,4 @@
+import { workload } from './ablation/workload.mjs'
 import { warm } from './phase11/warm.mjs'
 import { scrutiny } from './phase11/scrutiny.mjs'
 import { trust } from './phase11/trust.mjs'
@@ -25,6 +26,8 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 const host = new URL({
+  ...Object.fromEntries([...'ABCDE'].map(arm=>[arm,'../../tmp/ablation-'+arm+'.mjs'])),
+  F: '../../lib/index.js',
   phase1: '../../tmp/phase1-source/lib/index.js',
   phase2: '../../tmp/phase2-host.mjs',
   phase3: '../../tmp/phase3-host.mjs',
@@ -93,7 +96,10 @@ function observe(ctx, id) {
         }
         try {
           for await (const piece of llm.stream(options)) {
-            if (piece.type === 'text-delta') row.output += piece.text
+            if (piece.type === 'text-delta') {
+              if (piece.text && !row.firstText) row.firstText = Date.now()
+              row.output += piece.text
+            }
             if (piece.type === 'block-end' && piece.block?.type === 'tool-call')
               row.tools.push(piece.block.name)
             if (piece.type === 'usage') row.usage = piece.usage
@@ -603,7 +609,7 @@ async function main(ctx) {
     jobs.length = 0
     holdout(ctx, jobs, scenario, recallMemories)
   }
-  const experiment = { warm, scrutiny, trust, adapt, repeat, calibration, selective, audit, audience, challenge, organize, varied, synthesis, competition, boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
+  const experiment = { workload, warm, scrutiny, trust, adapt, repeat, calibration, selective, audit, audience, challenge, organize, varied, synthesis, competition, boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
   if (experiment) {
     jobs.length = 0
     experiment(ctx, jobs, scenario)

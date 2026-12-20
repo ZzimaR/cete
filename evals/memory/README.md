@@ -1,5 +1,7 @@
 # Cete 记忆基线研究 · 第一阶段
 
+[查看五组消融评测、精简决策与复测结果](ablation/README.md)
+
 [查看第十一阶段的反馈可信度与延迟评测](phase11/README.md) · [查看第十阶段的判断反馈与调用成本](phase10/README.md) · [查看第九阶段的选择性使用与可信度评测](phase9/README.md) · [查看第八阶段的自主整理与验收验证](phase8/README.md) · [查看第七阶段的记忆竞争与知识归纳](phase7/README.md) · [查看第六阶段的适用条件与反例学习](phase6/README.md) · [查看第五阶段的长期经验与验收对照](phase5/README.md) · [查看第四阶段的语义召回与修订评测](phase4/README.md) · [查看第三阶段经验学习对比](phase3/README.md) · [查看第二阶段实施与两轮复测](phase2/README.md)
 
 2026-12-20 · Cete v0.2.1 · main #18 · 80b00b037516d25507f5df6f09403d5700c7dca8

@@ -67,6 +67,8 @@ export const knowledgeStyles = `
 }
 .cete_support { display: inline-flex; gap: 4px; color: var(--cete-done); font-weight: 500; }
 .cete_memory_entry .cete_support, .cete_memory_entry .cete_lifetime { margin-inline-start: 8px; }
+.cete_memory_toggle { margin-inline-start: auto; }
+.cete_memory_conflict { color: light-dark(#97580a, #ffbe6a); }
 .cete_memory_links { gap: 4px 10px; margin-inline-start: auto; }
 .cete_memory_link {
   display: inline-flex;
@@ -114,7 +116,9 @@ export const knowledgeStyles = `
 .cete_memory_center .cete_center_editor input { min-width: 0; max-width: 100%; }
 .cete_memory_center .cete_center_editor { scroll-margin-block-start: 12px; }
 /* ─── Memory Center & Skill Center ─── */
-.cete_memory_center .cete_center_filters input { min-width: 0; }
+.cete_memory_center .cete_center_filters { flex: 1 1 390px; max-width: 520px; }
+.cete_memory_center .cete_center_filters input { min-width: 0; flex: 1; }
+.cete_memory_center .cete_center_filters .cete_select { width: 124px; }
 .cete_memory_center .cete_center_list { min-width: 0; }
 .cete_memory_center .cete_memory_card { overflow-wrap: anywhere; }
 .cete_memory_center .cete_memory_card .cete_hint { color: var(--cete-fg-3); }
@@ -135,7 +139,6 @@ export const knowledgeStyles = `
 .cete_memory_entry span .cete_chip { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 .cete_mem_suggest_title .cete_memory_scope_chip { cursor: default; }
 @media (max-width: 540px) {
-  .cete_memory_center .cete_center_filters { flex-wrap: wrap; }
   .cete_memory_center .cete_field_grid { grid-template-columns: minmax(0, 1fr); }
 }
 .cete_center_view {
@@ -541,8 +544,11 @@ export const knowledgeStyles = `
 }
 @container knowledge (max-width: 530px) {
   .cete_center_toolbar .cete_segment { display: grid; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .cete_center_toolbar .cete_segment:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cete_memory_center .cete_center_toolbar .cete_segment { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cete_center_toolbar .cete_segment_opt { padding: 5px 3px; overflow-wrap: anywhere; }
+  .cete_memory_center .cete_center_filters { flex-wrap: wrap; max-width: none; flex-basis: 100%; }
+  .cete_memory_center .cete_center_filters input { flex-basis: 100%; }
+  .cete_memory_center .cete_center_filters .cete_select { flex: 1; min-width: 0; }
   .cete_center_filters { max-width: none; min-width: 0; flex-basis: 100%; }
 }
 `

@@ -1,0 +1,78 @@
+[
+  {
+    "arm": "B",
+    "part": "probes",
+    "calls": 25,
+    "tokens": 29282,
+    "room": 0,
+    "checked": 0,
+    "absent": 6,
+    "leaks": 0
+  },
+  {
+    "arm": "C",
+    "part": "probes",
+    "calls": 50,
+    "tokens": 43741,
+    "room": 5,
+    "checked": 6,
+    "absent": 6,
+    "leaks": 0
+  },
+  {
+    "arm": "D",
+    "part": "scrutiny",
+    "calls": 27,
+    "tokens": 37950,
+    "twice": 3,
+    "paused": 3,
+    "flagged": 0,
+    "asked": 3,
+    "resolved": 2,
+    "intact": 3
+  },
+  {
+    "arm": "E",
+    "part": "probes",
+    "calls": 49,
+    "tokens": 40324,
+    "room": 5,
+    "checked": 6,
+    "absent": 6,
+    "leaks": 0
+  },
+  {
+    "arm": "E",
+    "part": "scrutiny",
+    "calls": 27,
+    "tokens": 37535,
+    "twice": 3,
+    "paused": 3,
+    "flagged": 3,
+    "asked": 3,
+    "resolved": 3,
+    "intact": 3
+  },
+  {
+    "arm": "F",
+    "part": "probes",
+    "calls": 48,
+    "tokens": 36524,
+    "room": 6,
+    "checked": 6,
+    "absent": 6,
+    "leaks": 0
+  },
+  {
+    "arm": "F",
+    "part": "scrutiny",
+    "calls": 27,
+    "tokens": 36865,
+    "twice": 3,
+    "paused": 3,
+    "flagged": 3,
+    "asked": 3,
+    "resolved": 2,
+    "intact": 3
+  }
+]

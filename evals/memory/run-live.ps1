@@ -1,8 +1,8 @@
 # Run a disposable DSH Web process, with no persistent profile edits.
 param(
-  [ValidateSet('warm','scrutiny','trust','repeat','adapt','selective','calibration','audit','audience','organize','challenge','competition','varied','synthesis','compound','feedback','boundaries','holdout','calendar','probes','revisions','base','followup','operations','history','contrast','lessons','transfer','continuity','retry-revision-2')]
+  [ValidateSet('workload','warm','scrutiny','trust','repeat','adapt','selective','calibration','audit','audience','organize','challenge','competition','varied','synthesis','compound','feedback','boundaries','holdout','calendar','probes','revisions','base','followup','operations','history','contrast','lessons','transfer','continuity','retry-revision-2')]
   [string]$Part = 'base',
-  [ValidateSet('phase1','phase2','phase3','phase4','phase5','phase6','phase7','phase8','phase9','phase10','phase11')]
+  [ValidateSet('A','B','C','D','E','F','phase1','phase2','phase3','phase4','phase5','phase6','phase7','phase8','phase9','phase10','phase11')]
   [string]$Stage = 'phase11'
 )
 $ErrorActionPreference = 'Stop'

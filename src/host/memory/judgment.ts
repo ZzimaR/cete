@@ -45,7 +45,9 @@ export async function judgeObservations(items: RecalledMemoryItem[], options: Re
   const choices = new Map<string, Judgment>()
   const remaining = candidates.filter(({ record, content }) => {
     const learned = prior?.history?.learned.get(record.id)
-    if (prior?.answered?.has(record.id)) {
+    const match = record.pinned && options.semanticMatches?.get(record.id)
+    const unrelated = match && match.ignoredPinVersion === record.updatedAtMs && match.content === content
+    if (prior?.answered?.has(record.id) || (!learned && unrelated)) {
       choices.set(record.id, { updated: record.updatedAtMs, content, label: 'ignore' })
       return false
     }

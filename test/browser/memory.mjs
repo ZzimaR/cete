@@ -21,6 +21,18 @@ async function shot(name) {
   await checkLayout()
   if (process.env.CETE_SHOTS) await editor.screenshot({ path: process.env.CETE_SHOTS + '/' + name + '.png', animations: 'disabled' })
 }
+async function selectView(center, name) {
+  await center.getByRole('button', { name: '记忆范围' }).click()
+  await center.getByRole('option', { name, exact: true }).click()
+  await center.getByRole('tab', { name: /^全部/, selected: true }).waitFor()
+}
+
+async function showDetails(card) {
+  const toggle = card.getByRole('button', { name: '详情', exact: true })
+  await toggle.waitFor()
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+}
+
 async function edit(name, tab) {
   const item = shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) })
   await item.hover()
@@ -116,17 +128,41 @@ try {
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
   await nav.getByRole('button', { name: '记忆中心' }).click()
   const center = shell.locator('.cete_memory_center')
+  assert.equal(await center.getByRole('tab').count(), 3)
+  for (const name of [/^待确认/, /^已归档/, /^全部/]) {
+    await center.getByRole('tab', { name }).click()
+    await center.getByRole('tab', { name, selected: true }).waitFor()
+    assert.equal(await center.getByRole('button', { name: '记忆范围' }).isVisible(), name.test('全部'))
+  }
   const revisions = center.locator('.cete_memory_card').filter({ hasText: '复购率以当月实付人数' })
+  // A late pin response must refresh the active tab, not put the previous rows into it.
+  const held = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  await page.route('**/api/cete/memories-save', async route => {
+    const response = await route.fetch()
+    held.resolve()
+    await release.promise
+    await route.fulfill({ response })
+  }, { times: 1 })
   await revisions.getByRole('button', { name: '置顶', exact: true }).click()
+  await held.promise
+  await center.getByRole('tab', { name: /^已归档/ }).click()
+  await center.getByText('没有已归档的记忆。').waitFor()
+  const refreshed = page.waitForResponse(r => r.url().includes('/api/cete/memories?'))
+  release.resolve()
+  assert.equal(new URL((await refreshed).url()).searchParams.get('status'), 'archived')
+  await center.getByRole('tab', { name: /^全部/ }).click()
   await revisions.getByRole('button', { name: '取消置顶' }).click()
   await revisions.getByRole('button', { name: '置顶', exact: true }).waitFor()
+  assert.equal(await revisions.getByRole('button', { name: '修订记录' }).count(), 0)
+  await showDetails(revisions)
   await revisions.getByRole('button', { name: '修订记录' }).click()
   await revisions.getByText('复购率以当月下单人数为分母。', { exact: true }).waitFor()
   await revisions.getByText('用此版编辑').click()
   const form = center.locator('.cete_center_editor')
   assert.match(await form.locator('textarea').inputValue(), /下单人数/)
   await form.getByText('取消', { exact: true }).click()
-  await center.getByRole('tab', { name: '已过期 (1)' }).click()
+  await selectView(center, '已过期 (1)')
   await center.getByRole('button', { name: '重新启用' }).click()
   const changeMode = async name => {
     await form.getByRole('button', { name: '保留方式' }).click()
@@ -137,9 +173,20 @@ try {
   await changeMode('长期未引用后过期')
   await form.getByRole('spinbutton').fill('45')
   await form.getByText('保存记忆', { exact: true }).click()
-  await center.getByRole('tab', { name: '已过期 (0)' }).waitFor()
-  await center.getByRole('tab', { name: '群聊记忆' }).click()
+  await center.getByRole('button', { name: '记忆范围' }).getByText('已过期 (0)').waitFor()
+  await selectView(center, '群聊记忆')
   await center.getByText('45 天未引用后过期').waitFor()
+  for (const width of [1360, 360, 320]) {
+    await page.setViewportSize({ width, height: width > 400 ? 900 : 820 })
+    await page.mouse.move(0, 0)
+    await center.evaluate(el => { el.scrollTop = 0 })
+    assert.deepEqual(await center.evaluate(el => [el, ...el.querySelectorAll('.cete_center_filters,.cete_memory_card,.cete_segment_opt,.cete_select_value_text')]
+      .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+    if (process.env.CETE_SHOTS && width > 320) await center.screenshot({ path: process.env.CETE_SHOTS + '/simple-' + width + '.png', animations: 'disabled' })
+  }
+  await page.setViewportSize(desktop)
+  assert.equal(await revisions.getByRole('button', { name: '修订记录' }).count(), 0)
+  await showDetails(revisions)
   await revisions.getByRole('button', { name: '修订记录' }).click()
   await revisions.getByText('用此版编辑').waitFor()
   for (const width of [1360, 360, 320]) {
@@ -164,7 +211,9 @@ try {
     }
     await route.fulfill({ response, json })
   })
-  await center.getByRole('tab', { name: '经验学习' }).click()
+  await selectView(center, '经验学习')
+  const rework = center.locator('.cete_memory_card').filter({ hasText: '返工通过' })
+  await showDetails(rework)
   await center.getByText('验收佐证 2 次').waitFor()
   assert.match(await center.locator('.cete_support').getAttribute('title'), /最近 32 次/)
   await center.getByText('验收退回', { exact: true }).waitFor()
@@ -182,7 +231,7 @@ try {
   await page.unroute(lessonList)
   await center.getByRole('button', { name: '确认记住' }).click()
   await center.getByRole('button', { name: '确认记住' }).waitFor({ state: 'detached' })
-  const rework = center.locator('.cete_memory_card').filter({ hasText: '返工通过' })
+  await showDetails(rework)
   await rework.getByRole('button', { name: '查看来源' }).click()
   await rework.getByText('无法读取原任务，经验仍可管理。').waitFor()
   await rework.getByRole('button', { name: '收起来源' }).click()
@@ -192,6 +241,7 @@ try {
     acceptance: { reviewer: { id: room.memberIds[1], name: '复核鱼' }, criteria: [], maxReworks: 1, reworks: [],
       reviews: [{ atMs: Date.now(), preview: '初稿', outcome: 'returned', reason: '需要核对百分比' }] },
   }] } }))
+  await showDetails(rework)
   await rework.getByRole('button', { name: '查看来源' }).click()
   await rework.locator('.cete_timeline').waitFor()
   await rework.getByRole('button', { name: '收起来源' }).click()
@@ -230,6 +280,7 @@ try {
   await form.getByRole('button', { name: '移除例外' }).click()
   await saveRule.click()
   await rework.getByText('缺少上月数据').waitFor({ state: 'detached' })
+  await showDetails(rework)
   await rework.getByRole('button', { name: '修订记录' }).click()
   await rework.locator('.cete_version_list').getByText('缺少上月数据').waitFor()
   await rework.getByRole('button', { name: '归档', exact: true }).click()
@@ -242,7 +293,7 @@ try {
       if (!response.ok) throw Error(await response.text())
     }
   }, room.id)
-  await center.getByRole('tab', { name: '群聊记忆' }).click()
+  await selectView(center, '群聊记忆')
   const group = center.locator('section.cete_consolidation')
   const summary = '增长月报的复购率以当月实付人数为分母。'
   await page.route('**/api/cete/memories-consolidate', async route => {
@@ -293,8 +344,8 @@ try {
     const { CeteMemoryService } = await import('../../lib/index.js')
     const db = new CeteMemoryService(process.env.CETE_MEMORY_FIXTURE_DIR)
     const refresh = async () => {
-      await center.getByRole('tab', { name: '全局偏好' }).click()
-      await center.getByRole('tab', { name: '群聊记忆' }).click()
+      await selectView(center, '全局偏好')
+      await selectView(center, '群聊记忆')
     }
     try {
       const scope = { scope: 'room', scopeId: room.id }
@@ -423,11 +474,13 @@ async function checkJudgment(page, shell, db, bot, room) {
   await trace.getByText('撤回反馈').waitFor()
   await trace.getByText('管理记忆').click()
   const center = shell.locator('.cete_memory_center')
-  await center.getByRole('tab', { name: '群聊记忆' }).click()
+  await selectView(center, '群聊记忆')
   await center.locator('.cete_memory_card').filter({ hasText: '532' }).getByText('需向你求证').waitFor()
   const card = center.locator('.cete_memory_card').filter({ hasText:'门店签到表' })
-  await card.getByText('用错反馈').waitFor()
   await card.getByText('1 项判断有分歧，暂不引用').waitFor()
+  assert.equal(await card.getByText('重置判断').count(), 0)
+  await showDetails(card)
+  await card.getByText('用错反馈').waitFor()
   await card.getByText('1 项需重新核对').waitFor()
   for (const width of [320,360,1360]) {
     await page.setViewportSize({ width, height:900 })

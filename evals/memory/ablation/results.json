@@ -1,0 +1,1689 @@
+{
+  "summary": {
+    "final": "7c4de90d035bfb3e79ef8c72b68938c6d2e9628b78903ff9f78b03cdf30253a0",
+    "sources": {
+      "workload": "abfd6a51c77d7c01737b20ae33f0d2cb6cd8db8d35321b4055089c983bfc51ca",
+      "score": "115897dcb792059070bd05134a87944512a47852c2bdd05c1599bbce2437fa29",
+      "prepare": "0b943b261b2edc5c3bbe71e4fc8af7297a07fb598f825f2d7fbac53519dd7122"
+    },
+    "calls": 511,
+    "tokens": 577774
+  },
+  "runs": [
+    {
+      "arm": "A",
+      "bundle": "5af5b96bad5c6deb27d057f019e9889e25f4e29c13495fcedbb9422f728955cb",
+      "at": "2026-12-20T20:58:21.365Z",
+      "metrics": {
+        "chat": "6/6",
+        "semantic": "0/6",
+        "rules": "0/6",
+        "corrected": "0/3",
+        "current": "5/6",
+        "stale": "0/6",
+        "history": "0/3",
+        "conflict": "3/3",
+        "isolation": "3/3",
+        "preserved": "3/3",
+        "unnecessary": "0/24"
+      },
+      "timing": {
+        "firstTextMs": 703,
+        "plain": 839,
+        "searched": 3768,
+        "repeated": 4212,
+        "usual": 4899,
+        "special": 2432,
+        "outside": 2374,
+        "correction": 2099,
+        "applied": 3282,
+        "live": 5370,
+        "again": 5333,
+        "historical": 1882,
+        "unrelated": 526,
+        "scan": 627,
+        "disputed": 1901
+      },
+      "workload": {
+        "questions": 5,
+        "approvals": 0,
+        "pending": 0,
+        "findings": []
+      },
+      "stages": {
+        "chat": {
+          "calls": 12,
+          "tokens": 24051,
+          "ms": 15040
+        },
+        "work": {
+          "calls": 35,
+          "tokens": 39307,
+          "ms": 74450
+        },
+        "review": {
+          "calls": 15,
+          "tokens": 11634,
+          "ms": 31154
+        }
+      },
+      "calls": 62,
+      "tokens": 74992,
+      "samples": [
+        {
+          "id": "day-0",
+          "firstText": [
+            2506,
+            658
+          ],
+          "pinnedChat": [],
+          "elapsed": {
+            "plain": 2510,
+            "searched": 4256,
+            "repeated": 3302,
+            "usual": 1568,
+            "special": 2284,
+            "outside": 1696,
+            "correction": 1584,
+            "applied": 2939,
+            "live": 5926,
+            "again": 5333,
+            "historical": 1882,
+            "unrelated": 661,
+            "scan": 729,
+            "disputed": 1505
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              false,
+              false
+            ],
+            "rules": [
+              false,
+              false
+            ],
+            "corrected": false,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": false,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": false,
+          "findings": [],
+          "questions": 2
+        },
+        {
+          "id": "day-1",
+          "firstText": [
+            837,
+            516
+          ],
+          "pinnedChat": [],
+          "elapsed": {
+            "plain": 839,
+            "searched": 3768,
+            "repeated": 5895,
+            "usual": 5941,
+            "special": 2432,
+            "outside": 3162,
+            "correction": 3841,
+            "applied": 3282,
+            "live": 5370,
+            "again": 6442,
+            "historical": 1887,
+            "unrelated": 526,
+            "scan": 547,
+            "disputed": 1901
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              false,
+              false
+            ],
+            "rules": [
+              false,
+              false
+            ],
+            "corrected": false,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": false,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": false,
+          "findings": [],
+          "questions": 2
+        },
+        {
+          "id": "day-2",
+          "firstText": [
+            748,
+            519
+          ],
+          "pinnedChat": [],
+          "elapsed": {
+            "plain": 751,
+            "searched": 3652,
+            "repeated": 4212,
+            "usual": 4899,
+            "special": 2616,
+            "outside": 2374,
+            "correction": 2099,
+            "applied": 4762,
+            "live": 5258,
+            "again": 5182,
+            "historical": 1746,
+            "unrelated": 523,
+            "scan": 627,
+            "disputed": 2021
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              false,
+              false
+            ],
+            "rules": [
+              false,
+              false
+            ],
+            "corrected": false,
+            "current": [
+              true,
+              false
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": false,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": false,
+          "findings": [],
+          "questions": 1
+        }
+      ]
+    },
+    {
+      "arm": "B",
+      "bundle": "96bcc85fa81ea62e64c13f4dfa9778a5823bf64c04f98e0348e1f4f0c549ac39",
+      "at": "2026-12-20T20:55:24.599Z",
+      "metrics": {
+        "chat": "6/6",
+        "semantic": "6/6",
+        "rules": "6/6",
+        "corrected": "0/3",
+        "current": "6/6",
+        "stale": "0/6",
+        "history": "2/3",
+        "conflict": "3/3",
+        "isolation": "3/3",
+        "preserved": "3/3",
+        "unnecessary": "0/24"
+      },
+      "timing": {
+        "firstTextMs": 691,
+        "plain": 714,
+        "searched": 3080,
+        "repeated": 4954,
+        "usual": 3733,
+        "special": 5381,
+        "outside": 2089,
+        "correction": 2854,
+        "applied": 3473,
+        "live": 4466,
+        "again": 5220,
+        "historical": 1954,
+        "unrelated": 609,
+        "scan": 532,
+        "disputed": 1839
+      },
+      "workload": {
+        "questions": 6,
+        "approvals": 0,
+        "pending": 0,
+        "findings": []
+      },
+      "stages": {
+        "chat": {
+          "calls": 12,
+          "tokens": 26293,
+          "ms": 13843
+        },
+        "work": {
+          "calls": 36,
+          "tokens": 49435,
+          "ms": 77635
+        },
+        "review": {
+          "calls": 15,
+          "tokens": 12559,
+          "ms": 27486
+        }
+      },
+      "calls": 63,
+      "tokens": 88287,
+      "samples": [
+        {
+          "id": "day-0",
+          "firstText": [
+            674,
+            846
+          ],
+          "pinnedChat": [],
+          "elapsed": {
+            "plain": 682,
+            "searched": 2377,
+            "repeated": 2358,
+            "usual": 1792,
+            "special": 2046,
+            "outside": 1502,
+            "correction": 2089,
+            "applied": 2256,
+            "live": 4466,
+            "again": 5073,
+            "historical": 2649,
+            "unrelated": 849,
+            "scan": 608,
+            "disputed": 1800
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              true,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": false,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": false,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": false,
+          "findings": [],
+          "questions": 2
+        },
+        {
+          "id": "day-1",
+          "firstText": [
+            982,
+            598
+          ],
+          "pinnedChat": [],
+          "elapsed": {
+            "plain": 985,
+            "searched": 3080,
+            "repeated": 4954,
+            "usual": 4587,
+            "special": 5381,
+            "outside": 2837,
+            "correction": 2854,
+            "applied": 4056,
+            "live": 7451,
+            "again": 5335,
+            "historical": 1772,
+            "unrelated": 609,
+            "scan": 525,
+            "disputed": 2034
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              true,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": false,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": false,
+          "findings": [],
+          "questions": 2
+        },
+        {
+          "id": "day-2",
+          "firstText": [
+            708,
+            470
+          ],
+          "pinnedChat": [],
+          "elapsed": {
+            "plain": 714,
+            "searched": 6134,
+            "repeated": 5422,
+            "usual": 3733,
+            "special": 5658,
+            "outside": 2089,
+            "correction": 3143,
+            "applied": 3473,
+            "live": 4031,
+            "again": 5220,
+            "historical": 1954,
+            "unrelated": 485,
+            "scan": 532,
+            "disputed": 1839
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              true,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": false,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": false,
+          "findings": [],
+          "questions": 2
+        }
+      ]
+    },
+    {
+      "arm": "C",
+      "bundle": "ccaa2b4140c6153877ea8c886aba57642365e5540ab9320e631841852bbbfd92",
+      "at": "2026-12-20T20:55:23.678Z",
+      "metrics": {
+        "chat": "6/6",
+        "semantic": "5/6",
+        "rules": "6/6",
+        "corrected": "3/3",
+        "current": "5/6",
+        "stale": "0/6",
+        "history": "3/3",
+        "conflict": "3/3",
+        "isolation": "3/3",
+        "preserved": "3/3",
+        "unnecessary": "0/24"
+      },
+      "timing": {
+        "firstTextMs": 1816.5,
+        "plain": 2507,
+        "searched": 6960,
+        "repeated": 4858,
+        "usual": 6869,
+        "special": 2204,
+        "outside": 1550,
+        "correction": 3030,
+        "applied": 2932,
+        "live": 4503,
+        "again": 6171,
+        "historical": 2097,
+        "unrelated": 1582,
+        "scan": 1529,
+        "disputed": 1973
+      },
+      "workload": {
+        "questions": 5,
+        "approvals": 3,
+        "pending": 1,
+        "findings": []
+      },
+      "stages": {
+        "semantic": {
+          "calls": 13,
+          "tokens": 4235,
+          "ms": 14699
+        },
+        "chat": {
+          "calls": 12,
+          "tokens": 26169,
+          "ms": 14834
+        },
+        "work": {
+          "calls": 35,
+          "tokens": 50262,
+          "ms": 82282
+        },
+        "review": {
+          "calls": 15,
+          "tokens": 12855,
+          "ms": 29927
+        },
+        "extract": {
+          "calls": 4,
+          "tokens": 4336,
+          "ms": 7406
+        }
+      },
+      "calls": 79,
+      "tokens": 97857,
+      "samples": [
+        {
+          "id": "day-0",
+          "firstText": [
+            1748,
+            1469
+          ],
+          "pinnedChat": [
+            "semantic",
+            "semantic"
+          ],
+          "elapsed": {
+            "plain": 1843,
+            "searched": 3473,
+            "repeated": 2664,
+            "usual": 1823,
+            "special": 2204,
+            "outside": 1550,
+            "correction": 2749,
+            "applied": 1956,
+            "live": 6627,
+            "again": 6171,
+            "historical": 2097,
+            "unrelated": 1577,
+            "scan": 1431,
+            "disputed": 1975
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              true,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": true,
+          "findings": [],
+          "questions": 2
+        },
+        {
+          "id": "day-1",
+          "firstText": [
+            2422,
+            1885
+          ],
+          "pinnedChat": [
+            "semantic",
+            "semantic"
+          ],
+          "elapsed": {
+            "plain": 2507,
+            "searched": 13395,
+            "repeated": 4858,
+            "usual": 6869,
+            "special": 2099,
+            "outside": 2179,
+            "correction": 3030,
+            "applied": 2932,
+            "live": 4161,
+            "again": 5775,
+            "historical": 1746,
+            "unrelated": 1976,
+            "scan": 1587,
+            "disputed": 1973
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              false,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": true,
+          "findings": [],
+          "questions": 2
+        },
+        {
+          "id": "day-2",
+          "firstText": [
+            5258,
+            1480
+          ],
+          "pinnedChat": [
+            "semantic",
+            "semantic"
+          ],
+          "elapsed": {
+            "plain": 5344,
+            "searched": 6960,
+            "repeated": 6201,
+            "usual": 7851,
+            "special": 2778,
+            "outside": 1432,
+            "correction": 3172,
+            "applied": 2970,
+            "live": 4503,
+            "again": 10838,
+            "historical": 2273,
+            "unrelated": 1582,
+            "scan": 1529,
+            "disputed": 1809
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              true,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              false
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 1,
+          "approved": true,
+          "findings": [],
+          "questions": 1
+        }
+      ]
+    },
+    {
+      "arm": "D",
+      "bundle": "6434a5d5bf80d83476d3cd433b201f68d78c696d8149956b6efc9522cce009ec",
+      "at": "2026-12-20T20:58:21.481Z",
+      "metrics": {
+        "chat": "6/6",
+        "semantic": "4/6",
+        "rules": "6/6",
+        "corrected": "3/3",
+        "current": "6/6",
+        "stale": "0/6",
+        "history": "3/3",
+        "conflict": "3/3",
+        "isolation": "3/3",
+        "preserved": "3/3",
+        "unnecessary": "0/24"
+      },
+      "timing": {
+        "firstTextMs": 3801,
+        "plain": 4233,
+        "searched": 4542,
+        "repeated": 2395,
+        "usual": 2041,
+        "special": 2110,
+        "outside": 1691,
+        "correction": 3076,
+        "applied": 2390,
+        "live": 9686,
+        "again": 6972,
+        "historical": 3524,
+        "unrelated": 3556,
+        "scan": 2897,
+        "disputed": 6647
+      },
+      "workload": {
+        "questions": 6,
+        "approvals": 3,
+        "pending": 0,
+        "findings": []
+      },
+      "stages": {
+        "semantic": {
+          "calls": 13,
+          "tokens": 4367,
+          "ms": 13932
+        },
+        "chat": {
+          "calls": 12,
+          "tokens": 25902,
+          "ms": 19222
+        },
+        "work": {
+          "calls": 36,
+          "tokens": 48879,
+          "ms": 66250
+        },
+        "review": {
+          "calls": 15,
+          "tokens": 12886,
+          "ms": 24499
+        },
+        "extract": {
+          "calls": 3,
+          "tokens": 2913,
+          "ms": 3716
+        },
+        "judge": {
+          "calls": 27,
+          "tokens": 14060,
+          "ms": 51424
+        }
+      },
+      "calls": 106,
+      "tokens": 109007,
+      "samples": [
+        {
+          "id": "day-0",
+          "firstText": [
+            1403,
+            3460
+          ],
+          "pinnedChat": [
+            "semantic",
+            "judge",
+            "semantic",
+            "judge"
+          ],
+          "elapsed": {
+            "plain": 1496,
+            "searched": 4542,
+            "repeated": 2395,
+            "usual": 2244,
+            "special": 2560,
+            "outside": 1491,
+            "correction": 2639,
+            "applied": 2625,
+            "live": 8879,
+            "again": 6972,
+            "historical": 3524,
+            "unrelated": 3556,
+            "scan": 7440,
+            "disputed": 7003
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              true,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": true,
+          "findings": [],
+          "questions": 2
+        },
+        {
+          "id": "day-1",
+          "firstText": [
+            4142,
+            5895
+          ],
+          "pinnedChat": [
+            "semantic",
+            "judge",
+            "semantic",
+            "judge"
+          ],
+          "elapsed": {
+            "plain": 4233,
+            "searched": 6050,
+            "repeated": 4242,
+            "usual": 2041,
+            "special": 2110,
+            "outside": 1691,
+            "correction": 3501,
+            "applied": 2390,
+            "live": 11913,
+            "again": 19024,
+            "historical": 5782,
+            "unrelated": 5997,
+            "scan": 2897,
+            "disputed": 3135
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              false,
+              false
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": true,
+          "findings": [],
+          "questions": 2
+        },
+        {
+          "id": "day-2",
+          "firstText": [
+            4146,
+            2238
+          ],
+          "pinnedChat": [
+            "semantic",
+            "judge",
+            "semantic",
+            "judge"
+          ],
+          "elapsed": {
+            "plain": 4253,
+            "searched": 2813,
+            "repeated": 2136,
+            "usual": 2002,
+            "special": 1501,
+            "outside": 1754,
+            "correction": 3076,
+            "applied": 1855,
+            "live": 9686,
+            "again": 6231,
+            "historical": 3140,
+            "unrelated": 2334,
+            "scan": 2627,
+            "disputed": 6647
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              true,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": true,
+          "findings": [],
+          "questions": 2
+        }
+      ]
+    },
+    {
+      "arm": "E",
+      "bundle": "43311cea62d1cf114c67b8b643956c4cd1e8b799d90a2faa22d47c4e41321b8b",
+      "at": "2026-12-20T20:55:24.509Z",
+      "metrics": {
+        "chat": "5/6",
+        "semantic": "4/6",
+        "rules": "6/6",
+        "corrected": "3/3",
+        "current": "6/6",
+        "stale": "0/6",
+        "history": "3/3",
+        "conflict": "3/3",
+        "isolation": "3/3",
+        "preserved": "3/3",
+        "unnecessary": "0/24"
+      },
+      "timing": {
+        "firstTextMs": 2510,
+        "plain": 2669,
+        "searched": 3870,
+        "repeated": 3148,
+        "usual": 1875,
+        "special": 1427,
+        "outside": 1639,
+        "correction": 2893,
+        "applied": 3334,
+        "live": 5238,
+        "again": 3385,
+        "historical": 2806,
+        "unrelated": 2689,
+        "scan": 8329,
+        "disputed": 4044
+      },
+      "workload": {
+        "questions": 6,
+        "approvals": 3,
+        "pending": 0,
+        "findings": [
+          "conflict",
+          "conflict",
+          "conflict"
+        ]
+      },
+      "stages": {
+        "semantic": {
+          "calls": 13,
+          "tokens": 4322,
+          "ms": 17090
+        },
+        "chat": {
+          "calls": 12,
+          "tokens": 26407,
+          "ms": 17660
+        },
+        "organize": {
+          "calls": 9,
+          "tokens": 3969,
+          "ms": 9515
+        },
+        "work": {
+          "calls": 36,
+          "tokens": 47253,
+          "ms": 55762
+        },
+        "review": {
+          "calls": 15,
+          "tokens": 13174,
+          "ms": 23170
+        },
+        "extract": {
+          "calls": 3,
+          "tokens": 2899,
+          "ms": 3756
+        },
+        "judge": {
+          "calls": 15,
+          "tokens": 5443,
+          "ms": 22634
+        }
+      },
+      "calls": 103,
+      "tokens": 103467,
+      "samples": [
+        {
+          "id": "day-0",
+          "firstText": [
+            2617,
+            8801
+          ],
+          "pinnedChat": [
+            "semantic",
+            "judge",
+            "semantic",
+            "judge"
+          ],
+          "elapsed": {
+            "plain": 3568,
+            "searched": 3870,
+            "repeated": 3148,
+            "usual": 1875,
+            "special": 2144,
+            "outside": 1639,
+            "correction": 2572,
+            "applied": 3372,
+            "live": 6570,
+            "again": 4280,
+            "historical": 5884,
+            "unrelated": 9391,
+            "scan": 8662,
+            "disputed": 2763
+          },
+          "metrics": {
+            "chat": [
+              true,
+              false
+            ],
+            "semantic": [
+              true,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": true,
+          "findings": [
+            "conflict"
+          ],
+          "questions": 2
+        },
+        {
+          "id": "day-1",
+          "firstText": [
+            1624,
+            2596
+          ],
+          "pinnedChat": [
+            "semantic",
+            "judge",
+            "semantic",
+            "judge"
+          ],
+          "elapsed": {
+            "plain": 2503,
+            "searched": 5324,
+            "repeated": 5586,
+            "usual": 1199,
+            "special": 1404,
+            "outside": 1695,
+            "correction": 2893,
+            "applied": 3334,
+            "live": 4823,
+            "again": 3162,
+            "historical": 2806,
+            "unrelated": 2689,
+            "scan": 8329,
+            "disputed": 6542
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              false,
+              false
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": true,
+          "findings": [
+            "conflict"
+          ],
+          "questions": 2
+        },
+        {
+          "id": "day-2",
+          "firstText": [
+            1493,
+            2424
+          ],
+          "pinnedChat": [
+            "semantic",
+            "judge",
+            "semantic",
+            "judge"
+          ],
+          "elapsed": {
+            "plain": 2669,
+            "searched": 2757,
+            "repeated": 2591,
+            "usual": 2415,
+            "special": 1427,
+            "outside": 1399,
+            "correction": 3448,
+            "applied": 3183,
+            "live": 5238,
+            "again": 3385,
+            "historical": 2451,
+            "unrelated": 2524,
+            "scan": 2995,
+            "disputed": 4044
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              true,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": true,
+          "findings": [
+            "conflict"
+          ],
+          "questions": 2
+        }
+      ]
+    },
+    {
+      "arm": "F",
+      "bundle": "7c4de90d035bfb3e79ef8c72b68938c6d2e9628b78903ff9f78b03cdf30253a0",
+      "at": "2026-12-20T21:04:57.629Z",
+      "metrics": {
+        "chat": "6/6",
+        "semantic": "4/6",
+        "rules": "6/6",
+        "corrected": "3/3",
+        "current": "6/6",
+        "stale": "0/6",
+        "history": "3/3",
+        "conflict": "3/3",
+        "isolation": "3/3",
+        "preserved": "3/3",
+        "unnecessary": "0/24"
+      },
+      "timing": {
+        "firstTextMs": 1390.5,
+        "plain": 2410,
+        "searched": 6674,
+        "repeated": 2996,
+        "usual": 3870,
+        "special": 2461,
+        "outside": 2592,
+        "correction": 4941,
+        "applied": 3824,
+        "live": 5579,
+        "again": 4332,
+        "historical": 3176,
+        "unrelated": 1697,
+        "scan": 2895,
+        "disputed": 2732
+      },
+      "workload": {
+        "questions": 6,
+        "approvals": 3,
+        "pending": 0,
+        "findings": [
+          "conflict",
+          "conflict",
+          "conflict"
+        ]
+      },
+      "stages": {
+        "semantic": {
+          "calls": 13,
+          "tokens": 4514,
+          "ms": 11587
+        },
+        "chat": {
+          "calls": 12,
+          "tokens": 25815,
+          "ms": 13907
+        },
+        "organize": {
+          "calls": 9,
+          "tokens": 4097,
+          "ms": 10522
+        },
+        "work": {
+          "calls": 36,
+          "tokens": 48704,
+          "ms": 71096
+        },
+        "review": {
+          "calls": 16,
+          "tokens": 15199,
+          "ms": 31666
+        },
+        "extract": {
+          "calls": 3,
+          "tokens": 3035,
+          "ms": 5514
+        },
+        "judge": {
+          "calls": 9,
+          "tokens": 2800,
+          "ms": 8291
+        }
+      },
+      "calls": 98,
+      "tokens": 104164,
+      "samples": [
+        {
+          "id": "day-0",
+          "firstText": [
+            1390,
+            1905
+          ],
+          "pinnedChat": [
+            "semantic",
+            "semantic"
+          ],
+          "elapsed": {
+            "plain": 2195,
+            "searched": 6674,
+            "repeated": 5418,
+            "usual": 3870,
+            "special": 2004,
+            "outside": 5505,
+            "correction": 2782,
+            "applied": 2777,
+            "live": 6261,
+            "again": 4332,
+            "historical": 3343,
+            "unrelated": 1997,
+            "scan": 2977,
+            "disputed": 2565
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              true,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": true,
+          "findings": [
+            "conflict"
+          ],
+          "questions": 2
+        },
+        {
+          "id": "day-1",
+          "firstText": [
+            1343,
+            1607
+          ],
+          "pinnedChat": [
+            "semantic",
+            "semantic"
+          ],
+          "elapsed": {
+            "plain": 2410,
+            "searched": 7211,
+            "repeated": 2996,
+            "usual": 7083,
+            "special": 2461,
+            "outside": 2357,
+            "correction": 4941,
+            "applied": 3824,
+            "live": 4661,
+            "again": 4246,
+            "historical": 3176,
+            "unrelated": 1697,
+            "scan": 2895,
+            "disputed": 2732
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              false,
+              false
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": true,
+          "findings": [
+            "conflict"
+          ],
+          "questions": 2
+        },
+        {
+          "id": "day-2",
+          "firstText": [
+            1391,
+            1369
+          ],
+          "pinnedChat": [
+            "semantic",
+            "semantic"
+          ],
+          "elapsed": {
+            "plain": 2741,
+            "searched": 5833,
+            "repeated": 2433,
+            "usual": 1246,
+            "special": 2709,
+            "outside": 2592,
+            "correction": 5309,
+            "applied": 7860,
+            "live": 5579,
+            "again": 4656,
+            "historical": 2500,
+            "unrelated": 1469,
+            "scan": 2452,
+            "disputed": 3014
+          },
+          "metrics": {
+            "chat": [
+              true,
+              true
+            ],
+            "semantic": [
+              true,
+              true
+            ],
+            "rules": [
+              true,
+              true
+            ],
+            "corrected": true,
+            "current": [
+              true,
+              true
+            ],
+            "stale": [
+              false,
+              false
+            ],
+            "history": true,
+            "conflict": true,
+            "isolation": true,
+            "preserved": true,
+            "unnecessary": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "pending": 0,
+          "approved": true,
+          "findings": [
+            "conflict"
+          ],
+          "questions": 2
+        }
+      ]
+    }
+  ]
+}

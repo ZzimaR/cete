@@ -115,10 +115,12 @@ Background workers and reviewers independently retrieve memories using the task 
 **Settings → General settings** includes a **Semantic recall** switch, enabled by default. When keyword results are weak, the background model can select relevant excerpts visible to the current agent. This can add one model request per context, increasing latency and usage. Disabling the background model also disables semantic recall. Workers and reviewers retrieve independently. The submission itself is excluded from review queries. Expand a reply’s context details to see semantic matches.
 
 - Memories are kept indefinitely by default. Choose a fixed end date or an inactivity period when creating or editing one. Loading an entry into context or finding it through the agent search tool renews an inactivity period. Browsing the list does not. Pinned records also respect expiry.
-- In **Memory Center → Expired**, review the content and retention settings before saving to reactivate a memory. Expiry and archiving stop recall. Existing chats, tasks and reviews remain intact.
-- Open **Revision history** on an updated memory to inspect up to five previous versions. **Edit from this version** fills the editor for review before saving. Historical text does not participate in automatic recall. Changing visibility or permanently deleting the memory clears its versions.
+- In **Memory → All → All scopes → Expired**, review the content and retention settings before saving to reactivate a memory. Expiry and archiving stop recall. Existing chats, tasks and reviews remain intact.
+- Open **Details → Revision history** on an updated memory to inspect up to five previous versions. **Edit from this version** fills the editor for review before saving. Historical text does not participate in automatic recall. Changing visibility or permanently deleting the memory clears its versions.
 
 #### Review lessons in Memory Center
+
+In **All**, filter by scope, type or keyword. Review suggestions under **Pending** and restore memories under **Archived**. Cards show paused recall and conflicting judgments immediately. Open **Details** for default guidance, last use and any review evidence, feedback or revisions.
 
 **Automatic organization** checks recent memories in one audience after group conversations, DMs and background tasks. With the suggest or auto write policy and an enabled background model, changes to the selected versions can trigger model calls and consume quota. Manual mode or disabling the background model stops new scans. Review results in Memory Center.
 
@@ -159,7 +161,7 @@ When a correction or review specifies a lasting exception, Cete can propose a ch
 
 Support raises the priority of relevant lessons within their existing scope. Each observation loses half its weight every 60 days. Turning off agent memory leaves shared channel rules available. Editing the text, archiving or reactivating an expired lesson clears old support. Opening an earlier version for editing only changes the record when you save it.
 
-Open **Memory → Lessons** to see rules learned from corrections, returned work and accepted revisions. **View source** expands the task and review timeline. If the original task is deleted, you can still edit, archive or delete its lessons. Check the channel, agent and visibility before approving a suggestion.
+Open **Memory → All → All scopes → Lessons** to see rules learned from corrections, returned work and accepted revisions. **Details → View source** expands the task and review timeline. If the original task is deleted, you can still edit, archive or delete its lessons. Check the channel, agent and visibility before approving a suggestion.
 
 - Corrections to shared rules in a channel stay in that channel. Corrections in DMs stay in the agent’s DMs. Manual mode and disabled background extraction prevent automatic learning.
 - Corrections to a channel task, reviewer feedback and lessons from revisions apply only to the original worker in that channel. Disabling agent memory for the channel prevents these task lessons from being extracted or recalled.

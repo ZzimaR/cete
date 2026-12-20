@@ -57,35 +57,43 @@ function RevisionHistory({ item, onEdit }: Props) {
 }
 
 export function MemoryDetails({ item, onEdit, reload }: Props & { reload: () => void }) {
-  const [panel, setPanel] = useState<'history' | 'source'>()
+  const [panel, setPanel] = useState<'details' | 'history' | 'source'>()
   const source = item.lessonTaskId && item.sourceConversationId && item.scopeId
   const updated = new Date(item.updatedAtMs)
+  const active = item.status === 'active' && (item.expiresAtMs ?? Infinity) > Date.now()
   return <>
     <div className="cete_memory_meta">
-      {item.status === 'active' && (item.expiresAtMs ?? Infinity) > Date.now() && (
-        item.recallPaused ? <MemoryUseHint advice={{ action: 'ask', reason: 'conflict' }} />
-          : <MemoryUseHint advice={defaultUse(item)} brief />
-      )}
+      {active && item.recallPaused && <MemoryUseHint advice={{ action: 'ask', reason: 'conflict' }} />}
+      {active && !!item.judgmentHealth?.conflict && <strong className="cete_memory_conflict">
+        {t("{count} 项判断有分歧，暂不引用", { count: item.judgmentHealth.conflict })}
+      </strong>}
+      <time title={updated.toLocaleString()}>{t("更新于 {date}", { date: dateLabel(item.updatedAtMs) })}</time>
+      <button type="button" className="cete_memory_link cete_memory_toggle" aria-expanded={!!panel}
+        onClick={() => setPanel(panel ? undefined : 'details')}>
+        {t("详情")}<Icon name="chevronDown" size={14} />
+      </button>
+    </div>
+    {panel && <div className="cete_memory_meta">
+      {active && !item.recallPaused && <MemoryUseHint advice={defaultUse(item)} brief />}
       <SupportLabel item={item} />
       {!item.lessonKind && <span>{t("重要度 {score}/5", { score: item.importance })}</span>}
-      <time title={updated.toLocaleString()}>{t("更新于 {date}", { date: dateLabel(item.updatedAtMs) })}</time>
       {item.lastUsedAtMs && <time title={new Date(item.lastUsedAtMs).toLocaleString()}>
         {t("最近加载于 {date}", { date: dateLabel(item.lastUsedAtMs) })}
       </time>}
       {(source || item.hasHistory) && <div className="cete_memory_links">
         {source && <button type="button" className="cete_memory_link" title={item.lessonTaskId}
-          aria-expanded={panel === 'source'} onClick={() => setPanel(panel === 'source' ? undefined : 'source')}>
+          aria-expanded={panel === 'source'} onClick={() => setPanel(panel === 'source' ? 'details' : 'source')}>
           {panel === 'source' ? t("收起来源") : t("查看来源")}<Icon name="chevronDown" size={14} />
         </button>}
         {item.hasHistory && <button type="button" className="cete_memory_link"
           title={t("仅保留最近 5 个旧版本。旧版本不参与自动召回。")}
           aria-label={panel === 'history' ? t("收起修订记录") : t("修订记录")}
-          aria-expanded={panel === 'history'} onClick={() => setPanel(panel === 'history' ? undefined : 'history')}>
+          aria-expanded={panel === 'history'} onClick={() => setPanel(panel === 'history' ? 'details' : 'history')}>
           {t("修订记录")}<Icon name="chevronDown" size={14} />
         </button>}
       </div>}
-    </div>
-    {item.judgmentCounts && <JudgmentHistory item={item} reload={reload} />}
+    </div>}
+    {panel && item.judgmentCounts && <JudgmentHistory item={item} reload={reload} />}
     {panel === 'history' && item.hasHistory && <RevisionHistory item={item} onEdit={onEdit} />}
     {panel === 'source' && source && <LessonHistory item={item} />}
   </>
