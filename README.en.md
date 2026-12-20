@@ -18,7 +18,10 @@
 
 ## Updates
 
-**v0.2.1 · Room tasks and review queues**　[Full changelog and upgrade notes](CHANGELOG.md#english) · [Published releases](https://github.com/ZzimaR/dsh-cete/releases)
+**v0.2.2 · Long conversations and workspace previews**　[Full changelog and upgrade notes](CHANGELOG.md#english) · [Published releases](https://github.com/ZzimaR/dsh-cete/releases)
+
+- **Carry instructions through long conversations.** Room handoffs retain the current request. If summarization fails, teammates still receive excerpts from earlier messages.
+- **Check files in place.** Open read-only previews of supported source files and documents from workspace links in chat.
 
 - **Follow assignments and reviews.** Answer questions in Flow and inspect checklist evidence in Results. Workers can take other tasks while a review is queued.
 

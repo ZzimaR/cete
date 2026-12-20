@@ -15,6 +15,7 @@ export interface ResolvedRoute {
   apiKey?: string
   temperature?: number
   maxTokens?: number
+  contextWindow?: number
   reasoningEffort?: string
 }
 
@@ -95,25 +96,27 @@ export async function listDshModels(ctx: Context): Promise<{
     return { models: [], defaultSelection }
   }
 
-  const resolveReasoning = async (providerId: string, modelId: string): Promise<AvailableModelInfo['reasoning']> => {
-    if (typeof llm.resolveModelInfo !== 'function') return undefined
+  const resolveCapabilities = async (providerId: string, modelId: string): Promise<Pick<AvailableModelInfo, 'reasoning' | 'contextWindow'>> => {
+    if (typeof llm.resolveModelInfo !== 'function') return {}
     try {
       const info = await llm.resolveModelInfo(providerId, modelId)
+      const contextWindow = info?.context?.contextWindow
       const efforts = info?.reasoning?.efforts
-      if (Array.isArray(efforts) && efforts.length > 0) {
-        return {
+      const reasoning = efforts?.length
+        ? {
           efforts: efforts.map(e => ({
             id: String(e.id),
             name: e.name,
             ...(e.description ? { description: e.description } : {}),
           })),
-          ...(info.reasoning?.defaultEffort ? { defaultEffort: String(info.reasoning.defaultEffort) } : {}),
+          ...(info?.reasoning?.defaultEffort ? { defaultEffort: String(info.reasoning.defaultEffort) } : {}),
         }
-      }
+        : undefined
+      return { ...(contextWindow ? { contextWindow } : {}), ...(reasoning ? { reasoning } : {}) }
     } catch {
       // Adapter does not expose extended model metadata
     }
-    return undefined
+    return {}
   }
 
   const providers = llm.listProviders()
@@ -124,7 +127,6 @@ export async function listDshModels(ctx: Context): Promise<{
     try {
       const list = await llm.listModels(p.id)
       for (const m of list) {
-        const reasoning = await resolveReasoning(m.provider, m.id)
         models.push({
           provider: m.provider,
           providerName: friendlyProviderName(p.id, p.name),
@@ -132,7 +134,7 @@ export async function listDshModels(ctx: Context): Promise<{
           name: m.name,
           ...(m.description ? { description: m.description } : {}),
           supportsImages: Array.isArray(m.inputModalities) ? m.inputModalities.includes('image') : undefined,
-          ...(reasoning ? { reasoning } : {}),
+          ...await resolveCapabilities(m.provider, m.id),
           available: availability.available,
           ...(availability.unavailableReason ? { unavailableReason: availability.unavailableReason } : {}),
         })
@@ -143,7 +145,6 @@ export async function listDshModels(ctx: Context): Promise<{
     }
     if (added === 0 && (p.id === OFFICIAL_PROVIDER_ROUTE || p.id === ACCOUNT_PROVIDER_ROUTE)) {
       for (const fb of DEEPSEEK_FALLBACK_CATALOG) {
-        const reasoning = await resolveReasoning(p.id, fb.id)
         models.push({
           provider: p.id,
           providerName: friendlyProviderName(p.id, p.name),
@@ -151,7 +152,7 @@ export async function listDshModels(ctx: Context): Promise<{
           name: fb.name,
           description: fb.description,
           supportsImages: fb.supportsImages,
-          ...(reasoning ? { reasoning } : {}),
+          ...await resolveCapabilities(p.id, fb.id),
           available: availability.available,
           ...(availability.unavailableReason ? { unavailableReason: availability.unavailableReason } : {}),
         })
@@ -249,6 +250,7 @@ export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'mode
     source: 'dsh',
     provider,
     model,
+    contextWindow: models.find(m => m.provider === provider && m.id === model)?.contextWindow,
     ...(mc.temperature !== undefined ? { temperature: mc.temperature } : {}),
     ...(mc.maxTokens !== undefined ? { maxTokens: mc.maxTokens } : {}),
     ...(mc.reasoningEffort ? { reasoningEffort: mc.reasoningEffort } : {}),

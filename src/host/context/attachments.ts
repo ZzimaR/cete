@@ -1,5 +1,6 @@
 import type { PublicAttachment } from '../../shared/types.ts'
 import { CeteError } from '../errors.ts'
+import { excerpt } from '../text.ts'
 import { type CeteStore, toPublicAttachment } from '../store.ts'
 
 const MAX_INLINE_TEXT_ATTACHMENT_CHARS = 24_000
@@ -18,9 +19,7 @@ export function buildAttachmentContext(
       try {
         const { buffer } = store.readAttachmentBytes(att.id)
         const raw = buffer.toString('utf8')
-        const clipped = raw.length > MAX_INLINE_TEXT_ATTACHMENT_CHARS
-          ? `${raw.slice(0, MAX_INLINE_TEXT_ATTACHMENT_CHARS)}\n...(truncated ${raw.length - MAX_INLINE_TEXT_ATTACHMENT_CHARS} chars)`
-          : raw
+        const clipped = excerpt(raw, MAX_INLINE_TEXT_ATTACHMENT_CHARS)
         parts.push(`[Attachment: ${att.fileName} (${att.mime}, ${att.size} bytes)]\n\`\`\`\n${clipped}\n\`\`\``)
       } catch {
         parts.push(`[Attachment: ${att.fileName} (${att.mime}, ${att.size} bytes, unreadable)]`)

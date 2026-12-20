@@ -1,6 +1,8 @@
 import type { BotRecord, CompactionSummary, MessageRecord, PublicAttachment } from '../../shared/types.ts'
 import type { ChatHistoryItem } from '../turns/types.ts'
 import { buildAttachmentContext } from './attachments.ts'
+import { estimateTokens, fitExcerpts, textBudget } from './budget.ts'
+import type { ResolvedRoute } from '../model-routing.ts'
 
 interface ConversationEntry {
   kind: 'user' | 'self' | 'peer'
@@ -18,6 +20,7 @@ interface ConversationPromptInput {
   assignment?: string
   replyToBotName?: string
   compaction?: CompactionSummary | null
+  earlier?: string
 }
 
 export function buildConversationEntries(
@@ -27,18 +30,11 @@ export function buildConversationEntries(
     speaker: BotRecord
     isRoom: boolean
     currentUserMessageId: string
-    compaction?: CompactionSummary | null
   },
 ): ConversationEntry[] {
-  const { speaker, isRoom, currentUserMessageId, compaction } = input
-  const recent = compaction && compaction.upToSeq > 0
-    ? (() => {
-        const after = messages.filter(m => m.seq > compaction.upToSeq)
-        return after.length > 0 ? after : messages.slice(-4)
-      })()
-    : messages
+  const { speaker, isRoom, currentUserMessageId } = input
   const out: ConversationEntry[] = []
-  for (const msg of recent) {
+  for (const msg of messages) {
     if ((msg.status === 'error' || msg.status === 'aborted') && !msg.text) continue
     const attContext = msg.attachments?.length ? buildAttachmentContext(store, msg.attachments) : ''
     const combined = [msg.text, attContext].filter(Boolean).join('\n\n')
@@ -74,6 +70,29 @@ export function buildConversationEntries(
   return out
 }
 
+// A few large messages (including inline files) can exceed the model window
+// well before message-count compaction. Only shorten this request's copy.
+export function fitConversation(input: ConversationPromptInput, route: ResolvedRoute, system: string): ConversationPromptInput {
+  const available = textBudget(route)
+  if (available === undefined) return input
+  const current = input.entries.find(e => e.isCurrentUserTask)
+  const fixed = [system, current?.content ?? input.originalTaskContent, input.assignment ?? '']
+  if (input.isRoom && (input.assignment || input.entries.at(-1)?.kind === 'peer')) fixed.push(input.originalTaskContent)
+  const budget = available - fixed.reduce((sum, text) => sum + estimateTokens(text), 0)
+  const prior = input.entries.filter(e => e !== current)
+  const texts = [input.compaction?.summary ?? '', input.earlier ?? '', ...prior.map(e => e.content)]
+  const fitted = fitExcerpts(texts, budget, 'tokens')
+  if (fitted === texts) return input
+  const [summary, earlier, ...contents] = fitted
+  let i = 0
+  return {
+    ...input,
+    compaction: input.compaction && { ...input.compaction, summary: summary! },
+    earlier,
+    entries: input.entries.map(e => e === current ? e : { ...e, content: contents[i++]! }),
+  }
+}
+
 export function buildChatHistory(input: ConversationPromptInput): ChatHistoryItem[] {
   const { entries, speaker, isRoom, originalTaskContent, replyToBotName, compaction } = input
   const summaryItem: ChatHistoryItem[] = compaction?.summary
@@ -82,6 +101,7 @@ export function buildChatHistory(input: ConversationPromptInput): ChatHistoryIte
         content: `[早期对话压缩摘要（已压缩 ${compaction.summarizedCount} 条历史消息，截至 #${compaction.upToSeq}）]\n${compaction.summary}`,
       }]
     : []
+  if (input.earlier) summaryItem.push({ role: 'user', content: `[早期对话摘录]\n${input.earlier}` })
   if (!isRoom) {
     return [
       ...summaryItem,
@@ -116,7 +136,7 @@ export function buildChatHistory(input: ConversationPromptInput): ChatHistoryIte
 
 export function buildAgentPrompt(input: ConversationPromptInput): string {
   const { entries, speaker, isRoom, originalTaskContent, replyToBotName, compaction } = input
-  if (!isRoom && entries.length <= 1 && !compaction?.summary) {
+  if (!isRoom && entries.length <= 1 && !compaction?.summary && !input.earlier) {
     return entries[0]?.content ?? originalTaskContent
   }
 
@@ -129,6 +149,7 @@ export function buildAgentPrompt(input: ConversationPromptInput): string {
   if (compaction?.summary) {
     sections.push(`Compacted summary of earlier conversation (${compaction.summarizedCount} messages, up to #${compaction.upToSeq}):\n${compaction.summary}`)
   }
+  if (input.earlier) sections.push(`Earlier conversation excerpts:\n${input.earlier}`)
   if (priorEntries.length > 0) {
     const lines = priorEntries.map(e =>
       e.kind === 'peer'

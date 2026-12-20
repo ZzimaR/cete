@@ -342,6 +342,7 @@ export interface AvailableModelInfo {
   name: string
   description?: string
   supportsImages?: boolean
+  contextWindow?: number
   reasoning?: ModelReasoningInfo
   available: boolean
   unavailableReason?: string
