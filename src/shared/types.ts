@@ -1,3 +1,4 @@
+import type { MemoryGap, MemoryUse } from './memory-use.ts'
 export type BotKind = 'bot' | 'room'
 
 export type BotMode = 'chat' | 'agent'
@@ -49,6 +50,7 @@ export type MemorySuggestionAction = 'add' | 'update' | 'merge' | 'archive'
 export type LessonKind = 'correction' | 'review' | 'rework'
 
 export interface MemoryRecord {
+  recallPaused?: boolean
   hasHistory?: boolean
   supportCount?: number
   lastSupportedAtMs?: number
@@ -125,6 +127,7 @@ export interface SkillRecord {
 }
 
 export interface ContextTraceMemoryItem {
+  use?: MemoryUse
   sourceIds?: string[]
   semantic?: boolean
   id: string
@@ -144,6 +147,7 @@ export interface ContextTraceSkillItem {
 }
 
 export interface ContextTrace {
+  memoryGap?: MemoryGap
   loadedMemories: ContextTraceMemoryItem[]
   loadedSkills: ContextTraceSkillItem[]
   invokedSkillIds?: string[]

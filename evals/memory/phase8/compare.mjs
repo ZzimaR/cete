@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -57,7 +58,7 @@ function measure(samples) {
   return metrics
 }
 
-function score(path) {
+export function score(path) {
   const [,stage,part] = path.match(/memory-phase(\d+)-([a-z]+)-/) ?? []
   assert(stage && part, path)
   if (!automated.includes(part)) return scoreRegression(path)
@@ -81,25 +82,27 @@ function score(path) {
     metrics, samples }
 }
 
-const runs = process.argv.slice(2).sort().map(score)
-const current = runs.filter(r => r.stage === '8')
-const final = current.findLast(r => r.part === 'organize').bundle
-const complete = runs.filter(r => r.stage !== '8' || r.bundle === final)
-assert.deepEqual(complete.filter(r => r.part === 'organize').map(r => +r.stage), [1,2,3,4,5,6,7,8])
-assert.deepEqual(complete.filter(r => r.part === 'challenge').map(r => +r.stage), [7,8])
-assert.deepEqual(complete.filter(r => r.stage === '8' && automated.includes(r.part)).map(r => r.part),
-  ['audience','audit','challenge','organize'])
-const regression = current.find(r => r.part === 'calendar')
-if (regression) {
-  const parts = current.filter(r => r.bundle === regression.bundle).map(r => r.part)
-  for (const part of ['boundaries','calendar','competition','compound','feedback','probes','transfer','varied']) {
-    assert(parts.includes(part), 'Incomplete regression suite: ' + part)
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const runs = process.argv.slice(2).sort().map(score)
+  const current = runs.filter(r => r.stage === '8')
+  const final = current.findLast(r => r.part === 'organize').bundle
+  const complete = runs.filter(r => r.stage !== '8' || r.bundle === final)
+  assert.deepEqual(complete.filter(r => r.part === 'organize').map(r => +r.stage), [1,2,3,4,5,6,7,8])
+  assert.deepEqual(complete.filter(r => r.part === 'challenge').map(r => +r.stage), [7,8])
+  assert.deepEqual(complete.filter(r => r.stage === '8' && automated.includes(r.part)).map(r => r.part),
+    ['audience','audit','challenge','organize'])
+  const regression = current.find(r => r.part === 'calendar')
+  if (regression) {
+    const parts = current.filter(r => r.bundle === regression.bundle).map(r => r.part)
+    for (const part of ['boundaries','calendar','competition','compound','feedback','probes','transfer','varied']) {
+      assert(parts.includes(part), 'Incomplete regression suite: ' + part)
+    }
   }
+  const hashes = Object.fromEntries(automated.map(name => [name, createHash('sha256')
+    .update(readFileSync(local(name === 'audit' ? 'holdout.mjs' : name + '.mjs'), 'utf8').replaceAll('\r\n','\n')).digest('hex')]))
+  const total = key => runs.reduce((sum, run) => sum + run[key], 0)
+  const summary = { calls: total('calls'), tokens: total('tokens'), hashes, final }
+  for (const r of runs) console.log(r.stage, r.part, r.bundle.slice(0,7), JSON.stringify(r.metrics))
+  console.log(summary)
+  writeFileSync(local('results.json'), JSON.stringify({ summary, runs }, null, 2) + '\n')
 }
-const hashes = Object.fromEntries(automated.map(name => [name, createHash('sha256')
-  .update(readFileSync(local(name === 'audit' ? 'holdout.mjs' : name + '.mjs'), 'utf8').replaceAll('\r\n','\n')).digest('hex')]))
-const total = key => runs.reduce((sum, run) => sum + run[key], 0)
-const summary = { calls: total('calls'), tokens: total('tokens'), hashes, final }
-for (const r of runs) console.log(r.stage, r.part, r.bundle.slice(0,7), JSON.stringify(r.metrics))
-console.log(summary)
-writeFileSync(local('results.json'), JSON.stringify({ summary, runs }, null, 2) + '\n')

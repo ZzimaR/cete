@@ -152,6 +152,7 @@ async function runModel(
   if (speaker.mode === 'agent' && route.source === 'dsh') {
     const promptWithHistory = buildAgentPrompt(promptInput)
     const turnImages = (userMessage.attachments ?? []).filter(a => a.isImage)
+    collabContext.excludedMemoryKeys = builtContext.excludedMemoryKeys
     output = await services.agentRunner.run(
       speaker,
       route,
@@ -346,7 +347,7 @@ export async function executeSpeakerTurn(
       ...(output.steps ? { steps: output.steps } : {}),
       modelUsed: output.modelUsed,
       ...(output.usage ? { usage: output.usage } : {}),
-      ...(trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0
+      ...(trace.memoryGap || trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0
         ? { contextTrace: trace }
         : {}),
       status: 'done',

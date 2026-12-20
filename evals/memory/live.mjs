@@ -1,4 +1,6 @@
 // Disposable DSH evaluation plugin. Run only via the dedicated evaluation launcher.
+import { calibration } from './phase9/calibration.mjs'
+import { selective } from './phase9/selective.mjs'
 import { audit } from './phase8/holdout.mjs'
 import { audience } from './phase8/audience.mjs'
 import { challenge } from './phase8/challenge.mjs'
@@ -25,8 +27,9 @@ const host = new URL({
   phase5: '../../tmp/phase5-host.mjs',
   phase6: '../../tmp/phase6-host.mjs',
   phase7: '../../tmp/phase7-host.mjs',
-  phase8: '../../lib/index.js',
-}[process.env.CETE_MEMORY_STAGE || 'phase8'], import.meta.url)
+  phase8: '../../tmp/phase8-host.mjs',
+  phase9: '../../lib/index.js',
+}[process.env.CETE_MEMORY_STAGE || 'phase9'], import.meta.url)
 const { CeteRuntime, CeteStore, listDshModels, recallMemories } = await import(host.href)
 
 export const name = 'cete-memory-eval'
@@ -61,7 +64,7 @@ function observe(ctx, id) {
           .filter((b) => b.type === 'text')
           .map((b) => b.text)
           .join('\n')
-        const stage = system.includes('[Memory organization]') ? 'organize' : system.includes('[Memory consolidation]') ? 'draft' : system.includes('[Memory relevance]') ? 'semantic' : system.includes('memory curator')
+        const stage = system.includes('[Memory judgment]') ? 'judge' : system.includes('[Memory organization]') ? 'organize' : system.includes('[Memory consolidation]') ? 'draft' : system.includes('[Memory relevance]') ? 'semantic' : system.includes('memory curator')
           ? 'extract'
           : input.includes('[独立只读验收]')
             ? 'review'
@@ -151,11 +154,11 @@ async function scenario(ctx, id, fn, policy = 'manual') {
     const question = read().question
     if (question && answer) {
       rt.answerTask(tid, room.id, question.id, answer)
-      await until(() => !read().question && done())
+      await until(() => done() || (read().question && read().question.id !== question.id))
     }
     await until(() => !rt.isExtractingMemories(extra.conversationId ?? room.id))
     const { status, result, error, acceptance } = read()
-    return { tid, status, result, error, question, reviews: acceptance?.reviews }
+    return { tid, status, result, error, question, repeated: Boolean(question && answer && read().question), reviews: acceptance?.reviews }
   }
   try {
     const data = await fn({ a, b, c, room, store, rt, mem, ask, task })
@@ -593,7 +596,7 @@ async function main(ctx) {
     jobs.length = 0
     holdout(ctx, jobs, scenario, recallMemories)
   }
-  const experiment = { audit, audience, challenge, organize, varied, synthesis, competition, boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
+  const experiment = { calibration, selective, audit, audience, challenge, organize, varied, synthesis, competition, boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
   if (experiment) {
     jobs.length = 0
     experiment(ctx, jobs, scenario)

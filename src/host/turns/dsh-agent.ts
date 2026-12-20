@@ -203,6 +203,8 @@ export class DshAgentRunner {
               bot,
               room: collabContext?.room,
               deniedTools: new Set(bot.deniedTools ?? []),
+              currentRoom: () => this.deps.store.getBot(collabContext?.room?.id ?? ''),
+              excludedMemoryKeys: collabContext?.excludedMemoryKeys,
               memoryService: this.deps.memory,
               memoryWritePolicy: cfg.memoryWritePolicy,
               allSkills: this.deps.store.listSkills(),

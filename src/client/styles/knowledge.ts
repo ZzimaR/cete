@@ -322,6 +322,34 @@ export const knowledgeStyles = `
   color: var(--dsw-alias-state-business-primary, #4d6bfe);
 }
 
+.cete_use_hint, .cete_use_head, .cete_use_label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--cete-fg-2);
+  overflow-wrap: anywhere;
+}
+.cete_use_label {
+  gap: 3px;
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-weight: 500;
+  color: var(--cete-done);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.cete_use_label[data-action=verify] { color: light-dark(#895009, #ffd084); }
+.cete_use_label[data-action=ask] { color: light-dark(#3256c2, #b0c5ff); }
+.cete_use_gap { padding-block: 3px; }
+.cete_use_head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.cete_use_record { padding-block: 5px; line-height: 1.6; color: var(--cete-fg); overflow-wrap: anywhere; }
+.cete_use_record + .cete_use_record {
+  border-top: 1px solid var(--dsw-alias-border-l3, #8883);
+  padding-top: 10px;
+}
+
 /* ─── Context Trace Bar under Bot Replies ─── */
 .cete_trace_wrap {
   margin-top: 6px;
@@ -330,6 +358,9 @@ export const knowledgeStyles = `
   gap: 6px;
 }
 .cete_trace_toggle {
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-self: flex-start;
   display: inline-flex;
   align-items: center;

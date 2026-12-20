@@ -352,10 +352,60 @@ try {
       await group.getByText(/task-paused/).click()
       if (process.env.CETE_SHOTS) await group.screenshot({ path: process.env.CETE_SHOTS + '/challenged.png', animations: 'disabled' })
       assert.equal(db.organization.visible(db.list(scope)).length, 0)
+      await checkJudgment(page, shell, db, bot, room)
     } finally { db.dispose() }
   }
   assert.deepEqual(errors, [])
   console.log('Memory editor passed')
 } finally {
   await browser.close()
+}
+
+
+// Persist a real context trace and read it back through the ordinary message endpoint.
+async function checkJudgment(page, shell, db, bot, room) {
+  const { CeteStore, buildTurnContext } = await import('../../lib/index.js')
+  const store = new CeteStore(process.env.CETE_MEMORY_FIXTURE_DIR, { seedDefaults: false })
+  const target = store.saveBot({ kind: 'room', name: '会员运营组', memberIds: room.memberIds, useRoleMemory: false })
+  const add = (content, options = {}) => db.create({ scope: 'room', scopeId: target.id, content, type: 'decision', ...options })
+  const userText = '帮我算一下本周的会员转化率。'
+  const context = () => buildTurnContext({ speaker: bot, room: target, baseSystemPrompt: '', allSkills: [],
+    userText, memoryService: db }).trace
+  const prior = add('本周会员转化率涉及的到店人数为 532 人。', { type: 'fact' })
+  add('本周到店人数为 480 人。', { type: 'fact', status: 'pending', suggestedAction: 'update',
+    previousContent: prior.content, targetMemoryId: prior.id })
+  const save = (text, contextTrace) => store.appendMessage(target.id,
+    { role: 'bot', senderId: bot.id, senderName: bot.name, status: 'done', text, contextTrace })
+  store.appendMessage(target.id, { role: 'user', status: 'done', text: userText })
+  const gap = context()
+  assert.equal(gap.loadedMemories.length, 0)
+  save('本周的到店人数有变动，请确认最新数据。', gap)
+  add('会员转化率按新增会员人数除以到店人数计算。', { pinned: true })
+  add('本周会员转化率统计覆盖所有门店。\n例外「试营业门店」：单独统计。', {
+    lessonKind: 'correction', type: 'constraint', sourceConversationId: target.id })
+  save('我会按新增会员人数除以到店人数计算，试营业门店单列。请确认本周的到店人数。', context())
+  await page.reload()
+  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+  await shell.locator('.cete_item').filter({ hasText: target.name }).first().click()
+  for (const details of [shell.locator('.cete_process').first(), shell.locator('.cete_process').last()]) {
+    await details.waitFor()
+    if (!await details.evaluate(el => el.open)) await details.locator('summary').first().click()
+    await details.locator('.cete_trace_toggle').click()
+  }
+  const trace = shell.locator('.cete_trace_wrap').last()
+  assert.equal(await shell.locator('.cete_use_gap').count(), 2)
+  for (const label of ['可直接用', '需核对', '需向你求证']) await trace.getByText(label).last().waitFor()
+  assert.doesNotMatch(await trace.innerText(), /532|480/)
+  for (const width of [320, 360, 1360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.mouse.move(0,0)
+    assert.deepEqual(await trace.evaluate(el => [el,...el.querySelectorAll('button,div,span')]
+      .filter(n => n.clientWidth && n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+    if (process.env.CETE_SHOTS && width !== 320) await trace.screenshot({
+      path: process.env.CETE_SHOTS + '/judgment-' + width + '.png', animations: 'disabled' })
+  }
+  await trace.getByText('管理记忆').click()
+  const center = shell.locator('.cete_memory_center')
+  await center.getByRole('tab', { name: '群聊记忆' }).click()
+  await center.locator('.cete_memory_card').filter({ hasText: '532' }).getByText('需向你求证').waitFor()
 }

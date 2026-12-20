@@ -96,9 +96,11 @@ export function resultHeading(text: string): string {
 
 // The model owns the entire deliverable. Never splice individual lines into it.
 export function renderChatDelivery(text: string): string {
-  if (!text.trimStart().startsWith('{')) return text
+  // Unwrap a single fenced envelope only. Preserve prose, examples and other JSON verbatim.
+  const candidate = /^`{3}(?:json)?[ \t]*\r?\n([\s\S]*)\r?\n`{3}$/i.exec(text.trim())?.[1] ?? text
+  if (!candidate.trimStart().startsWith('{')) return text
   try {
-    const value = JSON.parse(text)
+    const value = JSON.parse(candidate)
     if (Object.keys(value).length === 2 && typeof value.evidence === 'string' &&
         typeof value.deliverable === 'string' && value.deliverable.trim()) return value.deliverable
   } catch {

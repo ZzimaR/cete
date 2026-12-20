@@ -20,6 +20,7 @@ export interface RecallMemoriesOptions {
   holdPendingChanges?: boolean
   originalsOnly?: boolean
   independentReview?: boolean
+  inspectOnly?: boolean
   maxRegular?: number
   maxPinned?: number
   tokenBudget?: number
@@ -30,6 +31,7 @@ export interface RecalledMemoryItem {
   content: string
   semantic?: boolean
   truncated?: boolean
+  supported?: boolean
   conditional?: boolean
   sourceIds?: string[]
   consolidationId?: string
@@ -218,7 +220,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   for (const p of pinned) candidateMap.delete(p.id)
   const regularPool = [...candidateMap.values()]
 
-  const events = service.supportEvents(regularPool)
+  const events = service.supportEvents([...pinned, ...regularPool])
   const scored = regularPool.map(record => {
     const lowerContent = record.content.toLowerCase()
     const lowerTags = (record.tags ?? []).map(t => t.toLowerCase())
@@ -271,6 +273,9 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   if (!options.originalsOnly && !options.independentReview) {
     for (const group of service.consolidations.visible(eligible.map(e => e.record))) {
       if (group.checks?.some(c => c.outcome === 'challenged')) continue
+      // A read-only check cannot validate a projection. Use the scoped originals
+      // until an independent task has corroborated this version.
+      if (options.inspectOnly && !group.checks?.some(c => c.outcome === 'supported')) continue
       for (const source of group.sources) groups.set(source.id, group)
     }
   }
@@ -301,7 +306,8 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const rawCost = estimateTokens(content) + OVERHEAD_TOKENS
     if (rawCost <= remaining) {
       seen.add(key)
-      items.push({ record: rec, content, ...(sourceIds && { sourceIds, consolidationId: groups.get(rec.id)!.id }), ...(conditional && { conditional }), ...(semantic.has(rec.id) && { semantic: true }) })
+      const supported = sourceIds ? groups.get(rec.id)?.checks?.some(c => c.outcome === 'supported') : events.has(rec.id)
+      items.push({ record: rec, content, ...(supported && { supported }), ...(sourceIds && { sourceIds, consolidationId: groups.get(rec.id)!.id }), ...(conditional && { conditional }), ...(semantic.has(rec.id) && { semantic: true }) })
       usedTokens += rawCost
       return true
     }

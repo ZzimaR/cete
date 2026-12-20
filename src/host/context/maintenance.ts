@@ -1,3 +1,4 @@
+import { canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/judgment.ts'
 import { ORGANIZATION_SYSTEM } from '../memory/organization.ts'
 import type { MemorySource } from '../../shared/consolidation.ts'
 import { CONSOLIDATION_SYSTEM, parseSummary } from '../memory/consolidation.ts'
@@ -19,7 +20,7 @@ import {
 } from '../memory/extraction.ts'
 import { revisionPrompt, taskLessonInput, TASK_LESSON_SYSTEM, parseTaskLesson } from '../memory/lessons.ts'
 import { selectSemanticMatches, SEMANTIC_SYSTEM } from '../memory/semantic.ts'
-import { buildTurnContext, recallOptions, type BuildTurnContextInput } from './builder.ts'
+import { assembleContext, buildTurnContext, recallOptions, type BuildTurnContextInput } from './builder.ts'
 import { recallMemories } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { resolveModelRoute } from '../model-routing.ts'
@@ -62,9 +63,22 @@ export class ConversationMaintenance {
     ).catch(() => undefined)
     signal.throwIfAborted()
     if (this.isDisposed()) throw new CeteError('Runtime disposed.', 'CETE_ABORTED')
-    const latest = this.getConfig()
-    return buildTurnContext({ ...input, room: liveRoom(),
-      semanticMatches: latest.semanticRecall && latest.backgroundModelMode !== 'off' ? semanticMatches : undefined })
+    const enabled = () => {
+      const latest = this.getConfig()
+      return latest.semanticRecall && latest.backgroundModelMode !== 'off'
+    }
+    const turn = { ...input, room: liveRoom(), semanticMatches }
+    if (!enabled()) return buildTurnContext({ ...input, room: turn.room })
+    const scoped = recallOptions(turn)
+    const recalled = recallMemories(this.memory, scoped)
+    if (!recalled.items.some(canJudge)) return assembleContext(turn, recalled)
+    const judgments = await judgeObservations(recalled.items, scoped, prompt =>
+      this.runMemoryModel(target, input.speaker.id, JUDGMENT_SYSTEM, prompt, signal, 8000),
+    ).catch(() => undefined)
+    signal.throwIfAborted()
+    if (this.isDisposed()) throw new CeteError('Runtime disposed.', 'CETE_ABORTED')
+    // Re-query after the async boundary, including membership, policy and pending changes.
+    return buildTurnContext({ ...input, room: liveRoom(), ...(enabled() && { semanticMatches, judgments }) })
   }
 
   isExtractingMemories(conversationId: string): boolean {

@@ -126,6 +126,14 @@ Background workers and reviewers independently retrieve memories using the task 
 - **Possible conflict** pauses automatic recall of disputed records and identical copies for the same audience. Expand originals to edit or archive outdated notes. Choose **Keep both** for a false alarm. The system preserves all originals.
 - **Review evidence** comes from subsequent independently reviewed tasks. Workers can use a summary while reviewers check the originals available to them. Matching evidence from a first-pass acceptance supports the summary. A return or pause with matching evidence suspends it and restores eligible originals. Inspect the review, ungroup and consolidate again as needed. Evidence for a single delivery cannot establish that a rule applies universally.
 
+**Memory guidance for this turn** is available in the reply details. Memory Center shows the default guidance. Each turn also considers whether the question concerns the past or present and what new evidence is available.
+
+- **Can use directly** covers applicable agreements, corroborated practices and historical records for a retrospective query. Current instructions and answers take precedence.
+- **Verify first** applies to exceptions, excerpts and observations that cannot establish current conditions. Read-only inspections use visible originals for summaries without independent support. Reviewers always check originals within their own scope.
+- **Needs your input** flags a possible gap. A chat can ask directly. A background task that supports questions can pause for your answer. Only essential gaps without other evidence warrant a question. Read-only tasks and tasks without permission to ask should report the gap. Check the task panel for actual pending questions.
+
+With semantic recall and background models enabled, a turn with facts or summaries may use one additional metered model call to judge applicability. Timeouts, disabled models and invalid output leave verification guidance in place. Excluded records have no preview and automatic recall does not renew them. Judgments are fallible. Check sources before important decisions.
+
 **Consolidate memories** appears in Memory Center when at least two eligible notes share an audience. Select 2–6 shared notes in one room, private notes for one agent, or lessons for one member in one room. Use active, unpinned notes without pending changes. Global preferences and portable role memories stay separate.
 
 - Write one line or select **Generate draft** to send the selected text to the configured background model. Check applicability, quantities, restrictions and negations before selecting **Confirm summary**. Resolve conflicting actions for the same condition first. Cete attaches structured exceptions verbatim.

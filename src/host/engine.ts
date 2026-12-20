@@ -1238,12 +1238,15 @@ export class CeteRuntime {
         room: collabContext.room,
         baseSystemPrompt: targetBot.systemPrompt,
         userText: dmText,
+        clarification: askUser ? 'tool' : 'readonly',
         independentReview: turnOptions?.liveState?.reviewing,
+        inspectOnly: turnOptions?.liveState?.inspectOnly,
         memoryQueries: isAsyncTask ? collabContext.memoryQueries : undefined,
         allSkills: this.store.listSkills(),
         memoryService: this.memory,
         roomContextHint: dmSystemHint + (askUser ? '\nIf a necessary user decision or missing fact blocks this task, call cete_ask_user alone before any dependent actions. Do not ask in a final reply. Answers resume the task. Never request secrets or use this for tool permissions.' : ''),
       }, watchdog.controller.signal)
+      childCollab.excludedMemoryKeys = built.excludedMemoryKeys
       const effectiveSystem = built.systemPrompt.trim()
       const dmPrompt = isAsyncTask
         ? (collabContext.room

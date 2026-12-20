@@ -764,9 +764,10 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           ...(query ? { query } : {}),
           limit: Number.isFinite(limitRaw) ? limitRaw : 200,
         })
+        const held = runtime.memory.pendingChangeIds(memories)
         return jsonResponse({
           ok: true,
-          memories,
+          memories: memories.map(m => held.has(m.id) ? { ...m, recallPaused: true } : m),
           consolidations: runtime.memory.consolidations.visible(memories),
           findings: runtime.memory.organization.visible(memories),
           counts: runtime.memory.counts(),

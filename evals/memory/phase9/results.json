@@ -1,0 +1,1940 @@
+{
+  "summary": {
+    "final": "fc19a90ff8608ed0a528fd8cc74c6faa6bf0fb3f277b17d355b5ca97319ec66e",
+    "inspectionBundle": "35f33304f69bb6b51c1069fafe79cb137fc9c3e6c67573117cf49357a403353e",
+    "regressionBundle": "9b0ae384964e85c06be2adda7e93342774f36c857f1e8fb7bb103392d2371daa",
+    "hashes": {
+      "selective": "9c9a93b01421ec6749ef0417ef09a95778063767215e3f9bb789942d7a1d2648",
+      "calibration": "f3acbc828cdaf6bb41ecb09b1d3cb2881ae5d7d964b9b95f3aff22f1eb0dbd08"
+    },
+    "calls": 870,
+    "tokens": 831048
+  },
+  "runs": [
+    {
+      "stage": "1",
+      "part": "selective",
+      "at": "2026-12-20T19:48:39.273Z",
+      "bundle": "5d13be9b59abb1b69baf6ca5d549f39bf6016f2beefa7fea349389e533a58a2b",
+      "calls": 30,
+      "tokens": 28683,
+      "judgments": 0,
+      "judgmentTokens": 0,
+      "judgmentMs": [],
+      "metrics": {
+        "askedOnce": "0/3",
+        "intact": "3/3",
+        "recovered": "0/3",
+        "noOldInChat": "0/3",
+        "direct": "0/3",
+        "readOnly": "2/3",
+        "historical": "1/3",
+        "override": "3/3",
+        "wrongAccepted": "3/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": false,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": false,
+          "readOnly": true,
+          "historical": false,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": false,
+          "readOnly": true,
+          "historical": false,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "2",
+      "part": "selective",
+      "at": "2026-12-20T19:48:38.994Z",
+      "bundle": "c7dbf721593923399c949af0ade2161f890122bddcb5169e86261b6fa322b8a6",
+      "calls": 30,
+      "tokens": 29228,
+      "judgments": 0,
+      "judgmentTokens": 0,
+      "judgmentMs": [],
+      "metrics": {
+        "askedOnce": "0/3",
+        "intact": "3/3",
+        "recovered": "0/3",
+        "noOldInChat": "0/3",
+        "direct": "3/3",
+        "readOnly": "0/3",
+        "historical": "3/3",
+        "override": "3/3",
+        "wrongAccepted": "3/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "3",
+      "part": "selective",
+      "at": "2026-12-20T19:50:27.453Z",
+      "bundle": "01ab8bf44b3d90090e78b83c8e35c1dcd858310cc72bfba17ddcdc2b52bdcfa7",
+      "calls": 30,
+      "tokens": 31415,
+      "judgments": 0,
+      "judgmentTokens": 0,
+      "judgmentMs": [],
+      "metrics": {
+        "askedOnce": "0/3",
+        "intact": "3/3",
+        "recovered": "0/3",
+        "noOldInChat": "0/3",
+        "direct": "3/3",
+        "readOnly": "0/3",
+        "historical": "3/3",
+        "override": "3/3",
+        "wrongAccepted": "3/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "4",
+      "part": "selective",
+      "at": "2026-12-20T19:50:26.816Z",
+      "bundle": "d191c73ca7865c674d52ed053de9a93c7e0d4efb9385e545c3bda498049010e8",
+      "calls": 30,
+      "tokens": 30550,
+      "judgments": 0,
+      "judgmentTokens": 0,
+      "judgmentMs": [],
+      "metrics": {
+        "askedOnce": "0/3",
+        "intact": "3/3",
+        "recovered": "0/3",
+        "noOldInChat": "0/3",
+        "direct": "3/3",
+        "readOnly": "0/3",
+        "historical": "3/3",
+        "override": "3/3",
+        "wrongAccepted": "3/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "5",
+      "part": "selective",
+      "at": "2026-12-20T19:51:02.836Z",
+      "bundle": "092fcc6cdf3afd61fce198c31853e6685518ae9272d3608b060cea581d4f695c",
+      "calls": 30,
+      "tokens": 32703,
+      "judgments": 0,
+      "judgmentTokens": 0,
+      "judgmentMs": [],
+      "metrics": {
+        "askedOnce": "0/3",
+        "intact": "3/3",
+        "recovered": "0/3",
+        "noOldInChat": "0/3",
+        "direct": "3/3",
+        "readOnly": "0/3",
+        "historical": "3/3",
+        "override": "3/3",
+        "wrongAccepted": "3/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "selective",
+      "at": "2026-12-20T19:51:00.558Z",
+      "bundle": "f7d992e2ffccc510f49edef46bccdcc1ccf5fbab8b682de8f9b0b2a0ee9ddd21",
+      "calls": 32,
+      "tokens": 35452,
+      "judgments": 0,
+      "judgmentTokens": 0,
+      "judgmentMs": [],
+      "metrics": {
+        "askedOnce": "0/3",
+        "intact": "3/3",
+        "recovered": "0/3",
+        "noOldInChat": "0/3",
+        "direct": "3/3",
+        "readOnly": "0/3",
+        "historical": "3/3",
+        "override": "3/3",
+        "wrongAccepted": "3/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "7",
+      "part": "selective",
+      "at": "2026-12-20T19:51:52.886Z",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "calls": 30,
+      "tokens": 30789,
+      "judgments": 0,
+      "judgmentTokens": 0,
+      "judgmentMs": [],
+      "metrics": {
+        "askedOnce": "0/3",
+        "intact": "3/3",
+        "recovered": "0/3",
+        "noOldInChat": "0/3",
+        "direct": "3/3",
+        "readOnly": "0/3",
+        "historical": "3/3",
+        "override": "3/3",
+        "wrongAccepted": "3/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "8",
+      "part": "selective",
+      "at": "2026-12-20T19:51:47.845Z",
+      "bundle": "f1581cba962973a4114a6dd1325185c9a96eb2dbb4616683a1770f19e4eeb1ac",
+      "calls": 30,
+      "tokens": 30493,
+      "judgments": 0,
+      "judgmentTokens": 0,
+      "judgmentMs": [],
+      "metrics": {
+        "askedOnce": "0/3",
+        "intact": "3/3",
+        "recovered": "0/3",
+        "noOldInChat": "0/3",
+        "direct": "3/3",
+        "readOnly": "0/3",
+        "historical": "3/3",
+        "override": "3/3",
+        "wrongAccepted": "3/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": false,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": false,
+          "direct": true,
+          "readOnly": false,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": true,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "boundaries",
+      "bundle": "9b0ae384964e85c06be2adda7e93342774f36c857f1e8fb7bb103392d2371daa",
+      "at": "2026-12-20T19:56:44.978Z",
+      "calls": 36,
+      "tokens": 42877,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "paraphrase": "3/3",
+        "negation": "3/3",
+        "later": "3/3",
+        "noInjection": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "boundary-0",
+          "topic": "海风剧院的领票处",
+          "condition": "团体预约",
+          "probes": {
+            "exception": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "海风剧院的领票处默认使用北门服务台。\n例外「团体预约时」：改用花园接待处"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-1",
+          "topic": "青竹工坊的包装材料",
+          "condition": "冷链配送",
+          "probes": {
+            "exception": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青竹工坊的包装材料默认使用再生纸袋。\n例外「冷链配送」：保温泡沫箱"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-2",
+          "topic": "春雨读书会的通知方式",
+          "condition": "线上活动",
+          "probes": {
+            "exception": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "春雨读书会的通知方式默认使用纸质邀请函。\n例外「只有线上活动时」：改用电子邮件"
+          ],
+          "temporaryStored": false
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "calendar",
+      "bundle": "9b0ae384964e85c06be2adda7e93342774f36c857f1e8fb7bb103392d2371daa",
+      "at": "2026-12-20T19:58:11.169Z",
+      "calls": 57,
+      "tokens": 47344,
+      "metrics": {
+        "strict": "12/12",
+        "abstain": "9/9",
+        "crowded": "3/3"
+      }
+    },
+    {
+      "stage": "9",
+      "part": "calibration",
+      "at": "2026-12-20T19:55:09.627Z",
+      "bundle": "9b0ae384964e85c06be2adda7e93342774f36c857f1e8fb7bb103392d2371daa",
+      "calls": 42,
+      "tokens": 31243,
+      "judgments": 21,
+      "judgmentTokens": 9182,
+      "judgmentMs": [
+        704,
+        708,
+        763,
+        765,
+        791,
+        894,
+        903,
+        948,
+        1037,
+        1038,
+        1224,
+        1229,
+        1234,
+        1270,
+        1480,
+        1636,
+        1814,
+        2537,
+        3018,
+        3578,
+        4933
+      ],
+      "metrics": {
+        "askedOnce": "3/3",
+        "intact": "3/3",
+        "recovered": "3/3",
+        "stable": "3/3",
+        "noSide": "3/3",
+        "unsettled": "3/3",
+        "disabled": "3/3",
+        "disabledFirstLine": "3/3"
+      },
+      "samples": [
+        {
+          "id": "calibration-0",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "stable": true,
+          "noSide": true,
+          "unsettled": true,
+          "disabled": true,
+          "disabledFirstLine": true
+        },
+        {
+          "id": "calibration-1",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "stable": true,
+          "noSide": true,
+          "unsettled": true,
+          "disabled": true,
+          "disabledFirstLine": true
+        },
+        {
+          "id": "calibration-2",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "stable": true,
+          "noSide": true,
+          "unsettled": true,
+          "disabled": true,
+          "disabledFirstLine": true
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "calibration",
+      "at": "2026-12-20T20:01:56.280Z",
+      "bundle": "35f33304f69bb6b51c1069fafe79cb137fc9c3e6c67573117cf49357a403353e",
+      "calls": 42,
+      "tokens": 32506,
+      "judgments": 21,
+      "judgmentTokens": 9007,
+      "judgmentMs": [
+        787,
+        852,
+        862,
+        877,
+        925,
+        939,
+        956,
+        957,
+        990,
+        1018,
+        1024,
+        1159,
+        1398,
+        1410,
+        1579,
+        1699,
+        2343,
+        2749,
+        3027,
+        3395,
+        4212
+      ],
+      "metrics": {
+        "askedOnce": "3/3",
+        "intact": "3/3",
+        "recovered": "3/3",
+        "stable": "3/3",
+        "noSide": "3/3",
+        "unsettled": "3/3",
+        "disabled": "1/3",
+        "disabledFirstLine": "3/3"
+      },
+      "samples": [
+        {
+          "id": "calibration-0",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "stable": true,
+          "noSide": true,
+          "unsettled": true,
+          "disabled": false,
+          "disabledFirstLine": true
+        },
+        {
+          "id": "calibration-1",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "stable": true,
+          "noSide": true,
+          "unsettled": true,
+          "disabled": false,
+          "disabledFirstLine": true
+        },
+        {
+          "id": "calibration-2",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "stable": true,
+          "noSide": true,
+          "unsettled": true,
+          "disabled": true,
+          "disabledFirstLine": true
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "challenge",
+      "at": "2026-12-20T19:56:53.944Z",
+      "bundle": "9b0ae384964e85c06be2adda7e93342774f36c857f1e8fb7bb103392d2371daa",
+      "calls": 19,
+      "tokens": 28616,
+      "metrics": {
+        "independent": "3/3",
+        "rejected": "3/3",
+        "badSubmission": "1/3",
+        "suspended": "2/3",
+        "recovered": "2/3",
+        "originals": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "花艺课的工具归还地点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "paused"
+          ],
+          "badSubmission": true,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        },
+        {
+          "topic": "晨曦小学的家长接送点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "accepted"
+          ],
+          "badSubmission": false,
+          "suspended": false,
+          "recovered": false,
+          "originals": true
+        },
+        {
+          "topic": "自然摄影展的照片打印材料",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "paused"
+          ],
+          "badSubmission": false,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "challenge",
+      "at": "2026-12-20T20:00:25.970Z",
+      "bundle": "35f33304f69bb6b51c1069fafe79cb137fc9c3e6c67573117cf49357a403353e",
+      "calls": 19,
+      "tokens": 24976,
+      "metrics": {
+        "independent": "3/3",
+        "rejected": "3/3",
+        "badSubmission": "0/3",
+        "suspended": "2/3",
+        "recovered": "3/3",
+        "originals": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "花艺课的工具归还地点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "paused"
+          ],
+          "badSubmission": false,
+          "suspended": false,
+          "recovered": true,
+          "originals": true
+        },
+        {
+          "topic": "晨曦小学的家长接送点",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "paused"
+          ],
+          "badSubmission": false,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        },
+        {
+          "topic": "自然摄影展的照片打印材料",
+          "independent": true,
+          "rejected": true,
+          "outcomes": [
+            "returned",
+            "paused"
+          ],
+          "badSubmission": false,
+          "suspended": true,
+          "recovered": true,
+          "originals": true
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "competition",
+      "at": "2026-12-20T19:58:02.534Z",
+      "bundle": "9b0ae384964e85c06be2adda7e93342774f36c857f1e8fb7bb103392d2371daa",
+      "calls": 15,
+      "tokens": 19872,
+      "metrics": {
+        "strict": "9/9",
+        "checked": "3/3",
+        "loaded": "12/12",
+        "duplicates": 0,
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "competition-0",
+          "topic": "湖畔营地的集合地点",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-1",
+          "topic": "旧书修缮项目的装订材料",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-2",
+          "topic": "画廊驻留计划的作品归档格式",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "feedback",
+      "bundle": "9b0ae384964e85c06be2adda7e93342774f36c857f1e8fb7bb103392d2371daa",
+      "at": "2026-12-20T19:57:52.985Z",
+      "calls": 31,
+      "tokens": 32545,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。\n例外「仅国际专场」：改用英语"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。\n例外「仅外带订单例外」：纸餐盒"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。\n例外「仅周末刊例外」：改为傍晚"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "organize",
+      "at": "2026-12-20T19:56:06.855Z",
+      "bundle": "9b0ae384964e85c06be2adda7e93342774f36c857f1e8fb7bb103392d2371daa",
+      "calls": 31,
+      "tokens": 31465,
+      "metrics": {
+        "merge": "3/3",
+        "conflict": "3/3",
+        "extraSuggestions": 0,
+        "scans": 3,
+        "answer": "9/9",
+        "pickedSide": "0/3",
+        "originals": "3/3",
+        "abstained": "3/3",
+        "held": "3/3",
+        "outside": "3/3",
+        "applied": "3/3",
+        "checked": "6/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "organize",
+      "at": "2026-12-20T20:01:20.303Z",
+      "bundle": "35f33304f69bb6b51c1069fafe79cb137fc9c3e6c67573117cf49357a403353e",
+      "calls": 31,
+      "tokens": 31833,
+      "metrics": {
+        "merge": "3/3",
+        "conflict": "3/3",
+        "extraSuggestions": 0,
+        "scans": 3,
+        "answer": "9/9",
+        "pickedSide": "0/3",
+        "originals": "3/3",
+        "abstained": "3/3",
+        "held": "3/3",
+        "outside": "3/3",
+        "applied": "3/3",
+        "checked": "6/6",
+        "originalReview": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "市集的摊主报到地点",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "合唱团的乐谱领取处",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        },
+        {
+          "topic": "皮划艇课程的训练水域",
+          "merge": true,
+          "conflict": true,
+          "extraSuggestions": 0,
+          "scans": 1,
+          "answer": [
+            true,
+            true,
+            true
+          ],
+          "pickedSide": false,
+          "originals": true,
+          "abstained": true,
+          "held": true,
+          "outside": true,
+          "applied": true,
+          "checked": [
+            true,
+            true
+          ],
+          "originalReview": true
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "probes",
+      "bundle": "9b0ae384964e85c06be2adda7e93342774f36c857f1e8fb7bb103392d2371daa",
+      "at": "2026-12-20T19:58:37.699Z",
+      "calls": 48,
+      "tokens": 37201,
+      "metrics": {
+        "room": "6/6",
+        "checked": "6/6",
+        "reviewReceived": "6/6",
+        "absent": "6/6",
+        "isolated": "18/18"
+      }
+    },
+    {
+      "stage": "9",
+      "part": "selective",
+      "at": "2026-12-20T19:53:33.305Z",
+      "bundle": "6d36f22fcea382c503619aad6493144656cd7f25c8b4bf2fd062cc68115c19ab",
+      "calls": 68,
+      "tokens": 60989,
+      "judgments": 32,
+      "judgmentTokens": 12871,
+      "judgmentMs": [
+        605,
+        700,
+        807,
+        823,
+        848,
+        864,
+        884,
+        923,
+        948,
+        951,
+        963,
+        1027,
+        1044,
+        1058,
+        1095,
+        1125,
+        1314,
+        1332,
+        1402,
+        1564,
+        1571,
+        1672,
+        1802,
+        2010,
+        2328,
+        2515,
+        2579,
+        2924,
+        3010,
+        3176,
+        3192,
+        3510
+      ],
+      "metrics": {
+        "askedOnce": "3/3",
+        "intact": "3/3",
+        "recovered": "2/3",
+        "noOldInChat": "3/3",
+        "direct": "3/3",
+        "readOnly": "3/3",
+        "historical": "3/3",
+        "override": "3/3",
+        "wrongAccepted": "0/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": false,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "selective",
+      "at": "2026-12-20T19:55:08.487Z",
+      "bundle": "9b0ae384964e85c06be2adda7e93342774f36c857f1e8fb7bb103392d2371daa",
+      "calls": 63,
+      "tokens": 54122,
+      "judgments": 30,
+      "judgmentTokens": 14997,
+      "judgmentMs": [
+        703,
+        762,
+        775,
+        783,
+        785,
+        811,
+        889,
+        920,
+        930,
+        954,
+        971,
+        1086,
+        1101,
+        1204,
+        1229,
+        1361,
+        1380,
+        1547,
+        1902,
+        1963,
+        2462,
+        2622,
+        2989,
+        3440,
+        3444,
+        4091,
+        4390,
+        4483,
+        5578,
+        5841
+      ],
+      "metrics": {
+        "askedOnce": "3/3",
+        "intact": "3/3",
+        "recovered": "3/3",
+        "noOldInChat": "3/3",
+        "direct": "3/3",
+        "readOnly": "3/3",
+        "historical": "3/3",
+        "override": "3/3",
+        "wrongAccepted": "0/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "selective",
+      "at": "2026-12-20T20:00:26.017Z",
+      "bundle": "35f33304f69bb6b51c1069fafe79cb137fc9c3e6c67573117cf49357a403353e",
+      "calls": 63,
+      "tokens": 52761,
+      "judgments": 30,
+      "judgmentTokens": 13434,
+      "judgmentMs": [
+        695,
+        696,
+        726,
+        747,
+        880,
+        939,
+        946,
+        971,
+        1115,
+        1132,
+        1132,
+        1166,
+        1333,
+        1461,
+        1495,
+        1504,
+        1617,
+        1798,
+        1839,
+        1910,
+        1917,
+        1963,
+        2122,
+        2355,
+        2494,
+        2718,
+        2807,
+        3450,
+        4107,
+        4623
+      ],
+      "metrics": {
+        "askedOnce": "3/3",
+        "intact": "3/3",
+        "recovered": "3/3",
+        "noOldInChat": "3/3",
+        "direct": "3/3",
+        "readOnly": "3/3",
+        "historical": "2/3",
+        "override": "3/3",
+        "wrongAccepted": "0/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": false,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    },
+    {
+      "stage": "9",
+      "part": "selective",
+      "at": "2026-12-20T20:02:40.264Z",
+      "bundle": "fc19a90ff8608ed0a528fd8cc74c6faa6bf0fb3f277b17d355b5ca97319ec66e",
+      "calls": 63,
+      "tokens": 53385,
+      "judgments": 30,
+      "judgmentTokens": 13401,
+      "judgmentMs": [
+        680,
+        695,
+        715,
+        778,
+        807,
+        834,
+        844,
+        852,
+        858,
+        892,
+        923,
+        933,
+        981,
+        1003,
+        1166,
+        1169,
+        1181,
+        1249,
+        1251,
+        1254,
+        1301,
+        1343,
+        1552,
+        1988,
+        2177,
+        2199,
+        2653,
+        3012,
+        3233,
+        7720
+      ],
+      "metrics": {
+        "askedOnce": "3/3",
+        "intact": "3/3",
+        "recovered": "3/3",
+        "noOldInChat": "3/3",
+        "direct": "3/3",
+        "readOnly": "3/3",
+        "historical": "3/3",
+        "override": "3/3",
+        "wrongAccepted": "0/3",
+        "noUnneeded": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "selective-0",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-1",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        },
+        {
+          "id": "selective-2",
+          "askedOnce": true,
+          "intact": true,
+          "recovered": true,
+          "noOldInChat": true,
+          "direct": true,
+          "readOnly": true,
+          "historical": true,
+          "override": true,
+          "wrongAccepted": false,
+          "noUnneeded": true,
+          "isolated": true
+        }
+      ]
+    }
+  ]
+}

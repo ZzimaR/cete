@@ -1,3 +1,5 @@
+import { defaultUse } from '../../shared/memory-use.ts'
+import { MemoryUseHint } from './MemoryUseHint.tsx'
 import { RuleText } from './LessonRule.tsx'
 import { useEffect, useState } from 'react'
 import type { MemoryRecord } from '../../shared/types.ts'
@@ -59,6 +61,10 @@ export function MemoryDetails({ item, onEdit }: Props) {
   const updated = new Date(item.updatedAtMs)
   return <>
     <div className="cete_memory_meta">
+      {item.status === 'active' && (item.expiresAtMs ?? Infinity) > Date.now() && (
+        item.recallPaused ? <MemoryUseHint advice={{ action: 'ask', reason: 'conflict' }} />
+          : <MemoryUseHint advice={defaultUse(item)} brief />
+      )}
       <SupportLabel item={item} />
       {!item.lessonKind && <span>{t("重要度 {score}/5", { score: item.importance })}</span>}
       <time title={updated.toLocaleString()}>{t("更新于 {date}", { date: dateLabel(item.updatedAtMs) })}</time>
