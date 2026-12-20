@@ -1,3 +1,5 @@
+import { ConsolidatedList } from './ConsolidatedList.tsx'
+import type { Consolidation } from '../../shared/consolidation.ts'
 import { formatRule, readRule, type LessonRule } from '../../shared/lesson-rules.ts'
 import { RuleEditor, ruleError, RuleText } from './LessonRule.tsx'
 import { localize, t } from '../i18n.ts'
@@ -6,7 +8,7 @@ import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType, PublicBotReco
 import { ceteApi, type MemorySavePayload } from '../api.ts'
 import { LifetimeBadge, LifetimeEditor } from './MemoryLifetime.tsx'
 import { MemoryDetails, MemoryDiff } from './MemoryDetails.tsx'
-import { LessonOrigin } from './LessonOrigin.tsx'
+import { LessonOrigin, MemoryEntity } from './LessonOrigin.tsx'
 import { Icon } from '../icons.tsx'
 import { CeteSelect, TagChipsInput } from '../ui.tsx'
 import { avatarFor } from '../workbench/display.tsx'
@@ -40,6 +42,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<MemoryType | ''>('')
   const [memories, setMemories] = useState<MemoryRecord[]>([])
+  const [groups, setGroups] = useState<Consolidation[]>([])
   const [counts, setCounts] = useState({ active: 0, pending: 0, archived: 0, expired: 0 })
   const [hasLoaded, setHasLoaded] = useState(false)
   const loadSeqRef = React.useRef(0)
@@ -68,6 +71,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
         ...(query.trim() ? { query: query.trim() } : {}),
       })
       if (loadSeqRef.current !== seq) return
+      setGroups(res.consolidations ?? [])
       setMemories(tab === 'lessons'
         ? res.memories.filter(m => m.lessonKind && m.status !== 'archived')
           .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'))
@@ -396,83 +400,81 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
             </p>
           </div>
         ) : null}
-        {memories.map(mem => {
-          const pinLabel = mem.pinned ? t("取消置顶") : t("置顶")
-          const scopeEntity = mem.scope !== 'user' && mem.scopeId ? botById.get(mem.scopeId) : undefined
-          return (
-          <div className="cete_cfg_card cete_memory_card" key={mem.id}>
-            <div className="cete_memory_card_head" data-compact={mem.status === 'active' && tab !== 'expired'}>
-              <div className="cete_memory_badges">
-                {mem.pinned ? <span className="cete_chip" data-tone="agent">{t("置顶")}</span> : null}
-                {mem.lessonKind ? <LessonOrigin item={mem} bots={bots} onOpen={onEditBot} /> : <>
-                {scopeEntity ? (
-                  <button type="button" className="cete_memory_scope_chip"
-                    onClick={() => onEditBot(scopeEntity)}
-                    title={t("打开{name}的记忆设置", { name: scopeTargetName(mem) })} data-tone={mem.scope === 'room' ? 'room' : undefined}>
-                    {avatarFor(scopeEntity, 18)}
-                    <span>{scopeTargetName(mem)}</span>
-                  </button>
+        <ConsolidatedList key={JSON.stringify([tab, typeFilter, query])} records={memories} groups={groups} bots={bots}
+          onOpen={onEditBot} onChange={() => { void load(); onChanged?.() }}>
+          {mem => {
+            const pinLabel = mem.pinned ? t("取消置顶") : t("置顶")
+            const scopeEntity = mem.scope !== 'user' && mem.scopeId ? botById.get(mem.scopeId) : undefined
+            return (
+              <div className="cete_cfg_card cete_memory_card" key={mem.id}>
+                <div className="cete_memory_card_head" data-compact={mem.status === 'active' && tab !== 'expired'}>
+                  <div className="cete_memory_badges">
+                    {mem.pinned ? <span className="cete_chip" data-tone="agent">{t("置顶")}</span> : null}
+                    {mem.lessonKind ? <LessonOrigin item={mem} bots={bots} onOpen={onEditBot} /> : <>
+                    {scopeEntity ? (
+                      <MemoryEntity bot={scopeEntity} onOpen={onEditBot} />
+                    ) : (
+                      <span className="cete_chip" data-tone={mem.scope === 'room' ? 'room' : undefined}>
+                        {SCOPE_LABELS[mem.scope]} · {scopeTargetName(mem)}
+                      </span>
+                    )}
+                    <span className="cete_chip">{TYPE_LABELS[mem.type]}</span>
+                    {mem.dmOnly ? <span className="cete_chip">{t("仅单聊")}</span> : null}
+                    </>}
+                    <LifetimeBadge item={mem} />
+                    {mem.lessonKind && mem.status === 'pending' && <span className="cete_chip">{t("待确认")}</span>}
+                    {!mem.lessonKind && (mem.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
+                  </div>
+                  <div className="cete_memory_actions">
+                    {mem.status === 'pending' ? (
+                      <>
+                        <button type="button" disabled={(mem.expiresAtMs ?? Infinity) <= Date.now()} className="cete_btn cete_btn_primary" onClick={() => void handlePendingConfirm(mem, 'approve')}>
+                          {mem.suggestedAction === 'update' || mem.suggestedAction === 'merge'
+                            ? t("确认更新")
+                            : mem.suggestedAction === 'archive'
+                              ? t("确认归档")
+                              : t("确认记住")}
+                        </button>
+                        <button type="button" className="cete_btn" onClick={() => void handlePendingConfirm(mem, 'dismiss')}>
+                          {t("忽略")}
+                        </button>
+                      </>
+                    ) : mem.status !== 'archived' ? (
+                      <>
+                        {tab !== 'expired' && <button type="button" className="cete_icon_btn" title={pinLabel} aria-label={pinLabel}
+                          data-active={mem.pinned} onClick={() => void togglePin(mem)}><Icon name="pin" size={16} /></button>}
+                        {tab === 'expired' ? <button type="button" className="cete_btn" onClick={() => edit(mem)}>{t("重新启用")}</button>
+                          : <button type="button" className="cete_icon_btn" title={t("编辑")} aria-label={t("编辑")}
+                            onClick={() => edit(mem)}><Icon name="edit" size={16} /></button>}
+                        <button type="button" className="cete_icon_btn" title={t("归档")} aria-label={t("归档")}
+                          onClick={() => void handleArchiveAction(mem, 'archive')}><Icon name="archive" size={16} /></button>
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" className="cete_btn" onClick={() => void handleArchiveAction(mem, 'restore')}>
+                          {t("恢复")}
+                        </button>
+                        <button type="button" className="cete_btn" onClick={() => void handleArchiveAction(mem, 'remove')}>
+                          {t("永久删除")}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                {mem.suggestedPinned !== undefined ? <div className="cete_hint">{t("确认后将{action}此记忆", { action: mem.suggestedPinned ? t("置顶") : t("取消置顶") })}</div> : null}
+                {mem.status === 'pending' && mem.previousContent && (mem.suggestedAction === 'archive' || mem.content !== mem.previousContent) ? (
+                  <div className="cete_hint">{t("待确认期间暂停引用原记录，忽略后恢复。")}</div>
+                ) : null}
+                {mem.previousContent ? (
+                  <MemoryDiff item={mem} />
                 ) : (
-                  <span className="cete_chip" data-tone={mem.scope === 'room' ? 'room' : undefined}>
-                    {SCOPE_LABELS[mem.scope]} · {scopeTargetName(mem)}
-                  </span>
+                  <div className="cete_memory_content">{mem.lessonKind ? <RuleText content={mem.content} /> : mem.content}</div>
                 )}
-                <span className="cete_chip">{TYPE_LABELS[mem.type]}</span>
-                {mem.dmOnly ? <span className="cete_chip">{t("仅单聊")}</span> : null}
-                </>}
-                <LifetimeBadge item={mem} />
-                {mem.lessonKind && mem.status === 'pending' && <span className="cete_chip">{t("待确认")}</span>}
-                {!mem.lessonKind && (mem.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
+                <MemoryDetails item={mem} onEdit={text => edit(mem, text)} />
               </div>
-              <div className="cete_memory_actions">
-                {mem.status === 'pending' ? (
-                  <>
-                    <button type="button" disabled={(mem.expiresAtMs ?? Infinity) <= Date.now()} className="cete_btn cete_btn_primary" onClick={() => void handlePendingConfirm(mem, 'approve')}>
-                      {mem.suggestedAction === 'update' || mem.suggestedAction === 'merge'
-                        ? t("确认更新")
-                        : mem.suggestedAction === 'archive'
-                          ? t("确认归档")
-                          : t("确认记住")}
-                    </button>
-                    <button type="button" className="cete_btn" onClick={() => void handlePendingConfirm(mem, 'dismiss')}>
-                      {t("忽略")}
-                    </button>
-                  </>
-                ) : mem.status !== 'archived' ? (
-                  <>
-                    {tab !== 'expired' && <button type="button" className="cete_icon_btn" title={pinLabel} aria-label={pinLabel}
-                      data-active={mem.pinned} onClick={() => void togglePin(mem)}><Icon name="pin" size={16} /></button>}
-                    {tab === 'expired' ? <button type="button" className="cete_btn" onClick={() => edit(mem)}>{t("重新启用")}</button>
-                      : <button type="button" className="cete_icon_btn" title={t("编辑")} aria-label={t("编辑")}
-                        onClick={() => edit(mem)}><Icon name="edit" size={16} /></button>}
-                    <button type="button" className="cete_icon_btn" title={t("归档")} aria-label={t("归档")}
-                      onClick={() => void handleArchiveAction(mem, 'archive')}><Icon name="archive" size={16} /></button>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" className="cete_btn" onClick={() => void handleArchiveAction(mem, 'restore')}>
-                      {t("恢复")}
-                    </button>
-                    <button type="button" className="cete_btn" onClick={() => void handleArchiveAction(mem, 'remove')}>
-                      {t("永久删除")}
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-            {mem.suggestedPinned !== undefined ? <div className="cete_hint">{t("确认后将{action}此记忆", { action: mem.suggestedPinned ? t("置顶") : t("取消置顶") })}</div> : null}
-            {mem.status === 'pending' && mem.previousContent && (mem.suggestedAction === 'archive' || mem.content !== mem.previousContent) ? (
-              <div className="cete_hint">{t("待确认期间暂停引用原记录，忽略后恢复。")}</div>
-            ) : null}
-            {mem.previousContent ? (
-              <MemoryDiff item={mem} />
-            ) : (
-              <div className="cete_memory_content">{mem.lessonKind ? <RuleText content={mem.content} /> : mem.content}</div>
-            )}
-            <MemoryDetails item={mem} onEdit={text => edit(mem, text)} />
-          </div>
-          )
-        })}
+            )
+          }}
+        </ConsolidatedList>
       </div>
 
       {tab !== 'expired' && tab !== 'archived' && tab !== 'lessons' && (soloBots.some(b => b.roleMemory?.content?.trim()) || rooms.some(r => r.channelMemory?.trim())) ? (

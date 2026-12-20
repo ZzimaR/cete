@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const dir = dirname(fileURLToPath(import.meta.url))
 const read = file => JSON.parse(readFileSync(file, 'utf8'))
@@ -65,7 +65,7 @@ function score(samples) {
   }
 }
 
-const runs = paths.map(path => {
+export function scoreRegression(path) {
   const [, stage, part] = path.match(/memory-phase(\d+)-(boundaries|feedback|compound|calendar|transfer|probes)-/) ?? []
   assert(stage && part, path)
   const rows = readFileSync(path, 'utf8').trim().split('\n').map(JSON.parse)
@@ -96,10 +96,14 @@ const runs = paths.map(path => {
   }
   const samples = data.map(r => sample(r, part, streams.filter(s => s.id === r.id)))
   return { ...run, metrics: score(samples), samples }
-})
-assert(runs.length)
-console.table(runs.map(r => ({ stage: r.stage, part: r.part, build: r.bundle.slice(0,8), ...r.metrics })).filter(r => files.includes(r.part)))
-const total = key => runs.reduce((sum, run) => sum + run[key], 0)
-const summary = { calls: total('calls'), tokens: total('tokens'), hashes }
-console.log(summary)
-writeFileSync(join(dir, 'results.json'), JSON.stringify({ summary, runs }, null, 2) + '\n')
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const runs = paths.map(scoreRegression)
+  assert(runs.length)
+  console.table(runs.map(r => ({ stage: r.stage, part: r.part, build: r.bundle.slice(0,8), ...r.metrics })).filter(r => files.includes(r.part)))
+  const total = key => runs.reduce((sum, run) => sum + run[key], 0)
+  const summary = { calls: total('calls'), tokens: total('tokens'), hashes }
+  console.log(summary)
+  writeFileSync(join(dir, 'results.json'), JSON.stringify({ summary, runs }, null, 2) + '\n')
+}

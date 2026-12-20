@@ -1,3 +1,4 @@
+import { Consolidations, installConsolidations } from './consolidation.ts'
 import { evidenceById, installEvidence, reviewSupport, type LessonRef } from './evidence.ts'
 import type { CollabTaskRecord } from '../../shared/types.ts'
 import { randomUUID } from 'node:crypto'
@@ -179,6 +180,8 @@ export class CeteMemoryService {
 
   constructor(private readonly dataDir: string) {}
 
+  readonly consolidations = new Consolidations(() => this.database(), this)
+
   private filename(): string {
     return join(this.dataDir, 'memory.sqlite')
   }
@@ -239,6 +242,7 @@ export class CeteMemoryService {
     if (!cols.has('idle_days')) db.exec('ALTER TABLE memories ADD COLUMN idle_days INTEGER')
     installHistory(db)
     installEvidence(db)
+    installConsolidations(db)
     this.db = db
     return db
   }
@@ -786,15 +790,21 @@ export class CeteMemoryService {
   pendingChangeIds(records: MemoryRecord[]): Set<string> {
     if (!records.length) return new Set()
     const rows = this.database().prepare(`
-      SELECT DISTINCT m.id FROM memories m JOIN memories p ON p.target_memory_id = m.id
-      WHERE m.id IN (SELECT value FROM json_each(?)) AND m.status = 'active'
+      SELECT DISTINCT visible.id FROM memories p
+      JOIN memories m ON p.target_memory_id = m.id
+      JOIN memories visible ON visible.scope = m.scope AND visible.scope_id IS m.scope_id
+        AND visible.dm_only = m.dm_only AND visible.content = m.content
+        AND (m.scope <> 'bot' OR (CASE WHEN visible.lesson_kind IS NOT NULL THEN visible.source_conversation_id END)
+          IS (CASE WHEN m.lesson_kind IS NOT NULL THEN m.source_conversation_id END))
+      WHERE visible.id IN (SELECT value FROM json_each(?)) AND m.status = 'active'
+        AND (m.expires_at_ms IS NULL OR m.expires_at_ms > ?)
         AND p.status = 'pending' AND p.suggested_action IN ('update','merge','archive')
         AND (m.lesson_kind IS NULL OR p.source_conversation_id IS m.source_conversation_id)
         AND p.scope = m.scope AND p.scope_id IS m.scope_id AND p.dm_only = m.dm_only
         AND (p.previous_content IS NULL OR trim(p.previous_content) = trim(m.content))
         AND (p.expires_at_ms IS NULL OR p.expires_at_ms > ?)
         AND (p.suggested_action = 'archive' OR trim(p.content) <> trim(m.content))
-    `).all(JSON.stringify(records.map(m => m.id)), Date.now()) as Array<{ id: string }>
+    `).all(JSON.stringify(records.map(m => m.id)), Date.now(), Date.now()) as Array<{ id: string }>
     return new Set(rows.map(row => row.id))
   }
 
@@ -930,6 +940,7 @@ export class CeteMemoryService {
     },
     terms: { shortTerms: string[]; longTerms: string[] },
     limit = 120,
+    diversify = false,
   ): { records: MemoryRecord[]; ftsHitIds: Set<string> } {
     const db = this.database()
     const { whereSql, params } = this.buildScopeFilter(options)
@@ -951,12 +962,16 @@ export class CeteMemoryService {
       for (const row of ftsRows) resultsById.set(row.id, rowToRecord(row))
     }
 
+    // A repeated message can exhaust even the pre-ranking candidate cap.
+    // In that case reserve the fallback pass for distinct visible originals.
+    const crowded = diversify && resultsById.size >= limit && new Set([...resultsById.values()].map(m => m.content)).size < limit
+
     // 2. Scoped substring match for short terms (1-2 CJK chars) and long terms fallback,
     //    ordered by hit count DESC so multi-term matches beat single common-word matches even across >400 records.
     // Keep the full bounded query. With several sources interleaved, a second
     // prefix cut can discard every subject term while retaining generic criteria.
     const likeTerms = [...terms.shortTerms.slice(0, 24), ...terms.longTerms.slice(0, 16)]
-    if (likeTerms.length > 0 && resultsById.size < limit) {
+    if (likeTerms.length > 0 && (crowded || resultsById.size < limit)) {
       const matchClauses: string[] = []
       const matchParams: Array<string | number> = []
       const scoreTerms: string[] = []
@@ -968,15 +983,23 @@ export class CeteMemoryService {
         scoreTerms.push(`(CASE WHEN LOWER(content) LIKE ? OR LOWER(COALESCE(tags_json, '')) LIKE ? THEN 1 ELSE 0 END)`)
         scoreParams.push(like, like)
       }
-      const sql = `
-        SELECT * FROM memories
-        WHERE ${whereSql}
-          AND pinned = 0
-          AND (${matchClauses.join(' OR ')})
-        ORDER BY (${scoreTerms.join(' + ')}) DESC, importance DESC, updated_at_ms DESC
-        LIMIT ?
+      const matches = `
+        SELECT *, (${scoreTerms.join(' + ')}) AS hits FROM memories
+        WHERE ${whereSql} AND pinned = 0 AND (${matchClauses.join(' OR ')})
       `
-      const rows = db.prepare(sql).all(...params, ...matchParams, ...scoreParams, limit) as unknown as MemoryRow[]
+      const order = 'ORDER BY hits DESC, importance DESC, updated_at_ms DESC, id'
+      const read = (unique: boolean) => {
+        const sql = unique ? `
+          SELECT * FROM (SELECT *, ROW_NUMBER() OVER (
+            PARTITION BY scope, scope_id, dm_only, CASE WHEN lesson_kind IS NOT NULL THEN source_conversation_id END, content
+            ${order}
+          ) AS position FROM (${matches})) WHERE position = 1
+        ` : matches
+        return db.prepare(sql + ' ' + order + ' LIMIT ?')
+          .all(...scoreParams, ...params, ...matchParams, limit) as unknown as MemoryRow[]
+      }
+      let rows = read(crowded)
+      if (diversify && !crowded && rows.length === limit && new Set(rows.map(r => r.content)).size < limit) rows = read(true)
       for (const row of rows) {
         if (!resultsById.has(row.id)) resultsById.set(row.id, rowToRecord(row))
       }

@@ -48,8 +48,8 @@ function formatStructuredMemories(items: RecalledMemoryItem[]): string {
   for (const scope of ['user', 'bot', 'room'] as const) {
     const list = byScope[scope]
     if (list.length === 0) continue
-    const lines = list.map(({ record, content }) => {
-      const label = record.lessonKind === 'rework' ? '本群返工已验证的做法'
+    const lines = list.map(({ record, content, sourceIds }) => {
+      const label = sourceIds ? '已确认归纳' : record.lessonKind === 'rework' ? '本群返工已验证的做法'
         : record.lessonKind === 'correction' ? '用户纠正' : record.lessonKind === 'review' ? '用户已确认的验收经验' : record.type
       return `- ${record.pinned ? '[置顶] ' : ''}[${label}] ${content}`
     })
@@ -112,7 +112,7 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
 
   if (recalled.items.length > 0) {
     parts.push(formatStructuredMemories(recalled.items))
-    memoryService?.markUsed(recalled.memories.map(m => m.id))
+    memoryService?.markUsed(recalled.items.filter(item => !item.sourceIds).map(item => item.record.id))
   }
   if (recalled.withheld) {
     parts.push('\n\n[记忆更新待确认] 相关旧记录已暂停引用。请以本次明确要求或用户答复为准；缺少依据时请说明未知或提示用户在记忆中心确认，不能从历史猜测。')
@@ -182,6 +182,7 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
   const trace: ContextTrace = {
     loadedMemories: recalled.items.map(item => ({
       id: item.record.id,
+      ...(item.sourceIds && { sourceIds: item.sourceIds }),
       scope: item.record.scope,
       type: item.record.type,
       preview: previewText(item.content),
@@ -202,7 +203,7 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
   return {
     systemPrompt,
     trace,
-    lessonRefs: recalled.items.filter(item => item.record.lessonKind && !item.truncated)
+    lessonRefs: recalled.items.filter(item => item.record.lessonKind && !item.truncated && !item.sourceIds)
       .map(({ record }) => ({ id: record.id, updatedAtMs: record.updatedAtMs })),
     catalogSkills: skillResolution.catalog,
   }

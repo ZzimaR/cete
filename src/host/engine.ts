@@ -1,3 +1,4 @@
+import type { MemorySource } from '../shared/consolidation.ts'
 import { ASSIGNMENT_GUIDANCE, DELIVERY_GUIDANCE, ROLE_DESIGN } from '../shared/roles.ts'
 import { containsSecretPattern } from './memory/extraction.ts'
 import { UsageLedger } from './usage.ts'
@@ -763,6 +764,10 @@ export class CeteRuntime {
     options?: { force?: boolean; signal?: AbortSignal },
   ): Promise<number> {
     return this.maintenance.extractMemoriesForRun(target, userMessage, replies, options)
+  }
+
+  draftConsolidation(sources: MemorySource[]) {
+    return this.maintenance.draftConsolidation(sources)
   }
 
   draftSkillFromConversation(

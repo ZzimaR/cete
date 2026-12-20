@@ -1,4 +1,6 @@
-import { readRule } from '../../shared/lesson-rules.ts'
+import { diversify, duplicateKey } from './diversity.ts'
+import { collectExceptions, type Consolidation } from '../../shared/consolidation.ts'
+import { formatRule, readRule } from '../../shared/lesson-rules.ts'
 import { supportBonus } from './evidence.ts'
 import type { MemoryRecord } from '../../shared/types.ts'
 import { estimateTokens } from '../context/budget.ts'
@@ -16,6 +18,7 @@ export interface RecallMemoriesOptions {
   additionalQueries?: string[]
   /** Hold unresolved revisions out of model context, before charging the token budget. */
   holdPendingChanges?: boolean
+  originalsOnly?: boolean
   maxRegular?: number
   maxPinned?: number
   tokenBudget?: number
@@ -27,6 +30,7 @@ export interface RecalledMemoryItem {
   semantic?: boolean
   truncated?: boolean
   conditional?: boolean
+  sourceIds?: string[]
 }
 
 export interface RecallMemoriesResult {
@@ -175,7 +179,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
 
   const pinned = service.queryScopedPinned(scopeOpts, Math.max(maxPinned * 2, 12))
     .sort((a, b) => scopePriority(b.scope) - scopePriority(a.scope) || b.importance - a.importance || b.updatedAtMs - a.updatedAtMs)
-    .slice(0, maxPinned)
+
 
   const { shortTerms, longTerms, allTerms } = recallTerms(options.queryText, options.additionalQueries)
 
@@ -183,7 +187,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const candidateMap = new Map<string, MemoryRecord>()
   let ftsHits = new Set<string>()
   if (allTerms.length > 0) {
-    const matched = service.queryScopedMatches(scopeOpts, { shortTerms, longTerms }, 120)
+    const matched = service.queryScopedMatches(scopeOpts, { shortTerms, longTerms }, 120, !options.originalsOnly)
     ftsHits = matched.ftsHitIds
     for (const rec of matched.records) candidateMap.set(rec.id, rec)
     for (const pref of service.queryScopedImportantPreferences(scopeOpts, 20)) {
@@ -261,59 +265,81 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const changes = options.holdPendingChanges
     ? service.pendingChangeIds([...pinned, ...eligible.map(item => item.record)])
     : undefined
+  const groups = new Map<string, Consolidation>()
+  if (!options.originalsOnly) {
+    for (const group of service.consolidations.visible(eligible.map(e => e.record))) {
+      for (const source of group.sources) groups.set(source.id, group)
+    }
+  }
+  const seen = new Set<string>()
   let withheld = false
   const OVERHEAD_TOKENS = 12
   const MIN_TRUNCATED_CONTENT_TOKENS = 32
   const items: RecalledMemoryItem[] = []
   let usedTokens = 0
 
-  const tryAdd = (rec: MemoryRecord): boolean => {
+  const tryAdd = (rec: MemoryRecord, text = rec.content, sourceIds?: string[]): boolean => {
     if (changes?.has(rec.id)) {
       withheld = true
       return false
     }
+    const key = duplicateKey(rec, text)
+    if (!options.originalsOnly && seen.has(key)) return false
     const remaining = tokenBudget - usedTokens
     if (remaining <= OVERHEAD_TOKENS) return false
 
     // Model-facing conditions are predicates, not quoted entity names.
     // Budget the exact presentation and keep each rule indivisible.
-    const rule = rec.lessonKind && readRule(rec.content)
+    const rule = (rec.lessonKind || sourceIds) && readRule(text)
     const conditional = Boolean(rule && rule.exceptions.length)
     const content = rule && conditional
       ? [rule.base, ...rule.exceptions.map(e => '  例外：' + e.when + ' → ' + e.action)].join('\n')
-      : rec.content
+      : text
     const rawCost = estimateTokens(content) + OVERHEAD_TOKENS
     if (rawCost <= remaining) {
-      items.push({ record: rec, content, ...(conditional && { conditional }), ...(semantic.has(rec.id) && { semantic: true }) })
+      seen.add(key)
+      items.push({ record: rec, content, ...(sourceIds && { sourceIds }), ...(conditional && { conditional }), ...(semantic.has(rec.id) && { semantic: true }) })
       usedTokens += rawCost
       return true
     }
 
     // A partial rule could silently drop an exception and invert the answer.
-    if (conditional) return false
+    if (conditional || sourceIds) return false
     // Strict budget enforcement: truncate even the first/pinned memory if it exceeds remaining budget
     const allowedContentTokens = remaining - OVERHEAD_TOKENS
     if (allowedContentTokens < MIN_TRUNCATED_CONTENT_TOKENS) return false
     const clipped = memoryExcerpt(rec.content, allTerms, allowedContentTokens)
     if (!clipped.trim()) return false
     const clippedCost = Math.min(remaining, estimateTokens(clipped) + OVERHEAD_TOKENS)
+    seen.add(key)
     items.push({ record: rec, content: clipped, truncated: true, ...(semantic.has(rec.id) && { semantic: true }) })
     usedTokens += clippedCost
     return true
   }
 
   for (const rec of pinned) {
-    if (usedTokens >= tokenBudget) break
+    if (items.length >= maxPinned || usedTokens >= tokenBudget) break
     tryAdd(rec)
   }
 
-  let regularCount = 0
-  for (const item of eligible) {
-    if (regularCount >= maxRegular || usedTokens >= tokenBudget) break
-    if (tryAdd(item.record)) {
-      regularCount++
+  const projected = new Set<string>()
+  const distinct = new Set<string>()
+  const ranked = eligible.flatMap<{ record: MemoryRecord; score: number; semantic: boolean; text: string; sourceIds?: string[] }>(({ record, score }) => {
+    const group = groups.get(record.id)
+    const candidate = { record, score, semantic: semantic.has(record.id), text: record.content }
+    if (!group) {
+      const key = duplicateKey(record)
+      if (!options.originalsOnly && distinct.has(key)) return []
+      distinct.add(key)
+      return [candidate]
     }
-  }
+    if (projected.has(group.id)) return []
+    projected.add(group.id)
+    const sourceIds = group.sources.map(s => s.id)
+    const exceptions = collectExceptions(sourceIds.map(id => candidateMap.get(id)!))!
+    return [{ ...candidate, text: formatRule({ base: group.summary, exceptions }), sourceIds }]
+  })
+  diversify(ranked, maxRegular, item => tryAdd(item.record, item.text, item.sourceIds))
 
   return {
     memories: items.map(i => i.record),

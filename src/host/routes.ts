@@ -1,3 +1,4 @@
+import type { MemorySource } from '../shared/consolidation.ts'
 import { previewDelivery, previewWorkspaceFile } from './tasks/delivery-audit.ts'
 import { resolveWorkingDirectory } from './context/workspace.ts'
 import { resolveAttachments } from './context/attachments.ts'
@@ -766,9 +767,23 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         return jsonResponse({
           ok: true,
           memories,
+          consolidations: runtime.memory.consolidations.visible(memories),
           counts: runtime.memory.counts(),
           ...(sourceConversationId ? { extracting: runtime.isExtractingMemories(sourceConversationId) } : {}),
         })
+      }),
+    },
+    {
+      path: '/api/cete/memories-consolidate',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        const body = await readJson<{ action: string; sources: MemorySource[]; summary: string; id: string }>(req)
+        if (body?.action === 'draft') return jsonResponse({ ok: true, summary: await runtime.draftConsolidation(body.sources) })
+        if (body?.action === 'save') return jsonResponse({ ok: true, group: runtime.memory.consolidations.save(body.sources, body.summary) })
+        if (body?.action !== 'release' || typeof body.id !== 'string') throw new CeteError('Invalid action.', 'CETE_INVALID_ARGS')
+        runtime.memory.consolidations.release(body.id)
+        return jsonResponse({ ok: true })
       }),
     },
     {

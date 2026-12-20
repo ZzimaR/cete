@@ -1,4 +1,7 @@
 // Disposable DSH evaluation plugin. Run only via the dedicated evaluation launcher.
+import { varied } from './phase7/varied.mjs'
+import { synthesis } from './phase7/synthesis.mjs'
+import { competition } from './phase7/competition.mjs'
 import { compound } from './phase6/compound.mjs'
 import { feedback } from './phase6/feedback.mjs'
 import { boundaries } from './phase6/boundaries.mjs'
@@ -16,8 +19,9 @@ const host = new URL({
   phase3: '../../tmp/phase3-host.mjs',
   phase4: '../../tmp/phase4-host.mjs',
   phase5: '../../tmp/phase5-host.mjs',
-  phase6: '../../lib/index.js',
-}[process.env.CETE_MEMORY_STAGE || 'phase6'], import.meta.url)
+  phase6: '../../tmp/phase6-host.mjs',
+  phase7: '../../lib/index.js',
+}[process.env.CETE_MEMORY_STAGE || 'phase7'], import.meta.url)
 const { CeteRuntime, CeteStore, listDshModels, recallMemories } = await import(host.href)
 
 export const name = 'cete-memory-eval'
@@ -52,7 +56,7 @@ function observe(ctx, id) {
           .filter((b) => b.type === 'text')
           .map((b) => b.text)
           .join('\n')
-        const stage = system.includes('[Memory relevance]') ? 'semantic' : system.includes('memory curator')
+        const stage = system.includes('[Memory consolidation]') ? 'draft' : system.includes('[Memory relevance]') ? 'semantic' : system.includes('memory curator')
           ? 'extract'
           : input.includes('[独立只读验收]')
             ? 'review'
@@ -584,7 +588,7 @@ async function main(ctx) {
     jobs.length = 0
     holdout(ctx, jobs, scenario, recallMemories)
   }
-  const experiment = { boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
+  const experiment = { varied, synthesis, competition, boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
   if (experiment) {
     jobs.length = 0
     experiment(ctx, jobs, scenario)

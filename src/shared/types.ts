@@ -125,6 +125,7 @@ export interface SkillRecord {
 }
 
 export interface ContextTraceMemoryItem {
+  sourceIds?: string[]
   semantic?: boolean
   id: string
   scope: MemoryScope

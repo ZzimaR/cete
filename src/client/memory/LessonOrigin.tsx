@@ -10,6 +10,14 @@ export function lessonLabel(kind: LessonKind) {
   return kind === 'rework' ? t("返工通过") : kind === 'review' ? t("验收退回") : t("用户纠正")
 }
 
+export function MemoryEntity({ bot, onOpen }: { bot: PublicBotRecord; onOpen?: (bot: PublicBotRecord) => void }) {
+  const name = displayBotName(bot.id, bot.name)
+  const content = <>{avatarFor(bot, 18)}<span>{name}</span></>
+  return onOpen ? <button type="button" className="cete_memory_scope_chip" data-tone={bot.kind}
+    title={t("打开{name}的记忆设置", { name })} onClick={() => onOpen(bot)}>{content}</button>
+    : <span className="cete_memory_scope_chip" data-tone={bot.kind}>{content}</span>
+}
+
 export function LessonOrigin({ item, bots, onOpen }: {
   item: MemoryRecord
   bots: PublicBotRecord[]
@@ -18,13 +26,7 @@ export function LessonOrigin({ item, bots, onOpen }: {
   if (!item.lessonKind) return null
   const channel = bots.find(b => b.kind === 'room' && b.id === item.sourceConversationId)
   const target = bots.find(b => b.id === item.scopeId)
-  const person = (bot: PublicBotRecord) => {
-    const name = displayBotName(bot.id, bot.name)
-    const content = <>{avatarFor(bot, 18)}<span>{name}</span></>
-    return onOpen ? <button type="button" className="cete_memory_scope_chip" data-tone={bot.kind}
-      title={t("打开{name}的记忆设置", { name })} onClick={() => onOpen(bot)}>{content}</button>
-      : <span className="cete_memory_scope_chip" data-tone={bot.kind}>{content}</span>
-  }
+  const person = (bot: PublicBotRecord) => <MemoryEntity bot={bot} onOpen={onOpen} />
   return <>
     <span className="cete_lesson_source" data-kind={item.lessonKind}>
       <Icon name={item.lessonKind === 'review' ? 'history' : item.lessonKind === 'rework' ? 'check' : 'edit'} size={13} />

@@ -1,6 +1,6 @@
 # Cete 记忆基线研究 · 第一阶段
 
-[查看第六阶段的适用条件与反例学习](phase6/README.md) · [查看第五阶段的长期经验与验收对照](phase5/README.md) · [查看第四阶段的语义召回与修订评测](phase4/README.md) · [查看第三阶段经验学习对比](phase3/README.md) · [查看第二阶段实施与两轮复测](phase2/README.md)
+[查看第七阶段的记忆竞争与知识归纳](phase7/README.md) · [查看第六阶段的适用条件与反例学习](phase6/README.md) · [查看第五阶段的长期经验与验收对照](phase5/README.md) · [查看第四阶段的语义召回与修订评测](phase4/README.md) · [查看第三阶段经验学习对比](phase3/README.md) · [查看第二阶段实施与两轮复测](phase2/README.md)
 
 2026-12-20 · Cete v0.2.1 · main #18 · 80b00b037516d25507f5df6f09403d5700c7dca8
 

@@ -120,6 +120,13 @@ Background workers and reviewers independently retrieve memories using the task 
 
 #### Review lessons in Memory Center
 
+**Consolidate memories** appears in Memory Center when at least two eligible notes share an audience. Select 2–6 shared notes in one room, private notes for one agent, or lessons for one member in one room. Use active, unpinned notes without pending changes. Global preferences and portable role memories stay separate.
+
+- Write one line or select **Generate draft** to send the selected text to the configured background model. Check applicability, quantities, restrictions and negations before selecting **Confirm summary**. Resolve conflicting actions for the same condition first. Cete attaches structured exceptions verbatim.
+- When all sources are visible retrieval candidates, the summary and exceptions share one slot. A partial match uses the original notes. If the complete rule exceeds the remaining budget, it is skipped. Summaries neither add review credit nor renew the originals.
+- Expand a summary to inspect sources and revisions. **Ungroup** keeps the originals. Editing, pinning, archiving or deleting any source ungroups the notes. Expiration or a pending change suspends the summary.
+- Automatic recall gives identical text with the same audience one slot and lowers the priority of similar passages. Explicit search still returns individual records.
+
 **Defaults and exceptions** belong to one lesson. Edit the lesson and select **Add exception**. Enter the condition and the alternative action. A lesson supports up to six exceptions. Edit the existing row to change an action under the same condition. Removing an exception leaves the default intact. Revision history can reopen a complete version in the editor.
 
 When a correction or review specifies a lasting exception, Cete can propose a change that preserves the original rule. Check the subject, conditions, negation and action before approving. Dismissing a proposal restores the original lesson. One-off instructions should stay temporary. The model interprets conditions by meaning, so clarify ambiguous cases. A worker's task lessons stay limited to that worker in the original channel.

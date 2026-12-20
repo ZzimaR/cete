@@ -234,6 +234,61 @@ try {
   await rework.locator('.cete_version_list').getByText('缺少上月数据').waitFor()
   await rework.getByRole('button', { name: '归档', exact: true }).click()
   await rework.waitFor({ state: 'detached' })
+  await page.evaluate(async id => {
+    for (const content of ['增长月报统一按实付人数统计复购率。\n例外「只有预售订单」：暂不计算复购率。',
+      '复购率的分母采用当月实付人数。\n例外「当月实付人数为零」：显示暂无数据。']) {
+      const response = await fetch('/api/cete/memories-save', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ scope: 'room', scopeId: id, content, type: 'decision', lessonKind: 'correction', sourceConversationId: id }) })
+      if (!response.ok) throw Error(await response.text())
+    }
+  }, room.id)
+  await center.getByRole('tab', { name: '群聊记忆' }).click()
+  const group = center.locator('section.cete_consolidation')
+  const summary = '增长月报的复购率以当月实付人数为分母。'
+  await page.route('**/api/cete/memories-consolidate', async route => {
+    const body = route.request().postDataJSON()
+    if (body.action !== 'draft') return route.continue()
+    assert.equal(body.sources.length, 2)
+    await route.fulfill({ json: { ok: true, summary } })
+  })
+  await center.getByRole('button', { name: '归纳记忆' }).click()
+  const generate = group.getByRole('button', { name: '生成草稿' })
+  for (const label of ['预售订单','实付人数为零']) {
+    assert.equal(await generate.isDisabled(), true)
+    await group.getByRole('checkbox', { name: new RegExp(label) }).check()
+  }
+  const manual = group.getByRole('textbox', { name: '共同做法' })
+  await manual.fill('一行\n另起一行')
+  await group.getByText('请将共同做法写在一行内。').waitFor()
+  assert.equal(await group.getByRole('button', { name: '确认归纳' }).isDisabled(), true)
+  await manual.clear()
+  await generate.click()
+  await group.getByText('将自动附上 2 条原文例外。').waitFor()
+  const confirm = group.getByRole('button', { name: '确认归纳' })
+  await generate.waitFor()
+  await page.mouse.move(0, 0)
+  for (const width of [320, 360, 1360]) {
+    await page.setViewportSize({ width, height: 960 })
+    assert.deepEqual(await group.evaluate(el => [el, ...el.querySelectorAll('.cete_source_choices,label,.cete_rule')]
+      .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+    if (process.env.CETE_SHOTS && width !== 320) await group.screenshot({ path: process.env.CETE_SHOTS + '/draft-' + width + '.png', animations: 'disabled' })
+  }
+  assert.equal(await manual.inputValue(), summary)
+  await confirm.click()
+  const expand = group.getByText('查看 2 条原文')
+  await expand.click()
+  await group.getByText(summary, { exact: true }).waitFor()
+  assert.equal(await group.locator('.cete_memory_card').count(), 2)
+  await page.mouse.move(0, 0)
+  for (const width of [1360, 360, 320]) {
+    await page.setViewportSize({ width, height: 950 })
+    assert.deepEqual(await group.evaluate(el => [el,...el.querySelectorAll('.cete_memory_card,.cete_rule,.cete_rule_row,details')]
+      .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+    if (process.env.CETE_SHOTS && width !== 320) await group.screenshot({ path: process.env.CETE_SHOTS + '/summary-' + width + '.png', animations: 'disabled' })
+  }
+  await group.getByRole('button', { name: '解除归纳' }).click()
+  await group.waitFor({ state: 'detached' })
+  await center.locator('.cete_memory_card').filter({ hasText: '预售订单' }).waitFor()
   assert.deepEqual(errors, [])
   console.log('Memory editor passed')
 } finally {

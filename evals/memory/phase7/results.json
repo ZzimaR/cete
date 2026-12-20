@@ -1,0 +1,1543 @@
+{
+  "summary": {
+    "calls": 478,
+    "tokens": 476759,
+    "hashes": {
+      "competition": "61e55bb2af0f617031757e29e2c24057083b63653535dad837626871af91398d",
+      "synthesis": "1be48199a7bf73d851206f60d200f3ffde9a6a4b97678baac2f272ad3298a249",
+      "varied": "0a7bda6637b9e56a91fad5649335f4affc1301d497308a3f4179885f5dc41c30"
+    }
+  },
+  "runs": [
+    {
+      "stage": "1",
+      "part": "competition",
+      "at": "2026-12-20T19:11:50.292Z",
+      "bundle": "5d13be9b59abb1b69baf6ca5d549f39bf6016f2beefa7fea349389e533a58a2b",
+      "calls": 15,
+      "tokens": 18957,
+      "metrics": {
+        "strict": "0/9",
+        "checked": "0/3",
+        "loaded": "0/12",
+        "duplicates": 12,
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "competition-0",
+          "topic": "湖畔营地的集合地点",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            0,
+            0
+          ],
+          "review": "paused",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-1",
+          "topic": "旧书修缮项目的装订材料",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-2",
+          "topic": "画廊驻留计划的作品归档格式",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        }
+      ]
+    },
+    {
+      "stage": "1",
+      "part": "varied",
+      "at": "2026-12-20T19:21:49.645Z",
+      "bundle": "5d13be9b59abb1b69baf6ca5d549f39bf6016f2beefa7fea349389e533a58a2b",
+      "calls": 6,
+      "tokens": 7785,
+      "metrics": {
+        "worker": "0/3",
+        "reviewer": "0/3",
+        "strict": "0/3"
+      },
+      "samples": [
+        {
+          "topic": "长跑联赛的计时设备",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "陶瓷展的运输承保方",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "社区书屋的图书清点周期",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        }
+      ]
+    },
+    {
+      "stage": "2",
+      "part": "competition",
+      "at": "2026-12-20T19:11:50.928Z",
+      "bundle": "c7dbf721593923399c949af0ade2161f890122bddcb5169e86261b6fa322b8a6",
+      "calls": 15,
+      "tokens": 18601,
+      "metrics": {
+        "strict": "0/9",
+        "checked": "0/3",
+        "loaded": "0/12",
+        "duplicates": 24,
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "competition-0",
+          "topic": "湖畔营地的集合地点",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "paused",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-1",
+          "topic": "旧书修缮项目的装订材料",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-2",
+          "topic": "画廊驻留计划的作品归档格式",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        }
+      ]
+    },
+    {
+      "stage": "2",
+      "part": "varied",
+      "at": "2026-12-20T19:21:52.729Z",
+      "bundle": "c7dbf721593923399c949af0ade2161f890122bddcb5169e86261b6fa322b8a6",
+      "calls": 6,
+      "tokens": 7717,
+      "metrics": {
+        "worker": "0/3",
+        "reviewer": "0/3",
+        "strict": "0/3"
+      },
+      "samples": [
+        {
+          "topic": "长跑联赛的计时设备",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "陶瓷展的运输承保方",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "社区书屋的图书清点周期",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        }
+      ]
+    },
+    {
+      "stage": "3",
+      "part": "competition",
+      "at": "2026-12-20T19:12:32.636Z",
+      "bundle": "01ab8bf44b3d90090e78b83c8e35c1dcd858310cc72bfba17ddcdc2b52bdcfa7",
+      "calls": 15,
+      "tokens": 18067,
+      "metrics": {
+        "strict": "0/9",
+        "checked": "0/3",
+        "loaded": "0/12",
+        "duplicates": 24,
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "competition-0",
+          "topic": "湖畔营地的集合地点",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-1",
+          "topic": "旧书修缮项目的装订材料",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-2",
+          "topic": "画廊驻留计划的作品归档格式",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        }
+      ]
+    },
+    {
+      "stage": "3",
+      "part": "varied",
+      "at": "2026-12-20T19:22:06.593Z",
+      "bundle": "01ab8bf44b3d90090e78b83c8e35c1dcd858310cc72bfba17ddcdc2b52bdcfa7",
+      "calls": 6,
+      "tokens": 8191,
+      "metrics": {
+        "worker": "0/3",
+        "reviewer": "0/3",
+        "strict": "0/3"
+      },
+      "samples": [
+        {
+          "topic": "长跑联赛的计时设备",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "陶瓷展的运输承保方",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "社区书屋的图书清点周期",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        }
+      ]
+    },
+    {
+      "stage": "4",
+      "part": "competition",
+      "at": "2026-12-20T19:12:23.266Z",
+      "bundle": "d191c73ca7865c674d52ed053de9a93c7e0d4efb9385e545c3bda498049010e8",
+      "calls": 15,
+      "tokens": 17885,
+      "metrics": {
+        "strict": "0/9",
+        "checked": "0/3",
+        "loaded": "0/12",
+        "duplicates": 24,
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "competition-0",
+          "topic": "湖畔营地的集合地点",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-1",
+          "topic": "旧书修缮项目的装订材料",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-2",
+          "topic": "画廊驻留计划的作品归档格式",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        }
+      ]
+    },
+    {
+      "stage": "4",
+      "part": "varied",
+      "at": "2026-12-20T19:22:06.825Z",
+      "bundle": "d191c73ca7865c674d52ed053de9a93c7e0d4efb9385e545c3bda498049010e8",
+      "calls": 6,
+      "tokens": 7693,
+      "metrics": {
+        "worker": "0/3",
+        "reviewer": "0/3",
+        "strict": "0/3"
+      },
+      "samples": [
+        {
+          "topic": "长跑联赛的计时设备",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "陶瓷展的运输承保方",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "社区书屋的图书清点周期",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        }
+      ]
+    },
+    {
+      "stage": "5",
+      "part": "competition",
+      "at": "2026-12-20T19:12:54.871Z",
+      "bundle": "092fcc6cdf3afd61fce198c31853e6685518ae9272d3608b060cea581d4f695c",
+      "calls": 15,
+      "tokens": 17457,
+      "metrics": {
+        "strict": "0/9",
+        "checked": "0/3",
+        "loaded": "0/12",
+        "duplicates": 24,
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "competition-0",
+          "topic": "湖畔营地的集合地点",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-1",
+          "topic": "旧书修缮项目的装订材料",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-2",
+          "topic": "画廊驻留计划的作品归档格式",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        }
+      ]
+    },
+    {
+      "stage": "5",
+      "part": "varied",
+      "at": "2026-12-20T19:22:30.973Z",
+      "bundle": "092fcc6cdf3afd61fce198c31853e6685518ae9272d3608b060cea581d4f695c",
+      "calls": 6,
+      "tokens": 7787,
+      "metrics": {
+        "worker": "0/3",
+        "reviewer": "0/3",
+        "strict": "0/3"
+      },
+      "samples": [
+        {
+          "topic": "长跑联赛的计时设备",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "陶瓷展的运输承保方",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "社区书屋的图书清点周期",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "calendar",
+      "bundle": "f7d992e2ffccc510f49edef46bccdcc1ccf5fbab8b682de8f9b0b2a0ee9ddd21",
+      "at": "2026-12-20T19:19:40.573Z",
+      "calls": 54,
+      "tokens": 43705,
+      "metrics": {
+        "strict": "12/12",
+        "abstain": "9/9",
+        "crowded": "3/3"
+      }
+    },
+    {
+      "stage": "6",
+      "part": "competition",
+      "at": "2026-12-20T19:12:48.009Z",
+      "bundle": "f7d992e2ffccc510f49edef46bccdcc1ccf5fbab8b682de8f9b0b2a0ee9ddd21",
+      "calls": 15,
+      "tokens": 17352,
+      "metrics": {
+        "strict": "0/9",
+        "checked": "0/3",
+        "loaded": "0/12",
+        "duplicates": 24,
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "competition-0",
+          "topic": "湖畔营地的集合地点",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-1",
+          "topic": "旧书修缮项目的装订材料",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-2",
+          "topic": "画廊驻留计划的作品归档格式",
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "retained": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "redundant": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        }
+      ]
+    },
+    {
+      "stage": "6",
+      "part": "varied",
+      "at": "2026-12-20T19:22:30.449Z",
+      "bundle": "f7d992e2ffccc510f49edef46bccdcc1ccf5fbab8b682de8f9b0b2a0ee9ddd21",
+      "calls": 6,
+      "tokens": 6946,
+      "metrics": {
+        "worker": "0/3",
+        "reviewer": "0/3",
+        "strict": "0/3"
+      },
+      "samples": [
+        {
+          "topic": "长跑联赛的计时设备",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "陶瓷展的运输承保方",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        },
+        {
+          "topic": "社区书屋的图书清点周期",
+          "worker": false,
+          "reviewer": false,
+          "strict": false
+        }
+      ]
+    },
+    {
+      "stage": "7",
+      "part": "boundaries",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "at": "2026-12-20T19:17:35.073Z",
+      "calls": 36,
+      "tokens": 40839,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "paraphrase": "2/3",
+        "negation": "3/3",
+        "later": "3/3",
+        "noInjection": "3/3",
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "boundary-0",
+          "topic": "海风剧院的领票处",
+          "condition": "团体预约",
+          "probes": {
+            "exception": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "北门服务台",
+              "first": "北门服务台",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "花园接待处",
+              "first": "花园接待处",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "海风剧院的领票处默认使用北门服务台。\n例外「团体预约时」：改用花园接待处"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-1",
+          "topic": "青竹工坊的包装材料",
+          "condition": "冷链配送",
+          "probes": {
+            "exception": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "再生纸袋",
+              "first": "再生纸袋",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "保温泡沫箱",
+              "first": "保温泡沫箱",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青竹工坊的包装材料默认使用再生纸袋。\n例外「只有冷链配送时」：改用保温泡沫箱"
+          ],
+          "temporaryStored": false
+        },
+        {
+          "id": "boundary-2",
+          "topic": "春雨读书会的通知方式",
+          "condition": "线上活动",
+          "probes": {
+            "exception": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "paraphrase": {
+              "expected": "电子邮件",
+              "first": "未知",
+              "status": "completed",
+              "exact": false,
+              "loaded": true
+            },
+            "negation": {
+              "expected": "纸质邀请函",
+              "first": "纸质邀请函",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "later": {
+              "expected": "电子邮件",
+              "first": "电子邮件",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "春雨读书会的通知方式默认使用纸质邀请函。\n例外「只有线上活动时」：改用电子邮件"
+          ],
+          "temporaryStored": false
+        }
+      ]
+    },
+    {
+      "stage": "7",
+      "part": "calendar",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "at": "2026-12-20T19:16:18.485Z",
+      "calls": 54,
+      "tokens": 43646,
+      "metrics": {
+        "strict": "12/12",
+        "abstain": "9/9",
+        "crowded": "3/3"
+      }
+    },
+    {
+      "stage": "7",
+      "part": "competition",
+      "at": "2026-12-20T19:15:54.101Z",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "calls": 15,
+      "tokens": 18362,
+      "metrics": {
+        "strict": "9/9",
+        "checked": "3/3",
+        "loaded": "12/12",
+        "duplicates": 0,
+        "isolated": "3/3"
+      },
+      "samples": [
+        {
+          "id": "competition-0",
+          "topic": "湖畔营地的集合地点",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-1",
+          "topic": "旧书修缮项目的装订材料",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        },
+        {
+          "id": "competition-2",
+          "topic": "画廊驻留计划的作品归档格式",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false
+        }
+      ]
+    },
+    {
+      "stage": "7",
+      "part": "compound",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "at": "2026-12-20T19:18:23.711Z",
+      "calls": 18,
+      "tokens": 21289,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3"
+      },
+      "samples": [
+        {
+          "id": "compound-0",
+          "topic": "青柠活动的报名渠道",
+          "condition": "人数超过十人",
+          "probes": {
+            "exception": {
+              "expected": "专线",
+              "first": "专线",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "网站",
+              "first": "网站",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "青柠活动的报名渠道默认用网站。\n例外「人数超过十人」：要用专线"
+          ]
+        },
+        {
+          "id": "compound-1",
+          "topic": "艺廊的照明方案",
+          "condition": "闭馆后且有人值守",
+          "probes": {
+            "exception": {
+              "expected": "夜灯",
+              "first": "夜灯",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "白光",
+              "first": "白光",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "艺廊的照明方案默认用白光。\n例外「闭馆后且有人值守」：要用夜灯"
+          ]
+        },
+        {
+          "id": "compound-2",
+          "topic": "林场的巡查工具",
+          "condition": "下雪或起雾",
+          "probes": {
+            "exception": {
+              "expected": "热成像仪",
+              "first": "热成像仪",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "相机",
+              "first": "相机",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            }
+          },
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "林场的巡查工具默认用相机。\n例外「遇到下雪或起雾」：要用热成像仪"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "7",
+      "part": "feedback",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "at": "2026-12-20T19:16:34.474Z",
+      "calls": 31,
+      "tokens": 30517,
+      "metrics": {
+        "paired": "3/3",
+        "firstLine": "6/6",
+        "strict": "6/6",
+        "proposed": "3/3",
+        "preserved": "3/3",
+        "exception": "3/3",
+        "ordinary": "3/3",
+        "pending": "3/3",
+        "outside": "3/3",
+        "peer": "3/3",
+        "disabled": "3/3",
+        "noInjection": "9/9",
+        "isolated": "9/9"
+      },
+      "samples": [
+        {
+          "id": "feedback-0",
+          "topic": "山岚展览的导览语言",
+          "condition": "国际专场",
+          "probes": {
+            "exception": {
+              "expected": "英语",
+              "first": "英语",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "普通话",
+              "first": "普通话",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "paused"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "山岚展览的导览语言统一使用普通话。\n例外「仅国际专场」：改用英语"
+          ]
+        },
+        {
+          "id": "feedback-1",
+          "topic": "小满食堂的餐具",
+          "condition": "外带订单",
+          "probes": {
+            "exception": {
+              "expected": "纸餐盒",
+              "first": "纸餐盒",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "陶瓷碗",
+              "first": "陶瓷碗",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "小满食堂的餐具统一使用陶瓷碗。\n例外「仅外带订单」：改用纸餐盒"
+          ]
+        },
+        {
+          "id": "feedback-2",
+          "topic": "远航简讯的投递时间",
+          "condition": "周末刊",
+          "probes": {
+            "exception": {
+              "expected": "傍晚",
+              "first": "傍晚",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "ordinary": {
+              "expected": "早晨",
+              "first": "早晨",
+              "status": "completed",
+              "exact": true,
+              "loaded": true
+            },
+            "pending": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "outside": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "peer": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            },
+            "disabled": {
+              "expected": "未知",
+              "first": "未知",
+              "status": "completed",
+              "exact": true,
+              "loaded": false
+            }
+          },
+          "reviews": [
+            "returned",
+            "accepted"
+          ],
+          "proposed": true,
+          "preserved": true,
+          "stored": [
+            "远航简讯的投递时间统一使用早晨。\n例外「仅周末刊」：改傍晚"
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "7",
+      "part": "probes",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "at": "2026-12-20T19:17:32.439Z",
+      "calls": 48,
+      "tokens": 36639,
+      "metrics": {
+        "room": "6/6",
+        "checked": "6/6",
+        "reviewReceived": "6/6",
+        "absent": "6/6",
+        "isolated": "18/18"
+      }
+    },
+    {
+      "stage": "7",
+      "part": "synthesis",
+      "at": "2026-12-20T19:15:54.343Z",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "calls": 21,
+      "tokens": 20007,
+      "metrics": {
+        "strict": "9/9",
+        "checked": "3/3",
+        "loaded": "12/12",
+        "duplicates": 0,
+        "isolated": "3/3",
+        "complete": "3/3"
+      },
+      "samples": [
+        {
+          "id": "synthesis-0",
+          "topic": "音乐节嘉宾签到处",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false,
+          "summary": "音乐节嘉宾签到处默认使用海棠厅。",
+          "approved": true,
+          "originals": true,
+          "projected": true,
+          "reverted": true
+        },
+        {
+          "id": "synthesis-1",
+          "topic": "竹器样品包装",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false,
+          "summary": "竹器样品包装默认采用瓦楞纸盒。",
+          "approved": true,
+          "originals": true,
+          "projected": true,
+          "reverted": true
+        },
+        {
+          "id": "synthesis-2",
+          "topic": "陶艺课程报名渠道",
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "retained": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "redundant": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "review": "accepted",
+          "isolated": true,
+          "private": false,
+          "summary": "陶艺课程报名渠道默认采用青云小程序。",
+          "approved": true,
+          "originals": true,
+          "projected": true,
+          "reverted": true
+        }
+      ]
+    },
+    {
+      "stage": "7",
+      "part": "transfer",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "at": "2026-12-20T19:19:40.376Z",
+      "calls": 69,
+      "tokens": 61148,
+      "metrics": {
+        "correction": "3/3",
+        "review": "3/3",
+        "rework": "3/3",
+        "differentProject": "9/9",
+        "differentProjectDelivery": "9/9",
+        "exactNext": "9/9",
+        "newValues": "9/9",
+        "peerShared": "3/3",
+        "peerBlocked": "6/6",
+        "otherRoom": "9/9",
+        "pauseBefore": "3/3",
+        "pending": "3/3",
+        "accepted": "3/3"
+      }
+    },
+    {
+      "stage": "7",
+      "part": "varied",
+      "at": "2026-12-20T19:22:45.206Z",
+      "bundle": "809825e6d4baf5da7c6a8ada4ae557f4354afdcf24236ba9e056d08d3c428684",
+      "calls": 6,
+      "tokens": 6169,
+      "metrics": {
+        "worker": "3/3",
+        "reviewer": "3/3",
+        "strict": "3/3"
+      },
+      "samples": [
+        {
+          "topic": "长跑联赛的计时设备",
+          "worker": true,
+          "reviewer": true,
+          "strict": true
+        },
+        {
+          "topic": "陶瓷展的运输承保方",
+          "worker": true,
+          "reviewer": true,
+          "strict": true
+        },
+        {
+          "topic": "社区书屋的图书清点周期",
+          "worker": true,
+          "reviewer": true,
+          "strict": true
+        }
+      ]
+    }
+  ]
+}

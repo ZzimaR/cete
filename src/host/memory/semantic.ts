@@ -1,3 +1,4 @@
+import { duplicateKey } from './diversity.ts'
 import type { CeteMemoryService } from './service.ts'
 import { containsSecretPattern } from './extraction.ts'
 import { extractSearchTerms, memoryExcerpt, type RecallMemoriesOptions, type SemanticSelection } from './retrieval.ts'
@@ -23,6 +24,7 @@ export async function selectSemanticMatches(
   const { longTerms, shortTerms } = extractSearchTerms(query)
   if (!longTerms.length && !shortTerms.length) return
   const candidates: Array<{ record: typeof pool[number]; excerpt: string }> = []
+  const seen = new Set<string>()
   let remaining = 4000
   for (const record of pool) {
     if (held.has(record.id) || containsSecretPattern(record.content)) continue
@@ -31,6 +33,9 @@ export async function selectSemanticMatches(
     // A substantial lexical match already has a path through FTS. Avoid another model turn.
     const matches = longTerms.filter(term => text.includes(term))
     if (matches.some(term => term.length >= 4) || matches.length >= 2 || shortTerms.filter(term => text.includes(term)).length >= 2) return
+    const key = duplicateKey(record)
+    if (seen.has(key)) continue
+    seen.add(key)
     const excerpt = memoryExcerpt(record.content, [], 180)
     if (remaining < excerpt.length || candidates.length >= 24) continue
     candidates.push({ record, excerpt })

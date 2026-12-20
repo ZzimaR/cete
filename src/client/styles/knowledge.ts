@@ -1,4 +1,21 @@
 export const knowledgeStyles = `
+.cete_memory_link.cete_organize { align-self: flex-start; color: var(--cete-accent); font-size: 13px; }
+.cete_cfg_card.cete_consolidation { min-width: 0; gap: 14px; overflow-wrap: anywhere; }
+.cete_consolidation :is(summary, .cete_memory_link) { font-size: 13px; }
+.cete_consolidation summary { cursor: pointer; color: var(--cete-accent); }
+.cete_consolidation details { padding-top: 10px; border-top: 1px solid var(--cete-line); }
+.cete_consolidation details[open] > summary { margin-bottom: 8px; }
+.cete_consolidation details .cete_memory_card { margin-top: 10px; }
+.cete_consolidation > .cete_memory_actions { justify-content: flex-end; gap: 8px; }
+.cete_source_choices { display: grid; gap: 6px; max-height: min(40vh, 350px); overflow: auto; }
+.cete_source_choices label {
+  display: flex; align-items: start; gap: 10px; padding: 10px; cursor: pointer;
+  border-radius: 9px; background: var(--cete-hover); font-size: 14px; line-height: 1.5;
+}
+.cete_source_choices input { margin: 5px 0 0; accent-color: var(--cete-accent); flex: none; }
+.cete_source_choices label > span { display: grid; min-width: 0; gap: 8px; }
+.cete_source_choices label[data-selected=true] { background: color-mix(in srgb, var(--cete-accent) 8%, transparent); }
+.cete_source_choices .cete_rule { gap: 4px; }
 .cete_rule, .cete_rule_editor { display: grid; min-width: 0; gap: 10px; overflow-wrap: anywhere; }
 .cete_rule_row { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 8px; align-items: baseline; }
 .cete_rule_row > span:first-child { color: var(--cete-fg-3); font-size: 12px; font-weight: 500; }

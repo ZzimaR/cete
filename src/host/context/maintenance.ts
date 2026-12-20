@@ -1,3 +1,5 @@
+import type { MemorySource } from '../../shared/consolidation.ts'
+import { CONSOLIDATION_SYSTEM, parseSummary } from '../memory/consolidation.ts'
 import type { LessonRef } from '../memory/evidence.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BotRecord, CollabTaskRecord, CompactionSummary, MessageRecord } from '../../shared/types.ts'
@@ -107,6 +109,7 @@ export class ConversationMaintenance {
         queryText: choiceContext ?? userMessage.text,
         additionalQueries: topic ? [topic] : undefined,
         holdPendingChanges: true,
+        originalsOnly: true,
         maxRegular: 16,
         maxPinned: 8,
         tokenBudget: 2400,
@@ -193,6 +196,26 @@ export class ConversationMaintenance {
       if (next <= 0) this.extractingCounts.delete(target.id)
       else this.extractingCounts.set(target.id, next)
     }
+  }
+
+  async draftConsolidation(sources: MemorySource[]) {
+    const check = () => {
+      if (this.isDisposed() || this.getConfig().backgroundModelMode === 'off') {
+        throw new CeteError('后台模型已关闭，可手动填写共同做法。', 'CETE_MODEL_UNAVAILABLE')
+      }
+      const records = this.memory.consolidations.resolve(sources)
+      const m = records[0]!
+      const member = m.scope === 'bot' && !m.dmOnly
+      const target = this.store.getBot(member ? m.sourceConversationId! : m.scopeId!)
+      if (!target || (member && (target.kind !== 'room' || target.useRoleMemory === false ||
+          !target.memberIds.includes(m.scopeId!) || this.store.getBot(m.scopeId!)?.kind !== 'bot')) ||
+          (!member && target.kind !== m.scope)) throw new CeteError('记忆作用域不可用。', 'CETE_INVALID_ARGS')
+      return { records, target, sender: member ? m.scopeId : undefined }
+    }
+    const { records, target, sender } = check()
+    const raw = await this.runMemoryModel(target, sender, CONSOLIDATION_SYSTEM, JSON.stringify(records.map(m => m.content)))
+    check()
+    return parseSummary(raw)
   }
 
   private async runMemoryModel(target: BotRecord, senderId: string | undefined, system: string, prompt: string, signal?: AbortSignal, timeoutMs = 45_000) {
