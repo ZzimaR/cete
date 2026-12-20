@@ -137,6 +137,8 @@
     "@deepseek-ai/schemastery": "~3.19.0",
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
+    "highlight.js": "^11.11.2",
+    "lowlight": "^3.3.0",
     "playwright": "1.62.1",
     "react": "^19.1.0",
     "tsdown": "^0.12.9",

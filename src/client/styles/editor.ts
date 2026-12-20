@@ -397,4 +397,5 @@ export const editorStyles = `
 @media (max-width: 520px) {
   .cete_wizard_cards, .cete_wizard_row { grid-template-columns: minmax(0, 1fr); }
 }
+.cete_editor_modal[data-compact=true] { height: auto; min-height: min(420px, calc(100dvh - 48px)); }
 `

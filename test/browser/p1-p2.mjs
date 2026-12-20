@@ -151,8 +151,8 @@ try {
   assert.equal(await settingsDialog.getByText('项目角色能力与私有记忆').count(), 0, 'Global RD/QA section must be removed from Settings')
   // One-click install the deep-research skill template
   const researchCard = settingsDialog.locator('.cete_skill_card').filter({ hasText: '深度调研' })
-  const installed = researchCard.getByText('已安装', { exact: true })
-  const install = researchCard.getByRole('button', { name: '安装', exact: true })
+  const installed = researchCard.getByText('已添加', { exact: true })
+  const install = researchCard.getByRole('button', { name: '添加到技能库', exact: true })
   await installed.or(install).first().waitFor()
   if (!await installed.isVisible()) await install.click()
   await installed.waitFor()

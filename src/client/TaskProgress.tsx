@@ -59,7 +59,7 @@ export function ReviewChecklist({ task, index }: { task: Task; index: number }) 
   </div>
 }
 
-export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<string, Task> }) {
+export function TaskTimeline({ task, tasks, compact = false }: { compact?: boolean; task: Task; tasks: ReadonlyMap<string, Task> }) {
   const format = (ms: number) => new Date(ms).toLocaleString(getLocale() === 'en' ? 'en-GB' : 'zh-CN',
     { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
   const requester = task.requesterId === 'user' ? t("用户") : <MemberChip id={task.requesterId} name={task.requesterName} />
@@ -135,11 +135,12 @@ export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<s
     </dl>}
   </details>
   if (!reviews?.length) return <div className={scope ? "cete_timeline cete_reviews" : "cete_timeline"}>{scope}{history}</div>
-  return <div className="cete_timeline cete_reviews">
-    <div className="cete_review_team">
+  const single = compact && reviews.length === 1 && last?.outcome === 'accepted'
+  return <div className="cete_timeline cete_reviews" data-compact={single}>
+    {!single && <div className="cete_review_team">
       {owner}{reviewer && <><Icon name="arrowRight" size={14} /><MemberChip {...reviewer} /></>}
       <time>{new Date(task.createdAtMs).toLocaleDateString(getLocale() === 'en' ? 'en-GB' : 'zh-CN', { month: 'numeric', day: 'numeric' })}</time>
-    </div>
+    </div>}
     {scope}
     {reviews.map((entry, index) => {
       const accepted = entry.outcome === 'accepted'
@@ -147,11 +148,11 @@ export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<s
       const verified = accepted && entry.proofs?.length
       const reason = reviewSummary(entry.reason)
       return <div className="cete_review_entry" key={entry.atMs + '-' + index} data-outcome={entry.outcome}>
-        <div className="cete_review_heading">
+        {!single && <div className="cete_review_heading">
           <b>{t("第 {count} 版", { count: index + 1 })}</b>
           <span>{accepted ? t("验收通过") : entry.outcome === 'returned' ? t("退回返工") : t("已暂停")}</span>
           <time title={format(entry.atMs)}>{format(entry.atMs).slice(-5)}</time>
-        </div>
+        </div>}
         {verified ? <div className="cete_review_summary">
           {index === reviews.length - 1 && <DeliveryFiles task={task} />}
           {command && entry.proofs?.includes(command + ' · exit 0') && <span><Icon name="check" size={14} />{checks?.projectCommand ? t("工程验收通过") : t("命令通过")}</span>}
@@ -159,6 +160,7 @@ export function TaskTimeline({ task, tasks }: { task: Task; tasks: ReadonlyMap<s
         <ReviewChecklist task={task} index={index} />
         <details>
           <summary><Icon name="chevronRight" size={13} />{t("验收详情")}</summary>
+          {single && <time>{format(entry.atMs)}</time>}
           <div className="cete_review_full"><MentionText text={entry.reason} /></div>
           {!!entry.proofs?.length && <details>
             <summary><Icon name="chevronRight" size={13} />{t("系统核对记录")}</summary>

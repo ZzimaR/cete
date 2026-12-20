@@ -148,7 +148,7 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
 }
 .cete_skill_grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
   gap: 10px;
 }
 .cete_storage_grid {
@@ -174,7 +174,7 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   gap: 6px;
 }
 .cete_skill_card_name { font-weight: 600; font-size: 13px; }
-.cete_skill_card_desc { font-size: 12px; line-height: 1.5; color: var(--cete-fg-3); flex: 1; }
+.cete_skill_card_desc { font-size: 13px; line-height: 1.6; color: var(--cete-fg-3); flex: 1; }
 .cete_skill_card_foot { display: flex; justify-content: flex-end; align-items: center; margin-top: 2px; }
 .cete_skill_installed_list { display: flex; flex-direction: column; gap: 8px; }
 .cete_skill_row {
@@ -193,5 +193,30 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   max-width: var(--cete-content-width);
   margin-inline: auto;
   box-sizing: border-box;
+}
+.cete_nav_label { display: none; }
+.cete_workspace_nav > button:not(:first-child) svg, .cete_workspace_more summary svg { width: 16px; height: 16px; }
+@media (max-width: 767px) {
+  .cete_workspace_nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+  }
+  .cete_workspace_nav > button,
+  .cete_workspace_nav > button:first-child,
+  .cete_workspace_nav .cete_workspace_more summary {
+    width: 100%;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    flex-direction: column;
+    gap: 3px;
+    font: inherit;
+    font-size: 12px;
+    line-height: 15px;
+  }
+  .cete_nav_label { display: block; }
+  .cete_workspace_nav .cete_nav_badge { top: 1px; right: 4px; }
 }
 `

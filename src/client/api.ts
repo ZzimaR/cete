@@ -150,8 +150,8 @@ export const ceteApi = {
     return res.bot
   },
 
-  async listWorkspaceFiles(botId: string, signal?: AbortSignal): Promise<WorkspaceFilesSnapshot> {
-    return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(`/api/cete/workspace-files?botId=${encodeURIComponent(botId)}`, { signal })
+  async listWorkspaceFiles(botId: string, signal?: AbortSignal, previewOnly = false): Promise<WorkspaceFilesSnapshot> {
+    return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(`/api/cete/workspace-files?botId=${encodeURIComponent(botId)}${previewOnly ? '&preview=1' : ''}`, { signal })
   },
 
   async deleteBot(id: string, deleteWorkspace = false): Promise<{ workspaceRemoved?: boolean }> {
@@ -391,6 +391,10 @@ export const ceteApi = {
     if (params?.limit) qs.set('limit', String(params.limit))
     const query = qs.toString()
     return fetchJson<{ tasks: CollabTaskRecord[]; activeCount: number }>(`/api/cete/tasks${query ? `?${query}` : ''}`)
+  },
+
+  previewWorkspaceFile(botId: string, file: string, signal: AbortSignal) {
+    return fetchJson<{ text: string | null }>('/api/cete/workspace-preview?' + new URLSearchParams({ botId, file }), { signal })
   },
 
   previewDelivery(reviewTask: string, conversationId: string, file: string, signal: AbortSignal) {

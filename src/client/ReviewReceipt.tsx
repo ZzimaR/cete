@@ -52,14 +52,14 @@ export function ReviewReceipt({ id, conversationId, reviewer, reviewerId, revisi
     <div className="cete_receipt_bar">
       {reviewer && revisions && <span>
         {identity ? <MemberChip id={identity} name={reviewer.slice(1)} /> : <MentionText text={reviewer} />}
-        {' '}{t("已只读验收 · {count} 次返工", { count: revisions })}
+        {' '}{revisions === '0' ? t("已只读验收") : t("已只读验收 · {count} 次返工", { count: revisions })}
       </span>}
       <button className="cete_text_action" type="button" aria-expanded={open}
         onClick={() => { setTask(undefined); setFailed(false); setOpen(!open) }}>
         {open ? t("收起验收记录") : t("查看验收记录")}<Icon name="chevronDown" size={14} />
       </button>
     </div>
-    {open && (task ? <TaskTimeline task={task} tasks={new Map()} /> :
+    {open && (task ? <TaskTimeline compact={!!reviewer && revisions === '0'} task={task} tasks={new Map()} /> :
       <div role="status">{failed ? t("无法读取验收记录，请确认任务仍存在。") : t("加载中…")}</div>)}
   </div>
 }

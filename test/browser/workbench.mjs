@@ -76,12 +76,21 @@ async function openWorkbench(page, shell) {
 async function checkMentions(page, room, bots) {
   const shell = page.locator('.cete_shell')
   const [worker, reviewer] = room.memberIds.map(id => bots.find(bot => bot.id === id))
+  const files = ['index.d.ts', 'readme.md', 'integration.test.js', 'priority.test.js'].map(name => ({ name, size: 32, kind: 'file' }))
+  await page.route('**/api/cete/workspace-files?*', route => route.fulfill({ json: { files } }))
+  const code = 'export interface Limit {\n  size: number\n}\n'
+  const doc = '# Queue\n\n**Tasks**\n\n<script>void 0</script>'
+  await page.route('**/api/cete/workspace-preview?*', route => route.fulfill({
+    json: { text: new URL(route.request().url()).searchParams.get('file') === 'readme.md' ? doc : code },
+  }))
   const extra = ['Types', '工程鱼'].map((name, i) => ({ ...worker, name, id: 'bot-example' + i }))
   const messages = [
     { id: 'user', seq: 0, role: 'user', timestampMs: 1, text: '@工程鱼 请检查 Types，保留 `@Types` 和 mail@Types.com' },
     { id: 'review', seq: 1, role: 'bot', timestampMs: 2, senderId: worker.id, senderName: worker.name,
       replyToBotId: reviewer.id, replyToBotName: reviewer.name, status: 'done',
-      text: '**Types and docs**\n\ntypes.ts · 工程鱼 · `Types` · `@Types` · mail@Types.com · [Types](types.ts)\n\n' +
+      text: 'index.d.ts、readme.md 已更新。integration.test.js新增 3/3、[priority.test.js](./priority.test.js) 通过。\n' +
+        '`index.d.ts` · `node priority.test.js` · other.readme.md · dir/readme.md · missing.md\n\n' +
+        '**Types and docs**\n\ntypes.ts · 工程鱼 · `Types` · `@Types` · mail@Types.com · [Types](types.ts)\n\n' +
         '**@types**，请 @工程鱼 复核 `' + reviewer.id + '`。\n\n```ts\n@Types\n```' },
   ]
   await page.route('**/api/cete/bots', route => route.fulfill({ json: { bots: [...bots, ...extra] } }))
@@ -92,9 +101,32 @@ async function checkMentions(page, room, bots) {
   const reply = shell.locator('[data-cete-message="review"]')
   const body = reply.locator('.cete_turn_body')
   await body.locator('strong').first().waitFor()
+  await body.locator('.cete_md_ref').first().waitFor()
+  assert.deepEqual(await body.locator('.cete_md_ref').allTextContents(), [...files.map(f => f.name), 'index.d.ts'])
+  await body.locator('.cete_md_ref').first().click()
+  const preview = shell.locator('.cete_file_preview')
+  assert.equal(await preview.locator('pre').textContent(), code)
+  assert.equal(await preview.locator('.cete_source_line').count(), 4)
+  assert.ok(await preview.locator('.hljs-keyword').count() > 0)
+  await preview.getByRole('button', { name: '自动换行' }).click()
+  assert.equal(await preview.locator('pre').getAttribute('data-wrap'), 'false')
+  await preview.getByRole('button', { name: '关闭预览' }).click()
+  await body.locator('.cete_md_ref').nth(1).click()
+  await preview.getByRole('heading', { name: 'Queue' }).waitFor()
+  assert.equal(await preview.locator('script').count(), 0)
+  await preview.getByRole('button', { name: '源码' }).click()
+  assert.equal(await preview.locator('pre').textContent(), doc)
+  await preview.getByRole('button', { name: '关闭预览' }).click()
+  await page.unroute('**/api/cete/workspace-files?*')
+  await page.unroute('**/api/cete/workspace-preview?*')
   assert.equal(await body.locator('strong').first().innerText(), 'Types and docs')
   assert.deepEqual(await body.locator('.cete_md_bot_name').allTextContents(), ['Types', '工程鱼', reviewer.name])
   assert.equal(await body.locator('.cete_md_bot_avatar').count(), 3)
+  assert.ok(await reply.locator('.cete_handoff_pill .cete_md_bot_chip').evaluate(chip => {
+    const box = chip.getBoundingClientRect()
+    const parent = chip.parentElement.getBoundingClientRect()
+    return parent.top <= box.top && parent.bottom >= box.bottom
+  }))
   assert.equal(await reply.locator('.cete_handoff_pill .cete_md_bot_name').innerText(), reviewer.name)
   assert.deepEqual(await shell.locator('.cete_user_text .cete_md_bot_name').allTextContents(), ['工程鱼'])
   await body.locator('.cete_md_bot_chip_btn').first().click()
@@ -777,7 +809,9 @@ try {
   const dmStep = shell.locator('.cete_process[open] .cete_dm_step')
   assert.equal(await dmStep.locator('button button').count(), 0)
   await dmStep.locator('.cete_dm_toggle').click()
-  await dmStep.locator('.cete_step_label .cete_md_bot_chip_btn').getByText(reviewer.name).waitFor()
+  await dmStep.locator('.cete_dm_speaker .cete_md_bot_chip_btn').getByText(reviewer.name).waitFor()
+  assert.equal(await dmStep.locator('.cete_dm_title .cete_md_bot_chip_btn, .cete_dm_quote').count(), 0)
+  await dmStep.locator('.cete_dm_reply').getByText('Checked').waitFor()
   await dmStep.locator('.cete_dm_toggle').press('Enter')
   assert.equal(await dmStep.locator('.cete_dm_toggle').getAttribute('aria-expanded'), 'false')
   assert.match(await shell.locator('.cete_msg_meta').innerText(), /输入 42 tokens.*输出 9 tokens/)
@@ -786,10 +820,16 @@ try {
   assert.equal(await shell.locator('.cete_msg_meta').isVisible(), false)
   await select(dm.name)
   await shell.locator('.cete_process[open]').waitFor()
+  message.steps[0].argsPreview = JSON.stringify({ bot: reviewer.name, message: 'Check queue order' })
   await page.reload()
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   await select(room.name)
   await shell.locator('.cete_process[open]').waitFor()
+  await dmStep.locator('.cete_dm_toggle').click()
+  await dmStep.locator('.cete_dm_quote').getByText('Check queue order').waitFor()
+  assert.deepEqual(await dmStep.locator('.cete_dm_speaker .cete_md_bot_name').allTextContents(), [dm.name, reviewer.name])
+  await dmStep.locator('.cete_dm_toggle').click()
+  await dmStep.locator('.cete_dm_title .cete_md_bot_chip_btn').getByText(reviewer.name).waitFor()
   const inboxButton = shell.locator('.cete_nav_inbox_btn')
   const pending = { ...task, status: 'paused', question: { ...decision, id: 'inbox-question' } }
   const questionNotice = { ...notice, id: pending.question.id, read: false, kind: 'task_question', body: decision.question }

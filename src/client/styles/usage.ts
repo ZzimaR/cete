@@ -242,6 +242,7 @@ export const usageStyles = `
 .cete_usage_tabs {
   display: flex;
   flex-wrap: wrap;
+  padding-block: 3px;
   align-items: center;
   gap: 6px;
 }
@@ -602,5 +603,18 @@ export const usageStyles = `
 @media (prefers-reduced-motion: no-preference) {
   .cete_usage_bar_stack { animation: cete_usage_rise 0.24s ease-out; }
   @keyframes cete_usage_rise { from { transform: scaleY(0.12); opacity: 0.3; } }
+}
+@container tasks (max-width: 620px) {
+  .cete_usage_tabs { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .cete_usage_tabs .cete_usage_tab {
+    grid-column: span 3;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+  }
+  .cete_usage_tab:nth-child(n+5) { grid-column: span 4; }
 }
 `

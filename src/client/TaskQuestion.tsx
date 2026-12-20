@@ -4,7 +4,8 @@ import { ceteApi } from './api.ts'
 import { t } from './i18n.ts'
 import { MemberChip, MentionText } from './markdown.tsx'
 
-export function TaskQuestion({ task, refresh, reply }: {
+export function TaskQuestion({ task, refresh, reply, showMeta = true }: {
+  showMeta?: boolean
   task: CollabTaskRecord; refresh: () => void; reply?: { value: string; set: (value: string) => void }
 }) {
   const [local, setLocal] = useState('')
@@ -28,11 +29,11 @@ export function TaskQuestion({ task, refresh, reply }: {
     }
   }
   return <form className="cete_question" onSubmit={event => { event.preventDefault(); void send(draft) }}>
-    <div className="cete_question_meta">
+    {showMeta && <div className="cete_question_meta">
       <MemberChip id={task.ownerId} name={task.ownerName} />
       <strong>{t("等你答复")}</strong>
       <span title={task.objective}>{task.objective.split('\n')[0]}</span>
-    </div>
+    </div>}
     <div className="cete_question_text"><MentionText text={question.question} /></div>
     {!!question.options.length && <div className="cete_question_options">
       {question.options.map(choice => <button key={choice} type="button" disabled={busy}
