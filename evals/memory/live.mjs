@@ -1,4 +1,6 @@
 // Disposable DSH evaluation plugin. Run only via the dedicated evaluation launcher.
+import { adapt } from './phase10/adapt.mjs'
+import { repeat } from './phase10/repeat.mjs'
 import { calibration } from './phase9/calibration.mjs'
 import { selective } from './phase9/selective.mjs'
 import { audit } from './phase8/holdout.mjs'
@@ -28,8 +30,9 @@ const host = new URL({
   phase6: '../../tmp/phase6-host.mjs',
   phase7: '../../tmp/phase7-host.mjs',
   phase8: '../../tmp/phase8-host.mjs',
-  phase9: '../../lib/index.js',
-}[process.env.CETE_MEMORY_STAGE || 'phase9'], import.meta.url)
+  phase9: '../../tmp/phase9-host.mjs',
+  phase10: '../../lib/index.js',
+}[process.env.CETE_MEMORY_STAGE || 'phase10'], import.meta.url)
 const { CeteRuntime, CeteStore, listDshModels, recallMemories } = await import(host.href)
 
 export const name = 'cete-memory-eval'
@@ -141,7 +144,7 @@ async function scenario(ctx, id, fn, policy = 'manual') {
       throw Error(replies[0]?.error || 'Missing answer')
     return replies.map((r) => r.text).join('\n')
   }
-  const task = async (objective, extra = {}, answer) => {
+  const task = async (objective, extra = {}, answer, quiet = false) => {
     const { id: tid } = rt.dispatchAsyncTask({
       conversationId: room.id,
       ownerIdOrName: a.id,
@@ -153,7 +156,7 @@ async function scenario(ctx, id, fn, policy = 'manual') {
     await until(() => done() || read().question)
     const question = read().question
     if (question && answer) {
-      rt.answerTask(tid, room.id, question.id, answer)
+      rt.answerTask(tid, extra.conversationId ?? room.id, question.id, answer, quiet)
       await until(() => done() || (read().question && read().question.id !== question.id))
     }
     await until(() => !rt.isExtractingMemories(extra.conversationId ?? room.id))
@@ -596,7 +599,7 @@ async function main(ctx) {
     jobs.length = 0
     holdout(ctx, jobs, scenario, recallMemories)
   }
-  const experiment = { calibration, selective, audit, audience, challenge, organize, varied, synthesis, competition, boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
+  const experiment = { adapt, repeat, calibration, selective, audit, audience, challenge, organize, varied, synthesis, competition, boundaries, feedback, compound }[process.env.CETE_MEMORY_PART]
   if (experiment) {
     jobs.length = 0
     experiment(ctx, jobs, scenario)

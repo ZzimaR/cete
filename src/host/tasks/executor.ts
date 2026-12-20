@@ -1,3 +1,4 @@
+import type { JudgmentRef } from '../../shared/types.ts'
 import type { RecallEvidence } from '../memory/evidence.ts'
 import { describeProgress, type TaskProgress } from './progress.ts'
 import { parseQuestion } from './questions.ts'
@@ -32,6 +33,8 @@ function isFileConflict(step: ToolStep, errorCode?: string): boolean {
 }
 
 export interface ActiveAsyncTaskState extends TaskProgress {
+  questionRef?: JudgmentRef
+  quiet?: boolean
   askUser?: (input: Record<string, unknown>) => void
   controller: AbortController
   taskId: string
@@ -80,6 +83,7 @@ export interface CollaborationContext {
   taskReadBudget?: number
   taskObjective?: string
   /** Separate business inputs from instructions, submissions and other agents' evidence. */
+  answeredRefs?: JudgmentRef[]
   memoryQueries?: string[]
   excludedMemoryKeys?: ReadonlySet<string>
 }
@@ -292,7 +296,7 @@ export class TaskExecutor {
         })),
         contextTrace: output.contextTrace,
       }
-      if (this.tasks.queueReview(task.id, live.runner, guidance, { text, proofs, durationMs, usage, modelUsed, lessonRefs: output.lessonRefs, consolidationIds: output.consolidationIds, ...trace })) return
+      if (this.tasks.queueReview(task.id, live.runner, guidance, { text, proofs, durationMs, usage, modelUsed, judgmentRefs: output.judgmentRefs, lessonRefs: output.lessonRefs, consolidationIds: output.consolidationIds, ...trace })) return
       return { ok: false, reason: '任务要求已更新。' }
     }
     if (audit && !await audit.matchesSubmission(proofs)) {
@@ -310,7 +314,7 @@ export class TaskExecutor {
       criteria
         ? '另须提供 findings 数组，criteria 每个数字 id 恰好一项，格式 {"id":1,"status":"pass","evidence":"具体引用、数值或文件位置"}。status 只能是 pass（满足）、fail（未满足）或 unverified（无法核实）。逐条给出简短依据，任一项未满足或无法核实必须 return。'
         : '仅返回 decision 和 evidence 两个字符串字段。',
-      JSON.stringify({ taskId: task.id, objective: redactSecrets(task.objective), criteria, guidance: redactSecrets(guidance), answers: task.answers, submission: text, reviewPlan: task.acceptance?.plan?.summary, verifiedByHost: proofs }),
+      JSON.stringify({ taskId: task.id, objective: redactSecrets(task.objective), criteria, guidance: redactSecrets(guidance), answers: task.answers?.map(({ question, answer }) => ({ question, answer })), submission: text, reviewPlan: task.acceptance?.plan?.summary, verifiedByHost: proofs }),
     ].join('\n')
     // Keep incoming steering for the worker. It invalidates this vote at the SQLite commit boundary.
     return this.consultReviewer(task, owner, guidance, context, live, prompt, reply => parseRoomVerdict(reply, text, criteria?.length), proofs)
@@ -346,6 +350,7 @@ export class TaskExecutor {
         const reply = await this.runTurn(owner, reviewer, request, {
           ...context, room, peers: [], reviewOnly: true, taskObjective: undefined,
           memoryQueries: taskMemoryQueries(task, guidance),
+          answeredRefs: task.answers?.flatMap(a => a.memoryRef ?? []),
           allowHandoff: false, dmBudget: { remaining: 0 },
         }, cfg, live, Math.max(60, reviewer.timeoutSec ?? room.timeoutSec ?? cfg.defaultTimeoutSec))
         const current = currentRoom()
@@ -455,7 +460,7 @@ export class TaskExecutor {
     if (!task.reviewPhase && !task.inspectOnly && !owner.deniedTools?.includes('cete_ask_user')) {
       liveState.askUser = input => {
         liveState.assertWriteAllowed()
-        const question = parseQuestion(input)
+        const question = { ...parseQuestion(input), memoryRef: liveState.questionRef }
         this.tasks.askUser(task, runner, liveState.guidance, question, this.snapshot(liveState))
         // Fence subsequent tools and ignore any final text emitted by a late provider.
         controller.abort(new CeteError('等待用户答复。', 'CETE_ABORTED'))
@@ -487,6 +492,7 @@ export class TaskExecutor {
         conversationName: task.conversationName ?? conv?.name,
         parentTaskId: task.id,
         taskObjective: latestObjective,
+        answeredRefs: task.answers?.flatMap(a => a.memoryRef ?? []),
         taskReadIds: [...new Set([...(task.dependsOnTaskIds ?? []), ...(task.parentTaskId ? [task.parentTaskId] : [])])],
         peers,
         dmBudget: { remaining: task.inspectOnly || task.verifierId === ROOM_REVIEW ? 0 : MAX_DM_CALLS_PER_RUN },
@@ -579,8 +585,8 @@ export class TaskExecutor {
               const reserved = this.tasks.reserveRework(task.id, runner, checkedGuidance, verdict.reason, entry('returned'))
               // A reviewer releases its slot. Only the worker may run the next revision.
               if (reserved?.status === 'pending') {
-                if (dmOut.consolidationIds?.length) this.learnAfterCommit(reserved, checkedGuidance, {
-                  refs: { consolidationIds: dmOut.consolidationIds },
+                if (dmOut.consolidationIds?.length || dmOut.judgmentRefs?.length) this.learnAfterCommit(reserved, checkedGuidance, {
+                  refs: { consolidationIds: dmOut.consolidationIds, judgmentRefs: dmOut.judgmentRefs },
                 })
                 return
               }
@@ -591,7 +597,7 @@ export class TaskExecutor {
                 continue
               }
             }
-            if (this.pauseForVerification(task, liveState, verdict.reason, checkedGuidance, entry('paused'), { consolidationIds: dmOut.consolidationIds })) return
+            if (this.pauseForVerification(task, liveState, verdict.reason, checkedGuidance, entry('paused'), { consolidationIds: dmOut.consolidationIds, judgmentRefs: dmOut.judgmentRefs })) return
           } else {
             dmOut.text = text
             try {
@@ -669,7 +675,7 @@ export class TaskExecutor {
           })
         } catch (error) { reportTaskError('conversation delivery failed', error, task.id) }
       }
-      this.learnAfterCommit(completed, liveState.guidance, { refs: { lessonRefs: dmOut.lessonRefs, consolidationIds: dmOut.consolidationIds } })
+      this.learnAfterCommit(completed, liveState.guidance, { refs: { judgmentRefs: dmOut.judgmentRefs, lessonRefs: dmOut.lessonRefs, consolidationIds: dmOut.consolidationIds } })
       this.advanceAfterAsyncTask(completed, owner, dmOut, postResultToConversation)
     } catch (err) {
       if (this.disposed || controller.signal.aborted) return

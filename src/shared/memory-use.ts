@@ -3,7 +3,7 @@ import { readRule } from './lesson-rules.ts'
 
 export type MemoryUse =
   | { action: 'use'; reason: 'agreement' | 'supported' | 'historical' | 'durable' }
-  | { action: 'verify'; reason: 'condition' | 'excerpt' | 'observation' | 'inference' }
+  | { action: 'verify'; reason: 'disputed' | 'condition' | 'excerpt' | 'observation' | 'inference' }
 
 export type MemoryGap = { action: 'ask' | 'verify'; reason: 'conflict' | 'current' }
 

@@ -49,7 +49,14 @@ export type MemorySuggestionAction = 'add' | 'update' | 'merge' | 'archive'
 
 export type LessonKind = 'correction' | 'review' | 'rework'
 
+export type JudgmentSignal = 'accepted' | 'returned' | 'misused' | 'quiet' | 'needed'
+export interface JudgmentRef {
+  id: string
+  updatedAtMs: number
+  key: string
+}
 export interface MemoryRecord {
+  judgmentCounts?: Partial<Record<JudgmentSignal, number>>
   recallPaused?: boolean
   hasHistory?: boolean
   supportCount?: number
@@ -127,6 +134,7 @@ export interface SkillRecord {
 }
 
 export interface ContextTraceMemoryItem {
+  judgmentRef?: JudgmentRef
   use?: MemoryUse
   sourceIds?: string[]
   semantic?: boolean
@@ -147,6 +155,7 @@ export interface ContextTraceSkillItem {
 }
 
 export interface ContextTrace {
+  judgmentSource?: 'cache' | JudgmentSignal
   memoryGap?: MemoryGap
   loadedMemories: ContextTraceMemoryItem[]
   loadedSkills: ContextTraceSkillItem[]
@@ -574,6 +583,7 @@ export interface PatrolIssue {
 }
 
 export interface TaskQuestion {
+  memoryRef?: JudgmentRef
   id: string
   question: string
   options: string[]

@@ -1,3 +1,4 @@
+import { JudgmentFeedback, installFeedback } from './feedback.ts'
 import { conflictTargets, installOrganization, MemoryOrganization } from './organization.ts'
 import { Consolidations, installConsolidations } from './consolidation.ts'
 import { evidenceById, installEvidence, reviewSupport, type LessonRef } from './evidence.ts'
@@ -181,6 +182,7 @@ export class CeteMemoryService {
 
   constructor(private readonly dataDir: string) {}
 
+  readonly feedback = new JudgmentFeedback(() => this.database(), this)
   readonly organization = new MemoryOrganization(() => this.database(), this)
   readonly consolidations = new Consolidations(() => this.database(), this)
 
@@ -244,6 +246,7 @@ export class CeteMemoryService {
     if (!cols.has('idle_days')) db.exec('ALTER TABLE memories ADD COLUMN idle_days INTEGER')
     installHistory(db)
     installEvidence(db)
+    installFeedback(db)
     installConsolidations(db)
     installOrganization(db)
     this.db = db

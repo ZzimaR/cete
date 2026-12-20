@@ -472,7 +472,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                 ) : (
                   <div className="cete_memory_content">{mem.lessonKind ? <RuleText content={mem.content} /> : mem.content}</div>
                 )}
-                <MemoryDetails item={mem} onEdit={text => edit(mem, text)} />
+                <MemoryDetails item={mem} reload={load} onEdit={text => edit(mem, text)} />
               </div>
             )
           }}

@@ -287,6 +287,13 @@ export const ceteApi = {
     )
   },
 
+  async memoryFeedback(input: { action: 'reset'; id: string; version: number } |
+      { action: 'misused'; id: string; conversationId: string; messageId: string }) {
+    await fetchJson('/api/cete/memory-feedback', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input),
+    })
+  },
+
   async memoryHistory(id: string) {
     return fetchJson<{ history: Array<{ content: string; replacedAtMs: number }> }>(
       '/api/cete/memories-history?id=' + encodeURIComponent(id),
@@ -440,11 +447,11 @@ export const ceteApi = {
     return res.task
   },
 
-  async answerTask(taskId: string, conversationId: string, questionId: string, message: string) {
-    await fetchJson('/api/cete/tasks', {
+  async answerTask(taskId: string, conversationId: string, questionId: string, message: string, quiet = false) {
+    return fetchJson<{ saved?: boolean }>('/api/cete/tasks', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'answer', taskId, conversationId, questionId, message }),
+      body: JSON.stringify({ action: 'answer', taskId, conversationId, questionId, message, ...(quiet && { quiet }) }),
     })
   },
 

@@ -1,4 +1,5 @@
-import { canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/judgment.ts'
+import { feedbackEligible, requestKey } from '../memory/feedback.ts'
+import { JudgmentCache, canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/judgment.ts'
 import { ORGANIZATION_SYSTEM } from '../memory/organization.ts'
 import type { MemorySource } from '../../shared/consolidation.ts'
 import { CONSOLIDATION_SYSTEM, parseSummary } from '../memory/consolidation.ts'
@@ -32,6 +33,7 @@ import type { DshChatRunner } from '../turns/dsh-chat.ts'
 import { combineSignals } from '../watchdog.ts'
 
 export class ConversationMaintenance {
+  private readonly cache = new JudgmentCache()
   private readonly extractingCounts = new Map<string, number>()
 
   constructor(
@@ -71,14 +73,25 @@ export class ConversationMaintenance {
     if (!enabled()) return buildTurnContext({ ...input, room: turn.room })
     const scoped = recallOptions(turn)
     const recalled = recallMemories(this.memory, scoped)
-    if (!recalled.items.some(canJudge)) return assembleContext(turn, recalled)
+    const key = requestKey(scoped, !!input.memoryQueries)
+    const records = recalled.items.filter(i => !i.truncated && !i.sourceIds &&
+      feedbackEligible(i.record, target.id, input.speaker.id)).map(i => i.record)
+    const learn = cfg.memoryWritePolicy !== 'manual' && !input.independentReview
+    const history = learn ? this.memory.feedback.decisions(records, key) : undefined
+    const feedback = history && { feedbackKey: input.inspectOnly ? undefined : key, history }
+    if (!recalled.items.some(canJudge)) return assembleContext({ ...turn, ...feedback }, recalled)
+    const answered = new Set(records.filter(m => input.answeredRefs?.some(ref =>
+      ref.id === m.id && ref.updatedAtMs === m.updatedAtMs)).map(m => m.id))
     const judgments = await judgeObservations(recalled.items, scoped, prompt =>
       this.runMemoryModel(target, input.speaker.id, JUDGMENT_SYSTEM, prompt, signal, 8000),
-    ).catch(() => undefined)
+    { key, cache: this.cache, history, answered }).catch(() => undefined)
     signal.throwIfAborted()
     if (this.isDisposed()) throw new CeteError('Runtime disposed.', 'CETE_ABORTED')
     // Re-query after the async boundary, including membership, policy and pending changes.
-    return buildTurnContext({ ...input, room: liveRoom(), ...(enabled() && { semanticMatches, judgments }) })
+    const current = { ...input, room: liveRoom() }
+    if (!enabled() || key !== requestKey(recallOptions(current), !!input.memoryQueries) ||
+        cfg.memoryWritePolicy !== this.getConfig().memoryWritePolicy) return buildTurnContext(current)
+    return buildTurnContext({ ...current, semanticMatches, judgments, ...feedback })
   }
 
   isExtractingMemories(conversationId: string): boolean {
@@ -299,6 +312,7 @@ export class ConversationMaintenance {
         const room = this.store.getBot(id)
         if (room?.kind === 'room' && room.memberIds.includes(task.ownerId) &&
             room.memberIds.includes(task.acceptance?.reviewer?.id ?? '')) {
+          this.memory.feedback.review(task, guidance, refs.judgmentRefs ?? [], room.useRoleMemory !== false)
           if (refs.consolidationIds?.length) this.memory.consolidations.recordReview(task, guidance, refs.consolidationIds, room.useRoleMemory !== false)
           if (refs.lessonRefs?.length && task.status === 'completed') {
             this.memory.recordSupport(task, guidance, refs.lessonRefs, room.useRoleMemory !== false)

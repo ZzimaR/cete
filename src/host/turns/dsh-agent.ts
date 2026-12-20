@@ -348,7 +348,7 @@ export class DshAgentRunner {
             } catch {}
           }
 
-          const askUser = liveState?.askUser
+          const askUser = liveState?.quiet ? undefined : liveState?.askUser
           if (askUser && tools?.register) {
             tools.register(defineTool({
               name: 'cete_ask_user', description: CETE_ASK_USER_TOOL_SCHEMA.description,

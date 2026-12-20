@@ -1,7 +1,8 @@
-import { selectForTurn, type Judgments, type SelectedMemory } from '../memory/judgment.ts'
+import { feedbackEligible, type FeedbackHistory } from '../memory/feedback.ts'
+import { canJudge, selectForTurn, type Judgments, type SelectedMemory } from '../memory/judgment.ts'
 import type { LessonRef } from '../memory/evidence.ts'
-import type { BotRecord, ContextTrace, MemoryScope, SkillRecord } from '../../shared/types.ts'
-import { recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult } from '../memory/retrieval.ts'
+import type { BotRecord, ContextTrace, JudgmentRef, MemoryScope, SkillRecord } from '../../shared/types.ts'
+import { recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
 import { estimateTokens, truncateToTokenBudget } from './budget.ts'
@@ -14,6 +15,9 @@ export interface BuildTurnContextInput {
   memoryQueries?: string[]
   independentReview?: boolean
   inspectOnly?: boolean
+  answeredRefs?: JudgmentRef[]
+  feedbackKey?: string
+  history?: FeedbackHistory
   judgments?: Judgments
   clarification?: 'chat' | 'tool' | 'readonly'
   semanticMatches?: SemanticSelection
@@ -29,6 +33,8 @@ export interface BuildTurnContextInput {
 
 export interface BuildTurnContextOutput {
   excludedMemoryKeys: ReadonlySet<string>
+  questionRef?: JudgmentRef
+  judgmentRefs: JudgmentRef[]
   lessonRefs: LessonRef[]
   consolidationIds: string[]
   systemPrompt: string
@@ -59,6 +65,7 @@ function formatStructuredMemories(items: SelectedMemory[]): string {
       const label = sourceIds ? '已确认归纳' : record.lessonKind === 'rework' ? '本群返工已验证的做法'
         : record.lessonKind === 'correction' ? '用户纠正' : record.lessonKind === 'review' ? '用户已确认的验收经验' : record.type
       const guidance = use.reason === 'historical' ? '仅作历史记录'
+        : use.reason === 'disputed' ? '此前使用有异议，须核对适用范围和例外'
         : use.reason === 'observation' ? '历史观察，不能证明现状'
         : use.reason === 'excerpt' ? '片段，须核对原文'
         : use.action === 'verify' ? '先核对适用条件' : '适用时可直接采用'
@@ -125,19 +132,35 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
   }
 
   // 3. Structured memory recall (scope-filtered + hybrid FTS5/short-word + strict token budget)
-  const { selected, excluded, needsCurrent } = selectForTurn(recalled?.items ?? [], input.judgments)
+  const { selected, excluded, needsCurrent, single, reason, source } = selectForTurn(recalled?.items ?? [], input.judgments, input.history)
   if (selected.length) {
     parts.push(formatStructuredMemories(selected))
     memoryService?.markUsed(selected.filter(item => !item.sourceIds).map(item => item.record.id))
   }
-  const mode = input.independentReview || input.inspectOnly ? 'readonly' : input.clarification ?? 'chat'
+  const reference = (item: RecalledMemoryItem): JudgmentRef | undefined => {
+    const { record } = item
+    const vote = input.judgments?.get(record.id)
+    if (!input.feedbackKey || item.sourceIds || item.truncated ||
+        !feedbackEligible(record, room?.id ?? speaker.id, speaker.id)) return
+    if (canJudge(item) && (!vote || vote.updated !== record.updatedAtMs || vote.content !== item.content ||
+        vote.label === 'historical')) return
+    return { id: record.id, updatedAtMs: record.updatedAtMs, key: input.feedbackKey }
+  }
+  const quiet = !recalled?.withheld && reason === 'quiet'
+  const mode = input.independentReview || input.inspectOnly || quiet ? 'readonly' : input.clarification ?? 'chat'
   const gap = needsCurrent ? 'current' : recalled?.withheld ? 'conflict' : undefined
   if (recalled?.withheld) {
     parts.push('\n\n[记忆更新待确认] 另有待确认或互相冲突的记录已排除，未展示给你。不得从历史猜测。')
   }
   if (needsCurrent) {
-    parts.push('\n\n[需要新依据] 本次涉及可能变化的事实，历史记录无法证明现状，已排除。不得沿用旧值。')
+    parts.push(reason === 'misused' || reason === 'returned'
+      ? '\n\n[需要新依据] 相同请求中，先前依据曾被指出误用或受到独立验收质疑。已排除相关记忆，不得从历史回复或其他成员处照搬旧结论。'
+      : '\n\n[需要新依据] 本次涉及可能变化的事实，历史记录无法证明现状，已排除。不得沿用旧值。')
   }
+  if (reason === 'needed' && mode === 'tool') {
+    parts.push('\n上次同样任务通过用户补充才得到可靠依据。若本次仍无新依据，必须先单独调用 cete_ask_user，不要直接提交缺口说明。')
+  }
+  if (quiet) parts.push('\n用户已要求此任务缺少当前依据时不再追问。按本次格式说明未知，不能沿用上次答复。')
   if (gap || selected.some(i => i.use.action === 'verify')) {
     parts.push('\n\n[核对方式] 先核对本次材料和可用的权威来源，用户已明确或已答复的事项不要重复询问。不能用记忆或提交者的断言证明现状。仅缺少影响结论的必要信息时，' +
       (mode === 'tool' ? '单独调用 cete_ask_user，只简短询问缺失的事实或选择，不增加交付要求，不要以最终回复代替提问。'
@@ -208,10 +231,12 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
 
   const systemPrompt = parts.join('')
   const trace: ContextTrace = {
+    ...(source && (source !== 'quiet' || quiet) && { judgmentSource: source }),
     ...(gap && { memoryGap: { action: mode === 'readonly' ? 'verify' : 'ask', reason: gap } }),
     loadedMemories: selected.map(item => ({
       id: item.record.id,
       use: item.use,
+      ...(input.feedbackKey && { judgmentRef: reference(item) }),
       ...(item.sourceIds && { sourceIds: item.sourceIds }),
       scope: item.record.scope,
       type: item.record.type,
@@ -235,6 +260,9 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
     excludedMemoryKeys: excluded,
     trace,
     consolidationIds: selected.flatMap(item => item.consolidationId ? [item.consolidationId] : []),
+    questionRef: single && !recalled?.withheld && mode === 'tool' ? reference(single) : undefined,
+    judgmentRefs: selected.filter(i => !canJudge(i) || i.use.reason === 'durable')
+      .flatMap(i => reference(i) ?? []),
     lessonRefs: selected.filter(item => item.record.lessonKind && !item.truncated && !item.sourceIds)
       .map(({ record }) => ({ id: record.id, updatedAtMs: record.updatedAtMs })),
     catalogSkills: skillResolution.catalog,

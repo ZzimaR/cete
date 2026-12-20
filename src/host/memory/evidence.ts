@@ -1,9 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { CollabTaskRecord, MemoryRecord } from '../../shared/types.ts'
+import type { CollabTaskRecord, JudgmentRef, MemoryRecord } from '../../shared/types.ts'
 import { containsSecretPattern, isOneOff } from './extraction.ts'
 import { DAY_MS } from './lifecycle.ts'
 
 export interface RecallEvidence {
+  judgmentRefs?: JudgmentRef[]
   lessonRefs?: LessonRef[]
   consolidationIds?: string[]
 }

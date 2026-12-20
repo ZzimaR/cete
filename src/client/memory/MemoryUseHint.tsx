@@ -10,6 +10,7 @@ function explanation(reason: Guidance['reason']) {
     case 'supported': return t("当前版本有独立验收佐证")
     case 'durable': return t("本次查询的是稳定事实")
     case 'historical': return t("仅用于回顾历史")
+    case 'disputed': return t("此前出现过误用或退回，需核对适用范围")
     case 'condition': return t("先核对例外条件")
     case 'excerpt': return t("仅加载了片段，需核对原文")
     case 'inference': return t("结合本次材料验证")

@@ -126,6 +126,14 @@ Background workers and reviewers independently retrieve memories using the task 
 - **Possible conflict** pauses automatic recall of disputed records and identical copies for the same audience. Expand originals to edit or archive outdated notes. Choose **Keep both** for a false alarm. The system preserves all originals.
 - **Review evidence** comes from subsequent independently reviewed tasks. Workers can use a summary while reviewers check the originals available to them. Matching evidence from a first-pass acceptance supports the summary. A return or pause with matching evidence suspends it and restores eligible originals. Inspect the review, ungroup and consolidate again as needed. Evidence for a single delivery cannot establish that a rule applies universally.
 
+**Judgment feedback** helps a member learn when a memory was misapplied. Enable semantic recall and background inference, with memory writes set to suggestions or automatic.
+
+- Open the memory list in reply details and choose **Report misuse**. The same member will exclude that record on identical requests in this conversation. A different phrasing only prompts verification. The original rules, conditions and exceptions remain available. DMs, room chat, background work and independent review use separate judgments.
+- A review counts when the independent reviewer clearly supports or challenges a delivery and the evidence points to one record. Reviewers do not inherit worker feedback. Global preferences, portable role memories and consolidated summaries are excluded from this learning.
+- When a background question is linked to a single missing source, you can choose **For identical tasks without evidence, report the gap without asking again**. It is off by default. This applies only to that member and task in the current conversation. Your reply does not become the next answer. Changed inputs may require fresh clarification.
+- **Judgment feedback** in Memory Center aggregates up to 32 recent events over 30 days for the current version. **Reset feedback** clears the feedback of all members for that version while preserving the original and review history. Editing, archiving or deleting invalidates prior feedback.
+- The running process can reuse a valid classification for identical inputs for up to ten minutes. The cache stores fingerprints and labels only. Resetting feedback leaves chat and task history intact.
+
 **Memory guidance for this turn** is available in the reply details. Memory Center shows the default guidance. Each turn also considers whether the question concerns the past or present and what new evidence is available.
 
 - **Can use directly** covers applicable agreements, corroborated practices and historical records for a retrospective query. Current instructions and answers take precedence.

@@ -369,8 +369,8 @@ async function checkJudgment(page, shell, db, bot, room) {
   const target = store.saveBot({ kind: 'room', name: '会员运营组', memberIds: room.memberIds, useRoleMemory: false })
   const add = (content, options = {}) => db.create({ scope: 'room', scopeId: target.id, content, type: 'decision', ...options })
   const userText = '帮我算一下本周的会员转化率。'
-  const context = () => buildTurnContext({ speaker: bot, room: target, baseSystemPrompt: '', allSkills: [],
-    userText, memoryService: db }).trace
+  const context = (options = {}) => buildTurnContext({ speaker: bot, room: target, baseSystemPrompt: '', allSkills: [],
+    userText, memoryService: db, ...options }).trace
   const prior = add('本周会员转化率涉及的到店人数为 532 人。', { type: 'fact' })
   add('本周到店人数为 480 人。', { type: 'fact', status: 'pending', suggestedAction: 'update',
     previousContent: prior.content, targetMemoryId: prior.id })
@@ -383,7 +383,15 @@ async function checkJudgment(page, shell, db, bot, room) {
   add('会员转化率按新增会员人数除以到店人数计算。', { pinned: true })
   add('本周会员转化率统计覆盖所有门店。\n例外「试营业门店」：单独统计。', {
     lessonKind: 'correction', type: 'constraint', sourceConversationId: target.id })
-  save('我会按新增会员人数除以到店人数计算，试营业门店单列。请确认本周的到店人数。', context())
+  const note = add('会员转化率的原始数据来自门店签到表。', { type: 'fact' })
+  const { requestKey } = await import('../../src/host/memory/feedback.ts')
+  const key = requestKey({ roomId:target.id, botId:bot.id, queryText:userText, includeBotMemory:false }, false)
+  const ref = { id:note.id, updatedAtMs:note.updatedAtMs, key }
+  for (const [i, signal] of ['accepted','accepted','needed'].entries()) {
+    db.feedback.record({ ...ref, key:key + i },target.id,signal,'fixture-' + i)
+  }
+  const judgments = new Map([[note.id, { label:'durable', cached:true, content:note.content, updated:note.updatedAtMs }]])
+  save('我会按新增会员人数除以到店人数计算，试营业门店单列。请确认本周的到店人数。', context({ feedbackKey:key, judgments }))
   await page.reload()
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   await shell.locator('.cete_item').filter({ hasText: target.name }).first().click()
@@ -394,7 +402,7 @@ async function checkJudgment(page, shell, db, bot, room) {
   }
   const trace = shell.locator('.cete_trace_wrap').last()
   assert.equal(await shell.locator('.cete_use_gap').count(), 2)
-  for (const label of ['可直接用', '需核对', '需向你求证']) await trace.getByText(label).last().waitFor()
+  for (const label of ['可直接用', '需核对', '需向你求证', '这条用错了', '复用了近期判断']) await trace.getByText(label).last().waitFor()
   assert.doesNotMatch(await trace.innerText(), /532|480/)
   for (const width of [320, 360, 1360]) {
     await page.setViewportSize({ width, height: 900 })
@@ -402,10 +410,28 @@ async function checkJudgment(page, shell, db, bot, room) {
     assert.deepEqual(await trace.evaluate(el => [el,...el.querySelectorAll('button,div,span')]
       .filter(n => n.clientWidth && n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
     if (process.env.CETE_SHOTS && width !== 320) await trace.screenshot({
-      path: process.env.CETE_SHOTS + '/judgment-' + width + '.png', animations: 'disabled' })
+      path: process.env.CETE_SHOTS + '/feedback-trace-' + width + '.png', animations: 'disabled' })
   }
+  await trace.locator('.cete_use_record').filter({ hasText:'门店签到表' }).getByText('这条用错了').click()
+  await trace.getByText('已反馈，同样请求将重新核实').waitFor()
   await trace.getByText('管理记忆').click()
   const center = shell.locator('.cete_memory_center')
   await center.getByRole('tab', { name: '群聊记忆' }).click()
   await center.locator('.cete_memory_card').filter({ hasText: '532' }).getByText('需向你求证').waitFor()
+  const card = center.locator('.cete_memory_card').filter({ hasText:'门店签到表' })
+  await card.getByText('用错反馈').waitFor()
+  for (const width of [320,360,1360]) {
+    await page.setViewportSize({ width, height:900 })
+    await page.mouse.move(0,0)
+    assert.deepEqual(await card.evaluate(el => [el,...el.querySelectorAll('button,div')]
+      .filter(n => n.clientWidth && n.scrollWidth > n.clientWidth+1).map(n => n.className)), [])
+    if (process.env.CETE_SHOTS && width !== 320) await card.screenshot({
+      path: process.env.CETE_SHOTS + '/feedback-card-' + width + '.png', animations:'disabled' })
+  }
+  await card.getByText('重置判断').click()
+  await card.getByText('取消',{exact:true}).click()
+  await card.getByText('重置判断').click()
+  await card.getByText('确认清除').click()
+  await card.getByText('判断反馈',{exact:true}).waitFor({ state:'detached' })
+  assert.equal(db.get(note.id).content,note.content)
 }

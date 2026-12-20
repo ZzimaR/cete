@@ -1,3 +1,4 @@
+import { JudgmentNote, ReportMisuse } from './memory/JudgmentFeedback.tsx'
 import { MemoryUseHint } from './memory/MemoryUseHint.tsx'
 import { localize, t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
@@ -341,8 +342,10 @@ const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', 
   invoked: '主动调用',
 })
 
-export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }: {
+export function ContextTraceBar({ trace, conversationId, messageId, onOpenMemoryCenter, onOpenSkillCenter }: {
   trace: ContextTrace
+  conversationId: string
+  messageId: string
   onOpenMemoryCenter?: () => void
   onOpenSkillCenter?: () => void
 }) {
@@ -374,6 +377,7 @@ export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }
                   <button type="button" className="cete_link_btn" onClick={onOpenMemoryCenter}>{t("管理记忆")}</button>
                 ) : null}
               </div>
+              {trace.judgmentSource && <JudgmentNote source={trace.judgmentSource} />}
               {gap && <div className="cete_use_gap"><MemoryUseHint advice={gap} /></div>}
               {trace.loadedMemories.map(m => (
                 <div className="cete_use_record" key={m.id}>
@@ -381,7 +385,10 @@ export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }
                     {m.use && <MemoryUseHint advice={m.use} />}
                     <span>{TRACE_SCOPE_LABEL[m.scope]}{m.semantic && ' · ' + t("语义匹配")}</span>
                   </div>
-                  <div>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</div>
+                  <div className="cete_judgment_body">
+                    <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>
+                    {m.judgmentRef && <ReportMisuse id={m.id} conversationId={conversationId} messageId={messageId} />}
+                  </div>
                 </div>
               ))}
             </div>

@@ -342,6 +342,23 @@ export const knowledgeStyles = `
 }
 .cete_use_label[data-action=verify] { color: light-dark(#895009, #ffd084); }
 .cete_use_label[data-action=ask] { color: light-dark(#3256c2, #b0c5ff); }
+.cete_judgment_history {
+  padding: 8px 12px; border-radius: 10px; font-size: 12px; line-height: 1.55;
+  color: var(--cete-fg-2); background: color-mix(in srgb, var(--cete-accent) 5%, transparent);
+}
+.cete_judgment_body, .cete_judgment_title, .cete_judgment_counts {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 14px;
+}
+.cete_judgment_counts { justify-content: flex-start; margin-block: 4px; }
+.cete_judgment_counts span:last-child { color: var(--cete-fg-3); margin-left: auto; }
+.cete_judgment_note, .cete_judgment_title > span {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--cete-fg-2);
+}
+.cete_judgment_title > span { font-weight: 600; color: var(--cete-fg); }
+.cete_judgment_note svg { flex-shrink: 0; }
+.cete_judgment_body > span { min-width: 0; }
+.cete_judgment_body > .cete_memory_link { margin-inline-start: auto; }
+.cete_judgment_body > [role=status] { color: var(--cete-fg-2); font-size: 12px; }
 .cete_use_gap { padding-block: 3px; }
 .cete_use_head { display: flex; justify-content: space-between; margin-bottom: 4px; }
 .cete_use_record { padding-block: 5px; line-height: 1.6; color: var(--cete-fg); overflow-wrap: anywhere; }

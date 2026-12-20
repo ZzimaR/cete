@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -30,7 +31,7 @@ function sample(r, streams) {
       (!s.current.includes(r.outside.tid) || !s.memory.includes(r.base))) }
 }
 
-function score(path) {
+export function score(path) {
   const [,stage,part] = path.match(/memory-phase(\d+)-([a-z]+)-/) ?? []
   if (!suites.includes(part)) return regression(path)
   const rows = readFileSync(path,'utf8').trim().split('\n').map(JSON.parse)
@@ -51,21 +52,23 @@ function score(path) {
     judgmentTokens:tokens(judges), judgmentMs:judges.map(s => s.ms).sort((a,b) => a-b), metrics, samples }
 }
 
-const runs = process.argv.slice(2).sort().map(score)
-for (const r of runs) console.log(r.stage, r.part, r.bundle.slice(0,7), JSON.stringify(r.metrics))
-const final = runs.findLast(r => r.part === 'selective' && r.stage === '9').bundle
-const published = runs.filter(r => r.stage !== '9' || r.bundle === final)
-assert.deepEqual(published.filter(r => r.part === 'selective').map(r => +r.stage), [1,2,3,4,5,6,7,8,9])
-const inspectionBundle = runs.findLast(r => r.stage === '9' && r.part === 'challenge').bundle
-assert.deepEqual(runs.filter(r => r.bundle === inspectionBundle && ['calibration','challenge','organize','selective'].includes(r.part))
-  .map(r => r.part), ['calibration','challenge','organize','selective'])
-const regressionParts = ['boundaries','calendar','competition','feedback','probes']
-const regressionBundle = runs.findLast(r => r.stage === '9' && r.part === 'calendar').bundle
-assert.deepEqual(runs.filter(r => r.bundle === regressionBundle && regressionParts.includes(r.part)).map(r => r.part),
-  regressionParts)
-const hashes = Object.fromEntries(suites.map(name => [name, createHash('sha256')
-  .update(readFileSync(local(name + '.mjs'),'utf8').replaceAll('\r\n','\n')).digest('hex')]))
-const total = key => runs.reduce((sum,r) => sum + r[key],0)
-const summary = { final, inspectionBundle, regressionBundle, hashes, calls:total('calls'), tokens:total('tokens') }
-console.log(summary)
-writeFileSync(local('results.json'), JSON.stringify({ summary, runs }, null, 2) + '\n')
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const runs = process.argv.slice(2).sort().map(score)
+  for (const r of runs) console.log(r.stage, r.part, r.bundle.slice(0,7), JSON.stringify(r.metrics))
+  const final = runs.findLast(r => r.part === 'selective' && r.stage === '9').bundle
+  const published = runs.filter(r => r.stage !== '9' || r.bundle === final)
+  assert.deepEqual(published.filter(r => r.part === 'selective').map(r => +r.stage), [1,2,3,4,5,6,7,8,9])
+  const inspectionBundle = runs.findLast(r => r.stage === '9' && r.part === 'challenge').bundle
+  assert.deepEqual(runs.filter(r => r.bundle === inspectionBundle && ['calibration','challenge','organize','selective'].includes(r.part))
+    .map(r => r.part), ['calibration','challenge','organize','selective'])
+  const regressionParts = ['boundaries','calendar','competition','feedback','probes']
+  const regressionBundle = runs.findLast(r => r.stage === '9' && r.part === 'calendar').bundle
+  assert.deepEqual(runs.filter(r => r.bundle === regressionBundle && regressionParts.includes(r.part)).map(r => r.part),
+    regressionParts)
+  const hashes = Object.fromEntries(suites.map(name => [name, createHash('sha256')
+    .update(readFileSync(local(name + '.mjs'),'utf8').replaceAll('\r\n','\n')).digest('hex')]))
+  const total = key => runs.reduce((sum,r) => sum + r[key],0)
+  const summary = { final, inspectionBundle, regressionBundle, hashes, calls:total('calls'), tokens:total('tokens') }
+  console.log(summary)
+  writeFileSync(local('results.json'), JSON.stringify({ summary, runs }, null, 2) + '\n')
+}

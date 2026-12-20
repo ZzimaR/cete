@@ -675,7 +675,7 @@ export class CeteTaskInboxService {
       now, id, runner, guidance, now).changes === 1
   }
 
-  askUser(task: CollabTaskRecord, runner: string, guidance: string, input: Pick<TaskQuestion, 'question' | 'options'>, checkpoint?: string) {
+  askUser(task: CollabTaskRecord, runner: string, guidance: string, input: Pick<TaskQuestion, 'question' | 'options' | 'memoryRef'>, checkpoint?: string) {
     this.transaction(() => {
       const now = Date.now()
       const notice = this.pushInbox({

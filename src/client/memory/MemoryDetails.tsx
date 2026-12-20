@@ -1,3 +1,4 @@
+import { JudgmentHistory } from './JudgmentFeedback.tsx'
 import { defaultUse } from '../../shared/memory-use.ts'
 import { MemoryUseHint } from './MemoryUseHint.tsx'
 import { RuleText } from './LessonRule.tsx'
@@ -55,7 +56,7 @@ function RevisionHistory({ item, onEdit }: Props) {
   </ol>
 }
 
-export function MemoryDetails({ item, onEdit }: Props) {
+export function MemoryDetails({ item, onEdit, reload }: Props & { reload: () => void }) {
   const [panel, setPanel] = useState<'history' | 'source'>()
   const source = item.lessonTaskId && item.sourceConversationId && item.scopeId
   const updated = new Date(item.updatedAtMs)
@@ -84,6 +85,7 @@ export function MemoryDetails({ item, onEdit }: Props) {
         </button>}
       </div>}
     </div>
+    {item.judgmentCounts && <JudgmentHistory item={item} reload={reload} />}
     {panel === 'history' && item.hasHistory && <RevisionHistory item={item} onEdit={onEdit} />}
     {panel === 'source' && source && <LessonHistory item={item} />}
   </>

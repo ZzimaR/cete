@@ -107,7 +107,7 @@ try {
   const tasks = [report, stats, notes]
   notes.result = '访谈中最常见的两类反馈是配送时效和优惠券使用限制。'
   notes.completedAtMs = now - 90000
-  stats.question = { id: 'decision', question: '计算复购率时，分母用当月实付用户数，还是所有下单用户数？',
+  stats.question = { id: 'decision', memoryRef: { id: 'fixture', updatedAtMs: now, key: 'request' }, question: '计算复购率时，分母用当月实付用户数，还是所有下单用户数？',
     options: ['按实付用户统计', '按下单用户统计'], askedAtMs: now - 8000 }
   report.dependsOnTaskIds = [stats.id, notes.id]
   report.verifierId = 'cete:room-review'
@@ -132,7 +132,7 @@ try {
     const send = json => route.fulfill({ json: { ok: true, ...json } })
     if (req.method() === 'POST') {
       const body = req.postDataJSON()
-      assert.deepEqual(body, { action: 'answer', taskId: stats.id, conversationId: room.id, questionId: 'decision', message: '按实付用户统计' })
+      assert.deepEqual(body, { action: 'answer', taskId: stats.id, conversationId: room.id, questionId: 'decision', message: '按实付用户统计', quiet: true })
       delete stats.question
       stats.status = 'completed'
       stats.completedAtMs = now - 60000
@@ -210,12 +210,12 @@ try {
   await drawer.locator('.cete_question').waitFor()
   await checkChips(drawer.locator('.cete_question_meta'), [data.name])
   assert.equal(await shell.locator('.cete_question:visible').count(), 1)
-  await drawer.locator('.cete_question input').fill('Draft')
+  await drawer.locator('.cete_question_reply input').fill('Draft')
   await button(drawer, '概览').click()
-  assert.equal(await shell.locator('.cete_bg_tasks_bar .cete_question input').inputValue(), 'Draft')
+  assert.equal(await shell.locator('.cete_bg_tasks_bar .cete_question_reply input').inputValue(), 'Draft')
   await button(drawer, '流程').click()
-  await drawer.locator('.cete_question input').fill('')
-  await drawer.locator('.cete_question input').blur()
+  await drawer.locator('.cete_question_reply input').fill('')
+  await drawer.locator('.cete_question_reply input').blur()
   await capture('cete-flow')
   await capture('cete-flow-panel', drawer)
   for (const zoom of [1.25, 1.5, 1]) {
@@ -249,6 +249,10 @@ try {
   await chatLink(summary, room).click()
   await title.filter({ hasText: room.name }).waitFor()
   await patrol.getByText(stats.objective).click()
+  const quiet = drawer.getByRole('checkbox', { name:/下次同样任务/ })
+  assert.equal(await quiet.isChecked(),false)
+  await quiet.check()
+  await capture('feedback-question',drawer.locator('.cete_question'))
   await button(drawer, '按实付用户统计').click()
   await drawer.locator('.cete_flow_map').getByText('已交稿，等待验收').waitFor()
   await button(drawer, '成果').click()

@@ -225,6 +225,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const body = await readJson<{
           action: 'create' | 'cancel' | 'delete' | 'steer' | 'steer-dm' | 'pause' | 'resume' | 'answer'
           questionId?: string
+          quiet?: boolean
           taskId?: string
           message?: string
           ownerIdOrName?: string
@@ -256,8 +257,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           return jsonResponse({ ok: true, task })
         }
         if (body.action === 'answer' && typeof body.taskId === 'string' && typeof body.conversationId === 'string' && typeof body.questionId === 'string') {
-          runtime.answerTask(body.taskId, body.conversationId, body.questionId, body.message)
-          return jsonResponse({ ok: true })
+          const saved = runtime.answerTask(body.taskId, body.conversationId, body.questionId, body.message, body.quiet === true)
+          return jsonResponse({ ok: true, saved })
         }
         if (body.action === 'steer-dm' && body.taskId) {
           return jsonResponse({ ok: true, ...runtime.steerConsultation(body.taskId, String(body.message ?? '')) })
@@ -740,6 +741,21 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
+      path: '/api/cete/memory-feedback',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        const body = await readJson<{ action: string; id: string; version: number; conversationId: string; messageId: string }>(req)
+        if (body?.action === 'reset' && typeof body.id === 'string' && Number.isSafeInteger(body.version)) {
+          runtime.memory.feedback.reset(body.id, body.version)
+        } else if (body?.action === 'misused' && typeof body.id === 'string' &&
+            typeof body.conversationId === 'string' && typeof body.messageId === 'string') {
+          runtime.reportMemoryMisuse(body.conversationId, body.messageId, body.id)
+        } else throw new CeteError('反馈参数无效。', 'CETE_INVALID_ARGS')
+        return jsonResponse({ ok: true })
+      }),
+    },
+    {
       path: '/api/cete/memories',
       methods: ['GET'],
       requestBody: 'buffered',
@@ -764,6 +780,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           ...(query ? { query } : {}),
           limit: Number.isFinite(limitRaw) ? limitRaw : 200,
         })
+        runtime.memory.feedback.annotate(memories)
         const held = runtime.memory.pendingChangeIds(memories)
         return jsonResponse({
           ok: true,
