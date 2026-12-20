@@ -14,7 +14,7 @@ import type { CeteMemoryService } from '../memory/service.ts'
 import { resolveModelRoute } from '../model-routing.ts'
 import { buildSkillDraftPrompt, parseSkillDraft, SKILL_DRAFT_SYSTEM_PROMPT, type SkillDraft } from '../skills/generator.ts'
 import type { CeteStore } from '../store.ts'
-import { historyTranscript } from './history.ts'
+import { checkpointTranscript } from './history.ts'
 import { estimateTokens, textBudget } from './budget.ts'
 import { runCustomOpenAiTurn } from '../turns/custom-openai.ts'
 import type { DshChatRunner } from '../turns/dsh-chat.ts'
@@ -255,11 +255,14 @@ export class ConversationMaintenance {
     const previous = redactSecrets(existing?.summary ?? '')
     const transcriptBudget = available === undefined ? 24_000
       : Math.min(24_000, Math.floor((available - estimateTokens(previous) - 256) / 0.65))
-    const transcript = historyTranscript(candidates, transcriptBudget)
+    const { transcript, count } = checkpointTranscript(this.store, candidates, transcriptBudget)
+    if (!count) {
+      throw new CeteError('模型上下文窗口不足，无法在保留已有摘要的同时压缩新消息。', 'CETE_RUN_FAILED')
+    }
 
     const compactPrompt = [
       existing?.summary ? `【已有历史摘要（截至 #${existing.upToSeq}）】\n${previous}\n` : '',
-      `【待合并的新增早期对话（共 ${candidates.length} 条）】\n${transcript}\n`,
+      `【待合并的新增早期对话（共 ${count} 条）】\n${transcript}\n`,
       '请将上述内容合并压缩为一份精炼的中文结构化上下文检查点（600 字以内），固定包含：',
       '1. 核心目标与背景',
       '2. 当前有效的决策、约束和例外，保留用户纠正，标明已被取代的旧要求',
@@ -281,12 +284,12 @@ export class ConversationMaintenance {
     }
     if (!summaryText) throw new CeteError('上下文摘要为空，请重试。', 'CETE_RUN_FAILED')
 
-    const lastSeq = candidates.at(-1)!.seq
+    const lastSeq = candidates[count - 1]!.seq
     return this.store.commitCompaction(target.id, revision, {
       upToSeq: lastSeq,
-      summarizedCount: (existing?.summarizedCount ?? 0) + candidates.length,
+      summarizedCount: (existing?.summarizedCount ?? 0) + count,
       summary: summaryText,
       updatedAtMs: Date.now(),
-    }, candidates.length)
+    }, count)
   }
 }

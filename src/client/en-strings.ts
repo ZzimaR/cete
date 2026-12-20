@@ -295,6 +295,7 @@ export const en: Record<string, string> = {
   "记忆提取": "Memory extraction",
   "技能草稿": "Skill draft",
   "上下文压缩": "Context compaction",
+  "模型上下文窗口不足，无法在保留已有摘要的同时压缩新消息。": "The model window is too small to summarize new messages while keeping the existing summary.",
   "团队草稿": "Team draft",
   "每日": "Daily",
   "每月": "Monthly",

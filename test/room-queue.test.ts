@@ -25,10 +25,12 @@ test('agent and chat prompts preserve the handoff assignment alongside the origi
   for (const entries of [input.entries, input.entries.slice(0, 1)]) {
     const turn = { ...input, entries }
     for (const prompt of [buildAgentPrompt(turn), JSON.stringify(buildChatHistory(turn))]) {
-      assert.match(prompt, /Build a site/)
+      assert.equal(prompt.split('Build a site').length, 2)
       assert.equal(prompt.split('Implement login only').length, 2)
     }
   }
+  const fallback = buildChatHistory({ ...input, entries: input.entries.slice(1) })
+  assert.match(fallback.at(-1)!.content, /Build a site[\s\S]*Implement login only/)
 })
 
 test('coordinator handoffs reserve a synthesis slot and skip already queued speakers', () => {

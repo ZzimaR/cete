@@ -76,8 +76,8 @@ export function fitConversation(input: ConversationPromptInput, route: ResolvedR
   const available = textBudget(route)
   if (available === undefined) return input
   const current = input.entries.find(e => e.isCurrentUserTask)
+  // Both prompt formats include exactly one copy of the task, even on handoff.
   const fixed = [system, current?.content ?? input.originalTaskContent, input.assignment ?? '']
-  if (input.isRoom && (input.assignment || input.entries.at(-1)?.kind === 'peer')) fixed.push(input.originalTaskContent)
   const budget = available - fixed.reduce((sum, text) => sum + estimateTokens(text), 0)
   const prior = input.entries.filter(e => e !== current)
   const texts = [input.compaction?.summary ?? '', input.earlier ?? '', ...prior.map(e => e.content)]
@@ -113,22 +113,24 @@ export function buildChatHistory(input: ConversationPromptInput): ChatHistoryIte
     ]
   }
 
+  const needsCue = input.entries.at(-1)?.kind === 'peer' || Boolean(input.assignment)
   const out: ChatHistoryItem[] = [
     ...summaryItem,
     ...entries.map((e) => {
       if (e.kind === 'self') return { role: 'assistant' as const, content: e.content }
       if (e.kind === 'peer') return { role: 'user' as const, content: `[Teammate ${e.authorName}]: ${e.content}`, ...(e.images?.length ? { images: e.images } : {}) }
-      return { role: 'user' as const, content: `[User]: ${e.content}`, ...(e.images?.length ? { images: e.images } : {}) }
+      const label = needsCue && e.isCurrentUserTask ? 'Original user request:\n' : '[User]: '
+      return { role: 'user' as const, content: label + e.content, ...(e.images?.length ? { images: e.images } : {}) }
     }),
   ]
 
-  const last = entries.at(-1)
-  if (last?.kind === 'peer' || input.assignment) {
+  if (needsCue) {
     const handoff = replyToBotName ? ` (@${replyToBotName} handed off to you.)` : ''
+    const fallback = entries.some(e => e.isCurrentUserTask) ? '' : `\nOriginal user request:\n${originalTaskContent}`
     const assignment = input.assignment ? `\n\nTeammate assignment: ${input.assignment}` : ''
     out.push({
       role: 'user',
-      content: `[Turn cue for ${speaker.name}]: Respond to the User's original request while accounting for the teammate replies above.${handoff}\nOriginal user request:\n${originalTaskContent}${assignment}`,
+      content: `[Turn cue for ${speaker.name}]: Respond to the User's original request while accounting for the teammate replies above.${handoff}${fallback}${assignment}`,
     })
   }
   return out

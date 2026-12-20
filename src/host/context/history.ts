@@ -1,19 +1,70 @@
-import type { MessageRecord } from '../../shared/types.ts'
+import type { MessageRecord, PublicAttachment } from '../../shared/types.ts'
 import { redactSecrets } from '../memory/extraction.ts'
 import type { CeteStore } from '../store.ts'
 import { excerpt } from '../text.ts'
 import { fitExcerpts } from './budget.ts'
 import type { ConversationMaintenance } from './maintenance.ts'
 
-// Share space left by short answers. The target is soft for very large
-// backlogs: a saved checkpoint must see every message it claims to cover.
-export function historyTranscript(messages: readonly MessageRecord[], budget: number): string {
-  const lines = messages.map(m => {
+const MIN_LINE_CHARS = 80
+const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024
+
+// Redact complete files before taking either edge. Keep binary data, local
+// paths and files beyond the read budget out of background requests.
+function attachmentReader(store: CeteStore) {
+  let bytesLeft = MAX_ATTACHMENT_BYTES
+  const cache = new Map<string, string>()
+  return (att: PublicAttachment) => {
+    const cached = cache.get(att.id)
+    if (cached !== undefined) return cached
+    const label = redactSecrets(`[附件 ${att.fileName} (${att.mime})]`)
+    let line = label
+    if (att.isText && att.size <= bytesLeft) {
+      bytesLeft -= att.size
+      try {
+        const { buffer } = store.readAttachmentBytes(att.id)
+        const text = redactSecrets(buffer.toString('utf8')).replace(/\s+/g, ' ').trim()
+        line += ' ' + excerpt(text, 2_000)
+      } catch {
+        line += ' (unreadable)'
+      }
+    } else if (att.isText) {
+      line += ' (content omitted)'
+    }
+    cache.set(att.id, line)
+    return line
+  }
+}
+
+function historyTranscript(
+  messages: readonly MessageRecord[], budget: number, readAttachment: ReturnType<typeof attachmentReader>,
+  mode: 'checkpoint' | 'fallback',
+) {
+  const lines: string[] = []
+  let remaining = budget
+  let count = 0
+  for (const m of messages) {
     const who = m.dmFromBotName ? `同事私信 ${m.dmFromBotName}` : m.role === 'user' ? '用户' : m.senderName || '助手'
     const steps = m.steps?.length ? `（执行了 ${m.steps.length} 步工具）` : ''
-    return redactSecrets(`#${m.seq} [${who}]${steps}: ${m.text}`).replace(/\s+/g, ' ').trim()
-  })
-  return fitExcerpts(lines, budget - lines.length, 'chars').join('\n')
+    const line = redactSecrets(`#${m.seq} [${who}]${steps}: ${m.text}`).replace(/\s+/g, ' ').trim()
+    const attachments = m.attachments ?? []
+    // Reserve each line's minimum before sharing spare space. Only checkpoint
+    // a contiguous prefix, and never read files belonging to a later batch.
+    const reserve = Math.min(line.length, MIN_LINE_CHARS) + 1 + attachments.length * (MIN_LINE_CHARS + 1)
+    if (mode === 'checkpoint' && count > 0 && reserve > remaining) break
+    remaining -= reserve
+    lines.push(line, ...attachments.map(readAttachment))
+    count++
+  }
+  // Temporary excerpts may skip the middle of a backlog. An oversized single
+  // message with many attachments also has to fit within the hard limit.
+  const space = remaining < 0 ? MIN_LINE_CHARS * lines.length : budget - lines.length + 1
+  const transcript = excerpt(fitExcerpts(lines, space, 'chars').join('\n'), budget)
+  return { transcript, count }
+}
+
+export function checkpointTranscript(store: CeteStore, messages: readonly MessageRecord[], budget: number) {
+  if (budget < MIN_LINE_CHARS) return { transcript: '', count: 0 }
+  return historyTranscript(messages, budget, attachmentReader(store), 'checkpoint')
 }
 
 interface TurnHistory {
@@ -21,6 +72,7 @@ interface TurnHistory {
   replies: MessageRecord[]
   resumeHistory?: MessageRecord[]
   attemptedCompaction?: boolean
+  readHistoryAttachment?: ReturnType<typeof attachmentReader>
 }
 
 export async function prepareHistory(
@@ -62,8 +114,11 @@ export async function prepareHistory(
     overflow.push(messages.shift()!)
     messages.unshift(...overflow.splice(current, 1))
   }
+  const earlier = overflow.length
+    ? historyTranscript(overflow, 4_000, run.readHistoryAttachment ??= attachmentReader(store), 'fallback').transcript
+    : ''
   return {
     messages, compaction: history.compaction,
-    earlier: overflow.length ? excerpt(historyTranscript(overflow, 4_000), 4_000) : '',
+    earlier,
   }
 }

@@ -1161,6 +1161,7 @@ test('room author attribution preserves peer authors and original user task acro
     llm: {
       listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
       listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
+      resolveModelInfo: async () => ({ context: { contextWindow: 8192 } }),
       async *stream(opts) {
         chatRequests.push(opts.messages)
         yield { type: 'text-delta', index: 0, text: 'Alpha initial analysis' }
@@ -1201,7 +1202,7 @@ test('room author attribution preserves peer authors and original user task acro
   const runtime = trackDisposable(t, new CeteRuntime(ctx, store))
   const botAlpha = store.saveBot({ name: 'Alpha', kind: 'bot', mode: 'chat' })
   const botBeta = store.saveBot({ name: 'Beta', kind: 'bot', mode: 'chat' })
-  const botWorker = store.saveBot({ name: 'Worker', kind: 'bot', mode: 'agent' })
+  const botWorker = store.saveBot({ name: 'Worker', kind: 'bot', mode: 'agent', modelConfig: { source: 'dsh', maxTokens: 1024 } })
   const room = store.saveBot({
     name: 'Attribution Room',
     kind: 'room',
@@ -1227,6 +1228,14 @@ test('room author attribution preserves peer authors and original user task acro
   assert.match(agentPrompts[0], /Original user request:\nAudit the payment flow/)
   assert.match(agentPrompts[0], /\[Teammate Alpha\]: Alpha initial analysis/)
   assert.doesNotMatch(agentPrompts[0], /User: \[Alpha\]/)
+
+  // One copy fits with the prior decision and both peers. Charging twice erases all three.
+  const task = 'CURRENT_TASK' + '文'.repeat(4200)
+  await runtime.ask({ botIdOrName: room.id, text: task })
+  assert.equal(agentPrompts[1].split(task).length, 2)
+  assert.match(agentPrompts[1], /LegacyPeer\]: old note/)
+  assert.match(agentPrompts[1], /\[Teammate Alpha\]: Alpha initial analysis/)
+  assert.match(agentPrompts[1], /\[Teammate Beta\]: Alpha initial analysis/)
 })
 
 test('route errors stay per-speaker in rooms, DM budget & depth are bounded, cancellation & roundtable [PASS] emit clean events', async t => {

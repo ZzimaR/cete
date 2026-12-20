@@ -55,7 +55,7 @@ export function fitExcerpts(texts: string[], budget: number, unit: 'chars' | 'to
     const share = Math.floor(remaining / (texts.length - i))
     if (cost > share) {
       // Bound both edges at the higher CJK rate. Leave a visible omission marker.
-      const chars = unit === 'chars' ? Math.max(80, share) : Math.floor(share / 0.65)
+      const chars = unit === 'chars' ? share : Math.floor(share / 0.65)
       return texts.map((text, j) => costs[j]! > share ? excerpt(text, chars) : text)
     }
     remaining -= cost

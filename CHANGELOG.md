@@ -7,6 +7,7 @@
 ### 简体中文
 
 - 私聊和群聊根据尚未压缩的消息数量生成摘要。接力时保留当前请求，摘要失败时临时提供早期摘录。同一轮群聊最多尝试一次自动压缩。
+- 群聊接力只保留一份当前请求，为同事回复留出空间。积压历史分批压缩。历史摘要和临时摘录可包含脱敏后的文本附件首尾，单批读取上限为 4 MiB，超出剩余额度的文件只保留名称和类型。
 - DSH 提供模型窗口大小时，Cete 按估算的可用空间调整历史文本。长文本和内联文本附件需要截短时保留首尾并标明省略处，原文不变。
 - 从聊天中的工作区链接只读预览支持的源码和文档。优化聊天、任务验收和设置界面。
 - 与 v0.2.1 的兼容范围相同。等文件写入结束后，在 DSH 插件页更新并按提示重启，无需迁移。已有摘要不会自动重建。当前请求本身过长或包含大量图片时，仍可能超过模型窗口。
@@ -14,6 +15,7 @@
 ### English
 
 - Direct messages and rooms now trigger summaries based on the number of unsummarized messages. Handoffs preserve the current request. If summarization fails, teammates receive temporary excerpts. Each room run attempts automatic compaction at most once.
+- Room handoffs include the request once to leave space for teammate replies. Large backlogs are summarized in batches. Summaries and temporary excerpts can include redacted text from both ends of attachments. Files exceeding the remaining 4 MiB read budget per batch contribute only their names and types.
 - When DSH reports a model window, Cete estimates the space available for history. Shortened text and inline text attachments retain both ends and show where content was omitted. Originals stay intact.
 - Preview supported source files and documents read-only from workspace links in chat. This version also refines chat, task reviews and settings.
 - Compatibility is unchanged from v0.2.1. Let file writes finish, update Cete in DSH and restart when prompted. No migration is needed. Existing summaries are not rebuilt automatically. A large current request or many images can still exceed the model window.
