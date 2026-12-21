@@ -18,6 +18,10 @@
 
 ## Updates
 
+**v0.2.3 · Repository rename and installation guides**
+
+The GitHub repository moved to [ZzimaR/cete](https://github.com/ZzimaR/cete). The npm package remains `dsh-cete`. The installation guides have been updated.
+
 **v0.2.2 · Long conversations and workspace previews**　[Full changelog and upgrade notes](CHANGELOG.md#english) · [Published releases](https://github.com/ZzimaR/cete/releases)
 
 - **Carry instructions through long conversations.** Room handoffs retain the current request. If summarization fails, teammates still receive excerpts from earlier messages.

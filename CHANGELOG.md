@@ -2,6 +2,18 @@
 
 [简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/cete/releases)
 
+## v0.2.3 · 仓库更名与安装指南 / Repository rename and installation guides
+
+### 简体中文
+
+- GitHub 仓库已迁至 [ZzimaR/cete](https://github.com/ZzimaR/cete)。npm 包名仍为 `dsh-cete`，安装指南已更新。
+- 与 v0.2.2 的功能和兼容范围相同，无需迁移数据。通过包名安装的用户可在 DSH 插件页检查更新，按提示重启。若插件源尚未同步，请稍后重试。通过本地包或固定链接安装的用户可使用[新版安装包](https://github.com/ZzimaR/cete/releases/download/v0.2.3/dsh-cete.tgz)更新。
+
+### English
+
+- The GitHub repository moved to [ZzimaR/cete](https://github.com/ZzimaR/cete). The npm package remains `dsh-cete`. The installation guides have been updated.
+- Features and compatibility are unchanged from v0.2.2. No data migration is needed. If you installed by package name, check for updates in DSH Plugins and restart if prompted. Retry later if your source has not synced yet. For local or pinned URL installs, use the [new package](https://github.com/ZzimaR/cete/releases/download/v0.2.3/dsh-cete.tgz).
+
 ## v0.2.2 · 长对话与工作区预览 / Long conversations and workspace previews
 
 ### 简体中文

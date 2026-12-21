@@ -18,6 +18,10 @@
 
 ## 本版更新
 
+**v0.2.3 · 仓库更名与安装指南**
+
+GitHub 仓库已迁至 [ZzimaR/cete](https://github.com/ZzimaR/cete)。npm 包名仍为 `dsh-cete`，安装指南已更新。
+
 **v0.2.2 · 长对话与工作区预览**　[完整更新日志与升级说明](CHANGELOG.md#简体中文) · [已发布版本](https://github.com/ZzimaR/cete/releases)
 
 - **在长对话中延续要求。** 群聊接力时保留本轮请求。历史摘要暂时不可用时，成员仍能看到早期对话摘录。
