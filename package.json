@@ -4,11 +4,11 @@
   "description": "A native multi-agent workbench and team rooms for DeepSeek Harness.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ZzimaR/dsh-cete.git"
+    "url": "git+https://github.com/ZzimaR/cete.git"
   },
-  "homepage": "https://github.com/ZzimaR/dsh-cete#readme",
+  "homepage": "https://github.com/ZzimaR/cete#readme",
   "bugs": {
-    "url": "https://github.com/ZzimaR/dsh-cete/issues"
+    "url": "https://github.com/ZzimaR/cete/issues"
   },
   "keywords": [
     "deepseek-harness",

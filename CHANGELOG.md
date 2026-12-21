@@ -1,6 +1,6 @@
 # Cete 更新日志 / Changelog
 
-[简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/dsh-cete/releases)
+[简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/cete/releases)
 
 ## v0.2.2 · 长对话与工作区预览 / Long conversations and workspace previews
 
@@ -42,7 +42,7 @@
 
 ### 简体中文
 
-与 [v0.1.5](https://github.com/ZzimaR/dsh-cete/releases/tag/v0.1.5) 相比，群聊可以把执行和验收交给两位成员。交付后，你可以核对每一版的反馈、测试结果和文件。
+与 [v0.1.5](https://github.com/ZzimaR/cete/releases/tag/v0.1.5) 相比，群聊可以把执行和验收交给两位成员。交付后，你可以核对每一版的反馈、测试结果和文件。
 
 #### 交付与返工
 
@@ -66,7 +66,7 @@
 
 ### English
 
-Changes since [v0.1.5](https://github.com/ZzimaR/dsh-cete/releases/tag/v0.1.5)
+Changes since [v0.1.5](https://github.com/ZzimaR/cete/releases/tag/v0.1.5)
 
 You can now assign work and review to two different members in a channel. After delivery, you can inspect feedback on each revision, test results and files.
 

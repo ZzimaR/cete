@@ -6,8 +6,8 @@ blank_issues_enabled: false
 
 contact_links:
   - name: "📖 使用说明与功能概览 (README)"
-    url: "https://github.com/ZzimaR/dsh-cete#readme"
+    url: "https://github.com/ZzimaR/cete#readme"
     about: "安装、私信与团队协作模式、项目交付、定时任务与数据备份说明，提问前可先查阅。"
   - name: "🔐 安全问题（请勿公开提交）"
-    url: "https://github.com/ZzimaR/dsh-cete/security/advisories/new"
+    url: "https://github.com/ZzimaR/cete/security/advisories/new"
     about: "密钥泄露、权限越界或安全漏洞请通过私密安全通告反馈，不要直接发公开 Issue。"

@@ -6,7 +6,7 @@
 
 **Bring AI specialists into one channel and work on a shared project in DeepSeek Harness.**
 
-[简体中文](README.md) · [Updates](#updates) · [Install](#install) · [User guide](docs/guide.en.md) · [Feedback](https://github.com/ZzimaR/dsh-cete/issues/new/choose)
+[简体中文](README.md) · [Updates](#updates) · [Install](#install) · [User guide](docs/guide.en.md) · [Feedback](https://github.com/ZzimaR/cete/issues/new/choose)
 
 **Four agents, one shared queue.** Watch the team add priority scheduling to [p-limit](https://github.com/sindresorhus/p-limit) in a local copy, then fix an ordering bug after a follow-up.
 
@@ -18,7 +18,7 @@
 
 ## Updates
 
-**v0.2.2 · Long conversations and workspace previews**　[Full changelog and upgrade notes](CHANGELOG.md#english) · [Published releases](https://github.com/ZzimaR/dsh-cete/releases)
+**v0.2.2 · Long conversations and workspace previews**　[Full changelog and upgrade notes](CHANGELOG.md#english) · [Published releases](https://github.com/ZzimaR/cete/releases)
 
 - **Carry instructions through long conversations.** Room handoffs retain the current request. If summarization fails, teammates still receive excerpts from earlier messages.
 - **Check files in place.** Open read-only previews of supported source files and documents from workspace links in chat.

@@ -15,7 +15,7 @@
 <details>
 <summary>从 GitHub Release 或源码本地安装</summary>
 
-如果尚未在插件源中搜到，也可以在 **包名或地址** 中填写 [GitHub Releases](https://github.com/ZzimaR/dsh-cete/releases/latest) 的 `dsh-cete.tgz` 地址，或从源码构建测试包后本地安装：
+如果尚未在插件源中搜到，也可以在 **包名或地址** 中填写 [GitHub Releases](https://github.com/ZzimaR/cete/releases/latest) 的 `dsh-cete.tgz` 地址，或从源码构建测试包后本地安装：
 
 ```bash
 pnpm install --frozen-lockfile

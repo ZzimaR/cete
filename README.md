@@ -6,7 +6,7 @@
 
 **把不同分工的 AI 助手拉进一个群，在 DeepSeek Harness 里一起完成项目。**
 
-[English](README.en.md) · [更新](#本版更新) · [安装](#安装) · [使用手册](docs/guide.md) · [反馈](https://github.com/ZzimaR/dsh-cete/issues/new/choose)
+[English](README.en.md) · [更新](#本版更新) · [安装](#安装) · [使用手册](docs/guide.md) · [反馈](https://github.com/ZzimaR/cete/issues/new/choose)
 
 **一条群消息，四条鱼接力开发。** 在 [p-limit](https://github.com/sindresorhus/p-limit) 源码副本里，给并发队列加上优先级调度。
 
@@ -18,7 +18,7 @@
 
 ## 本版更新
 
-**v0.2.2 · 长对话与工作区预览**　[完整更新日志与升级说明](CHANGELOG.md#简体中文) · [已发布版本](https://github.com/ZzimaR/dsh-cete/releases)
+**v0.2.2 · 长对话与工作区预览**　[完整更新日志与升级说明](CHANGELOG.md#简体中文) · [已发布版本](https://github.com/ZzimaR/cete/releases)
 
 - **在长对话中延续要求。** 群聊接力时保留本轮请求。历史摘要暂时不可用时，成员仍能看到早期对话摘录。
 - **就地核对文件。** 从聊天中的工作区链接只读预览支持的源码和文档。

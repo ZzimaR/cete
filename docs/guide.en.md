@@ -17,7 +17,7 @@ Use the links at the top of this page to switch the documentation language. The 
 <details>
 <summary>Install from a GitHub release or a local build</summary>
 
-You can also supply the `dsh-cete.tgz` asset URL from [GitHub Releases](https://github.com/ZzimaR/dsh-cete/releases/latest), or build a local package.
+You can also supply the `dsh-cete.tgz` asset URL from [GitHub Releases](https://github.com/ZzimaR/cete/releases/latest), or build a local package.
 
 ```bash
 pnpm install --frozen-lockfile
