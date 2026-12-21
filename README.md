@@ -43,7 +43,15 @@
 
 支持 DSH Web 和 Desktop。兼容范围为 `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`。
 
-打开 **插件 → 添加插件**，搜索 `dsh-cete`，安装并启用。已有用户可在插件页检查更新，按宿主提示重启。[本地安装与源码构建](docs/guide.md#安装)
+打开 **插件 → 添加插件**，在 **包名或地址** 中输入 `dsh-cete`，安装并启用 **Cete**。DSH Web 也可以用命令行安装。
+
+```bash
+dsh plugin --profile web add dsh-cete
+```
+
+可在 **插件** 页查看版本。若插件源提供的版本较旧，可复制[最新版安装包](https://github.com/ZzimaR/cete/releases/latest/download/dsh-cete.tgz)的链接，粘贴到 **包名或地址**。
+
+命令行安装后请重启 Web 宿主。已有用户无需因仓库改名而重装，在 **插件** 页检查更新即可。[GitHub Release 与本地构建](docs/guide.md#安装)
 
 ## 从一条群消息开始
 

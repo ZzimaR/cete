@@ -43,7 +43,15 @@
 
 Supports DSH Web and Desktop with `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`.
 
-Open **Plugins → Add plugin**, search for `dsh-cete`, install and enable it. To upgrade, check for updates in Plugins and restart if prompted. [Local install and source build](docs/guide.en.md#install)
+Open **Plugins → Add plugin** and enter `dsh-cete` in the package name or URL field. Install and enable **Cete**. If you use DSH Web, you can also install it from the command line.
+
+```bash
+dsh plugin --profile web add dsh-cete
+```
+
+Check the version in **Plugins**. If the package source offers an older version, paste the [latest release URL](https://github.com/ZzimaR/cete/releases/latest/download/dsh-cete.tgz) into the package field.
+
+Restart the Web host after installing from the command line. Existing users can check for updates in **Plugins**. The repository rename requires no reinstall. [GitHub Releases and local builds](docs/guide.en.md#install)
 
 ## Start with one message
 

@@ -17,9 +17,11 @@ Use the links at the top of this page to switch the documentation language. The 
 <details>
 <summary>Install from a GitHub release or a local build</summary>
 
-You can also supply the `dsh-cete.tgz` asset URL from [GitHub Releases](https://github.com/ZzimaR/cete/releases/latest), or build a local package.
+If Cete is missing from search, enter `dsh-cete` directly or paste the [latest release package](https://github.com/ZzimaR/cete/releases/latest/download/dsh-cete.tgz) URL into the package field. To build from source, run these commands in Bash.
 
 ```bash
+git clone https://github.com/ZzimaR/cete.git
+cd cete
 pnpm install --frozen-lockfile
 bundle_dir="$(mktemp -d)"
 version="$(node -p 'require("./package.json").version')"

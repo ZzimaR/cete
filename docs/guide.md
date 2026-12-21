@@ -15,9 +15,11 @@
 <details>
 <summary>从 GitHub Release 或源码本地安装</summary>
 
-如果尚未在插件源中搜到，也可以在 **包名或地址** 中填写 [GitHub Releases](https://github.com/ZzimaR/cete/releases/latest) 的 `dsh-cete.tgz` 地址，或从源码构建测试包后本地安装：
+如果搜索不到 Cete，可直接输入包名 `dsh-cete`，或复制[最新版安装包](https://github.com/ZzimaR/cete/releases/latest/download/dsh-cete.tgz)的链接，粘贴到 **包名或地址**。如需从源码构建，在 Bash 中运行以下命令。
 
 ```bash
+git clone https://github.com/ZzimaR/cete.git
+cd cete
 pnpm install --frozen-lockfile
 bundle_dir="$(mktemp -d)"
 version="$(node -p 'require("./package.json").version')"
