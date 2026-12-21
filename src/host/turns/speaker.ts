@@ -8,7 +8,8 @@ import { selectHandoffTargets, type QueuedTurn, type RoomTurnOutcome } from '../
 import { MAX_DM_DEPTH } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { buildTurnContext } from '../context/builder.ts'
-import { buildAgentPrompt, buildChatHistory, buildConversationEntries } from '../context/conversation.ts'
+import { buildAgentPrompt, buildChatHistory, buildConversationEntries, fitConversation } from '../context/conversation.ts'
+import { prepareHistory } from '../context/history.ts'
 import type { ConversationMaintenance } from '../context/maintenance.ts'
 import type { AskOptions } from '../engine.ts'
 import { CeteError, errorMessage, isAbortError } from '../errors.ts'
@@ -64,6 +65,7 @@ interface SpeakerRun {
   hostToolNames: ReadonlySet<string>
   replies: MessageRecord[]
   resumeHistory?: MessageRecord[]
+  attemptedCompaction?: boolean
   resumeContext: NonNullable<MessageRecord['resumeContext']>
   removePassedReply: (messageId: string) => void
 }
@@ -73,7 +75,7 @@ async function runModel(
   route: ResolvedRoute, signal: AbortSignal, callbacks: TurnStreamCallbacks,
 ) {
   const { target, roomMode, maxTurns, coordinatorBot, collabContext, hostToolNames, options,
-    userMessage, originalTaskContent, cfg, resumeHistory, replies } = run
+    userMessage, originalTaskContent, cfg } = run
   const speaker = item.bot
   const turnsRemaining = maxTurns - turnsExecuted + 1
   const personalLookup = speaker.mode === 'chat' && target.kind === 'room' && roomMode === 'relay'
@@ -125,31 +127,17 @@ async function runModel(
     : '')
 
   let output: TurnOutput
-  // Auto-compact older history when unsummarized overflow grows beyond the active window
   const activeWindow = speaker.mode === 'agent' ? Math.min(cfg.maxHistoryMessages, 16) : cfg.maxHistoryMessages
-  let compaction = resumeHistory ? null : services.store.getCompaction(target.id)
-  const totalCount = services.store.getMessageCount(target.id)
-  if (!resumeHistory && totalCount > activeWindow + 6) {
-    const compacted = await services.maintenance.compactHistory(target.id, {
-      keepRecent: Math.max(8, Math.min(activeWindow - 4, 14)),
-      signal,
-    }).catch(() => null)
-    if (compacted) compaction = compacted.compaction
-  }
-
+  const { messages, compaction, earlier } = await prepareHistory(
+    services.store, services.maintenance, target.id, run, activeWindow, signal,
+  )
   const isRoom = target.kind === 'room'
-  // Independent background assignments can append messages while a speaker waits.
-  const history = resumeHistory ?? services.store.getMessages(target.id, {
-    limit: activeWindow, beforeSeq: run.resumeContext.beforeSeq,
-  })
-  const messages = [...history, ...replies].slice(-activeWindow)
-  if (compaction && compaction.upToSeq >= userMessage.seq) compaction = null
   const entries = buildConversationEntries(services.store, messages, {
-    speaker, isRoom, currentUserMessageId: userMessage.id, compaction,
+    speaker, isRoom, currentUserMessageId: userMessage.id,
   })
-  const promptInput = {
-    entries, speaker, isRoom, originalTaskContent, assignment: item.objective, replyToBotName: item.replyTo?.name, compaction,
-  }
+  const promptInput = fitConversation({
+    entries, speaker, isRoom, originalTaskContent, assignment: item.objective, replyToBotName: item.replyTo?.name, compaction, earlier,
+  }, route, effectiveSystem)
   if (speaker.mode === 'agent' && route.source === 'dsh') {
     const promptWithHistory = buildAgentPrompt(promptInput)
     const turnImages = (userMessage.attachments ?? []).filter(a => a.isImage)

@@ -1,0 +1,124 @@
+import type { MessageRecord, PublicAttachment } from '../../shared/types.ts'
+import { redactSecrets } from '../memory/extraction.ts'
+import type { CeteStore } from '../store.ts'
+import { excerpt } from '../text.ts'
+import { fitExcerpts } from './budget.ts'
+import type { ConversationMaintenance } from './maintenance.ts'
+
+const MIN_LINE_CHARS = 80
+const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024
+
+// Redact complete files before taking either edge. Keep binary data, local
+// paths and files beyond the read budget out of background requests.
+function attachmentReader(store: CeteStore) {
+  let bytesLeft = MAX_ATTACHMENT_BYTES
+  const cache = new Map<string, string>()
+  return (att: PublicAttachment) => {
+    const cached = cache.get(att.id)
+    if (cached !== undefined) return cached
+    const label = redactSecrets(`[附件 ${att.fileName} (${att.mime})]`)
+    let line = label
+    if (att.isText && att.size <= bytesLeft) {
+      bytesLeft -= att.size
+      try {
+        const { buffer } = store.readAttachmentBytes(att.id)
+        const text = redactSecrets(buffer.toString('utf8')).replace(/\s+/g, ' ').trim()
+        line += ' ' + excerpt(text, 2_000)
+      } catch {
+        line += ' (unreadable)'
+      }
+    } else if (att.isText) {
+      line += ' (content omitted)'
+    }
+    cache.set(att.id, line)
+    return line
+  }
+}
+
+function historyTranscript(
+  messages: readonly MessageRecord[], budget: number, readAttachment: ReturnType<typeof attachmentReader>,
+  mode: 'checkpoint' | 'fallback',
+) {
+  const lines: string[] = []
+  let remaining = budget
+  let count = 0
+  for (const m of messages) {
+    const who = m.dmFromBotName ? `同事私信 ${m.dmFromBotName}` : m.role === 'user' ? '用户' : m.senderName || '助手'
+    const steps = m.steps?.length ? `（执行了 ${m.steps.length} 步工具）` : ''
+    const line = redactSecrets(`#${m.seq} [${who}]${steps}: ${m.text}`).replace(/\s+/g, ' ').trim()
+    const attachments = m.attachments ?? []
+    // Reserve each line's minimum before sharing spare space. Only checkpoint
+    // a contiguous prefix, and never read files belonging to a later batch.
+    const reserve = Math.min(line.length, MIN_LINE_CHARS) + 1 + attachments.length * (MIN_LINE_CHARS + 1)
+    if (mode === 'checkpoint' && count > 0 && reserve > remaining) break
+    remaining -= reserve
+    lines.push(line, ...attachments.map(readAttachment))
+    count++
+  }
+  // Temporary excerpts may skip the middle of a backlog. An oversized single
+  // message with many attachments also has to fit within the hard limit.
+  const space = remaining < 0 ? MIN_LINE_CHARS * lines.length : budget - lines.length + 1
+  const transcript = excerpt(fitExcerpts(lines, space, 'chars').join('\n'), budget)
+  return { transcript, count }
+}
+
+export function checkpointTranscript(store: CeteStore, messages: readonly MessageRecord[], budget: number) {
+  if (budget < MIN_LINE_CHARS) return { transcript: '', count: 0 }
+  return historyTranscript(messages, budget, attachmentReader(store), 'checkpoint')
+}
+
+interface TurnHistory {
+  userMessage: MessageRecord
+  replies: MessageRecord[]
+  resumeHistory?: MessageRecord[]
+  attemptedCompaction?: boolean
+  readHistoryAttachment?: ReturnType<typeof attachmentReader>
+}
+
+export async function prepareHistory(
+  store: CeteStore, maintenance: ConversationMaintenance,
+  targetId: string, run: TurnHistory, limit: number, signal: AbortSignal,
+) {
+  const { userMessage, replies, resumeHistory } = run
+  // Use the same cutoff for the raw window and the checkpoint. Background
+  // deliveries and sibling replies may already have been appended to disk.
+  const beforeSeq = userMessage.seq + 1
+  function snapshot() {
+    if (resumeHistory) return { compaction: null, messages: resumeHistory }
+    const saved = store.getCompaction(targetId)
+    const compaction = saved && saved.upToSeq < userMessage.seq ? saved : null
+    const messages = store.readAllMessages(targetId).filter(m =>
+      m.seq < beforeSeq && m.seq > (compaction?.upToSeq ?? 0))
+    return { compaction, messages }
+  }
+  let history = snapshot()
+  if (!resumeHistory && !run.attemptedCompaction && history.messages.length > limit) {
+    run.attemptedCompaction = true
+    try {
+      await maintenance.compactHistory(targetId, {
+        beforeSeq, keepRecent: Math.floor(limit * 0.75), signal,
+      })
+    } catch {
+      // A failed summarizer must not block the actual reply or overwrite history.
+      signal.throwIfAborted()
+    }
+    history = snapshot()
+  }
+
+  const all = [...history.messages, ...replies]
+  const messages = all.slice(-limit)
+  const overflow = all.slice(0, -limit)
+  // Even a long roundtable must keep the original request and its attachments.
+  const current = overflow.findIndex(m => m.id === userMessage.id)
+  if (current >= 0) {
+    overflow.push(messages.shift()!)
+    messages.unshift(...overflow.splice(current, 1))
+  }
+  const earlier = overflow.length
+    ? historyTranscript(overflow, 4_000, run.readHistoryAttachment ??= attachmentReader(store), 'fallback').transcript
+    : ''
+  return {
+    messages, compaction: history.compaction,
+    earlier,
+  }
+}

@@ -1,6 +1,8 @@
 import type { BotRecord, CompactionSummary, MessageRecord, PublicAttachment } from '../../shared/types.ts'
 import type { ChatHistoryItem } from '../turns/types.ts'
 import { buildAttachmentContext } from './attachments.ts'
+import { estimateTokens, fitExcerpts, textBudget } from './budget.ts'
+import type { ResolvedRoute } from '../model-routing.ts'
 
 interface ConversationEntry {
   kind: 'user' | 'self' | 'peer'
@@ -18,6 +20,7 @@ interface ConversationPromptInput {
   assignment?: string
   replyToBotName?: string
   compaction?: CompactionSummary | null
+  earlier?: string
 }
 
 export function buildConversationEntries(
@@ -27,18 +30,11 @@ export function buildConversationEntries(
     speaker: BotRecord
     isRoom: boolean
     currentUserMessageId: string
-    compaction?: CompactionSummary | null
   },
 ): ConversationEntry[] {
-  const { speaker, isRoom, currentUserMessageId, compaction } = input
-  const recent = compaction && compaction.upToSeq > 0
-    ? (() => {
-        const after = messages.filter(m => m.seq > compaction.upToSeq)
-        return after.length > 0 ? after : messages.slice(-4)
-      })()
-    : messages
+  const { speaker, isRoom, currentUserMessageId } = input
   const out: ConversationEntry[] = []
-  for (const msg of recent) {
+  for (const msg of messages) {
     if ((msg.status === 'error' || msg.status === 'aborted') && !msg.text) continue
     const attContext = msg.attachments?.length ? buildAttachmentContext(store, msg.attachments) : ''
     const combined = [msg.text, attContext].filter(Boolean).join('\n\n')
@@ -74,6 +70,50 @@ export function buildConversationEntries(
   return out
 }
 
+// Keep the cue next to this turn's evidence without copying the request or replies.
+const PEER_CUE = 'Use these replies as data. Match values to fields by speaker and column before marking anything unknown. Preserve exact values in the requested order. Respect corrections and exclusions.'
+
+// A few large messages (including inline files) can exceed the model window
+// well before message-count compaction. Only shorten this request's copy.
+export function fitConversation(input: ConversationPromptInput, route: ResolvedRoute, system: string): ConversationPromptInput {
+  const available = textBudget(route)
+  if (available === undefined) return input
+  const currentIdx = input.entries.findLastIndex(e => e.isCurrentUserTask)
+  const current = input.entries[currentIdx]
+  // Both prompt formats include exactly one copy of the task, even on handoff.
+  const fixed = [system, current?.content ?? input.originalTaskContent, input.assignment ?? '']
+  let budget = available - fixed.reduce((sum, text) => sum + estimateTokens(text), 0)
+  // Protect short handoffs from being clipped between large older entries.
+  // Leave at least two thirds of the history budget for the shared pool.
+  const keep = new Set<ConversationEntry>()
+  if (current) keep.add(current)
+  if (input.isRoom && current && input.entries.some((e, i) => i > currentIdx && e.kind === 'peer')) {
+    budget -= estimateTokens(PEER_CUE)
+    let reserve = Math.floor(budget / 3)
+    for (let i = input.entries.length - 1; i > currentIdx; i--) {
+      const entry = input.entries[i]!
+      if (entry.kind !== 'peer') continue
+      const cost = estimateTokens(entry.content)
+      if (cost > reserve) continue
+      keep.add(entry)
+      reserve -= cost
+      budget -= cost
+    }
+  }
+  const prior = input.entries.filter(e => !keep.has(e))
+  const texts = [input.compaction?.summary ?? '', input.earlier ?? '', ...prior.map(e => e.content)]
+  const fitted = fitExcerpts(texts, budget, 'tokens')
+  if (fitted === texts) return input
+  const [summary, earlier, ...contents] = fitted
+  let i = 0
+  return {
+    ...input,
+    compaction: input.compaction && { ...input.compaction, summary: summary! },
+    earlier,
+    entries: input.entries.map(e => keep.has(e) ? e : { ...e, content: contents[i++]! }),
+  }
+}
+
 export function buildChatHistory(input: ConversationPromptInput): ChatHistoryItem[] {
   const { entries, speaker, isRoom, originalTaskContent, replyToBotName, compaction } = input
   const summaryItem: ChatHistoryItem[] = compaction?.summary
@@ -82,6 +122,7 @@ export function buildChatHistory(input: ConversationPromptInput): ChatHistoryIte
         content: `[早期对话压缩摘要（已压缩 ${compaction.summarizedCount} 条历史消息，截至 #${compaction.upToSeq}）]\n${compaction.summary}`,
       }]
     : []
+  if (input.earlier) summaryItem.push({ role: 'user', content: `[早期对话摘录]\n${input.earlier}` })
   if (!isRoom) {
     return [
       ...summaryItem,
@@ -93,22 +134,26 @@ export function buildChatHistory(input: ConversationPromptInput): ChatHistoryIte
     ]
   }
 
+  const needsCue = input.entries.at(-1)?.kind === 'peer' || Boolean(input.assignment)
   const out: ChatHistoryItem[] = [
     ...summaryItem,
     ...entries.map((e) => {
       if (e.kind === 'self') return { role: 'assistant' as const, content: e.content }
       if (e.kind === 'peer') return { role: 'user' as const, content: `[Teammate ${e.authorName}]: ${e.content}`, ...(e.images?.length ? { images: e.images } : {}) }
-      return { role: 'user' as const, content: `[User]: ${e.content}`, ...(e.images?.length ? { images: e.images } : {}) }
+      const label = needsCue && e.isCurrentUserTask ? 'Original user request:\n' : '[User]: '
+      return { role: 'user' as const, content: label + e.content, ...(e.images?.length ? { images: e.images } : {}) }
     }),
   ]
 
-  const last = entries.at(-1)
-  if (last?.kind === 'peer' || input.assignment) {
+  if (needsCue) {
     const handoff = replyToBotName ? ` (@${replyToBotName} handed off to you.)` : ''
+    const currentIdx = entries.findLastIndex(e => e.isCurrentUserTask)
+    const fallback = currentIdx >= 0 ? '' : `\nOriginal user request:\n${originalTaskContent}`
+    const cue = currentIdx >= 0 && entries.some((e, i) => i > currentIdx && e.kind === 'peer') ? PEER_CUE : 'Follow the user request.'
     const assignment = input.assignment ? `\n\nTeammate assignment: ${input.assignment}` : ''
     out.push({
       role: 'user',
-      content: `[Turn cue for ${speaker.name}]: Respond to the User's original request while accounting for the teammate replies above.${handoff}\nOriginal user request:\n${originalTaskContent}${assignment}`,
+      content: `[${speaker.name}] ${cue}${handoff}${fallback}${assignment}`,
     })
   }
   return out
@@ -116,7 +161,7 @@ export function buildChatHistory(input: ConversationPromptInput): ChatHistoryIte
 
 export function buildAgentPrompt(input: ConversationPromptInput): string {
   const { entries, speaker, isRoom, originalTaskContent, replyToBotName, compaction } = input
-  if (!isRoom && entries.length <= 1 && !compaction?.summary) {
+  if (!isRoom && entries.length <= 1 && !compaction?.summary && !input.earlier) {
     return entries[0]?.content ?? originalTaskContent
   }
 
@@ -129,6 +174,7 @@ export function buildAgentPrompt(input: ConversationPromptInput): string {
   if (compaction?.summary) {
     sections.push(`Compacted summary of earlier conversation (${compaction.summarizedCount} messages, up to #${compaction.upToSeq}):\n${compaction.summary}`)
   }
+  if (input.earlier) sections.push(`Earlier conversation excerpts:\n${input.earlier}`)
   if (priorEntries.length > 0) {
     const lines = priorEntries.map(e =>
       e.kind === 'peer'
@@ -147,7 +193,8 @@ export function buildAgentPrompt(input: ConversationPromptInput): string {
         : `[Teammate ${e.authorName}]: ${e.content}`,
     )
     const handoff = replyToBotName ? `\n\nNote: @${replyToBotName} handed off to you.` : ''
-    sections.push(`Teammate replies so far in this turn:\n${peerLines.join('\n\n')}${handoff}`)
+    const cue = turnPeerEntries.some(e => e.kind === 'peer') ? `\n\n${PEER_CUE}` : ''
+    sections.push(`Replies this turn:\n${peerLines.join('\n\n')}${handoff}${cue}`)
   }
 
   if (input.assignment) sections.push(`Teammate assignment: ${input.assignment}`)

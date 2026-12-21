@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CeteRuntime, createCeteFetchRoutes, CeteStore } from '../lib/index.js'
 import { readCeteConfig } from '../src/host/config.ts'
+import { estimateTokens } from '../src/host/context/budget.ts'
 import { BUTLER_NAME, BUTLER_SYSTEM_PROMPT } from '../src/shared/butler.ts'
 
 function createMockCtx(replyFn?: (input: { system?: string; messages: unknown[] }) => string) {
@@ -460,4 +461,267 @@ test('an old reply resumes with its original prompt and failed compaction preser
   assert.equal(result.userMessage.id, original.id)
   assert.match(lastPrompt, /original-question/)
   assert.doesNotMatch(lastPrompt, /later-question/)
+})
+
+test('automatic checkpoints cover the first overflow, keep tail constraints and wait for new history', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-auto-'), { seedDefaults: false })
+  const requests: string[] = []
+  const summaries: string[] = []
+  const ctx = createMockCtx(({ system, messages }) => {
+    const text = JSON.stringify(messages)
+    if (system?.includes('上下文压缩助手')) {
+      summaries.push(text)
+      return text.includes('TAIL_RULE') ? 'KEPT_RULE' : 'MISSING_RULE'
+    }
+    requests.push(text)
+    return 'ok'
+  })
+  const rt = trackDisposable(t, new CeteRuntime(ctx as never, store, { memoryWritePolicy: 'manual' }))
+  const bot = store.saveBot({ name: 'Editor', mode: 'chat' })
+  const append = (text: string) => store.appendMessage(bot.id, { role: 'user', status: 'done', text })
+  append('HEAD_RULE ' + 'long paragraph '.repeat(120) + 'password=SensitiveFixtureOnly TAIL_RULE')
+  for (let i = 1; i < 40; i++) append('prior-' + i)
+  for (let i = 0; i < 5; i++) await rt.ask({ botIdOrName: bot.id, text: 'current-' + i })
+  assert.equal(summaries.length, 1)
+  assert.match(summaries[0]!, /HEAD_RULE.*TAIL_RULE/)
+  assert.doesNotMatch(summaries[0]!, /SensitiveFixtureOnly/)
+  assert.doesNotMatch(summaries[0]!, /current-/)
+  assert.equal(requests.length, 5)
+  for (const [i, prompt] of requests.entries()) {
+    assert.match(prompt, /KEPT_RULE/)
+    assert.doesNotMatch(prompt, /HEAD_RULE/)
+    assert.ok(prompt.includes('current-' + i))
+  }
+})
+
+test('a failed automatic checkpoint falls back once per room run and preserves the last good checkpoint', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-compact-fallback-'), { seedDefaults: false })
+  const prompts: string[] = []
+  let attempts = 0
+  const ctx = createMockCtx(({ system, messages }) => {
+    if (system?.includes('上下文压缩助手')) {
+      attempts++
+      throw new Error('offline')
+    }
+    prompts.push(JSON.stringify(messages))
+    return 'peer answer ' + prompts.length
+  })
+  const rt = trackDisposable(t, new CeteRuntime(ctx as never, store, { maxHistoryMessages: 4, memoryWritePolicy: 'manual' }))
+  const memberIds = ['One', 'Two', 'Three', 'Four', 'Five'].map(name => store.saveBot({ name, mode: 'chat' }).id)
+  const room = store.saveBot({ kind: 'room', name: 'Study', memberIds, roomMode: 'once' })
+  for (const text of ['old', 'BEGIN' + '🌊'.repeat(4000) + 'END', 'B', 'C', 'D']) {
+    store.appendMessage(room.id, { role: 'user', status: 'done', text })
+  }
+  const checkpoint = store.saveCompaction(room.id, { summary: 'previous decision', upToSeq: 1, summarizedCount: 1, updatedAtMs: 1 })
+  await rt.ask({ botIdOrName: room.id, text: 'CURRENT_REQUEST' })
+  assert.equal(attempts, 1)
+  assert.equal(prompts.length, 5)
+  assert.deepEqual(store.getCompaction(room.id), checkpoint)
+  for (const text of prompts) {
+    assert.match(text, /previous decision/)
+    assert.match(text, /BEGIN.*END/)
+    assert.match(text, /CURRENT_REQUEST/)
+    assert.doesNotMatch(text, /\\ud[89a-f][\da-f]{2}/i)
+    assert.ok(text.length < 6000)
+  }
+  assert.match(prompts.at(-1)!, /peer answer 4/)
+})
+
+test('deliveries after the user request cannot enter the current checkpoint or live prompt', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-compact-cutoff-'), { seedDefaults: false })
+  const bot = store.saveBot({ name: 'One', mode: 'chat' })
+  const prompts: string[] = []
+  const ctx = createMockCtx(({ system, messages }) => {
+    prompts.push(JSON.stringify(messages))
+    return system?.includes('上下文压缩助手') ? 'checkpoint' : 'ok'
+  })
+  const rt = trackDisposable(t, new CeteRuntime(ctx as never, store, { maxHistoryMessages: 4, memoryWritePolicy: 'manual' }))
+  for (let i = 0; i < 6; i++) store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'prior-' + i })
+  await rt.ask({ botIdOrName: bot.id, text: 'CURRENT_REQUEST', onEvent(event) {
+    if (event.type === 'bot-start') {
+      for (let i = 0; i < 12; i++) store.appendMessage(bot.id, { role: 'bot', status: 'done', text: 'LATE_RESULT' })
+    }
+  } })
+  assert.equal(prompts.length, 2)
+  assert.doesNotMatch(prompts[0]!, /CURRENT_REQUEST|LATE_RESULT/)
+  assert.doesNotMatch(prompts[1]!, /LATE_RESULT/)
+  assert.match(prompts[1]!, /CURRENT_REQUEST/)
+  assert.ok(store.getCompaction(bot.id)!.upToSeq < 7)
+})
+
+test('a short thread with large prior messages respects the selected model window without rewriting the request', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-history-size-'), { seedDefaults: false })
+  const prompts: string[] = []
+  const ctx = createMockCtx(({ messages }) => {
+    prompts.push(JSON.stringify(messages))
+    return 'ok'
+  })
+  let contextWindow = 8192
+  Object.assign(ctx.get('llm')!, { resolveModelInfo: async () => ({ context: { contextWindow } }) })
+  const rt = trackDisposable(t, new CeteRuntime(ctx as never, store, { memoryWritePolicy: 'manual' }))
+  const bot = store.saveBot({ name: 'Writer', mode: 'chat', modelConfig: { source: 'dsh', maxTokens: 1024 } })
+  const oversized = 'HEAD' + '文'.repeat(20_000) + 'TAIL'
+  const task = 'START' + '原'.repeat(1400) + 'END'
+  store.appendMessage(bot.id, { role: 'user', status: 'done', text: oversized })
+  store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'short decision' })
+  await rt.ask({ botIdOrName: bot.id, text: task })
+  contextWindow = 128_000
+  await rt.ask({ botIdOrName: bot.id, text: 'next' })
+  assert.equal(prompts.length, 2)
+  const small = prompts[0]!
+  assert.ok(small.length < 10_000, 'old text exceeded the small model budget')
+  assert.match(small, /HEAD.*省略.*TAIL.*short decision/)
+  assert.ok(small.includes(task))
+  assert.ok(prompts[1]!.includes(oversized))
+  assert.equal(store.getCompaction(bot.id), null)
+})
+
+test('the summary request itself respects small model windows and preserves each message boundary', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-summary-size-'), { seedDefaults: false })
+  let submitted = ''
+  const ctx = createMockCtx(({ messages }) => {
+    submitted = JSON.stringify(messages)
+    return 'checkpoint'
+  })
+  Object.assign(ctx.get('llm')!, { resolveModelInfo: async () => ({ context: { contextWindow: 8192 } }) })
+  const rt = trackDisposable(t, new CeteRuntime(ctx as never, store))
+  const bot = store.saveBot({ name: 'Editor', mode: 'chat', modelConfig: { source: 'dsh', maxTokens: 1024 } })
+  for (let i = 0; i < 7; i++) {
+    store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'START-' + i + '文'.repeat(5000) + 'END-' + i })
+  }
+  const result = await rt.compactHistory(bot.id, { keepRecent: 2 })
+  assert.equal(result.summarizedNow, 5)
+  assert.ok(submitted.length < 8500)
+  for (let i = 0; i < 5; i++) {
+    assert.ok(submitted.includes('START-' + i) && submitted.includes('END-' + i))
+  }
+  assert.doesNotMatch(submitted, /START-[56]/)
+})
+
+function requestText(messages: unknown[]) {
+  return (messages as { content: { text: string }[] }[]).flatMap(m => m.content.map(b => b.text)).join('\n')
+}
+
+test('room handoffs keep a large request and its attachment once even after the request leaves the window', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-room-budget-'), { seedDefaults: false })
+  const prompts: string[] = []
+  const ctx = createMockCtx(({ messages }) => {
+    prompts.push(requestText(messages))
+    return 'PEER_' + prompts.length
+  })
+  Object.assign(ctx.get('llm')!, { resolveModelInfo: async () => ({ context: { contextWindow: 8192 } }) })
+  const rt = trackDisposable(t, new CeteRuntime(ctx as never, store, { maxHistoryMessages: 4, memoryWritePolicy: 'manual' }))
+  const memberIds = ['One', 'Two', 'Three', 'Four', 'Five'].map(name =>
+    store.saveBot({ name, mode: 'chat', modelConfig: { source: 'dsh', maxTokens: 1024 } }).id)
+  const room = store.saveBot({ name: 'Study', kind: 'room', memberIds, roomMode: 'once' })
+  const file = store.saveAttachmentBuffer('note.txt', Buffer.from('FILE_RULE' + '文'.repeat(6300)), 20_000)
+  await rt.ask({ botIdOrName: room.id, text: 'CURRENT_TASK', attachmentIds: [file.id] })
+  assert.equal(prompts.length, 5)
+  for (const [i, prompt] of prompts.entries()) {
+    assert.equal(prompt.split('CURRENT_TASK').length, 2)
+    assert.equal(prompt.split('FILE_RULE').length, 2)
+    if (i) assert.ok(prompt.includes('PEER_' + i))
+    assert.ok(estimateTokens(prompt) < 5376)
+  }
+})
+
+test('early attachments reach checkpoints and fallback excerpts with redacted text and no binary payload', async t => {
+  for (const offline of [false, true]) {
+    const store = new CeteStore(testTempDir(t, 'cete-summary-files-'), { seedDefaults: false })
+    let summary = ''
+    let prompt = ''
+    const ctx = createMockCtx(({ system, messages }) => {
+      if (system?.includes('上下文压缩助手')) {
+        summary = requestText(messages)
+        if (offline) throw new Error('offline')
+        return summary.includes('FINAL_RULE') ? 'KEPT_RULE' : 'MISSING_RULE'
+      }
+      prompt = requestText(messages)
+      return 'ok'
+    })
+    const rt = trackDisposable(t, new CeteRuntime(ctx as never, store, { maxHistoryMessages: 4, memoryWritePolicy: 'manual' }))
+    const body = 'FIRST_RULE password=SensitiveFixtureOnly ' + 'x'.repeat(30_000) + ' FINAL_RULE'
+    const file = store.saveAttachmentBuffer('contract.txt', Buffer.from(body), 40_000)
+    const binary = store.saveAttachmentBuffer('chart.pdf', Buffer.from('BINARY_PAYLOAD'), 100)
+    const bot = store.saveBot({ name: 'Editor', mode: 'chat' })
+    await rt.ask({ botIdOrName: bot.id, text: 'Review', attachmentIds: [file.id, binary.id] })
+    await rt.ask({ botIdOrName: bot.id, text: 'Continue' })
+    await rt.ask({ botIdOrName: bot.id, text: 'Recall' })
+    for (const input of offline ? [summary, prompt] : [summary]) {
+      assert.match(input, /contract\.txt.*text\/plain/)
+      assert.match(input, /FIRST_RULE[\s\S]*省略[\s\S]*FINAL_RULE/)
+      assert.match(input, /chart\.pdf/)
+      assert.doesNotMatch(input, /SensitiveFixtureOnly|BINARY_PAYLOAD|local path:/)
+    }
+    if (!offline) assert.match(prompt, /KEPT_RULE/)
+    assert.equal(store.readAttachmentBytes(file.id).buffer.toString(), body)
+  }
+})
+
+test('summary file reads are bounded, cached and limited to text in the current batch', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-attachment-budget-'), { seedDefaults: false })
+  let prompt = ''
+  const ctx = createMockCtx(({ messages }) => { prompt = requestText(messages); return 'checkpoint' })
+  const rt = trackDisposable(t, new CeteRuntime(ctx as never, store))
+  const bot = store.saveBot({ name: 'Editor', mode: 'chat' })
+  const max = 4 * 1024 * 1024
+  const small = store.saveAttachmentBuffer('small.txt', Buffer.from('KEEP_RULE'), max)
+  const large = store.saveAttachmentBuffer('large.txt', Buffer.alloc(max, 97), max)
+  const pdf = store.saveAttachmentBuffer('file.pdf', Buffer.from('binary'), max)
+  for (const file of [small, small, large, pdf, small, small]) {
+    store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'prior', attachments: [{ ...file, url: '' }] })
+  }
+  const read = t.mock.method(store, 'readAttachmentBytes')
+  await rt.compactHistory(bot.id, { keepRecent: 2 })
+  assert.deepEqual(read.mock.calls.map(c => c.arguments[0]), [small.id])
+  assert.match(prompt, /KEEP_RULE[\s\S]*large\.txt[\s\S]*file\.pdf/)
+})
+
+test('small windows compact a contiguous backlog one bounded batch per run and never skip unsent history', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-batches-'), { seedDefaults: false })
+  const batches: string[] = []
+  const costs: number[] = []
+  const ctx = createMockCtx(({ system, messages }) => {
+    if (!system?.includes('上下文压缩助手')) return 'ok'
+    const text = requestText(messages)
+    batches.push(text)
+    costs.push(estimateTokens(system) + estimateTokens(text))
+    return 'CHECKPOINT_' + batches.length
+  })
+  Object.assign(ctx.get('llm')!, { resolveModelInfo: async () => ({ context: { contextWindow: 4096 } }) })
+  const rt = trackDisposable(t, new CeteRuntime(ctx as never, store, { memoryWritePolicy: 'manual' }))
+  const bot = store.saveBot({ name: 'Editor', mode: 'chat', modelConfig: { source: 'dsh', maxTokens: 1024 } })
+  for (let i = 1; i <= 140; i++) {
+    store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'START-' + i + '文'.repeat(120) + 'END-' + i + '!' })
+  }
+  let covered = 0
+  for (let i = 0; i < 2; i++) {
+    await rt.ask({ botIdOrName: bot.id, text: 'CURRENT' })
+    assert.equal(batches.length, i + 1)
+    assert.ok(costs[i]! <= 2304, 'summary exceeded the available model budget')
+    const batch = batches[i]!
+    if (i) assert.match(batch, /CHECKPOINT_1/)
+    const checkpoint = store.getCompaction(bot.id)!
+    assert.ok(checkpoint.upToSeq > covered && checkpoint.upToSeq < 140)
+    assert.equal(checkpoint.summarizedCount, checkpoint.upToSeq)
+    const expected = Array.from({ length: checkpoint.upToSeq - covered }, (_, j) => covered + j + 1)
+    assert.deepEqual([...batch.matchAll(/START-(\d+)/g)].map(m => Number(m[1])), expected)
+    assert.deepEqual([...batch.matchAll(/END-(\d+)!/g)].map(m => Number(m[1])), expected)
+    covered = checkpoint.upToSeq
+  }
+})
+
+test('an exhausted summary budget preserves the previous checkpoint without a doomed model call', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-no-space-'), { seedDefaults: false })
+  const requests: string[] = []
+  const ctx = createMockCtx(({ system }) => { requests.push(system ?? ''); return 'ok' })
+  Object.assign(ctx.get('llm')!, { resolveModelInfo: async () => ({ context: { contextWindow: 2048 } }) })
+  const rt = trackDisposable(t, new CeteRuntime(ctx as never, store, { maxHistoryMessages: 4, memoryWritePolicy: 'manual' }))
+  const bot = store.saveBot({ name: 'Editor', mode: 'chat', modelConfig: { source: 'dsh', maxTokens: 1024 } })
+  for (let i = 0; i < 6; i++) store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'prior-' + i })
+  const previous = store.saveCompaction(bot.id, { upToSeq: 1, summarizedCount: 1, summary: '文'.repeat(900), updatedAtMs: 1 })
+  await rt.ask({ botIdOrName: bot.id, text: 'CURRENT' })
+  assert.equal(requests.length, 1)
+  assert.doesNotMatch(requests[0]!, /上下文压缩助手/)
+  assert.deepEqual(store.getCompaction(bot.id), previous)
 })

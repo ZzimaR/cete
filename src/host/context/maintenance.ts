@@ -6,6 +6,7 @@ import {
   buildMemoryExtractionPrompt,
   MEMORY_EXTRACTION_SYSTEM_PROMPT,
   parseExtractionSuggestions,
+  redactSecrets,
   shouldAttemptMemoryExtraction,
 } from '../memory/extraction.ts'
 import { recallMemories } from '../memory/retrieval.ts'
@@ -13,7 +14,8 @@ import type { CeteMemoryService } from '../memory/service.ts'
 import { resolveModelRoute } from '../model-routing.ts'
 import { buildSkillDraftPrompt, parseSkillDraft, SKILL_DRAFT_SYSTEM_PROMPT, type SkillDraft } from '../skills/generator.ts'
 import type { CeteStore } from '../store.ts'
-import { clip } from '../text.ts'
+import { checkpointTranscript } from './history.ts'
+import { estimateTokens, textBudget } from './budget.ts'
 import { runCustomOpenAiTurn } from '../turns/custom-openai.ts'
 import type { DshChatRunner } from '../turns/dsh-chat.ts'
 import { combineSignals } from '../watchdog.ts'
@@ -234,38 +236,42 @@ export class ConversationMaintenance {
    */
   async compactHistory(
     botIdOrName: string,
-    options?: { keepRecent?: number; signal?: AbortSignal },
+    options?: { keepRecent?: number; signal?: AbortSignal; beforeSeq?: number },
   ): Promise<{ compaction: CompactionSummary | null; summarizedNow: number }> {
     const target = this.store.requireBot(botIdOrName)
-    const keepRecent = Math.min(Math.max(Math.round(Number(options?.keepRecent ?? 8) || 8), 2), 40)
-    const { revision, existing, candidates } = this.store.getCompactionWindow(target.id, keepRecent)
+    const cfg = this.getConfig()
+    const maxRecent = options?.beforeSeq === undefined ? 40 : cfg.maxHistoryMessages
+    const keepRecent = Math.min(Math.max(Math.round(Number(options?.keepRecent ?? 8) || 8), 2), maxRecent)
+    const { revision, existing, candidates } = this.store.getCompactionWindow(target.id, keepRecent, options?.beforeSeq)
     if (candidates.length === 0) {
       return { compaction: existing, summarizedNow: 0 }
     }
 
-    const transcript = candidates.map((m) => {
-      const who = m.role === 'user' ? '用户' : (m.senderName || target.name)
-      const stepHint = m.steps?.length ? `（执行了 ${m.steps.length} 步工具）` : ''
-      return `#${m.seq} [${who}]${stepHint}: ${clip(m.text.replace(/\s+/g, ' ').trim(), 800)}`
-    }).join('\n')
-
-    const compactPrompt = [
-      existing?.summary ? `【已有历史摘要（截至 #${existing.upToSeq}）】\n${existing.summary}\n` : '',
-      `【待合并的新增早期对话（共 ${candidates.length} 条）】\n${transcript}\n`,
-      '请将上述内容合并压缩为一份精炼的中文结构化上下文检查点（600 字以内），固定包含：',
-      '1. 核心目标与背景',
-      '2. 已达成决策与约束',
-      '3. 关键文件/产物路径（如有）',
-      '4. 待决问题与下一步',
-      '不要编造未出现的事实，保留具体数字、路径与角色分工。',
-    ].filter(Boolean).join('\n')
-
-    let summaryText: string
-    const cfg = this.getConfig()
     const routeBot = target.kind === 'room'
       ? (this.store.getBot(target.memberIds[0] ?? '') ?? target)
       : target
     const route = await resolveModelRoute(this.ctx, routeBot, cfg)
+    const available = textBudget(route)
+    const previous = redactSecrets(existing?.summary ?? '')
+    const transcriptBudget = available === undefined ? 24_000
+      : Math.min(24_000, Math.floor((available - estimateTokens(previous) - 256) / 0.65))
+    const { transcript, count } = checkpointTranscript(this.store, candidates, transcriptBudget)
+    if (!count) {
+      throw new CeteError('模型上下文窗口不足，无法在保留已有摘要的同时压缩新消息。', 'CETE_RUN_FAILED')
+    }
+
+    const compactPrompt = [
+      existing?.summary ? `【已有历史摘要（截至 #${existing.upToSeq}）】\n${previous}\n` : '',
+      `【待合并的新增早期对话（共 ${count} 条）】\n${transcript}\n`,
+      '请将上述内容合并压缩为一份精炼的中文结构化上下文检查点（600 字以内），固定包含：',
+      '1. 核心目标与背景',
+      '2. 当前有效的决策、约束和例外，保留用户纠正，标明已被取代的旧要求',
+      '3. 关键文件/产物路径（如有）',
+      '4. 待决问题与下一步',
+      '区分用户要求、同事建议和已验证结果。保留具体数字、路径与角色分工，不推断省略部分。',
+    ].filter(Boolean).join('\n')
+
+    let summaryText: string
     route.meter = this.usage.meter(route, { kind: 'compact', room: target.kind === 'room' ? target.id : undefined, bot: routeBot.kind === 'bot' ? routeBot.id : undefined })
     const { controller, cleanup } = combineSignals(options?.signal, 45_000)
     try {
@@ -278,12 +284,12 @@ export class ConversationMaintenance {
     }
     if (!summaryText) throw new CeteError('上下文摘要为空，请重试。', 'CETE_RUN_FAILED')
 
-    const lastSeq = candidates.at(-1)!.seq
+    const lastSeq = candidates[count - 1]!.seq
     return this.store.commitCompaction(target.id, revision, {
       upToSeq: lastSeq,
-      summarizedCount: (existing?.summarizedCount ?? 0) + candidates.length,
+      summarizedCount: (existing?.summarizedCount ?? 0) + count,
       summary: summaryText,
       updatedAtMs: Date.now(),
-    }, candidates.length)
+    }, count)
   }
 }

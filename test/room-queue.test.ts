@@ -2,7 +2,9 @@ import { CETE_CSS } from '../src/client/styles.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { planRoomContinuation, selectHandoffTargets } from '../src/host/collaboration/room-queue.ts'
-import { buildAgentPrompt, buildChatHistory } from '../src/host/context/conversation.ts'
+import { buildAgentPrompt, buildChatHistory, fitConversation } from '../src/host/context/conversation.ts'
+import { estimateTokens, textBudget } from '../src/host/context/budget.ts'
+import { buildDmRosterHint, buildRoomContextHint } from '../src/host/collaboration/prompts.ts'
 import type { BotRecord } from '../src/shared/types.ts'
 import { lastBlockedOperation, permissionIssue, showWindowsGrantHint, workspaceAdvice } from '../src/shared/permissionIssues.ts'
 import { executionHint } from '../src/host/turns/shell.ts'
@@ -25,10 +27,58 @@ test('agent and chat prompts preserve the handoff assignment alongside the origi
   for (const entries of [input.entries, input.entries.slice(0, 1)]) {
     const turn = { ...input, entries }
     for (const prompt of [buildAgentPrompt(turn), JSON.stringify(buildChatHistory(turn))]) {
-      assert.match(prompt, /Build a site/)
+      assert.equal(prompt.split('Build a site').length, 2)
       assert.equal(prompt.split('Implement login only').length, 2)
     }
   }
+  const fallback = buildChatHistory({ ...input, entries: input.entries.slice(1) })
+  assert.match(fallback.at(-1)!.content, /Build a site[\s\S]*Implement login only/)
+})
+
+test('only current peer contributions trigger a single field check in Chat and Agent prompts', () => {
+  const history = { kind: 'peer', authorName: 'Lead', content: 'OLD_CODE', isCurrentUserTask: false } as const
+  const task = { kind: 'user', authorName: 'User', content: 'CURRENT_REQUEST', isCurrentUserTask: true } as const
+  const current = { ...history, content: 'NEW_CODE|137' }
+  const review = { ...history, authorName: 'Beta', content: 'NEW_CODE|R45|137' }
+  for (const entries of [[history, task], [history, task, current, review]]) {
+    const input = { speaker: alpha, isRoom: true, entries, originalTaskContent: task.content, assignment: 'FINAL_ONLY' }
+    for (const prompt of [buildAgentPrompt(input), buildChatHistory(input).map(m => m.content).join('\n')]) {
+      assert.equal(prompt.split(task.content).length, 2)
+      assert.equal(prompt.split('FINAL_ONLY').length, 2)
+      assert.equal(prompt.match(/Match values to fields/g)?.length ?? 0, entries.includes(current) ? 1 : 0)
+      if (entries.includes(current)) {
+        assert.match(prompt, /\[Teammate Lead\]: NEW_CODE\|137[\s\S]*\[Teammate Beta\]: NEW_CODE\|R45\|137[\s\S]*Match values to fields/)
+        assert.equal(prompt.split(current.content).length, 2)
+      }
+    }
+  }
+})
+
+test('a tight window protects recent short handoffs while bounding large replies and keeping history', () => {
+  const peer = { kind: 'peer', authorName: 'Lead', content: '前'.repeat(100) + 'MIDDLE_RULE' + '后'.repeat(100), isCurrentUserTask: false } as const
+  const long = { ...peer, content: 'FIRST' + '文'.repeat(3500) + 'LAST' }
+  const task = { kind: 'user', authorName: 'User', content: 'CURRENT_REQUEST', isCurrentUserTask: true } as const
+  const entries = [peer, ...Array.from({ length: 12 }, () => ({ ...long })), task, long, { ...peer }]
+  const input = { speaker: alpha, isRoom: true, entries, originalTaskContent: task.content }
+  const route = { source: 'dsh' as const, provider: 'fixture', model: 'test', contextWindow: 2048, maxTokens: 512 }
+  const fitted = fitConversation(input, route, '')
+  assert.equal(fitted.entries.at(-1)!.content, peer.content)
+  assert.doesNotMatch(fitted.entries[0]!.content, /MIDDLE_RULE/)
+  assert.match(fitted.entries.at(-2)!.content, /FIRST[\s\S]*省略[\s\S]*LAST/)
+  assert.equal(fitted.entries.at(-3)!.content, task.content)
+  assert.ok(fitted.entries.reduce((sum, e) => sum + estimateTokens(e.content), 0) <= textBudget(route)!)
+  assert.equal(entries.at(-2)!.content, long.content)
+  assert.equal(fitConversation(input, { ...route, contextWindow: 128_000 }, ''), input)
+})
+
+test('room rosters avoid duplicating the profile and retain it for DMs and unlisted speakers', () => {
+  const speaker = { ...alpha, mode: 'chat' as const, modelConfig: { source: 'dsh' as const } }
+  const room = { name: 'Team', kind: 'room' } as BotRecord
+  const roster = buildRoomContextHint(speaker, room, [speaker], 'once', 1)
+  assert.match(roster, /Alpha \(Chat, you; 无联网\/终端\/文件权限/)
+  assert.doesNotMatch(roster, /Your current capability/)
+  assert.match(buildRoomContextHint(speaker, room, [], 'once', 1), /Your current capability/)
+  assert.match(buildDmRosterHint(speaker, [], new Set(), false), /Your current capability/)
 })
 
 test('coordinator handoffs reserve a synthesis slot and skip already queued speakers', () => {

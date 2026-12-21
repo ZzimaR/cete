@@ -1461,12 +1461,13 @@ export class CeteStore {
     return raw
   }
 
-  getCompactionWindow(botId: string, keepRecent: number) {
+  getCompactionWindow(botId: string, keepRecent: number, beforeSeq = Infinity) {
     const revision = this.historyRevision(botId)
     const existing = this.getCompaction(botId)
-    const candidates = this.readAllMessages(botId).slice(0, -keepRecent).filter(message =>
-      message.seq > (existing?.upToSeq ?? 0) && (message.status === 'done' || message.text.trim()),
-    )
+    const candidates = this.readAllMessages(botId)
+      .filter(message => message.seq < beforeSeq && message.seq > (existing?.upToSeq ?? 0))
+      .slice(0, -keepRecent)
+      .filter(message => message.status === 'done' || message.text.trim())
     return { revision, existing, candidates }
   }
 

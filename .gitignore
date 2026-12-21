@@ -7,6 +7,7 @@ lib/
 evals/reports/
 /tmp/
 /promo-video/
+/docs/local-research/
 
 # Local evaluation credentials
 /.env.local
