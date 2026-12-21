@@ -13,7 +13,7 @@ dsh="$root/node_modules/.bin/dsh"
 "$dsh" web --help >/dev/null
 profile="$DSH_HOME/profiles/web"
 mkdir -p "$profile/node_modules" "$root/cete/evals"
-cp -R src test lib package.json icon.svg cordis.patch.yml locale "$root/cete/"
+cp -R src test lib docs package.json icon.svg cordis.patch.yml locale "$root/cete/"
 cp evals/*.mjs "$root/cete/evals/"
 cp -R evals/roles evals/long "$root/cete/evals/"
 mkdir -p "$root/cete/node_modules"

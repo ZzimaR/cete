@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { previewDelivery, previewWorkspaceFile } from './tasks/delivery-audit.ts'
 import { resolveWorkingDirectory } from './context/workspace.ts'
 import { resolveAttachments } from './context/attachments.ts'
@@ -75,6 +76,20 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       fetch: wrap(async req => {
         if (req.method === 'POST') runtime.usage.change(await readJson(req))
         return jsonResponse(runtime.usage.report(new URL(req.url).searchParams.get('range')))
+      }),
+    },
+    {
+      path: '/api/cete/workbench-demo',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        const params = new URL(req.url).searchParams
+        const folder = params.get('lang') === 'en' ? 'en/' : ''
+        const format = params.get('format') === 'gif' ? 'gif' : 'png'
+        const asset = new URL(`../docs/screenshots/${folder}team-coordinator.${format}`, import.meta.url)
+        return new Response(new Uint8Array(await readFile(asset)), {
+          headers: { 'content-type': `image/${format}`, 'cache-control': 'private, max-age=3600' },
+        })
       }),
     },
     {
