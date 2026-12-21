@@ -79,16 +79,15 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
-      path: '/api/cete/workbench-demo',
+      path: '/api/cete/workbench-preview',
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: wrap(async req => {
         const params = new URL(req.url).searchParams
         const folder = params.get('lang') === 'en' ? 'en/' : ''
-        const format = params.get('format') === 'gif' ? 'gif' : 'png'
-        const asset = new URL(`../docs/screenshots/${folder}team-coordinator.${format}`, import.meta.url)
+        const asset = new URL(`../docs/screenshots/${folder}butler-home.png`, import.meta.url)
         return new Response(new Uint8Array(await readFile(asset)), {
-          headers: { 'content-type': `image/${format}`, 'cache-control': 'private, max-age=3600' },
+          headers: { 'content-type': 'image/png', 'cache-control': 'private, max-age=3600' },
         })
       }),
     },

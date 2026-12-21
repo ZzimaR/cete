@@ -23,7 +23,7 @@ export interface ConfigPageForm {
 }
 
 export interface ConfigPageProps {
-  showDemo?: boolean
+  showPreview?: boolean
   view?: 'summary' | 'page'
   form?: ConfigPageForm
   openWorkbench?: () => void
@@ -57,8 +57,7 @@ function parseSkillMarkdown(raw: string, fallbackName: string): { name: string; 
   return { name, description, instructions: body || text }
 }
 
-function WorkbenchDemo({ openWorkbench, onSettings }: Pick<ConfigPageProps, 'openWorkbench'> & { onSettings: () => void }) {
-  const [animated, setAnimated] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+function WorkbenchPreview({ openWorkbench, onSettings }: Pick<ConfigPageProps, 'openWorkbench'> & { onSettings: () => void }) {
   const [failed, setFailed] = useState(false)
   const [src, setSrc] = useState('')
   const locale = getLocale()
@@ -66,11 +65,10 @@ function WorkbenchDemo({ openWorkbench, onSettings }: Pick<ConfigPageProps, 'ope
   useEffect(() => {
     const controller = new AbortController()
     let url = ''
-    const format = animated ? 'gif' : 'png'
     // Desktop hosts can route fetch through the DSH connection instead of HTTP.
-    void fetch(`/api/cete/workbench-demo?lang=${locale}&format=${format}`, { signal: controller.signal })
+    void fetch(`/api/cete/workbench-preview?lang=${locale}`, { signal: controller.signal })
       .then(response => {
-        if (!response.ok) throw new Error('Demo unavailable')
+        if (!response.ok) throw new Error('Preview unavailable')
         return response.blob()
       })
       .then(blob => {
@@ -79,26 +77,19 @@ function WorkbenchDemo({ openWorkbench, onSettings }: Pick<ConfigPageProps, 'ope
         setSrc(url)
       })
       .catch(() => {
-        if (controller.signal.aborted) return
-        if (animated) setAnimated(false)
-        else setFailed(true)
+        if (!controller.signal.aborted) setFailed(true)
       })
     return () => {
       controller.abort()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [animated, locale])
+  }, [locale])
 
   return (
     <section className="cete_cfg_wrap">
       <div className="cete_cfg_head">
-        <strong>{t("工作台演示 · 多角色协作")}</strong>
-        <div className="cete_demo_actions">
-          {!failed && (
-            <button type="button" className="cete_btn" onClick={() => setAnimated(!animated)}>
-              {animated ? t("查看静态图") : t("播放演示")}
-            </button>
-          )}
+        <strong>{t("Cete 工作台")}</strong>
+        <div className="cete_preview_actions">
           <button type="button" className="cete_btn" onClick={onSettings}>
             <Icon name="settings" size={14} />{t("Cete 设置")}
           </button>
@@ -109,19 +100,19 @@ function WorkbenchDemo({ openWorkbench, onSettings }: Pick<ConfigPageProps, 'ope
           )}
         </div>
       </div>
-      {failed ? t("暂时无法加载工作台演示") : src && (
-        <img className="cete_demo_image" src={src} alt={t("群聊中，产品鱼分派任务，分析鱼对比下单率，复核鱼复查结果")}
-          onError={() => animated ? setAnimated(false) : setFailed(true)} />
+      {failed ? t("暂时无法加载工作台预览") : src && (
+        <img width={2048} height={1536} className="cete_preview_image" src={src} alt={t("Cete 管家欢迎页，可组建多角色群聊或创建专属助手")}
+          onError={() => setFailed(true)} />
       )}
     </section>
   )
 }
 
-export function ConfigPage({ showDemo, view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
+export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
   useLocaleRefresh()
   ensureCeteStyles()
   const [showSettings, setShowSettings] = useState(false)
-  const preview = showDemo && !showSettings
+  const preview = showPreview && !showSettings
   const preferencesId = React.useId()
   const [tab, setTab] = useState<SettingsTab>('skills')
   const [status, setStatus] = useState<CeteStatusSnapshot | null>(null)
@@ -195,7 +186,7 @@ export function ConfigPage({ showDemo, view = 'page', form, openWorkbench, onClo
   }
 
   if (preview) {
-    return <WorkbenchDemo openWorkbench={openWorkbench} onSettings={() => setShowSettings(true)} />
+    return <WorkbenchPreview openWorkbench={openWorkbench} onSettings={() => setShowSettings(true)} />
   }
 
   const handleSave = async (e: React.FormEvent) => {
@@ -423,9 +414,9 @@ export function ConfigPage({ showDemo, view = 'page', form, openWorkbench, onClo
             <div className="cete_cfg_main_title">{TAB_META[tab].title}</div>
             <div className="cete_cfg_main_sub">{TAB_META[tab].subtitle}</div>
           </div>
-          {showDemo && (
+          {showPreview && (
             <button type="button" className="cete_btn" onClick={() => setShowSettings(false)}>
-              <Icon name="arrowLeft" size={14} />{t("返回演示")}
+              <Icon name="arrowLeft" size={14} />{t("返回预览")}
             </button>
           )}
           {onClose ? (

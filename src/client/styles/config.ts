@@ -1,13 +1,14 @@
 export const configStyles = `
 /* ── Plugin Config Surface (plugins.bundle.config) ──────────────────────────── */
-.cete_demo_actions {
+.cete_preview_actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.cete_demo_image {
+.cete_preview_image {
   display: block;
-  width: min(100%, 1050px);
+  width: 100%;
+  height: auto;
   margin: 0 auto;
   border-radius: 14px;
   box-shadow: 0 0 0 1px var(--dsw-alias-border-l2, #8884);
