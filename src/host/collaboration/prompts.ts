@@ -3,12 +3,12 @@ import type { BotRecord, RoomMode } from '../../shared/types.ts'
 import { communicationProfile, describeBotCapabilities, speakerCapabilityHint } from './router.ts'
 
 function buildCapabilityGuidance(
-  speaker: BotRecord,
+  speaker: BotRecord | undefined,
   webPeers: string[],
   canUseDmTool: boolean,
 ): string {
   const lines: string[] = [
-    `Your current capability & permission profile: ${speakerCapabilityHint(speaker)}.`,
+    ...(speaker ? [`Your current capability & permission profile: ${speakerCapabilityHint(speaker)}.`] : []),
     'Keep teammate messages concise. A brief thanks within a request or result is fine. Once the work is complete, do not send a separate thank-you, acknowledgment or handoff just for courtesy. Preserve user-requested quotations.',
     'Follow the latest agreed requirements. If the user excludes information, omit it even from corrections, explanations and quotes.',
     'Whenever you mention a teammate in your reply, use their exact @Name (e.g. @Orca) so the UI renders a clickable avatar link.',
@@ -94,9 +94,11 @@ export function buildRoomContextHint(
     modeRule = 'Roundtable: give at most one independent point. Check the prior discussion and room notes first. On subsequent turns add only new evidence, a specific disagreement, a correction or an answer to an open question. Keep units and populations distinct. If nothing changes, reply exactly [PASS], including on the last turn. Do not restate consensus.'
     if (turnsRemaining === 1 && speaker.id === coordinator?.id) modeRule += ' If a decision is still open, synthesize it briefly.'
   } else {
-    modeRule = 'Respond concisely from your own perspective without speaking on behalf of other members.'
+    modeRule = 'Answer only for your role. Use earlier contributions to complete your part concisely.'
   }
 
-  const capabilityGuidance = buildCapabilityGuidance(speaker, webPeers, canUseDmTool)
+  // The room roster already includes the speaker's current capabilities.
+  const listed = allMembers.some(m => m.id === speaker.id)
+  const capabilityGuidance = buildCapabilityGuidance(listed ? undefined : speaker, webPeers, canUseDmTool)
   return `\n\n[Room Context]\nYou are "${speaker.name}" in team room "${room.name}".\nTeam members:\n${rosterLines}\n\nCollaboration rules: ${modeRule}\n\n${capabilityGuidance}\n${DELIVERY_GUIDANCE}`
 }
