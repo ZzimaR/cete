@@ -1,5 +1,19 @@
 export const configStyles = `
 /* ── Plugin Config Surface (plugins.bundle.config) ──────────────────────────── */
+.cete_preview_actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cete_preview_image {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--dsw-alias-border-l2, #8884);
+}
+
 .cete_cfg_wrap {
   display: flex;
   flex-direction: column;

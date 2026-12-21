@@ -251,6 +251,7 @@ export function apply(ctx: ClientContextLike): void {
 
     return (
       <ConfigPage
+        showPreview
         view={props.view}
         form={configForm}
         openWorkbench={layoutService?.selectPanel ? () => layoutService?.selectPanel?.(PANEL_ID) : undefined}

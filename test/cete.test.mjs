@@ -449,6 +449,14 @@ test('Connection Fetch routes serve JSON, SSE streaming, and safe SVG attachment
   const statusJson = await statusRes.json()
   assert.equal(statusJson.ok, true)
 
+  const preview = byPath.get('/api/cete/workbench-preview')
+  for (const lang of ['zh', 'en']) {
+    const response = await preview.fetch(new Request(`http://localhost/api/cete/workbench-preview?lang=${lang}`))
+    assert.equal(response.headers.get('content-type'), 'image/png')
+    const file = new URL(`../docs/screenshots/${lang === 'en' ? 'en/' : ''}butler-home.png`, import.meta.url)
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), readFileSync(file))
+  }
+
   // Upload SVG and verify sandbox CSP + nosniff + attachment disposition
   const svgBase64 = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>').toString('base64')
   const upRes = await byPath.get('/api/cete/attachment-upload').fetch(new Request('http://127.0.0.1/api/cete/attachment-upload', {

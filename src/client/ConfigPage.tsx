@@ -1,4 +1,4 @@
-import { t, useLocaleRefresh } from './i18n.ts'
+import { getLocale, t, useLocaleRefresh } from './i18n.ts'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { SKILL_TEMPLATES, type SkillTemplate } from '../shared/templates.ts'
 import type { CeteStatusSnapshot, SkillRecord } from '../shared/types.ts'
@@ -23,6 +23,7 @@ export interface ConfigPageForm {
 }
 
 export interface ConfigPageProps {
+  showPreview?: boolean
   view?: 'summary' | 'page'
   form?: ConfigPageForm
   openWorkbench?: () => void
@@ -56,9 +57,62 @@ function parseSkillMarkdown(raw: string, fallbackName: string): { name: string; 
   return { name, description, instructions: body || text }
 }
 
-export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
+function WorkbenchPreview({ openWorkbench, onSettings }: Pick<ConfigPageProps, 'openWorkbench'> & { onSettings: () => void }) {
+  const [failed, setFailed] = useState(false)
+  const [src, setSrc] = useState('')
+  const locale = getLocale()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let url = ''
+    // Desktop hosts can route fetch through the DSH connection instead of HTTP.
+    void fetch(`/api/cete/workbench-preview?lang=${locale}`, { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error('Preview unavailable')
+        return response.blob()
+      })
+      .then(blob => {
+        if (controller.signal.aborted) return
+        url = URL.createObjectURL(blob)
+        setSrc(url)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true)
+      })
+    return () => {
+      controller.abort()
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [locale])
+
+  return (
+    <section className="cete_cfg_wrap">
+      <div className="cete_cfg_head">
+        <strong>{t("Cete 工作台")}</strong>
+        <div className="cete_preview_actions">
+          <button type="button" className="cete_btn" onClick={onSettings}>
+            <Icon name="settings" size={14} />{t("Cete 设置")}
+          </button>
+          {openWorkbench && (
+            <button type="button" className="cete_btn cete_btn_primary" onClick={openWorkbench}>
+              {t("打开工作台")}
+            </button>
+          )}
+        </div>
+      </div>
+      {failed ? t("暂时无法加载工作台预览") : src && (
+        <img width={2048} height={1536} className="cete_preview_image" src={src} alt={t("Cete 管家欢迎页，可组建多角色群聊或创建专属助手")}
+          onError={() => setFailed(true)} />
+      )}
+    </section>
+  )
+}
+
+export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
   useLocaleRefresh()
   ensureCeteStyles()
+  const [showSettings, setShowSettings] = useState(false)
+  const preview = showPreview && !showSettings
   const preferencesId = React.useId()
   const [tab, setTab] = useState<SettingsTab>('skills')
   const [status, setStatus] = useState<CeteStatusSnapshot | null>(null)
@@ -120,8 +174,8 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
   }, [])
 
   useEffect(() => {
-    void loadStatus()
-  }, [loadStatus])
+    if (!preview) void loadStatus()
+  }, [loadStatus, preview])
 
   if (view === 'summary') {
     return (
@@ -129,6 +183,10 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
         DSH 原生多角色协作工作台（支持 Chat / Agent、技能中心与团队房间）。
       </span>
     )
+  }
+
+  if (preview) {
+    return <WorkbenchPreview openWorkbench={openWorkbench} onSettings={() => setShowSettings(true)} />
   }
 
   const handleSave = async (e: React.FormEvent) => {
@@ -356,6 +414,11 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
             <div className="cete_cfg_main_title">{TAB_META[tab].title}</div>
             <div className="cete_cfg_main_sub">{TAB_META[tab].subtitle}</div>
           </div>
+          {showPreview && (
+            <button type="button" className="cete_btn" onClick={() => setShowSettings(false)}>
+              <Icon name="arrowLeft" size={14} />{t("返回预览")}
+            </button>
+          )}
           {onClose ? (
             <button
               ref={closeBtnRef}

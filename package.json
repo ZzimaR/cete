@@ -40,6 +40,8 @@
     "lib/client.js",
     "icon.svg",
     "cordis.patch.yml",
+    "docs/screenshots/butler-home.png",
+    "docs/screenshots/en/butler-home.png",
     "README.md",
     "README.en.md",
     "CHANGELOG.md",
