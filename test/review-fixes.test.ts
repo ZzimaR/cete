@@ -153,11 +153,17 @@ test('M11: /api/cete/messages-clear checks outbox.assertIdle using canonical bot
   afterTest(t, () => ctx.scope?.dispose?.())
   const store = new CeteStore(dir)
   const runtime = new CeteRuntime(ctx, store, { dataDir: dir })
-  afterTest(t, () => runtime.dispose())
+  const hold = Promise.withResolvers<never>()
+  runtime.ask = () => hold.promise
+  afterTest(t, () => {
+    hold.reject(new Error('test cleanup'))
+    hold.promise.catch(() => {})
+    runtime.dispose()
+  })
   const bot = store.saveBot({ name: 'AliceDisplay', mode: 'chat' })
   store.appendMessage(bot.id, { role: 'user', text: 'hello' })
 
-  // Submit an outbox entry under canonical bot.id
+  // Submit an outbox entry under canonical bot.id (stays active while runtime.ask is held)
   runtime.outbox.submit(bot.id, {
     id: 'msg-pending-0001',
     text: 'queued item',
@@ -176,7 +182,7 @@ test('M11: /api/cete/messages-clear checks outbox.assertIdle using canonical bot
     body: JSON.stringify({ botId: 'AliceDisplay' }),
   }))
   assert.equal(res.status, 409)
-  assert.ok(store.getMessageCount(bot.id) >= 1)
+  assert.equal(store.getMessageCount(bot.id), 1)
 })
 
 test('M15 & M16: ceteApi.sendStream surfaces non-JSON HTTP errors and parses CRLF + EOF SSE frames', async (t) => {
