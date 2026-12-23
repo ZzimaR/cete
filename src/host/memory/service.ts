@@ -173,7 +173,11 @@ function rowToRecord(row: MemoryRow): MemoryRecord {
 }
 
 export function escapeFts5Term(term: string): string {
-  return `"${term.replace(/"/g, '""')}"`
+  return `"${term.replace(/\0/g, '').replace(/"/g, '""')}"`
+}
+
+function escapeLikePattern(term: string): string {
+  return term.replace(/[\\%_]/g, '\\$&')
 }
 
 export class CeteMemoryService {
@@ -376,52 +380,59 @@ export class CeteMemoryService {
   }
 
   update(id: string, patch: UpdateMemoryInput): MemoryRecord {
-    const existing = this.require(id)
-    const scope = patch.scope !== undefined ? normalizeScope(patch.scope) : existing.scope
-    const scopeId = scope === 'user'
-      ? undefined
-      : String(patch.scopeId !== undefined ? patch.scopeId : (existing.scopeId ?? '')).trim()
-    if (scope !== 'user' && !scopeId) {
-      throw new CeteError(`scopeId is required for memory scope "${scope}".`, 'CETE_INVALID_ARGS')
-    }
-    const content = patch.content !== undefined ? String(patch.content).trim() : existing.content
-    if (!content) throw new CeteError('Memory content cannot be empty.', 'CETE_INVALID_ARGS')
-    if (content.length > MAX_MEMORY_CONTENT_CHARS) {
-      throw new CeteError(`Memory content must be ${MAX_MEMORY_CONTENT_CHARS} characters or fewer.`, 'CETE_INVALID_ARGS')
-    }
-
-    const tags = patch.tags !== undefined ? normalizeTags(patch.tags) : (existing.tags ?? [])
-    const updated: MemoryRecord = {
-      ...existing,
-      scope,
-      ...(scopeId ? { scopeId } : {}),
-      type: patch.type !== undefined ? normalizeType(patch.type) : existing.type,
-      content,
-      tags,
-      importance: patch.importance !== undefined ? normalizeImportance(patch.importance) : existing.importance,
-      pinned: patch.pinned !== undefined ? Boolean(patch.pinned) : existing.pinned,
-      dmOnly: scope === 'bot' ? (patch.dmOnly !== undefined ? Boolean(patch.dmOnly) : Boolean(existing.dmOnly)) : false,
-      status: patch.status !== undefined ? normalizeStatus(patch.status) : existing.status,
-      updatedAtMs: Math.max(Date.now(), existing.updatedAtMs + 1),
-      ...retention(patch, Date.now(), existing),
-    }
-    if (existing.lessonKind && (scope !== existing.scope || scopeId !== existing.scopeId ||
-        Boolean(updated.dmOnly) !== Boolean(existing.dmOnly))) {
-      throw new CeteError('Lesson visibility cannot be changed.', 'CETE_INVALID_ARGS')
-    }
-    if (scope === 'user') delete updated.scopeId
-    if (!updated.dmOnly) delete updated.dmOnly
-    if (!updated.tags || updated.tags.length === 0) delete updated.tags
+    const cleanId = String(id ?? '').trim()
+    if (!cleanId) throw new CeteError('Memory id is required.', 'CETE_INVALID_ARGS')
 
     const db = this.database()
     db.exec('BEGIN IMMEDIATE')
     try {
-      const latest = this.require(id)
-      if (latest.idleDays && patch.idleDays === undefined) updated.expiresAtMs = latest.expiresAtMs
-      if (latest.updatedAtMs !== (patch.expectedUpdatedAtMs ?? existing.updatedAtMs) || latest.status !== existing.status) {
+      const row = db.prepare('SELECT * FROM memories WHERE id = ?').get(cleanId) as MemoryRow | undefined
+      if (!row) {
+        throw new CeteError(`Memory "${cleanId}" not found.`, 'CETE_NOT_FOUND')
+      }
+      const existing = rowToRecord(row)
+      if (patch.expectedUpdatedAtMs !== undefined && existing.updatedAtMs !== patch.expectedUpdatedAtMs) {
         throw new CeteError('该记忆已变更，请刷新后重试。', 'CETE_INVALID_ARGS')
       }
-      db.prepare(`
+      const scope = patch.scope !== undefined ? normalizeScope(patch.scope) : existing.scope
+      const scopeId = scope === 'user'
+        ? undefined
+        : String(patch.scopeId !== undefined ? patch.scopeId : (existing.scopeId ?? '')).trim()
+      if (scope !== 'user' && !scopeId) {
+        throw new CeteError(`scopeId is required for memory scope "${scope}".`, 'CETE_INVALID_ARGS')
+      }
+      const content = patch.content !== undefined ? String(patch.content).trim() : existing.content
+      if (!content) throw new CeteError('Memory content cannot be empty.', 'CETE_INVALID_ARGS')
+      if (content.length > MAX_MEMORY_CONTENT_CHARS) {
+        throw new CeteError(`Memory content must be ${MAX_MEMORY_CONTENT_CHARS} characters or fewer.`, 'CETE_INVALID_ARGS')
+      }
+
+      const now = Date.now()
+      const tags = patch.tags !== undefined ? normalizeTags(patch.tags) : (existing.tags ?? [])
+      const updated: MemoryRecord = {
+        ...existing,
+        scope,
+        ...(scopeId ? { scopeId } : {}),
+        type: patch.type !== undefined ? normalizeType(patch.type) : existing.type,
+        content,
+        tags,
+        importance: patch.importance !== undefined ? normalizeImportance(patch.importance) : existing.importance,
+        pinned: patch.pinned !== undefined ? Boolean(patch.pinned) : existing.pinned,
+        dmOnly: scope === 'bot' ? (patch.dmOnly !== undefined ? Boolean(patch.dmOnly) : Boolean(existing.dmOnly)) : false,
+        status: patch.status !== undefined ? normalizeStatus(patch.status) : existing.status,
+        updatedAtMs: Math.max(now, existing.updatedAtMs + 1),
+        ...retention(patch, now, existing),
+      }
+      if (existing.lessonKind && (scope !== existing.scope || scopeId !== existing.scopeId ||
+          Boolean(updated.dmOnly) !== Boolean(existing.dmOnly))) {
+        throw new CeteError('Lesson visibility cannot be changed.', 'CETE_INVALID_ARGS')
+      }
+      if (scope === 'user') delete updated.scopeId
+      if (!updated.dmOnly) delete updated.dmOnly
+      if (!updated.tags || updated.tags.length === 0) delete updated.tags
+      if (existing.idleDays && patch.idleDays === undefined) updated.expiresAtMs = existing.expiresAtMs
+
+      const res = db.prepare(`
         UPDATE memories SET
           scope = ?, scope_id = ?, type = ?, content = ?, tags_json = ?,
           importance = ?, pinned = ?, dm_only = ?, status = ?,
@@ -442,13 +453,16 @@ export class CeteMemoryService {
         updated.idleDays ?? null,
         updated.id,
       )
+      if (Number(res.changes) === 0) {
+        throw new CeteError(`Memory "${cleanId}" not found.`, 'CETE_NOT_FOUND')
+      }
       this.syncFts(db, updated)
       db.exec('COMMIT')
+      return updated
     } catch (err) {
       try { db.exec('ROLLBACK') } catch {}
       throw err
     }
-    return updated
   }
 
   history(id: string) {
@@ -730,27 +744,36 @@ export class CeteMemoryService {
       params.push(filter.sourceConversationId)
     }
     const query = filter?.query?.trim()
-    if (query) {
-      // Hybrid: for short queries (< 3 chars), use LIKE substring; for 3+ chars, use FTS5 trigram OR LIKE fallback
-      if (query.length < 3) {
-        where.push('(content LIKE ? OR COALESCE(tags_json, \'\') LIKE ?)')
-        const like = `%${query}%`
-        params.push(like, like)
-      } else {
-        where.push('(id IN (SELECT id FROM memories_fts WHERE memories_fts MATCH ?) OR content LIKE ?)')
-        params.push(escapeFts5Term(query), `%${query}%`)
+    const limit = Math.min(Math.max(Math.round(filter?.limit ?? 200), 1), 1000)
+    const runQuery = (useFts: boolean): MemoryRow[] => {
+      const qWhere = [...where]
+      const qParams = [...params]
+      if (query) {
+        const like = `%${escapeLikePattern(query)}%`
+        if (!useFts || query.replace(/\0/g, '').length < 3) {
+          qWhere.push(`(content LIKE ? ESCAPE '\\' OR COALESCE(tags_json, '') LIKE ? ESCAPE '\\')`)
+          qParams.push(like, like)
+        } else {
+          qWhere.push(`(id IN (SELECT id FROM memories_fts WHERE memories_fts MATCH ?) OR content LIKE ? ESCAPE '\\')`)
+          qParams.push(escapeFts5Term(query), like)
+        }
       }
+      const sql = `
+        SELECT *, EXISTS (SELECT 1 FROM memory_history WHERE memory_id = memories.id) AS has_history FROM memories
+        ${qWhere.length > 0 ? `WHERE ${qWhere.join(' AND ')}` : ''}
+        ORDER BY pinned DESC, updated_at_ms DESC
+        LIMIT ?
+      `
+      qParams.push(limit)
+      return db.prepare(sql).all(...qParams) as unknown as MemoryRow[]
     }
 
-    const limit = Math.min(Math.max(Math.round(filter?.limit ?? 200), 1), 1000)
-    const sql = `
-      SELECT *, EXISTS (SELECT 1 FROM memory_history WHERE memory_id = memories.id) AS has_history FROM memories
-      ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
-      ORDER BY pinned DESC, updated_at_ms DESC
-      LIMIT ?
-    `
-    params.push(limit)
-    const rows = db.prepare(sql).all(...params) as unknown as MemoryRow[]
+    let rows: MemoryRow[]
+    try {
+      rows = runQuery(Boolean(query && query.replace(/\0/g, '').length >= 3))
+    } catch {
+      rows = runQuery(false)
+    }
     const records = rows.map(rowToRecord)
     const evidence = this.supportEvents(records)
     for (const record of records) {
@@ -989,10 +1012,10 @@ export class CeteMemoryService {
       const scoreTerms: string[] = []
       const scoreParams: Array<string | number> = []
       for (const term of likeTerms) {
-        const like = `%${term.toLowerCase()}%`
-        matchClauses.push(`(LOWER(content) LIKE ? OR LOWER(COALESCE(tags_json, '')) LIKE ?)`)
+        const like = `%${escapeLikePattern(term.toLowerCase())}%`
+        matchClauses.push(`(LOWER(content) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(tags_json, '')) LIKE ? ESCAPE '\\')`)
         matchParams.push(like, like)
-        scoreTerms.push(`(CASE WHEN LOWER(content) LIKE ? OR LOWER(COALESCE(tags_json, '')) LIKE ? THEN 1 ELSE 0 END)`)
+        scoreTerms.push(`(CASE WHEN LOWER(content) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(tags_json, '')) LIKE ? ESCAPE '\\' THEN 1 ELSE 0 END)`)
         scoreParams.push(like, like)
       }
       const matches = `

@@ -693,7 +693,7 @@ export class TaskExecutor {
       const isTimeoutAbort = isAbortError(err)
       const msg = isTimeoutAbort
         ? `后台任务无进展超时（连续 ${effectiveTimeoutSec} 秒无新进展）。如有临时启动的测试服务，请检查并确认已退出。`
-        : errorMessage(err)
+        : redactSecrets(errorMessage(err))
       const failed = this.tasks.finishAsync(task.id, runner, '', msg, isTimeoutAbort ? 'timeout' : 'error')
       if (!failed) {
         reportTaskError('task finalization interrupted', err, task.id)

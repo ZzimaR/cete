@@ -132,8 +132,11 @@ export class ConversationMaintenance {
         : undefined
       if (choice && !choiceContext) return 0
       if (!choiceContext && !options?.force && !shouldAttemptMemoryExtraction(userMessage.text, doneReplies)) return 0
-      const botIdForScope = target.kind === 'bot' ? target.id : (doneReplies[0]!.senderId ?? target.id)
-      const allowBotScope = target.kind === 'room' ? target.useRoleMemory !== false : true
+      const distinctSpeakerIds = [...new Set(doneReplies.map(r => r.senderId).filter((s): s is string => Boolean(s)))]
+      const botIdForScope = target.kind === 'bot' ? target.id : (distinctSpeakerIds[0] ?? target.id)
+      const allowBotScope = target.kind === 'room'
+        ? (target.useRoleMemory !== false && distinctSpeakerIds.length === 1)
+        : true
       const prior = correction && userMessage.seq > 1
         ? this.store.getMessages(target.id, { beforeSeq: userMessage.seq, limit: 2 }) : []
       const topic = prior[0]?.role === 'user' && !prior[0].dmFromBotId && prior[1]?.role === 'bot' &&

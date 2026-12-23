@@ -36,13 +36,17 @@ export function extractExplicitRoomMentions<T extends { id: string; name: string
   return [...hits.values()]
 }
 
+const MENTION_BOUNDARY = /^(?:$|[\s,，。:：;；!?！？)）\]、]|\.(?!\w))/u
+
 // A name quoted later in the prompt does not make that member an assignee.
 export function isDirectAssignment(text: string, mentions: { name: string }[], batch = false): boolean {
   if (!mentions.length || (!batch && mentions.length > 1)) return false
   let remaining = text.trimStart()
   return mentions.every(member => {
     if (!remaining.toLowerCase().startsWith('@' + member.name.toLowerCase())) return false
-    remaining = remaining.slice(member.name.length + 1).replace(/^[\s,，]+/, '')
+    const after = remaining.slice(member.name.length + 1)
+    if (!MENTION_BOUNDARY.test(after)) return false
+    remaining = after.replace(/^[\s,，]+/, '')
     return true
   })
 }

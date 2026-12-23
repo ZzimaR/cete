@@ -25,18 +25,23 @@ export function estimateTokens(text: string): number {
   return Math.ceil(cjk * 0.65 + other * 0.28)
 }
 
+const TRUNCATION_SUFFIX = '\n…(已按上下文预算截断)'
+
 export function truncateToTokenBudget(text: string, maxTokens: number): string {
   if (!text || maxTokens <= 0) return ''
   if (estimateTokens(text) <= maxTokens) return text
-  // Binary search a safe character prefix
+  const suffixTokens = estimateTokens(TRUNCATION_SUFFIX)
+  const contentBudget = maxTokens - suffixTokens
+  if (contentBudget <= 0) return ''
+  // Binary search a safe character prefix within remaining budget
   let lo = 0
   let hi = text.length
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1
-    if (estimateTokens(text.slice(0, mid)) <= maxTokens) lo = mid
+    if (estimateTokens(text.slice(0, mid)) <= contentBudget) lo = mid
     else hi = mid - 1
   }
-  return `${text.slice(0, Math.max(0, lo - 12)).trimEnd()}\n…(已按上下文预算截断)`
+  return `${text.slice(0, lo).trimEnd()}${TRUNCATION_SUFFIX}`
 }
 
 // Reserve output space plus headroom for tools, framing and host instructions.

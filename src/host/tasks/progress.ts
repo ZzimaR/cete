@@ -63,7 +63,7 @@ export function taskActivity(
           live.previewText = text.slice(0, marker?.index).slice(-600)
         } else if (line.trim()) {
           needsValue = false
-          if (line.includes('-----BEGIN')) privateBlock = true
+          if (/-----BEGIN/i.test(line)) privateBlock = true
         }
         if (hidden && !privateBlock && !needsValue && line.endsWith('\n')) {
           live.previewText += '\n'

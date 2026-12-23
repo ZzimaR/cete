@@ -89,7 +89,7 @@ function parseFrontmatter(markdown: string): ParsedFrontmatter {
   for (const rawLine of rawFm.split('\n')) {
     const line = rawLine.trimEnd()
     if (!line.trim() || line.trim().startsWith('#')) continue
-    const listMatch = /^\s+-\s+(.+)$/.exec(line)
+    const listMatch = /^\s*-\s+(.+)$/.exec(line)
     if (listMatch && activeListKey) {
       const val = unquote(listMatch[1]!)
       if (val) {
@@ -120,6 +120,14 @@ function parseFrontmatter(markdown: string): ParsedFrontmatter {
   return { scalars, lists, body }
 }
 
+const KNOWN_SECTION_KEYS = new Set([
+  '适用场景', 'when to use', 'description', '场景',
+  '执行步骤', '执行流程', 'instructions', 'steps', '步骤',
+  '输出格式', '输出内容', 'output format', 'output',
+  '验证要求', '验证方式', 'validation', 'checks',
+  '必要输入', '输入', 'inputs',
+])
+
 function parseMarkdownSections(body: string): { title?: string; sections: Map<string, string>; fallbackBody: string } {
   const lines = body.split('\n')
   let title: string | undefined
@@ -127,6 +135,7 @@ function parseMarkdownSections(body: string): { title?: string; sections: Map<st
   let currentKey: string | null = null
   let currentLines: string[] = []
   const preamble: string[] = []
+  let activeFence: { char: '`' | '~'; len: number } | null = null
 
   const flush = () => {
     if (currentKey) {
@@ -136,17 +145,38 @@ function parseMarkdownSections(body: string): { title?: string; sections: Map<st
   }
 
   for (const line of lines) {
-    const h1 = /^#\s+(.+)$/.exec(line)
-    if (h1 && !title) {
-      title = h1[1]!.trim()
+    const trimmed = line.trimStart()
+    const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed)
+    if (fenceMatch) {
+      const marker = fenceMatch[1]!
+      const ch = marker[0] as '`' | '~'
+      if (!activeFence) {
+        activeFence = { char: ch, len: marker.length }
+      } else if (activeFence.char === ch && marker.length >= activeFence.len && trimmed.slice(marker.length).trim() === '') {
+        activeFence = null
+      }
+      if (currentKey) currentLines.push(line)
+      else preamble.push(line)
       continue
     }
-    const h2 = /^##\s+(.+)$/.exec(line)
-    if (h2) {
-      flush()
-      currentKey = h2[1]!.trim().toLowerCase()
-      continue
+
+    if (!activeFence) {
+      const h1 = /^#\s+(.+)$/.exec(line)
+      if (h1 && !title) {
+        title = h1[1]!.trim()
+        continue
+      }
+      const h2 = /^##\s+(.+)$/.exec(line)
+      if (h2) {
+        const headingKey = h2[1]!.trim().toLowerCase()
+        if (KNOWN_SECTION_KEYS.has(headingKey)) {
+          flush()
+          currentKey = headingKey
+          continue
+        }
+      }
     }
+
     if (currentKey) currentLines.push(line)
     else preamble.push(line)
   }
