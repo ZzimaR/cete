@@ -83,6 +83,8 @@ function destinations(name: string, args: unknown): string[] {
   return typeof path === 'string' && path.trim() ? [path] : []
 }
 
+const SHELL_TOOLS = new Set(['bash', 'pwsh'])
+
 // Lock only the native mutation body. DSH still owns permissions, sandboxing,
 // version checks and patch validation. Never wait while holding a partial set.
 export function coordinateFileWrites(
@@ -96,7 +98,13 @@ export function coordinateFileWrites(
 
   ctx.on?.('tools/execute', async (exec, next) => {
     const paths = destinations(exec.name, exec.arguments)
-    if (!paths.length) return next()
+    if (!paths.length) {
+      if (SHELL_TOOLS.has(exec.name)) {
+        exec.signal.throwIfAborted()
+        assertWriteAllowed?.()
+      }
+      return next()
+    }
     const wd = safeGetService<{ ensure(agent: object, signal: AbortSignal): Promise<string> }>(ctx, 'workingDirectory')
     const signal = exec.signal
     signal.throwIfAborted()

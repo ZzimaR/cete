@@ -1080,14 +1080,21 @@ export class CeteTaskInboxService {
           DELETE FROM pending_task_notices WHERE task_id = ? AND kind = ? RETURNING payload
         `).get(item.task_id, item.kind)
         if (row) {
-          const input = JSON.parse(String(row.payload)) as PushInboxInput
-          const delivered = db.prepare('SELECT 1 FROM inbox_items WHERE task_id = ? AND kind = ?').get(item.task_id, item.kind)
-          if (!delivered && this.getTask(item.task_id)) this.pushInbox(input)
+          let input: PushInboxInput | undefined
+          try {
+            input = JSON.parse(String(row.payload)) as PushInboxInput
+          } catch (parseErr) {
+            console.warn(`[cete] discarding malformed pending task notice ${item.task_id}/${item.kind}:`, parseErr)
+          }
+          if (input) {
+            const delivered = db.prepare('SELECT 1 FROM inbox_items WHERE task_id = ? AND kind = ?').get(item.task_id, item.kind)
+            if (!delivered && this.getTask(item.task_id)) this.pushInbox(input)
+          }
         }
         db.exec('COMMIT')
       } catch (error) {
-        db.exec('ROLLBACK')
-        throw error
+        try { db.exec('ROLLBACK') } catch {}
+        console.warn(`[cete] retryNotices failed for ${item.task_id}/${item.kind}:`, error)
       }
     }
   }

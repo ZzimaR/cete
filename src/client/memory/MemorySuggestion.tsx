@@ -50,7 +50,7 @@ function SuggestionCard({ item, bots, onResolved }: {
       const res = await ceteApi.confirmMemory({
         id: item.id,
         action: decision,
-        ...(decision === 'approve' && editing ? { content: content.trim() } : {}),
+        ...(decision === 'approve' && content.trim() !== item.content.trim() ? { content: content.trim() } : {}),
       })
       if (res.stale) {
         setError(res.reason || t("这条记忆在建议生成后已被修改或归档，请检查最新内容或忽略此建议。"))
@@ -90,7 +90,7 @@ function SuggestionCard({ item, bots, onResolved }: {
           onChange={e => setContent(e.target.value)}
         />
       ) : !item.previousContent ? (
-        <div className="cete_mem_suggest_body">{item.content}</div>
+        <div className="cete_mem_suggest_body">{content}</div>
       ) : null}
 
       {error ? <div className="cete_modal_error">{error}</div> : null}

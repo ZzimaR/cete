@@ -70,6 +70,8 @@ export interface WorkbenchPanelProps {
   configForm?: ConfigPageForm
 }
 
+const DEFAULT_ARRANGEMENT: Arrangement = { mode: 'chat' }
+
 export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   useLocaleRefresh()
   ensureCeteStyles()
@@ -81,7 +83,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [selectedId, setSelectedId] = useState<string>('')
   const expandedReplies = useExpandedReplies()
   const taskView = useRef<TaskView>({ tab: 'inbox', filter: 'all', scroll: 0 })
-  const [arrangement, setArrangement] = useConversationState<Arrangement>(selectedId, { mode: 'chat' })
+  const [arrangement, setArrangement] = useConversationState<Arrangement>(selectedId, DEFAULT_ARRANGEMENT)
   const [mainView, setMainView] = useState<MainView>('chat')
   const [workspaceTool, setWorkspaceTool] = useState<WorkspaceTool | null>(null)
   const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([])
@@ -139,6 +141,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const botTabRef = useRef<'messages' | 'activity'>('messages')
   const activitySeqRef = useRef<number>(0)
   const statusRefreshSeqRef = useRef<number>(0)
+  const refreshAllSeqRef = useRef<number>(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const settingsTriggerRef = useRef<HTMLButtonElement | null>(null)
@@ -175,12 +178,14 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   useEffect(() => { setCompactionExpanded(false) }, [selectedId])
 
   const refreshAll = useCallback(async (keepSelection?: string) => {
+    const seq = ++refreshAllSeqRef.current
     try {
       const [st, list, skillList] = await Promise.all([
         ceteApi.getStatus(),
         ceteApi.listBots(),
         ceteApi.listSkills().catch(() => [] as SkillRecord[]),
       ])
+      if (seq !== refreshAllSeqRef.current) return
       setStatus(st)
       setBots(list)
       setSkills(skillList)
@@ -190,9 +195,10 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         return list[0]?.id ?? ''
       })
     } catch (err) {
+      if (seq !== refreshAllSeqRef.current) return
       setGlobalError(err instanceof Error ? err.message : String(err))
     } finally {
-      setLoaded(true)
+      if (seq === refreshAllSeqRef.current) setLoaded(true)
     }
   }, [])
 

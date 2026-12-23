@@ -150,6 +150,6 @@ export const backgroundTasksStyles = `
   line-height: 1;
 }
 .cete_bg_task_cancel:hover {
-  color: var(--cete-danger, #dc2626);
+  color: var(--cete-err);
 }
 `

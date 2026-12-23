@@ -694,8 +694,15 @@ export class CeteRuntime {
     // A fast worker may finish before the foreground coordinator has dispatched its siblings.
     const run = settledTask.chainId && this.activeRuns.get(settledTask.chainId)
     const wake = () => this.wakeCoordinator(settledTask, owner, postResultToConversation)
-    if (run) run.afterDispatch = wake
-    else wake()
+    if (run) {
+      const prev = run.afterDispatch
+      run.afterDispatch = () => {
+        prev?.()
+        wake()
+      }
+    } else {
+      wake()
+    }
   }
 
   private wakeCoordinator(settledTask: CollabTaskRecord, owner: BotRecord, postResultToConversation: boolean): void {

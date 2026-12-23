@@ -144,7 +144,9 @@ export class DshAgentRunner {
       }
 
       const nextDepth = delegationDepth ?? (inheritedParent ? 1 : undefined)
-      const dmMetaQueue: Array<{ targetId: string; targetName: string; reasoning?: string; steps?: ToolStep[] }> = []
+      type DmMeta = { targetId: string; targetName: string; reasoning?: string; steps?: ToolStep[] }
+      const dmMetaByCallId = new Map<string, DmMeta>()
+      const dmMetaQueue: DmMeta[] = []
       const invokedSkillIds = new Set<string>()
       if (!collabContext?.privateConsultation && !bot.deniedTools?.includes('cete_history')) {
         this.historyScopes.set(sessionId, collabContext?.room?.id ?? bot.id)
@@ -293,12 +295,15 @@ export class DshAgentRunner {
                     sessionId,
                     (nextDepth ?? 0) + 1,
                   )
-                  dmMetaQueue.push({
+                  const meta: DmMeta = {
                     targetId: dmOut.targetId,
                     targetName: dmOut.targetName,
                     ...(dmOut.reasoning ? { reasoning: dmOut.reasoning } : {}),
                     ...(dmOut.steps && dmOut.steps.length > 0 ? { steps: dmOut.steps } : {}),
-                  })
+                  }
+                  const execCallId = (exec as { callId?: string }).callId
+                  if (typeof execCallId === 'string' && execCallId) dmMetaByCallId.set(execCallId, meta)
+                  else dmMetaQueue.push(meta)
                   return { targetId: dmOut.targetId, targetName: dmOut.targetName, reply: dmOut.reply }
                 },
               }))
@@ -563,9 +568,15 @@ export class DshAgentRunner {
             if (step.status === 'error') {
               step.permissionIssue = permissionIssue(step.name, fallbackErr + '\n' + rawResult)
             }
-            step.resultPreview = clip(result, step.name === 'cete_dm' ? 8000 : 400)
-            if (step.name === 'cete_dm') {
-              const dmMeta = dmMetaQueue.shift()
+            step.resultPreview = clip(redactSecrets(result), step.name === 'cete_dm' ? 8000 : 400)
+            if (step.name === 'cete_dm' && step.status !== 'error') {
+              let dmMeta: DmMeta | undefined
+              if (callId && dmMetaByCallId.has(callId)) {
+                dmMeta = dmMetaByCallId.get(callId)
+                dmMetaByCallId.delete(callId)
+              } else {
+                dmMeta = dmMetaQueue.shift()
+              }
               if (dmMeta) {
                 step.dmTargetId = dmMeta.targetId
                 step.dmTargetName = dmMeta.targetName

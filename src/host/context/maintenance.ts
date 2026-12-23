@@ -68,8 +68,11 @@ export class ConversationMaintenance {
       route.meter = this.usage.meter(route, { kind: 'memory', room: target.kind === 'room' ? target.id : undefined, bot: target.kind === 'bot' ? target.id : doneReplies[0]?.senderId })
       if (this.isDisposed()) return 0
 
-      const botIdForScope = target.kind === 'bot' ? target.id : (doneReplies[0]!.senderId ?? target.id)
-      const allowBotScope = target.kind === 'room' ? target.useRoleMemory !== false : true
+      const distinctSpeakerIds = [...new Set(doneReplies.map(r => r.senderId).filter((s): s is string => Boolean(s)))]
+      const botIdForScope = target.kind === 'bot' ? target.id : (distinctSpeakerIds[0] ?? target.id)
+      const allowBotScope = target.kind === 'room'
+        ? (target.useRoleMemory !== false && distinctSpeakerIds.length === 1)
+        : true
       const existing = recallMemories(this.memory, {
         botId: botIdForScope,
         roomId: target.kind === 'room' ? target.id : undefined,

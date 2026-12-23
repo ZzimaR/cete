@@ -28,6 +28,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
   const [filter, setFilter] = useState<SourceFilter>('all')
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<SkillSavePayload | null>(null)
+  const [validationText, setValidationText] = useState('')
   const [importOpen, setImportOpen] = useState(false)
   const [importText, setImportText] = useState('')
   const [importOverwrite, setImportOverwrite] = useState(false)
@@ -63,6 +64,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
   }, [skills, filter, query])
 
   const openNew = () => {
+    setValidationText('')
     setEditing({
       name: '',
       description: '',
@@ -101,8 +103,12 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
     setSaving(true)
     setError('')
     try {
-      await ceteApi.saveSkill(editing)
+      await ceteApi.saveSkill({
+        ...editing,
+        validation: validationText.split('\n').map(s => s.trim()).filter(Boolean),
+      })
       setEditing(null)
+      setValidationText('')
       await onChanged()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -119,6 +125,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
       setRemoveTarget(null)
       await onChanged()
     } catch (err) {
+      setRemoveTarget(null)
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setSaving(false)
@@ -351,11 +358,8 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
                 className="cete_textarea"
                 rows={3}
                 placeholder={t("重要事实包含来源\n区分事实和推测\n不编造数据")}
-                value={(editing.validation ?? []).join('\n')}
-                onChange={e => setEditing({
-                  ...editing,
-                  validation: e.target.value.split('\n').map(s => s.trim()).filter(Boolean),
-                })}
+                value={validationText}
+                onChange={e => setValidationText(e.target.value)}
               />
             </label>
           </div>
@@ -403,18 +407,21 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
                 {(skill.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
               </div>
               <div className="cete_workspace_actions">
-                <button type="button" className="cete_btn" onClick={() => setEditing({
-                  id: skill.id,
-                  name: skill.name,
-                  description: skill.description,
-                  instructions: skill.instructions,
-                  triggers: skill.triggers ?? [],
-                  tags: skill.tags ?? [],
-                  outputFormat: skill.outputFormat ?? '',
-                  validation: skill.validation ?? [],
-                  requiredTools: skill.requiredTools ?? [],
-                  source: skill.source ?? 'manual',
-                })}>
+                <button type="button" className="cete_btn" onClick={() => {
+                  setValidationText((skill.validation ?? []).join('\n'))
+                  setEditing({
+                    id: skill.id,
+                    name: skill.name,
+                    description: skill.description,
+                    instructions: skill.instructions,
+                    triggers: skill.triggers ?? [],
+                    tags: skill.tags ?? [],
+                    outputFormat: skill.outputFormat ?? '',
+                    validation: skill.validation ?? [],
+                    requiredTools: skill.requiredTools ?? [],
+                    source: skill.source ?? 'manual',
+                  })
+                }}>
                   {t("编辑")}
                 </button>
                 <button type="button" className="cete_btn" onClick={() => void handleExport(skill)}>

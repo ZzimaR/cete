@@ -120,8 +120,9 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
   }, [])
 
   useEffect(() => {
+    if (view === 'summary') return
     void loadStatus()
-  }, [loadStatus])
+  }, [loadStatus, view])
 
   if (view === 'summary') {
     return (
@@ -148,6 +149,8 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
       if (ok) void loadStatus()
       setSavedNotice(ok ? t("已保存") : t("保存被拒绝，已刷新配置"))
       setTimeout(() => setSavedNotice(''), 2500)
+    } catch (err) {
+      setSavedNotice(err instanceof Error ? err.message : String(err))
     } finally {
       setSaving(false)
     }
@@ -246,6 +249,7 @@ export function ConfigPage({ view = 'page', form, openWorkbench, onClose, closeB
       setDeleteSkillTarget(null)
       await loadStatus()
     } catch (err) {
+      setDeleteSkillTarget(null)
       setSkillError(err instanceof Error ? err.message : String(err))
     } finally {
       setDeletingSkill(false)
