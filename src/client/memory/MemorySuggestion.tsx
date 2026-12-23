@@ -1,7 +1,11 @@
+import { formatRule, readRule } from '../../shared/lesson-rules.ts'
+import { RuleEditor, ruleError, RuleText } from './LessonRule.tsx'
+import { MemoryDiff } from './MemoryDetails.tsx'
 import { localize, t } from '../i18n.ts'
 import { useState } from 'react'
 import type { MemoryRecord, MemoryScope, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
+import { LessonOrigin } from './LessonOrigin.tsx'
 import { Icon } from '../icons.tsx'
 
 export interface MemorySuggestionListProps {
@@ -22,7 +26,10 @@ function SuggestionCard({ item, bots, onResolved }: {
   onResolved: () => void
 }) {
   const [editing, setEditing] = useState(false)
-  const [content, setContent] = useState(item.content)
+  const [text, setText] = useState(item.content)
+  const [rule, setRule] = useState(() => item.lessonKind ? readRule(item.content) : undefined)
+  const content = rule ? formatRule(rule) : text
+  const invalid = rule ? Boolean(ruleError(rule)) : !content.trim()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -50,7 +57,7 @@ function SuggestionCard({ item, bots, onResolved }: {
       const res = await ceteApi.confirmMemory({
         id: item.id,
         action: decision,
-        ...(decision === 'approve' && editing ? { content: content.trim() } : {}),
+        ...(decision === 'approve' && content !== item.content ? { content: content.trim() } : {}),
       })
       if (res.stale) {
         setError(res.reason || t("这条记忆在建议生成后已被修改或归档，请检查最新内容或忽略此建议。"))
@@ -68,29 +75,31 @@ function SuggestionCard({ item, bots, onResolved }: {
     <div className="cete_mem_suggest" data-action={action}>
       <div className="cete_mem_suggest_head">
         <span className="cete_mem_suggest_title">
+          {item.lessonKind ? <LessonOrigin item={item} bots={bots} /> : <>
           <Icon name="brain" size={14} />
           <strong>{title}</strong>
           <span className="cete_chip">{SCOPE_LABELS[item.scope]} · {targetName}</span>
+          </>}
         </span>
       </div>
 
+      {item.lessonKind && <div className="cete_hint">{t("反馈已保留，确认后才会作为长期经验使用。")}</div>}
       {item.suggestedPinned !== undefined ? <div className="cete_hint">{t("确认后将{action}此记忆", { action: item.suggestedPinned ? t("置顶") : t("取消置顶") })}</div> : null}
-      {item.previousContent ? (
-        <div className="cete_mem_suggest_diff">
-          <div className="cete_mem_diff_old">{t("原有：")}{item.previousContent}</div>
-          {action !== 'archive' ? <div className="cete_mem_diff_new">{t("更新：")}{content}</div> : null}
-        </div>
+      {item.previousContent && <MemoryDiff item={item} content={content} />}
+
+      {item.previousContent && (action === 'archive' || item.content !== item.previousContent) ? (
+        <div className="cete_hint">{t("待确认期间暂停引用原记录，忽略后恢复。")}</div>
       ) : null}
 
-      {editing ? (
+      {editing && rule ? <RuleEditor rule={rule} onChange={setRule} /> : editing ? (
         <textarea
           className="cete_textarea"
           rows={2}
           value={content}
-          onChange={e => setContent(e.target.value)}
+          onChange={e => setText(e.target.value)}
         />
       ) : !item.previousContent ? (
-        <div className="cete_mem_suggest_body">{item.content}</div>
+        <div className="cete_mem_suggest_body">{rule ? <RuleText content={content} /> : content}</div>
       ) : null}
 
       {error ? <div className="cete_modal_error">{error}</div> : null}
@@ -100,14 +109,14 @@ function SuggestionCard({ item, bots, onResolved }: {
           {t("忽略")}
         </button>
         {action !== 'archive' ? (
-          <button type="button" className="cete_btn" disabled={busy} onClick={() => setEditing(v => !v)}>
+          <button type="button" className="cete_btn" disabled={busy || (editing && invalid)} onClick={() => setEditing(v => !v)}>
             {editing ? t("完成编辑") : t("编辑")}
           </button>
         ) : null}
         <button
           type="button"
           className="cete_btn cete_btn_primary"
-          disabled={busy || (action !== 'archive' && !content.trim())}
+          disabled={busy || (action !== 'archive' && invalid)}
           onClick={() => void handleConfirm('approve')}
         >
           {busy ? t("处理中...") : approveLabel}

@@ -1,3 +1,5 @@
+import { JudgmentNote, ReportMisuse } from './memory/JudgmentFeedback.tsx'
+import { MemoryUseHint } from './memory/MemoryUseHint.tsx'
 import { localize, t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ContextTrace, ToolStep } from '../shared/types.ts'
@@ -340,18 +342,22 @@ const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', 
   invoked: '主动调用',
 })
 
-export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }: {
+export function ContextTraceBar({ trace, conversationId, messageId, onOpenMemoryCenter, onOpenSkillCenter }: {
   trace: ContextTrace
+  conversationId: string
+  messageId: string
   onOpenMemoryCenter?: () => void
   onOpenSkillCenter?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const memCount = trace.loadedMemories.length
   const skillCount = trace.loadedSkills.length
-  if (memCount === 0 && skillCount === 0) return null
+  const gap = trace.memoryGap
+  if (!gap && memCount === 0 && skillCount === 0) return null
   return (
     <div className="cete_trace_wrap" data-open={open}>
-      <button type="button" className="cete_trace_toggle" onClick={() => setOpen(v => !v)}>
+      <button type="button" className="cete_trace_toggle" aria-expanded={open} onClick={() => setOpen(v => !v)}>
+        {gap && <MemoryUseHint advice={gap} brief />}
         {memCount > 0 ? <span className="cete_trace_pill"><Icon name="brain" size={12} /> {t("已加载 {count} 条记忆", { count: memCount })}</span> : null}
         {skillCount > 0 ? (
           <span className="cete_trace_pill">
@@ -363,18 +369,26 @@ export function ContextTraceBar({ trace, onOpenMemoryCenter, onOpenSkillCenter }
       </button>
       {open ? (
         <div className="cete_trace_panel">
-          {memCount > 0 ? (
+          {memCount > 0 || gap ? (
             <div className="cete_trace_section">
               <div className="cete_trace_sec_head">
-                <strong>{t("本轮已加载记忆")}</strong>
+                <strong>{t("本轮记忆判断")}</strong>
                 {onOpenMemoryCenter ? (
                   <button type="button" className="cete_link_btn" onClick={onOpenMemoryCenter}>{t("管理记忆")}</button>
                 ) : null}
               </div>
+              {trace.judgmentSource && <JudgmentNote source={trace.judgmentSource} />}
+              {gap && <div className="cete_use_gap"><MemoryUseHint advice={gap} /></div>}
               {trace.loadedMemories.map(m => (
-                <div className="cete_trace_item" key={m.id}>
-                  <span className="cete_chip">{TRACE_SCOPE_LABEL[m.scope]}</span>
-                  <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>
+                <div className="cete_use_record" key={m.id}>
+                  <div className="cete_use_head">
+                    {m.use && <MemoryUseHint advice={m.use} />}
+                    <span>{TRACE_SCOPE_LABEL[m.scope]}{m.semantic && ' · ' + t("语义匹配")}</span>
+                  </div>
+                  <div className="cete_judgment_body">
+                    <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>
+                    {m.judgmentRef && <ReportMisuse id={m.id} conversationId={conversationId} messageId={messageId} />}
+                  </div>
                 </div>
               ))}
             </div>

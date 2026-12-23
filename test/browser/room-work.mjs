@@ -107,7 +107,7 @@ try {
   const tasks = [report, stats, notes]
   notes.result = '访谈中最常见的两类反馈是配送时效和优惠券使用限制。'
   notes.completedAtMs = now - 90000
-  stats.question = { id: 'decision', question: '计算复购率时，分母用当月实付用户数，还是所有下单用户数？',
+  stats.question = { id: 'decision', memoryRef: { id: 'fixture', updatedAtMs: now, key: 'request' }, question: '计算复购率时，分母用当月实付用户数，还是所有下单用户数？',
     options: ['按实付用户统计', '按下单用户统计'], askedAtMs: now - 8000 }
   report.dependsOnTaskIds = [stats.id, notes.id]
   report.verifierId = 'cete:room-review'
@@ -120,6 +120,7 @@ try {
       senderColor: bot?.avatarColor, senderAvatar: bot?.avatarPreset, text, reviewTaskId, reviewerBotId: reviewTaskId ? qa.id : undefined })
   }
   add(null, '@总管鱼 帮我做一份 11 月复购分析，对比上月，再结合回访反馈找找原因。', 6)
+  report.acceptance.requestMessageId = messages[0].id
   add(lead, '@数据鱼 核对两个月的复购率，@调研鱼 整理回访记录。我汇总成报告后，请 @复核鱼 逐项验收。', 5)
   add(study, notes.result + ' 已附上访谈记录编号，方便复核。', 3)
   await page.route('**/api/cete/bots', r => r.fulfill({ json: { bots } }))
@@ -132,7 +133,7 @@ try {
     const send = json => route.fulfill({ json: { ok: true, ...json } })
     if (req.method() === 'POST') {
       const body = req.postDataJSON()
-      assert.deepEqual(body, { action: 'answer', taskId: stats.id, conversationId: room.id, questionId: 'decision', message: '按实付用户统计' })
+      assert.deepEqual(body, { action: 'answer', taskId: stats.id, conversationId: room.id, questionId: 'decision', message: '按实付用户统计', quiet: true })
       delete stats.question
       stats.status = 'completed'
       stats.completedAtMs = now - 60000
@@ -150,7 +151,7 @@ try {
       ...(includeMissing ? [{ taskId: 'task-missing', conversationId: room.id, ownerId: 'removed', ownerName: data.name,
         objective: '已离群成员的任务', reason: 'missing', minutes: 1, blocked: 0, reworks: 0 }] : []),
     ] : [] })
-    if (q.has('reviewTask')) return send(q.has('file') ? { text: report.result } : { task: report })
+    if (q.has('reviewTask')) return send(q.has('file') ? { text: report.result } : { task: report, requestText: messages[0].text })
     if (q.has('results')) return send({ tasks: tasks.filter(t => t.status === 'completed'), more: false })
     const rows = q.get('conversationId') === room.id || (!q.has('conversationId') && !q.has('ownerId')) ? tasks : []
     return send({ tasks: rows, activeCount: rows.filter(t => t.status !== 'completed').length })
@@ -210,12 +211,12 @@ try {
   await drawer.locator('.cete_question').waitFor()
   await checkChips(drawer.locator('.cete_question_meta'), [data.name])
   assert.equal(await shell.locator('.cete_question:visible').count(), 1)
-  await drawer.locator('.cete_question input').fill('Draft')
+  await drawer.locator('.cete_question_reply input').fill('Draft')
   await button(drawer, '概览').click()
-  assert.equal(await shell.locator('.cete_bg_tasks_bar .cete_question input').inputValue(), 'Draft')
+  assert.equal(await shell.locator('.cete_bg_tasks_bar .cete_question_reply input').inputValue(), 'Draft')
   await button(drawer, '流程').click()
-  await drawer.locator('.cete_question input').fill('')
-  await drawer.locator('.cete_question input').blur()
+  await drawer.locator('.cete_question_reply input').fill('')
+  await drawer.locator('.cete_question_reply input').blur()
   await capture('cete-flow')
   await capture('cete-flow-panel', drawer)
   for (const zoom of [1.25, 1.5, 1]) {
@@ -249,6 +250,10 @@ try {
   await chatLink(summary, room).click()
   await title.filter({ hasText: room.name }).waitFor()
   await patrol.getByText(stats.objective).click()
+  const quiet = drawer.getByRole('checkbox', { name:/下次同样任务/ })
+  assert.equal(await quiet.isChecked(),false)
+  await quiet.check()
+  await capture('feedback-question',drawer.locator('.cete_question'))
   await button(drawer, '按实付用户统计').click()
   await drawer.locator('.cete_flow_map').getByText('已交稿，等待验收').waitFor()
   await button(drawer, '成果').click()
@@ -309,6 +314,10 @@ try {
   await shell.locator('.cete_result_focus').waitFor()
   await button(shell, '查看验收记录').click()
   await receipt.locator('.cete_findings').waitFor()
+  const source = receipt.locator('.cete_review_request')
+  await source.locator('summary').click()
+  assert.equal(await source.locator('div').innerText(), messages[0].text)
+  await source.locator('summary').click()
   assert.equal(await receipt.locator('.cete_review_team, .cete_review_heading').count(), 0)
   await checkChips(receipt.locator('.cete_receipt_bar'), [qa.name])
   await checkChips(turn.locator('.cete_turn_head'), [lead.name])
@@ -373,6 +382,23 @@ try {
     await page.evaluate(value => { document.body.style.zoom = value === 1 ? '' : String(value) }, zoom)
     await checkLayout(turn)
   }
+  let decision
+  await page.route('**/api/cete/memories-save', async route => {
+    decision = route.request().postDataJSON()
+    await route.fulfill({ json: { memory: { ...decision, id: 'fixture' }, counts: { active: 1, pending: 0, archived: 0 } } })
+  }, { times: 1 })
+  await turn.hover()
+  await button(turn, '保存为记忆').click()
+  const modal = page.getByRole('dialog', { name: '保存为记忆' })
+  await modal.locator('textarea').first().fill('暂缓调整统计口径')
+  await modal.getByText('补充决定依据和重新评估条件（可选）').click()
+  await modal.getByLabel('为什么这样决定？').fill('缺少上月数据')
+  await modal.getByLabel('什么时候值得重新考虑？').fill('补齐上月数据')
+  await button(modal, '保存记忆').click()
+  await modal.waitFor({ state: 'hidden' })
+  assert.equal(decision.scopeId, room.id)
+  assert.equal(decision.type, 'decision')
+  assert.equal(decision.content, '暂缓调整统计口径\n决定依据：缺少上月数据\n重新评估条件：补齐上月数据')
   await chatLink(receipt.locator('.cete_receipt_bar'), qa).click()
   await title.filter({ hasText: qa.name }).waitFor()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()

@@ -1,14 +1,28 @@
+import { SelectionCache } from '../memory/selection-cache.ts'
+import { feedbackEligible, requestKey } from '../memory/feedback.ts'
+import { JudgmentCache, canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/judgment.ts'
+import { ORGANIZATION_SYSTEM } from '../memory/organization.ts'
+import type { MemorySource } from '../../shared/consolidation.ts'
+import { CONSOLIDATION_SYSTEM, parseSummary } from '../memory/consolidation.ts'
+import type { RecallEvidence } from '../memory/evidence.ts'
 import type { Context } from '@deepseek-ai/cordis'
-import type { BotRecord, CompactionSummary, MessageRecord } from '../../shared/types.ts'
+import type { BotRecord, CollabTaskRecord, CompactionSummary, MessageRecord } from '../../shared/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError } from '../errors.ts'
 import {
   buildMemoryExtractionPrompt,
+  containsSecretPattern,
+  isUserCorrection,
+  redactSecrets,
+  roomChoiceNumber,
+  roomChoiceContext,
   MEMORY_EXTRACTION_SYSTEM_PROMPT,
   parseExtractionSuggestions,
-  redactSecrets,
   shouldAttemptMemoryExtraction,
 } from '../memory/extraction.ts'
+import { revisionPrompt, taskLessonInput, TASK_LESSON_SYSTEM, parseTaskLesson } from '../memory/lessons.ts'
+import { selectSemanticMatches, SEMANTIC_SYSTEM } from '../memory/semantic.ts'
+import { assembleContext, buildTurnContext, recallOptions, type BuildTurnContextInput } from './builder.ts'
 import { recallMemories } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { resolveModelRoute } from '../model-routing.ts'
@@ -21,6 +35,8 @@ import type { DshChatRunner } from '../turns/dsh-chat.ts'
 import { combineSignals } from '../watchdog.ts'
 
 export class ConversationMaintenance {
+  private readonly ranks = new SelectionCache<number>()
+  private readonly cache = new JudgmentCache()
   private readonly extractingCounts = new Map<string, number>()
 
   constructor(
@@ -32,6 +48,59 @@ export class ConversationMaintenance {
     private readonly getConfig: () => ResolvedCeteConfig,
     private readonly isDisposed: () => boolean,
   ) {}
+
+  async buildContext(input: BuildTurnContextInput, signal: AbortSignal) {
+    const cfg = this.getConfig()
+    if (!cfg.semanticRecall || cfg.backgroundModelMode === 'off' || !input.memoryService) return buildTurnContext(input)
+    signal.throwIfAborted()
+    const target = input.room ?? input.speaker
+    const liveRoom = () => {
+      if (!input.room) return
+      const current = this.store.getBot(input.room.id)
+      if (!current?.memberIds.includes(input.speaker.id)) {
+        throw new CeteError('Conversation or member no longer available.', 'CETE_NOT_FOUND')
+      }
+      return current
+    }
+    const options = recallOptions({ ...input, room: liveRoom() })
+    const semanticMatches = await selectSemanticMatches(this.memory, options, prompt =>
+      this.runMemoryModel(target, input.speaker.id, SEMANTIC_SYSTEM, prompt, signal, 8000),
+      { key: requestKey(options, !!input.memoryQueries), cache: this.ranks },
+    ).catch(() => undefined)
+    signal.throwIfAborted()
+    if (this.isDisposed()) throw new CeteError('Runtime disposed.', 'CETE_ABORTED')
+    const enabled = () => {
+      const latest = this.getConfig()
+      return latest.semanticRecall && latest.backgroundModelMode !== 'off'
+    }
+    const turn = { ...input, room: liveRoom(), semanticMatches }
+    if (!enabled()) return buildTurnContext({ ...input, room: turn.room })
+    const scoped = recallOptions(turn)
+    const recalled = recallMemories(this.memory, scoped)
+    const key = requestKey(scoped, !!input.memoryQueries)
+    const records = recalled.items.filter(i => !i.sourceIds &&
+      feedbackEligible(i.record, target.id, input.speaker.id)).map(i => i.record)
+    const learn = cfg.memoryWritePolicy !== 'manual' && !input.independentReview
+    const history = learn ? this.memory.feedback.decisions(records, key, input.currentTaskId) : undefined
+    const feedback = history && { feedbackKey: input.inspectOnly ? undefined : key, history }
+    if (!recalled.items.some(canJudge)) return assembleContext({ ...turn, ...feedback }, recalled)
+    const answered = new Set(records.filter(m => input.answeredRefs?.some(ref =>
+      ref.id === m.id && ref.updatedAtMs === m.updatedAtMs)).map(m => m.id))
+    const judgments = await judgeObservations(recalled.items, scoped, prompt =>
+      this.runMemoryModel(target, input.speaker.id, JUDGMENT_SYSTEM, prompt, signal, 8000),
+    { key, cache: this.cache, history, answered }).catch(() => undefined)
+    signal.throwIfAborted()
+    if (this.isDisposed()) throw new CeteError('Runtime disposed.', 'CETE_ABORTED')
+    // Re-query after the async boundary, including membership, policy and pending changes.
+    const current = { ...input, room: liveRoom() }
+    if (!enabled() || key !== requestKey(recallOptions(current), !!input.memoryQueries) ||
+        cfg.memoryWritePolicy !== this.getConfig().memoryWritePolicy) return buildTurnContext(current)
+    const latest = learn ? this.memory.feedback.decisions(records, key, input.currentTaskId) : undefined
+    // Another host can record or withdraw a vote while the classifier is running.
+    const valid = judgments && new Map([...judgments].filter(([id]) =>
+      history?.learned.get(id) === latest?.learned.get(id) && history?.caution.has(id) === latest?.caution.has(id)))
+    return buildTurnContext({ ...current, semanticMatches, judgments: valid, ...feedback, history: latest })
+  }
 
   isExtractingMemories(conversationId: string): boolean {
     return (this.extractingCounts.get(conversationId) ?? 0) > 0
@@ -48,69 +117,80 @@ export class ConversationMaintenance {
     replies: MessageRecord[],
     options?: { force?: boolean; signal?: AbortSignal },
   ): Promise<number> {
-    if (this.isDisposed()) return 0
+    if (this.isDisposed() || userMessage.dmFromBotId) return 0
     const cfg = this.getConfig()
     if (cfg.backgroundModelMode === 'off' || cfg.memoryWritePolicy === 'manual') return 0
     const doneReplies = replies.filter(r => r.status === 'done' && r.text.trim())
     if (doneReplies.length === 0) return 0
-    if (!options?.force && !shouldAttemptMemoryExtraction(userMessage.text, doneReplies)) return 0
 
     this.extractingCounts.set(target.id, (this.extractingCounts.get(target.id) ?? 0) + 1)
     try {
-      const primaryBot = target.kind === 'bot'
-        ? target
-        : (this.store.getBot(doneReplies[0]!.senderId ?? '') ?? { modelConfig: { source: 'dsh' as const } })
-      const routeBot: Pick<BotRecord, 'modelConfig'> = cfg.backgroundModelMode === 'dsh_default'
-        ? { modelConfig: { source: 'dsh', maxTokens: 1200 } }
-        : cfg.backgroundModelMode === 'custom' && (cfg.backgroundProvider || cfg.backgroundModel)
-          ? { modelConfig: { source: 'dsh', provider: cfg.backgroundProvider, model: cfg.backgroundModel, maxTokens: 1200 } }
-          : { modelConfig: { ...primaryBot.modelConfig, maxTokens: 1200 } }
-
-      const route = await resolveModelRoute(this.ctx, routeBot, cfg)
-      route.meter = this.usage.meter(route, { kind: 'memory', room: target.kind === 'room' ? target.id : undefined, bot: target.kind === 'bot' ? target.id : doneReplies[0]?.senderId })
-      if (this.isDisposed()) return 0
-
+      const correction = isUserCorrection(userMessage.text)
+      const choice = target.kind === 'room' && roomChoiceNumber(userMessage.text)
+      const choiceContext = choice && userMessage.seq > 1
+        ? roomChoiceContext(this.store.getMessages(target.id, { beforeSeq: userMessage.seq, limit: 2 }), choice, doneReplies[0]?.senderId)
+        : undefined
+      if (choice && !choiceContext) return 0
+      if (!choiceContext && !options?.force && !shouldAttemptMemoryExtraction(userMessage.text, doneReplies)) return 0
       const botIdForScope = target.kind === 'bot' ? target.id : (doneReplies[0]!.senderId ?? target.id)
       const allowBotScope = target.kind === 'room' ? target.useRoleMemory !== false : true
+      const prior = correction && userMessage.seq > 1
+        ? this.store.getMessages(target.id, { beforeSeq: userMessage.seq, limit: 2 }) : []
+      const topic = prior[0]?.role === 'user' && !prior[0].dmFromBotId && prior[1]?.role === 'bot' &&
+        prior[1].senderId === doneReplies[0]?.senderId ? redactSecrets(prior[0].text).slice(0, 400) : ''
       const existing = recallMemories(this.memory, {
         botId: botIdForScope,
         roomId: target.kind === 'room' ? target.id : undefined,
         includeBotMemory: allowBotScope,
-        queryText: userMessage.text,
+        queryText: choiceContext ?? userMessage.text,
+        additionalQueries: topic ? [topic] : undefined,
+        holdPendingChanges: true,
+        originalsOnly: true,
         maxRegular: 16,
         maxPinned: 8,
         tokenBudget: 2400,
-      }).memories
+      }).memories.filter(m => {
+        if (correction) return target.kind === 'room' ? m.scope === 'room' : m.scope === 'bot' && m.dmOnly
+        if (choiceContext) return m.scope === 'room'
+        return !m.lessonKind || m.scope === 'room'
+      })
       const existingById = new Map(existing.map(m => [m.id, m]))
+      if (correction) {
+        // Reworded corrections may have no lexical overlap with the decision they replace.
+        const prior = this.memory.list({ scope: target.kind, scopeId: target.id, availability: 'current', limit: 16 })
+        const held = this.memory.pendingChangeIds(prior)
+        for (const record of prior) {
+          if (held.has(record.id) || (target.kind === 'bot' && !record.dmOnly)) continue
+          if (record.content.length <= 320 && !containsSecretPattern(record.content)) existingById.set(record.id, record)
+          if (existingById.size >= 12) break
+        }
+      }
 
       const prompt = buildMemoryExtractionPrompt({
         isRoom: target.kind === 'room',
         allowBotScope,
         conversationName: target.name,
-        userText: userMessage.text,
-        replies: doneReplies,
-        existingMemories: existing,
+        userText: topic ? '上轮用户问题（仅用于确定主题）：' + topic + '\n本次纠正：' + userMessage.text : userMessage.text,
+        replies: correction ? [] : doneReplies,
+        correction,
+        existingMemories: [...existingById.values()],
+        choiceContext,
       })
 
-      const { controller, cleanup } = combineSignals(options?.signal, 45_000)
-      let rawText = ''
-      try {
-        const out = route.source === 'custom'
-          ? await runCustomOpenAiTurn(this.store, route, MEMORY_EXTRACTION_SYSTEM_PROMPT, [{ role: 'user', content: prompt }], controller.signal)
-          : await this.chatRunner.run(route, MEMORY_EXTRACTION_SYSTEM_PROMPT, [{ role: 'user', content: prompt }], controller.signal)
-        rawText = out.text
-      } finally {
-        cleanup()
-      }
-
-      if (this.isDisposed() || !rawText.trim()) return 0
+      const rawText = await this.runMemoryModel(target, doneReplies[0]?.senderId, MEMORY_EXTRACTION_SYSTEM_PROMPT, prompt, options?.signal)
+      if (this.isDisposed() || !rawText.trim() || this.getConfig().memoryWritePolicy === 'manual' ||
+          this.getConfig().backgroundModelMode === 'off' || !this.store.getBot(target.id)) return 0
 
       const allowedScopes = new Set<'user' | 'bot' | 'room'>(
         target.kind === 'room'
           ? (allowBotScope ? ['user', 'room', 'bot'] : ['user', 'room'])
           : ['user', 'bot'],
       )
-      const suggestions = parseExtractionSuggestions(rawText, existingById, allowedScopes)
+      const scopes = correction ? new Set([target.kind]) : choiceContext ? new Set<'room'>(['room']) : allowedScopes
+      const parsed = parseExtractionSuggestions(rawText, existingById, scopes, correction ? userMessage.text : undefined)
+      const suggestions = choiceContext
+        ? parsed.filter(s => s.type === 'decision' && s.action !== 'archive').slice(0, 1)
+        : correction ? parsed.slice(0, 1) : parsed
       let createdCount = 0
       for (const s of suggestions) {
         if (this.isDisposed()) break
@@ -119,10 +199,10 @@ export class ConversationMaintenance {
           : s.scope === 'room'
             ? target.id
             : botIdForScope
-        if (s.action === 'add' && this.memory.hasSimilarPendingOrActive(s.scope, scopeId, s.content)) {
+        if (s.action === 'add' && this.memory.hasSimilarPendingOrActive(s.scope, scopeId, s.content, correction ? target.id : undefined)) {
           continue
         }
-        const autoSaveAdd = cfg.memoryWritePolicy === 'auto' && s.action === 'add'
+        const autoSaveAdd = !correction && cfg.memoryWritePolicy === 'auto' && this.getConfig().memoryWritePolicy === 'auto' && s.action === 'add'
         this.memory.create({
           scope: s.scope,
           scopeId,
@@ -130,12 +210,13 @@ export class ConversationMaintenance {
           content: s.content,
           tags: s.tags,
           importance: s.importance,
+          lessonKind: correction ? 'correction' : undefined,
+          dmOnly: s.targetMemoryId ? existingById.get(s.targetMemoryId)?.dmOnly : correction && target.kind === 'bot',
           status: autoSaveAdd ? 'active' : 'pending',
           ...(!autoSaveAdd ? {
             suggestedAction: s.action,
             targetMemoryId: s.targetMemoryId,
             previousContent: s.previousContent,
-            dmOnly: s.targetMemoryId ? existingById.get(s.targetMemoryId)?.dmOnly : undefined,
           } : {}),
           sourceMessageId: doneReplies.at(-1)?.id ?? userMessage.id,
           sourceConversationId: target.id,
@@ -147,9 +228,148 @@ export class ConversationMaintenance {
       // Background extraction must never disrupt the main conversation
       return 0
     } finally {
+      if (!options?.signal?.aborted) await this.organize(target.id, doneReplies[0]?.senderId).catch(() => {})
       const next = (this.extractingCounts.get(target.id) ?? 1) - 1
       if (next <= 0) this.extractingCounts.delete(target.id)
       else this.extractingCounts.set(target.id, next)
+    }
+  }
+
+  // Each request sees a single audience. Recheck live policy, membership and
+  // source versions after any model call. Background failures never block work.
+  private async organize(targetId: string, speakerId?: string) {
+    const target = this.store.getBot(targetId)
+    if (!target || this.isDisposed()) return
+    const scan = async (role: boolean) => {
+      const allowed = () => {
+        const cfg = this.getConfig()
+        const live = this.store.getBot(targetId)
+        return !this.isDisposed() && cfg.memoryWritePolicy !== 'manual' && cfg.backgroundModelMode !== 'off' &&
+          live?.kind === target.kind && (!role || Boolean(speakerId && live.useRoleMemory !== false &&
+            live.memberIds.includes(speakerId) && this.store.getBot(speakerId)?.kind === 'bot'))
+      }
+      if (!allowed()) return
+      const records = this.memory.list(role
+        ? { scope: 'bot', scopeId: speakerId, sourceConversationId: target.id, lessonsOnly: true, availability: 'current', limit: 32 }
+        : { scope: target.kind, scopeId: target.id, availability: 'current', limit: 32 })
+      await this.memory.organization.discover(records.filter(m => role ? !m.dmOnly : target.kind === 'room' || m.dmOnly),
+        allowed, prompt => this.runMemoryModel(target, role ? speakerId : undefined, ORGANIZATION_SYSTEM, prompt))
+    }
+    await scan(false).catch(() => {})
+    if (target.kind === 'room' && speakerId) await scan(true).catch(() => {})
+  }
+
+  async draftConsolidation(sources: MemorySource[]) {
+    const check = () => {
+      if (this.isDisposed() || this.getConfig().backgroundModelMode === 'off') {
+        throw new CeteError('后台模型已关闭，可手动填写共同做法。', 'CETE_MODEL_UNAVAILABLE')
+      }
+      const records = this.memory.consolidations.resolve(sources)
+      const m = records[0]!
+      const member = m.scope === 'bot' && !m.dmOnly
+      const target = this.store.getBot(member ? m.sourceConversationId! : m.scopeId!)
+      if (!target || (member && (target.kind !== 'room' || target.useRoleMemory === false ||
+          !target.memberIds.includes(m.scopeId!) || this.store.getBot(m.scopeId!)?.kind !== 'bot')) ||
+          (!member && target.kind !== m.scope)) throw new CeteError('记忆作用域不可用。', 'CETE_INVALID_ARGS')
+      return { records, target, sender: member ? m.scopeId : undefined }
+    }
+    const { records, target, sender } = check()
+    const raw = await this.runMemoryModel(target, sender, CONSOLIDATION_SYSTEM, JSON.stringify(records.map(m => m.content)))
+    check()
+    return parseSummary(raw)
+  }
+
+  private async runMemoryModel(target: BotRecord, senderId: string | undefined, system: string, prompt: string, signal?: AbortSignal, timeoutMs = 45_000) {
+    const cfg = this.getConfig()
+    const maxTokens = system === TASK_LESSON_SYSTEM ? 4096 : 1200
+    const primaryBot = target.kind === 'bot'
+      ? target
+      : (this.store.getBot(senderId ?? '') ?? { modelConfig: { source: 'dsh' as const } })
+    const routeBot: Pick<BotRecord, 'modelConfig'> = cfg.backgroundModelMode === 'dsh_default'
+      ? { modelConfig: { source: 'dsh', maxTokens } }
+      : cfg.backgroundModelMode === 'custom' && (cfg.backgroundProvider || cfg.backgroundModel)
+        ? { modelConfig: { source: 'dsh', provider: cfg.backgroundProvider, model: cfg.backgroundModel, maxTokens } }
+        : { modelConfig: { ...primaryBot.modelConfig, maxTokens } }
+
+    const route = await resolveModelRoute(this.ctx, routeBot, cfg)
+    route.meter = this.usage.meter(route, { kind: 'memory', room: target.kind === 'room' ? target.id : undefined, bot: target.kind === 'bot' ? target.id : senderId })
+    if (this.isDisposed()) return ''
+
+    const { controller, cleanup } = combineSignals(signal, timeoutMs)
+    let rawText = ''
+    try {
+      const out = route.source === 'custom'
+        ? await runCustomOpenAiTurn(this.store, route, system, [{ role: 'user', content: prompt }], controller.signal)
+        : await this.chatRunner.run(route, system, [{ role: 'user', content: prompt }], controller.signal)
+      rawText = out.text
+    } finally {
+      cleanup()
+    }
+
+    return rawText
+  }
+
+  /** Use committed review feedback, never a reviewer's private context or the submission. */
+  async learnFromTask(task: CollabTaskRecord, guidance: string, current: () => boolean, refs?: RecallEvidence): Promise<void> {
+    const id = task.conversationId
+    const cfg = this.getConfig()
+    if (this.isDisposed() || cfg.backgroundModelMode === 'off' || cfg.memoryWritePolicy === 'manual') return
+    this.extractingCounts.set(id, (this.extractingCounts.get(id) ?? 0) + 1)
+    try {
+      if (refs && current()) {
+        const room = this.store.getBot(id)
+        if (room?.kind === 'room' && room.memberIds.includes(task.ownerId) &&
+            room.memberIds.includes(task.acceptance?.reviewer?.id ?? '')) {
+          if (cfg.semanticRecall) this.memory.feedback.review(task, guidance, refs.judgmentRefs ?? [], room.useRoleMemory !== false)
+          if (refs.consolidationIds?.length) this.memory.consolidations.recordReview(task, guidance, refs.consolidationIds, room.useRoleMemory !== false)
+          if (refs.lessonRefs?.length && task.status === 'completed') {
+            this.memory.recordSupport(task, guidance, refs.lessonRefs, room.useRoleMemory !== false)
+          }
+        }
+      }
+      if (task.status === 'pending') return
+      const input = taskLessonInput(task, guidance)
+      if (!input) return
+      const allowed = () => {
+        const room = this.store.getBot(id)
+        return room?.kind === 'room' && room.useRoleMemory !== false && room.memberIds.includes(task.ownerId)
+          && this.store.getBot(task.ownerId)?.kind === 'bot' && current() ? room : undefined
+      }
+      const room = allowed()
+      if (!room) return
+      if (input.kind === 'rework') this.memory.retireReviewSuggestion(task.id)
+      const pool = this.memory.list({ scope: 'bot', scopeId: task.ownerId, sourceConversationId: id,
+        availability: 'current', lessonsOnly: true })
+      const held = this.memory.pendingChangeIds(pool)
+      const prior = pool.filter(m => !held.has(m.id) && !m.dmOnly && m.content.length <= 600 && !containsSecretPattern(m.content)).slice(0, 12)
+      const text = await this.runMemoryModel(room, task.ownerId, TASK_LESSON_SYSTEM, revisionPrompt(input, prior))
+      if (this.isDisposed() || !allowed() || this.getConfig().memoryWritePolicy === 'manual' || this.getConfig().backgroundModelMode === 'off') return
+      const lesson = parseTaskLesson(text, input, prior)
+      if (!lesson) return
+      const previous = lesson.previous
+      if (previous ? previous.content === lesson.content
+        : this.memory.hasSimilarPendingOrActive('bot', task.ownerId, lesson.content, id)) return
+      if (previous) {
+        const latest = this.memory.get(previous.id)
+        if (latest?.status !== 'active' || latest.updatedAtMs !== previous.updatedAtMs ||
+            (latest.expiresAtMs ?? Infinity) <= Date.now() || this.memory.pendingChangeIds([latest]).size) return
+      }
+      // The same reviewer returning and accepting a revision is one source.
+      // Only an explicit confirmation can publish a new lesson from feedback.
+      this.memory.create({
+        scope: 'bot', scopeId: task.ownerId, sourceConversationId: id,
+        lessonKind: input.kind, lessonTaskId: task.id, type: 'constraint',
+        content: lesson.content, tags: lesson.tags, importance: 4,
+        status: 'pending', suggestedAction: previous ? 'update' : 'add',
+        targetMemoryId: previous?.id, previousContent: previous?.content,
+      })
+    } catch {
+      // Learning must not change task completion, retry, or review state.
+    } finally {
+      if (task.status !== 'pending') await this.organize(id, task.ownerId).catch(() => {})
+      const count = (this.extractingCounts.get(id) ?? 1) - 1
+      if (count) this.extractingCounts.set(id, count)
+      else this.extractingCounts.delete(id)
     }
   }
 

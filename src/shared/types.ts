@@ -1,3 +1,4 @@
+import type { MemoryGap, MemoryUse } from './memory-use.ts'
 export type BotKind = 'bot' | 'room'
 
 export type BotMode = 'chat' | 'agent'
@@ -46,7 +47,25 @@ export type MemoryStatus = 'pending' | 'active' | 'archived'
 
 export type MemorySuggestionAction = 'add' | 'update' | 'merge' | 'archive'
 
+export type LessonKind = 'correction' | 'review' | 'rework'
+
+export type JudgmentSignal = 'accepted' | 'returned' | 'misused' | 'quiet' | 'needed'
+export type JudgmentDecision = JudgmentSignal | 'conflict'
+export type JudgmentHealth = 'conflict' | 'limited' | 'supported' | 'caution'
+export interface JudgmentRef {
+  id: string
+  updatedAtMs: number
+  key: string
+}
 export interface MemoryRecord {
+  judgmentHealth?: Partial<Record<JudgmentHealth, number>>
+  judgmentCounts?: Partial<Record<JudgmentSignal, number>>
+  recallPaused?: boolean
+  hasHistory?: boolean
+  supportCount?: number
+  lastSupportedAtMs?: number
+  lessonKind?: LessonKind
+  lessonTaskId?: string
   id: string
   scope: MemoryScope
   scopeId?: string
@@ -66,6 +85,7 @@ export interface MemoryRecord {
   createdAtMs: number
   updatedAtMs: number
   lastUsedAtMs?: number
+  idleDays?: number
   expiresAtMs?: number
 }
 
@@ -117,6 +137,10 @@ export interface SkillRecord {
 }
 
 export interface ContextTraceMemoryItem {
+  judgmentRef?: JudgmentRef
+  use?: MemoryUse
+  sourceIds?: string[]
+  semantic?: boolean
   id: string
   scope: MemoryScope
   type: MemoryType
@@ -134,6 +158,8 @@ export interface ContextTraceSkillItem {
 }
 
 export interface ContextTrace {
+  judgmentSource?: 'cache' | JudgmentDecision
+  memoryGap?: MemoryGap
   loadedMemories: ContextTraceMemoryItem[]
   loadedSkills: ContextTraceSkillItem[]
   invokedSkillIds?: string[]
@@ -519,6 +545,8 @@ export interface ReviewFinding {
 }
 
 export interface ReviewEntry {
+  /** Common room records loaded by both parties, not proof of use. */
+  sharedRoomMemories?: number
   findings?: ReviewFinding[]
   proofs?: string[]
   atMs: number
@@ -528,6 +556,8 @@ export interface ReviewEntry {
 }
 
 export interface TaskAcceptance {
+  /** Original room assignment, resolved only inside the task's conversation. */
+  requestMessageId?: string
   itemized?: boolean
   workspace?: string
   plan?: { scope: 'project' | 'limited' | 'content'; summary: string }
@@ -561,6 +591,7 @@ export interface PatrolIssue {
 }
 
 export interface TaskQuestion {
+  memoryRef?: JudgmentRef
   id: string
   question: string
   options: string[]

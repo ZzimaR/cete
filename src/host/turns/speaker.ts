@@ -1,3 +1,4 @@
+import { isUserCorrection } from '../memory/extraction.ts'
 import { updateThinking, type ThinkingTime } from '../../shared/thinking.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, RoomMode, ToolStep } from '../../shared/types.ts'
@@ -7,7 +8,6 @@ import { forbidsPublicHandoff, isPersonalLookup } from '../collaboration/router.
 import { selectHandoffTargets, type QueuedTurn, type RoomTurnOutcome } from '../collaboration/room-queue.ts'
 import { MAX_DM_DEPTH } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
-import { buildTurnContext } from '../context/builder.ts'
 import { buildAgentPrompt, buildChatHistory, buildConversationEntries, fitConversation } from '../context/conversation.ts'
 import { prepareHistory } from '../context/history.ts'
 import type { ConversationMaintenance } from '../context/maintenance.ts'
@@ -112,7 +112,7 @@ async function runModel(
     : speaker.systemPrompt
   // Apply creation guidance to existing Butler records as well as newly seeded ones.
   const creationGuidance = speaker.canManageBots ? `\n\n${BUTLER_CREATION_GUIDANCE}` : ''
-  const builtContext = buildTurnContext({
+  const builtContext = await services.maintenance.buildContext({
     speaker,
     room: target.kind === 'room' ? target : undefined,
     baseSystemPrompt: `${basePrompt}${creationGuidance}`,
@@ -121,7 +121,7 @@ async function runModel(
     allSkills: services.store.listSkills(),
     memoryService: services.memory,
     roomContextHint: roomHint || undefined,
-  })
+  }, signal)
   const effectiveSystem = builtContext.systemPrompt.trim() + (personalLookup
     ? '\nThis lookup was assigned directly to you. Explain your tool permissions and recommend an eligible teammate if you cannot perform it. Wait for the user to authorize contact.'
     : '')
@@ -141,6 +141,8 @@ async function runModel(
   if (speaker.mode === 'agent' && route.source === 'dsh') {
     const promptWithHistory = buildAgentPrompt(promptInput)
     const turnImages = (userMessage.attachments ?? []).filter(a => a.isImage)
+    collabContext.correction = isUserCorrection(userMessage.text)
+    collabContext.excludedMemoryKeys = builtContext.excludedMemoryKeys
     output = await services.agentRunner.run(
       speaker,
       route,
@@ -335,7 +337,7 @@ export async function executeSpeakerTurn(
       ...(output.steps ? { steps: output.steps } : {}),
       modelUsed: output.modelUsed,
       ...(output.usage ? { usage: output.usage } : {}),
-      ...(trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0
+      ...(trace.memoryGap || trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0
         ? { contextTrace: trace }
         : {}),
       status: 'done',

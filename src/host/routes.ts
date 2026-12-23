@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import type { MemorySource } from '../shared/consolidation.ts'
 import { previewDelivery, previewWorkspaceFile } from './tasks/delivery-audit.ts'
 import { resolveWorkingDirectory } from './context/workspace.ts'
 import { resolveAttachments } from './context/attachments.ts'
@@ -205,7 +206,13 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
               response.headers.set('Cache-Control', 'no-store')
               return response
             }
-            return jsonResponse({ ok: true, task })
+            const requestId = task.acceptance.requestMessageId
+            const source = requestId && store.getBot(task.conversationId)?.kind === 'room'
+              ? store.getMessagesAround(task.conversationId, requestId, 0)?.[0] : undefined
+            const requestText = source?.role === 'user' && !source.dmFromBotId ? source.text : undefined
+            const response = jsonResponse({ ok: true, task, requestText })
+            response.headers.set('Cache-Control', 'no-store')
+            return response
           }
           const version = params.get('acceptedVersion')
           if (version !== null) {
@@ -238,6 +245,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const body = await readJson<{
           action: 'create' | 'cancel' | 'delete' | 'steer' | 'steer-dm' | 'pause' | 'resume' | 'answer'
           questionId?: string
+          quiet?: boolean
           taskId?: string
           message?: string
           ownerIdOrName?: string
@@ -269,8 +277,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           return jsonResponse({ ok: true, task })
         }
         if (body.action === 'answer' && typeof body.taskId === 'string' && typeof body.conversationId === 'string' && typeof body.questionId === 'string') {
-          runtime.answerTask(body.taskId, body.conversationId, body.questionId, body.message)
-          return jsonResponse({ ok: true })
+          const saved = runtime.answerTask(body.taskId, body.conversationId, body.questionId, body.message, body.quiet === true)
+          return jsonResponse({ ok: true, saved })
         }
         if (body.action === 'steer-dm' && body.taskId) {
           return jsonResponse({ ok: true, ...runtime.steerConsultation(body.taskId, String(body.message ?? '')) })
@@ -753,6 +761,21 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
+      path: '/api/cete/memory-feedback',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        const body = await readJson<{ action: string; id: string; version: number; conversationId: string; messageId: string }>(req)
+        if (body?.action === 'reset' && typeof body.id === 'string' && Number.isSafeInteger(body.version)) {
+          runtime.memory.feedback.reset(body.id, body.version)
+        } else if ((body?.action === 'misused' || body?.action === 'withdraw') && typeof body.id === 'string' &&
+            typeof body.conversationId === 'string' && typeof body.messageId === 'string') {
+          runtime.reportMemoryMisuse(body.conversationId, body.messageId, body.id, body.action === 'withdraw')
+        } else throw new CeteError('反馈参数无效。', 'CETE_INVALID_ARGS')
+        return jsonResponse({ ok: true })
+      }),
+    },
+    {
       path: '/api/cete/memories',
       methods: ['GET'],
       requestBody: 'buffered',
@@ -765,7 +788,10 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const sourceConversationId = url.searchParams.get('sourceConversationId') || undefined
         const query = url.searchParams.get('query') || undefined
         const limitRaw = Number(url.searchParams.get('limit') || 200)
+        const availability = url.searchParams.get('availability')
         const memories = runtime.memory.list({
+          ...(availability === 'current' || availability === 'expired' ? { availability } : {}),
+          lessonsOnly: url.searchParams.get('lessonsOnly') === '1',
           ...(scope ? { scope } : {}),
           ...(scopeId ? { scopeId } : {}),
           status,
@@ -774,12 +800,42 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           ...(query ? { query } : {}),
           limit: Number.isFinite(limitRaw) ? limitRaw : 200,
         })
+        runtime.memory.feedback.annotate(memories)
+        const held = runtime.memory.pendingChangeIds(memories)
         return jsonResponse({
           ok: true,
-          memories,
+          memories: memories.map(m => held.has(m.id) ? { ...m, recallPaused: true } : m),
+          consolidations: runtime.memory.consolidations.visible(memories),
+          findings: runtime.memory.organization.visible(memories),
           counts: runtime.memory.counts(),
           ...(sourceConversationId ? { extracting: runtime.isExtractingMemories(sourceConversationId) } : {}),
         })
+      }),
+    },
+    {
+      path: '/api/cete/memories-consolidate',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        const body = await readJson<{ action: string; sources: MemorySource[]; summary: string; id: string }>(req)
+        if (body?.action === 'dismiss' && typeof body.id === 'string') {
+          runtime.memory.organization.dismiss(body.id)
+          return jsonResponse({ ok: true })
+        }
+        if (body?.action === 'draft') return jsonResponse({ ok: true, summary: await runtime.draftConsolidation(body.sources) })
+        if (body?.action === 'save') return jsonResponse({ ok: true, group: runtime.memory.consolidations.save(body.sources, body.summary) })
+        if (body?.action !== 'release' || typeof body.id !== 'string') throw new CeteError('Invalid action.', 'CETE_INVALID_ARGS')
+        runtime.memory.consolidations.release(body.id)
+        return jsonResponse({ ok: true })
+      }),
+    },
+    {
+      path: '/api/cete/memories-history',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const id = new URL(req.url, 'http://localhost').searchParams.get('id') ?? ''
+        return jsonResponse({ ok: true, history: runtime.memory.history(id) })
       }),
     },
     {

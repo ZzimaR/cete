@@ -21,6 +21,25 @@ interface Props {
 function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
   task: Task; tasks: Task[]; onFlow?: (task: Task) => void
 }) {
+  const panel = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const question = panel.current?.querySelector('.cete_question')
+    const viewport = question?.closest('.cete_work')
+    if (!question || !viewport) return
+    // Keep the reply controls in view when the flow graph reflows on small screens.
+    const reveal = () => {
+      const card = question.getBoundingClientRect()
+      const view = viewport.getBoundingClientRect()
+      if (card.bottom > view.bottom && card.top >= view.top) {
+        viewport.scrollTop += Math.min(card.top - view.top, card.bottom - view.bottom + 8)
+      }
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(question)
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [task.question?.id])
   const [steer, setSteer] = useState(false)
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
@@ -36,7 +55,7 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
       }
     } catch (e) { setError(String(e)) }
   }
-  return <div className="cete_inspect_task">
+  return <div ref={panel} className="cete_inspect_task">
     {task.question && <TaskQuestion key={task.question.id} task={task} refresh={state.refresh} reply={state.reply(task.question.id)} />}
     {error && <span role="alert">{error}</span>}
     {task.error && <div role="alert">{task.error}</div>}

@@ -162,6 +162,7 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
           <summary><Icon name="chevronRight" size={13} />{t("验收详情")}</summary>
           {single && <time>{format(entry.atMs)}</time>}
           <div className="cete_review_full"><MentionText text={entry.reason} /></div>
+          {!!entry.sharedRoomMemories && <p>{t("执行人与验收人都加载了 {count} 条相同的群记忆。请以实际检查结果为准。", { count: entry.sharedRoomMemories })}</p>}
           {!!entry.proofs?.length && <details>
             <summary><Icon name="chevronRight" size={13} />{t("系统核对记录")}</summary>
             {checks?.command && checks.projectCommand && checks.command !== checks.projectCommand &&

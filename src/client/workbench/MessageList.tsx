@@ -185,7 +185,7 @@ export function MessageList({
           {!!msg.steps?.length && <ToolSteps steps={msg.steps} live={false}
             senderId={msg.senderId ?? (sender?.kind === 'bot' ? sender.id : undefined)} senderName={msg.senderName} />}
           {msg.contextTrace && (
-            <ContextTraceBar trace={msg.contextTrace}
+            <ContextTraceBar trace={msg.contextTrace} conversationId={selectedId} messageId={msg.id}
               onOpenMemoryCenter={() => setMainView('memory')}
               onOpenSkillCenter={() => setMainView('skills')} />
           )}
