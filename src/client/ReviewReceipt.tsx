@@ -10,7 +10,8 @@ export function ReviewReceipt({ id, conversationId, reviewer, reviewerId, revisi
   id: string; conversationId: string; reviewer?: string; reviewerId?: string; revisions?: string
 }) {
   const [open, setOpen] = useState(false)
-  const [task, setTask] = useState<CollabTaskRecord>()
+  const [record, setRecord] = useState<{ task: CollabTaskRecord; requestText?: string }>()
+  const task = record?.task
   const [failed, setFailed] = useState(false)
   const receipt = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -42,8 +43,8 @@ export function ReviewReceipt({ id, conversationId, reviewer, reviewerId, revisi
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
-    ceteApi.reviewTask(id, conversationId, controller.signal).then(({ task }) => {
-      if (!controller.signal.aborted) setTask(task)
+    ceteApi.reviewTask(id, conversationId, controller.signal).then(result => {
+      if (!controller.signal.aborted) setRecord(result)
     }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
   }, [open, id, conversationId])
@@ -55,11 +56,19 @@ export function ReviewReceipt({ id, conversationId, reviewer, reviewerId, revisi
         {' '}{revisions === '0' ? t("已只读验收") : t("已只读验收 · {count} 次返工", { count: revisions })}
       </span>}
       <button className="cete_text_action" type="button" aria-expanded={open}
-        onClick={() => { setTask(undefined); setFailed(false); setOpen(!open) }}>
+        onClick={() => { setRecord(undefined); setFailed(false); setOpen(!open) }}>
         {open ? t("收起验收记录") : t("查看验收记录")}<Icon name="chevronDown" size={14} />
       </button>
     </div>
-    {open && (task ? <TaskTimeline compact={!!reviewer && revisions === '0'} task={task} tasks={new Map()} /> :
+    {open && (task ? <>
+      {task.acceptance?.requestMessageId && (record?.requestText
+        ? <details className="cete_review_request">
+            <summary>{t("原始委托")}</summary>
+            <div>{record.requestText}</div>
+          </details>
+        : <div className="cete_task_note">{t("原始委托消息已不可用。")}</div>)}
+      <TaskTimeline compact={!!reviewer && revisions === '0'} task={task} tasks={new Map()} />
+    </> :
       <div role="status">{failed ? t("无法读取验收记录，请确认任务仍存在。") : t("加载中…")}</div>)}
   </div>
 }

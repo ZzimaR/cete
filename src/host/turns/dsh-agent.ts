@@ -146,7 +146,7 @@ export class DshAgentRunner {
       const nextDepth = delegationDepth ?? (inheritedParent ? 1 : undefined)
       const dmMetaQueue: Array<{ targetId: string; targetName: string; reasoning?: string; steps?: ToolStep[] }> = []
       const invokedSkillIds = new Set<string>()
-      if (!collabContext?.privateConsultation && !bot.deniedTools?.includes('cete_history')) {
+      if (!collabContext?.privateConsultation && !collabContext?.freshEvidence && !bot.deniedTools?.includes('cete_history')) {
         this.historyScopes.set(sessionId, collabContext?.room?.id ?? bot.id)
       }
       handle = await agents.create({
@@ -203,8 +203,11 @@ export class DshAgentRunner {
               bot,
               room: collabContext?.room,
               deniedTools: new Set(bot.deniedTools ?? []),
+              currentRoom: () => this.deps.store.getBot(collabContext?.room?.id ?? ''),
+              excludedMemoryKeys: collabContext?.excludedMemoryKeys,
               memoryService: this.deps.memory,
-              memoryWritePolicy: cfg.memoryWritePolicy,
+              memoryWritePolicy: cfg.memoryWritePolicy === 'auto' && (liveState || collabContext?.correction)
+                ? 'suggest' : cfg.memoryWritePolicy,
               allSkills: this.deps.store.listSkills(),
               conversationId: collabContext?.room?.id ?? bot.id,
               onSkillInvoked: (skillId) => { invokedSkillIds.add(skillId) },
@@ -346,7 +349,7 @@ export class DshAgentRunner {
             } catch {}
           }
 
-          const askUser = liveState?.askUser
+          const askUser = liveState?.quiet ? undefined : liveState?.askUser
           if (askUser && tools?.register) {
             tools.register(defineTool({
               name: 'cete_ask_user', description: CETE_ASK_USER_TOOL_SCHEMA.description,
@@ -362,7 +365,7 @@ export class DshAgentRunner {
               },
             }))
           }
-          if (collabContext && (dmEnabled || collabContext.taskReadIds?.length) &&
+          if (collabContext && ((dmEnabled && !collabContext.freshEvidence) || collabContext.taskReadIds?.length) &&
               tools?.register && !bot.deniedTools?.includes('cete_task_status')) {
             tools.register(defineTool({
               name: 'cete_task_status',

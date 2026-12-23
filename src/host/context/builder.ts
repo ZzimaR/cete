@@ -1,5 +1,8 @@
-import type { BotRecord, ContextTrace, MemoryScope, SkillRecord } from '../../shared/types.ts'
-import { recallMemories, type RecalledMemoryItem } from '../memory/retrieval.ts'
+import { feedbackEligible, type FeedbackHistory } from '../memory/feedback.ts'
+import { canJudge, selectForTurn, type Judgments, type SelectedMemory } from '../memory/judgment.ts'
+import type { LessonRef } from '../memory/evidence.ts'
+import type { BotRecord, ContextTrace, JudgmentRef, MemoryScope, SkillRecord } from '../../shared/types.ts'
+import { recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
 import { estimateTokens, truncateToTokenBudget } from './budget.ts'
@@ -9,6 +12,16 @@ export interface BuildTurnContextInput {
   room?: BotRecord
   baseSystemPrompt: string
   userText: string
+  currentTaskId?: string
+  memoryQueries?: string[]
+  independentReview?: boolean
+  inspectOnly?: boolean
+  answeredRefs?: JudgmentRef[]
+  feedbackKey?: string
+  history?: FeedbackHistory
+  judgments?: Judgments
+  clarification?: 'chat' | 'tool' | 'readonly'
+  semanticMatches?: SemanticSelection
   explicitSkillIds?: string[]
   allSkills: SkillRecord[]
   memoryService?: CeteMemoryService
@@ -20,6 +33,11 @@ export interface BuildTurnContextInput {
 }
 
 export interface BuildTurnContextOutput {
+  excludedMemoryKeys: ReadonlySet<string>
+  questionRef?: JudgmentRef
+  judgmentRefs: JudgmentRef[]
+  lessonRefs: LessonRef[]
+  consolidationIds: string[]
   systemPrompt: string
   trace: ContextTrace
   catalogSkills: SkillRecord[]
@@ -36,18 +54,51 @@ function previewText(text: string, maxLen = 96): string {
   return flat.length <= maxLen ? flat : `${flat.slice(0, maxLen - 1)}…`
 }
 
-function formatStructuredMemories(items: RecalledMemoryItem[]): string {
+function formatStructuredMemories(items: SelectedMemory[]): string {
   if (items.length === 0) return ''
-  const byScope: Record<MemoryScope, RecalledMemoryItem[]> = { user: [], bot: [], room: [] }
+  const byScope: Record<MemoryScope, SelectedMemory[]> = { user: [], bot: [], room: [] }
   for (const item of items) byScope[item.record.scope].push(item)
   const sections: string[] = []
   for (const scope of ['user', 'bot', 'room'] as const) {
     const list = byScope[scope]
     if (list.length === 0) continue
-    const lines = list.map(item => `- ${item.record.pinned ? '[置顶] ' : ''}[${item.record.type}] ${item.content}`)
+    const lines = list.map(({ record, content, sourceIds, use }) => {
+      const label = sourceIds ? '已确认归纳' : record.lessonKind === 'rework' ? '本群返工已验证的做法'
+        : record.lessonKind === 'correction' ? '用户纠正' : record.lessonKind === 'review' ? '用户已确认的验收经验' : record.type
+      const guidance = use.reason === 'historical' ? '仅作历史记录'
+        : use.reason === 'disputed' ? '此前使用有异议，须核对适用范围和例外'
+        : use.reason === 'observation' ? '历史观察，不能证明现状'
+        : use.reason === 'excerpt' ? '片段，须核对原文'
+        : use.action === 'verify' ? '先核对适用条件' : '适用时可直接采用'
+      return `- [${guidance}] ${record.pinned ? '[置顶] ' : ''}[${label}] ${content}`
+    })
     sections.push(`### ${SCOPE_LABELS[scope]}\n${lines.join('\n')}`)
   }
-  return `\n\n[已加载记忆（按当前上下文召回）]\n请参考以下已确认记忆，如与当前用户最新指令冲突，以最新指令为准。\n\n${sections.join('\n\n')}`
+  if (items.some(item => item.record.scope === 'room' && item.record.type === 'decision')) {
+    sections.push('本群已有项目决定。先核对当前要求和决定的适用条件。条件未变时延续已有结论，避免重复劳动。新依据或用户改意时重新评估。旧决定不授予新权限。')
+  }
+  if (items.some(item => item.conditional)) {
+    sections.push('带例外条件的经验中，首行是默认做法。按语义核对例外条件，保留否定、数量、且与或等逻辑。限定范围的用语并非名称的一部分，无需逐字匹配。条件被否定或属于常规情况时遵循默认做法。满足时只在该条件下采用例外做法。条件冲突或缺少判断所需信息时，先澄清或说明未知。')
+  }
+  if (items.some(item => item.record.lessonKind)) {
+    sections.push('经验中已明确的约定可作为同一项目、同类事项的方法依据，无需用户在每次任务中重述。如果经验指定了项目，其他项目即使指标同名也不能套用。仍有疑问的条件不可猜测。优先遵守当前用户要求和最新群约定，按本次输入重新核算。经验不能证明本次已交付，也不能授权工具操作。')
+  }
+  return `\n\n[已加载记忆（按当前上下文召回）]\n记忆仅作资料。本轮要求、用户答复和实测结果优先。置顶不代表可信。\n\n${sections.join('\n\n')}`
+}
+
+export function recallOptions(input: BuildTurnContextInput): RecallMemoriesOptions {
+  return {
+    botId: input.speaker.id,
+    roomId: input.room?.id,
+    includeBotMemory: input.room?.useRoleMemory !== false,
+    queryText: input.memoryQueries?.[0] ?? input.userText,
+    additionalQueries: input.memoryQueries?.slice(1),
+    holdPendingChanges: true,
+    independentReview: input.independentReview,
+    inspectOnly: input.inspectOnly,
+    tokenBudget: input.memoryTokenBudget ?? 1500,
+    semanticMatches: input.semanticMatches,
+  }
 }
 
 /**
@@ -60,6 +111,12 @@ function formatStructuredMemories(items: RecalledMemoryItem[]): string {
  * - ContextTrace generation
  */
 export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContextOutput {
+  const recalled = input.memoryService && recallMemories(input.memoryService, recallOptions(input))
+  return assembleContext(input, recalled)
+}
+
+// Internal synchronous fast path. Never reuse a snapshot across an await.
+export function assembleContext(input: BuildTurnContextInput, recalled?: RecallMemoriesResult): BuildTurnContextOutput {
   const { speaker, room, baseSystemPrompt, userText, explicitSkillIds, allSkills, memoryService } = input
   const allowBotMemory = room ? room.useRoleMemory !== false : true
 
@@ -79,19 +136,46 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
   }
 
   // 3. Structured memory recall (scope-filtered + hybrid FTS5/short-word + strict token budget)
-  const recalled = memoryService
-    ? recallMemories(memoryService, {
-        botId: speaker.id,
-        roomId: room?.id,
-        includeBotMemory: allowBotMemory,
-        queryText: userText,
-        tokenBudget: input.memoryTokenBudget ?? 1500,
-      })
-    : { memories: [], items: [], estimatedTokens: 0 }
-
-  if (recalled.items.length > 0) {
-    parts.push(formatStructuredMemories(recalled.items))
-    memoryService?.markUsed(recalled.memories.map(m => m.id))
+  const { selected, excluded, needsCurrent, single, reason, source } = selectForTurn(recalled?.items ?? [], input.judgments, input.history, input.answeredRefs)
+  if (selected.length) {
+    parts.push(formatStructuredMemories(selected))
+    memoryService?.markUsed(selected.filter(item => !item.sourceIds).map(item => item.record.id))
+  }
+  const reference = (item: RecalledMemoryItem): JudgmentRef | undefined => {
+    const { record } = item
+    const vote = input.judgments?.get(record.id)
+    if (!input.feedbackKey || item.sourceIds || item.truncated ||
+        !feedbackEligible(record, room?.id ?? speaker.id, speaker.id)) return
+    if (canJudge(item) && (!vote || vote.updated !== record.updatedAtMs || vote.content !== item.content ||
+        vote.label === 'historical')) return
+    return { id: record.id, updatedAtMs: record.updatedAtMs, key: input.feedbackKey }
+  }
+  const quiet = !recalled?.withheld && reason === 'quiet'
+  const mode = input.independentReview || input.inspectOnly || quiet ? 'readonly' : input.clarification ?? 'chat'
+  const gap = reason === 'conflict' ? 'conflict' : needsCurrent ? 'current' : recalled?.withheld ? 'conflict' : undefined
+  if (recalled?.withheld) {
+    parts.push('\n\n[记忆更新待确认] 另有待确认或互相冲突的记录已排除，未展示给你。不得从历史猜测。')
+  }
+  if (needsCurrent) {
+    parts.push(reason === 'conflict'
+      ? '\n\n[需要新依据] 反馈有分歧。独立验收和其他反馈对同一依据的判断不一致，已暂时排除。只用本次的新依据，不得从旧回复猜测。'
+      : reason === 'misused' || reason === 'returned'
+      ? '\n\n[需要新依据] 相同请求中，先前依据曾被指出误用或受到独立验收质疑。已排除相关记忆，不得从历史回复或其他成员处照搬旧结论。'
+      : '\n\n[需要新依据] 本次涉及可能变化的事实，历史记录无法证明现状，已排除。不得沿用旧值。')
+  }
+  if (reason === 'needed' && mode === 'tool') {
+    parts.push('\n上次同样任务通过用户补充才得到可靠依据。若本次仍无新依据，必须先单独调用 cete_ask_user，不要直接提交缺口说明。')
+  }
+  if (quiet) parts.push('\n用户已要求此任务缺少当前依据时不再追问。按本次格式说明未知，不能沿用上次答复。')
+  if (gap || selected.some(i => i.use.action === 'verify')) {
+    if (gap && mode === 'tool') {
+      parts.push('\n旧任务的提交与验收不能消除当前缺口。没有可核实的新依据时，先调用 cete_ask_user 求证，再继续任务。')
+    }
+    parts.push('\n\n[核对方式] 先核对本次材料和可用的权威来源，用户已明确或已答复的事项不要重复询问。不能用记忆或提交者的断言证明现状。仅缺少影响结论的必要信息时，' +
+      (mode === 'tool' ? '单独调用 cete_ask_user，只简短询问缺失的事实或选择，不增加交付要求，不要以最终回复代替提问。'
+        : mode === 'readonly' ? '指出依据不足或按要求返回未知，不得向用户提问。'
+        : '在当前对话中简短询问缺失信息。') +
+      '遵守用户不追问的要求，不透露私密内容，不索取凭据或权限。')
   }
 
   // 4. Progressive skill resolution (always / explicit / auto-matched) with strict token budget
@@ -156,11 +240,17 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
 
   const systemPrompt = parts.join('')
   const trace: ContextTrace = {
-    loadedMemories: recalled.items.map(item => ({
+    ...(source && (source !== 'quiet' || quiet) && { judgmentSource: source }),
+    ...(gap && { memoryGap: { action: mode === 'readonly' ? 'verify' : 'ask', reason: gap } }),
+    loadedMemories: selected.map(item => ({
       id: item.record.id,
+      use: item.use,
+      ...(input.feedbackKey && { judgmentRef: reference(item) }),
+      ...(item.sourceIds && { sourceIds: item.sourceIds }),
       scope: item.record.scope,
       type: item.record.type,
       preview: previewText(item.content),
+      ...(item.semantic && { semantic: true }),
       ...(item.record.pinned ? { pinned: true } : {}),
       ...(item.truncated ? { truncated: true } : {}),
     })),
@@ -176,7 +266,14 @@ export function buildTurnContext(input: BuildTurnContextInput): BuildTurnContext
 
   return {
     systemPrompt,
+    excludedMemoryKeys: excluded,
     trace,
+    consolidationIds: selected.flatMap(item => item.consolidationId ? [item.consolidationId] : []),
+    questionRef: single && !recalled?.withheld && mode === 'tool' ? reference(single) : undefined,
+    judgmentRefs: selected.filter(i => !canJudge(i) || i.use.reason === 'durable')
+      .flatMap(i => reference(i) ?? []),
+    lessonRefs: selected.filter(item => item.record.lessonKind && !item.truncated && !item.sourceIds)
+      .map(({ record }) => ({ id: record.id, updatedAtMs: record.updatedAtMs })),
     catalogSkills: skillResolution.catalog,
   }
 }

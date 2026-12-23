@@ -97,6 +97,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
   const [wizardOpen, setWizardOpen] = useState(false)
   const [editorMode, setEditorMode] = useState<EditorMode>({ open: false })
+  const [memoryRevision, setMemoryRevision] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [clearConfirmBot, setClearConfirmBot] = useState<PublicBotRecord | null>(null)
   const [clearingMessages, setClearingMessages] = useState(false)
@@ -505,7 +506,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const isBotActivityTab = Boolean(selectedBot?.kind === 'bot' && botTab === 'activity')
   const conversationTasks = useConversationTasks(
     mainView === 'chat' && !isBotActivityTab && selectedBot ? selectedId : '',
-    projectDrawerOpen, sending, messages.at(-1)?.id, loadMessages, refreshAll,
+    projectDrawerOpen, sending, messages.at(-1)?.id, loadMessages, refreshAll, refreshPendingSuggestions,
   )
   const receivingDm = [...runs.values()].some(r => r?.consultations?.has(selectedId))
   const consultations = useConsultations(
@@ -576,7 +577,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         ) : mainView === 'memory' ? (
           <MemoryCenter
             bots={bots}
-            onEditBot={bot => setEditorMode({ open: true, target: bot })}
+            revision={memoryRevision}
+            onEditBot={bot => setEditorMode({ open: true, target: bot, memory: true })}
             onClose={() => setMainView('chat')}
             onChanged={() => {
               void refreshStatusAndSkills()
@@ -883,6 +885,12 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         <BotEditorModal
           workspaceHost={status?.workspaceHost}
           openPermissions={editorMode.permissions} openWorkspace={editorMode.workspace}
+          openMemory={editorMode.memory}
+          onMemoryResolved={() => {
+            setMemoryRevision(n => n + 1)
+            void refreshPendingSuggestions(selectedIdRef.current)
+            void refreshStatusAndSkills()
+          }}
           permissionPresets={status?.permissionPresets}
           initial={editorMode.target}
           defaultKind={editorMode.defaultKind}

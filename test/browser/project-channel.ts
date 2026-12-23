@@ -60,7 +60,8 @@ try {
 
   await editorModal.getByRole('tab', { name: /高级设置/ }).click()
   assert.equal(await editorModal.getByText('自动项目交付角色').count(), 0, 'RD/QA role cards should be removed')
-  await editorModal.getByLabel('启用角色记忆（在单聊与群聊中均生效）').check()
+  await editorModal.getByRole('tab', { name: '角色记忆' }).click()
+  await editorModal.getByRole('switch', { name: '启用长期说明' }).click()
   await editorModal.getByPlaceholder(/长期约束或规范/).fill(`你的角色记忆暗号是 ${roleSecret}`)
   await editorModal.getByRole('button', { name: '创建智能体' }).click()
   await editorModal.waitFor({ state: 'hidden' })
@@ -80,6 +81,7 @@ try {
   await editorModal.getByRole('tab', { name: /成员与协作/ }).click()
   await editorModal.locator('.cete_member_pick').filter({ hasText: botName }).click()
   await editorModal.getByRole('button', { name: '单轮' }).click()
+  await editorModal.getByRole('tab', { name: '群聊记忆' }).click()
   await editorModal.getByLabel(/群备忘/).fill(`初始群备忘：${projSecret}`)
   await editorModal.getByRole('button', { name: '创建群聊' }).click()
   await editorModal.waitFor({ state: 'hidden' })

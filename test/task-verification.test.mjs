@@ -283,6 +283,11 @@ test('Chat delivery preserves the original text, including the header, and ignor
   ]) {
     const envelope = JSON.stringify({ evidence: 'verified', deliverable })
     assert.equal(renderChatDelivery(envelope), deliverable)
+    const fenced = '```json\r\n' + envelope + '\r\n```'
+    assert.equal(renderChatDelivery(fenced), deliverable)
+    for (const other of ['example:\n' + fenced, fenced + '\nmore', fenced + '\n' + fenced, fenced.replace('json', 'js')]) {
+      assert.equal(renderChatDelivery(other), other)
+    }
   }
   for (const text of [
     '{"deliverable":"DEFER"}', '{"deliverable":"DEFER","evidence":1}', '{"deliverable":"DEFER","evidence":"","extra":0}',

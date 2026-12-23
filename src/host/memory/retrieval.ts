@@ -1,12 +1,27 @@
+import { diversify, duplicateKey } from './diversity.ts'
+import { collectExceptions, type Consolidation } from '../../shared/consolidation.ts'
+import { formatRule, readRule } from '../../shared/lesson-rules.ts'
+import { supportBonus } from './evidence.ts'
 import type { MemoryRecord } from '../../shared/types.ts'
-import { estimateTokens, truncateToTokenBudget } from '../context/budget.ts'
+import { estimateTokens } from '../context/budget.ts'
 import type { CeteMemoryService } from './service.ts'
+
+/** Content snapshots prevent applying a late relevance decision to an edited record. */
+export type SemanticMatch = { content: string; rank: number; ignoredPinVersion?: number }
+export type SemanticSelection = ReadonlyMap<string, SemanticMatch>
 
 export interface RecallMemoriesOptions {
   botId: string
   roomId?: string
   includeBotMemory?: boolean
   queryText: string
+  semanticMatches?: SemanticSelection
+  additionalQueries?: string[]
+  /** Hold unresolved revisions out of model context, before charging the token budget. */
+  holdPendingChanges?: boolean
+  originalsOnly?: boolean
+  independentReview?: boolean
+  inspectOnly?: boolean
   maxRegular?: number
   maxPinned?: number
   tokenBudget?: number
@@ -15,13 +30,19 @@ export interface RecallMemoriesOptions {
 export interface RecalledMemoryItem {
   record: MemoryRecord
   content: string
+  semantic?: boolean
   truncated?: boolean
+  supported?: boolean
+  conditional?: boolean
+  sourceIds?: string[]
+  consolidationId?: string
 }
 
 export interface RecallMemoriesResult {
   memories: MemoryRecord[]
   items: RecalledMemoryItem[]
   estimatedTokens: number
+  withheld?: boolean
 }
 
 const STOP_WORDS = new Set([
@@ -79,6 +100,55 @@ export function extractSearchTerms(text: string): { shortTerms: string[]; longTe
   return { shortTerms, longTerms, allTerms: [...longTerms, ...shortTerms] }
 }
 
+// Keep the objective first but reserve search terms for guidance, answers and review criteria.
+function recallTerms(query: string, extra: string[] = []) {
+  const primary = extractSearchTerms(query)
+  if (!extra.length) return primary
+  const others = extra.slice(0, 20).map(text => extractSearchTerms(text.slice(0, 2048)))
+  function mix(field: 'shortTerms' | 'longTerms', cap: number) {
+    const chosen = new Set(primary[field].slice(0, 5))
+    for (let i = 0; i < cap && chosen.size < cap; i++) {
+      for (const source of [primary, ...others]) {
+        const term = source[field][i]
+        if (term) chosen.add(term)
+        if (chosen.size === cap) break
+      }
+    }
+    return [...chosen]
+  }
+  const shortTerms = mix('shortTerms', 24)
+  const longTerms = mix('longTerms', 16)
+  return { shortTerms, longTerms, allTerms: [...longTerms, ...shortTerms] }
+}
+
+// Keep both boundaries and the best matching passage. Avoid cutting a long record
+// down to its preamble when the concluding condition is what matters.
+export function memoryExcerpt(text: string, terms: string[], budget: number) {
+  if (estimateTokens(text) <= budget) return text
+  const marker = ' … '
+  const lower = text.toLowerCase()
+  const anchors = terms.map(term => lower.indexOf(term)).filter(i => i >= 0)
+  const middle = anchors.find(i => i > text.length / 4 && i < text.length * 0.75)
+  const join = (size: number) => {
+    const edge = Math.floor(size / (middle === undefined ? 2 : 3))
+    const chunks = [text.slice(0, edge)]
+    if (middle !== undefined) {
+      const offset = Math.max(edge, Math.min(middle - Math.floor(edge / 3), text.length - 2 * edge))
+      chunks.push(text.slice(offset, offset + edge))
+    }
+    chunks.push(text.slice(text.length - edge))
+    return chunks.map(chunk => chunk.replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, '')).join(marker)
+  }
+  let low = 0
+  let high = text.length
+  while (low < high) {
+    const n = Math.ceil((low + high) / 2)
+    if (estimateTokens(join(n)) <= budget) low = n
+    else high = n - 1
+  }
+  return join(low)
+}
+
 function recencyScore(timestampMs: number | undefined, nowMs: number): number {
   if (!timestampMs) return 0.2
   const ageDays = Math.max(0, (nowMs - timestampMs) / 86_400_000)
@@ -114,15 +184,15 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
 
   const pinned = service.queryScopedPinned(scopeOpts, Math.max(maxPinned * 2, 12))
     .sort((a, b) => scopePriority(b.scope) - scopePriority(a.scope) || b.importance - a.importance || b.updatedAtMs - a.updatedAtMs)
-    .slice(0, maxPinned)
 
-  const { shortTerms, longTerms, allTerms } = extractSearchTerms(options.queryText)
+
+  const { shortTerms, longTerms, allTerms } = recallTerms(options.queryText, options.additionalQueries)
 
   // Merge candidates from SQL keyword/FTS5 matches + important preferences (or recent if no query terms)
   const candidateMap = new Map<string, MemoryRecord>()
   let ftsHits = new Set<string>()
   if (allTerms.length > 0) {
-    const matched = service.queryScopedMatches(scopeOpts, { shortTerms, longTerms }, 120)
+    const matched = service.queryScopedMatches(scopeOpts, { shortTerms, longTerms }, 120, !options.originalsOnly)
     ftsHits = matched.ftsHitIds
     for (const rec of matched.records) candidateMap.set(rec.id, rec)
     for (const pref of service.queryScopedImportantPreferences(scopeOpts, 20)) {
@@ -134,9 +204,24 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     }
   }
 
+  // Reload the selected rows under live SQL visibility, expiration and pending-change rules.
+  const semantic = new Map<string, number>()
+  if (options.semanticMatches?.size) {
+    for (const rec of service.queryScopedRecent(scopeOpts, 64)) {
+      const match = options.semanticMatches.get(rec.id)
+      if (!match || match.ignoredPinVersion !== undefined || match.content !== rec.content) continue
+      if (match.rank < 0) {
+        if (rec.type !== 'preference' || rec.importance < 4) candidateMap.delete(rec.id)
+        continue
+      }
+      candidateMap.set(rec.id, rec)
+      semantic.set(rec.id, match.rank)
+    }
+  }
   for (const p of pinned) candidateMap.delete(p.id)
   const regularPool = [...candidateMap.values()]
 
+  const events = service.supportEvents([...pinned, ...regularPool])
   const scored = regularPool.map(record => {
     const lowerContent = record.content.toLowerCase()
     const lowerTags = (record.tags ?? []).map(t => t.toLowerCase())
@@ -156,6 +241,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
       relevance = Math.min(1, hits / Math.max(2, Math.min(allTerms.length, 6)))
     }
 
+    if (semantic.has(record.id)) relevance = 1
     const importanceNorm = (record.importance - 1) / 4
     const updatedNorm = recencyScore(record.updatedAtMs, now)
     const usedNorm = recencyScore(record.lastUsedAtMs, now)
@@ -165,6 +251,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
       + importanceNorm * 0.20
       + updatedNorm * 0.15
       + usedNorm * 0.15
+      + (relevance > 0 ? supportBonus(events.get(record.id), now) : 0)
 
     return { record, relevance, score }
   })
@@ -174,55 +261,101 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     : scored
 
   eligible.sort((a, b) =>
-    b.score - a.score
+    (semantic.get(a.record.id) ?? Infinity) - (semantic.get(b.record.id) ?? Infinity)
+    || b.score - a.score
     || scopePriority(b.record.scope) - scopePriority(a.record.scope)
     || b.record.updatedAtMs - a.record.updatedAtMs,
   )
 
+  const changes = options.holdPendingChanges
+    ? service.pendingChangeIds([...pinned, ...eligible.map(item => item.record)])
+    : undefined
+  const groups = new Map<string, Consolidation>()
+  if (!options.originalsOnly && !options.independentReview) {
+    for (const group of service.consolidations.visible(eligible.map(e => e.record))) {
+      if (group.checks?.some(c => c.outcome === 'challenged')) continue
+      // A read-only check cannot validate a projection. Use the scoped originals
+      // until an independent task has corroborated this version.
+      if (options.inspectOnly && !group.checks?.some(c => c.outcome === 'supported')) continue
+      for (const source of group.sources) groups.set(source.id, group)
+    }
+  }
+  const seen = new Set<string>()
+  let withheld = false
   const OVERHEAD_TOKENS = 12
   const MIN_TRUNCATED_CONTENT_TOKENS = 32
   const items: RecalledMemoryItem[] = []
   let usedTokens = 0
 
-  const tryAdd = (rec: MemoryRecord): boolean => {
+  const tryAdd = (rec: MemoryRecord, text = rec.content, sourceIds?: string[]): boolean => {
+    if (changes?.has(rec.id)) {
+      withheld = true
+      return false
+    }
+    const key = duplicateKey(rec, text)
+    if (!options.originalsOnly && seen.has(key)) return false
     const remaining = tokenBudget - usedTokens
     if (remaining <= OVERHEAD_TOKENS) return false
 
-    const rawCost = estimateTokens(rec.content) + OVERHEAD_TOKENS
+    // Model-facing conditions are predicates, not quoted entity names.
+    // Budget the exact presentation and keep each rule indivisible.
+    const rule = (rec.lessonKind || sourceIds) && readRule(text)
+    const conditional = Boolean(rule && rule.exceptions.length)
+    const content = rule && conditional
+      ? [rule.base, ...rule.exceptions.map(e => '  例外：' + e.when + ' → ' + e.action)].join('\n')
+      : text
+    const rawCost = estimateTokens(content) + OVERHEAD_TOKENS
     if (rawCost <= remaining) {
-      items.push({ record: rec, content: rec.content })
+      seen.add(key)
+      const supported = sourceIds ? groups.get(rec.id)?.checks?.some(c => c.outcome === 'supported') : events.has(rec.id)
+      items.push({ record: rec, content, ...(supported && { supported }), ...(sourceIds && { sourceIds, consolidationId: groups.get(rec.id)!.id }), ...(conditional && { conditional }), ...(semantic.has(rec.id) && { semantic: true }) })
       usedTokens += rawCost
       return true
     }
 
+    // A partial rule could silently drop an exception and invert the answer.
+    if (conditional || sourceIds) return false
     // Strict budget enforcement: truncate even the first/pinned memory if it exceeds remaining budget
     const allowedContentTokens = remaining - OVERHEAD_TOKENS
     if (allowedContentTokens < MIN_TRUNCATED_CONTENT_TOKENS) return false
-    const clipped = truncateToTokenBudget(rec.content, allowedContentTokens)
+    const clipped = memoryExcerpt(rec.content, allTerms, allowedContentTokens)
     if (!clipped.trim()) return false
     const clippedCost = Math.min(remaining, estimateTokens(clipped) + OVERHEAD_TOKENS)
-    items.push({ record: rec, content: clipped, truncated: true })
+    seen.add(key)
+    items.push({ record: rec, content: clipped, truncated: true, ...(semantic.has(rec.id) && { semantic: true }) })
     usedTokens += clippedCost
     return true
   }
 
   for (const rec of pinned) {
-    if (usedTokens >= tokenBudget) break
+    if (items.length >= maxPinned || usedTokens >= tokenBudget) break
     tryAdd(rec)
   }
 
-  let regularCount = 0
-  for (const item of eligible) {
-    if (regularCount >= maxRegular || usedTokens >= tokenBudget) break
-    if (tryAdd(item.record)) {
-      regularCount++
+  const projected = new Set<string>()
+  const distinct = new Set<string>()
+  const ranked = eligible.flatMap<{ record: MemoryRecord; score: number; semantic: boolean; text: string; sourceIds?: string[] }>(({ record, score }) => {
+    const group = groups.get(record.id)
+    const candidate = { record, score, semantic: semantic.has(record.id), text: record.content }
+    if (!group) {
+      const key = duplicateKey(record)
+      if (!options.originalsOnly && distinct.has(key)) return []
+      distinct.add(key)
+      return [candidate]
     }
-  }
+    if (projected.has(group.id)) return []
+    projected.add(group.id)
+    const sourceIds = group.sources.map(s => s.id)
+    const exceptions = collectExceptions(sourceIds.map(id => candidateMap.get(id)!))!
+    return [{ ...candidate, text: formatRule({ base: group.summary, exceptions }), sourceIds }]
+  })
+  diversify(ranked, maxRegular, item => tryAdd(item.record, item.text, item.sourceIds))
 
   return {
     memories: items.map(i => i.record),
     items,
     estimatedTokens: usedTokens,
+    ...(withheld ? { withheld } : {}),
   }
 }
 

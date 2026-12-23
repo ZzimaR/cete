@@ -21,6 +21,14 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
   const [scopeId, setScopeId] = useState<string>(conversation.id)
   const [type, setType] = useState<MemoryType>(defaultScope === 'room' ? 'decision' : 'preference')
   const [content, setContent] = useState(initialContent.slice(0, 2000))
+  const [rationale, setRationale] = useState('')
+  const [revisit, setRevisit] = useState('')
+  const roomDecision = scope === 'room' && type === 'decision'
+  const savedText = roomDecision ? [
+    content.trim(),
+    rationale.trim() && t("决定依据：{text}", { text: rationale.trim() }),
+    revisit.trim() && t("重新评估条件：{text}", { text: revisit.trim() }),
+  ].filter(Boolean).join('\n') : content.trim()
   const [pinned, setPinned] = useState(false)
   const [importance, setImportance] = useState(3)
   const [tags, setTags] = useState<string[]>([])
@@ -32,7 +40,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!content.trim()) return
+    if (!content.trim() || savedText.length > 4000) return
     setSaving(true)
     setError('')
     try {
@@ -40,7 +48,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
         scope,
         ...(scope !== 'user' ? { scopeId } : {}),
         type,
-        content: content.trim(),
+        content: savedText,
         tags,
         importance,
         pinned,
@@ -142,6 +150,19 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
               onChange={e => setContent(e.target.value)}
             />
           </label>
+          {roomDecision && <details className="cete_field">
+            <summary>{t("补充决定依据和重新评估条件（可选）")}</summary>
+            <label>{t("为什么这样决定？")}
+              <textarea className="cete_textarea" rows={2} maxLength={800} value={rationale}
+                onChange={e => setRationale(e.target.value)} />
+            </label>
+            <label>{t("什么时候值得重新考虑？")}
+              <textarea className="cete_textarea" rows={2} maxLength={800} value={revisit}
+                onChange={e => setRevisit(e.target.value)} />
+            </label>
+            <div className="cete_hint">{t("随决定一起保存到目标群，群成员可见。")}</div>
+          </details>}
+          {savedText.length > 4000 && <div role="alert" className="cete_modal_error">{t("请将决定和补充内容缩短到 4000 字以内。")}</div>}
           <div className="cete_field">
             <span className="cete_label">{t("标签（可选）")}</span>
             <TagChipsInput
@@ -157,7 +178,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
           </label>
           {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}
           <div className="cete_workspace_actions">
-            <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || !content.trim() || (scope !== 'user' && !scopeId)}>
+            <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || !content.trim() || savedText.length > 4000 || (scope !== 'user' && !scopeId)}>
               {saving ? t("保存中...") : t("保存记忆")}
             </button>
             <button type="button" className="cete_btn" onClick={onClose}>{t("取消")}</button>

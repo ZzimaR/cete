@@ -10,7 +10,7 @@ import { isActiveTask, recentTasks } from './useTaskCenter.ts'
 // The task bar and room drawer share one snapshot and one poll per conversation.
 export function useConversationTasks(
   id: string, drawer: boolean, sending: boolean, lastMessage: string | undefined,
-  loadMessages: (id: string) => Promise<void>, refreshAll: () => Promise<void>,
+  loadMessages: (id: string) => Promise<void>, refreshAll: () => Promise<void>, refreshMemories: (id: string) => void,
 ) {
   const [page, setPage] = useState<{ id: string; tasks: CollabTaskRecord[]; truncated: boolean }>()
   const [revision, setRevision] = useState(0)
@@ -41,6 +41,7 @@ export function useConversationTasks(
         if (previous.current.id === id && previous.current.signature && previous.current.signature !== signature) {
           void loadMessages(id)
           void refreshAll()
+          refreshMemories(id)
         }
         previous.current = { id, signature }
         setPage({ id, tasks, truncated: result.activeCount > result.tasks.filter(isActiveTask).length })
@@ -60,7 +61,7 @@ export function useConversationTasks(
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', resume)
     }
-  }, [id, drawer, sending, lastMessage, revision, loadMessages, refreshAll])
+  }, [id, drawer, sending, lastMessage, revision, loadMessages, refreshAll, refreshMemories])
 
   async function change(task: CollabTaskRecord, action: 'toggle' | 'cancel' | 'steer', draft = '') {
     if (pending.has(task.id)) return

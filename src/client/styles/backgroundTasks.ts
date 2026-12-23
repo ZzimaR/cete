@@ -21,6 +21,12 @@ export const backgroundTasksStyles = `
 .cete_question_text { white-space: pre-wrap; line-height: 1.5; }
 .cete_question_options { flex-wrap: wrap; }
 .cete_question_options .cete_btn { white-space: normal; height: auto; max-width: 100%; padding-block: 6px; overflow-wrap: anywhere; }
+.cete_question_policy {
+  display: flex; align-items: flex-start; gap: 7px; color: var(--cete-fg-2);
+  cursor: pointer; line-height: 1.55; font-size: 12px;
+}
+.cete_question_policy input { margin: 3px 0 0; accent-color: var(--cete-accent); flex-shrink: 0; }
+.cete_question_policy small { display: block; font-size: 12px; color: var(--cete-fg-3); }
 .cete_question_reply input {
   flex: 1; min-width: 0; font: inherit; color: inherit;
   background: transparent; padding: 7px; border: 1px solid var(--cete-line); border-radius: var(--cete-r-sm);

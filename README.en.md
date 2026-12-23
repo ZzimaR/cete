@@ -18,6 +18,10 @@
 
 ## Updates
 
+**v0.3.0 · Collaboration memory and review history**
+
+Record why a room decided something and when to reconsider. Review the original request, returns and shared memory count after delivery. Confirm correction and rework lessons before reuse. Semantic recall defaults off. Background extraction and organization can consume model quota. Back up data before upgrading. The local database expands automatically after restart. [Guide](docs/guide.en.md) · [Upgrade notes](CHANGELOG.md#english)
+
 **v0.2.3 · Repository rename and installation guides**
 
 The GitHub repository moved to [ZzimaR/cete](https://github.com/ZzimaR/cete). The npm package remains `dsh-cete`. The installation guides have been updated.

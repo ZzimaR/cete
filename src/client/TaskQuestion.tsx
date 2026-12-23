@@ -11,16 +11,19 @@ export function TaskQuestion({ task, refresh, reply, showMeta = true }: {
   const [local, setLocal] = useState('')
   const draft = reply?.value ?? local
   const setDraft = reply?.set ?? setLocal
+  const [quietFor, setQuietFor] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const question = task.question
   if (!question) return null
+  const quiet = !!question.memoryRef && quietFor === question.id
   const send = async (message: string) => {
     if (!message.trim() || busy) return
     setBusy(true)
     setError('')
     try {
-      await ceteApi.answerTask(task.id, task.conversationId, question.id, message.trim())
+      const result = await ceteApi.answerTask(task.id, task.conversationId, question.id, message.trim(), quiet)
+      if (quiet && !result?.saved) setError(t("已答复，记忆已变化，未保存提问偏好。"))
     } catch (err) {
       setError(t(err instanceof Error ? err.message : String(err)))
     } finally {
@@ -39,6 +42,13 @@ export function TaskQuestion({ task, refresh, reply, showMeta = true }: {
       {question.options.map(choice => <button key={choice} type="button" disabled={busy}
         className="cete_btn cete_btn_sm" onClick={() => void send(choice)}>{choice}</button>)}
     </div>}
+    {question.memoryRef && <label className="cete_question_policy">
+      <input type="checkbox" disabled={busy} checked={quiet}
+        onChange={e => setQuietFor(e.target.checked ? question.id : '')} />
+      <span>{t("下次同样任务缺少依据时，说明未知，不再追问")}
+        <small>{t("仅对当前成员生效 30 天，不沿用本次答案。")}</small>
+      </span>
+    </label>}
     <div className="cete_question_reply">
       <input aria-label={t("答复任务问题")} placeholder={t("输入答复…")} maxLength={2000} disabled={busy}
         value={draft} onChange={event => setDraft(event.target.value)} />

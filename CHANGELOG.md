@@ -2,6 +2,22 @@
 
 [简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/cete/releases)
 
+## v0.3.0 · 协作记忆与验收追溯 / Collaboration memory and review history
+
+### 简体中文
+
+- 在群消息下保存决策时，可补充决定依据和重新评估条件。新验收任务能回看原始委托文字，验收详情会提示执行人与验收人加载的共同群记忆条数。共享记录不等于独立佐证。
+- 后台任务和验收各自检索。用户纠正和返工可生成待确认经验，保留来源与适用范围。记忆中心支持到期、修订、归纳、分歧处理和撤销。验收通过不能证明经验产生了收益。
+- DSH 兼容范围和包名不变。升级前备份 Cete 数据，升级后重启。首次打开自动扩展 SQLite 结构。若降级，使用旧版本和升级前备份。旧任务不补链接，删除原消息后无法回看原文。
+- 语义召回默认关闭，开启后相关性和时效判断可能产生额外调用。建议或自动写入下，任务经验提取与整理也可能使用后台模型。要停用这些后台分析，可选择手动写入或关闭后台模型。此次不启用研究采集。
+
+### English
+
+- Room decisions can record a rationale and conditions for reconsideration. New review deliveries link to the original request text and report how many room memories both parties loaded. Common records do not constitute independent evidence.
+- Workers and reviewers retrieve separately. Corrections and revisions can produce pending lessons with sources and scope. Memory Center supports expiration, revisions, consolidation, disputes and undo. Approval alone cannot establish that a lesson helped.
+- DSH compatibility and package name are unchanged. Back up Cete data before upgrading and restart afterward. The local SQLite schema expands on first open. For rollback, restore the previous version and backup. Older tasks have no backfilled links. Deleted requests cannot be reopened.
+- Semantic recall defaults off. Relevance and freshness checks can add calls when enabled. Suggest and auto modes may also use the background model for task lessons and organization. Manual writes or disabling background models stop those background analyses. No research collection is enabled.
+
 ## v0.2.3 · 仓库更名与安装指南 / Repository rename and installation guides
 
 ### 简体中文

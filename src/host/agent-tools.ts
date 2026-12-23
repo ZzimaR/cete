@@ -1,3 +1,4 @@
+import { duplicateKey } from './memory/diversity.ts'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { BotRecord, MemoryRecord, MemoryScope, MemoryType, SkillRecord } from '../shared/types.ts'
 import type { MemoryWritePolicy } from './config.ts'
@@ -12,6 +13,8 @@ export interface RegisterAgentExperienceToolsOptions {
   bot: BotRecord
   room?: BotRecord
   deniedTools: Set<string>
+  currentRoom?: () => BotRecord | undefined
+  excludedMemoryKeys?: ReadonlySet<string>
   memoryService: CeteMemoryService
   memoryWritePolicy?: MemoryWritePolicy
   allSkills: SkillRecord[]
@@ -20,6 +23,8 @@ export interface RegisterAgentExperienceToolsOptions {
 }
 
 function isMemoryAccessible(mem: MemoryRecord, bot: BotRecord, room: BotRecord | undefined, allowBotMemory: boolean): boolean {
+  if (mem.status !== 'active' || (mem.expiresAtMs != null && mem.expiresAtMs <= Date.now())) return false
+  if (mem.lessonKind && mem.sourceConversationId !== (room?.id ?? bot.id)) return false
   if (mem.scope === 'user') return true
   if (mem.scope === 'bot') {
     if (!allowBotMemory || mem.scopeId !== bot.id) return false
@@ -38,7 +43,14 @@ function isMemoryAccessible(mem: MemoryRecord, bot: BotRecord, room: BotRecord |
  */
 export function registerAgentExperienceTools(options: RegisterAgentExperienceToolsOptions): void {
   const { tools, bot, room, deniedTools, memoryService, allSkills, conversationId, onSkillInvoked } = options
-  const allowBotMemory = room ? room.useRoleMemory !== false : true
+  const allowsRole = () => {
+    if (!room) return true
+    const current = options.currentRoom ? options.currentRoom() : room
+    if (!current || current.id !== room.id || (options.currentRoom && !current.memberIds.includes(bot.id))) {
+      throw new CeteError('Conversation or member no longer available.', 'CETE_NOT_FOUND')
+    }
+    return room.useRoleMemory !== false && current.useRoleMemory !== false
+  }
   const writePolicy: MemoryWritePolicy = options.memoryWritePolicy ?? 'suggest'
 
   const registerIfAllowed = (name: string, toolDef: unknown) => {
@@ -46,6 +58,15 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
     try {
       tools.register(toolDef)
     } catch {}
+  }
+
+  const visible = (records: MemoryRecord[]) => {
+    const changes = memoryService.pendingChangeIds(records)
+    return records.filter(m => !changes.has(m.id) && !options.excludedMemoryKeys?.has(duplicateKey(m)))
+  }
+  const describe = (m: MemoryRecord) => {
+    const caution = m.type === 'fact' || m.type === 'summary' ? '，历史记录不能证明现状' : ''
+    return `- [${m.id}] (${m.scope}/${m.type}${m.pinned ? ', 置顶' : ''}${caution}) ${m.content}`
   }
 
   // 1. cete_memory_search
@@ -70,19 +91,20 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
     execute: async (args) => {
       const query = String(args.query ?? '').trim()
       const limit = Math.min(Math.max(Number(args.limit) || 8, 1), 20)
-      const matched = searchMemories(memoryService, {
+      const candidates = searchMemories(memoryService, {
         botId: bot.id,
         roomId: room?.id,
-        includeBotMemory: allowBotMemory,
+        includeBotMemory: allowsRole(),
         queryText: query,
         limit,
       })
+      const matched = visible(candidates)
       if (matched.length === 0) {
         return { summary: '未找到相关记忆。' }
       }
       memoryService.markUsed(matched.map(m => m.id))
       const summary = matched
-        .map(m => `- [${m.id}] (${m.scope}/${m.type}${m.pinned ? ', 置顶' : ''}) ${m.content}`)
+        .map(describe)
         .join('\n')
       return { summary }
     },
@@ -109,23 +131,24 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
     },
     execute: async (args) => {
       const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 50)
+      const allowBotMemory = allowsRole()
       const reqScope = args.scope as MemoryScope | undefined
       const items: MemoryRecord[] = []
       if (!reqScope || reqScope === 'user') {
-        items.push(...memoryService.list({ scope: 'user', status: 'active', limit }))
+        items.push(...memoryService.list({ scope: 'user', status: 'active', availability: 'current', limit }))
       }
       if ((!reqScope || reqScope === 'bot') && allowBotMemory) {
-        items.push(...memoryService.list({ scope: 'bot', scopeId: bot.id, status: 'active', limit })
-          .filter(m => !(room && m.dmOnly)))
+        items.push(...memoryService.list({ scope: 'bot', scopeId: bot.id, status: 'active', availability: 'current', limit })
+          .filter(m => isMemoryAccessible(m, bot, room, allowBotMemory)))
       }
       if ((!reqScope || reqScope === 'room') && room) {
-        items.push(...memoryService.list({ scope: 'room', scopeId: room.id, status: 'active', limit }))
+        items.push(...memoryService.list({ scope: 'room', scopeId: room.id, status: 'active', availability: 'current', limit }))
       }
-      const clipped = items.slice(0, limit)
+      const clipped = visible(items).slice(0, limit)
       if (clipped.length === 0) return { summary: '当前作用域暂无活跃记忆。' }
       return {
         summary: clipped
-          .map(m => `- [${m.id}] (${m.scope}/${m.type}${m.pinned ? ', 置顶' : ''}) ${m.content}`)
+          .map(describe)
           .join('\n'),
       }
     },
@@ -167,7 +190,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         if (requestedScope === 'room' && !room) {
           throw new CeteError('Cannot save room-scoped memory outside a project channel.', 'CETE_INVALID_ARGS')
         }
-        if (requestedScope === 'bot' && room && !allowBotMemory) {
+        if (!allowsRole() && requestedScope === 'bot') {
           throw new CeteError('Role memory is disabled for this project channel; save to "room" or "user" instead.', 'CETE_INVALID_ARGS')
         }
         const scopeId = requestedScope === 'user' ? undefined : requestedScope === 'room' ? room!.id : bot.id
@@ -219,7 +242,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           throw new CeteError('Refused to store potential credentials or secrets in memory.', 'CETE_INVALID_ARGS')
         }
         const existing = memoryService.require(id)
-        if (!isMemoryAccessible(existing, bot, room, allowBotMemory)) {
+        if (!isMemoryAccessible(existing, bot, room, allowsRole())) {
           throw new CeteError(`Memory "${id}" is outside the current allowed scope.`, 'CETE_INVALID_ARGS')
         }
         const sug = memoryService.create({
@@ -235,6 +258,8 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           previousContent: existing.content,
           dmOnly: existing.dmOnly,
           sourceConversationId: conversationId,
+          lessonKind: existing.lessonKind,
+          lessonTaskId: existing.lessonTaskId,
         })
         return { summary: `已提交记忆更新建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效: ${content}` }
       },
@@ -261,7 +286,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       execute: async (args) => {
         const id = String(args.id ?? '').trim()
         const existing = memoryService.require(id)
-        if (!isMemoryAccessible(existing, bot, room, allowBotMemory)) {
+        if (!isMemoryAccessible(existing, bot, room, allowsRole())) {
           throw new CeteError(`Memory "${id}" is outside the current allowed scope.`, 'CETE_INVALID_ARGS')
         }
         const sug = memoryService.create({
@@ -276,6 +301,8 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           previousContent: existing.content,
           dmOnly: existing.dmOnly,
           sourceConversationId: conversationId,
+          lessonKind: existing.lessonKind,
+          lessonTaskId: existing.lessonTaskId,
         })
         return { summary: `已提交归档记忆建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效。` }
       },
