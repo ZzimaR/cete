@@ -5,7 +5,7 @@ import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, extname, isAbsolute, join, resolve } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import type {
   AttachmentRecord,
   BotKind,
@@ -1198,15 +1198,17 @@ export class CeteStore {
     }
 
     if (options.clearAttachments) {
-      const index = this.readAttachmentIndex()
-      attachmentsCleared = Object.keys(index).length
-      if (existsSync(this.attachmentsDir)) {
-        for (const entry of readdirSync(this.attachmentsDir)) {
-          if (entry === 'index.json') continue
-          try { rmSync(join(this.attachmentsDir, entry), { recursive: true, force: true }) } catch {}
+      withStoreLock(this.dir, () => {
+        const index = this.readAttachmentIndex()
+        attachmentsCleared = Object.keys(index).length
+        if (existsSync(this.attachmentsDir)) {
+          for (const entry of readdirSync(this.attachmentsDir)) {
+            if (entry === 'index.json') continue
+            try { rmSync(join(this.attachmentsDir, entry), { recursive: true, force: true }) } catch {}
+          }
         }
-      }
-      atomicWriteJson(this.attachmentsIndexFile, {})
+        atomicWriteJson(this.attachmentsIndexFile, {})
+      })
     }
 
     if (options.clearWorkspaces) {
@@ -1731,7 +1733,8 @@ export class CeteStore {
     const record = index[cleanId]
     if (!record) return undefined
     const filePath = resolve(this.attachmentsDir, record.storedName)
-    if (!filePath.startsWith(this.attachmentsDir) || !existsSync(filePath)) return undefined
+    const rel = relative(this.attachmentsDir, filePath)
+    if (!rel || rel.startsWith('..') || isAbsolute(rel) || !existsSync(filePath)) return undefined
     return { record, filePath }
   }
 

@@ -212,10 +212,6 @@ export const collaborationStyles = `
   animation: none;
   box-shadow: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .cete_relay_handoff { animation: cete_handoff_enter .2s ease-out; }
-  @keyframes cete_handoff_enter { from { opacity: 0; transform: translateX(-5px); } }
-}
 @media (prefers-reduced-motion: reduce) {
   .cete_relay_ribbon .cete_relay_pulse, .cete_relay_ribbon { animation: none; }
 }

@@ -76,12 +76,12 @@ export function ThinkingBlock({ text, live, startedAt, thinkingMs }: {
   )
 }
 
-const TOOL_DISPLAY_NAMES: Record<string, string> = {
-  cete_dm: t("协作私信"),
-  cete_handoff: t("移交发言"),
-  cete_delegate_async: t("派发后台任务"),
-  cete_task_status: t("查询任务状态"),
-}
+const TOOL_DISPLAY_NAMES: Record<string, string> = localize({
+  cete_dm: "协作私信",
+  cete_handoff: "移交发言",
+  cete_delegate_async: "派发后台任务",
+  cete_task_status: "查询任务状态",
+})
 
 function prettyToolName(name: string): string {
   return t(TOOL_DISPLAY_NAMES[name] ?? name.replace(/^mcp__/, '').replace(/__/g, ' · '))

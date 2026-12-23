@@ -501,6 +501,7 @@ export function BotEditorModal({
       setDeleteDialogOpen(false)
       onClose()
     } catch (err) {
+      setDeleteDialogOpen(false)
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setSaving(false)

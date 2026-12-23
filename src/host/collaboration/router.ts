@@ -172,7 +172,12 @@ export function parseSpeakers(response: string, allMembers: BotRecord[]): BotRec
   const cleaned = response.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
   const jsonMatch = /\{[\s\S]*\}/.exec(cleaned)
   if (!jsonMatch) return undefined
-  const parsed = JSON.parse(jsonMatch[0]) as { speakers?: unknown; responseOwner?: unknown; recipients?: unknown }
+  let parsed: { speakers?: unknown; responseOwner?: unknown; recipients?: unknown }
+  try {
+    parsed = JSON.parse(jsonMatch[0]) as { speakers?: unknown; responseOwner?: unknown; recipients?: unknown }
+  } catch {
+    return undefined
+  }
   if (!Array.isArray(parsed.speakers)) return undefined
   if (!parsed.speakers.length) return []
 

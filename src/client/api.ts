@@ -552,13 +552,16 @@ export const ceteApi = {
 
     if (!res.ok) {
       const txt = await res.text().catch(() => '')
-      try {
-        const parsed = JSON.parse(txt) as { error?: string }
-        throw new Error(parsed.error || `HTTP ${res.status}`)
-      } catch (e) {
-        if (e instanceof Error && e.message !== txt) throw e
-        throw new Error(txt || `HTTP ${res.status}`)
+      let parsedError = ''
+      if (txt) {
+        try {
+          const parsed = JSON.parse(txt) as { error?: string }
+          if (typeof parsed?.error === 'string') parsedError = parsed.error
+        } catch {
+          // Non-JSON error body; fall through to raw text / HTTP status
+        }
       }
+      throw new Error(parsedError || txt || `HTTP ${res.status}`)
     }
 
     if (!res.body) return
@@ -566,27 +569,32 @@ export const ceteApi = {
     const decoder = new TextDecoder()
     let buffer = ''
 
+    const emitBlock = (block: string) => {
+      for (const rawLine of block.split(/\r?\n/)) {
+        const line = rawLine.trim()
+        if (!line.startsWith('data:')) continue
+        const payload = line.slice(5).trim()
+        if (!payload) continue
+        try {
+          onEvent(JSON.parse(payload) as CeteStreamEvent)
+        } catch {
+          // Ignore malformed SSE line
+        }
+      }
+    }
+
     try {
       while (true) {
         const { done, value } = await reader.read()
-        if (done) break
-        buffer += decoder.decode(value, { stream: true })
-        let idx: number
-        while ((idx = buffer.indexOf('\n\n')) >= 0) {
-          const block = buffer.slice(0, idx)
-          buffer = buffer.slice(idx + 2)
-          for (const rawLine of block.split('\n')) {
-            const line = rawLine.trim()
-            if (!line.startsWith('data:')) continue
-            const payload = line.slice(5).trim()
-            if (!payload) continue
-            try {
-              onEvent(JSON.parse(payload) as CeteStreamEvent)
-            } catch {
-              // Ignore malformed SSE line
-            }
-          }
+        if (done) {
+          buffer += decoder.decode()
+          if (buffer.trim()) emitBlock(buffer)
+          break
         }
+        buffer += decoder.decode(value, { stream: true })
+        const parts = buffer.split(/\r?\n\r?\n/)
+        buffer = parts.pop() ?? ''
+        for (const block of parts) emitBlock(block)
       }
     } finally {
       reader.releaseLock()

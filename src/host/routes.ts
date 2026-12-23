@@ -503,8 +503,9 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       fetch: wrap(async (req) => {
         const body = await readJson<{ botId?: string }>(req)
         if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
-        runtime.outbox.assertIdle(body.botId)
-        const result = store.clearMessages(body.botId)
+        const target = store.requireBot(body.botId)
+        runtime.outbox.assertIdle(target.id)
+        const result = store.clearMessages(target.id)
         return jsonResponse({ ok: true, ...result })
       }),
     },

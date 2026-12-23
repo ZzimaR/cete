@@ -57,7 +57,7 @@ function SuggestionCard({ item, bots, onResolved }: {
       const res = await ceteApi.confirmMemory({
         id: item.id,
         action: decision,
-        ...(decision === 'approve' && content !== item.content ? { content: content.trim() } : {}),
+        ...(decision === 'approve' && content.trim() !== item.content.trim() ? { content: content.trim() } : {}),
       })
       if (res.stale) {
         setError(res.reason || t("这条记忆在建议生成后已被修改或归档，请检查最新内容或忽略此建议。"))

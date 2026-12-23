@@ -105,38 +105,7 @@ select.cete_input { padding-right: 28px; }
 .cete_field_grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .cete_member_row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 
-/* Custom sleek model dropdown */
-.cete_select { position: relative; width: 100%; }
-.cete_select_trigger {
-  width: 100%;
-  height: 36px;
-  padding: 0 10px 0 11px;
-  border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
-  background: var(--dsw-alias-bg-base, transparent);
-  color: var(--dsw-alias-label-primary, inherit);
-  font: inherit;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  cursor: pointer;
-  outline: none;
-  text-align: left;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.12s ease;
-}
-@media (hover: hover) {
-  .cete_select_trigger:hover {
-    border-color: var(--dsw-alias-border-l4, rgba(0, 0, 0, 0.22));
-    background: color-mix(in srgb, var(--dsw-alias-label-primary, #000) 2%, var(--dsw-alias-bg-base, transparent));
-  }
-}
-.cete_select[data-open='true'] .cete_select_trigger,
-.cete_select_trigger:focus-visible {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 55%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 12%, transparent);
-}
+/* Model dropdown value/tag/dot helpers (base .cete_select* rules live in styles/select.ts) */
 .cete_select_val {
   flex: 1;
   min-width: 0;
@@ -178,24 +147,6 @@ select.cete_input { padding-right: 28px; }
   transition: transform 0.16s ease;
 }
 .cete_select[data-open='true'] .cete_select_chev { transform: rotate(180deg); color: var(--dsw-alias-label-primary, inherit); }
-.cete_select_menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  z-index: 50;
-  max-height: 260px;
-  overflow-y: auto;
-  padding: 5px;
-  border-radius: 12px;
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.12));
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
-  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.24), 0 2px 8px rgba(0, 0, 0, 0.06);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  animation: cete_pop 0.14s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
-}
 .cete_select_sep {
   height: 0.5px;
   margin: 3px 6px;
