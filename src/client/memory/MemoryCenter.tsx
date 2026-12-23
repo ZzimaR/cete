@@ -37,6 +37,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
   const [counts, setCounts] = useState({ active: 0, pending: 0, archived: 0 })
   const [loading, setLoading] = useState(true)
   const [hasLoaded, setHasLoaded] = useState(false)
+  const hasLoadedRef = React.useRef(false)
   const loadSeqRef = React.useRef(0)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<MemorySavePayload | null>(null)
@@ -48,7 +49,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
 
   const load = useCallback(async () => {
     const seq = ++loadSeqRef.current
-    if (!hasLoaded) setLoading(true)
+    if (!hasLoadedRef.current) setLoading(true)
     setError('')
     try {
       const status: MemoryStatus = tab === 'archived' ? 'archived' : tab === 'pending' ? 'pending' : 'active'
@@ -62,6 +63,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
       if (loadSeqRef.current !== seq) return
       setMemories(res.memories)
       setCounts(res.counts)
+      hasLoadedRef.current = true
       setHasLoaded(true)
     } catch (err) {
       if (loadSeqRef.current !== seq) return
@@ -69,7 +71,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged }: MemoryCent
     } finally {
       if (loadSeqRef.current === seq) setLoading(false)
     }
-  }, [tab, typeFilter, query, hasLoaded])
+  }, [tab, typeFilter, query])
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void load() }, query ? 180 : 0)

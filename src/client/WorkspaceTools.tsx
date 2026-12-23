@@ -1,5 +1,5 @@
 import { localize, t } from './i18n.ts'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { HistorySearchHit, MessageRecord, PublicBotRecord, ScheduledTask, SkillRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
@@ -136,16 +136,29 @@ function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSele
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [removeTarget, setRemoveTarget] = useState<ScheduledTask | null>(null)
+  const reqSeqRef = useRef(0)
   const run = async (input?: Parameters<typeof ceteApi.schedules>[0]) => {
+    const seq = ++reqSeqRef.current
     setPending(true)
     setError('')
-    try { setState(await ceteApi.schedules(input)) } catch (err) { setError(message(err)) }
-    finally { setPending(false) }
+    try {
+      const next = await ceteApi.schedules(input)
+      if (seq === reqSeqRef.current) setState(next)
+      return true
+    } catch (err) {
+      if (seq === reqSeqRef.current) setError(message(err))
+      return false
+    } finally {
+      if (seq === reqSeqRef.current) setPending(false)
+    }
   }
   useEffect(() => {
     let live = true
     const refresh = () => {
-      void ceteApi.schedules().then(value => { if (live) setState(value) }).catch(error => { if (live) setError(message(error)) })
+      const seq = ++reqSeqRef.current
+      void ceteApi.schedules()
+        .then(value => { if (live && seq === reqSeqRef.current) setState(value) })
+        .catch(error => { if (live && seq === reqSeqRef.current) setError(message(error)) })
     }
     refresh()
     const timer = window.setInterval(refresh, 6000)
@@ -154,7 +167,12 @@ function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSele
   return (
     <>
       <p className="cete_hint">{t("宿主运行期间按分钟间隔或 Cron 表达式定时执行（支持最多 4 路并发），错过的多次执行会合并。")}</p>
-      <form className="cete_cfg_card" onSubmit={event => { event.preventDefault(); void run({ action: 'save', task: { ...draft, cron: draft.cron?.trim() || undefined } }) }}>
+      <form className="cete_cfg_card" onSubmit={async event => {
+        event.preventDefault()
+        if (!draft.botId) return
+        const ok = await run({ action: 'save', task: { ...draft, cron: draft.cron?.trim() || undefined } })
+        if (ok) setDraft({ name: '', botId: '', prompt: '', skillIds: [], enabled: true, intervalMinutes: 60, cron: '' })
+      }}>
         <label className="cete_field">{t("任务名称")}<input className="cete_input" required maxLength={80} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
         <div className="cete_field">
           <span className="cete_label">{t("目标会话")}</span>
@@ -195,7 +213,7 @@ function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSele
         </div>
         <label className="cete_member_row"><input type="checkbox" checked={draft.enabled} onChange={event => setDraft({ ...draft, enabled: event.target.checked })} />{t("启用定时执行")}</label>
         <div className="cete_workspace_actions">
-          <button className="cete_btn cete_btn_primary" disabled={pending}>{draft.id ? t("保存更改") : t("创建定时任务")}</button>
+          <button className="cete_btn cete_btn_primary" disabled={pending || !draft.botId}>{draft.id ? t("保存更改") : t("创建定时任务")}</button>
           {draft.id ? <button type="button" className="cete_btn" onClick={() => setDraft({ name: '', botId: '', prompt: '', skillIds: [], enabled: true, intervalMinutes: 60, cron: '' })}>{t("新建")}</button> : null}
         </div>
       </form>

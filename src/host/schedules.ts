@@ -16,8 +16,13 @@ function parseCronField(field: string, min: number, max: number, normalizeSeven 
   for (const part of field.split(',')) {
     const trimmed = part.trim()
     if (!trimmed) throw new CeteError(`Invalid cron field "${field}".`, 'CETE_INVALID_ARGS')
-    const [rangePart, stepPart] = trimmed.split('/')
-    if (trimmed.split('/').length > 2) throw new CeteError(`Invalid cron field "${field}".`, 'CETE_INVALID_ARGS')
+    const slashParts = trimmed.split('/')
+    if (slashParts.length > 2) throw new CeteError(`Invalid cron field "${field}".`, 'CETE_INVALID_ARGS')
+    const [rangePart, stepPart] = slashParts
+    if (!rangePart) throw new CeteError(`Invalid cron field "${field}".`, 'CETE_INVALID_ARGS')
+    if (stepPart !== undefined && !/^\d+$/.test(stepPart)) {
+      throw new CeteError(`Invalid cron step "${trimmed}".`, 'CETE_INVALID_ARGS')
+    }
     const step = stepPart !== undefined ? Number(stepPart) : 1
     if (!Number.isInteger(step) || step < 1) throw new CeteError(`Invalid cron step "${trimmed}".`, 'CETE_INVALID_ARGS')
     let start: number
@@ -25,16 +30,24 @@ function parseCronField(field: string, min: number, max: number, normalizeSeven 
     if (rangePart === '*') {
       start = min
       end = max
-    } else if (rangePart!.includes('-')) {
-      const [a, b] = rangePart!.split('-').map(Number)
-      if (!Number.isInteger(a) || !Number.isInteger(b) || a! < min || b! > max || a! > b!) {
+    } else if (rangePart.includes('-')) {
+      const bounds = rangePart.split('-')
+      if (bounds.length !== 2 || !/^\d+$/.test(bounds[0]!) || !/^\d+$/.test(bounds[1]!)) {
         throw new CeteError(`Invalid cron range "${trimmed}".`, 'CETE_INVALID_ARGS')
       }
-      start = a!
-      end = b!
+      const a = Number(bounds[0])
+      const b = Number(bounds[1])
+      if (a < min || b > max || a > b) {
+        throw new CeteError(`Invalid cron range "${trimmed}".`, 'CETE_INVALID_ARGS')
+      }
+      start = a
+      end = b
     } else {
+      if (!/^\d+$/.test(rangePart)) {
+        throw new CeteError(`Invalid cron value "${trimmed}".`, 'CETE_INVALID_ARGS')
+      }
       const n = Number(rangePart)
-      if (!Number.isInteger(n) || n < min || n > max) {
+      if (n < min || n > max) {
         throw new CeteError(`Invalid cron value "${trimmed}".`, 'CETE_INVALID_ARGS')
       }
       start = n
@@ -109,6 +122,7 @@ export class CeteSchedules {
   private db?: DatabaseSync
   private timer?: ReturnType<typeof setInterval>
   private disposed = false
+  private servicesReady = false
   private readonly activeRuns = new Map<string, { controller: AbortController; release: () => void }>()
 
   constructor(private readonly runtime: CeteRuntime) {}
@@ -135,6 +149,7 @@ export class CeteSchedules {
   }
 
   start(): void {
+    this.servicesReady = true
     if (this.disposed || this.timer) return
     this.timer = setInterval(() => {
       try { if (this.db || existsSync(this.filename())) this.tick() } catch (error) { console.warn('[cete] unable to check schedules:', errorMessage(error)) }
@@ -147,12 +162,14 @@ export class CeteSchedules {
     clearInterval(this.timer)
     this.timer = undefined
     for (const [id, active] of this.activeRuns) {
-      active.controller.abort()
-      const row = this.db?.prepare("SELECT data FROM scheduled_runs WHERE id=? AND status='running'").get(id)
-      if (this.db && row) {
-        this.finishRaw(this.db, { ...JSON.parse(String(row.data)), status: 'interrupted', finishedAtMs: Date.now() })
-      }
-      active.release()
+      try { active.controller.abort() } catch {}
+      try {
+        const row = this.db?.prepare("SELECT data FROM scheduled_runs WHERE id=? AND status='running'").get(id)
+        if (this.db && row) {
+          this.finishRaw(this.db, { ...JSON.parse(String(row.data)), status: 'interrupted', finishedAtMs: Date.now() })
+        }
+      } catch {}
+      try { active.release() } catch {}
     }
     this.activeRuns.clear()
     try { this.db?.close() } catch {}
@@ -219,7 +236,7 @@ export class CeteSchedules {
       nextAtMs: cadenceChanged ? computeNextAtMs({ intervalMinutes, cron: cron || undefined }, now) : existing!.nextAtMs,
     }
     db.prepare('INSERT INTO scheduled_tasks VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(id, JSON.stringify(task))
-    this.start()
+    if (this.servicesReady) this.start()
     return task
   }
 
@@ -242,8 +259,8 @@ export class CeteSchedules {
       throw error
     }
     return () => {
-      lock.close()
-      rmSync(path, { force: true })
+      try { lock.close() } catch {}
+      try { rmSync(path, { force: true }) } catch {}
     }
   }
 

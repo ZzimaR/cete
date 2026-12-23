@@ -244,15 +244,24 @@ export function useRunStream(
     }
   }, [])
 
-  const handleSend = async (overrideText?: string, explicitSkillIds?: string[], dispatchMode: DispatchMode = 'chat', reviewReworks?: number) => {
+  const handleSend = async (
+    overrideText?: string,
+    explicitSkillIds?: string[],
+    dispatchMode: DispatchMode = 'chat',
+    reviewReworks?: number,
+    overrideAttachmentIds?: string[],
+  ) => {
     if (!selectedBot || uploadTargets.current.has(selectedId)) return
     const submitted = overrideText ?? composerText
     const text = submitted.trim()
-    const attachmentIds = pendingAtts.map(a => a.id)
+    const usingDraftAttachments = overrideAttachmentIds === undefined
+    const attachmentIds = usingDraftAttachments ? pendingAtts.map(a => a.id) : overrideAttachmentIds
     if (!text && !attachmentIds.length) return
     if (!await submit({ text, attachmentIds, explicitSkillIds, dispatchMode, reviewReworks })) return false
     setComposerText(previous => previous === submitted ? '' : previous)
-    setPendingAtts(previous => previous.filter(a => !attachmentIds.includes(a.id)))
+    if (usingDraftAttachments) {
+      setPendingAtts(previous => previous.filter(a => !attachmentIds.includes(a.id)))
+    }
     setAtBottom(true)
     return true
   }

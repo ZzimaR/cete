@@ -98,11 +98,13 @@ export function MessageList({
     }
     if (userIdx < 0) return
     const userMsg = messages[userIdx]!
+    const origAttachmentIds = userMsg.attachments?.map(a => a.id) ?? []
+    if (!userMsg.text.trim() && origAttachmentIds.length === 0) return
     try {
       await ceteApi.deleteMessage(selectedBot.id, userMsg.id, true)
       resetHistory()
       await loadMessages(selectedBot.id)
-      await handleSend(userMsg.text, userMsg.explicitSkillIds)
+      await handleSend(userMsg.text, userMsg.explicitSkillIds, 'chat', undefined, origAttachmentIds)
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }
@@ -113,6 +115,7 @@ export function MessageList({
     const nextText = editingMsg.text.trim()
     if (!nextText) return
     const targetId = editingMsg.id
+    const origAttachmentIds = messages.find(m => m.id === targetId)?.attachments?.map(a => a.id) ?? []
     const nextSkills = editingMsg.explicitSkillIds && editingMsg.explicitSkillIds.length > 0
       ? editingMsg.explicitSkillIds
       : undefined
@@ -121,7 +124,7 @@ export function MessageList({
       await ceteApi.deleteMessage(selectedBot.id, targetId, true)
       resetHistory()
       await loadMessages(selectedBot.id)
-      await handleSend(nextText, nextSkills)
+      await handleSend(nextText, nextSkills, 'chat', undefined, origAttachmentIds)
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }

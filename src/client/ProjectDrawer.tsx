@@ -59,6 +59,8 @@ export function ProjectDrawer({
     if (focus?.conversationId === room.id) {
       setTarget(focus.taskId)
       setTab('flow')
+    } else {
+      setTarget(undefined)
     }
   }, [focus, room.id])
   const [saving, setSaving] = useState(false)
@@ -186,8 +188,8 @@ export function ProjectDrawer({
           </button>)}
       </div>
       {tab !== 'overview' && <div className="cete_proj_drawer_body cete_work" key={tab}>
-        {tab === 'flow' ? <RoomFlow id={room.id} state={taskState} target={target} setTarget={setTarget} onJump={onJump} />
-          : <RoomResults id={room.id} state={taskState} onJump={onJump} onFlow={task => { setTarget(task.id); setTab('flow') }} />}
+        {tab === 'flow' ? <RoomFlow key={room.id} id={room.id} state={taskState} target={target} setTarget={setTarget} onJump={onJump} />
+          : <RoomResults key={room.id} id={room.id} state={taskState} onJump={onJump} onFlow={task => { setTarget(task.id); setTab('flow') }} />}
       </div>}
       <div className="cete_proj_drawer_body" style={tab === 'overview' ? undefined : { display: 'none' }}>
         <RoomTasks key={room.id} id={room.id} state={taskState} />

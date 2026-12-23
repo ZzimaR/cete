@@ -146,11 +146,6 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   background: var(--cete-subtle);
   border: 1px solid var(--cete-line);
 }
-.cete_skill_grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
-  gap: 10px;
-}
 .cete_storage_grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));

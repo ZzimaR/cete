@@ -330,7 +330,7 @@ export class DshChatRunner {
             resultText = errorMessage(err)
             step.status = 'error'
           }
-          step.resultPreview = clip(resultText, tc.name === 'cete_task_status' ? 300 : 8000)
+          step.resultPreview = clip(redactSecrets(resultText), tc.name === 'cete_task_status' ? 300 : 8000)
           // Keep call/result pairs valid while retiring older pages from the model context.
           if (taskReader && tc.name === 'cete_task_status' && !isError) {
             const tokens = estimateTokens(resultText)
