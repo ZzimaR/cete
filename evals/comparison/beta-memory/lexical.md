@@ -1,0 +1,5 @@
+# External lexical control · exploratory
+
+Locked locally on 24 December 2026 UTC, after the main direct and natural runs and before preparing control answers. Compare the original beta arm of the 2.2 direct panel with the pinned benchmark's IncBM25 and doc_text functions on every direct question. The goal is to test a readily available lexical alternative on the harder language panel. No new Cete variant, tuning or data-dependent stopping.
+
+Incrementally feed each synthetic persona's visible prefix. Retrieve eight turns, preserve the six-recent-first packing order, the 3,200-character cap, original reader instructions, model, judges and case order. Reuse identical inputs from the main direct panel. Charge per-arm logical usage, report additional physical calls, paired wins and losses and both board scores. The benchmark's unmodified bm25-recent6 reference uses ten hits, its own presentation and another budget. This experiment compares its ranking component only. No claim against a complete submission.

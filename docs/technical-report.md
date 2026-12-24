@@ -1,22 +1,28 @@
 # Cete 技术报告 · Technical report
 
-**v0.3.0-beta.1 研究草案，尚未发布** · [实验设计](../evals/comparison/beta-memory/protocol.md) · [版本与升级](../CHANGELOG.md)
+**v0.3.0-beta.1 草稿，尚未发布** · 2026-12-24
 
-## 这份报告回答什么
+[中文论文](research/study.zh.md) · [English paper](research/study.en.md) · [数据与复算 / Replication](../evals/comparison/beta-memory/README.md) · [升级说明 / Upgrade](../CHANGELOG.md)
 
-- **记忆**　同一个问题交给同一个模型，换用新版记忆检索后，最终答对的次数是否增加？
-- **协作**　同事能发现哪些执行人没发现的错误？当复核服务中断时，哪些工作可以安全地继续？
+## 先看结论
 
-### 记忆研究进度
+**新版比旧版更会找历史记录，仍会漏掉该想起的约定。** 在相同的 DeepSeek Flash 阅读和判分条件下，英文问答提升明显。更难的中文对话里，简单的增量 BM25 排序做得更好。
 
-已冻结 LongMemEval Oracle 和 S 的输入与对照方案，完整评分待核验。Oracle 只提供包含依据的会话。S 还需要从大量历史对话中找到相关内容。两组使用同一批 500 个问题，不能合并为 1,000 道独立题。
+| 实验 | 0.2.3 | 候选版 | 同预算检索对照 |
+|---|---:|---:|---:|
+| LongMemEval S，完整历史 | 122/500 | **370/500** | SQLite 360/500 |
+| LongMemEval Oracle，给定相关会话 | 344/500 | **396/500** | SQLite 390/500 |
+| 中文 2.2，直接问答 | 524/2,184 | **609/2,184** | 增量 BM25 698/2,184 |
+| 中文 2.2，自然对话综合分 | 36.16 | **42.89** | 未测 |
 
-### 协作研究进度
+自然对话按 536 段计分，满分 100。在应该提起旧信息的 248 段中，候选版有 85 段带入至少一处标注依据。直接问答使用已提供的历史，不能证明自动写入可靠。英文两个面板共用问题。以上均为本地评测，无法直接对照其他系统的榜单分数。
 
-在 26 个已定位的 Java 缺陷上，单人迭代和同事独立诊断各修好 13 个。相同模型切换为独立上下文也能产生相同请求。现有数据不足以断言增加团队人数会提高修复率。
+**给群里共享一个决定时，来源是否关联很重要。** 12 个模拟工作场景中，原值改变后，手工副本全部继续提供旧值，关联副本全部停止使用。只修改私人备注时，关联副本也会暂停，仍有重新确认的成本。
 
-在 8 项要求不变的模拟验收中断中，保存送审稿让执行人调用从 16 次降至 8 次，正确交付数均为 1。恢复时仍需点击一次。该测试衡量重复执行，没有测量真实用户节省的时间。
+**多人协作的明确收益限于特定流程。** 8 项要求不变的验收中断测试里，保留草稿让执行人调用从 16 次降到 8 次，正确交付仍各只有 1 份。早期 26 个软件修复任务中，单人迭代和同事独立诊断各通过 13 个。尚无证据表明默认增加成员会稳定提高正确率。
 
 ## English summary
 
-This unreleased beta study separates finding evidence from answering with it. The memory evaluation is in progress. Across 26 localized Java defects, solo iteration and independent peer diagnosis each resolved 13. In eight simulated review outages with unchanged requirements, retaining submissions reduced worker turns from 16 to eight. Each workflow delivered one correct answer. These experiments do not establish higher team accuracy or time saved by users.
+Beta improved over 0.2.3 in controlled English QA. Its 370/500 on LongMemEval S was close to SQLite at 360/500. On Chinese 2.2 direct questions it trailed an incremental BM25 ranking control, 609 versus 698 out of 2,184. The natural-use score rose from 36.16 to 42.89 out of 100 across 536 dialogues. Cited evidence reached the reader in 85 of 248 expected-recall dialogues. These same-model tests use supplied histories. They do not establish reliable extraction or a leaderboard rank.
+
+In twelve synthetic handoffs, linked decisions stopped stale use but also withdrew valid summaries after incidental private edits. Retaining drafts halved worker calls across eight simulated interruptions without improving correct deliveries. In an earlier 26-bug repair study, solo iteration and independent peer diagnosis each passed 13 cases. The evidence does not support adding teammates by default.
