@@ -11,6 +11,7 @@ export const en: Record<string, string> = {
   "共享到群聊": "Share with a channel",
   "只写群成员可以使用的结论，原文不会带入。": "Write only what the channel can use. The original stays private.",
   "全群可用，包括新成员。来源变更或过期后自动停用。": "All current and future members can use this. It retires when the source changes or expires.",
+  "修改原文会停用 {count} 个群的共享结论。新内容不会同步，需要时请重新共享。": "Editing the source retires its shared summaries ({count}). Changes won’t sync. Share again if needed.",
   "已共享到 {count} 个群": "Shared with {count} channel(s)",
   "请选择一条原始记忆和另一个群聊。": "Choose an original memory and a different channel.",
   "这个群已有共享结论。请先撤回旧结论。": "This channel already has a conclusion. Revoke it before sharing another.",

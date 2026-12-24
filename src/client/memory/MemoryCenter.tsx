@@ -55,6 +55,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<(MemorySavePayload & { rule?: LessonRule }) | null>(null)
   const editor = React.useRef<HTMLFormElement>(null)
+  const sharedRooms = editing?.id ? memories.find(item => item.id === editing.id)?.publications?.length : 0
   useEffect(() => { if (editing) editor.current?.scrollIntoView({ block: 'nearest' }) }, [editing?.id, Boolean(editing)])
   const [saving, setSaving] = useState(false)
 
@@ -362,6 +363,10 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
               </label>
             ) : null}
           </div>
+          {sharedRooms ? <div role="note" className="cete_lesson_help">
+            <Icon name="users" size={16} />
+            <span>{t("修改原文会停用 {count} 个群的共享结论。新内容不会同步，需要时请重新共享。", { count: sharedRooms })}</span>
+          </div> : null}
           <div className="cete_workspace_actions">
             {editing.scope === 'bot' && !editing.rule && !editing.dmOnly && <span className="cete_hint">{t("该角色在群聊或回答同事时也能使用这条记忆。")}</span>}
             <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || (editing.rule ? Boolean(ruleError(editing.rule)) : !editing.content.trim()) || (editing.scope !== 'user' && !editing.scopeId)}>
