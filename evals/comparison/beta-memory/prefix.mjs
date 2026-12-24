@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 
 const [file, oldHost, newHost, output] = process.argv.slice(2)
+const trace = process.argv[6] === '--trace-pool'
 const panels = JSON.parse(readFileSync(file))
 const results = new Map()
 const now = Date.now
@@ -17,11 +18,28 @@ try {
     ['old', oldHost],
     ['beta', newHost],
   ]) {
+    if (trace && arm !== 'beta') continue
     console.log(arm, createHash('sha256').update(readFileSync(bundle)).digest('hex'))
     const api = await import(pathToFileURL(bundle))
     for (const [index, { history, questions }] of panels.entries()) {
       const memory = new api.CeteMemoryService(join(dir, arm + index))
       try {
+        // Optional offline audit. Observe the candidate set without passing labels to retrieval.
+        const pool = new Set()
+        if (trace) {
+          for (const method of [
+            'queryScopedMatches',
+            'queryScopedImportantPreferences',
+            'queryScopedRecent',
+          ]) {
+            const query = memory[method].bind(memory)
+            memory[method] = (...args) => {
+              const found = query(...args)
+              for (const item of found.records ?? found) pool.add(Number(item.id))
+              return found
+            }
+          }
+        }
         const db = memory.database()
         db.exec('PRAGMA synchronous=OFF')
         const add = db.prepare(
@@ -49,6 +67,7 @@ try {
               fts.run(String(n), text)
             })
           }
+          pool.clear()
           const rank = api
             .recallMemories(memory, {
               botId: 'reader',
@@ -63,6 +82,11 @@ try {
           const row = results.get(id)
           assert.equal(row[arm], undefined)
           row[arm] = rank
+          if (trace) {
+            assert.ok(rank.every((n) => pool.has(n)))
+            assert.ok([...pool].every((n) => n > 0 && n <= cutoff))
+            row.pool = [...pool]
+          }
         }
       } finally {
         memory.dispose()

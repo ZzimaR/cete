@@ -77,7 +77,7 @@ def prepare_prefix(release, root, questions):
     return output
 
 
-def lexical_rank(release, questions):
+def lexical_rank(release, questions, *, full=False):
     import collections
     import math
 
@@ -99,7 +99,9 @@ def lexical_rank(release, questions):
                 assert t["轮次"] == i + 1
                 index.add(functions["doc_text"](dict(user=t["用户消息"], assistant=t["助手回复"])))
                 i += 1
-            yield dict(id=q["id"], lexical=[j + 1 for j in index.top(q["question"], 8)])
+            yield dict(
+                id=q["id"], lexical=[j + 1 for j in index.top(q["question"], i if full else 8)]
+            )
 
 
 def render(release, root, questions, ranks, panel):
