@@ -3,6 +3,7 @@ import type { PublicBotRecord, TeamDraft } from '../shared/types.ts'
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { ceteApi } from './api.ts'
 import { t } from './i18n.ts'
+import { ROOM_MODE_META } from './workbench/display.tsx'
 
 const teams = [
   {
@@ -184,23 +185,26 @@ export function ButlerWizard({ bots, onClose, onCreated }: Props) {
               <div className="cete_wizard_row">
                 <label>{t('群聊名称')}<input autoFocus className="cete_input" maxLength={80} value={draft.name}
                   onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
-                <label>{t('协作模式')}<select className="cete_input" value={draft.roomMode}
+                <label>{t('协作模式')}<select className="cete_input" aria-describedby="cete-creation-mode" value={draft.roomMode ?? 'relay'}
                   onChange={e => setDraft({ ...draft, roomMode: e.target.value as TeamDraft['roomMode'] })}>
                   <option value="coordinator">{t('总管统筹')}</option><option value="relay">{t('智能协作')}</option>
                   <option value="roundtable">{t('多轮圆桌')}</option><option value="once">{t('单轮发言')}</option>
                 </select></label>
               </div>
+              <div className="cete_hint" id="cete-creation-mode">{ROOM_MODE_META[draft.roomMode ?? 'relay'].desc}</div>
               <label>{t('群聊简介')}<input className="cete_input" maxLength={200} value={draft.description}
                 onChange={e => setDraft({ ...draft, description: e.target.value })} /></label>
               <label>{t('项目约定')}<textarea className="cete_textarea" rows={2} maxLength={8000} value={draft.channelMemory ?? ''}
                 placeholder={t('共享目标、约束和验收标准。临时任务留到群聊里发送。')}
                 onChange={e => setDraft({ ...draft, channelMemory: e.target.value })} /></label>
-              <div className="cete_template_picker">
-                {draft.roles.map((r, i) => <button key={i} className={'cete_btn' + (i === index ? ' cete_btn_primary' : '')}
-                  aria-pressed={i === index} onClick={() => setIndex(i)}>
-                  {i === 0 && draft.roomMode === 'coordinator' && t('总管') + ' · '}{r.name.trim() || t('未命名')}
-                  <span className="cete_role_mode">{r.mode === 'agent' ? t('执行') : t('对话')}</span>
+              <div className="cete_wizard_members" role="group" aria-label={t('成员分工')}>
+                {draft.roles.map((r, i) => <button key={i} aria-pressed={i === index} onClick={() => setIndex(i)}>
+                  <strong>{i === 0 && draft.roomMode === 'coordinator' && t('总管') + ' · '}{r.name.trim() || t('未命名')}</strong>
+                  <span>{r.mode === 'agent' ? t('可用工具') : t('仅对话')}</span>
+                  {r.description && <small>{r.description}</small>}
                 </button>)}
+              </div>
+              <div className="cete_template_picker">
                 {draft.roles.length < 8 && <select className="cete_input" value="" aria-label={t('添加成员')} onChange={e => {
                   const member = makeRole(e.target.value as typeof ROLE_TEMPLATES[number]['id'])
                   member.name = suggest(member.name, new Set([...taken, ...names]))
@@ -223,12 +227,12 @@ export function ButlerWizard({ bots, onClose, onCreated }: Props) {
             <div className="cete_wizard_row">
               <label>{t('助手名称')}<input autoFocus={single} className="cete_input" maxLength={80} value={role.name} onChange={e => update({ name: e.target.value })} /></label>
               <label>{t('工作模式')}<select className="cete_input" value={role.mode} onChange={e => update({ mode: e.target.value as Role['mode'] })}>
-                <option value="chat">{t('Chat · 对话')}</option><option value="agent">{t('Agent · 执行')}</option>
+                <option value="chat">{t('仅对话')}</option><option value="agent">{t('按权限使用工具')}</option>
               </select></label>
             </div>
             <label>{t('助手简介')}<input className="cete_input" value={role.description} maxLength={200} onChange={e => update({ description: e.target.value })} /></label>
             <label>{t('长期职责')}<textarea className="cete_textarea" rows={5} maxLength={4000} value={role.systemPrompt} onChange={e => update({ systemPrompt: e.target.value })} /></label>
-            <div className="cete_hint">{t('职责描述不会限制工具权限。只读复核请在派工时选择只读。')}</div>
+            {role.mode === 'agent' && <div className="cete_hint">{t('职责说明不限制权限。需要只读复核时，请使用「交付验收」。')}</div>}
           </>}
         </div>
         {draft && (issue || error) && <div role="alert" className="cete_modal_error">{issue || error}</div>}

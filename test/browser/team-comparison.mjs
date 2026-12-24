@@ -52,7 +52,7 @@ try {
     for (const width of [320, 390, 1360]) {
       await page.setViewportSize({ width, height: 800 })
       await wizard.evaluate(el => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-      const overflow = await wizard.evaluate(el => [el, ...el.querySelectorAll('.cete_wizard_cards, .cete_wizard_row, .cete_wizard_cards button')]
+      const overflow = await wizard.evaluate(el => [el, ...el.querySelectorAll('.cete_wizard_cards, .cete_wizard_row, .cete_wizard_cards button, .cete_wizard_members, .cete_wizard_members button')]
         .some(n => n.scrollWidth > n.clientWidth + 1))
       widths.push({ stage, width, overflow })
       if (process.env.CETE_SHOTS) await wizard.screenshot({ path: process.env.CETE_SHOTS + '/' + stage + width + '.png', animations: 'disabled' })

@@ -446,7 +446,20 @@ export const editorStyles = `
 .cete_wizard .cete_textarea { min-height: 62px; resize: vertical; line-height: 1.6; }
 .cete_wizard .cete_segment_opt { flex: 1; }
 .cete_wizard .cete_modal_sub { white-space: normal; }
-.cete_wizard .cete_role_mode { margin-inline-start: 5px; font-size: 11px; opacity: .86; }
+.cete_wizard_members {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px;
+}
+.cete_wizard_members button {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline;
+  gap: 4px 8px; text-align: start; padding: 10px 12px; border: 1px solid var(--cete-line);
+  border-radius: 10px; font: inherit; color: var(--cete-fg); background: transparent; cursor: pointer;
+}
+.cete_wizard_members button:is(:focus-visible, :hover, [aria-pressed=true]) { border-color: var(--cete-accent); }
+.cete_wizard_members button[aria-pressed=true] { background: var(--cete-accent-soft); }
+.cete_wizard_members strong { font-size: 13px; overflow-wrap: anywhere; }
+.cete_wizard_members button[aria-pressed=true] strong { color: var(--cete-accent); }
+.cete_wizard_members span, .cete_wizard_members small { font-size: 12px; color: var(--cete-fg-2); }
+.cete_wizard_members small { grid-column: 1 / -1; overflow-wrap: anywhere; line-height: 1.5; }
 .cete_wizard_cards, .cete_wizard_row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cete_wizard_cards button {
   display: flex; flex-direction: column; gap: 5px; text-align: left;

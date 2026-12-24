@@ -1,16 +1,10 @@
-import { localize, t } from '../i18n.ts'
+import { t } from '../i18n.ts'
 import React, { useState } from 'react'
 import type { CeteStatusSnapshot, PublicBotRecord, RoomMode } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { Icon } from '../icons.tsx'
-import { avatarFor, type EditorMode, type BotStateFor, type Conversation } from './display.tsx'
+import { avatarFor, ROOM_MODE_META, type EditorMode, type BotStateFor, type Conversation } from './display.tsx'
 
-const ROOM_MODE_META: Record<RoomMode, { label: string; short: string; desc: string; icon: 'relay' | 'repeat' | 'users' | 'sparkle' }> = localize({
-  relay: { label: '智能协作', short: '智能协作', desc: '一个结果交给一人，需要多方意见时分别发言', icon: 'relay' },
-  coordinator: { label: '总管统筹', short: '总管', desc: '首位成员派工，成员各答一轮后由总管汇总', icon: 'sparkle' },
-  roundtable: { label: '多轮圆桌', short: '圆桌', desc: '成员轮流讨论，没有补充就跳过', icon: 'repeat' },
-  once: { label: '单轮发言', short: '单轮', desc: '每人依次回答一次', icon: 'users' },
-})
 
 function modeLabel(bot: PublicBotRecord): string {
   return bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? t("Agent · 执行") : t("Chat · 对话")
