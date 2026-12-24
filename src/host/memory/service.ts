@@ -1067,15 +1067,18 @@ export class CeteMemoryService {
     const ftsHitIds = new Set<string>()
     const resultsById = new Map<string, MemoryRecord>()
 
-    // Restrict eligibility before taking the top matches. A different room must
-    // not consume this room's candidate slots. Keep the substring fallback below.
-    const termsQuery = terms.longTerms.filter(t => t.length >= 3).slice(0, 16).map(escapeFts5Term).join(' OR ')
-    if (termsQuery) {
+    // FTS5 rank uses the entire index, even when a WHERE clause hides other rooms.
+    // Count distinct matched terms per ID. Corpus statistics belong to the scoped reranker.
+    const indexed = [...new Set(terms.longTerms.filter(t => t.length >= 3))].slice(0, 16)
+    if (indexed.length) {
+      const query = indexed.map(escapeFts5Term).join(' OR ')
+      const hits = indexed.map(() => '(instr(lower(f.content), ?) > 0 OR instr(lower(f.tags), ?) > 0)').join(' + ')
+      const values = indexed.flatMap(term => [term.toLowerCase(), term.toLowerCase()])
       const rows = db.prepare(`
         SELECT m.* FROM memories_fts f JOIN memories m ON m.id = f.id
         WHERE memories_fts MATCH ? AND ${whereSql} AND pinned = 0
-        ORDER BY rank, updated_at_ms DESC, m.id LIMIT ?
-      `).all(termsQuery, ...params, limit) as unknown as MemoryRow[]
+        ORDER BY ${hits} DESC, updated_at_ms DESC, m.id LIMIT ?
+      `).all(query, ...params, ...values, limit) as unknown as MemoryRow[]
       for (const row of rows) {
         ftsHitIds.add(row.id)
         resultsById.set(row.id, rowToRecord(row))
