@@ -90,3 +90,14 @@ Next run `python -B "$d/natural.py" $b judge $i $tk` starting again at zero. Eac
 After `sealed.read` and `sealed.judge` finish, run `python -B "$d/chinese.py" $b lexical rank $tk`. Repeat the direct-panel read, judge and score commands with `$p` set to `allocation` and then `lexical`. Do not rebuild the prefix. [History admission order](allocation.md) and the [IncBM25 control](lexical.md) were fixed separately after examining direct-panel outcomes. Only missing requests are sent. The published scores keep the original beta method unchanged.
 
 The [handoff diagnostic](handoff.md) uses no downloaded history. Run `node "$d/handoff.mjs" $old $beta $b`, then `python -B "$d/handoff.py" $b prepare $tk`. After one paid `handoff.read` batch run `python -B "$d/handoff.py" $b score` and refresh the inventory. Use a new directory for a repeat. The CSV includes response classes for the 288 logical observations, not 288 separate generations.
+
+## Room ranking
+
+After building both bundles, run `node "$d/room-ranking.mjs" $old` and `node "$d/room-ranking.mjs" $beta`. This offline stress test was added after analysis. It needs no model or downloaded dataset. Each run uses a fresh database. A room holds 132 entries for each of two topics. The query includes both. Add 300 records about one topic in a different room, check the overlap with the original eight results, archive the added records and verify exact restoration. Repeat for the other topic. The query time and all visible data are held fixed.
+
+| Topic added elsewhere | 0.2.3 retained | Beta retained |
+|---|---:|---:|
+| shipping | 8/8 | 8/8 |
+| banking | 8/8 | 0/8 |
+
+Only records from the requested room were returned. The beta filters eligible rows but uses the shared FTS5 index's rank before limiting candidates to 120. Its final scoring on visible candidates cannot recover discarded rows. This example measures sensitivity to unrelated records, with no correct answer defined. It establishes neither general isolation for the old version nor a frequency of interference in real use.
