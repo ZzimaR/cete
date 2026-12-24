@@ -234,12 +234,14 @@ export const taskStyles = `
 .cete_review_entry { position: relative; margin-left: 10px; padding: 0 0 14px 17px; }
 .cete_review_entry::before { content: ''; position: absolute; left: -4px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--cete-done); }
 .cete_review_entry[data-outcome=accepted]::before { background: var(--cete-ok); }
-.cete_review_entry[data-outcome=returned]::before { background: #df9131; }
+.cete_review_entry:is([data-outcome=returned],[data-outcome=paused])::before { background: #df9131; }
+.cete_review_entry[data-outcome=refresh]::before { background: var(--cete-accent); }
+.cete_review_entry[data-outcome=refresh] .cete_review_heading span { color: var(--cete-accent); background: var(--cete-accent-soft); }
 .cete_review_entry:has(+ .cete_review_entry)::after { content: ''; position: absolute; inset: 18px auto -2px 0; border-left: 1px solid var(--cete-line-strong); }
 .cete_review_heading { gap: 10px; }
 .cete_review_heading b { font-size: 14px; font-weight: 650; }
 .cete_review_heading span { color: var(--cete-fg-2); font-size: 12px; padding: 1px 7px; background: var(--cete-subtle); border-radius: 6px; font-weight: 550; }
-.cete_review_entry[data-outcome=returned] .cete_review_heading span { color: color-mix(in srgb,#d68516 70%,var(--cete-fg)); background: #df91311a; }
+.cete_review_entry:is([data-outcome=returned],[data-outcome=paused]) .cete_review_heading span { color: color-mix(in srgb,#d68516 70%,var(--cete-fg)); background: #df91311a; }
 .cete_review_entry[data-outcome=accepted] .cete_review_heading span { background: color-mix(in srgb,var(--cete-ok) 10%,transparent); color: color-mix(in srgb,var(--cete-ok) 68%,var(--cete-fg)); }
 .cete_review_summary, .cete_review_excerpt { margin: 4px 0; color: var(--cete-fg-2); }
 .cete_review_summary { gap: 16px; }
@@ -248,7 +250,7 @@ export const taskStyles = `
 .cete_reviews summary { width: fit-content; cursor: pointer; list-style: none; color: var(--cete-fg-3); font-size: 12px; gap: 3px; padding: 2px 0; }
 .cete_reviews summary:hover { color: var(--cete-accent); }
 .cete_reviews details[open] > summary svg { transform: rotate(90deg); }
-.cete_review_full { margin: 6px 0; white-space: pre-wrap; line-height: 1.75; }
+.cete_review_full { margin: 6px 0; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.75; }
 .cete_review_entry code { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 .cete_review_plan { margin-bottom: 14px; }
 .cete_review_plan > summary { font-size: 13px; color: var(--cete-fg-2); font-weight: 600; gap: 5px; }

@@ -43,6 +43,15 @@ test('Flooding the FTS candidate pool cannot monopolize all slots with exact cop
   assert.equal(recallMemories(db, lookup).items.length, 2)
 })
 
+test('Rare query terms distinguish otherwise tied records without borrowing statistics from other rooms', t => {
+  const db = setup(t)
+  const specific = db.create({ ...room, content: 'canvas dispatch clearance copper' })
+  for (let i = 0; i < 20; i++) db.create({ ...room, content: 'canvas dispatch clearance sample ' + i })
+  for (let i = 0; i < 30; i++) db.create({ ...room, scopeId: 'remote', sourceConversationId: 'remote', content: 'copper ' + i })
+  const result = recallMemories(db, { ...lookup, queryText: 'canvas dispatch clearance copper', maxRegular: 1 })
+  assert.equal(result.memories[0].id, specific.id)
+})
+
 test('Marginal relevance promotes independent evidence while retaining the best match and semantic order', t => {
   const db = setup(t)
   const add = (content, importance) => db.create({ ...room, content, importance })

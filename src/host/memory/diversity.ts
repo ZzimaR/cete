@@ -9,39 +9,38 @@ export function duplicateKey(m: MemoryRecord, content = m.content) {
 function shingles(text: string) {
   const chars = Array.from(text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' '))
   const set = new Set<string>()
-  for (let i = 2; i < chars.length; i++) set.add(chars[i - 2]! + chars[i - 1]! + chars[i]!)
+  // A shared topic or short speaker prefix is weak evidence of duplicate content.
+  for (let i = 4; i < chars.length; i++) set.add(chars.slice(i - 4, i + 1).join(''))
   return set
 }
 
-function dice(a: Set<string>, b: Set<string>): number {
-  if (a.size > b.size) return dice(b, a)
+function jaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size > b.size) return jaccard(b, a)
   let overlap = 0
   for (const k of a) if (b.has(k)) overlap++
-  return overlap ? 2 * overlap / (a.size + b.size) : 0
+  return overlap ? overlap / (a.size + b.size - overlap) : 0
 }
 
 interface Candidate {
-  score: number
   text: string
   semantic: boolean
 }
 
-// Greedy maximal marginal relevance. The input already breaks ties by
-// semantic rank and scope. Only a successful admission consumes novelty.
+// Keep the existing order. Only near-copies wait for a spare slot.
 export function diversify<T extends Candidate>(ranked: T[], limit: number, admit: (candidate: T) => boolean) {
-  const pool = ranked.map(item => ({ item, tokens: shingles(item.text), penalty: 0 }))
-  while (pool.length && limit > 0) {
-    let best = 0
-    if (!pool[0]!.item.semantic) {
-      for (let i = 1; i < pool.length; i++) {
-        const a = pool[i]!, b = pool[best]!
-        if (a.item.score - a.penalty > b.item.score - b.penalty) best = i
-      }
+  if (limit <= 0) return
+  const seen: Set<string>[] = []
+  const deferred: T[] = []
+  for (const item of ranked) {
+    const tokens = shingles(item.text)
+    if (!item.semantic && seen.some(previous => jaccard(previous, tokens) >= 0.8)) {
+      deferred.push(item)
+    } else if (admit(item)) {
+      if (--limit <= 0) return
+      seen.push(tokens)
     }
-    const chosen = pool.splice(best, 1)[0]!
-    if (!admit(chosen.item)) continue
-    if (--limit <= 0) break
-    // Novelty can outweigh recency and usage, but not a full relevance match.
-    for (const row of pool) row.penalty = Math.max(row.penalty, 0.35 * dice(chosen.tokens, row.tokens))
+  }
+  for (const item of deferred) {
+    if (admit(item) && --limit <= 0) return
   }
 }

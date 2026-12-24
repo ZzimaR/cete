@@ -3,7 +3,7 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createCeteFetchRoutes } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../lib/index.js'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 import { parseRoomVerdict, roomCriteria } from '../src/host/tasks/acceptance.ts'
@@ -45,6 +45,7 @@ test('Required checks reject missing, duplicate, mismatched, unsafe and contradi
     [a, { ...b, status: 'unverified' }], [a, { ...b, status: 'fail' }], [a, { ...b, id: '2' }],
     [a, { ...b, evidence: ' ' }], [a, { ...b, evidence: 'sk-abcdefghijklmnopqrst' }]]) {
     assert.equal(parseRoomVerdict(vote(invalid), 'memo', 2), undefined)
+    assert.equal(parseRoomVerdict(JSON.stringify({ findings: invalid, decision: 'accept' }), 'memo', 2), undefined)
   }
   assert.deepEqual(parseRoomVerdict(vote([b, a]), 'memo', 2).findings, [a, b])
   assert.equal(parseRoomVerdict(vote(undefined), 'memo').ok, true)
@@ -52,6 +53,49 @@ test('Required checks reject missing, duplicate, mismatched, unsafe and contradi
   assert.equal(parseReviewPlan(proposal, true).criteria, undefined)
   assert.deepEqual(parseReviewPlan(proposal).criteria, ['row A'])
   assert.equal(parseReviewPlan(JSON.stringify({ scope: 'content', summary: 'Inspect', criteria: ['A\nB'] })), undefined)
+})
+
+test('Checklist items cannot replace the overall decision and evidence', () => {
+  for (const item of [{ decision: 'accept' }, { evidence: 'Summary' }, { decision: 'return', evidence: '' }]) {
+    assert.equal(parseRoomVerdict(JSON.stringify({ findings: [a, b], ...item }), 'memo', 2), undefined)
+  }
+})
+
+test('A chat work record stays private and the recipient gets the exact JSON they asked for', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-chat-review-'), { seedDefaults: false })
+  const provider = 'deepseek-account', model = 'deepseek-flash'
+  const original = JSON.stringify({ evidence: 'customer data', deliverable: 'not another envelope' }, null, 2)
+  const record = JSON.stringify({ evidence: 'worker-only calculation', deliverable: original })
+  const turns = [], previews = []
+  const services = { agentDefaultModel: { currentSelection: () => ({ provider, model }) }, llm: {
+    listProviders: () => [{ id: provider }], listModels: async () => [{ id: model, provider }],
+    async *stream({ messages }) {
+      const prompt = messages[0].content[0].text
+      turns.push(prompt)
+      const reply = [record, vote([a]), original][turns.length - 1]
+      yield { type: 'text-delta', text: reply }
+      const task = runtime.tasks.listTasks({ conversationId: room.id }).find(r => r.status === 'running')
+      previews.push(runtime.getTaskLiveProgress(task.id)?.previewText)
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    },
+  } }
+  const runtime = new CeteRuntime({ get: k => services[k] }, store, { backgroundModelMode: 'off' })
+  trackDisposable(t, runtime)
+  const [worker, reviewer] = ['Ann', 'Bo'].map(name => store.saveBot({ name, kind: 'bot', mode: 'chat' }))
+  const room = store.saveBot({ name: 'Desk', kind: 'room', memberIds: [worker.id, reviewer.id] })
+  const input = { conversationId: room.id, ownerIdOrName: worker.id, objective: 'Send the customer JSON' }
+  const { id } = runtime.dispatchAsyncTask({ ...input, reviewerId: reviewer.id, objective: input.objective + '\nReview item: rows' })
+  await until(() => runtime.tasks.getTask(id).status === 'completed')
+  assert.match(turns[0], /交付接口/)
+  assert.doesNotMatch(turns[1], /worker-only calculation/)
+  assert.equal(JSON.parse(turns[1].match(/^\{"taskId":.*$/m)[0]).submission, original)
+  assert.deepEqual(previews, [undefined, undefined])
+  assert.equal(runtime.tasks.getTask(id).result, original)
+  assert.equal(runtime.tasks.getAcceptedArtifacts(id)['delivery.txt'], original)
+  const plain = runtime.dispatchAsyncTask(input)
+  await until(() => runtime.tasks.getTask(plain.id).status === 'completed')
+  assert.doesNotMatch(turns[2], /交付接口/)
+  assert.equal(runtime.tasks.getTask(plain.id).result, original)
 })
 
 test('Room outbox preserves manual items through planning, invalid vote, rework and published receipt', async t => {

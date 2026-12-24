@@ -109,8 +109,6 @@ export const conversationStyles = `
 .cete_guide_icon { display: grid; place-items: center; flex: none; width: 33px; height: 33px; border-radius: 10px; color: var(--cete-accent); background: color-mix(in srgb,currentColor 10%,transparent); }
 .cete_starter[data-mode=parallel] .cete_guide_icon { color: #9070db; }
 .cete_starter[data-mode=review] .cete_guide_icon { color: #13a578; }
-.cete_review_tip { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.cete_review_tip button { flex: none; }
 @media (max-height: 800px), (max-width: 767px) {
   .cete_thread .cete_hero { margin-top: 8px; }
   .cete_starter { padding: 8px 10px; }

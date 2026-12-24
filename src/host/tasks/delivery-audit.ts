@@ -195,14 +195,15 @@ export class DeliveryAudit {
     const previous = this.attempts.get(command)
     if (command === this.checks.projectCommand && previous && previous.exitCode !== 0) return
     // Replacing the entry detaches any late callback from a superseded run.
-    const attempt: Attempt = {}
+    const attempt: Attempt = { blocked: '未取得主工作区内验收命令的执行结果。请确认命令可以安全重跑后恢复。' }
     this.attempts.delete(command)
     this.attempts.set(command, attempt)
     const snapshot = await this.snapshot()
     this.signal?.throwIfAborted()
     const settle = (exitCode: number, jobId?: string) => {
-      if (snapshot.reason || !Number.isInteger(exitCode)) return
+      if (!Number.isInteger(exitCode)) return
       attempt.blocked = undefined
+      if (snapshot.reason) return
       attempt.exitCode = exitCode
       attempt.snapshot = JSON.stringify(snapshot.proofs)
       attempt.jobId = jobId
@@ -237,11 +238,12 @@ export class DeliveryAudit {
         attempt.blocked = '验收命令无法启动子进程。请检查执行权限后恢复，或用兼容当前环境的命令重新派发。'
         return
       }
-      if (value.exitCode && this.checks.projectCommand) {
-        const output = value.stderr?.text?.trim() || value.stdout?.text?.trim()
+      if (value.exitCode) {
+        const output = [value.stderr, value.stdout].map(stream =>
+          typeof stream?.text === 'string' ? stream.text.trim() : '').filter(Boolean).join('\n')
         if (output) {
           const log = redactSecrets(output)
-          attempt.diagnostic = log.length > 600 ? '…' + log.slice(-600) : log
+          attempt.diagnostic = log.length > 600 ? log.slice(0, 300) + ' … ' + log.slice(-300) : log
         }
       }
       settle(value.exitCode)
@@ -269,6 +271,7 @@ export class DeliveryAudit {
   async matchesSubmission(proofs: readonly string[]) {
     const current = await this.snapshot()
     return !current.reason && current.proofs.every((proof, i) => proof === proofs[i])
+      && this.commands.every(command => proofs.includes(command + ' · exit 0'))
   }
 
   async verify() {
@@ -285,8 +288,11 @@ export class DeliveryAudit {
       if (attempt?.exitCode == null) return { proofs, blocked: true, reason: '未取得主工作区内' + label + '的执行结果。请确认命令可以安全重跑后恢复。' }
       if (attempt.jobId) proofs.push('DSH job · ' + attempt.jobId)
       proofs.push(command + ' · exit ' + attempt.exitCode)
-      if (attempt.exitCode !== 0) return { proofs, reason: label + '退出码为 ' + attempt.exitCode + '。' +
-        (attempt.diagnostic ? '\n测试输出（仅供排查）：\n' + attempt.diagnostic : '') }
+      if (attempt.exitCode !== 0) {
+        if (attempt.snapshot !== snapshot) return { proofs, blocked: true, reason: '测试失败后交付文件发生变化，请核对当前版本再恢复。' }
+        return { proofs, reason: label + '退出码为 ' + attempt.exitCode + '。', failedCheck: true,
+          diagnostic: attempt.diagnostic }
+      }
       if (attempt.snapshot !== snapshot) return { proofs, reason: '命令通过后交付文件发生变化，请对当前版本重新验收。' }
     }
     return { proofs }

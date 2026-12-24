@@ -42,7 +42,7 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
 
   const pending = records?.filter(m => m.status === 'pending') ?? []
   const active = records?.filter(m => m.status === 'active' &&
-    !pending.some(p => p.targetMemoryId === m.id && !!p.dmOnly === !!m.dmOnly &&
+    !pending.some(p => p.suggestedAction !== 'add' && p.targetMemoryId === m.id && !!p.dmOnly === !!m.dmOnly &&
       (!p.previousContent || p.previousContent === m.content) &&
       (p.suggestedAction === 'archive' || p.content !== m.content))).slice(0, 3) ?? []
   const toggle = room ? t("允许成员参考各自的角色记忆") : t("启用长期说明")

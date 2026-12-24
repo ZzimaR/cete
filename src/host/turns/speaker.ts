@@ -59,6 +59,7 @@ interface SpeakerRun {
   emit: (event: CeteStreamEvent) => void
   turnTimeoutSec: number
   roomMode: RoomMode
+  initialSpeakers: BotRecord[]
   maxTurns: number
   coordinatorBot?: BotRecord
   collabContext: CollaborationContext
@@ -78,9 +79,11 @@ async function runModel(
     userMessage, originalTaskContent, cfg } = run
   const speaker = item.bot
   const turnsRemaining = maxTurns - turnsExecuted + 1
+  const separateReplies = roomMode === 'relay' && item.round === 1 && run.initialSpeakers.length > 1
   const personalLookup = speaker.mode === 'chat' && target.kind === 'room' && roomMode === 'relay'
     && !item.replyTo && isPersonalLookup(userMessage.text, speaker, collabContext.peers)
-  collabContext.allowHandoff = !personalLookup && target.kind === 'room' && !forbidsPublicHandoff(userMessage.text)
+  collabContext.allowHandoff = !separateReplies && !personalLookup && target.kind === 'room'
+    && collabContext.peers.some(peer => peer.id !== speaker.id) && !forbidsPublicHandoff(userMessage.text)
     && !speaker.deniedTools?.includes('cete_handoff') && (
       (roomMode === 'relay' && turnsRemaining > 1) ||
       (roomMode === 'coordinator' && speaker.id === coordinatorBot?.id && !item.isSynthesis && turnsRemaining >= 3)
@@ -89,7 +92,7 @@ async function runModel(
   collabContext.assignments = new Map()
   const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
   if (!stack.includes(speaker.id)) stack.push(speaker.id)
-  const canUseDmTool = !personalLookup && route.source === 'dsh'
+  const canUseDmTool = !separateReplies && !personalLookup && route.source === 'dsh'
     && stack.length < MAX_DM_DEPTH
     && collabContext.dmBudget.remaining > 0
     && !(speaker.deniedTools ?? []).includes('cete_dm')
@@ -122,6 +125,7 @@ async function runModel(
     memoryService: services.memory,
     roomContextHint: roomHint || undefined,
   }, signal)
+  collabContext.decisionRefs = builtContext.decisionRefs
   const effectiveSystem = builtContext.systemPrompt.trim() + (personalLookup
     ? '\nThis lookup was assigned directly to you. Explain your tool permissions and recommend an eligible teammate if you cannot perform it. Wait for the user to authorize contact.'
     : '')
@@ -129,14 +133,17 @@ async function runModel(
   let output: TurnOutput
   const activeWindow = speaker.mode === 'agent' ? Math.min(cfg.maxHistoryMessages, 16) : cfg.maxHistoryMessages
   const { messages, compaction, earlier } = await prepareHistory(
-    services.store, services.maintenance, target.id, run, activeWindow, signal,
+    services.store, services.maintenance, target.id, run, activeWindow, signal, !separateReplies,
   )
   const isRoom = target.kind === 'room'
   const entries = buildConversationEntries(services.store, messages, {
     speaker, isRoom, currentUserMessageId: userMessage.id,
   })
+  const assignment = separateReplies
+    ? `Reply only as ${speaker.name} (${speaker.description || 'team member'}). Other members are answering separately. Identify the part assigned to your role, check it against the user's inputs, and return just that part in the requested format.`
+    : item.objective
   const promptInput = fitConversation({
-    entries, speaker, isRoom, originalTaskContent, assignment: item.objective, replyToBotName: item.replyTo?.name, compaction, earlier,
+    entries, speaker, isRoom, originalTaskContent, assignment, replyToBotName: item.replyTo?.name, compaction, earlier,
   }, route, effectiveSystem)
   if (speaker.mode === 'agent' && route.source === 'dsh') {
     const promptWithHistory = buildAgentPrompt(promptInput)
@@ -151,7 +158,7 @@ async function runModel(
       signal,
       callbacks,
       stack,
-      collabContext,
+      separateReplies ? { ...collabContext, peers: [] } : collabContext,
       options.parentSessionId,
       options.delegationDepth,
       turnImages.length > 0 ? turnImages : undefined,
@@ -333,6 +340,7 @@ export async function executeSpeakerTurn(
       ...(replacesMessageId ? { resumeContext } : {}),
       ...(publicMentionNames.length > 0 ? { mentionedBotNames: publicMentionNames } : {}),
       text: output.text,
+      sharedDecisionRefs: services.memory.publicationRefs(collabContext.decisionRefs),
       ...(output.reasoning ? { reasoning: output.reasoning } : {}),
       ...(output.steps ? { steps: output.steps } : {}),
       modelUsed: output.modelUsed,
@@ -344,7 +352,7 @@ export async function executeSpeakerTurn(
     }, { replaceMessageId: replacesMessageId })
     replyCommitted = true
     replies.push(saved)
-    if (publicTask) services.tasks.markCompleted(publicTask.id, saved.text)
+    if (publicTask) services.tasks.markCompleted(publicTask.id, saved.text, collabContext.decisionRefs)
     emit({
       type: 'bot-done', runId, botId: speaker.id, message: saved,
       ...(replacesMessageId ? { replacesMessageId } : {}),

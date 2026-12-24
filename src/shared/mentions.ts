@@ -1,3 +1,7 @@
+// Keep extraction and assignment on the same Unicode and case-folding rules.
+const mentionEnd = /(?:$|[\s,，。:：;；!?！？)）\]、]|\.(?!\w))/iu
+const MENTION_BOUNDARY = new RegExp('^' + mentionEnd.source, mentionEnd.flags)
+
 // Prose and code are not identities. Only an explicit @name in text can address a member.
 export function createMentionIndex<T extends { name: string }>(members: readonly T[]) {
   const byLowerName = new Map<string, T>()
@@ -10,7 +14,7 @@ export function createMentionIndex<T extends { name: string }>(members: readonly
   // Skip literal spans before looking for the longest matching name.
   const literal = /```[\s\S]*?(?:```|$)|`[^`\n]*`|https?:\/\/[^\s<>，。]+/
   const pattern = new RegExp(literal.source + '|(?<![\\w.+%/@-])@(' + names.join('|') +
-    ')(?=$|[\\s,，。:：;；!?！？)）\\]、]|\\.(?!\\w))', 'giu')
+    ')(?=' + mentionEnd.source + ')', 'g' + mentionEnd.flags)
   const matchNames = (text: string) => {
     const matches: { member: T; index: number; end: number }[] = []
     if (!names.length || !text.includes('@')) return matches
@@ -36,7 +40,6 @@ export function extractExplicitRoomMentions<T extends { id: string; name: string
   return [...hits.values()]
 }
 
-const MENTION_BOUNDARY = /^(?:$|[\s,，。:：;；!?！？)）\]、]|\.(?!\w))/u
 
 // A name quoted later in the prompt does not make that member an assignee.
 export function isDirectAssignment(text: string, mentions: { name: string }[], batch = false): boolean {

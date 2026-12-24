@@ -16,44 +16,57 @@ export interface SaveMemoryModalProps {
 }
 
 export function SaveMemoryModal({ initialContent, conversation, sourceMessageId, bots, onClose, onSaved }: SaveMemoryModalProps) {
-  const defaultScope: MemoryScope = conversation.kind === 'room' ? 'room' : 'bot'
-  const [scope, setScope] = useState<MemoryScope>(defaultScope)
-  const [scopeId, setScopeId] = useState<string>(conversation.id)
-  const [type, setType] = useState<MemoryType>(defaultScope === 'room' ? 'decision' : 'preference')
-  const [content, setContent] = useState(initialContent.slice(0, 2000))
-  const [rationale, setRationale] = useState('')
-  const [revisit, setRevisit] = useState('')
+  const [scopeId, setScopeId] = useState(conversation.id)
+  const [dmOnly, setDmOnly] = useState(true)
+  const target = bots.find(b => b.id === scopeId)
+  const scope: MemoryScope = target?.kind ?? 'user'
+  const sharing = scopeId !== conversation.id || (scope === 'bot' && !dmOnly)
+  const key = JSON.stringify([scopeId, dmOnly])
+  const empty = {
+    type: (scope === 'room' ? 'decision' : 'preference') as MemoryType,
+    content: sharing ? '' : initialContent, rationale: '', revisit: '',
+    pinned: false, importance: 3, tags: [] as string[],
+  }
+  // Preserve a separate unsaved draft for each audience, including DM-only.
+  const [drafts, setDrafts] = useState<Record<string, typeof empty>>({})
+  const { type, content, rationale, revisit, pinned, importance, tags } = drafts[key] ?? empty
+  const edit = (change: Partial<typeof empty>) => {
+    setDrafts(prev => ({ ...prev, [key]: { ...(prev[key] ?? empty), ...change } }))
+  }
   const roomDecision = scope === 'room' && type === 'decision'
   const savedText = roomDecision ? [
     content.trim(),
     rationale.trim() && t("决定依据：{text}", { text: rationale.trim() }),
     revisit.trim() && t("重新评估条件：{text}", { text: revisit.trim() }),
   ].filter(Boolean).join('\n') : content.trim()
-  const [pinned, setPinned] = useState(false)
-  const [importance, setImportance] = useState(3)
-  const [tags, setTags] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const soloBots = bots.filter(b => b.kind === 'bot')
-  const rooms = bots.filter(b => b.kind === 'room')
+  function resetAudience(id: string, privateOnly: boolean) {
+    setScopeId(id)
+    setDmOnly(privateOnly)
+    setError('')
+  }
+
+  const tooLong = savedText.length > 4000
+  const canSave = !saving && !!content.trim() && !tooLong && (!scopeId || !!target)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!content.trim() || savedText.length > 4000) return
+    if (!canSave) return
     setSaving(true)
     setError('')
     try {
       await ceteApi.saveMemory({
         scope,
         ...(scope !== 'user' ? { scopeId } : {}),
+        ...(scope === 'bot' ? { dmOnly } : {}),
         type,
         content: savedText,
         tags,
         importance,
         pinned,
-        sourceMessageId,
-        sourceConversationId: conversation.id,
+        ...(!sharing && { sourceMessageId, sourceConversationId: conversation.id }),
       })
       onSaved()
       onClose()
@@ -66,54 +79,35 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
 
   return (
     <div className="cete_backdrop" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <section className="cete_modal cete_workspace_modal" role="dialog" aria-modal="true" aria-label={t("保存为记忆")}>
+      <form className="cete_modal cete_save_memory" role="dialog" aria-modal="true" aria-label={t("保存为记忆")} onSubmit={handleSubmit}>
         <div className="cete_modal_head">
-          <div className="cete_modal_title">{t("保存为记忆")}</div>
-          <button type="button" className="cete_icon_btn" onClick={onClose} title={t("关闭")}><Icon name="close" size={16} /></button>
+          <div className="cete_modal_title"><Icon name="brain" size={18} />{t("保存为记忆")}</div>
+          <button type="button" className="cete_icon_btn" onClick={onClose} title={t("关闭")} aria-label={t("关闭")}><Icon name="close" size={16} /></button>
         </div>
-        <form className="cete_modal_body" onSubmit={handleSubmit}>
+        <div className="cete_modal_body">
           <div className="cete_field_grid">
             <div className="cete_field">
               <span className="cete_label">{t("保存到")}</span>
               <CeteSelect
-                ariaLabel={t("记忆作用域")}
-                value={scope}
-                onChange={v => {
-                  const next = v as MemoryScope
-                  setScope(next)
-                  if (next === 'bot') setScopeId(conversation.kind === 'bot' ? conversation.id : (soloBots[0]?.id ?? ''))
-                  else if (next === 'room') setScopeId(conversation.kind === 'room' ? conversation.id : (rooms[0]?.id ?? ''))
-                  else setScopeId('')
-                }}
+                ariaLabel={t("保存到")}
+                value={scopeId}
+                onChange={id => { if (id !== scopeId) resetAudience(id, true) }}
                 options={[
-                  { value: 'user', label: t("全局偏好（所有智能体）") },
-                  { value: 'bot', label: t("角色记忆（单个智能体）") },
-                  ...(rooms.length > 0 ? [{ value: 'room', label: t("群聊记忆（单个群聊）") }] : []),
+                  ...bots.map(b => ({
+                    value: b.id,
+                    label: b.kind === 'room' ? t("群聊 · {name}", { name: b.name }) : t("角色 · {name}", { name: b.name }),
+                    leading: avatarFor(b, 20),
+                  })),
+                  { value: '', label: t("全局偏好（所有智能体）") },
                 ]}
               />
             </div>
-            {scope !== 'user' ? (
-              <div className="cete_field">
-                <span className="cete_label">{scope === 'bot' ? t("目标智能体") : t("目标群聊")}</span>
-                <CeteSelect
-                  ariaLabel={t("目标")}
-                  value={scopeId}
-                  onChange={setScopeId}
-                  options={(scope === 'bot' ? soloBots : rooms).map(b => ({
-                    value: b.id,
-                    label: b.name,
-                    sub: b.description || undefined,
-                    leading: avatarFor(b, 20),
-                  }))}
-                />
-              </div>
-            ) : null}
             <div className="cete_field">
               <span className="cete_label">{t("类型")}</span>
               <CeteSelect
                 ariaLabel={t("记忆类型")}
                 value={type}
-                onChange={v => setType(v as MemoryType)}
+                onChange={v => edit({ type: v as MemoryType })}
                 options={[
                   { value: 'preference', label: t("偏好") },
                   { value: 'fact', label: t("事实") },
@@ -123,68 +117,70 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
                 ]}
               />
             </div>
-            <div className="cete_field">
-              <span className="cete_label">{t("重要度")}</span>
-              <CeteSelect
-                ariaLabel={t("重要度")}
-                value={String(importance)}
-                onChange={v => setImportance(Number(v))}
-                options={[
-                  { value: '5', label: t("5 · 核心") },
-                  { value: '4', label: t("4 · 重要") },
-                  { value: '3', label: t("3 · 普通") },
-                  { value: '2', label: t("2 · 较低") },
-                  { value: '1', label: t("1 · 参考") },
-                ]}
-              />
-            </div>
           </div>
+          {scope === 'bot' && (
+            <label className="cete_member_row">
+              <input type="checkbox" checked={dmOnly} onChange={e => resetAudience(scopeId, e.target.checked)} />
+              {t("仅用于你和该角色的单聊")}
+            </label>
+          )}
           <label className="cete_field">
-            {t("记忆内容（建议精简为一条清晰陈述）")}
-            <textarea
-              className="cete_textarea"
-              required
-              rows={4}
-              maxLength={4000}
-              value={content}
-              onChange={e => setContent(e.target.value)}
-            />
+            <span className="cete_label">{sharing ? t("可共享的结论") : t("记忆内容")}</span>
+            {scope === 'bot' && !dmOnly && <span className="cete_hint">{t("该角色在群聊或回答同事时也能使用这条记忆。")}</span>}
+            {sharing && <span className="cete_hint">{t("只写允许对方使用的内容。原消息不会附带，修改原文也不会同步。")}</span>}
+            <textarea className="cete_textarea" rows={4} required value={content}
+              placeholder={t("写下希望下次还记得的事")} onChange={e => edit({ content: e.target.value })} />
           </label>
-          {roomDecision && <details className="cete_field">
-            <summary>{t("补充决定依据和重新评估条件（可选）")}</summary>
-            <label>{t("为什么这样决定？")}
-              <textarea className="cete_textarea" rows={2} maxLength={800} value={rationale}
-                onChange={e => setRationale(e.target.value)} />
-            </label>
-            <label>{t("什么时候值得重新考虑？")}
-              <textarea className="cete_textarea" rows={2} maxLength={800} value={revisit}
-                onChange={e => setRevisit(e.target.value)} />
-            </label>
+          {roomDecision && <details>
+            <summary><Icon name="chevronRight" size={14} />{t("补充理由与重新考虑的条件")}</summary>
+            <div className="cete_field_grid">
+              <label className="cete_field">{t("为什么这样决定？")}
+                <textarea className="cete_textarea" rows={2} value={rationale}
+                  placeholder={t("例如，现有测试已经全部通过")} onChange={e => edit({ rationale: e.target.value })} />
+              </label>
+              <label className="cete_field">{t("什么时候值得重新考虑？")}
+                <textarea className="cete_textarea" rows={2} value={revisit}
+                  placeholder={t("例如，出现新的失败案例")} onChange={e => edit({ revisit: e.target.value })} />
+              </label>
+            </div>
             <div className="cete_hint">{t("随决定一起保存到目标群，群成员可见。")}</div>
           </details>}
-          {savedText.length > 4000 && <div role="alert" className="cete_modal_error">{t("请将决定和补充内容缩短到 4000 字以内。")}</div>}
-          <div className="cete_field">
-            <span className="cete_label">{t("标签（可选）")}</span>
-            <TagChipsInput
-              ariaLabel={t("标签")}
-              values={tags}
-              onChange={setTags}
-              placeholder={t("例如：偏好、规范（回车添加）")}
-            />
-          </div>
-          <label className="cete_member_row">
-            <input type="checkbox" checked={pinned} onChange={e => setPinned(e.target.checked)} />
-            {t("置顶此记忆（每次对话优先加载）")}
-          </label>
-          {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}
-          <div className="cete_workspace_actions">
-            <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || !content.trim() || savedText.length > 4000 || (scope !== 'user' && !scopeId)}>
-              {saving ? t("保存中...") : t("保存记忆")}
-            </button>
-            <button type="button" className="cete_btn" onClick={onClose}>{t("取消")}</button>
-          </div>
-        </form>
-      </section>
+          <details>
+            <summary><Icon name="chevronRight" size={14} />{t("标签与优先级")}</summary>
+            <div className="cete_field_grid">
+              <div className="cete_field">
+                <span className="cete_label">{t("标签（可选）")}</span>
+                <TagChipsInput
+                  ariaLabel={t("标签")}
+                  values={tags}
+                  onChange={tags => edit({ tags })}
+                  placeholder={t("例如：偏好、规范（回车添加）")}
+                />
+              </div>
+              <label className="cete_field">
+                <span className="cete_label">{t("重要度")}</span>
+                <select className="cete_input" value={importance} onChange={e => edit({ importance: Number(e.target.value) })}>
+                  {[t("1 · 参考"), t("2 · 较低"), t("3 · 普通"), t("4 · 重要"), t("5 · 核心")].map((label, i) =>
+                    <option key={i} value={i + 1}>{label}</option>)}
+                </select>
+              </label>
+            </div>
+            <label className="cete_member_row">
+              <input type="checkbox" checked={pinned} onChange={e => edit({ pinned: e.target.checked })} />
+              {t("置顶（每次优先加载）")}
+            </label>
+          </details>
+        </div>
+        <div className="cete_modal_foot">
+          {error || tooLong
+            ? <span role="alert" className="cete_modal_error">{tooLong ? t("记忆内容不能超过 4000 个字符。") : error}</span>
+            : <span className="cete_hint">{savedText.length} / 4000</span>}
+          <button type="button" className="cete_btn" onClick={onClose}>{t("取消")}</button>
+          <button type="submit" className="cete_btn cete_btn_primary" disabled={!canSave}>
+            {saving ? t("保存中...") : sharing && roomDecision ? t("保存为群决定") : t("保存记忆")}
+          </button>
+        </div>
+      </form>
     </div>
   )
 }

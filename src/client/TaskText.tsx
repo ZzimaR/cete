@@ -10,9 +10,17 @@ interface Props {
   conversationId?: string
   text: string
   more?: boolean
+  outdated?: boolean
 }
 
-export function TaskText({ id, field, conversationId, text, more }: Props) {
+export function TaskText({ outdated, ...props }: Props) {
+  return <>
+    {outdated && <div className="cete_hint">{t("这份结果依据的群决定已变更或待确认。后续任务不会自动沿用这份结果。")}</div>}
+    <TextBody {...props} />
+  </>
+}
+
+function TextBody({ id, field, conversationId, text, more }: Props) {
   const [offsets, setOffsets] = useState([0])
   const [page, setPage] = useState<TaskTextPage>()
   const [error, setError] = useState('')

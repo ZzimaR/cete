@@ -1,4 +1,5 @@
 import { extendRule } from '../../shared/lesson-rules.ts'
+import { isDisputed } from './evidence.ts'
 import type { CollabTaskRecord, LessonKind, MemoryRecord } from '../../shared/types.ts'
 import { containsSecretPattern, isOneOff, isUserCorrection, redactSecrets } from './extraction.ts'
 
@@ -25,12 +26,12 @@ interface LessonInput {
 export function taskLessonInput(task: CollabTaskRecord, guidance: string): LessonInput | undefined {
   const reviews = task.acceptance?.reviewer ? task.acceptance.reviews ?? [] : []
   const last = reviews.at(-1)
-  const failure = reviews.findLast(r => r.outcome === 'returned' || r.outcome === 'paused')
+  const failure = reviews.findLast(r => !isDisputed(r) && (!r.source || r.source === 'reviewer') && !r.refreshDecisionIds && (r.outcome === 'returned' || r.outcome === 'paused'))
   const corrections = [...(task.answers ?? []).map(a => a.answer), ...guidance.split('[用户补充指令]')]
     .filter(isUserCorrection).slice(-2)
   let kind: LessonKind
   let evidence: string
-  if (task.status === 'paused' && last?.outcome === 'paused') {
+  if (task.status === 'paused' && last?.outcome === 'paused' && !isDisputed(last) && (!last.source || last.source === 'reviewer')) {
     kind = 'review'
     evidence = last.reason
   } else if (task.status === 'completed' && failure && last?.outcome === 'accepted') {

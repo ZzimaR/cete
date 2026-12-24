@@ -22,8 +22,11 @@ export async function selectSemanticMatches(
   if (!query || (options.tokenBudget ?? 1500) < 32) return
   const { longTerms, shortTerms, allTerms } = extractSearchTerms(query)
   if (!allTerms.length) return
-  const scope = { botId: options.botId, roomId: options.roomId, includeBotMemory: options.includeBotMemory !== false }
-  const pool = service.queryScopedRecent(scope, 64)
+  const scope = { botId: options.botId, roomId: options.roomId, conversationId: options.conversationId, includeBotMemory: options.includeBotMemory !== false }
+  // Split the existing shortlist between scoped search and recent context.
+  // A shared noun is a retrieval cue, not proof that the right record was found.
+  const matched = service.queryScopedMatches(scope, { longTerms, shortTerms }, 12, true).records
+  const pool = [...matched.slice(0, 12), ...service.queryScopedRecent(scope, 120)]
   if (!pool.length) return
   // Append only complete observations to an existing search. A pin alone must
   // never trigger ranking, displace a regular candidate or stop lexical search.
@@ -34,27 +37,27 @@ export async function selectSemanticMatches(
   const held = service.pendingChangeIds(pool)
   const candidates: Array<{ record: typeof pool[number]; excerpt: string }> = []
   const seen = new Set<string>()
+  // Keep the original text budget and a bounded allowance for JSON framing.
   let remaining = 4000
+  let framed = 4600
   for (const record of pool) {
     if (held.has(record.id) || containsSecretPattern(record.content)) continue
     const text = record.content.toLowerCase()
-    const direct = text.includes(query.toLowerCase()) || record.tags?.some(tag => query.toLowerCase().includes(tag.toLowerCase()))
+    const direct = text.includes(query.toLowerCase())
     if (record.pinned) {
       if (!candidates.length || direct || allTerms.some(term => text.includes(term))) continue
-    } else {
-      // A substantial lexical match already has a path through FTS.
-      const matches = longTerms.filter(term => text.includes(term))
-      if (direct || matches.some(term => term.length >= 4) || matches.length >= 2 ||
-          shortTerms.filter(term => text.includes(term)).length >= 2) return
-    }
+    } else if (direct) return
     const key = duplicateKey(record)
     if (seen.has(key)) continue
     seen.add(key)
-    const excerpt = memoryExcerpt(record.content, [], 180)
+    const excerpt = memoryExcerpt(record.content, allTerms, 180)
     if (record.pinned && excerpt !== record.content) continue
-    if (remaining < excerpt.length || candidates.length >= 24) continue
+    if (remaining < excerpt.length || candidates.length >= 120) continue
+    const size = JSON.stringify({ index: candidates.length, text: excerpt }).length + 1
+    if (framed < size) continue
     candidates.push({ record, excerpt })
     remaining -= excerpt.length
+    framed -= size
   }
   if (!candidates.length) return
   const entries = candidates.map(({ excerpt }, index) => ({ index, text: excerpt }))
@@ -68,8 +71,11 @@ export async function selectSemanticMatches(
   // top three says nothing about whether an observation needs verification.
   const matches = new Map<string, SemanticMatch>()
   candidates.forEach(({ record }, index) => {
+    // Ranking a few items does not reject other evidence. An empty verdict
+    // cannot revoke an agreement or silently suppress a room decision.
     if (record.pinned && indices.length) return
-    matches.set(record.id, { content: record.content, rank: indices.indexOf(index),
+    if ((indices.length || record.type === 'decision') && !indices.includes(index)) return
+    matches.set(record.id, { content: record.content, version: record.updatedAtMs, rank: indices.indexOf(index),
       ignoredPinVersion: record.pinned ? record.updatedAtMs : undefined })
   })
   return matches

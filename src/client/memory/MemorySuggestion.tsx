@@ -34,6 +34,7 @@ function SuggestionCard({ item, bots, onResolved }: {
   const [error, setError] = useState('')
 
   const action = item.suggestedAction ?? 'add'
+  const alternatives = action === 'add' && !!item.targetMemoryId && !!item.previousContent
   const targetName = item.scope === 'user'
     ? t("全部智能体")
     : (bots.find(b => b.id === item.scopeId)?.name ?? SCOPE_LABELS[item.scope])
@@ -42,22 +43,22 @@ function SuggestionCard({ item, bots, onResolved }: {
     ? t("发现已有记忆需要更新")
     : action === 'archive'
       ? t("建议归档过时记忆")
-      : t("发现一条值得记住的信息")
+      : alternatives ? t("发现相似记忆") : t("发现一条值得记住的信息")
 
   const approveLabel = action === 'update' || action === 'merge'
     ? t("确认更新")
     : action === 'archive'
       ? t("确认归档")
-      : t("记住")
+      : alternatives ? t("两条都留") : item.lessonKind ? t("记住") : t("确认新增")
 
-  const handleConfirm = async (decision: 'approve' | 'dismiss') => {
+  const handleConfirm = async (decision: 'approve' | 'dismiss' | 'replace') => {
     setBusy(true)
     setError('')
     try {
       const res = await ceteApi.confirmMemory({
         id: item.id,
         action: decision,
-        ...(decision === 'approve' && content.trim() !== item.content.trim() ? { content: content.trim() } : {}),
+        ...(decision !== 'dismiss' && content.trim() !== item.content.trim() ? { content: content.trim() } : {}),
       })
       if (res.stale) {
         setError(res.reason || t("这条记忆在建议生成后已被修改或归档，请检查最新内容或忽略此建议。"))
@@ -78,7 +79,9 @@ function SuggestionCard({ item, bots, onResolved }: {
           {item.lessonKind ? <LessonOrigin item={item} bots={bots} /> : <>
           <Icon name="brain" size={14} />
           <strong>{title}</strong>
-          <span className="cete_chip">{SCOPE_LABELS[item.scope]} · {targetName}</span>
+          <span className="cete_chip">{item.scope === 'bot'
+            ? item.dmOnly ? t("仅单聊") : t("单聊与群聊")
+            : SCOPE_LABELS[item.scope]} · {targetName}</span>
           </>}
         </span>
       </div>
@@ -87,7 +90,7 @@ function SuggestionCard({ item, bots, onResolved }: {
       {item.suggestedPinned !== undefined ? <div className="cete_hint">{t("确认后将{action}此记忆", { action: item.suggestedPinned ? t("置顶") : t("取消置顶") })}</div> : null}
       {item.previousContent && <MemoryDiff item={item} content={content} />}
 
-      {item.previousContent && (action === 'archive' || item.content !== item.previousContent) ? (
+      {!alternatives && item.previousContent && (action === 'archive' || item.content !== item.previousContent) ? (
         <div className="cete_hint">{t("待确认期间暂停引用原记录，忽略后恢复。")}</div>
       ) : null}
 
@@ -105,6 +108,8 @@ function SuggestionCard({ item, bots, onResolved }: {
       {error ? <div className="cete_modal_error">{error}</div> : null}
 
       <div className="cete_mem_suggest_acts">
+        {alternatives && <button type="button" className="cete_btn" disabled={busy || invalid}
+          onClick={() => void handleConfirm('replace')}>{t("替换原记录")}</button>}
         <button type="button" className="cete_btn" disabled={busy} onClick={() => void handleConfirm('dismiss')}>
           {t("忽略")}
         </button>
@@ -115,7 +120,7 @@ function SuggestionCard({ item, bots, onResolved }: {
         ) : null}
         <button
           type="button"
-          className="cete_btn cete_btn_primary"
+          className={alternatives ? 'cete_btn' : 'cete_btn cete_btn_primary'}
           disabled={busy || (action !== 'archive' && invalid)}
           onClick={() => void handleConfirm('approve')}
         >

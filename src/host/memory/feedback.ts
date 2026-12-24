@@ -17,7 +17,8 @@ export function fingerprint(parts: unknown[]) {
 // Only identical business inputs can reuse a decision. The model never supplies
 // an audience, a reference, a request key, or a feedback event.
 export function requestKey(o: RecallMemoriesOptions, task: boolean) {
-  const audience = fingerprint([o.roomId, o.botId, o.includeBotMemory, task, !!o.independentReview])
+  const origin = o.roomId ?? (o.conversationId === o.botId ? undefined : o.conversationId)
+  const audience = fingerprint([origin, o.botId, o.includeBotMemory, task, !!o.independentReview])
   return audience + '.' + fingerprint([audience, !!o.inspectOnly, o.queryText, ...(o.additionalQueries ?? [])])
 }
 

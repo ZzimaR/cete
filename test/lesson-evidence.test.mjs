@@ -17,6 +17,15 @@ function task(id, patch = {}) {
 const setup = t => trackDisposable(t, new CeteMemoryService(testTempDir(t, 'cete-proof-')))
 const count = (db, item) => db.supportEvents([item]).get(item.id)?.length ?? 0
 
+test('Multiple stages from the same chain supply one observation', t => {
+  const db = setup(t)
+  const m = db.create(shared)
+  for (const [id, chainId] of [['p1','A'], ['p2','A'], ['p3','B']]) {
+    db.recordSupport(task(id, { chainId }), '', [m], true)
+  }
+  assert.equal(count(db, m), 2)
+})
+
 test('Only a concrete detail beyond the request supports a fully loaded, current lesson', t => {
   const db = setup(t)
   const m = db.create(shared)

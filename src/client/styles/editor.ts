@@ -445,6 +445,8 @@ export const editorStyles = `
 }
 .cete_wizard .cete_textarea { min-height: 62px; resize: vertical; line-height: 1.6; }
 .cete_wizard .cete_segment_opt { flex: 1; }
+.cete_wizard .cete_modal_sub { white-space: normal; }
+.cete_wizard .cete_role_mode { margin-inline-start: 5px; font-size: 11px; opacity: .86; }
 .cete_wizard_cards, .cete_wizard_row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cete_wizard_cards button {
   display: flex; flex-direction: column; gap: 5px; text-align: left;
@@ -454,6 +456,11 @@ export const editorStyles = `
 .cete_wizard_cards button:hover { border-color: var(--cete-accent); background: var(--cete-accent-soft); }
 .cete_wizard_cards strong { font-size: 14px; }
 .cete_wizard_cards span { font-size: 12px; line-height: 1.55; color: var(--cete-fg-2); }
+.cete_wizard_cards .cete_wizard_team {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+  gap: 2px 8px; width: 100%; color: var(--cete-fg);
+}
+.cete_wizard_team span { color: var(--cete-accent); }
 @media (max-width: 520px) {
   .cete_wizard_cards, .cete_wizard_row { grid-template-columns: minmax(0, 1fr); }
 }

@@ -5,9 +5,26 @@ import { ceteApi } from './api.ts'
 import { t } from './i18n.ts'
 
 const teams = [
-  { title: '软件交付组', ids: ['coordinator', 'developer', 'reviewer'] },
-  { title: '科研分析组', ids: ['coordinator', 'researcher', 'analyst', 'reviewer'] },
-  { title: '内容编辑组', ids: ['researcher', 'editor', 'reviewer'] },
+  {
+    title: '修复搭档', ids: ['developer', 'reviewer'], mode: 'relay',
+    goal: '修小问题，核对改动', agreement: '先复现再修复，由另一人独立验证。说明哪些测试还没跑。',
+  },
+  {
+    title: '回归排查组', ids: ['tester', 'developer', 'reviewer'], mode: 'relay',
+    goal: '定位反复出现的问题，验证修复', agreement: '测试先复现并留下可重跑的用例，开发修复，复核按原始要求核对修复前后的结果。说明尚未运行的检查。',
+  },
+  {
+    title: '软件交付组', ids: ['coordinator', 'developer', 'reviewer'], mode: 'coordinator',
+    goal: '拆分需求，汇总交付', agreement: '先明确验收条件，再实施和自测。复核时按原需求检查，单列未解决的问题。',
+  },
+  {
+    title: '科研分析组', ids: ['coordinator', 'researcher', 'analyst', 'reviewer'], mode: 'coordinator',
+    goal: '查证来源，复算数据', agreement: '结论附来源和计算依据。把尚未验证的推测单独列出。',
+  },
+  {
+    title: '内容编辑组', ids: ['researcher', 'editor', 'reviewer'], mode: 'relay',
+    goal: '整理材料，撰写和校对', agreement: '先核实素材再成稿。保留出处，标明待核实的说法。',
+  },
 ] as const
 
 type Role = TeamDraft['roles'][number]
@@ -28,6 +45,7 @@ export function ButlerWizard({ bots, onClose, onCreated }: Props) {
   const [draft, setDraft] = useState<TeamDraft>()
   const [index, setIndex] = useState(0)
   const [renamed, setRenamed] = useState(false)
+  const [reused, setReused] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
@@ -49,7 +67,11 @@ export function ButlerWizard({ bots, onClose, onCreated }: Props) {
     return candidate
   }
 
-  function preview(next: TeamDraft) {
+  const sources = !draft && !single ? bots.filter(b => b.kind === 'room' && b.memberIds.length >= 2 &&
+    b.memberIds.length <= 8 && b.memberIds.every(id => bots.some(m => m.kind === 'bot' && m.id === id))) : []
+
+  function preview(next: TeamDraft, reuse = false) {
+    setReused(reuse)
     const used = new Set(taken)
     const name = suggest(next.name, used)
     const roles = next.roles.map(r => ({ ...r, name: suggest(r.name, used) }))
@@ -120,6 +142,21 @@ export function ButlerWizard({ bots, onClose, onCreated }: Props) {
               {busy ? t('正在生成…') : t('生成草稿')}
             </button>
             {error && <div role="alert" className="cete_modal_error">{error}</div>}
+            {sources.length > 0 && <select className="cete_input" value="" aria-label={t('沿用已有团队分工')} disabled={busy}
+              onChange={e => {
+                const source = sources.find(b => b.id === e.target.value)
+                if (!source) return
+                preview({
+                  name: source.name, description: '', roomMode: source.roomMode ?? 'relay',
+                  roles: source.memberIds.map(id => {
+                    const { name, description, systemPrompt } = bots.find(b => b.id === id)!
+                    return { name, description, systemPrompt, mode: 'chat' }
+                  }),
+                }, true)
+              }}>
+              <option value="">{t('沿用已有团队分工')}</option>
+              {sources.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}
+            </select>}
             <div className="cete_hint">{t('快捷模板 · 无需调用模型')}</div>
             <div className="cete_wizard_cards">
               {single ? ROLE_TEMPLATES.map(item => (
@@ -128,14 +165,21 @@ export function ButlerWizard({ bots, onClose, onCreated }: Props) {
                 </button>
               )) : teams.map(team => {
                 const roles = team.ids.map(makeRole)
-                const description = roles.map(r => r.name).join(' · ')
+                const description = team.ids.map(id => t(ROLE_TEMPLATES.find(item => item.id === id)!.title)).join(' · ')
                 return <button key={team.title} disabled={busy} onClick={() => preview({
-                  name: t(team.title), description: '', roles, roomMode: team.ids[0] === 'coordinator' ? 'coordinator' : 'relay',
-                })}><strong>{t(team.title)}</strong><span>{description}</span></button>
+                  name: t(team.title), description: '', roles, roomMode: team.mode, channelMemory: t(team.agreement),
+                })}>
+                  <span className="cete_wizard_team"><strong>{t(team.title)}</strong>
+                    <span>{t('新增 {count} 位助手', { count: roles.length })}</span>
+                  </span>
+                  <span>{t(team.goal)}</span>
+                  <span>{team.mode === 'relay' ? t('智能协作') : t('总管统筹')} · {description}</span>
+                </button>
               })}
             </div>
           </> : <>
-            {renamed && <div className="cete_hint">{t('为避免重名，已调整草稿中的名称，请确认。')}</div>}
+            {reused ? <div className="cete_hint">{t('新助手默认只对话。请核对复制的简介和职责。不会复制聊天、记忆、权限或工作目录。')}</div>
+              : renamed && <div className="cete_hint">{t('为避免重名，已调整草稿中的名称，请确认。')}</div>}
             {!single && <>
               <div className="cete_wizard_row">
                 <label>{t('群聊名称')}<input autoFocus className="cete_input" maxLength={80} value={draft.name}
@@ -155,6 +199,7 @@ export function ButlerWizard({ bots, onClose, onCreated }: Props) {
                 {draft.roles.map((r, i) => <button key={i} className={'cete_btn' + (i === index ? ' cete_btn_primary' : '')}
                   aria-pressed={i === index} onClick={() => setIndex(i)}>
                   {i === 0 && draft.roomMode === 'coordinator' && t('总管') + ' · '}{r.name.trim() || t('未命名')}
+                  <span className="cete_role_mode">{r.mode === 'agent' ? t('执行') : t('对话')}</span>
                 </button>)}
                 {draft.roles.length < 8 && <select className="cete_input" value="" aria-label={t('添加成员')} onChange={e => {
                   const member = makeRole(e.target.value as typeof ROLE_TEMPLATES[number]['id'])

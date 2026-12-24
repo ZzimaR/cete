@@ -1,4 +1,28 @@
 export const knowledgeStyles = `
+.cete_save_memory { width: min(560px, 100%); max-height: calc(100dvh - 48px); }
+.cete_save_memory .cete_modal_title, .cete_save_memory summary {
+  display: flex; align-items: center; gap: 8px;
+}
+.cete_save_memory .cete_modal_title svg { color: var(--cete-accent); }
+.cete_save_memory .cete_modal_body { gap: 12px; }
+.cete_save_memory details { border-top: 1px solid var(--cete-line); font-size: 13px; }
+.cete_save_memory summary { list-style: none; cursor: pointer; padding-top: 12px; }
+.cete_save_memory summary::-webkit-details-marker { display: none; }
+.cete_save_memory summary:hover { color: var(--cete-accent); }
+.cete_save_memory details[open] summary svg { transform: rotate(90deg); }
+.cete_save_memory details .cete_field_grid { margin: 12px 0 8px; }
+.cete_save_memory details textarea { min-height: 68px; }
+.cete_save_memory .cete_modal_foot > span { margin-right: auto; overflow-wrap: anywhere; }
+.cete_save_memory .cete_modal_foot .cete_btn { flex-shrink: 0; }
+@media (max-width: 540px) {
+  .cete_save_memory .cete_modal_head { padding: 12px 14px; }
+  .cete_save_memory .cete_modal_body { padding: 4px 14px 14px; gap: 10px; }
+  .cete_save_memory .cete_field_grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .cete_save_memory details textarea { min-height: 58px; }
+  .cete_save_memory .cete_modal_foot button { min-height: 38px; }
+  .cete_save_memory .cete_modal_foot { flex-wrap: wrap; justify-content: flex-end; padding: 12px; }
+  .cete_save_memory .cete_modal_error { width: 100%; }
+}
 .cete_organization { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .cete_finding[data-kind=conflict] .cete_lesson_source,
 .cete_group_checks[data-challenged=true] strong { color: light-dark(#a05a09, #ffbe6a); }
@@ -206,6 +230,17 @@ export const knowledgeStyles = `
   gap: 10px;
 }
 .cete_cfg_card.cete_memory_card { gap: 10px; min-width: 0; }
+.cete_decision_share {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 9px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--cete-hover);
+}
+.cete_decision_share > .cete_btn { justify-self: end; }
+.cete_decision_share .cete_memory_meta { justify-content: space-between; }
+.cete_decision_share .cete_textarea { width: 100%; resize: vertical; }
 .cete_memory_card .cete_memory_actions { margin-inline-start: auto; align-items: center; gap: 3px; }
 .cete_memory_card .cete_memory_actions .cete_btn + .cete_btn { margin-inline-start: 5px; }
 .cete_memory_card_head[data-compact=true] .cete_memory_badges { flex: 1 1 110px; }
@@ -377,10 +412,15 @@ export const knowledgeStyles = `
 
 /* ─── Context Trace Bar under Bot Replies ─── */
 .cete_trace_wrap {
-  margin-top: 6px;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.cete_trace_wrap[data-open='true'] { width: 100%; }
+@media (max-width: 540px) {
+  .cete_trace_wrap .cete_trace_toggle { min-height: 38px; }
 }
 .cete_trace_toggle {
   max-width: 100%;

@@ -333,6 +333,11 @@ export const ceteApi = {
       { method: 'POST', body: JSON.stringify(payload) })
   },
 
+  async publishMemory(source: MemoryRecord, roomId: string, content: string, pinned = false) {
+    const { id, updatedAtMs } = source
+    return fetchJson<{ memory: MemoryRecord }>('/api/cete/memories-publish',
+      { method: 'POST', body: JSON.stringify({ id, updatedAtMs, roomId, content, pinned }) })
+  },
   async saveMemory(payload: MemorySavePayload): Promise<{ memory: MemoryRecord; counts: { active: number; pending: number; archived: number; expired?: number } }> {
     return fetchJson<{ memory: MemoryRecord; counts: { active: number; pending: number; archived: number; expired?: number } }>(
       '/api/cete/memories-save',
@@ -349,7 +354,7 @@ export const ceteApi = {
 
   async confirmMemory(payload: {
     id: string
-    action: 'approve' | 'dismiss'
+    action: 'approve' | 'dismiss' | 'replace'
     scope?: MemoryScope
     scopeId?: string
     type?: MemoryType
@@ -455,11 +460,11 @@ export const ceteApi = {
     })
   },
 
-  async setTaskPaused(taskId: string, pause: boolean): Promise<CollabTaskRecord> {
+  async setTaskPaused(taskId: string, pause: boolean, reviewAtMs?: number): Promise<CollabTaskRecord> {
     const res = await fetchJson<{ task: CollabTaskRecord }>('/api/cete/tasks', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: pause ? 'pause' : 'resume', taskId }),
+      body: JSON.stringify({ action: pause ? 'pause' : reviewAtMs != null ? 'retry-review' : 'resume', taskId, reviewAtMs }),
     })
     return res.task
   },

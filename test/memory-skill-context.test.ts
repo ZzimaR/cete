@@ -359,6 +359,8 @@ test('Deleting a Bot or Room archives its scoped memories, and Room useRoleMemor
     memoryService: runtime.memory,
   })
   assert.ok(built.systemPrompt.includes('全局偏好保留'))
+  assert.match(built.systemPrompt, /\[默认约定\].*全局偏好保留/)
+  assert.match(built.systemPrompt, /只补充本轮未指定的要求/)
   assert.ok(built.systemPrompt.includes('频道共享决策'))
   assert.ok(!built.systemPrompt.includes('旧版角色私密指令'), 'legacy roleMemory must be suppressed')
   assert.ok(!built.systemPrompt.includes('结构化角色偏好'), 'structured bot memory must be suppressed')
@@ -479,9 +481,13 @@ test('Memory extraction pre-filter, secret guard, conflict UPDATE/ARCHIVE, confi
                     },
                     {
                       action: 'ADD',
-                      scope: 'user',
+                      scope: 'room',
                       type: 'preference',
                       content: '默认先给结论再展开细节。',
+                    },
+                    {
+                      action: 'ADD', scope: 'user', type: 'fact',
+                      content: 'Do not promote channel content globally.',
                       importance: 4,
                     },
                   ],
@@ -518,6 +524,7 @@ test('Memory extraction pre-filter, secret guard, conflict UPDATE/ARCHIVE, confi
   assert.equal(pending.length, 2)
   const updateSug = pending.find(p => p.suggestedAction === 'update')!
   const addSug = pending.find(p => p.suggestedAction === 'add')!
+  assert.equal(addSug.scope, 'room')
   assert.equal(updateSug.targetMemoryId, oldMem.id)
   assert.equal(updateSug.previousContent, '前端技术栈使用 Vue。')
 
@@ -632,6 +639,11 @@ test('Agent mounts scoped cete_memory_* and cete_skill_read tools, respects deni
   const res = await runtime.ask({ botIdOrName: agentBot.id, text: '帮我做一次安全评审' })
   assert.ok(registeredTools.has('cete_memory_search'))
   assert.ok(registeredTools.has('cete_memory_save'))
+  const save = registeredTools.get('cete_memory_save')!
+  await save.execute({ content: 'Only in this conversation', scope: 'bot' })
+  assert.equal(runtime.memory.list({ scope: 'bot' }).find(m => m.content === 'Only in this conversation')?.dmOnly, true)
+  await save.execute({ content: 'Sharing requires approval', scope: 'user' })
+  assert.ok(runtime.memory.list({ status: 'pending' }).some(m => m.content === 'Sharing requires approval'))
   assert.ok(registeredTools.has('cete_skill_read'))
   assert.equal(registeredTools.has('cete_memory_forget'), false, 'deniedTools must prevent mounting cete_memory_forget')
 
@@ -957,7 +969,6 @@ test('Lifecycle hardening: stale UPDATE cannot reactivate archived or overwrite 
   const existingWithSecret = mem.create({ scope: 'user', type: 'fact', content: '旧配置 token: sk-abcdef1234567890abcdef' })
   const fullPrompt = buildMemoryExtractionPrompt({
     isRoom: true,
-    allowBotScope: false,
     conversationName: '项目通道 password=mysecretpass99',
     userText: '请保持简洁',
     replies: [],
@@ -965,7 +976,7 @@ test('Lifecycle hardening: stale UPDATE cannot reactivate archived or overwrite 
   })
   assert.ok(!fullPrompt.includes('sk-abcdef1234567890abcdef'), 'existing memory secret must be redacted')
   assert.ok(!fullPrompt.includes('mysecretpass99'), 'conversation name secret must be redacted')
-  assert.ok(fullPrompt.includes('可用作用域: user, room）'), 'prompt must omit bot scope when allowBotScope is false')
+  assert.ok(fullPrompt.includes('可用作用域: room）'))
 
   // 5. Exact messageId lookup in draftSkillFromConversation works beyond 200 messages and throws on nonexistent id
   const captured: string[] = []

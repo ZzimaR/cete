@@ -666,19 +666,24 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
   let turnCount = 0
   const systemsSeen = []
   const offeredTools = []
+  const inputs = []
+  const routingEfforts = []
   let decision = '{"speakers":["Beta"]}'
   const relayCtx = createMockCtx({
     llm: {
       listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
       listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
+      resolveModelInfo: async () => ({ reasoning: { efforts: [{ id: 'off', name: 'Off' }] } }),
       async *stream(opts) {
         if ((opts.system || '').includes('You are a silent message router')) {
+          routingEfforts.push(opts.reasoningEffort)
           yield { type: 'text-delta', index: 0, text: decision }
           yield { type: 'finish', reason: { kind: 'stop' } }
           return
         }
         turnCount += 1
         systemsSeen.push(opts.system || '')
+        inputs.push(JSON.stringify(opts.messages))
         offeredTools.push((opts.tools ?? []).map(tool => tool.name))
         const isAlpha = (opts.system || '').includes('You are Alpha.')
         const reply = isAlpha ? `Alpha turn ${turnCount}, thanks @Beta for the context` : `Beta turn ${turnCount}, credited @Alpha`
@@ -716,6 +721,7 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
   })
   assert.equal(routedRes.replies.length, 1, 'semantic router should wake only Beta')
   assert.equal(routedRes.replies[0].senderName, 'Beta')
+  assert.equal(routingEfforts.at(-1), 'off')
 
   // A personal lookup cannot silently become a delegation. The restriction
   // must not carry over to subsequent explicit consultation or public handoff.
@@ -757,7 +763,17 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
   decision = JSON.stringify({ recipients: [botA.id, botB.id], responseOwner: botB.id, speakers: [botB.id] })
   assert.deepEqual((await relayRuntime.ask({botIdOrName: relayRoom.id, text: '由评审员答复'})).replies.map(r => r.senderName), ['Beta'])
   decision = '{"speakers":["Alpha","Beta"]}'
-  assert.equal((await relayRuntime.ask({botIdOrName: relayRoom.id, text: '大家怎么看？'})).replies.length, 2)
+  const separate = await relayRuntime.ask({botIdOrName: relayRoom.id, text: '大家怎么看？'})
+  assert.equal(separate.replies.length, 2)
+  assert.match(inputs.at(-2), /Reply only as Alpha/)
+  assert.match(inputs.at(-1), /Reply only as Beta/)
+  assert.ok(!inputs.at(-1).includes(separate.replies[0].text), 'the second speaker must not see the first answer')
+  for (const tools of offeredTools.slice(-2)) {
+    assert.ok(!tools.includes('cete_dm') && !tools.includes('cete_handoff'))
+  }
+  const soloRoom = store.saveBot({ name: 'Solo', kind: 'room', memberIds: [botA.id], roomMode: 'relay' })
+  await relayRuntime.ask({ botIdOrName: soloRoom.id, text: '@Alpha 讲个故事' })
+  assert.ok(!offeredTools.at(-1).includes('cete_handoff'))
   decision = '{"speakers":[]}'
   assert.equal((await relayRuntime.ask({botIdOrName: relayRoom.id, text: '谢谢，收到'})).replies.length, 0)
   decision = '{"speakers":["unknown"]}'

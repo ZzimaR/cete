@@ -185,7 +185,7 @@ export async function listDshModels(ctx: Context): Promise<{
   return { models, defaultSelection }
 }
 
-export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'modelConfig'> & { name?: string }, cfg: ResolvedCeteConfig): Promise<ResolvedRoute> {
+export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'modelConfig'> & { name?: string }, cfg: ResolvedCeteConfig, purpose?: 'routing'): Promise<ResolvedRoute> {
   const mc = bot.modelConfig
   if (mc.source === 'custom') {
     const baseUrl = customModelEndpoint(mc.baseUrl)
@@ -246,13 +246,16 @@ export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'mode
     )
   }
 
+  const selected = models.find(m => m.provider === provider && m.id === model)
+  // Keep the short routing budget available for the actual JSON response.
+  const effort = purpose === 'routing' && selected?.reasoning?.efforts.some(e => e.id === 'off') ? 'off' : mc.reasoningEffort
   return {
     source: 'dsh',
     provider,
     model,
-    contextWindow: models.find(m => m.provider === provider && m.id === model)?.contextWindow,
+    contextWindow: selected?.contextWindow,
     ...(mc.temperature !== undefined ? { temperature: mc.temperature } : {}),
     ...(mc.maxTokens !== undefined ? { maxTokens: mc.maxTokens } : {}),
-    ...(mc.reasoningEffort ? { reasoningEffort: mc.reasoningEffort } : {}),
+    ...(effort ? { reasoningEffort: effort } : {}),
   }
 }

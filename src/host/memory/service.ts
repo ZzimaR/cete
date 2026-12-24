@@ -1,3 +1,5 @@
+import { annotatePublications, installPublications, isPublished, linkPublication } from './publications.ts'
+import { containsSecretPattern } from './extraction.ts'
 import { JudgmentFeedback, installFeedback } from './feedback.ts'
 import { conflictTargets, installOrganization, MemoryOrganization } from './organization.ts'
 import { Consolidations, installConsolidations } from './consolidation.ts'
@@ -7,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import type { MemoryRecord, MemoryScope, MemoryStatus, MemorySuggestionAction, MemoryType } from '../../shared/types.ts'
+import type { MessageRecord, MemoryRecord, MemoryScope, MemoryStatus, MemorySuggestionAction, MemoryType } from '../../shared/types.ts'
 import { DAY_MS, installHistory, retention } from './lifecycle.ts'
 import { CeteError } from '../errors.ts'
 
@@ -36,7 +38,7 @@ export interface CreateMemoryInput {
 }
 
 export interface ConfirmPendingInput {
-  action: 'approve' | 'dismiss'
+  action: 'approve' | 'dismiss' | 'replace'
   scope?: MemoryScope
   scopeId?: string
   type?: MemoryType
@@ -60,6 +62,7 @@ export interface UpdateMemoryInput {
 }
 
 export interface ListMemoryFilter {
+  audience?: MemoryAudience
   availability?: 'current' | 'expired'
   scope?: MemoryScope
   scopeId?: string
@@ -69,6 +72,15 @@ export interface ListMemoryFilter {
   lessonsOnly?: boolean
   query?: string
   limit?: number
+}
+
+interface MemoryAudience {
+  botId: string
+  roomId?: string
+  /** The original conversation follows a request across teammate consultations. */
+  conversationId?: string
+  includeBotMemory: boolean
+  nowMs?: number
 }
 
 interface MemoryRow {
@@ -249,6 +261,7 @@ export class CeteMemoryService {
     db.exec("CREATE INDEX IF NOT EXISTS idx_memories_target_pending ON memories(target_memory_id) WHERE status = 'pending'")
     if (!cols.has('idle_days')) db.exec('ALTER TABLE memories ADD COLUMN idle_days INTEGER')
     installHistory(db)
+    installPublications(db)
     installEvidence(db)
     installFeedback(db)
     installConsolidations(db)
@@ -291,6 +304,24 @@ export class CeteMemoryService {
   }
 
   create(input: CreateMemoryInput): MemoryRecord {
+    return this.insert(input)
+  }
+
+  annotatePublications(records: MemoryRecord[]) {
+    annotatePublications(this.database(), records)
+  }
+
+  publish(source: LessonRef, roomId: string, content: string, pinned = false): MemoryRecord {
+    if (!source?.id || !Number.isSafeInteger(source.updatedAtMs) || !roomId?.trim()) {
+      throw new CeteError('Missing source version or destination.', 'CETE_INVALID_ARGS')
+    }
+    if (typeof content !== 'string' || containsSecretPattern(content)) {
+      throw new CeteError('请移除结论中的凭据或密钥。', 'CETE_INVALID_ARGS')
+    }
+    return this.insert({ scope: 'room', scopeId: roomId, type: 'decision', content, pinned }, source)
+  }
+
+  private insert(input: CreateMemoryInput, origin?: LessonRef): MemoryRecord {
     const scope = normalizeScope(input.scope)
     const scopeId = scope === 'user' ? undefined : String(input.scopeId ?? '').trim()
     if (scope !== 'user' && !scopeId) {
@@ -337,6 +368,14 @@ export class CeteMemoryService {
     const db = this.database()
     db.exec('BEGIN IMMEDIATE')
     try {
+      if (origin) {
+        const source = this.require(origin.id)
+        if (source.updatedAtMs !== origin.updatedAtMs || source.status !== 'active' ||
+            (source.expiresAtMs ?? Infinity) <= Date.now() || this.pendingChangeIds([source]).size) {
+          throw new CeteError('来源已变更、过期或待确认，请刷新后重试。', 'CETE_INVALID_ARGS')
+        }
+        linkPublication(db, source, record)
+      }
       db.prepare(`
         INSERT INTO memories (
           id, lesson_kind, lesson_task_id, scope, scope_id, type, content, tags_json,
@@ -423,6 +462,12 @@ export class CeteMemoryService {
         updatedAtMs: Math.max(now, existing.updatedAtMs + 1),
         ...retention(patch, now, existing),
       }
+      if (isPublished(db, cleanId) && (scope !== existing.scope || scopeId !== existing.scopeId ||
+          updated.content !== existing.content || updated.type !== existing.type ||
+          updated.expiresAtMs !== existing.expiresAtMs || updated.idleDays !== existing.idleDays ||
+          (updated.status !== existing.status && updated.status !== 'archived'))) {
+        throw new CeteError('请从原始记忆重新共享结论。', 'CETE_INVALID_ARGS')
+      }
       if (existing.lessonKind && (scope !== existing.scope || scopeId !== existing.scopeId ||
           Boolean(updated.dmOnly) !== Boolean(existing.dmOnly))) {
         throw new CeteError('Lesson visibility cannot be changed.', 'CETE_INVALID_ARGS')
@@ -502,7 +547,7 @@ export class CeteMemoryService {
       const row = db.prepare('SELECT * FROM memories WHERE id = ?').get(cleanId) as unknown as MemoryRow | undefined
       if (!row) {
         db.exec('COMMIT')
-        return { alreadyHandled: true, ...(input.action === 'approve' && { stale: true }) }
+        return { alreadyHandled: true, ...(input.action !== 'dismiss' && { stale: true }) }
       }
       const pending = rowToRecord(row)
       if (pending.status !== 'pending') {
@@ -521,7 +566,12 @@ export class CeteMemoryService {
         db.exec('COMMIT')
         return { stale: true, reason: '建议已过期，请忽略此建议。' }
       }
-      const action = pending.suggestedAction ?? 'add'
+      // A similarity match is only a comparison until the user explicitly picks replacement.
+      if (input.action === 'replace' && (pending.suggestedAction !== 'add' ||
+          !pending.previousContent || !pending.targetMemoryId || pending.lessonKind)) {
+        throw new CeteError('This proposal has no replacement target.', 'CETE_INVALID_ARGS')
+      }
+      const action = input.action === 'replace' ? 'update' : pending.suggestedAction ?? 'add'
       if (action === 'update' || action === 'merge' || action === 'archive') {
         const targetRow = pending.targetMemoryId
           ? (db.prepare('SELECT * FROM memories WHERE id = ?').get(pending.targetMemoryId) as unknown as MemoryRow | undefined)
@@ -531,6 +581,10 @@ export class CeteMemoryService {
           return { stale: true, reason: '目标记忆已不存在，建议已过期。请忽略此建议或手动新建记忆。' }
         }
         const target = rowToRecord(targetRow)
+        if (action !== 'archive' && isPublished(db, target.id)) {
+          db.exec('COMMIT')
+          return { stale: true, reason: '请从原始记忆重新共享结论。' }
+        }
         if (target.status !== 'active' || (target.expiresAtMs != null && target.expiresAtMs <= now)) {
           db.exec('COMMIT')
           return {
@@ -627,10 +681,14 @@ export class CeteMemoryService {
     }
   }
 
-  /**
-   * Check whether an active or pending memory with identical or highly similar content already exists in the same scope.
-   */
   hasSimilarPendingOrActive(scope: MemoryScope, scopeId: string | undefined, content: string, lessonSource?: string): boolean {
+    return !!this.matchPendingOrActive(scope, scopeId, content, lessonSource)
+  }
+
+  /**
+   * Similarity can trigger review, but only identical text is safe to discard.
+   */
+  matchPendingOrActive(scope: MemoryScope, scopeId: string | undefined, content: string, lessonSource?: string, dmOnly = false): 'same' | 'similar' | { id: string; content: string } | undefined {
     const normalize = (s: string) => s.replace(/[\s，。！？、；：“”‘’（）()\[\]【】,.!?;:'"-]+/g, '').toLowerCase()
     const bigrams = (s: string): Set<string> => {
       const set = new Set<string>()
@@ -638,19 +696,20 @@ export class CeteMemoryService {
       return set
     }
     const norm = normalize(content)
-    if (!norm) return false
+    if (!norm) return
     const normGrams = bigrams(norm)
     const db = this.database()
-    const rows = db.prepare(`SELECT content FROM memories
+    const rows = db.prepare(`SELECT id, content, status FROM memories
       WHERE scope = ? AND scope_id IS ? AND status IN ('active','pending')
-        AND (expires_at_ms IS NULL OR expires_at_ms > ?)
+        AND dm_only = ? AND (expires_at_ms IS NULL OR expires_at_ms > ?)
         AND (lesson_kind IS NULL AND ? IS NULL OR source_conversation_id = ?) LIMIT 200`
-    ).all(scope, scopeId ?? null, Date.now(), lessonSource ?? null, lessonSource ?? null) as Array<{ content: string }>
-    return rows.some(r => {
+    ).all(scope, scopeId ?? null, Number(dmOnly), Date.now(), lessonSource ?? null, lessonSource ?? null) as Array<{ id: string; content: string; status: string }>
+    if (rows.some(r => r.content.trim() === content.trim())) return 'same'
+    if (lessonSource) return
+    const similar = rows.filter(r => {
       const existing = normalize(r.content)
       if (!existing) return false
       if (existing === norm) return true
-      if (lessonSource) return false
       if (norm.length >= 8 && (existing.includes(norm) || norm.includes(existing))) return true
       if (normGrams.size >= 4) {
         const exGrams = bigrams(existing)
@@ -661,6 +720,9 @@ export class CeteMemoryService {
       }
       return false
     })
+    const [only] = similar
+    if (only && similar.length === 1 && only.status === 'active') return { id: only.id, content: only.content }
+    return similar.length ? 'similar' : undefined
   }
 
   retireReviewSuggestion(taskId: string): void {
@@ -717,6 +779,11 @@ export class CeteMemoryService {
     const where: string[] = []
     const params: Array<string | number> = []
 
+    if (filter?.audience) {
+      const scope = this.buildScopeFilter(filter.audience)
+      where.push(scope.whereSql)
+      params.push(...scope.params)
+    }
     if (filter?.availability) {
       where.push(filter.availability === 'expired' ? 'expires_at_ms <= ?' : '(expires_at_ms IS NULL OR expires_at_ms > ?)')
       params.push(Date.now())
@@ -807,12 +874,49 @@ export class CeteMemoryService {
       }
       const held = this.pendingChangeIds(records)
       const insert = db.prepare('INSERT OR IGNORE INTO lesson_evidence(memory_id, task_id, observed_at_ms) VALUES(?,?,?)')
-      for (const m of records) if (!held.has(m.id)) insert.run(m.id, task.id, task.completedAtMs ?? task.updatedAtMs)
+      // Multiple stages from one handoff share the same underlying observation.
+      const source = task.chainId ? 'chain:' + task.chainId : task.parentTaskId || task.id
+      for (const m of records) if (!held.has(m.id)) insert.run(m.id, source, task.completedAtMs ?? task.updatedAtMs)
       db.exec('COMMIT')
     } catch (err) {
       try { db.exec('ROLLBACK') } catch {}
       throw err
     }
+  }
+
+  // Cache only within this read. A pin can be loaded on every turn but its
+  // revision may expire or be withdrawn before the next request.
+  markSharedReplies(roomId: string, messages: MessageRecord[]) {
+    const outdated = new Map<string, boolean>()
+    return messages.map(m => {
+      const refs = m.sharedDecisionRefs
+      if (!refs?.length || m.role !== 'bot') return m
+      const key = JSON.stringify(refs)
+      if (!outdated.has(key)) outdated.set(key, this.revisedRoomDecisions(roomId, refs)?.length !== 0)
+      return outdated.get(key) ? { ...m, outdatedBasis: true } : m
+    })
+  }
+
+  // Only explicitly shared conclusions need withdrawal from conversation history.
+  publicationRefs(refs?: LessonRef[]) {
+    if (!refs?.length) return
+    const db = this.database()
+    const shared = refs.filter(ref => isPublished(db, ref.id))
+    if (shared.length) return shared.map(({ id, updatedAtMs }) => ({ id, updatedAtMs }))
+  }
+
+  /** Check only the revisions seen by this delivery, without returning any text. */
+  revisedRoomDecisions(roomId: string, refs: { id: string; updatedAtMs: number }[]): string[] | undefined {
+    const records: MemoryRecord[] = []
+    const changed = new Set<string>()
+    for (const ref of refs) {
+      const m = this.get(ref.id)
+      if (!m || m.scope !== 'room' || m.scopeId !== roomId || m.type !== 'decision' ||
+          m.status !== 'active' || (m.expiresAtMs ?? Infinity) <= Date.now()) return
+      if (m.updatedAtMs !== ref.updatedAtMs) changed.add(m.id)
+      records.push(m)
+    }
+    if (!this.pendingChangeIds(records).size) return [...changed]
   }
 
   /** Only inspect already scoped candidates. Never return a proposal's contents to a model. */
@@ -833,7 +937,10 @@ export class CeteMemoryService {
           AND (p.suggested_action='archive' OR trim(p.content)<>trim(m.content))
         ${includeConflicts ? 'UNION ALL ' + conflictTargets : ''}
       )
-      SELECT DISTINCT visible.id FROM held JOIN memories m ON held.id=m.id
+      SELECT DISTINCT visible.id FROM (
+        SELECT id FROM held UNION ALL
+        SELECT p.id FROM memory_publications p JOIN held h ON p.source_id=h.id
+      ) blocked JOIN memories m ON blocked.id=m.id
       JOIN memories visible ON visible.scope=m.scope AND visible.scope_id IS m.scope_id
         AND visible.dm_only=m.dm_only AND visible.content=m.content
         AND (m.scope <> 'bot' OR (CASE WHEN visible.lesson_kind IS NOT NULL THEN visible.source_conversation_id END)
@@ -843,12 +950,7 @@ export class CeteMemoryService {
     return new Set(rows.map(row => row.id))
   }
 
-  private buildScopeFilter(options: {
-    botId: string
-    roomId?: string
-    includeBotMemory: boolean
-    nowMs?: number
-  }): { whereSql: string; params: Array<string | number> } {
+  private buildScopeFilter(options: MemoryAudience): { whereSql: string; params: Array<string | number> } {
     const now = options.nowMs ?? Date.now()
     const clauses: string[] = [`scope = 'user'`]
     const params: Array<string | number> = [now]
@@ -856,6 +958,8 @@ export class CeteMemoryService {
     if (options.includeBotMemory) {
       if (options.roomId) {
         clauses.push(`(scope = 'bot' AND scope_id = ? AND dm_only = 0 AND (lesson_kind IS NULL OR source_conversation_id = ?))`)
+      } else if (options.conversationId != null && options.conversationId !== options.botId) {
+        clauses.push(`(scope = 'bot' AND scope_id = ? AND dm_only = 0 AND lesson_kind IS NULL)`)
       } else {
         clauses.push(`(scope = 'bot' AND scope_id = ? AND (lesson_kind IS NULL OR dm_only = 1))`)
       }
@@ -905,12 +1009,7 @@ export class CeteMemoryService {
   /**
    * Scoped pinned memories (always queried independently of total memory count).
    */
-  queryScopedPinned(options: {
-    botId: string
-    roomId?: string
-    includeBotMemory: boolean
-    nowMs?: number
-  }, limit = 20): MemoryRecord[] {
+  queryScopedPinned(options: MemoryAudience, limit = 20): MemoryRecord[] {
     const db = this.database()
     const { whereSql, params } = this.buildScopeFilter(options)
     const rows = db.prepare(`
@@ -925,12 +1024,7 @@ export class CeteMemoryService {
   /**
    * Scoped high-importance non-pinned preferences.
    */
-  queryScopedImportantPreferences(options: {
-    botId: string
-    roomId?: string
-    includeBotMemory: boolean
-    nowMs?: number
-  }, limit = 20): MemoryRecord[] {
+  queryScopedImportantPreferences(options: MemoryAudience, limit = 20): MemoryRecord[] {
     const db = this.database()
     const { whereSql, params } = this.buildScopeFilter(options)
     const rows = db.prepare(`
@@ -943,22 +1037,18 @@ export class CeteMemoryService {
   }
 
   /**
-   * Scoped recent non-pinned memories (used when query has no search terms).
+   * Reload currently visible non-pinned records, optionally limited to the ranked IDs.
    */
-  queryScopedRecent(options: {
-    botId: string
-    roomId?: string
-    includeBotMemory: boolean
-    nowMs?: number
-  }, limit = 40): MemoryRecord[] {
+  queryScopedRecent(options: MemoryAudience, limit = 40, ids?: string[]): MemoryRecord[] {
     const db = this.database()
     const { whereSql, params } = this.buildScopeFilter(options)
     const rows = db.prepare(`
       SELECT * FROM memories
       WHERE ${whereSql} AND pinned = 0
+        ${ids ? 'AND id IN (SELECT value FROM json_each(?))' : ''}
       ORDER BY updated_at_ms DESC
       LIMIT ?
-    `).all(...params, limit) as unknown as MemoryRow[]
+    `).all(...params, ...(ids ? [JSON.stringify(ids)] : []), limit) as unknown as MemoryRow[]
     return rows.map(rowToRecord)
   }
 
@@ -967,34 +1057,29 @@ export class CeteMemoryService {
    * (no 400-row pre-cutoff, so old memories remain recallable even with thousands of records).
    */
   queryScopedMatches(
-    options: {
-      botId: string
-      roomId?: string
-      includeBotMemory: boolean
-      nowMs?: number
-    },
+    options: MemoryAudience,
     terms: { shortTerms: string[]; longTerms: string[] },
     limit = 120,
     diversify = false,
   ): { records: MemoryRecord[]; ftsHitIds: Set<string> } {
     const db = this.database()
     const { whereSql, params } = this.buildScopeFilter(options)
-    const ftsHitIds = this.matchFtsIds(terms.longTerms)
-
+    const ftsHitIds = new Set<string>()
     const resultsById = new Map<string, MemoryRecord>()
 
-    // 1. Always fetch FTS5 trigram matches first so high-specificity 3+ char hits are never crowded out by common 2-char words
-    if (ftsHitIds.size > 0) {
-      const ftsList = [...ftsHitIds].slice(0, 200)
-      const ftsRows = db.prepare(`
-        SELECT * FROM memories
-        WHERE ${whereSql}
-          AND pinned = 0
-          AND id IN (${ftsList.map(() => '?').join(', ')})
-        ORDER BY importance DESC, updated_at_ms DESC
-        LIMIT ?
-      `).all(...params, ...ftsList, limit) as unknown as MemoryRow[]
-      for (const row of ftsRows) resultsById.set(row.id, rowToRecord(row))
+    // Restrict eligibility before taking the top matches. A different room must
+    // not consume this room's candidate slots. Keep the substring fallback below.
+    const termsQuery = terms.longTerms.filter(t => t.length >= 3).slice(0, 16).map(escapeFts5Term).join(' OR ')
+    if (termsQuery) {
+      const rows = db.prepare(`
+        SELECT m.* FROM memories_fts f JOIN memories m ON m.id = f.id
+        WHERE memories_fts MATCH ? AND ${whereSql} AND pinned = 0
+        ORDER BY rank, updated_at_ms DESC, m.id LIMIT ?
+      `).all(termsQuery, ...params, limit) as unknown as MemoryRow[]
+      for (const row of rows) {
+        ftsHitIds.add(row.id)
+        resultsById.set(row.id, rowToRecord(row))
+      }
     }
 
     // A repeated message can exhaust even the pre-ranking candidate cap.
@@ -1006,7 +1091,7 @@ export class CeteMemoryService {
     // Keep the full bounded query. With several sources interleaved, a second
     // prefix cut can discard every subject term while retaining generic criteria.
     const likeTerms = [...terms.shortTerms.slice(0, 24), ...terms.longTerms.slice(0, 16)]
-    if (likeTerms.length > 0 && (crowded || resultsById.size < limit)) {
+    if (likeTerms.length > 0 && (crowded || resultsById.size < limit || terms.shortTerms.length > 0)) {
       const matchClauses: string[] = []
       const matchParams: Array<string | number> = []
       const scoreTerms: string[] = []
@@ -1043,9 +1128,7 @@ export class CeteMemoryService {
     return { records: [...resultsById.values()], ftsHitIds }
   }
 
-  /**
-   * FTS5 trigram match IDs for terms >= 3 characters.
-   */
+  /** Raw index IDs only. Use queryScopedMatches for model-visible results. */
   matchFtsIds(terms: string[]): Set<string> {
     const longTerms = terms.filter(t => t.length >= 3)
     if (longTerms.length === 0) return new Set()

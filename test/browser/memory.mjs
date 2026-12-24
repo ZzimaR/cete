@@ -42,11 +42,14 @@ async function edit(name, tab) {
 }
 try {
   await page.goto(url)
+  await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
   await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async () => {
-    if (await shell.locator('.cete_backdrop').isVisible()) return
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
-    else await page.locator('[role=presentation] > [aria-hidden=true]').first().click({ position: { x: 4, y: 4 } })
+    else if (await shell.locator('.cete_backdrop').isVisible()) return
+    else await page.locator('[role=presentation] > [aria-hidden=true]').first().click({
+      position: { x: page.viewportSize().width - 4, y: 4 },
+    })
   }, { noWaitAfter: true })
   const { bot, room } = await page.evaluate(async () => {
     const post = async (name, body) => {
@@ -56,15 +59,16 @@ try {
     }
     const { bot } = await post('bots', { name: '数据鱼', kind: 'bot', description: '负责业务指标与趋势分析',
       roleMemory: { enabled: true, content: '分析月报时先给结论，再解释变化原因。涉及比率时，写清分子、分母和统计周期。' } })
-    const { bot: peer } = await post('bots', { name: '复核鱼', kind: 'bot' })
+    const { bot: peer } = await post('bots', { name: '月报复核鱼', kind: 'bot' })
+    await post('bots', { name: '复核讨论组', kind: 'room', memberIds: [bot.id, peer.id] })
     const { bot: room } = await post('bots', { name: '增长分析组', kind: 'room', memberIds: [bot.id, peer.id],
-      channelMemory: '每月复盘复购率和流失原因。数据鱼负责计算，复核鱼独立核对统计口径与原始数据。' })
+      channelMemory: '每月复盘复购率和流失原因。数据鱼负责计算，月报复核鱼独立核对统计口径与原始数据。' })
     const memory = (target, content, type, more = {}) => post('memories', { scope: target.kind, scopeId: target.id, content, type, ...more })
     await memory(peer, 'UNRELATED', 'fact')
     await memory(bot, '周报图表优先展示最近 8 周的变化。', 'preference')
     await memory(bot, '单独讨论时，先列出需要我补充的数据。', 'preference', { dmOnly: true })
     await memory(bot, '比较不同月份时，先检查两个样本是否覆盖完整自然月。', 'constraint')
-    await memory(room, '月报由复核鱼验收后再交付。', 'decision')
+    await memory(room, '月报由月报复核鱼验收后再交付。', 'decision')
     const { memory: old } = await memory(room, '复购率以当月下单人数为分母。', 'decision')
     await memory(room, '复购率以当月实付人数为分母。', 'decision', { status: 'pending', suggestedAction: 'update', targetMemoryId: old.id, previousContent: old.content })
     return { bot, room }
@@ -111,11 +115,19 @@ try {
     async function post(path, body) {
       const response = await fetch('/api/cete/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       if (!response.ok) throw Error(await response.text())
+      return response.json()
     }
     await post('bots-save', { ...room, useRoleMemory: true })
     await post('memories-save', { scope: 'room', scopeId: room.id, type: 'decision',
       content: '本期活动只统计已签收的订单。', expiresAtMs: Date.now() - 86400000 })
     const origin = { scope: 'bot', scopeId: bot.id, type: 'constraint', sourceConversationId: room.id }
+    await post('memories-save', { ...origin, sourceConversationId: bot.id, dmOnly: false, content: '周报草稿只交给我。' })
+    const local = { ...origin, sourceConversationId: bot.id, dmOnly: true }
+    const { memory: prior } = await post('memories-save', { ...local, content: '每周三核对设备库存。' })
+    await post('memories-save', { ...local, status: 'pending', suggestedAction: 'add',
+      content: '每周五核对设备库存。', targetMemoryId: prior.id, previousContent: prior.content })
+    await post('memories-save', { ...origin, sourceConversationId: bot.id, dmOnly: true,
+      status: 'pending', suggestedAction: 'add', content: '周报改为四点交付。' })
     await post('memories-save', { ...origin, scope: 'room', scopeId: room.id, lessonKind: 'correction',
       content: '比较月度复购率时，两个自然月都以当月实付人数为分母。' })
     await post('memories-save', { ...origin, lessonTaskId: 'task-795c3d', lessonKind: 'rework',
@@ -134,6 +146,33 @@ try {
     await center.getByRole('tab', { name, selected: true }).waitFor()
     assert.equal(await center.getByRole('button', { name: '记忆范围' }).isVisible(), name.test('全部'))
   }
+  await center.getByRole('tab', { name: /^待确认/ }).click()
+  const addition = center.locator('.cete_memory_card').filter({ hasText: '周报改为四点交付' })
+  await addition.getByRole('button', { name: '确认新增' }).waitFor()
+  await addition.getByRole('button', { name: '忽略' }).click()
+  await addition.waitFor({ state: 'detached' })
+  const choice = center.locator('.cete_memory_card').filter({ hasText: '每周五核对设备库存' })
+  await choice.getByRole('button', { name: '两条都留' }).waitFor()
+  assert.doesNotMatch(await choice.innerText(), /暂停引用/)
+  for (const width of [320, 1360]) {
+    await page.setViewportSize({ width, height: 800 })
+    await choice.getByRole('button', { name: '替换原记录' }).click({ trial: true })
+    assert.deepEqual(await choice.evaluate(el => [el, ...el.querySelectorAll('.cete_memory_actions, .cete_mem_suggest_diff')]
+      .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+    if (process.env.CETE_SHOTS) await choice.screenshot({ path: process.env.CETE_SHOTS + '/replace-' + width + '.png', animations: 'disabled' })
+  }
+  await page.setViewportSize(desktop)
+  await choice.getByRole('button', { name: '替换原记录' }).click()
+  await choice.waitFor({ state: 'detached' })
+  await center.getByRole('tab', { name: /^全部/ }).click()
+  await center.getByText('每周五核对设备库存。', { exact: true }).first().waitFor()
+  assert.equal(await center.getByText('每周三核对设备库存。', { exact: true }).count(), 0)
+  const legacy = center.locator('.cete_memory_card').filter({ hasText: '周报草稿只交给我' })
+  await legacy.getByText('来自单聊 · 群聊可用').waitFor()
+  await legacy.getByRole('button', { name: '编辑', exact: true }).click()
+  await center.getByLabel('仅用于你和该角色的单聊').check()
+  await center.getByRole('button', { name: '保存记忆', exact: true }).click()
+  await legacy.getByText('仅单聊', { exact: true }).waitFor()
   const revisions = center.locator('.cete_memory_card').filter({ hasText: '复购率以当月实付人数' })
   // A late pin response must refresh the active tab, not put the previous rows into it.
   const held = Promise.withResolvers()
@@ -152,6 +191,48 @@ try {
   release.resolve()
   assert.equal(new URL((await refreshed).url()).searchParams.get('status'), 'archived')
   await center.getByRole('tab', { name: /^全部/ }).click()
+  // Only the approved conclusion crosses the boundary. The source remains private.
+  await legacy.getByRole('button', { name: '共享结论' }).click()
+  await legacy.getByRole('button', { name: '共享到群聊' }).click()
+  await page.getByRole('option', { name: room.name, exact: true }).click()
+  const statement = legacy.getByRole('textbox', { name: '可共享的结论' })
+  assert.equal(await statement.inputValue(), '')
+  await statement.fill('每周五前核对月报数字。')
+  for (const width of [1360, 320]) {
+    await page.setViewportSize({ width, height: 820 })
+    await statement.scrollIntoViewIfNeeded()
+    assert.deepEqual(await legacy.evaluate(el => [el, ...el.querySelectorAll('.cete_decision_share,.cete_memory_meta,.cete_textarea')]
+      .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+    if (process.env.CETE_SHOTS) await legacy.screenshot({ path: process.env.CETE_SHOTS + '/publish-' + width + '.png', animations: 'disabled' })
+  }
+  await page.setViewportSize(desktop)
+  const pinInRoom = legacy.getByRole('checkbox', { name: '在本群置顶，优先加载这条约定' })
+  assert.equal(await pinInRoom.isChecked(), false)
+  await pinInRoom.check()
+  // Switching recipients must not carry the previous draft or priority.
+  await legacy.getByRole('button', { name: '共享到群聊' }).click()
+  await page.getByRole('option', { name: '复核讨论组', exact: true }).click()
+  assert.equal(await statement.inputValue(), '')
+  assert.equal(await pinInRoom.isChecked(), false)
+  assert.equal(await legacy.getByRole('button', { name: '保存为群决定' }).isDisabled(), true)
+  await statement.fill('不应转给原群。')
+  await legacy.getByRole('button', { name: '共享到群聊' }).click()
+  await page.getByRole('option', { name: room.name, exact: true }).click()
+  assert.equal(await statement.inputValue(), '')
+  await statement.fill('每周五前核对月报数字。')
+  await pinInRoom.check()
+  const published = page.waitForRequest(req => req.url().endsWith('/api/cete/memories-publish'))
+  await legacy.getByRole('button', { name: '保存为群决定' }).click()
+  assert.doesNotMatch((await published).postData(), /周报草稿只交给我/)
+  assert.equal((await published).postDataJSON().pinned, true)
+  const releaseCard = center.locator('.cete_memory_card').filter({ has: page.locator('.cete_memory_content', { hasText: '每周五前核对月报数字。' }) })
+  await releaseCard.locator('.cete_chip').filter({ hasText: /^已共享$/ }).waitFor()
+  await releaseCard.locator('.cete_chip').filter({ hasText: /^置顶$/ }).waitFor()
+  assert.equal(await releaseCard.getByRole('button', { name: '编辑', exact: true }).count(), 0)
+  await legacy.getByRole('button', { name: '已共享到 1 个群' }).click()
+  await legacy.getByRole('button', { name: '撤回共享' }).click()
+  await releaseCard.waitFor({ state: 'detached' })
+  await legacy.getByText('仅单聊', { exact: true }).waitFor()
   await revisions.getByRole('button', { name: '取消置顶' }).click()
   await revisions.getByRole('button', { name: '置顶', exact: true }).waitFor()
   assert.equal(await revisions.getByRole('button', { name: '修订记录' }).count(), 0)
@@ -238,7 +319,7 @@ try {
   await page.route('**/api/cete/tasks?*taskId=task-795c3d*', route => route.fulfill({ json: { tasks: [{
     id: 'task-795c3d', status: 'completed', mode: 'async', conversationId: room.id,
     ownerId: bot.id, ownerName: bot.name, requesterId: 'user', objective: '核对月报', createdAtMs: Date.now(),
-    acceptance: { reviewer: { id: room.memberIds[1], name: '复核鱼' }, criteria: [], maxReworks: 1, reworks: [],
+    acceptance: { reviewer: { id: room.memberIds[1], name: '月报复核鱼' }, criteria: [], maxReworks: 1, reworks: [],
       reviews: [{ atMs: Date.now(), preview: '初稿', outcome: 'returned', reason: '需要核对百分比' }] },
   }] } }))
   await showDetails(rework)
@@ -270,9 +351,10 @@ try {
   await page.mouse.move(0, 0)
   for (const width of [1360, 360, 320]) {
     await page.setViewportSize({ width, height: 960 })
-    assert.deepEqual(await rework.evaluate(el => [el, ...el.querySelectorAll('.cete_rule,.cete_rule_row')]
-      .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
     if (process.env.CETE_SHOTS && width > 320) await rework.screenshot({ path: process.env.CETE_SHOTS + '/conditions-' + width + '.png', animations: 'disabled' })
+    assert.deepEqual(await rework.evaluate(el => [el, ...el.querySelectorAll('.cete_rule,.cete_rule_row')]
+      .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => [n.className, n.clientWidth, n.scrollWidth])), [], 'Rule layout at ' + width)
   }
   await page.setViewportSize(desktop)
   await rework.getByRole('button', { name: '编辑', exact: true }).click()
@@ -285,6 +367,23 @@ try {
   await rework.locator('.cete_version_list').getByText('缺少上月数据').waitFor()
   await rework.getByRole('button', { name: '归档', exact: true }).click()
   await rework.waitFor({ state: 'detached' })
+  await center.getByRole('tab', { name: /^已归档/ }).click()
+  const remove = rework.getByRole('button', { name: '永久删除' })
+  const deleteDialog = page.getByRole('alertdialog', { name: '永久删除这条记忆？' })
+  await remove.click()
+  await deleteDialog.getByText(/删除后无法恢复/).waitFor()
+  await page.keyboard.press('Escape')
+  await deleteDialog.waitFor({ state: 'hidden' })
+  await remove.click()
+  await deleteDialog.getByRole('button', { name: '永久删除' }).click()
+  await rework.waitFor({ state: 'detached' })
+  await deleteDialog.waitFor({ state: 'hidden' })
+  await releaseCard.waitFor()
+  assert.equal(await releaseCard.getByRole('button', { name: '恢复', exact: true }).count(), 0)
+  await releaseCard.getByRole('button', { name: '永久删除' }).click()
+  await deleteDialog.getByRole('button', { name: '永久删除' }).click()
+  await center.getByText('没有已归档的记忆。').waitFor()
+  await center.getByRole('tab', { name: /^全部/ }).click()
   await page.evaluate(async id => {
     for (const content of ['增长月报统一按实付人数统计复购率。\n例外「只有预售订单」：暂不计算复购率。',
       '复购率的分母采用当月实付人数。\n例外「当月实付人数为零」：显示暂无数据。']) {
@@ -447,14 +546,20 @@ async function checkJudgment(page, shell, db, bot, room) {
   await page.reload()
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   await shell.locator('.cete_item').filter({ hasText: target.name }).first().click()
-  for (const details of [shell.locator('.cete_process').first(), shell.locator('.cete_process').last()]) {
-    await details.waitFor()
-    if (!await details.evaluate(el => el.open)) await details.locator('summary').first().click()
-    await details.locator('.cete_trace_toggle').click()
+  const toggles = shell.locator('.cete_reply_footer > .cete_trace_wrap .cete_trace_toggle')
+  for (const toggle of [toggles.first(), toggles.last()]) {
+    await toggle.waitFor()
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+    await toggle.click()
   }
   const trace = shell.locator('.cete_trace_wrap').last()
   assert.equal(await shell.locator('.cete_use_gap').count(), 2)
-  for (const label of ['可直接用', '需核对', '需向你求证', '这条用错了', '复用了近期判断']) await trace.getByText(label).last().waitFor()
+  for (const label of ['本群决定', '默认约定', '本次要求优先', '可直接用', '需核对', '需向你求证', '复用了近期判断']) await trace.getByText(label).last().waitFor()
+  if (process.env.CETE_FEEDBACK_DISABLED) {
+    assert.equal(await trace.getByText('这条用错了').count(), 0)
+    return
+  }
+  await trace.getByText('这条用错了').last().waitFor()
   assert.doesNotMatch(await trace.innerText(), /532|480/)
   for (const width of [320, 360, 1360]) {
     await page.setViewportSize({ width, height: 900 })

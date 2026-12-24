@@ -89,11 +89,34 @@ export const composerStyles = `
   color: var(--cete-fg-3);
   overflow-wrap: anywhere;
 }
-.cete_check_help { margin-left: auto; }
-.cete_check_help summary { color: var(--cete-accent); cursor: pointer; }
+.cete_review_roles .cete_review_partner { width: auto; min-width: 0; max-width: min(100%, 250px); font-size: 12px; padding-block: 3px; }
+.cete_review_pair, .cete_review_pair > span, .cete_check_action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cete_review_pair { flex: 1 1 auto; gap: 10px; color: var(--cete-fg-2); font-size: 13px; }
+.cete_review_pair > span { white-space: nowrap; }
+.cete_review_pair .cete_md_bot_chip { margin: 0; }
+.cete_review_pair > svg { flex: none; color: var(--cete-fg-3); }
+.cete_check_action, .cete_check_help summary {
+  line-height: 20px;
+  padding: 4px 7px;
+  color: var(--cete-fg-2);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.cete_check_action { border: 1px solid var(--cete-line); background: var(--cete-surface); font-size: 12px; }
+.cete_check_action:hover, .cete_check_help summary:hover { background: var(--cete-accent-soft); color: var(--cete-accent); }
+.cete_check_help summary { width: fit-content; }
 .cete_check_help[open] { flex-basis: 100%; line-height: 1.6; }
-.cete_check_help p { margin: 5px 0; }
-.cete_check_help code { display: block; color: var(--cete-fg-2); }
+.cete_check_help p { margin: 4px 7px; }
+@container (max-width: 530px) {
+  .cete_review_pair { flex-basis: 100%; }
+  .cete_check_action { gap: 4px; padding-inline: 6px; }
+  .cete_check_help { margin-left: auto; }
+}
 .cete_review_roles .cete_text_action { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; margin: 0; }
 .cete_dispatch_tag {
   display: inline-flex;
@@ -166,7 +189,11 @@ export const composerStyles = `
 
 @container (max-width: 540px) {
   .cete_composer_hint, .cete_shortcut { display: none; }
-  .cete_dispatch_tag { flex-shrink: 1; min-width: 0; }
+  .cete_composer_tools { flex-wrap: wrap; row-gap: 4px; }
+  .cete_dispatch_tag { margin-left: 3px; padding-inline: 7px; gap: 4px; white-space: nowrap; }
+}
+@container (max-width: 290px) {
+  .cete_dispatch_tag > svg:first-child { display: none; }
 }
 
 

@@ -19,7 +19,7 @@ export const controlsStyles = `
   transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
 }
 @media (hover: hover) {
-  .cete_btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06)); }
+  .cete_btn:hover:not(:disabled, .cete_btn_primary) { background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06)); }
 }
 .cete_btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .cete_btn_primary {
@@ -28,7 +28,7 @@ export const controlsStyles = `
   color: #ffffff;
 }
 @media (hover: hover) {
-  .cete_btn_primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .cete_btn_primary:hover:not(:disabled) { filter: brightness(0.94); }
 }
 .cete_btn_danger {
   color: var(--dsw-alias-state-error-primary, #dc2626);

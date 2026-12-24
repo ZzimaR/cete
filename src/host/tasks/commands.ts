@@ -52,12 +52,15 @@ export function taskCommandReply(
     return `**[已暂停 · ${selected.id}]** 下游继续等待。发送 \`@${targetBot.name} ${selected.id} 恢复\` 可从现有工作区继续。`
   }
   if (control.action === 'resume' && selected.status === 'paused') {
-    runtime.setTaskPaused(selected.id, false)
+    const draft = selected.reviewPhase === 'review' ? selected.reviewQueuedAtMs : undefined
+    runtime.setTaskPaused(selected.id, false, draft)
+    if (draft != null) return `**[已恢复 · ${selected.id}]** 已将原稿交回验收队列。`
     return `**[已恢复 · ${selected.id}]** 将先检查已有成果，再继续执行。`
   }
   if (control.action !== 'steer') {
     const live = runtime.getTaskLiveProgress(selected.id)
     const info = live ? `已耗时 ${Math.round(live.elapsedMs / 1000)} 秒，工具调用 ${live.stepCount} 次。${live.previewText ?? ''}`
+      : selected.status === 'paused' && selected.reviewPhase === 'review' ? '验收已暂停，原稿已保留。'
       : selected.status === 'paused' ? '已暂停' : selected.reviewPhase === 'plan' ? '等待制定验收方案' : selected.reviewPhase ? '已交稿，等待验收'
       : selected.status === 'waiting' ? '等待前置任务' : selected.status === 'pending' ? '等待空闲' : '正在后台执行'
     return `**[实时进度 · ${selected.id}]** ${info}`

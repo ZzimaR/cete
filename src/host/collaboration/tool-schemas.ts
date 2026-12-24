@@ -2,7 +2,7 @@ import type { ToolSchema } from '@deepseek-ai/dsh-llm'
 
 export const DM_MESSAGE_DESCRIPTION = 'Send only the current question, necessary context and requested scope. The reply returns automatically.'
 export const OBJECTIVE_DESCRIPTION = 'Copy the assigned inputs and output requirements exactly. Do not append extra instructions or suggest answers.'
-export const CONSULT_DESCRIPTION = 'Ask a teammate privately and wait for their reply. Use cete_delegate_async for background work.'
+export const CONSULT_DESCRIPTION = 'Ask a teammate privately when requested or when their expertise or access can resolve a specific gap. Check the roster first. A teammate without the required access cannot verify missing evidence.'
 
 export const questionParameters = {
   question: { type: 'string', required: true, description: 'One blocking question and its impact, up to 800 characters. Never request secrets.' },
