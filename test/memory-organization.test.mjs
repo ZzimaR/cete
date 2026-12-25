@@ -12,6 +12,27 @@ const proposed = { kind: 'merge', indices: [0,1], text: 'Depot default Northgate
 const dispute = { kind: 'conflict', indices: [2,3], text: 'Conflicting opening times.' }
 const respond = (...findings) => JSON.stringify({ findings })
 const scan = (db, records, ...findings) => db.organization.discover(records, () => true, async () => respond(...findings))
+
+test('Only complete, same-chat user quotations establish order. Genuine conflicts still hold both records', async t => {
+  for (const foreign of [false, true]) {
+    const db = dbFor(t)
+    const turns = ['Only blue covers.', 'Keep the restriction and also require red covers.']
+      .map((text, i) => ({ id: 'msg-' + i, role: 'user', status: 'done', text }))
+    const records = turns.map(m => db.create({ scope: 'room', scopeId: 'work', sourceConversationId: 'work',
+      sourceMessageId: m.id, type: 'decision', content: m.text }))
+    if (foreign) turns[0].dmFromBotId = 'peer'
+    let calls = 0
+    await db.organization.discover([...records].reverse(), () => true, async (raw, system) => {
+      calls++
+      assert.equal(system.includes('[Agreement timeline]'), !foreign)
+      assert.doesNotMatch(raw, /private|msg-/)
+      if (!foreign) assert.deepEqual(JSON.parse(raw).map(r => r.content), turns.map(m => m.text))
+      return respond({ ...dispute, indices: [0, 1] })
+    }, () => [{ id: 'not-saved', text: 'private' }, ...turns])
+    assert.equal(calls, 1)
+    assert.equal(db.pendingChangeIds(records).size, 2)
+  }
+})
 const context = (db, changes = {}) => buildTurnContext({ memoryService: db, speaker: { id: 'alex' }, room: { id: 'studio' },
   userText: 'Depot', baseSystemPrompt: '', allSkills: [], ...changes })
 const task = (id, changes = {}, review = {}) => ({

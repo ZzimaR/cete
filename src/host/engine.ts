@@ -105,6 +105,8 @@ export interface AskOptions {
   dmFrom?: { id: string; name: string; color: string; avatar?: string }
   /** Internal: active DM call stack for cycle/depth prevention. */
   dmCallStack?: string[]
+  /** A scheduled prompt is not a new user statement. */
+  scheduled?: boolean
 }
 
 export interface AskResult {
@@ -476,6 +478,7 @@ export class CeteRuntime {
     this.outbox.dispose()
     this.scheduler.dispose()
     this.tasks.dispose()
+    this.maintenance.localRecall?.dispose()
     this.memory.dispose()
     for (const run of this.activeRuns.values()) {
       run.controller.abort(new CeteError('Plugin unloaded.', 'CETE_ABORTED'))
@@ -1759,7 +1762,7 @@ export class CeteRuntime {
           && (st.name === 'cete_memory_save' || st.name === 'cete_memory_update' || st.name === 'cete_memory_forget'),
         ),
       )
-      if (!options.dmFrom && !agentHandledMemory && replies.some(r => r.status === 'done')) {
+      if (!options.scheduled && !options.dmFrom && !agentHandledMemory && replies.some(r => r.status === 'done')) {
         void this.extractMemoriesForRun(target, userMessage, replies)
       }
       return { runId, target, userMessage, replies }

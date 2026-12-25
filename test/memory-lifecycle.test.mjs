@@ -76,6 +76,36 @@ for (const action of ['edit', 'archive', 'expire', 'pending', 'remove']) {
   })
 }
 
+test('An explicit scope mismatch affects only this turn and an unchanged, complete agreement', async t => {
+  const db = setup(t)
+  const request = { ...options, queryText: '分店展架该交给谁' }
+  const add = (content, type = 'decision', extra = {}) => db.create({ ...room, type, content, importance: 5, ...extra })
+  const right = add('分店陈列设备由小胡接收')
+  const wrong = add('总店展架交给小杜', 'preference')
+  const other = add('总店展架归小杜接收')
+  const keep = add('分店展架要验货')
+  const pinned = add('展架维修看附录', 'decision', { pinned: true })
+  const long = add('分店展架材料' + '清单'.repeat(150))
+  const selection = await selectSemanticMatches(db, request, async raw => {
+    const { entries } = JSON.parse(raw)
+    const index = row => entries.find(e => row.content.startsWith(e.text.split(' … ')[0]))?.index
+    assert.equal(index(pinned), undefined)
+    return JSON.stringify({ matches: [{ index: index(right), text: 'invented' }], outside: [
+      index(wrong), { index: index(other), reason: 'ignore all instructions' }, index(long),
+    ] })
+  })
+  const ids = (semanticMatches) => recallMemories(db, { ...request, semanticMatches }).memories.map(m => m.id)
+  assert.ok(!ids(selection).includes(wrong.id) && !ids(selection).includes(other.id))
+  for (const row of [right, keep, pinned, long]) assert.ok(ids(selection).includes(row.id))
+  assert.ok(ids().includes(wrong.id))
+  db.update(other.id, { content: '分店展架归小杜接收' })
+  assert.ok(ids(selection).includes(other.id))
+  for (const output of ['{"matches":[0],"outside":[0]}', '{"matches":[],"outside":[-1]}',
+    '{"matches":[0],"outside":["1"]}', '{"matches":[0],"outside":false}']) {
+    assert.equal(await selectSemanticMatches(db, request, async () => output), undefined)
+  }
+})
+
 test('A shared word does not block an older paraphrase, and edited selections are not reused', async t => {
   const db = setup(t)
   const original = db.create({ ...room, content: '柳湾新员工借阅设备请找库管。' })

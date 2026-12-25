@@ -165,7 +165,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
   if (writePolicy !== 'manual' && conversationId === (room?.id ?? bot.id)) {
     registerIfAllowed('cete_memory_save', defineTool({
       name: 'cete_memory_save',
-      description: writePolicy === 'suggest'
+      description: writePolicy !== 'auto'
         ? 'Propose a durable user preference, project decision, constraint, or fact as a pending memory suggestion for user confirmation. Never save passwords, API keys, or secrets.'
         : 'Save a durable user preference, project decision, constraint, or fact to long-term memory. Never save passwords, API keys, or secrets.',
       parameters: {
@@ -202,7 +202,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         }
         const scopeId = requestedScope === 'user' ? undefined : requestedScope === 'room' ? room!.id : bot.id
         // Sharing beyond the originating conversation requires explicit approval.
-        const isPending = writePolicy === 'suggest' || requestedScope !== (room ? 'room' : 'bot')
+        const isPending = writePolicy !== 'auto' || requestedScope !== (room ? 'room' : 'bot')
         const saved = memoryService.create({
           scope: requestedScope,
           dmOnly: requestedScope === 'bot' && !room,
