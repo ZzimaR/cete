@@ -2,7 +2,9 @@ import type { MemoryRecord } from '../../shared/types.ts'
 
 // Equality is deliberately stricter than similarity: case, punctuation,
 // numbers and the complete exception list are significant.
-export function duplicateKey(m: MemoryRecord, content = m.content) {
+export function duplicateKey(m: Pick<MemoryRecord, 'content' | 'scope' | 'scopeId' | 'lessonKind' | 'sourceConversationId'> & {
+  dmOnly?: boolean | number
+}, content = m.content) {
   return JSON.stringify([m.scope, m.scopeId, !!m.dmOnly, m.scope === 'bot' && m.lessonKind ? m.sourceConversationId : null, content])
 }
 

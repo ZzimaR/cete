@@ -151,6 +151,7 @@ export class ConversationMaintenance {
         additionalQueries: topic ? [topic] : undefined,
         holdPendingChanges: true,
         originalsOnly: true,
+        localOnly: true,
         maxRegular: 16,
         maxPinned: 8,
         tokenBudget: 2400,

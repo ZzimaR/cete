@@ -4,7 +4,7 @@ import { formatRule, readRule } from '../../shared/lesson-rules.ts'
 import { supportBonus } from './evidence.ts'
 import type { MemoryRecord } from '../../shared/types.ts'
 import { estimateTokens } from '../context/budget.ts'
-import type { CeteMemoryService } from './service.ts'
+import type { CeteMemoryService, MemoryAudience } from './service.ts'
 
 /** Content snapshots prevent applying a late relevance decision to an edited record. */
 export type SemanticMatch = { content: string; rank: number; version?: number; ignoredPinVersion?: number }
@@ -21,6 +21,7 @@ export interface RecallMemoriesOptions {
   /** Hold unresolved revisions out of model context, before charging the token budget. */
   holdPendingChanges?: boolean
   originalsOnly?: boolean
+  localOnly?: boolean
   independentReview?: boolean
   inspectOnly?: boolean
   maxRegular?: number
@@ -89,14 +90,18 @@ export function extractSearchTerms(text: string): { shortTerms: string[]; longTe
       for (let i = 0; i <= Math.min(run.length - 3, 18); i++) {
         longSet.add(run.slice(i, i + 3))
       }
-      for (let i = 0; i <= Math.min(run.length - 2, 16); i += 2) {
+      for (let i = 0; i < run.length - 1; i++) {
         const bg = run.slice(i, i + 2)
         if (!STOP_WORDS.has(bg)) shortSet.add(bg)
       }
     }
   }
 
-  const shortTerms = [...shortSet].slice(0, 24)
+  // Sample across long messages instead of dropping the end of a request.
+  const short = [...shortSet]
+  const cap = 48
+  const shortTerms = short.length <= cap ? short
+    : Array.from({ length: cap }, (_, i) => short[Math.round(i * (short.length - 1) / (cap - 1))]!)
   const longTerms = [...longSet].slice(0, 16)
   return { shortTerms, longTerms, allTerms: [...longTerms, ...shortTerms] }
 }
@@ -129,7 +134,11 @@ export function memoryExcerpt(text: string, terms: string[], budget: number) {
   const marker = ' … '
   const lower = text.toLowerCase()
   const anchors = terms.map(term => lower.indexOf(term)).filter(i => i >= 0)
-  const middle = anchors.find(i => i > text.length / 4 && i < text.length * 0.75)
+  // A match just outside the first or last quarter can still be outside
+  // both retained edges. Keep the most central available anchor.
+  const center = text.length / 2
+  const middle = anchors.filter(i => i > 0)
+    .sort((a, b) => Math.abs(a - center) - Math.abs(b - center))[0]
   const join = (size: number) => {
     const edge = Math.floor(size / (middle === undefined ? 2 : 3))
     const chunks = [text.slice(0, edge)]
@@ -150,25 +159,87 @@ export function memoryExcerpt(text: string, terms: string[], budget: number) {
   return join(low)
 }
 
-// BM25 over just the visible candidates. Terms retain substring matching for CJK and identifiers.
-// Cap relevance at one without inflating weak matches shared by every candidate.
-function lexicalScores(records: MemoryRecord[], terms: string[]) {
-  if (!records.length || !terms.length) return []
-  const docs = records.map(record => [record.content, ...(record.tags ?? [])].join(' ').toLowerCase())
-  const average = docs.reduce((sum, text) => sum + text.length, 0) / docs.length || 1
-  const scores = docs.map(() => 0)
+// Keep corpus statistics local to this recall. A shared Han character may
+// help order phrase matches, but must never admit an unrelated memory.
+function bm25(rows: Iterable<{ id: string; text: string; key?: string }>, terms: string[], limit: number) {
+  const features = new Set(terms.filter(Boolean))
   for (const term of terms) {
-    const counts = docs.map(text => text.split(term).length - 1)
-    const df = counts.filter(Boolean).length
-    if (!df) continue
-    const idf = Math.log1p((docs.length - df + 0.5) / (df + 0.5))
-    counts.forEach((tf, i) => {
-      const lengthFactor = 0.25 + 0.75 * docs[i]!.length / average
-      scores[i] = scores[i]! + idf * (2.2 * tf) / (tf + 1.2 * lengthFactor)
-    })
+    if (/^\p{Script=Han}+$/u.test(term)) for (const ch of term) features.add(ch)
   }
-  const best = Math.max(1, ...scores)
-  return scores.map(score => score / best)
+  const postings = Array.from(features, term => ({ term, hits: [] as number[] }))
+  const documents: Array<{ id: string; key?: string; length: number; score: number; matched: boolean }> = []
+  let total = 0
+  for (const { id, text, key } of rows) {
+    const doc = { id, key, length: text.length, score: 0, matched: false }
+    total += text.length
+    for (const { term, hits } of postings) {
+      let start = text.indexOf(term)
+      if (start < 0) continue
+      if (term.length > 1) doc.matched = true
+      let count = 0
+      while (start >= 0) {
+        count++
+        start = text.indexOf(term, start + term.length)
+      }
+      hits.push(documents.length, count)
+    }
+    documents.push(doc)
+  }
+
+  const n = documents.length
+  const average = total / n || 1
+  for (const { hits } of postings) {
+    const df = hits.length / 2
+    const idf = Math.log1p((n - df + 0.5) / (df + 0.5))
+    for (let i = 0; i < hits.length; i += 2) {
+      const doc = documents[hits[i]!]!
+      const tf = hits[i + 1]!
+      const k = 1.2 * (0.25 + 0.75 * doc.length / average)
+      doc.score += idf * (2.2 * tf) / (tf + k)
+    }
+  }
+  const ranked = documents.filter(d => d.matched).sort((a, b) => b.score - a.score)
+  const best = Math.max(1, ranked[0]?.score ?? 0)
+  const scores = new Map<string, number>()
+  const seen = new Set<string>()
+  for (const doc of ranked) {
+    if (scores.size >= limit) break
+    if (doc.key && seen.has(doc.key)) continue
+    if (doc.key) seen.add(doc.key)
+    scores.set(doc.id, doc.score / best)
+  }
+  return scores
+}
+
+function lexicalScores(records: MemoryRecord[], terms: string[]) {
+  const rows = records.map(r => ({ id: r.id, text: [r.content, ...(r.tags ?? [])].join(' ').toLowerCase() }))
+  const scores = bm25(rows, terms, records.length)
+  return records.map(r => scores.get(r.id) ?? 0)
+}
+
+export function recallCandidates(service: CeteMemoryService, scope: MemoryAudience,
+  terms: ReturnType<typeof extractSearchTerms>, limit: number, distinct: boolean) {
+  const { shortTerms, longTerms } = terms
+  // Keep literal substring matching for filenames and other identifiers.
+  const han = shortTerms.some(t => /\p{Script=Han}/u.test(t))
+  const words = terms.allTerms.map(t => t.replace(/^\.+|\.+$/g, '')).filter(Boolean)
+  if (!han && (!words.length || words.some(w => !/^[a-z0-9]+$/.test(w)))) {
+    return { records: service.queryScopedMatches(scope, terms, limit, distinct).records }
+  }
+  // Bigram coverage is independent of word boundaries. Do not count longer
+  // overlapping CJK windows again as independent signals.
+  function* rows() {
+    for (const r of service.queryScopedLexicon(scope)) {
+      const text = (r.tags_json ? r.content + ' ' + r.tags_json : r.content).toLowerCase()
+      yield { id: r.id, text, key: distinct ? duplicateKey(r) : undefined }
+    }
+  }
+  const scores = han
+    ? bm25(rows(), [...shortTerms, ...longTerms.filter(t => !/\p{Script=Han}/u.test(t))], limit)
+    : service.queryScopedWords(scope, words, limit, distinct)
+  const records = service.queryScopedRecent(scope, limit, [...scores.keys()])
+  records.sort((a, b) => scores.get(b.id)! - scores.get(a.id)!)
+  return { records, scores }
 }
 
 function recencyScore(timestampMs: number | undefined, nowMs: number): number {
@@ -185,8 +256,7 @@ function scopePriority(scope: MemoryRecord['scope']): number {
 
 /**
  * Scope-filtered hybrid memory recall:
- * 1. Query pinned memories, SQL-matched keyword/FTS5 memories, and high-importance preferences separately
- *    (strictly scope-filtered in SQL with no 400-row recency cutoff).
+ * 1. Apply SQL visibility before ranking, then combine lexical hits, pins and important preferences.
  * 2. Score regular candidates by relevance (50%), importance (20%), recency (15%), usage (15%).
  * 3. Strictly enforce tokenBudget (including on the first memory — truncate or skip when exceeding remaining budget).
  */
@@ -199,6 +269,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
 
   const scopeOpts = {
     botId: options.botId,
+    localOnly: options.localOnly,
     roomId: options.roomId,
     conversationId: options.conversationId,
     includeBotMemory: options.includeBotMemory !== false,
@@ -209,12 +280,15 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     .sort((a, b) => scopePriority(b.scope) - scopePriority(a.scope) || b.importance - a.importance || b.updatedAtMs - a.updatedAtMs)
 
 
-  const { shortTerms, longTerms, allTerms } = recallTerms(options.queryText, options.additionalQueries)
+  const terms = recallTerms(options.queryText, options.additionalQueries)
+  const { allTerms } = terms
+  let corpusScores: Map<string, number> | undefined
 
-  // Merge candidates from SQL keyword/FTS5 matches + important preferences (or recent if no query terms)
+  // Important preferences can remain relevant without a literal match.
   const candidateMap = new Map<string, MemoryRecord>()
   if (allTerms.length > 0) {
-    const matched = service.queryScopedMatches(scopeOpts, { shortTerms, longTerms }, 120, !options.originalsOnly)
+    const matched = recallCandidates(service, scopeOpts, terms, 120, !options.originalsOnly)
+    corpusScores = matched.scores
     for (const rec of matched.records) candidateMap.set(rec.id, rec)
     for (const pref of service.queryScopedImportantPreferences(scopeOpts, 20)) {
       if (!candidateMap.has(pref.id)) candidateMap.set(pref.id, pref)
@@ -246,7 +320,9 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const regularPool = [...candidateMap.values()]
 
   const events = service.supportEvents([...pinned, ...regularPool])
-  const lexical = lexicalScores(regularPool, allTerms)
+  const lexical = corpusScores
+    ? regularPool.map(r => corpusScores.get(r.id) ?? 0)
+    : lexicalScores(regularPool, allTerms)
   const scored = regularPool.map((record, index) => {
     const relevance = semantic.has(record.id) ? 1 : lexical[index] ?? 0
     const importanceNorm = (record.importance - 1) / 4
@@ -294,6 +370,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const items: RecalledMemoryItem[] = []
   let usedTokens = 0
 
+  let excerptLimit = tokenBudget
   const tryAdd = (rec: MemoryRecord, text = rec.content, sourceIds?: string[]): boolean => {
     if (changes?.has(rec.id)) {
       withheld = true
@@ -312,7 +389,11 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
       ? [rule.base, ...rule.exceptions.map(e => '  例外：' + e.when + ' → ' + e.action)].join('\n')
       : text
     const rawCost = estimateTokens(content) + OVERHEAD_TOKENS
-    if (rawCost <= remaining) {
+    // Background edits need the complete source. Never expand an excerpt
+    // back into a full record after accounting for the context budget.
+    const whole = conditional || sourceIds || options.originalsOnly || rec.type === 'preference'
+    const allowance = whole ? remaining : Math.min(remaining, excerptLimit)
+    if (rawCost <= allowance) {
       seen.add(key)
       const supported = sourceIds ? groups.get(rec.id)?.checks?.some(c => c.outcome === 'supported') : events.has(rec.id)
       items.push({ record: rec, content, ...(supported && { supported }), ...(sourceIds && { sourceIds, consolidationId: groups.get(rec.id)!.id }), ...(conditional && { conditional }), ...(semantic.has(rec.id) && { semantic: true }) })
@@ -321,9 +402,8 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     }
 
     // A partial rule could silently drop an exception and invert the answer.
-    if (conditional || sourceIds) return false
-    // Strict budget enforcement: truncate even the first/pinned memory if it exceeds remaining budget
-    const allowedContentTokens = remaining - OVERHEAD_TOKENS
+    if (whole) return false
+    const allowedContentTokens = allowance - OVERHEAD_TOKENS
     if (allowedContentTokens < MIN_TRUNCATED_CONTENT_TOKENS) return false
     const clipped = memoryExcerpt(rec.content, allTerms, allowedContentTokens)
     if (!clipped.trim()) return false
@@ -356,6 +436,21 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const exceptions = collectExceptions(sourceIds.map(id => candidateMap.get(id)!))!
     return [{ ...candidate, text: formatRule({ base: group.summary, exceptions }), sourceIds }]
   })
+  // Share space among the leading distinct candidates. Short records give
+  // their unused share back, so nothing is clipped if all of them fit.
+  let space = tokenBudget - usedTokens
+  const costs = ranked.filter(c => !changes?.has(c.record.id))
+    .slice(0, maxRegular)
+    .map(c => estimateTokens(c.text) + OVERHEAD_TOKENS)
+    .sort((a, b) => a - b)
+  for (const [i, cost] of costs.entries()) {
+    const share = Math.floor(space / (costs.length - i))
+    if (cost > share) {
+      excerptLimit = Math.max(share, OVERHEAD_TOKENS + MIN_TRUNCATED_CONTENT_TOKENS)
+      break
+    }
+    space -= cost
+  }
   let remaining = maxRegular
   // Reserve one regular slot for a matching room decision. Rank it without
   // private document frequencies or last-used feedback from earlier speakers.

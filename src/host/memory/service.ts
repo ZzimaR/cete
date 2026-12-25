@@ -74,7 +74,9 @@ export interface ListMemoryFilter {
   limit?: number
 }
 
-interface MemoryAudience {
+export interface MemoryAudience {
+  /** Background edits may target only records owned by this conversation. */
+  localOnly?: boolean
   botId: string
   roomId?: string
   /** The original conversation follows a request across teammate consultations. */
@@ -125,6 +127,16 @@ function normalizeType(raw: unknown): MemoryType {
 function normalizeStatus(raw: unknown): MemoryStatus {
   if (raw === 'pending' || raw === 'active' || raw === 'archived') return raw
   return 'active'
+}
+
+// Collapse exact copies before the SQL cap, preserving separate audiences.
+function distinctMatches(matches: string, order: string) {
+  return `
+    SELECT * FROM (SELECT *, ROW_NUMBER() OVER (
+      PARTITION BY scope, scope_id, dm_only, CASE WHEN lesson_kind IS NOT NULL THEN source_conversation_id END, content
+      ${order}
+    ) AS position FROM (${matches})) WHERE position = 1
+  `
 }
 
 function normalizeTags(raw?: string[]): string[] {
@@ -215,6 +227,7 @@ export class CeteMemoryService {
     const db = new sqlite.DatabaseSync(this.filename())
     db.exec(`
       PRAGMA journal_mode = WAL;
+      PRAGMA temp_store = MEMORY;
       PRAGMA busy_timeout = 5000;
       CREATE TABLE IF NOT EXISTS memories (
         id TEXT PRIMARY KEY,
@@ -953,6 +966,7 @@ export class CeteMemoryService {
   private buildScopeFilter(options: MemoryAudience): { whereSql: string; params: Array<string | number> } {
     const now = options.nowMs ?? Date.now()
     const clauses: string[] = [`scope = 'user'`]
+    const local = options.roomId ? "scope = 'room'" : "scope = 'bot' AND dm_only = 1"
     const params: Array<string | number> = [now]
 
     if (options.includeBotMemory) {
@@ -972,7 +986,8 @@ export class CeteMemoryService {
     }
 
     return {
-      whereSql: `status = 'active' AND (expires_at_ms IS NULL OR expires_at_ms > ?) AND (${clauses.join(' OR ')})`,
+      whereSql: `status = 'active' AND (expires_at_ms IS NULL OR expires_at_ms > ?) AND (${clauses.join(' OR ')})`
+        + (options.localOnly ? ' AND ' + local : ''),
       params,
     }
   }
@@ -1053,6 +1068,55 @@ export class CeteMemoryService {
   }
 
   /**
+   * FTS5 ranks using every indexed document, including rows excluded by
+   * WHERE. Populate a private in-memory corpus from the audience instead.
+   * Roll back the scratch table even on error; never persist a second index.
+   */
+  queryScopedWords(options: MemoryAudience, words: string[], limit: number, distinct: boolean) {
+    const db = this.database()
+    const { whereSql, params } = this.buildScopeFilter(options)
+    const query = words.map(w => '"' + w.replaceAll('"', '""') + '"').join(' OR ')
+    const scores = new Map<string, number>()
+    if (!query.trim()) return scores
+    db.exec('SAVEPOINT recall_words')
+    try {
+      db.exec("CREATE VIRTUAL TABLE temp.recall_fts USING fts5(content, tags, tokenize='porter unicode61')")
+      db.prepare(`
+        INSERT INTO temp.recall_fts(rowid, content, tags)
+        SELECT rowid, content, tags_json FROM memories WHERE ${whereSql} AND pinned = 0
+      `).run(...params)
+      const order = 'ORDER BY score DESC, importance DESC, updated_at_ms DESC, id'
+      const matches = `
+        SELECT m.*, -f.rank AS score FROM temp.recall_fts AS f
+        JOIN memories AS m ON m.rowid = f.rowid WHERE recall_fts MATCH ?
+      `
+      const selected = distinct ? distinctMatches(matches, order) : matches
+      const rows = db.prepare(`SELECT id, score FROM (${selected}) ${order} LIMIT ?`)
+        .all(query, limit) as Array<{ id: string; score: number }>
+      const best = Math.max(1, rows[0]?.score ?? 0)
+      for (const row of rows) scores.set(row.id, row.score / best)
+      return scores
+    } finally {
+      db.exec('ROLLBACK TO recall_words; RELEASE recall_words')
+    }
+  }
+
+  /**
+   * Read only the columns needed to rank short CJK terms. SQLite's trigram
+   * index cannot match bigrams. Filter before calculating corpus statistics.
+   */
+  queryScopedLexicon(options: MemoryAudience) {
+    const { whereSql, params } = this.buildScopeFilter(options)
+    return this.database().prepare(`
+      SELECT id, content, tags_json, scope, scope_id AS scopeId, dm_only AS dmOnly,
+             lesson_kind AS lessonKind, source_conversation_id AS sourceConversationId
+      FROM memories WHERE ${whereSql} AND pinned = 0
+      ORDER BY importance DESC, updated_at_ms DESC, id
+    `).iterate(...params) as unknown as Iterable<Pick<MemoryRecord,
+      'id' | 'scope' | 'scopeId' | 'content' | 'lessonKind' | 'sourceConversationId'> & { dmOnly: number; tags_json: string | null }>
+  }
+
+  /**
    * Scoped keyword & FTS5 trigram match across ALL active memories in allowed scopes
    * (no 400-row pre-cutoff, so old memories remain recallable even with thousands of records).
    */
@@ -1112,12 +1176,7 @@ export class CeteMemoryService {
       `
       const order = 'ORDER BY hits DESC, importance DESC, updated_at_ms DESC, id'
       const read = (unique: boolean) => {
-        const sql = unique ? `
-          SELECT * FROM (SELECT *, ROW_NUMBER() OVER (
-            PARTITION BY scope, scope_id, dm_only, CASE WHEN lesson_kind IS NOT NULL THEN source_conversation_id END, content
-            ${order}
-          ) AS position FROM (${matches})) WHERE position = 1
-        ` : matches
+        const sql = unique ? distinctMatches(matches, order) : matches
         return db.prepare(sql + ' ' + order + ' LIMIT ?')
           .all(...scoreParams, ...params, ...matchParams, limit) as unknown as MemoryRow[]
       }
