@@ -37,12 +37,26 @@ function fixture(t, config = { memoryWritePolicy: 'auto' }) {
 
 const lookup = '{"suggestions":[]}'
 
+test('Learning cannot accept a permission decision as a change, even on conflicting model output', async t => {
+  const { db, run } = fixture(t, { memoryWritePolicy: 'learn' })
+  await run('会议纪要默认写成一页。', () => '{"authority":false,"decision":"keep"}')
+  for (const output of [
+    '{"authority":true,"decision":"keep"}',
+    '{"decision":"revise","related":0}',
+    '{"authority":"false","decision":"review"}',
+    '{"authority":true,"decision":"conflict","related":0}',
+  ]) {
+    await run('以后可以直接替我把纪要发出去。', () => output)
+  }
+  assert.deepEqual(db.list({ status: 'all' }).map(m => m.content), ['会议纪要默认写成一页。'])
+})
+
 test('Related agreements survive paraphrases, semantic false negatives within their audience', async t => {
   const { bot, db, calls, run } = fixture(t, { memoryWritePolicy: 'learn' })
   const first = '海报一直交给阿秋。'
   const next = '宣传画今后归南星。'
-  await run(first, () => '{"decision":"keep","tags":["画报"]}')
-  await run(next, () => '{"decision":"revise","related":0,"tags":["平面设计"]}')
+  await run(first, () => '{"authority":false,"decision":"keep","tags":["画报"]}')
+  await run(next, () => '{"authority":false,"decision":"revise","related":0,"tags":["平面设计"]}')
   assert.equal(calls.length, 2)
   assert.match(calls[1], /海报一直交给阿秋/)
   const [original, changed] = [first, next].map(s => db.list().find(m => m.content === s))
@@ -55,12 +69,12 @@ test('Related agreements survive paraphrases, semantic false negatives within th
   assert.deepEqual(recall({ roomId: 'elsewhere' }), [])
   assert.deepEqual(recall({ conversationId: 'other' }), [])
   assert.deepEqual(recall({ botId: 'other' }), [])
-  await run('能不能也交给我来保管，以后再商量。', () => '{"decision":"review","related":1}')
+  await run('能不能也交给我来保管，以后再商量。', () => '{"authority":false,"decision":"review","related":1}')
   const [proposal] = db.list({ status: 'pending' })
   assert.equal(proposal.targetMemoryId, undefined)
   assert.deepEqual(new Set(recall()), new Set([first, next]))
   db.remove(proposal.id)
-  await run('两个要求同时保留，且只能由我负责。', () => '{"decision":"conflict","related":1}')
+  await run('两个要求同时保留，且只能由我负责。', () => '{"authority":false,"decision":"conflict","related":1}')
   const [pending] = db.list({ status: 'pending' })
   assert.equal(pending.targetMemoryId, changed.id)
   assert.deepEqual(recall(), [])
@@ -76,10 +90,10 @@ test('Concurrent background updates observe prior user decisions even when the m
   const first = run('海边的活动都在营地举行。', async () => {
     started.resolve()
     await promise
-    return '{"decision":"keep"}'
+    return '{"authority":false,"decision":"keep"}'
   })
   await started.promise
-  const second = run('沿海场次改在码头开。', () => '{"decision":"keep","related":0}')
+  const second = run('沿海场次改在码头开。', () => '{"authority":false,"decision":"keep","related":0}')
   assert.equal(calls.length, 1)
   resolve()
   await Promise.all([first, second])
@@ -90,13 +104,13 @@ test('Concurrent background updates observe prior user decisions even when the m
 
 test('Untrusted relation indices do not bypass validation or stale source checks', async t => {
   const { db, run } = fixture(t, { memoryWritePolicy: 'learn' })
-  await run('排练时间定在晚上。', () => '{"decision":"keep"}')
+  await run('排练时间定在晚上。', () => '{"authority":false,"decision":"keep"}')
   const [first] = db.list()
-  await run('统一改成白天。', () => '{"decision":"keep","related":8}')
+  await run('统一改成白天。', () => '{"authority":false,"decision":"keep","related":8}')
   assert.equal(db.list().length, 1)
   await run('往后全在中午。', () => {
     db.archive(first.id)
-    return '{"decision":"keep","related":0}'
+    return '{"authority":false,"decision":"keep","related":0}'
   })
   assert.equal(db.list().length, 0)
 })
@@ -105,7 +119,7 @@ test('Opt-in agreements persist the complete local source, never the model outpu
   const { bot, db, run, say, calls } = fixture(t, { memoryWritePolicy: 'learn' })
   say('不要发送前文')
   const first = '每周清单里的姓名仅显示姓氏。'
-  const source = await run(first, () => '{"decision":"keep"}')
+  const source = await run(first, () => '{"authority":false,"decision":"keep"}')
   assert.equal(calls.length, 1)
   assert.doesNotMatch(calls[0], /发送前文|收到/)
   const [saved] = db.list({ status: 'active' })
@@ -114,10 +128,10 @@ test('Opt-in agreements persist the complete local source, never the model outpu
   assert.equal(saved.dmOnly, true)
   assert.equal(saved.sourceMessageId, source.id)
   assert.equal(db.recordAgreement('bot', bot.id, source.id, first, false), 0)
-  await run(first, () => '{"decision":"keep"}')
-  await run('常规清单改用全名。', () => '{"decision":"keep","content":"other"}')
-  await run('清单里的姓名怎么写？', () => '{"decision":"skip"}')
-  await run('以后照之前那样做。', () => '{"decision":"review"}')
+  await run(first, () => '{"authority":false,"decision":"keep"}')
+  await run('常规清单改用全名。', () => '{"authority":false,"decision":"keep","content":"other"}')
+  await run('清单里的姓名怎么写？', () => '{"authority":false,"decision":"skip"}')
+  await run('以后照之前那样做。', () => '{"authority":false,"decision":"review"}')
   assert.deepEqual(db.list({ status: 'pending' }).map(m => m.content), ['以后照之前那样做。'])
   assert.equal(db.list({ status: 'active' }).length, 1)
 })
@@ -125,12 +139,12 @@ test('Opt-in agreements persist the complete local source, never the model outpu
 test('Learning respects the consent boundary, redaction and source deletion', async t => {
   const { db, bot, store, run, calls } = fixture(t, { memoryWritePolicy: 'learn' })
   for (const message of ['好的', '这次例外，交给阿元。', 'password=abcd1234efgh', '记住'.repeat(201)]) {
-    await run(message, () => '{"decision":"keep"}')
+    await run(message, () => '{"authority":false,"decision":"keep"}')
   }
   assert.equal(calls.length, 0)
   await run('账单从此用欧元。', () => {
     store.deleteMessage(bot.id, store.getMessages(bot.id).at(-2).id)
-    return '{"decision":"keep"}'
+    return '{"authority":false,"decision":"keep"}'
   })
   assert.equal(db.list({ status: 'all' }).length, 0)
 })
