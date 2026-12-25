@@ -49,25 +49,28 @@ const SUGGESTIONS: Record<'chat' | 'agent', string[]> = localize({
 })
 
 // Keep in sync with the `@media (max-width: 767px)` block in styles/responsive.ts.
-const NARROW_QUERY = '(max-width: 767px)'
-
-function isNarrowViewport(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(NARROW_QUERY).matches
-}
-
-function useNarrowViewport(shell: React.RefObject<HTMLDivElement | null>): boolean {
-  const [narrow, setNarrow] = useState(isNarrowViewport)
+// Prefer chat + preview over keeping the 258px navigation column pinned.
+function usePaneLayout(shell: React.RefObject<HTMLDivElement | null>, preview: 'closed' | 'split' | 'wide') {
+  const [size, setSize] = useState<'phone' | 'single' | 'split' | 'desktop'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'phone' : 'desktop')
   useLayoutEffect(() => {
     const node = shell.current
     if (!node) return
     const observer = new ResizeObserver(([entry]) => {
       const width = entry?.contentRect.width
-      if (width) setNarrow(width < 768)
+      if (width) setSize(width < 768 ? 'phone' : width <= 790 ? 'single' : width <= 790 + 258 ? 'split' : 'desktop')
     })
     observer.observe(node)
     return () => observer.disconnect()
   }, [shell])
-  return narrow
+  const narrow = size === 'phone' || (preview !== 'closed' && size !== 'desktop')
+  const covered = preview === 'wide' || (preview === 'split' && (size === 'phone' || size === 'single'))
+  const pinned = useState(true)
+  const overlay = useState(false)
+  const [, setOverlay] = overlay
+  useLayoutEffect(() => { setOverlay(false) }, [narrow, setOverlay])
+  const [sidebarOpen, setSidebarOpen] = narrow ? overlay : pinned
+  return { narrow, covered, sidebarOpen, setSidebarOpen }
 }
 
 export interface WorkbenchPanelProps {
@@ -100,10 +103,9 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
   const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([])
   const [saveMemoryTarget, setSaveMemoryTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const [saveSkillTarget, setSaveSkillTarget] = useState<{ messageId?: string; text: string } | null>(null)
-  const [sidebarOpen, setSidebarOpen] = useState(() => !isNarrowViewport())
   const shell = useRef<HTMLDivElement>(null)
-  const narrow = useNarrowViewport(shell)
-  useEffect(() => { setSidebarOpen(!narrow) }, [narrow])
+  const [preview, setPreview] = useState<'closed' | 'split' | 'wide'>('closed')
+  const { narrow, covered, sidebarOpen, setSidebarOpen } = usePaneLayout(shell, preview)
   const [globalError, setGlobalError] = useState('')
   // Keep the original file button mounted for focus restoration when leaving the preview.
   const [drawer, setDrawer] = useState<boolean | 'suspended'>(false)
@@ -554,7 +556,7 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
   )
   const queuesBehindDm = (receivingDm || consultations.length > 0)
     && selectedBot?.mode === 'agent' && selectedBot.modelConfig?.source !== 'custom'
-  const canRead = mainView === 'chat' && !isBotActivityTab && atBottom && historyReady && !historyError &&
+  const canRead = !covered && mainView === 'chat' && !isBotActivityTab && atBottom && historyReady && !historyError &&
     !settingsOpen && !editorMode.open && !wizard && !workspaceTool && !saveMemoryTarget && !saveSkillTarget &&
     !clearConfirmBot && !lightboxUrl && !(narrow && (sidebarOpen || projectDrawerOpen))
   const isUnread = useReadReceipts(selectedId, messages.at(-1)?.timestampMs ?? 0, canRead, scrollRef)
@@ -593,7 +595,7 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
       </ConversationSidebar>
 
       {/* ── Main ── */}
-      <DeliveryPreview view={mainView + selectedId} onPreview={onPreview}>
+      <DeliveryPreview view={mainView + selectedId} onPreview={onPreview} onLayout={setPreview}>
       <section className="cete_main" data-drawer-suspended={drawer === 'suspended'}>
         <ConversationHeader hasUnread={!sidebarOpen && bots.some(isUnread)} onCreateWithButler={() => setWizard('single')} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
           isBotActivityTab={isBotActivityTab} modeMenuOpen={modeMenuOpen}

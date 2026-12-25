@@ -707,7 +707,16 @@ try {
   assert.ok(await shell.locator('.cete_main_chat_col').evaluate(el => el.clientWidth >= 320))
   for (const zoom of [1.25, 1.5, 1]) {
     await page.evaluate(scale => { document.body.style.zoom = scale === 1 ? '' : String(scale) }, zoom)
-    if (zoom > 1) assert.ok(await preview.evaluate(el => el.clientWidth >= el.parentElement.clientWidth - 2))
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const available = await shell.evaluate(el => el.clientWidth)
+    if (available <= 790) {
+      assert.ok(await preview.evaluate(el => el.clientWidth >= el.parentElement.clientWidth - 2))
+      assert.equal(await shell.locator('.cete_header').isVisible(), false)
+    } else {
+      assert.ok(await shell.locator('.cete_main_chat_col').evaluate(el => el.clientWidth >= 390))
+      assert.ok(await shell.locator('.cete_header').isVisible())
+      assert.ok(await preview.evaluate(el => el.clientWidth >= 358 && el.clientWidth <= el.parentElement.clientWidth - 390))
+    }
     await preview.getByRole('button', { name: '关闭预览' }).click({ trial: true })
     assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
   }

@@ -35,10 +35,11 @@ function label(tab: Tab) {
   return tab.file?.file ?? tab.url?.host ?? t("新网页")
 }
 
-export function DeliveryPreview({ view, children, onPreview }: {
+export function DeliveryPreview({ view, children, onPreview, onLayout }: {
   view: string
   children: ReactNode
   onPreview: (open: boolean) => void
+  onLayout: (layout: 'closed' | 'split' | 'wide') => void
 }) {
   const [tabs, setTabs] = useState<Tab[]>([])
   const [current, setCurrent] = useState<number>()
@@ -49,6 +50,8 @@ export function DeliveryPreview({ view, children, onPreview }: {
   const activeTab = useRef<HTMLButtonElement>(null)
   const currentTab = tabs.find(tab => tab.id === current)
   const id = useId()
+  const layout = !currentTab ? 'closed' : wide ? 'wide' : 'split'
+  useLayoutEffect(() => { onLayout(layout) }, [layout, onLayout])
   useLayoutEffect(() => {
     setTabs([])
     setCurrent(undefined)

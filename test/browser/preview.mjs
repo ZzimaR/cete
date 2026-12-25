@@ -165,7 +165,13 @@ try {
   await preview.getByText(/无法预览/).waitFor()
   await shot('dark-unavailable')
   await button(preview, '关闭标签页 notes.txt').click()
+  // At laptop widths keep chat beside the preview even with DSH navigation visible.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await main.locator('.cete_header').waitFor()
+  assert.ok(await preview.evaluate(el => el.clientWidth < el.parentElement.clientWidth - 320))
+  await shot('laptop-browser')
   await page.setViewportSize(mobile)
+  await main.locator('.cete_header').waitFor({ state: 'hidden' })
   await shot('mobile-browser')
   assert.ok(await preview.locator('[data-selected=true]').evaluate(el => {
     const tab = el.getBoundingClientRect()
