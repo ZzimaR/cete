@@ -160,11 +160,10 @@ export function MessageComposer({
   }
   const addCheck = (prefix: string) => {
     if (!composerText.trimEnd().endsWith(prefix.trim())) setComposerText(composerText.trimEnd() + '\n' + prefix)
-    requestAnimationFrame(() => {
-      const input = textareaRef.current
-      input?.focus()
-      input?.setSelectionRange(input.value.length, input.value.length)
-    })
+    // Focus within the click so the first keystroke reaches the draft even on slow frames.
+    const input = textareaRef.current
+    input?.focus()
+    input?.setSelectionRange(input.value.length, input.value.length)
   }
   const sendComposer = async (mode = dispatchMode) => {
     const skillsToSend = selectedSkillIds.length > 0 ? [...selectedSkillIds] : undefined
