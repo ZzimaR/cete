@@ -1,5 +1,5 @@
-// Never navigate the embedded page to application routes or URL-embedded credentials.
-export function previewUrl(input: string, origin: string): URL | undefined {
+// Only explicit web URLs without credentials can be links. Embedded pages must also be external.
+export function previewUrl(input: string, origin?: string): URL | undefined {
   const value = input.trim()
   if (!/^https?:\/\//i.test(value) || /[\u0000-\u001f\\]/.test(value)) return
   try {

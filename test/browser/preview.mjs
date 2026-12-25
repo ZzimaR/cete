@@ -35,7 +35,7 @@ const code = [
   '  return task',
   '}',
 ].join('\n')
-const doc = '# 邀请邮件去重\n\n当用户连续点击邀请按钮，或浏览器自动重试时，同一条邀请只发送一封邮件。\n\n## 实现方式\n\n- 使用邀请编号识别重复请求。\n- 发送期间复用同一个任务。\n- 请求结束后释放记录，允许用户重新邀请。\n\n## 验证\n\n运行 `pnpm test -- invitation`，检查快速点击、超时重试和再次邀请。\n\n[查看验证报告](https://review.example.test/invite)'
+const doc = '# 邀请邮件去重\n\n当用户连续点击邀请按钮，或浏览器自动重试时，同一条邀请只发送一封邮件。\n\n## 实现方式\n\n- 使用邀请编号识别重复请求。\n- 发送期间复用同一个任务。\n- 请求结束后释放记录，允许用户重新邀请。\n\n## 验证\n\n运行 `pnpm test -- invitation`，检查快速点击、超时重试和再次邀请。\n\n[查看验证报告](https://review.example.test/invite) · [受限地址](https://reader@review.example.test/report)'
 const names = ['invitation.ts', 'README.md', 'notes.txt']
 const now = Date.now()
 const steps = [
@@ -121,6 +121,9 @@ try {
   await button(preview, '自动换行').click()
   await readme.click()
   await preview.getByRole('heading', { name: '邀请邮件去重' }).waitFor()
+  // Invalid Markdown links cannot fall through to the browser's default navigation.
+  await preview.getByText('受限地址', { exact: true }).waitFor()
+  assert.equal(await preview.getByRole('link', { name: '受限地址' }).count(), 0)
   await shot('light-document')
   await preview.getByRole('link', { name: '查看验证报告' }).click()
   await preview.frameLocator('iframe').getByText('邀请邮件验证报告').waitFor()

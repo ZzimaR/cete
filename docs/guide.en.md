@@ -39,8 +39,6 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
 3. Open a direct message from **Agents** or a shared workspace from **Channels** in the sidebar. In channels, use `@name` to choose the first teammate or let Cete route the request.
 
-The bottom left shows your DeepSeek display name and avatar when available. If DSH supplies no profile, click your avatar or name and choose **Edit local nickname**. Clear it to restore the default. The display name does not affect memory access. See the current default model under **Settings → Storage and diagnostics**.
-
 Open **Guide** in the top left to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your channel’s teammates and fill in a draft. You choose when to send it.
 
 ### Create assistants and teams with Butler
@@ -92,12 +90,6 @@ Conversion is up 20%. Would you ship tonight? The coordinator asks two specialis
 </details>
 
 ### Save and recall memory
-
-Open **Memory** in the sidebar and choose a response style, direct chat habit, or team agreement. Edit the example and check who can use it before choosing **Save memory**. When creating a memory, switching destinations keeps a separate draft for each audience. Canceling the editor clears these drafts.
-
-[See the three examples in Memory](screenshots/en/memory-start.png)
-
-**Try it in chat** opens the relevant conversation. You decide what to send. In Memory, choose **Only** followed by the conversation name to see entries specific to that agent or group. Open **Memory preferences** to change saving and semantic recall. You can save memories manually with semantic recall off.
 
 Save a preference in **Memory Center** for videos that viewers watch on mute. Ask for an ending in a later turn and the reviewer supplies a shot and an on-screen caption. Expand the reply’s context details to see the recalled preference. You can also save a memory from a message.
 
@@ -249,12 +241,7 @@ Use up to 12 distinct items, 256 characters per item and 3,000 in total. The tas
 - Open **Channel panel → Room tasks**. Running tasks appear ahead of work waiting on dependencies. Each active-task request returns up to 200 items. If the list is incomplete, the panel shows a notice.
 - Expand a task to see the result, review history and controls. The task stays open as its status changes. Pending questions continue syncing. When only ordinary paused tasks remain, use **Refresh room tasks** to check for changes from another host.
 - **Command passed** requires both approval and a matching successful command result. Expand the task to see the original command and `exit 0`. Open **Review details** for feedback, a submission summary and verification records.
-
-**Inspect activity and files**
-
-- Click the summary above a reply to see thinking and tool steps. Expand a command to see its text, output preview and status. Tool arguments can be expanded separately.
-- Click a supported file in a message, a tool detail or the room’s primary directory to open it alongside the chat. Switch between files and web pages using the tabs. Drag the divider to resize, or double-click to reset it. On narrow screens the preview covers the conversation. The top-right close button or **Esc** in a file preview closes all tabs. Switching conversations also closes the preview.
-- Click an external web link or choose **… → Open web page** in the conversation header and enter an HTTP or HTTPS address. The address bar shows the original URL. Pages load in a sandbox. For sites that block embedding or require sign-in, choose **Open in external browser** to visit the original URL.
+- On narrow screens, the file preview temporarily covers the conversation. Press **Esc** to return to the file button.
 
 **When a review pauses**
 
@@ -372,13 +359,7 @@ An agent's **Messages** and **Team activity** tabs show its direct messages and 
 
 Under **Settings → General → Message display**, turn on **Expand execution details and usage by default** to see tools above replies and the model, duration and available token counts below them. This browser remembers your preference for chats and rooms. You can still toggle individual replies.
 
-In a direct chat, use the button at the bottom right of the composer to stop a run. Start typing to queue another message. Select the summary above a reply to see commands, edits and searches, then select a step to preview its arguments and result. Reasoning text is available only when the model returns it. Scroll up to pause automatic scrolling and back to the bottom to resume.
-
-**How can I delegate work?**
-
-- To involve channel members, choose **+ → Parallel** in the channel composer. Mention teammates and specify what each should do. Follow background tasks in **Tasks and Inbox**.
-- For native DSH subagents, open a direct chat with an agent using Agent mode and a DSH model. Go to **Guide → DSH subagents**. If the agent can use `subagent` or `subagent_fork`, select **Fill example**, review the draft and send it yourself. The example leaves existing drafts intact.
-- Some tools load only during a session. If the list shows no subagent tools, check the DSH agent preset and look again after a run. Actual availability depends on host permissions and the session. Dispatch counts track successful launch calls. Check host results for completion.
+When a turn includes multiple tool calls, select **Expand all** to inspect individual arguments and results. Scroll up to pause automatic scrolling while you read earlier calls. Scroll back to the bottom to follow new calls again.
 
 - **History search.** Search saved direct messages and channel messages, preview matches in context, and jump to a conversation.
 - **Scheduled tasks.** Send a prompt to an agent or channel on a minute interval or standard five-field cron expression such as `0 9 * * *`. Cete runs up to four tasks concurrently. Missed runs coalesce into one when the host comes back online. Run records identify partial completion and failed speakers.

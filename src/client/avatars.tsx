@@ -177,8 +177,8 @@ function StatusGlyph({ state }: { state: AvatarState }) {
 
 // Only restyle unchanged starter tiles. User-picked colors can match another starter.
 const starterColors: Record<string, string> = {
-  'bot-assistant': '#4d6bfe', 'bot-architect': '#3b5bdb', 'bot-researcher': '#6354ac',
-  'bot-scribe': '#5273cc', 'room-council': '#7c3aed',
+  'bot-assistant': '#4d6bfe', 'bot-architect': '#3b5bdb', 'bot-researcher': '#0891b2',
+  'bot-scribe': '#0ea5e9', 'room-council': '#7c3aed',
 }
 
 /** Rounded pixel tile with the bot's sea creature (or a letter badge fallback). */
