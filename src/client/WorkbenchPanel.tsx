@@ -105,7 +105,15 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
   const narrow = useNarrowViewport(shell)
   useEffect(() => { setSidebarOpen(!narrow) }, [narrow])
   const [globalError, setGlobalError] = useState('')
-  const [projectDrawerOpen, setProjectDrawerOpen] = useState(false)
+  // Keep the original file button mounted for focus restoration when leaving the preview.
+  const [drawer, setDrawer] = useState<boolean | 'suspended'>(false)
+  const projectDrawerOpen = drawer === true
+  const setProjectDrawerOpen = useCallback((value: React.SetStateAction<boolean>) => {
+    setDrawer(previous => typeof value === 'function' ? value(previous === true) : value)
+  }, [])
+  const onPreview = useCallback((open: boolean) => {
+    setDrawer(previous => previous && (open ? 'suspended' : true))
+  }, [])
   const [patrolTarget, setPatrolTarget] = useState<PatrolIssue>()
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
 
@@ -585,8 +593,8 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
       </ConversationSidebar>
 
       {/* ── Main ── */}
-      <DeliveryPreview view={mainView + selectedId}>
-      <section className="cete_main">
+      <DeliveryPreview view={mainView + selectedId} onPreview={onPreview}>
+      <section className="cete_main" data-drawer-suspended={drawer === 'suspended'}>
         <ConversationHeader hasUnread={!sidebarOpen && bots.some(isUnread)} onCreateWithButler={() => setWizard('single')} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
           isBotActivityTab={isBotActivityTab} modeMenuOpen={modeMenuOpen}
           setSidebarOpen={setSidebarOpen} setModeMenuOpen={setModeMenuOpen}
@@ -867,7 +875,7 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
           </div>
         ) : null}
         </div>
-        {selectedBot?.kind === 'room' && projectDrawerOpen ? (
+        {selectedBot?.kind === 'room' && drawer ? (
           <ProjectDrawer
             key={selectedId}
             focus={patrolTarget}

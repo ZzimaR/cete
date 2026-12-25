@@ -208,7 +208,7 @@ export function MessageList({
           {msg.reasoning && (msg.steps?.length
             ? <ThinkingBlock text={msg.reasoning} live={false} thinkingMs={msg.thinkingMs} />
             : <div className="cete_think_body">{msg.reasoning}</div>)}
-          {!!msg.steps?.length && <ToolSteps steps={msg.steps} live={false}
+          {!!msg.steps?.length && <ToolSteps workspace={workspace} steps={msg.steps} live={false}
             senderId={msg.senderId ?? (sender?.kind === 'bot' ? sender.id : undefined)} senderName={msg.senderName} />}
         </div>
       </details>
@@ -340,7 +340,7 @@ export function MessageList({
           {d.reasoning ? (
             <ThinkingBlock text={d.reasoning} live={d.reasoningStartedAt !== undefined} startedAt={d.reasoningStartedAt} thinkingMs={d.thinkingMs} defaultExpanded={expandedReplies} />
           ) : null}
-          {d.steps.length > 0 ? <ToolSteps steps={d.steps} senderId={d.botId} senderName={d.botName} live defaultExpanded={expandedReplies} /> : null}
+          {d.steps.length > 0 ? <ToolSteps workspace={workspace} steps={d.steps} senderId={d.botId} senderName={d.botName} live defaultExpanded={expandedReplies} /> : null}
           {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (
             <div className="cete_streaming"><SafeMarkdown workspace={workspace} text={d.text} />{d.reasoningStartedAt === undefined && <span className="cete_caret" />}</div>

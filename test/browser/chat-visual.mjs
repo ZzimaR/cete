@@ -84,7 +84,7 @@ try {
     }))
     await button(main, '取消').click()
     assert.equal(await main.locator('.cete_user_text').innerText(), userText)
-    await details.locator('summary').click()
+    await details.locator(':scope > summary').click()
     const usage = main.locator('.cete_msg_meta')
     await usage.waitFor()
     assert.match(await usage.innerText(), /4216.*319/)
@@ -97,7 +97,7 @@ try {
     assert.equal(await details.locator('.cete_step_head').first().getAttribute('aria-expanded'), 'true')
     await details.locator('.cete_step_head').first().click()
     await details.locator('.cete_think_head').click()
-    await details.locator('summary').click()
+    await details.locator(':scope > summary').click()
     assert.equal(await usage.isVisible(), false)
   }
   messages = [first, { ...second, status: 'error', text: '', error: '请求超时，请检查网络或调整本次任务的超时设置。',
@@ -117,7 +117,7 @@ try {
   messages = [first, { ...second, steps: [dm], durationMs: 119900 }]
   await appearance('light', desktop)
   await open()
-  await details.locator('summary').click()
+  await details.locator(':scope > summary').click()
   await details.locator('.cete_dm_toggle').click()
   await details.locator('.cete_dm_reply').waitFor()
   assert.match(await main.locator('.cete_msg_meta').innerText(), /2 分 0 秒/)
@@ -128,7 +128,7 @@ try {
   messages = [first, { ...second, steps: [] }]
   await appearance('light', desktop)
   await open()
-  await details.locator('summary').click()
+  await details.locator(':scope > summary').click()
   await main.getByText(reasoning, { exact: true }).waitFor()
   assert.equal(await main.locator('.cete_think_head').count(), 0)
   await shot('desktop-16-reasoning-only')
@@ -142,7 +142,7 @@ try {
   await shot('desktop-14-dispatch')
   await appearance('light', phone)
   await shot('phone-14-dispatch')
-  await details.locator('summary').click()
+  await details.locator(':scope > summary').click()
   await details.locator('.cete_step_head').nth(5).click()
   await main.getByText(/子代理的完成情况/).first().waitFor()
   await main.getByText(/子代理的完成情况/).first().scrollIntoViewIfNeeded()

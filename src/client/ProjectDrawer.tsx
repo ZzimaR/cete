@@ -1,5 +1,7 @@
 import { t } from './i18n.ts'
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { OpenFile } from './WorkspaceLink.tsx'
+import { isPreviewName } from '../shared/workspacePreview.ts'
+import React, { useContext, useCallback, useEffect, useRef, useState } from 'react'
 import type { AgentPermissionPreset, WorkspaceHost, PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { BotAvatar } from './avatars.tsx'
@@ -67,6 +69,7 @@ export function ProjectDrawer({
   }, [focus, room.id])
   const [saving, setSaving] = useState(false)
   const [saveNotice, setSaveNotice] = useState('')
+  const openFile = useContext(OpenFile)
   const [workspace, setWorkspace] = useState<WorkspaceFilesSnapshot | null>(null)
   const [loadingFiles, setLoadingFiles] = useState(false)
   const [copyNotice, setCopyNotice] = useState<{ path: string; ok: boolean }>()
@@ -347,17 +350,22 @@ export function ProjectDrawer({
                 <div className="cete_hint">{t("目录中还没有文件。Agent 成员在此频道创建或修改的文件会显示在这里。")}</div>
               ) : (
                 <ul className="cete_proj_file_list">
-                  {activeDir.files.map(f => (
-                    <li key={f.name} className="cete_proj_file_item">
-                      <span className="cete_proj_file_name" title={f.name}>
+                  {activeDir.files.map(f => {
+                    const previewable = activeDir.isPrimary && f.kind === 'file' && isPreviewName(f.name)
+                      && f.size !== undefined && f.size <= 256 * 1024
+                    const label = <>
                         <span className="cete_proj_file_ico" data-dir={f.kind === 'dir' || undefined}>
                           <Icon name={f.kind === 'dir' ? 'folder' : 'file'} size={13} />
                         </span>
                         <span>{f.name}</span>
-                      </span>
+                    </>
+                    return <li key={f.name} className="cete_proj_file_item">
+                      {previewable ? <button type="button" className="cete_proj_file_name" title={f.name}
+                        onClick={e => openFile({ room: room.id, file: f.name, trigger: e.currentTarget })}>{label}</button>
+                        : <span className="cete_proj_file_name" title={f.name}>{label}</span>}
                       {f.size !== undefined ? <span className="cete_proj_file_size">{formatSize(f.size)}</span> : null}
                     </li>
-                  ))}
+                  })}
                 </ul>
               )}
             </>

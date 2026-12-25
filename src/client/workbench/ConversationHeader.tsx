@@ -1,5 +1,6 @@
 import { t } from '../i18n.ts'
-import React, { useState } from 'react'
+import { OpenPage } from '../WorkspaceLink.tsx'
+import React, { useContext, useState } from 'react'
 import type { CeteStatusSnapshot, PublicBotRecord, RoomMode } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { Icon } from '../icons.tsx'
@@ -40,6 +41,7 @@ export function ConversationHeader({
   conversation,
 }: Props) {
   const { messages, setCompaction, loadingEarlier, sending, setBannerError } = conversation
+  const openPage = useContext(OpenPage)
   const [compacting, setCompacting] = useState(false)
   const handleQuickRoomMode = async (nextMode: RoomMode) => {
     if (!selectedBot || selectedBot.kind !== 'room' || sending) return
@@ -224,6 +226,12 @@ export function ConversationHeader({
                 event.currentTarget.closest('details')?.removeAttribute('open')
                 setEditorMode({ open: true, target: selectedBot })
               }}>{t("编辑")}</button>
+              {openPage && <button type="button" className="cete_pop_opt" onClick={event => {
+                const menu = event.currentTarget.closest('details')
+                if (!menu) return
+                menu.open = false
+                openPage(undefined, menu.querySelector('summary') ?? event.currentTarget)
+              }}>{t("打开网页")}</button>}
               <button type="button" className="cete_pop_opt" disabled={sending || compacting || loadingEarlier || isBotActivityTab || messages.length <= 4} onClick={event => {
                 event.currentTarget.closest('details')?.removeAttribute('open')
                 if (!selectedBot) return

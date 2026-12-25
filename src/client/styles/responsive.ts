@@ -19,6 +19,14 @@ export const responsiveStyles = `
   .cete_header .cete_mode_pill { white-space: nowrap; }
   .cete_header_more > .cete_pop_menu { width: max-content; }
 }
+@container conversation (min-width: 540px) and (max-width: 690px) {
+  .cete_main:has(+ .cete_file_preview) .cete_header {
+    display: flex; height: max(58px, var(--dsh-frame-top-clearance, 58px)); align-items: center;
+  }
+  .cete_main:has(+ .cete_file_preview) .cete_header_left { display: flex; }
+  .cete_main:has(+ .cete_file_preview) .cete_header_meta { flex: none; flex-wrap: nowrap; }
+  .cete_main:has(+ .cete_file_preview) .cete_header_meta > :is(.cete_header_cwd_pill, .cete_chip[data-tone=room]) { display: none; }
+}
 .cete_shell[data-narrow=true] .cete_sidebar {
   position: absolute;
   top: 0;
@@ -38,7 +46,7 @@ export const responsiveStyles = `
   .cete_shell .cete_msg_actions .cete_icon_btn,
   .cete_shell .cete_user_actions .cete_icon_btn { width: 44px; height: 44px; }
   .cete_shell .cete_user_actions { opacity: 1; }
-  .cete_shell .cete_process summary { min-height: 44px; }
+  .cete_shell .cete_process > summary { min-height: 44px; }
   .cete_shell .cete_reply_footer { gap: 0; }
   .cete_shell .cete_msg_actions { max-width: 100%; flex-wrap: wrap; }
   .cete_shell .cete_task_input { font-size: 16px; }

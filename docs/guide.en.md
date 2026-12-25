@@ -249,7 +249,12 @@ Use up to 12 distinct items, 256 characters per item and 3,000 in total. The tas
 - Open **Channel panel → Room tasks**. Running tasks appear ahead of work waiting on dependencies. Each active-task request returns up to 200 items. If the list is incomplete, the panel shows a notice.
 - Expand a task to see the result, review history and controls. The task stays open as its status changes. Pending questions continue syncing. When only ordinary paused tasks remain, use **Refresh room tasks** to check for changes from another host.
 - **Command passed** requires both approval and a matching successful command result. Expand the task to see the original command and `exit 0`. Open **Review details** for feedback, a submission summary and verification records.
-- On narrow screens, the file preview temporarily covers the conversation. Press **Esc** to return to the file button.
+
+**Inspect activity and files**
+
+- Click the summary above a reply to see thinking and tool steps. Expand a command to see its text, output preview and status. Tool arguments can be expanded separately.
+- Click a supported file in a message, a tool detail or the room’s primary directory to open it alongside the chat. Switch between files and web pages using the tabs. Drag the divider to resize, or double-click to reset it. On narrow screens the preview covers the conversation. The top-right close button or **Esc** in a file preview closes all tabs. Switching conversations also closes the preview.
+- Click an external web link or choose **… → Open web page** in the conversation header and enter an HTTP or HTTPS address. The address bar shows the original URL. Pages load in a sandbox. For sites that block embedding or require sign-in, choose **Open in external browser** to visit the original URL.
 
 **When a review pauses**
 

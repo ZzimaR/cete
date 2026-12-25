@@ -410,6 +410,8 @@ export const projectStyles = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+button.cete_proj_file_name { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+button.cete_proj_file_name:hover { color: var(--cete-accent); text-decoration: underline; }
 .cete_proj_file_name > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -490,8 +492,8 @@ export const projectStyles = `
   flex-direction: column;
   gap: 6px;
 }
+.cete_main[data-drawer-suspended=true] .cete_proj_drawer { display: none; }
 @container conversation (max-width: 790px) {
-  .cete_main:has(+ .cete_file_preview) .cete_proj_drawer { display: none; }
   .cete_proj_drawer {
     position: absolute;
     right: 0;

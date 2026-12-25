@@ -5,7 +5,8 @@ import { localize, t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ContextTrace, ToolStep } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
-import { BotInlineChip, SafeMarkdown, useBotMention } from './markdown.tsx'
+import { WorkspaceLink } from './WorkspaceLink.tsx'
+import { BotInlineChip, SafeMarkdown, useBotMention, type WorkspaceLinks } from './markdown.tsx'
 
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return t("0 秒")
@@ -157,7 +158,58 @@ function activityIcon(name: string) {
   }
 }
 
-export function ToolSteps({ steps, live, defaultExpanded = true, senderId, senderName }: {
+const actionNames: Partial<Record<Activity, string>> = localize({
+  command: "执行命令", read: "读取", edit: "编辑", web: "查询网页", search: "检索", image: "查看图片",
+  child: "启动子代理", delegate: "派发后台任务", handoff: "移交发言",
+})
+
+function StepDetail({ step, live, workspace }: { step: ToolStep; live: boolean; workspace?: WorkspaceLinks }) {
+  const [copied, setCopied] = useState<boolean>()
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const args = parseArgs(step.argsPreview)
+  const kind = toolActivity(step.name)
+  const shell = kind === 'command'
+  const command = shell && typeof args?.command === 'string' ? args.command : ''
+  const path = args?.file_path ?? args?.path
+  const file = typeof path === 'string' ? path.replace(/^\.\//, '') : ''
+  const linked = workspace && (kind === 'read' || kind === 'edit') && workspace.names.has(file)
+  const raw = prettyArgs(step.argsPreview)
+  const result = step.resultPreview
+  const copyLabel = command ? t("复制命令") : result ? t("复制结果") : t("复制参数")
+  const copy = async () => {
+    const ok = await copyText(command || result || raw)
+    clearTimeout(timer.current)
+    setCopied(ok)
+    timer.current = setTimeout(() => setCopied(undefined), 1600)
+  }
+  return <div className="cete_step_body">
+    <div className="cete_step_detail">
+      <header>
+        {linked ? <WorkspaceLink room={workspace.room} file={file}>{file}</WorkspaceLink>
+          : <span>{shell ? 'Shell · ' + step.name : step.name}</span>}
+        <button type="button" className="cete_icon_btn" aria-label={copyLabel} title={copyLabel} onClick={copy}>
+          <Icon name={copied === undefined ? 'copy' : copied ? 'check' : 'x'} size={14} />
+        </button>
+      </header>
+      {command && <pre className="cete_command_line">$ {command}</pre>}
+      {kind === 'child' && step.status === 'done' &&
+        <div className="cete_hint">{t("已收到派出请求的返回信息，子代理的完成情况请查看宿主结果。")}</div>}
+      {result !== undefined && <pre>{result || t("(空)")}</pre>}
+      {raw && raw !== '{}' && (!command || Object.keys(args ?? {}).length > 1) &&
+        <details className="cete_raw_args" open={!command && !result || undefined}>
+          <summary>{t("参数")}</summary><pre>{raw}</pre>
+        </details>}
+      <footer>
+        {step.status === 'done' && <Icon name="check" size={13} />}
+        {step.status === 'done' ? t("成功") : step.status === 'error' ? t("失败") : live ? t("执行中") : t("未返回")}
+      </footer>
+    </div>
+  </div>
+}
+
+export function ToolSteps({ steps, live, defaultExpanded = true, senderId, senderName, workspace }: {
+  workspace?: WorkspaceLinks
   steps: ToolStep[]
   live: boolean
   defaultExpanded?: boolean
@@ -220,6 +272,7 @@ export function ToolSteps({ steps, live, defaultExpanded = true, senderId, sende
         const running = live && step.status === 'running'
         const dur = (step.endedAtMs ?? (running ? now : step.startedAtMs)) - step.startedAtMs
         const duration = step.status === 'error' ? t("失败") : !live && step.status === 'running' ? t("未返回") : formatDuration(dur)
+        const kind = toolActivity(step.name)
         const isDm = step.name === 'cete_dm'
         const dmArgs = isDm ? parseArgs(step.argsPreview) : undefined
         const dmTarget = typeof dmArgs?.bot === 'string' ? dmArgs.bot.trim() : ''
@@ -302,7 +355,7 @@ export function ToolSteps({ steps, live, defaultExpanded = true, senderId, sende
                 {step.status === 'error' ? <Icon name="x" size={13} /> : <Icon name={activityIcon(step.name)} size={14} />}
               </span>
               <span className={running ? 'cete_step_name cete_shimmer' : 'cete_step_name'} title={step.name}>
-                {running && toolActivity(step.name) !== 'other' ? activityLabels[toolActivity(step.name)][0] : prettyToolName(step.name)}
+                {running && kind !== 'other' ? activityLabels[kind][0] : actionNames[kind] ?? prettyToolName(step.name)}
               </span>
               <span className="cete_step_args" title={step.argsPreview}>{summarizeArgs(step.argsPreview)}</span>
               <span className="cete_step_dur">{duration}</span>
@@ -310,18 +363,7 @@ export function ToolSteps({ steps, live, defaultExpanded = true, senderId, sende
             </button>
             <div className="cete_collapse" data-open={isOpen} inert={!isOpen}>
               <div className="cete_collapse_inner">
-                <div className="cete_step_body">
-                  {toolActivity(step.name) === 'child' && step.status === 'done' &&
-                    <div className="cete_hint">{t("已收到派出请求的返回信息，子代理的完成情况请查看宿主结果。")}</div>}
-                  <div className="cete_step_label">{step.name} · {t("参数")}</div>
-                  <pre>{prettyArgs(step.argsPreview) || t("(无)")}</pre>
-                  {step.resultPreview !== undefined ? (
-                    <>
-                      <div className="cete_step_label">{t("结果")}</div>
-                      <pre>{step.resultPreview || t("(空)")}</pre>
-                    </>
-                  ) : null}
-                </div>
+                {isOpen && <StepDetail step={step} live={live} workspace={workspace} />}
               </div>
             </div>
           </div>

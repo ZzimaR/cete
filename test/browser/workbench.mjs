@@ -830,7 +830,7 @@ try {
   await dmStep.locator('.cete_dm_toggle').press('Enter')
   assert.equal(await dmStep.locator('.cete_dm_toggle').getAttribute('aria-expanded'), 'false')
   assert.match(await shell.locator('.cete_msg_meta').innerText(), /输入 42 tokens.*输出 9 tokens/)
-  await details.locator('summary').press('Enter')
+  await details.locator(':scope > summary').press('Enter')
   await shell.locator('.cete_process:not([open])').waitFor()
   assert.equal(await shell.locator('.cete_msg_meta').isVisible(), false)
   await select(dm.name)
