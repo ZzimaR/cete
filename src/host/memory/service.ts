@@ -956,11 +956,13 @@ export class CeteMemoryService {
           AND (p.suggested_action='archive' OR trim(p.content)<>trim(m.content))
         ${includeConflicts ? 'UNION ALL ' + conflictTargets : ''}
       )
+      -- Keep blocked IDs first. Otherwise SQLite can compare every pair of
+      -- visible rows in a scope even when there are no outstanding changes.
       SELECT DISTINCT visible.id FROM (
         SELECT id FROM held UNION ALL
         SELECT p.id FROM memory_publications p JOIN held h ON p.source_id=h.id
-      ) blocked JOIN memories m ON blocked.id=m.id
-      JOIN memories visible ON visible.scope=m.scope AND visible.scope_id IS m.scope_id
+      ) blocked CROSS JOIN memories m ON blocked.id=m.id
+      CROSS JOIN memories visible ON visible.scope=m.scope AND visible.scope_id IS m.scope_id
         AND visible.dm_only=m.dm_only AND visible.content=m.content
         AND (m.scope <> 'bot' OR (CASE WHEN visible.lesson_kind IS NOT NULL THEN visible.source_conversation_id END)
           IS (CASE WHEN m.lesson_kind IS NOT NULL THEN m.source_conversation_id END))
