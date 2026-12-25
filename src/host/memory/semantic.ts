@@ -1,4 +1,5 @@
 import { fingerprint } from './feedback.ts'
+import { hybridCandidates, type LocalRecall } from './hybrid.ts'
 import type { SelectionCache } from './selection-cache.ts'
 import { duplicateKey } from './diversity.ts'
 import type { CeteMemoryService } from './service.ts'
@@ -16,6 +17,7 @@ export const SEMANTIC_SYSTEM = [
 export async function selectSemanticMatches(
   service: CeteMemoryService, options: RecallMemoriesOptions, rank: (data: string) => Promise<string>,
   prior?: { key: string; cache: SelectionCache<number> },
+  local?: { encoder: LocalRecall; signal: AbortSignal; current: () => boolean },
 ): Promise<SemanticSelection | undefined> {
   const parts = [options.queryText, ...(options.additionalQueries ?? [])]
   if (parts.some(containsSecretPattern)) return
@@ -27,10 +29,10 @@ export async function selectSemanticMatches(
     botId: options.botId, roomId: options.roomId, conversationId: options.conversationId,
     includeBotMemory: options.includeBotMemory !== false, localOnly: options.localOnly,
   }
-  // Split the existing shortlist between scoped search and recent context.
-  // A shared noun is a retrieval cue, not proof that the right record was found.
+  const dense = local ? await local.encoder.search(service, scope, query, local.signal).catch(() => []) : []
+  if (local && !local.current()) return
   const matched = recallCandidates(service, scope, { longTerms, shortTerms, allTerms }, 12, true).records
-  const pool = [...matched.slice(0, 12), ...service.queryScopedRecent(scope, 120)]
+  const pool = [...hybridCandidates(service, scope, matched, dense), ...service.queryScopedRecent(scope, 120)]
   if (!pool.length) return
   // Append only complete observations to an existing search. A pin alone must
   // never trigger ranking, displace a regular candidate or stop lexical search.

@@ -50,6 +50,7 @@ export default defineConfig([
     external: [
       /^@deepseek-ai\//,
       /^node:/,
+      '@huggingface/transformers', // Optional host-side runtime for local models.
     ],
   },
   {

@@ -476,6 +476,7 @@ export class CeteRuntime {
     this.outbox.dispose()
     this.scheduler.dispose()
     this.tasks.dispose()
+    this.maintenance.localRecall?.dispose()
     this.memory.dispose()
     for (const run of this.activeRuns.values()) {
       run.controller.abort(new CeteError('Plugin unloaded.', 'CETE_ABORTED'))

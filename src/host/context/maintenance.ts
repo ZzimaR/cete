@@ -1,4 +1,5 @@
 import { SelectionCache } from '../memory/selection-cache.ts'
+import { LocalRecall } from '../memory/hybrid.ts'
 import { feedbackEligible, requestKey } from '../memory/feedback.ts'
 import { JudgmentCache, canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/judgment.ts'
 import { ORGANIZATION_SYSTEM } from '../memory/organization.ts'
@@ -39,6 +40,7 @@ import type { DshChatRunner } from '../turns/dsh-chat.ts'
 import { combineSignals } from '../watchdog.ts'
 
 export class ConversationMaintenance {
+  readonly localRecall = LocalRecall.configured()
   private readonly ranks = new SelectionCache<number>()
   private readonly cache = new JudgmentCache()
   private readonly extractingCounts = new Map<string, number>()
@@ -74,16 +76,21 @@ export class ConversationMaintenance {
       return buildTurnContext({ ...input, room })
     }
     const options = recallOptions({ ...input, room })
-    const semanticMatches = await selectSemanticMatches(this.memory, options, prompt =>
-      this.runMemoryModel(target, input.speaker.id, SEMANTIC_SYSTEM, prompt, signal, 8000),
-      { key: requestKey(options, !!input.memoryQueries), cache: this.ranks },
-    ).catch(() => undefined)
-    signal.throwIfAborted()
-    if (this.isDisposed()) throw new CeteError('Runtime disposed.', 'CETE_ABORTED')
     const enabled = () => {
       const latest = this.getConfig()
       return latest.semanticRecall && latest.backgroundModelMode !== 'off'
     }
+    const semanticMatches = await selectSemanticMatches(this.memory, options, prompt =>
+      this.runMemoryModel(target, input.speaker.id, SEMANTIC_SYSTEM, prompt, signal, 8000),
+      { key: requestKey(options, !!input.memoryQueries), cache: this.ranks },
+      this.localRecall && {
+        encoder: this.localRecall, signal,
+        current: () => !signal.aborted && !this.isDisposed() && enabled() &&
+          (liveRoom()?.useRoleMemory !== false) === options.includeBotMemory,
+      },
+    ).catch(() => undefined)
+    signal.throwIfAborted()
+    if (this.isDisposed()) throw new CeteError('Runtime disposed.', 'CETE_ABORTED')
     const turn = { ...input, room: liveRoom(), semanticMatches }
     if (!enabled()) return buildTurnContext({ ...input, room: turn.room })
     const scoped = recallOptions(turn)
