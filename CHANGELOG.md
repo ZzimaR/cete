@@ -2,11 +2,9 @@
 
 [简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/cete/releases)
 
-## v0.3.0-beta.1 · 预发布草案，尚未发布 / Unreleased preview
+## 未发布 / Unreleased
 
 ### 简体中文
-
-- 验收中断时可以保留原稿，恢复后先重试验收。补充要求会撤回原稿，交给执行人处理。升级不会自动替你组建新团队。
 
 - 在群消息下保存决策时，可补充决定依据和重新评估条件。新验收任务能回看原始委托文字，验收详情会提示执行人与验收人加载的共同群记忆条数。共享记录不等于独立佐证。
 - 后台任务和验收各自检索。用户纠正和返工可生成待确认经验，保留来源与适用范围。记忆中心支持到期、修订、归纳、分歧处理和撤销。验收通过不能证明经验产生了收益。
@@ -14,8 +12,6 @@
 - 语义召回默认关闭，开启后相关性和时效判断可能产生额外调用。建议或自动写入下，任务经验提取与整理也可能使用后台模型。要停用这些后台分析，可选择手动写入或关闭后台模型。此次不启用研究采集。
 
 ### English
-
-- Interrupted reviews can resume from the saved submission. New instructions withdraw that submission and return work to its assignee. Upgrading does not create teams automatically.
 
 - Room decisions can record a rationale and conditions for reconsideration. New review deliveries link to the original request text and report how many room memories both parties loaded. Common records do not constitute independent evidence.
 - Workers and reviewers retrieve separately. Corrections and revisions can produce pending lessons with sources and scope. Memory Center supports expiration, revisions, consolidation, disputes and undo. Approval alone cannot establish that a lesson helped.
@@ -93,7 +89,7 @@
 #### 兼容性、升级与限制
 
 - 支持 DSH Web 和 Desktop，兼容范围为 `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`。源码构建需要 Node.js 22+ 和 pnpm。
-- 从 v0.1.5 升级时，先让正在写文件的任务结束，再在 DSH 插件页更新 Cete 并按提示重启。无需手动迁移数据。源码用户可按[本地安装说明](https://github.com/ZzimaR/cete/blob/v0.2.3/docs/guide.md#安装)构建并安装。
+- 从 v0.1.5 升级时，先让正在写文件的任务结束，再在 DSH 插件页更新 Cete 并按提示重启。无需手动迁移数据。源码用户可按[本地安装说明](docs/guide.md#安装)构建并安装。
 - 复核与返工会增加模型用量。检查范围以方案为准，模型可能误判。Chat 和自定义模型只能复核收到的内容。工作区文件不会随回复归档，暂停或返工也不会撤销已发生的写入。
 
 ### English
@@ -119,5 +115,5 @@ You can now assign work and review to two different members in a channel. After 
 #### Compatibility, upgrade and limits
 
 - Supports DSH Web and Desktop with `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`. Source builds require Node.js 22+ and pnpm.
-- To upgrade from v0.1.5, let active file writes finish, update Cete in DSH Plugins and restart if prompted. No manual data migration is required. For source builds, follow the [local installation instructions](https://github.com/ZzimaR/cete/blob/v0.2.3/docs/guide.en.md#install).
+- To upgrade from v0.1.5, let active file writes finish, update Cete in DSH Plugins and restart if prompted. No manual data migration is required. For source builds, follow the [local installation instructions](docs/guide.en.md#install).
 - Reviews and revisions require additional model calls. Coverage is limited to the review plan and models can make mistakes. Chat and custom models can only review supplied content. The reply archive excludes workspace files. Pausing or requesting revisions does not undo writes.

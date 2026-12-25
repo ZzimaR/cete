@@ -1,9 +1,0 @@
-# Private corrections and handoff · prospective product diagnostic
-
-Locked locally on 24 December 2026 before generation. This small test checks a tradeoff missing from the benchmarks. An assistant saves a private note. Its owner shares a sanitized, pinned value with one room. What can a teammate safely use after the private note changes?
-
-Use twelve synthetic work decisions and two isolated continuations per decision. In one, the approved value changes. In the other, only the private explanation changes. Compare 0.2.3 manual room copy, candidate manual room copy and candidate publication linked to a source version. All copies start with the same text. A manual copy is independent by design. No workflow is allowed to infer permission for a new value.
-
-Observe four states per continuation and arm. Check the authorized room immediately after sharing, an unrelated room, the authorized room after a private correction, then after explicit reapproval. Use a new context for each question, the actual store, memory APIs and turn builder. Both rooms contain the same two assistants. No chat history, external tools, automatic extraction or additional distractors. Abort before inference if the private marker, unapproved replacement, or a room value in the other room is present. Publish a sanitized field only, never the private explanation.
-
-Replay exact context text and user query as a single message through the same Flash provider, temperature zero, max 64 output tokens, exact prompt deduplication. Compare trimmed literal field values, an explicit unknown marker and other responses. No LLM judge. Count stale-value use after a real change and loss of a still-valid value after an incidental edit separately. Report twelve distinct scenarios, not 288 independent observations. No optimality, native transport, long-horizon, security or user-time claim. Do not change the product in response to this small test.

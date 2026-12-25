@@ -1,25 +1,52 @@
 <div align="center">
 
-<img src="icon.svg" alt="" width="64">
+<img src="icon.svg" alt="Cete" width="72">
 
 # Cete
 
-在 DeepSeek Harness 里，和 AI 同事一起做项目。
+**把不同分工的 AI 助手拉进一个群，在 DeepSeek Harness 里一起完成项目。**
 
-[English](README.en.md) · [更新记录](CHANGELOG.md) · [技术报告](docs/technical-report.md) · [反馈](https://github.com/ZzimaR/cete/issues)
+[English](README.en.md) · [安装](#安装) · [使用手册](docs/guide.md) · [反馈](https://github.com/ZzimaR/cete/issues/new/choose)
+
+**一条群消息，四条鱼接力开发。** 在 [p-limit](https://github.com/sindresorhus/p-limit) 源码副本里，给并发队列加上优先级调度。
+
+<img src="docs/screenshots/software-feature.gif" width="960" alt="测试鱼复现失败，工程鱼实现优先级队列，接口鱼补上类型和文档，审查鱼修正测试并跑通集成回归">
+
+<sub>DSH Web 实录 · DeepSeek Flash · 25 fps · 已剪短等待 · <a href="docs/screenshots/software-feature.png">查看结果</a></sub>
 
 </div>
 
-## 开始使用
+## 安装
 
-在 DSH 的 **插件 → 添加插件** 中输入 `dsh-cete`，安装并启用。打开 Cete，先和一位助手私聊，或通过创建向导组建团队。
+支持 DSH Web 和 Desktop。兼容范围为 `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`。
 
-**一个人能做完的事，直接私聊。** 需要分工时，在群里 @ 同事。重要任务可选「交付验收」，让另一位成员核对结果。
+打开 **插件 → 添加插件**，在 **包名或地址** 中输入 `dsh-cete`，安装并启用 **Cete**。DSH Web 也可以用命令行安装。
 
-在记忆中心查看助手记住了什么，修正过期信息，决定哪些约定可以与团队共享。
+```bash
+dsh plugin --profile web add dsh-cete
+```
 
-> 本分支正在准备 **v0.3.0-beta.1**，尚未发布。上面的安装方式获取[稳定版](https://github.com/ZzimaR/cete/releases/latest)，部分功能可能不同。
+可在 **插件** 页查看版本。若插件源提供的版本较旧，可复制[最新版安装包](https://github.com/ZzimaR/cete/releases/latest/download/dsh-cete.tgz)的链接，粘贴到 **包名或地址**。
 
-会话与记忆默认保存在 `$DSH_HOME/cete`。相关内容会随请求发送给你选择的模型服务。升级前请备份该目录。
+命令行安装后请重启 Web 宿主。已有用户无需因仓库改名而重装，在 **插件** 页检查更新即可。[GitHub Release 与本地构建](docs/guide.md#安装)
 
-[MIT 许可](LICENSE)
+## 从一条群消息开始
+
+1. 打开 **Cete 管家**，说「帮我组一个开发和验收两人小组」。需要操作文件时，使用原生 **Agent**。进入群聊，从 **指南 → 关联本地项目** 选工作目录并保存。
+2. 输入 `@工程鱼 让看板记住我的排序，刷新后保留，别影响其他用户。` 把名字换成本群成员，点 **加入验收**，确认分工后发送。
+3. 在 **群聊面板 → 本群任务** 看进度。交付后点 **查看验收记录**，检查方案、退回原因和测试结果都在这里。
+
+验收只覆盖选定的文件和测试，缺少可靠回归入口时会标明限制。复核和返工会产生额外模型用量。预览支持不超过 256 KiB 的 UTF-8 文本。工作区源码不会随回复归档。
+
+## Cete 还能做什么
+
+| 场景 | 在工作台里怎么做 |
+| --- | --- |
+| [一个人聊，或整组讨论](docs/screenshots/dm.gif) | 私信专家、让总管拆解任务，或开圆桌收集不同意见。 |
+| [并行与接力](docs/screenshots/team-relay.gif) | 两人同时调研，或等第一人写完再交给下一人。群聊共享目录和备忘。 |
+| [持续跟进](docs/screenshots/task-inbox.gif) | 后台执行、补充指令、暂停或恢复。定时跑例行任务，结果进收件箱。 |
+| [长期记忆](docs/screenshots/memory.gif)与[技能](docs/screenshots/skills.gif) | 分开保存个人、角色和群聊偏好。把常用流程做成技能，输入 `/` 调用。 |
+
+会话和工作区默认保存在宿主的 `$DSH_HOME/cete`。模型请求会发送到配置的服务。绑定目录前请核对成员权限。
+
+[使用手册与演示](docs/guide.md) · [开发与测试](docs/guide.md#数据与开发) · [工具接口](docs/guide.md#工具接口) · [MIT](LICENSE)

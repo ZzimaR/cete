@@ -1,25 +1,52 @@
 <div align="center">
 
-<img src="icon.svg" alt="" width="64">
+<img src="icon.svg" alt="Cete" width="72">
 
 # Cete
 
-Work on projects with AI teammates in DeepSeek Harness.
+**Bring AI specialists into one channel and work on a shared project in DeepSeek Harness.**
 
-[简体中文](README.md) · [Changelog](CHANGELOG.md) · [Technical report](docs/technical-report.md) · [Feedback](https://github.com/ZzimaR/cete/issues)
+[简体中文](README.md) · [Install](#install) · [User guide](docs/guide.en.md) · [Feedback](https://github.com/ZzimaR/cete/issues/new/choose)
+
+**Four agents, one shared queue.** Watch the team add priority scheduling to [p-limit](https://github.com/sindresorhus/p-limit) in a local copy, then fix an ordering bug after a follow-up.
+
+<img src="docs/screenshots/en/software-feature.gif" width="850" alt="Pico reproduces the missing API, Orca implements priority queues, Coral adds types and docs, and Lumi runs integration tests">
+
+<sub>Live DSH Web recording · DeepSeek Flash · 25 fps · Waits shortened · <a href="docs/screenshots/en/software-feature.png">View result</a></sub>
 
 </div>
 
-## Get started
+## Install
 
-Open **Plugins → Add plugin** in DSH, enter `dsh-cete`, install and enable it. Open Cete to message an assistant or create a team with the wizard.
+Supports DSH Web and Desktop with `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`.
 
-**Start with a direct message for work one person can finish.** Mention teammates in a room to split the work. For important tasks, assign a second member to review the result.
+Open **Plugins → Add plugin** and enter `dsh-cete` in the package name or URL field. Install and enable **Cete**. If you use DSH Web, you can also install it from the command line.
 
-In Memory Center, see what assistants remember, correct outdated information and choose which decisions to share with a team.
+```bash
+dsh plugin --profile web add dsh-cete
+```
 
-> This branch is preparing **v0.3.0-beta.1**. It has not been released. The steps above install the [stable version](https://github.com/ZzimaR/cete/releases/latest), whose features may differ.
+Check the version in **Plugins**. If the package source offers an older version, paste the [latest release URL](https://github.com/ZzimaR/cete/releases/latest/download/dsh-cete.tgz) into the package field.
 
-Conversations and memories are stored in `$DSH_HOME/cete` by default. Relevant content goes to the model service you choose. Back up this directory before upgrading.
+Restart the Web host after installing from the command line. Existing users can check for updates in **Plugins**. The repository rename requires no reinstall. [GitHub Releases and local builds](docs/guide.en.md#install)
 
-[MIT license](LICENSE)
+## Start with one message
+
+1. Ask **Cete Butler** to create a developer and a reviewer. Use native **Agent** roles for file access. In their channel, open **Guide → Connect a local project**, choose the working folder and save.
+2. Type `@Dev Remember my board order after a refresh. Keep each account’s settings separate.` Use a teammate’s actual name. Click **Add reviewer**, check the roles and send.
+3. Follow progress in **Channel panel → Room tasks**. On delivery, click **View review history** for the plan, feedback and test results.
+
+Checks cover only the selected files and tests. Cete flags missing regression coverage. Reviews and retries use additional model calls. Previews support UTF-8 text up to 256 KiB. The reply archive excludes workspace source files.
+
+## More ways to use Cete
+
+| Workflow | What you can do |
+| --- | --- |
+| [Private chats and group discussions](docs/screenshots/en/dm.gif) | Ask a specialist, let a lead delegate, or run a roundtable to compare ideas. |
+| [Parallel work and handoffs](docs/screenshots/en/team-relay.gif) | Research two topics at once or have an editor wait for a draft. Share project folders and notes. |
+| [Background work](docs/screenshots/en/task-inbox.gif) | Add instructions, pause or resume a task. Schedule recurring work and collect results in Inbox. |
+| [Memory](docs/screenshots/en/memory.gif) and [skills](docs/screenshots/en/skills.gif) | Keep personal, role and channel preferences separate. Turn a routine into a skill and invoke it with `/`. |
+
+Cete stores conversations and managed workspaces under `$DSH_HOME/cete` by default. Model requests go to the configured service. Review teammate permissions before connecting a directory.
+
+[User guide and demos](docs/guide.en.md) · [Development and tests](docs/guide.en.md#data-and-development) · [Tool interface](docs/guide.en.md#tool-interface) · [MIT](LICENSE)
