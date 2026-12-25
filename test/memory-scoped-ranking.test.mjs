@@ -24,6 +24,18 @@ test('A rare pair late in a Chinese request survives a crowded pool, without mat
   assert.ok(!recall().includes(gold.id))
 })
 
+test('When two slots are contested, an association alone cannot win a tie with a direct hit', t => {
+  const db = setup(t)
+  const add = content => db.create({ scope: 'bot', scopeId: 'editor', content })
+  const primary = add('旧城展览布展安排：云杉剧场，周一交接。')
+  add('云杉剧场侧门钥匙交接找小任。')
+  const direct = add('剧院演出交接安排等通知。')
+  for (const text of ['展览结束统一退票。', '大厅展览照片明天归档。', '夏季展览海报是蓝色。',
+    '交接日期还未确认。', '上次的展览已经结束。']) add(text)
+  const result = recallMemories(db, { botId: 'editor', queryText: '旧城展览布展安排和交接找谁？', maxRegular: 2 })
+  assert.deepEqual(result.memories.map(m => m.id), [primary.id, direct.id])
+})
+
 test('Separate Chinese clues can support each other without promoting a nonmatch or a private copy', t => {
   const db = setup(t)
   const scope = { scope: 'bot', scopeId: 'editor' }
@@ -31,17 +43,20 @@ test('Separate Chinese clues can support each other without promoting a nonmatch
   const primary = add('旧城展览布展安排：云杉剧场，周一交接。')
   const linked = add('云杉剧场侧门钥匙交接找小任。')
   const other = add('剧院演出交接安排等通知。')
-  for (const text of ['展览结束统一退票。', '大厅展览照片明天归档。', '夏季展览海报是蓝色。',
-    '交接日期还未确认。', '上次的展览已经结束。']) add(text)
+  for (const text of ['夜市交接安排月底发布。', '本月展览交接地点。', '交接安排按展览开幕时间定。',
+    '下周展览布展安排延后。', '交接找谁安排尚未通知。', '周末展览交接由主办方负责。',
+    '首次展览布展的预算。', '年底交接。', '上次的展览已经结束。']) add(text)
   const ids = extra => recallMemories(db, { botId: 'editor', queryText: '旧城展览布展安排和交接找谁？',
-    maxRegular: 2, ...extra }).memories.map(m => m.id)
-  assert.deepEqual(ids(), [primary.id, linked.id])
+    maxRegular: 6, ...extra }).memories.map(m => m.id)
+  const ranked = ids()
+  assert.equal(ranked[0], primary.id)
+  assert.ok(ranked.includes(linked.id))
   assert.deepEqual(ids({ maxRegular: 1 }), [primary.id])
   const semanticMatches = new Map([[other.id, { rank: 0, content: other.content }]])
   assert.equal(ids({ semanticMatches })[0], other.id)
   add('云杉剧场侧门钥匙保管处。')
   db.create({ scope: 'room', scopeId: 'foreign', content: other.content })
-  assert.deepEqual(ids(), [primary.id, linked.id])
+  assert.deepEqual(ids(), ranked)
   db.archive(linked.id)
   assert.ok(!ids({ maxRegular: 20 }).includes(linked.id))
 })

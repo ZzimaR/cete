@@ -1,4 +1,5 @@
 import type { MemoryRecord } from '../../shared/types.ts'
+import { fuseRanks } from './hybrid.ts'
 
 // Equality is deliberately stricter than similarity: case, punctuation,
 // numbers and the complete exception list are significant.
@@ -57,7 +58,12 @@ export function rankCompanions<T extends Candidate & { record: MemoryRecord; sco
     }
     return { item, score: item.score * (1 + best) }
   })
-  ranked.splice(1, ranked.length - 1, ...weights.slice(1).sort((a, b) => b.score - a.score).map(w => w.item))
+  // Agreement between the two shortlists takes priority over an association
+  // alone. Preserve the best direct hit and keep the original order on ties.
+  const related = [weights[0]!, ...weights.slice(1).sort((a, b) => b.score - a.score)]
+  const order = fuseRanks(anchors.map(a => a.item.record.id), related.slice(0, slots).map(a => a.item.record.id))
+  const position = new Map(order.map((id, i) => [id, i]))
+  ranked.sort((a, b) => (position.get(a.record.id) ?? order.length) - (position.get(b.record.id) ?? order.length))
 }
 
 // Keep the existing order. Only near-copies wait for a spare slot.
