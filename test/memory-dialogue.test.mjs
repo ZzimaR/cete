@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CeteRuntime, CeteStore, shouldAttemptMemoryExtraction } from '../lib/index.js'
+import { recallMemories, CeteRuntime, CeteStore, shouldAttemptMemoryExtraction } from '../lib/index.js'
 import { previousExchange } from '../src/host/memory/extraction.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
@@ -11,7 +11,8 @@ function fixture(t, config = { memoryWritePolicy: 'auto' }) {
     listProviders: () => [{ id: 'mock', models: [{ id: 'm', name: 'm' }], available: true }],
     async *stream(req) {
       calls.push(JSON.stringify(req.messages))
-      const suggestions = await reply()
+      const respond = reply
+      const suggestions = await respond()
       const text = typeof suggestions === 'string' ? suggestions : JSON.stringify({ suggestions })
       yield { type: 'text-delta', text }
       yield { type: 'finish', reason: { kind: 'stop' } }
@@ -35,6 +36,65 @@ function fixture(t, config = { memoryWritePolicy: 'auto' }) {
 }
 
 const lookup = '{"suggestions":[]}'
+
+test('Related agreements survive paraphrases, semantic false negatives within their audience', async t => {
+  const { bot, db, calls, run } = fixture(t, { memoryWritePolicy: 'learn' })
+  const first = '海报一直交给阿秋。'
+  const next = '宣传画今后归南星。'
+  await run(first, () => '{"decision":"keep","tags":["画报"]}')
+  await run(next, () => '{"decision":"keep","related":0,"tags":["平面设计"]}')
+  assert.equal(calls.length, 2)
+  assert.match(calls[1], /海报一直交给阿秋/)
+  const [original, changed] = [first, next].map(s => db.list().find(m => m.content === s))
+  const opts = { botId: bot.id, queryText: '海报', holdPendingChanges: true }
+  const recall = (more = {}) => recallMemories(db, { ...opts, ...more }).memories.map(m => m.content)
+  const outside = new Map([[original.id, { rank: -1, outside: true, content: first }]])
+  for (const opt of [{}, { queryText: '平面设计' }, { semanticMatches: outside }]) {
+    assert.deepEqual(new Set(recall(opt)), new Set([first, next]))
+  }
+  assert.deepEqual(recall({ roomId: 'elsewhere' }), [])
+  assert.deepEqual(recall({ conversationId: 'other' }), [])
+  assert.deepEqual(recall({ botId: 'other' }), [])
+  await run('两个要求同时保留，且只能由我负责。', () => '{"decision":"review","related":1}')
+  const [pending] = db.list({ status: 'pending' })
+  assert.equal(pending.targetMemoryId, changed.id)
+  assert.deepEqual(recall(), [])
+  db.remove(pending.id)
+  db.update(changed.id, { content: '新项目用黑色字体。' })
+  assert.deepEqual(recall(), [first])
+})
+
+test('Concurrent background updates observe prior user decisions even when the model is slow', async t => {
+  const { calls, db, run } = fixture(t, { memoryWritePolicy: 'learn' })
+  const { promise, resolve } = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  const first = run('海边的活动都在营地举行。', async () => {
+    started.resolve()
+    await promise
+    return '{"decision":"keep"}'
+  })
+  await started.promise
+  const second = run('沿海场次改在码头开。', () => '{"decision":"keep","related":0}')
+  assert.equal(calls.length, 1)
+  resolve()
+  await Promise.all([first, second])
+  assert.equal(calls.length, 2)
+  assert.match(calls[1], /营地/)
+  assert.equal(db.list().length, 2)
+})
+
+test('Untrusted relation indices do not bypass validation or stale source checks', async t => {
+  const { db, run } = fixture(t, { memoryWritePolicy: 'learn' })
+  await run('排练时间定在晚上。', () => '{"decision":"keep"}')
+  const [first] = db.list()
+  await run('统一改成白天。', () => '{"decision":"keep","related":8}')
+  assert.equal(db.list().length, 1)
+  await run('往后全在中午。', () => {
+    db.archive(first.id)
+    return '{"decision":"keep","related":0}'
+  })
+  assert.equal(db.list().length, 0)
+})
 
 test('Opt-in agreements persist the complete local source, never the model output or a reply', async t => {
   const { bot, db, run, say, calls } = fixture(t, { memoryWritePolicy: 'learn' })

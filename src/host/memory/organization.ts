@@ -39,6 +39,17 @@ export const conflictTargets = `
 
 export function installOrganization(db: DatabaseSync) {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS agreement_members (
+      memory_id TEXT PRIMARY KEY, topic TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS agreement_topic ON agreement_members(topic);
+    CREATE TRIGGER IF NOT EXISTS detach_agreement AFTER UPDATE OF content, status, type ON memories
+      WHEN NEW.content <> OLD.content OR NEW.status <> OLD.status OR NEW.type <> OLD.type BEGIN
+      DELETE FROM agreement_members WHERE memory_id=OLD.id;
+    END;
+    CREATE TRIGGER IF NOT EXISTS remove_agreement AFTER DELETE ON memories BEGIN
+      DELETE FROM agreement_members WHERE memory_id=OLD.id;
+    END;
     CREATE TABLE IF NOT EXISTS memory_scans (
       audience TEXT PRIMARY KEY, snapshot TEXT NOT NULL, retry_at INTEGER NOT NULL
     );

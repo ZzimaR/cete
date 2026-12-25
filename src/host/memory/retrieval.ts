@@ -301,6 +301,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
 
   // Reload the selected rows under live SQL visibility, expiration and pending-change rules.
   const semantic = new Map<string, number>()
+  const excluded = new Set<string>()
   if (options.semanticMatches?.size) {
     const visible = new Map(candidateMap)
     for (const rec of service.queryScopedRecent(scopeOpts, options.semanticMatches.size, [...options.semanticMatches.keys()])) visible.set(rec.id, rec)
@@ -309,13 +310,24 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
       if (!match || match.ignoredPinVersion !== undefined || match.content !== rec.content) continue
       if (match.version !== undefined && match.version !== rec.updatedAtMs) continue
       if (match.rank < 0) {
-        if (match.outside || rec.type !== 'preference' || rec.importance < 4) candidateMap.delete(rec.id)
+        if (match.outside || rec.type !== 'preference' || rec.importance < 4) excluded.add(rec.id)
         continue
       }
       candidateMap.set(rec.id, rec)
       semantic.set(rec.id, match.rank)
     }
   }
+  // A model ranks a single note out of context. For a learned agreement
+  // use the whole topic as evidence, including changes expressed differently.
+  const topics = new Map<string, string>()
+  if (!options.originalsOnly && allTerms.length) {
+    const hits = [...candidateMap.values(), ...pinned].filter(r => r.type === 'decision').map(r => r.id)
+    for (const { record, topic } of service.agreementPeers(scopeOpts, hits)) {
+      topics.set(record.id, topic)
+      candidateMap.set(record.id, record)
+    }
+  }
+  for (const id of excluded) if (!topics.has(id)) candidateMap.delete(id)
   for (const p of pinned) candidateMap.delete(p.id)
   const regularPool = [...candidateMap.values()]
 
@@ -323,8 +335,14 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const lexical = corpusScores
     ? regularPool.map(r => corpusScores.get(r.id) ?? 0)
     : lexicalScores(regularPool, allTerms)
+  const strength = new Map<string, number>()
+  regularPool.forEach((record, index) => {
+    const topic = topics.get(record.id)
+    if (topic) strength.set(topic, Math.max(strength.get(topic) ?? 0, semantic.has(record.id) ? 1 : lexical[index] ?? 0))
+  })
   const scored = regularPool.map((record, index) => {
-    const relevance = semantic.has(record.id) ? 1 : lexical[index] ?? 0
+    const topic = topics.get(record.id)
+    const relevance = topic ? strength.get(topic)! : semantic.has(record.id) ? 1 : lexical[index] ?? 0
     const importanceNorm = (record.importance - 1) / 4
     const updatedNorm = recencyScore(record.updatedAtMs, now)
     const usedNorm = recencyScore(record.lastUsedAtMs, now)

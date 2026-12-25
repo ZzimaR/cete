@@ -44,6 +44,7 @@ export class ConversationMaintenance {
   readonly localRecall = LocalRecall.configured()
   private readonly ranks = new SelectionCache<number>()
   private readonly cache = new JudgmentCache()
+  private readonly learning = new Map<string, Promise<number>>()
   private readonly extractingCounts = new Map<string, number>()
   forPrompt(room: string, messages: MessageRecord[]) {
     return this.memory.markSharedReplies(room, messages).map(m => m.outdatedBasis ? withoutSharedResult(m) : m)
@@ -137,17 +138,35 @@ export class ConversationMaintenance {
     replies: MessageRecord[],
     options?: { force?: boolean; signal?: AbortSignal },
   ): Promise<number> {
+    // Chat delivery does not wait for extraction. Serialize only background
+    // writes to the same audience so a quick correction sees its predecessor.
+    const policy = this.getConfig().memoryWritePolicy
+    if (policy !== 'learn') return this.extract(target, userMessage, replies, options)
+    const pending = this.learning.get(target.id)
+    const work = async () => {
+      if (this.getConfig().memoryWritePolicy !== policy || options?.signal?.aborted) return 0
+      return this.extract(target, userMessage, replies, options)
+    }
+    const result = pending ? pending.then(work, work) : work()
+    this.learning.set(target.id, result)
+    try { return await result } finally {
+      if (this.learning.get(target.id) === result) this.learning.delete(target.id)
+    }
+  }
+
+  private async extract(target: BotRecord, userMessage: MessageRecord, replies: MessageRecord[],
+    options?: { force?: boolean; signal?: AbortSignal }) {
     if (this.isDisposed() || userMessage.dmFromBotId) return 0
     const cfg = this.getConfig()
     if (cfg.backgroundModelMode === 'off' || cfg.memoryWritePolicy === 'manual') return 0
     const doneReplies = replies.filter(r => r.status === 'done' && r.text.trim()).map(withoutSharedResult)
     if (doneReplies.length === 0) return 0
 
+    const choice = target.kind === 'room' && roomChoiceNumber(userMessage.text)
+    const learn = cfg.memoryWritePolicy === 'learn' && !choice && !options?.force
     this.extractingCounts.set(target.id, (this.extractingCounts.get(target.id) ?? 0) + 1)
     try {
       const correction = isUserCorrection(userMessage.text)
-      const choice = target.kind === 'room' && roomChoiceNumber(userMessage.text)
-      const learn = cfg.memoryWritePolicy === 'learn' && !choice && !options?.force
       const mode = choice || options?.force ? 'exchange'
         : extractionMode(userMessage.text, learn || (cfg.semanticRecall && cfg.memoryWritePolicy === 'suggest'))
       if (!mode) return 0
@@ -172,12 +191,16 @@ export class ConversationMaintenance {
             source.status === 'done' && source.text.trim() === content
         }
         if (!current()) return 0
+        // One pass both classifies the new turn and reconciles it with the
+        // current audience. Never send an assistant turn or a pending edit.
+        const prior = this.memory.agreements(target.kind, target.id,
+          () => this.store.readAllMessages(target.id), userMessage.seq)
+        const input = { text: redactSecrets(content), prior: prior.map(m => m.content) }
         const decision = classifyAgreement(await this.runMemoryModel(target, speaker, AGREEMENT_SYSTEM,
-          JSON.stringify({ text: redactSecrets(content) }), options?.signal, 8000))
+          JSON.stringify(input), options?.signal, 8000), prior)
         if (!decision || !current()) return 0
-        // Append the verified statement. Fuzzy identity would silently erase
-        // changed numbers, exceptions and a later return to an earlier value.
-        return this.memory.recordAgreement(target.kind, target.id, userMessage.id, content, decision === 'review')
+        return this.memory.recordAgreement(target.kind, target.id, userMessage.id, content,
+          decision.review, decision.related, decision.tags)
       }
 
       // Only the immediately preceding exchange may resolve a reference.
@@ -303,7 +326,7 @@ export class ConversationMaintenance {
       // Background extraction must never disrupt the main conversation
       return 0
     } finally {
-      if (!options?.signal?.aborted) await this.organize(target.id, doneReplies[0]?.senderId).catch(() => {})
+      if (!learn && !options?.signal?.aborted) await this.organize(target.id, doneReplies[0]?.senderId).catch(() => {})
       const next = (this.extractingCounts.get(target.id) ?? 1) - 1
       if (next <= 0) this.extractingCounts.delete(target.id)
       else this.extractingCounts.set(target.id, next)

@@ -334,7 +334,7 @@ export class CeteMemoryService {
     return this.insert({ scope: 'room', scopeId: roomId, type: 'decision', content, pinned }, source)
   }
 
-  private insert(input: CreateMemoryInput, origin?: LessonRef): MemoryRecord {
+  private insert(input: CreateMemoryInput, origin?: LessonRef, agreement?: { related?: MemoryRecord }): MemoryRecord {
     const scope = normalizeScope(input.scope)
     const scopeId = scope === 'user' ? undefined : String(input.scopeId ?? '').trim()
     if (scope !== 'user' && !scopeId) {
@@ -381,6 +381,16 @@ export class CeteMemoryService {
     const db = this.database()
     db.exec('BEGIN IMMEDIATE')
     try {
+      const related = agreement?.related
+      if (related) {
+        const active = this.require(related.id)
+        if (!active.sourceMessageId || active.updatedAtMs !== related.updatedAtMs || active.content !== related.content ||
+            active.scope !== scope || active.scopeId !== scopeId || active.sourceConversationId !== scopeId ||
+            !!active.dmOnly !== !!record.dmOnly || active.type !== 'decision' || active.lessonKind ||
+            active.status !== 'active' || (active.expiresAtMs ?? Infinity) <= now || this.pendingChangeIds([active]).size) {
+          throw new CeteError('约定已变化，无法关联。', 'CETE_INVALID_ARGS')
+        }
+      }
       if (origin) {
         const source = this.require(origin.id)
         if (source.updatedAtMs !== origin.updatedAtMs || source.status !== 'active' ||
@@ -422,6 +432,12 @@ export class CeteMemoryService {
         record.expiresAtMs ?? null,
         record.idleDays ?? null,
       )
+      if (agreement && record.status === 'active') {
+        const join = db.prepare('INSERT OR IGNORE INTO agreement_members(memory_id, topic) VALUES (?, ?)')
+        if (related) join.run(related.id, related.id)
+        const parent = related && db.prepare('SELECT topic FROM agreement_members WHERE memory_id=?').get(related.id)
+        join.run(record.id, parent?.topic ?? record.id)
+      }
       this.syncFts(db, record)
       db.exec('COMMIT')
     } catch (err) {
@@ -703,10 +719,46 @@ export class CeteMemoryService {
   }
 
   /**
-   * Keep source identity separate from value identity. Returning to an
-   * earlier value is a new event, replaying the same message is not.
+   * Source order is supplied by the host. Never infer the order of user
+   * statements from model completion time or from the order of SQL writes.
    */
-  recordAgreement(scope: 'bot' | 'room', scopeId: string, sourceMessageId: string, content: string, review: boolean) {
+  agreements(scope: 'bot' | 'room', scopeId: string, history: () => MessageRecord[], beforeSeq: number) {
+    const recent = this.list({ scope, scopeId, type: 'decision', sourceConversationId: scopeId,
+      availability: 'current', limit: 24 })
+    if (!recent.length) return []
+    const held = this.pendingChangeIds(recent)
+    const bySource = new Map(recent.filter(m => m.sourceMessageId && !m.lessonKind && !held.has(m.id) &&
+      (scope === 'room' || m.dmOnly) && m.content.length <= 400 && !containsSecretPattern(m.content))
+      .map(m => [m.sourceMessageId, m]))
+    const ordered: MemoryRecord[] = []
+    for (const msg of history()) {
+      const m = bySource.get(msg.id)
+      if (m && msg.seq < beforeSeq && msg.role === 'user' && !msg.dmFromBotId && msg.status === 'done' &&
+          msg.text.trim() === m.content) ordered.push(m)
+    }
+    let remaining = 800
+    return ordered.slice(-8).reverse().filter(m => (remaining -= m.content.length) >= 0).reverse()
+  }
+
+  // A topic only expands the candidate set. Re-apply live visibility, expiry,
+  // pin and pending-change checks before any linked text reaches a prompt.
+  agreementPeers(options: MemoryAudience, hits: string[]) {
+    if (!hits.length) return []
+    const db = this.database()
+    const peers = db.prepare(`
+      SELECT DISTINCT member.memory_id AS id, member.topic FROM agreement_members hit
+      JOIN agreement_members member ON member.topic=hit.topic
+      WHERE hit.memory_id IN (SELECT value FROM json_each(?))
+    `).all(JSON.stringify(hits)) as Array<{ id: string; topic: string }>
+    if (!peers.length) return []
+    const topics = new Map(peers.map(p => [p.id, p.topic]))
+    return this.queryScopedRecent(options, 32, [...topics.keys()]).map(record => ({
+      record, topic: topics.get(record.id)!,
+    }))
+  }
+
+  recordAgreement(scope: 'bot' | 'room', scopeId: string, sourceMessageId: string, content: string,
+    review: boolean, related?: MemoryRecord, tags?: string[]) {
     const db = this.database()
     const previous = db.prepare(`
       SELECT content FROM memories WHERE scope=? AND scope_id=? AND dm_only=?
@@ -714,13 +766,15 @@ export class CeteMemoryService {
       AND lesson_kind IS NULL ORDER BY created_at_ms DESC, rowid DESC LIMIT 1
     `).get(scope, scopeId, Number(scope === 'bot'), Date.now())
     if (previous?.content === content || db.prepare(`
-      SELECT 1 FROM memories WHERE source_conversation_id=? AND source_message_id=? LIMIT 1
-    `).get(scopeId, sourceMessageId)) return 0
-    this.create({
+      SELECT 1 FROM memories WHERE scope=? AND scope_id=? AND source_conversation_id=? AND source_message_id=? LIMIT 1
+    `).get(scope, scopeId, scopeId, sourceMessageId)) return 0
+    this.insert({
       scope, scopeId, sourceConversationId: scopeId, sourceMessageId,
-      type: 'decision', content, dmOnly: scope === 'bot',
-      status: review ? 'pending' : 'active', suggestedAction: review ? 'add' : undefined,
-    })
+      type: 'decision', content, tags, dmOnly: scope === 'bot',
+      status: review ? 'pending' : 'active',
+      ...(review ? related ? { suggestedAction: 'update', targetMemoryId: related.id, previousContent: related.content }
+        : { suggestedAction: 'add' } : {}),
+    }, undefined, { related })
     return 1
   }
 
@@ -979,6 +1033,8 @@ export class CeteMemoryService {
       -- visible rows in a scope even when there are no outstanding changes.
       SELECT DISTINCT visible.id FROM (
         SELECT id FROM held UNION ALL
+        SELECT peer.memory_id FROM held h JOIN agreement_members a ON h.id=a.memory_id
+          JOIN agreement_members peer ON a.topic=peer.topic UNION ALL
         SELECT p.id FROM memory_publications p JOIN held h ON p.source_id=h.id
       ) blocked CROSS JOIN memories m ON blocked.id=m.id
       CROSS JOIN memories visible ON visible.scope=m.scope AND visible.scope_id IS m.scope_id
