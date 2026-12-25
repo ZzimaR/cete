@@ -133,7 +133,8 @@ function normalizeStatus(raw: unknown): MemoryStatus {
 function distinctMatches(matches: string, order: string) {
   return `
     SELECT * FROM (SELECT *, ROW_NUMBER() OVER (
-      PARTITION BY scope, scope_id, dm_only, CASE WHEN lesson_kind IS NOT NULL THEN source_conversation_id END, content
+      PARTITION BY scope, scope_id, dm_only, CASE WHEN lesson_kind IS NOT NULL THEN source_conversation_id END,
+        CASE WHEN type = 'decision' AND source_conversation_id = scope_id THEN source_message_id END, content
       ${order}
     ) AS position FROM (${matches})) WHERE position = 1
   `
@@ -740,6 +741,23 @@ export class CeteMemoryService {
     return ordered.slice(-8).reverse().filter(m => (remaining -= m.content.length) >= 0).reverse()
   }
 
+  // Only supplement a compact revision history. A lone decision or several
+  // independent notes do not justify expanding a query to the conversation.
+  // Never substitute an arbitrary recent prefix for an oversized set.
+  localAgreements(options: MemoryAudience, limit: number): MemoryRecord[] {
+    const id = options.roomId ?? options.botId
+    if (options.conversationId != null && options.conversationId !== id) return []
+    const { whereSql, params } = this.buildScopeFilter({ ...options, localOnly: true })
+    const rows = this.database().prepare(`
+      SELECT m.*, a.topic FROM memories m JOIN agreement_members a ON a.memory_id = m.id
+      WHERE ${whereSql} AND pinned = 0
+        AND type = 'decision' AND source_conversation_id = ? AND source_message_id IS NOT NULL
+      ORDER BY created_at_ms, m.rowid LIMIT ?
+    `).all(...params, id, limit + 1) as unknown as Array<MemoryRow & { topic: string }>
+    if (rows.length > limit || new Set(rows.map(r => r.topic)).size === rows.length) return []
+    return rows.map(rowToRecord)
+  }
+
   // A topic only expands the candidate set. Re-apply live visibility, expiry,
   // pin and pending-change checks before any linked text reaches a prompt.
   agreementPeers(options: MemoryAudience, hits: string[]) {
@@ -1192,11 +1210,11 @@ export class CeteMemoryService {
     const { whereSql, params } = this.buildScopeFilter(options)
     return this.database().prepare(`
       SELECT id, content, tags_json, scope, scope_id AS scopeId, dm_only AS dmOnly,
-             lesson_kind AS lessonKind, source_conversation_id AS sourceConversationId
+             lesson_kind AS lessonKind, source_conversation_id AS sourceConversationId, type, source_message_id AS sourceMessageId
       FROM memories WHERE ${whereSql} AND pinned = 0
       ORDER BY importance DESC, updated_at_ms DESC, id
     `).iterate(...params) as unknown as Iterable<Pick<MemoryRecord,
-      'id' | 'scope' | 'scopeId' | 'content' | 'lessonKind' | 'sourceConversationId'> & { dmOnly: number; tags_json: string | null }>
+      'id' | 'scope' | 'scopeId' | 'content' | 'lessonKind' | 'sourceConversationId' | 'type' | 'sourceMessageId'> & { dmOnly: number; tags_json: string | null }>
   }
 
   /**

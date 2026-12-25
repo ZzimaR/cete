@@ -20,6 +20,7 @@ export interface RecallMemoriesOptions {
   additionalQueries?: string[]
   /** Hold unresolved revisions out of model context, before charging the token budget. */
   holdPendingChanges?: boolean
+  includeLocalAgreements?: boolean
   originalsOnly?: boolean
   localOnly?: boolean
   independentReview?: boolean
@@ -485,6 +486,24 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     }
   }
   diversify(ranked, remaining, item => tryAdd(item.record, item.text, item.sourceIds))
+
+  // Spend only unused chat capacity. Never replace a ranked result, revive
+  // an exclusion, or put a partial background history into the prompt.
+  if (options.includeLocalAgreements && !options.independentReview && !options.inspectOnly &&
+      !options.originalsOnly && allTerms.length && !options.semanticMatches?.size && !withheld &&
+      !items.some(item => item.sourceIds || item.truncated)) {
+    const free = maxRegular - items.filter(i => !i.record.pinned).length
+    if (free > 0) {
+      const local = service.localAgreements(scopeOpts, maxRegular)
+      const extra = local.filter(m => !seen.has(duplicateKey(m)))
+      const cost = extra.reduce((sum, m) => sum + estimateTokens(m.content) + OVERHEAD_TOKENS, 0)
+      if (extra.length && extra.length <= free && cost <= tokenBudget - usedTokens &&
+          !service.pendingChangeIds(local).size) {
+        excerptLimit = tokenBudget
+        for (const record of extra) tryAdd(record)
+      }
+    }
+  }
 
   return {
     memories: items.map(i => i.record),

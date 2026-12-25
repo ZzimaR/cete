@@ -155,7 +155,50 @@ test('A restored value has its own source and no inferred edit replaces other ti
     assert.equal(db.recordAgreement('bot', bot.id, id, '每组固定' + value + '人。', false), 1)
   }
   assert.equal(db.list({ status: 'active' }).length, 3)
+  for (const queryText of ['每组', '固定']) {
+    const recalled = recallMemories(db, { botId: bot.id, queryText })
+    assert.deepEqual(recalled.memories.map(m => m.sourceMessageId).sort(), ['one', 'three', 'two'])
+  }
   assert.equal(db.list({ status: 'pending' }).length, 0)
+})
+
+test('Only compact learned history supplements local chat, without displacing a match', async t => {
+  const { db, bot, run } = fixture(t, { memoryWritePolicy: 'learn' })
+  const opts = { botId: bot.id, queryText: 'How long do we keep cold storage logs?', includeLocalAgreements: true }
+  const recall = overrides => recallMemories(db, { ...opts, ...overrides }).memories.map(m => m.content)
+  const first = '设备记录统一保存六个月。'
+  const next = 'Keep equipment logs for three months.'
+  const special = '冷库记录单独保留两年。'
+  const keep = () => '{"authority":false,"decision":"keep"}'
+  await run(first, keep)
+  assert.deepEqual(recall(), [])
+  await run(next, () => '{"authority":false,"decision":"revise","related":0}')
+  await run(special, keep)
+  assert.deepEqual(new Set(recall()), new Set([first, next, special]))
+  const foreign = { queryText: 'Durée de conservation des registres frigorifiques' }
+  assert.equal(recall(foreign).length, 3)
+  for (const guard of [{ roomId: 'elsewhere' }, { conversationId: 'outside' }, { includeBotMemory: false },
+    { independentReview: true }, { inspectOnly: true }, { originalsOnly: true }, { includeLocalAgreements: false },
+    { tokenBudget: 32 }, { maxRegular: 2 }]) assert.deepEqual(recall({ ...foreign, ...guard }), [])
+  const active = db.list().find(m => m.content === special)
+  const semanticMatches = new Map([[active.id, { rank: -1, outside: true, content: special }]])
+  assert.ok(!recall({ semanticMatches }).includes(special))
+  assert.deepEqual(recall({ maxRegular: 1 }), recall({ maxRegular: 1, includeLocalAgreements: false }))
+  db.archive(active.id)
+  assert.ok(!recall().includes(special))
+  await run('该保存三个月也该保存五个月。', () => '{"authority":false,"decision":"conflict","related":1}')
+  assert.deepEqual(recall(foreign), [])
+})
+
+test('A translated tag can seed a specific exception beyond the compact chat window', async t => {
+  const { db, bot, run } = fixture(t, { memoryWritePolicy: 'learn' })
+  const base = '常规检测在库内完成。'
+  const change = '易碎品单独送去实验室。'
+  await run(base, () => '{"authority":false,"decision":"keep"}')
+  await run(change, () => '{"authority":false,"decision":"exception","related":0,"tags":["fragile samples"]}')
+  for (let i = 0; i < 12; i++) db.recordAgreement('bot', bot.id, 'other-' + i, '独立安排' + i, false)
+  const result = recallMemories(db, { botId: bot.id, queryText: 'Where are fragile samples tested?', includeLocalAgreements: true })
+  assert.deepEqual(new Set(result.memories.map(m => m.content)), new Set([base, change]))
 })
 
 test('Semantic discovery proposes a local quote without sending history, drafts, or the assistant reply', async t => {

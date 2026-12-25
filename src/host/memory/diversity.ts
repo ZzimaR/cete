@@ -2,10 +2,13 @@ import type { MemoryRecord } from '../../shared/types.ts'
 
 // Equality is deliberately stricter than similarity: case, punctuation,
 // numbers and the complete exception list are significant.
-export function duplicateKey(m: Pick<MemoryRecord, 'content' | 'scope' | 'scopeId' | 'lessonKind' | 'sourceConversationId'> & {
+export function duplicateKey(m: Pick<MemoryRecord, 'content' | 'scope' | 'scopeId' | 'lessonKind' | 'sourceConversationId' | 'sourceMessageId' | 'type'> & {
   dmOnly?: boolean | number
 }, content = m.content) {
-  return JSON.stringify([m.scope, m.scopeId, !!m.dmOnly, m.scope === 'bot' && m.lessonKind ? m.sourceConversationId : null, content])
+  // A decision can return to an earlier value. Its source turn distinguishes
+  // that event from a second copy of the same turn.
+  const turn = m.type === 'decision' && m.scopeId != null && m.sourceConversationId === m.scopeId ? m.sourceMessageId : null
+  return JSON.stringify([m.scope, m.scopeId, !!m.dmOnly, m.scope === 'bot' && m.lessonKind ? m.sourceConversationId : null, turn, content])
 }
 
 function shingles(text: string) {

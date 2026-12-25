@@ -65,7 +65,8 @@ export class ConversationMaintenance {
     const cfg = this.getConfig()
     if (signal.aborted) throw new CeteError('Turn cancelled.', 'CETE_ABORTED')
     const target = input.room ?? input.speaker
-    input = { ...input, readLocalHistory: () => this.store.readAllMessages(target.id) }
+    input = { ...input, readLocalHistory: () => this.store.readAllMessages(target.id),
+      includeLocalAgreements: cfg.memoryWritePolicy === 'learn' && !input.memoryQueries && !input.currentTaskId }
     const liveRoom = () => {
       if (!input.room) return
       const current = this.store.getBot(input.room.id)

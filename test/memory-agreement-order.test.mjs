@@ -21,6 +21,17 @@ function setup(t, group = false) {
 }
 
 for (const group of [false, true]) {
+  test(`Returning to the first decision preserves both events but not copies (${group ? 'room' : 'DM'})`, async t => {
+    const { say, save, build } = setup(t, group)
+    const a = say('Use matte paper.')
+    const b = say('Use glossy paper.')
+    const c = say('Use matte paper.')
+    for (const msg of [c, a, b, a]) save(msg, { pinned: false })
+    const { systemPrompt, trace } = await build({ userText: 'Which paper did we first choose?' })
+    assert.equal(trace.loadedMemories.length, 3)
+    assert.match(systemPrompt, /\[原话\] Use matte paper\.[\s\S]*Use glossy paper\.[\s\S]*Use matte paper\./)
+  })
+
   test(`Verbatim agreements follow the local conversation, not pin or insertion order (${group ? 'room' : 'DM'})`, async t => {
     const { say, save, build, runtime } = setup(t, group)
     const first = say('出图默认用横版。')
