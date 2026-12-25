@@ -1,7 +1,7 @@
 import { feedbackEligible, type FeedbackHistory } from '../memory/feedback.ts'
 import { canJudge, selectForTurn, type Judgments, type SelectedMemory } from '../memory/judgment.ts'
 import type { LessonRef } from '../memory/evidence.ts'
-import type { BotRecord, ContextTrace, JudgmentRef, MemoryScope, SkillRecord } from '../../shared/types.ts'
+import type { BotRecord, ContextTrace, JudgmentRef, MemoryScope, MessageRecord, SkillRecord } from '../../shared/types.ts'
 import { recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
@@ -26,6 +26,7 @@ export interface BuildTurnContextInput {
   explicitSkillIds?: string[]
   allSkills: SkillRecord[]
   memoryService?: CeteMemoryService
+  readLocalHistory?: () => MessageRecord[]
   roomContextHint?: string
   workspaceHint?: string
   memoryTokenBudget?: number
@@ -56,7 +57,32 @@ function previewText(text: string, maxLen = 96): string {
   return flat.length <= maxLen ? flat : `${flat.slice(0, maxLen - 1)}…`
 }
 
-function formatStructuredMemories(items: SelectedMemory[]): string {
+// Recall order, pinning and save times say nothing about who spoke last.
+// Order already selected agreements by linked user turns. Do not quote history.
+function agreementTimeline(items: SelectedMemory[], input: BuildTurnContextInput) {
+  const timeline = new Map<SelectedMemory, string>()
+  const target = input.room ?? input.speaker
+  if (!input.readLocalHistory || (input.conversationId && input.conversationId !== target.id)) return timeline
+  const bySource = new Map<string, SelectedMemory>()
+  for (const item of items) {
+    const m = item.record
+    if (item.use.reason === 'agreement' && !m.lessonKind && m.sourceMessageId &&
+        m.sourceConversationId === target.id && m.scopeId === target.id &&
+        m.scope === target.kind && (m.scope === 'room' || m.dmOnly)) {
+      bySource.set(m.sourceMessageId, item)
+    }
+  }
+  if (bySource.size < 2) return timeline
+  for (const msg of input.readLocalHistory()) {
+    const item = bySource.get(msg.id)
+    if (!item || msg.role !== 'user' || msg.dmFromBotId || msg.status !== 'done') continue
+    timeline.set(item, msg.text.trim() === item.content ? '原话' : '整理记录')
+  }
+  if (timeline.size < 2) timeline.clear()
+  return timeline
+}
+
+function formatStructuredMemories(items: SelectedMemory[], input: BuildTurnContextInput): string {
   if (items.length === 0) return ''
   const byScope: Record<MemoryScope, SelectedMemory[]> = { user: [], bot: [], room: [] }
   for (const item of items) byScope[item.record.scope].push(item)
@@ -64,7 +90,7 @@ function formatStructuredMemories(items: SelectedMemory[]): string {
   for (const scope of ['user', 'bot', 'room'] as const) {
     const list = byScope[scope]
     if (list.length === 0) continue
-    const lines = list.map(({ record, content, sourceIds, use }) => {
+    const format = ({ record, content, sourceIds, use }: SelectedMemory) => {
       const label = sourceIds ? '已确认归纳' : record.lessonKind === 'rework' ? '本群返工已验证的做法'
         : record.lessonKind === 'correction' ? '用户纠正' : record.lessonKind === 'review' ? '用户已确认的验收经验' : record.type
       const guidance = use.reason === 'historical' ? '仅作历史记录'
@@ -72,8 +98,14 @@ function formatStructuredMemories(items: SelectedMemory[]): string {
         : use.reason === 'observation' ? '历史观察，不能证明现状'
         : use.reason === 'excerpt' ? '片段，须核对原文'
         : use.action === 'verify' ? '先核对适用条件' : use.reason === 'agreement' ? '默认约定' : '适用时可直接采用'
-      return `- [${guidance}] ${record.pinned ? '[置顶] ' : ''}[${label}] ${content}`
-    })
+      return `[${guidance}] ${record.pinned ? '[置顶] ' : ''}[${label}] ${content}`
+    }
+    const timeline = agreementTimeline(list, input)
+    const lines = list.filter(i => !timeline.has(i)).map(item => `- ${format(item)}`)
+    if (timeline.size) {
+      lines.push('以下按本会话关联的用户消息从早到晚排列。按本轮所问的时点和范围选用，临时例外不改变默认约定。',
+        ...Array.from(timeline, ([item, source]) => `- [${source}] ${format(item)}`))
+    }
     sections.push(`### ${SCOPE_LABELS[scope]}\n${lines.join('\n')}`)
   }
   if (items.some(item => item.record.scope === 'room' && item.record.type === 'decision')) {
@@ -144,7 +176,7 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
   // 3. Structured memory recall (scope-filtered + hybrid FTS5/short-word + strict token budget)
   const { selected, excluded, needsCurrent, single, reason, source } = selectForTurn(recalled?.items ?? [], input.judgments, input.history, input.answeredRefs)
   if (selected.length) {
-    parts.push(formatStructuredMemories(selected))
+    parts.push(formatStructuredMemories(selected, input))
     memoryService?.markUsed(selected.filter(item => !item.sourceIds).map(item => item.record.id))
   }
   const reference = (item: RecalledMemoryItem): JudgmentRef | undefined => {
