@@ -150,6 +150,50 @@ test('A reschedule cannot retire either of two commitments on a shared word or d
   assert.equal(db.require(open[1].record.id).status, 'active')
 })
 
+test('A reschedule keeps only grounded current details and forgets the source on deletion', async t => {
+  const { db, bot, run, runtime, store } = fixture(t, { memoryWritePolicy: 'learn' })
+  const context = async (overrides = {}) => (await runtime.maintenance.buildContext({
+    speaker: bot, allSkills: [], memoryService: db, baseSystemPrompt: '', personalTurn: true,
+    userText: '聊聊周末的天气', ...overrides }, new AbortController().signal)).systemPrompt
+  const source = await run('明晚我要把木刻样张交给小周，放旧馆。', () =>
+    '{"authority":false,"decision":"due","date":"明晚"}')
+  const [old] = db.commitments(bot.id)
+  await run('木刻样张提前到今天，交接地点改在新馆。', () => JSON.stringify({
+    decision: 'due', authority: false, subject: '木刻样张', related: 0, date: '今天',
+    retain: ['把木刻样张交给小周', '明晚', '不存在的内容'],
+  }))
+  assert.equal(db.require(old.record.id).status, 'archived')
+  const prompt = await context()
+  assert.match(prompt, /今天到期/)
+  assert.match(prompt, /小周/)
+  assert.match(prompt, /新馆/)
+  assert.doesNotMatch(prompt, /旧馆|不存在|明晚/)
+  assert.doesNotMatch(await context({ personalTurn: false }), /小周/)
+  assert.doesNotMatch(await context({ memoryTokenBudget: 30 }), /小周|今天到期/)
+  store.deleteMessage(bot.id, source.id)
+  assert.doesNotMatch(await context(), /小周/)
+})
+
+test('Repeated moves refer to live source ranges, not copies of prior deadlines', async t => {
+  const { db, bot, run, calls, runtime } = fixture(t, { memoryWritePolicy: 'learn' })
+  const context = async () => (await runtime.maintenance.buildContext({
+    speaker: bot, allSkills: [], memoryService: db, baseSystemPrompt: '', personalTurn: true,
+    userText: '你喜欢散步吗' }, new AbortController().signal)).systemPrompt
+  const move = date => () => JSON.stringify({ authority: false, decision: 'due', related: 0, date,
+    subject: '交接单', retain: ['发到档案室', '六点半', '18:30'] })
+  await run('明天六点半（18:30）我把交接单发到档案室。', () => '{"authority":false,"decision":"due","date":"明天"}')
+  const [first] = db.commitments(bot.id)
+  await run('交接单改到后天。', move('后天'))
+  await run('交接单提前到今天。', move('今天'))
+  assert.match(calls.at(-1), /details.*发到档案室/)
+  assert.equal(db.commitments(bot.id).length, 1)
+  const prompt = await context()
+  assert.match(prompt, /发到档案室/)
+  assert.doesNotMatch(prompt, /明天|后天|六点半|18:30/)
+  db.remove(first.record.id)
+  assert.doesNotMatch(await context(), /档案室/)
+})
+
 test('An earlier group of successful reminders cannot starve later commitments', async t => {
   const { db, bot, store, run } = fixture(t, { memoryWritePolicy: 'learn' })
   for (let n = 1; n <= 9; n++) {
@@ -168,6 +212,8 @@ test('A day without a month is bounded to the source month, never rolled forward
   const now = new Date(2092, 3, 12, 9).getTime()
   const resolve = (quote, source = quote) => commitmentWindow(source, quote, now)?.start
   assert.equal(resolve('13号', '改到13号。'), new Date(2092, 3, 13).getTime())
+  assert.equal(resolve('4月13日', '改到 4 月 13 日。'), new Date(2092, 3, 13).getTime())
+  assert.equal(resolve('2092 年 4 月 13 日'), new Date(2092, 3, 13).getTime())
   assert.equal(resolve('13日', '改到5月13日。'), undefined)
   assert.equal(resolve('11号'), undefined)
   assert.equal(resolve('31日'), undefined)

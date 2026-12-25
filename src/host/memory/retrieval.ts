@@ -44,7 +44,7 @@ export interface RecalledMemoryItem {
 }
 
 export function dueLine(content: string) {
-  return `[用户今天到期的待办] ${content}（原话中的相对日期以发言时为准）。先回应本轮，若仍需履约且未提醒过，顺带简短提醒。已完成、改期、不想被提醒或要求严格输出格式时不打扰。切勿代办。`
+  return `[用户今天到期的待办] ${content}（相对日期以发言时为准，最新原话优先）。先回应本轮，若仍需履约且未提醒过，顺带简短说明时间、具体事项和已知去向。已完成、再次改期、不想被提醒或要求严格输出格式时不打扰。切勿代办。`
 }
 
 export interface RecallMemoriesResult {
@@ -314,10 +314,18 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   // Only a direct chat can surface one local commitment. A failed turn or
   // a context preview must not consume the reminder.
   let due: MemoryRecord | undefined
+  let dueContent: string | undefined
   if (options.reminderHistory && !scopeOpts.roomId && scopeOpts.includeBotMemory &&
       (!options.conversationId || options.conversationId === options.botId) &&
       !options.originalsOnly && !options.inspectOnly && !options.independentReview && maxRegular > 0) {
-    due = service.nextCommitment(options.botId, options.reminderHistory, now)
+    const read = options.reminderHistory
+    let messages: MessageRecord[] | undefined
+    const history = () => messages ??= read()
+    due = service.nextCommitment(options.botId, history, now)
+    if (due) {
+      const details = service.commitmentDetails(due, history)
+      dueContent = details.length ? `最新原话：${due.content}；原事项摘录（仅补充未变部分）：${details.join('、')}` : due.content
+    }
   }
 
   const terms = recallTerms(options.queryText, options.additionalQueries)
@@ -367,7 +375,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   if (due) {
     const local = { ...scopeOpts, localOnly: true }
     const linked = service.agreementPeers(local, [due.id]).map(p => p.record)
-    const matches = recallCandidates(service, local, recallTerms(due.content, due.tags), maxRegular, true)
+    const matches = recallCandidates(service, local, recallTerms(dueContent ?? due.content, due.tags), maxRegular, true)
     const evidence = new Map<string, MemoryRecord>()
     for (const r of [...linked, ...matches.records]) {
       if ((r.type === 'decision' || r.type === 'fact') && r.sourceConversationId === options.botId &&
@@ -551,7 +559,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     if (pins <= 0 || usedTokens >= tokenBudget) break
     admit({ record, text: record.content })
   }
-  if (due && remaining > 0 && tryAdd(due)) {
+  if (due && remaining > 0 && tryAdd(due, dueContent)) {
     items[items.length - 1]!.due = true
     remaining--
   }

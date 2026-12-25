@@ -200,12 +200,18 @@ export class ConversationMaintenance {
           botId: target.id, roomId: target.kind === 'room' ? target.id : undefined,
           localOnly: true, includeBotMemory: target.kind === 'bot',
         }, extractSearchTerms(content), 8, true).records
-        const prior = this.memory.agreements(target.kind, target.id,
-          () => this.store.readAllMessages(target.id), userMessage.seq, commitments, related)
+        let messages: MessageRecord[] | undefined
+        const history = () => messages ??= this.store.readAllMessages(target.id)
+        const prior = this.memory.agreements(target.kind, target.id, history, userMessage.seq, commitments, related)
         const outstanding = new Set(commitments.map(m => m.id))
         const open = prior.flatMap((m, i) => outstanding.has(m.id) ? [i] : [])
         const text = redactSecrets(content)
+        const details = open.flatMap(i => {
+          const quotes = this.memory.commitmentDetails(prior[i]!, history)
+          return quotes.length ? [[i, quotes]] : []
+        })
         const input = { text, prior: prior.map(m => m.content), open,
+          ...(details.length ? { details: Object.fromEntries(details) } : {}),
           subjects: commitmentSubjects(text, open.map(i => prior[i]!)),
           dates: target.kind === 'bot' ? calendarDates(content) : [] }
         const decision = classifyAgreement(await this.runMemoryModel(target, speaker, AGREEMENT_SYSTEM,
@@ -225,7 +231,7 @@ export class ConversationMaintenance {
         if (decision.date !== undefined && (!window || target.kind !== 'bot')) return 0
         if (linked && !window) return 0
         return this.memory.recordAgreement(target.kind, target.id, userMessage.id, content,
-          decision.review, decision.related, decision.tags, window)
+          decision.review, decision.related, decision.tags, window && { ...window, retain: decision.retain })
       }
 
       // Only the immediately preceding exchange may resolve a reference.

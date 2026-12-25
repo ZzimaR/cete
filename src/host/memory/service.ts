@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { MessageRecord, MemoryRecord, MemoryScope, MemoryStatus, MemorySuggestionAction, MemoryType } from '../../shared/types.ts'
-import { DAY_MS, installHistory, retention } from './lifecycle.ts'
+import { calendarDates, DAY_MS, installHistory, retention } from './lifecycle.ts'
 import { CeteError } from '../errors.ts'
 
 const MAX_MEMORY_CONTENT_CHARS = 4_000
@@ -336,7 +336,9 @@ export class CeteMemoryService {
     return this.insert({ scope: 'room', scopeId: roomId, type: 'decision', content, pinned }, source)
   }
 
-  private insert(input: CreateMemoryInput, origin?: LessonRef, agreement?: { related?: MemoryRecord; starts?: number }): MemoryRecord {
+  private insert(input: CreateMemoryInput, origin?: LessonRef, agreement?: {
+    related?: MemoryRecord; starts?: number; retain?: string[]
+  }): MemoryRecord {
     const scope = normalizeScope(input.scope)
     const scopeId = scope === 'user' ? undefined : String(input.scopeId ?? '').trim()
     if (scope !== 'user' && !scopeId) {
@@ -442,8 +444,9 @@ export class CeteMemoryService {
         // Preserve the evidence topic before retiring its old calendar entry.
         // A new observation can join the same topic without rescheduling it.
         if (agreement.starts !== undefined) {
-          if (related && db.prepare('SELECT 1 FROM memory_commitments WHERE memory_id=?').get(related.id) &&
-              !this.closeCommitment(related)) throw new CeteError('待办已变化。', 'CETE_INVALID_ARGS')
+          if (related && db.prepare('SELECT 1 FROM memory_commitments WHERE memory_id=?').get(related.id)) {
+            this.reschedule(db, related, record.id, agreement.retain ?? [])
+          }
           db.prepare('INSERT INTO memory_commitments(memory_id, starts) VALUES (?, ?)').run(record.id, agreement.starts)
         }
       }
@@ -736,6 +739,40 @@ export class CeteMemoryService {
     return rows.map(row => ({ record: rowToRecord(row), starts: row.starts }))
   }
 
+  // Only selected ranges travel with a reschedule. Old deadlines and unrelated
+  // text never become new memories or enter the search index.
+  private spans(owner: MemoryRecord) {
+    const rows = this.database().prepare(`
+      SELECT s.origin, s.pos, s.size, m.content, m.source_message_id AS messageId
+      FROM commitment_spans s JOIN memories m ON m.id=s.origin
+      WHERE s.owner=? AND m.status='archived' AND m.scope='bot' AND m.dm_only=1
+        AND m.scope_id=? AND m.source_conversation_id=? ORDER BY s.rowid
+    `).all(owner.id, owner.scopeId!, owner.scopeId!) as unknown as Array<{
+      origin: string; pos: number; size: number; content: string; messageId: string
+    }>
+    return rows.map(r => ({ ...r, text: r.content.slice(r.pos, r.pos + r.size) }))
+  }
+
+  private reschedule(db: DatabaseSync, old: MemoryRecord, id: string, retain: string[]) {
+    const sources = [{ origin: old.id, pos: 0, text: old.content }, ...this.spans(old)]
+    if (!this.closeCommitment(old)) throw new CeteError('待办已变化。', 'CETE_INVALID_ARGS')
+    const save = db.prepare('INSERT OR IGNORE INTO commitment_spans(owner, origin, pos, size) VALUES (?, ?, ?, ?)')
+    for (const quote of retain) {
+      if (calendarDates(quote).length || /\d\s*[:：]\s*\d|[\d一二三四五六七八九十两]\s*(?:点|时)/u.test(quote) ||
+          containsSecretPattern(quote)) continue
+      const source = sources.find(s => s.text.includes(quote))
+      if (source) save.run(id, source.origin, source.pos + source.text.indexOf(quote), quote.length)
+    }
+  }
+
+  commitmentDetails(owner: MemoryRecord, history: () => MessageRecord[]) {
+    const spans = this.spans(owner)
+    if (!spans.length) return []
+    const live = new Map(history().filter(m => m.role === 'user' && m.status === 'done' && !m.dmFromBotId)
+      .map(m => [m.id, m.text.trim()]))
+    return spans.filter(s => live.get(s.messageId) === s.content).map(s => s.text)
+  }
+
   nextCommitment(botId: string, history: () => MessageRecord[], now: number) {
     const open = this.commitments(botId).filter(c => c.starts <= now)
     if (!open.length) return
@@ -839,7 +876,7 @@ export class CeteMemoryService {
   }
 
   recordAgreement(scope: 'bot' | 'room', scopeId: string, sourceMessageId: string, content: string,
-    review: boolean, related?: MemoryRecord, tags?: string[], window?: { start: number; end: number },
+    review: boolean, related?: MemoryRecord, tags?: string[], window?: { start: number; end: number; retain?: string[] },
     type: 'decision' | 'fact' = 'decision') {
     if (window && (scope !== 'bot' || review || window.end <= Date.now())) return 0
     const db = this.database()
@@ -858,7 +895,7 @@ export class CeteMemoryService {
       status: review ? 'pending' : 'active',
       ...(review ? related ? { suggestedAction: 'update', targetMemoryId: related.id, previousContent: related.content }
         : { suggestedAction: 'add' } : {}),
-    }, undefined, { related, starts: window?.start })
+    }, undefined, { related, starts: window?.start, retain: window?.retain })
     return 1
   }
 

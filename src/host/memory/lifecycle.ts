@@ -13,7 +13,7 @@ const relativeDays = new Map([['今天', 0], ['今晚', 0], ['明天', 1], ['明
 
 // A model selects a verbatim calendar expression, never a timestamp.
 export function calendarDates(text: string) {
-  return text.match(/(?<![\d年/-])(?:\d{4}[年/-])?\d{1,2}月\d{1,2}[日号]|(?<![\d/-])\d{4}[-/]\d{1,2}[-/]\d{1,2}(?!\d)|(?<![\d月/-])\d{1,2}[日号]|今天|今晚|明天|明晚|(?<!大)后天/gu) ?? []
+  return text.match(/(?<![\d年/-])(?:\d{4}\s*[年/-]\s*)?\d{1,2}\s*月\s*\d{1,2}\s*[日号]|(?<![\d/-])\d{4}[-/]\d{1,2}[-/]\d{1,2}(?!\d)|(?<![\d月/-])\d{1,2}\s*[日号]|今天|今晚|明天|明晚|(?<!大)后天/gu) ?? []
 }
 
 // Offer source words, not generated task titles. Only the model can decide
@@ -32,10 +32,12 @@ export function commitmentSubjects(text: string, open: MemoryRecord[]) {
 
 // Use local midnights, including on daylight-saving transition days.
 export function commitmentWindow(text: string, quote: string, timestamp: number) {
-  if (!quote || !text.includes(quote)) return
+  if (!quote) return
+  const compact = (v: string) => v.replace(/\s+/g, '')
   const days = calendarDates(quote)
-  if (days.length !== 1 || !calendarDates(text).some(day => day === days[0])) return
-  quote = days[0]!
+  if (days.length !== 1 || !compact(text).includes(compact(quote))) return
+  quote = compact(days[0]!)
+  if (!calendarDates(text).some(day => compact(day) === quote)) return
   const date = new Date(timestamp)
   date.setHours(0, 0, 0, 0)
   const relative = relativeDays.get(quote)
@@ -75,6 +77,22 @@ export function installHistory(db: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS memory_commitments (
       memory_id TEXT PRIMARY KEY, starts INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS commitment_spans (
+      owner TEXT NOT NULL, origin TEXT NOT NULL, pos INTEGER NOT NULL, size INTEGER NOT NULL,
+      PRIMARY KEY(owner, origin, pos)
+    );
+    CREATE TRIGGER IF NOT EXISTS forget_commitment_spans AFTER DELETE ON memory_commitments BEGIN
+      DELETE FROM commitment_spans WHERE owner=OLD.memory_id;
+    END;
+    CREATE TRIGGER IF NOT EXISTS forget_commitment_origin AFTER DELETE ON memories BEGIN
+      DELETE FROM commitment_spans WHERE origin=OLD.id;
+    END;
+    CREATE TRIGGER IF NOT EXISTS detach_commitment_origin AFTER UPDATE ON memories
+      WHEN OLD.status='archived' AND (NEW.status<>OLD.status OR NEW.content<>OLD.content
+        OR NEW.scope<>OLD.scope OR NEW.scope_id IS NOT OLD.scope_id OR NEW.dm_only<>OLD.dm_only
+        OR NEW.source_message_id IS NOT OLD.source_message_id) BEGIN
+      DELETE FROM commitment_spans WHERE origin=OLD.id;
+    END;
     CREATE TRIGGER IF NOT EXISTS detach_commitment AFTER UPDATE ON memories
       WHEN NEW.content <> OLD.content OR NEW.status <> OLD.status OR NEW.type <> OLD.type
         OR NEW.expires_at_ms IS NOT OLD.expires_at_ms OR NEW.scope_id IS NOT OLD.scope_id

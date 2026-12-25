@@ -157,6 +157,7 @@ export const AGREEMENT_SYSTEM = [
   '隐私、不想保存、试做、引用、假设、纯提问、纯闲聊和单次指令用 skip。不完整的长期意图用 review。',
   '优先判断待办变化。open 是未关闭的待办索引。用户本人有明确期限的待办（包括改期）用 due，date 必须从 dates 中逐字选择当前生效的日期。原计划、他人的任务、事件日期不能触发提醒。不要替用户执行。',
   '完成、取消或新期限无法从 dates 表示时，原待办用 close，不能沿用旧日期。关闭或改期时 related 必须指向 open 中同一件事。subject 从 subjects 逐字选一个能辨明对象的词，或摘录新旧两句共有的具体对象原文，不要概括。时间、泛称或仅仅相似不足以认定是同一项。',
+  '改期是局部更新。旧待办将退出。用 retain 数组从该项 prior 和已有 details 逐字摘录新消息省略但仍有效的任务细节（对象、内容、去向等）。不要保留日期、钟点、被替换的细节或其他事项。不确定就省略。至多四个原文片段，每段最多80字。',
   '没有待办操作时，用户亲述的可供后续查用的事实用 fact，包括一次性结果和简短补充。不要把观察当成永久规则。',
   '对明确、可复用的约定选择操作：keep 新增；revise 新约定接替同范围的旧做法，用户无需声明取消；exception 特定条件下另有做法。',
   '只有 text 明确要求新旧做法同时保留且同一条件下无法兼容，才用 conflict。仅值不同属于 revise。',
@@ -169,7 +170,7 @@ export function classifyAgreement(raw: string, prior: MemoryRecord[], source = '
   // Permission changes are never memory proposals, even when the model
   // simultaneously suggests keeping or replacing an agreement.
   if (result?.authority !== false ||
-      Object.keys(result).some(k => !['authority', 'decision', 'related', 'tags', 'date', 'subject', 'facts'].includes(k))) return
+      Object.keys(result).some(k => !['authority', 'decision', 'related', 'tags', 'date', 'subject', 'facts', 'retain'].includes(k))) return
   const { decision } = result
   if (!['fact', 'keep', 'revise', 'exception', 'review', 'conflict', 'due', 'close'].includes(decision)) return
   if (decision === 'due' ? typeof result.date !== 'string' : result.date != null) return
@@ -183,6 +184,8 @@ export function classifyAgreement(raw: string, prior: MemoryRecord[], source = '
   }
   return {
     fact: decision === 'fact',
+    retain: Array.isArray(result.retain) ? result.retain.slice(0, 4).filter((s: unknown): s is string =>
+      typeof s === 'string' && s.trim().length >= 2 && s.length <= 80) : [],
     close: decision === 'close',
     subject: typeof result.subject === 'string' ? result.subject.trim() : '',
     date: decision === 'due' ? result.date as string : undefined,
