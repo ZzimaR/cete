@@ -24,6 +24,38 @@ test('A rare pair late in a Chinese request survives a crowded pool, without mat
   assert.ok(!recall().includes(gold.id))
 })
 
+test('Separate Chinese clues can support each other without promoting a nonmatch or a private copy', t => {
+  const db = setup(t)
+  const scope = { scope: 'bot', scopeId: 'editor' }
+  const add = content => db.create({ ...scope, content })
+  const primary = add('旧城展览布展安排：云杉剧场，周一交接。')
+  const linked = add('云杉剧场侧门钥匙交接找小任。')
+  const other = add('剧院演出交接安排等通知。')
+  for (const text of ['展览结束统一退票。', '大厅展览照片明天归档。', '夏季展览海报是蓝色。',
+    '交接日期还未确认。', '上次的展览已经结束。']) add(text)
+  const ids = extra => recallMemories(db, { botId: 'editor', queryText: '旧城展览布展安排和交接找谁？',
+    maxRegular: 2, ...extra }).memories.map(m => m.id)
+  assert.deepEqual(ids(), [primary.id, linked.id])
+  assert.deepEqual(ids({ maxRegular: 1 }), [primary.id])
+  const semanticMatches = new Map([[other.id, { rank: 0, content: other.content }]])
+  assert.equal(ids({ semanticMatches })[0], other.id)
+  add('云杉剧场侧门钥匙保管处。')
+  db.create({ scope: 'room', scopeId: 'foreign', content: other.content })
+  assert.deepEqual(ids(), [primary.id, linked.id])
+  db.archive(linked.id)
+  assert.ok(!ids({ maxRegular: 20 }).includes(linked.id))
+})
+
+test('Late identifiers and filenames remain searchable in a long request', t => {
+  const db = setup(t)
+  const match = db.create({ ...room, content: 'The internal owner is Nightingale.' })
+  const queryText = 'Could you summarize every recent outstanding decision concerning our planned autumn migration including design delivery audit testing performance dependencies Nightingale'
+  assert.deepEqual(recallMemories(db, { ...lookup, queryText }).memories.map(m => m.id), [match.id])
+  const file = db.create({ ...room, content: 'Archive the results in review.v2.json' })
+  db.create({ ...room, content: 'The review references v2 and JSON' })
+  assert.deepEqual(recallMemories(db, { ...lookup, queryText: 'review.v2.json' }).memories.map(m => m.id), [file.id])
+})
+
 test('Inflections match across turns, exact tool search stays literal and a new audience sees a clean index', t => {
   const db = setup(t)
   const id = db.create({ ...room, content: 'We delivered the package on Friday.' }).id

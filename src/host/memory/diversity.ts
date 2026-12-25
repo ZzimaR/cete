@@ -31,6 +31,35 @@ interface Candidate {
   semantic: boolean
 }
 
+// Reorder an existing shortlist, without expanding the audience or changing
+// the strongest hit. Rare shared phrases can link separate pieces of evidence.
+// Only the best association counts: repeated copies do not get multiple votes.
+export function rankCompanions<T extends Candidate & { record: MemoryRecord; score: number }>(ranked: T[], slots: number) {
+  if (slots < 2 || ranked.length <= slots) return
+  const docs = ranked.map(item => {
+    const terms = new Set<string>()
+    const text = item.text.toLowerCase()
+    for (const match of text.matchAll(/(?=(\p{Script=Han}{2}))|[a-z0-9]+/gu)) terms.add(match[1] ?? match[0])
+    return { item, terms }
+  })
+  const df = new Map<string, number>()
+  for (const { terms } of docs) for (const t of terms) df.set(t, (df.get(t) ?? 0) + 1)
+  const anchors = docs.slice(0, slots)
+  const weights = docs.map(({ item, terms }) => {
+    let best = 0
+    for (const anchor of anchors) {
+      const a = anchor.item.record
+      const b = item.record
+      if (a.id === b.id || a.scope !== b.scope || a.scopeId !== b.scopeId || !!a.dmOnly !== !!b.dmOnly) continue
+      let shared = 0
+      for (const t of anchor.terms) if (terms.has(t)) shared += Math.log(docs.length / df.get(t)!)
+      if (shared) best = Math.max(best, shared / Math.sqrt(terms.size * anchor.terms.size))
+    }
+    return { item, score: item.score * (1 + best) }
+  })
+  ranked.splice(1, ranked.length - 1, ...weights.slice(1).sort((a, b) => b.score - a.score).map(w => w.item))
+}
+
 // Keep the existing order. Only near-copies wait for a spare slot.
 export function diversify<T extends Candidate>(ranked: T[], limit: number, admit: (candidate: T) => boolean) {
   if (limit <= 0) return

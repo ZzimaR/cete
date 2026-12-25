@@ -178,6 +178,9 @@ test('Only compact learned history supplements local chat, without displacing a 
   const partial = { queryText: 'Which equipmentLogbook applies?' }
   assert.equal(recall(partial).length, 3)
   assert.deepEqual(recall({ queryText: 'Sketch a lunar eclipse.' }), [])
+  // Partial Latin substrings and isolated characters must not open a whole history.
+  assert.deepEqual(recall({ queryText: 'Explain shipment tracking.' }), [])
+  assert.deepEqual(recall({ queryText: '冷色系的书库怎么布置？' }), [])
   assert.deepEqual(recall({ queryText: '帮我整理天文观测数据。' }), [])
   assert.deepEqual(recall({ queryText: 'Durée de conservation des registres frigorifiques' }), [])
   for (const guard of [{ roomId: 'elsewhere' }, { conversationId: 'outside' }, { includeBotMemory: false },

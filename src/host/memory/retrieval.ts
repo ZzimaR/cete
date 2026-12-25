@@ -1,4 +1,4 @@
-import { diversify, duplicateKey } from './diversity.ts'
+import { diversify, rankCompanions, duplicateKey } from './diversity.ts'
 import { collectExceptions, type Consolidation } from '../../shared/consolidation.ts'
 import { formatRule, readRule } from '../../shared/lesson-rules.ts'
 import { supportBonus } from './evidence.ts'
@@ -99,29 +99,28 @@ export function extractSearchTerms(text: string): { shortTerms: string[]; longTe
   }
 
   // Sample across long messages instead of dropping the end of a request.
-  const short = [...shortSet]
-  const cap = 48
-  const shortTerms = short.length <= cap ? short
-    : Array.from({ length: cap }, (_, i) => short[Math.round(i * (short.length - 1) / (cap - 1))]!)
-  const longTerms = [...longSet].slice(0, 16)
+  const sample = (set: Set<string>) => {
+    const terms = [...set]
+    const cap = 48
+    return terms.length <= cap ? terms
+      : Array.from({ length: cap }, (_, i) => terms[Math.round(i * (terms.length - 1) / (cap - 1))]!)
+  }
+  const shortTerms = sample(shortSet)
+  const longTerms = sample(longSet)
   return { shortTerms, longTerms, allTerms: [...longTerms, ...shortTerms] }
 }
 
-// Only use subword overlap to open a small local history, never to promote
-// a record in the index. One common character or trigram is not evidence.
+// Loose similarity must not turn an accidental pair of fragments into a
+// whole history. Match a source word (also in compounds) or independent
+// Han characters within one source, never across different conversations.
 function hasAgreementClue(records: MemoryRecord[], terms: string[]) {
-  const fragments = new Set<string>()
-  for (const term of terms) {
-    if (/^\p{Script=Han}+$/u.test(term)) {
-      for (const ch of term) if (!STOP_WORDS.has(ch)) fragments.add(ch)
-    } else {
-      for (let i = 0; i + 3 <= term.length; i++) fragments.add(term.slice(i, i + 3))
-    }
-  }
+  const han = new Set(terms.join('').match(/\p{Script=Han}/gu)?.filter(c => !STOP_WORDS.has(c)))
   return records.some(m => {
     const text = [m.content, ...(m.tags ?? [])].join(' ').toLowerCase()
+    const words = text.match(/[a-z0-9]{3,}/g) ?? []
+    if (words.some(w => !STOP_WORDS.has(w) && terms.some(t => t.startsWith(w)))) return true
     let hits = 0
-    for (const part of fragments) if (text.includes(part) && ++hits >= 2) return true
+    for (const c of han) if (text.includes(c) && ++hits >= 3) return true
     return false
   })
 }
@@ -474,6 +473,9 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const exceptions = collectExceptions(sourceIds.map(id => candidateMap.get(id)!))!
     return [{ ...candidate, text: formatRule({ base: group.summary, exceptions }), sourceIds }]
   })
+  if (!options.originalsOnly && !semantic.size && !changes?.size && terms.shortTerms.some(t => /\p{Script=Han}/u.test(t))) {
+    rankCompanions(ranked, maxRegular)
+  }
   // Share space among the leading distinct candidates. Short records give
   // their unused share back, so nothing is clipped if all of them fit.
   let space = tokenBudget - usedTokens
