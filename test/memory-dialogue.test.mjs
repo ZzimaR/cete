@@ -175,11 +175,14 @@ test('Only compact learned history supplements local chat, without displacing a 
   await run(next, () => '{"authority":false,"decision":"revise","related":0}')
   await run(special, keep)
   assert.deepEqual(new Set(recall()), new Set([first, next, special]))
-  const foreign = { queryText: 'Durée de conservation des registres frigorifiques' }
-  assert.equal(recall(foreign).length, 3)
+  const partial = { queryText: 'Which equipmentLogbook applies?' }
+  assert.equal(recall(partial).length, 3)
+  assert.deepEqual(recall({ queryText: 'Sketch a lunar eclipse.' }), [])
+  assert.deepEqual(recall({ queryText: '帮我整理天文观测数据。' }), [])
+  assert.deepEqual(recall({ queryText: 'Durée de conservation des registres frigorifiques' }), [])
   for (const guard of [{ roomId: 'elsewhere' }, { conversationId: 'outside' }, { includeBotMemory: false },
     { independentReview: true }, { inspectOnly: true }, { originalsOnly: true }, { includeLocalAgreements: false },
-    { tokenBudget: 32 }, { maxRegular: 2 }]) assert.deepEqual(recall({ ...foreign, ...guard }), [])
+    { tokenBudget: 32 }, { maxRegular: 2 }]) assert.deepEqual(recall({ ...partial, ...guard }), [])
   const active = db.list().find(m => m.content === special)
   const semanticMatches = new Map([[active.id, { rank: -1, outside: true, content: special }]])
   assert.ok(!recall({ semanticMatches }).includes(special))
@@ -187,7 +190,7 @@ test('Only compact learned history supplements local chat, without displacing a 
   db.archive(active.id)
   assert.ok(!recall().includes(special))
   await run('该保存三个月也该保存五个月。', () => '{"authority":false,"decision":"conflict","related":1}')
-  assert.deepEqual(recall(foreign), [])
+  assert.deepEqual(recall(partial), [])
 })
 
 test('A translated tag can seed a specific exception beyond the compact chat window', async t => {

@@ -107,6 +107,25 @@ export function extractSearchTerms(text: string): { shortTerms: string[]; longTe
   return { shortTerms, longTerms, allTerms: [...longTerms, ...shortTerms] }
 }
 
+// Only use subword overlap to open a small local history, never to promote
+// a record in the index. One common character or trigram is not evidence.
+function hasAgreementClue(records: MemoryRecord[], terms: string[]) {
+  const fragments = new Set<string>()
+  for (const term of terms) {
+    if (/^\p{Script=Han}+$/u.test(term)) {
+      for (const ch of term) if (!STOP_WORDS.has(ch)) fragments.add(ch)
+    } else {
+      for (let i = 0; i + 3 <= term.length; i++) fragments.add(term.slice(i, i + 3))
+    }
+  }
+  return records.some(m => {
+    const text = [m.content, ...(m.tags ?? [])].join(' ').toLowerCase()
+    let hits = 0
+    for (const part of fragments) if (text.includes(part) && ++hits >= 2) return true
+    return false
+  })
+}
+
 // Keep the objective first but reserve search terms for guidance, answers and review criteria.
 function recallTerms(query: string, extra: string[] = []) {
   const primary = extractSearchTerms(query)
@@ -498,7 +517,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
       const extra = local.filter(m => !seen.has(duplicateKey(m)))
       const cost = extra.reduce((sum, m) => sum + estimateTokens(m.content) + OVERHEAD_TOKENS, 0)
       if (extra.length && extra.length <= free && cost <= tokenBudget - usedTokens &&
-          !service.pendingChangeIds(local).size) {
+          hasAgreementClue(local, allTerms) && !service.pendingChangeIds(local).size) {
         excerptLimit = tokenBudget
         for (const record of extra) tryAdd(record)
       }
