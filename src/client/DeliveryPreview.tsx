@@ -1,10 +1,11 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { CollabTaskRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { t } from './i18n.ts'
 import { Icon } from './icons.tsx'
 
-import { OpenFile, type Selection } from './WorkspaceLink.tsx'
+import { WebPreview } from './WebPreview.tsx'
+import { OpenPage, OpenFile, type Selection } from './WorkspaceLink.tsx'
 import { SafeMarkdown, copyCodeText } from './markdown.tsx'
 import { SourceLines, canFormat, fileInfo } from './SourceLines.tsx'
 
@@ -23,13 +24,168 @@ export function DeliveryFiles({ task }: { task: CollabTaskRecord }) {
   </div>
 }
 
-export function DeliveryPreview({ view, children }: { view: string; children: ReactNode }) {
-  const [selection, select] = useState<Selection>()
+type Tab = {
+  id: number
+  trigger: HTMLElement
+  file?: Selection
+  url?: URL
+}
+
+function label(tab: Tab) {
+  return tab.file?.file ?? tab.url?.host ?? t("新网页")
+}
+
+export function DeliveryPreview({ view, children, onPreview, onLayout }: {
+  view: string
+  children: ReactNode
+  onPreview: (open: boolean) => void
+  onLayout: (layout: 'closed' | 'split' | 'wide') => void
+}) {
+  const [tabs, setTabs] = useState<Tab[]>([])
+  const [current, setCurrent] = useState<number>()
+  const [wide, setWide] = useState(false)
+  const [width, setWidth] = useState(51)
+  const nextId = useRef(0)
+  const host = useRef<HTMLDivElement>(null)
+  const activeTab = useRef<HTMLButtonElement>(null)
+  const currentTab = tabs.find(tab => tab.id === current)
+  const id = useId()
+  const layout = !currentTab ? 'closed' : wide ? 'wide' : 'split'
+  useLayoutEffect(() => { onLayout(layout) }, [layout, onLayout])
+  useLayoutEffect(() => {
+    setTabs([])
+    setCurrent(undefined)
+    setWide(false)
+  }, [view])
+  useLayoutEffect(() => {
+    const button = activeTab.current
+    const tab = button?.parentElement
+    const list = tab?.parentElement
+    if (!button || !tab || !list) return
+    button.focus({ preventScroll: true })
+    const reveal = () => tab.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(list)
+    observer.observe(tab)
+    return () => observer.disconnect()
+  }, [current])
+
+  function open(next: Omit<Tab, 'id'>) {
+    onPreview(true)
+    const file = next.file
+    const existing = tabs.find(tab => file
+      ? tab.file?.room === file.room && tab.file.taskId === file.taskId && tab.file.file === file.file
+      : !tab.file && tab.url?.href === next.url?.href)
+    if (existing) {
+      setTabs(tabs.map(tab => tab === existing ? { ...tab, trigger: next.trigger } : tab))
+      setCurrent(existing.id)
+      if (existing.id === current) activeTab.current?.focus()
+    } else {
+      const tab = { ...next, id: ++nextId.current }
+      setTabs([...tabs, tab])
+      setCurrent(tab.id)
+    }
+  }
+  function close(tab?: Tab) {
+    if (tab && tabs.length > 1) {
+      const remaining = tabs.filter(item => item !== tab)
+      setTabs(remaining)
+      if (current === tab.id) setCurrent(remaining[Math.min(tabs.indexOf(tab), remaining.length - 1)]!.id)
+      else activeTab.current?.focus()
+      return
+    }
+    onPreview(false)
+    const trigger = currentTab?.trigger
+    setTabs([])
+    setCurrent(undefined)
+    setWide(false)
+    requestAnimationFrame(() => {
+      if (trigger?.isConnected) trigger.focus()
+      else host.current?.querySelector<HTMLElement>('.cete_composer_input, .cete_header_more summary')?.focus()
+    })
+  }
+  const resize = (n: number) => setWidth(Math.max(32, Math.min(68, Math.round(n))))
+  const expand = wide ? t("恢复分栏") : t("放大预览")
+  return <OpenFile.Provider value={file => open({ file, trigger: file.trigger })}>
+    <OpenPage.Provider value={(url, trigger) => open({ url, trigger })}>
+      <div className="cete_inspect" ref={host}>
+        {children}
+        {currentTab && <aside className="cete_file_preview" data-wide={wide}
+          style={{ '--preview-width': width + '%' } as React.CSSProperties}
+          aria-label={currentTab.file ? currentTab.file.taskId ? t("交付文件") : t("工作区文件") : t("网页预览")}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+              event.stopPropagation()
+              close()
+            }
+          }}>
+          <div className="cete_preview_grip" role="separator" tabIndex={0}
+            aria-orientation="vertical" aria-label={t("调整预览宽度")}
+            aria-valuemin={32} aria-valuemax={68} aria-valuenow={width}
+            onPointerDown={e => { if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId) }}
+            onPointerMove={e => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+              const bounds = host.current!.getBoundingClientRect()
+              resize((bounds.right - e.clientX) * 100 / bounds.width)
+            }}
+            onDoubleClick={() => resize(51)}
+            onKeyDown={e => {
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault()
+                resize(width + (e.key === 'ArrowLeft' ? 3 : -3))
+              }
+            }} />
+          <header className="cete_preview_bar">
+            <div className="cete_preview_tabs" role="tablist" aria-label={t("预览标签页")}>
+              {tabs.map((tab, index) => {
+                const selected = current === tab.id
+                const lang = tab.file && fileInfo(tab.file.file).lang
+                return <div key={tab.id} data-selected={selected} role="presentation">
+                  <button role="tab" type="button" ref={selected ? activeTab : undefined}
+                    id={id + '-tab-' + tab.id} aria-controls={id + '-pane-' + tab.id}
+                    tabIndex={selected ? 0 : -1} aria-selected={selected}
+                    title={tab.url?.href ?? label(tab)} onClick={() => setCurrent(tab.id)}
+                    onKeyDown={e => {
+                      const target = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
+                        : e.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+                        : e.key === 'ArrowRight' ? (index + 1) % tabs.length : -1
+                      if (target >= 0) { e.preventDefault(); setCurrent(tabs[target]!.id) }
+                      if (e.key === 'Delete') close(tab)
+                    }}>
+                    {lang && lang.length <= 4 ? <span className="cete_file_kind" data-lang={lang} aria-hidden="true">{lang.toUpperCase()}</span>
+                      : <Icon name={tab.file ? 'file' : 'globe'} size={15} />}
+                    <bdi>{label(tab)}</bdi>
+                  </button>
+                  {tabs.length > 1 && <button className="cete_icon_btn" type="button"
+                    aria-label={t("关闭标签页 {name}", { name: label(tab) })} onClick={() => close(tab)}><Icon name="close" size={13} /></button>}
+                </div>
+              })}
+            </div>
+            <button className="cete_icon_btn" type="button" title={t("新网页")} aria-label={t("新网页")}
+              onClick={() => open({ trigger: currentTab.trigger })}><Icon name="plus" size={16} /></button>
+            <button className="cete_icon_btn cete_file_expand" type="button" title={expand} aria-label={expand}
+              onClick={() => setWide(!wide)}><Icon name={wide ? 'minimize' : 'maximize'} size={16} /></button>
+            <button type="button" className="cete_icon_btn" title={t("关闭预览")} aria-label={t("关闭预览")}
+              onClick={() => close()}><Icon name="close" size={17} /></button>
+          </header>
+          {tabs.map(tab => <div key={tab.id} className="cete_preview_pane" role="tabpanel" hidden={tab.id !== current}
+            id={id + '-pane-' + tab.id} aria-labelledby={id + '-tab-' + tab.id}>
+            {tab.file ? <FilePreview selection={tab.file} /> :
+              <WebPreview url={tab.url} active={tab.id === current} onNavigate={url =>
+                setTabs(items => items.map(item => item.id === tab.id ? { ...item, url } : item))} />}
+          </div>)}
+        </aside>}
+      </div>
+    </OpenPage.Provider>
+  </OpenFile.Provider>
+}
+
+function FilePreview({ selection }: { selection: Selection }) {
+  const { file, taskId, room } = selection
   const [text, setText] = useState<string | null>()
-  useEffect(() => select(undefined), [view])
+  const [revision, setRevision] = useState(0)
   useEffect(() => {
-    if (!selection) return
-    const { taskId, room, file } = selection
     const controller = new AbortController()
     const request = taskId ? ceteApi.previewDelivery(taskId, room, file, controller.signal)
       : ceteApi.previewWorkspaceFile(room, file, controller.signal)
@@ -38,33 +194,12 @@ export function DeliveryPreview({ view, children }: { view: string; children: Re
       () => { if (!controller.signal.aborted) setText(null) },
     )
     return () => controller.abort()
-  }, [selection])
-  const close = () => {
-    select(undefined)
-    // The drawer is hidden while the preview occupies a narrow column.
-    requestAnimationFrame(() => selection?.trigger.focus())
-  }
-  return <OpenFile.Provider value={next => { setText(undefined); select(next) }}>
-    <div className="cete_inspect">
-      {children}
-      {selection && <aside className="cete_file_preview" aria-label={selection.taskId ? t("交付文件") : t("工作区文件")} key={(selection.taskId ?? selection.room) + selection.file}
-        onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}>
-        <FileContent file={selection.file} delivery={!!selection.taskId} text={text} close={close} />
-      </aside>}
-    </div>
-  </OpenFile.Provider>
-}
-
-function FileContent({ file, delivery, text, close }: {
-  file: string
-  delivery: boolean
-  text: string | null | undefined
-  close: () => void
-}) {
+  }, [taskId, room, file, revision])
+  const reload = () => { setText(undefined); setRevision(n => n + 1) }
+  const delivery = !!taskId
   const { lang, name } = fileInfo(file)
   const [source, setSource] = useState(false)
   const [wrap, setWrap] = useState(true)
-  const [wide, setWide] = useState(false)
   const [copied, setCopied] = useState<boolean>()
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -77,25 +212,14 @@ function FileContent({ file, delivery, text, close }: {
     setCopied(ok)
     timer.current = setTimeout(() => setCopied(undefined), 1800)
   }
-  const expand = wide ? t("恢复分栏") : t("放大预览")
   const copyLabel = copied === undefined ? t("复制原文") : copied ? t("已复制") : t("复制失败")
   const count = text ? text.split('\n').length : 0
   return <>
-    <header data-wide={wide}>
-      <span className="cete_file_kind" data-lang={lang}>
-        {lang && lang.length <= 4 ? lang.toUpperCase() : <Icon name="file" size={16} />}
-      </span>
-      <strong title={file} dir="auto">{file}</strong>
-      <button className="cete_icon_btn cete_file_expand" type="button" title={expand} aria-label={expand}
-        onClick={() => setWide(!wide)}><Icon name={wide ? 'minimize' : 'maximize'} size={16} /></button>
-      <button autoFocus type="button" className="cete_icon_btn" title={t("关闭预览")} aria-label={t("关闭预览")} onClick={close}>
-        <Icon name="close" size={18} />
-      </button>
-    </header>
     {text == null || !text.length ? <div className="cete_file_notice" role="status">
       {text === undefined ? t("加载中…") : text === '' ? t("文件为空")
         : delivery ? t("无法预览。请确认文件与验收时一致，且为不超过 256 KiB 的 UTF-8 文本。")
         : t("无法预览。请确认文件仍在主工作区，且为不超过 256 KiB 的 UTF-8 文本。")}
+      {text !== undefined && <button type="button" className="cete_icon_btn" onClick={reload} title={t("刷新")}><Icon name="refresh" /></button>}
     </div> : <>
       <div className="cete_file_tools">
         {markdown ? <div className="cete_file_modes">
@@ -105,6 +229,7 @@ function FileContent({ file, delivery, text, close }: {
         {!rendered && <button type="button" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>
           <Icon name="wrap" size={15} />{t("自动换行")}
         </button>}
+        <button type="button" onClick={reload} aria-label={t("刷新")} title={t("刷新")}><Icon name="refresh" size={14} /></button>
         <button type="button" onClick={copy} title={t("复制原文")}>
           <Icon name={copied ? 'check' : 'copy'} size={14} />
           <span aria-live="polite">{copied === undefined ? t("复制") : copyLabel}</span>

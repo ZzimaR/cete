@@ -89,11 +89,17 @@ export function UserMessage({
             ) : null}
             <textarea
               className="cete_textarea"
+              aria-label={t("编辑消息")}
+              rows={2}
               value={editingMsg.text}
               onChange={e => setEditingMsg({ ...editingMsg, text: e.target.value })}
               onKeyDown={e => {
-                if (e.key === 'Escape') setEditingMsg(null)
-                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                if (e.nativeEvent.isComposing) return
+                if (e.key === 'Escape') {
+                  e.stopPropagation()
+                  setEditingMsg(null)
+                }
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && editingMsg.text.trim() && !sending) {
                   e.preventDefault()
                   void handleEditResend()
                 }

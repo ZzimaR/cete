@@ -1,4 +1,4 @@
-import { WorkspaceLink } from './WorkspaceLink.tsx'
+import { WebLink, WorkspaceLink } from './WorkspaceLink.tsx'
 import { SourceLines } from './SourceLines.tsx'
 import { createMentionIndex } from '../shared/mentions.ts'
 import { displayBotName, t } from './i18n.ts'
@@ -241,7 +241,7 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
     } else if (m[7] !== undefined) {
       const href = m[8]!.replace(/^<|>$/g, '')
       if (/^https?:\/\//i.test(href)) {
-        nodes.push(<a key={k} href={href} target="_blank" rel="noreferrer">{renderInline(m[7], k, EMPTY_MENTION)}</a>)
+        nodes.push(<WebLink key={k} href={href}>{renderInline(m[7], k, EMPTY_MENTION)}</WebLink>)
       } else {
         const file = href.replace(/^\.\//, '')
         const label = renderInline(m[7], k, EMPTY_MENTION)
@@ -250,7 +250,7 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
           : <span key={k} title={href}>{label}</span>)
       }
     } else if (m[9] !== undefined) {
-      nodes.push(<a key={k} href={m[9]} target="_blank" rel="noreferrer">{m[9]}</a>)
+      nodes.push(<WebLink key={k} href={m[9]}>{m[9]}</WebLink>)
     } else if (m[10] !== undefined) {
       const matchedBot = mention.byId.get(m[10])
       if (matchedBot) {

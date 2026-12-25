@@ -24,7 +24,7 @@ export const inboxBadgeStyles = `
   padding: 0 3.5px;
   border-radius: 999px;
   background: var(--cete-accent);
-  color: #fff;
+  color: var(--cete-on-accent);
   font-size: 9.5px;
   font-weight: 600;
   line-height: 14px;

@@ -1,3 +1,4 @@
+import { MemberProfile } from './MemberProfile.tsx'
 import { ReviewReceipt } from '../ReviewReceipt.tsx'
 import { displayBotName, displayTaskMessage, t } from '../i18n.ts'
 import { lastBlockedOperation, permissionAdvice } from '../../shared/permissionIssues.ts'
@@ -8,7 +9,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import type { ToolStep, MemoryRecord, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
-import { ContextTraceBar, DivingIndicator, formatDuration, MessageActions, ThinkingBlock, ToolSteps } from '../chatParts.tsx'
+import { ContextTraceBar, DivingIndicator, formatDuration, processSummary, MessageActions, ThinkingBlock, ToolSteps } from '../chatParts.tsx'
 import { Icon } from '../icons.tsx'
 import { isPreviewName } from '../../shared/workspacePreview.ts'
 import { BotInlineChip, SafeMarkdown, type WorkspaceLinks } from '../markdown.tsx'
@@ -28,6 +29,7 @@ interface Props {
   botById: ReadonlyMap<string, PublicBotRecord>
   selectItem: (id: string) => void
   setEditorMode: (value: EditorMode) => void
+  onMention: (name: string) => void
   onResolved: () => void
   refreshAll: (id?: string) => Promise<void>
   teammateLink: (name: string, id?: string) => React.ReactNode
@@ -44,9 +46,12 @@ export function MessageList({
   expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
-  setMainView, conversation,
+  setMainView, conversation, onMention,
 }: Props) {
   const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, draft, setBannerError, handleSend, handleResumeFromMessage } = conversation
+  const [profileId, setProfileId] = useState('')
+  const profile = botById.get(profileId)
+  useEffect(() => setProfileId(''), [selectedId])
   const [editingMsg, setEditingMsg] = useState<MessageEdit | null>(null)
 
   const [links, setLinks] = useState<WorkspaceLinks>()
@@ -157,6 +162,14 @@ export function MessageList({
   const renderBotMessage = (msg: MessageRecord) => {
     const sender = (msg.senderId && botById.get(msg.senderId)) || selectedBot
     const senderName = displayBotName(msg.senderId ?? sender?.id, msg.senderName || sender?.name || 'Bot')
+    const portrait = <BotAvatar
+      preset={msg.senderAvatar ?? sender.avatarPreset}
+      seed={msg.senderId || sender.id || senderName}
+      color={msg.senderColor || sender.avatarColor || '#334155'}
+      letter={senderName.slice(0, 1).toUpperCase()}
+      size={30}
+      animate={false}
+    />
     const failed = msg.status === 'error' || msg.status === 'aborted'
     // Keep the persisted marker intact for task jumps, search and copying.
     const marker = `**[后台任务已完成 · ${msg.reviewTaskId}]**\n\n`
@@ -168,30 +181,35 @@ export function MessageList({
     const body = review ? msg.text.slice(marker.length + review[0].length)
       : taskHeader ? msg.text.slice(taskHeader[0].length)
       : displayTaskMessage(msg.text || '')
-    const meta = [
-      msg.modelUsed ? msg.modelUsed.split('/').pop() : '',
-      msg.durationMs ? formatDuration(msg.durationMs) : '',
+    const model = [
+      msg.modelUsed?.split('/').pop(),
+      msg.durationMs != null ? formatDuration(msg.durationMs) : '',
+    ].filter(Boolean).join(' · ')
+    const tokens = [
       msg.usage?.inputTokens != null ? t("输入 {count} tokens", { count: msg.usage.inputTokens }) : '',
       msg.usage?.outputTokens != null ? t("输出 {count} tokens", { count: msg.usage.outputTokens }) : '',
     ].filter(Boolean).join(' · ')
-    const hasProcess = Boolean(msg.reasoning || msg.steps?.length || msg.contextTrace)
-    const above = expandedReplies && hasProcess
-    const processDetails = meta || hasProcess ? (
+    const usage = model || tokens ? <span className="cete_msg_meta">
+      {model && <span>{model}</span>}
+      {tokens && <span>{tokens}</span>}
+    </span> : null
+    const hasProcess = Boolean(msg.reasoning || msg.steps?.length)
+    const above = hasProcess
+    const processDetails = usage || hasProcess ? (
       <details key={String(expandedReplies)} className="cete_process" open={expandedReplies || failed || msg.steps?.some(step => step.status === 'error') || undefined}>
         <summary>
+          <Icon name={msg.steps?.length ? 'layers' : msg.reasoning ? 'brain' : 'clock'} size={14} />
+          <span>{msg.steps?.length ? processSummary(msg.steps) : !msg.reasoning ? t("回复详情")
+            : msg.thinkingMs ? t("思考了 {duration}", { duration: formatDuration(msg.thinkingMs) }) : t("思考过程")}</span>
           <Icon name="chevronDown" size={13} />
-          {msg.steps?.length ? t("查看过程 · {count} 次工具调用", { count: msg.steps.length }) : t("回复详情")}
         </summary>
         <div className="cete_process_body">
-          {!above && meta && <span className="cete_msg_meta">{meta}</span>}
-          {msg.reasoning && <ThinkingBlock text={msg.reasoning} live={false} thinkingMs={msg.thinkingMs} />}
-          {!!msg.steps?.length && <ToolSteps steps={msg.steps} live={false}
+          {!above && usage}
+          {msg.reasoning && (msg.steps?.length
+            ? <ThinkingBlock text={msg.reasoning} live={false} thinkingMs={msg.thinkingMs} />
+            : <div className="cete_think_body">{msg.reasoning}</div>)}
+          {!!msg.steps?.length && <ToolSteps workspace={workspace} steps={msg.steps} live={false}
             senderId={msg.senderId ?? (sender?.kind === 'bot' ? sender.id : undefined)} senderName={msg.senderName} />}
-          {msg.contextTrace && (
-            <ContextTraceBar trace={msg.contextTrace} conversationId={selectedId} messageId={msg.id}
-              onOpenMemoryCenter={() => setMainView('memory')}
-              onOpenSkillCenter={() => setMainView('skills')} />
-          )}
         </div>
       </details>
     ) : null
@@ -199,20 +217,18 @@ export function MessageList({
       <div key={selectedId + ":" + msg.id} data-cete-message={msg.id} className="cete_turn" data-role="bot" data-relay={Boolean(msg.replyToBotName)}>
         <div className="cete_turn_head">
           {taskSender ? <BotInlineChip bot={taskSender} compact onSelect={selectItem} /> : <>
-          <BotAvatar
-            preset={msg.senderAvatar ?? sender?.avatarPreset}
-            seed={msg.senderId || sender?.id || senderName}
-            color={msg.senderColor || sender?.avatarColor || '#334155'}
-            letter={senderName.slice(0, 1).toUpperCase()}
-            size={26}
-            animate={false}
-          />
+          {sender.kind === 'bot' ? <button type="button" className="cete_profile_trigger"
+            aria-label={t("查看「{name}」的资料", { name: senderName })} onClick={() => setProfileId(sender.id)}>
+            {portrait}
+          </button> : portrait}
           <span className="cete_turn_name">{senderName}</span>
           </>}
           {taskHeader && <span className="cete_chip" title={taskHeader[2]}>{t(taskHeader[1]!)}</span>}
-          {review && <span className="cete_review_passed" title={msg.reviewTaskId}>
-            <Icon name="check" size={13} strokeWidth={2.4} />{t("验收通过")}
-          </span>}
+          {review && !msg.outdatedBasis && (msg.reviewLimited
+            ? <span className="cete_chip" title={msg.reviewTaskId}>{t("未运行回归测试")}</span>
+            : <span className="cete_review_passed" title={msg.reviewTaskId}>
+              <Icon name="check" size={13} strokeWidth={2.4} />{t("验收通过")}
+            </span>)}
           {msg.modeUsed === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {msg.replyToBotName ? (
             <span className="cete_handoff_pill" title={`由 @${msg.replyToBotName} 点名接力`}>
@@ -224,6 +240,7 @@ export function MessageList({
         </div>
         {above && processDetails}
         <div className="cete_turn_body">
+          {msg.outdatedBasis && <div className="cete_hint">{t("历史回复 · 共享结论已失效或待确认")}</div>}
           {renderPermissionNotice(sender, msg.steps, msg.error)}
           {body ? <SafeMarkdown workspace={workspace} text={body} /> : null}
           {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId}
@@ -279,14 +296,19 @@ export function MessageList({
           ) : null}
         </div>
         <div className="cete_reply_footer">
+          {msg.contextTrace && (
+            <ContextTraceBar trace={msg.contextTrace} conversationId={selectedId} messageId={msg.id}
+              onOpenMemoryCenter={() => setMainView('memory')}
+              onOpenSkillCenter={() => setMainView('skills')} />
+          )}
           {!above && processDetails}
-          {above && meta && <span className="cete_msg_meta">{meta}</span>}
+          {above && usage}
           <MessageActions
             messageId={msg.id}
             text={msg.text}
             disabled={sending}
             onRegenerate={() => void handleRegenerateMessage(msg)}
-            onSaveMemory={() => setSaveMemoryTarget({ messageId: msg.id, text: msg.text })}
+            onSaveMemory={() => setSaveMemoryTarget({ messageId: msg.id, text: body })}
             onSaveSkill={() => setSaveSkillTarget({ messageId: msg.id, text: msg.text })}
             onDelete={() => void handleDeleteMessage(msg.id)}
           />
@@ -303,7 +325,7 @@ export function MessageList({
     return (
       <div className="cete_turn" data-role="bot" data-live="true" data-relay={Boolean(d.replyToBotName)}>
         <div className="cete_turn_head">
-          <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor} letter={d.botName.slice(0, 1)} size={26} state={phase} animate />
+          <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor || speaker?.avatarColor || '#334155'} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
           <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>
           {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {d.replyToBotName ? (
@@ -316,14 +338,14 @@ export function MessageList({
         </div>
         <div className="cete_turn_body">
           {d.reasoning ? (
-            <ThinkingBlock text={d.reasoning} live={d.reasoningStartedAt !== undefined} startedAt={d.reasoningStartedAt} thinkingMs={d.thinkingMs} />
+            <ThinkingBlock text={d.reasoning} live={d.reasoningStartedAt !== undefined} startedAt={d.reasoningStartedAt} thinkingMs={d.thinkingMs} defaultExpanded={expandedReplies} />
           ) : null}
-          {d.steps.length > 0 ? <ToolSteps steps={d.steps} senderId={d.botId} senderName={d.botName} live defaultExpanded={expandedReplies} /> : null}
+          {d.steps.length > 0 ? <ToolSteps workspace={workspace} steps={d.steps} senderId={d.botId} senderName={d.botName} live defaultExpanded={expandedReplies} /> : null}
           {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (
             <div className="cete_streaming"><SafeMarkdown workspace={workspace} text={d.text} />{d.reasoningStartedAt === undefined && <span className="cete_caret" />}</div>
           ) : !d.reasoning && d.steps.length === 0 ? (
-            <DivingIndicator label={d.mode === 'agent' ? t("正在下潜，准备调用工具…") : t("正在下潜思考…")} />
+            <DivingIndicator label={t("正在思考")} />
           ) : null}
         </div>
       </div>
@@ -381,6 +403,13 @@ export function MessageList({
       ) : null}
       {historyError ? <div role="alert" className="cete_hint">{historyError}</div> : null}
       {rendered}
+      {profile?.kind === 'bot' && <MemberProfile bot={profile} inRoom={selectedBot.kind === 'room'}
+        onClose={() => setProfileId('')}
+        onDM={() => { setProfileId(''); selectItem(profile.id) }}
+        onMention={selectedBot.kind === 'room' && selectedBot.memberIds.includes(profile.id)
+          ? () => { setProfileId(''); requestAnimationFrame(() => onMention(profile.name)) } : undefined}
+        onEdit={memory => { setProfileId(''); setEditorMode({ open: true, target: profile, memory }) }}
+      />}
       {unanchored.length > 0 && <MemorySuggestionList suggestions={unanchored} bots={bots} onResolved={onResolved} />}
       {run?.targetId === selectedBot.id && draft ? renderDraft(draft) : null}
     </>

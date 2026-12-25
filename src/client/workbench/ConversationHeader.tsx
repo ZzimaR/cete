@@ -1,16 +1,11 @@
-import { localize, t } from '../i18n.ts'
-import React, { useState } from 'react'
+import { t } from '../i18n.ts'
+import { OpenPage } from '../WorkspaceLink.tsx'
+import React, { useContext, useState } from 'react'
 import type { CeteStatusSnapshot, PublicBotRecord, RoomMode } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { Icon } from '../icons.tsx'
-import { avatarFor, type EditorMode, type BotStateFor, type Conversation } from './display.tsx'
+import { avatarFor, ROOM_MODE_META, type EditorMode, type BotStateFor, type Conversation } from './display.tsx'
 
-const ROOM_MODE_META: Record<RoomMode, { label: string; short: string; desc: string; icon: 'relay' | 'repeat' | 'users' | 'sparkle' }> = localize({
-  relay: { label: '智能协作', short: '智能协作', desc: '自动选择合适的成员，可私信求助或交接', icon: 'relay' },
-  coordinator: { label: '总管统筹', short: '总管', desc: '首位成员派工，成员各答一轮后由总管汇总', icon: 'sparkle' },
-  roundtable: { label: '多轮圆桌', short: '圆桌', desc: '成员轮流讨论，没有补充就跳过', icon: 'repeat' },
-  once: { label: '单轮发言', short: '单轮', desc: '每人依次回答一次', icon: 'users' },
-})
 
 function modeLabel(bot: PublicBotRecord): string {
   return bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? t("Agent · 执行") : t("Chat · 对话")
@@ -19,6 +14,7 @@ function modeLabel(bot: PublicBotRecord): string {
 interface Props {
   onCreateWithButler: () => void
   sidebarOpen: boolean
+  hasUnread: boolean
   projectDrawerOpen: boolean
   isBotActivityTab: boolean
   modeMenuOpen: boolean
@@ -39,12 +35,13 @@ interface Props {
 }
 
 export function ConversationHeader({
-  onCreateWithButler, sidebarOpen, projectDrawerOpen, isBotActivityTab, modeMenuOpen, setSidebarOpen,
+  onCreateWithButler, hasUnread, sidebarOpen, projectDrawerOpen, isBotActivityTab, modeMenuOpen, setSidebarOpen,
   setModeMenuOpen, setProjectDrawerOpen, setCompactionExpanded, selectedName, roomMembers,
   selectedBot, status, botStateFor, setEditorMode, handleClearMessages, refreshAll,
   conversation,
 }: Props) {
   const { messages, setCompaction, loadingEarlier, sending, setBannerError } = conversation
+  const openPage = useContext(OpenPage)
   const [compacting, setCompacting] = useState(false)
   const handleQuickRoomMode = async (nextMode: RoomMode) => {
     if (!selectedBot || selectedBot.kind !== 'room' || sending) return
@@ -82,10 +79,14 @@ export function ConversationHeader({
       <div className="cete_header_left" data-window-drag-controls="">
         <button type="button" className="cete_icon_btn" title={sidebarOpen ? t("收起侧栏") : t("展开侧栏")} onClick={() => setSidebarOpen(v => !v)}>
           <Icon name="sidebar" size={16} />
+          {hasUnread && <span className="cete_unread cete_nav_unread" role="img" aria-label={t("未读消息")} />}
         </button>
         {selectedBot ? (
           <>
-            <span className="cete_header_title" title={selectedName}>{selectedName}</span>
+            <span className="cete_header_identity">
+              {avatarFor(selectedBot, 30, 'idle')}
+              <span className="cete_header_title" title={selectedName}>{selectedName}</span>
+            </span>
             <div className="cete_header_meta">
               <span className="cete_chip" data-tone={selectedBot.kind === 'room' ? 'room' : selectedBot.mode === 'agent' ? 'agent' : undefined}>
                 {modeLabel(selectedBot)}
@@ -112,10 +113,18 @@ export function ConversationHeader({
                       {extraCount > 0 ? <span className="cete_header_cwd_extra">+{extraCount}</span> : null}
                     </button>
                   ) : null}
-                  <div className="cete_pop_anchor">
+                  <div className="cete_pop_anchor" onBlur={event => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) setModeMenuOpen(false)
+                  }} onKeyDown={event => {
+                    if (event.key !== 'Escape' || !modeMenuOpen) return
+                    event.stopPropagation()
+                    setModeMenuOpen(false)
+                    event.currentTarget.querySelector('button')?.focus()
+                  }}>
                     <button
                       type="button"
                       className="cete_mode_pill"
+                      aria-expanded={modeMenuOpen}
                       data-mode={activeMode}
                       disabled={sending}
                       title={t("切换团队协作模式")}
@@ -191,20 +200,38 @@ export function ConversationHeader({
             >
               <span className="cete_member_stack" aria-hidden="true">
                 {roomMembers.slice(0, 4).map(m => (
-                  <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 20, botStateFor(m.id).state, true)}</span>
+                  <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 22, botStateFor(m.id).state, false)}</span>
                 ))}
               </span>
               <span className="cete_member_count" aria-hidden="true">{roomMembers.length}</span>
               <span>{t("群聊面板")}</span>
             </button>
           ) : null}
-          <details key={selectedBot.id} className="cete_header_more">
+          {selectedBot.kind === 'room' && <button type="button" className="cete_icon_btn"
+            title={t("项目设置")} aria-label={t("项目设置")}
+            onClick={() => { setModeMenuOpen(false); setEditorMode({ open: true, target: selectedBot, workspace: true }) }}>
+            <Icon name="settings" size={16} />
+          </button>}
+          <details key={selectedBot.id} className="cete_header_more" onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+          }} onKeyDown={event => {
+            if (event.key !== 'Escape' || !event.currentTarget.open) return
+            event.stopPropagation()
+            event.currentTarget.open = false
+            event.currentTarget.querySelector('summary')?.focus()
+          }}>
             <summary className="cete_icon_btn" aria-label={t("更多会话操作")}>⋯</summary>
             <div className="cete_pop_menu">
               <button type="button" className="cete_pop_opt" onClick={event => {
                 event.currentTarget.closest('details')?.removeAttribute('open')
                 setEditorMode({ open: true, target: selectedBot })
               }}>{t("编辑")}</button>
+              {openPage && <button type="button" className="cete_pop_opt" onClick={event => {
+                const menu = event.currentTarget.closest('details')
+                if (!menu) return
+                menu.open = false
+                openPage(undefined, menu.querySelector('summary') ?? event.currentTarget)
+              }}>{t("打开网页")}</button>}
               <button type="button" className="cete_pop_opt" disabled={sending || compacting || loadingEarlier || isBotActivityTab || messages.length <= 4} onClick={event => {
                 event.currentTarget.closest('details')?.removeAttribute('open')
                 if (!selectedBot) return

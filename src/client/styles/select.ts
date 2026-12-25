@@ -8,8 +8,8 @@ export const selectStyles = `
   padding: 1px 8px;
   margin: 0 2px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--cete-chip-c, var(--cete-accent)) 28%, var(--cete-line-strong));
-  background: color-mix(in srgb, var(--cete-chip-c, var(--cete-accent)) 9%, var(--cete-surface-2));
+  border: 1px solid transparent;
+  background: var(--cete-subtle);
   color: var(--cete-fg);
   font-size: 12.5px;
   font-weight: 500;
@@ -32,7 +32,7 @@ export const selectStyles = `
 }
 .cete_md_bot_chip_btn:focus-visible {
   --chip-jump-opacity: 1;
-  outline: 2px solid var(--chip-tone);
+  outline: 2px solid var(--cete-accent);
   outline-offset: 2px;
 }
 /* Shrink the two gutters equally before truncating the name. */
@@ -47,7 +47,7 @@ export const selectStyles = `
   content: '↗';
   position: absolute; inset: 0; z-index: 1;
   display: grid; place-items: center;
-  background: color-mix(in srgb, var(--chip-tone) 70%, #111827);
+  background: color-mix(in srgb, var(--chip-tone) 40%, #111827);
   color: white;
   font: 600 12px/1 sans-serif;
   pointer-events: none;
@@ -57,9 +57,9 @@ export const selectStyles = `
 @media (hover: hover) {
   .cete_md_bot_chip_btn:hover {
     --chip-jump-opacity: 1;
-    background-color: color-mix(in srgb, var(--chip-tone) 14%, var(--cete-surface));
-    border-color: color-mix(in srgb, var(--chip-tone) 55%, var(--cete-line));
-    color: color-mix(in srgb, var(--chip-tone) 45%, var(--cete-fg));
+    background-color: var(--cete-active);
+    border-color: var(--cete-accent-ring);
+    color: var(--cete-accent);
   }
 }
 @media (prefers-reduced-motion: reduce) {

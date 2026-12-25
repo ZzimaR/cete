@@ -1,7 +1,8 @@
 import { displayBotName, displayTaskMessage, t } from '../i18n.ts'
 import { BUTLER_DESCRIPTION } from '../../shared/butler.ts'
-import React, { useEffect, useState } from 'react'
-import type { CeteStatusSnapshot, PublicBotRecord } from '../../shared/types.ts'
+import React, { useLayoutEffect, useRef, useState } from 'react'
+import { Viewer, type ViewerIdentity } from './Viewer.tsx'
+import type { PublicBotRecord } from '../../shared/types.ts'
 import { CeteLogo } from '../avatars.tsx'
 import { Icon } from '../icons.tsx'
 import { avatarFor, type EditorMode, type BotStateFor, type Conversation } from './display.tsx'
@@ -15,25 +16,18 @@ function relativeTime(ts?: number): string {
   return `${Math.floor(diff / 86_400_000)}d`
 }
 
-function readLastSeen(id: string): number {
-  try { return Number(localStorage.getItem(`cete:seen:${id}`) || 0) } catch { return 0 }
-}
-
-function writeLastSeen(id: string, ts: number): void {
-  try { localStorage.setItem(`cete:seen:${id}`, String(ts)) } catch {}
-}
-
 interface Props {
   settingsOpen: boolean
   selectedId: string
   bots: PublicBotRecord[]
-  selectedBot: PublicBotRecord | null
+  isUnread: (bot: PublicBotRecord) => boolean
   settingsTriggerRef: React.RefObject<HTMLButtonElement | null>
-  status: CeteStatusSnapshot | null
+  viewer?: ViewerIdentity
   botStateFor: BotStateFor
   selectItem: (id: string) => void
   setEditorMode: (value: EditorMode) => void
   onGuide: () => void
+  onCreateTeam: () => void
   openSettings: () => void
   onRefresh: () => void
   children: React.ReactNode
@@ -42,23 +36,28 @@ interface Props {
 }
 
 export function ConversationSidebar({
-  settingsOpen, selectedId, bots, selectedBot, settingsTriggerRef, status, botStateFor,
-  selectItem, setEditorMode, onGuide, openSettings, onRefresh, children, conversation,
+  settingsOpen, selectedId, bots, isUnread, settingsTriggerRef, viewer, botStateFor,
+  selectItem, setEditorMode, onGuide, onCreateTeam, openSettings, onRefresh, children, conversation,
 }: Props) {
   const { run } = conversation
   const [search, setSearch] = useState('')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
-  const [, forceSeen] = useState(0)
-  // Mark the open conversation as seen.
-  useEffect(() => {
-    if (!selectedBot) return
-    const last = selectedBot.lastMessageAtMs ?? 0
-    if (last > readLastSeen(selectedBot.id)) {
-      writeLastSeen(selectedBot.id, last)
-      forceSeen(n => n + 1)
+  const roster = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const list = roster.current
+    const current = list?.querySelector<HTMLElement>('.cete_item[data-selected=true]')
+    if (!list || !current) return
+    const showCurrent = () => {
+      const view = list.getBoundingClientRect()
+      const row = current.getBoundingClientRect()
+      if (row.top < view.top) list.scrollTop += row.top - view.top
+      else if (row.bottom > view.bottom) list.scrollTop += row.bottom - view.bottom
     }
-  }, [selectedBot])
-
+    showCurrent()
+    const resize = new ResizeObserver(showCurrent)
+    resize.observe(list)
+    return () => resize.disconnect()
+  }, [selectedId, collapsed, search])
   const q = search.trim().toLowerCase()
   const matches = (b: PublicBotRecord) => !q || b.name.toLowerCase().includes(q) || b.description.toLowerCase().includes(q)
   const soloBots = bots.filter(b => b.kind === 'bot' && matches(b))
@@ -66,30 +65,31 @@ export function ConversationSidebar({
 
   const renderRosterItem = (bot: PublicBotRecord) => {
     const live = botStateFor(bot.id)
-    const unread = bot.id !== selectedId && (bot.lastMessageAtMs ?? 0) > readLastSeen(bot.id) && (bot.messageCount ?? 0) > 0
+    const description = bot.description === BUTLER_DESCRIPTION ? t(BUTLER_DESCRIPTION) : bot.description
+    const preview = live.label ?? (displayTaskMessage(bot.lastMessagePreview ?? '') || (q && description))
+    const unread = isUnread(bot)
     return (
       <div
         key={bot.id}
         role="button"
         tabIndex={0}
         className="cete_item"
+        title={description || undefined}
         data-selected={bot.id === selectedId}
         data-live={live.label !== undefined}
         onClick={() => selectItem(bot.id)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectItem(bot.id) } }}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectItem(bot.id) } }}
       >
-        {avatarFor(bot, 30, live.state, true)}
+        {avatarFor(bot, 32, live.state, live.state !== 'idle' && bot.id !== selectedId)}
         <div className="cete_item_meta">
           <div className="cete_item_name">
             <span>{displayBotName(bot.id, bot.name)}</span>
             {bot.mode === 'agent' && bot.kind === 'bot' ? <span className="cete_agent_mark" title={t("Agent 模式 · 可调用工具")}><Icon name="terminal" size={12} strokeWidth={1.9} /></span> : null}
           </div>
-          <div className="cete_item_sub" data-live={live.label !== undefined}>
-            {live.label ?? (displayTaskMessage(bot.lastMessagePreview ?? '') || (bot.description === BUTLER_DESCRIPTION ? t(BUTLER_DESCRIPTION) : bot.description) || t("暂无对话"))}
-          </div>
+          {preview && <div className="cete_item_sub" data-live={live.label !== undefined}>{preview}</div>}
         </div>
         <div className="cete_item_tail">
-          {unread ? <span className="cete_unread" /> : <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs)}</span>}
+          {unread ? <span className="cete_unread" role="img" aria-label={t("未读消息")} /> : <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs)}</span>}
           <button
             type="button"
             className="cete_icon_btn cete_item_edit"
@@ -106,10 +106,11 @@ export function ConversationSidebar({
   const renderSection = (key: string, title: string, items: PublicBotRecord[], kind: 'bot' | 'room') => (
     <div className="cete_section">
       <div className="cete_section_head">
-        <button type="button" className="cete_section_toggle" onClick={() => setCollapsed(c => ({ ...c, [key]: !c[key] }))}>
+        <button type="button" className="cete_section_toggle" aria-expanded={!collapsed[key]} onClick={() => setCollapsed(c => ({ ...c, [key]: !c[key] }))}>
           <Icon name={collapsed[key] ? 'chevronRight' : 'chevronDown'} size={12} />
           <span>{title}</span>
           <span className="cete_section_count">{items.length}</span>
+          {collapsed[key] && items.some(isUnread) && <span className="cete_unread" role="img" aria-label={t("未读消息")} />}
         </button>
         <button
           type="button"
@@ -128,20 +129,6 @@ export function ConversationSidebar({
     </div>
   )
 
-  const defaultModelValue = !status
-    ? t("连接中…")
-    : status.defaultSelection?.model
-      ? status.defaultSelection.model
-      : status.hasLlm
-        ? t("DSH 默认")
-        : t("未连接")
-  const defaultModelTitle = status?.defaultSelection
-    ? `默认模型（DSH 默认）：${status.defaultSelection.provider}/${status.defaultSelection.model}`
-    : status?.hasLlm
-      ? t("默认模型：跟随 DSH 默认")
-      : t("DSH LLM 未连接")
-
-
   return (
     <aside className="cete_sidebar">
       <div className="cete_brand" data-window-drag="">
@@ -152,10 +139,16 @@ export function ConversationSidebar({
         </button>
       </div>
 
-      <button type="button" className="cete_new_btn" onClick={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })}>
-        <Icon name="plus" size={15} />
-        <span>{t("新建智能体")}</span>
-      </button>
+      <div className="cete_create_row">
+        <button type="button" className="cete_new_btn" onClick={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })}>
+          <Icon name="plus" size={15} />
+          <span>{t("新建智能体")}</span>
+        </button>
+        <button type="button" className="cete_team_btn" onClick={onCreateTeam}>
+          <Icon name="users" size={16} />
+          <span>{t("组建团队")}</span>
+        </button>
+      </div>
 
       <div className="cete_search">
         <Icon name="search" size={14} />
@@ -165,34 +158,24 @@ export function ConversationSidebar({
 
       {children}
 
-      <div className="cete_sidebar_scroll">
+      <div ref={roster} className="cete_sidebar_scroll">
         {renderSection('bots', t("智能体"), soloBots, 'bot')}
         {renderSection('rooms', t("群聊"), rooms, 'room')}
       </div>
 
       <div className="cete_sidebar_foot">
-        <div className="cete_foot_model_row" title={defaultModelTitle}>
-          <span className="cete_status_dot" data-ok={Boolean(status?.hasLlm)} />
-          <div className="cete_foot_model_info">
-            <span className="cete_foot_label">{t("默认模型")}</span>
-            <span className="cete_foot_text">{defaultModelValue}</span>
-          </div>
-        </div>
+        <Viewer identity={viewer} onRefresh={onRefresh} />
         <div className="cete_foot_actions">
           <button
             ref={settingsTriggerRef}
             type="button"
             className="cete_foot_settings_btn"
-            title={t("打开 Cete 设置")}
+            aria-label={t("设置")} title={t("打开 Cete 设置")}
             aria-haspopup="dialog"
             aria-expanded={settingsOpen}
             onClick={openSettings}
           >
-            <Icon name="settings" size={14} />
-            <span>{t("设置")}</span>
-          </button>
-          <button type="button" className="cete_icon_btn" title={t("刷新")} onClick={onRefresh}>
-            <Icon name="refresh" size={14} />
+            <Icon name="settings" size={17} />
           </button>
         </div>
       </div>

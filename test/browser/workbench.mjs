@@ -155,7 +155,9 @@ async function checkGuide(browser, room, bots) {
     await shell.getByRole('button', { name: /加入验收/ }).click()
     const withReviewer = await input.inputValue()
     assert.ok(withReviewer.startsWith('@' + worker.name + ' @'))
-    await shell.getByText('知道了', { exact: true }).click()
+    await shell.getByText('如何验收', { exact: true }).click()
+    await shell.getByText('复核人只检查结果，不能修改文件或执行命令。', { exact: true }).waitFor()
+    await shell.getByText('如何验收', { exact: true }).click()
     await guide.click()
     assert.equal(await shell.locator('.cete_starter:disabled').count(), 4)
     await shell.getByText('返回会话', { exact: true }).click()
@@ -175,7 +177,7 @@ async function checkGuide(browser, room, bots) {
     await editor.getByRole('button', { name: '关闭', exact: true }).click()
     await shell.locator('[data-mode=review]').click()
     await shell.locator('.cete_dispatch_tag').first().waitFor()
-    assert.equal(await shell.locator('.cete_review_tip').count(), 0)
+    assert.equal(await shell.locator('.cete_check_help[open]').count(), 0)
     assert.equal((await input.inputValue()).split('@').length, 3)
     await page.setViewportSize({ width: 360, height: 800 })
     await page.waitForFunction(() => {
@@ -391,7 +393,8 @@ try {
   await shell.getByText('background reply', { exact: true }).waitFor()
   await shell.getByText('older history entry', { exact: true }).waitFor()
   syncStage = 'clear'
-  await shell.getByTitle('刷新', { exact: true }).click()
+  await shell.locator('.cete_viewer').click()
+  await shell.locator('.cete_viewer_options').getByTitle('刷新', { exact: true }).click()
   await shell.getByText('background reply', { exact: true }).waitFor({ state: 'detached' })
   assert.equal(await shell.getByText('older history entry', { exact: true }).count(), 0)
   assert.equal(await input.inputValue(), 'draft for Moby')
@@ -450,17 +453,26 @@ try {
   await input.press('Enter')
   await shell.getByTitle('停止', { exact: true }).waitFor()
   assert.equal(await shell.getByTitle('停止', { exact: true }).count(), 1)
-  await shell.getByRole('button', { name: '排队发送', exact: true }).waitFor()
+  await shell.getByRole('button', { name: '停止本轮', exact: true }).waitFor()
+  assert.equal(await shell.locator('.cete_relay_ribbon').count(), 0)
   await page.waitForFunction(() => Boolean(window.emitCete))
   await page.evaluate(dm => {
     window.emitCete({ type: 'bot-start', botId: dm.id, botName: dm.name, mode: 'agent' })
     window.emitCete({ type: 'reasoning-delta', delta: 'first thought' })
   }, dm)
-  const thinking = shell.locator('.cete_think[data-live="true"][data-open="true"]')
+  const thinking = shell.locator('.cete_think[data-live="true"]')
+  const expandThought = async () => {
+    const toggle = thinking.locator('.cete_think_head')
+    await toggle.waitFor()
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+    await toggle.click()
+  }
+  await expandThought()
   await thinking.waitFor()
   await page.evaluate(() => window.emitCete({ type: 'text-delta', delta: 'intermediate output' }))
   await thinking.waitFor({ state: 'detached' })
   await page.evaluate(() => window.emitCete({ type: 'reasoning-delta', delta: 'second thought' }))
+  await expandThought()
   await thinking.getByText(/second thought/).waitFor()
   // Remount the chat as Windows Desktop, where native wheel scrolling can
   // return to an old offset after jumping to the end of a long thread.
@@ -503,6 +515,7 @@ try {
   assert.equal(await scroll.evaluate(el => el.scrollTop), before + 80)
   await jump.click()
   await page.evaluate(() => window.emitCete({ type: 'reasoning-delta', delta: 'thinking\n'.repeat(50) }))
+  await expandThought()
   const body = thinking.locator('.cete_think_body')
   await body.waitFor()
   assert.equal(await body.evaluate(el => {
@@ -522,6 +535,8 @@ try {
   await paste()
   await chip.waitFor()
   await input.fill('Queued message to retry')
+  await shell.getByRole('button', { name: '排队发送', exact: true }).waitFor()
+  assert.equal(await shell.getByTitle('停止', { exact: true }).count(), 1)
   await input.press('Enter')
   await shell.getByText(/queued send rejected by test/).waitFor()
   assert.equal(await input.inputValue(), 'Queued message to retry')
@@ -692,7 +707,16 @@ try {
   assert.ok(await shell.locator('.cete_main_chat_col').evaluate(el => el.clientWidth >= 320))
   for (const zoom of [1.25, 1.5, 1]) {
     await page.evaluate(scale => { document.body.style.zoom = scale === 1 ? '' : String(scale) }, zoom)
-    if (zoom > 1) assert.ok(await preview.evaluate(el => el.clientWidth >= el.parentElement.clientWidth - 2))
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const available = await shell.evaluate(el => el.clientWidth)
+    if (available <= 790) {
+      assert.ok(await preview.evaluate(el => el.clientWidth >= el.parentElement.clientWidth - 2))
+      assert.equal(await shell.locator('.cete_header').isVisible(), false)
+    } else {
+      assert.ok(await shell.locator('.cete_main_chat_col').evaluate(el => el.clientWidth >= 390))
+      assert.ok(await shell.locator('.cete_header').isVisible())
+      assert.ok(await preview.evaluate(el => el.clientWidth >= 358 && el.clientWidth <= el.parentElement.clientWidth - 390))
+    }
     await preview.getByRole('button', { name: '关闭预览' }).click({ trial: true })
     assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
   }
@@ -801,7 +825,7 @@ try {
   await shell.getByRole('tab', { name: '存储与诊断' }).click()
   await shell.locator('.cete_cfg_card .cete_badge').first().waitFor()
   assert.ok(await shell.locator('.cete_cfg_card').first().evaluate(el => el.scrollWidth <= el.clientWidth + 1))
-  await shell.locator('.cete_cfg_nav_item').first().press('ArrowDown')
+  await shell.getByRole('tab', { name: '技能中心' }).press('ArrowUp')
   await shell.getByRole('checkbox', { name: '默认展开执行过程和用量' }).check()
   await page.keyboard.press('Escape')
   await shell.locator('.cete_foot_settings_btn:focus').waitFor()
@@ -815,7 +839,7 @@ try {
   await dmStep.locator('.cete_dm_toggle').press('Enter')
   assert.equal(await dmStep.locator('.cete_dm_toggle').getAttribute('aria-expanded'), 'false')
   assert.match(await shell.locator('.cete_msg_meta').innerText(), /输入 42 tokens.*输出 9 tokens/)
-  await details.locator('summary').press('Enter')
+  await details.locator(':scope > summary').press('Enter')
   await shell.locator('.cete_process:not([open])').waitFor()
   assert.equal(await shell.locator('.cete_msg_meta').isVisible(), false)
   await select(dm.name)

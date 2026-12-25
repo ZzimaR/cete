@@ -7,7 +7,7 @@ export const workspaceStyles = `
   margin: 0 10px 6px;
   padding: 2px;
   border-radius: 9px;
-  background: var(--cete-subtle);
+  background: transparent;
 }
 .cete_workspace_nav :is(button, summary) {
   width: 28px;
@@ -29,9 +29,8 @@ export const workspaceStyles = `
   color: var(--cete-fg);
 }
 .cete_workspace_nav button[data-active='true'] {
-  background: var(--cete-surface);
+  background: var(--cete-active);
   color: var(--cete-accent);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 .cete_workspace_nav :is(button, summary):focus-visible {
   outline: 2px solid var(--cete-accent-ring);
@@ -191,6 +190,12 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
 }
 .cete_nav_label { display: none; }
 .cete_workspace_nav > button:not(:first-child) svg, .cete_workspace_more summary svg { width: 16px; height: 16px; }
+@media (min-width: 768px) {
+  .cete_workspace_nav { margin-inline: 8px; gap: 1px; padding-inline: 0; }
+  .cete_workspace_nav > button[data-memory] { width: auto; flex-basis: auto; padding: 0 3px; gap: 3px; }
+  .cete_workspace_nav > button[data-memory] .cete_nav_label { display: block; font-size: 12px; }
+  .cete_workspace_nav > button:first-child { padding-inline: 2px; gap: 3px; }
+}
 @media (max-width: 767px) {
   .cete_workspace_nav {
     display: grid;
@@ -214,4 +219,20 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   .cete_nav_label { display: block; }
   .cete_workspace_nav .cete_nav_badge { top: 1px; right: 4px; }
 }
+
+.cete_subagent_guide { border-bottom: 1px solid var(--cete-line); padding-bottom: 10px; font-size: 13px; }
+.cete_subagent_guide > summary {
+  display: flex; align-items: center; gap: 9px; cursor: pointer; padding: 6px 0;
+  list-style: none; overflow-wrap: anywhere;
+}
+.cete_subagent_guide > summary::-webkit-details-marker { display: none; }
+.cete_subagent_guide > summary > b { flex: none; }
+.cete_subagent_guide > summary > span { flex: 1; color: var(--cete-fg-2); }
+.cete_subagent_guide > summary > svg { flex: none; }
+.cete_subagent_guide[open] > summary > svg { transform: rotate(90deg); }
+.cete_subagent_guide > p { margin: 6px 0; color: var(--cete-fg-2); line-height: 1.55; }
+.cete_host_tools > div { display: grid; gap: 4px; padding: 12px 2px; overflow-wrap: anywhere; }
+.cete_host_tools > div + div { border-top: 1px solid var(--cete-line); }
+.cete_host_tools > div > span { color: var(--cete-fg-2); font-size: 13px; line-height: 1.55; }
+.cete_host_tools > p:not(:only-child) { display: none; }
 `

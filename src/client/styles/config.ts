@@ -21,9 +21,9 @@ export const configStyles = `
 }
 
 .cete_cfg_card {
-  border-radius: var(--dsw-radius-lg, 16px);
-  border: 0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.12)));
-  background: var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-2, transparent));
+  border-radius: 10px;
+  border: 0.5px solid var(--cete-line);
+  background: var(--cete-surface);
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
@@ -55,7 +55,7 @@ export const configStyles = `
 .cete_tool_card {
   border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1));
   border-radius: var(--dsw-radius-md, 12px);
-  background: var(--dsw-alias-card-fill, rgba(128, 128, 128, 0.04));
+  background: var(--cete-rail);
   margin: 4px 0;
   overflow: hidden;
   font-size: 13px;

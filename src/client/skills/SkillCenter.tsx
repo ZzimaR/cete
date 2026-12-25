@@ -63,6 +63,10 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
     })
   }, [skills, filter, query])
 
+  const templates = SKILL_TEMPLATES.filter(item =>
+    [item.name, item.description, item.category].some(value => value.toLowerCase().includes(query.trim().toLowerCase())))
+  const showTemplates = (filter === 'all' || filter === 'builtin') && !!templates.length && !editing && !importOpen
+
   const openNew = () => {
     setValidationText('')
     setEditing({
@@ -373,10 +377,10 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
       ) : null}
 
       <div className="cete_skill_grid">
-        {!editing && !importOpen && filtered.length === 0 ? (
+        {!editing && !importOpen && !showTemplates && filtered.length === 0 ? (
           <div className="cete_cfg_card" style={{ gridColumn: '1 / -1' }}>
             <p className="cete_hint">
-              {query.trim() ? t("没有匹配的技能。") : t("技能库暂无技能。你可以点击「创建技能」，或直接从下方内置模板一键添加。")}
+              {query.trim() ? t("没有匹配的技能。") : t("这个分类下还没有技能。")}
             </p>
           </div>
         ) : null}
@@ -458,10 +462,10 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
         })}
       </div>
 
-      <details className="cete_templates" open={skills.length === 0}>
+      {showTemplates && <details className="cete_templates" open={filter === 'builtin' || skills.length === 0 || !!query.trim()}>
         <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t("内置技能模板（一键添加到技能库）")}</summary>
         <div className="cete_skill_grid" style={{ marginTop: 10 }}>
-          {SKILL_TEMPLATES.map(tpl => {
+          {templates.map(tpl => {
             const installed = existingNames.has(tpl.name.toLowerCase())
             return (
               <div className="cete_skill_card" key={tpl.id}>
@@ -482,7 +486,7 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
             )
           })}
         </div>
-      </details>
+      </details>}
 
       {removeTarget ? (
         <ConfirmDialog

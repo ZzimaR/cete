@@ -1,5 +1,6 @@
 import { extractExplicitRoomMentions, isDirectAssignment, suggestReview } from '../../shared/mentions.ts'
 import { MemberChip } from '../markdown.tsx'
+import { ceteApi } from '../api.ts'
 import { localize, t } from '../i18n.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
@@ -9,7 +10,7 @@ import { avatarFor, type Conversation } from './display.tsx'
 const DISPATCH_OPTIONS = localize([
   { mode: 'parallel', icon: 'layers', label: '后台并行', hint: '@ 多位成员，同时开工' },
   { mode: 'sequence', icon: 'arrowRight', label: '后台接力', hint: '开头依次 @ 成员，前一位成功后交接' },
-  { mode: 'review', icon: 'check', label: '交付验收', hint: '先 @ 执行人，再 @ 只读验收人' },
+  { mode: 'review', icon: 'check', label: '交付验收', hint: '先 @ 执行人，再 @ 复核人' },
   { mode: 'coordinator', icon: 'sparkle', label: '本次由总管带队', hint: '首位群成员分工并在群里汇总' },
 ] as const)
 
@@ -19,7 +20,44 @@ export interface Arrangement {
   original?: { before: string; after: string }
 }
 
+// The suggested partner is advisory. Explicit mentions and queued reviews never change.
+function ReviewPartner({ roomId, members, onSelect }: {
+  roomId: string; members: PublicBotRecord[]; onSelect: (member: PublicBotRecord) => void
+}) {
+  const [load, setLoad] = useState<Map<string, number>>()
+  const [chosen, setChosen] = useState('')
+  useEffect(() => {
+    if (members.length < 2) return
+    let active = true
+    void ceteApi.listTasks({ conversationId: roomId, status: 'active', limit: 200 }).then(({ tasks, activeCount }) => {
+      if (!active || activeCount > tasks.length) return
+      const counts = new Map<string, number>()
+      for (const task of tasks) {
+        if (task.status === 'paused') continue
+        for (const id of [task.ownerId, task.acceptance?.reviewer?.id]) {
+          if (id) counts.set(id, (counts.get(id) ?? 0) + 1)
+        }
+      }
+      setLoad(counts)
+    }).catch(() => { /* A missing snapshot still allows manual choice. */ })
+    return () => { active = false }
+  }, [roomId, members.length])
+  const count = (m: PublicBotRecord) => load?.get(m.id) ?? 0
+  const partner = members.find(m => m.id === chosen) ?? members.reduce((a, b) => count(b) < count(a) ? b : a)
+  return <div className="cete_review_roles">
+    <button type="button" className="cete_text_action" onClick={() => onSelect(partner)}>
+      <Icon name="check" size={13} />{t("加入验收")}
+    </button>
+    {members.length === 1 ? <MemberChip id={partner.id} name={partner.name} /> :
+      <select className="cete_input cete_review_partner" aria-label={t("选择复核人")} value={partner.id}
+        onChange={e => setChosen(e.target.value)}>
+        {members.map(m => <option key={m.id} value={m.id}>{m.name}{load && ' · ' + t("本群 {count} 项待办", { count: count(m) })}</option>)}
+      </select>}
+  </div>
+}
+
 interface Props {
+  inlineStop: boolean
   arrangement: Arrangement
   setArrangement: (value: Arrangement) => void
   selectedName: string
@@ -32,11 +70,11 @@ interface Props {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>
   selectedIdRef: React.RefObject<string>
   conversation: Pick<Conversation,
-    'composerText' | 'setComposerText' | 'pendingAtts' | 'setPendingAtts' | 'uploading' | 'uploadFiles' | 'sending' | 'handleSend'>
+    'composerText' | 'setComposerText' | 'pendingAtts' | 'setPendingAtts' | 'uploading' | 'uploadFiles' | 'sending' | 'handleSend' | 'handleStop' | 'stopping'>
 }
 
 export function MessageComposer({
-  arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
+  inlineStop, arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
   setSelectedSkillIds, textareaRef, selectedIdRef, conversation,
 }: Props) {
   const { composerText, setComposerText, pendingAtts, setPendingAtts, uploading, uploadFiles, sending, handleSend } = conversation
@@ -45,9 +83,6 @@ export function MessageComposer({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [toolsOpen, setToolsOpen] = useState<'tools' | 'dispatch' | null>(null)
   const { mode: dispatchMode, limit: reviewReworks = 1 } = arrangement
-  const [showReviewTip, setShowReviewTip] = useState(() => {
-    try { return !localStorage.getItem('cete:review-tip') } catch { return true }
-  })
   useEffect(() => { setToolsOpen(null) }, [selectedId])
   // Autosize composer.
   useLayoutEffect(() => {
@@ -110,14 +145,25 @@ export function MessageComposer({
   const direct = isDirectAssignment(composerText, mentions, true)
   const parallel = sending && direct && dispatchMode === 'parallel'
   const worker = mentions[0]
+  const canTest = dispatchMode === 'review' && worker?.mode === 'agent' && worker.modelConfig.source !== 'custom'
+  const hasTest = canTest && /^\s*(?:验收命令|Check command)\s*[:：]/im.test(composerText)
+  const hasFile = canTest && /^\s*(?:交付文件|Deliverable file)\s*[:：][^\S\r\n]*\S/im.test(composerText)
+  const hasProject = canTest && /^\s*(?:工程验收|Project check)\s*[:：]/im.test(composerText)
   const body = worker ? composerText.trimStart().slice(worker.name.length + 1).replace(/^[\s,，]+/, '') : ''
-  const partner = dispatchMode === 'chat' && !sending && direct && mentions.length === 1 && worker &&
+  const partners = dispatchMode === 'chat' && !sending && direct && mentions.length === 1 && worker &&
     !selectedSkillIds.length && !body.includes('@') && body.trim().length >= 4
-    ? roomMembers.find(member => member.id !== worker.id) : undefined
+    ? roomMembers.filter(member => member.id !== worker.id) : []
   const selectReview = (text: string, limit: number) => {
     setArrangement({ mode: 'review', limit, original: { before: composerText, after: text } })
     setComposerText(text)
     textareaRef.current?.focus()
+  }
+  const addCheck = (prefix: string) => {
+    if (!composerText.trimEnd().endsWith(prefix.trim())) setComposerText(composerText.trimEnd() + '\n' + prefix)
+    // Focus within the click so the first keystroke reaches the draft even on slow frames.
+    const input = textareaRef.current
+    input?.focus()
+    input?.setSelectionRange(input.value.length, input.value.length)
   }
   const sendComposer = async (mode = dispatchMode) => {
     const skillsToSend = selectedSkillIds.length > 0 ? [...selectedSkillIds] : undefined
@@ -208,12 +254,9 @@ export function MessageComposer({
         </div>
       ) : null}
 
-      {partner && worker && !showSlash && !showMention && <div className="cete_review_roles">
-        <button type="button" className="cete_text_action" onClick={() => {
-          selectReview('@' + worker.name + ' @' + partner.name + ' ' + body, 1)
-        }}><Icon name="check" size={13} />{t("加入验收")}</button>
-        <MemberChip id={partner.id} name={partner.name} />
-      </div>}
+      {partners.length > 0 && worker && !showSlash && !showMention &&
+        <ReviewPartner key={selectedId + ':' + worker.id} roomId={selectedId} members={partners}
+          onSelect={partner => selectReview('@' + worker.name + ' @' + partner.name + ' ' + body, 1)} />}
       {suggestion && <div className="cete_review_roles">
         <button type="button" className="cete_text_action" onClick={() => {
           selectReview(suggestion.text, suggestion.limit)
@@ -224,24 +267,34 @@ export function MessageComposer({
       {dispatchMode === 'review' && (
         <div className="cete_review_roles" aria-live="polite">
           {direct && mentions.length === 2 ? <>
-            <span>{t("执行")} <MemberChip id={mentions[0]!.id} name={mentions[0]!.name} /></span>
-            <Icon name="arrowRight" size={13} />
-            <span>{t("只读验收")} <MemberChip id={mentions[1]!.id} name={mentions[1]!.name} /></span>
-            <button type="button" className="cete_text_action" onClick={() => {
-              const prefix = t("验收项：")
-              if (!composerText.trimEnd().endsWith(prefix.trim())) setComposerText(composerText.trimEnd() + '\n' + prefix)
-              requestAnimationFrame(() => {
-                const input = textareaRef.current
-                input?.focus()
-                input?.setSelectionRange(input.value.length, input.value.length)
-              })
-            }}><Icon name="plus" size={12} />{t("添加验收项")}</button>
+            <div className="cete_review_pair">
+              <span>{t("执行")} <MemberChip id={mentions[0]!.id} name={mentions[0]!.name} /></span>
+              <Icon name="arrowRight" size={14} />
+              <span title={t("复核人只检查结果，不能修改文件或执行命令。")}>{t("复核")} <MemberChip id={mentions[1]!.id} name={mentions[1]!.name} /></span>
+            </div>
+            <button type="button" className="cete_check_action" aria-label={t("添加验收项")}
+              onClick={() => addCheck(t("验收项："))}><Icon name="plus" size={14} />{t("验收项")}</button>
+            {canTest && !hasTest &&
+              <button type="button" className="cete_check_action" aria-label={t("添加测试命令")}
+                onClick={() => addCheck(t("验收命令："))} title={t("执行人运行命令，验收人只读复核")}>
+                <Icon name="terminal" size={14} />{t("测试命令")}
+              </button>}
+            {canTest && (hasTest || hasProject) && !hasFile &&
+              <button type="button" className="cete_check_action" aria-label={t("添加交付文件")}
+                onClick={() => addCheck(t("交付文件："))} title={t("填入相对路径，核对测试后文件是否变化。")}>
+                <Icon name="file" size={14} />{t("交付文件")}
+              </button>}
+            {hasFile && hasTest && !hasProject &&
+              <button type="button" className="cete_check_action" aria-label={t("添加回归测试")}
+                onClick={() => addCheck(t("工程验收："))} title={t("加跑项目原有测试，检查其他功能。")}>
+                <Icon name="plus" size={14} />{t("回归测试")}
+              </button>}
           </> : !first || !second ? t("再邀请一位成员，就能互相验收了。")
             : direct && mentions.length === 1 ? <>
               <MemberChip id={mentions[0]!.id} name={mentions[0]!.name} />
               {t("来执行，再 @ 一位同事帮忙检查。")}
             </> : <>
-              {composerText.trim() ? t("先 @ 执行人，再 @ 只读验收人") : t("一位同事动手，另一位帮你把关。")}
+              {composerText.trim() ? t("先 @ 执行人，再 @ 复核人") : t("一位同事动手，另一位帮你把关。")}
               {!composerText.trim() && <button type="button" className="cete_text_action" onClick={() => {
                 setComposerText('@' + first.name + ' @' + second.name + ' ' + t("写一份周报，列出进展、风险和下周计划。") + '\n' +
                   t("验收项：每项进展附上数据来源") + '\n' + t("验收项：下周计划写明负责人和日期"))
@@ -250,16 +303,10 @@ export function MessageComposer({
             </>}
           <details className="cete_check_help">
             <summary>{t("如何验收")}</summary>
-            <p>{t("已有项目会先拟定检查方案。点开群聊面板里的任务，可查看测试范围和每次返工记录。")}</p>
-            <p>{t("每行一个验收项，全部有依据且通过才会交付。也可另起一行写交付文件或验收命令。")}</p>
+            <p>{t("复核人只检查结果，不能修改文件或执行命令。")}</p>
+            <p>{t("需要跑测试时，选能执行命令的成员来动手。每个交付文件写一行相对路径。")}</p>
+            <p>{t("返工会重新验证。验收中断时可保留原稿，补充要求会交回执行人。")}</p>
           </details>
-          {showReviewTip && <div className="cete_review_tip">
-            <span>{t("未通过时，会按你设置的次数自动返工。")}</span>
-            <button type="button" className="cete_text_action" onClick={() => {
-              setShowReviewTip(false)
-              try { localStorage.setItem('cete:review-tip', '1') } catch {}
-            }}>{t("知道了")}</button>
-          </div>}
         </div>
       )}
       <textarea
@@ -276,6 +323,7 @@ export function MessageComposer({
           }
         }}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
           if (showMention) {
             if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx(i => i + 1); return }
             if (e.key === 'ArrowUp') { e.preventDefault(); setMentionIdx(i => (i - 1 + mentionOptions.length) % mentionOptions.length); return }
@@ -296,13 +344,15 @@ export function MessageComposer({
               return
             }
           }
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+          if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault()
             void sendComposer()
           }
         }}
         placeholder={dispatchMode === 'review' ? t("@执行人 @验收人 写明任务和验收要求…") : sending
           ? selectedBot.kind === 'room' ? t("开头 @ 成员可并行派发，普通消息将排队…") : t("输入下一条消息，本轮结束后发送…")
+          : selectedBot.kind === 'room' && (selectedBot.roomMode ?? 'relay') === 'relay' && dispatchMode === 'chat'
+          ? t("直接说目标，自动选人。也可 @ 指定成员…")
           : (selectedBot.kind === 'room' ? selectedBot.name : selectedName).length > 14
           ? t("发送消息…")
           : selectedBot.kind === 'room'
@@ -404,7 +454,14 @@ export function MessageComposer({
               {t("并行派发")}
             </button>
           )}
-          <button
+          {inlineStop && (
+            <button type="button" className="cete_send cete_stop_run" title={t("停止")}
+              aria-label={conversation.stopping ? t("正在停止…") : t("停止本轮")}
+              disabled={conversation.stopping} onClick={conversation.handleStop}>
+              <Icon name="stop" size={16} />
+            </button>
+          )}
+          {(!inlineStop || composerText.trim() || pendingAtts.length > 0) && <button
             type="button"
             className="cete_send"
             data-queue={sending}
@@ -413,7 +470,7 @@ export function MessageComposer({
             title={parallel ? t("并行派发") : sending ? t("加入发送队列") : t("发送")}
           >
             {parallel ? t("并行派发") : sending ? t("排队发送") : <Icon name="arrowUp" size={17} strokeWidth={2.2} />}
-          </button>
+          </button>}
         </div>
       </div>
     </div>

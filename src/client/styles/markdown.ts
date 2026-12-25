@@ -12,7 +12,7 @@ export const markdownStyles = `
 .cete_md li > ul, .cete_md li > ol { margin: 3px 0 0; }
 .cete_md li + li { margin-top: 3px; }
 .cete_md li::marker { color: var(--dsw-alias-label-tertiary, #6b7280); }
-.cete_md a { color: var(--dsw-alias-state-business-primary, #4176e6); text-decoration: none; }
+.cete_md a { color: var(--cete-accent); text-decoration: none; }
 .cete_md a:hover { text-decoration: underline; }
 .cete_md del { color: var(--dsw-alias-label-tertiary, #6b7280); }
 .cete_md hr { border: 0; border-top: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.12)); margin: 14px 0; }
@@ -22,7 +22,7 @@ button.cete_md_ref {
   padding: 0;
   font: inherit;
   overflow-wrap: anywhere;
-  color: var(--dsw-alias-state-business-primary, #4176e6);
+  color: var(--cete-accent);
   max-width: 100%;
   margin-inline-end: 0.15em;
   text-decoration: underline dashed 1px;

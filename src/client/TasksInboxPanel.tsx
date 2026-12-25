@@ -9,7 +9,7 @@ import { avatarFor } from './workbench/display.tsx'
 import { BotInlineChip, MemberChip, MemberLabel, MentionText } from './markdown.tsx'
 import { CeteLogo } from './avatars.tsx'
 import { GuidanceForm } from './BackgroundTasks.tsx'
-import { TaskTimeline, taskStatus, stepSummary, taskGroup, reviewSummary } from './TaskProgress.tsx'
+import { resumeLabel, TaskTimeline, taskStatus, stepSummary, taskGroup, reviewSummary } from './TaskProgress.tsx'
 import { isActiveTask, useTaskCenter, type TaskFilter } from './useTaskCenter.ts'
 import { InboxCard } from './InboxCard.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
@@ -87,8 +87,9 @@ export function TasksInboxPanel({
   const [creating, setCreating] = useState(false)
 
   useEffect(() => {
-    if (!newOwnerId && selectableBots[0]) setNewOwnerId(selectableBots[0].id)
-  }, [newOwnerId, selectableBots])
+    if (newOwnerId && !selectableBots.some(bot => bot.id === newOwnerId)) setNewOwnerId('')
+    else if (!newOwnerId && !newObjective && selectableBots[0]) setNewOwnerId(selectableBots[0].id)
+  }, [newOwnerId, newObjective, selectableBots])
 
   const downloadVersion = async (task: CollabTaskRecord) => {
     try {
@@ -106,7 +107,7 @@ export function TasksInboxPanel({
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newOwnerId || !newObjective.trim() || creating) return
+    if (!selectableBots.some(bot => bot.id === newOwnerId) || !newObjective.trim() || creating) return
     setCreating(true)
     setError(null)
     try {
@@ -224,10 +225,11 @@ export function TasksInboxPanel({
         </div>
       ) : (
         <div className="cete_tasks_body" role="tabpanel" aria-label={t("任务中心")}>
-          {!recipient && <form className="cete_task_create" onSubmit={handleCreateTask}>
+          {!recipient && <form className="cete_task_create" onSubmit={handleCreateTask} inert={creating} aria-busy={creating}>
             <CeteSelect
               compact
               ariaLabel={t("选择执行智能体")}
+              placeholder={t("选择执行智能体")}
               value={newOwnerId}
               onChange={setNewOwnerId}
               options={selectableBots.map(b => ({
@@ -270,7 +272,7 @@ export function TasksInboxPanel({
             ))}
           </div>
 
-          {recipient && <GuidanceForm recipient={recipient} active={canSteer} busy={busy}
+          {recipient && <GuidanceForm recipient={active ?? recipient} active={canSteer} busy={busy}
             draft={draft} setDraft={setDraft} onDismiss={() => setRecipient(undefined)}
             onSubmit={() => void change(async () => {
               await ceteApi.steerAsyncTask(recipient.id, draft.trim())
@@ -338,8 +340,8 @@ export function TasksInboxPanel({
                         {controls && <>
                           {!task.question && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) &&
                             <button type="button" className="cete_btn cete_btn_sm" disabled={busy}
-                              onClick={() => void change(() => ceteApi.setTaskPaused(task.id, task.status !== 'paused'))}>
-                              {task.status === 'paused' ? t("恢复") : t("暂停")}
+                              onClick={() => void change(() => ceteApi.setTaskPaused(task.id, task.status !== 'paused', task.reviewPhase === 'review' ? task.reviewQueuedAtMs : undefined))}>
+                              {task.status === 'paused' ? resumeLabel(task) : t("暂停")}
                             </button>}
                           {!task.question && <button type="button" className="cete_btn cete_btn_sm" disabled={busy || !!recipient}
                             onClick={() => { setDraft(''); setRecipient(task) }}>{t("补充指令")}</button>}
@@ -350,7 +352,7 @@ export function TasksInboxPanel({
                       {open && <>
                         {task.objectiveMore && <TaskText key={task.updatedAtMs} id={task.id} field="objective" conversationId={task.conversationId} text={task.objective} more />}
                         {task.result && <div className="cete_task_result">
-                          <TaskText id={task.id} field="result" conversationId={task.conversationId} text={task.result} more={task.resultMore} />
+                          <TaskText id={task.id} field="result" outdated={task.outdatedBasis} conversationId={task.conversationId} text={task.result} more={task.resultMore} />
                         </div>}
                         <TaskTimeline task={task} tasks={taskMap} />
                         {!!task.acceptance?.manifest?.length && <button className="cete_text_action" type="button"

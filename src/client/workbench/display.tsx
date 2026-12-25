@@ -1,11 +1,18 @@
-import { getLocale } from '../i18n.ts'
+import { getLocale, localize } from '../i18n.ts'
 import type { useRunStream } from '../useRunStream.ts'
-import type { PublicBotRecord } from '../../shared/types.ts'
+import type { PublicBotRecord, RoomMode } from '../../shared/types.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
 
 export type EditorMode = { open: boolean; permissions?: boolean; workspace?: boolean; memory?: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }
 export type BotStateFor = (id: string) => { state: AvatarState; label?: string }
 export type Conversation = ReturnType<typeof useRunStream>
+
+export const ROOM_MODE_META: Record<RoomMode, { label: string; short: string; desc: string; icon: 'relay' | 'repeat' | 'users' | 'sparkle' }> = localize({
+  relay: { label: '智能协作', short: '智能协作', desc: '一个结果交给一人，需要多方意见时分别发言', icon: 'relay' },
+  coordinator: { label: '总管统筹', short: '总管', desc: '首位成员派工，成员各答一轮后由总管汇总', icon: 'sparkle' },
+  roundtable: { label: '多轮圆桌', short: '圆桌', desc: '成员轮流讨论，没有补充就跳过', icon: 'repeat' },
+  once: { label: '单轮发言', short: '单轮', desc: '每人依次回答一次', icon: 'users' },
+})
 
 export function formatTime(ts: number): string {
   if (!ts) return ''
@@ -21,5 +28,5 @@ export function formatTime(ts: number): string {
 }
 
 export const avatarFor = (b: PublicBotRecord, size: number, state: AvatarState = 'idle', animate = false) => (
-  <BotAvatar preset={b.avatarPreset} seed={b.id} color={b.avatarColor} letter={b.avatarEmoji} size={size} state={state} animate={animate} reactive />
+  <BotAvatar preset={b.avatarPreset} seed={b.id} color={b.avatarColor} letter={b.avatarEmoji} size={size} state={state} animate={animate} reactive={size >= 30} />
 )

@@ -12,6 +12,7 @@ function message(item: PatrolIssue) {
     case 'plan': return t("等待方案 {count} 分钟", { count: item.minutes })
     case 'rework': return t("已返工 {count} 次", { count: item.reworks })
     case 'missing': return t("成员已离群")
+    case 'review_interrupted': return t("验收中断，已保留原稿")
     case 'verification': return t("验收未通过，已暂停")
     case 'interrupted': return t("执行中断，已暂停")
     case 'file_conflict': return t("文件冲突，已暂停")

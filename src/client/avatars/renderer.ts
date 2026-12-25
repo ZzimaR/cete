@@ -6,7 +6,11 @@ export interface SpriteFrame { ms: number; paths: ColorPath[] }
 export interface SpriteClip { enter: SpriteFrame[]; loop: SpriteFrame[]; still: SpriteFrame }
 
 const N = 16
-const FX_COLORS: Record<string, string> = { ...SPOUT, Y: '#ffe680', I: '#3b3054', W: '#ffffff' }
+// Leave a single pixel of overscan for tails and fins on translated poses.
+// The 16px viewBox stays centered, and the tile provides the surrounding gutter.
+const BLEED = 1
+const EXTENT = N + 2 * BLEED
+const FX_COLORS: Record<string, string> = { ...SPOUT, Y: 'var(--cete-spark, #ffe680)', I: '#3b3054', W: '#ffffff' }
 
 // ── Composition ──────────────────────────────────────────────────────────────
 
@@ -99,7 +103,7 @@ function applyPoses(g: string[][], poses: Poses | undefined, names: string | und
   }
 }
 
-/** Composes one frame into a 16×16 grid of palette keys (`.` is empty). */
+/** Composes one frame into a padded grid of palette keys (`.` is empty). */
 function composeGrid(preset: AvatarPreset, rig: Rig, spec: FrameSpec): string[][] {
   const g = preset.sprite.map(row => row.padEnd(N, '.').split(''))
   if (!spec.deco) for (const row of g) for (let x = 0; x < N; x++) if (row[x] === 'S' || row[x] === 's') row[x] = '.'
@@ -107,9 +111,11 @@ function composeGrid(preset: AvatarPreset, rig: Rig, spec: FrameSpec): string[][
   if (spec.eye && spec.eye !== 'open') for (const eye of findEyes(g)) applyEye(g, eye, spec.eye)
   if (spec.tint) for (const row of g) for (let x = 0; x < N; x++) row[x] = spec.tint[row[x]!] ?? row[x]!
 
-  const out = Array.from({ length: N }, () => Array<string>(N).fill('.'))
+  const out = Array.from({ length: EXTENT }, () => Array<string>(EXTENT).fill('.'))
   const dx = spec.dx ?? 0, dy = spec.dy ?? 0
-  const put = (x: number, y: number, c: string) => { if (x >= 0 && x < N && y >= 0 && y < N) out[y]![x] = c }
+  const put = (x: number, y: number, c: string) => {
+    if (x >= -BLEED && x < N + BLEED && y >= -BLEED && y < N + BLEED) out[y + BLEED]![x + BLEED] = c
+  }
   const members = rig.members ?? []
   const layers: [number, number, string, number][][] = Array.from({ length: members.length + 1 }, () => [])
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -128,7 +134,7 @@ function composeGrid(preset: AvatarPreset, rig: Rig, spec: FrameSpec): string[][
   for (const [x, y, c] of spec.fx ?? []) {
     const px = x + dx, py = y + dy
     if (px < 0 || px >= N || py < 0 || py >= N) continue
-    if (c === 'W' || out[py]![px] === '.') out[py]![px] = c
+    if (c === 'W' || out[py + BLEED]![px + BLEED] === '.') put(px, py, c)
   }
   return out
 }
@@ -137,13 +143,13 @@ function toPaths(grid: string[][], palette: Record<string, string>): ColorPath[]
   const byColor = new Map<string, string>()
   grid.forEach((row, y) => {
     let x = 0
-    while (x < N) {
+    while (x < EXTENT) {
       const c = row[x]!
       if (c === '.') { x++; continue }
       let w = 1
-      while (x + w < N && row[x + w] === c) w++
+      while (x + w < EXTENT && row[x + w] === c) w++
       const color = palette[c] ?? FX_COLORS[c] ?? (c === 'K' ? OUTLINE : '#ff00ff')
-      byColor.set(color, `${byColor.get(color) ?? ''}M${x} ${y}h${w}v1h-${w}z`)
+      byColor.set(color, `${byColor.get(color) ?? ''}M${x - BLEED} ${y - BLEED}h${w}v1h-${w}z`)
       x += w
     }
   })

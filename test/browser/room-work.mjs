@@ -123,6 +123,7 @@ try {
   report.acceptance.requestMessageId = messages[0].id
   add(lead, '@数据鱼 核对两个月的复购率，@调研鱼 整理回访记录。我汇总成报告后，请 @复核鱼 逐项验收。', 5)
   add(study, notes.result + ' 已附上访谈记录编号，方便复核。', 3)
+  messages.at(-1).outdatedBasis = true
   await page.route('**/api/cete/bots', r => r.fulfill({ json: { bots } }))
   await page.route('**/api/cete/messages?*', r => r.fulfill({ json: { hasMore: false,
     messages: new URL(r.request().url()).searchParams.get('botId') === room.id ? messages : [] } }))
@@ -133,6 +134,12 @@ try {
     const send = json => route.fulfill({ json: { ok: true, ...json } })
     if (req.method() === 'POST') {
       const body = req.postDataJSON()
+      if (body.action === 'retry-review') {
+        assert.deepEqual(body, { action: 'retry-review', taskId: stats.id, reviewAtMs: now })
+        stats.status = 'pending'
+        delete stats.pauseReason
+        return send({ task: stats })
+      }
       assert.deepEqual(body, { action: 'answer', taskId: stats.id, conversationId: room.id, questionId: 'decision', message: '按实付用户统计', quiet: true })
       delete stats.question
       stats.status = 'completed'
@@ -187,6 +194,10 @@ try {
   assert.equal(await hasArrow(memberLink), true)
   if (process.env.CETE_SHOTS) await patrol.screenshot({ path: process.env.CETE_SHOTS + '/cete-patrol-hover.png', animations: 'disabled' })
   await roomLink.locator('.cete_md_bot_avatar').click()
+  const retired = shell.locator('.cete_turn').filter({ hasText: '已附上访谈记录编号' })
+  await retired.getByText('历史回复 · 共享结论已失效或待确认', { exact: true }).waitFor()
+  await checkLayout(retired)
+  await capture('cete-retired', retired)
   await title.filter({ hasText: room.name }).waitFor()
   assert.equal(await drawer.isVisible(), false)
   await memberLink.getByText(data.name).click()
@@ -287,6 +298,17 @@ try {
   await checkChips(product, [lead.name])
   await checkHover(chatLink(product, lead))
   await checkChips(drawer.locator('.cete_review_team'), [lead.name, qa.name])
+  report.outdatedBasis = true
+  await button(drawer, '刷新本群任务').click()
+  await product.getByText('历史交付 · 请核实最新群决定').waitFor()
+  const oldResult = drawer.locator('.cete_work_text').filter({ hasText: '历史交付' })
+  await oldResult.locator('summary').click()
+  await oldResult.getByText('这份结果依据的群决定已变更或待确认。后续任务不会自动沿用这份结果。').waitFor()
+  await checkLayout(drawer)
+  await oldResult.locator('summary').click()
+  delete report.outdatedBasis
+  await button(drawer, '刷新本群任务').click()
+  await product.getByText('历史交付 · 请核实最新群决定').waitFor({ state: 'detached' })
   const download = new URL(await drawer.locator('.cete_work_actions a').evaluate(link => link.href))
   assert.equal(download.searchParams.get('id'), report.id)
   assert.equal(download.searchParams.get('conversationId'), room.id)
@@ -382,6 +404,24 @@ try {
     await page.evaluate(value => { document.body.style.zoom = value === 1 ? '' : String(value) }, zoom)
     await checkLayout(turn)
   }
+  await button(receipt, '收起验收记录').click()
+  const originalAcceptance = report.acceptance
+  const reason = '本群决定已更新。请按最新约定重新核算，只更新答复。'
+  report.acceptance = { reviewer: originalAcceptance.reviewer, criteria: ['按当前约定计算'], reworks: [{ atMs: now, reason }],
+    reviews: [
+      { outcome: 'returned', reason, refreshDecisionIds: ['room-decision'], atMs: now - 5000, preview: '上一版' },
+      { outcome: 'accepted', reason: '已按实付用户数重新核算，11 月复购率为 27%。', atMs: now, preview: report.result },
+    ] }
+  await button(receipt, '查看验收记录').click()
+  await receipt.getByText('约定更新，重新核算', { exact: true }).waitFor()
+  await receipt.getByText('验收通过', { exact: true }).waitFor()
+  for (const width of [1360, 320]) {
+    await page.setViewportSize({ width, height: 860 })
+    await checkLayout(receipt)
+    await capture('recalculated-' + width, receipt.locator('.cete_reviews'))
+  }
+  await page.setViewportSize({ width: 1440, height: 920 })
+  report.acceptance = originalAcceptance
   let decision
   await page.route('**/api/cete/memories-save', async route => {
     decision = route.request().postDataJSON()
@@ -390,15 +430,75 @@ try {
   await turn.hover()
   await button(turn, '保存为记忆').click()
   const modal = page.getByRole('dialog', { name: '保存为记忆' })
-  await modal.locator('textarea').first().fill('暂缓调整统计口径')
-  await modal.getByText('补充决定依据和重新评估条件（可选）').click()
+  const content = modal.locator('textarea').first()
+  assert.equal(await content.inputValue(), report.result)
+  await content.fill('文'.repeat(4001))
+  assert.ok(await button(modal, '保存记忆').isDisabled())
+  await modal.getByRole('alert').waitFor()
+  await content.fill('文'.repeat(4000))
+  assert.ok(await button(modal, '保存记忆').isEnabled())
+  await content.fill('暂缓调整统计口径')
+  await modal.getByText('补充理由与重新考虑的条件').click()
   await modal.getByLabel('为什么这样决定？').fill('缺少上月数据')
   await modal.getByLabel('什么时候值得重新考虑？').fill('补齐上月数据')
+  await modal.getByText('标签与优先级').click()
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 667 })
+    await checkLayout(modal)
+    const save = await button(modal, '保存记忆').boundingBox()
+    assert.ok(save && save.y >= 0 && save.y + save.height <= 667)
+  }
+  await page.setViewportSize(desktop)
+  await button(modal, '保存到').click()
+  await modal.getByRole('option', { name: '全局偏好（所有智能体）' }).click()
+  assert.equal(await content.inputValue(), '')
+  assert.ok(await button(modal, '保存记忆').isDisabled())
+  await content.fill('另写的偏好')
+  assert.equal(await modal.getByLabel('为什么这样决定？').count(), 0)
+  await button(modal, '保存到').click()
+  await modal.getByRole('option', { name: '角色 · ' + qa.name }).click()
+  const privateOnly = modal.getByRole('checkbox', { name: '仅用于你和该角色的单聊' })
+  assert.ok(await privateOnly.isChecked())
+  assert.equal(await content.inputValue(), '')
+  await content.fill('仅角色可见')
+  await privateOnly.uncheck()
+  await modal.getByText('该角色在群聊或回答同事时也能使用这条记忆。').waitFor()
+  assert.equal(await content.inputValue(), '')
+  await button(modal, '保存到').click()
+  await modal.getByRole('option', { name: '群聊 · 鲸群议会' }).click()
+  assert.equal(await content.inputValue(), '')
+  await content.fill('跨群核对口径')
+  await modal.getByText('可共享的结论').waitFor()
+  assert.ok(await button(modal, '保存为群决定').isEnabled())
+  await page.setViewportSize({ width: 320, height: 667 })
+  await checkLayout(modal)
+  await capture('share-decision', modal)
+  await page.setViewportSize(desktop)
+  await button(modal, '保存到').click()
+  await modal.getByRole('option', { name: '群聊 · ' + room.name }).click()
+  assert.equal(await privateOnly.count(), 0)
   await button(modal, '保存记忆').click()
   await modal.waitFor({ state: 'hidden' })
   assert.equal(decision.scopeId, room.id)
+  assert.equal(decision.dmOnly, undefined)
   assert.equal(decision.type, 'decision')
   assert.equal(decision.content, '暂缓调整统计口径\n决定依据：缺少上月数据\n重新评估条件：补齐上月数据')
+  await turn.hover()
+  await button(turn, '保存为记忆').click()
+  await button(modal, '保存到').click()
+  await modal.getByRole('option', { name: '群聊 · 鲸群议会' }).click()
+  assert.equal(await content.inputValue(), '')
+  await content.fill('跨群核对口径')
+  await page.route('**/api/cete/memories-save', async route => {
+    decision = route.request().postDataJSON()
+    await route.fulfill({ json: { memory: { ...decision, id: 'shared' }, counts: { active: 1, pending: 0, archived: 0 } } })
+  }, { times: 1 })
+  await button(modal, '保存为群决定').click()
+  await modal.waitFor({ state: 'hidden' })
+  assert.equal(decision.content, '跨群核对口径')
+  assert.equal(decision.scopeId, seed.find(b => b.name === '鲸群议会').id)
+  assert.equal(decision.sourceMessageId, undefined)
+  assert.equal(decision.sourceConversationId, undefined)
   await chatLink(receipt.locator('.cete_receipt_bar'), qa).click()
   await title.filter({ hasText: qa.name }).waitFor()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
@@ -468,6 +568,85 @@ try {
   }))
   await chatLink(graph, data).click()
   await title.filter({ hasText: data.name }).waitFor()
+  delete stats.question
+  await page.setViewportSize(desktop)
+  stats.pauseReason = 'verification'
+  stats.verifierId = 'cete:room-review'
+  stats.acceptance = { reviewer: { id: qa.id, name: qa.name }, criteria: [], reworks: [], maxReworks: 0,
+    checks: { files: ['conversion.ts'], command: 'pnpm test' },
+    reviews: [{ outcome: 'paused', source: 'host', failedCheck: true, reason: '验收命令退出码为 1。',
+      atMs: now, preview: '已提交计算函数。', proofs: ['pnpm test · exit 1'] }] }
+  await page.reload()
+  await button(page, 'Cete').first().click()
+  await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
+  await button(shell, '群聊面板').click()
+  await button(drawer, '流程').click()
+  await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
+  await page.setViewportSize({ width: 320, height: 844 })
+  const panel = drawer.locator('.cete_inspect_task')
+  await button(panel, '修复并复验').waitFor()
+  await panel.getByText('测试未通过', { exact: true }).waitFor()
+  await panel.locator('.cete_review_excerpt').getByText('执行人会先核对文件，尝试修复后重跑原测试。').waitFor()
+  await checkLayout(drawer)
+  assert.ok(await panel.locator('.cete_review_excerpt').evaluate(el => el.scrollHeight <= el.clientHeight + 1))
+  await capture('fix-retest', panel)
+  stats.reviewPhase = 'review'
+  stats.reviewQueuedAtMs = now
+  stats.acceptance.reviews = [{ source: 'host', outcome: 'paused', interrupted: true,
+    atMs: now, preview: '', reason: '未收到有效结论，可以重试验收。' }]
+  await page.setViewportSize(desktop)
+  await page.reload()
+  await button(page, 'Cete').first().click()
+  await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
+  await button(shell, '群聊面板').click()
+  await button(drawer, '流程').click()
+  await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
+  await page.setViewportSize({ width: 320, height: 844 })
+  await button(panel, '继续验收').waitFor()
+  await panel.getByText('验收中断', { exact: true }).waitFor()
+  assert.equal(await button(panel, '修复并复验').count(), 0)
+  assert.equal(await panel.getByText('第 2 版', { exact: true }).count(), 0)
+  await checkLayout(drawer)
+  await capture('resume-review', panel)
+  await button(panel, '继续验收').click()
+  await graph.locator('.cete_flow_node').filter({ hasText: stats.objective }).getByText('已交稿，等待验收', { exact: true }).waitFor()
+  await button(panel, '暂停').waitFor()
+  assert.equal(await panel.locator('.cete_review_heading').getByText('验收中断').count(), 0)
+  assert.equal(stats.status, 'pending')
+  delete stats.reviewPhase
+  delete stats.reviewQueuedAtMs
+  stats.status = 'paused'
+  stats.pauseReason = 'verification'
+  stats.acceptance.reviews = [{ outcome: 'paused', source: 'reviewer', reason: '需要核对未成交月份的处理。',
+    atMs: now, preview: '已提交计算函数。', proofs: ['pnpm test · exit 0'],
+    probe: { input: '订单数为 0，复购人数为 0', expected: '显示暂无数据，避免除以零。' } }]
+  await page.setViewportSize(desktop)
+  await page.reload()
+  await button(page, 'Cete').first().click()
+  await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
+  await button(shell, '群聊面板').click()
+  await button(drawer, '流程').click()
+  await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
+  await page.setViewportSize({ width: 320, height: 844 })
+  await button(panel, '核实用例').waitFor()
+  await panel.getByText('复核人提出的用例', { exact: true }).click()
+  await panel.getByText('预期结果（待核实）', { exact: true }).waitFor()
+  assert.equal(await panel.getByText('测试未通过', { exact: true }).count(), 0)
+  await checkLayout(drawer)
+  await capture('review-example', panel)
+  messages.findLast(m => m.reviewTaskId === report.id).reviewLimited = true
+  report.acceptance.plan = { scope: 'limited', summary: '没有可执行的回归测试' }
+  await page.setViewportSize(desktop)
+  await page.reload()
+  await button(page, 'Cete').first().click()
+  await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
+  await turn.getByText('未运行回归测试', { exact: true }).waitFor()
+  assert.equal(await turn.locator('.cete_review_passed').count(), 0)
+  for (const width of [1360, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await checkLayout(turn)
+    await capture('limited-review-' + width, turn)
+  }
   assert.deepEqual(errors, [])
   console.log('Room patrol, flow, results and checklist passed')
 } catch (error) {

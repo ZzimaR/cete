@@ -17,6 +17,7 @@ import { editorStyles } from './styles/editor.ts'
 import { projectStyles } from './styles/project.ts'
 import { knowledgeStyles } from './styles/knowledge.ts'
 import { inboxBadgeStyles } from './styles/inboxBadge.ts'
+import { previewStyles } from './styles/preview.ts'
 import { taskStyles } from './styles/tasks.ts'
 import { consultationsStyles } from './styles/consultations.ts'
 import { backgroundTasksStyles } from './styles/backgroundTasks.ts'
@@ -45,6 +46,7 @@ export const CETE_CSS = [
   knowledgeStyles,
   inboxBadgeStyles,
   taskStyles,
+  previewStyles,
   usageStyles,
   consultationsStyles,
   backgroundTasksStyles,

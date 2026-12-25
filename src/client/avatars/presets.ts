@@ -27,7 +27,7 @@ export interface AvatarPreset {
 }
 
 export const OUTLINE = '#0b1020'
-export const SPOUT = { S: '#9be7ff', s: '#e8fbff' }
+export const SPOUT = { S: 'var(--cete-spout, #b1bfff)', s: 'var(--cete-foam, #f2efff)' }
 
 export const AVATAR_PRESETS = localize([
   {
@@ -81,7 +81,7 @@ export const AVATAR_PRESETS = localize([
   {
     id: 'orca',
     name: '虎鲸',
-    color: '#0891b2',
+    color: '#5146a6',
     darkBody: true,
     palette: { K: OUTLINE, B: '#1e2638', D: '#3d4f73', W: '#f8fafc', E: '#050810', P: '#ff9ec7', ...SPOUT },
     sprite: [
@@ -154,7 +154,7 @@ export const AVATAR_PRESETS = localize([
   {
     id: 'dolphin',
     name: '海豚',
-    color: '#0e7490',
+    color: '#495485',
     palette: { K: OUTLINE, B: '#76afc6', D: '#54859e', L: '#e0f1f7', W: '#ffffff', E: OUTLINE, ...SPOUT },
     sprite: [
       '................',
@@ -179,7 +179,7 @@ export const AVATAR_PRESETS = localize([
     id: 'jellyfish',
     name: '水母',
     color: '#581c87',
-    palette: { K: OUTLINE, B: '#c084fc', H: '#f1dcff', W: '#ffffff', E: OUTLINE, P: '#ff8fc0', T: '#e9b8ff', ...SPOUT },
+    palette: { K: OUTLINE, B: '#c084fc', H: '#f1dcff', W: '#ffffff', E: OUTLINE, P: '#ff8fc0', T: 'var(--cete-tentacle, #e9b8ff)', ...SPOUT },
     sprite: [
       '................',
       '..s..........s..',
@@ -250,7 +250,7 @@ export const AVATAR_PRESETS = localize([
   {
     id: 'humpback',
     name: '座头鲸',
-    color: '#164e63',
+    color: '#38315e',
     palette: { K: OUTLINE, B: '#647eaa', D: '#43597e', L: '#c7e2f7', G: '#98aec8', W: '#ffffff', E: OUTLINE, ...SPOUT },
     sprite: [
       '................',
@@ -275,7 +275,7 @@ export const AVATAR_PRESETS = localize([
     id: 'pod',
     name: GROUP_AVATAR_PRESETS['pod'],
     color: '#273b78',
-    palette: { B: '#849bff', L: '#dceaff', D: '#47d4dd', G: '#b5f7ee', E: '#15264c', W: '#ffffff', ...SPOUT },
+    palette: { B: '#849bff', L: '#dceaff', D: '#eea780', G: '#ffead9', E: '#15264c', W: '#ffffff', ...SPOUT },
     sprite: [
       '................',
       '.........s......',
@@ -299,7 +299,7 @@ export const AVATAR_PRESETS = localize([
     id: 'pod-reef',
     name: GROUP_AVATAR_PRESETS['pod-reef'],
     color: '#633451',
-    palette: { B: '#f88c85', L: '#ffe3a9', D: '#55d7ce', G: '#d6faf1', H: '#b4a1ff', E: '#43284c', W: '#ffffff' },
+    palette: { B: '#f88c85', L: '#ffe3a9', D: '#a693f1', G: '#eee8ff', H: '#b4a1ff', E: '#43284c', W: '#ffffff' },
     sprite: [
       '................',
       '..............W.',
@@ -323,7 +323,7 @@ export const AVATAR_PRESETS = localize([
     id: 'pod-circle',
     name: GROUP_AVATAR_PRESETS['pod-circle'],
     color: '#18456c',
-    palette: { B: '#69dcea', L: '#d6f6ff', D: '#a4a7ff', G: '#ece7ff', H: '#6897f1', E: '#153051', W: '#ffffff' },
+    palette: { B: '#eca673', L: '#ffecdb', D: '#a4a7ff', G: '#ece7ff', H: '#6897f1', E: '#153051', W: '#ffffff' },
     sprite: [
       '................',
       '.....BBBB.......',
@@ -346,8 +346,8 @@ export const AVATAR_PRESETS = localize([
   {
     id: 'pod-tide',
     name: GROUP_AVATAR_PRESETS['pod-tide'],
-    color: '#184e55',
-    palette: { B: '#84e6ce', L: '#d6fff2', D: '#779afa', G: '#d5e2ff', H: '#579baf', E: '#163d54', W: '#ffffff' },
+    color: '#55334f',
+    palette: { B: '#ffa9bf', L: '#fff0f6', D: '#779afa', G: '#d5e2ff', H: '#a271b0', E: '#3c2841', W: '#ffffff' },
     sprite: [
       '................',
       '..BBBB...BBBB...',

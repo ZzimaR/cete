@@ -23,6 +23,8 @@ export interface ConfigPageForm {
 }
 
 export interface ConfigPageProps {
+  closeGuard?: React.MutableRefObject<(() => boolean) | undefined>
+  focusMemory?: boolean
   showPreview?: boolean
   view?: 'summary' | 'page'
   form?: ConfigPageForm
@@ -108,13 +110,29 @@ function WorkbenchPreview({ openWorkbench, onSettings }: Pick<ConfigPageProps, '
   )
 }
 
-export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
+function readPreferences(value: Record<string, unknown>) {
+  return {
+    defaultProvider: String(value.defaultProvider ?? ''),
+    defaultModel: String(value.defaultModel ?? ''),
+    defaultTimeoutSec: String(value.defaultTimeoutSec ?? 300),
+    maxHistoryMessages: String(value.maxHistoryMessages ?? 40),
+    maxAttachmentMb: String(value.maxAttachmentMb ?? 25),
+    memoryWritePolicy: String(value.memoryWritePolicy ?? 'suggest'),
+    semanticRecall: Boolean(value.semanticRecall ?? false),
+    enableAgentMode: Boolean(value.enableAgentMode ?? true),
+  }
+}
+
+type Preferences = ReturnType<typeof readPreferences>
+type PreferenceKey = keyof Preferences
+
+export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
   useLocaleRefresh()
   ensureCeteStyles()
   const [showSettings, setShowSettings] = useState(false)
   const preview = showPreview && !showSettings
   const preferencesId = React.useId()
-  const [tab, setTab] = useState<SettingsTab>('skills')
+  const [tab, setTab] = useState<SettingsTab>('preferences')
   const [status, setStatus] = useState<CeteStatusSnapshot | null>(null)
   const [statusError, setStatusError] = useState('')
   const expandedReplies = useExpandedReplies()
@@ -140,28 +158,36 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
   const [cleaningUp, setCleaningUp] = useState(false)
   const [cleanupNotice, setCleanupNotice] = useState('')
 
-  const currentVal = form?.state.value ?? {}
-  const [defaultProvider, setDefaultProvider] = useState(String(currentVal.defaultProvider ?? ''))
-  const [defaultModel, setDefaultModel] = useState(String(currentVal.defaultModel ?? ''))
-  const [defaultTimeoutSec, setDefaultTimeoutSec] = useState(String(currentVal.defaultTimeoutSec ?? 300))
-  const [maxHistoryMessages, setMaxHistoryMessages] = useState(String(currentVal.maxHistoryMessages ?? 40))
-  const [maxAttachmentMb, setMaxAttachmentMb] = useState(String(currentVal.maxAttachmentMb ?? 25))
-  const [writePolicy, setWritePolicy] = useState(String(currentVal.memoryWritePolicy ?? 'suggest'))
-  const [semanticRecall, setSemanticRecall] = useState(Boolean(currentVal.semanticRecall ?? false))
-  const [enableAgentMode, setEnableAgentMode] = useState(Boolean(currentVal.enableAgentMode ?? true))
-
+  const memoryControl = useRef<HTMLSelectElement>(null)
   useEffect(() => {
-    if (!form?.state.value) return
-    const v = form.state.value
-    setDefaultProvider(String(v.defaultProvider ?? ''))
-    setDefaultModel(String(v.defaultModel ?? ''))
-    setDefaultTimeoutSec(String(v.defaultTimeoutSec ?? 300))
-    setMaxHistoryMessages(String(v.maxHistoryMessages ?? 40))
-    setMaxAttachmentMb(String(v.maxAttachmentMb ?? 25))
-    setWritePolicy(String(v.memoryWritePolicy ?? 'suggest'))
-    setSemanticRecall(Boolean(v.semanticRecall ?? false))
-    setEnableAgentMode(Boolean(v.enableAgentMode ?? true))
-  }, [form?.state.revision])
+    if (!focusMemory) return
+    const frame = requestAnimationFrame(() => {
+      memoryControl.current?.focus()
+      memoryControl.current?.scrollIntoView({ block: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusMemory])
+  const currentVal = form?.state.value ?? {}
+  const current = readPreferences(currentVal)
+  const revision = form?.state.revision
+  const [draft, setDraft] = useState<{ revision?: number; changes: Partial<Preferences> }>()
+  const { defaultProvider, defaultModel, defaultTimeoutSec, maxHistoryMessages, maxAttachmentMb,
+    memoryWritePolicy: writePolicy, semanticRecall, enableAgentMode } = { ...current, ...draft?.changes }
+  const conflict = !!draft && draft.revision !== revision
+  const readOnly = saving || !form?.state.writable
+  const change = <K extends PreferenceKey>(key: K, value: Preferences[K]) => {
+    setSavedNotice('')
+    setDraft(previous => {
+      const changes = { ...previous?.changes, [key]: value }
+      if (value === current[key]) delete changes[key]
+      return Object.keys(changes).length ? { revision: previous ? previous.revision : revision, changes } : undefined
+    })
+  }
+  useEffect(() => {
+    if (!closeGuard) return
+    closeGuard.current = () => !saving && (!draft || window.confirm(t("放弃未保存的通用设置？")))
+    return () => { closeGuard.current = undefined }
+  }, [closeGuard, saving, draft])
 
   const loadStatus = useCallback(async () => {
     setStatusError('')
@@ -196,23 +222,24 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form) return
+    if (!form || !draft || readOnly || conflict) return
     setSaving(true)
     setSavedNotice('')
     try {
-      const ok = await form.mutate([
-        { op: 'set', path: ['defaultProvider'], value: defaultProvider.trim() },
-        { op: 'set', path: ['defaultModel'], value: defaultModel.trim() },
-        { op: 'set', path: ['defaultTimeoutSec'], value: Math.min(Math.max(Number(defaultTimeoutSec) || 300, 10), 1800) },
-        { op: 'set', path: ['maxHistoryMessages'], value: Math.min(Math.max(Number(maxHistoryMessages) || 40, 4), 200) },
-        { op: 'set', path: ['maxAttachmentMb'], value: Math.min(Math.max(Number(maxAttachmentMb) || 25, 1), 100) },
-        { op: 'set', path: ['memoryWritePolicy'], value: writePolicy },
-        { op: 'set', path: ['semanticRecall'], value: semanticRecall },
-        { op: 'set', path: ['enableAgentMode'], value: enableAgentMode },
-      ], form.state.revision)
-      if (ok) void loadStatus()
-      setSavedNotice(ok ? t("已保存") : t("保存被拒绝，已刷新配置"))
-      setTimeout(() => setSavedNotice(''), 2500)
+      const values = {
+        defaultProvider: defaultProvider.trim(), defaultModel: defaultModel.trim(),
+        defaultTimeoutSec: Math.min(Math.max(Number(defaultTimeoutSec) || 300, 10), 1800),
+        maxHistoryMessages: Math.min(Math.max(Number(maxHistoryMessages) || 40, 4), 200),
+        maxAttachmentMb: Math.min(Math.max(Number(maxAttachmentMb) || 25, 1), 100),
+        memoryWritePolicy: writePolicy, semanticRecall, enableAgentMode,
+      }
+      const keys = Object.keys(draft.changes) as PreferenceKey[]
+      const ok = await form.mutate(keys.map(key => ({ op: 'set', path: [key], value: values[key] })), draft.revision)
+      if (ok) {
+        setDraft(undefined)
+        void loadStatus()
+      }
+      setSavedNotice(ok ? t("已保存") : t("保存失败，已保留你的修改。"))
     } catch (err) {
       setSavedNotice(err instanceof Error ? err.message : String(err))
     } finally {
@@ -366,7 +393,7 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
 
   const TAB_META: Record<SettingsTab, { label: string; title: string; subtitle: string; icon: 'sparkle' | 'settings' | 'trash' }> = {
     skills: { label: t("技能中心"), title: t("技能中心"), subtitle: t("添加常用技能或导入 SKILL.md，在聊天框输入 / 快捷调用"), icon: 'sparkle' },
-    preferences: { label: t("通用设置"), title: t("通用设置"), subtitle: t("配置默认模型、Agent 执行开关与高级运行参数"), icon: 'settings' },
+    preferences: { label: t("通用设置"), title: t("通用设置"), subtitle: t("调整消息显示、默认模型、记忆偏好与高级参数"), icon: 'settings' },
     storage: { label: t("存储与诊断"), title: t("存储与诊断"), subtitle: t("查看运行状态，按需清理历史记录、附件缓存或托管工作区"), icon: 'trash' },
   }
 
@@ -386,7 +413,7 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
             button?.focus()
             button?.click()
           }}>
-          {(['skills', 'preferences', 'storage'] as const).map(key => (
+          {(['preferences', 'skills', 'storage'] as const).map(key => (
             <button
               key={key}
               type="button"
@@ -399,6 +426,7 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
             >
               <Icon name={TAB_META[key].icon} size={14} />
               <span>{TAB_META[key].label}</span>
+              <span className="cete_nav_check" aria-hidden="true">{tab === key && <Icon name="check" size={14} />}</span>
             </button>
           ))}
         </div>
@@ -581,32 +609,37 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
             <div className="cete_field_grid">
               <label className="cete_field">
                 <span className="cete_label">{t("默认 Provider")}</span>
-                <input className="cete_input" value={defaultProvider} onChange={e => setDefaultProvider(e.target.value)} placeholder={t("留空跟随 DSH 默认")} />
+                <input className="cete_input" value={defaultProvider} disabled={readOnly} onChange={e => change('defaultProvider', e.target.value)} placeholder={t("留空跟随 DSH 默认")} />
               </label>
               <label className="cete_field">
                 <span className="cete_label">{t("默认模型")}</span>
-                <input className="cete_input" value={defaultModel} onChange={e => setDefaultModel(e.target.value)} placeholder={t("留空跟随 DSH 默认")} />
+                <input className="cete_input" value={defaultModel} disabled={readOnly} onChange={e => change('defaultModel', e.target.value)} placeholder={t("留空跟随 DSH 默认")} />
               </label>
             </div>
 
             <label className="cete_member_row">
-              <input type="checkbox" checked={enableAgentMode} onChange={e => setEnableAgentMode(e.target.checked)} />
+              <input type="checkbox" checked={enableAgentMode} disabled={readOnly} onChange={e => change('enableAgentMode', e.target.checked)} />
               <span>{t("允许智能体启用 Agent 模式（调用宿主工具与文件）")}</span>
             </label>
 
+            <div className="cete_card_title">{t("记忆偏好")}</div>
             <label className="cete_field">
               <span className="cete_label">{t("保存记忆")}</span>
-              <select className="cete_input" value={writePolicy} onChange={e => setWritePolicy(e.target.value)}>
+              <select ref={memoryControl} className="cete_input" value={writePolicy} disabled={readOnly} onChange={e => change('memoryWritePolicy', e.target.value)}>
                 <option value="manual">{t("仅手动保存")}</option>
                 <option value="suggest">{t("先询问我")}</option>
                 <option value="learn">{t("自动记住明确约定（试用）")}</option>
                 <option value="auto">{t("自动保存新增记忆")}</option>
               </select>
             </label>
+            {writePolicy !== 'learn' && <div className="cete_hint">{writePolicy === 'manual'
+              ? t("只保存你主动添加的内容。可在消息下选择「保存为记忆」。")
+              : writePolicy === 'suggest' ? t("从对话中发现值得保留的内容时，先让你确认。")
+                : t("允许自动新增记忆。建议定期在记忆中心检查内容和使用范围。")}</div>}
             {writePolicy === 'learn' && <div className="cete_hint">{t("后台模型会检查短消息，按原话保存到当前会话。群内约定对成员可见。存疑时先询问，会增加用量。")}</div>}
 
             <label className="cete_member_row">
-              <input type="checkbox" checked={semanticRecall} onChange={e => setSemanticRecall(e.target.checked)} />
+              <input type="checkbox" checked={semanticRecall} disabled={readOnly} onChange={e => change('semanticRecall', e.target.checked)} />
               <span>{t("语义召回")}</span>
             </label>
             <div className="cete_hint">{writePolicy === 'suggest'
@@ -617,17 +650,17 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
                 <div className="cete_field_grid">
                   <label className="cete_field">
                     <span className="cete_label">{t("单轮超时（秒，10~1800，默认 300）")}</span>
-                    <input className="cete_input" type="number" min={10} max={1800} value={defaultTimeoutSec} onChange={e => setDefaultTimeoutSec(e.target.value)} />
+                    <input className="cete_input" type="number" min={10} max={1800} value={defaultTimeoutSec} disabled={readOnly} onChange={e => change('defaultTimeoutSec', e.target.value)} />
                   </label>
                   <label className="cete_field">
                     <span className="cete_label">{t("上下文条数上限（4~200）")}</span>
-                    <input className="cete_input" type="number" min={4} max={200} value={maxHistoryMessages} onChange={e => setMaxHistoryMessages(e.target.value)} />
+                    <input className="cete_input" type="number" min={4} max={200} value={maxHistoryMessages} disabled={readOnly} onChange={e => change('maxHistoryMessages', e.target.value)} />
                   </label>
                 </div>
                 <div className="cete_field_grid">
                   <label className="cete_field">
                     <span className="cete_label">{t("单附件上限（MiB，1~100）")}</span>
-                    <input className="cete_input" type="number" min={1} max={100} value={maxAttachmentMb} onChange={e => setMaxAttachmentMb(e.target.value)} />
+                    <input className="cete_input" type="number" min={1} max={100} value={maxAttachmentMb} disabled={readOnly} onChange={e => change('maxAttachmentMb', e.target.value)} />
                   </label>
                   <label className="cete_field">
                     <span className="cete_label">{t("存储目录（在宿主配置中修改，重启生效）")}</span>
@@ -713,8 +746,11 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
         </div>
         {tab === 'preferences' && form && (
           <div className="cete_cfg_save">
-            <span role="status">{savedNotice || (form.state.writable ? '' : t("当前配置不可写"))}</span>
-            <button form={preferencesId} type="submit" className="cete_btn cete_btn_primary" disabled={saving || !form.state.writable}>
+            <span role="status">{conflict ? t("宿主配置已更新。重新读取会放弃本页修改。")
+              : savedNotice || (!form.state.writable ? t("当前配置不可写") : draft ? t("有未保存的修改") : '')}</span>
+            {conflict && <button type="button" className="cete_btn" disabled={saving}
+              onClick={() => { setDraft(undefined); setSavedNotice('') }}>{t("重新读取")}</button>}
+            <button form={preferencesId} type="submit" className="cete_btn cete_btn_primary" disabled={readOnly || !draft || conflict}>
               {saving ? t("保存中…") : t("保存设置")}
             </button>
           </div>

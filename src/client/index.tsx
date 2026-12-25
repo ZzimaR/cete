@@ -2,7 +2,8 @@ import React from 'react'
 import { ConfigPage, type ConfigPageForm } from './ConfigPage.tsx'
 import { ensureCeteStyles } from './styles.ts'
 import { CeteToolCard } from './ToolCard.tsx'
-import { installLocaleBridge } from './i18n.ts'
+import { createDshIdentity, type AccountContext } from './dshIdentity.ts'
+import { getLocale, installLocaleBridge } from './i18n.ts'
 import { WorkbenchPanel } from './WorkbenchPanel.tsx'
 
 export const name = 'dsh-cete'
@@ -55,7 +56,7 @@ interface SlotsLike {
   register: (options: Record<string, unknown>, component: React.ComponentType<never>) => (() => void) | void
 }
 
-interface SubContextLike {
+interface SubContextLike extends AccountContext {
   get?: (k: string) => unknown
   effect?: (fn: () => unknown, label?: string) => void
   layout?: LayoutLike
@@ -141,6 +142,13 @@ export function apply(ctx: ClientContextLike): void {
     }
     return installLocaleBridge()
   }, 'cete.locale')
+
+  const identity = createDshIdentity(getLocale)
+  try {
+    ctx.inject?.(['accountUi', 'remote', 'remote.account'], identity.bind)
+  } catch {
+    // Account services are optional, including on API-key-only installations.
+  }
 
   let layoutService: LayoutLike | null = null
   if (typeof ctx.inject === 'function') {
@@ -237,7 +245,8 @@ export function apply(ctx: ClientContextLike): void {
   // 2. Main native workbench panel (reuses the same reactive configForms binding)
   const BoundWorkbenchPanel = () => {
     const configForm = useAdaptedConfigForm()
-    return <WorkbenchPanel configForm={configForm} />
+    const viewer = React.useSyncExternalStore(identity.subscribe, identity.getSnapshot, identity.getSnapshot)
+    return <WorkbenchPanel configForm={configForm} viewer={viewer} />
   }
 
   registerSafe(ctx, () => ctx.slots.inject('main', () => ctx.slots.register({

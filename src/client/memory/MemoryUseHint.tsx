@@ -6,7 +6,7 @@ type Guidance = MemoryUse | MemoryGap
 
 function explanation(reason: Guidance['reason']) {
   switch (reason) {
-    case 'agreement': return t("已有约定，适用于同类事项")
+    case 'agreement': return t("本次要求优先")
     case 'supported': return t("当前版本有独立验收佐证")
     case 'durable': return t("本次查询的是稳定事实")
     case 'historical': return t("仅用于回顾历史")
@@ -26,7 +26,7 @@ export function MemoryUseHint({ advice, brief }: { advice: Guidance; brief?: boo
   return <span className="cete_use_hint" title={title}>
     <span className="cete_use_label" data-action={action}>
       <Icon name={action === 'use' ? 'check' : action === 'ask' ? 'users' : 'search'} size={13} />
-      {action === 'use' ? t("可直接用") : action === 'ask' ? t("需向你求证") : t("需核对")}
+      {reason === 'agreement' ? t("默认约定") : action === 'use' ? t("可直接用") : action === 'ask' ? t("需向你求证") : t("需核对")}
     </span>
     {!brief && <span>{title}</span>}
   </span>

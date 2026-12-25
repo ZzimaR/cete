@@ -299,6 +299,9 @@ export function BotEditorModal({
   const [avatarPreset, setAvatarPreset] = useState(initialPreset)
   const [presetTouched, setPresetTouched] = useState(isEdit)
   const [avatarColor, setAvatarColor] = useState(initial?.avatarColor ?? presetColor(initialPreset))
+  const avatarSeed = initial?.id ?? 'new'
+  const originalColor = initial?.avatarColor?.toLowerCase()
+  const swatches = originalColor && !SWATCHES.includes(originalColor) ? [...SWATCHES, originalColor] : SWATCHES
   const [avatarEmoji, setAvatarEmoji] = useState(initial?.avatarEmoji ?? '')
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
   const [templateId, setTemplateId] = useState('')
@@ -384,12 +387,19 @@ export function BotEditorModal({
 
   useEffect(() => { nameRef.current?.focus() }, [])
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (!e.defaultPrevented && e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || saving || deleteDialogOpen ||
+        (e.target instanceof Element && e.target.closest('.cete_folders_add_row input'))) return
+      e.preventDefault()
+      e.stopPropagation()
+      onClose()
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [onClose, saving, deleteDialogOpen])
 
   const switchKind = (next: 'bot' | 'room') => {
+    if (next === kind) return
     setKind(next)
     if (avatarPreset === LETTER_PRESET) return
     const preset = (next === 'bot' ? namedCreaturePreset(name) : undefined) ?? pickFreshPreset(next, allBots)
@@ -399,8 +409,9 @@ export function BotEditorModal({
   }
 
   const choosePreset = (id: string) => {
-    setAvatarPreset(id)
     setPresetTouched(true)
+    if (id === avatarPreset) return
+    setAvatarPreset(id)
     if (id !== LETTER_PRESET) setAvatarColor(presetColor(id))
   }
 
@@ -522,12 +533,12 @@ export function BotEditorModal({
 
   return (
     <>
-    <div className="cete_backdrop cete_editor_backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) onClose() }}>
+    <div className="cete_backdrop cete_editor_backdrop" data-project={initial?.kind === 'room'} onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) onClose() }}>
       <form className="cete_modal cete_editor_modal" data-compact={activeTab === 'advanced' && mode === 'chat'} role="dialog" aria-modal="true" aria-labelledby="cete-editor-title" onMouseDown={e => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="cete_modal_head">
           <BotAvatar
             preset={avatarPreset}
-            seed={initial?.id ?? 'new'}
+            seed={avatarSeed}
             color={avatarColor}
             letter={letter}
             size={48}
@@ -666,10 +677,12 @@ export function BotEditorModal({
                       type="button"
                       className="cete_av_pick"
                       data-active={avatarPreset === p.id}
+                      aria-pressed={avatarPreset === p.id}
                       onClick={() => choosePreset(p.id)}
                       title={t(p.name)}
                     >
-                      <BotAvatar preset={p.id} seed={p.id} color={avatarPreset === p.id ? avatarColor : p.color} letter="" size={38} animate={avatarPreset === p.id} />
+                      <BotAvatar preset={p.id} seed={avatarSeed} color={avatarPreset === p.id ? avatarColor : p.color} letter="" size={38} animate={avatarPreset === p.id} />
+                      {avatarPreset === p.id && <Icon name="check" size={13} />}
                       <span>{t(p.name)}</span>
                     </button>
                   ))}
@@ -677,10 +690,12 @@ export function BotEditorModal({
                     type="button"
                     className="cete_av_pick"
                     data-active={avatarPreset === LETTER_PRESET}
+                    aria-pressed={avatarPreset === LETTER_PRESET}
                     onClick={() => choosePreset(LETTER_PRESET)}
                     title={t("字母徽章")}
                   >
-                    <BotAvatar preset={LETTER_PRESET} seed="letter" color={avatarColor} letter={letter} size={38} />
+                    <BotAvatar preset={LETTER_PRESET} seed={avatarSeed} color={avatarColor} letter={letter} size={38} />
+                    {avatarPreset === LETTER_PRESET && <Icon name="check" size={13} />}
                     <span>{t("字母")}</span>
                   </button>
                 </div>
@@ -690,14 +705,15 @@ export function BotEditorModal({
                 <div className="cete_field">
                   <span className="cete_label">{t("底色")}</span>
                   <div className="cete_swatch_row">
-                    {SWATCHES.map(hex => (
+                    {swatches.map(hex => (
                       <button
                         key={hex}
                         type="button"
                         className="cete_swatch"
-                        style={{ background: hex }}
+                        style={{ backgroundColor: hex }}
                         data-active={avatarColor.toLowerCase() === hex.toLowerCase()}
-                        onClick={() => setAvatarColor(hex)}
+                        aria-pressed={avatarColor.toLowerCase() === hex.toLowerCase()}
+                        onClick={() => { setAvatarColor(hex); setPresetTouched(true) }}
                         aria-label={hex}
                       />
                     ))}
@@ -774,9 +790,11 @@ export function BotEditorModal({
                       const order = memberIds.indexOf(bot.id)
                       const on = order >= 0
                       return (
-                        <button key={bot.id} type="button" className="cete_member_pick" data-active={on} onClick={() => toggleMember(bot.id)} title={on ? t("第 {order} 位发言", { order: order + 1 }) : undefined}>
+                        <button key={bot.id} type="button" className="cete_member_pick" aria-pressed={on} data-active={on} onClick={() => toggleMember(bot.id)} title={on ? t("第 {order} 位发言", { order: order + 1 }) : undefined}>
                           <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} />
-                          <span>{displayBotName(bot.id, bot.name)}</span>
+                          <span>{displayBotName(bot.id, bot.name)}
+                            {bot.description && <small title={bot.description}>{bot.description}</small>}
+                          </span>
                           <span className="cete_check">{on ? order + 1 : null}</span>
                         </button>
                       )
@@ -806,7 +824,7 @@ export function BotEditorModal({
                   {roomMode === 'coordinator'
                     ? t("首位成员派工，成员各答一轮后由总管汇总。需要来回质疑时可选圆桌。")
                     : roomMode === 'relay'
-                      ? t("智能路由按需唤醒目标成员；成员可通过私信协作或显式移交发言，普通 @ 提及不会触发死循环。")
+                      ? t("直接说目标，由系统选人。想听不同意见，可以说「请从数据和文案两个角度分别回答」。需要独立验收时，在「本条安排」中选「交付验收」。")
                       : roomMode === 'roundtable'
                         ? t("全员连续多轮碰撞，无补充的成员自动跳过并结束。")
                         : t("仅首轮依次发言一次，不触发后续接力。")}

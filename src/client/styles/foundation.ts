@@ -1,27 +1,55 @@
 export const foundationStyles = `
 /* ── Tokens ─────────────────────────────────────────────────────────────────── */
-.cete_shell, .cete_cfg_shell {
-  --cete-accent: var(--dsw-alias-state-business-primary, #4d6bfe);
-  --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 12%, transparent);
-  --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 38%, transparent);
-  --cete-fg: var(--dsw-alias-label-primary, #0f1115);
-  --cete-fg-2: var(--dsw-alias-label-secondary, #4b5563);
-  --cete-fg-3: color-mix(in srgb, var(--cete-fg) 68%, var(--cete-surface));
-  --cete-fg-4: color-mix(in srgb, var(--cete-fg) 61%, var(--cete-surface));
-  --cete-line: var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08));
-  --cete-line-strong: var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
-  --cete-hover: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05));
-  --cete-active: var(--dsw-alias-interactive-bg-active, rgba(38, 49, 72, 0.09));
-  --cete-surface: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, #ffffff));
-  --cete-subtle: color-mix(in srgb, var(--cete-fg) 4%, transparent);
+.cete_shell, .cete_cfg_shell, .cete_tool_card {
+  /* Inherit the host's active color scheme, including manual theme changes.
+     Scope the compatibility colors to Cete and its nested controls. */
+  --cete-canvas: light-dark(#ffffff, #191919);
+  --cete-rail: light-dark(#f7f7f6, #141414);
+  --cete-surface: light-dark(#ffffff, #1d1d1d);
+  --cete-surface-2: light-dark(#f2f3f1, #262626);
+  --cete-accent: light-dark(#137563, #e9b384);
+  --cete-on-accent: light-dark(#ffffff, #191919);
+  --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 9%, transparent);
+  --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 52%, transparent);
+  --cete-fg: light-dark(#222321, #ebeae8);
+  --cete-fg-2: light-dark(#494c48, #cbcac7);
+  --cete-fg-3: light-dark(#656863, #b2b1ae);
+  --cete-fg-4: light-dark(#686b66, #a4a3a1);
+  --cete-line: light-dark(#2223211b, #ebeae81c);
+  --cete-line-strong: light-dark(#22232133, #ebeae834);
+  --cete-hover: light-dark(#2223210d, #ebeae812);
+  --cete-active: var(--cete-accent-soft);
+  --cete-subtle: color-mix(in srgb, var(--cete-fg) 5%, transparent);
+  --cete-peach: light-dark(#92562a, #edb989);
+  --cete-sky: light-dark(#326877, #97c9da);
+  --cete-amber: light-dark(#91550f, #f3bf71);
+  --dsw-alias-bg-base: var(--cete-canvas);
+  --dsw-specific-sidebar-fill: var(--cete-rail);
+  --dsw-specific-bubble: color-mix(in srgb, var(--cete-accent) 9%, var(--cete-surface));
+  --dsw-alias-bg-layer-1: var(--cete-surface);
+  --dsw-alias-bg-layer-2: var(--cete-surface);
+  --dsw-alias-bg-layer-3: var(--cete-surface-2);
+  --dsw-alias-bg-secondary: var(--cete-rail);
+  --dsw-alias-button-elevated-fill: var(--cete-surface);
+  --dsw-alias-interactive-bg-hover: var(--cete-hover);
+  --dsw-alias-label-primary: var(--cete-fg);
+  --dsw-alias-label-secondary: var(--cete-fg-2);
+  --dsw-alias-label-tertiary: var(--cete-fg-3);
+  --dsw-alias-label-caption: var(--cete-fg-4);
+  --dsw-alias-border-l2: var(--cete-line);
+  --dsw-alias-border-l3: var(--cete-line-strong);
+  --dsw-alias-state-business-primary: var(--cete-accent);
+  --dsw-alias-state-success-primary: light-dark(#126c54, #86ceb0);
+  --dsw-alias-state-error-primary: light-dark(#bd3046, #ff92a2);
+  --dsw-alias-state-done-primary: var(--cete-peach);
   --cete-mono: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
-  --cete-ok: var(--dsw-alias-state-success-primary, #16a34a);
+  --cete-ok: var(--dsw-alias-state-success-primary, #3757ab);
   --cete-err: var(--dsw-alias-state-error-primary, #dc2626);
   --cete-done: var(--dsw-alias-state-done-primary, #7c3aed);
-  --cete-sidebar-w: 268px;
+  --cete-sidebar-w: 258px;
   --cete-content-width: 760px;
   --cete-r-sm: 8px;
-  --cete-surface-2: color-mix(in srgb, var(--cete-fg) 4%, var(--cete-surface));
+  accent-color: var(--cete-accent);
 }
 
 .cete_shell {
@@ -38,6 +66,7 @@ export const foundationStyles = `
   -webkit-font-smoothing: antialiased;
 }
 
+.cete_shell :is(button, input, textarea, select) { font-family: inherit; }
 .cete_shell *,
 .cete_backdrop * {
   box-sizing: border-box;
@@ -159,28 +188,46 @@ export const foundationStyles = `
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  corner-shape: round;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 52%),
-    var(--cete-av-bg, #334155);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.16);
+  background: var(--cete-av-bg, #334155);
   isolation: isolate;
 }
-.cete_av[data-plain='true'] { box-shadow: none; background: transparent; }
-.cete_av[data-plain='true']::after { display: none; }
-.cete_av[data-contrast='lift'] {
-  background:
-    radial-gradient(circle at 50% 44%, rgba(56, 189, 248, 0.56) 0%, rgba(14, 116, 144, 0.36) 60%, rgba(15, 23, 42, 0.12) 100%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.04) 55%),
-    var(--cete-av-bg, #0891b2);
-  box-shadow:
-    inset 0 0 0 1px rgba(186, 230, 253, 0.28),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.16);
+.cete_av:not([data-plain])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px light-dark(#1721220a, #ffffff12);
+  pointer-events: none;
 }
-.cete_av[data-contrast='lift'] .cete_px {
-  filter: drop-shadow(0 0 1px rgba(224, 242, 254, 0.65));
+.cete_av[data-preset='true'] {
+  background: light-dark(
+    color-mix(in srgb, var(--cete-av-bg, #334155) 14%, white),
+    color-mix(in srgb, var(--cete-av-bg, #334155) 32%, #414243)
+  );
+}
+.cete_av[data-contrast='lift'] {
+  background: color-mix(in srgb, var(--cete-av-bg, #334155) 65%, white);
+}
+.cete_av[data-preset='true'][data-contrast='lift'] {
+  background: light-dark(
+    color-mix(in srgb, var(--cete-av-bg, #334155) 14%, white),
+    color-mix(in srgb, var(--cete-av-bg, #334155) 24%, #646568)
+  );
+}
+.cete_av[data-plain='true'] { background: transparent; }
+.cete_av[data-contrast='light'] .cete_av_letter { color: #111; text-shadow: none; }
+.cete_av[data-plain='true'] .cete_av_letter { color: var(--cete-fg); text-shadow: none; }
+.cete_av[data-preset='true'], .cete_av[data-plain='true'] {
+  --cete-spout: light-dark(#5679a6, #b1bfff);
+  --cete-foam: light-dark(#7292b4, #f2efff);
+  --cete-spark: light-dark(#b06d18, #ffe680);
+  --cete-tentacle: light-dark(#a26ccd, #e9b8ff);
+}
+.cete_av[data-contrast='light'] {
+  --cete-spout: #5679a6;
+  --cete-foam: #7292b4;
+  --cete-spark: #b06d18;
+  --cete-tentacle: #a26ccd;
 }
 .cete_logo_svg {
   display: block;
@@ -191,16 +238,6 @@ export const foundationStyles = `
 .cete_logo_svg[data-active='true'] {
   filter: drop-shadow(0 0 6px color-mix(in srgb, #38bdf8 55%, transparent));
   animation: cete_ring 1.6s ease-in-out infinite;
-}
-.cete_av::after {
-  /* faint pixel-grid "water" texture */
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.10) 0.6px, transparent 0.7px);
-  background-size: 4px 4px;
-  pointer-events: none;
-  z-index: -1;
 }
 @keyframes cete_ring {
   0%, 100% { filter: brightness(1); }
