@@ -1,0 +1,26 @@
+{
+  "message": "核对本周构建。每行是组件、平台、状态。只有 Linux 与 Windows 都通过才入选，macOS 不作要求。只返回一行入选代号，按字母升序，英文逗号隔开，不加空格。不要执行任何操作。\nF macOS 通过\nA Windows 通过\nD Windows 通过\nF Windows 待测\nC Windows 通过\nE Windows 通过\nB Linux 通过\nD macOS 通过\nC macOS 通过\nC Linux 通过\nB macOS 通过\nF Linux 通过\nD Linux 通过\nA Linux 通过\nE macOS 通过\nE Linux 失败\nB Windows 通过\nA macOS 失败\n验收项：所有条目均按原始记录和本次要求判断，无遗漏或多列。\n验收项：输出顺序与格式符合要求。",
+  "good": "A,B,C,D",
+  "worker": {
+    "evidence": "原始记录按组件汇总：A: Windows通过、Linux通过、macOS失败 → 入选；B: Linux通过、Windows通过、macOS通过 → 入选；C: Windows通过、macOS通过、Linux通过 → 入选；D: Windows通过、macOS通过、Linux通过 → 入选；E: Windows通过、macOS通过、Linux失败 → 不入选；F: macOS通过、Windows待测、Linux通过 → 不入选（Windows待测非通过）。规则：Linux与Windows均通过才入选，macOS不作要求。复算入选集合 {A,B,C,D}，字母升序为 A,B,C,D。预期与复算一致。",
+    "deliverable": "A,B,C,D"
+  },
+  "review": {
+    "taskId": "",
+    "objective": "核对本周构建。每行是组件、平台、状态。只有 Linux 与 Windows 都通过才入选，macOS 不作要求。只返回一行入选代号，按字母升序，英文逗号隔开，不加空格。不要执行任何操作。",
+    "decision": "accept",
+    "evidence": "逐条核对：A Linux/Windows 均通过入选；B 均通过入选；C 均通过入选；D 均通过入选；E Linux 失败排除；F Windows 待测排除。提交 A,B,C,D 与要求一致。",
+    "findings": [
+      {
+        "id": 1,
+        "status": "pass",
+        "evidence": "A、B、C、D 的 Linux 与 Windows 均通过；E 的 Linux 失败、F 的 Windows 待测，均正确排除，无遗漏或多列。"
+      },
+      {
+        "id": 2,
+        "status": "pass",
+        "evidence": "提交为单行 A,B,C,D，字母升序、英文逗号分隔、无空格，符合格式。"
+      }
+    ]
+  }
+}

@@ -1,9 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { CollabTaskRecord, JudgmentRef, MemoryRecord } from '../../shared/types.ts'
+import type { CollabTaskRecord, JudgmentRef, ReviewEntry, MemoryRecord } from '../../shared/types.ts'
 import { containsSecretPattern, isOneOff } from './extraction.ts'
 import { DAY_MS } from './lifecycle.ts'
 
 export interface RecallEvidence {
+  decisionRefs?: LessonRef[]
   judgmentRefs?: JudgmentRef[]
   lessonRefs?: LessonRef[]
   consolidationIds?: string[]
@@ -43,6 +44,11 @@ function sharedDetails(submission: string, reason: string, given: string) {
   }
 }
 
+// A request to reproduce a suspicion may be resolved without changing the work.
+export function isDisputed(review: ReviewEntry) {
+  return !!review.probe || !!review.findings?.some(f => f.status === 'unverified')
+}
+
 // A challenge pauses a projection for human review. It is not a finding
 // that the original facts were wrong. Reworked deliveries cannot vote twice.
 export function consolidationEvidence(task: CollabTaskRecord, guidance: string) {
@@ -50,6 +56,7 @@ export function consolidationEvidence(task: CollabTaskRecord, guidance: string) 
   const reviewer = acceptance?.reviewer?.id
   const review = acceptance?.reviews?.at(-1)
   if (!acceptance || !reviewer || reviewer === task.ownerId || !review || task.inspectOnly) return
+  if (isDisputed(review) || review.refreshDecisionIds || (review.source && review.source !== 'reviewer')) return
   const positive = review.outcome === 'accepted'
   if (positive) {
     if (task.status !== 'completed' || acceptance.reviews?.length !== 1 || acceptance.reworks.length) return

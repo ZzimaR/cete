@@ -24,6 +24,7 @@ const PAGE = 6000
 
 // Only a claimed reviewer may load the unpublished candidate, never a task list or status tool.
 export interface ReviewSubmission extends RecallEvidence, Pick<MessageRecord, 'text' | 'durationMs' | 'modelUsed' | 'usage' | 'steps' | 'contextTrace' | 'reasoning'> {
+  toolFree?: boolean
   proofs: string[]
 }
 
@@ -155,14 +156,15 @@ interface InboxRow {
   created_at_ms: number
 }
 
-const TASK_PREVIEW = `id, parent_task_id, chain_id, conversation_id, conversation_name, requester_id, requester_name,
+const taskPreview = (limit: number) => `id, parent_task_id, chain_id, conversation_id, conversation_name, requester_id, requester_name,
   owner_id, owner_name, mode, status, depends_on_json, notify_bot_id, notify_bot_name, hop_count,
   timeout_sec, termination_reason, runner_id, acceptance_json, verifier_id, inspect_only,
   pause_reason, review_phase, review_at_ms, question_json, answers_json,
   post_result, lease_expires_at_ms, error, created_at_ms, started_at_ms,
   completed_at_ms, updated_at_ms,
   substr(objective, 1, ${PREVIEW}) AS objective, substr(objective, ${PREVIEW + 1}, 1) != '' AS objective_more,
-  substr(result, 1, ${PREVIEW}) AS result, substr(result, ${PREVIEW + 1}, 1) != '' AS result_more`
+  substr(result, 1, ${limit}) AS result, substr(result, ${limit + 1}, 1) != '' AS result_more`
+const TASK_PREVIEW = taskPreview(PREVIEW)
 
 const INBOX_PREVIEW = `id, recipient_id, from_bot_id, from_bot_name, conversation_id, conversation_name, task_id, kind,
   title, read, created_at_ms,
@@ -246,7 +248,9 @@ export class CeteTaskInboxService {
   private dependencyQuery?: StatementSync
   private readonly dbPath: string
 
-  constructor(private readonly dataDir: string) {
+  constructor(private readonly dataDir: string,
+    private readonly revisions?: (room: string, refs: NonNullable<RecallEvidence['decisionRefs']>) => string[] | undefined,
+  ) {
     this.dbPath = join(dataDir, 'tasks.sqlite')
   }
 
@@ -346,6 +350,7 @@ export class CeteTaskInboxService {
         ['review_phase', 'ALTER TABLE collab_tasks ADD COLUMN review_phase TEXT'],
         ['review_at_ms', 'ALTER TABLE collab_tasks ADD COLUMN review_at_ms INTEGER'],
         ['submission_json', 'ALTER TABLE collab_tasks ADD COLUMN submission_json TEXT'],
+        ['decision_refs_json', 'ALTER TABLE collab_tasks ADD COLUMN decision_refs_json TEXT'],
         ['question_json', 'ALTER TABLE collab_tasks ADD COLUMN question_json TEXT'],
         ['answers_json', 'ALTER TABLE collab_tasks ADD COLUMN answers_json TEXT'],
         ['checkpoint', 'ALTER TABLE collab_tasks ADD COLUMN checkpoint TEXT'],
@@ -481,10 +486,42 @@ export class CeteTaskInboxService {
     return this.getTask(id)!
   }
 
-  getTask(id: string, preview = false): CollabTaskRecord | undefined {
+  getTask(id: string, preview = false, resultLimit = PREVIEW): CollabTaskRecord | undefined {
     const db = this.ensureDb()
-    const row = db.prepare(`SELECT ${preview ? TASK_PREVIEW : '*'} FROM collab_tasks WHERE id = ?`).get(id) as TaskRow | undefined
+    const columns = preview && Number.isSafeInteger(resultLimit) && resultLimit > PREVIEW
+      ? taskPreview(Math.min(PAGE, resultLimit)) : TASK_PREVIEW
+    const row = db.prepare(`SELECT ${preview ? columns : '*'} FROM collab_tasks WHERE id = ?`).get(id) as TaskRow | undefined
     return row ? rowToTask(row) : undefined
+  }
+
+  changedDecisions(room: string, refs: RecallEvidence['decisionRefs']) {
+    if (!refs?.length) return []
+    try { return this.revisions?.(room, refs) }
+    catch { return undefined }
+  }
+
+  outdatedResults(tasks: CollabTaskRecord[]): Set<string> {
+    const ids = tasks.filter(t => t.status === 'completed' && t.result).map(t => t.id)
+    if (!ids.length) return new Set()
+    const linked = this.ensureDb().prepare(
+      'SELECT id, conversation_id, decision_refs_json FROM collab_tasks WHERE decision_refs_json IS NOT NULL AND id IN (SELECT value FROM json_each(?))',
+    ).all(JSON.stringify(ids)) as Array<{ id: string; conversation_id: string; decision_refs_json: string }>
+    return new Set(linked.filter(row =>
+      this.changedDecisions(row.conversation_id, JSON.parse(row.decision_refs_json))?.length !== 0,
+    ).map(row => row.id))
+  }
+
+  // References stay in the task store. A retired release must not be reintroduced
+  // as evidence via an old result, including results of dependent tasks.
+  canReuseResult(id: string, room: string, collect?: RecallEvidence['decisionRefs']): boolean {
+    const row = this.ensureDb().prepare(
+      'SELECT decision_refs_json FROM collab_tasks WHERE id=? AND conversation_id=?',
+    ).get(id, room) as { decision_refs_json: string | null } | undefined
+    if (!row?.decision_refs_json) return true
+    const refs = JSON.parse(row.decision_refs_json) as NonNullable<RecallEvidence['decisionRefs']>
+    if (this.changedDecisions(room, refs)?.length !== 0) return false
+    collect?.push(...refs)
+    return true
   }
 
   // Offsets count Unicode code points, as in SQLite substr(). Fetch one extra character
@@ -546,7 +583,8 @@ export class CeteTaskInboxService {
       if (!members.has(row.owner_id) || (row.reviewer && !members.has(row.reviewer))) reason = 'missing'
       else if (row.question) reason = 'answer'
       else if (row.status === 'paused') {
-        if (row.pause_reason === 'verification' || row.pause_reason === 'file_conflict' || row.pause_reason === 'interrupted') reason = row.pause_reason
+        if (row.pause_reason === 'verification' && row.review_phase === 'review') reason = 'review_interrupted'
+        else if (row.pause_reason === 'verification' || row.pause_reason === 'file_conflict' || row.pause_reason === 'interrupted') reason = row.pause_reason
       } else if (row.status === 'pending' && row.review_phase && minutes >= 30) reason = row.review_phase
       else if (row.reworks >= 2) reason = 'rework'
       if (reason) issues.set(row.id, {
@@ -712,11 +750,12 @@ export class CeteTaskInboxService {
     this.ensureDb().prepare("UPDATE collab_tasks SET status='pending' WHERE id=? AND status='waiting'").run(id)
   }
 
-  enqueueResume(id: string): boolean {
+  enqueueResume(id: string, reviewAtMs?: number): boolean {
     return this.ensureDb().prepare(`
       UPDATE collab_tasks SET status = 'pending', pause_reason = NULL, updated_at_ms = ?
       WHERE id = ? AND mode = 'async' AND status = 'paused' AND question_json IS NULL
-    `).run(Date.now(), id).changes === 1
+        AND (? IS NULL OR (review_phase='review' AND review_at_ms=? AND submission_json IS NOT NULL))
+    `).run(Date.now(), id, reviewAtMs ?? null, reviewAtMs ?? null).changes === 1
   }
 
   ownsAsyncLease(id: string, runner: string): boolean {
@@ -746,8 +785,8 @@ export class CeteTaskInboxService {
 
   pauseAsync(id: string, runner: string | undefined, checkpoint?: string, reason?: CollabTaskRecord['pauseReason'], expectedGuidance?: string, review?: ReviewEntry): boolean {
     const entry = review ? JSON.stringify(review) : null
-    // A manual pause keeps the candidate. A failed verification requires fresh evidence.
-    const invalidate = reason ? 'review_phase=NULL, review_at_ms=NULL, submission_json=NULL,' : ''
+    // Keep the sealed candidate during a manual pause or a lost verdict. A failed verification requires fresh evidence.
+    const invalidate = reason && !review?.interrupted ? 'review_phase=NULL, review_at_ms=NULL, submission_json=NULL,' : ''
     return this.ensureDb().prepare(`
       UPDATE collab_tasks SET status = 'paused', runner_id = NULL, lease_expires_at_ms = NULL,
         acceptance_json = ${WITH_REVIEW}, ${invalidate}
@@ -761,7 +800,8 @@ export class CeteTaskInboxService {
 
   enqueueGuidance(id: string, text: string): boolean {
     return this.ensureDb().prepare(`
-      UPDATE collab_tasks SET guidance = guidance || ?, updated_at_ms = ?, ${INVALIDATE_REVIEW}
+      UPDATE collab_tasks SET guidance = guidance || ?, updated_at_ms = ?,
+        pause_reason=CASE WHEN review_phase IS NULL THEN pause_reason END, ${INVALIDATE_REVIEW}
       WHERE id = ? AND mode = 'async' AND status IN ('pending','waiting','running','paused')
         AND length(guidance) + length(?) <= 24000
     `).run(text, Date.now(), id, text).changes === 1
@@ -796,7 +836,9 @@ export class CeteTaskInboxService {
     const now = Date.now()
     const entry = review ? JSON.stringify(review) : null
     const row = this.ensureDb().prepare(`
-      UPDATE collab_tasks SET updated_at_ms = ?, ${INVALIDATE_REVIEW},
+      UPDATE collab_tasks SET updated_at_ms = ?, ${review?.refreshDecisionIds?.length ? `
+        status='pending', runner_id=NULL, lease_expires_at_ms=NULL, inspect_only=1,
+        review_phase=NULL, review_at_ms=NULL, submission_json=NULL, checkpoint=NULL` : INVALIDATE_REVIEW},
         acceptance_json = json_insert(${WITH_REVIEW}, '$.reworks[#]', json_object('atMs', ?, 'reason', ?))
       WHERE id = ? AND status = 'running' AND runner_id = ? AND guidance = ?
         AND lease_expires_at_ms > ? AND verifier_id IS NOT NULL
@@ -807,10 +849,10 @@ export class CeteTaskInboxService {
   }
 
   finishVerified(task: CollabTaskRecord, runner: string, guidance: string, text: string,
-    delivery: ReturnType<typeof prepareDelivery>, review?: ReviewEntry): CollabTaskRecord | undefined {
+    delivery: ReturnType<typeof prepareDelivery>, review?: ReviewEntry, refs?: RecallEvidence['decisionRefs']): CollabTaskRecord | undefined {
     let completed: CollabTaskRecord | undefined
     this.transaction(() => {
-      completed = this.commitResult(task.id, runner, guidance, text, undefined, task.verifierId)
+      completed = this.commitResult(task.id, runner, guidance, text, undefined, task.verifierId, refs)
       if (!completed) return
       if (delivery.payload) {
         this.ensureDb().prepare('INSERT INTO accepted_artifacts(task_id, payload) VALUES (?, ?)').run(task.id, delivery.payload)
@@ -826,15 +868,16 @@ export class CeteTaskInboxService {
     return completed
   }
 
-  finishAsync(id: string, runner: string, guidance: string, text: string, failure?: 'timeout' | 'error') {
-    return this.commitResult(id, runner, guidance, text, failure)
+  finishAsync(id: string, runner: string, guidance: string, text: string, failure?: 'timeout' | 'error', refs?: RecallEvidence['decisionRefs']) {
+    return this.commitResult(id, runner, guidance, text, failure, undefined, refs)
   }
 
-  private commitResult(id: string, runner: string, guidance: string, text: string, failure?: 'timeout' | 'error', verifiedBy?: string): CollabTaskRecord | undefined {
+  private commitResult(id: string, runner: string, guidance: string, text: string, failure?: 'timeout' | 'error', verifiedBy?: string, refs?: RecallEvidence['decisionRefs']): CollabTaskRecord | undefined {
     const now = Date.now()
     // A concurrent instruction invalidates a successful result until the worker consumes it.
     const row = this.ensureDb().prepare(`
       UPDATE collab_tasks SET status = ?, termination_reason = ?, result = ?, error = ?,
+        decision_refs_json = ?,
         completed_at_ms = ?, updated_at_ms = ?, lease_expires_at_ms = NULL, checkpoint = NULL,
         submission_json=NULL, review_phase=NULL, review_at_ms=NULL
       WHERE id = ? AND runner_id = ? AND status = 'running' AND lease_expires_at_ms > ?
@@ -844,6 +887,7 @@ export class CeteTaskInboxService {
       RETURNING *
     `).get(failure ? 'failed' : 'completed', failure ?? 'completed',
       failure ? null : text, failure ? text.slice(0, 2000) : null,
+      refs?.length ? JSON.stringify([...new Map(refs.map(ref => [ref.id, ref])).values()]) : null,
       now, now, id, runner, now, failure ? 1 : 0, guidance, verifiedBy ?? null, resultHeading(text)) as unknown as TaskRow | undefined
     return row && rowToTask(row)
   }
@@ -872,15 +916,15 @@ export class CeteTaskInboxService {
     return Number(res.changes ?? 0) > 0
   }
 
-  markCompleted(id: string, result: string): CollabTaskRecord | undefined {
+  markCompleted(id: string, result: string, refs?: RecallEvidence['decisionRefs']): CollabTaskRecord | undefined {
     const db = this.ensureDb()
     const now = Date.now()
     const content = String(result ?? '')
     db.prepare(`
       UPDATE collab_tasks
-      SET status = 'completed', termination_reason = 'completed', result = ?, error = NULL, completed_at_ms = ?, updated_at_ms = ?
+      SET status = 'completed', termination_reason = 'completed', result = ?, decision_refs_json = ?, error = NULL, completed_at_ms = ?, updated_at_ms = ?
       WHERE id = ? AND verifier_id IS NULL AND json_extract(acceptance_json, '$.firstLineChoices') IS NULL AND status IN ('pending', 'running', 'waiting')
-    `).run(content, now, now, id)
+    `).run(content, refs?.length ? JSON.stringify(refs) : null, now, now, id)
     return this.getTask(id)
   }
 

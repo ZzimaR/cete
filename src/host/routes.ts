@@ -187,7 +187,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             }
             const tasks = runtime.tasks.listTasks({ conversationId: room.id, results: true, preview: true,
               beforeResult: params.get('before') ?? undefined, limit: 31 })
-            return jsonResponse({ tasks: tasks.slice(0, 30), more: tasks.length > 30 })
+            return jsonResponse({ tasks: runtime.attachLiveProgress(tasks.slice(0, 30)), more: tasks.length > 30 })
           }
           if (reviewId !== null) {
             const task = runtime.tasks.getTask(reviewId, true)
@@ -210,7 +210,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             const source = requestId && store.getBot(task.conversationId)?.kind === 'room'
               ? store.getMessagesAround(task.conversationId, requestId, 0)?.[0] : undefined
             const requestText = source?.role === 'user' && !source.dmFromBotId ? source.text : undefined
-            const response = jsonResponse({ ok: true, task, requestText })
+            const response = jsonResponse({ ok: true, task: runtime.attachLiveProgress([task])[0], requestText })
             response.headers.set('Cache-Control', 'no-store')
             return response
           }
@@ -243,7 +243,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           return jsonResponse({ ok: true, tasks, activeCount: runtime.tasks.countActiveTasks(params.get('conversationId') ?? undefined) })
         }
         const body = await readJson<{
-          action: 'create' | 'cancel' | 'delete' | 'steer' | 'steer-dm' | 'pause' | 'resume' | 'answer'
+          action: 'create' | 'cancel' | 'delete' | 'steer' | 'steer-dm' | 'pause' | 'resume' | 'answer' | 'retry-review'
+          reviewAtMs?: number
           questionId?: string
           quiet?: boolean
           taskId?: string
@@ -286,6 +287,12 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         if (body.action === 'steer' && body.taskId) {
           const steered = runtime.steerAsyncTask(body.taskId, String(body.message ?? ''))
           return jsonResponse({ ok: true, ...steered })
+        }
+        if (body.action === 'retry-review' && body.taskId) {
+          if (!Number.isSafeInteger(body.reviewAtMs) || !(body.reviewAtMs! > 0)) {
+            throw new CeteError('任务已变化，请刷新后再操作。', 'CETE_INVALID_ARGS')
+          }
+          return jsonResponse({ ok: true, task: runtime.setTaskPaused(body.taskId, false, body.reviewAtMs) })
         }
         if ((body.action === 'pause' || body.action === 'resume') && body.taskId) {
           return jsonResponse({ ok: true, task: runtime.setTaskPaused(body.taskId, body.action === 'pause') })
@@ -458,7 +465,17 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const afterSeq = Number(url.searchParams.get('afterSeq') || 0)
         const beforeSeq = Number(url.searchParams.get('beforeSeq') || 0)
         const page = store.getMessagePage(bot.id, { limit, afterSeq, beforeSeq, prefix: url.searchParams.get('prefix') || undefined, cursorId: url.searchParams.get('cursorId') || undefined })
-        return jsonResponse({ ok: true, bot: toPublicBot(bot), ...page, compaction: store.getCompaction(bot.id) })
+        // Older messages may predate a change of memory policy. Keep the trace
+        // but do not offer a feedback action the host would reject.
+        const history = runtime.memory.markSharedReplies(bot.id, page.messages)
+        const messages = runtime.canLearnJudgments() ? history : history.map(message => {
+          const trace = message.contextTrace
+          if (!trace?.loadedMemories.some(m => m.judgmentRef)) return message
+          return { ...message, contextTrace: { ...trace,
+            loadedMemories: trace.loadedMemories.map(m => ({ ...m, judgmentRef: undefined })),
+          } }
+        })
+        return jsonResponse({ ok: true, bot: toPublicBot(bot), ...page, messages, compaction: store.getCompaction(bot.id) })
       }),
     },
     {
@@ -802,6 +819,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           limit: Number.isFinite(limitRaw) ? limitRaw : 200,
         })
         runtime.memory.feedback.annotate(memories)
+        runtime.memory.annotatePublications(memories)
         const held = runtime.memory.pendingChangeIds(memories)
         return jsonResponse({
           ok: true,
@@ -837,6 +855,18 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       fetch: wrap(async (req) => {
         const id = new URL(req.url, 'http://localhost').searchParams.get('id') ?? ''
         return jsonResponse({ ok: true, history: runtime.memory.history(id) })
+      }),
+    },
+    {
+      path: '/api/cete/memories-publish',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        const body = await readJson<{ id: string; updatedAtMs: number; roomId: string; content: string; pinned?: boolean }>(req)
+        const room = typeof body?.roomId === 'string' && store.getBot(body.roomId)
+        if (!room || room.kind !== 'room') throw new CeteError('目标群聊已不存在。', 'CETE_NOT_FOUND')
+        const memory = runtime.memory.publish({ id: body.id, updatedAtMs: body.updatedAtMs }, room.id, body.content, body.pinned === true)
+        return jsonResponse({ ok: true, memory })
       }),
     },
     {
@@ -877,8 +907,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       fetch: wrap(async (req) => {
         const body = await readJson<ConfirmPendingInput & { id?: string }>(req)
         if (!body?.id) throw new CeteError('Missing memory id.', 'CETE_INVALID_ARGS')
-        if (body.action !== 'approve' && body.action !== 'dismiss') {
-          throw new CeteError('action must be "approve" or "dismiss".', 'CETE_INVALID_ARGS')
+        if (body.action !== 'approve' && body.action !== 'dismiss' && body.action !== 'replace') {
+          throw new CeteError('action must be "approve", "replace" or "dismiss".', 'CETE_INVALID_ARGS')
         }
         const result = runtime.memory.confirmPending(body.id, body)
         return jsonResponse({ ok: true, ...result, counts: runtime.memory.counts() })

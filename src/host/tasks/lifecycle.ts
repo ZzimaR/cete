@@ -61,7 +61,7 @@ export function buildDeliveryStageSummary(stages: readonly CollabTaskRecord[], c
       : (t.status === 'running' && t.startedAtMs ? `运行中 ${Math.max(1, Math.round((Date.now() - t.startedAtMs) / 1000))}s` : '-')
     const summary = t.error
       ? `错误: ${clip(t.error, 140)}`
-      : (t.result ? clip(t.result, 160) : clip(t.objective, 100))
+      : clip(t.objective, 100)
     return `- ${t.id} | @${t.ownerName} | ${t.status}${t.terminationReason ? `/${t.terminationReason}` : ''} | ${dur} | ${summary}`
   })
   return `[本次交付链完整阶段状态${chainId ? ` · ${chainId}` : ''}]\n${lines.join('\n')}`

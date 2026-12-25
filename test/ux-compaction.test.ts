@@ -411,6 +411,34 @@ test('long-context compaction summarizes older history, injects summary into LLM
   assert.equal(store.getCompaction(bot.id), null)
 })
 
+test('a checkpoint preserves user notes without copying revocable room answers into permanent history', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-shared-checkpoint-'))
+  let prompt = ''
+  const runtime = trackDisposable(t, new CeteRuntime(createMockCtx(input => {
+    prompt = JSON.stringify(input.messages)
+    return 'Standard meeting notes'
+  }) as never, store))
+  const speaker = store.saveBot({ name: 'Coordinator', mode: 'chat' })
+  const room = store.saveBot({ name: 'Meeting', kind: 'room', memberIds: [speaker.id] })
+  const source = runtime.memory.create({ scope: 'bot', scopeId: speaker.id, dmOnly: true, type: 'fact', content: 'PrivateFact' })
+  const pub = runtime.memory.publish(source, room.id, 'ShareablePolicy', true)
+  store.appendMessage(room.id, { role: 'user', status: 'done', text: 'KeepThisUserNote' })
+  store.appendMessage(room.id, {
+    role: 'bot', status: 'done', senderId: speaker.id, text: 'DerivedRoomAnswer',
+    sharedDecisionRefs: [{ id: pub.id, updatedAtMs: pub.updatedAtMs }],
+  })
+  for (const text of ['PlainPersistentAnswer', 'recent item one', 'recent item two']) {
+    store.appendMessage(room.id, { role: 'bot', status: 'done', senderId: speaker.id, text })
+  }
+  const result = await runtime.compactHistory(room.id, { keepRecent: 2 })
+  assert.equal(result.summarizedNow, 3)
+  assert.match(prompt, /KeepThisUserNote/)
+  assert.match(prompt, /PlainPersistentAnswer/)
+  assert.doesNotMatch(prompt, /DerivedRoomAnswer|PrivateFact|ShareablePolicy/)
+  runtime.memory.archive(pub.id)
+  assert.equal(store.readAllMessages(room.id)[1]?.text, 'DerivedRoomAnswer')
+})
+
 test('compaction covers history beyond one page and invalidates summaries after deletion', async t => {
   const dir = testTempDir(t, 'cete-ux-compaction-')
   let prompt = ''

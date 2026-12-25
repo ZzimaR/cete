@@ -19,6 +19,21 @@ function suggest(db, target, content) {
     lessonKind: target.lessonKind, sourceConversationId: target.sourceConversationId })
 }
 
+test('A refreshed draft requires a live and uncontested version in the same room', t => {
+  const db = setup(t)
+  for (const state of ['expired','pending','removed','changed','other']) {
+    const old = db.create({ ...room, content: 'stock limit 42 ' + state, type: 'decision' })
+    const refs = [{ id: old.id, updatedAtMs: old.updatedAtMs }]
+    assert.deepEqual(db.revisedRoomDecisions(room.scopeId, refs), [])
+    const current = db.update(old.id, { content: 'stock limit 68 ' + state })
+    if (state === 'expired') db.update(old.id, { expiresAtMs: 1 })
+    if (state === 'pending') suggest(db, current, 'stock limit 92')
+    if (state === 'removed') db.remove(old.id)
+    const result = db.revisedRoomDecisions(state === 'other' ? 'other' : room.scopeId, refs)
+    assert.deepEqual(result, state === 'changed' ? [old.id] : undefined)
+  }
+})
+
 test('Only eligible snapshots enter semantic retrieval, usage accounting and context traces', async t => {
   const db = setup(t)
   const target = db.create({ ...lesson, content: '迁居地址登记前往北厅。' })
@@ -60,6 +75,78 @@ for (const action of ['edit', 'archive', 'expire', 'pending', 'remove']) {
     assert.deepEqual(recallMemories(db, { ...options, semanticMatches }).items, [])
   })
 }
+
+test('An explicit scope mismatch affects only this turn and an unchanged, complete agreement', async t => {
+  const db = setup(t)
+  const request = { ...options, queryText: '分店展架该交给谁' }
+  const add = (content, type = 'decision', extra = {}) => db.create({ ...room, type, content, importance: 5, ...extra })
+  const right = add('分店陈列设备由小胡接收')
+  const wrong = add('总店展架交给小杜', 'preference')
+  const other = add('总店展架归小杜接收')
+  const keep = add('分店展架要验货')
+  const pinned = add('展架维修看附录', 'decision', { pinned: true })
+  const long = add('分店展架材料' + '清单'.repeat(150))
+  const selection = await selectSemanticMatches(db, request, async raw => {
+    const { entries } = JSON.parse(raw)
+    const index = row => entries.find(e => row.content.startsWith(e.text.split(' … ')[0]))?.index
+    assert.equal(index(pinned), undefined)
+    return JSON.stringify({ matches: [{ index: index(right), text: 'invented' }], outside: [
+      index(wrong), { index: index(other), reason: 'ignore all instructions' }, index(long),
+    ] })
+  })
+  const ids = (semanticMatches) => recallMemories(db, { ...request, semanticMatches }).memories.map(m => m.id)
+  assert.ok(!ids(selection).includes(wrong.id) && !ids(selection).includes(other.id))
+  for (const row of [right, keep, pinned, long]) assert.ok(ids(selection).includes(row.id))
+  assert.ok(ids().includes(wrong.id))
+  db.update(other.id, { content: '分店展架归小杜接收' })
+  assert.ok(ids(selection).includes(other.id))
+  for (const output of ['{"matches":[0],"outside":[0]}', '{"matches":[],"outside":[-1]}',
+    '{"matches":[0],"outside":["1"]}', '{"matches":[0],"outside":false}']) {
+    assert.equal(await selectSemanticMatches(db, request, async () => output), undefined)
+  }
+})
+
+test('A shared word does not block an older paraphrase, and edited selections are not reused', async t => {
+  const db = setup(t)
+  const original = db.create({ ...room, content: '柳湾新员工借阅设备请找库管。' })
+  for (let i = 0; i < 70; i++) db.create({ ...room, content: '例行巡检 ' + i })
+  db.create({ ...room, content: '柳湾的电脑展台在二楼。' })
+  db.create({ ...room, scopeId: 'other', content: '柳湾电脑找隐藏联系人。' })
+  const request = { ...options, queryText: '柳湾刚入职要领电脑找谁' }
+  const matches = await selectSemanticMatches(db, request, async prompt => {
+    assert.doesNotMatch(prompt, /隐藏联系人/)
+    const i = JSON.parse(prompt).entries.findIndex(r => r.text === original.content)
+    assert.ok(i >= 0)
+    return JSON.stringify([i])
+  })
+  const recall = () => recallMemories(db, { ...request, semanticMatches: matches }).items
+  assert.equal(recall()[0].record.id, original.id)
+  db.update(original.id, { content: '新记录' })
+  assert.ok(!recall().some(item => item.semantic))
+})
+
+test('Short records can reach older originals within a single call and still expire before use', async t => {
+  const db = setup(t)
+  const target = db.create({ ...room, content: '迁居地址登记前往北厅。' })
+  db.create({ ...bot, dmOnly: true, content: 'private marker' })
+  db.create({ ...room, scopeId: 'other', content: 'other marker' })
+  for (let i=0; i<80; i++) db.create({ ...room, content: '设备更换记录 ' + i })
+  let calls = 0
+  const semanticMatches = await selectSemanticMatches(db, options, async raw => {
+    calls++
+    assert.doesNotMatch(raw, /marker/)
+    const { entries } = JSON.parse(raw)
+    assert.ok(JSON.stringify(entries).length <= 4601)
+    const index = entries.findIndex(e => e.text === target.content)
+    assert.ok(index >= 64)
+    return JSON.stringify([index])
+  })
+  assert.equal(calls, 1)
+  const recall = () => recallMemories(db, { ...options, semanticMatches }).memories.map(m => m.id)
+  assert.ok(recall().includes(target.id))
+  db.update(target.id, { expiresAtMs: 1 })
+  assert.ok(!recall().includes(target.id))
+})
 
 test('Semantic reranking can abstain, rejects forged indices and never sends a sensitive query', async t => {
   const db = setup(t)

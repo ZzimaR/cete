@@ -2,6 +2,31 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
+import { DeliveryAudit } from '../src/host/tasks/delivery-audit.ts'
+import { taskLessonInput } from '../src/host/memory/lessons.ts'
+import { consolidationEvidence } from '../src/host/memory/evidence.ts'
+import { parseRoomVerdict } from '../src/host/tasks/acceptance.ts'
+import { taskCommandReply } from '../src/host/tasks/commands.ts'
+
+test('Reopened reviews require all specified command receipts on the submitted files', async t => {
+  const audit = new DeliveryAudit(testTempDir(t, 'cete-receipts-'), { files: [], command: 'unit', projectCommand: 'integration' })
+  const ok = 'unit · exit 0'
+  for (const proofs of [[], [ok], [ok, 'integration · exit 2'], [ok, 'other · exit 0']]) {
+    assert.equal(await audit.matchesSubmission(proofs), false)
+  }
+  assert.equal(await audit.matchesSubmission(['integration · exit 0', ok]), true)
+})
+
+test('An interruption or change of agreement is not a lesson about the worker', () => {
+  for (const source of ['host','decision','reviewer']) {
+    const review = { source, outcome:'paused', reason:'核对报表时应使用同一时区。' }
+    const task = { status:'paused', objective:'检查日报', acceptance:{reviewer:{id:'audit'},reviews:[review]} }
+    assert.equal(taskLessonInput(task,'')?.kind, source==='reviewer'?'review':undefined)
+    task.status='completed'
+    task.acceptance.reviews.push({ source:'reviewer',outcome:'accepted',reason:'已统一时区。' })
+    assert.equal(taskLessonInput(task,'')?.kind, source==='reviewer'?'rework':undefined)
+  }
+})
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 async function until(check) {
@@ -25,6 +50,64 @@ function setup(t, execute, jobs) {
 
 const accepted = JSON.stringify({ decision: 'accept', evidence: 'All three dates match the calendar.' })
 const returned = JSON.stringify({ decision: 'return', evidence: 'Missing July 2.' })
+
+test('A proposed example is neither a command, an observed failure nor a negative memory signal', () => {
+  const probe = { input: 'data', expected: 'unknown' }
+  const reason = 'DiscountRate requires a fallback'
+  const vote = { decision: 'return', evidence: reason }
+  for (const input of ['', 234, 'x'.repeat(601), 'sk-' + 'p'.repeat(40)]) {
+    const verdict = parseRoomVerdict(JSON.stringify({ ...vote, probe: { input, expected: 'test' } }), 'draft')
+    assert.equal(verdict.ok, false)
+    assert.equal(verdict.probe, undefined)
+  }
+  assert.equal(parseRoomVerdict(JSON.stringify({ ...vote, decision: 'accept', probe }), 'draft'), undefined)
+  for (const dispute of [{ probe }, { findings: [{ id: 1, status: 'unverified', evidence: reason }] }]) {
+    const review = { ...dispute, source: 'reviewer', preview: 'DiscountRate', reason, outcome: 'paused' }
+    const task = { status: 'paused', objective: 'check rates', acceptance: { reviewer: { id: 'qa' }, reviews: [review] } }
+    assert.equal(consolidationEvidence(task, ''), undefined)
+    assert.equal(taskLessonInput(task, ''), undefined)
+    task.status = 'completed'
+    task.acceptance.reviews.push({ source: 'reviewer', outcome: 'accepted', reason: 'No change needed' })
+    assert.equal(taskLessonInput(task, ''), undefined)
+  }
+})
+
+for (const limit of [0, 1]) test('Reviewer can withdraw a disputed example after reproduction, rework limit ' + limit, async t => {
+  const probe = { input: 'amount=0', expected: '0.00' }
+  const worker = [], peer = [], commands = []
+  const { runtime, input } = setup(t, async ({ prompt, tool, cwd }) => {
+    if (prompt.includes('[独立只读验收]')) {
+      peer.push(prompt)
+      return peer.length === 1 ? JSON.stringify({ decision: 'return', evidence: 'Check rounding', probe })
+        : JSON.stringify({ decision: 'accept', evidence: 'Same version produces 0.00' })
+    }
+    worker.push(prompt)
+    await tool('pwsh', { command: 'unit' }, async () => {
+      commands.push('unit')
+      return { value: { kind: 'foreground', cwd, exitCode: 0 } }
+    })
+    return 'same submission'
+  })
+  const { id } = runtime.dispatchAsyncTask({ ...input, objective: 'round totals\n验收命令：unit', reviewReworks: limit })
+  const task = () => runtime.tasks.getTask(id)
+  if (!limit) {
+    await until(() => task().status === 'paused')
+    assert.equal(commands.length, 1)
+    runtime.setTaskPaused(id, false)
+  }
+  await until(() => task().status === 'completed')
+  assert.deepEqual(commands, ['unit', 'unit'])
+  assert.equal(worker.length, 2)
+  assert.equal(peer.length, 2)
+  assert.ok(worker[1].includes(JSON.stringify(probe)))
+  assert.ok(peer[1].includes('"priorProbe":' + JSON.stringify(probe)))
+  assert.ok(!peer[0].includes('amount=0'))
+  const [first, last] = task().acceptance.reviews
+  assert.deepEqual(first.probe, probe)
+  assert.equal(first.failedCheck, undefined)
+  assert.equal(last.probe, undefined)
+  assert.equal(last.outcome, 'accepted')
+})
 
 test('HTTP dependency chains wait for independent review before releasing successors', async t => {
   const { createCeteFetchRoutes } = await import('../lib/index.js')
@@ -180,6 +263,138 @@ test('Malformed votes and exhausted rework pause without unlocking downstream ta
   assert.deepEqual(task().acceptance.reviews.map(r => r.outcome), ['paused', 'paused', 'accepted'])
 })
 
+for (const kind of ['malformed', 'offline']) test('Resume just the interrupted review after ' + kind + ', including command receipts', async t => {
+  let workers = 0, votes = 0, checks = 0
+  const { runtime, input } = setup(t, async ({ prompt, tool, cwd }) => {
+    if (prompt.includes('[独立只读验收]')) {
+      votes++
+      assert.match(prompt, /"submission":"one sealed memo"/)
+      assert.match(prompt, /"verifiedByHost":\["unit · exit 0"\]/)
+      if (kind === 'offline' && votes === 1) throw new Error('fixture disconnected')
+      return kind === 'malformed' && votes < 3 ? 'not a decision' : accepted
+    }
+    workers++
+    await tool('pwsh', { command: 'unit' }, async () => {
+      checks++
+      return { value: { kind: 'foreground', cwd, exitCode: 0 } }
+    })
+    return 'one sealed memo'
+  })
+  const { id } = runtime.dispatchAsyncTask({ ...input, objective: 'Report\n验收命令：unit' })
+  const task = () => runtime.tasks.getTask(id)
+  await until(() => task().status === 'paused')
+  const paused = task()
+  assert.equal(paused.reviewPhase, 'review')
+  assert.equal(paused.acceptance.reviews[0].interrupted, true)
+  assert.equal(paused.acceptance.reviews[0].preview, '')
+  assert.equal(runtime.tasks.getAcceptedArtifacts(id), undefined)
+  assert.equal(paused.result, undefined)
+  runtime.setTaskPaused(id, false, paused.reviewQueuedAtMs)
+  await until(() => task().status === 'completed')
+  assert.equal(task().acceptance.reworks.length, 0)
+  assert.equal(workers, 1)
+  assert.equal(checks, 1)
+  assert.equal(votes, kind === 'offline' ? 2 : 3)
+  assert.equal(task().result, 'one sealed memo')
+})
+
+for (const change of ['member', 'workspace']) test('Restoring the original ' + change + ' only resumes the sealed review', async t => {
+  let workers = 0, votes = 0
+  const { runtime, input, store, room, worker, other } = setup(t, ({ prompt }) => {
+    if (!prompt.includes('[独立只读验收]')) { workers++; return 'original' }
+    if (++votes === 1) throw Error('interrupted')
+    assert.match(prompt, /"submission":"original"/)
+    return accepted
+  })
+  const { id } = runtime.dispatchAsyncTask(input)
+  const task = () => runtime.tasks.getTask(id)
+  await until(() => task().status === 'paused')
+  const at = task().reviewQueuedAtMs
+  store.saveBot({ ...room, ...(change === 'member' ? { memberIds: [worker.id, other.id] } : { cwd: testTempDir(t, 'cete-moved-') }) })
+  runtime.setTaskPaused(id, false, at)
+  await until(() => task().status === 'paused' && task().acceptance.reviews.length === 2)
+  assert.equal(task().reviewQueuedAtMs, at)
+  assert.equal(votes, 1)
+  assert.equal(task().acceptance.reviews.at(-1).interrupted, true)
+  store.saveBot({ ...room, cwd: room.cwd ?? '' })
+  runtime.setTaskPaused(id, false, at)
+  await until(() => task().status === 'completed')
+  assert.equal(task().result, 'original')
+  assert.equal(workers, 1)
+  assert.equal(votes, 2)
+})
+
+test('A direct progress request and resume command respect the review stage', async t => {
+  let workers = 0, votes = 0
+  const { runtime, room, input, worker } = setup(t, ({ prompt }) => {
+    if (!prompt.includes('[独立只读验收]')) { workers++; return 'original' }
+    if (++votes === 1) throw Error('interrupted')
+    return accepted
+  })
+  const { id } = runtime.dispatchAsyncTask(input)
+  await until(() => runtime.tasks.getTask(id).status === 'paused')
+  const command = text => taskCommandReply(runtime, room.id, worker, '@Writer ' + id + ' ' + text, text)
+  assert.match(command('status'), /原稿已保留/)
+  assert.match(command('继续'), /原稿交回验收队列/)
+  await until(() => runtime.tasks.getTask(id).status === 'completed')
+  assert.equal(workers, 1)
+  assert.equal(votes, 2)
+})
+
+test('A stale resume-review action cannot silently restart a worker after steering', async t => {
+  const { createCeteFetchRoutes } = await import('../lib/index.js')
+  let edits = 0
+  const { runtime, input } = setup(t, async ({ prompt }) => {
+    if (prompt.includes('[独立只读验收]')) return edits === 1 ? 'invalid' : accepted
+    edits++
+    return prompt.includes('latest input') ? 'v2' : 'v1'
+  })
+  const { id } = runtime.dispatchAsyncTask(input)
+  const task = () => runtime.tasks.getTask(id)
+  await until(() => task().status === 'paused')
+  const route = createCeteFetchRoutes(runtime).find(r => r.path === '/api/cete/tasks')
+  const retry = reviewAtMs => route.fetch(new Request('http://localhost/api/cete/tasks', {
+    method: 'POST', headers: {'content-type':'application/json'},
+    body: JSON.stringify({action:'retry-review', taskId:id, reviewAtMs}),
+  }))
+  const at = task().reviewQueuedAtMs
+  assert.equal((await retry()).status, 400)
+  assert.equal((await retry(at + 1)).status, 409)
+  runtime.steerAsyncTask(id, 'latest input')
+  assert.equal(task().reviewPhase, undefined)
+  assert.equal((await retry(at)).status, 409)
+  assert.equal(task().status, 'paused')
+  assert.equal(edits, 1)
+  runtime.setTaskPaused(id, false)
+  await until(() => task().status === 'completed')
+  assert.equal(task().result, 'v2')
+})
+
+test('Interrupted review still checks the sealed file before asking for a new vote', async t => {
+  const { writeFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  let file, edits = 0, votes = 0
+  const { runtime, input } = setup(t, async ({ prompt, cwd }) => {
+    if (prompt.includes('[独立只读验收]')) return ++votes < 3 ? 'invalid' : accepted
+    edits++
+    file = join(cwd, 'note.txt')
+    writeFileSync(file, 'one')
+    return 'draft'
+  })
+  const { id } = runtime.dispatchAsyncTask({ ...input, objective: 'Report\n交付文件：note.txt' })
+  const task = () => runtime.tasks.getTask(id)
+  await until(() => task().status === 'paused')
+  assert.equal(task().reviewPhase, 'review')
+  writeFileSync(file, 'changed')
+  runtime.setTaskPaused(id, false)
+  await until(() => task().status === 'paused')
+  assert.match(task().acceptance.reviews.at(-1).reason, /发生变化/)
+  assert.equal(task().reviewPhase, undefined)
+  assert.equal(runtime.tasks.getAcceptedArtifacts(id), undefined)
+  assert.equal(edits, 1)
+  assert.equal(votes, 2)
+})
+
 test('Guidance during background settlement reaches the next worker turn', async t => {
   const waiting = Promise.withResolvers()
   const done = Promise.withResolvers()
@@ -294,6 +509,7 @@ test('Host checks use the exact native command and current file, reject spoofed 
   assert.match(task.acceptance.reviews[1].reason, /退出码为 1/)
   assert.match(task.acceptance.reviews[2].proofs[0], /memo.txt · 4 B · SHA-256 [a-f0-9]{64}/)
   assert.equal(store.getMessages(room.id).at(-1).reviewTaskId, id)
+  assert.equal(store.getMessages(room.id).at(-1).reviewLimited, undefined)
   assert.equal(store.getMessages(room.id).at(-1).reviewerBotId, task.acceptance.reviewer.id)
   runtime.dispatchAsyncTask({ ...input, reviewerId: undefined, deferStart: true })
   const route = createCeteFetchRoutes(runtime).find(r => r.path === '/api/cete/tasks')
@@ -311,6 +527,84 @@ test('Host checks use the exact native command and current file, reject spoofed 
   writeFileSync(join(workspace, 'memo.txt'), 'edit')
   assert.equal((await (await preview('memo.txt')).json()).text, null)
   assert.deepEqual((await (await read('reviewsOnly=1')).json()).tasks.map(x => x.id), [id])
+})
+
+for (const limit of [0, 1]) test('Only the repairing worker gets bounded local failure evidence, budget ' + limit, async t => {
+  let attempts = 0, reviews = 0
+  const { runtime, input, store, room } = setup(t, async ({ prompt, tool, cwd }) => {
+    if (prompt.includes('[独立只读验收]')) {
+      reviews++
+      assert.doesNotMatch(prompt, /private-witness|sk-abcdefghijklmnopqrst/)
+      return accepted
+    }
+    attempts++
+    if (attempts === 2) {
+      assert.match(prompt, /private-witness/)
+      assert.match(prompt, /last-line/)
+      assert.doesNotMatch(prompt, /sk-abcdefghijklmnopqrst|middle-marker/)
+    }
+    await tool('pwsh', { command: 'check' }, async () => ({ value: { cwd, kind: 'foreground',
+      exitCode: attempts === 1 ? 1 : 0,
+      stdout: { text: 'private-witness sk-abcdefghijklmnopqrst ' + 'a'.repeat(700) + 'middle-marker' + 'b'.repeat(700) + ' last-line' }
+    } }))
+    return 'draft ' + attempts
+  })
+  const { id } = runtime.dispatchAsyncTask({ ...input, objective:'update\n验收命令：check', reviewReworks:limit })
+  const task = () => runtime.tasks.getTask(id)
+  if (!limit) {
+    await until(() => task().status === 'paused')
+    assert.equal(attempts,1)
+    assert.equal(reviews,0)
+    assert.equal(task().acceptance.reviews[0].failedCheck,true)
+    assert.doesNotMatch(JSON.stringify(task()), /private-witness/)
+    runtime.setTaskPaused(id,false)
+  }
+  await until(() => task().status === 'completed')
+  assert.equal(attempts,2)
+  assert.equal(reviews,1)
+  assert.equal(task().acceptance.reworks.length,limit)
+  assert.deepEqual(task().acceptance.reviews.map(r=>r.outcome),[limit?'returned':'paused','accepted'])
+  assert.doesNotMatch(JSON.stringify([task(),store.getMessages(room.id)]), /private-witness|sk-abcdefghijklmnopqrst/)
+})
+
+test('An uncertain parallel check blocks repair even if another check failed first', async t => {
+  let calls = 0
+  const { runtime,input } = setup(t,async ({cwd,tool})=>{
+    calls++
+    const {writeFileSync} = await import('node:fs')
+    const {join} = await import('node:path')
+    writeFileSync(join(cwd,'app.js'),'revision')
+    for (const command of ['unit','full']) await tool('pwsh',{command},async()=>({
+      value:{cwd,kind:'foreground',exitCode:1,timedOut:command==='full'}
+    }))
+    return 'not verified'
+  })
+  const {id}=runtime.dispatchAsyncTask({...input,objective:'deliver\n交付文件：app.js\n验收命令：unit\n工程验收：full',reviewReworks:2})
+  await until(()=>runtime.tasks.getTask(id).status==='paused')
+  assert.equal(calls,1)
+  const a=runtime.tasks.getTask(id).acceptance
+  assert.equal(a.reworks.length,0)
+  assert.ok(!a.reviews[0].failedCheck)
+})
+
+test('A stale failure cannot request a repair of someone else’s revision', async t => {
+  const {writeFileSync}=await import('node:fs')
+  const {join}=await import('node:path')
+  let calls=0
+  const {runtime,input}=setup(t,async({tool,cwd})=>{
+    calls++
+    writeFileSync(join(cwd,'a.txt'),'before')
+    await tool('pwsh',{command:'test'},async()=>({value:{cwd,kind:'foreground',exitCode:1,stderr:{text:'old-run'}}}))
+    writeFileSync(join(cwd,'a.txt'),'after')
+    return 'changed'
+  })
+  const {id}=runtime.dispatchAsyncTask({...input,objective:'deliver\n交付文件：a.txt\n验收命令：test',reviewReworks:2})
+  await until(()=>runtime.tasks.getTask(id).status==='paused')
+  assert.equal(calls,1)
+  const r=runtime.tasks.getTask(id).acceptance.reviews[0]
+  assert.match(r.reason,/发生变化/)
+  assert.ok(!r.failedCheck)
+  assert.doesNotMatch(r.reason,/old-run/)
 })
 
 test('An unobserved command cannot trigger a duplicate run or publish a result', async t => {
@@ -394,6 +688,7 @@ test('A project regression returns to the worker before review and blocks depend
   assert.deepEqual(events, ['unit', 'integration', 'unit', 'integration', 'review', 'next'])
   assert.deepEqual(reviews.map(r => r.outcome), ['returned', 'accepted'])
   assert.notEqual(reviews[0].proofs[0], reviews[1].proofs[0])
+  assert.deepEqual(reviews.map(r => r.source), ['host', 'reviewer'])
   assert.doesNotMatch(JSON.stringify(reviews), /sk-abcdefghijklmnopqrst/)
 })
 
@@ -467,6 +762,7 @@ test('A limited plan survives pause and resume without implying a project pass',
   const { acceptance } = runtime.tasks.getTask(id)
   assert.equal(plans, 1)
   assert.equal(acceptance.plan.scope, 'limited')
+  assert.equal(store.getMessages(room.id).at(-1).reviewLimited, true)
   assert.equal(acceptance.reviews.at(-1).proofs.length, 1)
   assert.match(acceptance.reviews.at(-1).proofs[0], /SHA-256/)
 })

@@ -6,44 +6,13 @@
 
 **Bring AI specialists into one channel and work on a shared project in DeepSeek Harness.**
 
-[简体中文](README.md) · [Updates](#updates) · [Install](#install) · [User guide](docs/guide.en.md) · [Feedback](https://github.com/ZzimaR/cete/issues/new/choose)
+[简体中文](README.md) · [Install](#install) · [User guide](docs/guide.en.md) · [Feedback](https://github.com/ZzimaR/cete/issues/new/choose)
 
 **Four agents, one shared queue.** Watch the team add priority scheduling to [p-limit](https://github.com/sindresorhus/p-limit) in a local copy, then fix an ordering bug after a follow-up.
 
 <img src="docs/screenshots/en/software-feature.gif" width="850" alt="Pico reproduces the missing API, Orca implements priority queues, Coral adds types and docs, and Lumi runs integration tests">
 
 <sub>Live DSH Web recording · DeepSeek Flash · 25 fps · Waits shortened · <a href="docs/screenshots/en/software-feature.png">View result</a></sub>
-
-</div>
-
-## Updates
-
-**v0.3.0 · Collaboration memory and review history**
-
-Record why a room decided something and when to reconsider. Review the original request, returns and shared memory count after delivery. Confirm correction and rework lessons before reuse. Semantic recall defaults off. Background extraction and organization can consume model quota. Back up data before upgrading. The local database expands automatically after restart. [Guide](docs/guide.en.md) · [Upgrade notes](CHANGELOG.md#english)
-
-**v0.2.3 · Repository rename and installation guides**
-
-The GitHub repository moved to [ZzimaR/cete](https://github.com/ZzimaR/cete). The npm package remains `dsh-cete`. The installation guides have been updated.
-
-**v0.2.2 · Long conversations and workspace previews**　[Full changelog and upgrade notes](CHANGELOG.md#english) · [Published releases](https://github.com/ZzimaR/cete/releases)
-
-- **Carry instructions through long conversations.** Room handoffs retain the current request. If summarization fails, teammates still receive excerpts from earlier messages.
-- **Check files in place.** Open read-only previews of supported source files and documents from workspace links in chat.
-
-- **Follow assignments and reviews.** Answer questions in Flow and inspect checklist evidence in Results. Workers can take other tasks while a review is queued.
-
-- **Describe the outcome.** In an existing project, the reviewer inspects the code read-only and proposes checks. A native DSH Agent runs them within its permissions. See the scope in the channel.
-- **Send regressions back to the author.** After a failed test, Cete requests a revision within your limit and reruns local and project checks. Missing exit evidence pauses the task without spending a retry.
-- **Inspect the result.** Expand review history to see why each revision came back. Click a file to read it alongside the conversation if it still matches the verified version.
-- **Track work in the channel.** Filter tasks by status and pause, resume or steer each one. Running tasks stay visible even with a long backlog of paused work.
-- **Try a draft.** New channels and the sidebar guide offer examples with your teammates. You decide when to send. Existing drafts stay intact.
-
-<div align="center">
-
-<img src="docs/screenshots/en/delivery-review.gif" width="760" alt="Dev implements board sorting, QA catches a bug across accounts, and the user opens the verified file">
-
-<sub>Recorded in DSH Web with sample tasks and review data · <a href="docs/screenshots/en/delivery-review.png">View still</a></sub>
 
 </div>
 

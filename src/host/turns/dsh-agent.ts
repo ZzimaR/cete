@@ -148,7 +148,8 @@ export class DshAgentRunner {
       const dmMetaByCallId = new Map<string, DmMeta>()
       const dmMetaQueue: DmMeta[] = []
       const invokedSkillIds = new Set<string>()
-      if (!collabContext?.privateConsultation && !collabContext?.freshEvidence && !bot.deniedTools?.includes('cete_history')) {
+      const delegatedDm = collabContext && !collabContext.room && collabContext.conversationId !== bot.id
+      if (!delegatedDm && !collabContext?.privateConsultation && !collabContext?.freshEvidence && !bot.deniedTools?.includes('cete_history')) {
         this.historyScopes.set(sessionId, collabContext?.room?.id ?? bot.id)
       }
       handle = await agents.create({
@@ -211,7 +212,8 @@ export class DshAgentRunner {
               memoryWritePolicy: cfg.memoryWritePolicy === 'auto' && (liveState || collabContext?.correction)
                 ? 'suggest' : cfg.memoryWritePolicy,
               allSkills: this.deps.store.listSkills(),
-              conversationId: collabContext?.room?.id ?? bot.id,
+              conversationId: collabContext?.conversationId ?? bot.id,
+              decisionRefs: collabContext?.decisionRefs,
               onSkillInvoked: (skillId) => { invokedSkillIds.add(skillId) },
             })
           }

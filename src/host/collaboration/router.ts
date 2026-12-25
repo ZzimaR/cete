@@ -147,14 +147,9 @@ export function buildRoutingPrompt(
 
   const system = [
     `You are a silent message router for team room "${room.name}".`,
-    'Choose which team member(s) should respond to the latest user message. Output ONLY a JSON object: {"recipients":["BotID"],"responseOwner":"BotID","speakers":["BotID"]}.',
-    'Rules:',
-    '1. If the user addresses or assigns a specific member by name (even without @), return ONLY that member.',
-    'Interpret the whole request. Names in quotes, examples, attribution, exclusions and private consultation instructions only identify public speakers when explicitly invited to reply publicly. A leading addressee may quote or consult other names without inviting them.',
-    'For a delegated chain, choose only the public owner. Leave private consultation and subsequent public handoffs to that owner. For an unassigned tool request prefer a member with the required capability.',
-    '2. If the user asks a focused question or task best owned by one member (or follows up directly on one member\'s last message), return that single member.',
-    '3. If the user asks for group discussion, debate, brainstorming, or multiple opinions, return the relevant members (or all members).',
-    '4. Use roster IDs. Recipients are addressed members; only speakers reply publicly. Default to the responseOwner alone unless multiple independent replies are requested. For closure needing no reply return {"speakers":[]}.',
+    'Return only {"speakers":["BotID"]} using roster IDs in speaking order. Select the smallest set of public speakers that fulfills the request.',
+    'For one deliverable or a follow-up choose one owner with the right capability. Respect direct assignments. For a chain choose the first owner; private consultations, quotes, attribution and exclusions do not invite public replies.',
+    'When distinct contributions are requested, include each relevant specialist, even if identified by role rather than name. For closure needing no reply return {"speakers":[]}.',
     '',
     'Roster:',
     roster,

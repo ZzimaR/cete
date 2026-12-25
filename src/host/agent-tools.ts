@@ -19,6 +19,7 @@ export interface RegisterAgentExperienceToolsOptions {
   memoryWritePolicy?: MemoryWritePolicy
   allSkills: SkillRecord[]
   conversationId: string
+  decisionRefs?: LessonRef[]
   onSkillInvoked?: (skillId: string) => void
 }
 
@@ -65,6 +66,11 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
     return records.filter(m => !changes.has(m.id) && !options.excludedMemoryKeys?.has(duplicateKey(m)))
   }
   const describe = (m: MemoryRecord) => {
+    const refs = options.decisionRefs
+    if (refs && m.scope === 'room' && m.scopeId === room?.id && m.type === 'decision' && !m.lessonKind &&
+        !refs.some(ref => ref.id === m.id && ref.updatedAtMs === m.updatedAtMs)) {
+      refs.push({ id: m.id, updatedAtMs: m.updatedAtMs })
+    }
     const caution = m.type === 'fact' || m.type === 'summary' ? '，历史记录不能证明现状' : ''
     return `- [${m.id}] (${m.scope}/${m.type}${m.pinned ? ', 置顶' : ''}${caution}) ${m.content}`
   }
@@ -94,6 +100,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       const candidates = searchMemories(memoryService, {
         botId: bot.id,
         roomId: room?.id,
+        conversationId,
         includeBotMemory: allowsRole(),
         queryText: query,
         limit,
@@ -138,8 +145,8 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         items.push(...memoryService.list({ scope: 'user', status: 'active', availability: 'current', limit }))
       }
       if ((!reqScope || reqScope === 'bot') && allowBotMemory) {
-        items.push(...memoryService.list({ scope: 'bot', scopeId: bot.id, status: 'active', availability: 'current', limit })
-          .filter(m => isMemoryAccessible(m, bot, room, allowBotMemory)))
+        const audience = { botId: bot.id, roomId: room?.id, conversationId, includeBotMemory: allowBotMemory }
+        items.push(...memoryService.list({ scope: 'bot', scopeId: bot.id, audience, limit }))
       }
       if ((!reqScope || reqScope === 'room') && room) {
         items.push(...memoryService.list({ scope: 'room', scopeId: room.id, status: 'active', availability: 'current', limit }))
@@ -155,10 +162,10 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
   }))
 
   // 3. cete_memory_save (respects memoryWritePolicy & room.useRoleMemory)
-  if (writePolicy !== 'manual') {
+  if (writePolicy !== 'manual' && conversationId === (room?.id ?? bot.id)) {
     registerIfAllowed('cete_memory_save', defineTool({
       name: 'cete_memory_save',
-      description: writePolicy === 'suggest'
+      description: writePolicy !== 'auto'
         ? 'Propose a durable user preference, project decision, constraint, or fact as a pending memory suggestion for user confirmation. Never save passwords, API keys, or secrets.'
         : 'Save a durable user preference, project decision, constraint, or fact to long-term memory. Never save passwords, API keys, or secrets.',
       parameters: {
@@ -194,9 +201,11 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           throw new CeteError('Role memory is disabled for this project channel; save to "room" or "user" instead.', 'CETE_INVALID_ARGS')
         }
         const scopeId = requestedScope === 'user' ? undefined : requestedScope === 'room' ? room!.id : bot.id
-        const isPending = writePolicy === 'suggest'
+        // Sharing beyond the originating conversation requires explicit approval.
+        const isPending = writePolicy !== 'auto' || requestedScope !== (room ? 'room' : 'bot')
         const saved = memoryService.create({
           scope: requestedScope,
+          dmOnly: requestedScope === 'bot' && !room,
           scopeId,
           type: (args.type as MemoryType | undefined) ?? 'fact',
           content,
@@ -346,3 +355,4 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
     }))
   }
 }
+import type { LessonRef } from './memory/evidence.ts'

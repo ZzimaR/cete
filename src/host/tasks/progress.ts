@@ -7,6 +7,8 @@ export interface TaskProgress {
   stepCount: number
   recentSteps: Pick<ToolStep, 'callId' | 'name' | 'status'>[]
   previewText: string
+  /** Protocol fields belong to the private turn until the complete record is validated. */
+  suppressPreview?: boolean
 }
 
 export function describeProgress(live: TaskProgress, canSteer: boolean): CollabTaskLiveProgress {
@@ -52,7 +54,7 @@ export function taskActivity(
     onReasoningDelta: activity,
     onTextDelta(delta) {
       activity()
-      if (!live) return
+      if (!live || live.suppressPreview) return
       for (const line of delta.split(/(?<=\n)/)) {
         if (!hidden) {
           const text = live.previewText + line
