@@ -42,7 +42,7 @@ test('Related agreements survive paraphrases, semantic false negatives within th
   const first = '海报一直交给阿秋。'
   const next = '宣传画今后归南星。'
   await run(first, () => '{"decision":"keep","tags":["画报"]}')
-  await run(next, () => '{"decision":"keep","related":0,"tags":["平面设计"]}')
+  await run(next, () => '{"decision":"revise","related":0,"tags":["平面设计"]}')
   assert.equal(calls.length, 2)
   assert.match(calls[1], /海报一直交给阿秋/)
   const [original, changed] = [first, next].map(s => db.list().find(m => m.content === s))
@@ -55,7 +55,12 @@ test('Related agreements survive paraphrases, semantic false negatives within th
   assert.deepEqual(recall({ roomId: 'elsewhere' }), [])
   assert.deepEqual(recall({ conversationId: 'other' }), [])
   assert.deepEqual(recall({ botId: 'other' }), [])
-  await run('两个要求同时保留，且只能由我负责。', () => '{"decision":"review","related":1}')
+  await run('能不能也交给我来保管，以后再商量。', () => '{"decision":"review","related":1}')
+  const [proposal] = db.list({ status: 'pending' })
+  assert.equal(proposal.targetMemoryId, undefined)
+  assert.deepEqual(new Set(recall()), new Set([first, next]))
+  db.remove(proposal.id)
+  await run('两个要求同时保留，且只能由我负责。', () => '{"decision":"conflict","related":1}')
   const [pending] = db.list({ status: 'pending' })
   assert.equal(pending.targetMemoryId, changed.id)
   assert.deepEqual(recall(), [])
