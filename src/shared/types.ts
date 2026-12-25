@@ -58,6 +58,9 @@ export interface JudgmentRef {
   key: string
 }
 export interface MemoryRecord {
+  /** Owner UI only. Do not expose publication links via agent tools. */
+  published?: boolean
+  publications?: { id: string; roomId: string }[]
   judgmentHealth?: Partial<Record<JudgmentHealth, number>>
   judgmentCounts?: Partial<Record<JudgmentSignal, number>>
   recallPaused?: boolean
@@ -270,7 +273,12 @@ export interface ToolStep {
 }
 
 export interface MessageRecord {
+  /** Versions of shared room conclusions directly used in this reply. No source IDs or text. */
+  sharedDecisionRefs?: Array<{ id: string; updatedAtMs: number }>
+  /** Read-time flag only. The original message remains unchanged. */
+  outdatedBasis?: boolean
   reviewTaskId?: string
+  reviewLimited?: boolean
   reviewerBotId?: string
   seq: number
   id: string
@@ -545,8 +553,18 @@ export interface ReviewFinding {
 }
 
 export interface ReviewEntry {
+  /** No verdict was cast. A retry uses the same sealed submission. */
+  interrupted?: boolean
+  /** Absent on legacy receipts. A host interruption is not a vote by the reviewer. */
+  source?: 'reviewer' | 'host' | 'decision'
+  /** Confirmed nonzero exit on the submitted revision, not an interrupted command. */
+  failedCheck?: boolean
+  /** IDs only. A replacement draft must reload these current room decisions. */
+  refreshDecisionIds?: string[]
   /** Common room records loaded by both parties, not proof of use. */
   sharedRoomMemories?: number
+  /** Unverified reviewer hypothesis. Never a command or test receipt. */
+  probe?: { input: string; expected: string }
   findings?: ReviewFinding[]
   proofs?: string[]
   atMs: number
@@ -584,7 +602,7 @@ export interface PatrolIssue {
   ownerId: string
   ownerName: string
   objective: string
-  reason: 'answer' | 'missing' | 'review' | 'plan' | 'rework' | 'verification' | 'file_conflict' | 'interrupted'
+  reason: 'answer' | 'missing' | 'review' | 'plan' | 'rework' | 'verification' | 'file_conflict' | 'interrupted' | 'review_interrupted'
   minutes: number
   reworks: number
   blocked: number
@@ -605,6 +623,8 @@ export interface CollabTaskRecord {
   reviewQueuedAtMs?: number
   objectiveMore?: boolean
   resultMore?: boolean
+  /** Owner history remains available even if a room decision no longer applies. */
+  outdatedBasis?: boolean
   acceptance?: TaskAcceptance
   id: string
   parentTaskId?: string

@@ -146,7 +146,8 @@ export class CeteRuntime {
     private readonly rawConfig?: RawCeteConfig,
   ) {
     this.memory = new CeteMemoryService(this.store.dataDir)
-    this.tasks = new CeteTaskInboxService(this.store.dataDir)
+    this.tasks = new CeteTaskInboxService(this.store.dataDir,
+      (room, refs) => this.memory.revisedRoomDecisions(room, refs))
     this.usage = new UsageLedger(this.tasks)
     this.outbox = new MessageOutbox(this.tasks.database, store,
       options => this.ask(options),
@@ -172,6 +173,7 @@ export class CeteRuntime {
           return current?.status === task.status && current.updatedAtMs === task.updatedAtMs
         }, refs)
       },
+      refs => this.memory.publicationRefs(refs),
     )
     const collaboration: CollaborationTurnTools = {
       executeDelegateAsync: this.executeDelegateAsync.bind(this),
@@ -292,7 +294,9 @@ export class CeteRuntime {
   }
 
   attachLiveProgress(tasks: CollabTaskRecord[]): CollabTaskRecord[] {
+    const outdated = this.tasks.outdatedResults(tasks)
     return tasks.map(t => {
+      if (outdated.has(t.id)) return { ...t, outdatedBasis: true }
       const live = t.status === 'running' ? this.getTaskLiveProgress(t.id) : undefined
       return live ? { ...t, liveProgress: live } : t
     })
@@ -311,7 +315,7 @@ export class CeteRuntime {
     return { taskId, delivered: 'queued' as const }
   }
 
-  private canLearnJudgments() {
+  canLearnJudgments() {
     const cfg = this.getConfig()
     return cfg.memoryWritePolicy !== 'manual' && cfg.semanticRecall && cfg.backgroundModelMode !== 'off'
   }
@@ -613,7 +617,7 @@ export class CeteRuntime {
     return this.tasks.getTask(task.id) ?? task
   }
 
-  setTaskPaused(taskId: string, pause: boolean): CollabTaskRecord {
+  setTaskPaused(taskId: string, pause: boolean, reviewAtMs?: number): CollabTaskRecord {
     const task = this.tasks.getTask(taskId)
     if (!task || task.mode !== 'async') throw new CeteError('找不到后台任务。', 'CETE_NOT_FOUND')
     if (pause) {
@@ -622,7 +626,9 @@ export class CeteRuntime {
       const owner = this.resolveTaskOwner(task)
       if (task.question) throw new CeteError('请先回答任务中的问题。', 'CETE_INVALID_ARGS')
       if (!owner || task.status !== 'paused') throw new CeteError('无法恢复该任务，请检查成员和任务状态。', 'CETE_INVALID_ARGS')
-      if (this.tasks.enqueueResume(taskId)) this.launchAsyncTask(task, owner)
+      const candidate = reviewAtMs ?? (task.reviewPhase === 'review' ? task.reviewQueuedAtMs : undefined)
+      if (this.tasks.enqueueResume(taskId, candidate)) this.launchAsyncTask(task, owner)
+      else if (candidate != null) throw new CeteError('任务已变化，请刷新后再操作。', 'CETE_MESSAGE_CONFLICT')
     }
     return this.tasks.getTask(taskId)!
   }
@@ -677,7 +683,6 @@ export class CeteRuntime {
             const handoffNote = [
               `[来自 @${owner.name} 的自动交接（前置任务 ${settledTask.id} 已完成）]`,
               `交接说明：${reason}`,
-              `前置交付摘要：\n${clip(dmOut.text, 2400)}`,
             ].join('\n\n')
             const existingWaiting = waitingDepByOwner.get(nextBot.id)
             if (existingWaiting) {
@@ -694,6 +699,7 @@ export class CeteRuntime {
                 conversationId: settledTask.conversationId,
                 conversationName: settledTask.conversationName,
                 parentTaskId: settledTask.id,
+                dependsOnTaskIds: [settledTask.id],
                 chainId: settledTask.chainId,
                 notifyBotId: settledTask.notifyBotId,
                 notifyBotName: settledTask.notifyBotName,
@@ -745,7 +751,9 @@ export class CeteRuntime {
     const nextHop = (settledTask.hopCount ?? 0) + 1
     if (!settledTask.notifyBotId || settledTask.notifyBotId === owner.id || nextHop > MAX_ASYNC_HOPS) return
     const scope = { preview: true, conversationId: settledTask.conversationId, chainId: settledTask.chainId }
-    const stages = this.tasks.listTasks({ ...scope, limit: MAX_TASKS_PER_CHAIN })
+    const stages = scope.chainId
+      ? this.tasks.listTasks({ ...scope, limit: MAX_TASKS_PER_CHAIN }).filter(t => t.mode === 'async')
+      : [settledTask]
     if (stages.some(t => t.mode === 'async' && t.id !== settledTask.id &&
         ['pending', 'running', 'waiting', 'paused'].includes(t.status))) return
     const notifyBot = this.store.getBot(settledTask.notifyBotId)
@@ -753,10 +761,12 @@ export class CeteRuntime {
     // Persist the restriction and evidence links so a resumed review keeps the same scope.
     const partialReview = !!scope.chainId && (stages.some(t => t.status === 'cancelled') ||
       this.tasks.hasDeletedCancellation(scope.conversationId, scope.chainId))
-    const completed = partialReview ? stages.filter(t => t.status === 'completed').map(t => t.id) : []
+    // Resolve results at execution, not when scheduling. Every contributor gets
+    // the same evidence budget, independent of which worker finished last.
+    const completed = stages.filter(t => t.status === 'completed').map(t => t.id)
     if (settledTask.status === 'cancelled' && !completed.length) return
     const outcomeLine = settledTask.status === 'completed'
-      ? `@${owner.name} 已完成后台任务 ${settledTask.id}。\n最新交付摘要：\n${clip(settledTask.result ?? '', 2400)}`
+      ? `@${owner.name} 已完成后台任务 ${settledTask.id}。`
       : `@${owner.name} 的后台任务 ${settledTask.id} 未成功（状态：${settledTask.status}${settledTask.terminationReason ? `/${settledTask.terminationReason}` : ''}）：${settledTask.error ?? '未知原因'}`
     const stageTable = buildDeliveryStageSummary(stages, scope.chainId)
     const wakeObjective = [
@@ -879,12 +889,12 @@ export class CeteRuntime {
       const route = await resolveModelRoute(
         this.ctx,
         { modelConfig: { source: 'dsh', maxTokens: 200, temperature: 0 } },
-        cfg,
+        cfg, 'routing',
       ).catch(() => resolveModelRoute(this.ctx, allMembers[0]!, cfg))
       if (route.source !== 'dsh') return fallback()
 
       const { system, prompt } = buildRoutingPrompt(room, allMembers, hostToolNames, userText,
-        this.store.getMessages(room.id, { limit: 5 }))
+        this.maintenance.forPrompt(room.id, this.store.getMessages(room.id, { limit: 5 })))
       route.meter = this.usage.meter(route, { room: room.id, kind: 'routing' })
       const out = await this.chatRunner.run(
         route,
@@ -954,6 +964,8 @@ export class CeteRuntime {
 
   private queryTaskStatusSummary(rawTaskId: string, collabContext: CollaborationContext, field?: unknown, offset: unknown = 0, query?: unknown): string {
     const taskId = rawTaskId.trim()
+    const current = (id: string) => this.tasks.canReuseResult(id, collabContext.conversationId, collabContext.decisionRefs)
+    const stale = '这份交付所依据的群决定已变化或待核实。请依据当前材料独立处理。'
     if (collabContext.reviewOnly && !collabContext.taskReadIds?.includes(taskId)) return '仅可读取分配给本次复核的任务。'
     if (collabContext.freshEvidence && taskId !== collabContext.parentTaskId &&
         !collabContext.taskReadIds?.includes(taskId) && (!taskId || !collabContext.parentTaskId ||
@@ -964,6 +976,7 @@ export class CeteRuntime {
       if (!taskId || (field !== 'objective' && field !== 'result') || typeof offset !== 'number') {
         throw new CeteError('Invalid task text request.', 'CETE_INVALID_ARGS')
       }
+      if (field === 'result' && !current(taskId)) return stale
       if (query !== undefined) {
         return JSON.stringify(this.tasks.findText(taskId, collabContext.conversationId, field, offset, query))
       }
@@ -987,7 +1000,7 @@ export class CeteRuntime {
           : []),
         `目标：${task.objectiveMore ? task.objective + ' (field=objective, offset=0)' : task.objective}`,
       ]
-      if (task.result) parts.push(`结果：\n${task.resultMore ? task.result + ' (field=result, offset=0)' : task.result}`)
+      if (task.result) parts.push(!current(task.id) ? stale : `结果：\n${task.resultMore ? task.result + ' (field=result, offset=0)' : task.result}`)
       if (task.error) parts.push(`错误：${task.error}`)
       return parts.join('\n')
     }
@@ -998,7 +1011,7 @@ export class CeteRuntime {
       const liveTag = live
         ? ` | 实时: ${Math.max(1, Math.round(live.elapsedMs / 1000))}s, ${live.stepCount}步${live.currentStep ? ` (${live.currentStep})` : ''}`
         : ''
-      return `- ${t.id} [${t.status}${t.terminationReason ? `/${t.terminationReason}` : ''}/${t.mode}] @${t.requesterName} → @${t.ownerName}: ${clip(t.objective, 120)}${liveTag}${t.dependsOnTaskIds?.length ? ` (依赖: ${t.dependsOnTaskIds.join(',')})` : ''}${t.result ? ` | 结果: ${clip(t.result, 120)}` : ''}${t.error ? ` | 错误: ${clip(t.error, 100)}` : ''}`
+      return `- ${t.id} [${t.status}${t.terminationReason ? `/${t.terminationReason}` : ''}/${t.mode}] @${t.requesterName} → @${t.ownerName}: ${clip(t.objective, 120)}${liveTag}${t.dependsOnTaskIds?.length ? ` (依赖: ${t.dependsOnTaskIds.join(',')})` : ''}${t.result ? !current(t.id) ? ` | ${stale}` : ` | 结果: ${clip(t.result, 120)}` : ''}${t.error ? ` | 错误: ${clip(t.error, 100)}` : ''}`
     }).join('\n')
   }
 
@@ -1278,6 +1291,7 @@ export class CeteRuntime {
       const built = await this.maintenance.buildContext({
         speaker: targetBot,
         room: collabContext.room,
+        conversationId: collabContext.conversationId,
         baseSystemPrompt: targetBot.systemPrompt,
         userText: dmText,
         clarification: askUser ? 'tool' : 'readonly',
@@ -1291,6 +1305,8 @@ export class CeteRuntime {
         roomContextHint: dmSystemHint,
       }, watchdog.controller.signal)
       childCollab.excludedMemoryKeys = built.excludedMemoryKeys
+      if (isAsyncTask) childCollab.decisionRefs = built.decisionRefs
+      else childCollab.decisionRefs?.push(...built.decisionRefs)
       if (isAsyncTask && !childCollab.reviewOnly && (built.trace.memoryGap || collabContext.answeredRefs?.length)) {
         childCollab.freshEvidence = true
         const explicit = collabContext.memoryQueries?.flatMap(text => text.match(/\btask-[\w-]+/g) ?? []) ?? []
@@ -1385,6 +1401,7 @@ export class CeteRuntime {
         contextTrace: built.trace,
         judgmentRefs: built.judgmentRefs,
         lessonRefs: built.lessonRefs,
+        decisionRefs: built.decisionRefs,
         consolidationIds: built.consolidationIds,
         durationMs: Date.now() - startedAtMs,
         ...(output.modelUsed ? { modelUsed: output.modelUsed } : {}),
@@ -1681,7 +1698,7 @@ export class CeteRuntime {
       }
       const run = {
         runId, target, userMessage, originalTaskContent, options, cfg, signal: controller.signal, emit,
-        turnTimeoutSec, roomMode, maxTurns, coordinatorBot, collabContext, hostToolNames, replies,
+        turnTimeoutSec, roomMode, initialSpeakers, maxTurns, coordinatorBot, collabContext, hostToolNames, replies,
         resumeHistory, removePassedReply: conversation.removePassedReply,
         resumeContext: resumeContext ?? { userMessageId: userMessage.id, beforeSeq: userMessage.seq + 1 },
       }

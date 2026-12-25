@@ -434,6 +434,8 @@ test('Queued handoffs retain the full parent delivery until the child settles', 
     assert.equal(child().status, 'pending')
     assert.equal(child().parentTaskId, id)
     assert.ok(!child().objective.includes('END'))
+    assert.deepEqual(child().dependsOnTaskIds, [id])
+    assert.ok(!child().objective.includes('x'.repeat(100)))
     assert.throws(() => runtime.tasks.deleteTask(id), /未结束的下游依赖/)
     assert.equal(runtime.tasks.readText(id, room.id, 'result', 7000).text, 'END')
   } finally {

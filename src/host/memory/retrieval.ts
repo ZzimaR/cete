@@ -7,12 +7,13 @@ import { estimateTokens } from '../context/budget.ts'
 import type { CeteMemoryService } from './service.ts'
 
 /** Content snapshots prevent applying a late relevance decision to an edited record. */
-export type SemanticMatch = { content: string; rank: number; ignoredPinVersion?: number }
+export type SemanticMatch = { content: string; rank: number; version?: number; ignoredPinVersion?: number }
 export type SemanticSelection = ReadonlyMap<string, SemanticMatch>
 
 export interface RecallMemoriesOptions {
   botId: string
   roomId?: string
+  conversationId?: string
   includeBotMemory?: boolean
   queryText: string
   semanticMatches?: SemanticSelection
@@ -149,6 +150,27 @@ export function memoryExcerpt(text: string, terms: string[], budget: number) {
   return join(low)
 }
 
+// BM25 over just the visible candidates. Terms retain substring matching for CJK and identifiers.
+// Cap relevance at one without inflating weak matches shared by every candidate.
+function lexicalScores(records: MemoryRecord[], terms: string[]) {
+  if (!records.length || !terms.length) return []
+  const docs = records.map(record => [record.content, ...(record.tags ?? [])].join(' ').toLowerCase())
+  const average = docs.reduce((sum, text) => sum + text.length, 0) / docs.length || 1
+  const scores = docs.map(() => 0)
+  for (const term of terms) {
+    const counts = docs.map(text => text.split(term).length - 1)
+    const df = counts.filter(Boolean).length
+    if (!df) continue
+    const idf = Math.log1p((docs.length - df + 0.5) / (df + 0.5))
+    counts.forEach((tf, i) => {
+      const lengthFactor = 0.25 + 0.75 * docs[i]!.length / average
+      scores[i] = scores[i]! + idf * (2.2 * tf) / (tf + 1.2 * lengthFactor)
+    })
+  }
+  const best = Math.max(1, ...scores)
+  return scores.map(score => score / best)
+}
+
 function recencyScore(timestampMs: number | undefined, nowMs: number): number {
   if (!timestampMs) return 0.2
   const ageDays = Math.max(0, (nowMs - timestampMs) / 86_400_000)
@@ -178,6 +200,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const scopeOpts = {
     botId: options.botId,
     roomId: options.roomId,
+    conversationId: options.conversationId,
     includeBotMemory: options.includeBotMemory !== false,
     nowMs: now,
   }
@@ -190,10 +213,8 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
 
   // Merge candidates from SQL keyword/FTS5 matches + important preferences (or recent if no query terms)
   const candidateMap = new Map<string, MemoryRecord>()
-  let ftsHits = new Set<string>()
   if (allTerms.length > 0) {
     const matched = service.queryScopedMatches(scopeOpts, { shortTerms, longTerms }, 120, !options.originalsOnly)
-    ftsHits = matched.ftsHitIds
     for (const rec of matched.records) candidateMap.set(rec.id, rec)
     for (const pref of service.queryScopedImportantPreferences(scopeOpts, 20)) {
       if (!candidateMap.has(pref.id)) candidateMap.set(pref.id, pref)
@@ -207,9 +228,12 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   // Reload the selected rows under live SQL visibility, expiration and pending-change rules.
   const semantic = new Map<string, number>()
   if (options.semanticMatches?.size) {
-    for (const rec of service.queryScopedRecent(scopeOpts, 64)) {
+    const visible = new Map(candidateMap)
+    for (const rec of service.queryScopedRecent(scopeOpts, options.semanticMatches.size, [...options.semanticMatches.keys()])) visible.set(rec.id, rec)
+    for (const rec of visible.values()) {
       const match = options.semanticMatches.get(rec.id)
       if (!match || match.ignoredPinVersion !== undefined || match.content !== rec.content) continue
+      if (match.version !== undefined && match.version !== rec.updatedAtMs) continue
       if (match.rank < 0) {
         if (rec.type !== 'preference' || rec.importance < 4) candidateMap.delete(rec.id)
         continue
@@ -222,26 +246,9 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const regularPool = [...candidateMap.values()]
 
   const events = service.supportEvents([...pinned, ...regularPool])
-  const scored = regularPool.map(record => {
-    const lowerContent = record.content.toLowerCase()
-    const lowerTags = (record.tags ?? []).map(t => t.toLowerCase())
-
-    let relevance = 0
-    if (allTerms.length > 0) {
-      let hits = 0
-      if (ftsHits.has(record.id)) hits += 2
-      for (const term of longTerms) {
-        if (lowerContent.includes(term)) hits += 1.5
-        if (lowerTags.some(tag => tag === term || tag.includes(term))) hits += 2
-      }
-      for (const term of shortTerms) {
-        if (lowerContent.includes(term)) hits += 1
-        if (lowerTags.some(tag => tag === term)) hits += 2
-      }
-      relevance = Math.min(1, hits / Math.max(2, Math.min(allTerms.length, 6)))
-    }
-
-    if (semantic.has(record.id)) relevance = 1
+  const lexical = lexicalScores(regularPool, allTerms)
+  const scored = regularPool.map((record, index) => {
+    const relevance = semantic.has(record.id) ? 1 : lexical[index] ?? 0
     const importanceNorm = (record.importance - 1) / 4
     const updatedNorm = recencyScore(record.updatedAtMs, now)
     const usedNorm = recencyScore(record.lastUsedAtMs, now)
@@ -349,7 +356,22 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const exceptions = collectExceptions(sourceIds.map(id => candidateMap.get(id)!))!
     return [{ ...candidate, text: formatRule({ base: group.summary, exceptions }), sourceIds }]
   })
-  diversify(ranked, maxRegular, item => tryAdd(item.record, item.text, item.sourceIds))
+  let remaining = maxRegular
+  // Reserve one regular slot for a matching room decision. Rank it without
+  // private document frequencies or last-used feedback from earlier speakers.
+  if (options.roomId && maxRegular > 0 && !semantic.size && !options.originalsOnly) {
+    const decisions = ranked.filter(c => c.record.scope === 'room' && c.record.type === 'decision' &&
+      !changes?.has(c.record.id) && !c.sourceIds)
+    const scores = lexicalScores(decisions.map(c => c.record), allTerms)
+    const best = scores.length ? Math.max(...scores) : 0
+    if (best > 0) {
+      const chosen = decisions.filter((_, i) => scores[i] === best)
+        .sort((a, b) => b.record.updatedAtMs - a.record.updatedAtMs || a.record.id.localeCompare(b.record.id))[0]!
+      if (tryAdd(chosen.record)) remaining--
+      ranked.splice(ranked.indexOf(chosen), 1)
+    }
+  }
+  diversify(ranked, remaining, item => tryAdd(item.record, item.text, item.sourceIds))
 
   return {
     memories: items.map(i => i.record),
@@ -366,6 +388,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
 export function searchMemories(service: CeteMemoryService, options: {
   botId: string
   roomId?: string
+  conversationId?: string
   includeBotMemory?: boolean
   queryText: string
   limit?: number
@@ -377,6 +400,7 @@ export function searchMemories(service: CeteMemoryService, options: {
   const scopeOpts = {
     botId: options.botId,
     roomId: options.roomId,
+    conversationId: options.conversationId,
     includeBotMemory: options.includeBotMemory !== false,
     nowMs: now,
   }

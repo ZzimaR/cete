@@ -2,7 +2,7 @@
 
 [简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/cete/releases)
 
-## v0.3.0 · 协作记忆与验收追溯 / Collaboration memory and review history
+## 未发布 / Unreleased
 
 ### 简体中文
 

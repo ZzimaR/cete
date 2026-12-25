@@ -84,7 +84,7 @@ export function buildRoomContextHint(
     }
   } else if (roomMode === 'relay') {
     modeRule = [
-      'Respond from your own role. An @Name in prose never schedules a reply.',
+      'Complete your part directly. Consult a teammate only if their distinct expertise or access would materially change the answer and contact is authorized. An @Name in prose never schedules a reply.',
       canHandoff
         ? 'When the user asks for a public handoff (公开接力), call cete_handoff before writing your answer. The next speaker runs only AFTER you finish, so include your own requested contribution in your final reply. Do not hand off for a quote, credit, thanks, private consultation, or if the user forbids it.'
         : 'No public handoff is available this turn. Do not promise a reply from another speaker.',

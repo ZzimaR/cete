@@ -13,7 +13,7 @@ import {
   estimateTokens,
 } from '../lib/index.js'
 import { truncateToTokenBudget } from '../src/host/context/budget.ts'
-import { isDirectAssignment } from '../src/shared/mentions.ts'
+import { createMentionIndex, isDirectAssignment } from '../src/shared/mentions.ts'
 import { parseSpeakers } from '../src/host/collaboration/router.ts'
 import { coordinateFileWrites } from '../src/host/execution/file-writes.ts'
 import { ceteApi } from '../src/client/api.ts'
@@ -213,6 +213,19 @@ test('M15 & M16: ceteApi.sendStream surfaces non-JSON HTTP errors and parses CRL
   const events: Array<{ type: string }> = []
   await ceteApi.sendStream({ botId: 'bot-1', text: 'hi' }, (ev) => events.push({ type: ev.type }))
   assert.deepEqual(events.map(e => e.type), ['run-start', 'run-done'])
+})
+
+test('Direct assignment agrees with the leading mention even when the member is mentioned later', () => {
+  const members = [{ name: 'Dev' }]
+  const index = createMentionIndex(members)
+  const chars = [...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)), ...'，。！？、：；Kſ']
+  for (const ch of chars) {
+    for (const suffix of [ch, '.' + ch]) {
+      const text = '@Dev' + suffix + ' ask @Dev'
+      const leading = index.matchNames(text)[0]?.index === 0
+      assert.equal(isDirectAssignment(text, members), leading, text)
+    }
+  }
 })
 
 test('L1, L2, L4, L5: budget cap, strict cron parsing, mention boundary, and safe parseSpeakers', () => {

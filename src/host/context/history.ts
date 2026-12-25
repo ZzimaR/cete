@@ -62,9 +62,17 @@ function historyTranscript(
   return { transcript, count }
 }
 
+// A permanent summary cannot re-check a withdrawn conclusion. Keep its place in
+// the transcript without turning the assistant's answer into a new source.
+export function withoutSharedResult(m: MessageRecord): MessageRecord {
+  if (!m.sharedDecisionRefs?.length || m.role !== 'bot') return m
+  const { id, seq, role, senderName, senderId, timestampMs, status } = m
+  return { id, seq, role, senderName, senderId, timestampMs, status, text: '（历史回复依赖共享结论，请以当前可用资料为准。）' }
+}
+
 export function checkpointTranscript(store: CeteStore, messages: readonly MessageRecord[], budget: number) {
   if (budget < MIN_LINE_CHARS) return { transcript: '', count: 0 }
-  return historyTranscript(messages, budget, attachmentReader(store), 'checkpoint')
+  return historyTranscript(messages.map(withoutSharedResult), budget, attachmentReader(store), 'checkpoint')
 }
 
 interface TurnHistory {
@@ -78,6 +86,7 @@ interface TurnHistory {
 export async function prepareHistory(
   store: CeteStore, maintenance: ConversationMaintenance,
   targetId: string, run: TurnHistory, limit: number, signal: AbortSignal,
+  includeReplies = true,
 ) {
   const { userMessage, replies, resumeHistory } = run
   // Use the same cutoff for the raw window and the checkpoint. Background
@@ -105,7 +114,7 @@ export async function prepareHistory(
     history = snapshot()
   }
 
-  const all = [...history.messages, ...replies]
+  const all = maintenance.forPrompt(targetId, includeReplies ? [...history.messages, ...replies] : history.messages)
   const messages = all.slice(-limit)
   const overflow = all.slice(0, -limit)
   // Even a long roundtable must keep the original request and its attachments.

@@ -28,7 +28,7 @@ import type { CeteMemoryService } from '../memory/service.ts'
 import { resolveModelRoute } from '../model-routing.ts'
 import { buildSkillDraftPrompt, parseSkillDraft, SKILL_DRAFT_SYSTEM_PROMPT, type SkillDraft } from '../skills/generator.ts'
 import type { CeteStore } from '../store.ts'
-import { checkpointTranscript } from './history.ts'
+import { checkpointTranscript, withoutSharedResult } from './history.ts'
 import { estimateTokens, textBudget } from './budget.ts'
 import { runCustomOpenAiTurn } from '../turns/custom-openai.ts'
 import type { DshChatRunner } from '../turns/dsh-chat.ts'
@@ -38,6 +38,10 @@ export class ConversationMaintenance {
   private readonly ranks = new SelectionCache<number>()
   private readonly cache = new JudgmentCache()
   private readonly extractingCounts = new Map<string, number>()
+  forPrompt(room: string, messages: MessageRecord[]) {
+    return this.memory.markSharedReplies(room, messages).map(m => m.outdatedBasis ? withoutSharedResult(m) : m)
+  }
+
 
   constructor(
     private readonly ctx: Context,
@@ -51,8 +55,7 @@ export class ConversationMaintenance {
 
   async buildContext(input: BuildTurnContextInput, signal: AbortSignal) {
     const cfg = this.getConfig()
-    if (!cfg.semanticRecall || cfg.backgroundModelMode === 'off' || !input.memoryService) return buildTurnContext(input)
-    signal.throwIfAborted()
+    if (signal.aborted) throw new CeteError('Turn cancelled.', 'CETE_ABORTED')
     const target = input.room ?? input.speaker
     const liveRoom = () => {
       if (!input.room) return
@@ -62,7 +65,11 @@ export class ConversationMaintenance {
       }
       return current
     }
-    const options = recallOptions({ ...input, room: liveRoom() })
+    const room = liveRoom()
+    if (!cfg.semanticRecall || cfg.backgroundModelMode === 'off' || !input.memoryService) {
+      return buildTurnContext({ ...input, room })
+    }
+    const options = recallOptions({ ...input, room })
     const semanticMatches = await selectSemanticMatches(this.memory, options, prompt =>
       this.runMemoryModel(target, input.speaker.id, SEMANTIC_SYSTEM, prompt, signal, 8000),
       { key: requestKey(options, !!input.memoryQueries), cache: this.ranks },
@@ -120,7 +127,7 @@ export class ConversationMaintenance {
     if (this.isDisposed() || userMessage.dmFromBotId) return 0
     const cfg = this.getConfig()
     if (cfg.backgroundModelMode === 'off' || cfg.memoryWritePolicy === 'manual') return 0
-    const doneReplies = replies.filter(r => r.status === 'done' && r.text.trim())
+    const doneReplies = replies.filter(r => r.status === 'done' && r.text.trim()).map(withoutSharedResult)
     if (doneReplies.length === 0) return 0
 
     this.extractingCounts.set(target.id, (this.extractingCounts.get(target.id) ?? 0) + 1)
@@ -128,23 +135,18 @@ export class ConversationMaintenance {
       const correction = isUserCorrection(userMessage.text)
       const choice = target.kind === 'room' && roomChoiceNumber(userMessage.text)
       const choiceContext = choice && userMessage.seq > 1
-        ? roomChoiceContext(this.store.getMessages(target.id, { beforeSeq: userMessage.seq, limit: 2 }), choice, doneReplies[0]?.senderId)
+        ? roomChoiceContext(this.store.getMessages(target.id, { beforeSeq: userMessage.seq, limit: 2 }).map(withoutSharedResult), choice, doneReplies[0]?.senderId)
         : undefined
       if (choice && !choiceContext) return 0
       if (!choiceContext && !options?.force && !shouldAttemptMemoryExtraction(userMessage.text, doneReplies)) return 0
-      const distinctSpeakerIds = [...new Set(doneReplies.map(r => r.senderId).filter((s): s is string => Boolean(s)))]
-      const botIdForScope = target.kind === 'bot' ? target.id : (distinctSpeakerIds[0] ?? target.id)
-      const allowBotScope = target.kind === 'room'
-        ? (target.useRoleMemory !== false && distinctSpeakerIds.length === 1)
-        : true
       const prior = correction && userMessage.seq > 1
         ? this.store.getMessages(target.id, { beforeSeq: userMessage.seq, limit: 2 }) : []
       const topic = prior[0]?.role === 'user' && !prior[0].dmFromBotId && prior[1]?.role === 'bot' &&
         prior[1].senderId === doneReplies[0]?.senderId ? redactSecrets(prior[0].text).slice(0, 400) : ''
       const existing = recallMemories(this.memory, {
-        botId: botIdForScope,
+        botId: target.id,
         roomId: target.kind === 'room' ? target.id : undefined,
-        includeBotMemory: allowBotScope,
+        includeBotMemory: target.kind === 'bot',
         queryText: choiceContext ?? userMessage.text,
         additionalQueries: topic ? [topic] : undefined,
         holdPendingChanges: true,
@@ -152,11 +154,8 @@ export class ConversationMaintenance {
         maxRegular: 16,
         maxPinned: 8,
         tokenBudget: 2400,
-      }).memories.filter(m => {
-        if (correction) return target.kind === 'room' ? m.scope === 'room' : m.scope === 'bot' && m.dmOnly
-        if (choiceContext) return m.scope === 'room'
-        return !m.lessonKind || m.scope === 'room'
-      })
+      }).memories.filter(m => m.scope === target.kind && m.scopeId === target.id &&
+        (target.kind === 'room' || m.dmOnly))
       const existingById = new Map(existing.map(m => [m.id, m]))
       if (correction) {
         // Reworded corrections may have no lexical overlap with the decision they replace.
@@ -171,7 +170,6 @@ export class ConversationMaintenance {
 
       const prompt = buildMemoryExtractionPrompt({
         isRoom: target.kind === 'room',
-        allowBotScope,
         conversationName: target.name,
         userText: topic ? '上轮用户问题（仅用于确定主题）：' + topic + '\n本次纠正：' + userMessage.text : userMessage.text,
         replies: correction ? [] : doneReplies,
@@ -184,12 +182,8 @@ export class ConversationMaintenance {
       if (this.isDisposed() || !rawText.trim() || this.getConfig().memoryWritePolicy === 'manual' ||
           this.getConfig().backgroundModelMode === 'off' || !this.store.getBot(target.id)) return 0
 
-      const allowedScopes = new Set<'user' | 'bot' | 'room'>(
-        target.kind === 'room'
-          ? (allowBotScope ? ['user', 'room', 'bot'] : ['user', 'room'])
-          : ['user', 'bot'],
-      )
-      const scopes = correction ? new Set([target.kind]) : choiceContext ? new Set<'room'>(['room']) : allowedScopes
+      // Learning a fact must not expand its audience, even if the model requests it.
+      const scopes = new Set([target.kind])
       const parsed = parseExtractionSuggestions(rawText, existingById, scopes, correction ? userMessage.text : undefined)
       const suggestions = choiceContext
         ? parsed.filter(s => s.type === 'decision' && s.action !== 'archive').slice(0, 1)
@@ -197,15 +191,12 @@ export class ConversationMaintenance {
       let createdCount = 0
       for (const s of suggestions) {
         if (this.isDisposed()) break
-        const scopeId = s.scope === 'user'
-          ? undefined
-          : s.scope === 'room'
-            ? target.id
-            : botIdForScope
-        if (s.action === 'add' && this.memory.hasSimilarPendingOrActive(s.scope, scopeId, s.content, correction ? target.id : undefined)) {
-          continue
-        }
-        const autoSaveAdd = !correction && cfg.memoryWritePolicy === 'auto' && this.getConfig().memoryWritePolicy === 'auto' && s.action === 'add'
+        const scopeId = target.id
+        const match = s.action === 'add'
+          ? this.memory.matchPendingOrActive(s.scope, scopeId, s.content, correction ? target.id : undefined, target.kind === 'bot')
+          : undefined
+        if (match === 'same') continue
+        const autoSaveAdd = !match && !correction && cfg.memoryWritePolicy === 'auto' && this.getConfig().memoryWritePolicy === 'auto' && s.action === 'add'
         this.memory.create({
           scope: s.scope,
           scopeId,
@@ -214,12 +205,12 @@ export class ConversationMaintenance {
           tags: s.tags,
           importance: s.importance,
           lessonKind: correction ? 'correction' : undefined,
-          dmOnly: s.targetMemoryId ? existingById.get(s.targetMemoryId)?.dmOnly : correction && target.kind === 'bot',
+          dmOnly: target.kind === 'bot',
           status: autoSaveAdd ? 'active' : 'pending',
           ...(!autoSaveAdd ? {
             suggestedAction: s.action,
-            targetMemoryId: s.targetMemoryId,
-            previousContent: s.previousContent,
+            targetMemoryId: typeof match === 'object' ? match.id : s.targetMemoryId,
+            previousContent: typeof match === 'object' ? match.content : s.previousContent,
           } : {}),
           sourceMessageId: doneReplies.at(-1)?.id ?? userMessage.id,
           sourceConversationId: target.id,
@@ -414,7 +405,7 @@ export class ConversationMaintenance {
         if (userTurnsSeen >= neededUserTurns) break
       }
     }
-    const slice = messages.slice(startIdx, safeEnd + 1)
+    const slice = messages.slice(startIdx, safeEnd + 1).map(withoutSharedResult)
 
     // In follow_bot mode for a Room, prefer the speaker bot of the target message (or first room member)
     // so conversations using a custom/local model stay on that model instead of silently falling back to DSH default.

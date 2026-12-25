@@ -43,6 +43,39 @@ test('Flooding the FTS candidate pool cannot monopolize all slots with exact cop
   assert.equal(recallMemories(db, lookup).items.length, 2)
 })
 
+test('A hidden room cannot reorder a capped shortlist, including when topics compete', t => {
+  const db = setup(t)
+  const add = (scopeId, topic, n) => {
+    for (let i = 0; i < n; i++) db.create({ scope: 'room', scopeId, content: topic + ' note ' + (100 + i) })
+  }
+  const scope = { roomId: 'studio', botId: 'artist', includeBotMemory: false }
+  const shortlist = () => db.queryScopedMatches(scope, {
+    shortTerms: [], longTerms: ['porcelain', 'packaging'],
+  }, 4).records.map(m => m.id)
+  add('studio', 'porcelain', 6)
+  add('studio', 'packaging', 6)
+  const initial = shortlist()
+  assert.equal(initial.length, 4)
+  for (const term of ['packaging', 'porcelain']) {
+    add('elsewhere', term, 18)
+    assert.deepEqual(shortlist(), initial)
+    db.archiveByScope('room', 'elsewhere')
+    assert.deepEqual(shortlist(), initial)
+  }
+  const both = db.create({ scope: 'room', scopeId: 'studio', content: 'porcelain packaging' })
+  add('studio', 'packaging', 10)
+  assert.equal(shortlist()[0], both.id)
+})
+
+test('Rare query terms distinguish otherwise tied records without borrowing statistics from other rooms', t => {
+  const db = setup(t)
+  const specific = db.create({ ...room, content: 'canvas dispatch clearance copper' })
+  for (let i = 0; i < 20; i++) db.create({ ...room, content: 'canvas dispatch clearance sample ' + i })
+  for (let i = 0; i < 30; i++) db.create({ ...room, scopeId: 'remote', sourceConversationId: 'remote', content: 'copper ' + i })
+  const result = recallMemories(db, { ...lookup, queryText: 'canvas dispatch clearance copper', maxRegular: 1 })
+  assert.equal(result.memories[0].id, specific.id)
+})
+
 test('Marginal relevance promotes independent evidence while retaining the best match and semantic order', t => {
   const db = setup(t)
   const add = (content, importance) => db.create({ ...room, content, importance })
