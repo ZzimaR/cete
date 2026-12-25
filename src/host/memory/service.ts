@@ -75,6 +75,7 @@ export interface ListMemoryFilter {
 }
 
 export interface MemoryAudience {
+  omitCommitments?: boolean
   /** Background edits may target only records owned by this conversation. */
   localOnly?: boolean
   botId: string
@@ -335,7 +336,7 @@ export class CeteMemoryService {
     return this.insert({ scope: 'room', scopeId: roomId, type: 'decision', content, pinned }, source)
   }
 
-  private insert(input: CreateMemoryInput, origin?: LessonRef, agreement?: { related?: MemoryRecord }): MemoryRecord {
+  private insert(input: CreateMemoryInput, origin?: LessonRef, agreement?: { related?: MemoryRecord; starts?: number }): MemoryRecord {
     const scope = normalizeScope(input.scope)
     const scopeId = scope === 'user' ? undefined : String(input.scopeId ?? '').trim()
     if (scope !== 'user' && !scopeId) {
@@ -433,7 +434,10 @@ export class CeteMemoryService {
         record.expiresAtMs ?? null,
         record.idleDays ?? null,
       )
-      if (agreement && record.status === 'active') {
+      if (agreement?.starts !== undefined) {
+        if (related && !this.closeCommitment(related)) throw new CeteError('待办已变化。', 'CETE_INVALID_ARGS')
+        db.prepare('INSERT INTO memory_commitments(memory_id, starts) VALUES (?, ?)').run(record.id, agreement.starts)
+      } else if (agreement && record.status === 'active') {
         const join = db.prepare('INSERT OR IGNORE INTO agreement_members(memory_id, topic) VALUES (?, ?)')
         if (related) join.run(related.id, related.id)
         const parent = related && db.prepare('SELECT topic FROM agreement_members WHERE memory_id=?').get(related.id)
@@ -719,13 +723,59 @@ export class CeteMemoryService {
     return !!this.matchPendingOrActive(scope, scopeId, content, lessonSource)
   }
 
-  /**
-   * Source order is supplied by the host. Never infer the order of user
-   * statements from model completion time or from the order of SQL writes.
-   */
-  agreements(scope: 'bot' | 'room', scopeId: string, history: () => MessageRecord[], beforeSeq: number) {
+  commitments(botId: string) {
+    const rows = this.database().prepare(`
+      SELECT m.*, c.starts FROM memory_commitments c JOIN memories m ON m.id=c.memory_id
+      WHERE scope='bot' AND scope_id=? AND source_conversation_id=? AND dm_only=1
+        AND status='active' AND expires_at_ms>? ORDER BY c.starts, m.rowid
+    `).all(botId, botId, Date.now()) as unknown as Array<MemoryRow & { starts: number }>
+    return rows.map(row => ({ record: rowToRecord(row), starts: row.starts }))
+  }
+
+  nextCommitment(botId: string, history: () => MessageRecord[], now: number) {
+    const open = this.commitments(botId).filter(c => c.starts <= now)
+    if (!open.length) return
+    const held = this.pendingChangeIds(open.map(c => c.record))
+    const sources = new Map(open.map(c => [c.record.sourceMessageId, c.record]))
+    const visible = new Set<string>()
+    const loaded = new Set<string>()
+    for (const message of history()) {
+      if (message.status !== 'done') continue
+      const source = sources.get(message.id)
+      if (source && message.role === 'user' && !message.dmFromBotId && message.text.trim() === source.content) {
+        visible.add(source.id)
+      }
+      if (message.role === 'bot' && message.timestampMs >= open[0]!.starts) {
+        for (const item of message.contextTrace?.loadedMemories ?? []) loaded.add(item.id)
+      }
+    }
+    return open.find(({ record: r }) => visible.has(r.id) && !held.has(r.id) && !loaded.has(r.id))?.record
+  }
+
+  closeCommitment(record: MemoryRecord) {
+    const db = this.database()
+    db.exec('SAVEPOINT close_commitment')
+    try {
+      const changed = this.pendingChangeIds([record]).size ? 0 : Number(db.prepare(`
+        UPDATE memories SET status='archived', updated_at_ms=max(updated_at_ms+1, ?)
+        WHERE id=? AND updated_at_ms=? AND scope='bot' AND scope_id=? AND dm_only=1
+          AND status='active' AND id IN (SELECT memory_id FROM memory_commitments)
+      `).run(Date.now(), record.id, record.updatedAtMs, record.scopeId ?? '').changes)
+      if (changed) this.syncFts(db, { ...record, status: 'archived' })
+      db.exec('RELEASE close_commitment')
+      return changed
+    } catch (error) {
+      db.exec('ROLLBACK TO close_commitment; RELEASE close_commitment')
+      throw error
+    }
+  }
+
+  // Source order is supplied by the host, not the time of model completion.
+  agreements(scope: 'bot' | 'room', scopeId: string, history: () => MessageRecord[], beforeSeq: number,
+    open: MemoryRecord[] = []) {
     const recent = this.list({ scope, scopeId, type: 'decision', sourceConversationId: scopeId,
       availability: 'current', limit: 24 })
+    recent.push(...open)
     if (!recent.length) return []
     const held = this.pendingChangeIds(recent)
     const bySource = new Map(recent.filter(m => m.sourceMessageId && !m.lessonKind && !held.has(m.id) &&
@@ -738,7 +788,10 @@ export class CeteMemoryService {
           msg.text.trim() === m.content) ordered.push(m)
     }
     let remaining = 800
-    return ordered.slice(-8).reverse().filter(m => (remaining -= m.content.length) >= 0).reverse()
+    const priority = new Set(open.map(m => m.id))
+    const chosen = ordered.slice().reverse().sort((a, b) => Number(priority.has(b.id)) - Number(priority.has(a.id)))
+      .slice(0, 8).filter(m => (remaining -= m.content.length) >= 0)
+    return ordered.filter(m => chosen.includes(m))
   }
 
   // Only supplement a compact revision history. A lone decision or several
@@ -758,25 +811,23 @@ export class CeteMemoryService {
     return rows.map(rowToRecord)
   }
 
-  // A topic only expands the candidate set. Re-apply live visibility, expiry,
-  // pin and pending-change checks before any linked text reaches a prompt.
+  // Read the whole visible topic, including pins. A global row limit can
+  // silently lose the oldest condition in one of several competing topics.
   agreementPeers(options: MemoryAudience, hits: string[]) {
     if (!hits.length) return []
-    const db = this.database()
-    const peers = db.prepare(`
-      SELECT DISTINCT member.memory_id AS id, member.topic FROM agreement_members hit
-      JOIN agreement_members member ON member.topic=hit.topic
-      WHERE hit.memory_id IN (SELECT value FROM json_each(?))
-    `).all(JSON.stringify(hits)) as Array<{ id: string; topic: string }>
-    if (!peers.length) return []
-    const topics = new Map(peers.map(p => [p.id, p.topic]))
-    return this.queryScopedRecent(options, 32, [...topics.keys()]).map(record => ({
-      record, topic: topics.get(record.id)!,
-    }))
+    const { whereSql, params } = this.buildScopeFilter(options)
+    const rows = this.database().prepare(`
+      SELECT m.*, a.topic FROM memories m JOIN agreement_members a ON a.memory_id=m.id
+      WHERE ${whereSql} AND a.topic IN (
+        SELECT topic FROM agreement_members WHERE memory_id IN (SELECT value FROM json_each(?))
+      ) ORDER BY m.updated_at_ms DESC, m.rowid DESC
+    `).all(...params, JSON.stringify(hits)) as unknown as Array<MemoryRow & { topic: string }>
+    return rows.map(r => ({ record: rowToRecord(r), topic: r.topic }))
   }
 
   recordAgreement(scope: 'bot' | 'room', scopeId: string, sourceMessageId: string, content: string,
-    review: boolean, related?: MemoryRecord, tags?: string[]) {
+    review: boolean, related?: MemoryRecord, tags?: string[], window?: { start: number; end: number }) {
+    if (window && (scope !== 'bot' || review || window.end <= Date.now())) return 0
     const db = this.database()
     const previous = db.prepare(`
       SELECT content FROM memories WHERE scope=? AND scope_id=? AND dm_only=?
@@ -789,10 +840,11 @@ export class CeteMemoryService {
     this.insert({
       scope, scopeId, sourceConversationId: scopeId, sourceMessageId,
       type: 'decision', content, tags, dmOnly: scope === 'bot',
+      expiresAtMs: window?.end,
       status: review ? 'pending' : 'active',
       ...(review ? related ? { suggestedAction: 'update', targetMemoryId: related.id, previousContent: related.content }
         : { suggestedAction: 'add' } : {}),
-    }, undefined, { related })
+    }, undefined, { related, starts: window?.start })
     return 1
   }
 
@@ -1088,6 +1140,7 @@ export class CeteMemoryService {
 
     return {
       whereSql: `status = 'active' AND (expires_at_ms IS NULL OR expires_at_ms > ?) AND (${clauses.join(' OR ')})`
+        + (options.omitCommitments ? ' AND id NOT IN (SELECT memory_id FROM memory_commitments)' : '')
         + (options.localOnly ? ' AND ' + local : ''),
       params,
     }
@@ -1240,7 +1293,7 @@ export class CeteMemoryService {
       const hits = indexed.map(() => '(instr(lower(f.content), ?) > 0 OR instr(lower(f.tags), ?) > 0)').join(' + ')
       const values = indexed.flatMap(term => [term.toLowerCase(), term.toLowerCase()])
       const rows = db.prepare(`
-        SELECT m.* FROM memories_fts f JOIN memories m ON m.id = f.id
+        SELECT m.* FROM memories_fts f JOIN memories m USING(id)
         WHERE memories_fts MATCH ? AND ${whereSql} AND pinned = 0
         ORDER BY ${hits} DESC, updated_at_ms DESC, m.id LIMIT ?
       `).all(query, ...params, ...values, limit) as unknown as MemoryRow[]

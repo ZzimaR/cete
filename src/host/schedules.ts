@@ -380,6 +380,7 @@ export class CeteSchedules {
 
       const reply = await this.runtime.ask({
         botIdOrName: task.botId,
+        scheduled: true,
         text: task.prompt,
         ...(boundSkillIds.length > 0 ? { explicitSkillIds: boundSkillIds } : {}),
         signal,

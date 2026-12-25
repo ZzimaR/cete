@@ -32,8 +32,97 @@ function fixture(t, config = { memoryWritePolicy: 'auto' }) {
     await runtime.extractMemoriesForRun(bot, msg, [say('收到。', bot)])
     return msg
   }
-  return { store, db: runtime.memory, bot, calls, say, run }
+  return { store, db: runtime.memory, bot, calls, say, run, runtime }
 }
+
+test('A private due item can surface once after a successful reply, never during an inspection', async t => {
+  const { store, bot, db, run, runtime } = fixture(t, { memoryWritePolicy: 'learn' })
+  await run('我今天要给供应商回复交期。', () => '{"authority":false,"decision":"due","date":"今天"}')
+  const [item] = db.commitments(bot.id)
+  assert.ok(item.record.dmOnly)
+  const context = overrides => runtime.maintenance.buildContext({ speaker: bot, allSkills: [], memoryService: db,
+    baseSystemPrompt: '', personalTurn: true, userText: '帮我选一首轻音乐', ...overrides }, new AbortController().signal)
+  for (const opts of [{ independentReview: true }, { inspectOnly: true }, { personalTurn: false },
+    { currentTaskId: 'task' }, { conversationId: 'another' }, { memoryTokenBudget: 32 }]) {
+    assert.doesNotMatch((await context(opts)).systemPrompt, /供应商/)
+  }
+  assert.equal(recallMemories(db, { botId: bot.id, roomId: 'room', queryText: '供应商' }).items.length, 0)
+  const built = await context()
+  assert.match(built.systemPrompt, /今天到期.*供应商/)
+  const reply = { role: 'bot', senderId: bot.id, text: '收到', contextTrace: built.trace }
+  store.appendMessage(bot.id, { ...reply, status: 'error' })
+  assert.match((await context()).systemPrompt, /今天到期/)
+  store.appendMessage(bot.id, { ...reply, status: 'done' })
+  assert.doesNotMatch((await context({ userText: '供应商交期' })).systemPrompt, /供应商/)
+  await run('我明天要查物流单。', () => '{"authority":false,"decision":"due","date":"明天"}')
+  assert.doesNotMatch((await context({ userText: '物流单' })).systemPrompt, /物流单/)
+  assert.doesNotMatch((await context({ userText: '好' })).systemPrompt, /供应商|物流单/)
+})
+
+test('A due item finds its own supporting evidence without displacing direct results', async t => {
+  const { db, bot, run, runtime } = fixture(t, { memoryWritePolicy: 'learn' })
+  await run('我今天要核对仓库退货地址。', () => '{"authority":false,"decision":"due","date":"今天"}')
+  await run('退货地址是溪桥路五号。', () => '{"authority":false,"decision":"keep"}')
+  db.create({ scope: 'bot', scopeId: bot.id, content: '仓库退货地址是其他群的情况', type: 'decision' })
+  const result = await runtime.maintenance.buildContext({ speaker: bot, allSkills: [], memoryService: db,
+    baseSystemPrompt: '', personalTurn: true, userText: '音乐听起来真好' }, new AbortController().signal)
+  assert.match(result.systemPrompt, /今天到期/)
+  assert.match(result.systemPrompt, /溪桥路/)
+  assert.doesNotMatch(result.systemPrompt, /其他群/)
+})
+
+test('An earlier group of successful reminders cannot starve later commitments', async t => {
+  const { db, bot, store, run } = fixture(t, { memoryWritePolicy: 'learn' })
+  for (let n = 1; n <= 9; n++) {
+    await run('今天要提交第' + n + '份报告。', () => '{"authority":false,"decision":"due","date":"今天"}')
+  }
+  const records = db.commitments(bot.id).map(c => c.record)
+  assert.equal(records.length, 9)
+  store.appendMessage(bot.id, { role: 'bot', senderId: bot.id, text: '收到', status: 'done',
+    contextTrace: { loadedMemories: records.slice(0, 8).map(r => ({ id: r.id })) } })
+  const history = () => store.readAllMessages(bot.id)
+  assert.equal(db.nextCommitment(bot.id, history, Date.now())?.id, records[8].id)
+  assert.equal(db.nextCommitment(bot.id, () => [], Date.now()), undefined)
+})
+
+test('A dated commitment requires a verbatim valid date and can only replace or close another open item', async t => {
+  const { db, bot, run } = fixture(t, { memoryWritePolicy: 'learn' })
+  const due = (date, related) => () => JSON.stringify({ authority: false, decision: 'due', date, related, subject: '销售表' })
+  await run('到时候记得交表。', due('明天'))
+  await run('2092-02-31我要交表。', due('2092-02-31'))
+  await run('所有对账表用欧元。', () => '{"authority":false,"decision":"keep"}')
+  await run('这个要求不要了。', () => '{"authority":false,"decision":"close","related":0}')
+  assert.equal(db.list().length, 1)
+  await run('我今天要交销售表。', due('今天'))
+  const [first] = db.commitments(bot.id)
+  await run('明天的旅行取消了。', () => '{"authority":false,"decision":"close","related":1,"subject":"旅行"}')
+  assert.equal(db.require(first.record.id).status, 'active')
+  await run('销售表改到明天交。', due('明天', 1))
+  assert.equal(db.require(first.record.id).status, 'archived')
+  const [second] = db.commitments(bot.id)
+  assert.equal(second.starts, first.record.expiresAtMs)
+  assert.equal(db.closeCommitment(first.record), 0)
+  await run('销售表已经交好了。', () => '{"authority":false,"decision":"close","related":1,"subject":"销售表"}')
+  assert.equal(db.commitments(bot.id).length, 0)
+  assert.deepEqual(db.list().map(r => r.content), ['所有对账表用欧元。'])
+})
+
+test('A correction cannot lose its condition under slot or token pressure', async t => {
+  const { db, bot, run } = fixture(t, { memoryWritePolicy: 'learn' })
+  await run('布展统一安排在周四。', () => '{"authority":false,"decision":"keep","tags":["场地搭建"]}')
+  await run('室外展区如果遇到大风就顺延到下周三。', () => '{"authority":false,"decision":"exception","related":0}')
+  const read = opts => recallMemories(db, { botId: bot.id, queryText: '场地搭建', ...opts })
+  assert.equal(read().items.length, 2)
+  for (const result of [read({ maxRegular: 1 }), read({ tokenBudget: 32 })]) {
+    assert.equal(result.incomplete, true)
+    assert.equal(result.items.length, 0)
+    assert.equal(result.withheld, undefined)
+  }
+  db.update(read().items[0].record.id, { pinned: true })
+  assert.equal(read({ tokenBudget: 32 }).items.length, 0)
+  assert.equal(read({ tokenBudget: 32 }).incomplete, true)
+  assert.equal(read({ queryText: '不相干' }).items.length, 2)
+})
 
 const lookup = '{"suggestions":[]}'
 

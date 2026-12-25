@@ -26,6 +26,7 @@ export async function selectSemanticMatches(
   const { longTerms, shortTerms, allTerms } = extractSearchTerms(query)
   if (!allTerms.length) return
   const scope = {
+    omitCommitments: true,
     botId: options.botId, roomId: options.roomId, conversationId: options.conversationId,
     includeBotMemory: options.includeBotMemory !== false, localOnly: options.localOnly,
   }

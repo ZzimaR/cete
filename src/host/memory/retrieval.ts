@@ -2,7 +2,7 @@ import { diversify, rankCompanions, duplicateKey } from './diversity.ts'
 import { collectExceptions, type Consolidation } from '../../shared/consolidation.ts'
 import { formatRule, readRule } from '../../shared/lesson-rules.ts'
 import { supportBonus } from './evidence.ts'
-import type { MemoryRecord } from '../../shared/types.ts'
+import type { MemoryRecord, MessageRecord } from '../../shared/types.ts'
 import { estimateTokens } from '../context/budget.ts'
 import type { CeteMemoryService, MemoryAudience } from './service.ts'
 
@@ -21,6 +21,7 @@ export interface RecallMemoriesOptions {
   /** Hold unresolved revisions out of model context, before charging the token budget. */
   holdPendingChanges?: boolean
   includeLocalAgreements?: boolean
+  reminderHistory?: () => MessageRecord[]
   originalsOnly?: boolean
   localOnly?: boolean
   independentReview?: boolean
@@ -37,8 +38,13 @@ export interface RecalledMemoryItem {
   truncated?: boolean
   supported?: boolean
   conditional?: boolean
+  due?: boolean
   sourceIds?: string[]
   consolidationId?: string
+}
+
+export function dueLine(content: string) {
+  return `[用户今天到期的待办] ${content}（原话中的相对日期以发言时为准）。先回应本轮，若仍需履约且未提醒过，顺带简短提醒。已完成、改期、不想被提醒或要求严格输出格式时不打扰。切勿代办。`
 }
 
 export interface RecallMemoriesResult {
@@ -46,6 +52,7 @@ export interface RecallMemoriesResult {
   items: RecalledMemoryItem[]
   estimatedTokens: number
   withheld?: boolean
+  incomplete?: boolean
 }
 
 const STOP_WORDS = new Set([
@@ -180,7 +187,7 @@ export function memoryExcerpt(text: string, terms: string[], budget: number) {
 
 // Keep corpus statistics local to this recall. A shared Han character may
 // help order phrase matches, but must never admit an unrelated memory.
-function bm25(rows: Iterable<{ id: string; text: string; key?: string }>, terms: string[], limit: number) {
+function bm25(rows: Iterable<{ id: string; text: string; aliases?: string; key?: string }>, terms: string[], limit: number) {
   const features = new Set(terms.filter(Boolean))
   for (const term of terms) {
     if (/^\p{Script=Han}+$/u.test(term)) for (const ch of term) features.add(ch)
@@ -188,12 +195,14 @@ function bm25(rows: Iterable<{ id: string; text: string; key?: string }>, terms:
   const postings = Array.from(features, term => ({ term, hits: [] as number[] }))
   const documents: Array<{ id: string; key?: string; length: number; score: number; matched: boolean }> = []
   let total = 0
-  for (const { id, text, key } of rows) {
+  for (const { id, text, aliases, key } of rows) {
     const doc = { id, key, length: text.length, score: 0, matched: false }
     total += text.length
     for (const { term, hits } of postings) {
       let start = text.indexOf(term)
-      if (start < 0) continue
+      // The short fact index is a second route to the same source. A
+      // paraphrase cannot dilute the original or vote for it twice.
+      if (start < 0 && !aliases?.includes(term)) continue
       if (term.length > 1) doc.matched = true
       let count = 0
       while (start >= 0) {
@@ -214,7 +223,8 @@ function bm25(rows: Iterable<{ id: string; text: string; key?: string }>, terms:
       const doc = documents[hits[i]!]!
       const tf = hits[i + 1]!
       const k = 1.2 * (0.25 + 0.75 * doc.length / average)
-      doc.score += idf * (2.2 * tf) / (tf + k)
+      // An alias-only hit gets one occurrence at average document length.
+      doc.score += idf * (tf ? (2.2 * tf) / (tf + k) : 1)
     }
   }
   const ranked = documents.filter(d => d.matched).sort((a, b) => b.score - a.score)
@@ -249,8 +259,8 @@ export function recallCandidates(service: CeteMemoryService, scope: MemoryAudien
   // overlapping CJK windows again as independent signals.
   function* rows() {
     for (const r of service.queryScopedLexicon(scope)) {
-      const text = (r.tags_json ? r.content + ' ' + r.tags_json : r.content).toLowerCase()
-      yield { id: r.id, text, key: distinct ? duplicateKey(r) : undefined }
+      yield { id: r.id, text: r.content.toLowerCase(), aliases: r.tags_json?.toLowerCase(),
+        key: distinct ? duplicateKey(r) : undefined }
     }
   }
   const scores = han
@@ -287,6 +297,9 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   if (tokenBudget < 32) return { memories: [], items: [], estimatedTokens: 0 }
 
   const scopeOpts = {
+    // A date is not a standing instruction. The due channel below is the
+    // only automatic route. Explicit memory searches remain available.
+    omitCommitments: true,
     botId: options.botId,
     localOnly: options.localOnly,
     roomId: options.roomId,
@@ -298,6 +311,14 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const pinned = service.queryScopedPinned(scopeOpts, Math.max(maxPinned * 2, 12))
     .sort((a, b) => scopePriority(b.scope) - scopePriority(a.scope) || b.importance - a.importance || b.updatedAtMs - a.updatedAtMs)
 
+  // Only a direct chat can surface one local commitment. A failed turn or
+  // a context preview must not consume the reminder.
+  let due: MemoryRecord | undefined
+  if (options.reminderHistory && !scopeOpts.roomId && scopeOpts.includeBotMemory &&
+      (!options.conversationId || options.conversationId === options.botId) &&
+      !options.originalsOnly && !options.inspectOnly && !options.independentReview && maxRegular > 0) {
+    due = service.nextCommitment(options.botId, options.reminderHistory, now)
+  }
 
   const terms = recallTerms(options.queryText, options.additionalQueries)
   const { allTerms } = terms
@@ -339,15 +360,27 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   // A model ranks a single note out of context. For a learned agreement
   // use the whole topic as evidence, including changes expressed differently.
   const topics = new Map<string, string>()
-  if (!options.originalsOnly && allTerms.length) {
+  const bundles = new Map<string, MemoryRecord[]>()
+  // The user may be talking about something entirely different. Treat a due
+  // item as a separate, local query and keep its results out of regular ranking.
+  const supporting = due ? recallCandidates(service, { ...scopeOpts, localOnly: true },
+    recallTerms(due.content, due.tags), maxRegular, true).records.filter(r =>
+    r.type === 'decision' && r.sourceConversationId === options.botId && !r.lessonKind && !excluded.has(r.id)) : []
+  if (!options.originalsOnly) {
     const hits = [...candidateMap.values(), ...pinned].filter(r => r.type === 'decision').map(r => r.id)
-    for (const { record, topic } of service.agreementPeers(scopeOpts, hits)) {
+    const peers = service.agreementPeers(scopeOpts, hits.concat(supporting.map(r => r.id)))
+    const primary = new Set(peers.filter(p => candidateMap.has(p.record.id) || p.record.pinned).map(p => p.topic))
+    for (const { record, topic } of peers) {
       topics.set(record.id, topic)
-      candidateMap.set(record.id, record)
+      const bundle = bundles.get(topic) ?? []
+      bundle.push(record)
+      bundles.set(topic, bundle)
+      if (!record.pinned && primary.has(topic)) candidateMap.set(record.id, record)
     }
   }
   for (const id of excluded) if (!topics.has(id)) candidateMap.delete(id)
   for (const p of pinned) candidateMap.delete(p.id)
+  if (due) candidateMap.delete(due.id)
   const regularPool = [...candidateMap.values()]
 
   const events = service.supportEvents([...pinned, ...regularPool])
@@ -388,7 +421,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   )
 
   const changes = options.holdPendingChanges
-    ? service.pendingChangeIds([...pinned, ...eligible.map(item => item.record)])
+    ? service.pendingChangeIds([...pinned, ...eligible.map(item => item.record), ...supporting])
     : undefined
   const groups = new Map<string, Consolidation>()
   if (!options.originalsOnly && !options.independentReview) {
@@ -402,12 +435,13 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   }
   const seen = new Set<string>()
   let withheld = false
+  let incomplete = false
   const OVERHEAD_TOKENS = 12
   const MIN_TRUNCATED_CONTENT_TOKENS = 32
   const items: RecalledMemoryItem[] = []
   let usedTokens = 0
 
-  let excerptLimit = tokenBudget
+  const limits = new Map<string, number>()
   const tryAdd = (rec: MemoryRecord, text = rec.content, sourceIds?: string[]): boolean => {
     if (changes?.has(rec.id)) {
       withheld = true
@@ -425,11 +459,11 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const content = rule && conditional
       ? [rule.base, ...rule.exceptions.map(e => '  例外：' + e.when + ' → ' + e.action)].join('\n')
       : text
-    const rawCost = estimateTokens(content) + OVERHEAD_TOKENS
+    const rawCost = estimateTokens(rec === due ? dueLine(content) : content) + OVERHEAD_TOKENS
     // Background edits need the complete source. Never expand an excerpt
     // back into a full record after accounting for the context budget.
-    const whole = conditional || sourceIds || options.originalsOnly || rec.type === 'preference'
-    const allowance = whole ? remaining : Math.min(remaining, excerptLimit)
+    const whole = conditional || sourceIds || options.originalsOnly || rec.type === 'preference' || rec === due || topics.has(rec.id)
+    const allowance = whole ? remaining : Math.min(remaining, limits.get(rec.id) ?? remaining)
     if (rawCost <= allowance) {
       seen.add(key)
       const supported = sourceIds ? groups.get(rec.id)?.checks?.some(c => c.outcome === 'supported') : events.has(rec.id)
@@ -449,11 +483,6 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     items.push({ record: rec, content: clipped, truncated: true, ...(semantic.has(rec.id) && { semantic: true }) })
     usedTokens += clippedCost
     return true
-  }
-
-  for (const rec of pinned) {
-    if (items.length >= maxPinned || usedTokens >= tokenBudget) break
-    tryAdd(rec)
   }
 
   const projected = new Set<string>()
@@ -476,22 +505,70 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   if (!options.originalsOnly && !semantic.size && !changes?.size && terms.shortTerms.some(t => /\p{Script=Han}/u.test(t))) {
     rankCompanions(ranked, maxRegular)
   }
-  // Share space among the leading distinct candidates. Short records give
-  // their unused share back, so nothing is clipped if all of them fit.
-  let space = tokenBudget - usedTokens
-  const costs = ranked.filter(c => !changes?.has(c.record.id))
-    .slice(0, maxRegular)
-    .map(c => estimateTokens(c.text) + OVERHEAD_TOKENS)
-    .sort((a, b) => a - b)
-  for (const [i, cost] of costs.entries()) {
-    const share = Math.floor(space / (costs.length - i))
-    if (cost > share) {
-      excerptLimit = Math.max(share, OVERHEAD_TOKENS + MIN_TRUNCATED_CONTENT_TOKENS)
-      break
-    }
-    space -= cost
-  }
+  // The user may have supplied a condition and a correction in separate
+  // turns. Spend slots and tokens on the entire linked record or skip it.
   let remaining = maxRegular
+  let pins = maxPinned
+  const handled = new Set<string>()
+  const admit = (item: Pick<typeof ranked[number], 'record' | 'text' | 'sourceIds'>) => {
+    if (item.record.pinned ? pins <= 0 : remaining <= 0) return false
+    const topic = !item.sourceIds && topics.get(item.record.id)
+    const bundle = topic && bundles.get(topic)
+    if (bundle && bundle.length > 1) {
+      if (handled.has(topic)) return false
+      handled.add(topic)
+      const cost = bundle.reduce((sum, r) => sum + estimateTokens(r.content) + OVERHEAD_TOKENS, 0)
+      const pinCount = bundle.filter(r => r.pinned).length
+      if (bundle.some(r => changes?.has(r.id))) {
+        withheld = true
+        return false
+      }
+      if (pinCount > pins || bundle.length - pinCount > remaining || cost > tokenBudget - usedTokens) {
+        incomplete = true
+        return false
+      }
+      for (const rec of bundle) tryAdd(rec)
+      remaining -= bundle.length - pinCount
+      pins -= pinCount
+      return true
+    }
+    if (!tryAdd(item.record, item.text, item.sourceIds)) return false
+    if (item.record.pinned) pins--
+    else remaining--
+    return true
+  }
+  for (const record of pinned) {
+    if (pins <= 0 || usedTokens >= tokenBudget) break
+    admit({ record, text: record.content })
+  }
+  if (due && remaining > 0 && tryAdd(due)) {
+    items[items.length - 1]!.due = true
+    remaining--
+  }
+  // Reserve a usable excerpt per source, then finish higher ranked records
+  // before spending any spare space on fragments that still won't fit.
+  const floor = OVERHEAD_TOKENS + MIN_TRUNCATED_CONTENT_TOKENS
+  const leading = ranked.filter(c => !changes?.has(c.record.id) && !handled.has(topics.get(c.record.id) ?? '')).slice(0, remaining)
+  let spare = tokenBudget - usedTokens
+  for (const { record, text, sourceIds } of leading) {
+    const cost = estimateTokens(text) + OVERHEAD_TOKENS
+    const whole = sourceIds || record.lessonKind || topics.has(record.id) || record.type === 'preference'
+    const base = whole && cost <= spare ? cost : Math.min(cost, floor)
+    limits.set(record.id, base)
+    spare -= base
+  }
+  const fragments = []
+  for (const { record, text } of leading) {
+    const cost = estimateTokens(text) + OVERHEAD_TOKENS
+    const extra = cost - limits.get(record.id)!
+    if (extra <= spare) {
+      limits.set(record.id, cost)
+      spare -= extra
+    } else if (extra > 0) fragments.push(record.id)
+  }
+  if (spare > 0) {
+    for (const id of fragments) limits.set(id, limits.get(id)! + Math.floor(spare / fragments.length))
+  }
   // Reserve one regular slot for a matching room decision. Rank it without
   // private document frequencies or last-used feedback from earlier speakers.
   if (options.roomId && maxRegular > 0 && !semantic.size && !options.originalsOnly) {
@@ -502,16 +579,24 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     if (best > 0) {
       const chosen = decisions.filter((_, i) => scores[i] === best)
         .sort((a, b) => b.record.updatedAtMs - a.record.updatedAtMs || a.record.id.localeCompare(b.record.id))[0]!
-      if (tryAdd(chosen.record)) remaining--
+      admit(chosen)
       ranked.splice(ranked.indexOf(chosen), 1)
     }
   }
-  diversify(ranked, remaining, item => tryAdd(item.record, item.text, item.sourceIds))
+  diversify(ranked, remaining, admit)
+
+  if (items.some(i => i.due)) {
+    for (const record of supporting) {
+      if (!remaining) break
+      if (!seen.has(duplicateKey(record)) && estimateTokens(record.content) + OVERHEAD_TOKENS <= tokenBudget - usedTokens)
+        admit({ record, text: record.content })
+    }
+  }
 
   // Spend only unused chat capacity. Never replace a ranked result, revive
   // an exclusion, or put a partial background history into the prompt.
   if (options.includeLocalAgreements && !options.independentReview && !options.inspectOnly &&
-      !options.originalsOnly && allTerms.length && !options.semanticMatches?.size && !withheld &&
+      !options.originalsOnly && allTerms.length && !options.semanticMatches?.size && !withheld && !incomplete &&
       !items.some(item => item.sourceIds || item.truncated)) {
     const free = maxRegular - items.filter(i => !i.record.pinned).length
     if (free > 0) {
@@ -520,7 +605,6 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
       const cost = extra.reduce((sum, m) => sum + estimateTokens(m.content) + OVERHEAD_TOKENS, 0)
       if (extra.length && extra.length <= free && cost <= tokenBudget - usedTokens &&
           hasAgreementClue(local, allTerms) && !service.pendingChangeIds(local).size) {
-        excerptLimit = tokenBudget
         for (const record of extra) tryAdd(record)
       }
     }
@@ -531,6 +615,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     items,
     estimatedTokens: usedTokens,
     ...(withheld ? { withheld } : {}),
+    ...(incomplete ? { incomplete } : {}),
   }
 }
 

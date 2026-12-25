@@ -9,6 +9,32 @@ interface Retention {
 
 export const DAY_MS = 86_400_000
 
+const relativeDays = new Map([['今天', 0], ['今晚', 0], ['明天', 1], ['明晚', 1], ['后天', 2]])
+
+// A model selects a verbatim calendar expression, never a timestamp.
+export function calendarDates(text: string) {
+  return text.match(/(?<![\d年/-])(?:\d{4}[年/-])?\d{1,2}月\d{1,2}[日号]|(?<![\d/-])\d{4}[-/]\d{1,2}[-/]\d{1,2}(?!\d)|今天|今晚|明天|明晚|(?<!大)后天/gu) ?? []
+}
+
+// Use local midnights, including on daylight-saving transition days.
+export function commitmentWindow(text: string, quote: string, timestamp: number) {
+  if (!quote || !calendarDates(text).some(day => day === quote)) return
+  const date = new Date(timestamp)
+  date.setHours(0, 0, 0, 0)
+  const relative = relativeDays.get(quote)
+  if (relative !== undefined) date.setDate(date.getDate() + relative)
+  else {
+    const parts = /^(?:(\d{4})[年/-])?(\d{1,2})[月/-](\d{1,2})[日号]?$/.exec(quote)
+    if (!parts) return
+    const month = Number(parts[2]) - 1
+    date.setFullYear(Number(parts[1] ?? date.getFullYear()), month, Number(parts[3]))
+    if (date.getMonth() !== month || date.getDate() !== Number(parts[3])) return
+  }
+  const start = date.getTime()
+  const end = date.setDate(date.getDate() + 1)
+  if (end > timestamp && end > Date.now()) return { start, end }
+}
+
 export function retention(input: Retention, now: number, previous?: MemoryRecord) {
   const days = input.idleDays === undefined ? previous?.idleDays : input.idleDays
   if (days != null && (!Number.isInteger(days) || days < 1 || days > 3650)) {
@@ -29,6 +55,18 @@ export function retention(input: Retention, now: number, previous?: MemoryRecord
 // the edit and approval transactions, including concurrent hosts using the same database.
 export function installHistory(db: DatabaseSync) {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS memory_commitments (
+      memory_id TEXT PRIMARY KEY, starts INTEGER NOT NULL
+    );
+    CREATE TRIGGER IF NOT EXISTS detach_commitment AFTER UPDATE ON memories
+      WHEN NEW.content <> OLD.content OR NEW.status <> OLD.status OR NEW.type <> OLD.type
+        OR NEW.expires_at_ms IS NOT OLD.expires_at_ms OR NEW.scope_id IS NOT OLD.scope_id
+        OR NEW.scope <> OLD.scope OR NEW.dm_only <> OLD.dm_only BEGIN
+      DELETE FROM memory_commitments WHERE memory_id=OLD.id;
+    END;
+    CREATE TRIGGER IF NOT EXISTS remove_commitment AFTER DELETE ON memories BEGIN
+      DELETE FROM memory_commitments WHERE memory_id=OLD.id;
+    END;
     CREATE TABLE IF NOT EXISTS memory_history (
       seq INTEGER PRIMARY KEY, memory_id TEXT NOT NULL, content TEXT NOT NULL, replaced_at_ms INTEGER NOT NULL
     );

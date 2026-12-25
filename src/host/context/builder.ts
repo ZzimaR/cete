@@ -2,7 +2,7 @@ import { feedbackEligible, type FeedbackHistory } from '../memory/feedback.ts'
 import { canJudge, selectForTurn, type Judgments, type SelectedMemory } from '../memory/judgment.ts'
 import type { LessonRef } from '../memory/evidence.ts'
 import type { BotRecord, ContextTrace, JudgmentRef, MemoryScope, MessageRecord, SkillRecord } from '../../shared/types.ts'
-import { recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/retrieval.ts'
+import { dueLine, recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
 import { estimateTokens, truncateToTokenBudget } from './budget.ts'
@@ -28,6 +28,7 @@ export interface BuildTurnContextInput {
   memoryService?: CeteMemoryService
   readLocalHistory?: () => MessageRecord[]
   includeLocalAgreements?: boolean
+  personalTurn?: boolean
   roomContextHint?: string
   workspaceHint?: string
   memoryTokenBudget?: number
@@ -67,7 +68,7 @@ function agreementTimeline(items: SelectedMemory[], input: BuildTurnContextInput
   const bySource = new Map<string, SelectedMemory>()
   for (const item of items) {
     const m = item.record
-    if (item.use.reason === 'agreement' && !m.lessonKind && m.sourceMessageId &&
+    if (!item.due && item.use.reason === 'agreement' && !m.lessonKind && m.sourceMessageId &&
         m.sourceConversationId === target.id && m.scopeId === target.id &&
         m.scope === target.kind && (m.scope === 'room' || m.dmOnly)) {
       bySource.set(m.sourceMessageId, item)
@@ -91,7 +92,8 @@ function formatStructuredMemories(items: SelectedMemory[], input: BuildTurnConte
   for (const scope of ['user', 'bot', 'room'] as const) {
     const list = byScope[scope]
     if (list.length === 0) continue
-    const format = ({ record, content, sourceIds, use }: SelectedMemory) => {
+    const format = ({ record, content, sourceIds, use, due }: SelectedMemory) => {
+      if (due) return dueLine(content)
       const label = sourceIds ? '已确认归纳' : record.lessonKind === 'rework' ? '本群返工已验证的做法'
         : record.lessonKind === 'correction' ? '用户纠正' : record.lessonKind === 'review' ? '用户已确认的验收经验' : record.type
       const guidance = use.reason === 'historical' ? '仅作历史记录'
@@ -135,6 +137,9 @@ export function recallOptions(input: BuildTurnContextInput): RecallMemoriesOptio
     additionalQueries: input.memoryQueries?.slice(1),
     holdPendingChanges: true,
     includeLocalAgreements: input.includeLocalAgreements,
+    reminderHistory: input.personalTurn && input.includeLocalAgreements && !input.currentTaskId &&
+      !input.memoryQueries && !input.room && !input.inspectOnly && !input.independentReview
+      ? input.readLocalHistory : undefined,
     independentReview: input.independentReview,
     inspectOnly: input.inspectOnly,
     tokenBudget: input.memoryTokenBudget ?? 1500,
@@ -194,6 +199,9 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
   const quiet = !recalled?.withheld && reason === 'quiet'
   const mode = input.independentReview || input.inspectOnly || quiet ? 'readonly' : input.clarification ?? 'chat'
   const gap = reason === 'conflict' ? 'conflict' : needsCurrent ? 'current' : recalled?.withheld ? 'conflict' : undefined
+  if (recalled?.incomplete) {
+    parts.push('\n\n部分关联记录因篇幅限制未能完整放入。若涉及本次关键决策，请先查证原文，不要凭片段推断。')
+  }
   if (recalled?.withheld) {
     parts.push('\n\n[记忆更新待确认] 另有待确认或互相冲突的记录已排除，未展示给你。不得从历史猜测。')
   }

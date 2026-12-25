@@ -83,6 +83,18 @@ test('Inflections match across turns, exact tool search stays literal and a new 
   assert.equal(recallMemories(db, q).items.length, 0)
 })
 
+test('Surplus budget completes leading records before extending partial quotes', t => {
+  const db = setup(t)
+  const records = ['海报', '立牌', '画册'].map(name =>
+    db.create({ ...room, content: name + '烫金'.repeat(52) + '交付' }))
+  const semanticMatches = new Map(records.map(({ id, content }, rank) => [id, { content, rank }]))
+  const result = recallMemories(db, { ...lookup, semanticMatches, queryText: '烫金', tokenBudget: 180 })
+  assert.equal(result.items.length, 3)
+  assert.equal(result.items[0].content, records[0].content)
+  assert.ok(result.items[1].truncated && result.items[2].truncated)
+  assert.ok(result.estimatedTokens <= 180)
+})
+
 test('A long observation leaves space for independent evidence and a complete preference', t => {
   const db = setup(t)
   const long = db.create({ ...room, importance: 5, content: '记录' + '旧'.repeat(170) + '窑温要求' + '纸'.repeat(2400) + '尾注' })

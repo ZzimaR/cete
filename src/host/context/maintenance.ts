@@ -1,4 +1,5 @@
 import { SelectionCache } from '../memory/selection-cache.ts'
+import { calendarDates, commitmentWindow } from '../memory/lifecycle.ts'
 import { LocalRecall } from '../memory/hybrid.ts'
 import { feedbackEligible, requestKey } from '../memory/feedback.ts'
 import { JudgmentCache, canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/judgment.ts'
@@ -194,14 +195,25 @@ export class ConversationMaintenance {
         if (!current()) return 0
         // One pass both classifies the new turn and reconciles it with the
         // current audience. Never send an assistant turn or a pending edit.
+        const commitments = target.kind === 'bot' ? this.memory.commitments(target.id).slice(0, 8).map(c => c.record) : []
         const prior = this.memory.agreements(target.kind, target.id,
-          () => this.store.readAllMessages(target.id), userMessage.seq)
-        const input = { text: redactSecrets(content), prior: prior.map(m => m.content) }
+          () => this.store.readAllMessages(target.id), userMessage.seq, commitments)
+        const open = prior.flatMap((m, i) => commitments.includes(m) ? [i] : [])
+        const input = { text: redactSecrets(content), prior: prior.map(m => m.content), open,
+          dates: target.kind === 'bot' ? calendarDates(content) : [] }
         const decision = classifyAgreement(await this.runMemoryModel(target, speaker, AGREEMENT_SYSTEM,
           JSON.stringify(input), options?.signal, 8000), prior)
         if (!decision || !current()) return 0
+        const linked = decision.related && commitments.includes(decision.related) ? decision.related : undefined
+        // Only the same, explicitly named object may retire an open item.
+        if (linked && (decision.subject.length < 2 || !linked.content.includes(decision.subject) ||
+            !content.includes(decision.subject))) return 0
+        if (decision.close) return linked ? this.memory.closeCommitment(linked) : 0
+        const window = decision.date === undefined ? undefined : commitmentWindow(content, decision.date, userMessage.timestampMs)
+        if (decision.date !== undefined && (!window || target.kind !== 'bot')) return 0
+        if (linked && !window) return 0
         return this.memory.recordAgreement(target.kind, target.id, userMessage.id, content,
-          decision.review, decision.related, decision.tags)
+          decision.review, window ? linked : decision.related, decision.tags, window)
       }
 
       // Only the immediately preceding exchange may resolve a reference.

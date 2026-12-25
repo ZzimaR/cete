@@ -120,6 +120,7 @@ async function runModel(
     room: target.kind === 'room' ? target : undefined,
     baseSystemPrompt: `${basePrompt}${creationGuidance}`,
     userText: originalTaskContent || userMessage.text,
+    personalTurn: target.kind === 'bot' && !options.scheduled && !options.dmFrom && !userMessage.dmFromBotId && !options.parentSessionId,
     explicitSkillIds: userMessage.explicitSkillIds ?? options.explicitSkillIds,
     allSkills: services.store.listSkills(),
     memoryService: services.memory,
