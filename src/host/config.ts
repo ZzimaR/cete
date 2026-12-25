@@ -49,7 +49,7 @@ export const Config = z.object({
   maxAttachmentMb: z.number().min(1).max(100).default(25).volatile().description('Maximum single attachment upload size in MiB'),
   enableAgentMode: z.boolean().default(true).volatile().description('Allow Bots configured in Agent mode to run via DSH ctx.agents with tools'),
   dataDir: z.string().default('').description('Custom storage directory (empty = $DSH_HOME/cete; requires Host restart)'),
-  semanticRecall: z.boolean().default(false).volatile().description('Allow extra background calls for relevance and freshness checks'),
+  semanticRecall: z.boolean().default(false).volatile().description('Allow background relevance and freshness checks, plus short-message agreement detection in suggest mode'),
   memoryWritePolicy: z.union(['manual', 'suggest', 'auto']).default('suggest').volatile().description('Memory write policy for background extraction and Agent tools (manual / suggest / auto)'),
   backgroundModelMode: z.union(['follow_bot', 'dsh_default', 'custom', 'off']).default('follow_bot').volatile().description('Model strategy for background tasks like skill draft generation (follow_bot / dsh_default / custom / off)'),
   backgroundProvider: z.string().default('').volatile().description('Custom provider id when backgroundModelMode is "custom"'),

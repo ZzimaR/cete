@@ -36,6 +36,73 @@ function fixture(t, config = { memoryWritePolicy: 'auto' }) {
 
 const lookup = '{"suggestions":[]}'
 
+test('Semantic discovery proposes a local quote without sending history, drafts, or the assistant reply', async t => {
+  const { bot, db, run, say, calls } = fixture(t, { semanticRecall: true })
+  say('上轮用户原话')
+  say('上轮回复', bot)
+  db.create({ scope: 'bot', scopeId: bot.id, content: '私有资料', dmOnly: true })
+  const text = '本组的样品一律交给工坊。'
+  const proposal = { scope: 'bot', action: 'ADD', type: 'decision', content: text }
+  const msg = await run(text, () => [proposal])
+  assert.equal(calls.length, 1)
+  assert.match(calls[0], /本组的样品/)
+  assert.doesNotMatch(calls[0], /上轮|私有资料|收到/)
+  const [pending] = db.list({ status: 'pending' })
+  assert.equal(pending.sourceMessageId, msg.id)
+  assert.equal(pending.dmOnly, true)
+  assert.equal(pending.content, text)
+  assert.equal(pending.scopeId, bot.id)
+  assert.equal(db.list().length, 1)
+  await run(text, () => [proposal])
+  await run('本组样品由师傅接收，不含外发。', () => [{ ...proposal, content: '本组样品由师傅接收' }])
+  for (const output of [lookup, [{ ...proposal, scope: 'room' }], [{ ...proposal, content: '全公司交给工坊' }]]) {
+    await run('本组样品由师傅接收。', () => output)
+  }
+  assert.equal(calls.length, 6)
+  assert.equal(db.list({ status: 'pending' }).length, 1)
+})
+
+test('Statement discovery respects consent, private credentials, trivial messages and one-off requests', async t => {
+  for (const config of [{}, { memoryWritePolicy: 'manual', semanticRecall: true },
+    { memoryWritePolicy: 'auto', semanticRecall: true }, { backgroundModelMode: 'off', semanticRecall: true }]) {
+    const { calls, run } = fixture(t, config)
+    await run('本组的样品一律交给工坊。', () => lookup)
+    assert.equal(calls.length, 0)
+  }
+  const { calls, run } = fixture(t, { semanticRecall: true })
+  for (const text of ['谢谢', '这次例外，找工坊。', 'password=abcd1234efgh', '对话'.repeat(201)]) {
+    await run(text, () => lookup)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('Exact repetitions stay quiet without hiding a different proposal beyond the shortlist', async t => {
+  const { bot, db, run } = fixture(t, {})
+  const local = { scope: 'bot', scopeId: bot.id, status: 'pending', dmOnly: true, suggestedAction: 'add' }
+  for (let i = 0; i < 220; i++) db.create({ ...local, content: 'Stored proposal ' + i })
+  const content = '每周报告保留七天'
+  db.create({ ...local, content })
+  const propose = text => run('以后' + text, () => [{ action: 'ADD', scope: 'bot', type: 'decision', content: text }])
+  await propose(content)
+  await propose('每周报告保留十七天')
+  assert.equal(db.list({ status: 'pending', limit: 300 }).length, 222)
+  assert.equal(db.list({ status: 'pending', query: '十七天' }).length, 1)
+  assert.deepEqual(db.list(), [])
+})
+
+test('Unchanged revisions do not request approval, but withdrawals still do', async t => {
+  const { bot, db, run } = fixture(t, {})
+  const content = '交付时保留一份校样'
+  const original = db.create({ scope: 'bot', scopeId: bot.id, dmOnly: true, type: 'decision', content })
+  for (const action of ['UPDATE', 'MERGE', 'ARCHIVE']) {
+    await run('以后交付时保留一份校样。', () => [{
+      action, scope: 'bot', type: 'decision', content, targetMemoryId: original.id,
+    }])
+  }
+  assert.deepEqual(db.list({ status: 'pending' }).map(m => m.suggestedAction), ['archive'])
+  assert.equal(db.get(original.id).status, 'active')
+})
+
 test('Explicit adoption gets one bounded lookup and retains the adopting user as source', async t => {
   const { bot, say, calls, db, run } = fixture(t)
   say('归档时需要保留什么？')

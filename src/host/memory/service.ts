@@ -716,13 +716,15 @@ export class CeteMemoryService {
     if (!norm) return
     const normGrams = bigrams(norm)
     const db = this.database()
-    const rows = db.prepare(`SELECT id, content, status FROM memories
-      WHERE scope = ? AND scope_id IS ? AND status IN ('active','pending')
-        AND dm_only = ? AND (expires_at_ms IS NULL OR expires_at_ms > ?)
-        AND (lesson_kind IS NULL AND ? IS NULL OR source_conversation_id = ?) LIMIT 200`
-    ).all(scope, scopeId ?? null, Number(dmOnly), Date.now(), lessonSource ?? null, lessonSource ?? null) as Array<{ id: string; content: string; status: string }>
-    if (rows.some(r => r.content.trim() === content.trim())) return 'same'
+    // Exact equality must not depend on the size or ordering of the fuzzy shortlist.
+    const visible = `scope = ? AND scope_id IS ? AND status IN ('active','pending')
+      AND dm_only = ? AND (expires_at_ms IS NULL OR expires_at_ms > ?)
+      AND (lesson_kind IS NULL AND ? IS NULL OR source_conversation_id = ?)`
+    const params = [scope, scopeId ?? null, Number(dmOnly), Date.now(), lessonSource ?? null, lessonSource ?? null]
+    if (db.prepare(`SELECT 1 FROM memories WHERE ${visible} AND content = ? LIMIT 1`).get(...params, content.trim())) return 'same'
     if (lessonSource) return
+    const rows = db.prepare(`SELECT id, content, status FROM memories WHERE ${visible} LIMIT 200`)
+      .all(...params) as Array<{ id: string; content: string; status: string }>
     const similar = rows.filter(r => {
       const existing = normalize(r.content)
       if (!existing) return false

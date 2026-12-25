@@ -20,8 +20,9 @@ import {
   roomChoiceContext,
   MEMORY_EXTRACTION_SYSTEM_PROMPT,
   REFERENCE_SYSTEM,
+  STATEMENT_SYSTEM,
   parseExtractionSuggestions,
-  shouldAttemptMemoryExtraction,
+  extractionMode,
 } from '../memory/extraction.ts'
 import { revisionPrompt, taskLessonInput, TASK_LESSON_SYSTEM, parseTaskLesson } from '../memory/lessons.ts'
 import { selectSemanticMatches, SEMANTIC_SYSTEM } from '../memory/semantic.ts'
@@ -137,7 +138,10 @@ export class ConversationMaintenance {
     try {
       const correction = isUserCorrection(userMessage.text)
       const choice = target.kind === 'room' && roomChoiceNumber(userMessage.text)
-      if (!choice && !options?.force && !shouldAttemptMemoryExtraction(userMessage.text, doneReplies)) return 0
+      const mode = choice || options?.force ? 'exchange'
+        : extractionMode(userMessage.text, cfg.semanticRecall && cfg.memoryWritePolicy === 'suggest')
+      if (!mode) return 0
+      const statement = mode === 'statement'
       const revision = this.store.historyRevision(target.id)
       const speaker = doneReplies[0]?.senderId
       const inScope = () => {
@@ -149,14 +153,14 @@ export class ConversationMaintenance {
 
       // Only the immediately preceding exchange may resolve a reference.
       // For ordinary updates use its source ID, not the previous transcript.
-      const previous = userMessage.seq >= 3
+      const previous = !statement && userMessage.seq >= 3
         ? this.store.getMessages(target.id, { beforeSeq: userMessage.seq, limit: 2 }) : []
       const adjacent = previous[0]?.seq === userMessage.seq - 2 && previous[1]?.seq === userMessage.seq - 1
       const exchange = adjacent ? previousExchange(previous, speaker) : undefined
       const choiceContext = choice && exchange ? roomChoiceContext(previous, choice, speaker) : undefined
       if (choice && !choiceContext) return 0
       const topic = correction ? exchange?.request.text.slice(0, 400) : undefined
-      const existing = recallMemories(this.memory, {
+      const existing = statement ? [] : recallMemories(this.memory, {
         botId: target.id,
         roomId: target.kind === 'room' ? target.id : undefined,
         includeBotMemory: target.kind === 'bot',
@@ -211,23 +215,34 @@ export class ConversationMaintenance {
           (!exchange || (previous.every((m, i) => m.id === page[i]?.id) &&
             previousExchange(page, speaker)?.context === exchange.context))
       }
-      const first = await extract()
+      const first = statement
+        ? await this.runMemoryModel(target, speaker, STATEMENT_SYSTEM,
+          JSON.stringify({ scope: target.kind, text: redactSecrets(userMessage.text.trim()) }), options?.signal, 8000)
+        : await extract()
       if (!first || !current()) return 0
       // Only an explicit empty result can open the adjacent exchange.
       // Do not reinterpret rejected proposals, corrections, or numbered choices.
-      const reference = !correction && !choiceContext && doneReplies.length === 1 &&
+      const reference = !statement && !correction && !choiceContext && doneReplies.length === 1 &&
         emptyExtraction(first) ? exchange : undefined
       const rawText = reference ? await extract(reference.context) : first
       if (reference && !current()) return 0
 
       const parsed = parseExtractionSuggestions(rawText, existingById, new Set([target.kind]),
         correction ? userMessage.text : undefined, reference)
+      if (statement) {
+        const live = this.getConfig()
+        const [draft] = parsed
+        if (!live.semanticRecall || live.memoryWritePolicy !== 'suggest' || parsed.length !== 1 ||
+            !draft || draft.action !== 'add' || draft.content !== userMessage.text.trim()) return 0
+      }
       const suggestions = choiceContext
         ? parsed.filter(s => s.type === 'decision' && s.action !== 'archive').slice(0, 1)
         : correction ? parsed.slice(0, 1) : parsed
       let createdCount = 0
       for (const s of suggestions) {
         if (this.isDisposed()) break
+        // Identical edits are not changes. A withdrawal still needs review.
+        if ((s.action === 'update' || s.action === 'merge') && s.content === s.previousContent) continue
         const scopeId = target.id
         const match = s.action === 'add'
           ? this.memory.matchPendingOrActive(s.scope, scopeId, s.content, correction ? target.id : undefined, target.kind === 'bot')
@@ -312,7 +327,7 @@ export class ConversationMaintenance {
 
   private async runMemoryModel(target: BotRecord, senderId: string | undefined, system: string, prompt: string, signal?: AbortSignal, timeoutMs = 45_000) {
     const cfg = this.getConfig()
-    const maxTokens = system === TASK_LESSON_SYSTEM ? 4096 : 1200
+    const maxTokens = system === TASK_LESSON_SYSTEM ? 4096 : system === STATEMENT_SYSTEM ? 500 : 1200
     const primaryBot = target.kind === 'bot'
       ? target
       : (this.store.getBot(senderId ?? '') ?? { modelConfig: { source: 'dsh' as const } })

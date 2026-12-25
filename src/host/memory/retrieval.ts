@@ -7,7 +7,7 @@ import { estimateTokens } from '../context/budget.ts'
 import type { CeteMemoryService, MemoryAudience } from './service.ts'
 
 /** Content snapshots prevent applying a late relevance decision to an edited record. */
-export type SemanticMatch = { content: string; rank: number; version?: number; ignoredPinVersion?: number }
+export type SemanticMatch = { content: string; rank: number; outside?: boolean; version?: number; ignoredPinVersion?: number }
 export type SemanticSelection = ReadonlyMap<string, SemanticMatch>
 
 export interface RecallMemoriesOptions {
@@ -309,7 +309,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
       if (!match || match.ignoredPinVersion !== undefined || match.content !== rec.content) continue
       if (match.version !== undefined && match.version !== rec.updatedAtMs) continue
       if (match.rank < 0) {
-        if (rec.type !== 'preference' || rec.importance < 4) candidateMap.delete(rec.id)
+        if (match.outside || rec.type !== 'preference' || rec.importance < 4) candidateMap.delete(rec.id)
         continue
       }
       candidateMap.set(rec.id, rec)

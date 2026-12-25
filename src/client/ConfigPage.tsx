@@ -595,7 +595,7 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
               <input type="checkbox" checked={semanticRecall} onChange={e => setSemanticRecall(e.target.checked)} />
               <span>{t("语义召回")}</span>
             </label>
-            <div className="cete_hint">{t("允许后台模型筛选相关记忆并核对时效，可能增加响应时间和模型用量。关闭后仍可按关键词召回。")}</div>
+            <div className="cete_hint">{t("后台模型会筛选记忆并核对时效。在建议模式下，还会检查当前短消息中的长期约定，需确认后生效。会增加模型用量，关闭后仍可按关键词查找。")}</div>
 
             <SmoothCollapse title={t("高级参数")}>
                 <div className="cete_field_grid">

@@ -1,6 +1,6 @@
 export const en: Record<string, string> = {
   "执行人与验收人都加载了 {count} 条相同的群记忆。请以实际检查结果为准。": "Worker and reviewer loaded {count} room memories in common. Check the actual verification results.",
-  "允许后台模型筛选相关记忆并核对时效，可能增加响应时间和模型用量。关闭后仍可按关键词召回。": "Allow background relevance and freshness checks. This can add latency and model usage. Keyword recall still works when off.",
+  "后台模型会筛选记忆并核对时效。在建议模式下，还会检查当前短消息中的长期约定，需确认后生效。会增加模型用量，关闭后仍可按关键词查找。": "The background model checks relevance and freshness. In Suggest mode it also checks short messages for lasting agreements, which require your approval. This uses more model calls. Keyword recall still works when off.",
   "决定依据：{text}": "Rationale: {text}",
   "重新评估条件：{text}": "Revisit when: {text}",
   "补充决定依据和重新评估条件（可选）": "Add rationale and conditions for reconsideration (optional)",
