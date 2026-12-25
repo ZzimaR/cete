@@ -533,6 +533,8 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
     setWorkspaceTool(null)
     if (narrow) setSidebarOpen(false)
   }
+  // Relay and recovery states need a separate banner. In a DM, progress lives in the turn itself.
+  const inlineStop = Boolean(sending && run && selectedBot?.kind === 'bot' && !relayQueue && !run.waiting && !run.recovering)
   const isBotActivityTab = Boolean(selectedBot?.kind === 'bot' && botTab === 'activity')
   const conversationTasks = useConversationTasks(
     mainView === 'chat' && !isBotActivityTab && selectedBot ? selectedId : '',
@@ -605,6 +607,7 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
             memory: () => setMainView('memory'),
             skills: () => setMainView('skills'),
             schedule: () => setWorkspaceTool('schedule'),
+            host: () => setWorkspaceTool('host'),
           }} />
         ) : mainView === 'usage' ? (
           <UsageCenter bots={bots} onClose={() => setMainView('chat')} />
@@ -694,7 +697,7 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
           </div>
         ) : null}
 
-        {selectedBot && sending && run && !isBotActivityTab ? (
+        {selectedBot && sending && run && !inlineStop && !isBotActivityTab ? (
           <RelayRibbon queue={relayQueue} run={run} bots={botById} onStop={handleStop} stopping={stopping} />
         ) : null}
 
@@ -857,7 +860,7 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
               }}
             />
             <DeliveryQueue conversation={conversation} />
-            <MessageComposer arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
+            <MessageComposer inlineStop={inlineStop} arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
               roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
               selectedSkillIds={selectedSkillIds} setSelectedSkillIds={setSelectedSkillIds}
               textareaRef={textareaRef} selectedIdRef={selectedIdRef} conversation={conversation} />
@@ -919,6 +922,15 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
         <WorkspaceTools
           key={workspaceTool}
           tool={workspaceTool}
+          current={selectedBot}
+          hostReady={Boolean(status?.hasAgents && status?.hasLlm)}
+          showSubagents={mainView === 'guide'}
+          onFillExample={fillExample && (mainView === 'guide' || mainView === 'chat') ? text => {
+            setWorkspaceTool(null)
+            setBotTab('messages')
+            if (narrow) setSidebarOpen(false)
+            fillExample(text)
+          } : undefined}
           bots={bots}
           skills={skills}
           onClose={() => setWorkspaceTool(null)}

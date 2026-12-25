@@ -69,7 +69,12 @@ export function ProjectDrawer({
   const [saveNotice, setSaveNotice] = useState('')
   const [workspace, setWorkspace] = useState<WorkspaceFilesSnapshot | null>(null)
   const [loadingFiles, setLoadingFiles] = useState(false)
-  const [copiedPath, setCopiedPath] = useState(false)
+  const [copyNotice, setCopyNotice] = useState<{ path: string; ok: boolean }>()
+  useEffect(() => {
+    if (!copyNotice) return
+    const timer = setTimeout(() => setCopyNotice(undefined), 1500)
+    return () => clearTimeout(timer)
+  }, [copyNotice])
   const [folders, setFolders] = useState<{ cwd: string; extraCwds: string[] } | null>(null)
   const [activeDirIdx, setActiveDirIdx] = useState(0)
   const [savingCwd, setSavingCwd] = useState(false)
@@ -211,9 +216,12 @@ export function ProjectDrawer({
           <p className="cete_hint">{t("记录群聊目标、约定或已确认结论，本群每位成员回复时都会自动参考。")}</p>
           <textarea
             className="cete_textarea"
+            aria-label={t("群备忘")}
+            aria-keyshortcuts="Control+s Meta+s"
+            readOnly={saving}
             style={{ minHeight: 96 }}
             value={memory}
-            onChange={e => setMemory(e.target.value)}
+            onChange={e => { setSaveNotice(''); setMemory(e.target.value) }}
             onKeyDown={e => {
               if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
                 e.preventDefault()
@@ -224,7 +232,7 @@ export function ProjectDrawer({
             maxLength={8000}
           />
           <div className="cete_proj_drawer_row">
-            <span className="cete_hint">{saveNotice}</span>
+            <span className="cete_hint" role="status">{saveNotice}</span>
             <button
               type="button"
               className="cete_btn cete_btn_primary"
@@ -255,15 +263,10 @@ export function ProjectDrawer({
                 <button
                   type="button"
                   className="cete_proj_btn"
-                  onClick={() => {
-                    void copyText(activeDir.workspaceDir).then(ok => {
-                      if (!ok) return
-                      setCopiedPath(true)
-                      setTimeout(() => setCopiedPath(false), 1500)
-                    })
-                  }}
+                  aria-live="polite"
+                  onClick={() => void copyText(activeDir.workspaceDir).then(ok => setCopyNotice({ path: activeDir.workspaceDir, ok }))}
                 >
-                  {copiedPath ? t("已复制") : t("复制路径")}
+                  {copyNotice?.path === activeDir.workspaceDir ? copyNotice.ok ? t("已复制") : t("复制失败") : t("复制路径")}
                 </button>
               ) : null}
               <button type="button" className="cete_proj_btn" disabled={loadingFiles} onClick={() => void loadFiles()}>
@@ -298,6 +301,18 @@ export function ProjectDrawer({
                       type="button"
                       role="tab"
                       aria-selected={idx === activeDirIdx}
+                      tabIndex={idx === activeDirIdx ? 0 : -1}
+                      onKeyDown={event => {
+                        const last = workspaceDirs.length - 1
+                        const destinations: Record<string, number> = {
+                          ArrowLeft: idx ? idx - 1 : last, ArrowRight: idx === last ? 0 : idx + 1, Home: 0, End: last,
+                        }
+                        const next = destinations[event.key]
+                        if (typeof next !== 'number') return
+                        event.preventDefault()
+                        event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus()
+                        setActiveDirIdx(next)
+                      }}
                       className="cete_proj_dir_tab"
                       data-active={idx === activeDirIdx ? 'true' : undefined}
                       title={dir.workspaceDir}
@@ -387,8 +402,9 @@ export function ProjectDrawer({
                     <div className="cete_roster_pop_desc">{m.description || t("群成员")}</div>
                   </div>
                   <div className="cete_roster_pop_acts">
-                    <button type="button" className="cete_mini_btn" title={`在频道里 @${m.name}`} onClick={() => onMention(m.name)}>@</button>
-                    <button type="button" className="cete_mini_btn" title={`私信 ${m.name}`} onClick={() => onOpenBot(m.id)}>
+                    <button type="button" className="cete_mini_btn" title={t("点击在输入框 @{name}", { name: m.name })}
+                      aria-label={t("点击在输入框 @{name}", { name: m.name })} onClick={() => onMention(m.name)}>@</button>
+                    <button type="button" className="cete_mini_btn" title={t("私信 {name}", { name: m.name })} onClick={() => onOpenBot(m.id)}>
                       <Icon name="mail" size={12} />
                     </button>
                   </div>

@@ -16,37 +16,20 @@ export function playAvatarCue(seed: string, cue: AvatarCue) {
   cueListeners.get(seed)?.forEach(listener => listener(cue))
 }
 
-function useAvatarCue(seed: string, enabled: boolean) {
-  const [cue, setCue] = React.useState<{ cue: AvatarCue; seed: string } | null>(null)
-  React.useEffect(() => {
-    if (!enabled) {
-      setCue(null)
-      return
-    }
-    const listener = (next: AvatarCue) => setCue({ cue: next, seed })
-    let set = cueListeners.get(seed)
-    if (!set) { set = new Set(); cueListeners.set(seed, set) }
-    set.add(listener)
-    return () => {
-      set.delete(listener)
-      if (!set.size) cueListeners.delete(seed)
-    }
-  }, [seed, enabled])
-  return cue
-}
-
-function useReducedMotion(): boolean {
-  const query = '(prefers-reduced-motion: reduce)'
-  const [reduced, setReduced] = React.useState(() => typeof matchMedia === 'function' && matchMedia(query).matches)
-  React.useEffect(() => {
-    if (typeof matchMedia !== 'function') return
-    const mql = matchMedia(query)
-    const sync = () => setReduced(mql.matches)
-    sync()
-    mql.addEventListener('change', sync)
-    return () => mql.removeEventListener('change', sync)
-  }, [])
-  return reduced
+// A single media query covers every avatar. Static history never subscribes.
+const reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+const motionListeners = new Set<() => void>()
+const notifyMotion = () => motionListeners.forEach(listener => listener())
+const readMotion = () => reducedMotion?.matches ?? false
+const noMotion = () => true
+const noSubscription = () => () => {}
+function subscribeMotion(listener: () => void) {
+  motionListeners.add(listener)
+  if (motionListeners.size === 1) reducedMotion?.addEventListener('change', notifyMotion)
+  return () => {
+    motionListeners.delete(listener)
+    if (!motionListeners.size) reducedMotion?.removeEventListener('change', notifyMotion)
+  }
 }
 
 /** Play a sequence once or loop a suffix, pausing when the page is hidden. */
@@ -61,7 +44,11 @@ function playFrames(
   const show = () => {
     const frame = frames[index]
     onFrame(frame ?? null)
-    if (!frame || document.hidden) return
+    if (!frame) {
+      document.removeEventListener('visibilitychange', onVisibility)
+      return
+    }
+    if (document.hidden) return
     timer = setTimeout(() => {
       index++
       if (index === frames.length && loopFrom >= 0) index = loopFrom
@@ -70,10 +57,14 @@ function playFrames(
   }
   const onVisibility = () => {
     clearTimeout(timer)
-    if (!document.hidden) show()
+    if (loopFrom < 0) {
+      // Do not replay a stale completion after returning from another tab.
+      document.removeEventListener('visibilitychange', onVisibility)
+      onFrame(null)
+    } else if (!document.hidden) show()
   }
-  show()
   document.addEventListener('visibilitychange', onVisibility)
+  show()
   return () => {
     clearTimeout(timer)
     document.removeEventListener('visibilitychange', onVisibility)
@@ -81,12 +72,12 @@ function playFrames(
 }
 
 function useSpriteFrame(presetId: string | null, state: AvatarState, animate: boolean, reactive: boolean, seed: string): SpriteFrame | null {
-  const reduced = useReducedMotion()
-  const canReact = Boolean(presetId) && (animate || reactive) && !reduced
-  const cue = useAvatarCue(seed, canReact)
+  const enabled = Boolean(presetId) && (animate || reactive)
+  const reduced = React.useSyncExternalStore(enabled ? subscribeMotion : noSubscription, enabled ? readMotion : noMotion, noMotion)
+  const canReact = enabled && !reduced
   const clip = presetId ? avatarClip(presetId, state) : null
   const [base, setBase] = React.useState<{ clip: typeof clip; frame: SpriteFrame } | null>(null)
-  const [reaction, setReaction] = React.useState<SpriteFrame | null>(null)
+  const [reaction, setReaction] = React.useState<{ seed: string; presetId: string; frame: SpriteFrame } | null>(null)
 
   React.useEffect(() => {
     if (!clip || !animate || reduced) {
@@ -99,15 +90,34 @@ function useSpriteFrame(presetId: string | null, state: AvatarState, animate: bo
     return playFrames(frames, offset, loopFrom, frame => setBase(frame ? { clip, frame } : null))
   }, [clip, animate, reduced, seed, state])
 
-  // State changes can arrive in the same stream chunk as a cue or before it ends.
+  // The turn may finish in the same chunk that changes the base state.
+  // Keep reactions independent and coalesce repeated completion events.
   React.useEffect(() => {
     setReaction(null)
-    if (!canReact || !presetId || cue?.seed !== seed) return
-    return playFrames(avatarClip(presetId, cue.cue).enter, 0, -1, setReaction)
-  }, [presetId, seed, canReact, cue])
+    if (!canReact || !presetId) return
+    let stop: (() => void) | undefined
+    let playing: AvatarCue | undefined
+    const listener = (cue: AvatarCue) => {
+      if (document.hidden || playing === cue) return
+      stop?.()
+      playing = cue
+      stop = playFrames(avatarClip(presetId, cue).enter, 0, -1, frame => {
+        if (!frame) playing = undefined
+        setReaction(frame ? { seed, presetId, frame } : null)
+      })
+    }
+    let set = cueListeners.get(seed)
+    if (!set) { set = new Set(); cueListeners.set(seed, set) }
+    set.add(listener)
+    return () => {
+      stop?.()
+      set.delete(listener)
+      if (!set.size) cueListeners.delete(seed)
+    }
+  }, [presetId, seed, canReact])
 
   if (!clip || reduced) return clip?.still ?? null
-  if (canReact && cue?.seed === seed && reaction) return reaction
+  if (reaction?.seed === seed && reaction.presetId === presetId) return reaction.frame
   return animate && base?.clip === clip ? base.frame : clip.still
 }
 
@@ -144,15 +154,15 @@ export interface BotAvatarProps {
   className?: string
 }
 
-/** Rough relative luminance for hex colors so dark sprites can lift dark tiles. */
-function isVeryDarkHex(color: string): boolean {
-  const m = /^#([0-9a-f]{6})$/i.exec(color.trim())
-  if (!m) return false
-  const n = parseInt(m[1]!, 16)
-  const r = ((n >> 16) & 255) / 255
-  const g = ((n >> 8) & 255) / 255
-  const b = (n & 255) / 255
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.14
+// Use relative luminance for user-selected swatches, including white letter tiles.
+function tileLuminance(color: string): number {
+  const hex = color.trim()
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return 0.1
+  const linear = (start: number) => {
+    const v = Number.parseInt(hex.slice(start, start + 2), 16) / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5)
 }
 
 function StatusGlyph({ state }: { state: AvatarState }) {
@@ -176,15 +186,17 @@ export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, 
   const presetId = resolvePresetId(preset, seed)
   const presetObj = getPreset(presetId)
   const frame = useSpriteFrame(presetObj ? presetId : null, state, animate, reactive, seed)
-  const needsContrastLift = Boolean(presetObj?.darkBody && color !== 'transparent' && isVeryDarkHex(color))
+  const presetTile = presetObj && (color.toLowerCase() === presetObj.color.toLowerCase() || starterColors[seed] === color.toLowerCase())
+  const luminance = tileLuminance(color)
+  const lift = presetObj?.darkBody && (presetTile || luminance < 0.045)
   const radius = Math.max(4, Math.round(size * 0.26))
   return (
     <span
       className={`cete_av${className ? ` ${className}` : ''}`}
-      data-preset={presetObj && (color.toLowerCase() === presetObj.color.toLowerCase() || starterColors[seed] === color.toLowerCase()) ? 'true' : undefined}
+      data-preset={presetTile ? 'true' : undefined}
       data-state={state}
       data-plain={color === 'transparent' ? 'true' : undefined}
-      data-contrast={needsContrastLift ? 'lift' : undefined}
+      data-contrast={lift ? 'lift' : !presetTile && luminance > 0.18 ? 'light' : undefined}
       style={{ width: size, height: size, borderRadius: radius, ['--cete-av-bg' as string]: color }}
     >
       {frame ? (

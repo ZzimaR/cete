@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 
@@ -24,10 +24,20 @@ function Portrait({ name, url }: { name: string; url?: string }) {
   </span>
 }
 
-function LocalViewer() {
+export function Viewer({ identity, onRefresh }: { identity?: ViewerIdentity; onRefresh: () => void }) {
   const [nickname, setNickname] = useState(localName)
   const [draft, setDraft] = useState<string>()
+  const [open, setOpen] = useState(false)
   const [temporary, setTemporary] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const panel = useId()
+  const name = (identity ? identity.name : nickname) || t("我")
+  const close = (restore = false) => {
+    setOpen(false)
+    setDraft(undefined)
+    if (restore) trigger.current?.focus()
+  }
   useEffect(() => {
     const changed = (event: StorageEvent) => {
       if (event.key === nicknameKey || !event.key) setNickname(localName())
@@ -35,39 +45,50 @@ function LocalViewer() {
     window.addEventListener('storage', changed)
     return () => window.removeEventListener('storage', changed)
   }, [])
-  if (draft !== undefined) return <form className="cete_viewer" onSubmit={event => {
-    event.preventDefault()
-    const next = draft.trim()
-    setNickname(next)
-    try {
-      if (next) localStorage.setItem(nicknameKey, next)
-      else localStorage.removeItem(nicknameKey)
-      setTemporary(false)
-    } catch { setTemporary(true) }
-    setDraft(undefined)
-  }} onKeyDown={event => {
-    if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+  useEffect(() => { close() }, [identity])
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) close()
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+  return <div ref={root} className="cete_viewer_wrap" onKeyDown={event => {
+    if (open && event.key === 'Escape' && !event.nativeEvent.isComposing) {
       event.stopPropagation()
-      setDraft(undefined)
+      close(true)
     }
   }} onBlur={event => {
-    if (!event.currentTarget.contains(event.relatedTarget)) setDraft(undefined)
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close()
   }}>
-    <input className="cete_input" autoFocus maxLength={32} aria-label={t("本机昵称")}
-      placeholder={t("本机昵称")} value={draft} onChange={event => setDraft(event.target.value)} />
-    <button type="submit" className="cete_icon_btn" aria-label={t("保存昵称")}><Icon name="check" /></button>
-  </form>
-  return <button type="button" className="cete_viewer" title={t("编辑本机昵称")} onClick={() => setDraft(nickname)}>
-    <Portrait name={nickname} />
-    <span className="cete_viewer_text"><b>{nickname || t("我")}</b>
-      <small>{temporary ? t("仅本次有效") : t("本机资料")}</small></span>
-  </button>
-}
-
-export function Viewer({ identity }: { identity?: ViewerIdentity }) {
-  if (!identity) return <LocalViewer />
-  return <div className="cete_viewer" title={identity.name}>
-    <Portrait key={identity.avatarUrl} url={identity.avatarUrl} name={identity.name ?? ''} />
-    <span className="cete_viewer_text"><b>{identity.name || t("我")}</b><small>{identity.source}</small></span>
+    <button className="cete_viewer" type="button" ref={trigger} aria-expanded={open} aria-controls={open ? panel : undefined}
+      title={name} onClick={() => open ? close() : setOpen(true)}>
+      <Portrait key={identity?.avatarUrl} name={identity ? identity.name ?? '' : nickname} url={identity?.avatarUrl} />
+      <bdi>{name}</bdi><Icon name="chevronDown" size={13} />
+    </button>
+    {open && <div id={panel} className="cete_viewer_options">
+      <small>{identity?.source ?? (temporary ? t("仅本次有效") : t("本机资料"))}</small>
+      {!identity && (draft === undefined ? <button type="button" onClick={() => setDraft(nickname)}>
+        <Icon name="edit" size={15} />{t("编辑本机昵称")}
+      </button> : <form onSubmit={event => {
+        event.preventDefault()
+        const next = draft.trim()
+        setNickname(next)
+        try {
+          if (next) localStorage.setItem(nicknameKey, next)
+          else localStorage.removeItem(nicknameKey)
+          setTemporary(false)
+        } catch { setTemporary(true) }
+        close(true)
+      }}>
+        <input className="cete_input" autoFocus maxLength={32} aria-label={t("本机昵称")}
+          placeholder={t("本机昵称")} value={draft} onChange={event => setDraft(event.target.value)} />
+        <button type="submit" aria-label={t("保存昵称")}><Icon name="check" size={16} /></button>
+      </form>)}
+      <button type="button" title={t("刷新")} onClick={() => { close(true); onRefresh() }}>
+        <Icon name="refresh" size={15} />{t("刷新")}
+      </button>
+    </div>}
   </div>
 }

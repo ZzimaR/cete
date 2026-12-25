@@ -9,7 +9,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import type { ToolStep, MemoryRecord, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
-import { ContextTraceBar, DivingIndicator, formatDuration, MessageActions, ThinkingBlock, ToolSteps } from '../chatParts.tsx'
+import { ContextTraceBar, DivingIndicator, formatDuration, processSummary, MessageActions, ThinkingBlock, ToolSteps } from '../chatParts.tsx'
 import { Icon } from '../icons.tsx'
 import { isPreviewName } from '../../shared/workspacePreview.ts'
 import { BotInlineChip, SafeMarkdown, type WorkspaceLinks } from '../markdown.tsx'
@@ -163,13 +163,13 @@ export function MessageList({
     const sender = (msg.senderId && botById.get(msg.senderId)) || selectedBot
     const senderName = displayBotName(msg.senderId ?? sender?.id, msg.senderName || sender?.name || 'Bot')
     const portrait = <BotAvatar
-            preset={msg.senderAvatar ?? sender?.avatarPreset}
-            seed={msg.senderId || sender?.id || senderName}
-            color={msg.senderColor || sender?.avatarColor || '#334155'}
-            letter={senderName.slice(0, 1).toUpperCase()}
-            size={30}
-            animate={false}
-          />
+      preset={msg.senderAvatar ?? sender.avatarPreset}
+      seed={msg.senderId || sender.id || senderName}
+      color={msg.senderColor || sender.avatarColor || '#334155'}
+      letter={senderName.slice(0, 1).toUpperCase()}
+      size={30}
+      animate={false}
+    />
     const failed = msg.status === 'error' || msg.status === 'aborted'
     // Keep the persisted marker intact for task jumps, search and copying.
     const marker = `**[后台任务已完成 · ${msg.reviewTaskId}]**\n\n`
@@ -181,23 +181,33 @@ export function MessageList({
     const body = review ? msg.text.slice(marker.length + review[0].length)
       : taskHeader ? msg.text.slice(taskHeader[0].length)
       : displayTaskMessage(msg.text || '')
-    const meta = [
-      msg.modelUsed ? msg.modelUsed.split('/').pop() : '',
-      msg.durationMs ? formatDuration(msg.durationMs) : '',
+    const model = [
+      msg.modelUsed?.split('/').pop(),
+      msg.durationMs != null ? formatDuration(msg.durationMs) : '',
+    ].filter(Boolean).join(' · ')
+    const tokens = [
       msg.usage?.inputTokens != null ? t("输入 {count} tokens", { count: msg.usage.inputTokens }) : '',
       msg.usage?.outputTokens != null ? t("输出 {count} tokens", { count: msg.usage.outputTokens }) : '',
     ].filter(Boolean).join(' · ')
+    const usage = model || tokens ? <span className="cete_msg_meta">
+      {model && <span>{model}</span>}
+      {tokens && <span>{tokens}</span>}
+    </span> : null
     const hasProcess = Boolean(msg.reasoning || msg.steps?.length)
-    const above = expandedReplies && hasProcess
-    const processDetails = meta || hasProcess ? (
+    const above = hasProcess
+    const processDetails = usage || hasProcess ? (
       <details key={String(expandedReplies)} className="cete_process" open={expandedReplies || failed || msg.steps?.some(step => step.status === 'error') || undefined}>
         <summary>
+          <Icon name={msg.steps?.length ? 'layers' : msg.reasoning ? 'brain' : 'clock'} size={14} />
+          <span>{msg.steps?.length ? processSummary(msg.steps) : !msg.reasoning ? t("回复详情")
+            : msg.thinkingMs ? t("思考了 {duration}", { duration: formatDuration(msg.thinkingMs) }) : t("思考过程")}</span>
           <Icon name="chevronDown" size={13} />
-          {msg.steps?.length ? t("查看过程 · {count} 次工具调用", { count: msg.steps.length }) : t("回复详情")}
         </summary>
         <div className="cete_process_body">
-          {!above && meta && <span className="cete_msg_meta">{meta}</span>}
-          {msg.reasoning && <ThinkingBlock text={msg.reasoning} live={false} thinkingMs={msg.thinkingMs} />}
+          {!above && usage}
+          {msg.reasoning && (msg.steps?.length
+            ? <ThinkingBlock text={msg.reasoning} live={false} thinkingMs={msg.thinkingMs} />
+            : <div className="cete_think_body">{msg.reasoning}</div>)}
           {!!msg.steps?.length && <ToolSteps steps={msg.steps} live={false}
             senderId={msg.senderId ?? (sender?.kind === 'bot' ? sender.id : undefined)} senderName={msg.senderName} />}
         </div>
@@ -292,7 +302,7 @@ export function MessageList({
               onOpenSkillCenter={() => setMainView('skills')} />
           )}
           {!above && processDetails}
-          {above && meta && <span className="cete_msg_meta">{meta}</span>}
+          {above && usage}
           <MessageActions
             messageId={msg.id}
             text={msg.text}
@@ -315,7 +325,7 @@ export function MessageList({
     return (
       <div className="cete_turn" data-role="bot" data-live="true" data-relay={Boolean(d.replyToBotName)}>
         <div className="cete_turn_head">
-          <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor || speaker?.avatarColor || '#334155'} letter={d.botName.slice(0, 1)} size={26} state={phase} animate />
+          <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor || speaker?.avatarColor || '#334155'} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
           <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>
           {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {d.replyToBotName ? (
@@ -328,14 +338,14 @@ export function MessageList({
         </div>
         <div className="cete_turn_body">
           {d.reasoning ? (
-            <ThinkingBlock text={d.reasoning} live={d.reasoningStartedAt !== undefined} startedAt={d.reasoningStartedAt} thinkingMs={d.thinkingMs} />
+            <ThinkingBlock text={d.reasoning} live={d.reasoningStartedAt !== undefined} startedAt={d.reasoningStartedAt} thinkingMs={d.thinkingMs} defaultExpanded={expandedReplies} />
           ) : null}
           {d.steps.length > 0 ? <ToolSteps steps={d.steps} senderId={d.botId} senderName={d.botName} live defaultExpanded={expandedReplies} /> : null}
           {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (
             <div className="cete_streaming"><SafeMarkdown workspace={workspace} text={d.text} />{d.reasoningStartedAt === undefined && <span className="cete_caret" />}</div>
           ) : !d.reasoning && d.steps.length === 0 ? (
-            <DivingIndicator label={d.mode === 'agent' ? t("正在下潜，准备调用工具…") : t("正在下潜思考…")} />
+            <DivingIndicator label={t("正在思考")} />
           ) : null}
         </div>
       </div>

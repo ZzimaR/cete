@@ -27,7 +27,7 @@ export interface AvatarPreset {
 }
 
 export const OUTLINE = '#0b1020'
-export const SPOUT = { S: '#b1bfff', s: '#f2efff' }
+export const SPOUT = { S: 'var(--cete-spout, #b1bfff)', s: 'var(--cete-foam, #f2efff)' }
 
 export const AVATAR_PRESETS = localize([
   {
@@ -179,7 +179,7 @@ export const AVATAR_PRESETS = localize([
     id: 'jellyfish',
     name: '水母',
     color: '#581c87',
-    palette: { K: OUTLINE, B: '#c084fc', H: '#f1dcff', W: '#ffffff', E: OUTLINE, P: '#ff8fc0', T: '#e9b8ff', ...SPOUT },
+    palette: { K: OUTLINE, B: '#c084fc', H: '#f1dcff', W: '#ffffff', E: OUTLINE, P: '#ff8fc0', T: 'var(--cete-tentacle, #e9b8ff)', ...SPOUT },
     sprite: [
       '................',
       '..s..........s..',

@@ -160,6 +160,7 @@ export const composerStyles = `
 @media (hover: hover) {
   .cete_send:hover:not(:disabled) { transform: translateY(-1px); }
 }
+.cete_send.cete_stop_run { border-radius: 50%; color: var(--cete-canvas); background: var(--cete-fg); }
 .cete_send:disabled { background: color-mix(in srgb, var(--cete-fg) 14%, transparent); color: var(--cete-fg-3); cursor: not-allowed; }
 .cete_send[data-queue='true'] {
   width: auto;

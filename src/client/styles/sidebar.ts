@@ -208,13 +208,14 @@ export const sidebarStyles = `
 .cete_sidebar_foot {
   flex: none;
   min-height: 48px;
-  padding: 8px 8px 8px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-top: 0.5px solid var(--cete-line);
+  position: relative;
+  padding: 8px 12px;
 }
+.cete_viewer_wrap { flex: 1; min-width: 0; }
 .cete_viewer {
   display: flex;
   align-items: center;
@@ -229,7 +230,7 @@ export const sidebarStyles = `
   font: inherit;
   text-align: start;
 }
-button.cete_viewer { cursor: pointer; }
+button.cete_viewer { cursor: pointer; width: 100%; }
 button.cete_viewer:hover { background: var(--cete-hover); }
 .cete_viewer_avatar {
   display: grid;
@@ -244,11 +245,39 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   font-weight: 600;
 }
 .cete_viewer_avatar img { width: 100%; height: 100%; object-fit: cover; }
-.cete_viewer_text { display: grid; min-width: 0; gap: 2px; }
-.cete_viewer_text :is(b,small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cete_viewer_text b { font-size: 13px; font-weight: 600; }
-.cete_viewer_text small { color: var(--cete-fg-3); font-size: 11.5px; }
-.cete_viewer .cete_input { min-width: 0; padding-inline: 6px; }
+.cete_viewer bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 550; }
+.cete_viewer > svg { color: var(--cete-fg-3); flex: none; }
+.cete_viewer[aria-expanded=true] > svg { transform: rotate(180deg); }
+.cete_viewer_options {
+  position: absolute;
+  inset: auto 12px calc(100% - 4px);
+  z-index: 12;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--cete-line);
+  background: var(--cete-surface);
+  box-shadow: 0 6px 22px #0002;
+  animation: cete_fade .13s ease;
+}
+.cete_viewer_options small { display: block; padding: 6px 10px; color: var(--cete-fg-3); }
+.cete_viewer_options button, .cete_viewer_options form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cete_viewer_options button {
+  padding: 9px 10px;
+  color: var(--cete-fg);
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.cete_viewer_options > button { width: 100%; }
+.cete_viewer_options button:hover { background: var(--cete-hover); }
+.cete_viewer_options input { min-width: 0; }
+.cete_viewer_options form { gap: 4px; }
 .cete_foot_actions {
   flex: none;
   display: inline-flex;
@@ -256,7 +285,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   gap: 3px;
 }
 .cete_foot_settings_btn {
-  height: 28px;
+  height: 36px;
   padding: 0 9px;
   border-radius: 8px;
   border: none;

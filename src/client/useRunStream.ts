@@ -101,6 +101,7 @@ export function useRunStream(
     const request: { controller: AbortController; runId?: string; watchId?: string } = {
       controller: new AbortController(), watchId,
     }
+    const pendingTools = new Map<string, string>()
     let targetErrorSeen = false
     activeRequests.current.set(targetId, request)
     try {
@@ -120,6 +121,7 @@ export function useRunStream(
               maxTurns: ev.maxTurns,
             })
           } else if (ev.type === 'bot-start') {
+            pendingTools.clear()
             setDraftForId(targetId, {
               botId: ev.botId,
               botName: ev.botName,
@@ -133,10 +135,10 @@ export function useRunStream(
               steps: [],
               startedAt: Date.now(),
             })
-            setRunForId(targetId, { targetId, speakerId: ev.botId, phase: 'thinking', label: ev.replyToBotName ? t("回应 @{name}…", { name: ev.replyToBotName }) : t("正在下潜…") })
+            setRunForId(targetId, { targetId, speakerId: ev.botId, phase: 'thinking', label: ev.replyToBotName ? t("回应 @{name}…", { name: ev.replyToBotName }) : t("正在思考") })
           } else if (ev.type === 'reasoning-delta') {
             setDraftForId(targetId, prev => prev ? { ...prev, reasoning: prev.reasoning + ev.delta, ...updateThinking(prev, true) } : prev)
-            setRunForId(targetId, prev => prev && prev.label !== t("深度思考中…") ? { ...prev, phase: 'thinking', label: t("深度思考中…") } : prev)
+            setRunForId(targetId, prev => prev && prev.label !== t("正在思考") ? { ...prev, phase: 'thinking', label: t("正在思考") } : prev)
           } else if (ev.type === 'text-delta') {
             setDraftForId(targetId, prev => prev ? { ...prev, text: prev.text + ev.delta, ...updateThinking(prev, false) } : prev)
             setRunForId(targetId, prev => prev && prev.label !== t("正在回复…") ? { ...prev, phase: 'working', label: t("正在回复…") } : prev)
@@ -150,18 +152,22 @@ export function useRunStream(
             })
           } else if (ev.type === 'tool-call') {
             setDraftForId(targetId, prev => prev ? { ...prev, ...updateThinking(prev, false), steps: [...prev.steps, ev.step] } : prev)
-            setRunForId(targetId, prev => {
-              if (!prev) return prev
-              const known: Record<string, string> = {
-                cete_handoff: t("移交发言"),
-                cete_delegate_async: t("派发后台任务"),
-                cete_task_status: t("查询任务状态"),
-              }
-              return { ...prev, phase: 'working', label: ev.step.name === 'cete_dm' ? t("私信同事中…") : known[ev.step.name] ?? t("调用 {name}", { name: ev.step.name }) }
-            })
+            const known: Record<string, string> = {
+              cete_dm: t("私信同事中…"),
+              cete_handoff: t("移交发言"),
+              cete_delegate_async: t("派发后台任务"),
+              cete_task_status: t("查询任务状态"),
+              subagent: t("启动子代理"),
+              subagent_fork: t("启动子代理"),
+            }
+            const label = known[ev.step.name] ?? t("调用 {name}", { name: ev.step.name })
+            if (ev.step.status === 'running') pendingTools.set(ev.step.callId, label)
+            setRunForId(targetId, prev => prev ? { ...prev, phase: 'working', label } : prev)
           } else if (ev.type === 'tool-result') {
             setDraftForId(targetId, prev => prev ? { ...prev, steps: prev.steps.map(s => s.callId === ev.step.callId ? ev.step : s) } : prev)
-            setRunForId(targetId, prev => prev ? { ...prev, phase: 'thinking', label: t("整理结果…") } : prev)
+            pendingTools.delete(ev.step.callId)
+            const next = pendingTools.values().next().value
+            setRunForId(targetId, prev => prev ? { ...prev, phase: next ? 'working' : 'thinking', label: next ?? t("整理结果…") } : prev)
           } else if (ev.type === 'bot-pass') {
             if (ev.replacesMessageId) setMessages(prev => prev.filter(m => m.id !== ev.replacesMessageId))
             setDraftForId(targetId, null)

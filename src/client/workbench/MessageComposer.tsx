@@ -57,6 +57,7 @@ function ReviewPartner({ roomId, members, onSelect }: {
 }
 
 interface Props {
+  inlineStop: boolean
   arrangement: Arrangement
   setArrangement: (value: Arrangement) => void
   selectedName: string
@@ -69,11 +70,11 @@ interface Props {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>
   selectedIdRef: React.RefObject<string>
   conversation: Pick<Conversation,
-    'composerText' | 'setComposerText' | 'pendingAtts' | 'setPendingAtts' | 'uploading' | 'uploadFiles' | 'sending' | 'handleSend'>
+    'composerText' | 'setComposerText' | 'pendingAtts' | 'setPendingAtts' | 'uploading' | 'uploadFiles' | 'sending' | 'handleSend' | 'handleStop' | 'stopping'>
 }
 
 export function MessageComposer({
-  arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
+  inlineStop, arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
   setSelectedSkillIds, textareaRef, selectedIdRef, conversation,
 }: Props) {
   const { composerText, setComposerText, pendingAtts, setPendingAtts, uploading, uploadFiles, sending, handleSend } = conversation
@@ -323,6 +324,7 @@ export function MessageComposer({
           }
         }}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
           if (showMention) {
             if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx(i => i + 1); return }
             if (e.key === 'ArrowUp') { e.preventDefault(); setMentionIdx(i => (i - 1 + mentionOptions.length) % mentionOptions.length); return }
@@ -343,7 +345,7 @@ export function MessageComposer({
               return
             }
           }
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+          if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault()
             void sendComposer()
           }
@@ -453,7 +455,14 @@ export function MessageComposer({
               {t("并行派发")}
             </button>
           )}
-          <button
+          {inlineStop && (
+            <button type="button" className="cete_send cete_stop_run" title={t("停止")}
+              aria-label={conversation.stopping ? t("正在停止…") : t("停止本轮")}
+              disabled={conversation.stopping} onClick={conversation.handleStop}>
+              <Icon name="stop" size={16} />
+            </button>
+          )}
+          {(!inlineStop || composerText.trim() || pendingAtts.length > 0) && <button
             type="button"
             className="cete_send"
             data-queue={sending}
@@ -462,7 +471,7 @@ export function MessageComposer({
             title={parallel ? t("并行派发") : sending ? t("加入发送队列") : t("发送")}
           >
             {parallel ? t("并行派发") : sending ? t("排队发送") : <Icon name="arrowUp" size={17} strokeWidth={2.2} />}
-          </button>
+          </button>}
         </div>
       </div>
     </div>

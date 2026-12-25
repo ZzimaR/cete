@@ -39,7 +39,7 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
 3. Open a direct message from **Agents** or a shared workspace from **Channels** in the sidebar. In channels, use `@name` to choose the first teammate or let Cete route the request.
 
-The bottom left shows your DeepSeek display name and avatar when available. If DSH supplies no profile, click **Me** to set a nickname in this browser. Clear it to restore the default. The display name does not affect memory access. See the current default model under **Settings → Storage and diagnostics**.
+The bottom left shows your DeepSeek display name and avatar when available. If DSH supplies no profile, click your avatar or name and choose **Edit local nickname**. Clear it to restore the default. The display name does not affect memory access. See the current default model under **Settings → Storage and diagnostics**.
 
 Open **Guide** in the top left to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your channel’s teammates and fill in a draft. You choose when to send it.
 
@@ -367,7 +367,13 @@ An agent's **Messages** and **Team activity** tabs show its direct messages and 
 
 Under **Settings → General → Message display**, turn on **Expand execution details and usage by default** to see tools above replies and the model, duration and available token counts below them. This browser remembers your preference for chats and rooms. You can still toggle individual replies.
 
-When a turn includes multiple tool calls, select **Expand all** to inspect individual arguments and results. Scroll up to pause automatic scrolling while you read earlier calls. Scroll back to the bottom to follow new calls again.
+In a direct chat, use the button at the bottom right of the composer to stop a run. Start typing to queue another message. Select the summary above a reply to see commands, edits and searches, then select a step to preview its arguments and result. Reasoning text is available only when the model returns it. Scroll up to pause automatic scrolling and back to the bottom to resume.
+
+**How can I delegate work?**
+
+- To involve channel members, choose **+ → Parallel** in the channel composer. Mention teammates and specify what each should do. Follow background tasks in **Tasks and Inbox**.
+- For native DSH subagents, open a direct chat with an agent using Agent mode and a DSH model. Go to **Guide → DSH subagents**. If the agent can use `subagent` or `subagent_fork`, select **Fill example**, review the draft and send it yourself. The example leaves existing drafts intact.
+- Some tools load only during a session. If the list shows no subagent tools, check the DSH agent preset and look again after a run. Actual availability depends on host permissions and the session. Dispatch counts track successful launch calls. Check host results for completion.
 
 - **History search.** Search saved direct messages and channel messages, preview matches in context, and jump to a conversation.
 - **Scheduled tasks.** Send a prompt to an agent or channel on a minute interval or standard five-field cron expression such as `0 9 * * *`. Cete runs up to four tasks concurrently. Missed runs coalesce into one when the host comes back online. Run records identify partial completion and failed speakers.

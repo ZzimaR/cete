@@ -93,6 +93,15 @@ export const taskStyles = `
   align-items: center;
   gap: 6px;
 }
+.cete_task_filters .cete_filter_pill {
+  border-color: transparent;
+  border-radius: 7px;
+  min-height: 30px;
+  font: inherit;
+  font-size: 12px;
+}
+.cete_task_filters .cete_filter_pill[data-active=true] { font-weight: 600; border-color: transparent; }
+.cete_task_filters .cete_filter_pill:hover:not([data-active=true]) { background: var(--cete-hover); color: var(--cete-fg); }
 .cete_filter_pill {
   padding: 3px 10px;
   border-radius: 999px;
@@ -136,10 +145,9 @@ export const taskStyles = `
   gap: 7px;
   overflow-wrap: anywhere;
   flex: none;
-  transition: border-color 160ms, box-shadow 160ms;
+  transition: border-color 160ms;
 }
 .cete_tasks_panel :is(article:hover,article:focus-within) { border-color: var(--cete-line-strong); }
-.cete_tasks_panel article:focus-within { box-shadow: 0 0 0 2px var(--cete-accent-soft); }
 .cete_inbox_card_head,.cete_task_card_head,.cete_inbox_card_meta,.cete_task_card_meta,
 .cete_inbox_card_actions,.cete_result_missing,.cete_timeline_meta {
   display: flex;
@@ -362,7 +370,6 @@ export const taskStyles = `
   .cete_task_filters { flex-wrap: wrap; }
   .cete_inbox_card,.cete_task_card { padding: 10px 12px; }
   .cete_inbox_card_actions { gap: 5px; }
-  .cete_tasks_list .cete_timeline_toggle { flex-basis: 100%; }
   .cete_tasks_list .cete_timeline li > :first-child { display: block; }
   .cete_tasks_list .cete_inbox_card_actions { justify-content: flex-end; }
 }
@@ -374,8 +381,8 @@ export const taskStyles = `
   .cete_tasks_list { flex: 1 0 175px; overscroll-behavior: auto; }
   .cete_tasks_body { min-height: 340px; }
 }
-.cete_task_card > .cete_question { border: none; padding: 0; background: transparent; }
-.cete_task_card .cete_question_text { font-size: 14px; }
+:is(.cete_inbox_card,.cete_task_card) > .cete_question { border: none; padding: 0; background: transparent; }
+:is(.cete_inbox_card,.cete_task_card) .cete_question_text { font-size: 14px; }
 @container tasks (max-width: 375px) {
   .cete_tasks_head { gap: 4px; }
   .cete_task_card_meta { gap: 4px; }

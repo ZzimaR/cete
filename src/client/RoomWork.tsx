@@ -18,6 +18,12 @@ interface Props {
   onJump: (task: Task) => void
 }
 
+// Only simplify the collapsed preview. Opening a delivery still renders the original text.
+function resultPreview(result?: string) {
+  return result?.slice(0, 240).replace(/^\s*(?:#{1,6}|[-*+])\s+/gm, '')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 90)
+}
+
 function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
   task: Task; tasks: Task[]; onFlow?: (task: Task) => void
 }) {
@@ -214,7 +220,7 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
             <span className="cete_task_status" data-status={task.status}>{taskStatus(task)}</span>
           </span>
           <span className="cete_product_meta">
-            <small title={file}>{task.outdatedBasis ? t("历史交付 · 请核实最新群决定") : file || task.result?.slice(0, 90) || preview}</small>
+            <small title={file}>{task.outdatedBasis ? t("历史交付 · 请核实最新群决定") : file || resultPreview(task.result) || preview}</small>
             {task.status === 'completed' && findings?.length ? <small>{t("{count} 项通过", { count: findings.length })}</small> : null}
             <time>{new Date(task.completedAtMs ?? task.updatedAtMs).toLocaleDateString(getLocale() === 'en' ? 'en-GB' : 'zh-CN',
               { month: 'numeric', day: 'numeric' })}</time>

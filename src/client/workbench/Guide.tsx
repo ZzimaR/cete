@@ -40,9 +40,10 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
   selectRoom: (id: string) => void
   members: PublicBotRecord[]
   fill?: (text: string, mode: DispatchMode) => void
-  actions: Record<'chat' | 'team' | 'workspace' | 'memory' | 'skills' | 'tasks' | 'schedule', () => void>
+  actions: Record<'chat' | 'team' | 'workspace' | 'memory' | 'skills' | 'tasks' | 'schedule' | 'host', () => void>
 }) {
   const links = [
+    ['host', 'layers', 'DSH 子代理', '检查当前角色的委派工具'],
     ['team', 'users', '组建团队', '请管家帮你搭配成员'],
     ['workspace', 'folder', '关联本地项目', '选择当前会话的工作目录'],
     ['tasks', 'check', '查看交付进度', '跟进任务、返工和验收'],

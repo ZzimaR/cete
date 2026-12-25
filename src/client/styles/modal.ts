@@ -133,25 +133,35 @@ export const modalStyles = `
   .cete_av_pick:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05)); color: var(--dsw-alias-label-primary, inherit); }
 }
 .cete_av_pick[data-active='true'] {
-  color: var(--dsw-alias-label-primary, inherit);
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 10%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 55%, transparent);
+  color: var(--cete-accent);
+  font-weight: 600;
+  background: var(--cete-accent-soft);
+}
+.cete_av_pick > svg {
+  position: absolute;
+  top: 4px;
+  right: max(3px, calc(50% - 25px));
+  width: 16px;
+  height: 16px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--cete-accent);
+  color: var(--cete-on-accent);
 }
 
-.cete_swatch_row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cete_swatch_row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-block: 5px; }
 .cete_swatch {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border-radius: 7px;
   border: none;
   cursor: pointer;
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  box-shadow: inset 0 0 0 1px var(--cete-line-strong);
+  transition: box-shadow 0.12s ease;
 }
 .cete_swatch[data-active='true'] {
-  transform: scale(1.08);
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18), 0 0 0 2px var(--dsw-alias-bg-layer-1, #fff), 0 0 0 3.5px var(--dsw-alias-label-primary, #0f1115);
+  box-shadow: 0 0 0 2px var(--cete-surface), 0 0 0 4px var(--cete-accent);
 }
 
 .cete_member_list {

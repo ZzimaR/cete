@@ -191,16 +191,44 @@ export const foundationStyles = `
   background: var(--cete-av-bg, #334155);
   isolation: isolate;
 }
+.cete_av:not([data-plain])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px light-dark(#1721220a, #ffffff12);
+  pointer-events: none;
+}
 .cete_av[data-preset='true'] {
-  background: light-dark(color-mix(in srgb, var(--cete-av-bg, #334155) 14%, white), transparent);
+  background: light-dark(
+    color-mix(in srgb, var(--cete-av-bg, #334155) 14%, white),
+    color-mix(in srgb, var(--cete-av-bg, #334155) 32%, #414243)
+  );
 }
 .cete_av[data-contrast='lift'] {
-  background: color-mix(in srgb, var(--cete-av-bg, #334155) 55%, white);
+  background: color-mix(in srgb, var(--cete-av-bg, #334155) 65%, white);
 }
 .cete_av[data-preset='true'][data-contrast='lift'] {
-  background: light-dark(color-mix(in srgb, var(--cete-av-bg, #334155) 14%, white), #484849);
+  background: light-dark(
+    color-mix(in srgb, var(--cete-av-bg, #334155) 14%, white),
+    color-mix(in srgb, var(--cete-av-bg, #334155) 24%, #646568)
+  );
 }
 .cete_av[data-plain='true'] { background: transparent; }
+.cete_av[data-contrast='light'] .cete_av_letter { color: #111; text-shadow: none; }
+.cete_av[data-plain='true'] .cete_av_letter { color: var(--cete-fg); text-shadow: none; }
+.cete_av[data-preset='true'], .cete_av[data-plain='true'] {
+  --cete-spout: light-dark(#5679a6, #b1bfff);
+  --cete-foam: light-dark(#7292b4, #f2efff);
+  --cete-spark: light-dark(#b06d18, #ffe680);
+  --cete-tentacle: light-dark(#a26ccd, #e9b8ff);
+}
+.cete_av[data-contrast='light'] {
+  --cete-spout: #5679a6;
+  --cete-foam: #7292b4;
+  --cete-spark: #b06d18;
+  --cete-tentacle: #a26ccd;
+}
 .cete_logo_svg {
   display: block;
   flex: none;

@@ -219,4 +219,20 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   .cete_nav_label { display: block; }
   .cete_workspace_nav .cete_nav_badge { top: 1px; right: 4px; }
 }
+
+.cete_subagent_guide { border-bottom: 1px solid var(--cete-line); padding-bottom: 10px; font-size: 13px; }
+.cete_subagent_guide > summary {
+  display: flex; align-items: center; gap: 9px; cursor: pointer; padding: 6px 0;
+  list-style: none; overflow-wrap: anywhere;
+}
+.cete_subagent_guide > summary::-webkit-details-marker { display: none; }
+.cete_subagent_guide > summary > b { flex: none; }
+.cete_subagent_guide > summary > span { flex: 1; color: var(--cete-fg-2); }
+.cete_subagent_guide > summary > svg { flex: none; }
+.cete_subagent_guide[open] > summary > svg { transform: rotate(90deg); }
+.cete_subagent_guide > p { margin: 6px 0; color: var(--cete-fg-2); line-height: 1.55; }
+.cete_host_tools > div { display: grid; gap: 4px; padding: 12px 2px; overflow-wrap: anywhere; }
+.cete_host_tools > div + div { border-top: 1px solid var(--cete-line); }
+.cete_host_tools > div > span { color: var(--cete-fg-2); font-size: 13px; line-height: 1.55; }
+.cete_host_tools > p:not(:only-child) { display: none; }
 `

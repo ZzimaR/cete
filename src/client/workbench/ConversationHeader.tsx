@@ -111,10 +111,18 @@ export function ConversationHeader({
                       {extraCount > 0 ? <span className="cete_header_cwd_extra">+{extraCount}</span> : null}
                     </button>
                   ) : null}
-                  <div className="cete_pop_anchor">
+                  <div className="cete_pop_anchor" onBlur={event => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) setModeMenuOpen(false)
+                  }} onKeyDown={event => {
+                    if (event.key !== 'Escape' || !modeMenuOpen) return
+                    event.stopPropagation()
+                    setModeMenuOpen(false)
+                    event.currentTarget.querySelector('button')?.focus()
+                  }}>
                     <button
                       type="button"
                       className="cete_mode_pill"
+                      aria-expanded={modeMenuOpen}
                       data-mode={activeMode}
                       disabled={sending}
                       title={t("切换团队协作模式")}
@@ -202,7 +210,14 @@ export function ConversationHeader({
             onClick={() => { setModeMenuOpen(false); setEditorMode({ open: true, target: selectedBot, workspace: true }) }}>
             <Icon name="settings" size={16} />
           </button>}
-          <details key={selectedBot.id} className="cete_header_more">
+          <details key={selectedBot.id} className="cete_header_more" onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+          }} onKeyDown={event => {
+            if (event.key !== 'Escape' || !event.currentTarget.open) return
+            event.stopPropagation()
+            event.currentTarget.open = false
+            event.currentTarget.querySelector('summary')?.focus()
+          }}>
             <summary className="cete_icon_btn" aria-label={t("更多会话操作")}>⋯</summary>
             <div className="cete_pop_menu">
               <button type="button" className="cete_pop_opt" onClick={event => {

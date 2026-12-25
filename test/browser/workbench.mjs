@@ -393,7 +393,8 @@ try {
   await shell.getByText('background reply', { exact: true }).waitFor()
   await shell.getByText('older history entry', { exact: true }).waitFor()
   syncStage = 'clear'
-  await shell.getByTitle('刷新', { exact: true }).click()
+  await shell.locator('.cete_viewer').click()
+  await shell.locator('.cete_viewer_options').getByTitle('刷新', { exact: true }).click()
   await shell.getByText('background reply', { exact: true }).waitFor({ state: 'detached' })
   assert.equal(await shell.getByText('older history entry', { exact: true }).count(), 0)
   assert.equal(await input.inputValue(), 'draft for Moby')
@@ -452,17 +453,26 @@ try {
   await input.press('Enter')
   await shell.getByTitle('停止', { exact: true }).waitFor()
   assert.equal(await shell.getByTitle('停止', { exact: true }).count(), 1)
-  await shell.getByRole('button', { name: '排队发送', exact: true }).waitFor()
+  await shell.getByRole('button', { name: '停止本轮', exact: true }).waitFor()
+  assert.equal(await shell.locator('.cete_relay_ribbon').count(), 0)
   await page.waitForFunction(() => Boolean(window.emitCete))
   await page.evaluate(dm => {
     window.emitCete({ type: 'bot-start', botId: dm.id, botName: dm.name, mode: 'agent' })
     window.emitCete({ type: 'reasoning-delta', delta: 'first thought' })
   }, dm)
-  const thinking = shell.locator('.cete_think[data-live="true"][data-open="true"]')
+  const thinking = shell.locator('.cete_think[data-live="true"]')
+  const expandThought = async () => {
+    const toggle = thinking.locator('.cete_think_head')
+    await toggle.waitFor()
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+    await toggle.click()
+  }
+  await expandThought()
   await thinking.waitFor()
   await page.evaluate(() => window.emitCete({ type: 'text-delta', delta: 'intermediate output' }))
   await thinking.waitFor({ state: 'detached' })
   await page.evaluate(() => window.emitCete({ type: 'reasoning-delta', delta: 'second thought' }))
+  await expandThought()
   await thinking.getByText(/second thought/).waitFor()
   // Remount the chat as Windows Desktop, where native wheel scrolling can
   // return to an old offset after jumping to the end of a long thread.
@@ -505,6 +515,7 @@ try {
   assert.equal(await scroll.evaluate(el => el.scrollTop), before + 80)
   await jump.click()
   await page.evaluate(() => window.emitCete({ type: 'reasoning-delta', delta: 'thinking\n'.repeat(50) }))
+  await expandThought()
   const body = thinking.locator('.cete_think_body')
   await body.waitFor()
   assert.equal(await body.evaluate(el => {
@@ -524,6 +535,8 @@ try {
   await paste()
   await chip.waitFor()
   await input.fill('Queued message to retry')
+  await shell.getByRole('button', { name: '排队发送', exact: true }).waitFor()
+  assert.equal(await shell.getByTitle('停止', { exact: true }).count(), 1)
   await input.press('Enter')
   await shell.getByText(/queued send rejected by test/).waitFor()
   assert.equal(await input.inputValue(), 'Queued message to retry')

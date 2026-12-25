@@ -87,6 +87,7 @@ export const collaborationStyles = `
   font-weight: 600;
 }
 .cete_pop_opt_desc {
+  text-wrap: balance;
   font-size: 11px;
   color: var(--cete-fg-3);
   line-height: 1.4;

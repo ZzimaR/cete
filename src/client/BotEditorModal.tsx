@@ -299,6 +299,9 @@ export function BotEditorModal({
   const [avatarPreset, setAvatarPreset] = useState(initialPreset)
   const [presetTouched, setPresetTouched] = useState(isEdit)
   const [avatarColor, setAvatarColor] = useState(initial?.avatarColor ?? presetColor(initialPreset))
+  const avatarSeed = initial?.id ?? 'new'
+  const originalColor = initial?.avatarColor?.toLowerCase()
+  const swatches = originalColor && !SWATCHES.includes(originalColor) ? [...SWATCHES, originalColor] : SWATCHES
   const [avatarEmoji, setAvatarEmoji] = useState(initial?.avatarEmoji ?? '')
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
   const [templateId, setTemplateId] = useState('')
@@ -384,12 +387,19 @@ export function BotEditorModal({
 
   useEffect(() => { nameRef.current?.focus() }, [])
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (!e.defaultPrevented && e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || saving || deleteDialogOpen ||
+        (e.target instanceof Element && e.target.closest('.cete_folders_add_row input'))) return
+      e.preventDefault()
+      e.stopPropagation()
+      onClose()
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [onClose, saving, deleteDialogOpen])
 
   const switchKind = (next: 'bot' | 'room') => {
+    if (next === kind) return
     setKind(next)
     if (avatarPreset === LETTER_PRESET) return
     const preset = (next === 'bot' ? namedCreaturePreset(name) : undefined) ?? pickFreshPreset(next, allBots)
@@ -399,8 +409,9 @@ export function BotEditorModal({
   }
 
   const choosePreset = (id: string) => {
-    setAvatarPreset(id)
     setPresetTouched(true)
+    if (id === avatarPreset) return
+    setAvatarPreset(id)
     if (id !== LETTER_PRESET) setAvatarColor(presetColor(id))
   }
 
@@ -527,7 +538,7 @@ export function BotEditorModal({
         <div className="cete_modal_head">
           <BotAvatar
             preset={avatarPreset}
-            seed={initial?.id ?? 'new'}
+            seed={avatarSeed}
             color={avatarColor}
             letter={letter}
             size={48}
@@ -666,10 +677,12 @@ export function BotEditorModal({
                       type="button"
                       className="cete_av_pick"
                       data-active={avatarPreset === p.id}
+                      aria-pressed={avatarPreset === p.id}
                       onClick={() => choosePreset(p.id)}
                       title={t(p.name)}
                     >
-                      <BotAvatar preset={p.id} seed={p.id} color={avatarPreset === p.id ? avatarColor : p.color} letter="" size={38} animate={avatarPreset === p.id} />
+                      <BotAvatar preset={p.id} seed={avatarSeed} color={avatarPreset === p.id ? avatarColor : p.color} letter="" size={38} animate={avatarPreset === p.id} />
+                      {avatarPreset === p.id && <Icon name="check" size={13} />}
                       <span>{t(p.name)}</span>
                     </button>
                   ))}
@@ -677,10 +690,12 @@ export function BotEditorModal({
                     type="button"
                     className="cete_av_pick"
                     data-active={avatarPreset === LETTER_PRESET}
+                    aria-pressed={avatarPreset === LETTER_PRESET}
                     onClick={() => choosePreset(LETTER_PRESET)}
                     title={t("字母徽章")}
                   >
-                    <BotAvatar preset={LETTER_PRESET} seed="letter" color={avatarColor} letter={letter} size={38} />
+                    <BotAvatar preset={LETTER_PRESET} seed={avatarSeed} color={avatarColor} letter={letter} size={38} />
+                    {avatarPreset === LETTER_PRESET && <Icon name="check" size={13} />}
                     <span>{t("字母")}</span>
                   </button>
                 </div>
@@ -690,14 +705,15 @@ export function BotEditorModal({
                 <div className="cete_field">
                   <span className="cete_label">{t("底色")}</span>
                   <div className="cete_swatch_row">
-                    {SWATCHES.map(hex => (
+                    {swatches.map(hex => (
                       <button
                         key={hex}
                         type="button"
                         className="cete_swatch"
-                        style={{ background: hex }}
+                        style={{ backgroundColor: hex }}
                         data-active={avatarColor.toLowerCase() === hex.toLowerCase()}
-                        onClick={() => setAvatarColor(hex)}
+                        aria-pressed={avatarColor.toLowerCase() === hex.toLowerCase()}
+                        onClick={() => { setAvatarColor(hex); setPresetTouched(true) }}
                         aria-label={hex}
                       />
                     ))}

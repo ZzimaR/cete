@@ -119,11 +119,10 @@ function thinkingClip(o: MoodOpts): ClipSpec {
   const parts = o.thinkParts ?? (() => undefined)
   return {
     enter: [
-      f(140, { eye: 'up', dy: 1 }),
-      f(160, { eye: 'up', dy: 1, pose: pose(3), parts: parts(3) }),
+      f(150, { eye: 'up', dy: 1, pose: pose(3), parts: parts(3) }),
       f(120, { eye: 'up', pose: pose(3), parts: parts(3) }),
     ],
-    loop: Array.from({ length: 12 }, (_, i) => f(200, {
+    loop: Array.from({ length: 12 }, (_, i) => f(i % 6 === 5 ? 400 : i === 9 ? 120 : 180, {
       eye: i === 9 ? 'blink' : 'up',
       pose: pose(i),
       parts: parts(i),
@@ -137,13 +136,12 @@ function errorClip(o: MoodOpts, middle?: FrameSpec[]): ClipSpec {
   const slump = { eye: 'x' as const, pose: o.errorPose, parts: o.errorParts, dy: 1 }
   return {
     enter: [
-      f(60, { eye: 'x', dx: -1 }), f(60, { eye: 'x', dx: 1 }), f(60, { eye: 'x', dx: -1 }), f(80, { eye: 'x' }),
+      f(90, { eye: 'blink', dx: -1 }), f(110, { eye: 'x', dx: 1 }),
       ...(middle ?? [
-        f(500, { ...slump, fx: sweat(o.sweat, 0) }), f(320, { ...slump, fx: sweat(o.sweat, 1) }),
-        f(500, { ...slump, fx: sweat(o.sweat, 0) }), f(320, { ...slump, fx: sweat(o.sweat, 1) }),
-        f(900, slump),
+        f(200, { ...slump, fx: sweat(o.sweat, 0) }), f(180, { ...slump, fx: sweat(o.sweat, 1) }),
+        f(220, slump),
       ]),
-      f(140, { eye: 'blink' }),
+      f(110, { eye: 'blink' }), f(100),
     ],
     loop: [],
     still: f(0, slump),
@@ -172,7 +170,10 @@ interface SwimRig extends MoodOpts {
 
 function swimmer(r: SwimRig): Rig {
   const fx = r.doneFx ?? (r.spout ? spout(r.spout) : [])
-  const stroke = (cycle: number) => r.stroke.map((pose, i) => f(110, { pose, dy: [0, 1, 1, 0][i], fx: wake(r.wake, (cycle * 4 + i) % 4) }))
+  // Glide between tail strokes so a long tool call does not vibrate in place.
+  const stroke = r.stroke.map((pose, i) => f([190, 130, 150, 130][i]!, {
+    pose, dy: [0, 1, 1, 0][i], fx: wake(r.wake, i),
+  }))
   return {
     poses: r.poses,
     clips: {
@@ -195,7 +196,7 @@ function swimmer(r: SwimRig): Rig {
           f(110, { pose: r.down, dy: -1, fx: splash(r.splash, 0) }),
           f(90, { pose: r.mid, fx: splash(r.splash, 1) }),
         ],
-        loop: [...stroke(0), ...stroke(1), ...r.accent],
+        loop: [...stroke, f(210), ...stroke, ...r.accent, f(240)],
         still: f(0, { pose: r.mid, fx: wake(r.wake, 0) }),
       },
       done: {
@@ -207,7 +208,7 @@ function swimmer(r: SwimRig): Rig {
           f(160, happy({ pose: r.mid, dy: -1, fx: fx[3] })),
           f(160, happy({ pose: r.down, fx: fx[4] })),
           f(140, happy({ pose: r.mid, fx: fx[5] })),
-          f(700, happy()),
+          f(220, happy()), f(100),
         ],
         loop: [],
         still: f(0, happy()),
@@ -396,7 +397,7 @@ function jellyfish(): Rig {
           f(160, happy({ dy: -1, fx: cat(sparkles(sp, 2, 0), sparkle([8, 1], 0)) })),
           f(160, happy({ pose: 'swayL', fx: sparkle([8, 1], 1) })),
           f(160, happy({ pose: 'swayR', fx: sparkle([8, 1], 2) })),
-          f(700, happy()),
+          f(220, happy()), f(100),
         ],
         loop: [],
         still: f(0, happy()),
@@ -457,7 +458,7 @@ function octopus(): Rig {
           f(140, happy({ pose: 'waveB', dy: -1, fx: sparkles(sp, 2, 0) })),
           f(140, happy({ pose: 'waveA' })),
           f(140, happy({ pose: 'waveB' })),
-          f(700, happy()),
+          f(220, happy()), f(100),
         ],
         loop: [],
         still: f(0, happy()),
@@ -465,9 +466,9 @@ function octopus(): Rig {
       error: errorClip(m, [
         f(160, { eye: 'x', pose: 'tuck', dy: 1, fx: ink[0] }),
         f(200, { eye: 'x', pose: 'tuck', dy: 1, fx: ink[1] }),
-        f(320, { eye: 'x', pose: 'tuck', dy: 1, fx: ink[2] }),
-        f(320, { eye: 'x', pose: 'tuck', dy: 1, fx: ink[3] }),
-        f(800, { eye: 'x', pose: 'tuck', dy: 1 }),
+        f(160, { eye: 'x', pose: 'tuck', dy: 1, fx: ink[2] }),
+        f(120, { eye: 'x', pose: 'tuck', dy: 1, fx: ink[3] }),
+        f(160, { eye: 'x', pose: 'tuck', dy: 1 }),
       ]),
     },
   }
@@ -530,18 +531,18 @@ function pufferfish(): Rig {
           f(110, happy({ fx: pop[0] })),
           f(150, happy({ dy: -1, fx: pop[1] })),
           f(160, happy({ fx: pop[2] })),
-          f(700, happy()),
+          f(220, happy()), f(100),
         ],
         loop: [],
         still: f(0, happy()),
       },
       error: errorClip(m, [
         f(100, { eye: 'x', pose: 'smooth' }),
-        f(900, { eye: 'x', pose: 'puff' }),
+        f(180, { eye: 'x', pose: 'puff' }),
         f(120, { eye: 'x', pose: 'smooth' }),
-        f(500, { eye: 'x', dy: 1, fx: sweat([15, 2], 0) }),
-        f(320, { eye: 'x', dy: 1, fx: sweat([15, 2], 1) }),
-        f(600, { eye: 'x', dy: 1 }),
+        f(150, { eye: 'x', dy: 1, fx: sweat([15, 2], 0) }),
+        f(150, { eye: 'x', dy: 1, fx: sweat([15, 2], 1) }),
+        f(150, { eye: 'x', dy: 1 }),
       ]),
     },
   }
@@ -591,7 +592,7 @@ function school(r: SchoolRig): Rig {
       thinking: thinkingClip(m),
       working: {
         enter: [f(100, { parts: offs(i => r.swim(7, i)) })],
-        loop: Array.from({ length: 8 }, (_, t) => f(120, {
+        loop: Array.from({ length: 8 }, (_, t) => f(t % 4 === 3 ? 240 : 150, {
           parts: offs(i => r.swim(t, i)),
           fx: r.wake ? wake(r.wake, t % 4) : undefined,
         })),
@@ -599,21 +600,21 @@ function school(r: SchoolRig): Rig {
       },
       done: {
         enter: [
-          ...Array.from({ length: jumpFrames }, (_, t) => f(120, happy({
+          ...Array.from({ length: jumpFrames }, (_, t) => f(100, happy({
             parts: offs(i => [0, jump[t - i] ?? 0]),
             fx: cat(spoutFx[t], sparkles(r.sparkles, t - 1)),
           }))),
           ...(spoutFx.length > jumpFrames ? spoutFx.slice(jumpFrames).map(fx => f(140, happy({ fx }))) : []),
-          f(700, happy()),
+          f(220, happy()), f(100),
         ],
         loop: [],
         still: f(0, happy()),
       },
       error: errorClip(m, [
         f(160, { eye: 'x', parts: r.scatter }),
-        f(500, { eye: 'x', parts: r.scatter, fx: sweat(r.sweat, 0) }),
-        f(320, { eye: 'x', parts: r.scatter, fx: sweat(r.sweat, 1) }),
-        f(700, { eye: 'x', parts: r.scatter }),
+        f(160, { eye: 'x', parts: r.scatter, fx: sweat(r.sweat, 0) }),
+        f(150, { eye: 'x', parts: r.scatter, fx: sweat(r.sweat, 1) }),
+        f(130, { eye: 'x', parts: r.scatter }),
         f(160, { eye: 'x', parts: half }),
       ]),
     },

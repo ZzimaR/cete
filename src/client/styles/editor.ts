@@ -41,9 +41,10 @@ export const editorStyles = `
   height: 16px;
   border-radius: 50%;
   background: white;
+  transition: transform .16s ease, background .16s ease;
 }
 .cete_memory_switch[aria-checked=true] { background: var(--cete-accent); }
-.cete_memory_switch[aria-checked=true]::after { transform: translateX(16px); }
+.cete_memory_switch[aria-checked=true]::after { transform: translateX(16px); background: var(--cete-on-accent); }
 .cete_memory_records { border-top: 1px solid var(--cete-line); padding-top: 16px; }
 .cete_memory_entry { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; }
 .cete_memory_entry > span:first-child { flex: none; color: var(--cete-accent); background: var(--cete-accent-soft); }

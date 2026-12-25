@@ -87,8 +87,9 @@ export function TasksInboxPanel({
   const [creating, setCreating] = useState(false)
 
   useEffect(() => {
-    if (!newOwnerId && selectableBots[0]) setNewOwnerId(selectableBots[0].id)
-  }, [newOwnerId, selectableBots])
+    if (newOwnerId && !selectableBots.some(bot => bot.id === newOwnerId)) setNewOwnerId('')
+    else if (!newOwnerId && !newObjective && selectableBots[0]) setNewOwnerId(selectableBots[0].id)
+  }, [newOwnerId, newObjective, selectableBots])
 
   const downloadVersion = async (task: CollabTaskRecord) => {
     try {
@@ -106,7 +107,7 @@ export function TasksInboxPanel({
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newOwnerId || !newObjective.trim() || creating) return
+    if (!selectableBots.some(bot => bot.id === newOwnerId) || !newObjective.trim() || creating) return
     setCreating(true)
     setError(null)
     try {
@@ -224,10 +225,11 @@ export function TasksInboxPanel({
         </div>
       ) : (
         <div className="cete_tasks_body" role="tabpanel" aria-label={t("任务中心")}>
-          {!recipient && <form className="cete_task_create" onSubmit={handleCreateTask}>
+          {!recipient && <form className="cete_task_create" onSubmit={handleCreateTask} inert={creating} aria-busy={creating}>
             <CeteSelect
               compact
               ariaLabel={t("选择执行智能体")}
+              placeholder={t("选择执行智能体")}
               value={newOwnerId}
               onChange={setNewOwnerId}
               options={selectableBots.map(b => ({

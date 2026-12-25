@@ -51,9 +51,13 @@ export const responsiveStyles = `
   .cete_cfg_shell { flex-direction: column; min-height: 0; }
   .cete_cfg_nav { width: 100%; flex-direction: row; align-items: center; border-right: none; border-bottom: 1px solid var(--cete-line); padding: 10px 12px; overflow-x: auto; }
   .cete_cfg_nav_title, .cete_cfg_nav_foot { display: none; }
-  .cete_cfg_nav_list { flex-direction: row; gap: 4px; }
-  .cete_cfg_nav_item { width: auto; white-space: nowrap; }
-  .cete_cfg_nav_item { gap: 5px; }
+  .cete_cfg_nav_list { flex-direction: row; gap: 4px; flex: 1; }
+  .cete_cfg_nav_item { width: auto; flex: 1; justify-content: center; white-space: nowrap; gap: 4px; padding: 8px 4px; }
+  .cete_cfg_nav_item .cete_nav_check { margin: 0; }
+  .cete_cfg_nav_item .cete_nav_check:empty { display: none; }
+  .cete_settings_modal .cete_cfg_nav_item > svg { display: none; }
+  .cete_cfg_save { flex-wrap: wrap; }
+  .cete_cfg_save .cete_btn_primary { margin-inline-start: auto; }
   .cete_field_grid,
   .cete_role_cards,
   .cete_member_list { grid-template-columns: 1fr; }

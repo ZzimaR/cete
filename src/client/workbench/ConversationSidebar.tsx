@@ -1,6 +1,6 @@
 import { displayBotName, displayTaskMessage, t } from '../i18n.ts'
 import { BUTLER_DESCRIPTION } from '../../shared/butler.ts'
-import React, { useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Viewer, type ViewerIdentity } from './Viewer.tsx'
 import type { PublicBotRecord } from '../../shared/types.ts'
 import { CeteLogo } from '../avatars.tsx'
@@ -42,6 +42,22 @@ export function ConversationSidebar({
   const { run } = conversation
   const [search, setSearch] = useState('')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const roster = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const list = roster.current
+    const current = list?.querySelector<HTMLElement>('.cete_item[data-selected=true]')
+    if (!list || !current) return
+    const showCurrent = () => {
+      const view = list.getBoundingClientRect()
+      const row = current.getBoundingClientRect()
+      if (row.top < view.top) list.scrollTop += row.top - view.top
+      else if (row.bottom > view.bottom) list.scrollTop += row.bottom - view.bottom
+    }
+    showCurrent()
+    const resize = new ResizeObserver(showCurrent)
+    resize.observe(list)
+    return () => resize.disconnect()
+  }, [selectedId, collapsed, search])
   const q = search.trim().toLowerCase()
   const matches = (b: PublicBotRecord) => !q || b.name.toLowerCase().includes(q) || b.description.toLowerCase().includes(q)
   const soloBots = bots.filter(b => b.kind === 'bot' && matches(b))
@@ -64,7 +80,7 @@ export function ConversationSidebar({
         onClick={() => selectItem(bot.id)}
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectItem(bot.id) } }}
       >
-        {avatarFor(bot, 32, live.state, live.state !== 'idle')}
+        {avatarFor(bot, 32, live.state, live.state !== 'idle' && bot.id !== selectedId)}
         <div className="cete_item_meta">
           <div className="cete_item_name">
             <span>{displayBotName(bot.id, bot.name)}</span>
@@ -142,28 +158,24 @@ export function ConversationSidebar({
 
       {children}
 
-      <div className="cete_sidebar_scroll">
+      <div ref={roster} className="cete_sidebar_scroll">
         {renderSection('bots', t("智能体"), soloBots, 'bot')}
         {renderSection('rooms', t("群聊"), rooms, 'room')}
       </div>
 
       <div className="cete_sidebar_foot">
-        <Viewer identity={viewer} />
+        <Viewer identity={viewer} onRefresh={onRefresh} />
         <div className="cete_foot_actions">
           <button
             ref={settingsTriggerRef}
             type="button"
             className="cete_foot_settings_btn"
-            title={t("打开 Cete 设置")}
+            aria-label={t("设置")} title={t("打开 Cete 设置")}
             aria-haspopup="dialog"
             aria-expanded={settingsOpen}
             onClick={openSettings}
           >
-            <Icon name="settings" size={14} />
-            <span>{t("设置")}</span>
-          </button>
-          <button type="button" className="cete_icon_btn" title={t("刷新")} onClick={onRefresh}>
-            <Icon name="refresh" size={14} />
+            <Icon name="settings" size={17} />
           </button>
         </div>
       </div>
