@@ -165,8 +165,14 @@ function StatusGlyph({ state }: { state: AvatarState }) {
   )
 }
 
+// Only restyle unchanged starter tiles. User-picked colors can match another starter.
+const starterColors: Record<string, string> = {
+  'bot-assistant': '#4d6bfe', 'bot-architect': '#3b5bdb', 'bot-researcher': '#6354ac',
+  'bot-scribe': '#5273cc', 'room-council': '#7c3aed',
+}
+
 /** Rounded pixel tile with the bot's sea creature (or a letter badge fallback). */
-export function BotAvatar({ preset, seed, color, letter, size = 32, state = 'idle', animate = false, reactive = false, className }: BotAvatarProps) {
+export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, state = 'idle', animate = false, reactive = false, className }: BotAvatarProps) {
   const presetId = resolvePresetId(preset, seed)
   const presetObj = getPreset(presetId)
   const frame = useSpriteFrame(presetObj ? presetId : null, state, animate, reactive, seed)
@@ -175,6 +181,7 @@ export function BotAvatar({ preset, seed, color, letter, size = 32, state = 'idl
   return (
     <span
       className={`cete_av${className ? ` ${className}` : ''}`}
+      data-preset={presetObj && (color.toLowerCase() === presetObj.color.toLowerCase() || starterColors[seed] === color.toLowerCase()) ? 'true' : undefined}
       data-state={state}
       data-plain={color === 'transparent' ? 'true' : undefined}
       data-contrast={needsContrastLift ? 'lift' : undefined}

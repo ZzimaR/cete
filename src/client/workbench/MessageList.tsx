@@ -1,3 +1,4 @@
+import { MemberProfile } from './MemberProfile.tsx'
 import { ReviewReceipt } from '../ReviewReceipt.tsx'
 import { displayBotName, displayTaskMessage, t } from '../i18n.ts'
 import { lastBlockedOperation, permissionAdvice } from '../../shared/permissionIssues.ts'
@@ -28,6 +29,7 @@ interface Props {
   botById: ReadonlyMap<string, PublicBotRecord>
   selectItem: (id: string) => void
   setEditorMode: (value: EditorMode) => void
+  onMention: (name: string) => void
   onResolved: () => void
   refreshAll: (id?: string) => Promise<void>
   teammateLink: (name: string, id?: string) => React.ReactNode
@@ -44,9 +46,12 @@ export function MessageList({
   expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
-  setMainView, conversation,
+  setMainView, conversation, onMention,
 }: Props) {
   const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, draft, setBannerError, handleSend, handleResumeFromMessage } = conversation
+  const [profileId, setProfileId] = useState('')
+  const profile = botById.get(profileId)
+  useEffect(() => setProfileId(''), [selectedId])
   const [editingMsg, setEditingMsg] = useState<MessageEdit | null>(null)
 
   const [links, setLinks] = useState<WorkspaceLinks>()
@@ -157,6 +162,14 @@ export function MessageList({
   const renderBotMessage = (msg: MessageRecord) => {
     const sender = (msg.senderId && botById.get(msg.senderId)) || selectedBot
     const senderName = displayBotName(msg.senderId ?? sender?.id, msg.senderName || sender?.name || 'Bot')
+    const portrait = <BotAvatar
+            preset={msg.senderAvatar ?? sender?.avatarPreset}
+            seed={msg.senderId || sender?.id || senderName}
+            color={msg.senderColor || sender?.avatarColor || '#334155'}
+            letter={senderName.slice(0, 1).toUpperCase()}
+            size={30}
+            animate={false}
+          />
     const failed = msg.status === 'error' || msg.status === 'aborted'
     // Keep the persisted marker intact for task jumps, search and copying.
     const marker = `**[后台任务已完成 · ${msg.reviewTaskId}]**\n\n`
@@ -194,14 +207,10 @@ export function MessageList({
       <div key={selectedId + ":" + msg.id} data-cete-message={msg.id} className="cete_turn" data-role="bot" data-relay={Boolean(msg.replyToBotName)}>
         <div className="cete_turn_head">
           {taskSender ? <BotInlineChip bot={taskSender} compact onSelect={selectItem} /> : <>
-          <BotAvatar
-            preset={msg.senderAvatar ?? sender?.avatarPreset}
-            seed={msg.senderId || sender?.id || senderName}
-            color={msg.senderColor || sender?.avatarColor || '#334155'}
-            letter={senderName.slice(0, 1).toUpperCase()}
-            size={26}
-            animate={false}
-          />
+          {sender.kind === 'bot' ? <button type="button" className="cete_profile_trigger"
+            aria-label={t("查看「{name}」的资料", { name: senderName })} onClick={() => setProfileId(sender.id)}>
+            {portrait}
+          </button> : portrait}
           <span className="cete_turn_name">{senderName}</span>
           </>}
           {taskHeader && <span className="cete_chip" title={taskHeader[2]}>{t(taskHeader[1]!)}</span>}
@@ -306,7 +315,7 @@ export function MessageList({
     return (
       <div className="cete_turn" data-role="bot" data-live="true" data-relay={Boolean(d.replyToBotName)}>
         <div className="cete_turn_head">
-          <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor} letter={d.botName.slice(0, 1)} size={26} state={phase} animate />
+          <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor || speaker?.avatarColor || '#334155'} letter={d.botName.slice(0, 1)} size={26} state={phase} animate />
           <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>
           {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {d.replyToBotName ? (
@@ -384,6 +393,13 @@ export function MessageList({
       ) : null}
       {historyError ? <div role="alert" className="cete_hint">{historyError}</div> : null}
       {rendered}
+      {profile?.kind === 'bot' && <MemberProfile bot={profile} inRoom={selectedBot.kind === 'room'}
+        onClose={() => setProfileId('')}
+        onDM={() => { setProfileId(''); selectItem(profile.id) }}
+        onMention={selectedBot.kind === 'room' && selectedBot.memberIds.includes(profile.id)
+          ? () => { setProfileId(''); requestAnimationFrame(() => onMention(profile.name)) } : undefined}
+        onEdit={memory => { setProfileId(''); setEditorMode({ open: true, target: profile, memory }) }}
+      />}
       {unanchored.length > 0 && <MemorySuggestionList suggestions={unanchored} bots={bots} onResolved={onResolved} />}
       {run?.targetId === selectedBot.id && draft ? renderDraft(draft) : null}
     </>

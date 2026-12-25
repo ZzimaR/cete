@@ -13,6 +13,7 @@ function modeLabel(bot: PublicBotRecord): string {
 interface Props {
   onCreateWithButler: () => void
   sidebarOpen: boolean
+  hasUnread: boolean
   projectDrawerOpen: boolean
   isBotActivityTab: boolean
   modeMenuOpen: boolean
@@ -33,7 +34,7 @@ interface Props {
 }
 
 export function ConversationHeader({
-  onCreateWithButler, sidebarOpen, projectDrawerOpen, isBotActivityTab, modeMenuOpen, setSidebarOpen,
+  onCreateWithButler, hasUnread, sidebarOpen, projectDrawerOpen, isBotActivityTab, modeMenuOpen, setSidebarOpen,
   setModeMenuOpen, setProjectDrawerOpen, setCompactionExpanded, selectedName, roomMembers,
   selectedBot, status, botStateFor, setEditorMode, handleClearMessages, refreshAll,
   conversation,
@@ -76,10 +77,14 @@ export function ConversationHeader({
       <div className="cete_header_left" data-window-drag-controls="">
         <button type="button" className="cete_icon_btn" title={sidebarOpen ? t("收起侧栏") : t("展开侧栏")} onClick={() => setSidebarOpen(v => !v)}>
           <Icon name="sidebar" size={16} />
+          {hasUnread && <span className="cete_unread cete_nav_unread" role="img" aria-label={t("未读消息")} />}
         </button>
         {selectedBot ? (
           <>
-            <span className="cete_header_title" title={selectedName}>{selectedName}</span>
+            <span className="cete_header_identity">
+              {avatarFor(selectedBot, 30, 'idle')}
+              <span className="cete_header_title" title={selectedName}>{selectedName}</span>
+            </span>
             <div className="cete_header_meta">
               <span className="cete_chip" data-tone={selectedBot.kind === 'room' ? 'room' : selectedBot.mode === 'agent' ? 'agent' : undefined}>
                 {modeLabel(selectedBot)}
@@ -185,13 +190,18 @@ export function ConversationHeader({
             >
               <span className="cete_member_stack" aria-hidden="true">
                 {roomMembers.slice(0, 4).map(m => (
-                  <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 20, botStateFor(m.id).state, true)}</span>
+                  <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 22, botStateFor(m.id).state, false)}</span>
                 ))}
               </span>
               <span className="cete_member_count" aria-hidden="true">{roomMembers.length}</span>
               <span>{t("群聊面板")}</span>
             </button>
           ) : null}
+          {selectedBot.kind === 'room' && <button type="button" className="cete_icon_btn"
+            title={t("项目设置")} aria-label={t("项目设置")}
+            onClick={() => { setModeMenuOpen(false); setEditorMode({ open: true, target: selectedBot, workspace: true }) }}>
+            <Icon name="settings" size={16} />
+          </button>}
           <details key={selectedBot.id} className="cete_header_more">
             <summary className="cete_icon_btn" aria-label={t("更多会话操作")}>⋯</summary>
             <div className="cete_pop_menu">

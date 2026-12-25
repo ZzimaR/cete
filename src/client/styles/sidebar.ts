@@ -36,16 +36,16 @@ export const sidebarStyles = `
   padding: 5px 12px 10px;
 }
 .cete_new_btn, .cete_team_btn {
-  min-height: 38px; padding: 6px; gap: 6px;
+  min-height: 34px; padding: 5px; gap: 4px;
   display: flex; align-items: center; justify-content: center;
   font: inherit; font-size: 13px; font-weight: 600; line-height: 1.3;
-  border-radius: 11px; border: 1px solid var(--cete-line-strong);
+  border-radius: 8px; border: 1px solid var(--cete-line-strong);
   color: var(--cete-fg); background: var(--cete-surface); cursor: pointer;
   transition: background .15s, border-color .15s;
 }
 .cete_create_row svg { flex: none; }
 .cete_team_btn {
-  color: var(--cete-on-accent); background: var(--cete-accent); border-color: transparent;
+  color: var(--cete-accent); background: var(--cete-accent-soft); border-color: transparent;
 }
 @media (hover:hover) {
   .cete_new_btn:hover { border-color: var(--cete-accent-ring); }
@@ -126,7 +126,7 @@ export const sidebarStyles = `
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 10px;
+  padding: 7px 9px;
   border-radius: 10px;
   cursor: pointer;
   outline: none;
@@ -137,7 +137,7 @@ export const sidebarStyles = `
 }
 .cete_item[data-selected='true'] {
   background: var(--cete-active);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cete-accent) 24%, transparent);
+
 }
 .cete_item[data-live='true'] .cete_av { box-shadow: 0 0 0 2px var(--cete-accent-soft); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -156,7 +156,7 @@ export const sidebarStyles = `
   min-width: 0;
 }
 .cete_item_name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cete_item[data-selected='true'] .cete_item_name { font-weight: 650; color: var(--cete-accent); }
+.cete_item[data-selected='true'] .cete_item_name { font-weight: 650; color: var(--cete-fg); }
 .cete_agent_mark {
   display: inline-flex;
   flex: none;
@@ -188,7 +188,7 @@ export const sidebarStyles = `
   border-radius: 50%;
   corner-shape: round;
   background: var(--cete-accent);
-  box-shadow: 0 0 0 3px var(--cete-accent-soft);
+  flex: none;
 }
 .cete_item_edit {
   position: absolute;
@@ -215,48 +215,40 @@ export const sidebarStyles = `
   gap: 8px;
   border-top: 0.5px solid var(--cete-line);
 }
-.cete_foot_model_row {
-  flex: 1;
-  min-width: 0;
+.cete_viewer {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-.cete_foot_model_info {
+  gap: 9px;
+  min-width: 0;
   flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  color: var(--cete-fg);
+  background: none;
+  border: none;
+  padding: 4px;
+  border-radius: 8px;
+  font: inherit;
+  text-align: start;
 }
-.cete_foot_label {
-  font-size: 10px;
-  line-height: 1.2;
-  color: var(--cete-fg-4);
-  letter-spacing: 0.01em;
-}
-.cete_status_dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  corner-shape: round;
+button.cete_viewer { cursor: pointer; }
+button.cete_viewer:hover { background: var(--cete-hover); }
+.cete_viewer_avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
   flex: none;
-  background: var(--cete-fg-4);
-}
-.cete_status_dot[data-ok='true'] {
-  background: var(--cete-ok);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cete-ok) 18%, transparent);
-}
-.cete_foot_text {
-  min-width: 0;
-  font-size: 11.5px;
-  line-height: 1.3;
-  color: var(--cete-fg-2);
-  font-family: var(--cete-mono);
-  white-space: nowrap;
+  border-radius: 50%;
   overflow: hidden;
-  text-overflow: ellipsis;
+  background: var(--cete-active);
+  color: var(--cete-accent);
+  font-weight: 600;
 }
+.cete_viewer_avatar img { width: 100%; height: 100%; object-fit: cover; }
+.cete_viewer_text { display: grid; min-width: 0; gap: 2px; }
+.cete_viewer_text :is(b,small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cete_viewer_text b { font-size: 13px; font-weight: 600; }
+.cete_viewer_text small { color: var(--cete-fg-3); font-size: 11.5px; }
+.cete_viewer .cete_input { min-width: 0; padding-inline: 6px; }
 .cete_foot_actions {
   flex: none;
   display: inline-flex;
@@ -267,8 +259,8 @@ export const sidebarStyles = `
   height: 28px;
   padding: 0 9px;
   border-radius: 8px;
-  border: 0.5px solid var(--cete-line-strong);
-  background: var(--cete-surface);
+  border: none;
+  background: transparent;
   color: var(--cete-fg-2);
   display: inline-flex;
   align-items: center;

@@ -21,10 +21,10 @@ export const composerStyles = `
   max-width: var(--cete-content-width);
   margin: 0 auto;
   padding: 14px 12px 10px 16px;
-  border-radius: 20px;
+  border-radius: 14px;
   border: 0.5px solid var(--cete-line-strong);
   background: var(--cete-surface);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -16px rgba(0, 0, 0, 0.22);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -32,7 +32,7 @@ export const composerStyles = `
 }
 .cete_composer:focus-within {
   border-color: var(--cete-accent-ring);
-  box-shadow: 0 0 0 3px var(--cete-accent-soft), 0 8px 24px -16px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 0 0 2px var(--cete-accent-soft);
 }
 .cete_composer[data-drag='true'] {
   border-style: dashed;

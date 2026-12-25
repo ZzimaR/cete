@@ -3,7 +3,7 @@ import React from 'react'
 type IconName =
   | 'maximize' | 'minimize' | 'wrap' | 'plus' | 'search' | 'edit' | 'trash' | 'refresh' | 'copy' | 'check' | 'thumbUp' | 'thumbDown'
   | 'paperclip' | 'arrowUp' | 'stop' | 'chevronDown' | 'chevronRight' | 'sidebar' | 'close'
-  | 'wrench' | 'x' | 'sparkle' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'folder' | 'brain' | 'clock' | 'terminal' | 'layers'
+  | 'wrench' | 'x' | 'sparkle' | 'user' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'folder' | 'brain' | 'clock' | 'terminal' | 'layers'
   | 'relay' | 'repeat' | 'mail' | 'cornerDownRight' | 'arrowRight' | 'settings' | 'arrowLeft' | 'book' | 'history' | 'pin' | 'archive'
   | 'dshQueue' | 'dshEdit' | 'dshTrash' | 'dshSend'
 
@@ -62,6 +62,7 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   x: <path d="M7 7l10 10M17 7 7 17" />,
   wrench: <path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-1.5 1.5-1.5-1.5-6.5 6.5a2.1 2.1 0 0 1-3-3L15 10l-1.5-1.5L15 7l-.5-.5ZM14.7 4a4 4 0 0 1 5.3 5.3l-2.6-.7-1.9-1.9L14.7 4Z" />,
   sparkle: <path d="M12 3.5 13.8 9a2 2 0 0 0 1.2 1.2l5.5 1.8-5.5 1.8a2 2 0 0 0-1.2 1.2L12 20.5 10.2 15A2 2 0 0 0 9 13.8L3.5 12 9 10.2A2 2 0 0 0 10.2 9L12 3.5Z" />,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 21a7.5 7.5 0 0 1 15 0" /></>,
   users: <><circle cx="9" cy="8.5" r="3.5" /><path d="M3 19.5a6 6 0 0 1 12 0M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14.5a6 6 0 0 1 3 5" /></>,
   more: <><circle cx="5.5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="18.5" cy="12" r="1.3" fill="currentColor" /></>,
   image: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="m4 17 5-4.5 4 3.5 3-2.5 4.5 3.5" /></>,

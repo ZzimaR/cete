@@ -1,4 +1,4 @@
-import { getLocale, localize, t } from './i18n.ts'
+import { localize, t } from './i18n.ts'
 import { useRef } from 'react'
 import type { WorkspaceTool } from './WorkspaceTools.tsx'
 import { Icon } from './icons.tsx'
@@ -37,10 +37,11 @@ export function WorkspaceNav({ assistantActive, assistantMissing, openingAssista
         onClick={() => void openAssistantChat()}
       >
         <Icon name={assistantMissing ? 'plus' : 'sparkle'} size={15} />
-        <span>{assistantMissing ? t("创建 Cete 管家") : getLocale() === 'en' ? t("管家") : t("Cete 管家")}</span>
+        <span>{t("管家")}</span>
       </button>
       <button
         type="button"
+        data-memory=""
         aria-label={t("记忆中心")}
         title={t("记忆中心")}
         data-active={mainView === 'memory' && !workspaceTool}

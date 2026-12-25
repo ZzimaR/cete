@@ -34,6 +34,7 @@ export function ProjectDrawer({
   members,
   onSaved,
   onEditRoom,
+  onEditMemory,
   onEditMemberPermissions,
   onMention,
   onOpenBot,
@@ -47,6 +48,7 @@ export function ProjectDrawer({
   members: readonly PublicBotRecord[]
   onSaved: (updated: PublicBotRecord) => void
   onEditRoom: () => void
+  onEditMemory: () => void
   onEditMemberPermissions?: (member: PublicBotRecord) => void
   onMention: (name: string) => void
   onOpenBot: (id: string) => void
@@ -196,7 +198,7 @@ export function ProjectDrawer({
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
             <span className="cete_proj_memo_title">
-              <span>{t("群备忘（群聊共享记忆）")}</span>
+              <span>{t("群备忘")}</span>
               {dirty ? (
                 <span className="cete_proj_dirty_badge">
                   <span className="cete_proj_dirty_dot" />
@@ -204,7 +206,7 @@ export function ProjectDrawer({
                 </span>
               ) : null}
             </span>
-            <span className="cete_hint">Ctrl+S</span>
+            <button type="button" className="cete_proj_btn" onClick={onEditMemory}>{t("群聊记忆")}</button>
           </div>
           <p className="cete_hint">{t("记录群聊目标、约定或已确认结论，本群每位成员回复时都会自动参考。")}</p>
           <textarea

@@ -88,7 +88,7 @@ export const usageStyles = `
 }
 .cete_usage_kpi:hover { border-color: var(--cete-line-strong); }
 .cete_usage_kpi_accent {
-  background: linear-gradient(145deg, color-mix(in srgb, var(--cete-accent) 13%, var(--cete-surface)), var(--cete-surface) 78%);
+  background: var(--cete-accent-soft);
   border-color: color-mix(in srgb, var(--cete-accent) 28%, var(--cete-line));
 }
 .cete_usage_kpi_accent .cete_usage_kpi_val { color: var(--cete-accent); }

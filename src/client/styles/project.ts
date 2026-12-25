@@ -20,9 +20,9 @@ export const projectStyles = `
   gap: 5px;
   height: 28px;
   padding: 0 9px;
-  border-radius: 999px;
-  border: 1px solid var(--cete-line-strong);
-  background: var(--cete-surface-2);
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--cete-fg-2);
   font-size: 12px;
   font-weight: 500;
@@ -36,7 +36,7 @@ export const projectStyles = `
 }
 .cete_proj_drawer_toggle[data-active="true"] {
   background: var(--cete-accent-soft);
-  border-color: var(--cete-accent-ring);
+  border-color: transparent;
   color: var(--cete-accent);
 }
 .cete_header_cwd_pill {
@@ -73,7 +73,7 @@ export const projectStyles = `
 }
 .cete_header_cwd_pill[data-active='true'] {
   background: var(--cete-accent-soft);
-  border-color: var(--cete-accent-ring);
+  border-color: transparent;
   color: var(--cete-accent);
 }
 .cete_header_cwd_extra {
@@ -89,7 +89,7 @@ export const projectStyles = `
   display: flex;
   flex-direction: column;
   min-height: 0;
-  animation: cete_fade 0.16s ease both;
+  animation: cete_panel_in 0.18s ease-out both;
 }
 .cete_proj_drawer_head {
   display: flex;
@@ -118,7 +118,7 @@ export const projectStyles = `
   display: flex; align-items: center; gap: 6px; justify-content: center; flex: 1; padding: 10px 2px;
   font-size: 13px; margin-bottom: -1px; border-bottom: 2px solid transparent;
 }
-.cete_panel_tabs button[aria-pressed=true] { color: var(--cete-accent); border-color: currentColor; font-weight: 600; }
+.cete_panel_tabs button[aria-pressed=true] { color: var(--cete-accent); font-weight: 650; }
 .cete_panel_tabs button:hover, .cete_patrol > button:hover, .cete_patrol_item > button:hover, .cete_product_head:has(.cete_product_toggle:hover) { background: var(--cete-hover); }
 .cete_patrol {
   flex: none; border: 1px solid var(--cete-line-strong); margin: 0 10px 8px; border-radius: 10px;
@@ -341,7 +341,7 @@ export const projectStyles = `
 }
 .cete_proj_dir_tab[data-active="true"] {
   background: var(--cete-accent-soft);
-  border-color: var(--cete-accent-ring);
+  border-color: transparent;
   color: var(--cete-accent);
   font-weight: 500;
 }

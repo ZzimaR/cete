@@ -132,16 +132,7 @@ export const editorStyles = `
 }
 .cete_modal_tab[data-active="true"] {
   color: var(--cete-accent);
-}
-.cete_modal_tab[data-active="true"]::after {
-  content: '';
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--cete-accent);
+  font-weight: 650;
 }
 .cete_modal_tab_badge {
   display: inline-flex;
@@ -545,4 +536,36 @@ dialog.cete_wizard:not([open]) { display: none; }
   .cete_wizard_cards, .cete_wizard_row { grid-template-columns: minmax(0, 1fr); }
 }
 .cete_editor_modal[data-compact=true] { height: auto; min-height: min(420px, calc(100dvh - 48px)); }
+
+.cete_editor_backdrop[data-project=true] {
+  padding: 0;
+  justify-content: flex-end;
+  background: rgba(0,0,0,.24);
+}
+.cete_editor_backdrop[data-project=true] .cete_editor_modal {
+  width: min(640px, 100%);
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  max-width: none;
+  border: none;
+  border-radius: 0;
+  animation: cete_panel_in .18s ease-out;
+}
+
+.cete_member_list .cete_member_pick {
+  border-color: transparent;
+  text-align: start;
+  border-radius: 8px;
+}
+.cete_member_list .cete_member_pick:hover { background: var(--cete-hover); }
+.cete_member_list .cete_member_pick small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--cete-fg-3);
+  font-weight: 400;
+}
 `

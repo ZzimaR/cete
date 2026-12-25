@@ -39,6 +39,8 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
 3. Open a direct message from **Agents** or a shared workspace from **Channels** in the sidebar. In channels, use `@name` to choose the first teammate or let Cete route the request.
 
+The bottom left shows your DeepSeek display name and avatar when available. If DSH supplies no profile, click **Me** to set a nickname in this browser. Clear it to restore the default. The display name does not affect memory access. See the current default model under **Settings → Storage and diagnostics**.
+
 Open **Guide** in the top left to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your channel’s teammates and fill in a draft. You choose when to send it.
 
 ### Create assistants and teams with Butler
@@ -90,6 +92,12 @@ Conversion is up 20%. Would you ship tonight? The coordinator asks two specialis
 </details>
 
 ### Save and recall memory
+
+Open **Memory** in the sidebar and choose a response style, direct chat habit, or team agreement. Edit the example and check who can use it before choosing **Save memory**. When creating a memory, switching destinations keeps a separate draft for each audience. Canceling the editor clears these drafts.
+
+[See the three examples in Memory](screenshots/en/memory-start.png)
+
+**Try it in chat** opens the relevant conversation. You decide what to send. In Memory, choose **Only** followed by the conversation name to see entries specific to that agent or group. Open **Memory preferences** to change saving and semantic recall. You can save memories manually with semantic recall off.
 
 Save a preference in **Memory Center** for videos that viewers watch on mute. Ask for an ending in a later turn and the reviewer supplies a shot and an on-screen caption. Expand the reply’s context details to see the recalled preference. You can also save a memory from a message.
 

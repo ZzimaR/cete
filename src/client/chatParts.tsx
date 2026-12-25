@@ -455,8 +455,8 @@ export function MessageActions({
         </button>
       ) : null}
       {onSaveMemory ? (
-        <button type="button" className="cete_icon_btn" title={t("保存为记忆")} aria-label={t("保存为记忆")} disabled={disabled} onClick={onSaveMemory}>
-          <Icon name="brain" size={14} />
+        <button type="button" className="cete_icon_btn cete_remember_btn" title={t("保存为记忆")} aria-label={t("保存为记忆")} disabled={disabled} onClick={onSaveMemory}>
+          <Icon name="brain" size={14} /><span>{t("记忆")}</span>
         </button>
       ) : null}
       {onSaveSkill ? (

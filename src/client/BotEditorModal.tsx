@@ -522,7 +522,7 @@ export function BotEditorModal({
 
   return (
     <>
-    <div className="cete_backdrop cete_editor_backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) onClose() }}>
+    <div className="cete_backdrop cete_editor_backdrop" data-project={initial?.kind === 'room'} onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) onClose() }}>
       <form className="cete_modal cete_editor_modal" data-compact={activeTab === 'advanced' && mode === 'chat'} role="dialog" aria-modal="true" aria-labelledby="cete-editor-title" onMouseDown={e => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="cete_modal_head">
           <BotAvatar
@@ -774,9 +774,11 @@ export function BotEditorModal({
                       const order = memberIds.indexOf(bot.id)
                       const on = order >= 0
                       return (
-                        <button key={bot.id} type="button" className="cete_member_pick" data-active={on} onClick={() => toggleMember(bot.id)} title={on ? t("第 {order} 位发言", { order: order + 1 }) : undefined}>
+                        <button key={bot.id} type="button" className="cete_member_pick" aria-pressed={on} data-active={on} onClick={() => toggleMember(bot.id)} title={on ? t("第 {order} 位发言", { order: order + 1 }) : undefined}>
                           <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} />
-                          <span>{displayBotName(bot.id, bot.name)}</span>
+                          <span>{displayBotName(bot.id, bot.name)}
+                            {bot.description && <small title={bot.description}>{bot.description}</small>}
+                          </span>
                           <span className="cete_check">{on ? order + 1 : null}</span>
                         </button>
                       )

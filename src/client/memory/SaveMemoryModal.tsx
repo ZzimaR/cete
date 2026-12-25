@@ -1,3 +1,4 @@
+import { audienceText } from './MemoryStart.tsx'
 import { t } from '../i18n.ts'
 import React, { useState } from 'react'
 import type { MemoryScope, MemoryType, PublicBotRecord } from '../../shared/types.ts'
@@ -12,7 +13,7 @@ export interface SaveMemoryModalProps {
   sourceMessageId?: string
   bots: PublicBotRecord[]
   onClose: () => void
-  onSaved: () => void
+  onSaved: (name: string) => void
 }
 
 export function SaveMemoryModal({ initialContent, conversation, sourceMessageId, bots, onClose, onSaved }: SaveMemoryModalProps) {
@@ -68,7 +69,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
         pinned,
         ...(!sharing && { sourceMessageId, sourceConversationId: conversation.id }),
       })
-      onSaved()
+      onSaved(target?.name ?? t("全局偏好"))
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -78,13 +79,19 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
   }
 
   return (
-    <div className="cete_backdrop" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="cete_backdrop" onClick={e => { if (!saving && e.target === e.currentTarget) onClose() }}
+      onKeyDown={e => {
+        if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing ||
+          e.currentTarget.querySelector('.cete_select[data-open=true]')) return
+        e.stopPropagation()
+        if (!saving) onClose()
+      }}>
       <form className="cete_modal cete_save_memory" role="dialog" aria-modal="true" aria-label={t("保存为记忆")} onSubmit={handleSubmit}>
         <div className="cete_modal_head">
           <div className="cete_modal_title"><Icon name="brain" size={18} />{t("保存为记忆")}</div>
-          <button type="button" className="cete_icon_btn" onClick={onClose} title={t("关闭")} aria-label={t("关闭")}><Icon name="close" size={16} /></button>
+          <button type="button" className="cete_icon_btn" disabled={saving} onClick={onClose} title={t("关闭")} aria-label={t("关闭")}><Icon name="close" size={16} /></button>
         </div>
-        <div className="cete_modal_body">
+        <div className="cete_modal_body" inert={saving || undefined}>
           <div className="cete_field_grid">
             <div className="cete_field">
               <span className="cete_label">{t("保存到")}</span>
@@ -124,11 +131,12 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
               {t("仅用于你和该角色的单聊")}
             </label>
           )}
+          <div className="cete_audience">{scope === 'bot' && !dmOnly
+            ? t("该角色在群聊或回答同事时也能使用这条记忆。") : audienceText(scope, target, dmOnly)}</div>
           <label className="cete_field">
             <span className="cete_label">{sharing ? t("可共享的结论") : t("记忆内容")}</span>
-            {scope === 'bot' && !dmOnly && <span className="cete_hint">{t("该角色在群聊或回答同事时也能使用这条记忆。")}</span>}
             {sharing && <span className="cete_hint">{t("只写允许对方使用的内容。原消息不会附带，修改原文也不会同步。")}</span>}
-            <textarea className="cete_textarea" rows={4} required value={content}
+            <textarea className="cete_textarea" rows={4} autoFocus required value={content}
               placeholder={t("写下希望下次还记得的事")} onChange={e => edit({ content: e.target.value })} />
           </label>
           {roomDecision && <details>
@@ -150,7 +158,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
             <div className="cete_field_grid">
               <div className="cete_field">
                 <span className="cete_label">{t("标签（可选）")}</span>
-                <TagChipsInput
+                <TagChipsInput key={key}
                   ariaLabel={t("标签")}
                   values={tags}
                   onChange={tags => edit({ tags })}
@@ -175,7 +183,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
           {error || tooLong
             ? <span role="alert" className="cete_modal_error">{tooLong ? t("记忆内容不能超过 4000 个字符。") : error}</span>
             : <span className="cete_hint">{savedText.length} / 4000</span>}
-          <button type="button" className="cete_btn" onClick={onClose}>{t("取消")}</button>
+          <button type="button" className="cete_btn" disabled={saving} onClick={onClose}>{t("取消")}</button>
           <button type="submit" className="cete_btn cete_btn_primary" disabled={!canSave}>
             {saving ? t("保存中...") : sharing && roomDecision ? t("保存为群决定") : t("保存记忆")}
           </button>

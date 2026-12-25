@@ -19,6 +19,21 @@ export const responsiveStyles = `
   .cete_header .cete_mode_pill { white-space: nowrap; }
   .cete_header_more > .cete_pop_menu { width: max-content; }
 }
+.cete_shell[data-narrow=true] .cete_sidebar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 40;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+.cete_scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 39;
+  background: rgba(0, 0, 0, 0.36);
+  animation: cete_fade 0.16s ease both;
+}
 @media (max-width: 767px) {
   .cete_shell .cete_msg_actions .cete_icon_btn,
   .cete_shell .cete_user_actions .cete_icon_btn { width: 44px; height: 44px; }
@@ -28,21 +43,6 @@ export const responsiveStyles = `
   .cete_shell .cete_msg_actions { max-width: 100%; flex-wrap: wrap; }
   .cete_shell .cete_task_input { font-size: 16px; }
   .cete_shell .cete_composer_input { font-size: 16px; }
-  .cete_sidebar {
-    position: absolute;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    z-index: 40;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
-  }
-  .cete_scrim {
-    position: absolute;
-    inset: 0;
-    z-index: 39;
-    background: rgba(0, 0, 0, 0.36);
-    animation: cete_fade 0.16s ease both;
-  }
   .cete_scroll { padding: 8px 14px 20px; }
   .cete_composer_wrap { padding: 4px 12px 12px; }
   .cete_thread_tabs { padding: 0 12px 8px; }
@@ -53,10 +53,25 @@ export const responsiveStyles = `
   .cete_cfg_nav_title, .cete_cfg_nav_foot { display: none; }
   .cete_cfg_nav_list { flex-direction: row; gap: 4px; }
   .cete_cfg_nav_item { width: auto; white-space: nowrap; }
-  .cete_cfg_nav_item[data-active='true'] { box-shadow: inset 0 -3px 0 var(--cete-accent); }
+  .cete_cfg_nav_item { gap: 5px; }
   .cete_field_grid,
   .cete_role_cards,
   .cete_member_list { grid-template-columns: 1fr; }
   .cete_user_bubble { max-width: 88%; }
+}
+
+@keyframes cete_panel_in {
+  from { transform: translateX(10px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) *,
+  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) *::before,
+  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) *::after {
+    transition-duration: 0s !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }
 `

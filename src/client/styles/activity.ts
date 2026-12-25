@@ -61,10 +61,13 @@ export const activityStyles = `
   color: var(--cete-fg);
 }
 .cete_cfg_nav_item[data-active='true'] {
-  background: color-mix(in srgb, var(--cete-accent) 17%, var(--cete-surface));
-  color: var(--cete-accent);
+  color: var(--cete-fg);
   font-weight: 650;
-  box-shadow: inset 3px 0 0 var(--cete-accent);
+}
+.cete_cfg_nav_item .cete_nav_check {
+  color: var(--cete-accent);
+  margin-inline-start: auto;
+  display: inline-flex;
 }
 .cete_cfg_nav_item:focus-visible {
   outline: 2px solid var(--cete-accent);
@@ -260,4 +263,41 @@ export const activityStyles = `
   font-size: 13px;
 }
 .cete_cfg_save button { flex: none; }
+
+.cete_cfg_shell { background: var(--cete-canvas); color: var(--cete-fg); }
+.cete_cfg_shell .cete_cfg_nav { background: var(--cete-rail); }
+.cete_cfg_main_body > .cete_cfg_card { padding: 4px 0 16px; background: transparent; border: 0; border-radius: 0; }
+.cete_cfg_main_body > .cete_cfg_card + .cete_cfg_card { padding-top: 18px; border-top: 1px solid var(--cete-line); }
+.cete_cfg_main_body .cete_card_title { font-size: 14px; font-weight: 620; }
+.cete_cfg_main_body .cete_card_title:not(:first-child) { margin-top: 6px; border-top: 1px solid var(--cete-line); padding-top: 18px; }
+.cete_cfg_main_body .cete_member_row { justify-content: space-between; gap: 16px; padding: 0; }
+.cete_cfg_main_body .cete_member_row input[type=checkbox] {
+  order: 1;
+  flex: none;
+  appearance: none;
+  background: light-dark(#838781,#747570);
+  border: none;
+  border-radius: 20px;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  cursor: pointer;
+  transition: background-color .16s;
+}
+.cete_cfg_main_body .cete_member_row input[type=checkbox]::before {
+  content: '';
+  display: block;
+  border-radius: 50%;
+  margin: 3px;
+  width: 14px;
+  height: 14px;
+  background: white;
+  transition: transform .16s;
+}
+.cete_cfg_main_body .cete_member_row input:checked { background: var(--cete-accent); }
+.cete_cfg_main_body .cete_member_row input:checked::before { transform: translateX(14px); background: var(--cete-on-accent); }
+@media (forced-colors: active) {
+  .cete_cfg_main_body .cete_member_row input[type=checkbox] { appearance: auto; }
+  .cete_cfg_main_body .cete_member_row input[type=checkbox]::before { display: none; }
+}
 `

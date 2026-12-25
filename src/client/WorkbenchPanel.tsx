@@ -1,3 +1,4 @@
+import { useReadReceipts } from './workbench/useReadReceipts.ts'
 import { UsageCenter } from './UsageCenter.tsx'
 import { displayBotName, localize, t, useLocaleRefresh } from './i18n.ts'
 import { WorkspaceNav, type MainView } from './WorkspaceNav.tsx'
@@ -54,26 +55,29 @@ function isNarrowViewport(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(NARROW_QUERY).matches
 }
 
-function useNarrowViewport(): boolean {
+function useNarrowViewport(shell: React.RefObject<HTMLDivElement | null>): boolean {
   const [narrow, setNarrow] = useState(isNarrowViewport)
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mql = window.matchMedia(NARROW_QUERY)
-    const onChange = () => setNarrow(mql.matches)
-    onChange()
-    mql.addEventListener('change', onChange)
-    return () => mql.removeEventListener('change', onChange)
-  }, [])
+  useLayoutEffect(() => {
+    const node = shell.current
+    if (!node) return
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry?.contentRect.width
+      if (width) setNarrow(width < 768)
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [shell])
   return narrow
 }
 
 export interface WorkbenchPanelProps {
+  viewer?: import('./workbench/Viewer.tsx').ViewerIdentity
   configForm?: ConfigPageForm
 }
 
 const DEFAULT_ARRANGEMENT: Arrangement = { mode: 'chat' }
 
-export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
+export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {}) {
   useLocaleRefresh()
   ensureCeteStyles()
 
@@ -85,13 +89,20 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const expandedReplies = useExpandedReplies()
   const taskView = useRef<TaskView>({ tab: 'inbox', filter: 'all', scroll: 0 })
   const [arrangement, setArrangement] = useConversationState<Arrangement>(selectedId, DEFAULT_ARRANGEMENT)
-  const [mainView, setMainView] = useState<MainView>('chat')
+  const [mainView, changeView] = useState<MainView>('chat')
+  const memoryCloseGuard = useRef<(() => boolean) | undefined>(undefined)
+  const setMainView = useCallback((next: MainView) => {
+    if (next !== 'memory' && memoryCloseGuard.current && !memoryCloseGuard.current()) return false
+    changeView(next)
+    return true
+  }, [])
   const [workspaceTool, setWorkspaceTool] = useState<WorkspaceTool | null>(null)
   const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([])
   const [saveMemoryTarget, setSaveMemoryTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const [saveSkillTarget, setSaveSkillTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(() => !isNarrowViewport())
-  const narrow = useNarrowViewport()
+  const shell = useRef<HTMLDivElement>(null)
+  const narrow = useNarrowViewport(shell)
   useEffect(() => { setSidebarOpen(!narrow) }, [narrow])
   const [globalError, setGlobalError] = useState('')
   const [projectDrawerOpen, setProjectDrawerOpen] = useState(false)
@@ -100,6 +111,14 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
 
   const [wizard, setWizard] = useState<'single' | 'team' | null>(null)
   const [editorMode, setEditorMode] = useState<EditorMode>({ open: false })
+  const [memoryNotice, setMemoryNotice] = useState('')
+  const [memorySettings, setMemorySettings] = useState(false)
+  useEffect(() => {
+    if (!memoryNotice) return
+    const timeout = setTimeout(() => setMemoryNotice(''), 6000)
+    return () => clearTimeout(timeout)
+  }, [memoryNotice])
+  useEffect(() => { setMemoryNotice('') }, [selectedId])
   const [memoryRevision, setMemoryRevision] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [clearConfirmBot, setClearConfirmBot] = useState<PublicBotRecord | null>(null)
@@ -115,14 +134,14 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
     setAtBottomState(value)
   }, [])
   const selectItem = useCallback((id: string) => {
+    if (!setMainView('chat')) return
     setJump(undefined)
     setAtBottom(true)
     setBotTab('messages')
-    setMainView('chat')
     setSelectedId(id)
     setSelectedSkillIds([])
     if (narrow) setSidebarOpen(false)
-  }, [narrow, setAtBottom])
+  }, [narrow, setAtBottom, setMainView])
 
   const teammateLink = (name: string, id?: string) => {
     const bot = bots.find(b => b.kind === 'bot' && (id ? b.id === id : b.name === name))
@@ -146,6 +165,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const refreshAllSeqRef = useRef<number>(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const settingsCloseGuard = useRef<(() => boolean) | undefined>(undefined)
   const settingsTriggerRef = useRef<HTMLButtonElement | null>(null)
   const settingsCloseBtnRef = useRef<HTMLButtonElement | null>(null)
 
@@ -208,14 +228,15 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const assistant = bots.find(bot => bot.kind === 'bot' && (bot.id === 'bot-assistant' || bot.canManageBots))
   const openAssistantChat = async () => {
     if (!loaded || openingAssistant) return
-    setMainView('chat')
-    setWorkspaceTool(null)
-    setBotTab('messages')
     if (assistant) {
+      setWorkspaceTool(null)
       selectItem(assistant.id)
       requestAnimationFrame(() => textareaRef.current?.focus())
       return
     }
+    if (!setMainView('chat')) return
+    setWorkspaceTool(null)
+    setBotTab('messages')
     setOpeningAssistant(true)
     try {
       const created = await ceteApi.saveBot({
@@ -263,7 +284,9 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   }, [narrow])
 
   const closeSettings = useCallback(() => {
+    if (settingsCloseGuard.current && !settingsCloseGuard.current()) return
     setSettingsOpen(false)
+    setMemorySettings(false)
     void refreshStatusAndSkills()
     requestAnimationFrame(() => {
       // Do not steal focus if the reader already moved to another control.
@@ -506,7 +529,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       requestAnimationFrame(() => textareaRef.current?.focus())
     }
   const openGuide = () => {
-    setMainView('guide')
+    if (!setMainView('guide')) return
     setWorkspaceTool(null)
     if (narrow) setSidebarOpen(false)
   }
@@ -521,15 +544,19 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   )
   const queuesBehindDm = (receivingDm || consultations.length > 0)
     && selectedBot?.mode === 'agent' && selectedBot.modelConfig?.source !== 'custom'
+  const canRead = mainView === 'chat' && !isBotActivityTab && atBottom && historyReady && !historyError &&
+    !settingsOpen && !editorMode.open && !wizard && !workspaceTool && !saveMemoryTarget && !saveSkillTarget &&
+    !clearConfirmBot && !lightboxUrl && !(narrow && (sidebarOpen || projectDrawerOpen))
+  const isUnread = useReadReceipts(selectedId, messages.at(-1)?.timestampMs ?? 0, canRead, scrollRef)
   const activeTeamActivity = teamActivity && selectedBot && teamActivity.botId === selectedBot.id ? teamActivity : null
 
   return (
     <BotMentionProvider bots={bots} onSelectBot={selectItem}>
-    <div className="cete_shell" data-sidebar={sidebarOpen}>
+    <div className="cete_shell" ref={shell} data-sidebar={sidebarOpen} data-narrow={narrow}>
       {narrow && sidebarOpen ? <div className="cete_scrim" onClick={() => setSidebarOpen(false)} /> : null}
       {/* ── Sidebar ── */}
       <ConversationSidebar settingsOpen={settingsOpen} selectedId={selectedId} bots={bots}
-        selectedBot={selectedBot} settingsTriggerRef={settingsTriggerRef} status={status}
+        isUnread={isUnread} settingsTriggerRef={settingsTriggerRef} viewer={viewer}
         botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
         openSettings={openSettings} onGuide={openGuide} onCreateTeam={() => setWizard('team')}
         onRefresh={() => { void refreshAll(); if (selectedId) void loadMessages(selectedId) }}
@@ -540,7 +567,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           openingAssistant={!loaded || openingAssistant}
           openAssistantChat={openAssistantChat}
           mainView={mainView}
-          setMainView={v => { setMainView(v); setWorkspaceTool(null); if (narrow) setSidebarOpen(false) }}
+          setMainView={v => { if (!setMainView(v)) return; setWorkspaceTool(null); if (narrow) setSidebarOpen(false) }}
           workspaceTool={workspaceTool}
           setWorkspaceTool={setWorkspaceTool}
           unreadInboxCount={status?.unreadInboxCount ?? 0}
@@ -558,7 +585,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       {/* ── Main ── */}
       <DeliveryPreview view={mainView + selectedId}>
       <section className="cete_main">
-        <ConversationHeader onCreateWithButler={() => setWizard('single')} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
+        <ConversationHeader hasUnread={!sidebarOpen && bots.some(isUnread)} onCreateWithButler={() => setWizard('single')} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
           isBotActivityTab={isBotActivityTab} modeMenuOpen={modeMenuOpen}
           setSidebarOpen={setSidebarOpen} setModeMenuOpen={setModeMenuOpen}
           setProjectDrawerOpen={setProjectDrawerOpen}
@@ -583,7 +610,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           <UsageCenter bots={bots} onClose={() => setMainView('chat')} />
         ) : mainView === 'memory' ? (
           <MemoryCenter
+            closeGuard={memoryCloseGuard}
+            onOpenConversation={selectItem}
             bots={bots}
+            conversation={selectedBot}
+            onSettings={() => { setMemorySettings(true); openSettings() }}
             revision={memoryRevision}
             onEditBot={bot => setEditorMode({ open: true, target: bot, memory: true })}
             onClose={() => setMainView('chat')}
@@ -778,7 +809,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                 )}
               </div>
             ) : (
-              <MessageList expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
+              <MessageList onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
                 setProjectDrawerOpen={setProjectDrawerOpen}
                 setCompactionExpanded={setCompactionExpanded} selectedId={selectedId} bots={bots}
                 selectedBot={selectedBot} skills={skills} botById={botById} selectItem={selectItem}
@@ -796,11 +827,19 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         {!isBotActivityTab && !atBottom && (messages.length > 0 || draft) ? (
           <button type="button" className="cete_jump" onClick={scrollToBottom} title={t("回到底部")}>
             <Icon name="arrowDown" size={15} />
+            {selectedBot && isUnread(selectedBot) && <span>{t("有新消息")}</span>}
           </button>
         ) : null}
 
         {selectedBot && !isBotActivityTab ? (
           <div className="cete_composer_wrap">
+            {memoryNotice && <div className="cete_saved_note" role="status">
+              <Icon name="check" size={14} />{memoryNotice}
+              <button type="button" className="cete_memory_link" onClick={() => {
+                setMemoryNotice('')
+                setMainView('memory')
+              }}>{t("管理记忆")}</button>
+            </div>}
             {!sending && queuesBehindDm ? (
               <div className="cete_waiting" role="status">
                 <MemberLabel template={t("{name} 正在执行团队任务，私信将排队回复。")}>
@@ -839,7 +878,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
             room={selectedBot}
             members={roomMembers}
             onSaved={updated => setBots(prev => prev.map(b => b.id === updated.id ? updated : b))}
-            onEditRoom={() => setEditorMode({ open: true, target: selectedBot })}
+            onEditRoom={() => setEditorMode({ open: true, target: selectedBot, workspace: true })}
+            onEditMemory={() => setEditorMode({ open: true, target: selectedBot, memory: true })}
             onEditMemberPermissions={member => setEditorMode({ open: true, target: member, permissions: true })}
             onMention={name => insertMention(name)}
             onOpenBot={id => selectItem(id)}
@@ -858,7 +898,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           sourceMessageId={saveMemoryTarget.messageId}
           bots={bots}
           onClose={() => setSaveMemoryTarget(null)}
-          onSaved={() => void refreshStatusAndSkills()}
+          onSaved={name => {
+            setMemoryNotice(t("已保存到「{name}」", { name }))
+            setMemoryRevision(n => n + 1)
+            void refreshStatusAndSkills()
+          }}
         />
       ) : null}
       {saveSkillTarget && selectedBot ? (
@@ -926,6 +970,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               view="page"
               form={configForm}
               onClose={closeSettings}
+              focusMemory={memorySettings}
+              closeGuard={settingsCloseGuard}
               closeBtnRef={settingsCloseBtnRef}
             />
           </div>

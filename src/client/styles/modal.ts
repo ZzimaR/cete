@@ -25,10 +25,10 @@ export const modalStyles = `
   width: min(640px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 48px);
-  border-radius: 20px;
+  border-radius: 14px;
   border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1));
   background: var(--dsw-alias-bg-layer-1, #ffffff);
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 16px 48px -14px rgba(0, 0, 0, 0.32);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -258,7 +258,7 @@ export const modalStyles = `
   background: var(--dsw-alias-state-business-primary, #4d6bfe);
   border-color: transparent;
 }
-.cete_member_pick[data-active='true'] .cete_check { background: var(--dsw-alias-state-business-primary, #4d6bfe); box-shadow: none; }
+.cete_member_pick[data-active='true'] .cete_check { color: var(--cete-on-accent); background: var(--dsw-alias-state-business-primary, #4d6bfe); box-shadow: none; }
 
 .cete_details > summary {
   list-style: none;

@@ -126,10 +126,11 @@ export const taskStyles = `
   display: grid; justify-items: center; gap: 14px;
 }
 .cete_inbox_card, .cete_task_card {
-  padding: 14px 16px;
-  background: var(--cete-surface);
-  border: 1px solid var(--cete-line);
-  border-radius: 14px;
+  padding: 14px 12px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--cete-line);
+  border-radius: 0;
   display: flex;
   flex-direction: column;
   gap: 7px;

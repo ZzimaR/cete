@@ -803,7 +803,7 @@ try {
   await shell.getByRole('tab', { name: '存储与诊断' }).click()
   await shell.locator('.cete_cfg_card .cete_badge').first().waitFor()
   assert.ok(await shell.locator('.cete_cfg_card').first().evaluate(el => el.scrollWidth <= el.clientWidth + 1))
-  await shell.locator('.cete_cfg_nav_item').first().press('ArrowDown')
+  await shell.getByRole('tab', { name: '技能中心' }).press('ArrowUp')
   await shell.getByRole('checkbox', { name: '默认展开执行过程和用量' }).check()
   await page.keyboard.press('Escape')
   await shell.locator('.cete_foot_settings_btn:focus').waitFor()
