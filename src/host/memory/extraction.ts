@@ -72,7 +72,8 @@ export function shouldAttemptMemoryExtraction(userText: string, replies: Message
   const cleanUser = String(userText ?? '').trim()
   if (isOneOff(cleanUser)) return false
   if (isUserCorrection(cleanUser)) return true
-  if (!cleanUser || cleanUser.length < 8) return false
+  // A complete preference can be only a few characters long.
+  if (!cleanUser) return false
   if (TRIVIAL_CHAT_RE.test(cleanUser)) return false
   if (containsSecretPattern(cleanUser)) return false
   if (DURABLE_SIGNAL_RE.test(cleanUser)) return true
@@ -93,13 +94,24 @@ export function roomChoiceNumber(text: string): number {
   return match ? choiceNumber(match[1] ?? match[2]!) : 0
 }
 
-export function roomChoiceContext(previous: MessageRecord[], choice: number, speakerId?: string): string | undefined {
+// One adjacent, completed exchange from the same speaker. Never expand
+// an indirect consultation, review, tool output or a withdrawn shared reply.
+export function previousExchange(previous: MessageRecord[], speakerId?: string) {
   const [request, response] = previous
   if (!request || request.role !== 'user' || request.status !== 'done' || request.dmFromBotId ||
-      !response || response.role !== 'bot' || response.status !== 'done' || response.reviewTaskId ||
+      !response || response.role !== 'bot' || response.status !== 'done' ||
       !speakerId || response.senderId !== speakerId) return
+  if (previous.some(m => m.reviewTaskId || m.sharedDecisionRefs?.length || m.outdatedBasis ||
+    m.attachments?.length || m.steps?.length || m.handoffObjective || containsSecretPattern(m.text))) return
   const context = `用户：${request.text}\n成员：${response.text}`
   if (context.length > 3200 || containsSecretPattern(context)) return
+  return { request, response, context }
+}
+
+export function roomChoiceContext(previous: MessageRecord[], choice: number, speakerId?: string): string | undefined {
+  const exchange = previousExchange(previous, speakerId)
+  if (!exchange) return
+  const { context, response } = exchange
   const markers = response.text.matchAll(/(?:方案|备选(?:方案)?|选项|第)\s*([一二三四五六七八九十1-9ABCD])|(?:^|\n)\s*[*#-]*\s*([1-9ABCD])[.、)）]/gi)
   const indices = new Set([...markers].map(m => choiceNumber(m[1] ?? m[2]!)))
   if (indices.size < 2 || !indices.has(choice)) return

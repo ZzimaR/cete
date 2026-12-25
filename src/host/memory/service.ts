@@ -638,6 +638,10 @@ export class CeteMemoryService {
         const nextType = input.type !== undefined ? normalizeType(input.type) : target.type
         const tags = pending.tags?.length ? pending.tags : target.tags
         const promote = pending.lessonKind && (pending.scope === 'room' || pending.dmOnly || target.lessonKind)
+        // A confirmed conversation revision supersedes the earlier source.
+        // Keep task provenance intact when editing a task-derived lesson.
+        const reviseSource = promote || (!target.lessonKind && pending.sourceMessageId &&
+          pending.sourceConversationId === target.scopeId && (target.scope === 'room' || target.dmOnly))
         const nextPinned = input.pinned !== undefined ? Boolean(input.pinned) : (pending.suggestedPinned ?? target.pinned)
         db.prepare(`
           UPDATE memories SET content = ?, type = ?, pinned = ?, updated_at_ms = ?, tags_json = ?,
@@ -647,8 +651,8 @@ export class CeteMemoryService {
         `).run(nextContent, nextType, nextPinned ? 1 : 0, Math.max(now, target.updatedAtMs + 1),
           tags?.length ? JSON.stringify(tags) : null, now, DAY_MS,
           (promote ? pending.lessonKind : target.lessonKind) ?? null, (promote ? pending.lessonTaskId : target.lessonTaskId) ?? null,
-          (promote ? pending.sourceConversationId : target.sourceConversationId) ?? null,
-          (promote ? pending.sourceMessageId : target.sourceMessageId) ?? null, target.id)
+          (reviseSource ? pending.sourceConversationId : target.sourceConversationId) ?? null,
+          (reviseSource ? pending.sourceMessageId : target.sourceMessageId) ?? null, target.id)
         const updatedRow = db.prepare('SELECT * FROM memories WHERE id = ?').get(target.id) as unknown as MemoryRow
         const updatedRecord = rowToRecord(updatedRow)
         this.syncFts(db, updatedRecord)

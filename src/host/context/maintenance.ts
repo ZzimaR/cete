@@ -14,6 +14,7 @@ import {
   containsSecretPattern,
   isUserCorrection,
   redactSecrets,
+  previousExchange,
   roomChoiceNumber,
   roomChoiceContext,
   MEMORY_EXTRACTION_SYSTEM_PROMPT,
@@ -134,15 +135,25 @@ export class ConversationMaintenance {
     try {
       const correction = isUserCorrection(userMessage.text)
       const choice = target.kind === 'room' && roomChoiceNumber(userMessage.text)
-      const choiceContext = choice && userMessage.seq > 1
-        ? roomChoiceContext(this.store.getMessages(target.id, { beforeSeq: userMessage.seq, limit: 2 }).map(withoutSharedResult), choice, doneReplies[0]?.senderId)
-        : undefined
-      if (choice && !choiceContext) return 0
-      if (!choiceContext && !options?.force && !shouldAttemptMemoryExtraction(userMessage.text, doneReplies)) return 0
-      const prior = correction && userMessage.seq > 1
+      if (!choice && !options?.force && !shouldAttemptMemoryExtraction(userMessage.text, doneReplies)) return 0
+      const revision = this.store.historyRevision(target.id)
+      const speaker = doneReplies[0]?.senderId
+      const inScope = () => {
+        const live = this.store.getBot(target.id)
+        return live?.kind === target.kind && (live.kind !== 'room' ||
+          doneReplies.every(r => !!r.senderId && live.memberIds?.includes(r.senderId)))
+      }
+      if (!inScope()) return 0
+
+      // Only the immediately preceding exchange may resolve a reference.
+      // For ordinary updates use its source ID, not the previous transcript.
+      const previous = userMessage.seq >= 3
         ? this.store.getMessages(target.id, { beforeSeq: userMessage.seq, limit: 2 }) : []
-      const topic = prior[0]?.role === 'user' && !prior[0].dmFromBotId && prior[1]?.role === 'bot' &&
-        prior[1].senderId === doneReplies[0]?.senderId ? redactSecrets(prior[0].text).slice(0, 400) : ''
+      const adjacent = previous[0]?.seq === userMessage.seq - 2 && previous[1]?.seq === userMessage.seq - 1
+      const exchange = adjacent ? previousExchange(previous, speaker) : undefined
+      const choiceContext = choice && exchange ? roomChoiceContext(previous, choice, speaker) : undefined
+      if (choice && !choiceContext) return 0
+      const topic = correction ? exchange?.request.text.slice(0, 400) : undefined
       const existing = recallMemories(this.memory, {
         botId: target.id,
         roomId: target.kind === 'room' ? target.id : undefined,
@@ -158,11 +169,15 @@ export class ConversationMaintenance {
       }).memories.filter(m => m.scope === target.kind && m.scopeId === target.id &&
         (target.kind === 'room' || m.dmOnly))
       const existingById = new Map(existing.map(m => [m.id, m]))
-      if (correction) {
-        // Reworded corrections may have no lexical overlap with the decision they replace.
+      if (correction || (exchange && !existing.length)) {
+        // Reworded corrections may have no lexical overlap with the decision
+        // they replace. For an ordinary follow-up only suggest an edit target
+        // that originated in the preceding exchange.
         const prior = this.memory.list({ scope: target.kind, scopeId: target.id, availability: 'current', limit: 16 })
         const held = this.memory.pendingChangeIds(prior)
         for (const record of prior) {
+          if (!correction && (record.sourceConversationId !== target.id ||
+            record.sourceMessageId !== exchange?.request.id)) continue
           if (held.has(record.id) || (target.kind === 'bot' && !record.dmOnly)) continue
           if (record.content.length <= 320 && !containsSecretPattern(record.content)) existingById.set(record.id, record)
           if (existingById.size >= 12) break
@@ -181,7 +196,17 @@ export class ConversationMaintenance {
 
       const rawText = await this.runMemoryModel(target, doneReplies[0]?.senderId, MEMORY_EXTRACTION_SYSTEM_PROMPT, prompt, options?.signal)
       if (this.isDisposed() || !rawText.trim() || this.getConfig().memoryWritePolicy === 'manual' ||
-          this.getConfig().backgroundModelMode === 'off' || !this.store.getBot(target.id)) return 0
+          this.getConfig().backgroundModelMode === 'off' || !inScope()) return 0
+
+      // Only re-read history if it changed during the model request.
+      // Appending is safe, removing the source of a claim is not.
+      if (this.store.historyRevision(target.id) !== revision) {
+        const page = this.store.getMessages(target.id, { beforeSeq: userMessage.seq + 1, limit: 3 })
+        const current = page.pop()
+        if (current?.id !== userMessage.id || current.text !== userMessage.text) return 0
+        if (exchange && previous.some((m, i) =>
+          m.id !== page[i]?.id || m.text !== page[i]?.text)) return 0
+      }
 
       // Learning a fact must not expand its audience, even if the model requests it.
       const scopes = new Set([target.kind])
@@ -213,7 +238,7 @@ export class ConversationMaintenance {
             targetMemoryId: typeof match === 'object' ? match.id : s.targetMemoryId,
             previousContent: typeof match === 'object' ? match.content : s.previousContent,
           } : {}),
-          sourceMessageId: doneReplies.at(-1)?.id ?? userMessage.id,
+          sourceMessageId: userMessage.id,
           sourceConversationId: target.id,
         })
         createdCount++
