@@ -2,7 +2,6 @@ import { SelectionCache } from '../memory/selection-cache.ts'
 import { LocalRecall } from '../memory/hybrid.ts'
 import { feedbackEligible, requestKey } from '../memory/feedback.ts'
 import { JudgmentCache, canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/judgment.ts'
-import { ORGANIZATION_SYSTEM } from '../memory/organization.ts'
 import type { MemorySource } from '../../shared/consolidation.ts'
 import { CONSOLIDATION_SYSTEM, parseSummary } from '../memory/consolidation.ts'
 import type { RecallEvidence } from '../memory/evidence.ts'
@@ -22,6 +21,8 @@ import {
   MEMORY_EXTRACTION_SYSTEM_PROMPT,
   REFERENCE_SYSTEM,
   STATEMENT_SYSTEM,
+  AGREEMENT_SYSTEM,
+  classifyAgreement,
   parseExtractionSuggestions,
   extractionMode,
 } from '../memory/extraction.ts'
@@ -146,8 +147,9 @@ export class ConversationMaintenance {
     try {
       const correction = isUserCorrection(userMessage.text)
       const choice = target.kind === 'room' && roomChoiceNumber(userMessage.text)
+      const learn = cfg.memoryWritePolicy === 'learn' && !choice && !options?.force
       const mode = choice || options?.force ? 'exchange'
-        : extractionMode(userMessage.text, cfg.semanticRecall && cfg.memoryWritePolicy === 'suggest')
+        : extractionMode(userMessage.text, learn || (cfg.semanticRecall && cfg.memoryWritePolicy === 'suggest'))
       if (!mode) return 0
       const statement = mode === 'statement'
       const revision = this.store.historyRevision(target.id)
@@ -158,6 +160,25 @@ export class ConversationMaintenance {
           doneReplies.every(r => !!r.senderId && live.memberIds?.includes(r.senderId)))
       }
       if (!inScope()) return 0
+      if (learn) {
+        if (userMessage.role !== 'user' || userMessage.status !== 'done' || userMessage.text.trim().length > 400) return 0
+        const content = userMessage.text.trim()
+        const current = () => {
+          const live = this.getConfig()
+          if (!inScope() || this.isDisposed() || options?.signal?.aborted ||
+              live.memoryWritePolicy !== 'learn' || live.backgroundModelMode === 'off') return false
+          const source = this.store.getMessages(target.id, { beforeSeq: userMessage.seq + 1, limit: 1 })[0]
+          return source?.id === userMessage.id && source.role === 'user' && !source.dmFromBotId &&
+            source.status === 'done' && source.text.trim() === content
+        }
+        if (!current()) return 0
+        const decision = classifyAgreement(await this.runMemoryModel(target, speaker, AGREEMENT_SYSTEM,
+          JSON.stringify({ text: redactSecrets(content) }), options?.signal, 8000))
+        if (!decision || !current()) return 0
+        // Append the verified statement. Fuzzy identity would silently erase
+        // changed numbers, exceptions and a later return to an earlier value.
+        return this.memory.recordAgreement(target.kind, target.id, userMessage.id, content, decision === 'review')
+      }
 
       // Only the immediately preceding exchange may resolve a reference.
       // For ordinary updates use its source ID, not the previous transcript.
@@ -306,8 +327,11 @@ export class ConversationMaintenance {
       const records = this.memory.list(role
         ? { scope: 'bot', scopeId: speakerId, sourceConversationId: target.id, lessonsOnly: true, availability: 'current', limit: 32 }
         : { scope: target.kind, scopeId: target.id, availability: 'current', limit: 32 })
-      await this.memory.organization.discover(records.filter(m => role ? !m.dmOnly : target.kind === 'room' || m.dmOnly),
-        allowed, prompt => this.runMemoryModel(target, role ? speakerId : undefined, ORGANIZATION_SYSTEM, prompt))
+      const local = records.filter(m => role ? !m.dmOnly : target.kind === 'room' || m.dmOnly)
+      await this.memory.organization.discover(local, allowed,
+        (prompt, system) => this.runMemoryModel(target, role ? speakerId : undefined, system, prompt),
+        !role && this.getConfig().memoryWritePolicy === 'learn'
+          ? () => this.store.readAllMessages(targetId) : undefined)
     }
     await scan(false).catch(() => {})
     if (target.kind === 'room' && speakerId) await scan(true).catch(() => {})

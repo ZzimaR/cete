@@ -103,8 +103,9 @@ function formatStructuredMemories(items: SelectedMemory[], input: BuildTurnConte
     const timeline = agreementTimeline(list, input)
     const lines = list.filter(i => !timeline.has(i)).map(item => `- ${format(item)}`)
     if (timeline.size) {
-      lines.push('以下按本会话关联的用户消息从早到晚排列。按本轮所问的时点和范围选用，临时例外不改变默认约定。',
-        ...Array.from(timeline, ([item, source]) => `- [${source}] ${format(item)}`))
+      lines.push('以下按本会话用户消息从早到晚排列。根据所问的时间和条件，依次应用变更。新约定只替换相同范围的旧约定，例外只在对应条件下生效。',
+        ...Array.from(timeline, ([item, source], index) =>
+          `${index + 1}. [${source}] ${item.record.pinned ? '[置顶] ' : ''}${item.content}`))
     }
     sections.push(`### ${SCOPE_LABELS[scope]}\n${lines.join('\n')}`)
   }

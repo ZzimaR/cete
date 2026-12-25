@@ -703,8 +703,27 @@ export class CeteMemoryService {
   }
 
   /**
-   * Similarity can trigger review, but only identical text is safe to discard.
+   * Keep source identity separate from value identity. Returning to an
+   * earlier value is a new event, replaying the same message is not.
    */
+  recordAgreement(scope: 'bot' | 'room', scopeId: string, sourceMessageId: string, content: string, review: boolean) {
+    const db = this.database()
+    const previous = db.prepare(`
+      SELECT content FROM memories WHERE scope=? AND scope_id=? AND dm_only=?
+      AND status IN ('active','pending') AND (expires_at_ms IS NULL OR expires_at_ms>?)
+      AND lesson_kind IS NULL ORDER BY created_at_ms DESC, rowid DESC LIMIT 1
+    `).get(scope, scopeId, Number(scope === 'bot'), Date.now())
+    if (previous?.content === content || db.prepare(`
+      SELECT 1 FROM memories WHERE source_conversation_id=? AND source_message_id=? LIMIT 1
+    `).get(scopeId, sourceMessageId)) return 0
+    this.create({
+      scope, scopeId, sourceConversationId: scopeId, sourceMessageId,
+      type: 'decision', content, dmOnly: scope === 'bot',
+      status: review ? 'pending' : 'active', suggestedAction: review ? 'add' : undefined,
+    })
+    return 1
+  }
+
   matchPendingOrActive(scope: MemoryScope, scopeId: string | undefined, content: string, lessonSource?: string, dmOnly = false): 'same' | 'similar' | { id: string; content: string } | undefined {
     const normalize = (s: string) => s.replace(/[\s，。！？、；：“”‘’（）()\[\]【】,.!?;:'"-]+/g, '').toLowerCase()
     const bigrams = (s: string): Set<string> => {

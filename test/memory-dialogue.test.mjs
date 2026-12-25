@@ -36,6 +36,49 @@ function fixture(t, config = { memoryWritePolicy: 'auto' }) {
 
 const lookup = '{"suggestions":[]}'
 
+test('Opt-in agreements persist the complete local source, never the model output or a reply', async t => {
+  const { bot, db, run, say, calls } = fixture(t, { memoryWritePolicy: 'learn' })
+  say('不要发送前文')
+  const first = '每周清单里的姓名仅显示姓氏。'
+  const source = await run(first, () => '{"decision":"keep"}')
+  assert.equal(calls.length, 1)
+  assert.doesNotMatch(calls[0], /发送前文|收到/)
+  const [saved] = db.list({ status: 'active' })
+  assert.equal(saved.content, first)
+  assert.equal(saved.scopeId, bot.id)
+  assert.equal(saved.dmOnly, true)
+  assert.equal(saved.sourceMessageId, source.id)
+  assert.equal(db.recordAgreement('bot', bot.id, source.id, first, false), 0)
+  await run(first, () => '{"decision":"keep"}')
+  await run('常规清单改用全名。', () => '{"decision":"keep","content":"other"}')
+  await run('清单里的姓名怎么写？', () => '{"decision":"skip"}')
+  await run('以后照之前那样做。', () => '{"decision":"review"}')
+  assert.deepEqual(db.list({ status: 'pending' }).map(m => m.content), ['以后照之前那样做。'])
+  assert.equal(db.list({ status: 'active' }).length, 1)
+})
+
+test('Learning respects the consent boundary, redaction and source deletion', async t => {
+  const { db, bot, store, run, calls } = fixture(t, { memoryWritePolicy: 'learn' })
+  for (const message of ['好的', '这次例外，交给阿元。', 'password=abcd1234efgh', '记住'.repeat(201)]) {
+    await run(message, () => '{"decision":"keep"}')
+  }
+  assert.equal(calls.length, 0)
+  await run('账单从此用欧元。', () => {
+    store.deleteMessage(bot.id, store.getMessages(bot.id).at(-2).id)
+    return '{"decision":"keep"}'
+  })
+  assert.equal(db.list({ status: 'all' }).length, 0)
+})
+
+test('A restored value has its own source and no inferred edit replaces other time periods', async t => {
+  const { db, bot } = fixture(t, { memoryWritePolicy: 'learn' })
+  for (const [id, value] of [['one', 3], ['two', 5], ['three', 3]]) {
+    assert.equal(db.recordAgreement('bot', bot.id, id, '每组固定' + value + '人。', false), 1)
+  }
+  assert.equal(db.list({ status: 'active' }).length, 3)
+  assert.equal(db.list({ status: 'pending' }).length, 0)
+})
+
 test('Semantic discovery proposes a local quote without sending history, drafts, or the assistant reply', async t => {
   const { bot, db, run, say, calls } = fixture(t, { semanticRecall: true })
   say('上轮用户原话')

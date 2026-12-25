@@ -146,6 +146,7 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
   const [defaultTimeoutSec, setDefaultTimeoutSec] = useState(String(currentVal.defaultTimeoutSec ?? 300))
   const [maxHistoryMessages, setMaxHistoryMessages] = useState(String(currentVal.maxHistoryMessages ?? 40))
   const [maxAttachmentMb, setMaxAttachmentMb] = useState(String(currentVal.maxAttachmentMb ?? 25))
+  const [writePolicy, setWritePolicy] = useState(String(currentVal.memoryWritePolicy ?? 'suggest'))
   const [semanticRecall, setSemanticRecall] = useState(Boolean(currentVal.semanticRecall ?? false))
   const [enableAgentMode, setEnableAgentMode] = useState(Boolean(currentVal.enableAgentMode ?? true))
 
@@ -157,6 +158,7 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
     setDefaultTimeoutSec(String(v.defaultTimeoutSec ?? 300))
     setMaxHistoryMessages(String(v.maxHistoryMessages ?? 40))
     setMaxAttachmentMb(String(v.maxAttachmentMb ?? 25))
+    setWritePolicy(String(v.memoryWritePolicy ?? 'suggest'))
     setSemanticRecall(Boolean(v.semanticRecall ?? false))
     setEnableAgentMode(Boolean(v.enableAgentMode ?? true))
   }, [form?.state.revision])
@@ -204,6 +206,7 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
         { op: 'set', path: ['defaultTimeoutSec'], value: Math.min(Math.max(Number(defaultTimeoutSec) || 300, 10), 1800) },
         { op: 'set', path: ['maxHistoryMessages'], value: Math.min(Math.max(Number(maxHistoryMessages) || 40, 4), 200) },
         { op: 'set', path: ['maxAttachmentMb'], value: Math.min(Math.max(Number(maxAttachmentMb) || 25, 1), 100) },
+        { op: 'set', path: ['memoryWritePolicy'], value: writePolicy },
         { op: 'set', path: ['semanticRecall'], value: semanticRecall },
         { op: 'set', path: ['enableAgentMode'], value: enableAgentMode },
       ], form.state.revision)
@@ -591,11 +594,24 @@ export function ConfigPage({ showPreview, view = 'page', form, openWorkbench, on
               <span>{t("允许智能体启用 Agent 模式（调用宿主工具与文件）")}</span>
             </label>
 
+            <label className="cete_field">
+              <span className="cete_label">{t("保存记忆")}</span>
+              <select className="cete_input" value={writePolicy} onChange={e => setWritePolicy(e.target.value)}>
+                <option value="manual">{t("仅手动保存")}</option>
+                <option value="suggest">{t("先询问我")}</option>
+                <option value="learn">{t("自动记住明确约定（试用）")}</option>
+                <option value="auto">{t("自动保存新增记忆")}</option>
+              </select>
+            </label>
+            {writePolicy === 'learn' && <div className="cete_hint">{t("后台模型会检查短消息，按原话保存到当前会话。群内约定对成员可见。存疑时先询问，会增加用量。")}</div>}
+
             <label className="cete_member_row">
               <input type="checkbox" checked={semanticRecall} onChange={e => setSemanticRecall(e.target.checked)} />
               <span>{t("语义召回")}</span>
             </label>
-            <div className="cete_hint">{t("后台模型会筛选记忆并核对时效。在建议模式下，还会检查当前短消息中的长期约定，需确认后生效。会增加模型用量，关闭后仍可按关键词查找。")}</div>
+            <div className="cete_hint">{writePolicy === 'suggest'
+              ? t("后台模型会筛选记忆并核对时效。在建议模式下，还会检查当前短消息中的长期约定，需确认后生效。会增加模型用量，关闭后仍可按关键词查找。")
+              : t("让后台模型筛选相关记忆并核对时效，会增加模型用量。关闭后仍可按关键词查找。")}</div>
 
             <SmoothCollapse title={t("高级参数")}>
                 <div className="cete_field_grid">
