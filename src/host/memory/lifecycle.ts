@@ -16,15 +16,21 @@ export function calendarDates(text: string) {
   return text.match(/(?<![\d年/-])(?:\d{4}\s*[年/-]\s*)?\d{1,2}\s*月\s*\d{1,2}\s*[日号]|(?<![\d/-])\d{4}[-/]\d{1,2}[-/]\d{1,2}(?!\d)|(?<![\d月/-])\d{1,2}\s*[日号]|今天|今晚|明天|明晚|(?<!大)后天/gu) ?? []
 }
 
-// Offer source words, not generated task titles. Only the model can decide
-// whether a common word actually identifies the object being rescheduled.
-const words = new Intl.Segmenter('zh', { granularity: 'word' })
+// Names often straddle word boundaries. Offer maximal common phrases,
+// leaving their meaning and whether the task changed to the model.
 export function commitmentSubjects(text: string, open: MemoryRecord[]) {
   const candidates = new Set<string>()
-  if (open.length) {
-    for (const { segment, isWordLike } of words.segment(text)) {
-      if (isWordLike && segment.length >= 2 && /\p{L}/u.test(segment) && !calendarDates(segment).length &&
-          open.filter(m => m.content.includes(segment)).length === 1) candidates.add(segment)
+  if (!open.length) return []
+  for (const [run] of text.matchAll(/[\p{L}\p{N}]{2,}/gu)) {
+    for (let start = 0; start + 1 < run.length; start++) {
+      let end = start + 2
+      const matches = open.filter(m => m.content.includes(run.slice(start, end)))
+      if (!matches.length) continue
+      while (end < run.length && matches.some(m => m.content.includes(run.slice(start, end + 1)))) end++
+      const phrase = run.slice(start, end)
+      if (/\p{L}/u.test(phrase) && !calendarDates(phrase).length &&
+          matches.filter(m => m.content.includes(phrase)).length === 1) candidates.add(phrase)
+      start = end - 2
     }
   }
   return [...candidates]

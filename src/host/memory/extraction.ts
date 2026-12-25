@@ -157,12 +157,19 @@ export const AGREEMENT_SYSTEM = [
   '隐私、不想保存、试做、引用、假设、纯提问、纯闲聊和单次指令用 skip。不完整的长期意图用 review。',
   '优先判断待办变化。open 是未关闭的待办索引。用户本人有明确期限的待办（包括改期）用 due，date 必须从 dates 中逐字选择当前生效的日期。原计划、他人的任务、事件日期不能触发提醒。不要替用户执行。',
   '完成、取消或新期限无法从 dates 表示时，原待办用 close，不能沿用旧日期。关闭或改期时 related 必须指向 open 中同一件事。subject 从 subjects 逐字选一个能辨明对象的词，或摘录新旧两句共有的具体对象原文，不要概括。时间、泛称或仅仅相似不足以认定是同一项。',
-  '改期是局部更新。旧待办将退出。用 retain 数组从该项 prior 和已有 details 逐字摘录新消息省略但仍有效的任务细节（对象、内容、去向等）。不要保留日期、钟点、被替换的细节或其他事项。不确定就省略。至多四个原文片段，每段最多80字。',
   '没有待办操作时，用户亲述的可供后续查用的事实用 fact，包括一次性结果和简短补充。不要把观察当成永久规则。',
   '对明确、可复用的约定选择操作：keep 新增；revise 新约定接替同范围的旧做法，用户无需声明取消；exception 特定条件下另有做法。',
   '只有 text 明确要求新旧做法同时保留且同一条件下无法兼容，才用 conflict。仅值不同属于 revise。',
   'fact 的 related 指向所补充或更正的同一事项，可指向 open 而不改变期限。仅仅相似不可关联。一个发言中的多个独立事实分别列出检索入口，保留对象和条件；quote 必须是 text 中的连续原文，keys 是简短同义问法，不生成新事实。',
   '只返回 JSON，字段为 authority（布尔值）、decision（due、close、fact、keep、revise、exception、conflict、review、skip）、related（同一事项的 prior 索引或 null）。due 必填 date，关闭或改期必填 subject。可附至多四个中英文检索词 tags。多条事实时可加 "facts":[{"quote":"原文","keys":["检索词"]}]，至多四项。不要在顶层写 quote 或 keys。',
+].join('\n')
+
+// Give a change its own output contract only when an earlier task exists.
+// Keeping ordinary turns on their original prompt avoids making every fact a schedule.
+export const AGREEMENT_CHANGE_SYSTEM = AGREEMENT_SYSTEM + '\n' + [
+  '若是改期，只返回下列结构，所有字段必填。related 填匹配的 open 索引（示例中的 0 仅示意）。',
+  '{"authority":false,"decision":"due","related":0,"subject":"新旧原话共有的词","date":"当前生效日期","retain":["原事项摘录"]}',
+  '先逐字找出两句话都提到的对象或人名作为 subject。再从该索引的 prior 和 details 逐字摘录仍需沿用的任务内容、对象、地点或渠道放入 retain。旧消息将不再可见，仅凭新消息和摘录应知道要做什么、交给谁。不要摘录日期、钟点、已更改的部分或其他事项。最多四个片段，每段不超过80字，确实无须沿用才填空数组。',
 ].join('\n')
 
 export function classifyAgreement(raw: string, prior: MemoryRecord[], source = '') {

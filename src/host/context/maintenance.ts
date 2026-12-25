@@ -23,6 +23,7 @@ import {
   REFERENCE_SYSTEM,
   STATEMENT_SYSTEM,
   AGREEMENT_SYSTEM,
+  AGREEMENT_CHANGE_SYSTEM,
   classifyAgreement,
   parseExtractionSuggestions,
   extractionMode,
@@ -214,7 +215,8 @@ export class ConversationMaintenance {
           ...(details.length ? { details: Object.fromEntries(details) } : {}),
           subjects: commitmentSubjects(text, open.map(i => prior[i]!)),
           dates: target.kind === 'bot' ? calendarDates(content) : [] }
-        const decision = classifyAgreement(await this.runMemoryModel(target, speaker, AGREEMENT_SYSTEM,
+        const system = open.length ? AGREEMENT_CHANGE_SYSTEM : AGREEMENT_SYSTEM
+        const decision = classifyAgreement(await this.runMemoryModel(target, speaker, system,
           JSON.stringify(input), options?.signal, 8000), prior, content)
         if (!decision || !current()) return 0
         if (decision.fact) {

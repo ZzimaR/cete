@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { recallMemories, CeteRuntime, CeteStore, shouldAttemptMemoryExtraction } from '../lib/index.js'
 import { previousExchange } from '../src/host/memory/extraction.ts'
-import { commitmentWindow } from '../src/host/memory/lifecycle.ts'
+import { commitmentSubjects, commitmentWindow } from '../src/host/memory/lifecycle.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 function fixture(t, config = { memoryWritePolicy: 'auto' }) {
@@ -130,6 +130,14 @@ test('An old source is available for reconciliation after unrelated recent work'
   const records = db.list({ type: 'fact' })
   assert.equal(records.length, 2)
   assert.equal(db.agreementPeers({ botId: bot.id, includeBotMemory: true }, [records[0].id]).length, 2)
+})
+
+test('An unsegmented name can distinguish two tasks but a shared name cannot', () => {
+  const one = { content: '明晚给吴桐递交抽样表。' }
+  const two = { content: '许青等着收另一份抽样表。' }
+  assert.ok(commitmentSubjects('吴桐刚通知要改时间。', [one, two]).includes('吴桐'))
+  assert.deepEqual(commitmentSubjects('抽样表', [one, two]), [])
+  assert.deepEqual(commitmentSubjects('明晚', [one, two]), [])
 })
 
 test('A reschedule cannot retire either of two commitments on a shared word or date alone', async t => {
