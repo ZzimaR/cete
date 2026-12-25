@@ -15,9 +15,11 @@ import {
   isUserCorrection,
   redactSecrets,
   previousExchange,
+  emptyExtraction,
   roomChoiceNumber,
   roomChoiceContext,
   MEMORY_EXTRACTION_SYSTEM_PROMPT,
+  REFERENCE_SYSTEM,
   parseExtractionSuggestions,
   shouldAttemptMemoryExtraction,
 } from '../memory/extraction.ts'
@@ -184,33 +186,42 @@ export class ConversationMaintenance {
         }
       }
 
-      const prompt = buildMemoryExtractionPrompt({
-        isRoom: target.kind === 'room',
-        conversationName: target.name,
-        userText: topic ? '上轮用户问题（仅用于确定主题）：' + topic + '\n本次纠正：' + userMessage.text : userMessage.text,
-        replies: correction ? [] : doneReplies,
-        correction,
-        existingMemories: [...existingById.values()],
-        choiceContext,
-      })
+      const extract = (reference?: string) => this.runMemoryModel(target, speaker,
+        reference ? REFERENCE_SYSTEM : MEMORY_EXTRACTION_SYSTEM_PROMPT,
+        buildMemoryExtractionPrompt({
+          isRoom: target.kind === 'room',
+          conversationName: target.name,
+          userText: topic ? '上轮用户问题（仅用于确定主题）：' + topic + '\n本次纠正：' + userMessage.text : userMessage.text,
+          replies: correction || reference ? [] : doneReplies,
+          reference,
+          correction,
+          existingMemories: reference ? [] : [...existingById.values()],
+          choiceContext,
+        }), options?.signal)
 
-      const rawText = await this.runMemoryModel(target, doneReplies[0]?.senderId, MEMORY_EXTRACTION_SYSTEM_PROMPT, prompt, options?.signal)
-      if (this.isDisposed() || !rawText.trim() || this.getConfig().memoryWritePolicy === 'manual' ||
-          this.getConfig().backgroundModelMode === 'off' || !inScope()) return 0
-
-      // Only re-read history if it changed during the model request.
-      // Appending is safe, removing the source of a claim is not.
-      if (this.store.historyRevision(target.id) !== revision) {
+      // Validate both before releasing context and before committing model output.
+      const current = () => {
+        const live = this.getConfig()
+        if (this.isDisposed() || options?.signal?.aborted || live.memoryWritePolicy === 'manual' ||
+            live.backgroundModelMode === 'off' || !inScope()) return false
+        if (this.store.historyRevision(target.id) === revision) return true
         const page = this.store.getMessages(target.id, { beforeSeq: userMessage.seq + 1, limit: 3 })
-        const current = page.pop()
-        if (current?.id !== userMessage.id || current.text !== userMessage.text) return 0
-        if (exchange && previous.some((m, i) =>
-          m.id !== page[i]?.id || m.text !== page[i]?.text)) return 0
+        const message = page.pop()
+        return message?.id === userMessage.id && message.text === userMessage.text &&
+          (!exchange || (previous.every((m, i) => m.id === page[i]?.id) &&
+            previousExchange(page, speaker)?.context === exchange.context))
       }
+      const first = await extract()
+      if (!first || !current()) return 0
+      // Only an explicit empty result can open the adjacent exchange.
+      // Do not reinterpret rejected proposals, corrections, or numbered choices.
+      const reference = !correction && !choiceContext && doneReplies.length === 1 &&
+        emptyExtraction(first) ? exchange : undefined
+      const rawText = reference ? await extract(reference.context) : first
+      if (reference && !current()) return 0
 
-      // Learning a fact must not expand its audience, even if the model requests it.
-      const scopes = new Set([target.kind])
-      const parsed = parseExtractionSuggestions(rawText, existingById, scopes, correction ? userMessage.text : undefined)
+      const parsed = parseExtractionSuggestions(rawText, existingById, new Set([target.kind]),
+        correction ? userMessage.text : undefined, reference)
       const suggestions = choiceContext
         ? parsed.filter(s => s.type === 'decision' && s.action !== 'archive').slice(0, 1)
         : correction ? parsed.slice(0, 1) : parsed

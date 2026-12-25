@@ -4,7 +4,7 @@ import { CeteRuntime, CeteStore, shouldAttemptMemoryExtraction } from '../lib/in
 import { previousExchange } from '../src/host/memory/extraction.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
-function fixture(t) {
+function fixture(t, config = { memoryWritePolicy: 'auto' }) {
   const store = new CeteStore(testTempDir(t, 'cete-exchange-'), { seedDefaults: false })
   const calls = []
   const llm = {
@@ -12,12 +12,13 @@ function fixture(t) {
     async *stream(req) {
       calls.push(JSON.stringify(req.messages))
       const suggestions = await reply()
-      yield { type: 'text-delta', text: JSON.stringify({ suggestions }) }
+      const text = typeof suggestions === 'string' ? suggestions : JSON.stringify({ suggestions })
+      yield { type: 'text-delta', text }
       yield { type: 'finish', reason: { kind: 'stop' } }
     },
   }
   const runtime = trackDisposable(t, new CeteRuntime({ get: k => k === 'llm' ? llm : undefined },
-    store, { memoryWritePolicy: 'auto' }))
+    store, config))
   const bot = store.saveBot({ name: 'Mika', kind: 'bot', mode: 'chat',
     modelConfig: { source: 'dsh', provider: 'mock', model: 'm' } })
   let reply
@@ -33,6 +34,96 @@ function fixture(t) {
   return { store, db: runtime.memory, bot, calls, say, run }
 }
 
+const lookup = '{"suggestions":[]}'
+
+test('Explicit adoption gets one bounded lookup and retains the adopting user as source', async t => {
+  const { bot, say, calls, db, run } = fixture(t)
+  say('归档时需要保留什么？')
+  say('建议同时留一份校样。', bot)
+  const msg = await run('以后都按这个流程。', () => calls.length === 1 ? lookup : [{
+    action: 'ADD', scope: 'bot', type: 'decision', quote: '校样',
+    content: '归档时同时留一份校样。', tags: ['存档'],
+  }])
+  assert.equal(calls.length, 2)
+  assert.doesNotMatch(calls[0], /校样/)
+  assert.doesNotMatch(calls[1], /收到/)
+  assert.match(calls[1], /校样/)
+  const [saved] = db.list({ status: 'active' })
+  assert.equal(saved.sourceMessageId, msg.id)
+  assert.equal(saved.dmOnly, true)
+  assert.deepEqual(saved.tags, ['存档'])
+})
+
+test('A cross-turn agreement follows the default review policy and never overwrites an old decision', async t => {
+  const { bot, say, calls, db, run } = fixture(t, {})
+  say('定稿怎么交？')
+  say('建议用加密盘。', bot)
+  await run('以后就这么办。', () => calls.length === 1 ? lookup : [{
+    action: 'ADD', scope: 'bot', type: 'decision', quote: '加密盘', content: '定稿用加密盘交付。',
+  }])
+  assert.equal(calls.length, 2)
+  assert.equal(db.list({ status: 'active' }).length, 0)
+  const [pending] = db.list({ status: 'pending' })
+  assert.equal(pending.suggestedAction, 'add')
+  assert.equal(pending.dmOnly, true)
+  db.confirmPending(pending.id, { action: 'approve' })
+  say('要换成网盘吗？')
+  say('网盘。', bot)
+  await run('记住这个约定。', () => calls.length === 3 ? lookup : [{
+    action: 'UPDATE', scope: 'bot', type: 'decision', quote: '网盘', content: '定稿用网盘交付。',
+    targetMemoryId: db.list({ status: 'active' })[0].id,
+  }])
+  assert.equal(calls.length, 4)
+  assert.equal(db.list({ status: 'pending' }).length, 0)
+  assert.equal(db.list({ status: 'active' })[0].content, '定稿用加密盘交付。')
+})
+
+test('Do not release a withdrawn exchange or retry invalid responses', async t => {
+  const { bot, say, calls, store, run, db } = fixture(t)
+  say('存哪？')
+  const proposal = say('放资料柜。', bot)
+  await run('记住上面的办法。', () => {
+    store.deleteMessage(bot.id, proposal.id)
+    return lookup
+  })
+  assert.equal(calls.length, 1)
+  await run('以后这么办', () => 'malformed')
+  assert.equal(calls.length, 2)
+  assert.equal(db.list({ status: 'all' }).length, 0)
+})
+
+test('An ungrounded value, a second suggestion or a changed source cannot become an agreement', async t => {
+  const { bot, say, calls, store, db, run } = fixture(t)
+  const item = { action: 'ADD', scope: 'bot', type: 'decision', quote: '东楼', content: '东楼开会' }
+  for (const output of [[{ ...item, quote: '西楼', content: '西楼开会' }],
+    [{ ...item, content: '西楼开会' }], [item, item], [item]]) {
+    say('哪里开会？')
+    const proposal = say('东楼。', bot)
+    const start = calls.length
+    await run('以后就这么定', () => {
+      if (calls.length === start + 1) return lookup
+      if (output.length === 1 && output[0] === item) store.deleteMessage(bot.id, proposal.id)
+      return output
+    })
+    assert.equal(calls.length - start, 2)
+  }
+  assert.equal(db.list({ status: 'all' }).length, 0)
+})
+
+test('Assistant verbosity cannot trigger learning, and an invalid result cannot open prior context', async t => {
+  const { bot, say, calls, db, run } = fixture(t)
+  const reply = { status: 'done', text: '长篇回复'.repeat(80) }
+  assert.equal(shouldAttemptMemoryExtraction('可以帮我列出本周周会有哪些值得讨论的事项吗？', [reply, reply]), false)
+  say('参观约几点？')
+  say('我建议清晨六点。', bot)
+  await run('以后再说。', () => JSON.stringify({ error: 'unavailable', suggestions: [] }))
+  assert.equal(calls.length, 1)
+  assert.doesNotMatch(calls[0], /清晨六点/)
+  await run('没有决定', () => [{ action: 'ADD', scope: 'user', type: 'decision', content: '清晨六点' }])
+  assert.equal(calls.length, 2)
+  assert.equal(db.list({ status: 'all' }).length, 0)
+})
+
 test('Brief preferences pass the durable-signal filter without enabling trivial, private or one-off messages', () => {
   assert.equal(shouldAttemptMemoryExtraction('默认横屏', []), true)
   for (const text of ['嗯', '下班啦', '这次例外用横屏', '记住 sk-12345678901234567890']) {
@@ -45,7 +136,7 @@ test('Only a completed pair from the same speaker can supply a referent', () => 
   const bot = { role: 'bot', status: 'done', text: 'A5', senderId: 'print' }
   assert.ok(previousExchange([user, bot], 'print'))
   assert.equal(previousExchange([{ ...user, dmFromBotId: 'other' }, bot], 'print'), undefined)
-  for (const patch of [{ senderId: 'other' }, { reviewTaskId: 'review' }, { sharedDecisionRefs: [{}] },
+  for (const patch of [{ senderId: 'other' }, { replyToBotId: 'peer' }, { resumeContext: {} }, { reviewTaskId: 'review' }, { sharedDecisionRefs: [{}] },
     { attachments: [{}] }, { steps: [{}] }, { text: 'sk-12345678901234567890' }, { status: 'aborted' }]) {
     assert.equal(previousExchange([user, { ...bot, ...patch }], 'print'), undefined)
   }
