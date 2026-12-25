@@ -7,7 +7,7 @@ import { MemberChip } from './markdown.tsx'
 import { GuidanceForm, type ConversationTasks } from './BackgroundTasks.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
 import { TaskText } from './TaskText.tsx'
-import { TaskTimeline, taskStatus } from './TaskProgress.tsx'
+import { canResumeRepair, resumeLabel, TaskTimeline, taskStatus } from './TaskProgress.tsx'
 import { FlowGraph, subject } from './FlowGraph.tsx'
 import { taskFlows } from './taskFlow.ts'
 import { isActiveTask } from './useTaskCenter.ts'
@@ -65,17 +65,17 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
         download={task.id + '.txt'}><Icon name="arrowDown" size={13} />{t("下载正文")}</a>}
       {task.status === 'completed' && task.postResultToConversation !== false &&
         <button type="button" className="cete_text_action" onClick={() => onJump(task)}><Icon name="cornerDownRight" size={13} />{t("定位群消息")}</button>}
-      {active && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) &&
-        <button type="button" className="cete_proj_btn" disabled={busy} onClick={() => void change('toggle')}>
-          {task.status === 'paused' ? t("恢复") : t("暂停")}
+      {active && !(steer && task.status === 'paused') && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) &&
+        <button type="button" className={canResumeRepair(task) || (task.status === 'paused' && task.reviewPhase === 'review') ? "cete_btn cete_btn_sm cete_btn_primary" : "cete_proj_btn"} disabled={busy} onClick={() => void change('toggle')}>
+          {task.status === 'paused' ? resumeLabel(task) : t("暂停")}
         </button>}
       {active && !steer && <button type="button" className="cete_text_action" onClick={() => setSteer(true)}>{t("补充指令")}</button>}
     </div>
     {steer && <GuidanceForm recipient={task} draft={draft} setDraft={setDraft} active={active} busy={busy}
       onDismiss={() => setSteer(false)} onSubmit={() => void change('steer')} />}
     {task.result && <details className="cete_work_text">
-      <summary><Icon name="chevronRight" size={14} />{t("交付内容")}</summary>
-      <TaskText id={task.id} conversationId={task.conversationId} field="result" text={task.result} more={task.resultMore} />
+      <summary><Icon name="chevronRight" size={14} />{task.outdatedBasis ? t("历史交付 · 请核实最新群决定") : t("交付内容")}</summary>
+      <TaskText id={task.id} conversationId={task.conversationId} field="result" outdated={task.outdatedBasis} text={task.result} more={task.resultMore} />
     </details>}
     <details className="cete_work_text">
       <summary><Icon name="chevronRight" size={14} />{t("任务要求")}</summary>
@@ -197,10 +197,12 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
     {tasks.map(task => {
       const expanded = open === task.id
       const acceptance = task.acceptance
-      const count = acceptance?.reviews?.length ?? 0
+      const count = acceptance?.reviews?.filter(review => !review.interrupted).length ?? 0
       const version = task.reviewPhase === 'review' ? count + 1 : count
       const findings = acceptance?.reviews?.at(-1)?.findings
       const file = acceptance?.checks?.files[0]
+      const preview = task.reviewPhase === 'review' && acceptance?.reviewer
+        ? t("由 {name} 验收", { name: acceptance.reviewer.name }) : subject(task)
       return <article key={task.id} className="cete_product" data-open={expanded} ref={expanded ? expandedCard : null}>
         <div className="cete_product_head">
           <button type="button" aria-expanded={expanded} className="cete_product_toggle" onClick={() => setOpen(expanded ? undefined : task.id)}>
@@ -212,7 +214,7 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
             <span className="cete_task_status" data-status={task.status}>{taskStatus(task)}</span>
           </span>
           <span className="cete_product_meta">
-            <small title={file}>{file || task.result?.slice(0, 90) || subject(task)}</small>
+            <small title={file}>{task.outdatedBasis ? t("历史交付 · 请核实最新群决定") : file || task.result?.slice(0, 90) || preview}</small>
             {task.status === 'completed' && findings?.length ? <small>{t("{count} 项通过", { count: findings.length })}</small> : null}
             <time>{new Date(task.completedAtMs ?? task.updatedAtMs).toLocaleDateString(getLocale() === 'en' ? 'en-GB' : 'zh-CN',
               { month: 'numeric', day: 'numeric' })}</time>

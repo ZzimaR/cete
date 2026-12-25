@@ -383,7 +383,7 @@ export function ContextTraceBar({ trace, conversationId, messageId, onOpenMemory
                 <div className="cete_use_record" key={m.id}>
                   <div className="cete_use_head">
                     {m.use && <MemoryUseHint advice={m.use} />}
-                    <span>{TRACE_SCOPE_LABEL[m.scope]}{m.semantic && ' · ' + t("语义匹配")}</span>
+                    <span>{m.scope === 'room' && m.type === 'decision' ? t("本群决定") : TRACE_SCOPE_LABEL[m.scope]}{m.semantic && ' · ' + t("语义匹配")}</span>
                   </div>
                   <div className="cete_judgment_body">
                     <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>

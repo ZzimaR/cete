@@ -238,8 +238,8 @@ function getCeteLogoPaths(): ColorPath[] {
     return inside
   }
 
-  const W1 = ['#38bdf8', '#3b82f6', '#4d6bfe', '#6366f1', '#818cf8']
-  const W2 = ['#a78bfa', '#818cf8', '#38bdf8', '#22d3ee', '#06b6d4']
+  const W1 = ['#b1a4ff', '#3b82f6', '#4d6bfe', '#6366f1', '#818cf8']
+  const W2 = ['#a78bfa', '#818cf8', '#b1a4ff', '#d4aafb', '#f6b897']
   const pickGrad = (arr: string[], cx: number) => arr[Math.floor(Math.max(0, Math.min(0.999, (cx - 20) / 77)) * arr.length)]!
 
   const outerSegs: string[] = []
@@ -261,8 +261,8 @@ function getCeteLogoPaths(): ColorPath[] {
       const sy = (dy / ZOOM) * (128 / N) + 64
       if (inPoly(sx, sy, bodyPts)) {
         const isBelly = inPoly(sx, sy, bellyPts)
-        grid[py]![px] = isBelly ? (sx > 68 ? '#e0f2fe' : '#bae6fd') : pickGrad(W1, sx)
-        grid[N - 1 - py]![N - 1 - px] = isBelly ? (sx > 68 ? '#f0f9ff' : '#cffafe') : pickGrad(W2, sx)
+        grid[py]![px] = isBelly ? (sx > 68 ? '#f3efff' : '#e2dbff') : pickGrad(W1, sx)
+        grid[N - 1 - py]![N - 1 - px] = isBelly ? (sx > 68 ? '#f0f9ff' : '#ffebdc') : pickGrad(W2, sx)
       }
     }
   }
@@ -277,14 +277,14 @@ function getCeteLogoPaths(): ColorPath[] {
   }
 
   const starPts: Array<[number, number, string]> = [
-    [23, 20, '#7dd3fc'], [24, 20, '#7dd3fc'],
-    [23, 21, '#bae6fd'], [24, 21, '#bae6fd'],
-    [22, 22, '#bae6fd'], [23, 22, '#e0f2fe'], [24, 22, '#e0f2fe'], [25, 22, '#bae6fd'],
-    [20, 23, '#7dd3fc'], [21, 23, '#bae6fd'], [22, 23, '#e0f2fe'], [23, 23, '#ffffff'], [24, 23, '#ffffff'], [25, 23, '#e0f2fe'], [26, 23, '#bae6fd'], [27, 23, '#7dd3fc'],
-    [20, 24, '#7dd3fc'], [21, 24, '#bae6fd'], [22, 24, '#e0f2fe'], [23, 24, '#ffffff'], [24, 24, '#ffffff'], [25, 24, '#e0f2fe'], [26, 24, '#bae6fd'], [27, 24, '#7dd3fc'],
-    [22, 25, '#bae6fd'], [23, 25, '#e0f2fe'], [24, 25, '#e0f2fe'], [25, 25, '#bae6fd'],
-    [23, 26, '#bae6fd'], [24, 26, '#bae6fd'],
-    [23, 27, '#7dd3fc'], [24, 27, '#7dd3fc'],
+    [23, 20, '#c4b5fd'], [24, 20, '#c4b5fd'],
+    [23, 21, '#e2dbff'], [24, 21, '#e2dbff'],
+    [22, 22, '#e2dbff'], [23, 22, '#f3efff'], [24, 22, '#f3efff'], [25, 22, '#e2dbff'],
+    [20, 23, '#c4b5fd'], [21, 23, '#e2dbff'], [22, 23, '#f3efff'], [23, 23, '#ffffff'], [24, 23, '#ffffff'], [25, 23, '#f3efff'], [26, 23, '#e2dbff'], [27, 23, '#c4b5fd'],
+    [20, 24, '#c4b5fd'], [21, 24, '#e2dbff'], [22, 24, '#f3efff'], [23, 24, '#ffffff'], [24, 24, '#ffffff'], [25, 24, '#f3efff'], [26, 24, '#e2dbff'], [27, 24, '#c4b5fd'],
+    [22, 25, '#e2dbff'], [23, 25, '#f3efff'], [24, 25, '#f3efff'], [25, 25, '#e2dbff'],
+    [23, 26, '#e2dbff'], [24, 26, '#e2dbff'],
+    [23, 27, '#c4b5fd'], [24, 27, '#c4b5fd'],
   ]
   for (const [x, y, c] of starPts) grid[y]![x] = c
 
@@ -304,9 +304,9 @@ function getCeteLogoPaths(): ColorPath[] {
   }
 
   ceteLogoPaths = [
-    { c: '#38bdf8', o: 0.22, d: outerSegs.join('') },
-    { c: '#7dd3fc', o: 0.24, d: innerSegs.join('') },
-    { c: '#7dd3fc', o: 0.85, d: 'M39 10h1v1h-1zM8 37h1v1h-1z' },
+    { c: '#b1a4ff', o: 0.22, d: outerSegs.join('') },
+    { c: '#c4b5fd', o: 0.24, d: innerSegs.join('') },
+    { c: '#c4b5fd', o: 0.85, d: 'M39 10h1v1h-1zM8 37h1v1h-1z' },
     { c: '#c4b5fd', o: 0.6, d: 'M41 13h1v1h-1z' },
     { c: '#67e8f9', o: 0.6, d: 'M6 34h1v1h-1z' },
     ...Array.from(byColor.entries()).map(([c, segs]) => ({ c, d: segs.join('') })),
@@ -337,20 +337,20 @@ export function CeteLogo({ size = 26, active = false }: { size?: number; active?
           <stop offset="1" stopColor="#09102b" />
         </linearGradient>
         <radialGradient id={aura} cx="0.5" cy="0.5" r="0.48">
-          <stop offset="0" stopColor="#38bdf8" stopOpacity="0.38" />
+          <stop offset="0" stopColor="#b1a4ff" stopOpacity="0.38" />
           <stop offset="0.55" stopColor="#4d6bfe" stopOpacity="0.14" />
           <stop offset="1" stopColor="#09102b" stopOpacity="0" />
         </radialGradient>
         <radialGradient id={core} cx="0.5" cy="0.5" r="0.16">
-          <stop offset="0" stopColor="#e0f2fe" stopOpacity="0.65" />
-          <stop offset="0.5" stopColor="#38bdf8" stopOpacity="0.22" />
-          <stop offset="1" stopColor="#38bdf8" stopOpacity="0" />
+          <stop offset="0" stopColor="#f3efff" stopOpacity="0.65" />
+          <stop offset="0.5" stopColor="#b1a4ff" stopOpacity="0.22" />
+          <stop offset="1" stopColor="#b1a4ff" stopOpacity="0" />
         </radialGradient>
       </defs>
       <rect width="48" height="48" rx="11" fill={`url(#${bg})`} />
       <rect width="48" height="48" rx="11" fill={`url(#${aura})`} />
       <rect width="48" height="48" rx="11" fill={`url(#${core})`} />
-      <rect x="0.5" y="0.5" width="47" height="47" rx="10.5" fill="none" stroke="#7dd3fc" strokeOpacity="0.24" strokeWidth="1" />
+      <rect x="0.5" y="0.5" width="47" height="47" rx="10.5" fill="none" stroke="#c4b5fd" strokeOpacity="0.24" strokeWidth="1" />
       <g shapeRendering="crispEdges">
         {paths.map((p, i) => <path key={i} fill={p.c} opacity={p.o} d={p.d} />)}
       </g>

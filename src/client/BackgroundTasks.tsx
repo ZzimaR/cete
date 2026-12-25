@@ -1,5 +1,5 @@
 import { MemberChip, MentionText } from './markdown.tsx'
-import { taskGroup, stepSummary } from './TaskProgress.tsx'
+import { resumeLabel, taskGroup, stepSummary } from './TaskProgress.tsx'
 import { t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord } from '../shared/types.ts'
@@ -68,7 +68,7 @@ export function useConversationTasks(
     setPending(prev => new Set(prev).add(task.id))
     try {
       if (action === 'cancel') await ceteApi.cancelAsyncTask(task.id)
-      else if (action === 'toggle') await ceteApi.setTaskPaused(task.id, task.status !== 'paused')
+      else if (action === 'toggle') await ceteApi.setTaskPaused(task.id, task.status !== 'paused', task.reviewPhase === 'review' ? task.reviewQueuedAtMs : undefined)
       else await ceteApi.steerAsyncTask(task.id, draft.trim())
       refresh()
       return true
@@ -148,7 +148,7 @@ export function BackgroundTasks({ state, onError, onOpen }: {
                 <button type="button" className="cete_bg_task_steer" disabled={disabled}
                   title={task.status === 'paused' ? t("从现有工作区继续执行") : t("中断当前执行，保留任务和下游依赖")}
                   onClick={() => void control(task, 'toggle')}>
-                  {task.status === 'paused' ? t("恢复") : t("暂停")}
+                  {task.status === 'paused' ? resumeLabel(task) : t("暂停")}
                 </button>
               ) : null}
               {!task.question && <button type="button" className="cete_bg_task_steer" disabled={disabled || !!recipient}
@@ -161,7 +161,7 @@ export function BackgroundTasks({ state, onError, onOpen }: {
         })}
       </div>}
       {recipient ? (
-        <GuidanceForm recipient={recipient} active={!!target} busy={pending.has(recipient.id)}
+        <GuidanceForm recipient={target ?? recipient} active={!!target} busy={pending.has(recipient.id)}
           draft={draft} setDraft={setDraft} onDismiss={() => setRecipient(undefined)}
           onSubmit={() => { if (target) void control(target, 'steer') }} />
       ) : null}
@@ -186,6 +186,7 @@ export function GuidanceForm({ recipient, active, busy, draft, setDraft, onDismi
       <strong className="cete_steer_recipient" title={recipient.objective}>
         {t("补充给")} <MemberChip id={recipient.ownerId} name={recipient.ownerName} /> · <MentionText text={recipient.objective} />
       </strong>
+      {active && recipient.reviewPhase === 'review' && <small>{t("补充要求会撤回原稿，交给执行人重新处理。")}</small>}
       {!active && <span role="alert">{t("任务已不在执行列表中，请复制保留你的补充内容。")}</span>}
       <input type="text" className="cete_bg_steer_input" value={draft} autoFocus
         onKeyDown={event => { if (event.key === 'Escape' && !busy) onDismiss() }}

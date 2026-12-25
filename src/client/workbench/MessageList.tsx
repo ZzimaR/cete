@@ -174,7 +174,7 @@ export function MessageList({
       msg.usage?.inputTokens != null ? t("输入 {count} tokens", { count: msg.usage.inputTokens }) : '',
       msg.usage?.outputTokens != null ? t("输出 {count} tokens", { count: msg.usage.outputTokens }) : '',
     ].filter(Boolean).join(' · ')
-    const hasProcess = Boolean(msg.reasoning || msg.steps?.length || msg.contextTrace)
+    const hasProcess = Boolean(msg.reasoning || msg.steps?.length)
     const above = expandedReplies && hasProcess
     const processDetails = meta || hasProcess ? (
       <details key={String(expandedReplies)} className="cete_process" open={expandedReplies || failed || msg.steps?.some(step => step.status === 'error') || undefined}>
@@ -187,11 +187,6 @@ export function MessageList({
           {msg.reasoning && <ThinkingBlock text={msg.reasoning} live={false} thinkingMs={msg.thinkingMs} />}
           {!!msg.steps?.length && <ToolSteps steps={msg.steps} live={false}
             senderId={msg.senderId ?? (sender?.kind === 'bot' ? sender.id : undefined)} senderName={msg.senderName} />}
-          {msg.contextTrace && (
-            <ContextTraceBar trace={msg.contextTrace} conversationId={selectedId} messageId={msg.id}
-              onOpenMemoryCenter={() => setMainView('memory')}
-              onOpenSkillCenter={() => setMainView('skills')} />
-          )}
         </div>
       </details>
     ) : null
@@ -210,9 +205,11 @@ export function MessageList({
           <span className="cete_turn_name">{senderName}</span>
           </>}
           {taskHeader && <span className="cete_chip" title={taskHeader[2]}>{t(taskHeader[1]!)}</span>}
-          {review && <span className="cete_review_passed" title={msg.reviewTaskId}>
-            <Icon name="check" size={13} strokeWidth={2.4} />{t("验收通过")}
-          </span>}
+          {review && !msg.outdatedBasis && (msg.reviewLimited
+            ? <span className="cete_chip" title={msg.reviewTaskId}>{t("未运行回归测试")}</span>
+            : <span className="cete_review_passed" title={msg.reviewTaskId}>
+              <Icon name="check" size={13} strokeWidth={2.4} />{t("验收通过")}
+            </span>)}
           {msg.modeUsed === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {msg.replyToBotName ? (
             <span className="cete_handoff_pill" title={`由 @${msg.replyToBotName} 点名接力`}>
@@ -224,6 +221,7 @@ export function MessageList({
         </div>
         {above && processDetails}
         <div className="cete_turn_body">
+          {msg.outdatedBasis && <div className="cete_hint">{t("历史回复 · 共享结论已失效或待确认")}</div>}
           {renderPermissionNotice(sender, msg.steps, msg.error)}
           {body ? <SafeMarkdown workspace={workspace} text={body} /> : null}
           {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId}
@@ -279,6 +277,11 @@ export function MessageList({
           ) : null}
         </div>
         <div className="cete_reply_footer">
+          {msg.contextTrace && (
+            <ContextTraceBar trace={msg.contextTrace} conversationId={selectedId} messageId={msg.id}
+              onOpenMemoryCenter={() => setMainView('memory')}
+              onOpenSkillCenter={() => setMainView('skills')} />
+          )}
           {!above && processDetails}
           {above && meta && <span className="cete_msg_meta">{meta}</span>}
           <MessageActions
@@ -286,7 +289,7 @@ export function MessageList({
             text={msg.text}
             disabled={sending}
             onRegenerate={() => void handleRegenerateMessage(msg)}
-            onSaveMemory={() => setSaveMemoryTarget({ messageId: msg.id, text: msg.text })}
+            onSaveMemory={() => setSaveMemoryTarget({ messageId: msg.id, text: body })}
             onSaveSkill={() => setSaveSkillTarget({ messageId: msg.id, text: msg.text })}
             onDelete={() => void handleDeleteMessage(msg.id)}
           />

@@ -1,27 +1,55 @@
 export const foundationStyles = `
 /* ── Tokens ─────────────────────────────────────────────────────────────────── */
 .cete_shell, .cete_cfg_shell {
-  --cete-accent: var(--dsw-alias-state-business-primary, #4d6bfe);
-  --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 12%, transparent);
-  --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 38%, transparent);
-  --cete-fg: var(--dsw-alias-label-primary, #0f1115);
-  --cete-fg-2: var(--dsw-alias-label-secondary, #4b5563);
-  --cete-fg-3: color-mix(in srgb, var(--cete-fg) 68%, var(--cete-surface));
-  --cete-fg-4: color-mix(in srgb, var(--cete-fg) 61%, var(--cete-surface));
-  --cete-line: var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08));
-  --cete-line-strong: var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
-  --cete-hover: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05));
-  --cete-active: var(--dsw-alias-interactive-bg-active, rgba(38, 49, 72, 0.09));
-  --cete-surface: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, #ffffff));
-  --cete-subtle: color-mix(in srgb, var(--cete-fg) 4%, transparent);
+  /* Inherit the host's active color scheme, including manual theme changes.
+     Scope the compatibility colors to Cete and its nested controls. */
+  --cete-canvas: light-dark(#faf9fc, #17171b);
+  --cete-rail: light-dark(#f2f1f6, #1e1e24);
+  --cete-surface: light-dark(#ffffff, #24242b);
+  --cete-surface-2: light-dark(#f2f1f7, #303038);
+  --cete-accent: light-dark(#6446bc, #c5b5ff);
+  --cete-on-accent: light-dark(#ffffff, #24193f);
+  --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 11%, transparent);
+  --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 52%, transparent);
+  --cete-fg: light-dark(#242232, #f2f1f6);
+  --cete-fg-2: light-dark(#545266, #cbc9d6);
+  --cete-fg-3: light-dark(#686479, #aeabbc);
+  --cete-fg-4: light-dark(#706d80, #a7a4b5);
+  --cete-line: light-dark(#23164119, #d5d2ff20);
+  --cete-line-strong: light-dark(#23164135, #d5d2ff38);
+  --cete-hover: light-dark(#2516410d, #dfd6ff13);
+  --cete-active: var(--cete-accent-soft);
+  --cete-subtle: color-mix(in srgb, var(--cete-fg) 5%, transparent);
+  --cete-peach: light-dark(#99502a, #f4bc92);
+  --cete-sky: light-dark(#475bb1, #a3b4ff);
+  --cete-amber: light-dark(#9c5906, #ffc889);
+  --dsw-alias-bg-base: var(--cete-canvas);
+  --dsw-specific-sidebar-fill: var(--cete-rail);
+  --dsw-specific-bubble: color-mix(in srgb, var(--cete-accent) 11%, var(--cete-surface));
+  --dsw-alias-bg-layer-1: var(--cete-surface);
+  --dsw-alias-bg-layer-2: var(--cete-surface);
+  --dsw-alias-bg-layer-3: var(--cete-surface-2);
+  --dsw-alias-bg-secondary: var(--cete-rail);
+  --dsw-alias-button-elevated-fill: var(--cete-surface-2);
+  --dsw-alias-interactive-bg-hover: var(--cete-hover);
+  --dsw-alias-label-primary: var(--cete-fg);
+  --dsw-alias-label-secondary: var(--cete-fg-2);
+  --dsw-alias-label-tertiary: var(--cete-fg-3);
+  --dsw-alias-label-caption: var(--cete-fg-4);
+  --dsw-alias-border-l2: var(--cete-line);
+  --dsw-alias-border-l3: var(--cete-line-strong);
+  --dsw-alias-state-business-primary: var(--cete-accent);
+  --dsw-alias-state-success-primary: light-dark(#3757ab, #a1baff);
+  --dsw-alias-state-error-primary: light-dark(#bd3046, #ff92a2);
+  --dsw-alias-state-done-primary: var(--cete-peach);
   --cete-mono: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
-  --cete-ok: var(--dsw-alias-state-success-primary, #16a34a);
+  --cete-ok: var(--dsw-alias-state-success-primary, #3757ab);
   --cete-err: var(--dsw-alias-state-error-primary, #dc2626);
   --cete-done: var(--dsw-alias-state-done-primary, #7c3aed);
-  --cete-sidebar-w: 268px;
+  --cete-sidebar-w: 276px;
   --cete-content-width: 760px;
   --cete-r-sm: 8px;
-  --cete-surface-2: color-mix(in srgb, var(--cete-fg) 4%, var(--cete-surface));
+  accent-color: var(--cete-accent);
 }
 
 .cete_shell {
@@ -38,6 +66,7 @@ export const foundationStyles = `
   -webkit-font-smoothing: antialiased;
 }
 
+.cete_shell :is(button, input, textarea, select) { font-family: inherit; }
 .cete_shell *,
 .cete_backdrop * {
   box-sizing: border-box;
@@ -174,7 +203,7 @@ export const foundationStyles = `
   background:
     radial-gradient(circle at 50% 44%, rgba(56, 189, 248, 0.56) 0%, rgba(14, 116, 144, 0.36) 60%, rgba(15, 23, 42, 0.12) 100%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.04) 55%),
-    var(--cete-av-bg, #0891b2);
+    var(--cete-av-bg, #5857b4);
   box-shadow:
     inset 0 0 0 1px rgba(186, 230, 253, 0.28),
     inset 0 -2px 0 rgba(0, 0, 0, 0.16);

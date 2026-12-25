@@ -138,6 +138,7 @@ export const backgroundTasksStyles = `
 .cete_bg_steer_form:focus-within { box-shadow: 0 0 0 3px var(--cete-accent-soft); }
 .cete_bg_steer_form { justify-content: flex-end; }
 .cete_bg_tasks_bar:has(.cete_bg_steer_form) { background: transparent; border: 0; padding: 0; }
+.cete_bg_steer_form > small { flex-basis: 100%; font-size: 13px; color: var(--cete-fg-2); }
 .cete_bg_steer_form [role="alert"] { flex-basis: 100%; font-size: 13px; color: var(--cete-err); }
 @media (max-width: 767px) {
   .cete_bg_steer_input { flex-basis: 100%; font-size: 16px; }

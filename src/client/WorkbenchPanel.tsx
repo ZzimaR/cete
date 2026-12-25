@@ -36,6 +36,7 @@ import { MessageComposer, type Arrangement } from './workbench/MessageComposer.t
 import { TeamActivity } from './workbench/TeamActivity.tsx'
 import { ConversationSidebar } from './workbench/ConversationSidebar.tsx'
 import { ButlerWizard } from './ButlerWizard.tsx'
+import { WelcomeTide } from './workbench/WelcomeTide.tsx'
 import { ConversationHeader } from './workbench/ConversationHeader.tsx'
 import { MessageList } from './workbench/MessageList.tsx'
 
@@ -97,7 +98,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
   const [patrolTarget, setPatrolTarget] = useState<PatrolIssue>()
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
 
-  const [wizardOpen, setWizardOpen] = useState(false)
+  const [wizard, setWizard] = useState<'single' | 'team' | null>(null)
   const [editorMode, setEditorMode] = useState<EditorMode>({ open: false })
   const [memoryRevision, setMemoryRevision] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -530,7 +531,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       <ConversationSidebar settingsOpen={settingsOpen} selectedId={selectedId} bots={bots}
         selectedBot={selectedBot} settingsTriggerRef={settingsTriggerRef} status={status}
         botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
-        openSettings={openSettings} onGuide={openGuide}
+        openSettings={openSettings} onGuide={openGuide} onCreateTeam={() => setWizard('team')}
         onRefresh={() => { void refreshAll(); if (selectedId) void loadMessages(selectedId) }}
         conversation={conversation}>
         <WorkspaceNav
@@ -557,7 +558,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
       {/* ── Main ── */}
       <DeliveryPreview view={mainView + selectedId}>
       <section className="cete_main">
-        <ConversationHeader onCreateWithButler={() => setWizardOpen(true)} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
+        <ConversationHeader onCreateWithButler={() => setWizard('single')} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
           isBotActivityTab={isBotActivityTab} modeMenuOpen={modeMenuOpen}
           setSidebarOpen={setSidebarOpen} setModeMenuOpen={setModeMenuOpen}
           setProjectDrawerOpen={setProjectDrawerOpen}
@@ -571,7 +572,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
           <Guide bot={selectedBot} members={roomMembers} fill={fillExample}
             room={bots.find(bot => bot.kind === 'room' && bot.memberIds.length >= 2)} selectRoom={selectItem} actions={{
             chat: () => setMainView('chat'),
-            team: () => setWizardOpen(true),
+            team: () => setWizard('team'),
             workspace: () => setEditorMode({ open: true, target: selectedBot, workspace: true }),
             tasks: () => setMainView('tasks'),
             memory: () => setMainView('memory'),
@@ -703,13 +704,13 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               <div className="cete_hero"><DivingIndicator label={t("加载中…")} /></div>
             ) : !selectedBot ? (
               <div className="cete_hero">
-                <BotAvatar preset="pod" seed="pod" color="#1e3a8a" letter="C" size={88} animate />
+                <WelcomeTide><BotAvatar preset="pod" seed="pod" color="#1e3a8a" letter="C" size={72} animate /></WelcomeTide>
                 <div className="cete_hero_title">{t("欢迎来到 Cete")} </div>
                 <div className="cete_hero_desc">{t("先创建一位助手，或请管家帮你组建团队。")}</div>
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })}>
                   <Icon name="plus" size={14} /> {t("创建智能体")}
                 </button>
-                <button type="button" className="cete_text_action" onClick={() => setWizardOpen(true)}>{t("组建团队")}</button>
+                <button type="button" className="cete_text_action" onClick={() => setWizard('team')}>{t("组建团队")}</button>
               </div>
             ) : isBotActivityTab && selectedBot ? (
               <TeamActivity activityLoading={activityLoading} activityError={activityError}
@@ -723,7 +724,7 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
               </div>
             ) : messages.length === 0 && !sending ? (
               <div className="cete_hero">
-                {avatarFor(selectedBot, 88, botStateFor(selectedBot.id).state, true)}
+                <WelcomeTide>{avatarFor(selectedBot, 72, botStateFor(selectedBot.id).state, true)}</WelcomeTide>
                 <div className="cete_hero_title">{selectedName}</div>
                 <div className="cete_hero_desc">
                   {selectedDescription || (selectedBot.kind === 'room'
@@ -734,11 +735,11 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
                   <div className="cete_hero_members">
                     {roomMembers.map(m => (
                       <div key={m.id} className="cete_hero_member_card">
-                        <button type="button" className="cete_hero_member_btn" title={`点击在输入框 @${m.name}`} onClick={() => insertMention(m.name)}>
+                        <button type="button" className="cete_hero_member_btn" title={t("点击在输入框 @{name}", { name: m.name })} onClick={() => insertMention(m.name)}>
                           {avatarFor(m, 20)}
                           <span>{m.name}</span>
                         </button>
-                        <button type="button" className="cete_hero_dm_btn" title={`私信 ${m.name}`} onClick={() => selectItem(m.id)}>
+                        <button type="button" className="cete_hero_dm_btn" title={t("私信 {name}", { name: m.name })} onClick={() => selectItem(m.id)}>
                           <Icon name="mail" size={12} />
                         </button>
                       </div>
@@ -882,8 +883,8 @@ export function WorkbenchPanel({ configForm }: WorkbenchPanelProps = {}) {
         />
       ) : null}
 
-      {wizardOpen && <ButlerWizard bots={bots} onClose={() => setWizardOpen(false)} onCreated={async id => {
-        setWizardOpen(false)
+      {wizard && <ButlerWizard initialMode={wizard} bots={bots} onClose={() => setWizard(null)} onCreated={async id => {
+        setWizard(null)
         await refreshAll(id)
         selectItem(id)
       }} />}

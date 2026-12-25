@@ -3,7 +3,7 @@ import type { CollabTaskRecord } from '../shared/types.ts'
 import type { ConversationTasks } from './BackgroundTasks.tsx'
 import { t } from './i18n.ts'
 import { MemberChip, MentionText } from './markdown.tsx'
-import { reviewSummary, stepSummary, taskGroup, taskStatus, TaskTimeline } from './TaskProgress.tsx'
+import { resumeLabel, reviewSummary, stepSummary, taskGroup, taskStatus, TaskTimeline } from './TaskProgress.tsx'
 import { TaskText } from './TaskText.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
 import { Icon } from './icons.tsx'
@@ -99,8 +99,8 @@ export function RoomTasks({ id, state }: { id: string; state: ConversationTasks 
             </details>
             {task.error && <div role="alert">{task.error}</div>}
             {task.result && <details className="cete_room_result">
-              <summary>{t("交付内容")}</summary>
-              <TaskText id={task.id} field="result" conversationId={id} text={task.result} more={task.resultMore} />
+              <summary>{task.outdatedBasis ? t("历史交付 · 请核实最新群决定") : t("交付内容")}</summary>
+              <TaskText id={task.id} field="result" outdated={task.outdatedBasis} conversationId={id} text={task.result} more={task.resultMore} />
             </details>}
             <TaskTimeline task={task} tasks={linked} />
           </>}
@@ -110,7 +110,7 @@ export function RoomTasks({ id, state }: { id: string; state: ConversationTasks 
               try {
                 if (await state.change(task, 'toggle')) setFilter(undefined)
               } catch (err) { setError(String(err)) }
-            }}>{task.status === 'paused' ? t("恢复") : t("暂停")}</button>}
+            }}>{task.status === 'paused' ? resumeLabel(task) : t("暂停")}</button>}
         </div>)}
       </div>
       {state.page?.truncated ? <span className="cete_hint">{t("任务较多，已优先显示运行中的任务。")}</span>

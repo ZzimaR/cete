@@ -250,7 +250,7 @@ export const modalStyles = `
   justify-content: center;
   font-size: 11px;
   font-weight: 700;
-  color: #fff;
+  color: var(--cete-on-accent, #fff);
   border: 1.5px solid var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.24));
   transition: background 0.14s ease, border-color 0.14s ease;
 }

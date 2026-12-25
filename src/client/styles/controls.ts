@@ -1,7 +1,7 @@
 export const controlsStyles = `
 /* ── Buttons, inputs & badges (shared with modal / config page) ────────────── */
 .cete_btn {
-  height: 32px;
+  height: 34px;
   padding: 0 12px;
   border-radius: 9px;
   border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
@@ -19,16 +19,17 @@ export const controlsStyles = `
   transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
 }
 @media (hover: hover) {
-  .cete_btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06)); }
+  .cete_btn:hover:not(:disabled, .cete_btn_primary) { background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06)); }
 }
 .cete_btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .cete_btn_primary {
   background: var(--dsw-alias-state-business-primary, #4d6bfe);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--cete-on-accent, #fff);
+  font-weight: 650;
 }
 @media (hover: hover) {
-  .cete_btn_primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .cete_btn_primary:hover:not(:disabled) { filter: brightness(0.94); }
 }
 .cete_btn_danger {
   color: var(--dsw-alias-state-error-primary, #dc2626);
@@ -53,7 +54,7 @@ export const controlsStyles = `
   white-space: nowrap;
   flex: none;
 }
-.cete_badge[data-tone='agent'] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #22c55e) 14%, transparent); color: var(--dsw-alias-state-success-primary, #15803d); }
+.cete_badge[data-tone='agent'] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #3757ab) 14%, transparent); color: var(--dsw-alias-state-success-primary, #3757ab); }
 .cete_badge[data-tone='room'] { background: color-mix(in srgb, var(--dsw-alias-state-done-primary, #7c3aed) 14%, transparent); color: var(--dsw-alias-state-done-primary, #7c3aed); }
 .cete_badge[data-tone='model'] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4176e6) 12%, transparent); color: var(--dsw-alias-state-business-primary, #4176e6); }
 .cete_badge[data-tone='error'] { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 12%, transparent); color: var(--dsw-alias-state-error-primary, #dc2626); }
@@ -137,8 +138,8 @@ select.cete_input { padding-right: 28px; }
   background: var(--dsw-alias-label-caption, #9ca3af);
 }
 .cete_select_dot[data-ok='true'] {
-  background: var(--dsw-alias-state-success-primary, #16a34a);
-  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--dsw-alias-state-success-primary, #16a34a) 18%, transparent);
+  background: var(--dsw-alias-state-success-primary, #3757ab);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--dsw-alias-state-success-primary, #3757ab) 18%, transparent);
 }
 .cete_select_chev {
   flex: none;

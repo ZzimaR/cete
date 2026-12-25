@@ -9,13 +9,31 @@ const labels: Record<Task['status'], string> = localize({
   paused: '已暂停', completed: '已完成', failed: '失败', cancelled: '已取消',
 })
 
+export function canResumeRepair(task: Task) {
+  return task.status === 'paused' && task.pauseReason === 'verification' &&
+    task.acceptance?.reviews?.at(-1)?.failedCheck
+}
+
+function pendingProbe(task: Task) {
+  return task.status === 'paused' && task.pauseReason === 'verification' && task.acceptance?.reviews?.at(-1)?.probe
+}
+
+export function resumeLabel(task: Task) {
+  if (task.reviewPhase === 'review') return t("继续验收")
+  if (pendingProbe(task)) return t("核实用例")
+  return canResumeRepair(task) ? t("修复并复验") : t("恢复")
+}
+
 export function taskStatus(task: Task) {
   if (task.question) return t("等你答复")
   if (task.reviewPhase && task.status === 'pending') return task.reviewPhase === 'plan' ? t("等待制定验收方案") : t("已交稿，等待验收")
   if (task.reviewPhase && task.status === 'running') return task.reviewPhase === 'plan' ? t("正在制定方案") : t("正在验收")
-  if (task.status === 'completed' && task.verifierId) return t("验收通过")
+  if (task.status === 'completed' && task.verifierId) return task.acceptance?.plan?.scope === 'limited' ? t("已复核") : t("验收通过")
   if (task.status === 'paused') {
+    if (task.reviewPhase === 'review' && task.pauseReason === 'verification') return t("验收中断，已保留原稿")
     if (task.pauseReason === 'file_conflict') return t("文件冲突，已暂停")
+    if (canResumeRepair(task)) return t("测试未通过，等待继续")
+    if (pendingProbe(task)) return t("有待核实的用例")
     if (task.pauseReason === 'verification') return t("验收未通过，已暂停")
     if (task.pauseReason === 'interrupted') return t("执行中断，已暂停")
   }
@@ -87,6 +105,9 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
           <time>{format(item.answeredAtMs)}</time>{owner} <MentionText text={item.question} />
           <strong>{t("你的答复")}</strong> <MentionText text={item.answer} />
         </li>)}
+        {task.acceptance?.reviews?.map((entry, i) => entry.interrupted && <li key={'attempt-' + i}>
+          <time>{format(entry.atMs)}</time>{t("验收中断")} · {reviewSummary(entry.reason)}
+        </li>)}
         {task.reviewQueuedAtMs != null && <li><time>{format(task.reviewQueuedAtMs)}</time>
           {task.reviewPhase === 'plan' ? t("等待制定验收方案") : t("已交稿，等待验收")}</li>}
         {reviewer && <li><span>{t("只读验收人")}</span><MemberChip {...reviewer} /> · {t("返工 ≤ {count} 次", { count: task.acceptance!.maxReworks })}</li>}
@@ -136,6 +157,8 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
   </details>
   if (!reviews?.length) return <div className={scope ? "cete_timeline cete_reviews" : "cete_timeline"}>{scope}{history}</div>
   const single = compact && reviews.length === 1 && last?.outcome === 'accepted'
+  let version = 0
+  let previous: typeof last
   return <div className="cete_timeline cete_reviews" data-compact={single}>
     {!single && <div className="cete_review_team">
       {owner}{reviewer && <><Icon name="arrowRight" size={14} /><MemberChip {...reviewer} /></>}
@@ -143,24 +166,46 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
     </div>}
     {scope}
     {reviews.map((entry, index) => {
+      if (entry.interrupted) return index === reviews.length - 1 && task.reviewPhase === 'review' && task.pauseReason === 'verification' && <div className="cete_review_entry" key={entry.atMs + '-' + index} data-outcome="paused">
+        <div className="cete_review_heading"><span>{t("验收中断")}</span><time title={format(entry.atMs)}>{format(entry.atMs).slice(-5)}</time></div>
+        <div className="cete_review_excerpt">{reviewSummary(entry.reason)}</div>
+      </div>
       const accepted = entry.outcome === 'accepted'
       const command = checks?.projectCommand ?? checks?.command
       const verified = accepted && entry.proofs?.length
-      const reason = reviewSummary(entry.reason)
-      return <div className="cete_review_entry" key={entry.atMs + '-' + index} data-outcome={entry.outcome}>
+      version++
+      const passed = command && command + ' · exit 0'
+      const changed = passed && previous && entry.proofs?.includes(passed) && previous.proofs?.some(proof =>
+        proof.startsWith(command + ' · exit ') && /^-?[1-9]\d*$/.test(proof.slice((command + ' · exit ').length)))
+      previous = entry
+      const repair = index === reviews.length - 1 && canResumeRepair(task)
+      const reason = repair
+        ? t("执行人会先核对文件，尝试修复后重跑原测试。")
+        : entry.probe ? t("先验证这个用例，确认有误再修改。") : entry.refreshDecisionIds?.length ? t("旧稿未发送，这次只更新答复。") : reviewSummary(entry.reason)
+      return <div className="cete_review_entry" key={entry.atMs + '-' + index} data-outcome={entry.refreshDecisionIds?.length ? 'refresh' : entry.outcome}>
         {!single && <div className="cete_review_heading">
-          <b>{t("第 {count} 版", { count: index + 1 })}</b>
-          <span>{accepted ? t("验收通过") : entry.outcome === 'returned' ? t("退回返工") : t("已暂停")}</span>
+          <b>{t("第 {count} 版", { count: version })}</b>
+          <span>{accepted ? (plan?.scope === 'limited' ? t("已复核") : t("验收通过")) : entry.refreshDecisionIds?.length ? t("约定更新，重新核算") : entry.outcome === 'returned' ? t("退回返工") : entry.failedCheck ? t("测试未通过") : t("已暂停")}</span>
           <time title={format(entry.atMs)}>{format(entry.atMs).slice(-5)}</time>
         </div>}
         {verified ? <div className="cete_review_summary">
           {index === reviews.length - 1 && <DeliveryFiles task={task} />}
           {command && entry.proofs?.includes(command + ' · exit 0') && <span><Icon name="check" size={14} />{checks?.projectCommand ? t("工程验收通过") : t("命令通过")}</span>}
+          {command && !checks?.files.length && <small>{t("未核对文件版本")}</small>}
+          {changed && <span>{t("同一命令上版失败，本版通过")}</span>}
         </div> : <div className="cete_review_excerpt"><MentionText text={reason} /></div>}
+        {entry.probe && <details className="cete_review_probe">
+          <summary><Icon name="chevronRight" size={13} />{t("复核人提出的用例")}</summary>
+          <div className="cete_review_full"><b>{t("输入")}</b>{'\n'}{entry.probe.input}</div>
+          <div className="cete_review_full"><b>{t("预期结果（待核实）")}</b>{'\n'}{entry.probe.expected}</div>
+        </details>}
         <ReviewChecklist task={task} index={index} />
         <details>
           <summary><Icon name="chevronRight" size={13} />{t("验收详情")}</summary>
           {single && <time>{format(entry.atMs)}</time>}
+          {repair && <p>{reason}</p>}
+          {entry.source === 'host' && !entry.failedCheck && <p>{t("系统检查未完成或未通过，本版没有有效的同事结论。")}</p>}
+          {entry.source === 'reviewer' && <p>{t("由 {name} 复核", { name: reviewer?.name ?? task.verifierId ?? '' })}</p>}
           <div className="cete_review_full"><MentionText text={entry.reason} /></div>
           {!!entry.sharedRoomMemories && <p>{t("执行人与验收人都加载了 {count} 条相同的群记忆。请以实际检查结果为准。", { count: entry.sharedRoomMemories })}</p>}
           {!!entry.proofs?.length && <details>

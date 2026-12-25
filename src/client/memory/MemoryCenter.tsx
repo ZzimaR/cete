@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '../ConfirmDialog.tsx'
 import { ConsolidatedList } from './ConsolidatedList.tsx'
 import type { Consolidation, Finding } from '../../shared/consolidation.ts'
 import { formatRule, readRule, type LessonRule } from '../../shared/lesson-rules.ts'
@@ -39,6 +40,7 @@ export const TYPE_LABELS: Record<MemoryType, string> = localize({
 
 export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: MemoryCenterProps) {
   const [tab, setTab] = useState<TabKey>('all')
+  const [toDelete, setToDelete] = useState<MemoryRecord | null>(null)
   const typeOptions = Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }))
   const section = tab === 'pending' || tab === 'archived' ? tab : 'all'
   const [query, setQuery] = useState('')
@@ -53,6 +55,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<(MemorySavePayload & { rule?: LessonRule }) | null>(null)
   const editor = React.useRef<HTMLFormElement>(null)
+  const sharedRooms = editing?.id ? memories.find(item => item.id === editing.id)?.publications?.length : 0
   useEffect(() => { if (editing) editor.current?.scrollIntoView({ block: 'nearest' }) }, [editing?.id, Boolean(editing)])
   const [saving, setSaving] = useState(false)
 
@@ -106,6 +109,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
     const defaultScopeId = defaultScope === 'bot' ? soloBots[0]?.id : defaultScope === 'room' ? rooms[0]?.id : undefined
     setEditing({
       scope: defaultScope,
+      dmOnly: defaultScope === 'bot',
       ...(defaultScopeId ? { scopeId: defaultScopeId } : {}),
       type: defaultScope === 'user' ? 'preference' : 'fact',
       content: '',
@@ -146,7 +150,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
     }
   }
 
-  const handleAction = async (mem: MemoryRecord, action: 'pin' | 'archive' | 'restore' | 'remove' | 'approve' | 'dismiss') => {
+  const handleAction = async (mem: MemoryRecord, action: 'pin' | 'archive' | 'restore' | 'remove' | 'approve' | 'dismiss' | 'replace') => {
     try {
       if (action === 'pin') {
         await ceteApi.saveMemory({
@@ -155,7 +159,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
         })
         return reload()
       }
-      if (action === 'approve' || action === 'dismiss') {
+      if (action === 'approve' || action === 'dismiss' || action === 'replace') {
         const res = await ceteApi.confirmMemory({ id: mem.id, action })
         if (res.stale) return setError(res.reason || t("这条记忆在建议生成后已被修改或归档，请检查最新内容或忽略此建议。"))
       } else {
@@ -264,7 +268,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                 onChange={v => {
                   const nextScope = v as MemoryScope
                   const nextScopeId = nextScope === 'bot' ? soloBots[0]?.id : nextScope === 'room' ? rooms[0]?.id : undefined
-                  setEditing({ ...editing, scope: nextScope, scopeId: nextScopeId })
+                  setEditing({ ...editing, scope: nextScope, scopeId: nextScopeId, dmOnly: nextScope === 'bot' })
                 }}
                 options={[
                   { value: 'user', label: t("全局偏好（所有智能体）") },
@@ -355,11 +359,16 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                   checked={Boolean(editing.dmOnly)}
                   onChange={e => setEditing({ ...editing, dmOnly: e.target.checked })}
                 />
-                {t("仅在单聊生效（不在群聊加载）")}
+                {t("仅用于你和该角色的单聊")}
               </label>
             ) : null}
           </div>
+          {sharedRooms ? <div role="note" className="cete_lesson_help">
+            <Icon name="users" size={16} />
+            <span>{t("修改原文会停用 {count} 个群的共享结论。新内容不会同步，需要时请重新共享。", { count: sharedRooms })}</span>
+          </div> : null}
           <div className="cete_workspace_actions">
+            {editing.scope === 'bot' && !editing.rule && !editing.dmOnly && <span className="cete_hint">{t("该角色在群聊或回答同事时也能使用这条记忆。")}</span>}
             <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || (editing.rule ? Boolean(ruleError(editing.rule)) : !editing.content.trim()) || (editing.scope !== 'user' && !editing.scopeId)}>
               {saving ? t("保存中...") : t("保存记忆")}
             </button>
@@ -388,6 +397,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
         <ConsolidatedList key={JSON.stringify([tab, typeFilter, query])} records={memories} groups={groups} findings={findings} bots={bots}
           onOpen={onEditBot} onChange={changed}>
           {mem => {
+            const alternatives = mem.suggestedAction === 'add' && !!mem.targetMemoryId && !!mem.previousContent
             const pinLabel = mem.pinned ? t("取消置顶") : t("置顶")
             const scopeEntity = mem.scope !== 'user' && mem.scopeId ? botById.get(mem.scopeId) : undefined
             return (
@@ -404,7 +414,11 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                       </span>
                     )}
                     <span className="cete_chip">{TYPE_LABELS[mem.type]}</span>
-                    {mem.dmOnly ? <span className="cete_chip">{t("仅单聊")}</span> : null}
+                    {mem.published && <span className="cete_chip" data-tone="room">{t("已共享")}</span>}
+                    {mem.scope === 'bot' && <span className="cete_chip">
+                      {mem.dmOnly ? t("仅单聊") : mem.scopeId && mem.sourceConversationId === mem.scopeId
+                        ? t("来自单聊 · 群聊可用") : t("单聊与群聊")}
+                    </span>}
                     </>}
                     <LifetimeBadge item={mem} />
                     {mem.lessonKind && mem.status === 'pending' && <span className="cete_chip">{t("待确认")}</span>}
@@ -413,12 +427,14 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                   <div className="cete_memory_actions">
                     {mem.status === 'pending' ? (
                       <>
-                        <button type="button" disabled={(mem.expiresAtMs ?? Infinity) <= Date.now()} className="cete_btn cete_btn_primary" onClick={() => void handleAction(mem, 'approve')}>
+                        {alternatives && <button type="button" className="cete_btn" disabled={(mem.expiresAtMs ?? Infinity) <= Date.now()}
+                          onClick={() => void handleAction(mem, 'replace')}>{t("替换原记录")}</button>}
+                        <button type="button" disabled={(mem.expiresAtMs ?? Infinity) <= Date.now()} className={alternatives ? "cete_btn" : "cete_btn cete_btn_primary"} onClick={() => void handleAction(mem, 'approve')}>
                           {mem.suggestedAction === 'update' || mem.suggestedAction === 'merge'
                             ? t("确认更新")
                             : mem.suggestedAction === 'archive'
                               ? t("确认归档")
-                              : t("确认记住")}
+                              : alternatives ? t("两条都留") : mem.lessonKind ? t("确认记住") : t("确认新增")}
                         </button>
                         <button type="button" className="cete_btn" onClick={() => void handleAction(mem, 'dismiss')}>
                           {t("忽略")}
@@ -428,18 +444,18 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                       <>
                         {tab !== 'expired' && <button type="button" className="cete_icon_btn" title={pinLabel} aria-label={pinLabel}
                           data-active={mem.pinned} onClick={() => void handleAction(mem, 'pin')}><Icon name="pin" size={16} /></button>}
-                        {tab === 'expired' ? <button type="button" className="cete_btn" onClick={() => edit(mem)}>{t("重新启用")}</button>
+                        {!mem.published && (tab === 'expired' ? <button type="button" className="cete_btn" onClick={() => edit(mem)}>{t("重新启用")}</button>
                           : <button type="button" className="cete_icon_btn" title={t("编辑")} aria-label={t("编辑")}
-                            onClick={() => edit(mem)}><Icon name="edit" size={16} /></button>}
+                            onClick={() => edit(mem)}><Icon name="edit" size={16} /></button>)}
                         <button type="button" className="cete_icon_btn" title={t("归档")} aria-label={t("归档")}
                           onClick={() => void handleAction(mem, 'archive')}><Icon name="archive" size={16} /></button>
                       </>
                     ) : (
                       <>
-                        <button type="button" className="cete_btn" onClick={() => void handleAction(mem, 'restore')}>
+                        {!mem.published && <button type="button" className="cete_btn" onClick={() => void handleAction(mem, 'restore')}>
                           {t("恢复")}
-                        </button>
-                        <button type="button" className="cete_btn" onClick={() => void handleAction(mem, 'remove')}>
+                        </button>}
+                        <button type="button" className="cete_btn" onClick={() => setToDelete(mem)}>
                           {t("永久删除")}
                         </button>
                       </>
@@ -447,7 +463,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                   </div>
                 </div>
                 {mem.suggestedPinned !== undefined ? <div className="cete_hint">{t("确认后将{action}此记忆", { action: mem.suggestedPinned ? t("置顶") : t("取消置顶") })}</div> : null}
-                {mem.status === 'pending' && mem.previousContent && (mem.suggestedAction === 'archive' || mem.content !== mem.previousContent) ? (
+                {mem.status === 'pending' && !alternatives && mem.previousContent && (mem.suggestedAction === 'archive' || mem.content !== mem.previousContent) ? (
                   <div className="cete_hint">{t("待确认期间暂停引用原记录，忽略后恢复。")}</div>
                 ) : null}
                 {mem.previousContent ? (
@@ -455,7 +471,7 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
                 ) : (
                   <div className="cete_memory_content">{mem.lessonKind ? <RuleText content={mem.content} /> : mem.content}</div>
                 )}
-                <MemoryDetails item={mem} reload={reload} onEdit={text => edit(mem, text)} />
+                <MemoryDetails item={mem} reload={changed} rooms={rooms} onEdit={text => edit(mem, text)} />
               </div>
             )
           }}
@@ -481,6 +497,18 @@ export function MemoryCenter({ bots, onEditBot, onClose, onChanged, revision }: 
           </div>
         </details>
       ) : null}
+      {toDelete && (
+        <ConfirmDialog
+          title={t("永久删除这条记忆？")}
+          message={t("删除后无法恢复。\n{preview}", { preview: toDelete.content.length > 80 ? toDelete.content.slice(0, 80) + '…' : toDelete.content })}
+          confirmLabel={t("永久删除")}
+          onCancel={() => setToDelete(null)}
+          onConfirm={() => {
+            setToDelete(null)
+            void handleAction(toDelete, 'remove')
+          }}
+        />
+      )}
     </div>
   )
 }

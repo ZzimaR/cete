@@ -8,9 +8,12 @@ export const responsiveStyles = `
     padding-bottom: 8px;
     align-items: flex-start;
   }
-  .cete_header_left { flex: 1; flex-wrap: wrap; gap: 4px 8px; }
-  .cete_header_title { flex: 1; line-height: 28px; }
-  .cete_header_meta { flex: 0 0 100%; flex-wrap: wrap; gap: 4px; }
+  .cete_header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px 8px; }
+  .cete_header_left { display: contents; }
+  .cete_header_title { line-height: 28px; }
+  .cete_header_actions { grid-area: 1 / 3; }
+  .cete_header_meta { grid-column: 1 / -1; flex-wrap: wrap; gap: 5px; }
+  .cete_header .cete_mode_pill, .cete_header .cete_header_cwd_pill { min-height: 28px; }
   .cete_header_meta > .cete_chip[data-tone='model'] { display: none; }
   .cete_header_actions .cete_member_stack { display: none; }
   .cete_header .cete_mode_pill { white-space: nowrap; }

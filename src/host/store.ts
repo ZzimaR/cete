@@ -77,12 +77,12 @@ const TEXT_EXTENSIONS = new Set([
 
 const AVATAR_PALETTE = [
   '#4f6ef7',
-  '#0f9d78',
+  '#925274',
   '#d97706',
   '#7c3aed',
   '#e11d48',
-  '#0284c7',
-  '#059669',
+  '#5267b0',
+  '#5254aa',
   '#c026d3',
 ]
 
@@ -458,7 +458,7 @@ function createStarterBots(now: number): BotRecord[] {
       mode: 'agent',
       description: '虎鲸 · 能调用 DSH 工具的执行助手',
       systemPrompt: '你是 Orca，一头行动迅速的虎鲸，运行在 DeepSeek Harness 中的独立执行助手。请先理清目标，必要时使用可用工具查证事实，最后输出清晰、有据可查的结论。',
-      avatarColor: '#0891b2',
+      avatarColor: '#6354ac',
       avatarEmoji: 'O',
       avatarPreset: 'orca',
       modelConfig: { source: 'dsh' },
@@ -473,7 +473,7 @@ function createStarterBots(now: number): BotRecord[] {
       mode: 'chat',
       description: '白鲸 · 文案润色与总结',
       systemPrompt: '你是 Lumi，一头温柔的白鲸，擅长把复杂内容整理成清晰、简洁、友好的文字。回答时先给结论，再给要点。',
-      avatarColor: '#0ea5e9',
+      avatarColor: '#5273cc',
       avatarEmoji: 'L',
       avatarPreset: 'beluga',
       modelConfig: { source: 'dsh' },

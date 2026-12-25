@@ -11,7 +11,8 @@ export const conversationStyles = `
 }
 
 .cete_header {
-  height: max(52px, var(--dsh-frame-top-clearance, 52px));
+  height: max(58px, var(--dsh-frame-top-clearance, 58px));
+  border-bottom: 1px solid var(--cete-line);
   padding: 0 14px 0 12px;
   display: flex;
   align-items: center;
@@ -107,19 +108,30 @@ export const conversationStyles = `
 .cete_starter b { font-size: 14px; font-weight: 600; }
 .cete_starter small { display: block; color: var(--cete-fg-3); font-size: 12px; margin-top: 3px; }
 .cete_guide_icon { display: grid; place-items: center; flex: none; width: 33px; height: 33px; border-radius: 10px; color: var(--cete-accent); background: color-mix(in srgb,currentColor 10%,transparent); }
-.cete_starter[data-mode=parallel] .cete_guide_icon { color: #9070db; }
-.cete_starter[data-mode=review] .cete_guide_icon { color: #13a578; }
-.cete_review_tip { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.cete_review_tip button { flex: none; }
+.cete_starter[data-mode=parallel] .cete_guide_icon { color: var(--cete-peach); }
+.cete_starter[data-mode=review] .cete_guide_icon { color: var(--cete-accent); }
 @media (max-height: 800px), (max-width: 767px) {
   .cete_thread .cete_hero { margin-top: 8px; }
   .cete_starter { padding: 8px 10px; }
 }
 /* ── Empty / hero ───────────────────────────────────────────────────────────── */
+.cete_tide {
+  position: relative; width: 100%; height: 124px; color: var(--cete-accent);
+  display: grid; place-items: center; isolation: isolate;
+  background: radial-gradient(ellipse closest-side, var(--cete-accent-soft), transparent);
+}
+.cete_tide > svg {
+  position: absolute; width: 100%; max-height: 100%; pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, black 18% 82%, transparent);
+}
+.cete_tide > .cete_av {
+  box-shadow: 0 0 0 6px var(--cete-canvas), 0 0 0 7px var(--cete-accent-ring),
+    0 12px 35px -10px color-mix(in srgb, var(--cete-av-bg, #334155) 55%, transparent);
+}
 .cete_hero {
   width: 100%;
-  margin: max(40px, 9vh) auto 0;
-  max-width: 520px;
+  margin: clamp(14px, 7vh, 96px) auto 0;
+  max-width: 604px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -127,9 +139,41 @@ export const conversationStyles = `
   gap: 10px;
 }
 .cete_hero > .cete_av { margin-bottom: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 -4px 0 rgba(0,0,0,0.16), 0 10px 30px -12px var(--cete-av-bg, #334155); }
-.cete_hero_title { font-size: 20px; font-weight: 650; letter-spacing: -0.015em; }
-.cete_hero_desc { font-size: 13px; line-height: 1.6; color: var(--cete-fg-3); max-width: 420px; }
-.cete_hero_members { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
+.cete_hero_title { font-size: clamp(21px, 4cqi, 26px); font-weight: 680; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.cete_hero .cete_starters { width: 100%; gap: 12px; margin-top: 18px; }
+.cete_hero .cete_starter { border-radius: 16px; padding: 14px; }
+.cete_hero .cete_guide_icon { width: 37px; height: 37px; border-radius: 12px; }
+.cete_hero .cete_starter[data-mode=chat] .cete_guide_icon { color: var(--cete-sky); }
+.cete_hero .cete_starters > small { font-size: 12px; }
+@container conversation (min-width: 610px) {
+  .cete_hero .cete_starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cete_hero .cete_starter {
+    display: grid; grid-template-columns: 1fr auto; gap: 15px 6px;
+    align-content: start; position: relative; padding: 17px;
+    box-shadow: 0 6px 16px -10px #020a1926;
+  }
+  .cete_hero .cete_starter > svg { grid-area: 1 / 2; }
+  .cete_hero .cete_starter > span:nth-child(2) { grid-column: 1 / -1; line-height: 1.55; }
+  .cete_hero .cete_starter b { font-size: 15px; }
+}
+@media (max-height: 760px), (max-width: 767px) {
+  .cete_tide { height: 88px; }
+  .cete_hero .cete_starters { gap: 7px; margin-top: 6px; }
+  .cete_hero .cete_starter { padding: 10px 12px; gap: 9px; }
+}
+/* Reserve space for all three actions above the composer on short screens. */
+@media (max-height: 750px) {
+  @container conversation (width < 610px) {
+    .cete_hero:has(.cete_hero_members) { gap: 6px; margin-top: 0; }
+    .cete_hero:has(.cete_hero_members) .cete_tide { display: none; }
+    .cete_hero .cete_starter { padding: 7px 12px; }
+  }
+}
+@media (max-height: 590px) {
+  .cete_tide { display: none; }
+}
+.cete_hero_desc { overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; color: var(--cete-fg-3); max-width: 420px; }
+.cete_hero_members { display: flex; max-width: 100%; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
 .cete_hero_member {
   display: inline-flex;
   align-items: center;
