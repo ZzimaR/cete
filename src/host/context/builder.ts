@@ -68,7 +68,7 @@ function agreementTimeline(items: SelectedMemory[], input: BuildTurnContextInput
   const bySource = new Map<string, SelectedMemory>()
   for (const item of items) {
     const m = item.record
-    if (!item.due && item.use.reason === 'agreement' && !m.lessonKind && m.sourceMessageId &&
+    if (!item.due && (item.use.reason === 'agreement' || item.use.reason === 'observation') && !m.lessonKind && m.sourceMessageId &&
         m.sourceConversationId === target.id && m.scopeId === target.id &&
         m.scope === target.kind && (m.scope === 'room' || m.dmOnly)) {
       bySource.set(m.sourceMessageId, item)
@@ -78,7 +78,9 @@ function agreementTimeline(items: SelectedMemory[], input: BuildTurnContextInput
   for (const msg of input.readLocalHistory()) {
     const item = bySource.get(msg.id)
     if (!item || msg.role !== 'user' || msg.dmFromBotId || msg.status !== 'done') continue
-    timeline.set(item, msg.text.trim() === item.content ? '原话' : '整理记录')
+    if (item.use.reason === 'observation') {
+      if (msg.text.trim() === item.content) timeline.set(item, '用户陈述，不能证明现状')
+    } else timeline.set(item, msg.text.trim() === item.content ? '原话' : '整理记录')
   }
   if (timeline.size < 2) timeline.clear()
   return timeline

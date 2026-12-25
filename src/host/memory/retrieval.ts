@@ -363,11 +363,21 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const bundles = new Map<string, MemoryRecord[]>()
   // The user may be talking about something entirely different. Treat a due
   // item as a separate, local query and keep its results out of regular ranking.
-  const supporting = due ? recallCandidates(service, { ...scopeOpts, localOnly: true },
-    recallTerms(due.content, due.tags), maxRegular, true).records.filter(r =>
-    r.type === 'decision' && r.sourceConversationId === options.botId && !r.lessonKind && !excluded.has(r.id)) : []
+  const supporting: MemoryRecord[] = []
+  if (due) {
+    const local = { ...scopeOpts, localOnly: true }
+    const linked = service.agreementPeers(local, [due.id]).map(p => p.record)
+    const matches = recallCandidates(service, local, recallTerms(due.content, due.tags), maxRegular, true)
+    const evidence = new Map<string, MemoryRecord>()
+    for (const r of [...linked, ...matches.records]) {
+      if ((r.type === 'decision' || r.type === 'fact') && r.sourceConversationId === options.botId &&
+          !r.lessonKind && !r.pinned && !excluded.has(r.id)) evidence.set(r.id, r)
+    }
+    supporting.push(...evidence.values())
+  }
   if (!options.originalsOnly) {
-    const hits = [...candidateMap.values(), ...pinned].filter(r => r.type === 'decision').map(r => r.id)
+    const hits = [...candidateMap.values(), ...pinned].filter(r =>
+      r.type === 'decision' || (r.type === 'fact' && r.sourceMessageId)).map(r => r.id)
     const peers = service.agreementPeers(scopeOpts, hits.concat(supporting.map(r => r.id)))
     const primary = new Set(peers.filter(p => candidateMap.has(p.record.id) || p.record.pinned).map(p => p.topic))
     for (const { record, topic } of peers) {

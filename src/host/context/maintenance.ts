@@ -1,5 +1,5 @@
 import { SelectionCache } from '../memory/selection-cache.ts'
-import { calendarDates, commitmentWindow } from '../memory/lifecycle.ts'
+import { calendarDates, commitmentSubjects, commitmentWindow } from '../memory/lifecycle.ts'
 import { LocalRecall } from '../memory/hybrid.ts'
 import { feedbackEligible, requestKey } from '../memory/feedback.ts'
 import { JudgmentCache, canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/judgment.ts'
@@ -30,7 +30,7 @@ import {
 import { revisionPrompt, taskLessonInput, TASK_LESSON_SYSTEM, parseTaskLesson } from '../memory/lessons.ts'
 import { selectSemanticMatches, SEMANTIC_SYSTEM } from '../memory/semantic.ts'
 import { assembleContext, buildTurnContext, recallOptions, type BuildTurnContextInput } from './builder.ts'
-import { recallMemories } from '../memory/retrieval.ts'
+import { extractSearchTerms, recallCandidates, recallMemories } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { resolveModelRoute } from '../model-routing.ts'
 import { buildSkillDraftPrompt, parseSkillDraft, SKILL_DRAFT_SYSTEM_PROMPT, type SkillDraft } from '../skills/generator.ts'
@@ -195,25 +195,37 @@ export class ConversationMaintenance {
         if (!current()) return 0
         // One pass both classifies the new turn and reconciles it with the
         // current audience. Never send an assistant turn or a pending edit.
-        const commitments = target.kind === 'bot' ? this.memory.commitments(target.id).slice(0, 8).map(c => c.record) : []
+        const commitments = target.kind === 'bot' ? this.memory.commitments(target.id).map(c => c.record) : []
+        const related = recallCandidates(this.memory, {
+          botId: target.id, roomId: target.kind === 'room' ? target.id : undefined,
+          localOnly: true, includeBotMemory: target.kind === 'bot',
+        }, extractSearchTerms(content), 8, true).records
         const prior = this.memory.agreements(target.kind, target.id,
-          () => this.store.readAllMessages(target.id), userMessage.seq, commitments)
-        const open = prior.flatMap((m, i) => commitments.includes(m) ? [i] : [])
-        const input = { text: redactSecrets(content), prior: prior.map(m => m.content), open,
+          () => this.store.readAllMessages(target.id), userMessage.seq, commitments, related)
+        const outstanding = new Set(commitments.map(m => m.id))
+        const open = prior.flatMap((m, i) => outstanding.has(m.id) ? [i] : [])
+        const text = redactSecrets(content)
+        const input = { text, prior: prior.map(m => m.content), open,
+          subjects: commitmentSubjects(text, open.map(i => prior[i]!)),
           dates: target.kind === 'bot' ? calendarDates(content) : [] }
         const decision = classifyAgreement(await this.runMemoryModel(target, speaker, AGREEMENT_SYSTEM,
-          JSON.stringify(input), options?.signal, 8000), prior)
+          JSON.stringify(input), options?.signal, 8000), prior, content)
         if (!decision || !current()) return 0
-        const linked = decision.related && commitments.includes(decision.related) ? decision.related : undefined
+        if (decision.fact) {
+          return this.memory.recordAgreement(target.kind, target.id, userMessage.id, content,
+            false, decision.related, decision.tags, undefined, 'fact')
+        }
+        const linked = decision.related && outstanding.has(decision.related.id) ? decision.related : undefined
         // Only the same, explicitly named object may retire an open item.
-        if (linked && (decision.subject.length < 2 || !linked.content.includes(decision.subject) ||
-            !content.includes(decision.subject))) return 0
+        if (linked && (decision.subject.length < 2 || calendarDates(decision.subject).length ||
+            !linked.content.includes(decision.subject) || !content.includes(decision.subject) ||
+            commitments.some(m => m.id !== linked.id && m.content.includes(decision.subject)))) return 0
         if (decision.close) return linked ? this.memory.closeCommitment(linked) : 0
         const window = decision.date === undefined ? undefined : commitmentWindow(content, decision.date, userMessage.timestampMs)
         if (decision.date !== undefined && (!window || target.kind !== 'bot')) return 0
         if (linked && !window) return 0
         return this.memory.recordAgreement(target.kind, target.id, userMessage.id, content,
-          decision.review, window ? linked : decision.related, decision.tags, window)
+          decision.review, decision.related, decision.tags, window)
       }
 
       // Only the immediately preceding exchange may resolve a reference.

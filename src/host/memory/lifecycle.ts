@@ -13,20 +13,37 @@ const relativeDays = new Map([['今天', 0], ['今晚', 0], ['明天', 1], ['明
 
 // A model selects a verbatim calendar expression, never a timestamp.
 export function calendarDates(text: string) {
-  return text.match(/(?<![\d年/-])(?:\d{4}[年/-])?\d{1,2}月\d{1,2}[日号]|(?<![\d/-])\d{4}[-/]\d{1,2}[-/]\d{1,2}(?!\d)|今天|今晚|明天|明晚|(?<!大)后天/gu) ?? []
+  return text.match(/(?<![\d年/-])(?:\d{4}[年/-])?\d{1,2}月\d{1,2}[日号]|(?<![\d/-])\d{4}[-/]\d{1,2}[-/]\d{1,2}(?!\d)|(?<![\d月/-])\d{1,2}[日号]|今天|今晚|明天|明晚|(?<!大)后天/gu) ?? []
+}
+
+// Offer source words, not generated task titles. Only the model can decide
+// whether a common word actually identifies the object being rescheduled.
+const words = new Intl.Segmenter('zh', { granularity: 'word' })
+export function commitmentSubjects(text: string, open: MemoryRecord[]) {
+  const candidates = new Set<string>()
+  if (open.length) {
+    for (const { segment, isWordLike } of words.segment(text)) {
+      if (isWordLike && segment.length >= 2 && /\p{L}/u.test(segment) && !calendarDates(segment).length &&
+          open.filter(m => m.content.includes(segment)).length === 1) candidates.add(segment)
+    }
+  }
+  return [...candidates]
 }
 
 // Use local midnights, including on daylight-saving transition days.
 export function commitmentWindow(text: string, quote: string, timestamp: number) {
-  if (!quote || !calendarDates(text).some(day => day === quote)) return
+  if (!quote || !text.includes(quote)) return
+  const days = calendarDates(quote)
+  if (days.length !== 1 || !calendarDates(text).some(day => day === days[0])) return
+  quote = days[0]!
   const date = new Date(timestamp)
   date.setHours(0, 0, 0, 0)
   const relative = relativeDays.get(quote)
   if (relative !== undefined) date.setDate(date.getDate() + relative)
   else {
-    const parts = /^(?:(\d{4})[年/-])?(\d{1,2})[月/-](\d{1,2})[日号]?$/.exec(quote)
+    const parts = /^(?:(?:(\d{4})[年/-])?(\d{1,2})[月/-])?(\d{1,2})[日号]?$/.exec(quote)
     if (!parts) return
-    const month = Number(parts[2]) - 1
+    const month = parts[2] ? Number(parts[2]) - 1 : date.getMonth()
     date.setFullYear(Number(parts[1] ?? date.getFullYear()), month, Number(parts[3]))
     if (date.getMonth() !== month || date.getDate() !== Number(parts[3])) return
   }

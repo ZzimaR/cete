@@ -388,7 +388,7 @@ export class CeteMemoryService {
         const active = this.require(related.id)
         if (!active.sourceMessageId || active.updatedAtMs !== related.updatedAtMs || active.content !== related.content ||
             active.scope !== scope || active.scopeId !== scopeId || active.sourceConversationId !== scopeId ||
-            !!active.dmOnly !== !!record.dmOnly || active.type !== 'decision' || active.lessonKind ||
+            !!active.dmOnly !== !!record.dmOnly || !['decision', 'fact'].includes(active.type) || active.lessonKind ||
             active.status !== 'active' || (active.expiresAtMs ?? Infinity) <= now || this.pendingChangeIds([active]).size) {
           throw new CeteError('约定已变化，无法关联。', 'CETE_INVALID_ARGS')
         }
@@ -434,14 +434,18 @@ export class CeteMemoryService {
         record.expiresAtMs ?? null,
         record.idleDays ?? null,
       )
-      if (agreement?.starts !== undefined) {
-        if (related && !this.closeCommitment(related)) throw new CeteError('待办已变化。', 'CETE_INVALID_ARGS')
-        db.prepare('INSERT INTO memory_commitments(memory_id, starts) VALUES (?, ?)').run(record.id, agreement.starts)
-      } else if (agreement && record.status === 'active') {
+      if (agreement && record.status === 'active') {
         const join = db.prepare('INSERT OR IGNORE INTO agreement_members(memory_id, topic) VALUES (?, ?)')
         if (related) join.run(related.id, related.id)
         const parent = related && db.prepare('SELECT topic FROM agreement_members WHERE memory_id=?').get(related.id)
         join.run(record.id, parent?.topic ?? record.id)
+        // Preserve the evidence topic before retiring its old calendar entry.
+        // A new observation can join the same topic without rescheduling it.
+        if (agreement.starts !== undefined) {
+          if (related && db.prepare('SELECT 1 FROM memory_commitments WHERE memory_id=?').get(related.id) &&
+              !this.closeCommitment(related)) throw new CeteError('待办已变化。', 'CETE_INVALID_ARGS')
+          db.prepare('INSERT INTO memory_commitments(memory_id, starts) VALUES (?, ?)').run(record.id, agreement.starts)
+        }
       }
       this.syncFts(db, record)
       db.exec('COMMIT')
@@ -772,10 +776,11 @@ export class CeteMemoryService {
 
   // Source order is supplied by the host, not the time of model completion.
   agreements(scope: 'bot' | 'room', scopeId: string, history: () => MessageRecord[], beforeSeq: number,
-    open: MemoryRecord[] = []) {
-    const recent = this.list({ scope, scopeId, type: 'decision', sourceConversationId: scopeId,
-      availability: 'current', limit: 24 })
-    recent.push(...open)
+    open: MemoryRecord[] = [], matches: MemoryRecord[] = []) {
+    const recent = this.list({ scope, scopeId, sourceConversationId: scopeId,
+      availability: 'current', limit: 24 }).filter(m => m.type === 'decision' || m.type === 'fact')
+    recent.push(...matches.filter(m => m.scope === scope && m.scopeId === scopeId && m.sourceConversationId === scopeId &&
+      (m.type === 'decision' || m.type === 'fact')), ...open)
     if (!recent.length) return []
     const held = this.pendingChangeIds(recent)
     const bySource = new Map(recent.filter(m => m.sourceMessageId && !m.lessonKind && !held.has(m.id) &&
@@ -788,9 +793,17 @@ export class CeteMemoryService {
           msg.text.trim() === m.content) ordered.push(m)
     }
     let remaining = 800
-    const priority = new Set(open.map(m => m.id))
-    const chosen = ordered.slice().reverse().sort((a, b) => Number(priority.has(b.id)) - Number(priority.has(a.id)))
-      .slice(0, 8).filter(m => (remaining -= m.content.length) >= 0)
+    // Start with the closest earlier statements, then open commitments
+    // and recent context. Restore source order before presenting them.
+    const priority = new Set([...matches.slice(0, 4), ...open].map(m => m.id))
+    const position = new Map([...priority].map((id, i) => [id, i]))
+    const chosen = ordered.slice().reverse().sort((a, b) =>
+      (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity))
+      .filter(m => {
+        if (m.content.length > remaining) return false
+        remaining -= m.content.length
+        return true
+      }).slice(0, 8)
     return ordered.filter(m => chosen.includes(m))
   }
 
@@ -804,7 +817,7 @@ export class CeteMemoryService {
     const rows = this.database().prepare(`
       SELECT m.*, a.topic FROM memories m JOIN agreement_members a ON a.memory_id = m.id
       WHERE ${whereSql} AND pinned = 0
-        AND type = 'decision' AND source_conversation_id = ? AND source_message_id IS NOT NULL
+        AND type IN ('decision', 'fact') AND source_conversation_id = ? AND source_message_id IS NOT NULL
       ORDER BY created_at_ms, m.rowid LIMIT ?
     `).all(...params, id, limit + 1) as unknown as Array<MemoryRow & { topic: string }>
     if (rows.length > limit || new Set(rows.map(r => r.topic)).size === rows.length) return []
@@ -826,7 +839,8 @@ export class CeteMemoryService {
   }
 
   recordAgreement(scope: 'bot' | 'room', scopeId: string, sourceMessageId: string, content: string,
-    review: boolean, related?: MemoryRecord, tags?: string[], window?: { start: number; end: number }) {
+    review: boolean, related?: MemoryRecord, tags?: string[], window?: { start: number; end: number },
+    type: 'decision' | 'fact' = 'decision') {
     if (window && (scope !== 'bot' || review || window.end <= Date.now())) return 0
     const db = this.database()
     const previous = db.prepare(`
@@ -839,7 +853,7 @@ export class CeteMemoryService {
     `).get(scope, scopeId, scopeId, sourceMessageId)) return 0
     this.insert({
       scope, scopeId, sourceConversationId: scopeId, sourceMessageId,
-      type: 'decision', content, tags, dmOnly: scope === 'bot',
+      type, content, tags, dmOnly: scope === 'bot',
       expiresAtMs: window?.end,
       status: review ? 'pending' : 'active',
       ...(review ? related ? { suggestedAction: 'update', targetMemoryId: related.id, previousContent: related.content }

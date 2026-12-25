@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { recallMemories, CeteRuntime, CeteStore, shouldAttemptMemoryExtraction } from '../lib/index.js'
 import { previousExchange } from '../src/host/memory/extraction.ts'
+import { commitmentWindow } from '../src/host/memory/lifecycle.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 function fixture(t, config = { memoryWritePolicy: 'auto' }) {
@@ -71,6 +72,84 @@ test('A due item finds its own supporting evidence without displacing direct res
   assert.doesNotMatch(result.systemPrompt, /其他群/)
 })
 
+test('A supplement follows a rescheduled item without replacing its deadline or crossing audiences', async t => {
+  const { db, bot, run, runtime } = fixture(t, { memoryWritePolicy: 'learn' })
+  const context = () => runtime.maintenance.buildContext({ speaker: bot, allSkills: [], memoryService: db,
+    baseSystemPrompt: '', personalTurn: true, userText: '有什么轻音乐推荐吗' }, new AbortController().signal)
+  await run('我今天要核对退票凭证。', () => '{"authority":false,"decision":"due","date":"今天"}')
+  const [old] = db.commitments(bot.id)
+  const source = '最后确定是21张，负责人姓吴。'
+  await run(source, () => JSON.stringify({ authority: false, decision: 'fact', related: 0,
+    facts: [{ quote: '21张', keys: ['张数'] }, { quote: '负责人姓吴', keys: ['经办人'] },
+      { quote: '已签字', keys: ['签字'] }] }))
+  const [fact] = db.list({ type: 'fact' })
+  assert.equal(fact.content, source)
+  assert.deepEqual(fact.tags, ['张数', '经办人'])
+  assert.equal(db.commitments(bot.id)[0].record.id, old.record.id)
+  assert.match((await context()).systemPrompt, /21张/)
+  await run('退票凭证改到明天上午核对。', () =>
+    '{"authority":false,"decision":"due","date":"明天上午","subject":"退票凭证","related":0}')
+  assert.equal(db.require(old.record.id).status, 'archived')
+  const [current] = db.commitments(bot.id)
+  assert.equal(current.starts, old.record.expiresAtMs)
+  const peers = options => db.agreementPeers({ botId: bot.id, includeBotMemory: true,
+    omitCommitments: true, ...options }, [current.record.id]).map(p => p.record.id)
+  assert.deepEqual(peers({}), [fact.id])
+  assert.deepEqual(peers({ roomId: 'room' }), [])
+  assert.deepEqual(peers({ botId: 'other' }), [])
+  assert.doesNotMatch((await context()).systemPrompt, /今天到期|退票凭证/)
+  await run('退票凭证先不核对了，具体时间待定。', () =>
+    '{"authority":false,"decision":"close","subject":"退票凭证","related":1}')
+  assert.equal(db.commitments(bot.id).length, 0)
+  assert.equal(db.require(fact.id).status, 'active')
+})
+
+test('Compact source history keeps corrected facts together and never returns a partial prefix', async t => {
+  const { db, bot, run } = fixture(t, { memoryWritePolicy: 'learn' })
+  const history = (limit, options) => db.localAgreements({ botId: bot.id, includeBotMemory: true,
+    omitCommitments: true, ...options }, limit).map(m => m.content)
+  const initial = '调音台放在南侧。'
+  const next = '实际搬到东侧了。'
+  await run(initial, () => '{"authority":false,"decision":"fact"}')
+  assert.deepEqual(history(2), [])
+  await run(next, () => '{"authority":false,"decision":"fact","related":0}')
+  assert.deepEqual(history(1), [])
+  assert.deepEqual(history(2), [initial, next])
+  assert.deepEqual(history(2, { roomId: 'other' }), [])
+})
+
+test('An old source is available for reconciliation after unrelated recent work', async t => {
+  const { db, bot, run, say, calls } = fixture(t, { memoryWritePolicy: 'learn' })
+  await run('石版画的装裱材料是竹子。', () => '{"authority":false,"decision":"fact"}')
+  for (let i = 0; i < 26; i++) {
+    const text = '第' + i + '号仓库需要通风。'
+    db.recordAgreement('bot', bot.id, say(text).id, text, false)
+  }
+  await run('石版画的装裱材料换成木头。', () => '{"authority":false,"decision":"fact","related":0}')
+  assert.match(calls.at(-1), /装裱材料是竹子/)
+  const records = db.list({ type: 'fact' })
+  assert.equal(records.length, 2)
+  assert.equal(db.agreementPeers({ botId: bot.id, includeBotMemory: true }, [records[0].id]).length, 2)
+})
+
+test('A reschedule cannot retire either of two commitments on a shared word or date alone', async t => {
+  const { db, bot, run, calls } = fixture(t, { memoryWritePolicy: 'learn' })
+  for (const text of ['今天我发维修报价单。', '今天我发采购报价单。']) {
+    await run(text, () => '{"authority":false,"decision":"due","date":"今天"}')
+  }
+  const move = subject => () => JSON.stringify({ authority: false, decision: 'due', related: 0, date: '明天', subject })
+  await run('今天的报价单改明天发。', move('报价单'))
+  await run('今天的事改到明天。', move('今天'))
+  const open = db.commitments(bot.id)
+  assert.equal(open.length, 2)
+  assert.equal(open[0].starts, open[1].starts)
+  await run('维修报价单改成明天发。', move('维修报价单'))
+  assert.match(calls.at(-1), /subjects.*维修/)
+  assert.equal(db.commitments(bot.id).length, 2)
+  assert.equal(db.require(open[0].record.id).status, 'archived')
+  assert.equal(db.require(open[1].record.id).status, 'active')
+})
+
 test('An earlier group of successful reminders cannot starve later commitments', async t => {
   const { db, bot, store, run } = fixture(t, { memoryWritePolicy: 'learn' })
   for (let n = 1; n <= 9; n++) {
@@ -83,6 +162,17 @@ test('An earlier group of successful reminders cannot starve later commitments',
   const history = () => store.readAllMessages(bot.id)
   assert.equal(db.nextCommitment(bot.id, history, Date.now())?.id, records[8].id)
   assert.equal(db.nextCommitment(bot.id, () => [], Date.now()), undefined)
+})
+
+test('A day without a month is bounded to the source month, never rolled forward or taken out of another date', () => {
+  const now = new Date(2092, 3, 12, 9).getTime()
+  const resolve = (quote, source = quote) => commitmentWindow(source, quote, now)?.start
+  assert.equal(resolve('13号', '改到13号。'), new Date(2092, 3, 13).getTime())
+  assert.equal(resolve('13日', '改到5月13日。'), undefined)
+  assert.equal(resolve('11号'), undefined)
+  assert.equal(resolve('31日'), undefined)
+  assert.equal(resolve('今天或明天'), undefined)
+  assert.equal(resolve('明天', '没有明确期限'), undefined)
 })
 
 test('A dated commitment requires a verbatim valid date and can only replace or close another open item', async t => {
