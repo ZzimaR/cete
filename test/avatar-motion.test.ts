@@ -1,8 +1,24 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AVATAR_CLIP_NAMES } from '../src/client/avatars/motion.ts'
-import { AVATAR_PRESETS } from '../src/client/avatars/presets.ts'
+import { AVATAR_PRESETS, getPreset, presetTileColor } from '../src/client/avatars/presets.ts'
 import { avatarClip, type SpriteFrame } from '../src/client/avatars/renderer.ts'
+
+test('Themed avatar tiles cover every preset without recolouring custom swatches', () => {
+  for (const preset of AVATAR_PRESETS) {
+    assert.match(preset.tile, /^light-dark\(#[0-9a-f]{6}, #[0-9a-f]{6}\)$/)
+    assert.equal(presetTileColor(preset, 'new', preset.color.toUpperCase()), preset.tile)
+    assert.equal(presetTileColor(preset, 'new', 'transparent'), undefined)
+    assert.equal(presetTileColor(preset, 'new', '#123456'), undefined)
+  }
+  const orca = getPreset('orca')!
+  const butler = presetTileColor(orca, 'bot-assistant', '#4D6BFE')
+  assert.ok(butler)
+  assert.notEqual(butler, presetTileColor(orca, 'bot-researcher', '#0891b2'))
+  assert.equal(presetTileColor(orca, 'bot-researcher', '#4d6bfe'), undefined)
+  assert.equal(presetTileColor(getPreset('octopus'), 'bot-assistant', '#4d6bfe'), undefined)
+  assert.equal(presetTileColor(undefined, 'bot-assistant', '#4d6bfe'), undefined)
+})
 
 function pixels(frame: SpriteFrame) {
   const result: string[] = []
