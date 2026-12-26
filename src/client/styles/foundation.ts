@@ -3,26 +3,27 @@ export const foundationStyles = `
 .cete_shell, .cete_cfg_shell, .cete_tool_card {
   /* Inherit the host's active color scheme, including manual theme changes.
      Scope the compatibility colors to Cete and its nested controls. */
-  --cete-canvas: light-dark(#f8f9f7, #191c1c);
-  --cete-rail: light-dark(#eef1ee, #141616);
-  --cete-surface: light-dark(#ffffff, #202424);
-  --cete-surface-2: light-dark(#f2f3f1, #262626);
-  --cete-accent: light-dark(#127364, #7fd6c2);
-  --cete-on-accent: light-dark(#ffffff, #191919);
-  --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 9%, transparent);
-  --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 52%, transparent);
-  --cete-fg: light-dark(#1e2929, #ebeae8);
-  --cete-fg-2: light-dark(#494c48, #cbcac7);
-  --cete-fg-3: light-dark(#656863, #b2b1ae);
-  --cete-fg-4: light-dark(#686b66, #a4a3a1);
-  --cete-line: light-dark(#20373516, #ebeae81c);
-  --cete-line-strong: light-dark(#22232133, #ebeae834);
-  --cete-hover: light-dark(#2223210d, #ebeae812);
+  --cete-canvas: light-dark(#f3f2ee, #222221);
+  --cete-rail: light-dark(#e4e3de, #191918);
+  --cete-surface: light-dark(#fffefa, #2b2b29);
+  --cete-surface-2: light-dark(#eeede9, #323230);
+  --cete-session-selected: light-dark(#ffffff, #393937);
+  --cete-accent: light-dark(#20201f, #f5f4ef);
+  --cete-on-accent: light-dark(#ffffff, #1b1b1a);
+  --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 8%, transparent);
+  --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 65%, transparent);
+  --cete-fg: light-dark(#242423, #eeede9);
+  --cete-fg-2: light-dark(#474744, #d0cfca);
+  --cete-fg-3: light-dark(#605f5c, #b6b5b0);
+  --cete-fg-4: light-dark(#646360, #a9a8a4);
+  --cete-line: light-dark(#26252019, #f4f3ed1c);
+  --cete-line-strong: light-dark(#26252033, #f4f3ed36);
+  --cete-hover: light-dark(#2222200e, #f4f3ed15);
   --cete-active: var(--cete-accent-soft);
   --cete-subtle: color-mix(in srgb, var(--cete-fg) 5%, transparent);
-  --cete-peach: light-dark(#92562a, #edb989);
-  --cete-sky: light-dark(#326877, #97c9da);
-  --cete-amber: light-dark(#91550f, #f3bf71);
+  --cete-peach: var(--cete-fg-2);
+  --cete-sky: var(--cete-fg-2);
+  --cete-amber: light-dark(#884a0c, #f3bf71);
   --dsw-alias-bg-base: var(--cete-canvas);
   --dsw-specific-sidebar-fill: var(--cete-rail);
   --dsw-specific-bubble: color-mix(in srgb, var(--cete-accent) 9%, var(--cete-surface));
@@ -39,9 +40,9 @@ export const foundationStyles = `
   --dsw-alias-border-l2: var(--cete-line);
   --dsw-alias-border-l3: var(--cete-line-strong);
   --dsw-alias-state-business-primary: var(--cete-accent);
-  --dsw-alias-state-success-primary: light-dark(#126c54, #86ceb0);
-  --dsw-alias-state-error-primary: light-dark(#bd3046, #ff92a2);
-  --dsw-alias-state-done-primary: var(--cete-peach);
+  --dsw-alias-state-success-primary: var(--cete-fg-2);
+  --dsw-alias-state-error-primary: light-dark(#ae253a, #ff92a2);
+  --dsw-alias-state-done-primary: var(--cete-fg-3);
   --cete-mono: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
   --cete-ok: var(--dsw-alias-state-success-primary, #3757ab);
   --cete-err: var(--dsw-alias-state-error-primary, #dc2626);
@@ -196,7 +197,7 @@ export const foundationStyles = `
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px light-dark(#1721220a, #ffffff12);
+  box-shadow: inset 0 0 0 1px light-dark(#2222200a, #ffffff12);
   pointer-events: none;
 }
 .cete_av[data-contrast='lift'] {

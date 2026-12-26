@@ -5,7 +5,7 @@ import { useWorkSessions, type WorkSession } from './workbench/useWorkSessions.t
 import { SessionBrowser, SessionHandoff } from './workbench/SessionBrowser.tsx'
 import { useReadReceipts } from './workbench/useReadReceipts.ts'
 import { UsageCenter } from './UsageCenter.tsx'
-import { displayBotName, localize, t, useLocaleRefresh } from './i18n.ts'
+import { displayBotDescription, displayBotName, localize, t, useLocaleRefresh } from './i18n.ts'
 import { WorkspaceNav, type MainView } from './WorkspaceNav.tsx'
 import { useExpandedReplies } from './replyPreferences.ts'
 import { useRunStream } from './useRunStream.ts'
@@ -199,7 +199,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   botTabRef.current = botTab
   const selectedBot = bots.find(b => b.id === selectedId) ?? null
   const selectedName = displayBotName(selectedBot?.id, selectedBot?.name ?? '')
-  const selectedDescription = selectedBot?.description === BUTLER_DESCRIPTION ? t(BUTLER_DESCRIPTION) : selectedBot?.description
+  const selectedDescription = displayBotDescription(selectedBot ?? undefined)
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
   const { pendingSuggestions, refreshPendingSuggestions } = usePendingSuggestions(mainView === 'chat' && !sessions.unavailable && sessions.active?.contextMode !== 'clean' && !sessions.active?.draft ? selectedId : '', sessionId)

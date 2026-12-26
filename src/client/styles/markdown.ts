@@ -12,8 +12,8 @@ export const markdownStyles = `
 .cete_md li > ul, .cete_md li > ol { margin: 3px 0 0; }
 .cete_md li + li { margin-top: 3px; }
 .cete_md li::marker { color: var(--dsw-alias-label-tertiary, #6b7280); }
-.cete_md a { color: var(--cete-accent); text-decoration: none; }
-.cete_md a:hover { text-decoration: underline; }
+.cete_md a { color: var(--cete-accent); text-decoration: underline; text-decoration-color: var(--cete-accent-ring); text-underline-offset: .18em; }
+.cete_md a:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
 .cete_md del { color: var(--dsw-alias-label-tertiary, #6b7280); }
 .cete_md hr { border: 0; border-top: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.12)); margin: 14px 0; }
 button.cete_md_ref {
@@ -111,7 +111,7 @@ button.cete_md_ref:hover { text-decoration-style: solid; }
 .cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-meta) { color: color-mix(in srgb, #9652eb 68%, var(--cete-fg)); }
 .cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-name, .hljs-attr, .hljs-property, .hljs-variable, .hljs-selector-class, .hljs-attribute) { color: color-mix(in srgb, #3180f7 68%, var(--cete-fg)); }
 .cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-string, .hljs-regexp, .hljs-addition) { color: color-mix(in srgb, #e44f27 68%, var(--cete-fg)); }
-.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-title.class_, .hljs-built_in) { color: color-mix(in srgb, #03a381 68%, var(--cete-fg)); }
+.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-title.class_, .hljs-built_in) { color: light-dark(#923968, #efabc9); }
 .cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-title, .hljs-function, .hljs-section) { color: color-mix(in srgb, #bd7802 68%, var(--cete-fg)); }
-.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-comment, .hljs-quote) { color: color-mix(in srgb, #60964b 68%, var(--cete-fg)); }
+.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-comment, .hljs-quote) { color: var(--cete-fg-3); }
 `

@@ -139,8 +139,8 @@ export const usageStyles = `
 }
 
 .cete_usage i[data-kind] { display: block; background: var(--cete-accent); }
-.cete_usage i[data-kind='cached'] { background: var(--cete-ok); }
-.cete_usage i[data-kind='output'] { background: var(--cete-done); }
+.cete_usage i[data-kind='cached'] { background: light-dark(#706f6a, #aaa9a4); }
+.cete_usage i[data-kind='output'] { background: light-dark(#adaca7, #73726d); }
 
 .cete_usage_mix {
   display: flex;

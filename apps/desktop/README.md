@@ -18,7 +18,7 @@ pnpm run desktop:dev
 - 选角色或频道，再按「新会话」。标准模式可使用获授权的记忆，全新上下文关闭长期记忆读写。两种模式仍共享该对象的工作目录。查看历史、分支和交接时留意顶部标题。交接仅将选定的文本带入新草稿，需手动发送。
 - 分组保存在本机。普通文本草稿保存在桌面配置中，插件仅保留在当前标签页。检测到敏感模式、本地路径、附件或超长文本时不持久化草稿。请勿把应用当作密码管理器。
 - 私聊右上角可展开团队动态和工作区文件。桌面 Agent 可在角色的多个目录中列出、读取和搜索文本，新附加的目录默认只读。写入需同时满足角色权限、具体目录授权和逐次审批。多个目录重叠时以最具体的授权为准。用 git_diff 可以对比当前文件与本地 HEAD，需安装 Git 并选择普通仓库根目录。工具限制属于应用层，不能隔离其他本地进程。没有通用终端或任意网络工具。同一角色或频道仍串行执行。
-- 「人才市场」可以离线预览角色与团队。悬停输入框下方的状态栏可查看上下文和会话用量。开启关闭到托盘后，悬停图标可查看 UTC 当日用量与任务概览。
+- 「鱼才码头」可以离线预览角色与团队。悬停输入框下方的状态栏可查看上下文和会话用量。开启关闭到托盘后，悬停图标可查看 UTC 当日用量与任务概览。
 - 「存储与诊断」可预览导出、恢复和 DSH 导入。选择 DSH 的 Cete 数据目录，导入角色、会话文本和技能。便携备份还包含符合条件的记忆和排程。备份是明文，不含凭据配置、附件、工作目录内容或完整后台状态。保管好其中的聊天内容。
 - 完全退出后重新启动才会执行已确认的操作。恢复和导入会替换当前数据，保留旧目录，重置工作台本地状态。角色改为只读，导入的记忆待复核，排程禁用。请先导出再迁移。
 - 运行 `pnpm run verify` 后执行 `pnpm run desktop:check` 和 `pnpm run desktop:test`。打包后执行 `pnpm run desktop:smoke`。此测试使用临时目录，不使用真实密钥。设置 `CETE_SHOTS` 可在本地保存回归截图。
@@ -32,7 +32,7 @@ This unsigned Windows x64 development build runs without DeepSeek Harness. The r
 - Pick a role or channel and choose **New session**. Standard sessions may use permitted memories. Clean sessions disable long-term memory reads and writes. Both share the target's working directory. Check the active title before branching or handing off. A handoff copies selected text into an unsent draft.
 - Groups are local. Ordinary text drafts persist in the desktop profile or the current DSH tab. Drafts with detected secrets, paths, attachments or excessive length stay in memory. Avoid entering sensitive material.
 - Open the right panel in a direct chat to see team activity or workspace files. Desktop agents can list, read and search multiple folders. Additional folders default to read-only. Writes need role permission, the most specific matching folder grant and approval each time. Use git_diff to compare a text file to local HEAD in a regular repository root with Git installed. These application-level limits do not isolate other local processes. Arbitrary commands and network tools are unavailable. Runs on a single target are still serialized.
-- Preview roles and teams offline in the talent catalog. Hover below the composer for usage details. With close-to-tray enabled, hover over the icon for UTC daily usage and task counts.
+- Preview roles and teams offline in Crew Dock. Hover below the composer for usage details. With close-to-tray enabled, hover over the icon for UTC daily usage and task counts.
 - Under **Storage and diagnostics**, preview and queue an export, restore or DSH import. Select the DSH Cete data folder to import roles, text sessions and skills. Portable backups also support eligible memories and schedules. Backups are plaintext and can contain sensitive conversations. They omit credential settings, attachments, workspace contents and full background state.
 - Quit completely and reopen to apply the operation. Restore and import replace current data, retain the original directory and reset local workbench state. Roles become read-only, memories require review and schedules start disabled. Export before migrating.
 - Run `pnpm run verify`, `pnpm run desktop:check` and `pnpm run desktop:test` in order. After packaging, use `pnpm run desktop:smoke` with an optional local screenshot directory in `CETE_SHOTS`. This smoke test uses disposable profiles without live credentials.

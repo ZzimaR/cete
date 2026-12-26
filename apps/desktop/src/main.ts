@@ -1,5 +1,5 @@
 import {
-  app, BrowserWindow, dialog, ipcMain, Menu, Notification, protocol, session, shell, Tray, utilityProcess,
+  app, BrowserWindow, nativeTheme, dialog, ipcMain, Menu, Notification, protocol, session, shell, Tray, utilityProcess,
   type IpcMainInvokeEvent, type UtilityProcess,
 } from 'electron'
 import { join } from 'node:path'
@@ -9,7 +9,7 @@ import { attachPeek } from './tray.ts'
 import { Preferences } from './settings.ts'
 import { checkConnection } from './deepseek.ts'
 import type { Command, Reply } from './transport.ts'
-import type { SettingsPatch } from '../../../src/shared/desktop.ts'
+import type { DesktopAppearance, SettingsPatch } from '../../../src/shared/desktop.ts'
 
 const origin = 'cete://app'
 const icon = join(__dirname, 'icon.png')
@@ -24,6 +24,7 @@ protocol.registerSchemesAsPrivileged([{
 
 let window: BrowserWindow | undefined
 let tray: Tray | undefined
+let appearance: DesktopAppearance = { language: 'zh', theme: 'system' }
 let peek: ReturnType<typeof attachPeek> | undefined
 let preferences: Preferences
 let worker: UtilityProcess | undefined
@@ -77,7 +78,7 @@ async function checkActivity(busy: boolean) {
 }
 
 function receive(message: Reply) {
-  if (message.kind === 'overview') return peek?.update(message.summary)
+  if (message.kind === 'overview') return peek?.update(appearance, message.summary)
   if (message.kind === 'activity') return void checkActivity(message.busy)
   if (message.kind === 'ready') {
     if (window && !quitting) void window.loadURL(origin + '/').catch(() => {
@@ -165,9 +166,14 @@ function setTray(enabled: boolean) {
   })
   if (process.platform !== 'win32') tray.setToolTip('Cete')
   tray.on('click', show)
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: '打开 Cete', click: show },
-    { label: '退出', click: () => app.quit() },
+  refreshTrayMenu()
+}
+
+function refreshTrayMenu() {
+  const english = appearance.language === 'en'
+  tray?.setContextMenu(Menu.buildFromTemplate([
+    { label: english ? 'Open Cete' : '打开 Cete', click: show },
+    { label: english ? 'Quit' : '退出', click: () => app.quit() },
   ]))
 }
 
@@ -176,6 +182,14 @@ function registerSettings(backups: BackupManager) {
     if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame ||
         event.senderFrame.url !== origin + '/') throw Error('Invalid source')
   }
+  ipcMain.handle('appearance:set', (event, value: DesktopAppearance) => {
+    trusted(event)
+    const { language, theme } = value
+    if ((language !== 'zh' && language !== 'en') || !['light', 'dark', 'system'].includes(theme)) return
+    appearance = { language, theme }
+    refreshTrayMenu()
+    peek?.hide()
+  })
   ipcMain.handle('backup:status', event => { trusted(event); return backups.status() })
   ipcMain.handle('backup:cancel', event => { trusted(event); backups.cancel() })
   ipcMain.handle('backup:queue', (event, token: string) => { trusted(event); return backups.queue(token) })
@@ -242,7 +256,7 @@ async function start() {
   registerSettings(backups)
   Menu.setApplicationMenu(null)
   window = new BrowserWindow({
-    width: 1290, height: 860, minWidth: 420, minHeight: 530, backgroundColor: '#f7f8f8',
+    width: 1290, height: 860, minWidth: 420, minHeight: 530, backgroundColor: nativeTheme.shouldUseDarkColors ? '#222221' : '#f3f2ee',
     title: 'Cete', icon, show: false,
     webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true,
       nodeIntegration: false, webSecurity: true, webviewTag: false },
