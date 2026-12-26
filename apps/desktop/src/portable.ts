@@ -1,0 +1,181 @@
+import { createHash } from 'node:crypto'
+import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { SessionCatalog, type SessionRecord } from '../../../src/shared/sessions/catalog.ts'
+import type { BotRecord, MessageRecord, ScheduledTask, SkillRecord } from '../../../src/shared/types.ts'
+import { redactSecrets } from '../../../src/host/memory/extraction.ts'
+import { withoutSharedResult } from '../../../src/host/context/history.ts'
+import { readTables, writeTables, sanitizeMemory, type Note } from './portable-tables.ts'
+
+export interface Snapshot {
+  version: 1
+  bots: BotRecord[]
+  sessions: { session: SessionRecord; messages: MessageRecord[] }[]
+  skills: SkillRecord[]
+  memories: Note[]
+  schedules: ScheduledTask[]
+}
+
+const limit = 128 * 1024 * 1024
+function check(ok: unknown): asserts ok {
+  if (!ok) throw Error('Invalid Cete profile')
+}
+function id(s: string) {
+  check(typeof s === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(s) && s === redactSecrets(s))
+  return s
+}
+function time(n: number) {
+  check(Number.isSafeInteger(n) && n >= 0)
+  return n
+}
+function string(value: string) {
+  check(typeof value === 'string')
+  return redactSecrets(value)
+}
+function unique<T extends { id: string }>(values: T[]) {
+  check(new Set(values.map(v => v.id.toLowerCase())).size === values.length)
+  return values
+}
+
+// Only portable fields cross the boundary. Never copy credentials, provider URLs,
+// workspace bindings, runtime privileges, tool payloads or attachment references.
+function bot(b: BotRecord): BotRecord {
+  check((b.kind === 'bot' || b.kind === 'room') && id(b.id).startsWith(b.kind + '-'))
+  check((b.mode === 'chat' || b.mode === 'agent') && Array.isArray(b.memberIds))
+  return {
+    id: b.id, kind: b.kind, mode: b.mode, name: string(b.name), description: string(b.description),
+    systemPrompt: string(b.systemPrompt), memberIds: b.memberIds.map(id),
+    avatarColor: /^#[a-fA-F0-9]{6}$/.test(b.avatarColor) ? string(b.avatarColor) : '#4176e6',
+    avatarEmoji: string(b.avatarEmoji), avatarPreset: b.avatarPreset ? id(b.avatarPreset) : undefined,
+    modelConfig: { source: 'dsh' }, permissionPreset: 'read-only',
+    deniedTools: b.deniedTools?.map(string), skillIds: b.skillIds?.map(id),
+    skillBindings: b.skillBindings?.map(binding => ({
+      skillId: id(binding.skillId), mode: binding.mode === 'always' || binding.mode === 'auto' ? binding.mode : 'manual',
+    })),
+    roleMemory: b.roleMemory && { enabled: b.roleMemory.enabled === true, content: string(b.roleMemory.content) },
+    channelMemory: b.channelMemory ? string(b.channelMemory) : undefined, useRoleMemory: b.useRoleMemory !== false,
+    roomMode: b.roomMode && ['once', 'coordinator', 'relay', 'roundtable'].includes(b.roomMode) ? b.roomMode : undefined,
+    maxTurns: b.maxTurns && Number.isInteger(b.maxTurns) ? Math.max(1, Math.min(16, b.maxTurns)) : undefined,
+    createdAtMs: time(b.createdAtMs), updatedAtMs: time(b.updatedAtMs),
+  }
+}
+
+function message(m: MessageRecord): MessageRecord {
+  check(m.role === 'user' || m.role === 'bot')
+  check(['done', 'aborted', 'error'].includes(m.status))
+  return {
+    seq: time(m.seq), id: id(m.id), role: m.role, text: string(withoutSharedResult(m).text), status: m.status, timestampMs: time(m.timestampMs),
+    reviewTaskId: m.reviewTaskId ? id(m.reviewTaskId) : undefined,
+    replyToBotId: m.replyToBotId ? id(m.replyToBotId) : undefined, replyToBotName: m.replyToBotName ? string(m.replyToBotName) : undefined,
+    senderId: m.senderId ? id(m.senderId) : undefined, senderName: m.senderName ? string(m.senderName) : undefined,
+    dmFromBotId: m.dmFromBotId ? id(m.dmFromBotId) : undefined, dmFromBotName: m.dmFromBotName ? string(m.dmFromBotName) : undefined,
+  }
+}
+
+function catalog(b: BotRecord, data: unknown) {
+  return new SessionCatalog({
+    targetId: b.id, createdAtMs: b.createdAtMs, read: () => data, write: () => {}, error: reason => Error(reason),
+  }).list().map(s => ({
+    ...s, title: string(s.title).slice(0, 160).trim(), parentMessageId: s.parentMessageId ? id(s.parentMessageId) : undefined,
+  }))
+}
+
+function sanitize(value: Snapshot): Snapshot {
+  check(value.version === 1 && Array.isArray(value.sessions))
+  const bots = unique(value.bots.map(bot))
+  const targets = new Map(bots.map(b => [b.id, b.kind]))
+  for (const b of bots) check(b.memberIds.every(member => targets.get(member) === 'bot'))
+  const grouped = new Map<string, Snapshot['sessions']>()
+  for (const entry of value.sessions) {
+    const key = entry.session.targetId
+    check(targets.has(key))
+    if (!grouped.has(key)) grouped.set(key, [])
+    grouped.get(key)!.push(entry)
+  }
+  const sessions = bots.flatMap(b => {
+    const rows = grouped.get(b.id) ?? []
+    const data = { version: 1, targetId: b.id, sessions: rows.map(row => row.session) }
+    return catalog(b, data).map((session, i) => {
+      const messages = unique(rows[i]!.messages.map(message))
+      check(messages.every((entry, idx) => idx === 0 || entry.seq > messages[idx - 1]!.seq))
+      return { session, messages }
+    })
+  })
+  const skills = unique(value.skills.map(s => ({
+    id: id(s.id), name: string(s.name), description: string(s.description), instructions: string(s.instructions),
+    createdAtMs: time(s.createdAtMs), updatedAtMs: time(s.updatedAtMs), triggers: s.triggers?.map(string), tags: s.tags?.map(string),
+  })))
+  const schedules = unique(value.schedules.map(s => {
+    check(targets.has(s.botId) && (s.sessionId === undefined || grouped.get(s.botId)?.some(r => r.session.id === s.sessionId)))
+    return {
+      id: id(s.id), botId: s.botId, name: string(s.name), prompt: string(s.prompt), sessionId: s.sessionId,
+      skillIds: s.skillIds?.map(id), cron: s.cron ? string(s.cron) : undefined, intervalMinutes: time(s.intervalMinutes),
+      enabled: false, nextAtMs: time(s.nextAtMs),
+    }
+  }))
+  const memories = unique(value.memories.map(m => sanitizeMemory(m, targets)))
+  return { version: 1, bots, sessions, skills, schedules, memories }
+}
+
+function sessionDir(dir: string, targetId: string) {
+  return join(dir, 'sessions', createHash('sha256').update(targetId).digest('hex'))
+}
+function file(dir: string, session: SessionRecord) {
+  return session.legacy ? join(dir, 'history', session.targetId + '.json') : join(sessionDir(dir, session.targetId), session.id + '.json')
+}
+
+function reader() {
+  let budget = limit
+  return (path: string, fallback?: unknown) => {
+    const stat = lstatSync(path, { throwIfNoEntry: false })
+    if (!stat) return fallback
+    check(stat.isFile() && stat.nlink === 1 && (budget -= stat.size) >= 0)
+    return JSON.parse(readFileSync(path, 'utf8'))
+  }
+}
+
+function folder(path: string) {
+  const stat = lstatSync(path, { throwIfNoEntry: false })
+  check(!stat || stat.isDirectory())
+}
+
+export function readProfile(dir: string, importing: boolean): Snapshot {
+  folder(dir)
+  folder(join(dir, 'sessions'))
+  folder(join(dir, 'history'))
+  const json = reader()
+  const bots = unique((json(join(dir, 'bots.json')) as BotRecord[]).map(bot))
+  const sessions = bots.flatMap(b => {
+    const root = sessionDir(dir, b.id)
+    folder(root)
+    return catalog(b, json(join(root, 'index.json'))).map(session => ({ session, messages: json(file(dir, session), []) }))
+  })
+  const skills = json(join(dir, 'skills.json'), [])
+  // Never open SQLite from a user-selected directory.
+  const tables = importing ? { memories: [], schedules: [] } : readTables(dir, new Set(bots.map(b => b.id)))
+  return sanitize({ version: 1, bots, sessions, skills, ...tables })
+}
+
+export function readSnapshot(path: string) {
+  return sanitize(reader()(path))
+}
+export function saveSnapshot(path: string, value: unknown) {
+  const json = JSON.stringify(value)
+  check(Buffer.byteLength(json) <= limit)
+  writeFileSync(path, json, { flag: 'wx', mode: 0o600 })
+}
+
+export function writeProfile(dir: string, value: Snapshot) {
+  saveSnapshot(join(dir, 'bots.json'), value.bots)
+  saveSnapshot(join(dir, 'skills.json'), value.skills)
+  saveSnapshot(join(dir, 'seed-state.json'), { assistantSeeded: true })
+  mkdirSync(join(dir, 'history'))
+  for (const b of value.bots) {
+    const root = sessionDir(dir, b.id)
+    const rows = value.sessions.filter(row => row.session.targetId === b.id)
+    mkdirSync(root, { recursive: true })
+    saveSnapshot(join(root, 'index.json'), { version: 1, targetId: b.id, sessions: rows.map(r => r.session) })
+    for (const row of rows) saveSnapshot(file(dir, row.session), row.messages)
+  }
+  writeTables(dir, value.memories, value.schedules)
+}

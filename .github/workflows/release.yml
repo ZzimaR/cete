@@ -27,6 +27,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
+      - run: pnpm run desktop:check
+      - run: pnpm run desktop:build
+      - run: pnpm run desktop:test
       - run: pnpm exec playwright install --with-deps chromium
       - run: bash test/browser/host-ci.sh
 

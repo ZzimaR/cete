@@ -1,5 +1,6 @@
 import { annotatePublications, installPublications, isPublished, linkPublication } from './publications.ts'
 import { containsSecretPattern } from './extraction.ts'
+import { installMemorySchema } from './schema.ts'
 import { JudgmentFeedback, installFeedback } from './feedback.ts'
 import { conflictTargets, installOrganization, MemoryOrganization } from './organization.ts'
 import { Consolidations, installConsolidations } from './consolidation.ts'
@@ -26,6 +27,7 @@ export interface CreateMemoryInput {
   tags?: string[]
   sourceMessageId?: string
   sourceConversationId?: string
+  sourceSessionId?: string
   importance?: number
   pinned?: boolean
   dmOnly?: boolean
@@ -69,6 +71,7 @@ export interface ListMemoryFilter {
   status?: MemoryStatus | 'all'
   type?: MemoryType
   sourceConversationId?: string
+  sourceSessionId?: string
   lessonsOnly?: boolean
   query?: string
   limit?: number
@@ -98,6 +101,7 @@ interface MemoryRow {
   tags_json: string | null
   source_message_id: string | null
   source_conversation_id: string | null
+  source_session_id: string | null
   importance: number
   pinned: number
   dm_only: number
@@ -181,6 +185,7 @@ function rowToRecord(row: MemoryRow): MemoryRecord {
     content: row.content,
     ...(tags.length > 0 ? { tags } : {}),
     ...(row.source_message_id ? { sourceMessageId: row.source_message_id } : {}),
+    ...(row.source_session_id ? { sourceSessionId: row.source_session_id } : {}),
     ...(row.source_conversation_id ? { sourceConversationId: row.source_conversation_id } : {}),
     importance: row.importance,
     pinned: Boolean(row.pinned),
@@ -227,45 +232,12 @@ export class CeteMemoryService {
     if (!sqlite) throw new CeteError('Cete memory requires SQLite in the DSH runtime.', 'CETE_AGENT_UNAVAILABLE')
     mkdirSync(this.dataDir, { recursive: true })
     const db = new sqlite.DatabaseSync(this.filename())
-    db.exec(`
-      PRAGMA journal_mode = WAL;
-      PRAGMA temp_store = MEMORY;
-      PRAGMA busy_timeout = 5000;
-      CREATE TABLE IF NOT EXISTS memories (
-        id TEXT PRIMARY KEY,
-        scope TEXT NOT NULL,
-        scope_id TEXT,
-        type TEXT NOT NULL DEFAULT 'fact',
-        content TEXT NOT NULL,
-        tags_json TEXT,
-        source_message_id TEXT,
-        source_conversation_id TEXT,
-        importance INTEGER NOT NULL DEFAULT 3,
-        pinned INTEGER NOT NULL DEFAULT 0,
-        dm_only INTEGER NOT NULL DEFAULT 0,
-        status TEXT NOT NULL DEFAULT 'active',
-        suggested_action TEXT,
-        target_memory_id TEXT,
-        previous_content TEXT,
-        suggested_pinned INTEGER,
-        created_at_ms INTEGER NOT NULL,
-        updated_at_ms INTEGER NOT NULL,
-        last_used_at_ms INTEGER,
-        expires_at_ms INTEGER
-      );
-      CREATE INDEX IF NOT EXISTS idx_memories_scope_status ON memories(scope, scope_id, status);
-      CREATE INDEX IF NOT EXISTS idx_memories_updated ON memories(updated_at_ms DESC);
-      CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
-        id UNINDEXED,
-        content,
-        tags,
-        tokenize = 'trigram'
-      );
-    `)
+    installMemorySchema(db)
     // Forward-compatible column migration for existing memory.sqlite files
     const cols = new Set(
       (db.prepare('PRAGMA table_info(memories)').all() as Array<{ name: string }>).map(c => c.name),
     )
+    if (!cols.has('source_session_id')) db.exec('ALTER TABLE memories ADD COLUMN source_session_id TEXT')
     if (!cols.has('lesson_kind')) db.exec('ALTER TABLE memories ADD COLUMN lesson_kind TEXT')
     if (!cols.has('lesson_task_id')) db.exec('ALTER TABLE memories ADD COLUMN lesson_task_id TEXT')
     db.exec('CREATE INDEX IF NOT EXISTS idx_memory_lessons ON memories(lesson_task_id) WHERE lesson_task_id IS NOT NULL')
@@ -366,6 +338,7 @@ export class CeteMemoryService {
       content,
       tags: normalizeTags(input.tags),
       ...(input.sourceMessageId ? { sourceMessageId: String(input.sourceMessageId).trim() } : {}),
+      ...(input.sourceSessionId ? { sourceSessionId: String(input.sourceSessionId).trim() } : {}),
       ...(input.sourceConversationId ? { sourceConversationId: String(input.sourceConversationId).trim() } : {}),
       importance: normalizeImportance(input.importance),
       pinned: Boolean(input.pinned),
@@ -406,11 +379,11 @@ export class CeteMemoryService {
       db.prepare(`
         INSERT INTO memories (
           id, lesson_kind, lesson_task_id, scope, scope_id, type, content, tags_json,
-          source_message_id, source_conversation_id,
+          source_message_id, source_conversation_id, source_session_id,
           importance, pinned, dm_only, status,
           suggested_action, target_memory_id, previous_content, suggested_pinned,
           created_at_ms, updated_at_ms, last_used_at_ms, expires_at_ms, idle_days
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.id,
         record.lessonKind ?? null,
@@ -422,6 +395,7 @@ export class CeteMemoryService {
         record.tags && record.tags.length > 0 ? JSON.stringify(record.tags) : null,
         record.sourceMessageId ?? null,
         record.sourceConversationId ?? null,
+        record.sourceSessionId ?? null,
         record.importance,
         record.pinned ? 1 : 0,
         record.dmOnly ? 1 : 0,
@@ -674,12 +648,13 @@ export class CeteMemoryService {
         db.prepare(`
           UPDATE memories SET content = ?, type = ?, pinned = ?, updated_at_ms = ?, tags_json = ?,
             expires_at_ms = CASE WHEN idle_days IS NULL THEN expires_at_ms ELSE ? + idle_days * ? END,
-            lesson_kind = ?, lesson_task_id = ?, source_conversation_id = ?, source_message_id = ?
+            lesson_kind = ?, lesson_task_id = ?, source_conversation_id = ?, source_session_id = ?, source_message_id = ?
           WHERE id = ? AND status = 'active'
         `).run(nextContent, nextType, nextPinned ? 1 : 0, Math.max(now, target.updatedAtMs + 1),
           tags?.length ? JSON.stringify(tags) : null, now, DAY_MS,
           (promote ? pending.lessonKind : target.lessonKind) ?? null, (promote ? pending.lessonTaskId : target.lessonTaskId) ?? null,
           (reviseSource ? pending.sourceConversationId : target.sourceConversationId) ?? null,
+          (reviseSource ? pending.sourceSessionId : target.sourceSessionId) ?? null,
           (reviseSource ? pending.sourceMessageId : target.sourceMessageId) ?? null, target.id)
         const updatedRow = db.prepare('SELECT * FROM memories WHERE id = ?').get(target.id) as unknown as MemoryRow
         const updatedRecord = rowToRecord(updatedRow)
@@ -877,7 +852,7 @@ export class CeteMemoryService {
 
   recordAgreement(scope: 'bot' | 'room', scopeId: string, sourceMessageId: string, content: string,
     review: boolean, related?: MemoryRecord, tags?: string[], window?: { start: number; end: number; retain?: string[] },
-    type: 'decision' | 'fact' = 'decision') {
+    type: 'decision' | 'fact' = 'decision', sourceSessionId?: string) {
     if (window && (scope !== 'bot' || review || window.end <= Date.now())) return 0
     const db = this.database()
     const previous = db.prepare(`
@@ -889,7 +864,7 @@ export class CeteMemoryService {
       SELECT 1 FROM memories WHERE scope=? AND scope_id=? AND source_conversation_id=? AND source_message_id=? LIMIT 1
     `).get(scope, scopeId, scopeId, sourceMessageId)) return 0
     this.insert({
-      scope, scopeId, sourceConversationId: scopeId, sourceMessageId,
+      scope, scopeId, sourceConversationId: scopeId, sourceMessageId, sourceSessionId,
       type, content, tags, dmOnly: scope === 'bot',
       expiresAtMs: window?.end,
       status: review ? 'pending' : 'active',
@@ -1018,6 +993,13 @@ export class CeteMemoryService {
     if (filter?.type) {
       where.push('type = ?')
       params.push(filter.type)
+    }
+    if (filter?.sourceSessionId) {
+      if (filter.sourceSessionId === `legacy:${filter.sourceConversationId}`) where.push('source_session_id IS NULL')
+      else {
+        where.push('source_session_id = ?')
+        params.push(filter.sourceSessionId)
+      }
     }
     if (filter?.sourceConversationId) {
       where.push('source_conversation_id = ?')

@@ -100,6 +100,7 @@ try {
   await capture('results-dark-320', drawer)
   await drawer.getByRole('button', { name: '关闭群聊面板' }).click()
   await page.setViewportSize(desktop)
+  await shell.locator('.cete_workspace_more summary').click()
   await shell.locator('.cete_nav_inbox_btn').click()
   await panel.locator('.cete_inbox_card .cete_question').waitFor()
   assert.equal(await panel.locator('.cete_inbox_card .cete_question_meta').count(), 0)

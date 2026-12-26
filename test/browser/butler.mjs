@@ -71,6 +71,7 @@ try {
 
   await shell.locator('.cete_sidebar_scroll .cete_item').first().waitFor()
   assert.equal(await nav.getByRole('button', { name: '模板与草稿', exact: true }).count(), 0)
+  await shell.locator('.cete_workspace_more summary').click()
   await nav.getByRole('button', { name: /Cete 管家/ }).click()
   await shell.locator('.cete_header_title').getByText('Cete 管家', { exact: true }).waitFor()
   await shell.locator('.cete_butler_card').first().waitFor()

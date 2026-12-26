@@ -1,3 +1,4 @@
+import { historyTarget } from '../../shared/sessions/catalog.ts'
 import { isUserCorrection } from '../memory/extraction.ts'
 import { updateThinking, type ThinkingTime } from '../../shared/thinking.ts'
 import type { Context } from '@deepseek-ai/cordis'
@@ -117,6 +118,7 @@ async function runModel(
   const creationGuidance = speaker.canManageBots ? `\n\n${BUTLER_CREATION_GUIDANCE}` : ''
   const builtContext = await services.maintenance.buildContext({
     speaker,
+    sessionId: collabContext.sessionId,
     room: target.kind === 'room' ? target : undefined,
     baseSystemPrompt: `${basePrompt}${creationGuidance}`,
     userText: originalTaskContent || userMessage.text,
@@ -134,7 +136,7 @@ async function runModel(
   let output: TurnOutput
   const activeWindow = speaker.mode === 'agent' ? Math.min(cfg.maxHistoryMessages, 16) : cfg.maxHistoryMessages
   const { messages, compaction, earlier } = await prepareHistory(
-    services.store, services.maintenance, target.id, run, activeWindow, signal, !separateReplies,
+    services.store, services.maintenance, target.id, run, activeWindow, signal, !separateReplies, collabContext.sessionId,
   )
   const isRoom = target.kind === 'room'
   const entries = buildConversationEntries(services.store, messages, {
@@ -234,7 +236,7 @@ export async function executeSpeakerTurn(
     collabContext.parentTaskId = undefined
     if (item.objective && item.replyTo) {
       publicTask = services.tasks.createTask({
-        conversationId: target.id, conversationName: target.name, mode: 'public',
+        conversationId: target.id, sessionId: collabContext.sessionId, conversationName: target.name, mode: 'public',
         ownerId: speaker.id, ownerName: speaker.name, objective: item.objective,
         requesterId: item.replyTo.id, requesterName: item.replyTo.name,
       })
@@ -335,7 +337,7 @@ export async function executeSpeakerTurn(
       }
     }
 
-    const saved = services.store.appendMessage(target.id, {
+    const saved = services.store.appendMessage(historyTarget(target.id, collabContext.sessionId), {
       role: 'bot',
       ...replyMetadata(),
       ...(replacesMessageId ? { resumeContext } : {}),
@@ -373,7 +375,7 @@ export async function executeSpeakerTurn(
       if (userAborted) services.tasks.markCancelled(publicTask.id, '任务已由用户取消')
       else services.tasks.markFailed(publicTask.id, msg, timedOut ? 'timeout' : 'error')
     }
-    const savedErr = services.store.appendMessage(target.id, {
+    const savedErr = services.store.appendMessage(historyTarget(target.id, collabContext.sessionId), {
       role: 'bot',
       ...replyMetadata(),
       resumeContext: {

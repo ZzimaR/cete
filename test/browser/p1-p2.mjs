@@ -105,7 +105,7 @@ try {
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await shell.getByTitle('切换团队协作模式').click()
   await shell.getByRole('button', { name: /总管统筹/ }).click()
-  await shell.locator('.cete_mode_pill').getByText('群聊默认 · 总管', { exact: true }).waitFor()
+  await shell.locator('.cete_mode_pill[data-mode="coordinator"]').filter({ hasText: '总管' }).waitFor()
 
   // 3. Configure per-role deniedTools on Agent bot Orca (inside folded Advanced section)
   await shell.locator('.cete_item').filter({ has: page.getByText('Orca', { exact: true }) }).click()
@@ -223,6 +223,7 @@ try {
     return route.fulfill({ json: { ok: true, items: [], unreadCount: 0 } })
   })
   await page.route('**/api/cete/tasks?*', route => route.fulfill({ json: { ok: true, tasks: [], activeCount: 0 } }))
+  await shell.locator('.cete_workspace_more summary').click()
   await shell.getByRole('button', { name: '任务与收件箱' }).click()
   await shell.getByText(/收件箱为空/).waitFor()
   await shell.getByText('任务中心', { exact: true }).click()

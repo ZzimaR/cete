@@ -33,6 +33,8 @@ try {
   const wizard = shell.locator('.cete_wizard')
   const button = name => wizard.getByRole('button', { name, exact: true })
   const open = async () => {
+    await shell.locator('.cete_item').first().waitFor()
+    await shell.locator('.cete_workspace_more summary').click()
     await nav.getByRole('button', { name: /Cete 管家/ }).click()
     await shell.getByRole('button', { name: '创建向导' }).click()
   }

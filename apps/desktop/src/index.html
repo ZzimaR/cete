@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; frame-src blob: 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Cete</title>
+<style>
+html,body,#root { margin:0;height:100%;overflow:hidden;background:light-dark(#fff,#1c1d1e);font-family:'Segoe UI','Microsoft YaHei',sans-serif }
+#boot { height:100%;display:grid;place-content:center;justify-items:center;gap:14px;font:600 16px system-ui }
+#boot img {border-radius:14px}
+button,summary {cursor:pointer}
+button:disabled {cursor:default}
+</style>
+</head>
+<body><div id="root"><div id="boot"><img src="/icon.png" alt="" width="56" height="56">Cete</div></div><script src="/renderer.js" defer></script></body>
+</html>

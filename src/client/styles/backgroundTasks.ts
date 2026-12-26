@@ -105,7 +105,7 @@ export const backgroundTasksStyles = `
 .cete_bg_task_steer:hover {
   text-decoration: underline;
 }
-.cete_composer_wrap:has(.cete_bg_steer_form) > .cete_composer { display: none; }
+.cete_composer_wrap:has(.cete_bg_steer_form) > :is(.cete_composer, .cete_compose_scope) { display: none; }
 .cete_steer_recipient {
   flex: 0 0 100%;
   overflow: hidden;

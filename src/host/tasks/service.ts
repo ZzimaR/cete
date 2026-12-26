@@ -41,6 +41,7 @@ const INVALIDATE_REVIEW = `
   review_phase=NULL, review_at_ms=NULL, submission_json=NULL`
 
 export interface CreateCollabTaskInput {
+  sessionId?: string
   wakeKey?: string
   parentTaskId?: string
   chainId?: string
@@ -67,6 +68,7 @@ export interface CreateCollabTaskInput {
 }
 
 export interface ListCollabTasksFilter {
+  sessionId?: string
   results?: boolean
   beforeResult?: string
   taskId?: string
@@ -81,6 +83,7 @@ export interface ListCollabTasksFilter {
 }
 
 export interface PushInboxInput {
+  sessionId?: string
   recipientId?: string
   fromBotId?: string
   fromBotName?: string
@@ -100,6 +103,7 @@ export interface ListInboxFilter {
 }
 
 interface TaskRow {
+  session_id: string | null
   result_more?: number
   objective_more?: number
   id: string
@@ -141,6 +145,7 @@ interface TaskRow {
 }
 
 interface InboxRow {
+  session_id: string | null
   body_more?: number
   id: string
   recipient_id: string
@@ -156,7 +161,7 @@ interface InboxRow {
   created_at_ms: number
 }
 
-const taskPreview = (limit: number) => `id, parent_task_id, chain_id, conversation_id, conversation_name, requester_id, requester_name,
+const taskPreview = (limit: number) => `id, parent_task_id, chain_id, conversation_id, session_id, conversation_name, requester_id, requester_name,
   owner_id, owner_name, mode, status, depends_on_json, notify_bot_id, notify_bot_name, hop_count,
   timeout_sec, termination_reason, runner_id, acceptance_json, verifier_id, inspect_only,
   pause_reason, review_phase, review_at_ms, question_json, answers_json,
@@ -166,7 +171,7 @@ const taskPreview = (limit: number) => `id, parent_task_id, chain_id, conversati
   substr(result, 1, ${limit}) AS result, substr(result, ${limit + 1}, 1) != '' AS result_more`
 const TASK_PREVIEW = taskPreview(PREVIEW)
 
-const INBOX_PREVIEW = `id, recipient_id, from_bot_id, from_bot_name, conversation_id, conversation_name, task_id, kind,
+const INBOX_PREVIEW = `id, recipient_id, from_bot_id, from_bot_name, conversation_id, session_id, conversation_name, task_id, kind,
   title, read, created_at_ms,
   substr(body, 1, ${PREVIEW}) AS body, substr(body, ${PREVIEW + 1}, 1) != '' AS body_more`
 
@@ -197,6 +202,7 @@ function rowToTask(row: TaskRow): CollabTaskRecord {
     ...(row.inspect_only ? { inspectOnly: true } : {}),
     ...(row.post_result === 0 ? { postResultToConversation: false } : {}),
     ...(row.chain_id ? { chainId: row.chain_id } : {}),
+    ...(row.session_id ? { sessionId: row.session_id } : {}),
     conversationId: row.conversation_id,
     ...(row.conversation_name ? { conversationName: row.conversation_name } : {}),
     requesterId: row.requester_id,
@@ -232,6 +238,7 @@ function rowToInbox(row: InboxRow): InboxItemRecord {
     recipientId: row.recipient_id,
     ...(row.from_bot_id ? { fromBotId: row.from_bot_id } : {}),
     ...(row.from_bot_name ? { fromBotName: row.from_bot_name } : {}),
+    ...(row.session_id ? { sessionId: row.session_id } : {}),
     ...(row.conversation_id ? { conversationId: row.conversation_id } : {}),
     ...(row.conversation_name ? { conversationName: row.conversation_name } : {}),
     ...(row.task_id ? { taskId: row.task_id } : {}),
@@ -342,7 +349,11 @@ export class CeteTaskInboxService {
       const cols = new Set(
         (db.prepare('PRAGMA table_info(collab_tasks)').all() as Array<{ name: string }>).map(c => c.name),
       )
+      if (!db.prepare('PRAGMA table_info(inbox_items)').all().some(col => col.name === 'session_id')) {
+        db.exec('ALTER TABLE inbox_items ADD COLUMN session_id TEXT')
+      }
       const migrations: Array<[string, string]> = [
+        ['session_id', 'ALTER TABLE collab_tasks ADD COLUMN session_id TEXT'],
         ['acceptance_json', 'ALTER TABLE collab_tasks ADD COLUMN acceptance_json TEXT'],
         ['verifier_id', 'ALTER TABLE collab_tasks ADD COLUMN verifier_id TEXT'],
         ['inspect_only', 'ALTER TABLE collab_tasks ADD COLUMN inspect_only INTEGER NOT NULL DEFAULT 0'],
@@ -436,17 +447,17 @@ export class CeteTaskInboxService {
       : null
     const inserted = db.prepare(`
       INSERT INTO collab_tasks (
-        id, parent_task_id, chain_id, conversation_id, conversation_name,
+        id, parent_task_id, chain_id, conversation_id, session_id, conversation_name,
         requester_id, requester_name, owner_id, owner_name,
         objective, mode, status, depends_on_json,
         notify_bot_id, notify_bot_name, hop_count, timeout_sec,
         runner_id, lease_expires_at_ms, post_result, verifier_id, inspect_only, acceptance_json,
         created_at_ms, updated_at_ms
       )
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
       WHERE NOT EXISTS (
         SELECT 1 FROM json_each(?) AS dep
-        LEFT JOIN collab_tasks AS upstream ON upstream.id = dep.value AND upstream.conversation_id = ?
+        LEFT JOIN collab_tasks AS upstream ON upstream.id = dep.value AND upstream.conversation_id = ? AND upstream.session_id IS ?
         WHERE upstream.id IS NULL
       ) ON CONFLICT(id) DO NOTHING
     `).run(
@@ -454,6 +465,7 @@ export class CeteTaskInboxService {
       input.parentTaskId ?? null,
       input.chainId ?? null,
       input.conversationId,
+      input.sessionId ?? null,
       input.conversationName ?? null,
       input.requesterId,
       input.requesterName,
@@ -477,10 +489,11 @@ export class CeteTaskInboxService {
       now,
       JSON.stringify(deps),
       input.conversationId,
+      input.sessionId ?? null,
     )
     if (!inserted.changes && input.wakeKey) {
       const existing = this.getTask(id)
-      if (existing) return existing
+      if (existing?.conversationId === input.conversationId && existing.sessionId === input.sessionId) return existing
     }
     if (!inserted.changes) throw new CeteError('Task dependencies must still exist in the same conversation.', 'CETE_INVALID_ARGS')
     return this.getTask(id)!
@@ -635,6 +648,10 @@ export class CeteTaskInboxService {
       clauses.push('conversation_id = ?')
       params.push(filter.conversationId)
     }
+    if (filter.conversationId || filter.sessionId) {
+      clauses.push("COALESCE(session_id, '') = ?")
+      params.push(filter.sessionId ?? '')
+    }
     if (filter.parentTaskId) {
       clauses.push('parent_task_id = ?')
       params.push(filter.parentTaskId)
@@ -655,10 +672,10 @@ export class CeteTaskInboxService {
     return rows.map(rowToTask)
   }
 
-  countActiveTasks(conversationId?: string): number {
+  countActiveTasks(conversationId?: string, sessionId?: string): number {
     const db = this.ensureDb()
-    const row = db.prepare(`SELECT COUNT(*) AS cnt FROM collab_tasks WHERE status IN ('pending', 'running', 'waiting', 'paused') AND (? IS NULL OR conversation_id = ?)`)
-      .get(conversationId || null, conversationId || null) as { cnt: number } | undefined
+    const row = db.prepare(`SELECT COUNT(*) AS cnt FROM collab_tasks WHERE status IN ('pending', 'running', 'waiting', 'paused') AND (? IS NULL OR (conversation_id = ? AND session_id IS ?))`)
+      .get(conversationId || null, conversationId || null, sessionId ?? null) as { cnt: number } | undefined
     return Number(row?.cnt ?? 0)
   }
 
@@ -1055,7 +1072,7 @@ export class CeteTaskInboxService {
       .filter(t => t.dependsOnTaskIds?.includes(upstream.id))
   }
 
-  evaluateDependencies({ conversationId, dependsOnTaskIds: ids }: Pick<CollabTaskRecord, 'conversationId' | 'dependsOnTaskIds'>) {
+  evaluateDependencies({ conversationId, sessionId, dependsOnTaskIds: ids }: Pick<CollabTaskRecord, 'conversationId' | 'sessionId' | 'dependsOnTaskIds'>) {
     const failedDeps: CollabTaskRecord[] = []
     const missingDepIds: string[] = []
     let chainId: string | undefined
@@ -1065,11 +1082,11 @@ export class CeteTaskInboxService {
       this.dependencyQuery ??= this.ensureDb().prepare(`
         SELECT dep.value AS requested, t.status AS state, t.chain_id AS parent_chain, failure.*
         FROM json_each(?) dep
-        LEFT JOIN collab_tasks t ON t.id = dep.value AND t.conversation_id = ?
+        LEFT JOIN collab_tasks t ON t.id = dep.value AND t.conversation_id = ? AND t.session_id IS ?
         LEFT JOIN collab_tasks failure ON failure.id = t.id AND t.status IN ('failed','cancelled')
         ORDER BY dep.key
       `)
-      const rows = this.dependencyQuery.all(JSON.stringify(ids), conversationId) as unknown as Array<
+      const rows = this.dependencyQuery.all(JSON.stringify(ids), conversationId, sessionId ?? null) as unknown as Array<
         TaskRow & { requested: string; state: CollabTaskStatus | null; parent_chain: string | null }
       >
       for (const row of rows) {
@@ -1154,15 +1171,16 @@ export class CeteTaskInboxService {
     db.prepare(`
       INSERT INTO inbox_items (
         id, recipient_id, from_bot_id, from_bot_name,
-        conversation_id, conversation_name, task_id,
+        conversation_id, session_id, conversation_name, task_id,
         kind, title, body, read, created_at_ms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
     `).run(
       id,
       recipientId,
       input.fromBotId ?? null,
       input.fromBotName ?? null,
       input.conversationId ?? null,
+      input.sessionId ?? (input.taskId ? this.getTask(input.taskId, true)?.sessionId : undefined) ?? null,
       input.conversationName ?? null,
       input.taskId ?? null,
       input.kind,

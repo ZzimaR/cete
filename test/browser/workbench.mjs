@@ -158,6 +158,7 @@ async function checkGuide(browser, room, bots) {
     await shell.getByText('如何验收', { exact: true }).click()
     await shell.getByText('复核人只检查结果，不能修改文件或执行命令。', { exact: true }).waitFor()
     await shell.getByText('如何验收', { exact: true }).click()
+    await shell.locator('.cete_workspace_more summary').click()
     await guide.click()
     assert.equal(await shell.locator('.cete_starter:disabled').count(), 4)
     await shell.getByText('返回会话', { exact: true }).click()
@@ -170,6 +171,7 @@ async function checkGuide(browser, room, bots) {
     await shell.getByTitle('取消本次安排，恢复群聊默认').click()
     assert.equal(await input.inputValue(), draft)
     await input.fill('')
+    await shell.locator('.cete_workspace_more summary').click()
     await guide.click()
     await shell.getByText('关联本地项目', { exact: true }).click()
     const editor = shell.locator('.cete_editor_modal')
@@ -193,6 +195,7 @@ async function checkGuide(browser, room, bots) {
     await page.evaluate(() => localStorage.setItem('cete.locale', 'en'))
     await page.reload()
     await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+    await shell.locator('.cete_workspace_more summary').click()
     await shell.locator('.cete_new_btn').click()
     await editor.getByRole('button', { name: 'Channel', exact: true }).click()
     await editor.getByRole('button', { name: 'Create channel', exact: true }).waitFor()
@@ -479,6 +482,7 @@ try {
   await page.evaluate(() => Object.defineProperty(navigator, 'userAgent', {
     configurable: true, value: 'Mozilla/5.0 (Windows NT 10.0) Chrome/140 Electron/38',
   }))
+  await shell.locator('.cete_workspace_more summary').click()
   await shell.getByRole('button', { name: '技能中心', exact: true }).first().click()
   await shell.locator('.cete_scroll').waitFor({ state: 'detached' })
   await select(dm.name)
@@ -870,6 +874,7 @@ try {
     answered = true
     await route.fulfill({ json: { ok: true } })
   })
+  await shell.locator('.cete_workspace_more summary').click()
   await inboxButton.click()
   const inboxQuestion = shell.locator('.cete_inbox_card .cete_question')
   await inboxQuestion.waitFor()
@@ -883,6 +888,7 @@ try {
   await shell.locator('.cete_inbox_body strong').waitFor()
   await shell.getByText('前往会话', { exact: true }).click()
   await shell.locator('.cete_result_focus').waitFor()
+  await shell.locator('.cete_workspace_more summary').click()
   await inboxButton.click()
   await shell.locator('.cete_inbox_body').waitFor()
   notice.taskId = 'task-removed'

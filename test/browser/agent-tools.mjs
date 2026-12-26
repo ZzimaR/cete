@@ -14,6 +14,7 @@ let tools = [{ name: 'subagent', description: '委派一个独立任务' }, { na
 let roleId
 let sent = false
 async function inspect(name, expected) {
+  await shell.locator('.cete_workspace_more summary').click()
   await shell.locator('.cete_guide_link').click()
   await shell.locator('.cete_guide').getByText('DSH 子代理').click()
   await panel.getByText(expected, { exact: false }).first().waitFor()
@@ -51,19 +52,19 @@ try {
   assert.match(await shell.locator('.cete_composer_input').inputValue(), /DSH 子代理/)
   assert.equal(sent, false)
   await inspect('draft', '已有草稿')
-  await page.keyboard.press('Escape')
+  await modal.getByTitle('关闭', { exact: true }).click()
   tools = [{ name: 'subagent_fork', description: '分派任务', denied: true }]
   await inspect('denied', '当前角色已禁用')
   assert.equal(await panel.getByText('填入示例').count(), 0)
-  await page.keyboard.press('Escape')
+  await modal.getByTitle('关闭', { exact: true }).click()
   tools = [{ name: 'other_subagent', description: 'not a delegation tool' }]
   await inspect('missing', '未发现子代理工具')
-  await page.keyboard.press('Escape')
+  await modal.getByTitle('关闭', { exact: true }).click()
   tools = [{ name: 'subagent', description: '委派任务' }]
   await shell.locator('.cete_item').filter({ hasText: 'Moby' }).first().click()
   await inspect('chat-mode', '需使用 DSH 模型')
   assert.equal(await panel.getByText('填入示例').count(), 0)
-  await page.keyboard.press('Escape')
+  await modal.getByTitle('关闭', { exact: true }).click()
   await shell.locator('.cete_item').filter({ hasText: '鲸群议会' }).first().click()
   await inspect('room', '请在成员的单聊中查看')
   assert.equal(await panel.getByText('填入示例').count(), 0)

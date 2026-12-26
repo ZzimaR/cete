@@ -9,10 +9,10 @@ export function isActiveTask(task: CollabTaskRecord) {
   return taskGroup(task) === 'active' || task.status === 'paused'
 }
 
-export async function recentTasks(conversationId?: string) {
-  const page = await ceteApi.listTasks({ conversationId, status: 'all', limit: 100 })
+export async function recentTasks(conversationId?: string, sessionId?: string) {
+  const page = await ceteApi.listTasks({ conversationId, sessionId, status: 'all', limit: 100 })
   if (page.activeCount <= page.tasks.filter(isActiveTask).length) return page
-  const active = await ceteApi.listTasks({ conversationId, status: 'active', limit: 200 })
+  const active = await ceteApi.listTasks({ conversationId, sessionId, status: 'active', limit: 200 })
   const rows = new Map(page.tasks.map(task => [task.id, task]))
   for (const task of active.tasks) rows.set(task.id, task)
   return { tasks: [...rows.values()], activeCount: active.activeCount }

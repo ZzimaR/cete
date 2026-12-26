@@ -13,7 +13,17 @@ export interface SessionListItem extends SessionRecord {
   lastAtMs?: number
 }
 
+export type SessionContextMode = 'standard' | 'clean'
+
+/** IDs passed to older consumers are omitted only for the original conversation. */
+export function historyTarget(targetId: string, sessionId?: string): HistoryTarget {
+  return sessionId === undefined ? targetId : { targetId, sessionId }
+}
+
 export interface SessionRecord {
+  contextMode?: SessionContextMode
+  parentSessionId?: string
+  parentMessageId?: string
   id: string
   targetId: string
   /** The untitled legacy session gets a localized label from the client. */
@@ -25,6 +35,7 @@ export interface SessionRecord {
 }
 
 export interface CreateSessionInput {
+  contextMode?: SessionContextMode
   title: string
   clientRequestId?: string
 }
@@ -61,8 +72,13 @@ function validRequestId(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(value)
 }
 
-function publicSession({ id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
-  return { id, targetId, title, legacy, createdAtMs, updatedAtMs, ...(archivedAtMs !== undefined ? { archivedAtMs } : {}) }
+function publicSession({ parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
+  return {
+    id, targetId, title, legacy, createdAtMs, updatedAtMs,
+    ...(contextMode ? { contextMode } : {}),
+    ...(parentSessionId ? { parentSessionId, parentMessageId } : {}),
+    ...(archivedAtMs !== undefined ? { archivedAtMs } : {}),
+  }
 }
 
 function validTimestamps({ createdAtMs, updatedAtMs, archivedAtMs, legacy }: SessionRecord): boolean {
@@ -82,6 +98,11 @@ function validCatalog(data: unknown, targetId: string): data is SessionCatalogDa
     if (!item || item.targetId !== targetId || typeof item.id !== 'string' || ids.has(item.id)) return false
     if (item.legacy !== (item.id === legacyId) || (!item.legacy && !uuid.test(item.id))) return false
     if (!validTitle(item.title) && !(item.legacy && item.title === '')) return false
+    if (item.contextMode !== undefined && (item.legacy || !['standard', 'clean'].includes(item.contextMode))) return false
+    if (item.parentSessionId !== undefined || item.parentMessageId !== undefined) {
+      if (item.legacy || !item.parentSessionId || !ids.has(item.parentSessionId) ||
+          typeof item.parentMessageId !== 'string' || !item.parentMessageId) return false
+    }
     if (!validTimestamps(item)) return false
     ids.add(item.id)
     if (item.clientRequestId !== undefined) {
@@ -137,19 +158,57 @@ export class SessionCatalog {
   }
 
   create(input: CreateSessionInput): SessionRecord {
-    const title = this.title(input?.title)
-    const { clientRequestId } = input
+    return this.insert(this.load(), input)
+  }
+
+  branch(sessionId: string, messageId: string, input: Partial<CreateSessionInput>,
+    initialize: (source: SessionRecord, destination: SessionRecord) => void): SessionRecord {
     const data = this.load()
+    const source = this.find(data, sessionId)
+    if (!messageId || typeof messageId !== 'string') throw this.options.error('Missing message id.', 'CETE_INVALID_ARGS')
+    if (input.contextMode !== undefined && input.contextMode !== (source.contextMode ?? 'standard')) {
+      throw this.options.error('Branches inherit the source context mode.', 'CETE_INVALID_ARGS')
+    }
+    return this.insert(data, {
+      contextMode: source.contextMode, clientRequestId: input.clientRequestId,
+      title: input.title ?? (source.title || new Date().toISOString()),
+    }, {
+      parentSessionId: source.id, parentMessageId: messageId,
+      initialize: destination => initialize(publicSession(source), destination),
+    })
+  }
+
+  private insert(data: SessionCatalogData, input: CreateSessionInput, branch?: {
+    parentSessionId: string
+    parentMessageId: string
+    initialize(destination: SessionRecord): void
+  }): SessionRecord {
+    const title = this.title(input?.title)
+    const { clientRequestId, contextMode } = input
+    if (contextMode !== undefined && contextMode !== 'standard' && contextMode !== 'clean') {
+      throw this.options.error('Unknown session context mode.', 'CETE_INVALID_ARGS')
+    }
     if (clientRequestId !== undefined) {
       if (!validRequestId(clientRequestId)) throw this.options.error('Invalid client request id.', 'CETE_INVALID_ARGS')
       const existing = data.sessions.find(row => row.clientRequestId === clientRequestId)
-      if (existing) return publicSession(existing)
+      if (existing) {
+        if (existing.parentSessionId !== branch?.parentSessionId || existing.parentMessageId !== branch?.parentMessageId) {
+          throw this.options.error('Session request already used for a different source.', 'CETE_INVALID_ARGS')
+        }
+        if ((existing.contextMode ?? 'standard') !== (contextMode ?? 'standard')) {
+          throw this.options.error('Session request already used with a different context mode.', 'CETE_INVALID_ARGS')
+        }
+        return publicSession(existing)
+      }
     }
     const now = Date.now()
     const row: StoredSession = {
-      id: globalThis.crypto.randomUUID(), targetId: data.targetId, legacy: false, title,
+      id: globalThis.crypto.randomUUID(), targetId: data.targetId, legacy: false, title, ...(contextMode ? { contextMode } : {}),
       createdAtMs: now, updatedAtMs: now, ...(clientRequestId ? { clientRequestId } : {}),
+      ...(branch ? { parentSessionId: branch.parentSessionId, parentMessageId: branch.parentMessageId } : {}),
     }
+    // Publish only after the independent history is durable. Retries skip initialization.
+    branch?.initialize(publicSession(row))
     this.options.write({ ...data, sessions: [...data.sessions, row] })
     return publicSession(row)
   }

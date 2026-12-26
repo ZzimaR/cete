@@ -22,7 +22,7 @@ export function TaskQuestion({ task, refresh, reply, showMeta = true }: {
     setBusy(true)
     setError('')
     try {
-      const result = await ceteApi.answerTask(task.id, task.conversationId, question.id, message.trim(), quiet)
+      const result = await ceteApi.answerTask(task.id, task.conversationId, question.id, message.trim(), quiet, task.sessionId)
       if (quiet && !result?.saved) setError(t("已答复，记忆已变化，未保存提问偏好。"))
     } catch (err) {
       setError(t(err instanceof Error ? err.message : String(err)))

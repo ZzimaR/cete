@@ -5,6 +5,7 @@ import { ceteApi } from './api.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { CeteSelect } from './ui.tsx'
+import { legacySessionId, type SessionListItem } from '../shared/sessions/catalog.ts'
 
 export type WorkspaceTool = 'search' | 'memory' | 'schedule' | 'host'
 
@@ -25,7 +26,7 @@ type Props = {
   skills?: SkillRecord[]
   onClose: () => void
   onEditBot: (bot: PublicBotRecord) => void
-  onSelect: (botId: string) => void
+  onSelect: (botId: string, sessionId?: string) => void
 }
 
 function message(error: unknown): string {
@@ -44,11 +45,11 @@ export function WorkspaceTools(props: Props) {
     <div className="cete_backdrop" onClick={event => { if (event.target === event.currentTarget) onClose() }}>
       <section className="cete_modal cete_workspace_modal" role="dialog" aria-modal="true" aria-labelledby="cete_workspace_tool_title">
         <div className="cete_modal_head">
-          <div className="cete_modal_title" id="cete_workspace_tool_title">{TITLES[tool]}</div>
+          <div className="cete_modal_title" id="cete_workspace_tool_title">{window.ceteDesktop && tool === 'host' ? t("工作区工具") : TITLES[tool]}</div>
           <button className="cete_icon_btn" autoFocus onClick={onClose} title={t("关闭")}><Icon name="close" size={16} /></button>
         </div>
         <div className="cete_modal_body">
-          {tool === 'search' ? <HistorySearch onSelect={props.onSelect} /> : null}
+          {tool === 'search' ? <HistorySearch bots={props.bots} onSelect={props.onSelect} /> : null}
           {tool === 'memory' ? <MemoryIndex {...props} /> : null}
           {tool === 'schedule' ? <ScheduleEditor bots={props.bots} skills={props.skills ?? []} onSelect={props.onSelect} /> : null}
           {tool === 'host' ? <HostTools key={props.current?.id} {...props} /> : null}
@@ -58,12 +59,40 @@ export function WorkspaceTools(props: Props) {
   )
 }
 
-function HistorySearch({ onSelect }: Pick<Props, 'onSelect'>) {
+type SearchResult = HistorySearchHit & { sessionTitle?: string }
+
+function HistorySearch({ bots, onSelect }: Pick<Props, 'bots' | 'onSelect'>) {
   const [query, setQuery] = useState('')
-  const [hits, setHits] = useState<HistorySearchHit[] | null>(null)
-  const [preview, setPreview] = useState<{ hit: HistorySearchHit; messages: MessageRecord[] } | null>(null)
+  const [hits, setHits] = useState<SearchResult[] | null>(null)
+  const [preview, setPreview] = useState<{ hit: SearchResult; messages: MessageRecord[] } | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const active = useRef(false)
+  useEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
+  const search = async () => {
+    const text = query.trim()
+    const results: SearchResult[] = []
+    const queue = [...bots]
+    const worker = async () => {
+      while (active.current && queue.length) {
+        const target = queue.shift()!
+        const sessions = await ceteApi.listSessions(target.id)
+        for (const session of sessions) {
+          if (!active.current) return
+          if (session.messageCount === 0) continue
+          const matches = await ceteApi.searchHistory(text, target.id, session.id)
+          results.push(...matches.map(hit => ({ ...hit, sessionTitle: session.title || t("原有会话") })))
+          results.sort((a, b) => b.timestampMs - a.timestampMs || b.seq - a.seq)
+          if (results.length > 50) results.length = 50
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: 3 }, worker))
+    if (active.current) setHits(results)
+  }
   const run = async (action: () => Promise<void>) => {
     setPending(true)
     setError('')
@@ -75,7 +104,7 @@ function HistorySearch({ onSelect }: Pick<Props, 'onSelect'>) {
       <form className="cete_workspace_actions" onSubmit={event => {
         event.preventDefault()
         setPreview(null)
-        void run(async () => setHits(await ceteApi.searchHistory(query.trim())))
+        if (!pending && query.trim()) void run(search)
       }}>
         <input className="cete_input" aria-label={t("搜索消息正文")} maxLength={200} value={query} onChange={event => setQuery(event.target.value)} placeholder={t("搜索消息正文")} />
         <button className="cete_btn" disabled={pending || !query.trim()}>{t("搜索")}</button>
@@ -84,8 +113,8 @@ function HistorySearch({ onSelect }: Pick<Props, 'onSelect'>) {
       {preview ? (
         <div className="cete_cfg_card">
           <div className="cete_cfg_head">
-            <strong>{preview.hit.botName} · 消息上下文</strong>
-            <button className="cete_btn" onClick={() => onSelect(preview.hit.botId)}>{t("打开会话")}</button>
+            <strong>{preview.hit.botName} · {preview.hit.sessionTitle} · {t("消息上下文")}</strong>
+            <button className="cete_btn" onClick={() => onSelect(preview.hit.botId, preview.hit.sessionId)}>{t("打开会话")}</button>
           </div>
           {preview.messages.map(item => (
             <p className="cete_history_excerpt" key={item.id}>
@@ -96,11 +125,11 @@ function HistorySearch({ onSelect }: Pick<Props, 'onSelect'>) {
       ) : null}
       {hits?.length === 0 ? <p className="cete_hint">{t("没有匹配消息。")}</p> : null}
       {hits?.map(hit => (
-        <button type="button" key={hit.botId + ':' + hit.messageId} className="cete_workspace_result" disabled={pending} onClick={() => void run(async () => {
-          const result = await ceteApi.getMessages(hit.botId, 4, hit.seq + 1)
+        <button type="button" key={[hit.botId, hit.sessionId, hit.messageId].join(':')} className="cete_workspace_result" disabled={pending} onClick={() => void run(async () => {
+          const result = await ceteApi.getMessages(hit.botId, 4, hit.seq + 1, undefined, undefined, hit.sessionId)
           setPreview({ hit, messages: result.messages })
         })}>
-          <strong>{hit.botName}</strong><span>{hit.snippet}</span>
+          <strong>{hit.botName} · {hit.sessionTitle}</strong><span>{hit.snippet}</span>
         </button>
       ))}
     </>
@@ -140,6 +169,18 @@ function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSele
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [removeTarget, setRemoveTarget] = useState<ScheduledTask | null>(null)
+  const [sessions, setSessions] = useState<SessionListItem[]>([])
+  useEffect(() => {
+    let live = true
+    setSessions([])
+    if (draft.botId) void ceteApi.listSessions(draft.botId).then(rows => {
+      if (live) setSessions(rows.filter(row => row.archivedAtMs === undefined))
+    }).catch(error => { if (live) setError(message(error)) })
+    return () => { live = false }
+  }, [draft.botId])
+  const destination = draft.sessionId ?? legacySessionId(draft.botId)
+  const sessionChoices = sessions.filter(row => row.targetId === draft.botId)
+  const unavailable = !sessionChoices.some(row => row.id === destination)
   const reqSeqRef = useRef(0)
   const run = async (input?: Parameters<typeof ceteApi.schedules>[0]) => {
     const seq = ++reqSeqRef.current
@@ -170,11 +211,12 @@ function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSele
   }, [])
   return (
     <>
-      <p className="cete_hint">{t("宿主运行期间按分钟间隔或 Cron 表达式定时执行（支持最多 4 路并发），错过的多次执行会合并。")}</p>
+      <p className="cete_hint">{window.ceteDesktop ? t("应用运行期间按间隔或 Cron 执行定时任务，多次错过的执行会合并。")
+        : t("宿主运行期间按分钟间隔或 Cron 表达式定时执行（支持最多 4 路并发），错过的多次执行会合并。")}</p>
       <form className="cete_cfg_card" onSubmit={async event => {
         event.preventDefault()
-        if (!draft.botId) return
-        const ok = await run({ action: 'save', task: { ...draft, cron: draft.cron?.trim() || undefined } })
+        if (!draft.botId || unavailable) return
+        const ok = await run({ action: 'save', task: { ...draft, sessionId: destination, cron: draft.cron?.trim() || undefined } })
         if (ok) setDraft({ name: '', botId: '', prompt: '', skillIds: [], enabled: true, intervalMinutes: 60, cron: '' })
       }}>
         <label className="cete_field">{t("任务名称")}<input className="cete_input" required maxLength={80} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
@@ -184,10 +226,16 @@ function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSele
             ariaLabel={t("目标会话")}
             placeholder={t("选择角色或团队")}
             value={draft.botId}
-            onChange={val => setDraft({ ...draft, botId: val })}
+            onChange={val => setDraft({ ...draft, botId: val, sessionId: undefined })}
             options={bots.map(bot => ({ value: bot.id, label: bot.name, hint: bot.kind === 'room' ? t("团队") : bot.mode === 'agent' ? 'Agent' : 'Chat' }))}
           />
         </div>
+        {draft.botId && <label className="cete_field">{t("每次运行所在的会话")}
+          <select className="cete_input" value={destination} onChange={event => setDraft({ ...draft, sessionId: event.target.value })}>
+            {unavailable && <option value={destination} disabled>{sessionChoices.length ? t("原会话不可用，请重新选择") : t("正在读取…")}</option>}
+            {sessionChoices.map(row => <option key={row.id} value={row.id}>{row.title || t("原有会话")}</option>)}
+          </select>
+        </label>}
         <label className="cete_field">{t("任务内容")}<textarea className="cete_textarea" required maxLength={8000} value={draft.prompt} onChange={event => setDraft({ ...draft, prompt: event.target.value })} /></label>
         {skills.length > 0 ? (
           <div className="cete_field">
@@ -217,7 +265,7 @@ function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSele
         </div>
         <label className="cete_member_row"><input type="checkbox" checked={draft.enabled} onChange={event => setDraft({ ...draft, enabled: event.target.checked })} />{t("启用定时执行")}</label>
         <div className="cete_workspace_actions">
-          <button className="cete_btn cete_btn_primary" disabled={pending || !draft.botId}>{draft.id ? t("保存更改") : t("创建定时任务")}</button>
+          <button className="cete_btn cete_btn_primary" disabled={pending || !draft.botId || unavailable}>{draft.id ? t("保存更改") : t("创建定时任务")}</button>
           {draft.id ? <button type="button" className="cete_btn" onClick={() => setDraft({ name: '', botId: '', prompt: '', skillIds: [], enabled: true, intervalMinutes: 60, cron: '' })}>{t("新建")}</button> : null}
         </div>
       </form>
@@ -262,7 +310,7 @@ function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSele
           <strong>{entry.taskName} · {{ running: t("运行中"), completed: t("已完成"), partial: t("部分完成"), failed: t("失败"), interrupted: t("已中断") }[entry.status]}</strong>
           <span className="cete_hint">{new Date(entry.startedAtMs).toLocaleString()}</span>
           {entry.detail ? <span>{entry.detail}</span> : null}
-          {entry.conversationRunId && bots.some(bot => bot.id === entry.botId) ? <button className="cete_btn" onClick={() => onSelect(entry.botId)}>{t("查看会话")}</button> : null}
+          {entry.conversationRunId && bots.some(bot => bot.id === entry.botId) ? <button className="cete_btn" onClick={() => onSelect(entry.botId, entry.sessionId)}>{t("查看会话")}</button> : null}
         </div>
       ))}
     </>
@@ -292,7 +340,7 @@ function HostTools({ current, hostReady, showSubagents, onFillExample, onEditBot
     : !permitted.length ? t("当前角色已禁用") : ''
   return (
     <>
-      <details className="cete_subagent_guide" open={showSubagents}>
+      {!window.ceteDesktop && <details className="cete_subagent_guide" open={showSubagents}>
         <summary>
           <b>{t("DSH 子代理")}</b>
           <span>{current ? current.name + ' · ' : ''}{blocked || permitted.map(tool => tool.name).join(', ')}</span>
@@ -311,10 +359,10 @@ function HostTools({ current, hostReady, showSubagents, onFillExample, onEditBot
         {agent && (needsSetup || (delegation.length > 0 && !permitted.length)) &&
           <button type="button" className="cete_btn" onClick={() => onEditBot(agent)}>{t("编辑智能体")}</button>}
         <p>{t("要让 Cete 群成员协作，请在群聊输入框的「＋」菜单选「后台并行」。")}</p>
-      </details>
-      <p>{t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
+      </details>}
+      <p>{window.ceteDesktop ? t("在角色的高级设置里调整工具权限。每次修改文件前都需要确认。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
       {error ? <p role="alert" className="cete_modal_error">{error}</p> : null}
-      {tools?.length === 0 ? <p className="cete_hint">{t("宿主当前没有全局注册的外部工具。Agent 专属工具会在它的执行会话中加载。")}</p> : null}
+      {tools?.length === 0 ? <p className="cete_hint">{window.ceteDesktop ? t("当前没有可用工具。") : t("宿主当前没有全局注册的外部工具。Agent 专属工具会在它的执行会话中加载。")}</p> : null}
       {tools?.length ? <>
         <input type="search" className="cete_input" value={search} onChange={event => setSearch(event.target.value)}
           placeholder={t("搜索工具名称或说明")} aria-label={t("搜索工具名称或说明")} />

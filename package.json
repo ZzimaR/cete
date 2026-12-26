@@ -65,6 +65,12 @@
     }
   },
   "scripts": {
+    "desktop:build": "pnpm --filter cete-desktop run build",
+    "desktop:dev": "pnpm --filter cete-desktop run start",
+    "desktop:pack": "pnpm --filter cete-desktop run pack",
+    "desktop:test": "node --experimental-strip-types --test apps/desktop/test/*.test.ts",
+    "desktop:smoke": "node apps/desktop/test/windows.mjs",
+    "desktop:check": "pnpm --filter cete-desktop run typecheck",
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test test/*.test.mjs test/*.test.ts",

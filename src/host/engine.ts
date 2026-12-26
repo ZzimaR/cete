@@ -1,3 +1,4 @@
+import { historyTarget } from '../shared/sessions/catalog.ts'
 import type { MemorySource } from '../shared/consolidation.ts'
 import { ASSIGNMENT_GUIDANCE, DELIVERY_GUIDANCE, ROLE_DESIGN } from '../shared/roles.ts'
 import { containsSecretPattern } from './memory/extraction.ts'
@@ -72,6 +73,7 @@ export { listDshModels } from './model-routing.ts'
 export const CETE_VERSION = manifest.version
 
 interface ActiveRun {
+  sessionId?: string
   afterDispatch?: () => void
   runId: string
   botId: string
@@ -80,6 +82,7 @@ interface ActiveRun {
 }
 
 export interface AskOptions {
+  sessionId?: string
   botIdOrName: string
   text: string
   attachmentIds?: string[]
@@ -110,6 +113,7 @@ export interface AskOptions {
 }
 
 export interface AskResult {
+  sessionId?: string
   runId: string
   target: BotRecord
   userMessage: MessageRecord
@@ -154,6 +158,7 @@ export class CeteRuntime {
     this.outbox = new MessageOutbox(this.tasks.database, store,
       options => this.ask(options),
       (room, members, item) => this.dispatchDuringRun(room, members, item),
+      target => this.findActiveRunForTarget(target),
     )
     this.scheduler = new AgentScheduler(store.dataDir, ownerId => {
       if (this.disposed) return
@@ -251,10 +256,13 @@ export class CeteRuntime {
   private resolveTaskOwner(task: CollabTaskRecord): BotRecord | undefined {
     const owner = this.store.getBot(task.ownerId)
     const conversation = this.store.getBot(task.conversationId)
+    if (task.sessionId) {
+      try { this.store.resolveSessionId(task.conversationId, task.sessionId, true) } catch { return undefined }
+    }
     const parent = task.parentTaskId && this.tasks.getTask(task.parentTaskId, true)
     if (!owner || owner.kind !== 'bot' || owner.id !== task.ownerId || !conversation || conversation.id !== task.conversationId ||
       (conversation.kind === 'room' && !conversation.memberIds.includes(owner.id)) ||
-      (parent && parent.conversationId !== task.conversationId)) return undefined
+      (parent && (parent.conversationId !== task.conversationId || parent.sessionId !== task.sessionId))) return undefined
     return owner
   }
 
@@ -322,9 +330,9 @@ export class CeteRuntime {
     return cfg.memoryWritePolicy !== 'manual' && cfg.semanticRecall && cfg.backgroundModelMode !== 'off'
   }
 
-  reportMemoryMisuse(conversationId: string, messageId: string, memoryId: string, withdraw = false) {
+  reportMemoryMisuse(conversationId: string, messageId: string, memoryId: string, withdraw = false, sessionId?: string) {
     const target = this.store.getBot(conversationId)
-    const reply = target && this.store.getMessagesAround(conversationId, messageId, 0)?.at(-1)
+    const reply = target && this.store.getMessagesAround(historyTarget(conversationId, sessionId), messageId, 0)?.at(-1)
     const ref = reply?.contextTrace?.loadedMemories.find(m => m.id === memoryId)?.judgmentRef
     if (!this.canLearnJudgments() || !target || !ref || ref.id !== memoryId || reply?.role !== 'bot' ||
         reply.status !== 'done' || (target.kind === 'room' && !target.memberIds.includes(reply.senderId ?? '')) ||
@@ -434,6 +442,10 @@ export class CeteRuntime {
     return this.agentRunner.canReadHistory(sessionId, targetId)
   }
 
+  historySessionId(hostSessionId: string) {
+    return this.agentRunner.historySessionId(hostSessionId)
+  }
+
   getStore(): CeteStore {
     return this.store
   }
@@ -515,6 +527,7 @@ export class CeteRuntime {
     requesterId?: string
     requesterName?: string
     conversationId?: string
+    sessionId?: string
     conversationName?: string
     parentTaskId?: string
     chainId?: string
@@ -546,6 +559,7 @@ export class CeteRuntime {
     }
 
     const conversationId = input.conversationId?.trim() || owner.id
+    const sessionId = this.store.resolveSessionId(conversationId, input.sessionId, true)
     const conv = this.store.getBot(conversationId)
     if (!conv || conv.id !== conversationId) throw new CeteError('任务会话不存在。', 'CETE_NOT_FOUND')
     const room = conv.kind === 'room' ? conv : undefined
@@ -564,13 +578,13 @@ export class CeteRuntime {
     const effectiveTimeoutSec = Math.max(owner.timeoutSec ?? room?.timeoutSec ?? cfg.defaultTimeoutSec, 60)
 
     const cleanDeps = [...new Set(input.dependsOnTaskIds?.map(id => id.trim()))]
-    const deps = this.tasks.evaluateDependencies({ conversationId, dependsOnTaskIds: cleanDeps })
+    const deps = this.tasks.evaluateDependencies({ conversationId, sessionId, dependsOnTaskIds: cleanDeps })
     if (deps.blockers) {
       throw new CeteError(`前置依赖任务不可用或已失败/取消，无法派发下游任务：${deps.blockers}`, 'CETE_INVALID_ARGS')
     }
 
     const parentTask = input.parentTaskId ? this.tasks.getTask(input.parentTaskId, true) : undefined
-    if (input.parentTaskId && parentTask?.conversationId !== conversationId) {
+    if (input.parentTaskId && (parentTask?.conversationId !== conversationId || parentTask.sessionId !== sessionId)) {
       throw new CeteError('父任务不属于当前会话。', 'CETE_INVALID_ARGS')
     }
     const chainId = input.chainId?.trim() || parentTask?.chainId || deps.chainId || `chain-${randomUUID().slice(0, 8)}`
@@ -600,7 +614,7 @@ export class CeteRuntime {
       inspectOnly: input.inspectOnly,
       parentTaskId: input.parentTaskId,
       chainId,
-      conversationId,
+      conversationId, sessionId,
       conversationName: input.conversationName ?? conv?.name ?? owner.name,
       requesterId: input.requesterId || 'user',
       requesterName: input.requesterName || '用户',
@@ -699,7 +713,7 @@ export class CeteRuntime {
                 objective: handoffNote,
                 requesterId: owner.id,
                 requesterName: owner.name,
-                conversationId: settledTask.conversationId,
+                conversationId: settledTask.conversationId, sessionId: settledTask.sessionId,
                 conversationName: settledTask.conversationName,
                 parentTaskId: settledTask.id,
                 dependsOnTaskIds: [settledTask.id],
@@ -714,7 +728,7 @@ export class CeteRuntime {
           }
         } else if (postResultToConversation && this.store.getBot(settledTask.conversationId)) {
           try {
-            this.store.appendMessage(settledTask.conversationId, {
+            this.store.appendMessage(historyTarget(settledTask.conversationId, settledTask.sessionId), {
               role: 'bot',
               senderId: owner.id,
               senderName: owner.name,
@@ -753,7 +767,7 @@ export class CeteRuntime {
   private wakeCoordinator(settledTask: CollabTaskRecord, owner: BotRecord, postResultToConversation: boolean): void {
     const nextHop = (settledTask.hopCount ?? 0) + 1
     if (!settledTask.notifyBotId || settledTask.notifyBotId === owner.id || nextHop > MAX_ASYNC_HOPS) return
-    const scope = { preview: true, conversationId: settledTask.conversationId, chainId: settledTask.chainId }
+    const scope = { preview: true, conversationId: settledTask.conversationId, sessionId: settledTask.sessionId, chainId: settledTask.chainId }
     const stages = scope.chainId
       ? this.tasks.listTasks({ ...scope, limit: MAX_TASKS_PER_CHAIN }).filter(t => t.mode === 'async')
       : [settledTask]
@@ -792,7 +806,7 @@ export class CeteRuntime {
         dependsOnTaskIds: completed,
         requesterId: owner.id,
         requesterName: owner.name,
-        conversationId: settledTask.conversationId,
+        conversationId: settledTask.conversationId, sessionId: settledTask.sessionId,
         conversationName: settledTask.conversationName,
         // A partial review may read only the completed stages listed as dependencies.
         parentTaskId: partialReview ? undefined : settledTask.id,
@@ -811,7 +825,7 @@ export class CeteRuntime {
     target: BotRecord,
     userMessage: MessageRecord,
     replies: MessageRecord[],
-    options?: { force?: boolean; signal?: AbortSignal },
+    options?: { sessionId?: string; force?: boolean; signal?: AbortSignal },
   ): Promise<number> {
     return this.maintenance.extractMemoriesForRun(target, userMessage, replies, options)
   }
@@ -822,7 +836,7 @@ export class CeteRuntime {
 
   draftSkillFromConversation(
     botId: string,
-    options?: { messageId?: string; scope?: 'turn' | 'recent3'; hint?: string; signal?: AbortSignal },
+    options?: { sessionId?: string; messageId?: string; scope?: 'turn' | 'recent3'; hint?: string; signal?: AbortSignal },
   ): Promise<SkillDraft> {
     return this.maintenance.draftSkillFromConversation(botId, options)
   }
@@ -875,12 +889,13 @@ export class CeteRuntime {
     cfg: ResolvedCeteConfig,
     signal: AbortSignal,
     leading: BotRecord | undefined,
+    sessionId?: string,
   ): Promise<BotRecord[]> {
     if (!allMembers.length) return []
     const addressed = leading && userText.trimStart().toLowerCase().startsWith('@' + leading.name.toLowerCase()) ? leading : undefined
     const fallback = () => {
       if (addressed) return [addressed]
-      const active = this.tasks.listTasks({ preview: true, conversationId: room.id, status: 'active', limit: 20 })
+      const active = this.tasks.listTasks({ preview: true, conversationId: room.id, sessionId, status: 'active', limit: 20 })
         .find(task => task.mode !== 'sync' && allMembers.some(member => member.id === task.ownerId))
       return [allMembers.find(m => m.id === active?.ownerId) ?? allMembers[0]!]
     }
@@ -897,7 +912,7 @@ export class CeteRuntime {
       if (route.source !== 'dsh') return fallback()
 
       const { system, prompt } = buildRoutingPrompt(room, allMembers, hostToolNames, userText,
-        this.maintenance.forPrompt(room.id, this.store.getMessages(room.id, { limit: 5 })))
+        this.maintenance.forPrompt(room.id, this.store.getMessages(historyTarget(room.id, sessionId), { limit: 5 })))
       route.meter = this.usage.meter(route, { room: room.id, kind: 'routing' })
       const out = await this.chatRunner.run(
         route,
@@ -954,7 +969,7 @@ export class CeteRuntime {
       firstLineChoices: options?.firstLineChoices,
       requesterId: senderBot.id,
       requesterName: senderBot.name,
-      conversationId: collabContext.conversationId,
+      conversationId: collabContext.conversationId, sessionId: collabContext.sessionId,
       conversationName: collabContext.conversationName,
       parentTaskId: collabContext.parentTaskId,
       chainId: collabContext.chainId,
@@ -979,6 +994,10 @@ export class CeteRuntime {
       if (!taskId || (field !== 'objective' && field !== 'result') || typeof offset !== 'number') {
         throw new CeteError('Invalid task text request.', 'CETE_INVALID_ARGS')
       }
+      const candidate = this.tasks.getTask(taskId, true)
+      if (!candidate || candidate.conversationId !== collabContext.conversationId || candidate.sessionId !== collabContext.sessionId) {
+        throw new CeteError('Task not found in session.', 'CETE_NOT_FOUND')
+      }
       if (field === 'result' && !current(taskId)) return stale
       if (query !== undefined) {
         return JSON.stringify(this.tasks.findText(taskId, collabContext.conversationId, field, offset, query))
@@ -987,7 +1006,7 @@ export class CeteRuntime {
     }
     if (taskId) {
       const task = this.tasks.getTask(taskId, true)
-      if (!task || task.conversationId !== collabContext.conversationId) return `未找到任务 ${taskId}。`
+      if (!task || task.conversationId !== collabContext.conversationId || task.sessionId !== collabContext.sessionId) return `未找到任务 ${taskId}。`
       const live = this.getTaskLiveProgress(task.id)
       const parts = [
         `任务 ${task.id}（${task.status}${task.terminationReason ? `/${task.terminationReason}` : ''} · ${task.mode}${task.timeoutSec ? ` · 无进展超时阈值 ${task.timeoutSec}s` : ''}）`,
@@ -1007,7 +1026,7 @@ export class CeteRuntime {
       if (task.error) parts.push(`错误：${task.error}`)
       return parts.join('\n')
     }
-    const recent = this.tasks.listTasks({ conversationId: collabContext.conversationId, limit: 8, preview: true })
+    const recent = this.tasks.listTasks({ conversationId: collabContext.conversationId, sessionId: collabContext.sessionId, limit: 8, preview: true })
     if (recent.length === 0) return '当前会话暂无协作任务记录。'
     return recent.map(t => {
       const live = this.getTaskLiveProgress(t.id)
@@ -1122,7 +1141,7 @@ export class CeteRuntime {
     try {
       syncTask = this.tasks.createTask({
         parentTaskId: collabContext.parentTaskId,
-        conversationId: collabContext.conversationId,
+        conversationId: collabContext.conversationId, sessionId: collabContext.sessionId,
         conversationName: collabContext.conversationName,
         requesterId: senderBot.id,
         requesterName: senderBot.name,
@@ -1294,7 +1313,7 @@ export class CeteRuntime {
       const built = await this.maintenance.buildContext({
         speaker: targetBot,
         room: collabContext.room,
-        conversationId: collabContext.conversationId,
+        conversationId: collabContext.conversationId, sessionId: collabContext.sessionId,
         baseSystemPrompt: targetBot.systemPrompt,
         userText: dmText,
         clarification: askUser ? 'tool' : 'readonly',
@@ -1420,7 +1439,7 @@ export class CeteRuntime {
 
   compactHistory(
     botIdOrName: string,
-    options?: { keepRecent?: number; signal?: AbortSignal },
+    options?: { sessionId?: string; keepRecent?: number; signal?: AbortSignal },
   ): Promise<{ compaction: CompactionSummary | null; summarizedNow: number }> {
     return this.maintenance.compactHistory(botIdOrName, options)
   }
@@ -1433,16 +1452,16 @@ export class CeteRuntime {
 
   private dispatchDuringRun(room: BotRecord, members: BotRecord[], item: OutgoingMessage) {
     const attachments = resolveAttachments(this.store, item.attachmentIds, undefined, this.getConfig().maxAttachmentMb)
-    const message = this.store.appendMessage(room.id, {
+    const message = this.store.appendMessage(historyTarget(room.id, item.sessionId), {
       role: 'user', text: item.text, attachments, explicitSkillIds: item.explicitSkillIds, status: 'done',
     })
     const coordinator = room.roomMode === 'coordinator' ? this.store.requireBot(room.memberIds[0]!) : undefined
-    this.dispatchBackgroundTasks(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', members, this.taskContent(message), coordinator)
+    this.dispatchBackgroundTasks(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', members, this.taskContent(message), coordinator, item.sessionId)
   }
 
   private dispatchBackgroundTasks(
     target: BotRecord, runId: string, dispatch: 'sequence' | 'parallel',
-    initialSpeakers: BotRecord[], originalTaskContent: string, coordinatorBot?: BotRecord,
+    initialSpeakers: BotRecord[], originalTaskContent: string, coordinatorBot?: BotRecord, sessionId?: string,
   ): MessageRecord {
     const dispatched: CollabTaskRecord[] = []
     this.tasks.transaction(() => {
@@ -1456,7 +1475,7 @@ export class CeteRuntime {
           dependsOnTaskIds: dispatch === 'sequence' && dispatched.length ? [dispatched.at(-1)!.id] : undefined,
           requesterId: 'user',
           requesterName: '用户',
-          conversationId: target.id,
+          conversationId: target.id, sessionId,
           conversationName: target.name,
           ...(shouldWakeCoord ? { notifyBotId: coordinatorBot!.id, notifyBotName: coordinatorBot!.name } : {}),
           postResultToConversation: true,
@@ -1470,11 +1489,11 @@ export class CeteRuntime {
     const ackBot = dispatched[0] ? initialSpeakers[0]! : target
     const names = dispatched.map(task => '@' + task.ownerName).join(dispatch === 'sequence' ? ' → ' : ' · ')
     const text = '**[已后台派发 · ' + (dispatch === 'sequence' ? '按点名顺序执行' : '并行执行') + ']** ' + names
-    return this.taskAcknowledgement(target, ackBot, text)
+    return this.taskAcknowledgement(target, ackBot, text, sessionId)
   }
 
-  private taskAcknowledgement(target: BotRecord, speaker: BotRecord, text: string): MessageRecord {
-    return this.store.appendMessage(target.id, {
+  private taskAcknowledgement(target: BotRecord, speaker: BotRecord, text: string, sessionId?: string): MessageRecord {
+    return this.store.appendMessage(historyTarget(target.id, sessionId), {
       role: 'bot',
       senderId: speaker.id,
       senderName: speaker.name,
@@ -1492,6 +1511,10 @@ export class CeteRuntime {
     }
     const cfg = this.getConfig()
     const targetId = this.store.requireBot(options.botIdOrName).id
+    const sessionId = this.store.resolveSessionId(targetId, options.sessionId, true)
+    const cleanContext = sessionId ? this.store.getSession(targetId, sessionId).contextMode === 'clean' : false
+    const ref = historyTarget(targetId, sessionId)
+    let eventSeq = 0
     const resumeMessageId = String(options.resumeFromMessageId || '').trim()
     const text = String(options.text || '').trim()
 
@@ -1499,7 +1522,7 @@ export class CeteRuntime {
     let reportedEventError = false
     const emit = (event: CeteStreamEvent): void => {
       try {
-        options.onEvent?.(event)
+        options.onEvent?.(sessionId ? { ...event, targetId, sessionId, eventSeq: ++eventSeq } : event)
       } catch (error) {
         if (reportedEventError) return
         reportedEventError = true
@@ -1514,7 +1537,7 @@ export class CeteRuntime {
       if (options.signal) options.signal.removeEventListener('abort', onParentAbort)
     }
 
-    const conversation = this.store.claimRun(targetId)
+    const conversation = this.store.claimRun(ref)
     let emitRunErrorOnThrow = false
     const replies: MessageRecord[] = []
     try {
@@ -1529,7 +1552,7 @@ export class CeteRuntime {
         else options.signal.addEventListener('abort', onParentAbort, { once: true })
       }
       controller.signal.throwIfAborted()
-      this.activeRuns.set(runId, { runId, botId: target.id, controller, startedAtMs: Date.now() })
+      this.activeRuns.set(runId, { runId, sessionId, botId: target.id, controller, startedAtMs: Date.now() })
       const allMembers: BotRecord[] = target.kind === 'room'
         ? (() => {
             const members = target.memberIds
@@ -1567,7 +1590,7 @@ export class CeteRuntime {
       const coordinatorBot = target.kind === 'room' && roomMode === 'coordinator' ? allMembers[0] : undefined
 
       if (resumeMessageId) {
-        const checkpoint = this.store.getResumeContext(target.id, resumeMessageId)
+        const checkpoint = this.store.getResumeContext(ref, resumeMessageId)
         const { failedMsg, prevUser, preceding } = checkpoint
         const resumeSpeaker = target.kind === 'room'
           ? (allMembers.find(m => m.id === failedMsg.senderId) ?? (failedMsg.senderId ? this.store.getBot(failedMsg.senderId) : undefined))
@@ -1595,7 +1618,7 @@ export class CeteRuntime {
         emitRunErrorOnThrow = true
       } else {
         const cleanExplicitSkills = [...new Set((options.explicitSkillIds ?? []).map(s => String(s).trim()).filter(Boolean))]
-        userMessage = this.store.appendMessage(target.id, {
+        userMessage = this.store.appendMessage(historyTarget(target.id, sessionId), {
           role: 'user',
           text,
           attachments,
@@ -1634,7 +1657,7 @@ export class CeteRuntime {
               hostToolNamesForRoute,
               cfg,
               controller.signal,
-              explicitUserMentions[0],
+              explicitUserMentions[0], sessionId,
             )
           } else {
             initialSpeakers = allMembers
@@ -1651,24 +1674,24 @@ export class CeteRuntime {
           const task = this.dispatchAsyncTask({
             ownerIdOrName: review.owner.id, reviewText: review.objective, reviewerId: review.reviewer.id, reviewReworks: review.limit,
             requestMessageId: userMessage.id,
-            conversationId: target.id, chainId: runId, postResultToConversation: true,
+            conversationId: target.id, sessionId, chainId: runId, postResultToConversation: true,
             objective: originalTaskContent,
           })
           ack = this.taskAcknowledgement(target, review.owner,
-            `**[交付验收]** @${review.owner.name} 执行，@${review.reviewer.name} 只读验收，最多返工 ${review.limit} 次。任务 \`${task.id}\``)
+            `**[交付验收]** @${review.owner.name} 执行，@${review.reviewer.name} 只读验收，最多返工 ${review.limit} 次。任务 \`${task.id}\``, sessionId)
         } else if (target.kind === 'room' && explicitUserMentions.length === 1 && dispatch === 'chat'
           && text.trimStart().toLowerCase().startsWith('@' + explicitUserMentions[0]!.name.toLowerCase())) {
           const recipient = explicitUserMentions[0]!
-          const reply = taskCommandReply(this, target.id, recipient, text, originalTaskContent)
-          if (reply) ack = this.taskAcknowledgement(target, recipient, reply)
+          const reply = taskCommandReply(this, target.id, recipient, text, originalTaskContent, sessionId)
+          if (reply) ack = this.taskAcknowledgement(target, recipient, reply, sessionId)
         } else if (target.kind === 'room' && background) {
-          ack = this.dispatchBackgroundTasks(target, runId, dispatch, initialSpeakers, originalTaskContent, coordinatorBot)
+          ack = this.dispatchBackgroundTasks(target, runId, dispatch, initialSpeakers, originalTaskContent, coordinatorBot, sessionId)
         }
         if (ack) {
           emitRunErrorOnThrow = false
           emit({ type: 'bot-done', runId, botId: ack.senderId!, message: ack })
           emit({ type: 'run-done', runId, replies: [ack] })
-          return { runId, target, userMessage, replies: [ack] }
+          return { runId, ...(sessionId ? { sessionId } : {}), target, userMessage, replies: [ack] }
         }
 
         queue = initialSpeakers.map(bot => ({ bot, round: 1 }))
@@ -1679,13 +1702,13 @@ export class CeteRuntime {
         ? {
             chainId: runId,
             room: target,
-            conversationId: target.id,
+            conversationId: target.id, sessionId, cleanContext,
             conversationName: target.name,
             peers: allMembers,
             dmBudget: { remaining: MAX_DM_CALLS_PER_RUN },
           }
         : {
-            conversationId: target.id,
+            conversationId: target.id, sessionId, cleanContext,
             conversationName: target.name,
             peers: this.store.listBots().filter(b => b.kind === 'bot' && b.id !== target.id),
             dmBudget: { remaining: MAX_DM_CALLS_PER_RUN },
@@ -1762,10 +1785,10 @@ export class CeteRuntime {
           && (st.name === 'cete_memory_save' || st.name === 'cete_memory_update' || st.name === 'cete_memory_forget'),
         ),
       )
-      if (!options.scheduled && !options.dmFrom && !agentHandledMemory && replies.some(r => r.status === 'done')) {
-        void this.extractMemoriesForRun(target, userMessage, replies)
+      if (!cleanContext && !options.scheduled && !options.dmFrom && !agentHandledMemory && replies.some(r => r.status === 'done')) {
+        void this.extractMemoriesForRun(target, userMessage, replies, { sessionId })
       }
-      return { runId, target, userMessage, replies }
+      return { runId, ...(sessionId ? { sessionId } : {}), target, userMessage, replies }
     } catch (err) {
       if (emitRunErrorOnThrow) {
         const msg = errorMessage(err)

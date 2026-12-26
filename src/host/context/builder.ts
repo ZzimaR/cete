@@ -11,6 +11,7 @@ export interface BuildTurnContextInput {
   speaker: BotRecord
   room?: BotRecord
   conversationId?: string
+  sessionId?: string
   baseSystemPrompt: string
   userText: string
   currentTaskId?: string

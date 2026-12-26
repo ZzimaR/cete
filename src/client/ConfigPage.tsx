@@ -8,6 +8,11 @@ import { Icon } from './icons.tsx'
 import { SmoothCollapse } from './ui.tsx'
 import { setExpandedReplies, useExpandedReplies } from './replyPreferences.ts'
 import { ensureCeteStyles } from './styles.ts'
+import { DesktopOptions } from './settings/DesktopOptions.tsx'
+import { BackupOptions } from './settings/BackupOptions.tsx'
+import { modelLabel } from './workbench/display.tsx'
+import { WorkbenchOptions } from './settings/WorkbenchOptions.tsx'
+import { useWorkbenchPreferences } from './workbenchPreferences.ts'
 
 export interface ConfigPageForm {
   readonly state: {
@@ -33,7 +38,7 @@ export interface ConfigPageProps {
   closeBtnRef?: React.RefObject<HTMLButtonElement | null>
 }
 
-type SettingsTab = 'skills' | 'preferences' | 'storage'
+type SettingsTab = 'skills' | 'preferences' | 'storage' | 'appearance' | 'sessions' | 'provider' | 'desktop'
 type CleanupTarget = 'history' | 'attachments' | 'workspaces'
 
 /** Parse a standard SKILL.md file (optional YAML frontmatter + markdown body). */
@@ -132,7 +137,19 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
   const [showSettings, setShowSettings] = useState(false)
   const preview = showPreview && !showSettings
   const preferencesId = React.useId()
-  const [tab, setTab] = useState<SettingsTab>('preferences')
+  const desktop = typeof window !== 'undefined' && !!window.ceteDesktop
+  const prefs = useWorkbenchPreferences()
+  const [tab, setTab] = useState<SettingsTab>(desktop && !focusMemory ? 'provider' : 'preferences')
+  const [query, setQuery] = useState('')
+  const [compactTabs, setCompactTabs] = useState(false)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const media = window.matchMedia('(max-width: 767px)')
+    const sync = () => setCompactTabs(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
   const [status, setStatus] = useState<CeteStatusSnapshot | null>(null)
   const [statusError, setStatusError] = useState('')
   const expandedReplies = useExpandedReplies()
@@ -391,17 +408,49 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
     },
   }
 
-  const TAB_META: Record<SettingsTab, { label: string; title: string; subtitle: string; icon: 'sparkle' | 'settings' | 'trash' }> = {
-    skills: { label: t("技能中心"), title: t("技能中心"), subtitle: t("添加常用技能或导入 SKILL.md，在聊天框输入 / 快捷调用"), icon: 'sparkle' },
-    preferences: { label: t("通用设置"), title: t("通用设置"), subtitle: t("调整消息显示、默认模型、记忆偏好与高级参数"), icon: 'settings' },
-    storage: { label: t("存储与诊断"), title: t("存储与诊断"), subtitle: t("查看运行状态，按需清理历史记录、附件缓存或托管工作区"), icon: 'trash' },
+  const sections: Record<SettingsTab, { label: string; subtitle: string; icon: React.ComponentProps<typeof Icon>['name']; keywords: string }> = {
+    preferences: { label: t("通用设置"), subtitle: desktop ? t("设置消息显示、记忆偏好和执行限制") : t("调整消息显示、默认模型、记忆偏好与高级参数"),
+      icon: 'settings', keywords: '通用 记忆 语义 上下文 超时 附件 执行 general memory recall context timeout attachments agent' + (desktop ? '' : ' 模型 model provider') },
+    sessions: { label: t("会话与输入"), subtitle: t("设置工作台启动行为、新会话上下文和发送方式"),
+      icon: 'history', keywords: '会话 启动 上下文 快捷键 草稿 预览 发送 session context shortcuts enter draft preview send' },
+    appearance: { label: t("外观与导航"), subtitle: t("调整主题、阅读体验和侧栏布局"),
+      icon: 'sidebar', keywords: '外观 导航 字号 主题 深色 浅色 语言 侧栏 动画 动效 未读 appearance theme font language sidebar animation motion unread' },
+    skills: { label: t("技能中心"), subtitle: t("添加常用技能或导入 SKILL.md，在聊天框输入 / 快捷调用"), icon: 'sparkle', keywords: '技能 导入 skills import' },
+    storage: { label: t("存储与诊断"), subtitle: t("查看运行状态，按需清理历史记录、附件缓存或托管工作区"),
+      icon: 'archive', keywords: '清理 数据 存储 历史 目录 诊断 storage data history diagnostics cleanup' + (desktop ? ' 备份 迁移 导入 恢复 backup migration restore import export' : '') },
+    provider: { label: t("模型与连接"), subtitle: t("管理 DeepSeek 密钥、默认模型和推理强度"),
+      icon: 'layers', keywords: '模型 连接 密钥 推理 model provider deepseek api key reasoning effort' },
+    desktop: { label: t("桌面与工具"), subtitle: t("管理工作目录、工具执行和桌面行为"),
+      icon: 'wrench', keywords: '桌面 工具 工作目录 窗口 托盘 开机 通知 desktop tools workspace folder tray startup notifications' },
   }
+  const order: SettingsTab[] = desktop
+    ? ['provider', 'preferences', 'sessions', 'appearance', 'desktop', 'skills', 'storage']
+    : ['preferences', 'skills', 'storage', 'sessions', 'appearance']
+  const filtered = order.filter(key => {
+    const { label, subtitle, keywords } = sections[key]
+    return (label + ' ' + subtitle + ' ' + keywords).toLowerCase().includes(query.trim().toLowerCase())
+  })
+  const selected = filtered.includes(tab) ? tab : filtered[0]
 
   return (
-    <div className="cete_cfg_shell">
+    <div className="cete_cfg_shell" {...prefs.attributes}>
       <aside className="cete_cfg_nav" aria-label={t("设置分区")}>
         <div id="cete-settings-title" className="cete_cfg_nav_title">{t("Cete 设置")}</div>
-        <div className="cete_cfg_nav_list" role="tablist" aria-orientation="vertical" aria-label={t("设置分区")}
+        <label className="cete_cfg_search">
+          <Icon name="search" size={14} />
+          <input type="search" value={query} aria-label={t("搜索设置")} placeholder={t("搜索设置")}
+            onChange={event => setQuery(event.target.value)}
+            onKeyDown={event => {
+              if (event.nativeEvent.isComposing) return
+              if (event.key === 'Escape' && query) {
+                event.stopPropagation()
+                setQuery('')
+              }
+              if (event.key === 'Enter' && selected) { setTab(selected); setQuery('') }
+            }} />
+        </label>
+        {!filtered.length && <span className="cete_hint" role="status">{t("没有匹配的设置")}</span>}
+        <div className="cete_cfg_nav_list" role="tablist" aria-orientation={compactTabs ? 'horizontal' : 'vertical'} aria-label={t("设置分区")}
           onKeyDown={event => {
             const tabs = Array.from(event.currentTarget.querySelectorAll('button'))
             const index = tabs.indexOf(event.target as HTMLButtonElement)
@@ -413,19 +462,21 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
             button?.focus()
             button?.click()
           }}>
-          {(['preferences', 'skills', 'storage'] as const).map(key => (
+          {filtered.map(key => (
             <button
               key={key}
               type="button"
               role="tab"
               className="cete_cfg_nav_item"
               aria-selected={tab === key}
-              tabIndex={tab === key ? 0 : -1}
+              tabIndex={selected === key ? 0 : -1}
               data-active={tab === key}
-              onClick={() => setTab(key)}
+              aria-controls={preferencesId + '-panel'}
+              id={preferencesId + '-' + key}
+              onClick={() => { setTab(key); setQuery('') }}
             >
-              <Icon name={TAB_META[key].icon} size={14} />
-              <span>{TAB_META[key].label}</span>
+              <Icon name={sections[key].icon} size={15} />
+              <span>{sections[key].label}</span>
               <span className="cete_nav_check" aria-hidden="true">{tab === key && <Icon name="check" size={14} />}</span>
             </button>
           ))}
@@ -449,8 +500,8 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
       <div className="cete_cfg_main">
         <div className="cete_cfg_main_head">
           <div>
-            <div className="cete_cfg_main_title">{TAB_META[tab].title}</div>
-            <div className="cete_cfg_main_sub">{TAB_META[tab].subtitle}</div>
+            <div className="cete_cfg_main_title">{sections[tab].label}</div>
+            <div className="cete_cfg_main_sub">{sections[tab].subtitle}</div>
           </div>
           {showPreview && (
             <button type="button" className="cete_btn" onClick={() => setShowSettings(false)}>
@@ -470,7 +521,10 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
             </button>
           ) : null}
         </div>
-        <div key={tab} className="cete_cfg_main_body">
+        <div key={tab} className="cete_cfg_main_body" role="tabpanel" id={preferencesId + '-panel'}
+          aria-label={sections[tab].label}>
+          {(tab === 'sessions' || tab === 'appearance') && <WorkbenchOptions section={tab} />}
+          {desktop && (tab === 'desktop' || tab === 'provider') && <DesktopOptions section={tab} />}
 
       {tab === 'skills' ? (
         <>
@@ -605,8 +659,8 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
       {tab === 'preferences' ? (
         form ? (
           <form id={preferencesId} className="cete_cfg_card" onSubmit={handleSave}>
-            <div className="cete_card_title">{t("模型与执行偏好")}</div>
-            <div className="cete_field_grid">
+            <div className="cete_card_title">{desktop ? t("执行偏好") : t("模型与执行偏好")}</div>
+            {!desktop && <div className="cete_field_grid">
               <label className="cete_field">
                 <span className="cete_label">{t("默认 Provider")}</span>
                 <input className="cete_input" value={defaultProvider} disabled={readOnly} onChange={e => change('defaultProvider', e.target.value)} placeholder={t("留空跟随 DSH 默认")} />
@@ -615,11 +669,11 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
                 <span className="cete_label">{t("默认模型")}</span>
                 <input className="cete_input" value={defaultModel} disabled={readOnly} onChange={e => change('defaultModel', e.target.value)} placeholder={t("留空跟随 DSH 默认")} />
               </label>
-            </div>
+            </div>}
 
             <label className="cete_member_row">
               <input type="checkbox" checked={enableAgentMode} disabled={readOnly} onChange={e => change('enableAgentMode', e.target.checked)} />
-              <span>{t("允许智能体启用 Agent 模式（调用宿主工具与文件）")}</span>
+              <span>{desktop ? t("允许智能体使用工作区工具") : t("允许智能体启用 Agent 模式（调用宿主工具与文件）")}</span>
             </label>
 
             <div className="cete_card_title">{t("记忆偏好")}</div>
@@ -663,8 +717,8 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
                     <input className="cete_input" type="number" min={1} max={100} value={maxAttachmentMb} disabled={readOnly} onChange={e => change('maxAttachmentMb', e.target.value)} />
                   </label>
                   <label className="cete_field">
-                    <span className="cete_label">{t("存储目录（在宿主配置中修改，重启生效）")}</span>
-                    <input className="cete_input" readOnly value={String(currentVal.dataDir || status?.dataDir || "~/.dsh/cete")} />
+                    <span className="cete_label">{desktop ? t("数据目录") : t("存储目录（在宿主配置中修改，重启生效）")}</span>
+                    <input className="cete_input" readOnly value={String(currentVal.dataDir || status?.dataDir || (desktop ? '' : "~/.dsh/cete"))} />
                   </label>
                 </div>
             </SmoothCollapse>
@@ -685,30 +739,33 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
                 <div className="cete_card_title">{t("运行状态")}</div>
                 <div className="cete_topbar_sub">
                   {status
-                    ? `${status.botsCount} 个角色 · ${status.roomsCount} 个团队 · ${status.skillsCount} 个技能 · ${status.models.length} 个模型`
+                    ? t("{bots} 个角色 · {rooms} 个团队 · {skills} 个技能 · {models} 个模型", {
+                      bots: status.botsCount, rooms: status.roomsCount, skills: status.skillsCount, models: status.models.length,
+                    })
                     : (statusError || t("正在读取…"))}
                 </div>
               </div>
               <button type="button" className="cete_btn" onClick={() => void loadStatus()}>
-                <Icon name="refresh" size={13} /> 刷新
+                <Icon name="refresh" size={13} /> {t("刷新")}
               </button>
             </div>
             {status ? (
               <div className="cete_workspace_actions">
                 <span className="cete_badge" data-tone="model">
-                  {t("默认模型：")}{status.defaultSelection ? status.defaultSelection.model : t("未设置")}
+                  {t("默认模型：")}{status.defaultSelection ? modelLabel(status.defaultSelection.model) : t("未设置")}
                 </span>
                 <span className="cete_badge" data-tone={status.hasAgents ? 'agent' : undefined}>
                   Agent：{status.hasAgents ? t("可用") : t("不可用")}
                 </span>
                 <span className="cete_badge" data-tone={status.hasApproval ? 'agent' : undefined}>
-                  {t("宿主审批：")}{status.hasApproval ? t("已接入") : t("未挂载")}
+                  {desktop ? t("工具审批：") : t("宿主审批：")}{status.hasApproval ? t("已接入") : t("未挂载")}
                 </span>
                 <span className="cete_badge">{t("目录：")}{status.dataDir}</span>
               </div>
             ) : null}
           </div>
 
+          {desktop && <BackupOptions />}
           <div className="cete_cfg_card">
             <div className="cete_cfg_head">
               <div>
@@ -746,7 +803,7 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
         </div>
         {tab === 'preferences' && form && (
           <div className="cete_cfg_save">
-            <span role="status">{conflict ? t("宿主配置已更新。重新读取会放弃本页修改。")
+            <span role="status">{conflict ? desktop ? t("设置已更新。重新读取会放弃本页修改。") : t("宿主配置已更新。重新读取会放弃本页修改。")
               : savedNotice || (!form.state.writable ? t("当前配置不可写") : draft ? t("有未保存的修改") : '')}</span>
             {conflict && <button type="button" className="cete_btn" disabled={saving}
               onClick={() => { setDraft(undefined); setSavedNotice('') }}>{t("重新读取")}</button>}

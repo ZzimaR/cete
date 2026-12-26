@@ -4,9 +4,9 @@
 
 # Cete
 
-**把不同分工的 AI 助手拉进一个群，在 DeepSeek Harness 里一起完成项目。**
+**按任务开会话，让不同分工的 AI 助手在同一个频道里协作。**
 
-[English](README.en.md) · [安装](#安装) · [使用手册](docs/guide.md) · [反馈](https://github.com/ZzimaR/cete/issues/new/choose)
+[English](README.en.md) · [DSH 插件](#安装) · [Windows 桌面开发版](apps/desktop/README.md) · [使用手册](docs/guide.md) · [反馈](https://github.com/ZzimaR/cete/issues/new/choose)
 
 **一条群消息，四条鱼接力开发。** 在 [p-limit](https://github.com/sindresorhus/p-limit) 源码副本里，给并发队列加上优先级调度。
 

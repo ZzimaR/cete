@@ -33,9 +33,9 @@ try {
   const shell = page.locator('.cete_shell')
   await shell.waitFor({ state: 'visible' })
 
-  // 1. Verify unified 2-section sidebar (Agents + Projects, no legacy RD/QA ticket button)
+  // 1. Verify unified 2-section sidebar (Channels + DMs, no legacy RD/QA ticket button)
   const sectionTitles = await shell.locator('.cete_section_toggle > span:first-of-type').allTextContents()
-  assert.deepEqual(sectionTitles, ['智能体', '群聊'], `Unexpected sidebar sections: ${JSON.stringify(sectionTitles)}`)
+  assert.deepEqual(sectionTitles, ['群组与频道', '私聊'], `Unexpected sidebar sections: ${JSON.stringify(sectionTitles)}`)
   assert.equal(await shell.locator('button[title="新建本地项目"]').count(), 0, 'Legacy RD/QA project button should be removed')
 
   const suffix = Date.now().toString(36)
@@ -45,6 +45,7 @@ try {
   const projSecret = `PROJ-MEM-${suffix.toUpperCase()}`
 
   // 2. Test tabbed BotEditorModal for creating a Bot with universal roleMemory & zero RD/QA cards
+  await shell.locator('.cete_workspace_more summary').click()
   await shell.locator('.cete_new_btn').click()
   const editorModal = shell.locator('form.cete_editor_modal')
   await editorModal.waitFor({ state: 'visible' })

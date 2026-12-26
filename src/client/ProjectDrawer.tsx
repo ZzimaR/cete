@@ -287,7 +287,7 @@ export function ProjectDrawer({
               />
               {cwdError ? <div className="cete_modal_error">{cwdError}</div> : null}
               <div className="cete_proj_drawer_row">
-                <span className="cete_hint">{t("附加目录会同步注册到 DSH 权限，终端与最终执行仍由 DSH 控制")}</span>
+                <span className="cete_hint">{window.ceteDesktop ? t("频道中的 Agent 共用这个工作区。") : t("附加目录会同步注册到 DSH 权限，终端与最终执行仍由 DSH 控制")}</span>
                 <button type="submit" className="cete_btn cete_btn_primary" disabled={savingCwd}>
                   {savingCwd ? t("保存中…") : t("保存目录")}
                 </button>

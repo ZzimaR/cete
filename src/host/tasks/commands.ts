@@ -18,13 +18,13 @@ export function parseTaskCommand(command: string) {
 }
 
 export function taskCommandReply(
-  runtime: CeteRuntime, conversationId: string, targetBot: BotRecord, text: string, originalTaskContent: string,
+  runtime: CeteRuntime, conversationId: string, targetBot: BotRecord, text: string, originalTaskContent: string, sessionId?: string,
 ): string | undefined {
   const command = text.trimStart().slice(targetBot.name.length + 1).replace(/^[\s,，:：]+/, '').trim()
   const control = parseTaskCommand(command)
   if (!control) return
   const candidates = runtime.tasks.listTasks({
-    preview: true, conversationId, ownerId: targetBot.id, status: 'active', taskId: control.taskId, limit: 200,
+    preview: true, conversationId, sessionId, ownerId: targetBot.id, status: 'active', taskId: control.taskId, limit: 200,
   }).filter(t => t.mode === 'async')
   if (!candidates.length && !control.taskId) return
   const selected = candidates.length === 1 ? candidates[0] : undefined

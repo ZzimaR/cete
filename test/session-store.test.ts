@@ -145,25 +145,25 @@ test('Cursor prefixes and an in-flight claim stay bound to the original session 
   assert.equal(store.isConversationBusy(targetId), false)
 })
 
-test('Unscoped routes reject explicit session selectors instead of reading or deleting original history', async t => {
+test('Session routes reject foreign selectors instead of reading or deleting original history', async t => {
   const store = new CeteStore(testTempDir(t, 'cete-session-routes-'))
   const runtime = trackDisposable(t, new CeteRuntime({ get: () => undefined, effect: () => {} } as never, store))
   const routes = createCeteFetchRoutes(runtime)
   const botId = 'bot-architect'
   store.appendMessage(botId, message('must remain private'))
-  const sessionId = store.createSession(botId, { title: 'New' }).id
+  const sessionId = store.createSession('room-council', { title: 'New' }).id
   for (const path of ['messages', 'messages-delete', 'messages-clear', 'send']) {
     const url = 'http://localhost/api/cete/' + path
     const route = routes.find(route => route.path === '/api/cete/' + path)!
     const request = path === 'messages'
       ? new Request(url + '?botId=' + botId + '&sessionId=' + sessionId)
-      : new Request(url, { method: 'POST', body: JSON.stringify({ botId, sessionId, text: 'do not send' }) })
+      : new Request(url, { method: 'POST', body: JSON.stringify({ botId, sessionId, messageId: 'msg-1', text: 'do not send' }) })
     const response = await route.fetch(request)
-    assert.equal(response.status, 400)
-    assert.match((await response.json()).error, /session selector/)
+    assert.equal(response.status, 404)
+    assert.equal((await response.json()).code, 'CETE_NOT_FOUND')
   }
   assert.equal(store.getMessages(botId)[0]?.text, 'must remain private')
-  assert.equal(store.getMessageCount({ targetId: botId, sessionId }), 0)
+  assert.equal(store.getMessageCount({ targetId: 'room-council', sessionId }), 0)
 })
 
 test('An id wins over a newer agent name and a DM cannot become a shared room in place', t => {

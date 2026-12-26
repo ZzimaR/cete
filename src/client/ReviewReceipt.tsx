@@ -6,8 +6,8 @@ import { TaskTimeline } from './TaskProgress.tsx'
 import { Icon } from './icons.tsx'
 import { MemberChip, MentionText } from './markdown.tsx'
 
-export function ReviewReceipt({ id, conversationId, reviewer, reviewerId, revisions }: {
-  id: string; conversationId: string; reviewer?: string; reviewerId?: string; revisions?: string
+export function ReviewReceipt({ id, conversationId, sessionId, reviewer, reviewerId, revisions }: {
+  id: string; conversationId: string; sessionId?: string; reviewer?: string; reviewerId?: string; revisions?: string
 }) {
   const [open, setOpen] = useState(false)
   const [record, setRecord] = useState<{ task: CollabTaskRecord; requestText?: string }>()
@@ -43,11 +43,11 @@ export function ReviewReceipt({ id, conversationId, reviewer, reviewerId, revisi
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
-    ceteApi.reviewTask(id, conversationId, controller.signal).then(result => {
+    ceteApi.reviewTask(id, conversationId, controller.signal, sessionId).then(result => {
       if (!controller.signal.aborted) setRecord(result)
     }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
-  }, [open, id, conversationId])
+  }, [open, id, conversationId, sessionId])
   const identity = reviewerId ?? task?.acceptance?.reviewer?.id
   return <div className="cete_review_receipt" ref={receipt}>
     <div className="cete_receipt_bar">

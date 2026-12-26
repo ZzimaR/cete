@@ -218,6 +218,8 @@ export class CeteSchedules {
       if (!row?.data) throw new CeteError('Schedule does not exist.', 'CETE_NOT_FOUND')
       existing = JSON.parse(String(row.data)) as ScheduledTask
     }
+    const sessionId = this.runtime.getStore().resolveSessionId(target.id,
+      input.sessionId === undefined && existing?.botId === target.id ? existing.sessionId : input.sessionId, true)
     const enabled = input.enabled === true
     const cadenceChanged = !existing
       || existing.intervalMinutes !== intervalMinutes
@@ -229,6 +231,7 @@ export class CeteSchedules {
       name,
       prompt,
       botId: target.id,
+      ...(sessionId ? { sessionId } : {}),
       ...(rawSkillIds.length > 0 ? { skillIds: rawSkillIds } : {}),
       intervalMinutes: Number.isInteger(intervalMinutes) && intervalMinutes >= 5 ? intervalMinutes : 60,
       ...(cron ? { cron } : {}),
@@ -306,7 +309,7 @@ export class CeteSchedules {
       }
 
       if (task) {
-        run = { id: randomUUID(), taskId: task.id, taskName: task.name, botId: task.botId, startedAtMs: now, status: 'running' }
+        run = { id: randomUUID(), taskId: task.id, taskName: task.name, botId: task.botId, ...(task.sessionId ? { sessionId: task.sessionId } : {}), startedAtMs: now, status: 'running' }
         release = this.claimRun(run.id)
         if (!release) throw new CeteError('Schedule claim is busy.', 'CETE_RUN_ACTIVE')
         db.prepare('INSERT INTO scheduled_runs VALUES (?, ?, ?, ?, ?)').run(run.id, task.id, now, run.status, JSON.stringify(run))
@@ -380,6 +383,7 @@ export class CeteSchedules {
 
       const reply = await this.runtime.ask({
         botIdOrName: task.botId,
+        sessionId: task.sessionId,
         scheduled: true,
         text: task.prompt,
         ...(boundSkillIds.length > 0 ? { explicitSkillIds: boundSkillIds } : {}),

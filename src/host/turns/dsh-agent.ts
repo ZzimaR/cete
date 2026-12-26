@@ -58,12 +58,16 @@ function toolResultText(message: unknown): string {
 }
 
 export class DshAgentRunner {
-  private readonly historyScopes = new Map<string, string>()
+  private readonly historyScopes = new Map<string, { targetId: string; sessionId?: string }>()
 
   canReadHistory(sessionId: string, targetId: string) {
-    return !sessionId.startsWith('cete-') || this.historyScopes.get(sessionId) === targetId
+    return !sessionId.startsWith('cete-') || this.historyScopes.get(sessionId)?.targetId === targetId
   }
 
+
+  historySessionId(hostSessionId: string) {
+    return this.historyScopes.get(hostSessionId)?.sessionId
+  }
 
   constructor(private readonly deps: DshAgentDependencies) {}
 
@@ -150,7 +154,7 @@ export class DshAgentRunner {
       const invokedSkillIds = new Set<string>()
       const delegatedDm = collabContext && !collabContext.room && collabContext.conversationId !== bot.id
       if (!delegatedDm && !collabContext?.privateConsultation && !collabContext?.freshEvidence && !bot.deniedTools?.includes('cete_history')) {
-        this.historyScopes.set(sessionId, collabContext?.room?.id ?? bot.id)
+        this.historyScopes.set(sessionId, { targetId: collabContext?.room?.id ?? bot.id, sessionId: collabContext?.sessionId })
       }
       handle = await agents.create({
         sessionId,
@@ -206,6 +210,8 @@ export class DshAgentRunner {
               bot,
               room: collabContext?.room,
               deniedTools: new Set(bot.deniedTools ?? []),
+              disableMemory: collabContext?.cleanContext,
+              sessionId: collabContext?.sessionId,
               currentRoom: () => this.deps.store.getBot(collabContext?.room?.id ?? ''),
               excludedMemoryKeys: collabContext?.excludedMemoryKeys,
               memoryService: this.deps.memory,
@@ -219,7 +225,7 @@ export class DshAgentRunner {
           }
 
           // Mount butler-only workspace tools (skills catalog) directly on the Butler's agentCtx.
-          if (bot.canManageBots && tools && typeof tools.register === 'function') {
+          if (bot.canManageBots && !bot.deniedTools?.includes('cete_skill_list') && tools && typeof tools.register === 'function') {
             try {
               tools.register(defineTool({
                 name: 'cete_skill_list',
@@ -357,7 +363,7 @@ export class DshAgentRunner {
           }
 
           const askUser = liveState?.quiet ? undefined : liveState?.askUser
-          if (askUser && tools?.register) {
+          if (askUser && tools?.register && !bot.deniedTools?.includes('cete_ask_user')) {
             tools.register(defineTool({
               name: 'cete_ask_user', description: CETE_ASK_USER_TOOL_SCHEMA.description,
               parameters: questionParameters, timeoutMs: 10_000,
@@ -401,6 +407,7 @@ export class DshAgentRunner {
           if (
             collabContext?.room
             && collabContext.allowHandoff
+            && !bot.deniedTools?.includes('cete_handoff')
             && tools
             && typeof tools.register === 'function'
             && peerBots.length > 0

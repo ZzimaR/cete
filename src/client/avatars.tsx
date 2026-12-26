@@ -1,4 +1,5 @@
 import React from 'react'
+import { prefersLessMotion, subscribeWorkbenchPreferences } from './workbenchPreferences.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, getPreset, hashSeed, LETTER_PRESET, presetTileColor, resolvePresetId } from './avatars/presets.ts'
 import { avatarClip, type SpriteFrame } from './avatars/renderer.ts'
 import type { AvatarCue, AvatarState } from './avatars/motion.ts'
@@ -20,13 +21,15 @@ export function playAvatarCue(seed: string, cue: AvatarCue) {
 const reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
 const motionListeners = new Set<() => void>()
 const notifyMotion = () => motionListeners.forEach(listener => listener())
-const readMotion = () => reducedMotion?.matches ?? false
+const readMotion = () => prefersLessMotion() || !!reducedMotion?.matches
 const noMotion = () => true
 const noSubscription = () => () => {}
 function subscribeMotion(listener: () => void) {
+  const unsubscribe = subscribeWorkbenchPreferences(listener)
   motionListeners.add(listener)
   if (motionListeners.size === 1) reducedMotion?.addEventListener('change', notifyMotion)
   return () => {
+    unsubscribe()
     motionListeners.delete(listener)
     if (!motionListeners.size) reducedMotion?.removeEventListener('change', notifyMotion)
   }
@@ -179,13 +182,22 @@ function StatusGlyph({ state }: { state: AvatarState }) {
 export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, state = 'idle', animate = false, reactive = false, className }: BotAvatarProps) {
   const presetId = resolvePresetId(preset, seed)
   const presetObj = getPreset(presetId)
-  const frame = useSpriteFrame(presetObj ? presetId : null, state, animate, reactive, seed)
+  const tile = React.useRef<HTMLSpanElement>(null)
+  const [visible, setVisible] = React.useState(true)
+  React.useEffect(() => {
+    if (!animate || !tile.current || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(entries => setVisible(!!entries.at(-1)?.isIntersecting))
+    observer.observe(tile.current)
+    return () => observer.disconnect()
+  }, [animate])
+  const frame = useSpriteFrame(presetObj ? presetId : null, state, animate && visible, reactive, seed)
   const presetTile = presetTileColor(presetObj, seed, color)
   const luminance = tileLuminance(color)
   const lift = presetObj?.darkBody && !presetTile && luminance < 0.045
   const radius = Math.max(4, Math.round(size * 0.26))
   return (
     <span
+      ref={tile}
       className={`cete_av${className ? ` ${className}` : ''}`}
       data-preset={presetTile ? 'true' : undefined}
       data-state={state}

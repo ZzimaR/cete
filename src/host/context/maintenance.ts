@@ -1,3 +1,4 @@
+import { historyTarget } from '../../shared/sessions/catalog.ts'
 import { SelectionCache } from '../memory/selection-cache.ts'
 import { calendarDates, commitmentSubjects, commitmentWindow } from '../memory/lifecycle.ts'
 import { LocalRecall } from '../memory/hybrid.ts'
@@ -67,7 +68,9 @@ export class ConversationMaintenance {
     const cfg = this.getConfig()
     if (signal.aborted) throw new CeteError('Turn cancelled.', 'CETE_ABORTED')
     const target = input.room ?? input.speaker
-    input = { ...input, readLocalHistory: () => this.store.readAllMessages(target.id),
+    const targetId = input.conversationId ?? target.id
+    const ref = historyTarget(targetId, input.sessionId)
+    input = { ...input, readLocalHistory: () => target.id === targetId ? this.store.readAllMessages(ref) : [],
       includeLocalAgreements: cfg.memoryWritePolicy === 'learn' && !input.memoryQueries && !input.currentTaskId }
     const liveRoom = () => {
       if (!input.room) return
@@ -78,6 +81,13 @@ export class ConversationMaintenance {
       return current
     }
     const room = liveRoom()
+    if (input.sessionId && this.store.getSession(targetId, input.sessionId).contextMode === 'clean') {
+      return buildTurnContext({
+        ...input, memoryService: undefined, includeLocalAgreements: false, readLocalHistory: undefined,
+        speaker: { ...input.speaker, roleMemory: undefined },
+        room: room && { ...room, channelMemory: undefined, useRoleMemory: false },
+      })
+    }
     if (!cfg.semanticRecall || cfg.backgroundModelMode === 'off' || !input.memoryService) {
       return buildTurnContext({ ...input, room })
     }
@@ -139,8 +149,14 @@ export class ConversationMaintenance {
     target: BotRecord,
     userMessage: MessageRecord,
     replies: MessageRecord[],
-    options?: { force?: boolean; signal?: AbortSignal },
+    options?: { sessionId?: string; force?: boolean; signal?: AbortSignal },
   ): Promise<number> {
+    if (options?.sessionId !== undefined) {
+      try {
+        const session = this.store.getSession(target.id, options.sessionId)
+        if (session.contextMode === 'clean' || session.archivedAtMs !== undefined) return 0
+      } catch { return 0 }
+    }
     // Chat delivery does not wait for extraction. Serialize only background
     // writes to the same audience so a quick correction sees its predecessor.
     const policy = this.getConfig().memoryWritePolicy
@@ -158,7 +174,7 @@ export class ConversationMaintenance {
   }
 
   private async extract(target: BotRecord, userMessage: MessageRecord, replies: MessageRecord[],
-    options?: { force?: boolean; signal?: AbortSignal }) {
+    options?: { sessionId?: string; force?: boolean; signal?: AbortSignal }) {
     if (this.isDisposed() || userMessage.dmFromBotId) return 0
     const cfg = this.getConfig()
     if (cfg.backgroundModelMode === 'off' || cfg.memoryWritePolicy === 'manual') return 0
@@ -174,7 +190,8 @@ export class ConversationMaintenance {
         : extractionMode(userMessage.text, learn || (cfg.semanticRecall && cfg.memoryWritePolicy === 'suggest'))
       if (!mode) return 0
       const statement = mode === 'statement'
-      const revision = this.store.historyRevision(target.id)
+      const ref = historyTarget(target.id, options?.sessionId)
+      const revision = this.store.historyRevision(ref)
       const speaker = doneReplies[0]?.senderId
       const inScope = () => {
         const live = this.store.getBot(target.id)
@@ -189,7 +206,7 @@ export class ConversationMaintenance {
           const live = this.getConfig()
           if (!inScope() || this.isDisposed() || options?.signal?.aborted ||
               live.memoryWritePolicy !== 'learn' || live.backgroundModelMode === 'off') return false
-          const source = this.store.getMessages(target.id, { beforeSeq: userMessage.seq + 1, limit: 1 })[0]
+          const source = this.store.getMessages(ref, { beforeSeq: userMessage.seq + 1, limit: 1 })[0]
           return source?.id === userMessage.id && source.role === 'user' && !source.dmFromBotId &&
             source.status === 'done' && source.text.trim() === content
         }
@@ -202,7 +219,7 @@ export class ConversationMaintenance {
           localOnly: true, includeBotMemory: target.kind === 'bot',
         }, extractSearchTerms(content), 8, true).records
         let messages: MessageRecord[] | undefined
-        const history = () => messages ??= this.store.readAllMessages(target.id)
+        const history = () => messages ??= this.store.readAllMessages(ref)
         const prior = this.memory.agreements(target.kind, target.id, history, userMessage.seq, commitments, related)
         const outstanding = new Set(commitments.map(m => m.id))
         const open = prior.flatMap((m, i) => outstanding.has(m.id) ? [i] : [])
@@ -221,7 +238,7 @@ export class ConversationMaintenance {
         if (!decision || !current()) return 0
         if (decision.fact) {
           return this.memory.recordAgreement(target.kind, target.id, userMessage.id, content,
-            false, decision.related, decision.tags, undefined, 'fact')
+            false, decision.related, decision.tags, undefined, 'fact', options?.sessionId)
         }
         const linked = decision.related && outstanding.has(decision.related.id) ? decision.related : undefined
         // Only the same, explicitly named object may retire an open item.
@@ -233,13 +250,13 @@ export class ConversationMaintenance {
         if (decision.date !== undefined && (!window || target.kind !== 'bot')) return 0
         if (linked && !window) return 0
         return this.memory.recordAgreement(target.kind, target.id, userMessage.id, content,
-          decision.review, decision.related, decision.tags, window && { ...window, retain: decision.retain })
+          decision.review, decision.related, decision.tags, window && { ...window, retain: decision.retain }, 'decision', options?.sessionId)
       }
 
       // Only the immediately preceding exchange may resolve a reference.
       // For ordinary updates use its source ID, not the previous transcript.
       const previous = !statement && userMessage.seq >= 3
-        ? this.store.getMessages(target.id, { beforeSeq: userMessage.seq, limit: 2 }) : []
+        ? this.store.getMessages(ref, { beforeSeq: userMessage.seq, limit: 2 }) : []
       const adjacent = previous[0]?.seq === userMessage.seq - 2 && previous[1]?.seq === userMessage.seq - 1
       const exchange = adjacent ? previousExchange(previous, speaker) : undefined
       const choiceContext = choice && exchange ? roomChoiceContext(previous, choice, speaker) : undefined
@@ -293,8 +310,8 @@ export class ConversationMaintenance {
         const live = this.getConfig()
         if (this.isDisposed() || options?.signal?.aborted || live.memoryWritePolicy === 'manual' ||
             live.backgroundModelMode === 'off' || !inScope()) return false
-        if (this.store.historyRevision(target.id) === revision) return true
-        const page = this.store.getMessages(target.id, { beforeSeq: userMessage.seq + 1, limit: 3 })
+        if (this.store.historyRevision(ref) === revision) return true
+        const page = this.store.getMessages(ref, { beforeSeq: userMessage.seq + 1, limit: 3 })
         const message = page.pop()
         return message?.id === userMessage.id && message.text === userMessage.text &&
           (!exchange || (previous.every((m, i) => m.id === page[i]?.id) &&
@@ -350,6 +367,7 @@ export class ConversationMaintenance {
             previousContent: typeof match === 'object' ? match.content : s.previousContent,
           } : {}),
           sourceMessageId: userMessage.id,
+          sourceSessionId: options?.sessionId,
           sourceConversationId: target.id,
         })
         createdCount++
@@ -359,7 +377,7 @@ export class ConversationMaintenance {
       // Background extraction must never disrupt the main conversation
       return 0
     } finally {
-      if (!learn && !options?.signal?.aborted) await this.organize(target.id, doneReplies[0]?.senderId).catch(() => {})
+      if (!learn && !options?.signal?.aborted) await this.organize(target.id, doneReplies[0]?.senderId, options?.sessionId).catch(() => {})
       const next = (this.extractingCounts.get(target.id) ?? 1) - 1
       if (next <= 0) this.extractingCounts.delete(target.id)
       else this.extractingCounts.set(target.id, next)
@@ -368,7 +386,7 @@ export class ConversationMaintenance {
 
   // Each request sees a single audience. Recheck live policy, membership and
   // source versions after any model call. Background failures never block work.
-  private async organize(targetId: string, speakerId?: string) {
+  private async organize(targetId: string, speakerId?: string, sessionId?: string) {
     const target = this.store.getBot(targetId)
     if (!target || this.isDisposed()) return
     const scan = async (role: boolean) => {
@@ -387,7 +405,7 @@ export class ConversationMaintenance {
       await this.memory.organization.discover(local, allowed,
         (prompt, system) => this.runMemoryModel(target, role ? speakerId : undefined, system, prompt),
         !role && this.getConfig().memoryWritePolicy === 'learn'
-          ? () => this.store.readAllMessages(targetId) : undefined)
+          ? () => this.store.readAllMessages(historyTarget(targetId, sessionId)) : undefined)
     }
     await scan(false).catch(() => {})
     if (target.kind === 'room' && speakerId) await scan(true).catch(() => {})
@@ -446,6 +464,9 @@ export class ConversationMaintenance {
   /** Use committed review feedback, never a reviewer's private context or the submission. */
   async learnFromTask(task: CollabTaskRecord, guidance: string, current: () => boolean, refs?: RecallEvidence): Promise<void> {
     const id = task.conversationId
+    if (task.sessionId) {
+      try { if (this.store.getSession(id, task.sessionId).contextMode === 'clean') return } catch { return }
+    }
     const cfg = this.getConfig()
     if (this.isDisposed() || cfg.backgroundModelMode === 'off' || cfg.memoryWritePolicy === 'manual') return
     this.extractingCounts.set(id, (this.extractingCounts.get(id) ?? 0) + 1)
@@ -491,7 +512,7 @@ export class ConversationMaintenance {
       // The same reviewer returning and accepting a revision is one source.
       // Only an explicit confirmation can publish a new lesson from feedback.
       this.memory.create({
-        scope: 'bot', scopeId: task.ownerId, sourceConversationId: id,
+        scope: 'bot', scopeId: task.ownerId, sourceConversationId: id, sourceSessionId: task.sessionId,
         lessonKind: input.kind, lessonTaskId: task.id, type: 'constraint',
         content: lesson.content, tags: lesson.tags, importance: 4,
         status: 'pending', suggestedAction: previous ? 'update' : 'add',
@@ -500,7 +521,7 @@ export class ConversationMaintenance {
     } catch {
       // Learning must not change task completion, retry, or review state.
     } finally {
-      if (task.status !== 'pending') await this.organize(id, task.ownerId).catch(() => {})
+      if (task.status !== 'pending') await this.organize(id, task.ownerId, task.sessionId).catch(() => {})
       const count = (this.extractingCounts.get(id) ?? 1) - 1
       if (count) this.extractingCounts.set(id, count)
       else this.extractingCounts.delete(id)
@@ -509,7 +530,7 @@ export class ConversationMaintenance {
 
   async draftSkillFromConversation(
     botId: string,
-    options?: { messageId?: string; scope?: 'turn' | 'recent3'; hint?: string; signal?: AbortSignal },
+    options?: { sessionId?: string; messageId?: string; scope?: 'turn' | 'recent3'; hint?: string; signal?: AbortSignal },
   ): Promise<SkillDraft> {
     const target = this.store.requireBot(botId)
     const cfg = this.getConfig()
@@ -519,13 +540,13 @@ export class ConversationMaintenance {
 
     let messages: MessageRecord[]
     if (options?.messageId) {
-      const around = this.store.getMessagesAround(target.id, options.messageId, 60)
+      const around = this.store.getMessagesAround(historyTarget(target.id, options.sessionId), options.messageId, 60)
       if (!around || around.length === 0) {
         throw new CeteError('未找到指定的历史消息（可能已被删除或清理），请刷新后重试。', 'CETE_NOT_FOUND')
       }
       messages = around
     } else {
-      messages = this.store.getMessages(target.id, { limit: 60 })
+      messages = this.store.getMessages(historyTarget(target.id, options?.sessionId), { limit: 60 })
       if (messages.length === 0) {
         throw new CeteError('当前会话暂无消息，无法生成技能草稿。', 'CETE_INVALID_ARGS')
       }
@@ -590,13 +611,13 @@ export class ConversationMaintenance {
    */
   async compactHistory(
     botIdOrName: string,
-    options?: { keepRecent?: number; signal?: AbortSignal; beforeSeq?: number },
+    options?: { sessionId?: string; keepRecent?: number; signal?: AbortSignal; beforeSeq?: number },
   ): Promise<{ compaction: CompactionSummary | null; summarizedNow: number }> {
     const target = this.store.requireBot(botIdOrName)
     const cfg = this.getConfig()
     const maxRecent = options?.beforeSeq === undefined ? 40 : cfg.maxHistoryMessages
     const keepRecent = Math.min(Math.max(Math.round(Number(options?.keepRecent ?? 8) || 8), 2), maxRecent)
-    const { revision, existing, candidates } = this.store.getCompactionWindow(target.id, keepRecent, options?.beforeSeq)
+    const { revision, existing, candidates } = this.store.getCompactionWindow(historyTarget(target.id, options?.sessionId), keepRecent, options?.beforeSeq)
     if (candidates.length === 0) {
       return { compaction: existing, summarizedNow: 0 }
     }
@@ -639,7 +660,7 @@ export class ConversationMaintenance {
     if (!summaryText) throw new CeteError('上下文摘要为空，请重试。', 'CETE_RUN_FAILED')
 
     const lastSeq = candidates[count - 1]!.seq
-    return this.store.commitCompaction(target.id, revision, {
+    return this.store.commitCompaction(historyTarget(target.id, options?.sessionId), revision, {
       upToSeq: lastSeq,
       summarizedCount: (existing?.summarizedCount ?? 0) + count,
       summary: summaryText,

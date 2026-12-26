@@ -66,6 +66,8 @@ export function buildWorkspaceHint(
     } else {
       lines.push('Permission policy: this host did not expose native multi-root sandbox registration, so DSH workspace-write mode may still restrict writes outside the primary directory. Cete restricts file-tool writes to the configured physical directories above.')
     }
+  } else if (permissionPreset === 'read-only') {
+    lines.push('Permission policy: read-only. Do not modify files.')
   } else {
     lines.push('Use native DSH tools subject to DSH\'s native approval policy. This working directory is a default path, not a security sandbox.')
   }

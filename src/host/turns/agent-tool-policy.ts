@@ -2,9 +2,11 @@ import type { BotRecord } from '../../shared/types.ts'
 
 const AGENT_DENIED_TOOLS = ['cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question', 'wait_agent'] as const
 
-export function getDeniedAgentTools(bot: Pick<BotRecord, 'canManageBots' | 'deniedTools'>): string[] {
+export function getDeniedAgentTools(bot: Pick<BotRecord, 'canManageBots' | 'deniedTools' | 'permissionPreset'>): string[] {
   const base = bot.canManageBots ? AGENT_DENIED_TOOLS.filter(name => name !== 'cete_bot_manage') : AGENT_DENIED_TOOLS
-  return [...base, ...(bot.deniedTools ?? [])]
+  // Discovery and the system prompt run before the host applies its session policy.
+  const writes = bot.permissionPreset === 'read-only' ? ['write', 'edit'] : []
+  return [...base, ...writes, ...(bot.deniedTools ?? [])]
 }
 
 /**

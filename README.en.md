@@ -4,9 +4,9 @@
 
 # Cete
 
-**Bring AI specialists into one channel and work on a shared project in DeepSeek Harness.**
+**Start a session for each task and bring AI specialists together in one channel.**
 
-[简体中文](README.md) · [Install](#install) · [User guide](docs/guide.en.md) · [Feedback](https://github.com/ZzimaR/cete/issues/new/choose)
+[简体中文](README.md) · [DSH plugin](#install) · [Windows desktop development build](apps/desktop/README.md#english) · [User guide](docs/guide.en.md) · [Feedback](https://github.com/ZzimaR/cete/issues/new/choose)
 
 **Four agents, one shared queue.** Watch the team add priority scheduling to [p-limit](https://github.com/sindresorhus/p-limit) in a local copy, then fix an ordering bug after a follow-up.
 

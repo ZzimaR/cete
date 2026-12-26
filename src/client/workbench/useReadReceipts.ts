@@ -1,5 +1,4 @@
 import { useEffect, useReducer, useRef, type RefObject } from 'react'
-import type { PublicBotRecord } from '../../shared/types.ts'
 
 const key = (id: string) => 'cete:seen:' + id
 
@@ -54,7 +53,7 @@ export function useReadReceipts(
     }
   }, [id, latest, reading, scroll])
 
-  return (bot: PublicBotRecord) => {
+  return (bot: { id: string; messageCount?: number; lastMessageAtMs?: number }) => {
     const last = bot.lastMessageAtMs ?? 0
     return (bot.messageCount ?? 0) > 0 && last > Math.max(seen.current.get(bot.id) ?? 0, stored(bot.id))
   }

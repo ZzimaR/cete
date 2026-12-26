@@ -1,0 +1,282 @@
+import {
+  app, BrowserWindow, dialog, ipcMain, Menu, Notification, protocol, session, shell, Tray, utilityProcess,
+  type IpcMainInvokeEvent, type UtilityProcess,
+} from 'electron'
+import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { BackupManager } from './backup.ts'
+import { Preferences } from './settings.ts'
+import { checkConnection } from './deepseek.ts'
+import type { Command, Reply } from './transport.ts'
+import type { SettingsPatch } from '../../../src/shared/desktop.ts'
+
+const origin = 'cete://app'
+const icon = join(__dirname, 'icon.png')
+const environmentKey = process.env.DEEPSEEK_API_KEY
+delete process.env.DEEPSEEK_API_KEY
+const developmentProfile = process.env.CETE_DESKTOP_PROFILE
+if (developmentProfile) app.setPath('userData', developmentProfile)
+app.setAppUserModelId('org.cete.desktop')
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'cete', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true },
+}])
+
+let window: BrowserWindow | undefined
+let tray: Tray | undefined
+let preferences: Preferences
+let worker: UtilityProcess | undefined
+let quitting = false
+let exitPending = false
+let checkTimeout: NodeJS.Timeout | undefined
+let serial = 0
+const streams = new Map<number, {
+  resolve: (response: Response) => void
+  controller?: ReadableStreamDefaultController<Uint8Array>
+}>()
+const post = (message: Command) => worker?.postMessage(message)
+const configure = () => post({ kind: 'configure', settings: preferences.publicSettings(), key: preferences.credential() })
+function show() {
+  if (window?.isMinimized()) window.restore()
+  window?.show()
+  window?.focus()
+}
+
+function fail(id: number) {
+  const stream = streams.get(id)
+  if (!stream) return
+  if (stream.controller) stream.controller.error(new Error('Cete runtime unavailable'))
+  else stream.resolve(Response.json({ error: '工作进程不可用，请重新打开应用。' }, { status: 503 }))
+  streams.delete(id)
+}
+
+function stop() {
+  if (quitting) return
+  quitting = true
+  if (!worker) return app.quit()
+  post({ kind: 'stop' })
+  setTimeout(() => worker?.kill(), 3500).unref()
+}
+
+async function checkActivity(busy: boolean) {
+  if (!exitPending || quitting || !checkTimeout) return
+  clearTimeout(checkTimeout)
+  checkTimeout = undefined
+  if (busy && window) {
+    show()
+    const choice = await dialog.showMessageBox(window, {
+      message: '仍有任务正在运行，退出会中断它们。', buttons: ['继续运行', '退出 Cete'],
+      type: 'question', cancelId: 0, defaultId: 0, noLink: true,
+    }).catch(() => ({ response: 0 }))
+    if (choice.response !== 1) { exitPending = false; return }
+  }
+  stop()
+}
+
+function receive(message: Reply) {
+  if (message.kind === 'activity') return void checkActivity(message.busy)
+  if (message.kind === 'ready') {
+    if (window && !quitting) void window.loadURL(origin + '/').catch(() => {
+      if (!quitting && window && worker) showFailure()
+    })
+    return
+  }
+  if (message.kind === 'notify') {
+    if (preferences.publicSettings().notifications && !window?.isFocused() && Notification.isSupported()) {
+      const notification = new Notification({ title: 'Cete', body: message.text, icon })
+      notification.on('click', show)
+      notification.show()
+    }
+    return
+  }
+  if (message.kind === 'approve') {
+    if (!window || quitting) return post({ kind: 'approval', id: message.id, accept: false })
+    show()
+    void dialog.showMessageBox(window, {
+      type: 'question', title: 'Cete', message: message.summary, detail: message.detail,
+      buttons: ['拒绝', '仅允许这一次'], defaultId: 0, cancelId: 0, noLink: true,
+    }).then(({ response }) => post({ kind: 'approval', id: message.id, accept: response === 1 && !quitting }))
+      .catch(() => post({ kind: 'approval', id: message.id, accept: false }))
+    return
+  }
+  const id = message.id
+  const stream = streams.get(id)
+  if (!stream) return
+  if (message.kind === 'error') return fail(id)
+  if (message.kind === 'response') {
+    const headers = new Headers(message.headers)
+    headers.set('X-Content-Type-Options', 'nosniff')
+    headers.set('Content-Security-Policy', "default-src 'none'; sandbox")
+    stream.resolve(new Response(new ReadableStream<Uint8Array>({
+      start(controller) { stream.controller = controller },
+      cancel() { streams.delete(id); post({ kind: 'cancel', id }) },
+    }), { headers, status: message.status }))
+  } else if (message.kind === 'chunk') {
+    stream.controller?.enqueue(message.value)
+  } else {
+    stream.controller?.close()
+    streams.delete(id)
+  }
+}
+
+async function handle(request: Request) {
+  const url = new URL(request.url)
+  if (url.host !== 'app' || (request.headers.get('origin') && request.headers.get('origin') !== origin)) {
+    return new Response(null, { status: 403 })
+  }
+  const assets: Record<string, [string, string]> = {
+    '/': ['index.html', 'text/html; charset=utf-8'],
+    '/icon.png': ['icon.png', 'image/png'],
+    '/renderer.js': ['renderer.js', 'application/javascript'],
+  }
+  const asset = assets[url.pathname]
+  if (asset) return new Response(readFileSync(join(__dirname, asset[0])), { headers: { 'content-type': asset[1] } })
+  if (!url.pathname.startsWith('/api/cete/')) return new Response(null, { status: 404 })
+  if (!worker) return new Response(null, { status: 503 })
+  const body = request.method === 'POST' ? new Uint8Array(await request.arrayBuffer()) : undefined
+  const id = ++serial
+  return new Promise<Response>(resolve => {
+    streams.set(id, { resolve })
+    request.signal.addEventListener('abort', () => {
+      if (streams.has(id)) { post({ kind: 'cancel', id }); fail(id) }
+    }, { once: true })
+    post({ kind: 'request', id, url: request.url, method: request.method,
+      contentType: request.headers.get('content-type') || 'application/json', body })
+  })
+}
+
+function setTray(enabled: boolean) {
+  if (!enabled) { tray?.destroy(); tray = undefined; return }
+  if (tray) return
+  tray = new Tray(icon)
+  tray.setToolTip('Cete')
+  tray.on('click', show)
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: '打开 Cete', click: show },
+    { label: '退出', click: () => app.quit() },
+  ]))
+}
+
+function registerSettings(backups: BackupManager) {
+  const trusted = (event: IpcMainInvokeEvent) => {
+    if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame ||
+        event.senderFrame.url !== origin + '/') throw Error('Invalid source')
+  }
+  ipcMain.handle('backup:status', event => { trusted(event); return backups.status() })
+  ipcMain.handle('backup:cancel', event => { trusted(event); backups.cancel() })
+  ipcMain.handle('backup:queue', (event, token: string) => { trusted(event); return backups.queue(token) })
+  ipcMain.handle('backup:preview', async (event, mode: 'export' | 'restore' | 'import') => {
+    trusted(event)
+    const result = await dialog.showOpenDialog(window!, mode === 'restore'
+      ? { properties: ['openFile'], filters: [{ name: 'Cete', extensions: ['json'] }] }
+      : { properties: mode === 'export' ? ['openDirectory', 'createDirectory'] : ['openDirectory'] })
+    if (result.canceled || !result.filePaths[0]) return
+    return backups.preview(mode, result.filePaths[0])
+  })
+  ipcMain.handle('settings:get', event => { trusted(event); return preferences.publicSettings() })
+  ipcMain.handle('settings:save', (event, patch: SettingsPatch) => {
+    trusted(event)
+    const result = preferences.save(patch)
+    configure()
+    setTray(result.closeToTray)
+    if (typeof patch.startAtLogin === 'boolean') {
+      app.setLoginItemSettings({ openAtLogin: result.startAtLogin, args: app.isPackaged ? [] : [app.getAppPath()] })
+    }
+    window?.webContents.send('settings:changed', result)
+    return result
+  })
+  ipcMain.handle('workspace:choose', async event => {
+    trusted(event)
+    const result = await dialog.showOpenDialog(window!, { properties: ['openDirectory', 'createDirectory'] })
+    return result.canceled ? undefined : result.filePaths[0]
+  })
+  ipcMain.handle('settings:test', async event => {
+    trusted(event)
+    try {
+      await checkConnection(preferences.credential(), preferences.publicSettings().model)
+      return { ok: true, message: 'DeepSeek 已连接' }
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : '连接失败' }
+    }
+  })
+}
+
+function showFailure() {
+  tray?.destroy()
+  tray = undefined
+  if (!window || window.isDestroyed()) {
+    window = new BrowserWindow({ width: 560, height: 360, title: 'Cete', icon, webPreferences: { sandbox: true } })
+    window.on('closed', () => app.quit())
+  }
+  const page = '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>Cete</title>' +
+    '<body style="display:grid;place-content:center;height:92vh;font:15px system-ui"><main>' +
+    '<h2>工作区暂时无法打开</h2><p>请检查数据目录的读写权限，然后重新打开 Cete。</p>' +
+    '<p>Workspace unavailable. Check folder permissions and reopen Cete.</p></main></body>'
+  void window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page))
+  window.show()
+}
+
+async function start() {
+  preferences = new Preferences(app.getPath('userData'), environmentKey)
+  protocol.handle('cete', handle)
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+  const backups = new BackupManager(app.getPath('userData'))
+  const applied = backups.applyPending()
+  if (applied === 'restore' || applied === 'import') {
+    // Drafts reference stable bot IDs that may be reused in the new profile.
+    await session.defaultSession.clearStorageData({ storages: ['localstorage', 'indexdb'] })
+  }
+  registerSettings(backups)
+  Menu.setApplicationMenu(null)
+  window = new BrowserWindow({
+    width: 1290, height: 860, minWidth: 420, minHeight: 530, backgroundColor: '#f7f8f8',
+    title: 'Cete', icon, show: false,
+    webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true,
+      nodeIntegration: false, webSecurity: true, webviewTag: false },
+  })
+  window.webContents.on('will-navigate', event => event.preventDefault())
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url) && window) {
+      void dialog.showMessageBox(window, { message: '在浏览器中打开外部链接？', detail: url,
+        buttons: ['取消', '打开'], defaultId: 0, cancelId: 0 }).then(({ response }) => {
+          if (response === 1) void shell.openExternal(url)
+        })
+    }
+    return { action: 'deny' }
+  })
+  window.once('ready-to-show', () => window?.show())
+  window.on('close', event => {
+    if (!worker || quitting) return
+    event.preventDefault()
+    if (tray) window?.hide()
+    else app.quit()
+  })
+  window.on('closed', () => { window = undefined; app.quit() })
+  setTray(preferences.publicSettings().closeToTray)
+  const workerRoot = app.isPackaged ? join(process.resourcesPath, 'app.asar.unpacked') : __dirname
+  worker = utilityProcess.fork(join(workerRoot, 'worker.cjs'), [], { serviceName: 'Cete Workspace', stdio: 'pipe' })
+  worker.stdout?.resume()
+  worker.stderr?.resume()
+  worker.on('message', receive)
+  worker.on('exit', () => {
+    worker = undefined
+    for (const id of streams.keys()) fail(id)
+    if (quitting || exitPending || !window) app.quit()
+    else showFailure()
+  })
+  configure()
+}
+
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', show)
+  app.on('before-quit', event => {
+    if (!worker) return
+    event.preventDefault()
+    if (quitting || exitPending) return
+    exitPending = true
+    checkTimeout = setTimeout(() => { void checkActivity(true) }, 2500)
+    post({ kind: 'check-exit' })
+  })
+  void app.whenReady().then(start).catch(() => {
+    showFailure()
+  })
+} else app.quit()

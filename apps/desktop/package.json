@@ -1,0 +1,22 @@
+{
+  "name": "cete-desktop",
+  "private": true,
+  "version": "0.1.0-dev",
+  "description": "Cete multi-agent desktop workbench",
+  "type": "module",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron dist",
+    "pack": "node build.mjs --pack",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@types/react-dom": "^19.3.0",
+    "electron": "45.8.2",
+    "esbuild": "0.28.2",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  }
+}
