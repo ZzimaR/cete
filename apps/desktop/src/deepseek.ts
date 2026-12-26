@@ -1,0 +1,167 @@
+import type { DesktopSettings } from '../../../src/shared/desktop.ts'
+
+export const catalog = [
+  { id: 'deepseek-flash', name: 'DeepSeek Flash', inputModalities: ['text', 'image'] },
+  { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', inputModalities: ['text'] },
+]
+export const provider = 'deepseek-official'
+export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps'>
+export type ToolSchema = { name: string; description: string; parameters: unknown }
+export interface Call { type: 'tool-call'; name: string; id: string; arguments: string }
+export type Block = Call | { type: 'text' | 'reasoning'; text: string } | { type: 'image'; attachment: { url: string } }
+export type Message = { role: 'user' | 'assistant' | 'tool' | 'system'; content: Block[]; toolCallId?: string }
+export interface Input {
+  model: string
+  provider?: string
+  system?: string
+  messages: Message[]
+  tools?: ToolSchema[]
+  signal?: AbortSignal
+  reasoningEffort?: string
+  maxTokens?: number
+  temperature?: number
+}
+
+function encodeMessage(m: Message) {
+  const text = m.content.flatMap(b => b.type === 'text' ? [b.text] : []).join('\n')
+  if (m.role === 'tool') return { role: m.role, content: text, tool_call_id: m.toolCallId }
+  if (m.role === 'user' && m.content.some(b => b.type === 'image')) {
+    return { role: m.role, content: m.content.map(b => b.type === 'image'
+      ? { type: 'image_url', image_url: { url: b.attachment.url } } : b) }
+  }
+  const calls = m.content.flatMap(b => b.type === 'tool-call'
+    ? [{ id: b.id, type: 'function', function: { name: b.name, arguments: b.arguments } }] : [])
+  const reasoning = m.content.flatMap(b => b.type === 'reasoning' ? [b.text] : []).join('')
+  return { role: m.role, content: text,
+    ...(calls.length ? { tool_calls: calls } : {}),
+    ...(reasoning ? { reasoning_content: reasoning } : {}) }
+}
+
+function checkError(status: number): never {
+  if (status === 401 || status === 403) throw Error('DeepSeek API Key 无效或无权访问，请在设置中检查。')
+  if (status === 402) throw Error('DeepSeek API 账户余额不足。')
+  if (status === 429) throw Error('已达到 DeepSeek API 速率限制，请稍后重试。')
+  throw Error('DeepSeek 请求失败，HTTP ' + status)
+}
+
+export async function checkConnection(key: string, model: string) {
+  if (!key) throw Error('请先在设置中添加 DeepSeek API Key。')
+  const response = await fetch('https://api.deepseek.com/models', {
+    headers: { Authorization: 'Bearer ' + key }, redirect: 'error', signal: AbortSignal.timeout(15000),
+  })
+  if (!response.ok) checkError(response.status)
+  const result = await response.json() as { data?: { id: string }[] }
+  if (!result.data?.some(entry => entry.id === model)) throw Error('该账号未列出 ' + model)
+}
+
+interface Delta {
+  content?: string
+  reasoning_content?: string
+  tool_calls?: { index: number; id?: string; function?: { name?: string; arguments?: string } }[]
+}
+interface Frame {
+  choices?: { delta?: Delta; finish_reason?: string }[]
+  usage?: { prompt_tokens: number; completion_tokens: number }
+  error?: unknown
+}
+
+export async function* parseStream(body: ReadableStream<Uint8Array>) {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let pending = ''
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      pending += decoder.decode(value, { stream: !done })
+      const lines = pending.split('\n')
+      pending = done ? '' : lines.pop()!
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue
+        const payload = line.slice(5).trim()
+        if (!payload) continue
+        if (payload === '[DONE]') return
+        const frame = JSON.parse(payload) as Frame
+        if (frame.error) throw Error('DeepSeek 返回流式错误。')
+        yield frame
+      }
+      if (done) return
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+}
+
+export class DeepSeek {
+  private settings: () => ModelSettings
+  private key: () => string
+  constructor(settings: () => ModelSettings, key: () => string) {
+    this.settings = settings
+    this.key = key
+  }
+
+  listProviders() { return [{ id: provider, name: 'DeepSeek' }] }
+  listModels() { return catalog.map(m => ({ ...m, provider })) }
+  resolveModelInfo() {
+    return {
+      context: { contextWindow: 1_000_000 },
+      reasoning: { defaultEffort: this.settings().reasoningEffort,
+        efforts: [{ id: 'off', name: '关闭' }, { id: 'high', name: '高' }, { id: 'max', name: '极高' }] },
+    }
+  }
+
+  async *stream(input: Input) {
+    if (input.provider && input.provider !== provider) throw Error('此桌面版仅使用 DeepSeek 官方接口。')
+    const model = input.model || this.settings().model
+    if (!catalog.some(m => m.id === model)) throw Error('未知的 DeepSeek 模型。')
+    if (model !== 'deepseek-flash' && input.messages.some(m => m.content.some(b => b.type === 'image'))) {
+      throw Error('图片消息请选择 DeepSeek Flash。')
+    }
+    const key = this.key()
+    if (!key) throw Error('请在设置中添加 DeepSeek API Key。')
+    const effort = input.reasoningEffort || this.settings().reasoningEffort
+    const messages = input.messages.map(encodeMessage)
+    if (input.system) messages.unshift({ role: 'system', content: input.system })
+    const response = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST', redirect: 'error', signal: input.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({
+        model, messages, stream: true, stream_options: { include_usage: true },
+        ...(input.tools?.length ? { tools: input.tools.map(({ name, description, parameters }) =>
+          ({ type: 'function', function: { name, description, parameters } })) } : {}),
+        thinking: { type: effort === 'off' ? 'disabled' : 'enabled' },
+        ...(effort !== 'off' ? { reasoning_effort: effort === 'max' ? 'max' : 'high' } : { temperature: input.temperature }),
+        max_tokens: input.maxTokens,
+      }),
+    })
+    if (!response.ok || !response.body) checkError(response.status)
+    const calls = new Map<number, Call>()
+    let finish: string | undefined
+    for await (const frame of parseStream(response.body)) {
+      const choice = frame.choices?.[0]
+      const delta = choice?.delta
+      if (delta?.reasoning_content) yield { type: 'reasoning-delta' as const, index: 0, text: delta.reasoning_content }
+      if (delta?.content) yield { type: 'text-delta' as const, index: 1, text: delta.content }
+      for (const tc of delta?.tool_calls ?? []) {
+        let call = calls.get(tc.index)
+        if (!call) {
+          call = { type: 'tool-call', id: '', name: '', arguments: '' }
+          calls.set(tc.index, call)
+        }
+        if (tc.id) call.id = tc.id
+        if (tc.function?.name) call.name += tc.function.name
+        call.arguments += tc.function?.arguments ?? ''
+      }
+      if (frame.usage) yield { type: 'usage' as const, usage: { inputTokens: frame.usage.prompt_tokens, outputTokens: frame.usage.completion_tokens } }
+      if (choice?.finish_reason) finish = choice.finish_reason
+    }
+    if (!finish || !['stop', 'tool_calls', 'length'].includes(finish)) throw Error('DeepSeek 回复中断，请重试。')
+    if (finish === 'tool_calls') {
+      if (!calls.size) throw Error('工具请求不完整。')
+      for (const [index, block] of calls) {
+        if (!block.name || !block.id) throw Error('工具请求缺少标识。')
+        yield { type: 'block-end' as const, index, block }
+      }
+    }
+    yield { type: 'finish' as const, reason: { kind: finish === 'length' ? 'max-tokens' : 'stop' } }
+  }
+}

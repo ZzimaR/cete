@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { linkSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { DeepSeek, parseStream, type Input } from '../src/deepseek.ts'
+import { workspaceTools, checkedPath, guardProfile } from '../src/files.ts'
+import { localAgents, permissions } from '../src/agent.ts'
+
+function stream(...frames: object[]) {
+  const body = ': keepalive\r\n' + frames.map(frame => 'data: ' + JSON.stringify(frame) + '\r\n\r\n').join('') + 'data: [DONE]'
+  return new ReadableStream({ start(controller) {
+    for (const byte of new TextEncoder().encode(body)) controller.enqueue(new Uint8Array([byte]))
+    controller.close()
+  } })
+}
+const choice = (delta: object, finish_reason?: string) => ({ choices: [{ delta, finish_reason }] })
+const model = 'deepseek-flash'
+const llm = new DeepSeek(() => ({ model, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
+const request: Input = { messages: [], model }
+
+test('DeepSeek assembles fragmented SSE, Unicode, indexed tool calls and usage', async t => {
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    assert.equal(url, 'https://api.deepseek.com/chat/completions')
+    assert.equal(options.redirect, 'error')
+    assert.equal(JSON.parse(String(options.body)).reasoning_effort, 'max')
+    return new Response(stream(
+      choice({ reasoning_content: '分析' }),
+      choice({ content: '鲸鱼 🐋' }),
+      choice({ tool_calls: [{ index: 0, id: 'a', function: { name: 'list', arguments: '{"path":' } }] }),
+      choice({ tool_calls: [{ index: 0, function: { arguments: '"."}' } }] }, 'tool_calls'),
+      { usage: { prompt_tokens: 20, completion_tokens: 4 } },
+    ))
+  })
+  const chunks = await Array.fromAsync(llm.stream({ ...request, reasoningEffort: 'max' }))
+  assert.deepEqual(chunks.map(c => c.type), ['reasoning-delta', 'text-delta', 'usage', 'block-end', 'finish'])
+  assert.equal(chunks[1].text, '鲸鱼 🐋')
+  assert.equal(chunks[3].block.arguments, '{"path":"."}')
+})
+
+test('provider boundary, broken streams and API errors fail closed', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(stream(choice({ content: 'partial' }))))
+  await assert.rejects(Array.fromAsync(llm.stream({ ...request, provider: 'other' })))
+  await assert.rejects(Array.fromAsync(llm.stream({ ...request, model: 'unsupported' })))
+  assert.equal(fetch.mock.callCount(), 0)
+  await assert.rejects(Array.fromAsync(llm.stream(request)), /中断/)
+  await assert.rejects(Array.fromAsync(parseStream(stream({ error: 'sensitive' }))), /流式错误/)
+  fetch.mock.mockImplementation(async () => new Response('sensitive', { status: 401 }))
+  await assert.rejects(Array.fromAsync(llm.stream(request)), /无效/)
+})
+
+function workspace(t: test.TestContext) {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'cete-workspace-')))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  return root
+}
+
+test('file tools require per-write consent and reject path escapes, hardlinks and stale edits', async t => {
+  const root = workspace(t)
+  for (const name of ['../outside', '.git/config', '.env.local', 'file:stream', 'secret.key']) {
+    assert.throws(() => checkedPath(root, name))
+  }
+  let allow = false
+  let before = () => {}
+  let prompts = 0
+  const tools = workspaceTools(root, async () => { prompts++; before(); return allow }, () => true)
+  const file_path = 'note.md'
+  const path = join(root, file_path)
+  const run = (name: string, args: object, signal = new AbortController().signal) =>
+    tools.find(tool => tool.name === name)!.execute({ file_path, ...args }, { signal, name, agent: { id: 'a' }, arguments: {}, callId: 'b' })
+  await assert.rejects(run('write', { content: 'first' }), /批准/)
+  allow = true
+  await run('write', { content: 'first' })
+  await run('edit', { old_string: 'first', new_string: 'second' })
+  assert.equal(readFileSync(path, 'utf8'), 'second')
+  await assert.rejects(run('write', { content: 'cancelled' }, AbortSignal.abort()))
+  before = () => writeFileSync(path, 'external')
+  await assert.rejects(run('write', { content: 'stale' }), /变动/)
+  assert.equal(readFileSync(path, 'utf8'), 'external')
+  linkSync(path, join(root, 'hardlink'))
+  assert.throws(() => checkedPath(root, 'hardlink'))
+  assert.equal(prompts, 4)
+  const profile = join(root, 'profile')
+  const leaf = join(profile, 'data', 'workspaces', 'bots', 'moby')
+  assert.throws(() => guardProfile(join(profile, 'settings.json'), root, profile))
+  assert.throws(() => guardProfile(leaf, root, profile))
+  assert.equal(guardProfile(leaf, leaf, profile), leaf)
+})
+
+test('local agent never executes a denied or read-only tool, even if requested by name', async t => {
+  const root = workspace(t)
+  let step = 0
+  const modelClient = { async *stream(input: Input) {
+    assert.deepEqual(input.tools?.map(t => t.name).sort(), ['grep', 'list'])
+    if (!step++) {
+      for (const name of ['write', 'read']) yield { type: 'block-end', block: { name, id: name, type: 'tool-call', arguments: '{}' } }
+    } else {
+      assert.equal(input.messages.filter(m => m.role === 'tool').length, 2)
+      yield { type: 'text-delta', text: 'OK' }
+    }
+  } }
+  const service = localAgents(modelClient as unknown as DeepSeek, async () => assert.fail('must not prompt'), () => 3)
+  const { agent, dispose } = await service.create({
+    sessionId: 'sample', meta: { cwd: root }, agentOptions: { model }, signal: new AbortController().signal,
+    async setup(ctx: any) { ctx.get('tools').restrict({ deny: ['read'] }) },
+  })
+  permissions.set(agent.session, 'read-only')
+  await agent.whenIdle()
+  assert.equal(step, 2)
+  agent.cancel()
+  await assert.rejects(agent.whenIdle(), { name: 'AbortError' })
+  dispose()
+})

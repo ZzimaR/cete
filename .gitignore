@@ -11,3 +11,5 @@ evals/reports/
 
 # Local evaluation credentials
 /.env.local
+/apps/desktop/dist/
+/apps/desktop/out/

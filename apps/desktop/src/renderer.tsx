@@ -1,0 +1,31 @@
+import { createRoot } from 'react-dom/client'
+import { useEffect, useMemo, useState } from 'react'
+import { WorkbenchPanel } from '../../../src/client/WorkbenchPanel.tsx'
+import type { ConfigPageForm } from '../../../src/client/ConfigPage.tsx'
+import { installLocaleBridge } from '../../../src/client/i18n.ts'
+import type { DesktopSettings } from '../../../src/shared/desktop.ts'
+
+const host = window.ceteDesktop!
+installLocaleBridge()
+
+function App({ initial }: { initial: DesktopSettings }) {
+  const [settings, update] = useState(initial)
+  useEffect(() => host.onSettings(update), [])
+  const form = useMemo<ConfigPageForm>(() => ({
+    state: { value: settings.config, writable: true, status: 'ready' },
+    async mutate(ops) {
+      const patch: Record<string, unknown> = {}
+      for (const op of ops) {
+        if (op.path.length !== 1) return false
+        patch[op.path[0]!] = op.op === 'set' ? op.value : null
+      }
+      update(await host.saveSettings({ config: patch }))
+      return true
+    },
+  }), [settings])
+  return <WorkbenchPanel configForm={form} />
+}
+
+const root = createRoot(document.getElementById('root')!)
+host.getSettings().then(initial => root.render(<App initial={initial} />)).catch(() =>
+  root.render(<div id="boot">Cete 无法加载设置，请重启应用。</div>))
