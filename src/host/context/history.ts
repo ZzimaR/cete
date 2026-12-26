@@ -1,3 +1,4 @@
+import { historyTarget } from '../../shared/sessions/catalog.ts'
 import type { MessageRecord, PublicAttachment } from '../../shared/types.ts'
 import { redactSecrets } from '../memory/extraction.ts'
 import type { CeteStore } from '../store.ts'
@@ -86,17 +87,18 @@ interface TurnHistory {
 export async function prepareHistory(
   store: CeteStore, maintenance: ConversationMaintenance,
   targetId: string, run: TurnHistory, limit: number, signal: AbortSignal,
-  includeReplies = true,
+  includeReplies = true, sessionId?: string,
 ) {
   const { userMessage, replies, resumeHistory } = run
+  const ref = historyTarget(targetId, sessionId)
   // Use the same cutoff for the raw window and the checkpoint. Background
   // deliveries and sibling replies may already have been appended to disk.
   const beforeSeq = userMessage.seq + 1
   function snapshot() {
     if (resumeHistory) return { compaction: null, messages: resumeHistory }
-    const saved = store.getCompaction(targetId)
+    const saved = store.getCompaction(ref)
     const compaction = saved && saved.upToSeq < userMessage.seq ? saved : null
-    const messages = store.readAllMessages(targetId).filter(m =>
+    const messages = store.readAllMessages(ref).filter(m =>
       m.seq < beforeSeq && m.seq > (compaction?.upToSeq ?? 0))
     return { compaction, messages }
   }
@@ -105,7 +107,7 @@ export async function prepareHistory(
     run.attemptedCompaction = true
     try {
       await maintenance.compactHistory(targetId, {
-        beforeSeq, keepRecent: Math.floor(limit * 0.75), signal,
+        beforeSeq, sessionId, keepRecent: Math.floor(limit * 0.75), signal,
       })
     } catch {
       // A failed summarizer must not block the actual reply or overwrite history.

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { branchableMessageIds } from './branch.ts'
 import type { CompactionSummary, MessageRecord } from '../types.ts'
 
 /** Flatten markdown into a single readable line for roster subtitles. */
@@ -208,6 +209,26 @@ export class SessionHistory {
       })) }
     }
     return { messages: sliced, hasMore, prefix, reset: reset || Boolean(cursor && !options?.beforeSeq && hasMore) }
+  }
+
+  /** Copy visible text only. Never replay a turn or carry over side effects and private state. */
+  branchInto(destination: SessionHistory, messageId: string) {
+    const all = this.readAllMessages()
+    const index = all.findIndex(message => message.id === messageId)
+    if (index < 0) throw this.io.error('Branch message not found.', 'CETE_NOT_FOUND')
+    const prefix = all.slice(0, index + 1)
+    const visible = branchableMessageIds(prefix)
+    if (!visible.has(messageId)) throw this.io.error('Select a completed public message.', 'CETE_INVALID_ARGS')
+    if (destination.historyRevision()) throw this.io.error('Branch destination already exists.', 'CETE_INVALID_ARGS')
+    const snapshot = prefix.filter(m => visible.has(m.id)).map((m, i): MessageRecord => ({
+      id: `msg-${randomUUID().slice(0, 12)}`, seq: i + 1, status: 'done',
+      role: m.role, text: m.text, timestampMs: m.timestampMs,
+      ...(m.senderId ? { senderId: m.senderId } : {}),
+      ...(m.senderName ? { senderName: m.senderName } : {}),
+      ...(m.senderColor ? { senderColor: m.senderColor } : {}),
+      ...(m.senderAvatar ? { senderAvatar: m.senderAvatar } : {}),
+    }))
+    destination.writeMessages(snapshot)
   }
 
   appendMessage(msg: MessageInput, options?: { replaceMessageId?: string }): MessageRecord {

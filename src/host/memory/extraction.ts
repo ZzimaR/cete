@@ -1,3 +1,5 @@
+import { containsSecretPattern } from '../../shared/secret-patterns.ts'
+export { containsSecretPattern } from '../../shared/secret-patterns.ts'
 import { extendRule, readRule } from '../../shared/lesson-rules.ts'
 import type {
   MemoryRecord,
@@ -18,24 +20,9 @@ export interface ExtractedMemorySuggestion {
   tags?: string[]
 }
 
-const SECRET_PATTERNS: readonly RegExp[] = [
-  /\bsk-[A-Za-z0-9_-]{16,}\b/,
-  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/,
-  /\bAKIA[0-9A-Z]{16}\b/,
-  /\bAIza[0-9A-Za-z_-]{30,}\b/,
-  /\bBearer\s+[A-Za-z0-9._-]{20,}\b/i,
-  /-----BEGIN\s+[A-Z0-9 ]*PRIVATE KEY-----/,
-  /(?:api[_-]?key|secret|password|passwd|access[_-]?token)["']?\s*[:=]\s*['"]?[A-Za-z0-9._/+=-]{10,}/i,
-]
-
 const TRIVIAL_CHAT_RE = /^(?:好(?:的|哒|嘞)?|行|ok|okay|yes|no|嗯+|谢谢|感谢|明白|了解|收到|继续|再试试|你好|嗨|hi|hello|thanks?|thx)[。！!?.？\s]*$/i
 
 const DURABLE_SIGNAL_RE = /(?:以后|记住|默认|不要|别再|必须|始终|总是|偏好|习惯|喜欢|规范|约定|要求|决定|改用|切换|迁移|放弃|不再使用|统一用|优先|技术栈|架构|背景|原则|结论|always|never|prefer|remember|default|decided|migrated|switch(?:ed)? to|stop using|from now on|convention|constraint)/i
-
-export function containsSecretPattern(text: string): boolean {
-  if (!text) return false
-  return SECRET_PATTERNS.some(re => re.test(text))
-}
 
 /**
  * Deterministically redact potential API keys, tokens, passwords, and private keys

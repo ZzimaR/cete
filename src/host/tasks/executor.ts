@@ -1,3 +1,4 @@
+import { historyTarget } from '../../shared/sessions/catalog.ts'
 import type { JudgmentRef } from '../../shared/types.ts'
 import type { RecallEvidence } from '../memory/evidence.ts'
 import { describeProgress, type TaskProgress } from './progress.ts'
@@ -67,6 +68,8 @@ export interface CollaborationContext {
   /** Present when running inside a Team Room; undefined in 1:1 DM. */
   room?: BotRecord
   /** Originating conversation ID (room.id or bot.id) for task & inbox routing. */
+  sessionId?: string
+  cleanContext?: boolean
   conversationId: string
   conversationName?: string
   /** Optional parent task ID when running inside an async or nested task. */
@@ -527,6 +530,8 @@ export class TaskExecutor {
         privateConsultation: task.verifierId === ROOM_REVIEW,
         ...(room ? { room } : {}),
         conversationId: task.conversationId,
+        sessionId: task.sessionId,
+        cleanContext: task.sessionId ? this.store.getSession(task.conversationId, task.sessionId).contextMode === 'clean' : false,
         conversationName: task.conversationName ?? conv?.name,
         parentTaskId: task.id,
         taskObjective: latestObjective,
@@ -728,7 +733,7 @@ export class TaskExecutor {
       if (postResultToConversation && this.store.getBot(task.conversationId)) {
         try {
           const handoffNames = (dmOut.handoffTargets ?? []).map(b => b.name)
-          this.store.appendMessage(task.conversationId, {
+          this.store.appendMessage(historyTarget(task.conversationId, task.sessionId), {
             role: 'bot',
             sharedDecisionRefs: this.publicationRefs?.(dmOut.decisionRefs),
             ...(reviewer ? { reviewTaskId: task.id, reviewerBotId: reviewer.id } : {}),
@@ -778,7 +783,7 @@ export class TaskExecutor {
       })
       if (postResultToConversation && this.store.getBot(task.conversationId)) {
         try {
-          this.store.appendMessage(task.conversationId, {
+          this.store.appendMessage(historyTarget(task.conversationId, task.sessionId), {
             role: 'bot',
             senderId: owner.id,
             senderName: owner.name,

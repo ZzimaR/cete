@@ -1,3 +1,4 @@
+import { historyTarget } from '../shared/sessions/catalog.ts'
 import { attachmentSavePath } from './execution/file-writes.ts'
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -568,6 +569,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
     description: 'Read recent conversation history of an Cete Bot or Team Room without sending a new message.',
     parameters: {
       bot: { type: 'string', required: true, description: 'Bot or Room name or id.' },
+      sessionId: { type: 'string', description: 'Optional Cete work session ID. A Cete agent can only access its own session.' },
       limit: { type: 'integer', description: 'Number of recent messages to return (default 12, max 100).' },
       afterSeq: { type: 'integer', description: 'Only return messages with seq greater than this value.' },
       full: { type: 'boolean', description: 'Return full untruncated messages when true (default false clips at 1500 chars).' },
@@ -617,7 +619,13 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
         throw new CeteError('当前智能体只能读取获授权的会话历史。', 'CETE_INVALID_ARGS')
       }
       const limit = Math.min(Math.max(Number(args.limit || 12), 1), 100)
-      const messages = store.getMessages(bot.id, {
+      const hostSessionId = String(exec.agent?.id ?? '')
+      const bound = runtime.historySessionId(hostSessionId)
+      const sessionId = args.sessionId === undefined ? bound : store.resolveSessionId(bot.id, args.sessionId)
+      if (hostSessionId.startsWith('cete-') && sessionId !== bound) {
+        throw new CeteError('当前智能体只能读取获授权的会话历史。', 'CETE_INVALID_ARGS')
+      }
+      const messages = store.getMessages(historyTarget(bot.id, sessionId), {
         limit,
         afterSeq: Number(args.afterSeq || 0),
         maxChars: args.full === true ? 0 : 1500,
@@ -644,6 +652,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
     description: 'Send a prompt (with optional local files or attachmentIds) to an Cete Bot or Team Room. Set wait=false to run asynchronously via DSH native ctx.jobs (auto completion notice).',
     parameters: {
       bot: { type: 'string', required: true, description: 'Target Bot or Team Room name or id.' },
+      sessionId: { type: 'string', description: 'Optional Cete work session ID belonging to the specified bot or room.' },
       text: { type: 'string', description: 'Message text to send. In a Room, use @BotName to target specific members.' },
       files: { type: 'array', items: { type: 'string' }, description: 'Optional local file paths to attach and send.' },
       attachmentIds: { type: 'array', items: { type: 'string' }, description: 'Optional already-uploaded Cete attachment IDs.' },
@@ -712,6 +721,8 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       },
     },
     async execute(args, exec) {
+      const sessionId = args.sessionId === undefined ? undefined :
+        store.resolveSessionId(store.requireBot(args.bot).id, args.sessionId, true)
       const resolvedAttachments = await resolveToolAttachmentInputs(
         ctx,
         store,
@@ -724,7 +735,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       if (!wait) {
         const owner = exec.agent?.id
         const started = runtime.tryStartBackgroundJob({
-          botIdOrName: args.bot,
+          botIdOrName: args.bot, sessionId,
           text: args.text || '',
           files: resolvedAttachments.files,
           attachmentIds: resolvedAttachments.attachmentIds,
@@ -746,7 +757,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       }
 
       const res = await runtime.ask({
-        botIdOrName: args.bot,
+        botIdOrName: args.bot, sessionId,
         text: args.text || '',
         files: resolvedAttachments.files,
         attachmentIds: resolvedAttachments.attachmentIds,

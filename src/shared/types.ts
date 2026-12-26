@@ -77,6 +77,7 @@ export interface MemoryRecord {
   tags?: string[]
   sourceMessageId?: string
   sourceConversationId?: string
+  sourceSessionId?: string
   importance: number
   pinned: boolean
   dmOnly?: boolean
@@ -328,6 +329,8 @@ export interface MessageRecord {
 
 export interface BotTeamActivityItem {
   roomId: string
+  /** Omitted for activity in the room's original conversation. */
+  sessionId?: string
   roomName: string
   roomColor: string
   roomAvatar?: string
@@ -409,7 +412,7 @@ export interface CeteStatusSnapshot {
   models: AvailableModelInfo[]
 }
 
-export type CeteStreamEvent =
+export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?: number } & (
   | { type: 'agent-waiting'; runId: string; botId: string; botName: string }
   | { type: 'run-start'; runId: string; botId: string; userMessage: MessageRecord }
   | {
@@ -443,6 +446,7 @@ export type CeteStreamEvent =
   | { type: 'bot-error'; runId: string; botId: string; error: string; message?: MessageRecord; replacesMessageId?: string }
   | { type: 'run-done'; runId: string; replies: MessageRecord[] }
   | { type: 'run-error'; runId: string; error: string }
+)
 
 export interface WorkspaceFileEntry {
   name: string
@@ -494,6 +498,7 @@ export interface TeamDraft {
 }
 
 export interface ScheduledTask {
+  sessionId?: string
   id: string
   name: string
   botId: string
@@ -508,6 +513,7 @@ export interface ScheduledTask {
 }
 
 export interface ScheduledRun {
+  sessionId?: string
   id: string
   taskId: string
   taskName: string
@@ -618,6 +624,7 @@ export interface TaskQuestion {
 }
 
 export interface CollabTaskRecord {
+  sessionId?: string
   question?: TaskQuestion
   answers?: (TaskQuestion & { answer: string; answeredAtMs: number })[]
   reviewPhase?: 'plan' | 'review'
@@ -663,6 +670,7 @@ export interface CollabTaskRecord {
 export type InboxItemKind = 'task_completed' | 'task_failed' | 'task_assigned' | 'task_question' | 'mention' | 'note'
 
 export interface InboxItemRecord {
+  sessionId?: string
   bodyMore?: boolean
   id: string
   recipientId: string
@@ -681,6 +689,7 @@ export interface InboxItemRecord {
 export type DispatchMode = 'chat' | 'parallel' | 'review' | 'sequence' | 'coordinator'
 
 export interface OutgoingMessage {
+  sessionId?: string
   id: string
   text: string
   attachmentIds: string[]

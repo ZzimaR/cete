@@ -543,7 +543,7 @@ export class CeteStore {
   private readonly attachmentsIndexFile: string
   private readonly workspacesDir: string
 
-  constructor(dataDir: string, options?: { seedDefaults?: boolean }) {
+  constructor(dataDir: string, options?: { seedDefaults?: boolean; prepareStarters?: (bots: BotRecord[]) => BotRecord[] }) {
     this.dir = resolve(dataDir)
     this.botsFile = join(this.dir, 'bots.json')
     this.skillsFile = join(this.dir, 'skills.json')
@@ -558,7 +558,8 @@ export class CeteStore {
       const seedStateFile = join(this.dir, 'seed-state.json')
       if (options?.seedDefaults !== false) {
         if (!existsSync(this.botsFile)) {
-          atomicWriteJson(this.botsFile, createStarterBots(Date.now()))
+          const starters = createStarterBots(Date.now())
+          atomicWriteJson(this.botsFile, options?.prepareStarters?.(starters) ?? starters)
           atomicWriteJson(seedStateFile, { assistantSeeded: true })
         } else {
           const bots = readJsonFile<BotRecord[]>(this.botsFile, [])
@@ -1227,8 +1228,34 @@ export class CeteStore {
     return this.catalog(targetId).get(sessionId)
   }
 
+  /** Canonicalize explicit legacy selectors for durable records written by older hosts. */
+  resolveSessionId(targetId: string, sessionId?: string, writable = false): string | undefined {
+    if (sessionId === undefined) return undefined
+    if (typeof sessionId !== 'string' || !sessionId) throw new CeteError('Invalid session id.', 'CETE_INVALID_ARGS')
+    const session = this.getSession(targetId, sessionId)
+    if (writable && session.archivedAtMs !== undefined) {
+      throw new CeteError('Restore the archived session before editing.', 'CETE_MESSAGE_CONFLICT')
+    }
+    return session.legacy ? undefined : session.id
+  }
+
   createSession(targetId: string, input: CreateSessionInput): SessionRecord {
     return withStoreLock(this.dir, () => this.catalog(targetId).create(input))
+  }
+
+  branchSession(targetId: string, sessionId: string, messageId: string, input: Partial<CreateSessionInput>): SessionRecord {
+    return this.withIdleConversation(targetId, () => {
+      let initialized: string | undefined
+      try {
+        return this.catalog(targetId).branch(sessionId, messageId, input, (source, destination) => {
+          this.sessionHistory(source).branchInto(this.sessionHistory(destination), messageId)
+          initialized = destination.id
+        })
+      } catch (error) {
+        if (initialized) removeHistory(sessionDirectory(this.dir, targetId), initialized)
+        throw error
+      }
+    })
   }
 
   renameSession(targetId: string, sessionId: string, title: string): SessionRecord {
@@ -1429,7 +1456,7 @@ export class CeteStore {
 
   /**
    * Read-only projection of a bot's own durable replies across existing team rooms.
-   * Canonical messages remain in each room's history; never includes internal DMs or tool steps.
+   * Only visible room sessions contribute. Private bot histories never enter this projection.
    */
   getBotTeamActivity(
     botId: string,
@@ -1444,20 +1471,23 @@ export class CeteStore {
     const rooms = this.listBots().filter(b => b.kind === 'room')
 
     const collected: BotTeamActivityItem[] = []
-    for (const room of rooms) {
-      const isCurrentMember = room.memberIds.includes(bot.id)
-      const roomMessages = this.readAllMessages(room.id)
-      for (const msg of roomMessages) {
+    for (const room of rooms) for (const session of openCatalog(this.dir, room).list()) {
+      if (session.archivedAtMs !== undefined) continue
+      const source = {
+        roomId: room.id,
+        ...(session.legacy ? {} : { sessionId: session.id }),
+        roomName: room.name,
+        roomColor: room.avatarColor,
+        ...(room.avatarPreset ? { roomAvatar: room.avatarPreset } : {}),
+        isCurrentMember: room.memberIds.includes(bot.id),
+      }
+      for (const msg of this.sessionHistory(session).readAllMessages()) {
         if (msg.role !== 'bot') continue
         if (msg.dmFromBotId || msg.dmFromBotName) continue
 
         if (msg.senderId === bot.id) {
           collected.push({
-            roomId: room.id,
-            roomName: room.name,
-            roomColor: room.avatarColor,
-            ...(room.avatarPreset ? { roomAvatar: room.avatarPreset } : {}),
-            isCurrentMember,
+            ...source,
             messageId: msg.id,
             seq: msg.seq,
             text: msg.text,
@@ -1487,11 +1517,7 @@ export class CeteStore {
               dmPrompt = String(parsed.message || '').trim()
             } catch {}
             collected.push({
-              roomId: room.id,
-              roomName: room.name,
-              roomColor: room.avatarColor,
-              ...(room.avatarPreset ? { roomAvatar: room.avatarPreset } : {}),
-              isCurrentMember,
+              ...source,
               messageId: `${msg.id}:dm:${step.callId}`,
               seq: msg.seq,
               text: replyText,
@@ -1512,6 +1538,8 @@ export class CeteStore {
       if (b.seq !== a.seq) return b.seq - a.seq
       const roomCmp = a.roomId.localeCompare(b.roomId)
       if (roomCmp !== 0) return roomCmp
+      const sessionCmp = (a.sessionId ?? '').localeCompare(b.sessionId ?? '')
+      if (sessionCmp !== 0) return sessionCmp
       return a.messageId.localeCompare(b.messageId)
     })
 

@@ -1,3 +1,4 @@
+import { historyTarget } from '../../shared/sessions/catalog.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { extractExplicitRoomMentions, isDirectAssignment } from '../../shared/mentions.ts'
 import { reviewAssignment, validateSequence } from '../collaboration/router.ts'
@@ -36,7 +37,7 @@ const heartbeatMs = 2_000
 // Keep the original submission identity across edits and payload disposal.
 function submissionHash(item: OutgoingMessage): string {
   return createHash('sha256').update(JSON.stringify([
-    item.text.trim(), item.attachmentIds, item.explicitSkillIds ?? [], item.dispatchMode ?? 'chat',
+    ...(item.sessionId ? [item.sessionId] : []), item.text.trim(), item.attachmentIds, item.explicitSkillIds ?? [], item.dispatchMode ?? 'chat',
     ...(item.dispatchMode === 'review' ? [item.reviewReworks ?? 1] : []),
   ])).digest('hex')
 }
@@ -53,6 +54,7 @@ export class MessageOutbox {
     private readonly store: CeteStore,
     private readonly ask: (options: AskOptions) => Promise<unknown>,
     private readonly dispatchParallel: (room: BotRecord, members: BotRecord[], item: OutgoingMessage) => void,
+    private readonly activeRun: (target: string) => { sessionId?: string } | undefined,
   ) {
     db.exec(`
       CREATE TABLE IF NOT EXISTS outbox (
@@ -65,6 +67,7 @@ export class MessageOutbox {
     `)
     withStoreLock(store.dataDir, () => {
       const columns = new Set(db.prepare('PRAGMA table_info(outbox)').all().map(column => column.name))
+      if (!columns.has('session_id')) db.exec('ALTER TABLE outbox ADD COLUMN session_id TEXT')
       if (!columns.has('token')) db.exec('ALTER TABLE outbox ADD COLUMN token TEXT')
       if (!columns.has('submission_hash')) {
         db.exec('ALTER TABLE outbox ADD COLUMN submission_hash TEXT')
@@ -107,6 +110,7 @@ export class MessageOutbox {
   private validate(target: string, item: OutgoingMessage) {
     const bot = this.store.listBots().find(bot => bot.id === target)
     if (!bot) throw new CeteError('目标会话已删除。', 'CETE_NOT_FOUND')
+    this.store.resolveSessionId(target, item.sessionId, true)
     if (!item.text.trim() && !item.attachmentIds.length) throw new CeteError('消息不能为空。', 'CETE_INVALID_ARGS')
     if (item.dispatchMode !== undefined && !['chat', 'parallel', 'sequence', 'review', 'coordinator'].includes(item.dispatchMode)) {
       throw new CeteError('未知派活方式。', 'CETE_INVALID_ARGS')
@@ -123,6 +127,7 @@ export class MessageOutbox {
   submit(target: string, item: OutgoingMessage) {
     // Serialize validation and insertion with roster deletion across hosts.
     const dispatch = withStoreLock(this.store.dataDir, () => {
+      if (item.sessionId !== undefined) item = { ...item, sessionId: this.store.resolveSessionId(target, item.sessionId, true) }
       const hash = submissionHash(item)
       const existing = this.db.prepare('SELECT target,submission_hash FROM outbox WHERE id=?').get(item.id)
       if (existing) {
@@ -133,17 +138,17 @@ export class MessageOutbox {
       }
       const bot = this.validate(target, item)
       // A direct background assignment needs no second foreground run or stream.
-      if (bot.kind === 'room' && item.dispatchMode === 'parallel' && this.store.isConversationBusy(target)) {
+      if (bot.kind === 'room' && item.dispatchMode === 'parallel' && this.canDispatchParallel(target, item.sessionId)) {
         const members = extractExplicitRoomMentions(item.text, bot.memberIds.map(id => this.store.requireBot(id)))
         if (isDirectAssignment(item.text, members, true)) {
           const now = Date.now()
-          this.db.prepare(`INSERT INTO outbox(id,target,payload,status,updated,submission_hash,expires)
-            VALUES (?,?,?,'dispatching',?,?,?)`).run(item.id, target, JSON.stringify(item), now, hash, now + leaseMs)
+          this.db.prepare(`INSERT INTO outbox(id,target,session_id,payload,status,updated,submission_hash,expires)
+            VALUES (?,?,?,?,'dispatching',?,?,?)`).run(item.id, target, item.sessionId ?? null, JSON.stringify(item), now, hash, now + leaseMs)
           return () => this.dispatchParallel(bot, members, item)
         }
       }
-      this.db.prepare(`INSERT INTO outbox(id,target,payload,status,updated,submission_hash)
-        VALUES (?,?,?,'queued',?,?)`).run(item.id, target, JSON.stringify(item), Date.now(), hash)
+      this.db.prepare(`INSERT INTO outbox(id,target,session_id,payload,status,updated,submission_hash)
+        VALUES (?,?,?,?,'queued',?,?)`).run(item.id, target, item.sessionId ?? null, JSON.stringify(item), Date.now(), hash)
     })
     // Appending messages takes the store lock again. Keep the submission reserved
     // across hosts until the synchronous task creation and acknowledgement finish.
@@ -159,6 +164,14 @@ export class MessageOutbox {
     this.drain(target)
   }
 
+  private canDispatchParallel(target: string, sessionId?: string) {
+    // An unrelated run on this target must never accept a live assignment.
+    const run = this.activeRun(target)
+    if (run) return run.sessionId === sessionId
+    const row = this.db.prepare("SELECT session_id FROM outbox WHERE target=? AND status='running'").get(target)
+    return !!row && row.session_id === (sessionId ?? null) && this.store.isConversationBusy(target)
+  }
+
   assertIdle(target?: string) {
     // Legacy orphaned deliveries must not block cleanup for surviving conversations.
     const ids = target ? [target] : this.store.listBots().map(bot => bot.id)
@@ -167,17 +180,17 @@ export class MessageOutbox {
     if (active) throw new CeteError('请先处理待发消息或停止当前任务。', 'CETE_RUN_ACTIVE')
   }
 
-  snapshot(target: string): DeliverySnapshot {
-    const rows = this.db.prepare(`SELECT * FROM outbox WHERE target=? AND status!='done'
-      ORDER BY priority DESC, rowid`).all(target) as unknown as Row[]
+  snapshot(target: string, sessionId?: string): DeliverySnapshot {
+    const rows = this.db.prepare(`SELECT * FROM outbox WHERE target=? AND session_id IS ? AND status!='done'
+      ORDER BY priority DESC, rowid`).all(target, sessionId ?? null) as unknown as Row[]
     const snapshot: DeliverySnapshot = {
       queued: [],
-      revision: Number(this.db.prepare('SELECT MAX(updated) AS stamp FROM outbox WHERE target=?').get(target)?.stamp ?? 0),
+      revision: Number(this.db.prepare('SELECT MAX(updated) AS stamp FROM outbox WHERE target=? AND session_id IS ?').get(target, sessionId ?? null)?.stamp ?? 0),
     }
     for (const row of rows) {
       if (row.status === 'running') {
         // A short task can start and finish between two task-panel polls.
-        snapshot.historyRevision = this.store.historyRevision(target)
+        snapshot.historyRevision = this.store.historyRevision(historyTarget(target, sessionId))
         const local = this.live.get(row.id)?.token === row.token
         const lastHeartbeat = (row.expires ?? 0) - leaseMs
         const now = Date.now()
@@ -193,7 +206,7 @@ export class MessageOutbox {
     return snapshot
   }
 
-  change(target: string, id: string, action: string, text?: string) {
+  change(target: string, id: string, action: string, text?: string, sessionId?: string) {
     const now = Date.now()
     let changed = false
     if (action === 'stop') {
@@ -202,33 +215,38 @@ export class MessageOutbox {
       changed = !!this.db.prepare(`UPDATE outbox SET cancelled=1,updated=?,
         status=CASE WHEN status='queued' THEN 'done' ELSE status END,
         payload=CASE WHEN status='queued' THEN NULL ELSE payload END
-        WHERE target=? AND id=? AND (status='running' OR (status='queued' AND token IS NOT NULL))`)
-        .run(now, target, id).changes
+        WHERE target=? AND session_id IS ? AND id=? AND (status='running' OR (status='queued' AND token IS NOT NULL))`)
+        .run(now, target, sessionId ?? null, id).changes
       if (changed) this.live.get(id)?.controller.abort()
     } else if (action === 'remove') {
-      changed = !!this.db.prepare("UPDATE outbox SET status='done',payload=NULL,updated=? WHERE target=? AND id=? AND status IN ('queued','interrupted')").run(now, target, id).changes
+      changed = !!this.db.prepare("UPDATE outbox SET status='done',payload=NULL,updated=? WHERE target=? AND session_id IS ? AND id=? AND status IN ('queued','interrupted')").run(now, target, sessionId ?? null, id).changes
     } else if (action === 'edit' && typeof text === 'string') {
       changed = withStoreLock(this.store.dataDir, () => {
-        const row = this.db.prepare(`SELECT payload FROM outbox WHERE target=? AND id=?
-          AND status IN ('queued','interrupted')`).get(target, id)
+        const row = this.db.prepare(`SELECT payload FROM outbox WHERE target=? AND session_id IS ? AND id=?
+          AND status IN ('queued','interrupted')`).get(target, sessionId ?? null, id)
         if (!row) return false
         const item: OutgoingMessage = { ...JSON.parse(String(row.payload)), text: text.trim() }
         this.validate(target, item)
         return !!this.db.prepare(`UPDATE outbox SET payload=?,updated=?
-          WHERE target=? AND id=? AND status IN ('queued','interrupted') AND payload=?`)
-          .run(JSON.stringify(item), now, target, id, String(row.payload)).changes
+          WHERE target=? AND session_id IS ? AND id=? AND status IN ('queued','interrupted') AND payload=?`)
+          .run(JSON.stringify(item), now, target, sessionId ?? null, id, String(row.payload)).changes
       })
     } else if (action === 'promote') {
       changed = !!this.db.prepare(`UPDATE outbox SET priority=?,updated=?,status='queued',error=NULL,cancelled=0
-        WHERE target=? AND id=? AND status IN ('queued','interrupted')`).run(now, now, target, id).changes
+        WHERE target=? AND session_id IS ? AND id=? AND status IN ('queued','interrupted')`).run(now, now, target, sessionId ?? null, id).changes
       if (changed) this.drain(target)
     }
-    if (!changed) throw new CeteError('消息状态已变化，请刷新队列。', 'CETE_RUN_ACTIVE')
+    if (!changed) {
+      if (!this.db.prepare('SELECT 1 FROM outbox WHERE target=? AND session_id IS ? AND id=?').get(target, sessionId ?? null, id)) {
+        throw new CeteError('Message not found in session.', 'CETE_NOT_FOUND')
+      }
+      throw new CeteError('消息状态已变化，请刷新队列。', 'CETE_RUN_ACTIVE')
+    }
   }
 
-  subscribe(target: string, id: string, subscriber: Subscription) {
+  subscribe(target: string, id: string, subscriber: Subscription, sessionId?: string) {
     const current = this.live.get(id)
-    if (!current || !this.db.prepare("SELECT 1 FROM outbox WHERE target=? AND id=? AND status='running'").get(target, id)) {
+    if (!current || !this.db.prepare("SELECT 1 FROM outbox WHERE target=? AND session_id IS ? AND id=? AND status='running'").get(target, sessionId ?? null, id)) {
       subscriber.close()
       return
     }
@@ -270,7 +288,7 @@ export class MessageOutbox {
     }
     try {
       await this.ask({
-        botIdOrName: target, text: item.text, attachmentIds: item.attachmentIds,
+        botIdOrName: target, sessionId: item.sessionId, text: item.text, attachmentIds: item.attachmentIds,
         explicitSkillIds: item.explicitSkillIds, dispatchMode: item.dispatchMode, reviewReworks: item.reviewReworks,
         signal: delivery.controller.signal, onEvent,
       })

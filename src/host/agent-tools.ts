@@ -13,6 +13,8 @@ export interface RegisterAgentExperienceToolsOptions {
   bot: BotRecord
   room?: BotRecord
   deniedTools: Set<string>
+  disableMemory?: boolean
+  sessionId?: string
   currentRoom?: () => BotRecord | undefined
   excludedMemoryKeys?: ReadonlySet<string>
   memoryService: CeteMemoryService
@@ -55,7 +57,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
   const writePolicy: MemoryWritePolicy = options.memoryWritePolicy ?? 'suggest'
 
   const registerIfAllowed = (name: string, toolDef: unknown) => {
-    if (deniedTools.has(name)) return
+    if (deniedTools.has(name) || (options.disableMemory && name.startsWith('cete_memory_'))) return
     try {
       tools.register(toolDef)
     } catch {}
@@ -215,6 +217,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           status: isPending ? 'pending' : 'active',
           ...(isPending ? { suggestedAction: 'add' as const } : {}),
           sourceConversationId: conversationId,
+          sourceSessionId: options.sessionId,
         })
         return {
           summary: isPending
@@ -267,6 +270,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           previousContent: existing.content,
           dmOnly: existing.dmOnly,
           sourceConversationId: conversationId,
+          sourceSessionId: options.sessionId,
           lessonKind: existing.lessonKind,
           lessonTaskId: existing.lessonTaskId,
         })
@@ -310,6 +314,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           previousContent: existing.content,
           dmOnly: existing.dmOnly,
           sourceConversationId: conversationId,
+          sourceSessionId: options.sessionId,
           lessonKind: existing.lessonKind,
           lessonTaskId: existing.lessonTaskId,
         })
