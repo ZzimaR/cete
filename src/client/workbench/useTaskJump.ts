@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { legacySessionId } from '../../shared/sessions/catalog.ts'
 import type { InboxItemRecord } from '../../shared/types.ts'
 import type { Conversation } from './display.tsx'
 
-type Jump = Pick<InboxItemRecord, 'id' | 'taskId' | 'kind' | 'conversationId' | 'fromBotId' | 'createdAtMs'> & { fromResults?: boolean }
+type Jump = Pick<InboxItemRecord, 'id' | 'taskId' | 'kind' | 'conversationId' | 'sessionId' | 'fromBotId' | 'createdAtMs'> & { fromResults?: boolean }
 
 export function useTaskJump(
   selectedId: string,
+  sessionKey: string,
   visible: boolean,
   scrollRef: RefObject<HTMLDivElement | null>,
   setAtBottom: (value: boolean) => void,
@@ -26,7 +28,7 @@ export function useTaskJump(
   // Follow the persisted task marker, even when the result predates the loaded page.
   useEffect(() => {
     if (!jump?.taskId) return
-    if (!visible || selectedId !== jump.conversationId) {
+    if (!visible || selectedId !== jump.conversationId || sessionKey !== (jump.sessionId ?? legacySessionId(selectedId))) {
       setJump(undefined)
       return
     }
@@ -53,7 +55,7 @@ export function useTaskJump(
     } else {
       setJumpMissing(true)
     }
-  }, [jump, jumpMissing, visible, selectedId, historyReady, historyError, loadingEarlier,
+  }, [jump, jumpMissing, visible, selectedId, sessionKey, historyReady, historyError, loadingEarlier,
     messages, hasEarlier, loadMessages, setAtBottom])
 
   return { jump, jumpMissing, startJump, setJump }

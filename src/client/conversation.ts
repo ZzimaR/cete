@@ -26,8 +26,8 @@ const EMPTY_ATTACHMENTS: PublicAttachment[] = []
 const EMPTY_HISTORY: MessageRecord[] = []
 
 export function useConversationDraft(selectedId: string, setBannerError: (error: string) => void) {
-  const [composerText, setComposerText] = useConversationState(selectedId, '')
-  const [pendingAtts, setPendingAtts] = useConversationState(selectedId, EMPTY_ATTACHMENTS)
+  const [composerText, setComposerText, draftTexts, setTextForId] = useConversationState(selectedId, '')
+  const [pendingAtts, setPendingAtts, attachmentsById] = useConversationState(selectedId, EMPTY_ATTACHMENTS)
   const uploadTargets = useRef(new Set<string>())
   const [uploading, setUploading] = useConversationState(selectedId, false)
   const uploadFiles = async (files: FileList | File[]) => {
@@ -48,70 +48,71 @@ export function useConversationDraft(selectedId: string, setBannerError: (error:
     }
   }
 
-  return { composerText, setComposerText, pendingAtts, setPendingAtts, uploading, uploadFiles, uploadTargets }
+  return { composerText, setComposerText, draftTexts, setTextForId, attachmentsById, pendingAtts, setPendingAtts, uploading, uploadFiles, uploadTargets }
 }
 
-export function useConversationHistory(selectedId: string, scrollRef: React.RefObject<HTMLDivElement | null>, setAtBottom: (value: boolean) => void, visible: boolean) {
-  const selectedIdRef = useRef(selectedId)
-  selectedIdRef.current = selectedId
+export function useConversationHistory(sessionKey: string, scrollRef: React.RefObject<HTMLDivElement | null>, setAtBottom: (value: boolean) => void, visible: boolean, targetId: string, sessionId?: string, isDraft = false) {
+  const sessionKeyRef = useRef(sessionKey)
+  sessionKeyRef.current = sessionKey
   const cursors = useRef(new Map<string, { id: string; prefix?: string }>())
   const pending = useRef(new Set<string>())
-  const [messages, setMessages, , setMessagesForId] = useConversationState(selectedId, EMPTY_HISTORY)
+  const [messages, setMessages, , setMessagesForId] = useConversationState(sessionKey, EMPTY_HISTORY)
   const [historyRefresh, setHistoryRefresh] = useState(0)
-  const [historyReady, setHistoryReady, , setHistoryReadyForId] = useConversationState(selectedId, false)
-  const [hasEarlier, setHasEarlier, , setHasEarlierForId] = useConversationState(selectedId, false)
-  const [loadingEarlier, setLoadingEarlier, , setLoadingEarlierForId] = useConversationState(selectedId, false)
-  const [historyError, setHistoryError, , setHistoryErrorForId] = useConversationState(selectedId, '')
-  const [compaction, setCompaction, , setCompactionForId] = useConversationState<CompactionSummary | null>(selectedId, null)
+  const [historyReady, setHistoryReady, , setHistoryReadyForId] = useConversationState(sessionKey, false)
+  const [hasEarlier, setHasEarlier, , setHasEarlierForId] = useConversationState(sessionKey, false)
+  const [loadingEarlier, setLoadingEarlier, , setLoadingEarlierForId] = useConversationState(sessionKey, false)
+  const [historyError, setHistoryError, , setHistoryErrorForId] = useConversationState(sessionKey, '')
+  const [compaction, setCompaction, , setCompactionForId] = useConversationState<CompactionSummary | null>(sessionKey, null)
   const loadSeqRef = useRef(new Map<string, number>())
   const scrollAnchor = useRef<{ id: string; element: Element; top: number } | null>(null)
-  const loadMessages = useCallback(async (botId: string, beforeSeq?: number) => {
-    const seq = (loadSeqRef.current.get(botId) ?? 0) + 1
-    loadSeqRef.current.set(botId, seq)
-    const isCurrent = () => loadSeqRef.current.get(botId) === seq
-    pending.current.add(botId)
-    setHistoryErrorForId(botId, '')
-    setLoadingEarlierForId(botId, beforeSeq !== undefined)
+  const loadMessages = useCallback(async (requestedTarget: string, beforeSeq?: number) => {
+    if (!targetId || isDraft || requestedTarget !== targetId) return
+    const seq = (loadSeqRef.current.get(sessionKey) ?? 0) + 1
+    loadSeqRef.current.set(sessionKey, seq)
+    const isCurrent = () => loadSeqRef.current.get(sessionKey) === seq
+    pending.current.add(sessionKey)
+    setHistoryErrorForId(sessionKey, '')
+    setLoadingEarlierForId(sessionKey, beforeSeq !== undefined)
     try {
-      const cursor = cursors.current.get(botId)
-      const res = await ceteApi.getMessages(botId, 100, beforeSeq, cursor?.id, cursor?.prefix)
+      const cursor = cursors.current.get(sessionKey)
+      const res = await ceteApi.getMessages(targetId, 100, beforeSeq, cursor?.id, cursor?.prefix, sessionId)
       if (!isCurrent()) return
-      if (res.reset) cursors.current.delete(botId)
+      if (res.reset) cursors.current.delete(sessionKey)
       if (res.reset || beforeSeq === undefined) {
         const latest = res.messages.at(-1)
-        if (latest) cursors.current.set(botId, { id: latest.id, prefix: res.prefix })
+        if (latest) cursors.current.set(sessionKey, { id: latest.id, prefix: res.prefix })
       }
-      if (!res.reset && beforeSeq !== undefined && selectedIdRef.current === botId) {
+      if (!res.reset && beforeSeq !== undefined && sessionKeyRef.current === sessionKey) {
         const element = scrollRef.current?.querySelector('[data-cete-message]')
         if (element) {
-          scrollAnchor.current = { id: botId, element, top: element.getBoundingClientRect().top }
+          scrollAnchor.current = { id: sessionKey, element, top: element.getBoundingClientRect().top }
           setAtBottom(false)
         }
       }
-      setMessagesForId(botId, previous => {
+      setMessagesForId(sessionKey, previous => {
         if (res.reset) return res.messages
         if (!res.messages.length) return previous
         const byId = new Map(previous.map(message => [message.id, message]))
         for (const message of res.messages) byId.set(message.id, message)
         return [...byId.values()].sort((a, b) => a.seq - b.seq)
       })
-      if (beforeSeq !== undefined || !cursor || res.reset) setHasEarlierForId(botId, res.hasMore)
-      if (res.compaction !== undefined) setCompactionForId(botId, res.compaction)
-      setHistoryReadyForId(botId, true)
+      if (beforeSeq !== undefined || !cursor || res.reset) setHasEarlierForId(sessionKey, res.hasMore)
+      if (res.compaction !== undefined) setCompactionForId(sessionKey, res.compaction)
+      setHistoryReadyForId(sessionKey, true)
     } catch (err) {
-      if (isCurrent()) setHistoryErrorForId(botId, err instanceof Error ? err.message : String(err))
+      if (isCurrent()) setHistoryErrorForId(sessionKey, err instanceof Error ? err.message : String(err))
     } finally {
       if (isCurrent()) {
-        pending.current.delete(botId)
-        setLoadingEarlierForId(botId, false)
+        pending.current.delete(sessionKey)
+        setLoadingEarlierForId(sessionKey, false)
       }
     }
-  }, [setHistoryErrorForId, setLoadingEarlierForId, setMessagesForId, setHasEarlierForId, setHistoryReadyForId, selectedIdRef, scrollRef, setAtBottom])
+  }, [targetId, sessionId, isDraft, sessionKey, setHistoryErrorForId, setLoadingEarlierForId, setMessagesForId, setHasEarlierForId, setHistoryReadyForId, sessionKeyRef, scrollRef, setAtBottom])
 
   useEffect(() => {
-    if (!visible || !selectedId) return
+    if (!visible || !targetId || !sessionKey || isDraft) return
     const sync = () => {
-      if (!document.hidden && !pending.current.has(selectedId)) void loadMessages(selectedId)
+      if (!document.hidden && !pending.current.has(sessionKey)) void loadMessages(targetId)
     }
     sync()
     window.addEventListener('focus', sync)
@@ -122,12 +123,12 @@ export function useConversationHistory(selectedId: string, scrollRef: React.RefO
       document.removeEventListener('visibilitychange', sync)
       window.clearInterval(timer)
     }
-  }, [selectedId, visible, historyRefresh, loadMessages])
+  }, [sessionKey, targetId, isDraft, visible, historyRefresh, loadMessages])
 
   const resetHistory = () => {
-    pending.current.delete(selectedId)
-    cursors.current.delete(selectedId)
-    loadSeqRef.current.set(selectedId, (loadSeqRef.current.get(selectedId) ?? 0) + 1)
+    pending.current.delete(sessionKey)
+    cursors.current.delete(sessionKey)
+    loadSeqRef.current.set(sessionKey, (loadSeqRef.current.get(sessionKey) ?? 0) + 1)
     setMessages(EMPTY_HISTORY)
     setHasEarlier(false)
     setHistoryError('')
@@ -135,6 +136,6 @@ export function useConversationHistory(selectedId: string, scrollRef: React.RefO
     setLoadingEarlier(false)
     setCompaction(null)
   }
-  return { messages, setMessages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier,
+  return { messages, setMessages, compaction, setCompaction, historyReady: isDraft || historyReady, historyError, hasEarlier, loadingEarlier,
     scrollAnchor, loadMessages, resetHistory, setHistoryRefresh }
 }

@@ -3,19 +3,19 @@ export const foundationStyles = `
 .cete_shell, .cete_cfg_shell, .cete_tool_card {
   /* Inherit the host's active color scheme, including manual theme changes.
      Scope the compatibility colors to Cete and its nested controls. */
-  --cete-canvas: light-dark(#ffffff, #191919);
-  --cete-rail: light-dark(#f7f7f6, #141414);
-  --cete-surface: light-dark(#ffffff, #1d1d1d);
+  --cete-canvas: light-dark(#f8f9f7, #191c1c);
+  --cete-rail: light-dark(#eef1ee, #141616);
+  --cete-surface: light-dark(#ffffff, #202424);
   --cete-surface-2: light-dark(#f2f3f1, #262626);
-  --cete-accent: light-dark(#137563, #e9b384);
+  --cete-accent: light-dark(#127364, #7fd6c2);
   --cete-on-accent: light-dark(#ffffff, #191919);
   --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 9%, transparent);
   --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 52%, transparent);
-  --cete-fg: light-dark(#222321, #ebeae8);
+  --cete-fg: light-dark(#1e2929, #ebeae8);
   --cete-fg-2: light-dark(#494c48, #cbcac7);
   --cete-fg-3: light-dark(#656863, #b2b1ae);
   --cete-fg-4: light-dark(#686b66, #a4a3a1);
-  --cete-line: light-dark(#2223211b, #ebeae81c);
+  --cete-line: light-dark(#20373516, #ebeae81c);
   --cete-line-strong: light-dark(#22232133, #ebeae834);
   --cete-hover: light-dark(#2223210d, #ebeae812);
   --cete-active: var(--cete-accent-soft);

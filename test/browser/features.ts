@@ -42,6 +42,7 @@ try {
   await task.getByRole('button', { name: '现在运行' }).click()
   await dialog.getByText(`${taskName} · 已完成`, { exact: true }).waitFor({ timeout: 120_000 })
   await dialog.getByRole('button', { name: '关闭' }).click()
+  await shell.locator('.cete_workspace_more summary').click()
   await nav.getByRole('button', { name: '历史搜索' }).click()
   await dialog.getByRole('textbox', { name: '搜索消息正文' }).fill(marker)
   await dialog.getByRole('button', { name: '搜索', exact: true }).click()
@@ -50,8 +51,7 @@ try {
   await dialog.getByRole('button', { name: '打开会话' }).click()
   await dialog.waitFor({ state: 'hidden' })
   await shell.getByText(`请原样输出测试标记 ${marker}。`, { exact: true }).waitFor()
-  await nav.getByLabel('更多工作台工具').click()
-  await nav.getByRole('button', { name: '记忆', exact: true }).click()
+  await nav.getByRole('button', { name: '记忆中心', exact: true }).click()
   await dialog.getByRole('button', { name: new RegExp(roleName) }).waitFor()
   console.log('Manual setup, scheduled execution, search, and memory UI passed')
 } finally {

@@ -64,13 +64,15 @@ try {
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
   await nav.waitFor()
   const navBox = await nav.boundingBox()
-  assert.ok(navBox && navBox.height <= 44, `Sidebar workspace nav should be a compact single row (got ${navBox?.height}px)`)
+  assert.ok(navBox && navBox.height <= 4 * 44 + 8, `Workspace navigation exceeds four rows (got ${navBox?.height}px)`)
+  for (const name of ['新会话', '查找会话', '记忆中心']) {
+    assert.ok(await nav.getByRole('button', { name, exact: true }).isVisible())
+  }
+  await nav.getByLabel('更多工作台工具').click()
 
   assert.equal(await nav.getByRole('button', { name: /Cete 管家/ }).count(), 1)
   assert.equal(await nav.getByRole('button', { name: '模板与草稿', exact: true }).count(), 0)
-  assert.equal(await nav.getByRole('button', { name: '记忆中心', exact: true }).isVisible(), true)
-  await nav.getByLabel('更多工作台工具').click()
-  for (const label of ['定时任务', '宿主工具']) {
+  for (const label of ['定时任务', '宿主工具', '新建智能体', '组建团队', '任务与收件箱', '技能中心', '使用指南']) {
     assert.equal(await nav.getByRole('button', { name: label, exact: true }).isVisible(), true)
   }
   await nav.getByRole('button', { name: '历史搜索', exact: true }).click()

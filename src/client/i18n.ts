@@ -26,6 +26,9 @@ export function getLocale(): CeteLocale {
 }
 
 export function displayBotName(id: string | undefined, name: string): string {
+  if (id === 'room-board' && name === '看板开发') return t("看板开发")
+  if (id === 'room-acceptance' && name === '验收记录') return t("验收记录")
+  if (id === 'room-discussion' && name === '自由讨论') return t("自由讨论")
   return id === 'bot-assistant' && name === BUTLER_NAME ? t(BUTLER_NAME) : name
 }
 
@@ -58,6 +61,17 @@ function emit(next: CeteLocale): void {
   if (next === locale) return
   locale = next
   for (const listener of [...listeners]) listener()
+}
+
+export function setDesktopLocale(locale: CeteLocale) {
+  if (!window.ceteDesktop) return
+  emit(locale)
+  try {
+    localStorage.setItem('cete.locale', locale)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Follow DSH Settings → General, unless `cete.locale` is set for a recording or preview. */

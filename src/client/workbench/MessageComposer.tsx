@@ -5,7 +5,9 @@ import { localize, t } from '../i18n.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { Icon } from '../icons.tsx'
-import { avatarFor, type Conversation } from './display.tsx'
+import { DesktopModelPicker } from '../settings/DesktopOptions.tsx'
+import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
+import { avatarFor, modelLabel, type Conversation } from './display.tsx'
 
 const DISPATCH_OPTIONS = localize([
   { mode: 'parallel', icon: 'layers', label: '后台并行', hint: '@ 多位成员，同时开工' },
@@ -21,7 +23,8 @@ export interface Arrangement {
 }
 
 // The suggested partner is advisory. Explicit mentions and queued reviews never change.
-function ReviewPartner({ roomId, members, onSelect }: {
+function ReviewPartner({ roomId, sessionId, members, onSelect }: {
+  sessionId?: string
   roomId: string; members: PublicBotRecord[]; onSelect: (member: PublicBotRecord) => void
 }) {
   const [load, setLoad] = useState<Map<string, number>>()
@@ -29,7 +32,7 @@ function ReviewPartner({ roomId, members, onSelect }: {
   useEffect(() => {
     if (members.length < 2) return
     let active = true
-    void ceteApi.listTasks({ conversationId: roomId, status: 'active', limit: 200 }).then(({ tasks, activeCount }) => {
+    void ceteApi.listTasks({ conversationId: roomId, sessionId, status: 'active', limit: 200 }).then(({ tasks, activeCount }) => {
       if (!active || activeCount > tasks.length) return
       const counts = new Map<string, number>()
       for (const task of tasks) {
@@ -41,7 +44,7 @@ function ReviewPartner({ roomId, members, onSelect }: {
       setLoad(counts)
     }).catch(() => { /* A missing snapshot still allows manual choice. */ })
     return () => { active = false }
-  }, [roomId, members.length])
+  }, [roomId, sessionId, members.length])
   const count = (m: PublicBotRecord) => load?.get(m.id) ?? 0
   const partner = members.find(m => m.id === chosen) ?? members.reduce((a, b) => count(b) < count(a) ? b : a)
   return <div className="cete_review_roles">
@@ -57,6 +60,10 @@ function ReviewPartner({ roomId, members, onSelect }: {
 }
 
 interface Props {
+  sessionId?: string
+  onComposingChange?: (composing: boolean, text: string) => void
+  onEditModel?: () => void
+  onConfigure?: () => void
   inlineStop: boolean
   arrangement: Arrangement
   setArrangement: (value: Arrangement) => void
@@ -75,8 +82,9 @@ interface Props {
 
 export function MessageComposer({
   inlineStop, arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
-  setSelectedSkillIds, textareaRef, selectedIdRef, conversation,
+  setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onConfigure,
 }: Props) {
+  const modifier = useWorkbenchPreferences().sendShortcut === 'modifier'
   const { composerText, setComposerText, pendingAtts, setPendingAtts, uploading, uploadFiles, sending, handleSend } = conversation
   const [dragging, setDragging] = useState(false)
   const [mentionIdx, setMentionIdx] = useState(0)
@@ -145,7 +153,7 @@ export function MessageComposer({
   const direct = isDirectAssignment(composerText, mentions, true)
   const parallel = sending && direct && dispatchMode === 'parallel'
   const worker = mentions[0]
-  const canTest = dispatchMode === 'review' && worker?.mode === 'agent' && worker.modelConfig.source !== 'custom'
+  const canTest = !window.ceteDesktop && dispatchMode === 'review' && worker?.mode === 'agent' && worker.modelConfig.source !== 'custom'
   const hasTest = canTest && /^\s*(?:验收命令|Check command)\s*[:：]/im.test(composerText)
   const hasFile = canTest && /^\s*(?:交付文件|Deliverable file)\s*[:：][^\S\r\n]*\S/im.test(composerText)
   const hasProject = canTest && /^\s*(?:工程验收|Project check)\s*[:：]/im.test(composerText)
@@ -175,6 +183,8 @@ export function MessageComposer({
 
   const showMention = mentionOptions.length > 0
   const showSlash = !showMention && slashOptions.length > 0
+  const desktopDefaults = !!window.ceteDesktop && selectedBot.kind === 'bot' &&
+    selectedBot.modelConfig.source !== 'custom' && !selectedBot.modelConfig.model
 
   return (
     <div
@@ -255,7 +265,7 @@ export function MessageComposer({
       ) : null}
 
       {partners.length > 0 && worker && !showSlash && !showMention &&
-        <ReviewPartner key={selectedId + ':' + worker.id} roomId={selectedId} members={partners}
+        <ReviewPartner key={selectedId + ':' + worker.id} roomId={selectedBot.id} sessionId={sessionId} members={partners}
           onSelect={partner => selectReview('@' + worker.name + ' @' + partner.name + ' ' + body, 1)} />}
       {suggestion && <div className="cete_review_roles">
         <button type="button" className="cete_text_action" onClick={() => {
@@ -304,7 +314,7 @@ export function MessageComposer({
           <details className="cete_check_help">
             <summary>{t("如何验收")}</summary>
             <p>{t("复核人只检查结果，不能修改文件或执行命令。")}</p>
-            <p>{t("需要跑测试时，选能执行命令的成员来动手。每个交付文件写一行相对路径。")}</p>
+            {!window.ceteDesktop && <p>{t("需要跑测试时，选能执行命令的成员来动手。每个交付文件写一行相对路径。")}</p>}
             <p>{t("返工会重新验证。验收中断时可保留原稿，补充要求会交回执行人。")}</p>
           </details>
         </div>
@@ -314,6 +324,8 @@ export function MessageComposer({
         className="cete_composer_input"
         rows={1}
         value={composerText}
+        onCompositionStart={event => onComposingChange?.(true, event.currentTarget.value)}
+        onCompositionEnd={event => onComposingChange?.(false, event.currentTarget.value)}
         onChange={e => { setComposerText(e.target.value); setMentionIdx(0) }}
         onPaste={(e) => {
           const files = e.clipboardData?.files
@@ -344,7 +356,7 @@ export function MessageComposer({
               return
             }
           }
-          if (e.key === 'Enter' && !e.shiftKey) {
+          if (e.key === 'Enter' && !e.shiftKey && (!modifier || e.ctrlKey || e.metaKey)) {
             e.preventDefault()
             void sendComposer()
           }
@@ -380,13 +392,15 @@ export function MessageComposer({
               {uploading ? <span className="cete_spinner" /> : <Icon name="plus" size={17} />}
             </button>
             {selectedBot.kind === 'room' && (
-              <button type="button" className="cete_shortcut" onClick={() => { setToolsOpen(null); insertShortcut('@') }}>
-                <span aria-hidden="true">@</span>{t("点名")}
+              <button type="button" className="cete_shortcut cete_quick_tool" title={t("点名")} aria-label={t("点名")}
+                onClick={() => { setToolsOpen(null); insertShortcut('@') }}>
+                <span aria-hidden="true">@</span>
               </button>
             )}
             {skills.length > 0 && (
-              <button type="button" className="cete_shortcut" onClick={() => { setToolsOpen(null); insertShortcut('/') }}>
-                <Icon name="book" size={14} />{t("调用技能")}
+              <button type="button" className="cete_shortcut cete_quick_tool" title={t("调用技能")} aria-label={t("调用技能")}
+                onClick={() => { setToolsOpen(null); insertShortcut('/') }}>
+                <Icon name="book" size={16} />
               </button>
             )}
             {selectedBot.kind === 'room' && !dispatchOption && (
@@ -444,8 +458,17 @@ export function MessageComposer({
               {reviewReworks ? t("返工 ≤ {count} 次", { count: reviewReworks }) : t("不自动返工")}
             </button>
           )}
-          <span className="cete_composer_hint">{sending && !parallel ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
+          <span className="cete_composer_hint">{modifier ? t("Ctrl / ⌘ + Enter 发送")
+            : sending && !parallel ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
         </div>
+        {window.ceteDesktop && <DesktopModelPicker inherited={desktopDefaults} onConfigure={onConfigure} />}
+        {selectedBot.kind === 'bot' && !desktopDefaults && onEditModel && (
+          <button type="button" className="cete_model_edit" onClick={onEditModel} title={t("编辑角色的模型与推理设置")}>
+            <Icon name="layers" size={14} />
+            <span>{modelLabel(selectedBot.modelConfig.model || t("默认模型"))}</span>
+            <Icon name="chevronDown" size={12} />
+          </button>
+        )}
         <div className="cete_composer_right">
           {sending && direct && dispatchMode === 'chat' && !selectedSkillIds.length && (
             <button type="button" className="cete_btn" disabled={uploading}

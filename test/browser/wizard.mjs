@@ -35,10 +35,13 @@ try {
   const wizard = shell.locator('.cete_wizard')
   const button = name => wizard.getByRole('button', { name, exact: true })
   const open = async () => {
+    await shell.locator('.cete_workspace_more summary').click()
     await nav.getByRole('button', { name: /Cete 管家/ }).click()
     await shell.getByRole('button', { name: '创建向导' }).click()
   }
+  await shell.locator('.cete_item').first().waitFor()
   const createTeam = shell.locator('.cete_team_btn')
+  await shell.locator('.cete_workspace_more summary').click()
   await createTeam.click()
   await wizard.waitFor()
   assert.equal(await button('协作团队').getAttribute('aria-pressed'), 'true')
@@ -47,7 +50,7 @@ try {
   assert.ok(await button('单个助手').evaluate(el => el === document.activeElement))
   await page.keyboard.press('Escape')
   await wizard.waitFor({ state: 'hidden' })
-  assert.ok(await createTeam.evaluate(el => el === document.activeElement))
+  assert.ok(await nav.getByLabel('更多工作台工具').evaluate(el => el === document.activeElement))
   await open()
   const initial = await getBots()
   await button('协作团队').click()

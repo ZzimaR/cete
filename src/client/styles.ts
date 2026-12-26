@@ -1,3 +1,4 @@
+import { sessionStyles } from './styles/sessions.ts'
 import { usageStyles } from './styles/usage.ts'
 import { foundationStyles } from './styles/foundation.ts'
 import { sidebarStyles } from './styles/sidebar.ts'
@@ -50,6 +51,7 @@ export const CETE_CSS = [
   usageStyles,
   consultationsStyles,
   backgroundTasksStyles,
+  sessionStyles,
 ].join('\n')
 
 export function ensureCeteStyles(): void {

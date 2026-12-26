@@ -10,8 +10,9 @@ import { isActiveTask, recentTasks } from './useTaskCenter.ts'
 // The task bar and room drawer share one snapshot and one poll per conversation.
 export function useConversationTasks(
   id: string, drawer: boolean, sending: boolean, lastMessage: string | undefined,
-  loadMessages: (id: string) => Promise<void>, refreshAll: () => Promise<void>, refreshMemories: (id: string) => void,
+  loadMessages: (id: string) => Promise<void>, refreshAll: () => Promise<void>, refreshMemories: (id: string) => void, sessionId?: string,
 ) {
+  const scope = sessionId ?? id
   const [page, setPage] = useState<{ id: string; tasks: CollabTaskRecord[]; truncated: boolean }>()
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
@@ -27,10 +28,10 @@ export function useConversationTasks(
     async function poll() {
       if (document.hidden) return
       try {
-        const result = drawer ? await recentTasks(id)
-          : await ceteApi.listTasks({ conversationId: id, status: 'active', limit: 200 })
+        const result = drawer ? await recentTasks(id, sessionId)
+          : await ceteApi.listTasks({ conversationId: id, sessionId, status: 'active', limit: 200 })
         if (stopped) return
-        const tasks = result.tasks.filter(task => task.mode === 'async' && task.conversationId === id)
+        const tasks = result.tasks.filter(task => task.mode === 'async' && task.conversationId === id && task.sessionId === sessionId)
         const active = tasks.filter(isActiveTask)
         setDrafts(current => {
           if (!current.size) return current
@@ -38,13 +39,13 @@ export function useConversationTasks(
           return next.size === current.size ? current : next
         })
         const signature = active.map(task => [task.id, task.status, task.question?.id].join(':')).sort().join(',')
-        if (previous.current.id === id && previous.current.signature && previous.current.signature !== signature) {
+        if (previous.current.id === scope && previous.current.signature && previous.current.signature !== signature) {
           void loadMessages(id)
           void refreshAll()
           refreshMemories(id)
         }
-        previous.current = { id, signature }
-        setPage({ id, tasks, truncated: result.activeCount > result.tasks.filter(isActiveTask).length })
+        previous.current = { id: scope, signature }
+        setPage({ id: scope, tasks, truncated: result.activeCount > result.tasks.filter(isActiveTask).length })
         setError('')
         if (!sending && !active.some(task => task.question || taskGroup(task) === 'active')) return
       } catch {
@@ -61,15 +62,15 @@ export function useConversationTasks(
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', resume)
     }
-  }, [id, drawer, sending, lastMessage, revision, loadMessages, refreshAll, refreshMemories])
+  }, [id, scope, sessionId, drawer, sending, lastMessage, revision, loadMessages, refreshAll, refreshMemories])
 
   async function change(task: CollabTaskRecord, action: 'toggle' | 'cancel' | 'steer', draft = '') {
     if (pending.has(task.id)) return
     setPending(prev => new Set(prev).add(task.id))
     try {
-      if (action === 'cancel') await ceteApi.cancelAsyncTask(task.id)
-      else if (action === 'toggle') await ceteApi.setTaskPaused(task.id, task.status !== 'paused', task.reviewPhase === 'review' ? task.reviewQueuedAtMs : undefined)
-      else await ceteApi.steerAsyncTask(task.id, draft.trim())
+      if (action === 'cancel') await ceteApi.cancelAsyncTask(task.id, task.sessionId)
+      else if (action === 'toggle') await ceteApi.setTaskPaused(task.id, task.status !== 'paused', task.reviewPhase === 'review' ? task.reviewQueuedAtMs : undefined, task.sessionId)
+      else await ceteApi.steerAsyncTask(task.id, draft.trim(), task.sessionId)
       refresh()
       return true
     } finally {
@@ -85,7 +86,7 @@ export function useConversationTasks(
     value: drafts.get(key) ?? '',
     set: (value: string) => setDrafts(prev => new Map(prev).set(key, value)),
   })
-  return { page: page?.id === id ? page : undefined, refresh, error, pending, change, reply }
+  return { sessionId, page: page?.id === scope ? page : undefined, refresh, error, pending, change, reply }
 }
 
 export type ConversationTasks = ReturnType<typeof useConversationTasks>

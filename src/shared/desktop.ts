@@ -1,0 +1,53 @@
+export interface DesktopSettings {
+  model: 'deepseek-flash' | 'deepseek-v4-pro'
+  reasoningEffort: 'off' | 'high' | 'max'
+  hasKey: boolean
+  credentialStorage: 'system' | 'session' | 'environment' | 'none'
+  defaultWorkspace: string
+  dataDir: string
+  notifications: boolean
+  closeToTray: boolean
+  startAtLogin: boolean
+  maxToolSteps: number
+  config: Record<string, unknown>
+}
+
+export type SettingsPatch = Partial<Omit<DesktopSettings, 'hasKey' | 'credentialStorage' | 'dataDir'>> & {
+  /** Empty string clears the saved key. Never returned to the renderer. */
+  apiKey?: string
+}
+
+export type BackupMode = 'export' | 'restore' | 'import'
+export interface BackupPreview {
+  mode: BackupMode
+  token: string
+  path: string
+  targets: number
+  sessions: number
+  messages: number
+  memories: number
+  skills: number
+  schedules: number
+}
+export interface BackupStatus {
+  mode: BackupMode
+  state: 'queued' | 'complete' | 'failed'
+  path: string
+  previous?: string
+}
+
+export interface DesktopBridge {
+  backupStatus(): Promise<BackupStatus | undefined>
+  backupPreview(mode: BackupMode): Promise<BackupPreview | undefined>
+  backupQueue(token: string): Promise<BackupStatus>
+  backupCancel(): Promise<void>
+  getSettings(): Promise<DesktopSettings>
+  saveSettings(patch: SettingsPatch): Promise<DesktopSettings>
+  chooseFolder(): Promise<string | undefined>
+  testConnection(): Promise<{ ok: boolean; message: string }>
+  onSettings(callback: (settings: DesktopSettings) => void): () => void
+}
+
+declare global {
+  interface Window { ceteDesktop?: DesktopBridge }
+}

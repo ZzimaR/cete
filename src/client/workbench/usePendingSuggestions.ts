@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MemoryRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 
-export function usePendingSuggestions(activeId: string) {
+export function usePendingSuggestions(activeId: string, sessionId?: string) {
+  const scope = sessionId ?? activeId
   const [result, setResult] = useState<{ id: string; memories: MemoryRecord[] }>()
   const refresh = useRef<(id: string) => void>(() => {})
 
@@ -15,9 +16,9 @@ export function usePendingSuggestions(activeId: string) {
       const request = ++generation
       clearTimeout(timer)
       try {
-        const res = await ceteApi.listMemories({ status: 'pending', sourceConversationId: activeId, limit: 5 })
+        const res = await ceteApi.listMemories({ status: 'pending', sourceConversationId: activeId, sourceSessionId: sessionId, limit: 5 })
         if (request !== generation) return
-        setResult({ id: activeId, memories: res.memories })
+        setResult({ id: scope, memories: res.memories.filter(m => m.sourceSessionId === sessionId) })
         // Allow 48 seconds for background extraction (45-second backend timeout).
         if (res.extracting && attempt < 32) {
           timer = setTimeout(() => void load(attempt + 1), 1500)
@@ -36,11 +37,11 @@ export function usePendingSuggestions(activeId: string) {
       clearTimeout(timer)
       refresh.current = () => {}
     }
-  }, [activeId])
+  }, [activeId, scope, sessionId])
 
   const refreshPendingSuggestions = useCallback((id: string) => refresh.current(id), [])
   return {
-    pendingSuggestions: result?.id === activeId ? result.memories : [],
+    pendingSuggestions: result?.id === scope ? result.memories : [],
     refreshPendingSuggestions,
   }
 }

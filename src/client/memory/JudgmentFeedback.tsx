@@ -17,7 +17,7 @@ export function JudgmentNote({ source }: { source: NonNullable<ContextTrace['jud
   return <span className="cete_judgment_note"><Icon name="history" size={14} />{label}</span>
 }
 
-export function ReportMisuse({ id, conversationId, messageId }: { id: string; conversationId: string; messageId: string }) {
+export function ReportMisuse({ id, conversationId, sessionId, messageId }: { id: string; conversationId: string; sessionId?: string; messageId: string }) {
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -25,7 +25,7 @@ export function ReportMisuse({ id, conversationId, messageId }: { id: string; co
     setBusy(true)
     setError(false)
     try {
-      await ceteApi.memoryFeedback({ action: saved ? 'withdraw' : 'misused', id, conversationId, messageId })
+      await ceteApi.memoryFeedback({ action: saved ? 'withdraw' : 'misused', id, conversationId, sessionId, messageId })
       setSaved(!saved)
     } catch { setError(true) } finally { setBusy(false) }
   }

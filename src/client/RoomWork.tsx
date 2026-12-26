@@ -119,18 +119,18 @@ export function RoomFlow({ id, state, target, setTarget, onJump }: Props & { tar
     let stopped = false
     async function load() {
       setError('')
-      const found = missing ? (await ceteApi.listTasks({ conversationId: id, taskId: requested })).tasks
+      const found = missing ? (await ceteApi.listTasks({ conversationId: id, sessionId: state.sessionId, taskId: requested })).tasks
         .find(task => task.id === requested && task.conversationId === id) : undefined
       if (stopped) return
       const chainId = found?.chainId ?? chain
-      const tasks = chainId ? (await ceteApi.listTasks({ conversationId: id, chainId, limit: 200 })).tasks : []
+      const tasks = chainId ? (await ceteApi.listTasks({ conversationId: id, sessionId: state.sessionId, chainId, limit: 200 })).tasks : []
       if (stopped) return
       if (missing && !found) setError(t("此任务已不在当前群聊。"))
       setExtra([...(found ? [found] : []), ...tasks].filter(task => task.conversationId === id && task.mode === 'async'))
     }
     void load().catch(e => { if (!stopped) setError(String(e)) })
     return () => { stopped = true }
-  }, [chain, id, missing, requested, revision])
+  }, [chain, id, state.sessionId, missing, requested, revision])
   return <>
     <Heading title={t("协作流程")} refresh={() => { state.refresh(); reload(n => n + 1) }} error={error || state.error} />
     {(flows.length > 1 || (!flow.length && flows.length > 0)) && <select aria-label={t("切换流程")} className="cete_flow_select" value={flows.indexOf(flow)}
@@ -179,7 +179,7 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
     const controller = new AbortController()
     setLoading(true)
     setError('')
-    void ceteApi.results(id, before, controller.signal).then(page => {
+    void ceteApi.results(id, before, controller.signal, state.sessionId).then(page => {
       if (controller.signal.aborted) return
       setEntries(prev => [...(before ? prev : []), ...page.tasks.filter(task =>
         task.conversationId === id && task.mode === 'async' && task.status === 'completed')])
@@ -187,7 +187,7 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
     }).catch(e => { if (!controller.signal.aborted) setError(String(e)) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [id, before, revision, signature])
+  }, [id, state.sessionId, before, revision, signature])
   const data = new Map(entries.map(task => [task.id, task]))
   for (const task of recent) {
     const latest = task.status === 'completed' && (data.has(task.id) || !entries.length ||

@@ -421,9 +421,10 @@ const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', 
   invoked: '主动调用',
 })
 
-export function ContextTraceBar({ trace, conversationId, messageId, onOpenMemoryCenter, onOpenSkillCenter }: {
+export function ContextTraceBar({ trace, conversationId, sessionId, messageId, onOpenMemoryCenter, onOpenSkillCenter }: {
   trace: ContextTrace
   conversationId: string
+  sessionId?: string
   messageId: string
   onOpenMemoryCenter?: () => void
   onOpenSkillCenter?: () => void
@@ -466,7 +467,7 @@ export function ContextTraceBar({ trace, conversationId, messageId, onOpenMemory
                   </div>
                   <div className="cete_judgment_body">
                     <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>
-                    {m.judgmentRef && <ReportMisuse id={m.id} conversationId={conversationId} messageId={messageId} />}
+                    {m.judgmentRef && <ReportMisuse id={m.id} sessionId={sessionId} conversationId={conversationId} messageId={messageId} />}
                   </div>
                 </div>
               ))}

@@ -7,13 +7,14 @@ import { TagChipsInput } from '../ui.tsx'
 
 export interface SaveSkillModalProps {
   conversation: PublicBotRecord
+  sessionId?: string
   messageId?: string
   fallbackText: string
   onClose: () => void
   onSaved: () => Promise<void> | void
 }
 
-export function SaveSkillModal({ conversation, messageId, fallbackText, onClose, onSaved }: SaveSkillModalProps) {
+export function SaveSkillModal({ conversation, sessionId, messageId, fallbackText, onClose, onSaved }: SaveSkillModalProps) {
   const [scope, setScope] = useState<'turn' | 'recent3'>('turn')
   const [loading, setLoading] = useState(true)
   const [name, setName] = useState('')
@@ -31,7 +32,7 @@ export function SaveSkillModal({ conversation, messageId, fallbackText, onClose,
     const ac = new AbortController()
     setLoading(true)
     setError('')
-    void ceteApi.draftSkill({ botId: conversation.id, messageId, scope }, ac.signal)
+    void ceteApi.draftSkill({ botId: conversation.id, sessionId, messageId, scope }, ac.signal)
       .then(draft => {
         if (ac.signal.aborted) return
         setName(draft.name)
@@ -51,7 +52,7 @@ export function SaveSkillModal({ conversation, messageId, fallbackText, onClose,
         if (!ac.signal.aborted) setLoading(false)
       })
     return () => ac.abort()
-  }, [conversation.id, messageId, scope, fallbackText])
+  }, [conversation.id, sessionId, messageId, scope, fallbackText])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

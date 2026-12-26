@@ -10,6 +10,7 @@ const pendingPath = 'workspaceFolder'
 function appendFolder(cwd: string, extraCwds: string[], raw: string) {
   // The host owns platform-specific path normalization and case folding.
   const path = raw.trim()
+  if (path && window.ceteDesktop) return { cwd: path, extraCwds: [] }
   if (!path || path === cwd || extraCwds.includes(path)) return { cwd, extraCwds }
   return cwd ? { cwd, extraCwds: [...extraCwds, path] } : { cwd: path, extraCwds }
 }
@@ -46,6 +47,22 @@ export function WorkspaceFoldersField({
   compact = false,
 }: WorkspaceFoldersFieldProps) {
   const [adding, setAdding] = useState(false)
+  const [pickerFailed, setPickerFailed] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const selectFolder = async () => {
+    if (!window.ceteDesktop || picking) return
+    setPicking(true)
+    setPickerFailed(false)
+    try {
+      const path = await window.ceteDesktop.chooseFolder()
+      if (path) {
+        const next = appendFolder(cwd, extraCwds, path)
+        onChange(next.cwd, next.extraCwds)
+      }
+    } catch {
+      setPickerFailed(true)
+    } finally { setPicking(false) }
+  }
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -90,7 +107,7 @@ export function WorkspaceFoldersField({
   const showDefaultManaged = !cwd.trim()
   const paths = [cwd.trim(), ...extraCwds, ...inheritedEntries.filter(e => !e.isDefault).map(e => e.dir)].filter(Boolean)
   const expand = host && showWindowsGrantHint(host, paths, permission)
-  const help = host && workspaceAdvice.get(host.platform)
+  const help = !window.ceteDesktop && host && workspaceAdvice.get(host.platform)
 
   return (
     <div className="cete_field">
@@ -178,6 +195,11 @@ export function WorkspaceFoldersField({
         </div>
 
         <div className="cete_folders_footer">
+          {window.ceteDesktop && !adding && (
+            <button type="button" className="cete_folders_add_btn" disabled={picking} onClick={() => void selectFolder()}>
+              <Icon name="folder" size={14} />{cwd ? t("更换目录") : t("选择目录")}
+            </button>
+          )}
           {adding ? (
             <div className="cete_folders_add_row">
               <input
@@ -210,13 +232,14 @@ export function WorkspaceFoldersField({
               </button>
             </div>
           ) : (
-            <button type="button" className="cete_folders_add_btn" onClick={() => setAdding(true)}>
+            <button type="button" className="cete_folders_add_btn" disabled={picking} onClick={() => setAdding(true)}>
               <Icon name="plus" size={14} />
-              <span>{t("添加工作目录")}</span>
+              <span>{window.ceteDesktop ? t("输入路径") : t("添加工作目录")}</span>
             </button>
           )}
         </div>
       </div>
+      {pickerFailed && <span className="cete_modal_error" role="alert">{t("无法选择工作目录。")}</span>}
       {hint ? <span className="cete_hint">{hint}</span> : null}
       {paths.length && help ? (
         <details className="cete_folder_help cete_hint" open={expand} key={expand ? 'grant' : 'help'}>

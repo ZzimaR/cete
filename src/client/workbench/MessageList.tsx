@@ -18,6 +18,8 @@ import { UserMessage, type MessageEdit } from './UserMessage.tsx'
 import { groupSuggestions } from './groupSuggestions.ts'
 
 interface Props {
+  archived: boolean
+  clean: boolean
   expandedReplies: boolean
   compactionExpanded: boolean
   setProjectDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
@@ -39,11 +41,11 @@ interface Props {
   setLightboxUrl: (url: string) => void
   setMainView: (view: MainView) => void
   conversation: Pick<Conversation,
-    'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'draft' | 'setBannerError' | 'handleSend' | 'handleResumeFromMessage'>
+    'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'draft' | 'setBannerError' | 'handleSend' | 'handleResumeFromMessage'>
 }
 
 export function MessageList({
-  expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
+  archived, clean, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
   setMainView, conversation, onMention,
@@ -75,7 +77,7 @@ export function MessageList({
   const handleDeleteMessage = async (messageId: string) => {
     if (!selectedBot || sending) return
     try {
-      await ceteApi.deleteMessage(selectedBot.id, messageId, false)
+      await ceteApi.deleteMessage(selectedBot.id, messageId, false, conversation.sessionId)
       resetHistory()
       await loadMessages(selectedBot.id)
       await refreshAll(selectedBot.id)
@@ -106,7 +108,7 @@ export function MessageList({
     const origAttachmentIds = userMsg.attachments?.map(a => a.id) ?? []
     if (!userMsg.text.trim() && origAttachmentIds.length === 0) return
     try {
-      await ceteApi.deleteMessage(selectedBot.id, userMsg.id, true)
+      await ceteApi.deleteMessage(selectedBot.id, userMsg.id, true, conversation.sessionId)
       resetHistory()
       await loadMessages(selectedBot.id)
       await handleSend(userMsg.text, userMsg.explicitSkillIds, 'chat', undefined, origAttachmentIds)
@@ -126,7 +128,7 @@ export function MessageList({
       : undefined
     setEditingMsg(null)
     try {
-      await ceteApi.deleteMessage(selectedBot.id, targetId, true)
+      await ceteApi.deleteMessage(selectedBot.id, targetId, true, conversation.sessionId)
       resetHistory()
       await loadMessages(selectedBot.id)
       await handleSend(nextText, nextSkills, 'chat', undefined, origAttachmentIds)
@@ -243,7 +245,7 @@ export function MessageList({
           {msg.outdatedBasis && <div className="cete_hint">{t("历史回复 · 共享结论已失效或待确认")}</div>}
           {renderPermissionNotice(sender, msg.steps, msg.error)}
           {body ? <SafeMarkdown workspace={workspace} text={body} /> : null}
-          {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId}
+          {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId} sessionId={conversation.sessionId}
             reviewer={review?.[1]} reviewerId={msg.reviewerBotId} revisions={review?.[2]} />}
           {failed ? (
             <div className="cete_err_line">
@@ -259,7 +261,7 @@ export function MessageList({
                 <button
                   type="button"
                   className="cete_err_action_btn"
-                  disabled={sending}
+                  disabled={sending || archived}
                   onClick={() => void handleResumeFromMessage(msg.id)}
                 >
                   <Icon name="refresh" size={11} />
@@ -297,7 +299,7 @@ export function MessageList({
         </div>
         <div className="cete_reply_footer">
           {msg.contextTrace && (
-            <ContextTraceBar trace={msg.contextTrace} conversationId={selectedId} messageId={msg.id}
+            <ContextTraceBar sessionId={conversation.sessionId} trace={msg.contextTrace} conversationId={selectedId} messageId={msg.id}
               onOpenMemoryCenter={() => setMainView('memory')}
               onOpenSkillCenter={() => setMainView('skills')} />
           )}
@@ -306,9 +308,9 @@ export function MessageList({
           <MessageActions
             messageId={msg.id}
             text={msg.text}
-            disabled={sending}
+            disabled={sending || archived}
             onRegenerate={() => void handleRegenerateMessage(msg)}
-            onSaveMemory={() => setSaveMemoryTarget({ messageId: msg.id, text: body })}
+            onSaveMemory={clean ? undefined : () => setSaveMemoryTarget({ messageId: msg.id, text: body })}
             onSaveSkill={() => setSaveSkillTarget({ messageId: msg.id, text: msg.text })}
             onDelete={() => void handleDeleteMessage(msg.id)}
           />
@@ -384,7 +386,7 @@ export function MessageList({
     rendered.push(msg.role === 'user' ? (
       <UserMessage key={selectedId + ':' + msg.id} msg={msg} botById={botById}
         editingMsg={editingMsg} setEditingMsg={setEditingMsg} skills={skills}
-        selectItem={selectItem} setLightboxUrl={setLightboxUrl} sending={sending}
+        selectItem={selectItem} setLightboxUrl={setLightboxUrl} sending={sending || archived}
         handleEditResend={handleEditResend} handleDeleteMessage={handleDeleteMessage} />
     ) : renderBotMessage(msg))
     const suggestions = byMessage.get(msg.id)

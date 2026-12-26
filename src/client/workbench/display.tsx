@@ -3,7 +3,18 @@ import type { useRunStream } from '../useRunStream.ts'
 import type { PublicBotRecord, RoomMode } from '../../shared/types.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
 
-export type EditorMode = { open: boolean; permissions?: boolean; workspace?: boolean; memory?: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }
+export function modelLabel(id: string): string {
+  switch (id.toLowerCase()) {
+    case 'deepseek-flash': return 'DeepSeek Flash'
+    case 'deepseek-v4-flash': return 'DeepSeek V4 Flash'
+    case 'deepseek-v4-pro': return 'DeepSeek V4 Pro'
+    case 'deepseek-chat': return 'DeepSeek Chat'
+    case 'deepseek-reasoner': return 'DeepSeek Reasoner'
+    default: return id
+  }
+}
+
+export type EditorMode = { open: boolean; openModel?: boolean; permissions?: boolean; workspace?: boolean; memory?: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }
 export type BotStateFor = (id: string) => { state: AvatarState; label?: string }
 export type Conversation = ReturnType<typeof useRunStream>
 

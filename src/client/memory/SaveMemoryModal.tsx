@@ -10,13 +10,14 @@ import { avatarFor } from '../workbench/display.tsx'
 export interface SaveMemoryModalProps {
   initialContent: string
   conversation: PublicBotRecord
+  sourceSessionId?: string
   sourceMessageId?: string
   bots: PublicBotRecord[]
   onClose: () => void
   onSaved: (name: string) => void
 }
 
-export function SaveMemoryModal({ initialContent, conversation, sourceMessageId, bots, onClose, onSaved }: SaveMemoryModalProps) {
+export function SaveMemoryModal({ initialContent, conversation, sourceSessionId, sourceMessageId, bots, onClose, onSaved }: SaveMemoryModalProps) {
   const [scopeId, setScopeId] = useState(conversation.id)
   const [dmOnly, setDmOnly] = useState(true)
   const target = bots.find(b => b.id === scopeId)
@@ -67,7 +68,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceMessageId,
         tags,
         importance,
         pinned,
-        ...(!sharing && { sourceMessageId, sourceConversationId: conversation.id }),
+        ...(!sharing && { sourceMessageId, sourceSessionId, sourceConversationId: conversation.id }),
       })
       onSaved(target?.name ?? t("全局偏好"))
       onClose()

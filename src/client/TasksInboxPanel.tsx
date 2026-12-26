@@ -275,7 +275,7 @@ export function TasksInboxPanel({
           {recipient && <GuidanceForm recipient={active ?? recipient} active={canSteer} busy={busy}
             draft={draft} setDraft={setDraft} onDismiss={() => setRecipient(undefined)}
             onSubmit={() => void change(async () => {
-              await ceteApi.steerAsyncTask(recipient.id, draft.trim())
+              await ceteApi.steerAsyncTask(recipient.id, draft.trim(), recipient.sessionId)
               setRecipient(undefined)
             })} />}
           <div {...listProps}>
@@ -313,7 +313,7 @@ export function TasksInboxPanel({
                           <span className="cete_inbox_time">{formatTimeAgo(task.updatedAtMs)}</span>
                         </div>
                         {finished && <button type="button" className="cete_icon_btn" title={t("删除记录")}
-                          aria-label={t("删除记录")} disabled={busy} onClick={() => void change(() => ceteApi.deleteAsyncTask(task.id))}>
+                          aria-label={t("删除记录")} disabled={busy} onClick={() => void change(() => ceteApi.deleteAsyncTask(task.id, task.sessionId))}>
                           <Icon name="trash" size={14} /></button>}
                       </header>
                       <div className="cete_task_obj">{task.inspectOnly && <strong>{t("只读复核")} · </strong>}<MentionText text={task.objective} />{task.objectiveMore && '…'}</div>
@@ -340,13 +340,13 @@ export function TasksInboxPanel({
                         {controls && <>
                           {!task.question && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) &&
                             <button type="button" className="cete_btn cete_btn_sm" disabled={busy}
-                              onClick={() => void change(() => ceteApi.setTaskPaused(task.id, task.status !== 'paused', task.reviewPhase === 'review' ? task.reviewQueuedAtMs : undefined))}>
+                              onClick={() => void change(() => ceteApi.setTaskPaused(task.id, task.status !== 'paused', task.reviewPhase === 'review' ? task.reviewQueuedAtMs : undefined, task.sessionId))}>
                               {task.status === 'paused' ? resumeLabel(task) : t("暂停")}
                             </button>}
                           {!task.question && <button type="button" className="cete_btn cete_btn_sm" disabled={busy || !!recipient}
                             onClick={() => { setDraft(''); setRecipient(task) }}>{t("补充指令")}</button>}
                           <button type="button" className="cete_btn cete_btn_sm cete_btn_ghost" disabled={busy}
-                            onClick={() => void change(() => ceteApi.cancelAsyncTask(task.id))}>{t("取消任务")}</button>
+                            onClick={() => void change(() => ceteApi.cancelAsyncTask(task.id, task.sessionId))}>{t("取消任务")}</button>
                         </>}
                       </footer>
                       {open && <>

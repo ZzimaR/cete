@@ -1,3 +1,4 @@
+import type { SessionListItem, SessionRecord } from '../shared/sessions/catalog.ts'
 import type { Consolidation, Finding, MemorySource } from '../shared/consolidation.ts'
 import type { TaskTextPage, HistorySearchHit, ScheduledRun, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import type {
@@ -62,6 +63,7 @@ export interface MemorySavePayload {
   tags?: string[]
   sourceMessageId?: string
   sourceConversationId?: string
+  sourceSessionId?: string
   importance?: number
   pinned?: boolean
   dmOnly?: boolean
@@ -195,8 +197,25 @@ export const ceteApi = {
     })
   },
 
-  async getMessages(botId: string, limit = 80, beforeSeq?: number, cursorId?: string, prefix?: string) {
+  async listSessions(botId: string): Promise<SessionListItem[]> {
+    return (await fetchJson<{ sessions: SessionListItem[] }>('/api/cete/sessions?botId=' + encodeURIComponent(botId))).sessions
+  },
+
+  async changeSession(input: { botId: string } & (
+    | { action: 'create'; title: string; contextMode: 'standard' | 'clean'; clientRequestId: string }
+    | { action: 'rename'; sessionId: string; title: string }
+    | { action: 'branch'; sessionId: string; messageId: string; title: string; clientRequestId: string }
+    | { action: 'archive' | 'restore'; sessionId: string }
+  )): Promise<SessionRecord> {
+    const result = await fetchJson<{ session: SessionRecord }>('/api/cete/sessions', {
+      method: 'POST', body: JSON.stringify(input),
+    })
+    return result.session
+  },
+
+  async getMessages(botId: string, limit = 80, beforeSeq?: number, cursorId?: string, prefix?: string, sessionId?: string) {
     const params = new URLSearchParams({ botId, limit: String(limit) })
+    if (sessionId !== undefined) params.set('sessionId', sessionId)
     if (prefix) params.set('prefix', prefix)
     if (cursorId) params.set('cursorId', cursorId)
     if (beforeSeq !== undefined) params.set('beforeSeq', String(beforeSeq))
@@ -205,10 +224,10 @@ export const ceteApi = {
     )
   },
 
-  async compactHistory(botId: string, keepRecent?: number): Promise<{ compaction: CompactionSummary | null; summarizedNow: number }> {
+  async compactHistory(botId: string, keepRecent?: number, sessionId?: string): Promise<{ compaction: CompactionSummary | null; summarizedNow: number }> {
     const res = await fetchJson<{ ok: true; compaction: CompactionSummary | null; summarizedNow: number }>('/api/cete/compact', {
       method: 'POST',
-      body: JSON.stringify({ botId, ...(keepRecent !== undefined ? { keepRecent } : {}) }),
+      body: JSON.stringify({ botId, sessionId, ...(keepRecent !== undefined ? { keepRecent } : {}) }),
     })
     return { compaction: res.compaction, summarizedNow: res.summarizedNow }
   },
@@ -225,17 +244,17 @@ export const ceteApi = {
     }
   },
 
-  async clearMessages(botId: string): Promise<void> {
+  async clearMessages(botId: string, sessionId?: string): Promise<void> {
     await fetchJson<{ ok: true }>('/api/cete/messages-clear', {
       method: 'POST',
-      body: JSON.stringify({ botId }),
+      body: JSON.stringify({ botId, sessionId }),
     })
   },
 
-  async deleteMessage(botId: string, messageId: string, truncateAfter = false): Promise<{ deletedCount: number; remaining: number }> {
+  async deleteMessage(botId: string, messageId: string, truncateAfter = false, sessionId?: string): Promise<{ deletedCount: number; remaining: number }> {
     return fetchJson<{ ok: true; deletedCount: number; remaining: number }>('/api/cete/messages-delete', {
       method: 'POST',
-      body: JSON.stringify({ botId, messageId, truncateAfter }),
+      body: JSON.stringify({ botId, messageId, truncateAfter, sessionId }),
     })
   },
 
@@ -256,8 +275,11 @@ export const ceteApi = {
     return res.attachment
   },
 
-  async searchHistory(query: string): Promise<HistorySearchHit[]> {
-    const res = await fetchJson<{ hits: HistorySearchHit[] }>(`/api/cete/history-search?q=${encodeURIComponent(query)}`)
+  async searchHistory(query: string, botId?: string, sessionId?: string): Promise<HistorySearchHit[]> {
+    const params = new URLSearchParams({ q: query })
+    if (botId) params.set('botId', botId)
+    if (sessionId) params.set('sessionId', sessionId)
+    const res = await fetchJson<{ hits: HistorySearchHit[] }>('/api/cete/history-search?' + params)
     return res.hits
   },
 
@@ -288,7 +310,7 @@ export const ceteApi = {
   },
 
   async memoryFeedback(input: { action: 'reset'; id: string; version: number } |
-      { action: 'misused' | 'withdraw'; id: string; conversationId: string; messageId: string }) {
+      { action: 'misused' | 'withdraw'; sessionId?: string; id: string; conversationId: string; messageId: string }) {
     await fetchJson('/api/cete/memory-feedback', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input),
     })
@@ -308,6 +330,7 @@ export const ceteApi = {
     status?: MemoryStatus | 'all'
     type?: MemoryType
     sourceConversationId?: string
+    sourceSessionId?: string
     query?: string
     limit?: number
   }): Promise<{ memories: MemoryRecord[]; consolidations?: Consolidation[]; findings?: Finding[]; counts: { active: number; pending: number; archived: number; expired?: number }; extracting?: boolean }> {
@@ -319,6 +342,7 @@ export const ceteApi = {
     if (filter?.availability) qs.set('availability', filter.availability)
     if (filter?.lessonsOnly) qs.set('lessonsOnly', '1')
     if (filter?.sourceConversationId) qs.set('sourceConversationId', filter.sourceConversationId)
+    if (filter?.sourceSessionId) qs.set('sourceSessionId', filter.sourceSessionId)
     if (filter?.query) qs.set('query', filter.query)
     if (filter?.limit) qs.set('limit', String(filter.limit))
     const queryStr = qs.toString()
@@ -367,7 +391,7 @@ export const ceteApi = {
     )
   },
 
-  async draftSkill(payload: { botId: string; messageId?: string; scope?: 'turn' | 'recent3'; hint?: string }, signal?: AbortSignal): Promise<SkillDraftPayload> {
+  async draftSkill(payload: { botId: string; sessionId?: string; messageId?: string; scope?: 'turn' | 'recent3'; hint?: string }, signal?: AbortSignal): Promise<SkillDraftPayload> {
     const res = await fetchJson<{ ok: true; draft: SkillDraftPayload }>('/api/cete/skills-draft', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -406,12 +430,13 @@ export const ceteApi = {
     return fetchJson<{ issues: PatrolIssue[] }>('/api/cete/tasks?patrol=1', { signal })
   },
 
-  results(conversationId: string, before: string, signal: AbortSignal) {
+  results(conversationId: string, before: string, signal: AbortSignal, sessionId?: string) {
     const params = new URLSearchParams({ conversationId, before, results: '1' })
+    if (sessionId) params.set('sessionId', sessionId)
     return fetchJson<{ tasks: CollabTaskRecord[]; more: boolean }>('/api/cete/tasks?' + params, { signal })
   },
 
-  async listTasks(params?: { chainId?: string; taskId?: string; reviewsOnly?: boolean; status?: CollabTaskStatus | 'active' | 'all'; ownerId?: string; conversationId?: string; limit?: number }): Promise<{ tasks: CollabTaskRecord[]; activeCount: number }> {
+  async listTasks(params?: { chainId?: string; taskId?: string; reviewsOnly?: boolean; status?: CollabTaskStatus | 'active' | 'all'; ownerId?: string; conversationId?: string; sessionId?: string; limit?: number }): Promise<{ tasks: CollabTaskRecord[]; activeCount: number }> {
     const qs = new URLSearchParams({ preview: '1' })
     if (params?.taskId) qs.set('taskId', params.taskId)
     if (params?.chainId) qs.set('chainId', params.chainId)
@@ -419,6 +444,7 @@ export const ceteApi = {
     if (params?.status) qs.set('status', params.status)
     if (params?.ownerId) qs.set('ownerId', params.ownerId)
     if (params?.conversationId) qs.set('conversationId', params.conversationId)
+    if (params?.sessionId) qs.set('sessionId', params.sessionId)
     if (params?.limit) qs.set('limit', String(params.limit))
     const query = qs.toString()
     return fetchJson<{ tasks: CollabTaskRecord[]; activeCount: number }>(`/api/cete/tasks${query ? `?${query}` : ''}`)
@@ -428,18 +454,21 @@ export const ceteApi = {
     return fetchJson<{ text: string | null }>('/api/cete/workspace-preview?' + new URLSearchParams({ botId, file }), { signal })
   },
 
-  previewDelivery(reviewTask: string, conversationId: string, file: string, signal: AbortSignal) {
+  previewDelivery(reviewTask: string, conversationId: string, file: string, signal: AbortSignal, sessionId?: string) {
     const params = new URLSearchParams({ reviewTask, conversationId, file })
+    if (sessionId) params.set('sessionId', sessionId)
     return fetchJson<{ text: string | null }>('/api/cete/tasks?' + params, { signal })
   },
 
-  reviewTask(reviewTask: string, conversationId: string, signal: AbortSignal) {
+  reviewTask(reviewTask: string, conversationId: string, signal: AbortSignal, sessionId?: string) {
     const params = new URLSearchParams({ reviewTask, conversationId })
+    if (sessionId) params.set('sessionId', sessionId)
     return fetchJson<{ task: CollabTaskRecord; requestText?: string }>('/api/cete/tasks?' + params, { signal })
   },
 
   async acceptedVersion(task: CollabTaskRecord) {
     const params = new URLSearchParams({ acceptedVersion: task.id, conversationId: task.conversationId })
+    if (task.sessionId) params.set('sessionId', task.sessionId)
     return fetchJson<{ taskId: string; artifacts: Record<string, string> }>('/api/cete/tasks?' + params)
   },
 
@@ -452,37 +481,37 @@ export const ceteApi = {
     return res.task
   },
 
-  async answerTask(taskId: string, conversationId: string, questionId: string, message: string, quiet = false) {
+  async answerTask(taskId: string, conversationId: string, questionId: string, message: string, quiet = false, sessionId?: string) {
     return fetchJson<{ saved?: boolean }>('/api/cete/tasks', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'answer', taskId, conversationId, questionId, message, ...(quiet && { quiet }) }),
+      body: JSON.stringify({ action: 'answer', taskId, sessionId, conversationId, questionId, message, ...(quiet && { quiet }) }),
     })
   },
 
-  async setTaskPaused(taskId: string, pause: boolean, reviewAtMs?: number): Promise<CollabTaskRecord> {
+  async setTaskPaused(taskId: string, pause: boolean, reviewAtMs?: number, sessionId?: string): Promise<CollabTaskRecord> {
     const res = await fetchJson<{ task: CollabTaskRecord }>('/api/cete/tasks', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: pause ? 'pause' : reviewAtMs != null ? 'retry-review' : 'resume', taskId, reviewAtMs }),
+      body: JSON.stringify({ action: pause ? 'pause' : reviewAtMs != null ? 'retry-review' : 'resume', taskId, sessionId, reviewAtMs }),
     })
     return res.task
   },
 
-  async cancelAsyncTask(taskId: string): Promise<CollabTaskRecord> {
+  async cancelAsyncTask(taskId: string, sessionId?: string): Promise<CollabTaskRecord> {
     const res = await fetchJson<{ task: CollabTaskRecord }>('/api/cete/tasks', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'cancel', taskId }),
+      body: JSON.stringify({ action: 'cancel', taskId, sessionId }),
     })
     return res.task
   },
 
-  async deleteAsyncTask(taskId: string): Promise<void> {
+  async deleteAsyncTask(taskId: string, sessionId?: string): Promise<void> {
     await fetchJson('/api/cete/tasks', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'delete', taskId }),
+      body: JSON.stringify({ action: 'delete', taskId, sessionId }),
     })
   },
 
@@ -493,11 +522,11 @@ export const ceteApi = {
     })
   },
 
-  async steerAsyncTask(taskId: string, message: string): Promise<{ taskId: string; ownerName: string; delivered: 'live' | 'queued' }> {
+  async steerAsyncTask(taskId: string, message: string, sessionId?: string): Promise<{ taskId: string; ownerName: string; delivered: 'live' | 'queued' }> {
     return fetchJson<{ taskId: string; ownerName: string; delivered: 'live' | 'queued' }>('/api/cete/tasks', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'steer', taskId, message }),
+      body: JSON.stringify({ action: 'steer', taskId, message, sessionId }),
     })
   },
 
@@ -533,14 +562,16 @@ export const ceteApi = {
     })
   },
 
-  outbox(botId: string, body?: Record<string, unknown>) {
-    return fetchJson<DeliverySnapshot>('/api/cete/outbox?botId=' + encodeURIComponent(botId), body ? {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  outbox(botId: string, body?: Record<string, unknown>, sessionId?: string) {
+    const params = new URLSearchParams({ botId })
+    if (sessionId !== undefined) params.set('sessionId', sessionId)
+    return fetchJson<DeliverySnapshot>('/api/cete/outbox?' + params, body ? {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, sessionId }),
     } : {})
   },
 
   async sendStream(
-    params: { botId: string; watchId?: string; text: string; attachmentIds?: string[]; explicitSkillIds?: string[]; roomMode?: RoomMode; maxTurns?: number; asyncDispatch?: boolean; resumeFromMessageId?: string },
+    params: { botId: string; sessionId?: string; watchId?: string; text: string; attachmentIds?: string[]; explicitSkillIds?: string[]; roomMode?: RoomMode; maxTurns?: number; asyncDispatch?: boolean; resumeFromMessageId?: string },
     onEvent: (event: CeteStreamEvent) => void,
     signal?: AbortSignal,
   ): Promise<void> {

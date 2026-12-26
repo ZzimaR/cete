@@ -16,7 +16,7 @@ export function DeliveryFiles({ task }: { task: CollabTaskRecord }) {
   const last = task.acceptance?.reviews?.at(-1)
   const ready = task.status === 'completed' && task.acceptance?.reviewer && last?.outcome === 'accepted' && last.proofs?.length
   const list = files.map(file => ready ?
-    <button key={file} type="button" onClick={e => open({ taskId: task.id, room: task.conversationId, file, trigger: e.currentTarget })}>
+    <button key={file} type="button" onClick={e => open({ taskId: task.id, sessionId: task.sessionId, room: task.conversationId, file, trigger: e.currentTarget })}>
       <Icon name="file" size={14} /><span title={file}>{file}</span>
     </button> : <span key={file}>{file}</span>)
   return <div className="cete_delivery_files">
@@ -108,7 +108,7 @@ export function DeliveryPreview({ view, children, onPreview, onLayout }: {
   const resize = (n: number) => setWidth(Math.max(32, Math.min(68, Math.round(n))))
   const expand = wide ? t("恢复分栏") : t("放大预览")
   return <OpenFile.Provider value={file => open({ file, trigger: file.trigger })}>
-    <OpenPage.Provider value={(url, trigger) => open({ url, trigger })}>
+    <OpenPage.Provider value={window.ceteDesktop ? undefined : (url, trigger) => open({ url, trigger })}>
       <div className="cete_inspect" ref={host}>
         {children}
         {currentTab && <aside className="cete_file_preview" data-wide={wide}
@@ -182,19 +182,19 @@ export function DeliveryPreview({ view, children, onPreview, onLayout }: {
 }
 
 function FilePreview({ selection }: { selection: Selection }) {
-  const { file, taskId, room } = selection
+  const { file, taskId, sessionId, room } = selection
   const [text, setText] = useState<string | null>()
   const [revision, setRevision] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    const request = taskId ? ceteApi.previewDelivery(taskId, room, file, controller.signal)
+    const request = taskId ? ceteApi.previewDelivery(taskId, room, file, controller.signal, sessionId)
       : ceteApi.previewWorkspaceFile(room, file, controller.signal)
     request.then(
       result => { if (!controller.signal.aborted) setText(result.text) },
       () => { if (!controller.signal.aborted) setText(null) },
     )
     return () => controller.abort()
-  }, [taskId, room, file, revision])
+  }, [taskId, sessionId, room, file, revision])
   const reload = () => { setText(undefined); setRevision(n => n + 1) }
   const delivery = !!taskId
   const { lang, name } = fileInfo(file)

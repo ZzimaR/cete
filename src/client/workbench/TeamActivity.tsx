@@ -5,12 +5,12 @@ import { BotAvatar } from '../avatars.tsx'
 import { DivingIndicator, formatDuration } from '../chatParts.tsx'
 import { Icon } from '../icons.tsx'
 import { SafeMarkdown } from '../markdown.tsx'
-import { avatarFor, formatTime } from './display.tsx'
+import { formatTime } from './display.tsx'
 
 interface Props {
   activityLoading: boolean
   activityError: string
-  selectItem: (id: string) => void
+  selectItem: (id: string, sessionId?: string) => void
   teammateLink: (name: string, id?: string) => React.ReactNode
   loadTeamActivity: (id: string) => Promise<void>
   activeTeamActivity: { items: BotTeamActivityItem[]; total: number; hasMore: boolean } | null
@@ -23,13 +23,10 @@ export function TeamActivity({
 }: Props) {
   const items = activeTeamActivity?.items ?? []
   return (
-    <div className="cete_activity_wrap" role="tabpanel" aria-label={`${bot.name} 的团队动态`}>
+    <div className="cete_activity_wrap" role="region" aria-label={t("{name} 的团队动态", { name: bot.name })}>
       <div className="cete_activity_bar">
         <div className="cete_activity_note">
-          <span className="cete_chip">{t("只读")}</span>
-          <span>
-            「{bot.name}」在团队里的回复，按时间倒序排列。点开来源房间可查看上下文。
-          </span>
+          <span>{t("{name} 的团队动态", { name: bot.name })}</span>
         </div>
         <button
           type="button"
@@ -51,10 +48,10 @@ export function TeamActivity({
         <div className="cete_hero"><DivingIndicator label={t("正在读取团队动态…")} /></div>
       ) : items.length === 0 ? (
         <div className="cete_hero cete_activity_empty">
-          {avatarFor(bot, 64, 'idle', true)}
+          <Icon name="users" size={24} />
           <div className="cete_hero_title">{t("暂无团队动态")}</div>
           <div className="cete_hero_desc">
-            {bot.name} 在团队房间发言后，回复会出现在这里。
+            {t("{name} 在团队房间发言后，回复会出现在这里。", { name: bot.name })}
           </div>
         </div>
       ) : (
@@ -97,7 +94,7 @@ export function TeamActivity({
                   <button
                     type="button"
                     className="cete_activity_open_btn"
-                    onClick={() => selectItem(item.roomId)}
+                    onClick={() => selectItem(item.roomId, item.sessionId)}
                     title={`打开来源房间「${item.roomName}」`}
                   >
                     <span>{t("打开来源房间")}</span>
