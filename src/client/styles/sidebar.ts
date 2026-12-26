@@ -17,6 +17,19 @@ export const sidebarStyles = `
   visibility: hidden;
 }
 
+.cete_sidebar_resize {
+  position: absolute; z-index: 4; inset-block: 0; left: calc(var(--cete-sidebar-w) - 2px); width: 8px;
+  cursor: col-resize; touch-action: none; user-select: none;
+}
+.cete_shell[data-sidebar='false'] .cete_sidebar_resize { display: none; }
+.cete_shell .cete_sidebar_resize:focus-visible { outline: none; }
+.cete_sidebar_resize::after {
+  content: ''; position: absolute; inset: 4px auto 4px 1px; width: 2px; border-radius: 2px;
+  background: var(--cete-fg-3); opacity: 0; transition: opacity .15s;
+}
+.cete_sidebar_resize:is(:hover,:active,:focus-visible)::after { opacity: .6; }
+.cete_shell:has(.cete_sidebar_resize:active) { cursor: col-resize; user-select: none; }
+
 .cete_brand {
   height: max(52px, var(--dsh-frame-top-clearance, 52px));
   padding: 0 12px 0 max(14px, var(--dsh-frame-leading-clearance, 14px));

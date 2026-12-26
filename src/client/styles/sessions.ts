@@ -12,7 +12,23 @@ export const sessionStyles = `
 .cete_group_rail span:not(.cete_av) { max-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_channel_project { margin: 4px 0; max-width: 100%; }
 .cete_sessions_recent { margin-bottom: 14px; }
-.cete_sidebar .cete_sidebar_scroll { padding-inline: 10px; scrollbar-width: thin; }
+.cete_sidebar .cete_sidebar_scroll {
+  padding-inline: 10px 3px; scrollbar-gutter: stable; scrollbar-width: auto;
+}
+.cete_shell .cete_sidebar_scroll::-webkit-scrollbar { width: 10px; }
+.cete_shell .cete_sidebar_scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent; border-radius: 10px;
+  background: transparent; background-clip: padding-box;
+}
+.cete_sidebar:is(:hover, :focus-within) .cete_sidebar_scroll::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--cete-fg) 15%, transparent);
+}
+.cete_sidebar .cete_sidebar_scroll::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--cete-fg) 30%, transparent);
+}
+@media (hover: none), (forced-colors: active) {
+  .cete_sidebar .cete_sidebar_scroll { scrollbar-width: thin; }
+}
 .cete_sidebar .cete_brand { gap: 9px; padding-left: max(16px, var(--dsh-frame-leading-clearance, 16px)); }
 .cete_sidebar .cete_brand_name { font-size: 18px; font-weight: 650; }
 .cete_recent_bar { display: flex; align-items: center; padding-right: 4px; gap: 3px; }

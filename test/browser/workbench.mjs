@@ -194,6 +194,8 @@ async function checkGuide(browser, room, bots) {
     await page.evaluate(() => localStorage.setItem('cete.locale', 'en'))
     await page.reload()
     await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+    // Let the restored conversation mount before opening a menu that closes on blur.
+    await input.waitFor()
     await shell.locator('.cete_workspace_more summary').click()
     await shell.locator('.cete_new_btn').click()
     await editor.getByRole('button', { name: 'Channel', exact: true }).click()

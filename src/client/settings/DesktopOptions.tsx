@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { DesktopSettings, SettingsPatch } from '../../shared/desktop.ts'
 import { official, providers, type ProviderId, validModel } from '../../shared/providers.ts'
 import { effortNames, supportedEfforts, type Effort } from '../../shared/reasoning.ts'
-import { ReasoningWaves } from '../ReasoningWaves.tsx'
-import { deepSeekIcon } from './deepseek-icon.ts'
+import { ModelControl, PickerMenu } from '../workbench/ComposerControls.tsx'
 import { Icon } from '../icons.tsx'
-import { t } from '../i18n.ts'
+import { getLocale, t } from '../i18n.ts'
 import { Options, Switch } from './WorkbenchOptions.tsx'
 
 const models: Array<[DesktopSettings['model'], string]> = [
@@ -54,50 +53,44 @@ function useDesktopSettings() {
 }
 
 /** Only offer model changes when the agent follows the desktop defaults. */
-export function DesktopModelPicker({ inherited, onConfigure }: { inherited: boolean; onConfigure?: () => void }) {
+export function DesktopModelPicker({ onConfigure }: { onConfigure: () => void }) {
   const { settings, save, error, busy } = useDesktopSettings()
+  const modelId = useId()
+  const effortId = useId()
   if (!settings) return error ? <span role="alert" className="cete_hint">{t("无法读取桌面设置。")}</span> : null
-  const scope = t("桌面默认值，适用于后续请求")
   const deepSeek = settings.provider === official
-  const pro = settings.model === 'deepseek-v4-pro'
   const levels = supportedEfforts(settings.provider, settings.model)
-  const effort = t(effortNames[settings.reasoningEffort])
+  const effort = settings.reasoningEffort
+  const model = models.find(([value]) => deepSeek && value === settings.model)?.[1] ?? settings.model
+  const choose = async (id: string, patch: SettingsPatch) => {
+    if (await save(patch)) document.getElementById(id)?.hidePopover()
+  }
+  const configure = () => {
+    document.getElementById(modelId)?.hidePopover()
+    onConfigure()
+  }
+  const shortName = (value: Effort) => value === 'off' ? t("不推理")
+    : value === 'max' && getLocale() === 'en' ? t("最高档") : t(effortNames[value])
+  const failure = error && <div role="alert">{t("设置未保存")}</div>
   return <>
-    {!settings.hasKey && onConfigure && <button type="button" className="cete_key_shortcut" onClick={onConfigure} aria-haspopup="dialog"
-      aria-label={t("设置模型密钥")} title={t("设置模型密钥")}>
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true">
-        <path d="M10.4 9a6.4 6.4 0 1 1 4.6 4.6L12.6 16H10v3H7v2H3v-4.6Z" />
-        <circle cx="17.5" cy="6.5" r="1" />
-      </svg>
-      <span>{t("设置密钥")}</span>
-    </button>}
-    {error && <span className="cete_hint" role="alert">{t("设置未保存")}</span>}
-    {inherited && <div className="cete_model_picker">
-      {!deepSeek ? <button type="button" className="cete_model_edit" onClick={onConfigure}
-        title={providerName(settings.provider) + ' · ' + settings.model}>
-        <Icon name="layers" size={15} /><span>{settings.model}</span><Icon name="chevronDown" size={12} />
-      </button> : <label title={scope}>
-        <img width="19" height="14" src={deepSeekIcon} alt="" />
-        <span><span className="cete_provider_name">DeepSeek </span>{pro ? 'V4 Pro' : 'Flash'}</span>
-        <Icon name="chevronDown" size={12} />
-        <select aria-label={t("桌面默认模型")} value={settings.model} disabled={busy} onChange={event => {
-          void save({ model: event.target.value as DesktopSettings['model'] })
-        }}>
-          {models.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select>
-      </label>}
-      {levels.length > 0 && <label className="cete_effort_picker"
-        data-short={settings.reasoningEffort === 'off' ? t("关") : undefined} title={[t("推理强度"), effort, scope].join(' · ')}>
-        <ReasoningWaves level={settings.reasoningEffort} levels={levels} />
-        <span>{effort}</span>
-        <Icon name="chevronDown" size={12} />
-        <select aria-label={t("桌面默认推理强度")} value={settings.reasoningEffort} disabled={busy} onChange={event => {
-          void save({ reasoningEffort: event.target.value as DesktopSettings['reasoningEffort'] })
-        }}>
-          {levels.map(id => <option key={id} value={id}>{t(effortNames[id])}</option>)}
-        </select>
-      </label>}
-    </div>}
+    <ModelControl model={model} deepSeek={deepSeek} scope={t("桌面默认值，适用于后续请求")}
+      modelTarget={deepSeek ? modelId : undefined} onEdit={deepSeek ? undefined : configure}
+      reasoning={levels.length ? {
+        id: effortId, selected: effort, busy, error,
+        options: levels.map(value => ({ id: value, name: t(effortNames[value]), short: shortName(value) })),
+        select: value => choose(effortId, { reasoningEffort: value }),
+      } : undefined} />
+    {deepSeek && <PickerMenu id={modelId} label={t("桌面默认模型")}>
+      {models.map(([value, name]) =>
+        <button type="button" key={value} aria-pressed={settings.model === value} disabled={busy}
+          onClick={() => void choose(modelId, { model: value })}>
+          <span>{name}</span>{settings.model === value && <Icon name="check" size={15} />}
+        </button>)}
+      <button type="button" className="cete_model_settings" disabled={busy} onClick={configure}>
+        <Icon name="settings" size={15} /><span>{t("模型与连接")}</span><Icon name="chevronRight" size={13} />
+      </button>
+      {failure}
+    </PickerMenu>}
   </>
 }
 
