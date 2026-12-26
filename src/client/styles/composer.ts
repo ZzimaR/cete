@@ -141,22 +141,24 @@ export const composerStyles = `
 .cete_model_picker select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .cete_model_edit span { max-width: 22ch; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 .cete_model_picker svg, .cete_model_edit svg { flex: none; }
-.cete_depth { color: var(--cete-sky); }
-.cete_depth[data-level=max] { color: var(--cete-accent); }
-.cete_depth[data-level=off] { color: var(--cete-fg-3); }
-.cete_depth[data-level=off] path:not(:first-child), .cete_depth[data-level=high] path:last-child { opacity: .22; }
+.cete_depth { flex: none; color: currentColor; overflow: visible; }
+.cete_segment_opt .cete_depth { width: 15px; height: 15px; }
 @media (prefers-reduced-motion: no-preference) {
   .cete_model_picker label, .cete_key_shortcut { transition: color .18s, background .18s; }
-  .cete_depth path { transform-origin: center; animation: cete-ripple .45s both; }
-  .cete_model_picker label:is(:hover,:focus-within) .cete_depth path { animation-name: cete-tide; animation-duration: .76s; }
-  .cete_depth path:nth-child(2) { animation-delay: .08s; }
-  .cete_depth path:nth-child(3) { animation-delay: .16s; }
+  .cete_depth :is(g,path) { transform-origin: center; transform-box: fill-box; }
+  .cete_effort_picker .cete_depth g { animation: cete-ripple .34s backwards; }
+  :is(.cete_effort_picker,.cete_segment_opt,.cete_model_edit):is(:hover,:focus-visible,:focus-within) .cete_depth path {
+    animation: cete-tide .5s both;
+  }
 }
-.cete_depth[data-level=high] path:last-child { opacity: .28; }
-@keyframes cete-ripple { from { transform: scaleX(.25); } }
+.cete_shell[data-cete-still=true] .cete_depth :is(g,path) { animation: none; }
+@keyframes cete-ripple {
+  from { transform: translateY(2px) scaleX(.65); opacity: 0; }
+  68% { transform: translateY(-.55px); }
+}
 @keyframes cete-tide {
-  28% { transform: translate(-.65px,-1.8px) scaleX(.85); }
-  65% { transform: translate(.65px,.6px); }
+  35% { transform: translateY(-1.6px) scaleX(.9); }
+  72% { transform: translateY(.35px); }
 }
 @container (max-width: 580px) {
   .cete_model_picker label { padding-inline: 4px; gap: 3px; }
@@ -169,14 +171,16 @@ export const composerStyles = `
   .cete_composer_foot:has(.cete_stop_run, .cete_dispatch_tag) { flex-wrap: wrap; }
   .cete_composer_foot > .cete_composer_right { max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
   .cete_key_shortcut { padding-inline: 6px; }
-  .cete_composer_foot:has(.cete_stop_run) .cete_model_picker label > span { display: none; }
+  .cete_composer_foot:has(.cete_stop_run) .cete_model_picker label:not([data-short]) > span { display: none; }
 }
 @container (max-width: 345px) {
-  .cete_model_picker label:nth-child(2) > span { display: none; }
+  .cete_model_picker label.cete_effort_picker > span { display: none; }
+  .cete_effort_picker[data-short]::before { content: attr(data-short); }
+  .cete_model_edit:has(.cete_depth) span:first-of-type, .cete_model_picker .cete_model_edit span { max-width: 10ch; }
   .cete_model_picker label { min-height: 36px; min-width: 28px; justify-content: center; }
 }
 @container (max-width: 270px) {
-  .cete_model_picker label > span { display: none; }
+  .cete_model_picker label > span, .cete_model_picker .cete_model_edit span { display: none; }
 }
 .cete_composer .cete_tools_toggle {
   border-radius: 50%;

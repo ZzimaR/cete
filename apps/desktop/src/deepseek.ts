@@ -1,3 +1,4 @@
+import { effortNames, supportedEfforts } from '../../../src/shared/reasoning.ts'
 import { providerUsage } from '../../../src/host/turns/telemetry.ts'
 import type { DesktopSettings } from '../../../src/shared/desktop.ts'
 
@@ -117,11 +118,13 @@ export class DeepSeek {
     return catalog.map(m => ({ ...m, provider }))
   }
   resolveModelInfo() {
-    if ((this.settings().provider ?? official) !== official) return {}
+    const { provider: id = official, model, reasoningEffort } = this.settings()
+    const levels = supportedEfforts(id, model)
+    if (!levels.length) return {}
     return {
-      context: { contextWindow: 1_000_000 },
-      reasoning: { defaultEffort: this.settings().reasoningEffort,
-        efforts: [{ id: 'off', name: '关闭' }, { id: 'high', name: '高' }, { id: 'max', name: '极高' }] },
+      ...(id === official ? { context: { contextWindow: 1_000_000 } } : {}),
+      reasoning: { defaultEffort: reasoningEffort,
+        efforts: levels.map(level => ({ id: level, name: effortNames[level] })) },
     }
   }
 
@@ -136,7 +139,9 @@ export class DeepSeek {
     }
     const key = this.key()
     if (!key) throw Error('请在设置中添加 API Key。')
-    const effort = input.reasoningEffort || this.settings().reasoningEffort
+    const levels = supportedEfforts(id, model)
+    const selected = input.reasoningEffort || settings.reasoningEffort
+    const effort = levels.find(level => level === selected) ?? (levels.includes(settings.reasoningEffort) ? settings.reasoningEffort : 'off')
     const messages = input.messages.map(message => encodeMessage(message, id))
     if (input.system) messages.unshift({ role: 'system', content: input.system })
     const response = await fetch(providers[id].url + '/chat/completions', {
@@ -149,8 +154,8 @@ export class DeepSeek {
           ({ type: 'function', function: { name, description, parameters } })) } : {}),
         ...(id === official ? {
           thinking: { type: effort === 'off' ? 'disabled' : 'enabled' },
-          ...(effort !== 'off' ? { reasoning_effort: effort === 'max' ? 'max' : 'high' } : { temperature: input.temperature }),
-        } : {}),
+          ...(effort !== 'off' ? { reasoning_effort: effort } : { temperature: input.temperature }),
+        } : id === 'openai' && levels.length ? { reasoning_effort: effort === 'off' ? 'none' : effort } : {}),
         ...(id === 'openai' || id === 'groq'
           ? { max_completion_tokens: input.maxTokens }
           : { max_tokens: input.maxTokens }),

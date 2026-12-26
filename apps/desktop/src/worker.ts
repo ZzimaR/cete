@@ -1,3 +1,4 @@
+import { supportedEfforts } from '../../../src/shared/reasoning.ts'
 import { providers } from '../../../src/shared/providers.ts'
 import { CeteStore } from '../../../src/host/store.ts'
 import { CeteRuntime } from '../../../src/host/engine.ts'
@@ -60,7 +61,7 @@ const services: Record<string, unknown> = {
   ceteDesktop: true,
   llm,
   agentDefaultModel: { currentSelection: () => ({ provider: settings.provider, model: settings.model,
-    ...(settings.provider === provider ? { reasoningEffort: settings.reasoningEffort } : {}) }) },
+    ...(supportedEfforts(settings.provider, settings.model).length ? { reasoningEffort: settings.reasoningEffort } : {}) }) },
   credentials: { resolve: (name: string) => name === 'DEEPSEEK_API_KEY' && settings.provider === provider && apiKey ? { value: apiKey } : undefined },
   agents: localAgents(llm, approve, () => settings.maxToolSteps,
     { tools: sharedTools, profile: () => realpathSync.native(dirname(settings.dataDir)) }),

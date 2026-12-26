@@ -40,6 +40,29 @@ test('DeepSeek assembles fragmented SSE, Unicode, indexed tool calls and usage',
   assert.equal(chunks[3].block.arguments, '{"path":"."}')
 })
 
+test('desktop reasoning levels follow the model and send the chosen wire value', async t => {
+  let payload: Record<string, unknown> = {}
+  t.mock.method(globalThis, 'fetch', async (_url: string, options: RequestInit) => {
+    payload = JSON.parse(String(options.body))
+    return new Response(stream(choice({ content: 'ok' }, 'stop')))
+  })
+  for (const [provider, model, levels] of [
+    ['deepseek-official', 'deepseek-flash', ['off', 'low', 'high', 'max']],
+    ['deepseek-official', 'deepseek-v4-pro', ['off', 'low', 'high', 'max']],
+    ['openai', 'gpt-5.4', ['off', 'low', 'medium', 'high', 'xhigh']],
+    ['openai', 'gpt-5.2', ['off', 'low', 'medium', 'high', 'xhigh']],
+  ] as const) {
+    const client = new DeepSeek(() => ({ model, provider, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
+    assert.deepEqual(client.resolveModelInfo().reasoning?.efforts.map(opt => opt.id), levels)
+    for (const reasoningEffort of levels) {
+      await Array.fromAsync(client.stream({ model, messages: [], reasoningEffort }))
+      const deepSeek = provider === 'deepseek-official'
+      assert.deepEqual(payload.thinking, deepSeek ? { type: reasoningEffort === 'off' ? 'disabled' : 'enabled' } : undefined)
+      assert.equal(payload.reasoning_effort, reasoningEffort !== 'off' ? reasoningEffort : deepSeek ? undefined : 'none')
+    }
+  }
+})
+
 test('compatible providers use fixed origins and reject stale routes before sending', async t => {
   const endpoints = {
     moonshot: 'https://api.moonshot.cn/v1', openrouter: 'https://openrouter.ai/api/v1',

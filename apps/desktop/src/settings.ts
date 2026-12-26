@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import type { DesktopSettings, SettingsPatch } from '../../../src/shared/desktop.ts'
 
 import { isProvider, official, providers, validModel, type ProviderId } from '../../../src/shared/providers.ts'
+import { supportedEfforts, type Effort } from '../../../src/shared/reasoning.ts'
 
-type Profile = { model: string; encryptedKey?: string }
+type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort }
 interface Stored {
   provider: ProviderId
   profiles: Partial<Record<ProviderId, Profile>>
@@ -32,10 +33,11 @@ function apply(stored: Stored, patch: SettingsPatch) {
     if (typeof patch.model !== 'string' || !validModel(stored.provider, patch.model)) throw Error('Invalid model')
     stored.model = patch.model
   }
-  stored.profiles[stored.provider] = { ...stored.profiles[stored.provider], model: stored.model }
-  if (patch.reasoningEffort === 'off' || patch.reasoningEffort === 'high' || patch.reasoningEffort === 'max') {
-    stored.reasoningEffort = patch.reasoningEffort
-  }
+  const previous = stored.profiles[stored.provider]
+  const allowed = supportedEfforts(stored.provider, stored.model)
+  const requested = patch.reasoningEffort ?? previous?.reasoningEffort
+  stored.reasoningEffort = requested && allowed.includes(requested) ? requested : 'off'
+  stored.profiles[stored.provider] = { ...previous, model: stored.model, reasoningEffort: stored.reasoningEffort }
   if (typeof patch.maxToolSteps === 'number' && Number.isFinite(patch.maxToolSteps)) {
     stored.maxToolSteps = Math.max(1, Math.min(32, Math.floor(patch.maxToolSteps)))
   }
@@ -67,15 +69,18 @@ export class Preferences {
       for (const id of Object.keys(providers) as ProviderId[]) {
         const profile = saved.profiles?.[id] ?? (id === official ? saved as Profile : undefined)
         if (!profile || !validModel(id, profile.model)) continue
-        const { model, encryptedKey } = profile
-        this.stored.profiles[id] = { model, encryptedKey }
+        const { model, encryptedKey, reasoningEffort } = profile
+        this.stored.profiles[id] = { model, encryptedKey, reasoningEffort }
         if (encryptedKey) {
           try {
             this.keys.set(id, { key: safeStorage.decryptString(Buffer.from(encryptedKey, 'base64')), storage: 'system' })
           } catch { /* Preserve ciphertext if the system vault is temporarily unavailable. */ }
         }
       }
-      apply(this.stored, saved)
+      // Older profiles kept a single DeepSeek preference even when another provider was active.
+      const deepSeek = this.stored.profiles[official]
+      if (deepSeek && !deepSeek.reasoningEffort) deepSeek.reasoningEffort = saved.reasoningEffort
+      apply(this.stored, { ...saved, reasoningEffort: undefined })
       if (typeof saved.defaultWorkspace === 'string') this.stored.defaultWorkspace = saved.defaultWorkspace
     }
     if (!this.keys.has(official) && environmentKey?.trim()) {

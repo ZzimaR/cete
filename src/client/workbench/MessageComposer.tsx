@@ -3,7 +3,8 @@ import { MemberChip } from '../markdown.tsx'
 import { ceteApi } from '../api.ts'
 import { localize, t } from '../i18n.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
+import { ReasoningWaves } from '../ReasoningWaves.tsx'
+import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { Icon } from '../icons.tsx'
 import { DesktopModelPicker } from '../settings/DesktopOptions.tsx'
 import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
@@ -65,6 +66,7 @@ interface Props {
   onComposingChange?: (composing: boolean, text: string) => void
   onEditModel?: () => void
   onConfigure?: () => void
+  modelStatus?: Pick<CeteStatusSnapshot, 'models' | 'defaultSelection'> | null
   needsCredential?: boolean
   inlineStop: boolean
   arrangement: Arrangement
@@ -85,7 +87,7 @@ interface Props {
 
 export function MessageComposer({
   inlineStop, arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
-  setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onConfigure, needsCredential,
+  setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onConfigure, needsCredential, modelStatus,
 }: Props) {
   const modifier = useWorkbenchPreferences().sendShortcut === 'modifier'
   const { composerText, setComposerText, pendingAtts, setPendingAtts, uploading, uploadFiles, sending, handleSend } = conversation
@@ -190,8 +192,15 @@ export function MessageComposer({
 
   const showMention = mentionOptions.length > 0
   const showSlash = !showMention && slashOptions.length > 0
+  const config = selectedBot.modelConfig
+  const inheritedModel = modelStatus?.defaultSelection
+  const reasoning = config.source === 'custom' ? undefined : modelStatus?.models.find(model =>
+    model.id === (config.model || inheritedModel?.model) &&
+    model.provider === (config.provider || inheritedModel?.provider))?.reasoning
+  const level = config.reasoningEffort || (!config.model && inheritedModel?.reasoningEffort) || reasoning?.defaultEffort
+  const currentEffort = reasoning?.efforts.find(e => e.id === level)
   const desktopDefaults = !!window.ceteDesktop && selectedBot.kind === 'bot' &&
-    selectedBot.modelConfig.source !== 'custom' && !selectedBot.modelConfig.model
+    config.source !== 'custom' && !config.model && !config.reasoningEffort
 
   return (
     <>
@@ -473,7 +482,11 @@ export function MessageComposer({
         {selectedBot.kind === 'bot' && !desktopDefaults && onEditModel && (
           <button type="button" className="cete_model_edit" onClick={onEditModel} title={t("编辑角色的模型与推理设置")}>
             <Icon name="layers" size={14} />
-            <span>{modelLabel(selectedBot.modelConfig.model || t("默认模型"))}</span>
+            <span>{modelLabel(config.model || t("默认模型"))}</span>
+            {currentEffort && reasoning && <>
+              <ReasoningWaves level={currentEffort.id} levels={reasoning.efforts.map(e => e.id)} />
+              <span>{t(currentEffort.name)}</span>
+            </>}
             <Icon name="chevronDown" size={12} />
           </button>
         )}
