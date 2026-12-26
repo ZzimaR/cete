@@ -1,7 +1,9 @@
 import { branchableMessageIds } from '../../shared/sessions/branch.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { MessageRecord, PublicBotRecord } from '../../shared/types.ts'
-import { displayBotName, t } from '../i18n.ts'
+import { displayBotName, getLocale, t } from '../i18n.ts'
+import { channelGroupName, readChannelGroups } from './channelGroups.ts'
+import { avatarFor } from './display.tsx'
 import { HistorySearch } from '../WorkspaceTools.tsx'
 import { Icon } from '../icons.tsx'
 import { ceteApi } from '../api.ts'
@@ -17,7 +19,9 @@ interface BrowserProps {
 }
 
 export function SessionBrowser({ sessions, bots, targetId, titleFor, choose, onHistorySelect }: BrowserProps) {
-  const [scope, setScope] = useState<'current' | 'all'>()
+  const [scope, setScope] = useState('')
+  const [groups] = useState(readChannelGroups)
+  const [loading, setLoading] = useState(false)
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<WorkSession>()
   const [title, setTitle] = useState('')
@@ -36,15 +40,32 @@ export function SessionBrowser({ sessions, bots, targetId, titleFor, choose, onH
   }, [sessions.setBrowser])
   const targets = new Map(bots.map(bot => [bot.id, displayBotName(bot.id, bot.name)]))
   const needle = query.trim().toLocaleLowerCase()
-  const all = scope === 'all' || (!scope && !!needle)
-  const descriptions = new Map(bots.map(bot => [bot.id, bot.description]))
+  const direct = bots.filter(bot => bot.kind === 'bot')
+  const channels = new Map<string, PublicBotRecord[]>()
+  for (const bot of bots) {
+    if (bot.kind !== 'room') continue
+    const group = channelGroupName(groups, bot.id)
+    if (!channels.has(group)) channels.set(group, [])
+    channels.get(group)!.push(bot)
+  }
+  const timestamp = new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const roster = new Map(bots.map(bot => [bot.id, bot]))
   const rows = sessions.sorted.filter(row => targets.has(row.targetId) &&
-    (all || row.targetId === targetId) && archived === (row.archivedAtMs !== undefined))
+    (!scope || row.targetId === scope) && archived === (row.archivedAtMs !== undefined))
   const filtered = rows.filter(row => !needle ||
-    [titleFor(row), targets.get(row.targetId), descriptions.get(row.targetId), row.lastPreview].some(part => part?.toLocaleLowerCase().includes(needle)))
+    [titleFor(row), targets.get(row.targetId), roster.get(row.targetId)?.description, row.lastPreview].some(part => part?.toLocaleLowerCase().includes(needle)))
   useEffect(() => {
-    if (all) for (const bot of bots) if (bot.id !== targetId) void sessions.refresh(bot.id)
-  }, [all, bots, targetId, sessions.refresh])
+    if (history) return
+    // The current target is refreshed separately by useWorkSessions.
+    const queue = bots.filter(bot => bot.id !== targetId && (!scope || bot.id === scope))
+    let active = true
+    const worker = async () => {
+      while (active && queue.length) await sessions.refresh(queue.shift()!.id)
+    }
+    setLoading(queue.length > 0)
+    void Promise.all(Array.from({ length: 3 }, worker)).then(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [history, scope, bots, targetId, sessions.refresh])
   const resetSearch = () => { setEditing(undefined); setError('') }
   const save = async (row: WorkSession, action: 'rename' | 'archive' | 'restore') => {
     setBusy(true)
@@ -68,24 +89,32 @@ export function SessionBrowser({ sessions, bots, targetId, titleFor, choose, onH
           <button type="button" className="cete_segment_opt" aria-pressed={history} data-active={history}
             onClick={() => { resetSearch(); setHistory(true) }}>{t("历史搜索")}</button>
         </div>
+        <select className="cete_input cete_session_scope" aria-label={t("搜索范围")} value={scope}
+          onChange={event => { resetSearch(); setScope(event.target.value) }}>
+          <option value="">{t("全部对象")}</option>
+          {scope && !targets.has(scope) && <option value={scope} disabled>{t("对象已移除")}</option>}
+          {!!direct.length && <optgroup label={t("私聊")}>
+            {direct.map(bot => <option key={bot.id} value={bot.id}>@ {targets.get(bot.id)}</option>)}
+          </optgroup>}
+          {[...channels].map(([group, rooms]) => <optgroup key={group} label={group}>
+            {rooms.map(room => <option key={room.id} value={room.id}># {targets.get(room.id)}</option>)}
+          </optgroup>)}
+        </select>
         <button className="cete_icon_btn" type="button" aria-label={t("关闭")} onClick={close}><Icon name="close" /></button>
       </div>
       {history ? <div className="cete_modal_body">
-        <HistorySearch bots={bots} initialQuery={query} onSelect={onHistorySelect} />
+        <HistorySearch key={scope} bots={scope ? bots.filter(bot => bot.id === scope) : bots}
+          initialQuery={query} onQueryChange={setQuery} onSelect={onHistorySelect} />
       </div> : <>
       <div className="cete_session_filters">
         <input type="search" autoFocus className="cete_input" value={query} maxLength={200} aria-label={t("筛选会话标题或对象")}
           placeholder={t("筛选会话标题或对象")} onChange={e => { resetSearch(); setQuery(e.target.value) }} />
-        <div className="cete_segment">
-          <button className="cete_segment_opt" data-active={!all} aria-pressed={!all} onClick={() => { resetSearch(); setScope('current') }}>{targets.get(targetId)}</button>
-          <button className="cete_segment_opt" data-active={all} aria-pressed={all} onClick={() => { resetSearch(); setScope('all') }}>{t("全部对象")}</button>
-        </div>
         <button className="cete_btn cete_btn_sm" data-active={archived} aria-pressed={archived}
           onClick={() => { resetSearch(); setArchived(!archived) }}><Icon name="archive" size={14} />{archived ? t("返回活跃会话") : t("已归档")}</button>
       </div>
       <div className="cete_modal_body">
         {error && <div role="alert" className="cete_modal_error">{error}</div>}
-        {filtered.length === 0 && <p className="cete_hint">{busy ? t("加载中…") : t("没有匹配项")}</p>}
+        {filtered.length === 0 && <p className="cete_hint">{busy || loading ? t("加载中…") : t("没有匹配项")}</p>}
         {filtered.map(row => <div className="cete_session_result" key={row.id} data-current={row.id === sessions.key}>
           {editing?.id === row.id ? <form onSubmit={e => { e.preventDefault(); void save(row, 'rename') }}>
             <input autoFocus className="cete_input" value={title} maxLength={160} aria-label={t("会话标题")} onChange={e => setTitle(e.target.value)} />
@@ -93,8 +122,11 @@ export function SessionBrowser({ sessions, bots, targetId, titleFor, choose, onH
             <button type="button" className="cete_btn" onClick={() => setEditing(undefined)}>{t("取消")}</button>
           </form> : <>
             <button type="button" className="cete_session_hit" onClick={() => choose(row)}>
+              {avatarFor(roster.get(row.targetId)!, 28, 'idle', false)}
               <strong>{titleFor(row)}</strong>
-              <small>{targets.get(row.targetId)} · {row.draft ? t("草稿") : t("{count} 条消息", { count: row.messageCount })} · {new Date(row.lastAtMs ?? row.updatedAtMs).toLocaleString()}</small>
+              <small title={new Date(row.lastAtMs ?? row.updatedAtMs).toLocaleString(getLocale())}>
+                {targets.get(row.targetId)} · {row.draft ? t("草稿") : t("{count} 条消息", { count: row.messageCount })} · {timestamp.format(row.lastAtMs ?? row.updatedAtMs)}
+              </small>
             </button>
             {!row.draft && <button className="cete_icon_btn" title={sessions.pins.has(row.id) ? t("取消置顶") : t("置顶")} aria-pressed={sessions.pins.has(row.id)} onClick={() => sessions.pin(row.id)}><Icon name="pin" size={15} /></button>}
             <button className="cete_icon_btn" disabled={busy} title={t("重命名会话")} onClick={() => { setEditing(row); setTitle(titleFor(row)) }}><Icon name="edit" size={15} /></button>

@@ -256,7 +256,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   border-radius: 12px;
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
-  box-shadow: 0 6px 22px #0002;
+  box-shadow: var(--cete-picker-shadow);
   animation: cete_fade .13s ease;
 }
 .cete_viewer_options small { display: block; padding: 6px 10px; color: var(--cete-fg-3); }
@@ -300,6 +300,22 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cete_viewer > svg, .cete_viewer_avatar, .cete_foot_settings_btn svg { transition: transform .24s ease; }
+  .cete_foot_settings_btn:is(:hover,:focus-visible) svg { transform: rotate(32deg); }
+  .cete_viewer:is(:hover,:focus-visible) .cete_viewer_avatar { transform: translateY(-1px) scale(1.04); }
+  .cete_tracking::before {
+    content: ""; position: absolute; pointer-events: none; z-index: -1;
+    inset: 0 6px auto; height: var(--row-height, 0px); transform: translateY(var(--row-top, 0px));
+    background: var(--cete-accent-soft); border-radius: 8px; opacity: 0;
+    transition: opacity .12s;
+  }
+  .cete_tracking:has(> button:enabled:is(:hover,:focus-visible))::before {
+    opacity: 1;
+    transition: opacity .12s, transform .18s cubic-bezier(.2,.8,.25,1), height .18s ease;
+  }
+  .cete_shell .cete_tracking > button:enabled:is(:hover,:focus-visible) { background: transparent; }
 }
 @media (hover: hover) {
   .cete_foot_settings_btn:hover {

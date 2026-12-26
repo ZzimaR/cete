@@ -221,10 +221,10 @@ function registerSettings(backups: BackupManager) {
   ipcMain.handle('settings:test', async event => {
     trusted(event)
     try {
-      await checkConnection(preferences.credential(), preferences.publicSettings().model, preferences.publicSettings().provider)
-      return { ok: true, message: '已连接' }
-    } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : '连接失败' }
+      const { model, provider } = preferences.publicSettings()
+      return await checkConnection(preferences.credential(), model, provider)
+    } catch {
+      return { status: 'failed' }
     }
   })
 }

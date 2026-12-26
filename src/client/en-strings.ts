@@ -1,13 +1,24 @@
+import { enSessionList } from './en-session-list.ts'
+import { sessionFilterStrings } from './en-session-filter.ts'
 import { enPermissions } from './en-permissions.ts'
 import { enTelemetry } from './en-telemetry.ts'
 import { navStrings } from './en-nav.ts'
 
 export const en: Record<string, string> = {
   ...navStrings,
+  ...sessionFilterStrings,
+  ...enSessionList,
   ...enTelemetry,
   ...enPermissions,
   "设置模型密钥": "Set model API key",
   "管理服务商、密钥和默认模型": "Manage providers, keys and the default model",
+  "阿里云百炼（北京）": "Alibaba Cloud (Beijing)",
+  "智谱 AI": "Zhipu AI",
+  "硅基流动": "SiliconFlow",
+  "已连接，列表中没有当前模型。请核对模型 ID。": "Connected. The current model wasn’t listed. Check the model ID.",
+  "此接口未提供模型列表，无法验证连接。可手动填写模型 ID。": "This endpoint did not provide a model list. Connection unverified. You can enter a model ID manually.",
+  "服务商模型": "Provider models",
+  "选择模型填入下方": "Choose a model",
   "模型服务商": "Model provider",
   "切换后，使用默认模型的对话、定时任务和后台请求会将上下文发送给新服务商。密钥分别保存。": "Switching sends context from chats, schedules and background requests using the default model to the new provider. Keys are separate.",
   "切换服务商": "Switch provider",

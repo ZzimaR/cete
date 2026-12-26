@@ -422,7 +422,7 @@ export function ConfigPage({ onOpenTool, closeGuard, focusMemory, showPreview, v
     storage: { label: t("存储与诊断"), subtitle: t("查看运行状态，按需清理历史记录、附件缓存或托管工作区"),
       icon: 'archive', keywords: '清理 数据 存储 历史 目录 诊断 storage data history diagnostics cleanup' + (desktop ? ' 备份 迁移 导入 恢复 backup migration restore import export' : '') },
     provider: { label: t("模型与连接"), subtitle: t("管理服务商、密钥和默认模型"),
-      icon: 'layers', keywords: '模型 连接 密钥 推理 model provider deepseek moonshot openrouter api key reasoning effort' },
+      icon: 'layers', keywords: '模型 连接 密钥 推理 model provider deepseek moonshot kimi qwen 阿里云 百炼 千问 zhipu 智谱 glm siliconflow 硅基流动 openai gpt google gemini groq openrouter api key reasoning effort' },
     desktop: { label: t("桌面与工具"), subtitle: t("管理工作目录、工具执行和桌面行为"),
       icon: 'wrench', keywords: '桌面 工具 工作目录 窗口 托盘 开机 通知 desktop tools workspace folder tray startup notifications' },
   }

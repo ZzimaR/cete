@@ -9,21 +9,21 @@ export const composerStyles = `
 .cete_telemetry {
   position: relative; max-width: var(--cete-content-width); margin-inline: auto; container-type: inline-size;
   color: var(--cete-fg-3); font-size: 11.5px; font-variant-numeric: tabular-nums;
+  display: flex; align-items: center; gap: clamp(4px, 1.5vw, 12px); min-height: 30px; padding: 3px 9px 0 3px; white-space: nowrap;
 }
+.cete_telemetry > span, .cete_meter span { display: inline-flex; gap: 5px; align-items: center; }
+.cete_telemetry .cete_meter_space { flex: 1; }
 .cete_meter {
-  display: flex; align-items: center; width: 100%; min-height: 30px; padding: 6px 9px 3px;
-  border: 0; border-radius: 9px; gap: 13px; background: transparent;
-  color: inherit; cursor: pointer; font: inherit; white-space: nowrap;
+  display: flex; align-items: center; padding: 4px 6px; min-height: 24px;
+  border: 0; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; font: inherit;
 }
-.cete_meter span { display: inline-flex; gap: 5px; align-items: center; }
-.cete_meter .cete_meter_space { flex: 1; }
 .cete_meter span[data-pressure=true] { color: var(--cete-amber); }
-.cete_telemetry[data-active=true] .cete_meter { color: var(--cete-accent); }
+.cete_meter:is(:hover,[aria-expanded=true]) { color: var(--cete-accent); background: var(--cete-hover); }
 .cete_meter_card {
-  position: absolute; z-index: 18; left: 0; bottom: 100%; width: min(100%, 336px);
-  padding: 16px; box-sizing: border-box; max-height: min(580px, 80dvh); overflow-y: auto; overscroll-behavior: contain;
+  position: absolute; z-index: 18; left: 0; bottom: calc(100% + 2px); width: min(100%, 320px); white-space: normal;
+  padding: 14px 16px; box-sizing: border-box; max-height: min(580px, 75dvh); overflow-y: auto; overscroll-behavior: contain;
   background: var(--cete-surface); border: 1px solid var(--cete-line); border-radius: 16px;
-  box-shadow: 0 4px 9px #19181508, 0 18px 52px -14px #19181538;
+  box-shadow: 0 2px 5px #19181508, 0 10px 30px -10px #19181530;
   display: grid; gap: 6px; color: var(--cete-fg-2); font-size: 12px; line-height: 1.5;
 }
 .cete_meter_card strong { color: var(--cete-fg); font-size: 14px; margin-bottom: 2px; white-space: nowrap; }
@@ -45,7 +45,7 @@ export const composerStyles = `
 .cete_meter_live i { width: 4px; height: 4px; background: var(--cete-accent); border-radius: 50%; }
 @media (prefers-reduced-motion: no-preference) {
   .cete_meter_card { animation: cete-meter-open .16s ease-out; }
-  .cete_meter { transition: color .16s; }
+  .cete_meter { transition: color .16s, background .16s; }
   .cete_meter_live i { animation: cete-pulse-dot 1.2s ease-in-out infinite alternate; }
   .cete_meter_live i:nth-child(2) { animation-delay: .18s; }
   .cete_meter_live i:last-child { animation-delay: .36s; }
@@ -53,18 +53,16 @@ export const composerStyles = `
 @keyframes cete-meter-open { from { opacity: .2; transform: translateY(4px); } }
 @keyframes cete-pulse-dot { 0%, 30% { opacity: .45; } 75%, 100% { transform: translateY(-2px); } }
 @container (max-width: 570px) {
-  .cete_meter { gap: 8px; padding-inline: 4px; }
-  .cete_meter:has(.cete_meter_cache) .cete_meter_draft { display: none; }
+  .cete_telemetry:has(.cete_meter_cache) .cete_meter_draft { display: none; }
 }
 @container (max-width: 450px) {
-  .cete_meter .cete_meter_cache, .cete_meter .cete_meter_draft:not(:nth-last-child(2)) { display: none; }
+  .cete_telemetry .cete_meter_cache, .cete_telemetry .cete_meter_draft:not(:nth-last-child(2)) { display: none; }
 }
 @container (max-width: 350px) {
-  .cete_meter .cete_meter_space ~ span:not(:last-child) { display: none; }
-  .cete_meter { gap: 4px; }
+  .cete_telemetry .cete_meter_space ~ span:not(:last-child) { display: none; }
 }
 @container (max-width: 240px) {
-  .cete_meter span:not(:first-child) { display: none; }
+  .cete_telemetry > span { display: none; }
 }
 .cete_composer_wrap::before {
   content: '';
@@ -138,7 +136,7 @@ export const composerStyles = `
 .cete_model_picker label:is(:hover,:focus-within), :is(.cete_key_shortcut, .cete_model_edit):is(:hover,:focus-visible) {
   color: var(--cete-accent); background: var(--cete-hover);
 }
-.cete_model_picker label:has(:focus-visible) { outline: 2px solid var(--cete-accent-ring); }
+.cete_model_picker label:has(:focus-visible):not(:has(:open)) { outline: 1px solid var(--cete-accent-ring); }
 .cete_model_picker label:has(:disabled) { opacity: .6; }
 .cete_model_picker select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .cete_model_edit span { max-width: 22ch; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }

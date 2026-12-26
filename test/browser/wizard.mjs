@@ -40,6 +40,12 @@ try {
     await shell.getByRole('button', { name: '创建向导' }).click()
   }
   await shell.locator('.cete_item').first().waitFor()
+  await nav.getByRole('button', { name: '鱼才码头' }).click()
+  await wizard.waitFor()
+  await wizard.locator('.cete_dock_tabs').click({ position: { x: 3, y: 2 } })
+  assert.ok(await wizard.isVisible())
+  await page.mouse.click(6, 6)
+  await wizard.waitFor({ state: 'hidden' })
   const createTeam = shell.locator('.cete_team_btn')
   await shell.locator('.cete_workspace_more summary').click()
   await createTeam.click()

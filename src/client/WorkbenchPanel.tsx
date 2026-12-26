@@ -107,8 +107,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const [handoff, setHandoff] = useState(false)
   const expandedReplies = useExpandedReplies()
   const taskView = useRef<TaskView>({ tab: 'inbox', filter: 'all', scroll: 0 })
+  const [inboxRequest, setInboxRequest] = useState<{ id?: string }>()
   const [arrangement, setArrangement] = useConversationState<Arrangement>(sessions.key, DEFAULT_ARRANGEMENT)
   const [mainView, changeView] = useState<MainView>('chat')
+  useEffect(() => { if (mainView !== 'tasks') setInboxRequest(undefined) }, [mainView])
   const memoryCloseGuard = useRef<(() => boolean) | undefined>(undefined)
   const setMainView = useCallback((next: MainView) => {
     if (next !== 'memory' && memoryCloseGuard.current && !memoryCloseGuard.current()) return false
@@ -620,13 +622,24 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
   return (
     <BotMentionProvider bots={bots} onSelectBot={selectItem}>
-    <div className="cete_shell" {...prefs.attributes} ref={shell} data-sidebar={sidebarOpen} data-narrow={narrow}>
+    <div className="cete_shell" {...prefs.attributes} ref={shell} data-sidebar={sidebarOpen} data-narrow={narrow}
+      onKeyDownCapture={event => {
+        if (event.key === 'Escape' && CSS.supports('selector(select:open)') && event.target instanceof Element &&
+          event.target.closest('select:open')) event.stopPropagation()
+      }}>
       {narrow && sidebarOpen ? <div className="cete_scrim" onClick={() => setSidebarOpen(false)} /> : null}
       {/* ── Sidebar ── */}
       <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={startSession} settingsOpen={settingsOpen} selectedId={selectedId} bots={bots}
         isUnread={isUnread} isSessionUnread={isSessionUnread} settingsTriggerRef={settingsTriggerRef} viewer={viewer}
         botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
-        openSettings={openSettings}
+        openSettings={openSettings} unreadInboxCount={status?.unreadInboxCount ?? 0}
+        openInbox={id => {
+          if (!setMainView('tasks')) return
+          setWorkspaceTool(null)
+          if (narrow) setSidebarOpen(false)
+          taskView.current = { tab: 'inbox', filter: 'all', scroll: 0, expanded: id }
+          setInboxRequest({ id })
+        }}
         onRefresh={() => { void refreshAll(); if (selectedId) { void sessions.refresh(selectedId); void loadMessages(selectedId) } }}
         conversation={conversation}>
         <WorkspaceNav
@@ -715,7 +728,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         ) : mainView === 'tasks' ? (
           <TasksInboxPanel
             bots={bots}
-            view={taskView}
+            view={taskView} inboxRequest={inboxRequest}
             onJump={item => {
               if (!item.conversationId) return
               selectItem(item.conversationId)

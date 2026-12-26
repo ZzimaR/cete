@@ -77,6 +77,7 @@ export function WorkbenchOptions({ section }: { section: 'appearance' | 'session
       <button type="button" className="cete_btn" onClick={() => updatePreferences(appearance ? {
         theme: defaults.theme, fontSize: defaults.fontSize, reduceMotion: defaults.reduceMotion,
         compact: defaults.compact, showUnread: defaults.showUnread, recentLimit: defaults.recentLimit, sidebarLayout: defaults.sidebarLayout,
+        sessionSort: defaults.sessionSort, sessionPreview: defaults.sessionPreview,
       } : {
         startNewSession: defaults.startNewSession, defaultContextMode: defaults.defaultContextMode,
         sendShortcut: defaults.sendShortcut, previewDraftTitle: defaults.previewDraftTitle,

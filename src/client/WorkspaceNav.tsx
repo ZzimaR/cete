@@ -1,3 +1,4 @@
+import { menuHighlight } from './menuHighlight.ts'
 import { t } from './i18n.ts'
 import { useLayoutEffect, useRef } from 'react'
 import type { WorkspaceTool } from './WorkspaceTools.tsx'
@@ -67,7 +68,7 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, onAgent, onT
           <Icon name="more" size={17} />
           {unreadInboxCount > 0 && <span className="cete_more_count">{unreadInboxCount > 99 ? '99+' : unreadInboxCount}</span>}
         </summary>
-        <div className="cete_pop_menu" onClick={event => {
+        <div className="cete_pop_menu cete_tracking" {...menuHighlight} onClick={event => {
           if (more.current && (event.target as HTMLElement).closest('button')) {
             moreTrigger.current?.focus({ preventScroll: true })
             more.current.open = false

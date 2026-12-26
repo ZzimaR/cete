@@ -3,6 +3,10 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Viewer, type ViewerIdentity } from './Viewer.tsx'
 import type { PublicBotRecord } from '../../shared/types.ts'
 import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
+import { channelGroupName, readChannelGroups } from './channelGroups.ts'
+import { sessionList, type SessionFilter } from './sessionList.ts'
+import { SessionListMenu } from './SessionListMenu.tsx'
+import { SidebarInbox } from './SidebarInbox.tsx'
 import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
 import { CeteLogo } from '../avatars.tsx'
 import { Icon } from '../icons.tsx'
@@ -33,6 +37,8 @@ interface Props {
   selectItem: (id: string) => void
   setEditorMode: (value: EditorMode) => void
   openSettings: () => void
+  openInbox: (id?: string) => void
+  unreadInboxCount: number
   onRefresh: () => void
   children: React.ReactNode
   conversation: Pick<Conversation,
@@ -41,18 +47,21 @@ interface Props {
 
 export function ConversationSidebar({
   sessions, titleFor, openSession, startSession, settingsOpen, selectedId, bots, isUnread, isSessionUnread, settingsTriggerRef, viewer, botStateFor,
-  selectItem, setEditorMode, openSettings, onRefresh, children, conversation,
+  selectItem, setEditorMode, openSettings, openInbox, unreadInboxCount, onRefresh, children, conversation,
 }: Props) {
   const { run } = conversation
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
-  const { sidebarLayout } = useWorkbenchPreferences()
+  const prefs = useWorkbenchPreferences()
+  const { sidebarLayout } = prefs
+  const [inbox, setInbox] = useState(false)
+  const [unreadOnly, setUnreadOnly] = useState(false)
+  const [status, setStatus] = useState<SessionFilter>('active')
+  const recent = sessionList(sessions.sorted, selectedId, sessions.key, sessions.pins, status, prefs, titleFor)
+  useLayoutEffect(() => {
+    if (sessions.key.startsWith('draft:')) { setInbox(false); setStatus('active') }
+  }, [sessions.key])
   const [project, setProject] = useState('*')
-  const [groups, setGroups] = useState<Map<string, string>>(() => {
-    try {
-      const stored = JSON.parse(localStorage.getItem('cete.channelGroups') ?? '[]')
-      return new Map(stored.filter((row: unknown) => Array.isArray(row) && typeof row[0] === 'string' && typeof row[1] === 'string'))
-    } catch { return new Map() }
-  })
+  const [groups, setGroups] = useState(readChannelGroups)
   const [grouping, setGrouping] = useState<PublicBotRecord>()
   const [groupName, setGroupName] = useState('')
   const roster = useRef<HTMLDivElement>(null)
@@ -73,8 +82,7 @@ export function ConversationSidebar({
   }, [selectedId, collapsed])
   const soloBots = bots.filter(b => b.kind === 'bot')
   const allRooms = bots.filter(b => b.kind === 'room')
-  const groupFor = (room: PublicBotRecord) => (groups.get(room.id) ??
-    (['room-board', 'room-acceptance', 'room-discussion'].includes(room.id) ? t("鲸群议会") : '')) || t("已有群聊")
+  const groupFor = (room: PublicBotRecord) => channelGroupName(groups, room.id)
   const projects = [...new Set(allRooms.map(room => room.cwd ?? ''))]
   const filter = sidebarLayout === 'project' && projects.includes(project) ? project : '*'
   const rooms = allRooms.filter(room => filter === '*' || filter === (room.cwd ?? ''))
@@ -189,22 +197,34 @@ export function ConversationSidebar({
           <div className="cete_recent_bar">
             <button type="button" className="cete_recent_head" aria-expanded={!collapsed.recent} onClick={() => toggle('recent')}>
               <Icon name={collapsed.recent ? 'chevronRight' : 'chevronDown'} size={12} />
-              <span>{t("最近会话")}</span><small>· {displayBotName(selected.id, selected.name)}</small>
+              {inbox ? <span>{unreadOnly ? t("未读通知") : t("收件箱")}</span> : <>
+                <span>{status === 'archived' ? t("已归档") : status === 'drafts' ? t("仅草稿") : status === 'pinned' ? t("仅置顶")
+                  : status === 'active' && prefs.sessionSort === 'activity' ? t("最近会话") : t("会话列表")}</span>
+                <small>· {displayBotName(selected.id, selected.name)}</small>
+              </>}
             </button>
-            <button type="button" className="cete_icon_btn" title={t("切换会话")} aria-label={t("切换会话")} onClick={() => sessions.setBrowser(true)}>
+            {inbox ? <button type="button" className="cete_icon_btn" title={t("打开收件箱")} aria-label={t("打开收件箱")} onClick={() => openInbox()}>
+              <Icon name="external" size={15} />
+            </button> : <button type="button" className="cete_icon_btn" title={t("切换会话")} aria-label={t("切换会话")} onClick={() => sessions.setBrowser(true)}>
               <Icon name="history" size={15} />
-            </button>
+            </button>}
+            <SessionListMenu inbox={inbox} switchList={value => { setInbox(value); setCollapsed(c => ({ ...c, recent: false })) }}
+              filter={status} setFilter={setStatus} unreadOnly={unreadOnly} setUnreadOnly={setUnreadOnly} openSettings={openSettings} />
           </div>
-          {!collapsed.recent && sessions.recent.map(row => (
+          {!collapsed.recent && inbox && <SidebarInbox unreadCount={unreadInboxCount} unreadOnly={unreadOnly}
+            limit={prefs.recentLimit} preview={prefs.sessionPreview} openInbox={openInbox} />}
+          {!collapsed.recent && !inbox && !recent.length && status !== 'active' &&
+            <button type="button" className="cete_text_action" onClick={() => setStatus('active')}>{t("无匹配会话，清除筛选")}</button>}
+          {!collapsed.recent && !inbox && recent.map(row => (
             <button type="button" key={row.id} className="cete_session_row" aria-current={row.id === sessions.key}
               title={titleFor(row)} onClick={() => openSession(row)}>
-              <Icon name={sessions.pins.has(row.id) ? 'pin' : row.draft ? 'edit' : 'dshQueue'} size={14} />
-              <span>{titleFor(row)}</span>
+              <Icon name={row.archivedAtMs !== undefined ? 'archive' : sessions.pins.has(row.id) ? 'pin' : row.draft ? 'edit' : 'dshQueue'} size={14} />
+              <span>{titleFor(row)}{prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}</span>
               {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
               <small>{row.draft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
             </button>
           ))}
-          {sessions.error && <button type="button" className="cete_text_action" onClick={() => void sessions.refresh(selectedId)}>{t("重试加载会话")}</button>}
+          {!inbox && sessions.error && <button type="button" className="cete_text_action" onClick={() => void sessions.refresh(selectedId)}>{t("重试加载会话")}</button>}
         </div>}
         {sidebarLayout === 'project' && <select className="cete_input cete_channel_project" value={filter} aria-label={t("按项目筛选")}
           onChange={event => setProject(event.target.value)}>
@@ -241,15 +261,18 @@ export function ConversationSidebar({
             setGrouping(undefined)
           }}>
           <strong>{t("移动到分组")} · {grouping.name}</strong>
-          <input className="cete_input" autoFocus maxLength={48} list="cete-groups" value={groupName} onChange={e => setGroupName(e.target.value)} placeholder={t("已有群聊")} />
-          <datalist id="cete-groups">{[...new Set(allRooms.map(groupFor))].map(value => <option key={value}>{value}</option>)}</datalist>
+          <input className="cete_input" autoFocus maxLength={48} aria-label={t("分组名称")} value={groupName} onChange={e => setGroupName(e.target.value)} placeholder={t("已有群聊")} />
+          <select className="cete_input" aria-label={t("选择已有分组")} value="" onChange={event => setGroupName(event.target.value)}>
+            <option disabled value="">{t("选择已有分组")}</option>
+            {[...new Set(allRooms.map(groupFor))].map(value => <option key={value} value={value}>{value}</option>)}
+          </select>
           <small>{t("输入新分组或选择已有分组。仅更改本机侧栏，不改变频道成员和权限。")}</small>
           <div><button className="cete_btn cete_btn_primary">{t("保存")}</button>
             <button type="button" className="cete_btn" onClick={() => setGrouping(undefined)}>{t("取消")}</button></div>
         </form>
       </div>}
       <div className="cete_sidebar_foot">
-        <Viewer identity={viewer} onRefresh={onRefresh} />
+        <Viewer identity={viewer} onRefresh={onRefresh} onSettings={openSettings} />
         <div className="cete_foot_actions">
           <button
             ref={settingsTriggerRef}
