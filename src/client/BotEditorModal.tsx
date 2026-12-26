@@ -7,6 +7,7 @@ import { namedCreaturePreset } from '../shared/avatars.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
 import { getPreset, presetTileColor } from './avatars/presets.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
+import { ReasoningWaves } from './ReasoningWaves.tsx'
 import { Icon } from './icons.tsx'
 import { EditorMemory } from './memory/EditorMemory.tsx'
 import { SafeMarkdown } from './markdown.tsx'
@@ -390,6 +391,7 @@ export function BotEditorModal({
     ? (activeDshModel?.reasoning?.efforts ?? [])
     : CUSTOM_EFFORTS
 
+  const effortLevels = effortOptions.map(opt => opt.id)
   const handleSelectDshRoute = (nextKey: string) => {
     setDshRouteKey(nextKey)
     if (!reasoningEffort) return
@@ -982,7 +984,8 @@ export function BotEditorModal({
                         onClick={() => setReasoningEffort(opt.id)}
                         title={opt.description}
                       >
-                        {opt.name}
+                        <ReasoningWaves level={opt.id} levels={effortLevels} />
+                        {t(opt.name)}
                       </button>
                     ))}
                   </div>
@@ -992,7 +995,7 @@ export function BotEditorModal({
                       if (picked?.description) return picked.description
                       if (modelSource === 'dsh' && activeDshModel?.reasoning?.defaultEffort) {
                         const defName = effortOptions.find(e => e.id === activeDshModel.reasoning?.defaultEffort)?.name ?? activeDshModel.reasoning.defaultEffort
-                        return t("留空跟随模型默认（当前默认：{name}）。", { name: defName })
+                        return t("留空跟随模型默认（当前默认：{name}）。", { name: t(defName) })
                       }
                       return modelSource === 'custom'
                         ? t("通过 OpenAI 兼容参数 reasoning_effort 传递，默认不传。")

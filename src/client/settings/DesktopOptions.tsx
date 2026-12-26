@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DesktopSettings, SettingsPatch } from '../../shared/desktop.ts'
 import { official, providers, type ProviderId, validModel } from '../../shared/providers.ts'
+import { effortNames, supportedEfforts, type Effort } from '../../shared/reasoning.ts'
+import { ReasoningWaves } from '../ReasoningWaves.tsx'
 import { deepSeekIcon } from './deepseek-icon.ts'
 import { Icon } from '../icons.tsx'
 import { t } from '../i18n.ts'
@@ -15,10 +17,6 @@ function providerName(id: ProviderId) {
   if (id === 'zhipu') return t("智谱 AI")
   if (id === 'siliconflow') return t("硅基流动")
   return providers[id].name
-}
-
-function efforts(): Array<[DesktopSettings['reasoningEffort'], string]> {
-  return [['off', t("关闭推理")], ['high', t("高")], ['max', t("最高")]]
 }
 
 function useDesktopSettings() {
@@ -55,15 +53,6 @@ function useDesktopSettings() {
   return { settings, busy, save, error }
 }
 
-function Depth({ level }: { level: DesktopSettings['reasoningEffort'] }) {
-  return <svg key={level} className="cete_depth" viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"
-    data-level={level} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
-    <path d="M1.5 5q2 1.8 5 0t5.2 0 4.8 0" />
-    <path d="M1.5 9q2 1.8 5 0t5.2 0 4.8 0" />
-    <path d="M1.5 13q2 1.8 5 0t5.2 0 4.8 0" />
-  </svg>
-}
-
 /** Only offer model changes when the agent follows the desktop defaults. */
 export function DesktopModelPicker({ inherited, onConfigure }: { inherited: boolean; onConfigure?: () => void }) {
   const { settings, save, error, busy } = useDesktopSettings()
@@ -71,7 +60,8 @@ export function DesktopModelPicker({ inherited, onConfigure }: { inherited: bool
   const scope = t("桌面默认值，适用于后续请求")
   const deepSeek = settings.provider === official
   const pro = settings.model === 'deepseek-v4-pro'
-  const effort = efforts().find(([id]) => id === settings.reasoningEffort)?.[1]
+  const levels = supportedEfforts(settings.provider, settings.model)
+  const effort = t(effortNames[settings.reasoningEffort])
   return <>
     {!settings.hasKey && onConfigure && <button type="button" className="cete_key_shortcut" onClick={onConfigure} aria-haspopup="dialog"
       aria-label={t("设置模型密钥")} title={t("设置模型密钥")}>
@@ -86,7 +76,7 @@ export function DesktopModelPicker({ inherited, onConfigure }: { inherited: bool
       {!deepSeek ? <button type="button" className="cete_model_edit" onClick={onConfigure}
         title={providerName(settings.provider) + ' · ' + settings.model}>
         <Icon name="layers" size={15} /><span>{settings.model}</span><Icon name="chevronDown" size={12} />
-      </button> : <><label title={scope}>
+      </button> : <label title={scope}>
         <img width="19" height="14" src={deepSeekIcon} alt="" />
         <span><span className="cete_provider_name">DeepSeek </span>{pro ? 'V4 Pro' : 'Flash'}</span>
         <Icon name="chevronDown" size={12} />
@@ -95,17 +85,18 @@ export function DesktopModelPicker({ inherited, onConfigure }: { inherited: bool
         }}>
           {models.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
-      </label>
-      <label title={[t("推理强度"), effort, scope].join(' · ')}>
-        <Depth level={settings.reasoningEffort} />
+      </label>}
+      {levels.length > 0 && <label className="cete_effort_picker"
+        data-short={settings.reasoningEffort === 'off' ? t("关") : undefined} title={[t("推理强度"), effort, scope].join(' · ')}>
+        <ReasoningWaves level={settings.reasoningEffort} levels={levels} />
         <span>{effort}</span>
         <Icon name="chevronDown" size={12} />
         <select aria-label={t("桌面默认推理强度")} value={settings.reasoningEffort} disabled={busy} onChange={event => {
           void save({ reasoningEffort: event.target.value as DesktopSettings['reasoningEffort'] })
         }}>
-          {efforts().map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          {levels.map(id => <option key={id} value={id}>{t(effortNames[id])}</option>)}
         </select>
-      </label></>}
+      </label>}
     </div>}
   </>
 }
@@ -123,6 +114,7 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
   if (!bridge) return null
   if (!settings) return <div className="cete_hint" role="status">{error ? t("无法读取桌面设置。") : t("正在读取…")}</div>
   const current = providerName(settings.provider)
+  const levels = supportedEfforts(settings.provider, settings.model)
   const switching = candidate && candidate !== settings.provider
   const disabled = busy || pending
   const pickFolder = async () => {
@@ -207,13 +199,10 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
         </>}
       </div>
       {!switching && <div className="cete_cfg_card">
+        <div className="cete_card_title">{levels.length ? t("模型与推理") : t("模型 ID")}</div>
         {settings.provider === official ? <>
-        <div className="cete_card_title">{t("模型与推理")}</div>
         <Options label={t("桌面默认模型")} value={settings.model} options={models} disabled={disabled}
           onChange={model => void save({ model })} />
-        <Options label={t("推理强度")} value={settings.reasoningEffort} options={efforts()} disabled={disabled}
-          onChange={reasoningEffort => void save({ reasoningEffort })} />
-        <div className="cete_hint">{t("仅影响采用默认模型的后续请求。更强的推理可能增加用量与耗时。")}</div>
         </> : <>
         {listed.length > 0 && <Options label={t("服务商模型")} value="" disabled={disabled}
           options={[['', t("选择模型填入下方")], ...listed.map(id => [id, id] as [string, string])]}
@@ -235,6 +224,11 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
             spellCheck={false} defaultValue={settings.model} disabled={disabled} />
           <button type="submit" className="cete_btn" disabled={disabled}>{t("保存模型")}</button>
         </form>
+        </>}
+        {levels.length > 0 && <>
+          <Options<Effort> label={t("推理强度")} value={settings.reasoningEffort} disabled={disabled}
+            options={levels.map(id => [id, t(effortNames[id])])} onChange={reasoningEffort => void save({ reasoningEffort })} />
+          <div className="cete_hint">{t("仅影响采用默认模型的后续请求。更强的推理可能增加用量与耗时。")}</div>
         </>}
       </div>}
     </> : <>

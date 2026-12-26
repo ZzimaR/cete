@@ -936,7 +936,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             />
             <DeliveryQueue conversation={conversation} />
             <fieldset className="cete_compose_scope" disabled={sessions.pending}>
-            <MessageComposer key={sessions.key} needsCredential={needsCredential} onConfigure={openSettings} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
+            <MessageComposer key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={openSettings} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
               onEditModel={() => setEditorMode({ open: true, openModel: true, target: selectedBot })} inlineStop={inlineStop} arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
               roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
               selectedSkillIds={selectedSkillIds} setSelectedSkillIds={setSelectedSkillIds}

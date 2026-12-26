@@ -1810,6 +1810,8 @@ export const en: Record<string, string> = {
   "桌面通知": "Desktop notifications",
   "桌面与工具": "Desktop and tools",
   "最高": "Maximum",
+  "超高": "X-High",
+  "关": "Off",
   "最近会话数量": "Recent sessions shown",
   "Agent · 可调用工作区工具": "Agent · Workspace tools enabled",
   "Ctrl / ⌘ + Enter 发送": "Ctrl / ⌘ + Enter to send",

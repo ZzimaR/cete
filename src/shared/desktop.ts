@@ -1,9 +1,10 @@
+import type { Effort } from './reasoning.ts'
 import type { ProviderId } from './providers.ts'
 
 export interface DesktopSettings {
   provider: ProviderId
   model: string
-  reasoningEffort: 'off' | 'high' | 'max'
+  reasoningEffort: Effort
   hasKey: boolean
   credentialStorage: 'system' | 'session' | 'environment' | 'none'
   defaultWorkspace: string
