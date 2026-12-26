@@ -1,4 +1,4 @@
-/** Desktop endpoints are fixed in the application, never read from a profile or model output. */
+/** Built-in desktop endpoints are fixed in the application, never read from a profile or model output. */
 export const providers = {
   'deepseek-official': { name: 'DeepSeek', url: 'https://api.deepseek.com', model: 'deepseek-flash' },
   moonshot: { name: 'Moonshot AI', url: 'https://api.moonshot.cn/v1', model: 'kimi-k3.1-pro' },
@@ -10,11 +10,69 @@ export const providers = {
   groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b' },
   openrouter: { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4.1-mini' },
 } as const
-export type ProviderId = keyof typeof providers
-export const official = 'deepseek-official'
-export function isProvider(value: unknown): value is ProviderId {
+
+export type BuiltInProviderId = keyof typeof providers
+export type CustomProviderId = `custom:${string}`
+export type ProviderId = BuiltInProviderId | CustomProviderId
+
+export interface CustomProvider {
+  id: CustomProviderId
+  name: string
+  baseUrl: string
+  model: string
+}
+
+export const official: BuiltInProviderId = 'deepseek-official'
+
+export function isBuiltInProvider(value: unknown): value is BuiltInProviderId {
   return typeof value === 'string' && Object.hasOwn(providers, value)
 }
+
+export function isCustomProviderId(value: unknown): value is CustomProviderId {
+  return typeof value === 'string' && /^custom:[a-z0-9][a-z0-9_-]{0,47}$/.test(value)
+}
+
+export function isProvider(value: unknown, customProviders?: readonly CustomProvider[]): value is ProviderId {
+  if (isBuiltInProvider(value)) return true
+  if (isCustomProviderId(value) && Array.isArray(customProviders)) {
+    return customProviders.some(item => item.id === value)
+  }
+  return false
+}
+
+/** Normalize and validate an OpenAI-compatible custom provider base URL (e.g. https://api.example.com/v1). */
+export function normalizeProviderBaseUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 512) return undefined
+  try {
+    const url = new URL(trimmed)
+    if (!['http:', 'https:'].includes(url.protocol)) return undefined
+    if (url.username || url.password || url.hash || url.search) return undefined
+    let pathname = url.pathname.replace(/\/+$/, '')
+    pathname = pathname.replace(/\/chat\/completions$/i, '').replace(/\/models$/i, '')
+    url.pathname = pathname
+    return url.href.replace(/\/+$/, '')
+  } catch {
+    return undefined
+  }
+}
+
+export function resolveProviderInfo(
+  id: ProviderId,
+  customProviders?: readonly CustomProvider[],
+): { id: ProviderId; name: string; url: string; model: string; isCustom: boolean } | undefined {
+  if (isBuiltInProvider(id)) {
+    const builtIn = providers[id]
+    return { id, name: builtIn.name, url: builtIn.url, model: builtIn.model, isCustom: false }
+  }
+  const custom = customProviders?.find(item => item.id === id)
+  if (!custom) return undefined
+  const url = normalizeProviderBaseUrl(custom.baseUrl)
+  if (!url) return undefined
+  return { id: custom.id, name: custom.name, url, model: custom.model, isCustom: true }
+}
+
 export function validModel(id: ProviderId, model: string) {
   if (typeof model !== 'string') return false
   if (id === official) return ['deepseek-flash', 'deepseek-v4-pro'].includes(model)

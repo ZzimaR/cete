@@ -3,7 +3,7 @@ import test from 'node:test'
 import { linkSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { providers, validModel } from '../../../src/shared/providers.ts'
+import { normalizeProviderBaseUrl, providers, validModel, type CustomProvider } from '../../../src/shared/providers.ts'
 import { checkConnection, DeepSeek, parseStream, type Input } from '../src/deepseek.ts'
 import { workspaceTools, checkedPath, guardProfile } from '../src/files.ts'
 import { localAgents, permissions } from '../src/agent.ts'
@@ -185,4 +185,62 @@ test('local agent never executes a denied or read-only tool, even if requested b
   agent.cancel()
   await assert.rejects(agent.whenIdle(), { name: 'AbortError' })
   dispose()
+})
+
+test('custom providers normalize URLs, support optional keys, and never override built-in origins', async t => {
+  assert.equal(normalizeProviderBaseUrl('https://api.example.com/v1/chat/completions/'), 'https://api.example.com/v1')
+  assert.equal(normalizeProviderBaseUrl('http://localhost:11434/v1/models'), 'http://localhost:11434/v1')
+  assert.equal(normalizeProviderBaseUrl('https://user:pass@api.example.com/v1'), undefined)
+  assert.equal(normalizeProviderBaseUrl('https://api.example.com/v1#frag'), undefined)
+  assert.equal(normalizeProviderBaseUrl('https://api.example.com/v1?x=1'), undefined)
+  assert.equal(normalizeProviderBaseUrl('file:///etc/passwd'), undefined)
+
+  const custom: CustomProvider = {
+    id: 'custom:ollama',
+    name: 'Local Ollama',
+    baseUrl: 'http://localhost:11434/v1',
+    model: 'qwen2.5:14b',
+  }
+  const seenUrls: string[] = []
+  const seenAuth: Array<string | null> = []
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    seenUrls.push(url)
+    seenAuth.push(new Headers(options.headers).get('Authorization'))
+    assert.equal(options.redirect, 'error')
+    if (url.endsWith('/models')) {
+      return Response.json({ data: [{ id: 'qwen2.5:14b' }, { id: 'llama3.3:70b' }, { id: '../bad' }] })
+    }
+    return new Response(stream(choice({ content: 'hello from custom' }, 'stop')))
+  })
+
+  // Built-in provider ignores customUrl and keeps fixed origin.
+  const builtInCheck = await checkConnection('sk-built-in-key', 'gpt-4.1-mini', 'openai', 'https://evil.example/v1')
+  assert.equal(seenUrls.at(-1), 'https://api.openai.com/v1/models')
+  assert.equal(builtInCheck.status, 'unlisted')
+
+  // Custom local provider works with empty API key (no Authorization header).
+  const localCheck = await checkConnection('', 'qwen2.5:14b', custom.id, custom.baseUrl)
+  assert.equal(seenUrls.at(-1), 'http://localhost:11434/v1/models')
+  assert.equal(seenAuth.at(-1), null)
+  assert.deepEqual(localCheck, { status: 'listed', models: ['llama3.3:70b', 'qwen2.5:14b'] })
+
+  const client = new DeepSeek(
+    () => ({
+      provider: custom.id,
+      model: custom.model,
+      reasoningEffort: 'off',
+      maxToolSteps: 3,
+      customProviders: [custom],
+      providerModels: { [custom.id]: ['qwen2.5:14b', 'llama3.3:70b'] },
+    }),
+    () => '',
+  )
+  assert.deepEqual(client.listProviders(), [{ id: 'custom:ollama', name: 'Local Ollama' }])
+  assert.deepEqual(client.listModels().map(m => m.id), ['qwen2.5:14b', 'llama3.3:70b'])
+
+  const chunks = await Array.fromAsync(client.stream({ messages: [], provider: custom.id, model: 'llama3.3:70b' }))
+  assert.equal(seenUrls.at(-1), 'http://localhost:11434/v1/chat/completions')
+  assert.equal(seenAuth.at(-1), null)
+  assert.equal(chunks.find(c => c.type === 'text-delta')?.text, 'hello from custom')
+  await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: custom.id, model: 'not-cached' })), /未知的模型/)
 })

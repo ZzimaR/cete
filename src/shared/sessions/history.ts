@@ -231,6 +231,7 @@ export class SessionHistory {
     const snapshot = prefix.filter(m => visible.has(m.id)).map((m, i): MessageRecord => ({
       id: `msg-${randomUUID().slice(0, 12)}`, seq: i + 1, status: 'done',
       role: m.role, text: m.text, timestampMs: m.timestampMs,
+      ...(m.replyTo ? { replyTo: m.replyTo } : {}),
       ...(m.senderId ? { senderId: m.senderId } : {}),
       ...(m.senderName ? { senderName: m.senderName } : {}),
       ...(m.senderColor ? { senderColor: m.senderColor } : {}),
@@ -252,6 +253,7 @@ export class SessionHistory {
       seq: nextSeq,
       id: msg.id ?? `msg-${randomUUID().slice(0, 12)}`,
       role: msg.role,
+      ...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
       ...(msg.reviewTaskId ? { reviewTaskId: msg.reviewTaskId } : {}),
       ...(msg.reviewTaskId && msg.reviewLimited ? { reviewLimited: true } : {}),
       ...(msg.reviewerBotId ? { reviewerBotId: msg.reviewerBotId } : {}),

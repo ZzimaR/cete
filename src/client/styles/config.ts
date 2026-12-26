@@ -139,6 +139,153 @@ export const configStyles = `
   padding: 6px 0;
 }
 
+/* ── Custom Multi-Provider Grid & Model Chips ───────────────────────────────── */
+.cete_provider_grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 8px;
+}
+.cete_provider_chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--cete-line);
+  background: var(--cete-rail);
+  color: var(--cete-fg-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 450;
+  text-align: left;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease;
+}
+.cete_provider_chip:hover:not(:disabled) {
+  background: var(--cete-hover);
+  color: var(--cete-fg);
+  border-color: var(--cete-line-strong);
+}
+.cete_provider_chip[data-viewed="true"] {
+  background: var(--cete-surface);
+  color: var(--cete-fg);
+  font-weight: 560;
+  border-color: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 55%, var(--cete-line-strong));
+  box-shadow: 0 1px 3px light-dark(#1918150f, #00000038), 0 0 0 2px color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 11%, transparent);
+}
+.cete_provider_chip_name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_provider_dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: color-mix(in srgb, var(--cete-fg-3) 45%, transparent);
+}
+.cete_provider_dot[data-ready="true"] {
+  background: var(--cete-ok, #16a34a);
+}
+.cete_provider_badge {
+  flex: none;
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 12%, transparent);
+  color: var(--cete-brand, var(--cete-accent));
+  font-weight: 550;
+}
+.cete_provider_check {
+  flex: none;
+  color: var(--cete-brand, var(--cete-accent));
+}
+.cete_provider_endpoint_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--cete-rail);
+  border: 0.5px solid var(--cete-line);
+}
+.cete_endpoint_url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--cete-fg-2);
+  overflow-wrap: anywhere;
+}
+.cete_provider_inline_acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.cete_custom_provider_form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--cete-rail);
+  border: 1px solid var(--cete-line);
+}
+.cete_custom_provider_title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--cete-fg);
+}
+.cete_custom_provider_fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+@media (max-width: 600px) {
+  .cete_custom_provider_fields { grid-template-columns: 1fr; }
+}
+.cete_fetched_models {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cete_model_chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+.cete_model_chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--cete-line);
+  background: var(--cete-surface);
+  color: var(--cete-fg-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.cete_model_chip:hover:not(:disabled) {
+  background: var(--cete-hover);
+  color: var(--cete-fg);
+  border-color: var(--cete-line-strong);
+}
+.cete_model_chip[data-active="true"] {
+  background: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 12%, var(--cete-surface));
+  color: var(--cete-brand, var(--cete-accent));
+  border-color: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 45%, var(--cete-line));
+  font-weight: 600;
+}
+
 /* ── Chat Tool Card (tool.call.toolview) ────────────────────────────────────── */
 .cete_tool_card {
   border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1));

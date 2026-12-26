@@ -9,12 +9,14 @@ import { resolveWorkingDirectory } from './context/workspace.ts'
 import { resolveAttachments } from './context/attachments.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
-import type { DispatchMode, CeteStreamEvent, CollabTaskStatus, MemoryScope, MemoryStatus, MemoryType, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
+import type { DispatchMode, CeteStreamEvent, CollabTaskStatus, MemoryScope, MemoryStatus, MemoryType, MessageQuote, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
+import { sanitizeMessageQuote } from '../shared/quote.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
 import type { ConfirmPendingInput, CreateMemoryInput, UpdateMemoryInput } from './memory/service.ts'
 import { exportSkillToMarkdown, parseSkillMarkdown } from './skills/importer.ts'
 import { normalizeAndValidateCwd, type SaveBotInput, type SaveSkillInput, toPublicAttachment, toPublicBot } from './store.ts'
+import { testCustomModelEndpoint } from './custom-model.ts'
 
 const DANGEROUS_MIME_RE = /(?:svg|html|xhtml|xml|javascript|ecmascript)/i
 
@@ -129,7 +131,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         }
         if (!sessionId) throw new CeteError('Missing session id.', 'CETE_INVALID_ARGS')
         if (action === 'configure') {
-          runtime.outbox.assertIdle(botId)
+          const resolvedSid = store.resolveSessionId(botId, sessionId)
+          runtime.outbox.assertIdle(botId, { sessionId: resolvedSid })
           if (runtime.tasks.countActiveTasks(botId, store.resolveSessionId(botId, sessionId))) {
             throw new CeteError('有未完成的任务，请稍后调整权限。', 'CETE_RUN_ACTIVE')
           }
@@ -147,7 +150,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           return jsonResponse({ ok: true, session: store.branchSession(botId, sessionId, body.messageId, body) })
         }
         if (action === 'archive') {
-          runtime.outbox.assertIdle(botId)
+          const resolvedSid = store.resolveSessionId(botId, sessionId)
+          runtime.outbox.assertIdle(botId, { sessionId: resolvedSid })
           if (runtime.tasks.countActiveTasks(botId, sessionId)) throw new CeteError('Unfinished tasks in session.', 'CETE_RUN_ACTIVE')
           return jsonResponse({ ok: true, session: store.archiveSession(botId, sessionId) })
         }
@@ -477,6 +481,34 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
+      path: '/api/cete/custom-model-test',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async (req) => {
+        if (runtime.desktop) {
+          throw new CeteError('请在桌面设置中配置模型服务商。', 'CETE_INVALID_ARGS')
+        }
+        const body = await readJson<{
+          botId?: string
+          baseUrl?: string
+          apiKey?: string
+          apiKeyEnv?: string
+          model?: string
+        }>(req)
+        const savedBot = body.botId ? store.getBot(body.botId) : undefined
+        const result = await testCustomModelEndpoint({
+          baseUrl: body.baseUrl,
+          apiKey: body.apiKey,
+          apiKeyEnv: body.apiKeyEnv,
+          savedBaseUrl: savedBot?.modelConfig.baseUrl,
+          savedApiKey: savedBot?.modelConfig.apiKey,
+          model: body.model,
+          signal: req.signal,
+        })
+        return jsonResponse({ ok: true, ...result })
+      }),
+    },
+    {
       path: '/api/cete/changes',
       methods: ['GET', 'POST'],
       requestBody: 'buffered',
@@ -490,9 +522,9 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         if (!write) return jsonResponse(inspectChange(store, target, sid, message, id, runtime.desktop))
         const body = await readJson<{ action: 'undo' | 'redo'; confirm: string }>(req)
         if (body?.confirm !== id || !['undo', 'redo'].includes(body.action)) throw new CeteError('Confirm a file version.', 'CETE_INVALID_ARGS')
-        runtime.outbox.assertIdle(target)
+        runtime.outbox.assertIdle(target, { sessionId: sid })
         if (runtime.tasks.countActiveTasks(target, sid)) throw new CeteError('请等待任务结束后再操作。', 'CETE_RUN_ACTIVE')
-        const release = store.claimConversation(target)
+        const release = store.claimSession(historyTarget(target, sid))
         try { return jsonResponse(inspectChange(store, target, sid, message, id, runtime.desktop, body.action)) }
         finally { release() }
       }),
@@ -616,13 +648,14 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const body = await readJson<{ botId?: string; keepRecent?: number }>(req, true)
         if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
         const target = store.requireBot(body.botId)
-        const activeRunId = runtime.getActiveRunIdForTarget(target.id)
+        const sessionId = store.resolveSessionId(body.botId, body.sessionId, true)
+        const activeRunId = runtime.getActiveRunIdForTarget(target.id, sessionId, true)
         if (activeRunId) {
           throw new CeteError(`Cannot compact while a run is active for "${target.name}" (${activeRunId}).`, 'CETE_RUN_ACTIVE')
         }
-        const release = store.claimConversation(target.id)
+        const release = store.claimSession(historyTarget(target.id, sessionId))
         try {
-          const res = await runtime.compactHistory(target.id, { sessionId: store.resolveSessionId(body.botId, body.sessionId, true), keepRecent: body.keepRecent, signal: req.signal })
+          const res = await runtime.compactHistory(target.id, { sessionId, keepRecent: body.keepRecent, signal: req.signal })
           return jsonResponse({ ok: true, ...res })
         } finally {
           release()
@@ -651,8 +684,9 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const body = await readJson<{ botId?: string }>(req, true)
         if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
         const target = store.requireBot(body.botId)
-        runtime.outbox.assertIdle(target.id)
-        const result = store.clearMessages(historyTarget(target.id, store.resolveSessionId(body.botId, body.sessionId, true)))
+        const sessionId = store.resolveSessionId(body.botId, body.sessionId, true)
+        runtime.outbox.assertIdle(target.id, { sessionId })
+        const result = store.clearMessages(historyTarget(target.id, sessionId))
         return jsonResponse({ ok: true, ...result })
       }),
     },
@@ -673,8 +707,9 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             'CETE_RUN_ACTIVE',
           )
         }
-        runtime.outbox.assertIdle(target.id)
-        const result = store.deleteMessage(historyTarget(target.id, store.resolveSessionId(body.botId, body.sessionId, true)), body.messageId, { truncateAfter: body.truncateAfter === true })
+        const sessionId = store.resolveSessionId(body.botId, body.sessionId, true)
+        runtime.outbox.assertIdle(target.id, { sessionId })
+        const result = store.deleteMessage(historyTarget(target.id, sessionId), body.messageId, { truncateAfter: body.truncateAfter === true })
         return jsonResponse({ ok: true, ...result })
       }),
     },
@@ -691,7 +726,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         if (req.method === 'POST') {
           const body = await readJson<{
             action: string; id: string; text?: string; attachmentIds?: string[]
-            explicitSkillIds?: string[]; dispatchMode?: DispatchMode; reviewReworks?: number
+            explicitSkillIds?: string[]; replyTo?: MessageQuote; dispatchMode?: DispatchMode; reviewReworks?: number
           }>(req, true)
           if (body?.sessionId !== undefined) {
             if (queryId !== undefined && body.sessionId !== queryId) throw new CeteError('Conflicting session ids.', 'CETE_INVALID_ARGS')
@@ -703,9 +738,11 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           if (body.action === 'submit') {
             const text = typeof body.text === 'string' ? body.text.trim() : ''
             const attachments = resolveAttachments(store, body.attachmentIds, undefined, runtime.getConfig().maxAttachmentMb)
+            const replyTo = sanitizeMessageQuote(body.replyTo)
             runtime.outbox.submit(target.id, {
               id: body.id, sessionId, text, attachmentIds: attachments.map(a => a.id), fileNames: attachments.map(a => a.fileName),
               explicitSkillIds: Array.isArray(body.explicitSkillIds) ? body.explicitSkillIds.map(String) : undefined,
+              ...(replyTo ? { replyTo } : {}),
               dispatchMode: body.dispatchMode, reviewReworks: body.reviewReworks,
             })
           } else {
@@ -725,6 +762,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           text?: string
           attachmentIds?: string[]
           explicitSkillIds?: string[]
+          replyTo?: MessageQuote
           stream?: boolean
           timeoutSec?: number
           roomMode?: RoomMode
@@ -737,6 +775,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         }>(req, true)
         if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
 
+        const replyTo = sanitizeMessageQuote(body.replyTo)
         const sessionId = store.resolveSessionId(body.botId, body.sessionId, true)
         const wantStream = body.stream !== false
         if (!wantStream) {
@@ -746,6 +785,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             text: body.text || '',
             attachmentIds: body.attachmentIds,
             explicitSkillIds: body.explicitSkillIds,
+            ...(replyTo ? { replyTo } : {}),
             timeoutSec: body.timeoutSec,
             roomMode: body.roomMode,
             maxTurns: body.maxTurns,
@@ -761,9 +801,9 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           })
         }
 
-        // Validate bot existence and target availability before opening the SSE stream so 404/400/409 returns clean JSON
+        // Validate bot existence and target session availability before opening the SSE stream so 404/400/409 returns clean JSON
         const target = store.requireBot(body.botId)
-        if (!body.watchId && store.isConversationBusy(target.id)) {
+        if (!body.watchId && store.isConversationBusy(historyTarget(target.id, sessionId))) {
           throw new CeteError(
             `A run or history operation is already active for "${target.name}". Wait for it to finish or cancel it first.`,
             'CETE_RUN_ACTIVE',
@@ -813,6 +853,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
               text: body.text || '',
               attachmentIds: body.attachmentIds,
               explicitSkillIds: body.explicitSkillIds,
+              ...(replyTo ? { replyTo } : {}),
               timeoutSec: body.timeoutSec,
               roomMode: body.roomMode,
               maxTurns: body.maxTurns,

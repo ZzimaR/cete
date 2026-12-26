@@ -521,6 +521,7 @@ export function ContextTraceBar({ trace, conversationId, sessionId, messageId, o
 export function MessageActions({
   text,
   disabled,
+  onReply,
   onRegenerate,
   onSaveMemory,
   onSaveSkill,
@@ -529,6 +530,7 @@ export function MessageActions({
   messageId: string
   text: string
   disabled?: boolean
+  onReply?: () => void
   onRegenerate?: () => void
   onSaveMemory?: () => void
   onSaveSkill?: () => void
@@ -552,6 +554,11 @@ export function MessageActions({
       >
         <Icon name={copied ? 'check' : 'copy'} size={15} />
       </button>
+      {onReply ? (
+        <button type="button" className="cete_icon_btn" title={t("引用回复")} aria-label={t("引用回复")} onClick={onReply}>
+          <Icon name="reply" size={14} />
+        </button>
+      ) : null}
       {onRegenerate ? (
         <button type="button" className="cete_icon_btn" title={t("重新生成")} aria-label={t("重新生成")} disabled={disabled} onClick={onRegenerate}>
           <Icon name="refresh" size={14} />

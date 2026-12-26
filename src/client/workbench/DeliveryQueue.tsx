@@ -56,8 +56,10 @@ export function DeliveryQueue({
                 }}
               />
             ) : (
-              <span className="cete_queue_text" title={[item.text, ...item.fileNames].filter(Boolean).join(' · ')}>
-                {item.error ? `${item.error} · ` : ''}{item.text}{item.fileNames.length ? ` [${item.fileNames.join(', ')}]` : ''}
+              <span className="cete_queue_text" title={[item.replyTo ? `${item.replyTo.senderName}: ${item.replyTo.preview}` : '', item.text, ...item.fileNames].filter(Boolean).join(' · ')}>
+                {item.error ? `${item.error} · ` : ''}
+                {item.replyTo ? <span className="cete_queue_quote">↩ {item.replyTo.senderName} · </span> : null}
+                {item.text}{item.fileNames.length ? ` [${item.fileNames.join(', ')}]` : ''}
               </span>
             )}
             <div className="cete_queue_actions">

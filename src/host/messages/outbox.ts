@@ -39,6 +39,7 @@ function submissionHash(item: OutgoingMessage): string {
   return createHash('sha256').update(JSON.stringify([
     ...(item.sessionId ? [item.sessionId] : []), item.text.trim(), item.attachmentIds, item.explicitSkillIds ?? [], item.dispatchMode ?? 'chat',
     ...(item.dispatchMode === 'review' ? [item.reviewReworks ?? 1] : []),
+    ...(item.replyTo ? [item.replyTo.messageId] : []),
   ])).digest('hex')
 }
 
@@ -54,15 +55,14 @@ export class MessageOutbox {
     private readonly store: CeteStore,
     private readonly ask: (options: AskOptions) => Promise<unknown>,
     private readonly dispatchParallel: (room: BotRecord, members: BotRecord[], item: OutgoingMessage) => void,
-    private readonly activeRun: (target: string) => { sessionId?: string } | undefined,
+    private readonly activeRun: (target: string, sessionId?: string) => { sessionId?: string } | undefined,
   ) {
     db.exec(`
       CREATE TABLE IF NOT EXISTS outbox (
         id TEXT PRIMARY KEY, target TEXT NOT NULL, payload TEXT, status TEXT NOT NULL,
         priority INTEGER NOT NULL DEFAULT 0, token TEXT, expires INTEGER, waiting TEXT, error TEXT,
-        cancelled INTEGER DEFAULT 0, updated INTEGER NOT NULL, submission_hash TEXT
+        cancelled INTEGER DEFAULT 0, updated INTEGER NOT NULL, submission_hash TEXT, session_id TEXT
       );
-      CREATE UNIQUE INDEX IF NOT EXISTS outbox_active ON outbox(target) WHERE status='running';
       CREATE INDEX IF NOT EXISTS outbox_queue ON outbox(target, status, priority);
     `)
     withStoreLock(store.dataDir, () => {
@@ -72,6 +72,12 @@ export class MessageOutbox {
       if (!columns.has('submission_hash')) {
         db.exec('ALTER TABLE outbox ADD COLUMN submission_hash TEXT')
       }
+      // Migrate legacy target-wide unique index to per-(target, session) active index.
+      db.exec(`
+        DROP INDEX IF EXISTS outbox_active;
+        CREATE UNIQUE INDEX IF NOT EXISTS outbox_active_session
+          ON outbox(target, COALESCE(session_id, '')) WHERE status='running';
+      `)
       const backfill = db.prepare('UPDATE outbox SET submission_hash=? WHERE id=? AND submission_hash IS NULL')
       for (const row of db.prepare('SELECT id,payload FROM outbox WHERE submission_hash IS NULL AND payload IS NOT NULL').all()) {
         backfill.run(submissionHash(JSON.parse(String(row.payload))), String(row.id))
@@ -102,8 +108,8 @@ export class MessageOutbox {
     const next = this.db.prepare("SELECT MIN(expires) AS deadline FROM outbox WHERE status IN ('running','dispatching')").get()
     this.nextExpiry = Number(next?.deadline ?? Infinity)
     this.db.prepare("DELETE FROM outbox WHERE status='done' AND updated < ?").run(Date.now() - 7 * 86400000)
-    for (const row of this.db.prepare("SELECT DISTINCT target FROM outbox WHERE status='queued'").all()) {
-      this.drain(String(row.target))
+    for (const row of this.db.prepare("SELECT DISTINCT target, session_id FROM outbox WHERE status='queued'").all()) {
+      this.drain(String(row.target), row.session_id == null ? undefined : String(row.session_id))
     }
   }
 
@@ -161,18 +167,24 @@ export class MessageOutbox {
           .run(errorMessage(error), Date.now(), item.id)
       }
     }
-    this.drain(target)
+    this.drain(target, item.sessionId)
   }
 
   private canDispatchParallel(target: string, sessionId?: string) {
-    // An unrelated run on this target must never accept a live assignment.
-    const run = this.activeRun(target)
+    // An unrelated run on this target/session must never accept a live assignment.
+    const run = this.activeRun(target, sessionId)
     if (run) return run.sessionId === sessionId
-    const row = this.db.prepare("SELECT session_id FROM outbox WHERE target=? AND status='running'").get(target)
-    return !!row && row.session_id === (sessionId ?? null) && this.store.isConversationBusy(target)
+    const row = this.db.prepare("SELECT session_id FROM outbox WHERE target=? AND session_id IS ? AND status='running'").get(target, sessionId ?? null)
+    return !!row && this.store.isConversationBusy(historyTarget(target, sessionId))
   }
 
-  assertIdle(target?: string) {
+  assertIdle(target?: string, scope?: { sessionId?: string }) {
+    if (target && scope) {
+      const active = this.db.prepare(`SELECT 1 FROM outbox WHERE status!='done'
+        AND target=? AND session_id IS ? LIMIT 1`).get(target, scope.sessionId ?? null)
+      if (active) throw new CeteError('请先处理待发消息或停止当前任务。', 'CETE_RUN_ACTIVE')
+      return
+    }
     // Legacy orphaned deliveries must not block cleanup for surviving conversations.
     const ids = target ? [target] : this.store.listBots().map(bot => bot.id)
     const active = this.db.prepare(`SELECT 1 FROM outbox WHERE status!='done'
@@ -234,7 +246,7 @@ export class MessageOutbox {
     } else if (action === 'promote') {
       changed = !!this.db.prepare(`UPDATE outbox SET priority=?,updated=?,status='queued',error=NULL,cancelled=0
         WHERE target=? AND session_id IS ? AND id=? AND status IN ('queued','interrupted')`).run(now, now, target, sessionId ?? null, id).changes
-      if (changed) this.drain(target)
+      if (changed) this.drain(target, sessionId)
     }
     if (!changed) {
       if (!this.db.prepare('SELECT 1 FROM outbox WHERE target=? AND session_id IS ? AND id=?').get(target, sessionId ?? null, id)) {
@@ -255,17 +267,18 @@ export class MessageOutbox {
     return () => current.subscribers.delete(subscriber)
   }
 
-  private drain(target: string) {
+  private drain(target: string, sessionId?: string) {
     if (this.disposed) return
+    const sid = sessionId ?? null
     const row = this.db.prepare(`UPDATE outbox SET status='running', token=?, expires=?, updated=?
-      WHERE rowid=(SELECT rowid FROM outbox WHERE target=? AND status='queued' AND cancelled=0 ORDER BY priority DESC,rowid LIMIT 1)
-      AND NOT EXISTS (SELECT 1 FROM outbox WHERE target=? AND status='running') RETURNING id,payload,token`)
-      .get(randomUUID(), Date.now() + leaseMs, Date.now(), target, target) as unknown as Row | undefined
+      WHERE rowid=(SELECT rowid FROM outbox WHERE target=? AND session_id IS ? AND status='queued' AND cancelled=0 ORDER BY priority DESC,rowid LIMIT 1)
+      AND NOT EXISTS (SELECT 1 FROM outbox WHERE target=? AND session_id IS ? AND status='running') RETURNING id,payload,token`)
+      .get(randomUUID(), Date.now() + leaseMs, Date.now(), target, sid, target, sid) as unknown as Row | undefined
     if (!row) return
-    void this.deliver(target, row).catch(error => console.warn('[cete] delivery failed', error))
+    void this.deliver(target, row, sessionId).catch(error => console.warn('[cete] delivery failed', error))
   }
 
-  private async deliver(target: string, row: Row) {
+  private async deliver(target: string, row: Row, sessionId?: string) {
     const item = JSON.parse(row.payload) as OutgoingMessage
     const delivery: Delivery = { token: row.token, controller: new AbortController(), events: [], subscribers: new Set() }
     this.live.set(row.id, delivery)
@@ -289,7 +302,7 @@ export class MessageOutbox {
     try {
       await this.ask({
         botIdOrName: target, sessionId: item.sessionId, text: item.text, attachmentIds: item.attachmentIds,
-        explicitSkillIds: item.explicitSkillIds, dispatchMode: item.dispatchMode, reviewReworks: item.reviewReworks,
+        explicitSkillIds: item.explicitSkillIds, replyTo: item.replyTo, dispatchMode: item.dispatchMode, reviewReworks: item.reviewReworks,
         signal: delivery.controller.signal, onEvent,
       })
     } catch (error) {
@@ -308,9 +321,9 @@ export class MessageOutbox {
           WHERE id=? AND token=? AND status='running' RETURNING status`)
           .get(status, status, failure ?? null, Date.now(), row.id, row.token)
         if (result?.status === 'queued') setTimeout(() => {
-          try { this.drain(target) } catch (error) { console.warn('[cete] delivery retry failed', error) }
+          try { this.drain(target, sessionId) } catch (error) { console.warn('[cete] delivery retry failed', error) }
         }, 750).unref()
-        else this.drain(target)
+        else this.drain(target, sessionId)
       }
     }
   }

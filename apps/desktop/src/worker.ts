@@ -1,5 +1,5 @@
 import { supportedEfforts } from '../../../src/shared/reasoning.ts'
-import { providers } from '../../../src/shared/providers.ts'
+import { resolveProviderInfo } from '../../../src/shared/providers.ts'
 import { CeteStore } from '../../../src/host/store.ts'
 import { CeteRuntime } from '../../../src/host/engine.ts'
 import { createCeteFetchRoutes } from '../../../src/host/routes.ts'
@@ -149,7 +149,7 @@ process.parentPort.on('message', ({ data }: { data: Command }) => {
         if (!runtime) throw Error('Starting')
         const { input, cached, output } = runtime.usage.report('today').totals
         send({ kind: 'overview', summary: {
-          provider: providers[settings.provider].name, input, cached, output, active: runtime.getActiveRunsCount(),
+          provider: resolveProviderInfo(settings.provider, settings.customProviders)?.name ?? settings.provider, input, cached, output, active: runtime.getActiveRunsCount(),
           tasks: runtime.tasks.countActiveTasks(), unread: runtime.tasks.getUnreadCount('user'),
         } })
       } catch { send({ kind: 'overview' }) }

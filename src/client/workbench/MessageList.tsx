@@ -6,7 +6,8 @@ import { type MainView } from '../WorkspaceNav.tsx'
 import { type StreamingDraft } from '../useRunStream.ts'
 import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
 import React, { useEffect, useMemo, useState } from 'react'
-import type { ToolStep, MemoryRecord, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
+import type { ToolStep, MemoryRecord, MessageQuote, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
+import { buildQuotePreview } from '../../shared/quote.ts'
 import { ceteApi } from '../api.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
 import { ContextTraceBar, DivingIndicator, formatDuration, processSummary, MessageActions, ThinkingBlock, ToolSteps } from '../chatParts.tsx'
@@ -41,17 +42,18 @@ interface Props {
   setSaveMemoryTarget: (value: { messageId?: string; text: string }) => void
   setLightboxUrl: (url: string) => void
   setMainView: (view: MainView) => void
+  textareaRef?: React.RefObject<HTMLTextAreaElement | null>
   conversation: Pick<Conversation,
-    'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'draft' | 'setBannerError' | 'handleSend' | 'handleResumeFromMessage'>
+    'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'draft' | 'setBannerError' | 'setReplyTo' | 'handleSend' | 'handleResumeFromMessage'>
 }
 
 export function MessageList({
   archived, clean, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
-  setMainView, conversation, onMention,
+  setMainView, textareaRef, conversation, onMention,
 }: Props) {
-  const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, draft, setBannerError, handleSend, handleResumeFromMessage } = conversation
+  const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, draft, setBannerError, setReplyTo, handleSend, handleResumeFromMessage } = conversation
   const [profileId, setProfileId] = useState('')
   const profile = botById.get(profileId)
   useEffect(() => setProfileId(''), [selectedId])
@@ -75,6 +77,25 @@ export function MessageList({
     return () => controller.abort()
   }, [selectedId, selectedBot.cwd, conversation.sessionId, lastMessage])
   const workspace = links?.room === selectedId ? links : undefined
+
+  const quoteMessage = (quote: MessageQuote) => {
+    if (archived) return
+    setReplyTo(quote)
+    requestAnimationFrame(() => textareaRef?.current?.focus())
+  }
+
+  const jumpToMessage = (messageId: string) => {
+    const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      ? CSS.escape(messageId)
+      : messageId.replace(/"/g, '\\"')
+    const el = document.querySelector<HTMLElement>(`[data-cete-message="${escaped}"]`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.classList.remove('cete_turn_flash')
+    void el.offsetWidth
+    el.classList.add('cete_turn_flash')
+    window.setTimeout(() => el.classList.remove('cete_turn_flash'), 1400)
+  }
 
   const handleDeleteMessage = async (messageId: string) => {
     if (!selectedBot || sending) return
@@ -113,7 +134,7 @@ export function MessageList({
       await ceteApi.deleteMessage(selectedBot.id, userMsg.id, true, conversation.sessionId)
       resetHistory()
       await loadMessages(selectedBot.id)
-      await handleSend(userMsg.text, userMsg.explicitSkillIds, 'chat', undefined, origAttachmentIds)
+      await handleSend(userMsg.text, userMsg.explicitSkillIds, 'chat', undefined, origAttachmentIds, userMsg.replyTo ?? null)
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }
@@ -124,7 +145,8 @@ export function MessageList({
     const nextText = editingMsg.text.trim()
     if (!nextText) return
     const targetId = editingMsg.id
-    const origAttachmentIds = messages.find(m => m.id === targetId)?.attachments?.map(a => a.id) ?? []
+    const origMsg = messages.find(m => m.id === targetId)
+    const origAttachmentIds = origMsg?.attachments?.map(a => a.id) ?? []
     const nextSkills = editingMsg.explicitSkillIds && editingMsg.explicitSkillIds.length > 0
       ? editingMsg.explicitSkillIds
       : undefined
@@ -133,7 +155,7 @@ export function MessageList({
       await ceteApi.deleteMessage(selectedBot.id, targetId, true, conversation.sessionId)
       resetHistory()
       await loadMessages(selectedBot.id)
-      await handleSend(nextText, nextSkills, 'chat', undefined, origAttachmentIds)
+      await handleSend(nextText, nextSkills, 'chat', undefined, origAttachmentIds, origMsg?.replyTo ?? null)
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }
@@ -312,6 +334,17 @@ export function MessageList({
             messageId={msg.id}
             text={msg.text}
             disabled={sending || archived}
+            onReply={archived ? undefined : () => {
+              const preview = buildQuotePreview(body || msg.text)
+              if (!preview) return
+              quoteMessage({
+                messageId: msg.id,
+                role: 'bot',
+                senderId: msg.senderId ?? sender?.id,
+                senderName,
+                preview,
+              })
+            }}
             onRegenerate={() => void handleRegenerateMessage(msg)}
             onSaveMemory={clean ? undefined : () => setSaveMemoryTarget({ messageId: msg.id, text: body })}
             onSaveSkill={() => setSaveSkillTarget({ messageId: msg.id, text: msg.text })}
@@ -390,6 +423,17 @@ export function MessageList({
       <UserMessage key={selectedId + ':' + msg.id} msg={msg} botById={botById}
         editingMsg={editingMsg} setEditingMsg={setEditingMsg} skills={skills}
         selectItem={selectItem} setLightboxUrl={setLightboxUrl} sending={sending || archived}
+        onReply={archived || msg.dmFromBotName ? undefined : () => {
+          const preview = buildQuotePreview(msg.text, msg.attachments?.map(a => a.fileName))
+          if (!preview) return
+          quoteMessage({
+            messageId: msg.id,
+            role: 'user',
+            senderName: t("我"),
+            preview,
+          })
+        }}
+        onJumpToMessage={jumpToMessage}
         handleEditResend={handleEditResend} handleDeleteMessage={handleDeleteMessage} />
     ) : renderBotMessage(msg))
     const suggestions = byMessage.get(msg.id)

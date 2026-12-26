@@ -213,9 +213,10 @@ export async function executeSpeakerTurn(
 ): Promise<RoomTurnOutcome> {
   const { runId, target, cfg, signal, emit, turnTimeoutSec, maxTurns, roomMode, collabContext, replies, resumeContext } = run
   const speaker = item.bot
+  const slotScope = `${target.id}::${collabContext.sessionId ?? '__legacy__'}`
   const releaseAgent = await services.scheduler.acquire(speaker, signal, () => {
     emit({ type: 'agent-waiting', runId, botId: speaker.id, botName: speaker.name })
-  })
+  }, slotScope)
   const turnStartedAt = Date.now()
   let thinking: ThinkingTime = {}
   let partialText = ''

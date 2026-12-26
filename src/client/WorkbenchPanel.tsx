@@ -923,7 +923,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 refreshAll={refreshAll} teammateLink={teammateLink}
                 pendingSuggestions={pendingSuggestions} setSaveSkillTarget={setSaveSkillTarget}
                 setSaveMemoryTarget={setSaveMemoryTarget} setLightboxUrl={setLightboxUrl}
-                setMainView={setMainView} conversation={conversation} />
+                setMainView={setMainView} textareaRef={textareaRef} conversation={conversation} />
             )}
           </div>
         </div>
@@ -951,7 +951,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             </div>}
             {!sending && queuesBehindDm ? (
               <div className="cete_waiting" role="status">
-                <MemberLabel template={t("{name} 正在执行团队任务，私信将排队回复。")}>
+                <MemberLabel template={t("{name} 正在执行团队任务，此处私信可独立并行回复。")}>
                   <BotInlineChip bot={selectedBot} compact onSelect={selectItem} />
                 </MemberLabel>
               </div>

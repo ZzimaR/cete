@@ -163,6 +163,19 @@ export const ceteApi = {
     return res.bot
   },
 
+  async testCustomModel(payload: {
+    botId?: string
+    baseUrl: string
+    apiKey?: string
+    apiKeyEnv?: string
+    model?: string
+  }): Promise<{ status: 'listed' | 'unlisted' | 'unsupported'; models?: string[] }> {
+    return fetchJson<{ ok: true; status: 'listed' | 'unlisted' | 'unsupported'; models?: string[] }>('/api/cete/custom-model-test', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
   async listWorkspaceFiles(botId: string, signal?: AbortSignal, previewOnly = false, sessionId?: string, subpath?: string): Promise<WorkspaceFilesSnapshot> {
     return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(`/api/cete/workspace-files?botId=${encodeURIComponent(botId)}${previewOnly ? '&preview=1' : ''}${sessionId ? '&sessionId=' + encodeURIComponent(sessionId) : ''}${subpath ? '&subpath=' + encodeURIComponent(subpath) : ''}`, { signal })
   },

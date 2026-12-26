@@ -5,6 +5,7 @@ import type { ConfigPageForm } from '../../../src/client/ConfigPage.tsx'
 import { useWorkbenchPreferences } from '../../../src/client/workbenchPreferences.ts'
 import { getLocale, installLocaleBridge, useLocaleRefresh } from '../../../src/client/i18n.ts'
 import type { DesktopSettings } from '../../../src/shared/desktop.ts'
+import { isCustomProviderId } from '../../../src/shared/providers.ts'
 
 const host = window.ceteDesktop!
 installLocaleBridge()
@@ -35,7 +36,7 @@ function App({ initial }: { initial: DesktopSettings }) {
       return true
     },
   }), [settings])
-  return <WorkbenchPanel configForm={form} needsCredential={!settings.hasKey} />
+  return <WorkbenchPanel configForm={form} needsCredential={!settings.hasKey && !isCustomProviderId(settings.provider)} />
 }
 
 const root = createRoot(document.getElementById('root')!)

@@ -4,6 +4,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { tryClaimExecution } from '../persistence.ts'
 import { safeGetService } from '../services.ts'
+import { acquireDirectoryWriteLock } from './dir-lock.ts'
 
 interface DshFsTarget {
   targetKey: string
@@ -99,15 +100,24 @@ export function coordinateFileWrites(
 
   ctx.on?.('tools/execute', async (exec, next) => {
     const paths = destinations(exec.name, exec.arguments)
+    const wd = safeGetService<{ ensure(agent: object, signal: AbortSignal): Promise<string> }>(ctx, 'workingDirectory')
+    const signal = exec.signal
     if (!paths.length) {
       if (SHELL_TOOLS.has(exec.name)) {
-        exec.signal.throwIfAborted()
+        signal.throwIfAborted()
         assertWriteAllowed?.()
+        const cwd = exec.agent && wd?.ensure ? await wd.ensure(exec.agent, signal) : defaultCwd
+        const releaseDir = await acquireDirectoryWriteLock(directory, cwd, signal, { mode: 'exclusive' })
+        try {
+          signal.throwIfAborted()
+          assertWriteAllowed?.()
+          return await next()
+        } finally {
+          releaseDir()
+        }
       }
       return next()
     }
-    const wd = safeGetService<{ ensure(agent: object, signal: AbortSignal): Promise<string> }>(ctx, 'workingDirectory')
-    const signal = exec.signal
     signal.throwIfAborted()
     const cwd = exec.agent && wd?.ensure ? await wd.ensure(exec.agent, signal) : defaultCwd
 
@@ -136,7 +146,11 @@ export function coordinateFileWrites(
         }
         releases.push(release)
       }
-      // Resolution can yield to a remote pause, cancellation or lease takeover.
+      // Acquire shared workspace directory lock so distinct files remain concurrently
+      // writable while coordinating cleanly with exclusive shell commands (bash/pwsh).
+      const releaseDir = await acquireDirectoryWriteLock(directory, cwd, signal, { mode: 'shared' })
+      releases.push(releaseDir)
+      // Resolution or waiting can yield to a remote pause, cancellation or lease takeover.
       // Recheck after acquiring every target and immediately before dispatch.
       if (allowedRoots) {
         for (const [path, destination] of destinationsToCheck) {
@@ -149,7 +163,7 @@ export function coordinateFileWrites(
       if (!(result as { isError?: boolean } | undefined)?.isError) capture?.()
       return result
     } finally {
-      for (const release of releases) release()
+      for (let i = releases.length - 1; i >= 0; i--) releases[i]!()
     }
   })
 }

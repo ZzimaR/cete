@@ -1,5 +1,5 @@
 import type { Effort } from './reasoning.ts'
-import type { ProviderId } from './providers.ts'
+import type { CustomProvider, CustomProviderId, ProviderId } from './providers.ts'
 
 export interface DesktopSettings {
   provider: ProviderId
@@ -7,6 +7,12 @@ export interface DesktopSettings {
   reasoningEffort: Effort
   hasKey: boolean
   credentialStorage: 'system' | 'session' | 'environment' | 'none'
+  /** Per-provider boolean map indicating whether a credential is saved (never exposes keys). */
+  configuredProviders: Record<string, boolean>
+  /** Cached model IDs per provider (from connection test / model fetch). */
+  providerModels: Record<string, string[]>
+  /** User-defined OpenAI-compatible custom providers. */
+  customProviders: CustomProvider[]
   defaultWorkspace: string
   dataDir: string
   notifications: boolean
@@ -16,10 +22,42 @@ export interface DesktopSettings {
   config: Record<string, unknown>
 }
 
-export type SettingsPatch = Partial<Omit<DesktopSettings, 'hasKey' | 'credentialStorage' | 'dataDir'>> & {
+export interface CustomProviderUpsert {
+  id?: CustomProviderId
+  name: string
+  baseUrl: string
+  model: string
+  models?: string[]
+  /** Empty string clears saved key; undefined preserves existing key when baseUrl is unchanged. */
+  apiKey?: string
+}
+
+export interface TestConnectionInput {
+  provider?: ProviderId
+  /** Only honored for custom providers; built-in providers always use their fixed origin. */
+  baseUrl?: string
+  apiKey?: string
+  model?: string
+}
+
+export interface TestConnectionResult {
+  status: 'listed' | 'unlisted' | 'unsupported' | 'failed'
+  models?: string[]
+  error?: string
+}
+
+export type SettingsPatch = Partial<Omit<DesktopSettings, 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'providerModels' | 'customProviders'>> & {
   /** Empty string clears the saved key. Never returned to the renderer. */
   apiKey?: string
   expectedProvider?: ProviderId
+  /** Save fetched model IDs for the active provider. */
+  models?: string[]
+  /** Create or update a custom OpenAI-compatible provider. */
+  upsertCustomProvider?: CustomProviderUpsert
+  /** When upserting a custom provider, immediately switch to it. */
+  activateCustomProvider?: boolean
+  /** Remove a custom provider by id. */
+  deleteCustomProvider?: CustomProviderId
 }
 
 export type BackupMode = 'export' | 'restore' | 'import'
@@ -52,7 +90,7 @@ export interface DesktopBridge {
   getSettings(): Promise<DesktopSettings>
   saveSettings(patch: SettingsPatch): Promise<DesktopSettings>
   chooseFolder(): Promise<string | undefined>
-  testConnection(): Promise<{ status: 'listed' | 'unlisted' | 'unsupported' | 'failed'; models?: string[] }>
+  testConnection(input?: TestConnectionInput): Promise<TestConnectionResult>
   onOpenSettings(callback: () => void): () => void
   onSettings(callback: (settings: DesktopSettings) => void): () => void
 }

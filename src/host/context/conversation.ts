@@ -1,4 +1,5 @@
 import type { BotRecord, CompactionSummary, MessageRecord, PublicAttachment } from '../../shared/types.ts'
+import { formatQuotedContext } from '../../shared/quote.ts'
 import type { ChatHistoryItem } from '../turns/types.ts'
 import { buildAttachmentContext } from './attachments.ts'
 import { estimateTokens, fitExcerpts, textBudget } from './budget.ts'
@@ -37,7 +38,8 @@ export function buildConversationEntries(
   for (const msg of messages) {
     if ((msg.status === 'error' || msg.status === 'aborted') && !msg.text) continue
     const attContext = msg.attachments?.length ? buildAttachmentContext(store, msg.attachments) : ''
-    const combined = [msg.text, attContext].filter(Boolean).join('\n\n')
+    const quoteContext = msg.role === 'user' ? formatQuotedContext(msg.replyTo) : ''
+    const combined = [quoteContext, msg.text, attContext].filter(Boolean).join('\n\n')
     if (!combined) continue
 
     const images = msg.attachments?.filter(a => a.isImage)

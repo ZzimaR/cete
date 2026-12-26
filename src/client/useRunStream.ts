@@ -1,7 +1,7 @@
 import { updateThinking, type ThinkingTime } from '../shared/thinking.ts'
 import { t } from './i18n.ts'
 import { useEffect, useRef, type RefObject } from 'react'
-import type { DispatchMode, CeteStreamEvent, MessageRecord, PublicBotRecord, ToolStep } from '../shared/types.ts'
+import type { DispatchMode, CeteStreamEvent, MessageQuote, MessageRecord, PublicBotRecord, ToolStep } from '../shared/types.ts'
 import { playAvatarCue, type AvatarState } from './avatars.tsx'
 import { useOutbox, type Submission } from './useOutbox.ts'
 import { ceteApi } from './api.ts'
@@ -65,6 +65,7 @@ export function useRunStream(
   const [run, , runs, setRunForId] = useConversationState<RunState | null>(sessionKey, null)
   const [relayQueue, , , setRelayQueueForId] = useConversationState<RelayQueueState | null>(sessionKey, null)
   const [draft, , , setDraftForId] = useConversationState<StreamingDraft | null>(sessionKey, null)
+  const [replyTo, setReplyTo, , setReplyToForId] = useConversationState<MessageQuote | null>(sessionKey, null)
   const [bannerError, setBannerError, , setBannerErrorForId] = useConversationState(sessionKey, '')
   const { messages, setMessages, compaction, setCompaction, historyReady, historyError, hasEarlier, earlierUsage, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh } = useConversationHistory(sessionKey, scrollRef, setAtBottom, visible && !sending, targetId, sessionId, Boolean(sendDraft))
@@ -265,14 +266,20 @@ export function useRunStream(
     dispatchMode: DispatchMode = 'chat',
     reviewReworks?: number,
     overrideAttachmentIds?: string[],
+    overrideReplyTo?: MessageQuote | null,
   ) => {
     if (!selectedBot || uploadTargets.current.has(sessionKey)) return
     const submitted = overrideText ?? composerText
     const text = submitted.trim()
     const usingDraftAttachments = overrideAttachmentIds === undefined
     const attachmentIds = usingDraftAttachments ? pendingAtts.map(a => a.id) : overrideAttachmentIds
+    const usingDraftReply = overrideReplyTo === undefined
+    const activeReply = usingDraftReply ? replyTo : overrideReplyTo
     if (!text && !attachmentIds.length) return
-    const outgoing = { text, attachmentIds, explicitSkillIds, dispatchMode, reviewReworks }
+    const outgoing: Submission = {
+      text, attachmentIds, explicitSkillIds, dispatchMode, reviewReworks,
+      ...(activeReply ? { replyTo: activeReply } : {}),
+    }
     if (sendDraft) {
       try {
         setBannerError('')
@@ -285,6 +292,9 @@ export function useRunStream(
     setComposerText(previous => previous === submitted ? '' : previous)
     if (usingDraftAttachments) {
       setPendingAtts(previous => previous.filter(a => !attachmentIds.includes(a.id)))
+    }
+    if (usingDraftReply && activeReply) {
+      setReplyToForId(sessionKey, prev => prev?.messageId === activeReply.messageId ? null : prev)
     }
     setAtBottom(true)
     return true
@@ -299,7 +309,7 @@ export function useRunStream(
     sessionId, draftTexts, setTextForId, attachmentsById, uploadTargets,
     messages, compaction, setCompaction, historyReady, historyError, hasEarlier, earlierUsage, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh, composerText, setComposerText, pendingAtts,
-    setPendingAtts, uploading, uploadFiles, sending, run, runs, relayQueue, draft, bannerError,
+    setPendingAtts, replyTo, setReplyTo, uploading, uploadFiles, sending, run, runs, relayQueue, draft, bannerError,
     setBannerError, queuedMessages,
     removeQueuedMessage, updateQueuedMessage, sendQueuedNow,
     handleSend, handleResumeFromMessage, handleStop, stopping: Boolean(stopId),

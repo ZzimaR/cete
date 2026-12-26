@@ -1,4 +1,4 @@
-import type { SessionAccess, SessionProject, CreateSessionInput, HistoryTarget, SessionListItem, SessionRecord } from '../shared/sessions/catalog.ts'
+import { historyTarget, type SessionAccess, type SessionProject, type CreateSessionInput, type HistoryTarget, type SessionListItem, type SessionRecord } from '../shared/sessions/catalog.ts'
 import { openCatalog, openHistory, rejectLinks, removeHistory, sessionDirectory } from './session-files.ts'
 import type { HistoryPageOptions, MessageInput, SessionHistory } from '../shared/sessions/history.ts'
 import { starters } from '../shared/starters.ts'
@@ -1133,37 +1133,42 @@ export class CeteStore {
 
   deleteBot(idOrName: string, options?: { deleteWorkspace?: boolean; assertIdle?: (id: string) => void }): { deleted: BotRecord; workspaceRemoved: boolean } {
     const bot = this.requireBot(idOrName)
-    return this.withIdleConversation(bot.id, () => {
-      const target = this.requireSessionTarget(bot.id)
-      const sessions = sessionDirectory(this.dir, target.id)
-      options?.assertIdle?.(target.id)
-      const remaining = this.listBots()
-        .filter(b => b.id !== target.id)
-        .map(b => b.kind === 'room'
-          ? { ...b, memberIds: b.memberIds.filter(mid => mid !== target.id) }
-          : b)
-      atomicWriteJson(this.botsFile, remaining)
-      this.histories.delete(target.id)
-      removeHistory(this.historyDir, target.id)
-      try {
-        rmSync(sessions, { recursive: true, force: true })
-      } catch (error) {
-        // The roster is committed. Let the runtime finish archiving scoped memory.
-        console.warn('[cete] could not remove session files', target.id, error instanceof Error ? error.name : 'unknown')
-      }
-      let workspaceRemoved = false
-      if (options?.deleteWorkspace) {
-        const safeId = target.id.replace(/[^A-Za-z0-9._-]/g, '_')
-        const managedDir = join(this.workspacesDir, target.kind === 'room' ? 'rooms' : 'bots', safeId)
-        if (existsSync(managedDir)) {
-          try {
-            rmSync(managedDir, { recursive: true, force: true })
-            workspaceRemoved = true
-          } catch {}
+    const release = this.claimConversation(bot.id)
+    try {
+      return withStoreLock(this.dir, () => {
+        const target = this.requireSessionTarget(bot.id)
+        const sessions = sessionDirectory(this.dir, target.id)
+        options?.assertIdle?.(target.id)
+        const remaining = this.listBots()
+          .filter(b => b.id !== target.id)
+          .map(b => b.kind === 'room'
+            ? { ...b, memberIds: b.memberIds.filter(mid => mid !== target.id) }
+            : b)
+        atomicWriteJson(this.botsFile, remaining)
+        this.histories.delete(target.id)
+        removeHistory(this.historyDir, target.id)
+        try {
+          rmSync(sessions, { recursive: true, force: true })
+        } catch (error) {
+          // The roster is committed. Let the runtime finish archiving scoped memory.
+          console.warn('[cete] could not remove session files', target.id, error instanceof Error ? error.name : 'unknown')
         }
-      }
-      return { deleted: target, workspaceRemoved }
-    })
+        let workspaceRemoved = false
+        if (options?.deleteWorkspace) {
+          const safeId = target.id.replace(/[^A-Za-z0-9._-]/g, '_')
+          const managedDir = join(this.workspacesDir, target.kind === 'room' ? 'rooms' : 'bots', safeId)
+          if (existsSync(managedDir)) {
+            try {
+              rmSync(managedDir, { recursive: true, force: true })
+              workspaceRemoved = true
+            } catch {}
+          }
+        }
+        return { deleted: target, workspaceRemoved }
+      })
+    } finally {
+      release()
+    }
   }
 
   cleanupStorage(options: {
@@ -1307,7 +1312,8 @@ export class CeteStore {
   }
 
   configureSession(targetId: string, id: string, access: SessionAccess) {
-    return this.withIdleConversation(targetId, () => {
+    const resolved = this.resolveSessionId(targetId, id, true)
+    return this.withIdleConversation(historyTarget(targetId, resolved), () => {
       this.resolveSessionId(targetId, id, true)
       const previous = this.getSession(targetId, id)
       const project = access.project && this.checkedProject(access.project)
@@ -1360,7 +1366,8 @@ export class CeteStore {
   }
 
   archiveSession(targetId: string, sessionId: string): SessionRecord {
-    return this.withIdleConversation(targetId, () => this.catalog(targetId).archive(sessionId))
+    const resolved = this.resolveSessionId(targetId, sessionId)
+    return this.withIdleConversation(historyTarget(targetId, resolved), () => this.catalog(targetId).archive(sessionId))
   }
 
   restoreSession(targetId: string, sessionId: string): SessionRecord {
@@ -1487,15 +1494,66 @@ export class CeteStore {
     withStoreLock(this.dir, () => this.history(target, true).clearCompaction())
   }
 
+  private sessionLockKey(target: HistoryTarget): string {
+    return typeof target === 'string'
+      ? `${target}::__legacy__`
+      : `${target.targetId}::${target.sessionId}`
+  }
+
+  /** Whole-target exclusive claim (used by bot deletion, bulk cleanup, and exclusive target locks). */
   claimConversation(botId: string): () => void {
-    const release = tryClaimConversation(this.dir, botId)
-    if (!release) throw new CeteError(`A run or history operation is already active for "${botId}".`, 'CETE_RUN_ACTIVE')
-    return release
+    const releases: Array<() => void> = []
+    const releaseAll = () => {
+      for (let i = releases.length - 1; i >= 0; i--) releases[i]!()
+      releases.length = 0
+    }
+    const targetRelease = tryClaimConversation(this.dir, botId)
+    if (!targetRelease) {
+      throw new CeteError(`A run or history operation is already active for "${botId}".`, 'CETE_RUN_ACTIVE')
+    }
+    releases.push(targetRelease)
+    try {
+      const keys = new Set<string>([`${botId}::__legacy__`])
+      const bot = this.getBot(botId)
+      if (bot) {
+        for (const session of openCatalog(this.dir, bot).list()) {
+          if (!session.legacy) keys.add(`${botId}::${session.id}`)
+        }
+      }
+      for (const key of [...keys].sort()) {
+        const rel = tryClaimConversation(this.dir, key)
+        if (!rel) {
+          throw new CeteError(`A run or history operation is already active for "${botId}".`, 'CETE_RUN_ACTIVE')
+        }
+        releases.push(rel)
+      }
+    } catch (error) {
+      releaseAll()
+      throw error
+    }
+    return releaseAll
+  }
+
+  /** Session-scoped claim: allows distinct sessions of the same bot/room to run in parallel. */
+  claimSession(target: HistoryTarget): () => void {
+    const botId = typeof target === 'string' ? target : target.targetId
+    const key = this.sessionLockKey(target)
+    const sessionRelease = tryClaimConversation(this.dir, key)
+    if (!sessionRelease) {
+      throw new CeteError(`A run or history operation is already active for "${botId}".`, 'CETE_RUN_ACTIVE')
+    }
+    const targetProbe = tryClaimConversation(this.dir, botId)
+    if (!targetProbe) {
+      sessionRelease()
+      throw new CeteError(`A run or history operation is already active for "${botId}".`, 'CETE_RUN_ACTIVE')
+    }
+    targetProbe()
+    return sessionRelease
   }
 
   claimRun(target: HistoryTarget) {
     const ref = typeof target === 'string' ? target : { ...target }
-    const release = this.claimConversation(typeof ref === 'string' ? ref : ref.targetId)
+    const release = this.claimSession(ref)
     try {
       if (typeof ref !== 'string') this.history(ref, true)
     } catch (error) {
@@ -1506,7 +1564,7 @@ export class CeteStore {
     return {
       removePassedReply: (messageId: string) => {
         if (!active) throw new Error('Conversation claim already released')
-        // The run already owns the conversation lock. Only serialize the history write.
+        // The run already owns the session lock. Only serialize the history write.
         withStoreLock(this.dir, () => this.deleteMessageLocked(ref, messageId, false))
       },
       release() {
@@ -1516,15 +1574,19 @@ export class CeteStore {
     }
   }
 
-  isConversationBusy(botId: string): boolean {
-    const release = tryClaimConversation(this.dir, botId)
-    if (!release) return true
-    release()
+  isConversationBusy(target: HistoryTarget): boolean {
+    const botId = typeof target === 'string' ? target : target.targetId
+    const whole = tryClaimConversation(this.dir, botId)
+    if (!whole) return true
+    whole()
+    const scoped = tryClaimConversation(this.dir, this.sessionLockKey(target))
+    if (!scoped) return true
+    scoped()
     return false
   }
 
-  private withIdleConversation<T>(botId: string, write: () => T): T {
-    const release = this.claimConversation(botId)
+  private withIdleConversation<T>(target: HistoryTarget, write: () => T): T {
+    const release = this.claimSession(target)
     try {
       return withStoreLock(this.dir, write)
     } finally {
@@ -1533,16 +1595,16 @@ export class CeteStore {
   }
 
   clearMessages(target: HistoryTarget): { cleared: number } {
-    const botId = typeof target === 'string' ? this.requireBot(target).id : target.targetId
-    return this.withIdleConversation(botId, () => {
-      if (typeof target === 'string') this.requireSessionTarget(botId)
-      return this.history(typeof target === 'string' ? botId : target, true).clearMessages()
+    const ref = typeof target === 'string' ? this.requireBot(target).id : target
+    return this.withIdleConversation(ref, () => {
+      if (typeof ref === 'string') this.requireSessionTarget(ref)
+      return this.history(ref, true).clearMessages()
     })
   }
 
   deleteMessage(target: HistoryTarget, messageId: string, options?: { truncateAfter?: boolean }): { deletedCount: number; remaining: number } {
     const ref = typeof target === 'string' ? this.requireBot(target).id : target
-    return this.withIdleConversation(typeof ref === 'string' ? ref : ref.targetId,
+    return this.withIdleConversation(ref,
       () => this.deleteMessageLocked(ref, messageId, !!options?.truncateAfter))
   }
 

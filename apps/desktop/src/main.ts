@@ -9,7 +9,8 @@ import { attachPeek } from './tray.ts'
 import { Preferences } from './settings.ts'
 import { checkConnection } from './deepseek.ts'
 import type { Command, Reply } from './transport.ts'
-import type { DesktopAppearance, SettingsPatch } from '../../../src/shared/desktop.ts'
+import type { DesktopAppearance, SettingsPatch, TestConnectionInput } from '../../../src/shared/desktop.ts'
+import { isBuiltInProvider, isCustomProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '../../../src/shared/providers.ts'
 
 const origin = 'cete://app'
 const icon = join(__dirname, 'icon.png')
@@ -235,13 +236,45 @@ function registerSettings(backups: BackupManager) {
     const result = await dialog.showOpenDialog(window!, { properties: ['openDirectory', 'createDirectory'] })
     return result.canceled ? undefined : result.filePaths[0]
   })
-  ipcMain.handle('settings:test', async event => {
+  ipcMain.handle('settings:test', async (event, input?: TestConnectionInput) => {
     trusted(event)
     try {
-      const { model, provider } = preferences.publicSettings()
-      return await checkConnection(preferences.credential(), model, provider)
+      const current = preferences.publicSettings()
+      if (input && typeof input === 'object') {
+        const isTestingNewCustom = input.provider === undefined && typeof input.baseUrl === 'string'
+        const targetId = input.provider ?? current.provider
+        if (!isTestingNewCustom && isBuiltInProvider(targetId)) {
+          // Built-in providers always use fixed origins; never accept a caller-supplied baseUrl.
+          const key = typeof input.apiKey === 'string' && input.apiKey.trim()
+            ? input.apiKey.trim()
+            : preferences.credential(targetId)
+          const model = typeof input.model === 'string' && input.model.trim()
+            ? input.model.trim()
+            : preferences.modelFor(targetId)
+          return await checkConnection(key, model, targetId)
+        }
+        const customUrl = normalizeProviderBaseUrl(input.baseUrl)
+          ?? (isCustomProviderId(targetId) ? resolveProviderInfo(targetId, current.customProviders)?.url : undefined)
+        if (!customUrl) return { status: 'failed' as const }
+        const existing = isCustomProviderId(targetId)
+          ? current.customProviders.find(item => item.id === targetId)
+          : undefined
+        // Only fall back to a saved key when the URL matches that custom provider's saved baseUrl.
+        const key = typeof input.apiKey === 'string' && input.apiKey.trim()
+          ? input.apiKey.trim()
+          : existing && normalizeProviderBaseUrl(existing.baseUrl) === customUrl
+            ? preferences.credential(existing.id)
+            : ''
+        const model = typeof input.model === 'string' && input.model.trim()
+          ? input.model.trim()
+          : (existing ? preferences.modelFor(existing.id) : '')
+        const testId = existing?.id ?? ('custom:preview' as const)
+        return await checkConnection(key, model, testId, customUrl)
+      }
+      const info = resolveProviderInfo(current.provider, current.customProviders)
+      return await checkConnection(preferences.credential(), current.model, current.provider, info?.isCustom ? info.url : undefined)
     } catch {
-      return { status: 'failed' }
+      return { status: 'failed' as const }
     }
   })
 }

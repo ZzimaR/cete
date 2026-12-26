@@ -2,14 +2,28 @@ import { effortNames, supportedEfforts } from '../../../src/shared/reasoning.ts'
 import { providerUsage } from '../../../src/host/turns/telemetry.ts'
 import type { DesktopSettings } from '../../../src/shared/desktop.ts'
 
-import { official, providers, validModel, type ProviderId } from '../../../src/shared/providers.ts'
+import {
+  isBuiltInProvider,
+  isCustomProviderId,
+  normalizeProviderBaseUrl,
+  official,
+  providers,
+  resolveProviderInfo,
+  validModel,
+  type CustomProvider,
+  type ProviderId,
+} from '../../../src/shared/providers.ts'
 
 export const catalog = [
   { id: 'deepseek-flash', name: 'DeepSeek Flash', inputModalities: ['text', 'image'] },
   { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', inputModalities: ['text'] },
 ]
 export const provider = official
-export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps'> & { provider?: ProviderId }
+export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps'> & {
+  provider?: ProviderId
+  customProviders?: CustomProvider[]
+  providerModels?: Record<string, string[]>
+}
 export type ToolSchema = { name: string; description: string; parameters: unknown }
 export interface Call { type: 'tool-call'; name: string; id: string; arguments: string }
 export type Block = Call | { type: 'text' | 'reasoning'; text: string } | { type: 'image'; attachment: { url: string } }
@@ -38,7 +52,7 @@ function encodeMessage(m: Message, id: ProviderId) {
   const reasoning = m.content.flatMap(b => b.type === 'reasoning' ? [b.text] : []).join('')
   return { role: m.role, content: text,
     ...(calls.length ? { tool_calls: calls } : {}),
-    ...(reasoning && !['openai', 'gemini', 'groq'].includes(id) ? { reasoning_content: reasoning } : {}) }
+    ...(reasoning && !['openai', 'gemini', 'groq'].includes(id) && !isCustomProviderId(id) ? { reasoning_content: reasoning } : {}) }
 }
 
 function checkError(status: number): never {
@@ -48,18 +62,23 @@ function checkError(status: number): never {
   throw Error('模型请求失败，HTTP ' + status)
 }
 
-export async function checkConnection(key: string, model: string, id: ProviderId = official) {
-  if (!key) throw Error('请先在设置中添加 API Key。')
-  const response = await fetch(providers[id].url + '/models', {
-    headers: { Authorization: 'Bearer ' + key }, redirect: 'error', signal: AbortSignal.timeout(15000),
+export async function checkConnection(key: string, model: string, id: ProviderId = official, customUrl?: string) {
+  const builtIn = isBuiltInProvider(id)
+  const baseUrl = builtIn ? providers[id].url : normalizeProviderBaseUrl(customUrl)
+  if (!baseUrl) throw Error('请检查自定义服务商地址。')
+  if (builtIn && !key) throw Error('请先在设置中添加 API Key。')
+  const headers: Record<string, string> = {}
+  if (key) headers.Authorization = 'Bearer ' + key
+  const response = await fetch(baseUrl + '/models', {
+    headers, redirect: 'error', signal: AbortSignal.timeout(15000),
   })
   if (response.status === 404 || response.status === 405) return { status: 'unsupported' as const }
   if (!response.ok) checkError(response.status)
   const result = await response.json() as { data?: { id?: string }[] }
   if (!Array.isArray(result.data)) throw Error('Invalid model list')
   const ids = result.data.map(entry => entry?.id).filter((value): value is string =>
-    typeof value === 'string' && validModel(id, value) && !value.includes(key))
-  const status = ids.includes(model) ? 'listed' as const : 'unlisted' as const
+    typeof value === 'string' && validModel(id, value) && (!key || !value.includes(key)))
+  const status = model && ids.includes(model) ? 'listed' as const : 'unlisted' as const
   return { status, models: [...new Set(ids)].slice(0, 1000).sort() }
 }
 
@@ -108,14 +127,25 @@ export class DeepSeek {
     this.key = key
   }
 
+  private resolveActive(settings: ModelSettings) {
+    const id = settings.provider ?? official
+    const info = resolveProviderInfo(id, settings.customProviders)
+    if (!info) throw Error('当前服务商配置无效，请在设置中检查。')
+    return info
+  }
+
   listProviders() {
-    const id = this.settings().provider ?? official
-    return [{ id, name: providers[id].name }]
+    const active = this.resolveActive(this.settings())
+    return [{ id: active.id, name: active.name }]
   }
   listModels() {
-    const { provider: id = official, model } = this.settings()
-    if (id !== official) return [{ id: model, name: model, provider: id, inputModalities: ['text'] }]
-    return catalog.map(m => ({ ...m, provider }))
+    const settings = this.settings()
+    const id = settings.provider ?? official
+    if (id === official) return catalog.map(m => ({ ...m, provider }))
+    const seen = new Set<string>([settings.model, ...(settings.providerModels?.[id] ?? [])])
+    return [...seen].filter(m => validModel(id, m)).map(m => ({
+      id: m, name: m, provider: id, inputModalities: ['text'],
+    }))
   }
   resolveModelInfo() {
     const { provider: id = official, model, reasoningEffort } = this.settings()
@@ -130,23 +160,28 @@ export class DeepSeek {
 
   async *stream(input: Input) {
     const settings = this.settings()
-    const id = settings.provider ?? official
+    const active = this.resolveActive(settings)
+    const id = active.id
     if (input.provider && input.provider !== id) throw Error('请先在设置中切换到该模型的服务商。')
     const model = input.model || settings.model
-    if (!validModel(id, model) || (id !== official && model !== settings.model)) throw Error('未知的模型。')
+    const knownModels = settings.providerModels?.[id] ?? []
+    const allowedModel = id === official || model === settings.model || knownModels.includes(model)
+    if (!validModel(id, model) || !allowedModel) throw Error('未知的模型。')
     if ((id !== official || model !== 'deepseek-flash') && input.messages.some(m => m.content.some(b => b.type === 'image'))) {
       throw Error('图片消息请选择 DeepSeek Flash。')
     }
     const key = this.key()
-    if (!key) throw Error('请在设置中添加 API Key。')
+    if (!active.isCustom && !key) throw Error('请在设置中添加 API Key。')
     const levels = supportedEfforts(id, model)
     const selected = input.reasoningEffort || settings.reasoningEffort
     const effort = levels.find(level => level === selected) ?? (levels.includes(settings.reasoningEffort) ? settings.reasoningEffort : 'off')
     const messages = input.messages.map(message => encodeMessage(message, id))
     if (input.system) messages.unshift({ role: 'system', content: input.system })
-    const response = await fetch(providers[id].url + '/chat/completions', {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (key) headers.Authorization = 'Bearer ' + key
+    const response = await fetch(active.url + '/chat/completions', {
       method: 'POST', redirect: 'error', signal: input.signal,
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      headers,
       body: JSON.stringify({
         model, messages, stream: true,
         ...(id !== 'zhipu' ? { stream_options: { include_usage: true } } : {}),

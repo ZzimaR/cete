@@ -3,6 +3,7 @@ import { displayBotName, localize, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentPermissionPreset, WorkspaceHost, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
+import { ceteApi } from './api.ts'
 import { namedCreaturePreset } from '../shared/avatars.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
 import { getPreset, presetTileColor } from './avatars/presets.ts'
@@ -342,6 +343,9 @@ export function BotEditorModal({
   const [customApiKeyEnv, setCustomApiKeyEnv] = useState(initial?.modelConfig.apiKeyEnv ?? '')
   const [customApiKey, setCustomApiKey] = useState('')
   const [clearApiKey, setClearApiKey] = useState(false)
+  const [customTesting, setCustomTesting] = useState(false)
+  const [customModels, setCustomModels] = useState<string[]>([])
+  const [customTestNotice, setCustomTestNotice] = useState('')
   const [temperature, setTemperature] = useState(
     initial?.modelConfig.temperature !== undefined ? String(initial.modelConfig.temperature) : '',
   )
@@ -955,6 +959,59 @@ export function BotEditorModal({
                       <input type="checkbox" checked={clearApiKey} onChange={e => setClearApiKey(e.target.checked)} />
                       <span>{t("清除已保存的本地 API Key")}</span>
                     </label>
+                  ) : null}
+                  <div className="cete_workspace_actions">
+                    <button
+                      type="button"
+                      className="cete_btn"
+                      disabled={customTesting || !customBaseUrl.trim()}
+                      onClick={async () => {
+                        setCustomTesting(true)
+                        setCustomTestNotice('')
+                        try {
+                          const res = await ceteApi.testCustomModel({
+                            botId: initial?.id,
+                            baseUrl: customBaseUrl.trim(),
+                            apiKey: customApiKey.trim() || undefined,
+                            apiKeyEnv: customApiKeyEnv.trim() || undefined,
+                            model: customModel.trim() || undefined,
+                          })
+                          const list = res.models ?? []
+                          setCustomModels(list)
+                          if (!customModel.trim() && list[0]) setCustomModel(list[0])
+                          setCustomTestNotice(
+                            res.status === 'listed'
+                              ? t("连接成功，获取到 {count} 个模型", { count: list.length })
+                              : res.status === 'unlisted'
+                                ? t("已连接，获取到 {count} 个模型，可点击下方填入 Model ID。", { count: list.length })
+                                : t("此接口未提供 /models 列表，请手动填写模型 ID。"),
+                          )
+                        } catch (err) {
+                          setCustomModels([])
+                          setCustomTestNotice(err instanceof Error ? err.message : t("连接失败，请检查 Base URL、API Key 与网络。"))
+                        } finally {
+                          setCustomTesting(false)
+                        }
+                      }}
+                    >
+                      {customTesting ? t("正在测试…") : t("测试连接并获取模型")}
+                    </button>
+                  </div>
+                  {customTestNotice ? <div className="cete_hint" role="status">{customTestNotice}</div> : null}
+                  {customModels.length > 0 ? (
+                    <div className="cete_model_chips">
+                      {customModels.slice(0, 24).map(id => (
+                        <button
+                          key={id}
+                          type="button"
+                          className="cete_model_chip"
+                          data-active={customModel === id}
+                          onClick={() => setCustomModel(id)}
+                        >
+                          {id}
+                        </button>
+                      ))}
+                    </div>
                   ) : null}
                 </>
               )}

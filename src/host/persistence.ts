@@ -21,7 +21,7 @@ export function tryClaimConversation(dir: string, botId: string) {
   return tryClaimExecution(dir, 'conversation', botId)
 }
 
-export function tryClaimExecution(dir: string, scope: 'agent' | 'conversation' | 'file', identity: string): (() => void) | undefined {
+export function tryClaimExecution(dir: string, scope: 'agent' | 'conversation' | 'file' | 'workspace', identity: string): (() => void) | undefined {
   const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
   if (!sqlite) throw new CeteError('Conversation claims require SQLite in the DSH runtime.', 'CETE_AGENT_UNAVAILABLE')
   const locksDir = join(dir, scope + '-locks')

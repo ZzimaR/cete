@@ -1,15 +1,29 @@
 import { safeStorage } from 'electron'
+import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync, existsSync, realpathSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { DesktopSettings, SettingsPatch } from '../../../src/shared/desktop.ts'
+import type { CustomProviderUpsert, DesktopSettings, SettingsPatch } from '../../../src/shared/desktop.ts'
 
-import { isProvider, official, providers, validModel, type ProviderId } from '../../../src/shared/providers.ts'
+import {
+  isBuiltInProvider,
+  isCustomProviderId,
+  isProvider,
+  normalizeProviderBaseUrl,
+  official,
+  providers,
+  resolveProviderInfo,
+  validModel,
+  type CustomProvider,
+  type CustomProviderId,
+  type ProviderId,
+} from '../../../src/shared/providers.ts'
 import { supportedEfforts, type Effort } from '../../../src/shared/reasoning.ts'
 
-type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort }
+type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort; models?: string[] }
 interface Stored {
   provider: ProviderId
   profiles: Partial<Record<ProviderId, Profile>>
+  customProviders: CustomProvider[]
   model: DesktopSettings['model']
   reasoningEffort: DesktopSettings['reasoningEffort']
   defaultWorkspace: string
@@ -20,14 +34,57 @@ interface Stored {
   config: Record<string, unknown>
 }
 
+const MAX_CUSTOM_PROVIDERS = 24
+const MAX_CACHED_MODELS = 200
+
 const configKeys = new Set(['defaultTimeoutSec', 'maxHistoryMessages', 'maxAttachmentMb', 'enableAgentMode',
   'semanticRecall', 'memoryWritePolicy', 'backgroundModelMode', 'backgroundProvider', 'backgroundModel'])
 
+function sanitizeModelList(id: ProviderId, raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const unique = new Set<string>()
+  for (const item of raw) {
+    if (typeof item === 'string' && validModel(id, item)) {
+      unique.add(item)
+      if (unique.size >= MAX_CACHED_MODELS) break
+    }
+  }
+  return unique.size > 0 ? [...unique] : []
+}
+
+function validateApiKey(id: ProviderId, key: string) {
+  if (!key) return true
+  if (id === official) return /^sk-[a-zA-Z0-9_-]{12,256}$/.test(key)
+  if (isCustomProviderId(id)) return /^[!-~]{1,512}$/.test(key)
+  return /^[!-~]{12,512}$/.test(key)
+}
+
+function encryptKey(key: string): { encryptedKey?: string; storage: DesktopSettings['credentialStorage'] } {
+  if (!key) return { storage: 'none' }
+  if (safeStorage.isEncryptionAvailable() &&
+    (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text')) {
+    return { encryptedKey: safeStorage.encryptString(key).toString('base64'), storage: 'system' }
+  }
+  return { storage: 'session' }
+}
+
+function sanitizeCustomProvider(input: CustomProviderUpsert, existingId?: CustomProviderId): CustomProvider {
+  const name = typeof input.name === 'string' ? input.name.trim() : ''
+  if (!name || name.length > 60) throw Error('Invalid provider name')
+  const baseUrl = normalizeProviderBaseUrl(input.baseUrl)
+  if (!baseUrl) throw Error('Invalid base URL')
+  const id: CustomProviderId = existingId ?? (isCustomProviderId(input.id) ? input.id : `custom:${randomUUID().slice(0, 12)}` as CustomProviderId)
+  const model = typeof input.model === 'string' ? input.model.trim() : ''
+  if (!validModel(id, model)) throw Error('Invalid model')
+  return { id, name, baseUrl, model }
+}
+
 function apply(stored: Stored, patch: SettingsPatch) {
   if (patch.provider !== undefined) {
-    if (!isProvider(patch.provider)) throw Error('Invalid provider')
+    if (!isProvider(patch.provider, stored.customProviders)) throw Error('Invalid provider')
     stored.provider = patch.provider
-    stored.model = stored.profiles[stored.provider]?.model ?? providers[stored.provider].model
+    const info = resolveProviderInfo(stored.provider, stored.customProviders)
+    stored.model = stored.profiles[stored.provider]?.model ?? info?.model ?? providers[official].model
   }
   if (patch.model !== undefined) {
     if (typeof patch.model !== 'string' || !validModel(stored.provider, patch.model)) throw Error('Invalid model')
@@ -37,7 +94,13 @@ function apply(stored: Stored, patch: SettingsPatch) {
   const allowed = supportedEfforts(stored.provider, stored.model)
   const requested = patch.reasoningEffort ?? previous?.reasoningEffort
   stored.reasoningEffort = requested && allowed.includes(requested) ? requested : 'off'
-  stored.profiles[stored.provider] = { ...previous, model: stored.model, reasoningEffort: stored.reasoningEffort }
+  const cachedModels = patch.models !== undefined ? sanitizeModelList(stored.provider, patch.models) : previous?.models
+  stored.profiles[stored.provider] = {
+    ...previous,
+    model: stored.model,
+    reasoningEffort: stored.reasoningEffort,
+    ...(cachedModels !== undefined ? { models: cachedModels } : {}),
+  }
   if (typeof patch.maxToolSteps === 'number' && Number.isFinite(patch.maxToolSteps)) {
     stored.maxToolSteps = Math.max(1, Math.min(32, Math.floor(patch.maxToolSteps)))
   }
@@ -55,7 +118,7 @@ export class Preferences {
   private file: string
   private dataDir: string
   private stored: Stored = {
-    provider: official, profiles: {}, model: 'deepseek-flash', reasoningEffort: 'off', defaultWorkspace: '',
+    provider: official, profiles: {}, customProviders: [], model: 'deepseek-flash', reasoningEffort: 'off', defaultWorkspace: '',
     notifications: false, closeToTray: false, startAtLogin: false, maxToolSteps: 8,
     config: { memoryWritePolicy: 'suggest', backgroundModelMode: 'off' },
   }
@@ -65,12 +128,30 @@ export class Preferences {
     this.file = join(dir, 'settings.json')
     this.dataDir = join(dir, 'data')
     if (existsSync(this.file)) {
-      const saved = JSON.parse(readFileSync(this.file, 'utf8')) as Stored
-      for (const id of Object.keys(providers) as ProviderId[]) {
+      const saved = JSON.parse(readFileSync(this.file, 'utf8')) as Partial<Stored>
+      if (Array.isArray(saved.customProviders)) {
+        const seen = new Set<string>()
+        for (const raw of saved.customProviders) {
+          if (!raw || typeof raw !== 'object' || !isCustomProviderId(raw.id) || seen.has(raw.id)) continue
+          const baseUrl = normalizeProviderBaseUrl(raw.baseUrl)
+          const name = typeof raw.name === 'string' ? raw.name.trim() : ''
+          const model = typeof raw.model === 'string' ? raw.model.trim() : ''
+          if (!baseUrl || !name || name.length > 60 || !validModel(raw.id, model)) continue
+          seen.add(raw.id)
+          this.stored.customProviders.push({ id: raw.id, name, baseUrl, model })
+          if (this.stored.customProviders.length >= MAX_CUSTOM_PROVIDERS) break
+        }
+      }
+      const allIds: ProviderId[] = [
+        ...(Object.keys(providers) as ProviderId[]),
+        ...this.stored.customProviders.map(item => item.id),
+      ]
+      for (const id of allIds) {
         const profile = saved.profiles?.[id] ?? (id === official ? saved as Profile : undefined)
         if (!profile || !validModel(id, profile.model)) continue
         const { model, encryptedKey, reasoningEffort } = profile
-        this.stored.profiles[id] = { model, encryptedKey, reasoningEffort }
+        const models = sanitizeModelList(id, profile.models)
+        this.stored.profiles[id] = { model, encryptedKey, reasoningEffort, ...(models ? { models } : {}) }
         if (encryptedKey) {
           try {
             this.keys.set(id, { key: safeStorage.decryptString(Buffer.from(encryptedKey, 'base64')), storage: 'system' })
@@ -80,7 +161,8 @@ export class Preferences {
       // Older profiles kept a single DeepSeek preference even when another provider was active.
       const deepSeek = this.stored.profiles[official]
       if (deepSeek && !deepSeek.reasoningEffort) deepSeek.reasoningEffort = saved.reasoningEffort
-      apply(this.stored, { ...saved, reasoningEffort: undefined })
+      const safeSavedProvider = isProvider(saved.provider, this.stored.customProviders) ? saved.provider : official
+      apply(this.stored, { ...saved, provider: safeSavedProvider, reasoningEffort: undefined })
       if (typeof saved.defaultWorkspace === 'string') this.stored.defaultWorkspace = saved.defaultWorkspace
     }
     if (!this.keys.has(official) && environmentKey?.trim()) {
@@ -89,12 +171,35 @@ export class Preferences {
   }
 
   publicSettings(): DesktopSettings {
-    const { profiles: _, ...values } = this.stored
-    return { ...values, dataDir: this.dataDir, credentialStorage: this.keys.get(values.provider)?.storage ?? 'none',
-      hasKey: Boolean(this.credential()) }
+    const { profiles, ...values } = this.stored
+    const configuredProviders: Record<string, boolean> = {}
+    const providerModels: Record<string, string[]> = {}
+    for (const id of Object.keys(providers) as ProviderId[]) {
+      configuredProviders[id] = Boolean(this.keys.get(id)?.key)
+      if (profiles[id]?.models?.length) providerModels[id] = [...profiles[id]!.models!]
+    }
+    for (const custom of this.stored.customProviders) {
+      configuredProviders[custom.id] = Boolean(this.keys.get(custom.id)?.key)
+      if (profiles[custom.id]?.models?.length) providerModels[custom.id] = [...profiles[custom.id]!.models!]
+    }
+    return {
+      ...values,
+      customProviders: this.stored.customProviders.map(item => ({ ...item })),
+      configuredProviders,
+      providerModels,
+      dataDir: this.dataDir,
+      credentialStorage: this.keys.get(values.provider)?.storage ?? 'none',
+      hasKey: Boolean(this.credential()),
+    }
   }
 
-  credential() { return this.keys.get(this.stored.provider)?.key ?? '' }
+  credential(id?: ProviderId) {
+    return this.keys.get(id ?? this.stored.provider)?.key ?? ''
+  }
+
+  modelFor(id: ProviderId) {
+    return this.stored.profiles[id]?.model ?? resolveProviderInfo(id, this.stored.customProviders)?.model ?? ''
+  }
 
   save(patch: SettingsPatch) {
     if ((patch.expectedProvider !== undefined && patch.expectedProvider !== this.stored.provider) ||
@@ -102,7 +207,67 @@ export class Preferences {
       throw Error('Provider changed')
     }
     const next = structuredClone(this.stored)
+    const keyUpdates = new Map<ProviderId, { key: string; storage: DesktopSettings['credentialStorage'] } | null>()
+
+    if (patch.deleteCustomProvider !== undefined) {
+      const targetId = patch.deleteCustomProvider
+      if (!isCustomProviderId(targetId)) throw Error('Invalid custom provider')
+      const idx = next.customProviders.findIndex(item => item.id === targetId)
+      if (idx < 0) throw Error('Custom provider not found')
+      next.customProviders.splice(idx, 1)
+      delete next.profiles[targetId]
+      keyUpdates.set(targetId, null)
+      if (next.provider === targetId) {
+        next.provider = official
+        next.model = next.profiles[official]?.model ?? providers[official].model
+        next.reasoningEffort = next.profiles[official]?.reasoningEffort ?? 'off'
+      }
+    }
+
+    if (patch.upsertCustomProvider !== undefined) {
+      const input = patch.upsertCustomProvider
+      const existing = input.id ? next.customProviders.find(item => item.id === input.id) : undefined
+      if (input.id && !existing) throw Error('Custom provider not found')
+      if (!existing && next.customProviders.length >= MAX_CUSTOM_PROVIDERS) {
+        throw Error('Too many custom providers')
+      }
+      const record = sanitizeCustomProvider(input, existing?.id)
+      const baseUrlChanged = Boolean(existing && existing.baseUrl !== record.baseUrl)
+      if (existing) {
+        const idx = next.customProviders.findIndex(item => item.id === existing.id)
+        next.customProviders[idx] = record
+      } else {
+        next.customProviders.push(record)
+      }
+      const prevProfile = next.profiles[record.id]
+      const models = input.models !== undefined ? sanitizeModelList(record.id, input.models) : prevProfile?.models
+      const nextProfile: Profile = {
+        ...prevProfile,
+        model: record.model,
+        ...(models !== undefined ? { models } : {}),
+      }
+      if (typeof input.apiKey === 'string') {
+        const key = input.apiKey.trim()
+        if (!validateApiKey(record.id, key)) throw Error('Invalid API key')
+        delete nextProfile.encryptedKey
+        const sealed = encryptKey(key)
+        if (sealed.encryptedKey) nextProfile.encryptedKey = sealed.encryptedKey
+        keyUpdates.set(record.id, { key, storage: sealed.storage })
+      } else if (baseUrlChanged) {
+        // Never silently reuse a saved key against a modified endpoint URL.
+        delete nextProfile.encryptedKey
+        keyUpdates.set(record.id, null)
+      }
+      next.profiles[record.id] = nextProfile
+      if (patch.activateCustomProvider || next.provider === record.id) {
+        next.provider = record.id
+        next.model = record.model
+        next.reasoningEffort = 'off'
+      }
+    }
+
     apply(next, patch)
+
     if (typeof patch.defaultWorkspace === 'string') {
       const folder = patch.defaultWorkspace.trim()
       if (folder) {
@@ -115,24 +280,28 @@ export class Preferences {
         next.defaultWorkspace = ''
       }
     }
-    let key = ''
-    let storage: DesktopSettings['credentialStorage'] = 'none'
+
     if (typeof patch.apiKey === 'string') {
-      key = patch.apiKey.trim()
-      if (key && !(next.provider === official ? /^sk-[a-zA-Z0-9_-]{12,256}$/ : /^[!-~]{12,512}$/).test(key)) {
-        throw Error('Invalid API key')
-      }
+      const key = patch.apiKey.trim()
+      if (!validateApiKey(next.provider, key)) throw Error('Invalid API key')
       delete next.profiles[next.provider]!.encryptedKey
-      storage = key ? 'session' : 'none'
-      if (key && safeStorage.isEncryptionAvailable() &&
-        (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text')) {
-        next.profiles[next.provider]!.encryptedKey = safeStorage.encryptString(key).toString('base64')
-        storage = 'system'
-      }
+      const sealed = encryptKey(key)
+      if (sealed.encryptedKey) next.profiles[next.provider]!.encryptedKey = sealed.encryptedKey
+      keyUpdates.set(next.provider, { key, storage: sealed.storage })
     }
+
+    // Ensure active provider is always valid (and never points to a deleted built-in/custom entry).
+    if (!isBuiltInProvider(next.provider) && !next.customProviders.some(item => item.id === next.provider)) {
+      next.provider = official
+      next.model = next.profiles[official]?.model ?? providers[official].model
+    }
+
     writeFileSync(this.file + '.tmp', JSON.stringify(next, null, 2), { mode: 0o600 })
     renameSync(this.file + '.tmp', this.file)
-    if (typeof patch.apiKey === 'string') this.keys.set(next.provider, { key, storage })
+    for (const [id, entry] of keyUpdates) {
+      if (entry === null || !entry.key) this.keys.delete(id)
+      else this.keys.set(id, entry)
+    }
     this.stored = next
     return this.publicSettings()
   }

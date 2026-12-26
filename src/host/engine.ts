@@ -1,4 +1,5 @@
 import { historyTarget } from '../shared/sessions/catalog.ts'
+import { formatQuotedContext, sanitizeMessageQuote } from '../shared/quote.ts'
 import type { MemorySource } from '../shared/consolidation.ts'
 import { ASSIGNMENT_GUIDANCE, DELIVERY_GUIDANCE, ROLE_DESIGN } from '../shared/roles.ts'
 import { containsSecretPattern } from './memory/extraction.ts'
@@ -25,6 +26,7 @@ import type {
   CollabTaskRecord,
   CompactionSummary,
   HostToolInfo,
+  MessageQuote,
   MessageRecord,
   OutgoingMessage,
   RoomMode,
@@ -102,6 +104,8 @@ export interface AskOptions {
   delegationDepth?: number
   /** Explicit skill IDs invoked by the user via /skill picker. */
   explicitSkillIds?: string[]
+  /** Optional quoted message reference attached to the user's message. */
+  replyTo?: MessageQuote
   /** Breakpoint resume: retry/continue starting from this aborted or failed bot message without re-running earlier speakers. */
   resumeFromMessageId?: string
   /** Internal: attribution when a message is sent by another Bot via cete_dm. */
@@ -158,7 +162,7 @@ export class CeteRuntime {
     this.outbox = new MessageOutbox(this.tasks.database, store,
       options => this.ask(options),
       (room, members, item) => this.dispatchDuringRun(room, members, item),
-      target => this.findActiveRunForTarget(target),
+      (target, sessionId) => this.findActiveRunForTarget(target, sessionId),
     )
     this.scheduler = new AgentScheduler(store.dataDir, ownerId => {
       if (this.disposed) return
@@ -282,7 +286,8 @@ export class CeteRuntime {
     // under the task lease, before a worker can perform any side effects.
     const reviewer = task.reviewPhase && task.acceptance?.reviewer
       ? this.store.getBot(task.acceptance.reviewer.id) : undefined
-    const releaseAgent = reviewer ? this.scheduler.tryExclusive(reviewer) : this.scheduler.tryAcquire(owner)
+    const slotScope = `${task.conversationId}::${task.sessionId ?? '__legacy__'}`
+    const releaseAgent = reviewer ? this.scheduler.tryExclusive(reviewer, slotScope) : this.scheduler.tryAcquire(owner, slotScope)
     if (!releaseAgent) {
       this.tasks.markReady(task.id)
       return
@@ -463,15 +468,20 @@ export class CeteRuntime {
     return this.activeRuns.size
   }
 
-  private findActiveRunForTarget(botId: string): ActiveRun | undefined {
+  private findActiveRunForTarget(botId: string, sessionId?: string, exactSession = false): ActiveRun | undefined {
     for (const run of this.activeRuns.values()) {
-      if (run.botId === botId) return run
+      if (run.botId !== botId) continue
+      if (exactSession) {
+        if (run.sessionId === sessionId) return run
+      } else if (sessionId === undefined || run.sessionId === sessionId) {
+        return run
+      }
     }
     return undefined
   }
 
-  getActiveRunIdForTarget(botId: string): string | undefined {
-    return this.findActiveRunForTarget(botId)?.runId
+  getActiveRunIdForTarget(botId: string, sessionId?: string, exactSession = false): string | undefined {
+    return this.findActiveRunForTarget(botId, sessionId, exactSession)?.runId
   }
 
   cancelRun(runId: string): boolean {
@@ -1450,14 +1460,19 @@ export class CeteRuntime {
 
   private taskContent(message: MessageRecord): string {
     const attachments = message.attachments ?? []
-    return [message.text, attachments.length ? buildAttachmentContext(this.store, attachments) : '']
-      .filter(Boolean).join('\n\n')
+    return [
+      formatQuotedContext(message.replyTo),
+      message.text,
+      attachments.length ? buildAttachmentContext(this.store, attachments) : '',
+    ].filter(Boolean).join('\n\n')
   }
 
   private dispatchDuringRun(room: BotRecord, members: BotRecord[], item: OutgoingMessage) {
     const attachments = resolveAttachments(this.store, item.attachmentIds, undefined, this.getConfig().maxAttachmentMb)
+    const replyTo = sanitizeMessageQuote(item.replyTo)
     const message = this.store.appendMessage(historyTarget(room.id, item.sessionId), {
-      role: 'user', text: item.text, attachments, explicitSkillIds: item.explicitSkillIds, status: 'done',
+      role: 'user', text: item.text, attachments, explicitSkillIds: item.explicitSkillIds,
+      ...(replyTo ? { replyTo } : {}), status: 'done',
     })
     const coordinator = room.roomMode === 'coordinator' ? this.store.requireBot(room.memberIds[0]!) : undefined
     this.dispatchBackgroundTasks(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', members, this.taskContent(message), coordinator, item.sessionId)
@@ -1622,11 +1637,13 @@ export class CeteRuntime {
         emitRunErrorOnThrow = true
       } else {
         const cleanExplicitSkills = [...new Set((options.explicitSkillIds ?? []).map(s => String(s).trim()).filter(Boolean))]
+        const cleanReplyTo = sanitizeMessageQuote(options.replyTo)
         userMessage = this.store.appendMessage(historyTarget(target.id, sessionId), {
           role: 'user',
           text,
           attachments,
           ...(cleanExplicitSkills.length > 0 ? { explicitSkillIds: cleanExplicitSkills } : {}),
+          ...(cleanReplyTo ? { replyTo: cleanReplyTo } : {}),
           ...(options.dmFrom ? {
             dmFromBotId: options.dmFrom.id,
             dmFromBotName: options.dmFrom.name,

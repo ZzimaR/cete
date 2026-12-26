@@ -17,13 +17,15 @@ interface Props {
   selectItem: (id: string) => void
   setLightboxUrl: (url: string) => void
   sending: boolean
+  onReply?: () => void
+  onJumpToMessage?: (messageId: string) => void
   handleEditResend: () => Promise<void>
   handleDeleteMessage: (id: string) => Promise<void>
 }
 
 export function UserMessage({
   msg, botById, editingMsg, setEditingMsg, skills, selectItem, setLightboxUrl, sending,
-  handleEditResend, handleDeleteMessage,
+  onReply, onJumpToMessage, handleEditResend, handleDeleteMessage,
 }: Props) {
   if (msg.dmFromBotName) {
     const fromBot = msg.dmFromBotId ? botById.get(msg.dmFromBotId) : undefined
@@ -60,7 +62,20 @@ export function UserMessage({
   }
   const isEditing = editingMsg?.id === msg.id
   return (
-    <div data-cete-message="" className="cete_turn" data-role="user">
+    <div data-cete-message={msg.id} className="cete_turn" data-role="user">
+      {!isEditing && msg.replyTo ? (
+        <button
+          type="button"
+          className="cete_quote_card"
+          title={`${t("跳转到原消息")} · ${msg.replyTo.senderName}: ${msg.replyTo.preview}`}
+          onClick={() => onJumpToMessage?.(msg.replyTo!.messageId)}
+        >
+          <span className="cete_quote_card_icon" aria-hidden="true"><Icon name="quote" size={13} /></span>
+          <span className="cete_quote_card_who">{msg.replyTo.senderName}</span>
+          <span className="cete_quote_card_sep" aria-hidden="true">·</span>
+          <span className="cete_quote_card_body">{msg.replyTo.preview}</span>
+        </button>
+      ) : null}
       <div className="cete_user_bubble">
         {isEditing ? (
           <div className="cete_edit_inline">
@@ -143,6 +158,17 @@ export function UserMessage({
       </div>
       {!isEditing ? (
         <div className="cete_user_actions">
+          {onReply ? (
+            <button
+              type="button"
+              className="cete_icon_btn"
+              title={t("引用回复")}
+              aria-label={t("引用回复")}
+              onClick={onReply}
+            >
+              <Icon name="reply" size={13} />
+            </button>
+          ) : null}
           {msg.text ? (
             <button
               type="button"

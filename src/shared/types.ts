@@ -303,8 +303,19 @@ export interface ChangeDetail {
   lines: { type: 'add' | 'delete' | 'same'; value: string }[]
 }
 
+export interface MessageQuote {
+  messageId: string
+  role: 'user' | 'bot'
+  senderId?: string
+  senderName: string
+  /** Truncated single-line preview of the quoted message. */
+  preview: string
+}
+
 export interface MessageRecord {
   changes?: FileChange[]
+  /** Optional reference to an earlier message quoted/replied to by the user. */
+  replyTo?: MessageQuote
   /** Versions of shared room conclusions directly used in this reply. No source IDs or text. */
   sharedDecisionRefs?: Array<{ id: string; updatedAtMs: number }>
   /** Read-time flag only. The original message remains unchanged. */
@@ -727,6 +738,7 @@ export interface OutgoingMessage {
   attachmentIds: string[]
   fileNames: string[]
   explicitSkillIds?: string[]
+  replyTo?: MessageQuote
   dispatchMode?: DispatchMode
   reviewReworks?: number
   error?: string
