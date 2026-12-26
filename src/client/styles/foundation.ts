@@ -199,20 +199,8 @@ export const foundationStyles = `
   box-shadow: inset 0 0 0 1px light-dark(#1721220a, #ffffff12);
   pointer-events: none;
 }
-.cete_av[data-preset='true'] {
-  background: light-dark(
-    color-mix(in srgb, var(--cete-av-bg, #334155) 14%, white),
-    color-mix(in srgb, var(--cete-av-bg, #334155) 32%, #414243)
-  );
-}
 .cete_av[data-contrast='lift'] {
   background: color-mix(in srgb, var(--cete-av-bg, #334155) 65%, white);
-}
-.cete_av[data-preset='true'][data-contrast='lift'] {
-  background: light-dark(
-    color-mix(in srgb, var(--cete-av-bg, #334155) 14%, white),
-    color-mix(in srgb, var(--cete-av-bg, #334155) 24%, #646568)
-  );
 }
 .cete_av[data-plain='true'] { background: transparent; }
 .cete_av[data-contrast='light'] .cete_av_letter { color: #111; text-shadow: none; }

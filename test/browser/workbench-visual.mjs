@@ -58,6 +58,10 @@ try {
   await row('Moby').click()
   await shell.locator('.cete_hero').waitFor()
   await theme('light')
+  const tile = name => row(name).locator('.cete_av').first().evaluate(el => getComputedStyle(el).backgroundColor)
+  // Check the rendered tile, including any CSS overrides on the selected row.
+  assert.equal(await tile('Moby'), 'rgb(148, 218, 250)')
+  assert.notEqual(await tile('Cete 管家'), await tile('Orca'))
   await responsive('direct-empty')
   await shell.locator('.cete_header_more summary').click()
   await responsive('direct-options')
@@ -69,6 +73,8 @@ try {
   await row('鲸群议会').click()
   await shell.locator('.cete_hero').waitFor()
   await theme('dark')
+  assert.equal(await tile('Moby'), 'rgb(35, 90, 136)')
+  assert.notEqual(await tile('Cete 管家'), await tile('Orca'))
   await responsive('room-empty')
   await shell.getByTitle('切换团队协作模式').click()
   await responsive('collaboration-menu')
@@ -98,6 +104,8 @@ try {
   await theme('light')
   await row('Moby').hover()
   await row('Moby').locator('.cete_item_edit').click()
+  const selectedSwatch = edit.locator('.cete_swatch[aria-pressed=true]')
+  assert.equal(await selectedSwatch.evaluate(el => getComputedStyle(el).backgroundColor), await tile('Moby'))
   for (const [index, name] of ['agent-info', 'agent-prompt', 'agent-model', 'agent-memory', 'agent-advanced'].entries()) {
     await edit.locator('.cete_modal_tab').nth(index).click()
     await responsive(name, edit)

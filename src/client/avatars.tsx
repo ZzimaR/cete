@@ -1,5 +1,5 @@
 import React from 'react'
-import { AVATAR_PRESETS, avatarPresetsFor, getPreset, hashSeed, LETTER_PRESET, resolvePresetId } from './avatars/presets.ts'
+import { AVATAR_PRESETS, avatarPresetsFor, getPreset, hashSeed, LETTER_PRESET, presetTileColor, resolvePresetId } from './avatars/presets.ts'
 import { avatarClip, type SpriteFrame } from './avatars/renderer.ts'
 import type { AvatarCue, AvatarState } from './avatars/motion.ts'
 
@@ -175,20 +175,14 @@ function StatusGlyph({ state }: { state: AvatarState }) {
   )
 }
 
-// Only restyle unchanged starter tiles. User-picked colors can match another starter.
-const starterColors: Record<string, string> = {
-  'bot-assistant': '#4d6bfe', 'bot-architect': '#3b5bdb', 'bot-researcher': '#0891b2',
-  'bot-scribe': '#0ea5e9', 'room-council': '#7c3aed',
-}
-
 /** Rounded pixel tile with the bot's sea creature (or a letter badge fallback). */
 export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, state = 'idle', animate = false, reactive = false, className }: BotAvatarProps) {
   const presetId = resolvePresetId(preset, seed)
   const presetObj = getPreset(presetId)
   const frame = useSpriteFrame(presetObj ? presetId : null, state, animate, reactive, seed)
-  const presetTile = presetObj && (color.toLowerCase() === presetObj.color.toLowerCase() || starterColors[seed] === color.toLowerCase())
+  const presetTile = presetTileColor(presetObj, seed, color)
   const luminance = tileLuminance(color)
-  const lift = presetObj?.darkBody && (presetTile || luminance < 0.045)
+  const lift = presetObj?.darkBody && !presetTile && luminance < 0.045
   const radius = Math.max(4, Math.round(size * 0.26))
   return (
     <span
@@ -197,7 +191,7 @@ export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, 
       data-state={state}
       data-plain={color === 'transparent' ? 'true' : undefined}
       data-contrast={lift ? 'lift' : !presetTile && luminance > 0.18 ? 'light' : undefined}
-      style={{ width: size, height: size, borderRadius: radius, ['--cete-av-bg' as string]: color }}
+      style={{ width: size, height: size, borderRadius: radius, ['--cete-av-bg' as string]: presetTile ?? color }}
     >
       {frame ? (
         <SpriteSvg frame={frame} size={Math.round(size * 0.86)} />

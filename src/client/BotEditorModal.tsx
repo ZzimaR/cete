@@ -5,6 +5,7 @@ import type { AgentPermissionPreset, WorkspaceHost, AvailableModelInfo, PublicBo
 import type { BotSavePayload } from './api.ts'
 import { namedCreaturePreset } from '../shared/avatars.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
+import { getPreset, presetTileColor } from './avatars/presets.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { EditorMemory } from './memory/EditorMemory.tsx'
@@ -301,7 +302,14 @@ export function BotEditorModal({
   const [avatarColor, setAvatarColor] = useState(initial?.avatarColor ?? presetColor(initialPreset))
   const avatarSeed = initial?.id ?? 'new'
   const originalColor = initial?.avatarColor?.toLowerCase()
-  const swatches = originalColor && !SWATCHES.includes(originalColor) ? [...SWATCHES, originalColor] : SWATCHES
+  const colors = originalColor && !SWATCHES.includes(originalColor) ? [...SWATCHES, originalColor] : SWATCHES
+  const selectedPreset = getPreset(avatarPreset)
+  // A starter swatch and the preset default can render identically. Keep the selected value.
+  const swatches = new Map<string, string>()
+  for (const hex of colors) {
+    const background = presetTileColor(selectedPreset, avatarSeed, hex) ?? hex
+    if (!swatches.has(background) || hex === avatarColor.toLowerCase()) swatches.set(background, hex)
+  }
   const [avatarEmoji, setAvatarEmoji] = useState(initial?.avatarEmoji ?? '')
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
   const [templateId, setTemplateId] = useState('')
@@ -705,12 +713,12 @@ export function BotEditorModal({
                 <div className="cete_field">
                   <span className="cete_label">{t("底色")}</span>
                   <div className="cete_swatch_row">
-                    {swatches.map(hex => (
+                    {Array.from(swatches, ([background, hex]) => (
                       <button
                         key={hex}
                         type="button"
                         className="cete_swatch"
-                        style={{ backgroundColor: hex }}
+                        style={{ backgroundColor: background }}
                         data-active={avatarColor.toLowerCase() === hex.toLowerCase()}
                         aria-pressed={avatarColor.toLowerCase() === hex.toLowerCase()}
                         onClick={() => { setAvatarColor(hex); setPresetTouched(true) }}
