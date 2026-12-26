@@ -471,6 +471,7 @@ export interface WorkspaceFilesSnapshot {
 }
 
 export interface HistorySearchHit {
+  sessionId?: string
   botId: string
   botName: string
   messageId: string

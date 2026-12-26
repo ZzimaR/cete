@@ -30,6 +30,7 @@ export { createCeteFetchRoutes, registerCeteRoutes } from './routes.ts'
 export { nextCronMs } from './schedules.ts'
 export { registerCeteTools } from './tools.ts'
 export type * from '../shared/types.ts'
+export type { CreateSessionInput, HistoryTarget, SessionListItem, SessionRecord, SessionRef } from '../shared/sessions/catalog.ts'
 
 export const name = 'cete'
 export const inject = ['tools']

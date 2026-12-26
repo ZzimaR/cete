@@ -29,8 +29,10 @@ export function markdownPreview(text: string, max = 90): string {
   return out.join(' ').replace(/\s+/g, ' ').trim().slice(0, max)
 }
 
-export function historyPrefix(messages: MessageRecord[], count = messages.length): string {
+function historyPrefix(messages: MessageRecord[], scope?: string, count = messages.length): string {
   const hash = createHash('sha256')
+  // Unscoped histories retain their existing cursor format.
+  if (scope) hash.update(scope).update('\0')
   for (let i = 0; i < count; i++) hash.update(messages[i]!.id).update('\0')
   return hash.digest('hex')
 }
@@ -57,6 +59,7 @@ export interface HistoryPageOptions {
 
 /** Bound to one session. Message reads return a private snapshot for editing. */
 export interface HistoryIO {
+  cursorScope?: string
   revision(): string | undefined
   readMessages(): MessageRecord[]
   writeMessages(messages: MessageRecord[]): string | undefined
@@ -95,7 +98,7 @@ export class SessionHistory {
     const last = messages.at(-1)
     const summary = {
       revision,
-      prefix: historyPrefix(messages),
+      prefix: historyPrefix(messages, this.io.cursorScope),
       lastId: last?.id,
       count: messages.length,
       preview: last ? markdownPreview(last.text) : undefined,
@@ -187,8 +190,8 @@ export class SessionHistory {
     const cursorIndex = options?.cursorId ? all.findIndex(m => m.id === options.cursorId) : -1
     const cursor = all[cursorIndex]
     const reset = Boolean(options?.cursorId && (!cursor ||
-      (options.prefix && options.prefix !== historyPrefix(all, cursorIndex + 1))))
-    const prefix = historyPrefix(all)
+      (options.prefix && options.prefix !== historyPrefix(all, this.io.cursorScope, cursorIndex + 1))))
+    const prefix = historyPrefix(all, this.io.cursorScope)
     const afterSeq = reset ? 0 : cursor && !options?.beforeSeq ? cursor.seq : Number(options?.afterSeq || 0)
     const beforeSeq = reset ? Infinity : options?.beforeSeq || Infinity
     const filtered = afterSeq > 0 || beforeSeq < Infinity

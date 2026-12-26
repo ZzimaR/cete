@@ -42,11 +42,18 @@ function errorToStatus(err: unknown): number {
 }
 
 async function readJson<T>(req: Request): Promise<T> {
+  let body: T
   try {
-    return await req.json() as T
+    body = await req.json() as T
   } catch {
     throw new CeteError('Invalid JSON request body.', 'CETE_INVALID_ARGS')
   }
+  // Until execution, outbox and tools carry the same reference, these routes
+  // only serve the original conversation. Never silently redirect a scoped write.
+  if (body && typeof body === 'object' && Object.hasOwn(body, 'sessionId')) {
+    throw new CeteError('This endpoint does not support a session selector.', 'CETE_INVALID_ARGS')
+  }
+  return body
 }
 
 function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
@@ -55,6 +62,9 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
   const wrap = (fn: (req: Request) => Promise<Response>): ((req: Request) => Promise<Response>) => {
     return async (req: Request) => {
       try {
+        if (new URL(req.url).searchParams.has('sessionId')) {
+          throw new CeteError('This endpoint does not support a session selector.', 'CETE_INVALID_ARGS')
+        }
         return await fn(req)
       } catch (err) {
         return jsonResponse(

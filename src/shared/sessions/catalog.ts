@@ -1,3 +1,18 @@
+/** Explicit session references never resolve through a display name or UI selection. */
+export interface SessionRef {
+  targetId: string
+  sessionId: string
+}
+
+/** String targets are the original, single-history store API. */
+export type HistoryTarget = string | SessionRef
+
+export interface SessionListItem extends SessionRecord {
+  messageCount: number
+  lastPreview?: string
+  lastAtMs?: number
+}
+
 export interface SessionRecord {
   id: string
   targetId: string
