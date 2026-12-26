@@ -170,12 +170,9 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   const all = [...drafts, ...[...catalog.values()].flat().filter(row => !pendingIds.has(row.id))]
   const sorted = all.sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
     (b.lastAtMs ?? b.updatedAtMs) - (a.lastAtMs ?? a.updatedAtMs))
-  const current = sorted.filter(row => row.targetId === targetId && row.archivedAtMs === undefined)
-  const recent = current.slice(0, prefs.recentLimit)
-  if (active && !recent.includes(active) && active.archivedAtMs === undefined) recent.splice(-1, 1, active)
   return {
     drafts, selections, catalog, restoreDrafts,
-    key, active, discardEmpty, recent, sorted, refresh, start, choose, setMode, save, pin, pins, browser, setBrowser, titleFor,
+    key, active, discardEmpty, sorted, refresh, start, choose, setMode, save, pin, pins, browser, setBrowser, titleFor,
     error: failed === targetId && Boolean(targetId), unavailable, pending: pending.has(key),
     onComposingChange: (isComposing: boolean, text: string) => setComposing(isComposing ? { id: key, title: draftTitle(text) } : undefined),
     scope: { key, sessionId, sendDraft },

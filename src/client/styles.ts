@@ -13,6 +13,7 @@ import { activityStyles } from './styles/activity.ts'
 import { workspaceStyles } from './styles/workspace.ts'
 import { queueStyles } from './styles/queue.ts'
 import { responsiveStyles } from './styles/responsive.ts'
+import { sessionFilterStyles } from './styles/session-filter.ts'
 import { selectStyles } from './styles/select.ts'
 import { dockStyles } from './styles/dock.ts'
 import { editorStyles } from './styles/editor.ts'
@@ -54,6 +55,7 @@ export const CETE_CSS = [
   consultationsStyles,
   backgroundTasksStyles,
   sessionStyles,
+  sessionFilterStyles,
 ].join('\n')
 
 export function ensureCeteStyles(): void {

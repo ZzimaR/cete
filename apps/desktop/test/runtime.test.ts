@@ -3,7 +3,8 @@ import test from 'node:test'
 import { linkSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { DeepSeek, parseStream, type Input } from '../src/deepseek.ts'
+import { providers, validModel } from '../../../src/shared/providers.ts'
+import { checkConnection, DeepSeek, parseStream, type Input } from '../src/deepseek.ts'
 import { workspaceTools, checkedPath, guardProfile } from '../src/files.ts'
 import { localAgents, permissions } from '../src/agent.ts'
 
@@ -40,25 +41,53 @@ test('DeepSeek assembles fragmented SSE, Unicode, indexed tool calls and usage',
 })
 
 test('compatible providers use fixed origins and reject stale routes before sending', async t => {
-  const endpoints = { moonshot: 'https://api.moonshot.cn/v1', openrouter: 'https://openrouter.ai/api/v1' }
+  const endpoints = {
+    moonshot: 'https://api.moonshot.cn/v1', openrouter: 'https://openrouter.ai/api/v1',
+    qwen: 'https://dashscope.aliyuncs.com/compatible-mode/v1', zhipu: 'https://open.bigmodel.cn/api/paas/v4',
+    siliconflow: 'https://api.siliconflow.cn/v1', openai: 'https://api.openai.com/v1',
+    gemini: 'https://generativelanguage.googleapis.com/v1beta/openai', groq: 'https://api.groq.com/openai/v1',
+  }
   const mock = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
     const payload = JSON.parse(String(options.body))
     assert.equal(url, endpoints[payload.model as keyof typeof endpoints] + '/chat/completions')
     assert.equal(options.redirect, 'error')
+    const modern = ['openai', 'groq'].includes(payload.model)
+    assert.equal(payload.max_tokens, modern ? undefined : 128)
+    assert.equal(payload.max_completion_tokens, modern ? 128 : undefined)
     assert.equal(payload.thinking, undefined)
     assert.equal(payload.reasoning_effort, undefined)
     assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer test-' + payload.model)
     return new Response(stream(choice({ content: 'ok' }, 'stop')))
   })
-  for (const id of ['moonshot', 'openrouter'] as const) {
+  for (const id of Object.keys(endpoints) as (keyof typeof endpoints)[]) {
+    assert.ok(validModel(id, providers[id].model))
     const client = new DeepSeek(() => ({ provider: id, model: id, reasoningEffort: 'max', maxToolSteps: 3 }), () => 'test-' + id)
     assert.equal(client.listProviders()[0]?.id, id)
     assert.equal(client.listModels()[0]?.id, id)
     await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: 'deepseek-official', model: id })))
     await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: id, model: '../invalid' })))
-    await Array.fromAsync(client.stream({ messages: [], provider: id, model: id }))
+    await Array.fromAsync(client.stream({ messages: [], provider: id, model: id, maxTokens: 128 }))
   }
-  assert.equal(mock.mock.callCount(), 2)
+  assert.equal(mock.mock.callCount(), Object.keys(endpoints).length)
+})
+
+test('connection test lists distinct valid IDs without generating text or passing through response data', async t => {
+  const mock = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    assert.equal(url, 'https://api.openai.com/v1/models')
+    assert.equal(options.redirect, 'error')
+    assert.equal(options.body, undefined)
+    assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer test-only')
+    return Response.json({ data: ['gpt-4.1-mini', '../invalid', 'gpt-4.1-mini', '', 'test-only', 'other'].map(id => ({ id })) })
+  })
+  await assert.rejects(checkConnection('', 'unused', 'openai'))
+  assert.equal(mock.mock.callCount(), 0)
+  assert.deepEqual(await checkConnection('test-only', 'gpt-4.1-mini', 'openai'),
+    { status: 'listed', models: ['gpt-4.1-mini', 'other'] })
+  assert.equal((await checkConnection('test-only', 'unlisted', 'openai')).status, 'unlisted')
+  mock.mock.mockImplementation(async () => new Response('', { status: 405 }))
+  assert.equal((await checkConnection('test-only', 'other', 'openai')).status, 'unsupported')
+  mock.mock.mockImplementation(async () => new Response('', { status: 401 }))
+  await assert.rejects(checkConnection('test-only', 'other', 'openai'), /无效/)
 })
 
 test('provider boundary, broken streams and API errors fail closed', async t => {

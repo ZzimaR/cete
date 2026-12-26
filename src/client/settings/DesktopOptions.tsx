@@ -10,6 +10,13 @@ const models: Array<[DesktopSettings['model'], string]> = [
   ['deepseek-flash', 'DeepSeek Flash'], ['deepseek-v4-pro', 'DeepSeek V4 Pro'],
 ]
 
+function providerName(id: ProviderId) {
+  if (id === 'qwen') return t("阿里云百炼（北京）")
+  if (id === 'zhipu') return t("智谱 AI")
+  if (id === 'siliconflow') return t("硅基流动")
+  return providers[id].name
+}
+
 function efforts(): Array<[DesktopSettings['reasoningEffort'], string]> {
   return [['off', t("关闭推理")], ['high', t("高")], ['max', t("最高")]]
 }
@@ -77,7 +84,7 @@ export function DesktopModelPicker({ inherited, onConfigure }: { inherited: bool
     {error && <span className="cete_hint" role="alert">{t("设置未保存")}</span>}
     {inherited && <div className="cete_model_picker">
       {!deepSeek ? <button type="button" className="cete_model_edit" onClick={onConfigure}
-        title={providers[settings.provider].name + ' · ' + settings.model}>
+        title={providerName(settings.provider) + ' · ' + settings.model}>
         <Icon name="layers" size={15} /><span>{settings.model}</span><Icon name="chevronDown" size={12} />
       </button> : <><label title={scope}>
         <img width="19" height="14" src={deepSeekIcon} alt="" />
@@ -109,11 +116,13 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
   const [removing, setRemoving] = useState(false)
+  const [listed, setListed] = useState<string[]>([])
+  const modelInput = useRef<HTMLInputElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
   const bridge = window.ceteDesktop
   if (!bridge) return null
   if (!settings) return <div className="cete_hint" role="status">{error ? t("无法读取桌面设置。") : t("正在读取…")}</div>
-  const current = providers[settings.provider]
+  const current = providerName(settings.provider)
   const switching = candidate && candidate !== settings.provider
   const disabled = busy || pending
   const pickFolder = async () => {
@@ -128,9 +137,14 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
   const test = async () => {
     setNotice('')
     setPending(true)
+    setListed([])
     try {
       const result = await bridge.testConnection()
-      setNotice(result.ok ? t("连接成功") : t("连接失败，请检查已保存的密钥和网络。"))
+      setListed(result.models ?? [])
+      setNotice(result.status === 'listed' ? t("连接成功")
+        : result.status === 'unlisted' ? t("已连接，列表中没有当前模型。请核对模型 ID。")
+        : result.status === 'unsupported' ? t("此接口未提供模型列表，无法验证连接。可手动填写模型 ID。")
+        : t("连接失败，请检查已保存的密钥和网络。"))
     } catch { setNotice(t("连接失败，请检查已保存的密钥和网络。")) }
     finally { setPending(false) }
   }
@@ -142,6 +156,7 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
     setNotice('')
     if (await save({ apiKey, expectedProvider: settings.provider })) {
       input.value = ''
+      setListed([])
       setRemoving(false)
       setNotice(clear ? t("已移除本地密钥") : t("已更新密钥"))
     }
@@ -157,8 +172,8 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
     {section === 'provider' ? <>
       <div className="cete_cfg_card">
         <Options label={t("模型服务商")} value={candidate ?? settings.provider} disabled={disabled}
-          options={Object.entries(providers).map(([id, p]) => [id as ProviderId, p.name])}
-          onChange={id => { choose(id); setNotice(''); setRemoving(false) }} />
+          options={(Object.keys(providers) as ProviderId[]).map(id => [id, providerName(id)])}
+          onChange={id => { choose(id); setListed([]); setNotice(''); setRemoving(false) }} />
         <div className="cete_hint">{providers[candidate ?? settings.provider].url}</div>
         {switching && <>
           <div className="cete_hint">{t("切换后，使用默认模型的对话、定时任务和后台请求会将上下文发送给新服务商。密钥分别保存。")}</div>
@@ -172,8 +187,8 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
         <div className="cete_hint">{source[settings.credentialStorage]}</div>
         <form className="cete_key_setup" onSubmit={event => { event.preventDefault(); void saveKey(false) }}>
           <input type="password" autoComplete="new-password" spellCheck={false} className="cete_input" required
-            ref={keyInput} disabled={disabled} aria-label={current.name + " API Key"}
-            placeholder={settings.hasKey ? t("输入新密钥以替换") : current.name + " API Key"} />
+            ref={keyInput} disabled={disabled} aria-label={current + " API Key"}
+            placeholder={settings.hasKey ? t("输入新密钥以替换") : current + " API Key"} />
           <button type="submit" className="cete_btn cete_btn_primary" disabled={disabled}>{t("保存密钥")}</button>
         </form>
         <div className="cete_workspace_actions">
@@ -199,7 +214,16 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
         <Options label={t("推理强度")} value={settings.reasoningEffort} options={efforts()} disabled={disabled}
           onChange={reasoningEffort => void save({ reasoningEffort })} />
         <div className="cete_hint">{t("仅影响采用默认模型的后续请求。更强的推理可能增加用量与耗时。")}</div>
-        </> : <form className="cete_key_setup" key={settings.provider + settings.model} onSubmit={event => {
+        </> : <>
+        {listed.length > 0 && <Options label={t("服务商模型")} value="" disabled={disabled}
+          options={[['', t("选择模型填入下方")], ...listed.map(id => [id, id] as [string, string])]}
+          onChange={id => {
+            if (modelInput.current && id) {
+              modelInput.current.value = id
+              modelInput.current.focus()
+            }
+          }} />}
+        <form className="cete_key_setup" key={settings.provider + settings.model} onSubmit={event => {
           event.preventDefault()
           const model = String(new FormData(event.currentTarget).get('model')).trim()
           if (validModel(settings.provider, model)) {
@@ -207,10 +231,11 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
             void save({ model, expectedProvider: settings.provider }).then(ok => { if (ok) setNotice(t("已保存模型")) })
           } else setNotice(t("请检查模型 ID"))
         }}>
-          <input className="cete_input" aria-label={t("模型 ID")} name="model" required maxLength={128}
+          <input ref={modelInput} className="cete_input" aria-label={t("模型 ID")} name="model" required maxLength={128}
             spellCheck={false} defaultValue={settings.model} disabled={disabled} />
           <button type="submit" className="cete_btn" disabled={disabled}>{t("保存模型")}</button>
-        </form>}
+        </form>
+        </>}
       </div>}
     </> : <>
       <div className="cete_cfg_card">

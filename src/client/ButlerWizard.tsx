@@ -113,7 +113,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
   </>
 
   return (
-    <dialog ref={dialog} className="cete_modal cete_wizard" data-browse={!draft} aria-labelledby="cete-wizard-title"
+    <dialog ref={dialog} closedby="any" className="cete_modal cete_wizard" data-browse={!draft} aria-labelledby="cete-wizard-title"
       onCancel={e => { e.preventDefault(); if (!(draft && busy)) onClose() }}>
       {!draft ? <>
         <button className="cete_dock_close" aria-label={t('取消')} title={t('取消')} onClick={onClose}>

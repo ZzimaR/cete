@@ -27,12 +27,14 @@ function formatTimeAgo(ms: number): string {
 export function TasksInboxPanel({
   bots,
   view,
+  inboxRequest,
   onJump,
   onSelectBot,
   onClose,
   onUnreadChange,
 }: {
   view: React.MutableRefObject<TaskView>
+  inboxRequest?: { id?: string }
   onJump: (item: InboxItemRecord) => void
   bots: readonly PublicBotRecord[]
   onSelectBot: (id: string) => void
@@ -59,6 +61,22 @@ export function TasksInboxPanel({
       restore.current = 0
     }
   }, [tab, statusFilter, expanded, loading, view])
+
+  // A sidebar request can arrive while the task form is already mounted.
+  const pendingInbox = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!inboxRequest) return
+    setTab('inbox')
+    setExpanded(inboxRequest.id)
+    pendingInbox.current = inboxRequest.id
+    if (list.current) list.current.scrollTop = 0
+  }, [inboxRequest])
+  useEffect(() => {
+    if (!pendingInbox.current || pendingInbox.current !== expanded || loading || tab !== 'inbox' || !list.current) return
+    const index = inbox.findIndex(item => item.id === pendingInbox.current)
+    list.current.children[index]?.scrollIntoView({ block: 'nearest' })
+    pendingInbox.current = undefined
+  }, [inboxRequest, inbox, tab, loading, expanded])
 
   const selectTab = (next: TaskView['tab']) => {
     if (next === tab) return

@@ -61,7 +61,10 @@ export function WorkspaceTools(props: Props) {
 
 type SearchResult = HistorySearchHit & { sessionTitle?: string }
 
-export function HistorySearch({ bots, onSelect, initialQuery = '' }: Pick<Props, 'bots' | 'onSelect'> & { initialQuery?: string }) {
+export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange }: Pick<Props, 'bots' | 'onSelect'> & {
+  initialQuery?: string
+  onQueryChange?: (value: string) => void
+}) {
   const [query, setQuery] = useState(initialQuery)
   const [hits, setHits] = useState<SearchResult[] | null>(null)
   const [preview, setPreview] = useState<{ hit: SearchResult; messages: MessageRecord[] } | null>(null)
@@ -106,7 +109,8 @@ export function HistorySearch({ bots, onSelect, initialQuery = '' }: Pick<Props,
         setPreview(null)
         if (!pending && query.trim()) void run(search)
       }}>
-        <input autoFocus className="cete_input" aria-label={t("搜索消息正文")} maxLength={200} value={query} onChange={event => setQuery(event.target.value)} placeholder={t("搜索消息正文")} />
+        <input autoFocus className="cete_input" aria-label={t("搜索消息正文")} maxLength={200} value={query}
+          onChange={event => { setQuery(event.target.value); onQueryChange?.(event.target.value) }} placeholder={t("搜索消息正文")} />
         <button className="cete_btn" disabled={pending || !query.trim()}>{t("搜索")}</button>
       </form>
       {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}

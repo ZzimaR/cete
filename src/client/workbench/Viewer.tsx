@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { menuHighlight } from '../menuHighlight.ts'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 
@@ -24,7 +25,7 @@ function Portrait({ name, url }: { name: string; url?: string }) {
   </span>
 }
 
-export function Viewer({ identity, onRefresh }: { identity?: ViewerIdentity; onRefresh: () => void }) {
+export function Viewer({ identity, onRefresh, onSettings }: { identity?: ViewerIdentity; onRefresh: () => void; onSettings: () => void }) {
   const [nickname, setNickname] = useState(localName)
   const [draft, setDraft] = useState<string>()
   const [open, setOpen] = useState(false)
@@ -67,7 +68,7 @@ export function Viewer({ identity, onRefresh }: { identity?: ViewerIdentity; onR
       <Portrait key={identity?.avatarUrl} name={identity ? identity.name ?? '' : nickname} url={identity?.avatarUrl} />
       <bdi>{name}</bdi><Icon name="chevronDown" size={13} />
     </button>
-    {open && <div id={panel} className="cete_viewer_options">
+    {open && <div id={panel} className="cete_viewer_options cete_tracking" {...menuHighlight}>
       <small>{identity?.source ?? (temporary ? t("仅本次有效") : t("本机资料"))}</small>
       {!identity && (draft === undefined ? <button type="button" onClick={() => setDraft(nickname)}>
         <Icon name="edit" size={15} />{t("编辑本机昵称")}
@@ -86,6 +87,9 @@ export function Viewer({ identity, onRefresh }: { identity?: ViewerIdentity; onR
           placeholder={t("本机昵称")} value={draft} onChange={event => setDraft(event.target.value)} />
         <button type="submit" aria-label={t("保存昵称")}><Icon name="check" size={16} /></button>
       </form>)}
+      <button type="button" onClick={() => { close(); onSettings() }}>
+        <Icon name="settings" size={15} />{t("设置")}
+      </button>
       <button type="button" title={t("刷新")} onClick={() => { close(true); onRefresh() }}>
         <Icon name="refresh" size={15} />{t("刷新")}
       </button>

@@ -98,6 +98,9 @@ export const controlsStyles = `
 .cete_input::placeholder,
 .cete_textarea::placeholder { color: var(--dsw-alias-label-caption, #9ca3af); }
 select.cete_input { padding-right: 28px; }
+:is(.cete_shell, .cete_cfg_shell) :is(input.cete_input,textarea.cete_input,.cete_textarea):focus {
+  border-color: var(--cete-accent-ring); box-shadow: none; outline: 1px solid var(--cete-accent-ring); outline-offset: -1px;
+}
 
 .cete_field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .cete_label { font-size: 12px; font-weight: 500; color: var(--dsw-alias-label-secondary, #4b5563); }

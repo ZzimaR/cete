@@ -51,7 +51,7 @@ export interface DesktopBridge {
   getSettings(): Promise<DesktopSettings>
   saveSettings(patch: SettingsPatch): Promise<DesktopSettings>
   chooseFolder(): Promise<string | undefined>
-  testConnection(): Promise<{ ok: boolean; message: string }>
+  testConnection(): Promise<{ status: 'listed' | 'unlisted' | 'unsupported' | 'failed'; models?: string[] }>
   onOpenSettings(callback: () => void): () => void
   onSettings(callback: (settings: DesktopSettings) => void): () => void
 }

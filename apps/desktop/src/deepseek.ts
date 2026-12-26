@@ -25,7 +25,7 @@ export interface Input {
   temperature?: number
 }
 
-function encodeMessage(m: Message) {
+function encodeMessage(m: Message, id: ProviderId) {
   const text = m.content.flatMap(b => b.type === 'text' ? [b.text] : []).join('\n')
   if (m.role === 'tool') return { role: m.role, content: text, tool_call_id: m.toolCallId }
   if (m.role === 'user' && m.content.some(b => b.type === 'image')) {
@@ -37,7 +37,7 @@ function encodeMessage(m: Message) {
   const reasoning = m.content.flatMap(b => b.type === 'reasoning' ? [b.text] : []).join('')
   return { role: m.role, content: text,
     ...(calls.length ? { tool_calls: calls } : {}),
-    ...(reasoning ? { reasoning_content: reasoning } : {}) }
+    ...(reasoning && !['openai', 'gemini', 'groq'].includes(id) ? { reasoning_content: reasoning } : {}) }
 }
 
 function checkError(status: number): never {
@@ -52,9 +52,14 @@ export async function checkConnection(key: string, model: string, id: ProviderId
   const response = await fetch(providers[id].url + '/models', {
     headers: { Authorization: 'Bearer ' + key }, redirect: 'error', signal: AbortSignal.timeout(15000),
   })
+  if (response.status === 404 || response.status === 405) return { status: 'unsupported' as const }
   if (!response.ok) checkError(response.status)
-  const result = await response.json() as { data?: { id: string }[] }
-  if (!result.data?.some(entry => entry.id === model)) throw Error('该账号未列出 ' + model)
+  const result = await response.json() as { data?: { id?: string }[] }
+  if (!Array.isArray(result.data)) throw Error('Invalid model list')
+  const ids = result.data.map(entry => entry?.id).filter((value): value is string =>
+    typeof value === 'string' && validModel(id, value) && !value.includes(key))
+  const status = ids.includes(model) ? 'listed' as const : 'unlisted' as const
+  return { status, models: [...new Set(ids)].slice(0, 1000).sort() }
 }
 
 interface Delta {
@@ -132,20 +137,23 @@ export class DeepSeek {
     const key = this.key()
     if (!key) throw Error('请在设置中添加 API Key。')
     const effort = input.reasoningEffort || this.settings().reasoningEffort
-    const messages = input.messages.map(encodeMessage)
+    const messages = input.messages.map(message => encodeMessage(message, id))
     if (input.system) messages.unshift({ role: 'system', content: input.system })
     const response = await fetch(providers[id].url + '/chat/completions', {
       method: 'POST', redirect: 'error', signal: input.signal,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify({
-        model, messages, stream: true, stream_options: { include_usage: true },
+        model, messages, stream: true,
+        ...(id !== 'zhipu' ? { stream_options: { include_usage: true } } : {}),
         ...(input.tools?.length ? { tools: input.tools.map(({ name, description, parameters }) =>
           ({ type: 'function', function: { name, description, parameters } })) } : {}),
         ...(id === official ? {
           thinking: { type: effort === 'off' ? 'disabled' : 'enabled' },
           ...(effort !== 'off' ? { reasoning_effort: effort === 'max' ? 'max' : 'high' } : { temperature: input.temperature }),
         } : {}),
-        max_tokens: input.maxTokens,
+        ...(id === 'openai' || id === 'groq'
+          ? { max_completion_tokens: input.maxTokens }
+          : { max_tokens: input.maxTokens }),
       }),
     })
     if (!response.ok || !response.body) checkError(response.status)

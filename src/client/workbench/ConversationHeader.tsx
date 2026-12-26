@@ -1,3 +1,4 @@
+import { menuHighlight } from '../menuHighlight.ts'
 import { t } from '../i18n.ts'
 import { OpenPage } from '../WorkspaceLink.tsx'
 import React, { useContext, useState } from 'react'
@@ -153,7 +154,7 @@ export function ConversationHeader({
                       <Icon name="chevronDown" size={11} />
                     </button>
                     {modeMenuOpen ? (
-                      <div className="cete_pop_menu">
+                      <div className="cete_pop_menu cete_tracking" {...menuHighlight}>
                         {(['relay', 'coordinator', 'roundtable', 'once'] as RoomMode[]).map((m) => {
                           const info = ROOM_MODE_META[m]
                           return (
@@ -234,7 +235,7 @@ export function ConversationHeader({
             event.currentTarget.querySelector('summary')?.focus()
           }}>
             <summary className="cete_icon_btn" aria-label={t("更多会话操作")}><Icon name="more" size={18} /></summary>
-            <div className="cete_pop_menu">
+            <div className="cete_pop_menu cete_tracking" {...menuHighlight}>
               {sessions && active && <>
                 {!active.draft && <button type="button" className="cete_pop_opt" onClick={event => {
                   event.currentTarget.closest('details')?.removeAttribute('open')

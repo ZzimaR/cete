@@ -8,6 +8,8 @@ export interface WorkbenchPreferences {
   reduceMotion: boolean
   previewDraftTitle: boolean
   recentLimit: number
+  sessionSort: 'activity' | 'created' | 'title'
+  sessionPreview: boolean
   showUnread: boolean
   startNewSession: boolean
   defaultContextMode: 'standard' | 'clean'
@@ -16,7 +18,7 @@ export interface WorkbenchPreferences {
 
 export const defaults: WorkbenchPreferences = {
   theme: 'system', fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
-  previewDraftTitle: true, recentLimit: 3, showUnread: true,
+  previewDraftTitle: true, recentLimit: 3, showUnread: true, sessionSort: 'activity', sessionPreview: false,
   startNewSession: false, defaultContextMode: 'standard', sendShortcut: 'enter',
 }
 
@@ -27,13 +29,14 @@ function read(): WorkbenchPreferences {
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey) || '{}')
     const values = { ...defaults }
-    for (const key of ['compact', 'reduceMotion', 'previewDraftTitle', 'showUnread', 'startNewSession'] as const) {
+    for (const key of ['compact', 'reduceMotion', 'previewDraftTitle', 'showUnread', 'startNewSession', 'sessionPreview'] as const) {
       if (typeof stored[key] === 'boolean') values[key] = stored[key]
     }
     if (['light', 'dark'].includes(stored.theme)) values.theme = stored.theme
     if (['small', 'large'].includes(stored.fontSize)) values.fontSize = stored.fontSize
     if (['rail', 'project'].includes(stored.sidebarLayout)) values.sidebarLayout = stored.sidebarLayout
     if ([1, 3, 5, 8].includes(stored.recentLimit)) values.recentLimit = stored.recentLimit
+    if (['created', 'title'].includes(stored.sessionSort)) values.sessionSort = stored.sessionSort
     if (stored.defaultContextMode === 'clean') values.defaultContextMode = 'clean'
     if (stored.sendShortcut === 'modifier') values.sendShortcut = 'modifier'
     return values
