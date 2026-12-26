@@ -11,6 +11,7 @@ import { MAX_DM_DEPTH } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { buildAgentPrompt, buildChatHistory, buildConversationEntries, fitConversation } from '../context/conversation.ts'
 import { prepareHistory } from '../context/history.ts'
+import { estimateTokens } from '../context/budget.ts'
 import type { ConversationMaintenance } from '../context/maintenance.ts'
 import type { AskOptions } from '../engine.ts'
 import { CeteError, errorMessage, isAbortError } from '../errors.ts'
@@ -134,6 +135,7 @@ async function runModel(
     : '')
 
   let output: TurnOutput
+  let conversationTokens: number
   const activeWindow = speaker.mode === 'agent' ? Math.min(cfg.maxHistoryMessages, 16) : cfg.maxHistoryMessages
   const { messages, compaction, earlier } = await prepareHistory(
     services.store, services.maintenance, target.id, run, activeWindow, signal, !separateReplies, collabContext.sessionId,
@@ -150,6 +152,7 @@ async function runModel(
   }, route, effectiveSystem)
   if (speaker.mode === 'agent' && route.source === 'dsh') {
     const promptWithHistory = buildAgentPrompt(promptInput)
+    conversationTokens = estimateTokens(promptWithHistory)
     const turnImages = (userMessage.attachments ?? []).filter(a => a.isImage)
     collabContext.correction = isUserCorrection(userMessage.text)
     collabContext.excludedMemoryKeys = builtContext.excludedMemoryKeys
@@ -168,6 +171,7 @@ async function runModel(
     )
   } else {
     const history = buildChatHistory(promptInput)
+    conversationTokens = history.reduce((sum, message) => sum + estimateTokens(message.content), 0)
     if (route.source === 'custom') {
       output = await runCustomOpenAiTurn(services.store, route, effectiveSystem, history, signal, callbacks)
     } else {
@@ -191,6 +195,15 @@ async function runModel(
     }
   }
 
+  const { memory, skills } = builtContext.sectionTokens
+  output.usage = {
+    ...output.usage,
+    ...(route.contextWindow ? { contextWindow: route.contextWindow } : {}),
+    promptEstimate: {
+      memory, skills, conversation: conversationTokens,
+      system: Math.max(0, estimateTokens(effectiveSystem) - memory - skills),
+    },
+  }
   return { output, trace: builtContext.trace }
 }
 

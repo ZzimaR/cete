@@ -10,6 +10,11 @@ const bridge: DesktopBridge = {
   saveSettings: patch => ipcRenderer.invoke('settings:save', patch),
   testConnection: () => ipcRenderer.invoke('settings:test'),
   chooseFolder: () => ipcRenderer.invoke('workspace:choose'),
+  onOpenSettings(callback) {
+    const listener = () => callback()
+    ipcRenderer.on('settings:open', listener)
+    return () => { ipcRenderer.removeListener('settings:open', listener) }
+  },
   onSettings(callback) {
     const listener = (_event: unknown, value: DesktopSettings) => callback(value)
     ipcRenderer.on('settings:changed', listener)

@@ -46,6 +46,7 @@ export interface BuildTurnContextOutput {
   consolidationIds: string[]
   systemPrompt: string
   trace: ContextTrace
+  sectionTokens: { memory: number; skills: number }
   catalogSkills: SkillRecord[]
 }
 
@@ -231,6 +232,7 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
   }
 
   // 4. Progressive skill resolution (always / explicit / auto-matched) with strict token budget
+  const skillsStart = parts.length
   const skillResolution = resolveSkillsForTurn({
     allSkills,
     bot: speaker,
@@ -287,6 +289,7 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
   }
 
   // 5. Room & workspace hints
+  const skillsEnd = parts.length
   if (input.roomContextHint) parts.push(input.roomContextHint)
   if (input.workspaceHint) parts.push(input.workspaceHint)
 
@@ -318,6 +321,10 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
 
   return {
     systemPrompt,
+    sectionTokens: {
+      memory: estimateTokens(parts.slice(1, skillsStart).join('')),
+      skills: estimateTokens(parts.slice(skillsStart, skillsEnd).join('')),
+    },
     excludedMemoryKeys: excluded,
     trace,
     consolidationIds: selected.flatMap(item => item.consolidationId ? [item.consolidationId] : []),

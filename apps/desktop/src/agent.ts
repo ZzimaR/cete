@@ -1,13 +1,13 @@
 import { EventEmitter } from 'node:events'
-import { realpathSync } from 'node:fs'
+import { workspaceScope, type FolderGrants } from './workspace.ts'
 import type { Block, Call, DeepSeek, Input, Message } from './deepseek.ts'
-import { guardProfile, checkedPath, workspaceTools, type Approve, type Execution, type Tool } from './files.ts'
+import { workspaceTools, type Approve, type Execution, type Tool } from './files.ts'
 
 type Policy = 'read-only' | 'workspace-write'
 type Middleware = (exec: Execution, next: () => Promise<unknown>) => Promise<unknown>
 interface AgentOptions {
   sessionId: string
-  meta: { cwd: string }
+  meta: { cwd: string; ceteWorkspace?: FolderGrants }
   agentOptions: Omit<Input, 'messages'>
   signal: AbortSignal
   setup: (ctx: unknown) => Promise<void>
@@ -32,7 +32,9 @@ export function localAgents(llm: DeepSeek, approve: Approve, limit: () => number
     const prompts: string[] = []
     const registry = new Map<string, Tool>()
     const denied = new Set<string>()
-    const allowed = (name: string) => !denied.has(name) && (session.policy !== 'read-only' || !['write', 'edit'].includes(name))
+    const scope = workspaceScope(meta.cwd, options.profile?.(), meta.ceteWorkspace)
+    const allowed = (name: string) => !denied.has(name) && !(name === 'git_diff' && denied.has('read')) &&
+      (!['write', 'edit'].includes(name) || (scope.canWrite && session.policy === 'workspace-write'))
     const tools = {
       register(tool: Tool) {
         registry.set(tool.name, tool)
@@ -44,14 +46,12 @@ export function localAgents(llm: DeepSeek, approve: Approve, limit: () => number
       },
       getAll: () => [...registry.values()].filter(t => allowed(t.name)),
     }
-    const cwd = realpathSync.native(meta.cwd)
-    const profile = options.profile?.()
-    for (const tool of workspaceTools(cwd, approve, () => session.policy === 'workspace-write', profile)) tools.register(tool)
+    for (const tool of workspaceTools(scope, approve, () => session.policy === 'workspace-write')) tools.register(tool)
     for (const tool of options.tools ?? []) tools.register(tool)
     const bindings: Record<string, unknown> = {
       tools,
       fs: { resolve: (path: string) => {
-        const displayPath = guardProfile(checkedPath(cwd, path), cwd, profile)
+        const displayPath = scope.resolveFile(path).path
         return { displayPath, targetKey: process.platform === 'win32' ? displayPath.toLowerCase() : displayPath }
       } },
       systemPrompt: { section: ({ text }: { text: string }) => { prompts.push(text); return () => {} } },
@@ -64,6 +64,7 @@ export function localAgents(llm: DeepSeek, approve: Approve, limit: () => number
         return () => events.off(name, fn)
       },
     }
+    prompts.push('[Workspace folders] Relative paths use the primary folder. For other folders use absolute paths. The most specific folder controls access. Never bypass approval or role restrictions.\n' + scope.description)
     await setup(ctx)
     const emit = (type: string, data: unknown) => events.emit('session/event', session, { type, data })
     const messages: Message[] = []

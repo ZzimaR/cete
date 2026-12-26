@@ -35,10 +35,11 @@ export interface ConfigPageProps {
   form?: ConfigPageForm
   openWorkbench?: () => void
   onClose?: () => void
+  onOpenTool?: (tool: 'usage' | 'schedule' | 'host' | 'guide' | 'skills') => void
   closeBtnRef?: React.RefObject<HTMLButtonElement | null>
 }
 
-type SettingsTab = 'skills' | 'preferences' | 'storage' | 'appearance' | 'sessions' | 'provider' | 'desktop'
+type SettingsTab = 'workbench' | 'skills' | 'preferences' | 'storage' | 'appearance' | 'sessions' | 'provider' | 'desktop'
 type CleanupTarget = 'history' | 'attachments' | 'workspaces'
 
 /** Parse a standard SKILL.md file (optional YAML frontmatter + markdown body). */
@@ -131,7 +132,7 @@ function readPreferences(value: Record<string, unknown>) {
 type Preferences = ReturnType<typeof readPreferences>
 type PreferenceKey = keyof Preferences
 
-export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
+export function ConfigPage({ onOpenTool, closeGuard, focusMemory, showPreview, view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
   useLocaleRefresh()
   ensureCeteStyles()
   const [showSettings, setShowSettings] = useState(false)
@@ -409,6 +410,8 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
   }
 
   const sections: Record<SettingsTab, { label: string; subtitle: string; icon: React.ComponentProps<typeof Icon>['name']; keywords: string }> = {
+    workbench: { label: t("工作台工具"), subtitle: t("管理用量和定时任务，查看工具与指南"),
+      icon: 'layers', keywords: '工作台 使用指南 预算 用量 定时 任务 工作区 工具 宿主 schedule usage budget tools host guide' },
     preferences: { label: t("通用设置"), subtitle: desktop ? t("设置消息显示、记忆偏好和执行限制") : t("调整消息显示、默认模型、记忆偏好与高级参数"),
       icon: 'settings', keywords: '通用 记忆 语义 上下文 超时 附件 执行 general memory recall context timeout attachments agent' + (desktop ? '' : ' 模型 model provider') },
     sessions: { label: t("会话与输入"), subtitle: t("设置工作台启动行为、新会话上下文和发送方式"),
@@ -418,14 +421,15 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
     skills: { label: t("技能中心"), subtitle: t("添加常用技能或导入 SKILL.md，在聊天框输入 / 快捷调用"), icon: 'sparkle', keywords: '技能 导入 skills import' },
     storage: { label: t("存储与诊断"), subtitle: t("查看运行状态，按需清理历史记录、附件缓存或托管工作区"),
       icon: 'archive', keywords: '清理 数据 存储 历史 目录 诊断 storage data history diagnostics cleanup' + (desktop ? ' 备份 迁移 导入 恢复 backup migration restore import export' : '') },
-    provider: { label: t("模型与连接"), subtitle: t("管理 DeepSeek 密钥、默认模型和推理强度"),
-      icon: 'layers', keywords: '模型 连接 密钥 推理 model provider deepseek api key reasoning effort' },
+    provider: { label: t("模型与连接"), subtitle: t("管理服务商、密钥和默认模型"),
+      icon: 'layers', keywords: '模型 连接 密钥 推理 model provider deepseek moonshot openrouter api key reasoning effort' },
     desktop: { label: t("桌面与工具"), subtitle: t("管理工作目录、工具执行和桌面行为"),
       icon: 'wrench', keywords: '桌面 工具 工作目录 窗口 托盘 开机 通知 desktop tools workspace folder tray startup notifications' },
   }
   const order: SettingsTab[] = desktop
     ? ['provider', 'preferences', 'sessions', 'appearance', 'desktop', 'skills', 'storage']
     : ['preferences', 'skills', 'storage', 'sessions', 'appearance']
+  if (onOpenTool) order.push('workbench')
   const filtered = order.filter(key => {
     const { label, subtitle, keywords } = sections[key]
     return (label + ' ' + subtitle + ' ' + keywords).toLowerCase().includes(query.trim().toLowerCase())
@@ -523,6 +527,20 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
         </div>
         <div key={tab} className="cete_cfg_main_body" role="tabpanel" id={preferencesId + '-panel'}
           aria-label={sections[tab].label}>
+          {tab === 'workbench' && onOpenTool && <div className="cete_cfg_card cete_utilities">
+            {([
+              ['usage', 'layers', t("用量与预算"), t("查看模型用量和预算提醒")],
+              ['schedule', 'clock', t("定时任务"), t("安排周期性工作，检查执行记录")],
+              ['host', 'wrench', desktop ? t("工作区工具") : t("宿主工具"), t("查看当前对象可以使用的工具")],
+              ['guide', 'book', t("使用指南"), t("学习会话、群组协作和记忆的用法")],
+            ] as const).map(([tool, icon, label, detail]) =>
+              <button key={tool} type="button" aria-label={label} className={tool === 'guide' ? 'cete_guide_link' : undefined}
+                onClick={() => onOpenTool(tool)}>
+                <Icon name={icon} size={18} />
+                <span><strong>{label}</strong><small>{detail}</small></span>
+                <Icon name="chevronRight" size={15} />
+              </button>)}
+          </div>}
           {(tab === 'sessions' || tab === 'appearance') && <WorkbenchOptions section={tab} />}
           {desktop && (tab === 'desktop' || tab === 'provider') && <DesktopOptions section={tab} />}
 
@@ -535,6 +553,9 @@ export function ConfigPage({ closeGuard, focusMemory, showPreview, view = 'page'
                 <div className="cete_topbar_sub">{t("添加到技能库后，在聊天框输入 / 调用，或在角色中勾选启用")}</div>
               </div>
               <div className="cete_workspace_actions">
+                {onOpenTool && <button type="button" className="cete_btn" onClick={() => onOpenTool('skills')}>
+                  <Icon name="layers" size={14} />{t("打开技能库")}
+                </button>}
                 <input
                   ref={skillFileRef}
                   type="file"

@@ -1,3 +1,4 @@
+import { openUtility } from './navigation.mjs'
 // Run against a disposable DSH Web profile with the candidate installed.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -65,7 +66,8 @@ async function openWorkbench(page, shell) {
   const hostMask = page.locator('[role=presentation] > [aria-hidden=true]').first()
   // The preview notice and sign-in sheet can appear back to back with identical masks.
   await page.addLocatorHandler(hostMask, async () => {
-    if (await shell.locator(".cete_backdrop").isVisible()) return
+    if (await shell.locator(".cete_backdrop").isVisible() &&
+        !await hostMask.evaluate(mask => document.elementFromPoint(4, 4) === mask)) return
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
     else await hostMask.click({ position: { x: 4, y: 4 } })
@@ -138,7 +140,6 @@ async function checkGuide(browser, room, bots) {
   page.setDefaultTimeout(8000)
   const shell = page.locator('.cete_shell')
   const input = shell.locator('.cete_composer_input')
-  const guide = shell.getByRole('button', { name: '使用指南' })
   const sends = []
   page.on('request', req => {
     if (req.method() === 'POST' && /api\/cete\/(outbox|ask|runs)/.test(req.url())) sends.push(req.url())
@@ -158,8 +159,7 @@ async function checkGuide(browser, room, bots) {
     await shell.getByText('如何验收', { exact: true }).click()
     await shell.getByText('复核人只检查结果，不能修改文件或执行命令。', { exact: true }).waitFor()
     await shell.getByText('如何验收', { exact: true }).click()
-    await shell.locator('.cete_workspace_more summary').click()
-    await guide.click()
+    await openUtility(shell, '使用指南')
     assert.equal(await shell.locator('.cete_starter:disabled').count(), 4)
     await shell.getByText('返回会话', { exact: true }).click()
     await shell.locator('.cete_item').filter({ hasText: worker.name }).first().click()
@@ -171,8 +171,7 @@ async function checkGuide(browser, room, bots) {
     await shell.getByTitle('取消本次安排，恢复群聊默认').click()
     assert.equal(await input.inputValue(), draft)
     await input.fill('')
-    await shell.locator('.cete_workspace_more summary').click()
-    await guide.click()
+    await openUtility(shell, '使用指南')
     await shell.getByText('关联本地项目', { exact: true }).click()
     const editor = shell.locator('.cete_editor_modal')
     await editor.getByText('共享工作目录', { exact: true }).waitFor()
@@ -310,8 +309,7 @@ try {
     data.groups.model = [{ ...data.totals, label: 'demo', input: 25 }]
     await route.fulfill({ response, json: data })
   }, { times: 1 })
-  await shell.getByLabel('更多工作台工具').click()
-  await shell.getByRole('button', { name: '用量与预算' }).click()
+  await openUtility(shell, '用量与预算')
   const usage = shell.locator('.cete_usage')
   await usage.getByText('预估费用', { exact: true }).first().waitFor()
   assert.equal(await usage.locator('.cete_usage_row_share').innerText(), '25%')
@@ -482,8 +480,7 @@ try {
   await page.evaluate(() => Object.defineProperty(navigator, 'userAgent', {
     configurable: true, value: 'Mozilla/5.0 (Windows NT 10.0) Chrome/140 Electron/38',
   }))
-  await shell.locator('.cete_workspace_more summary').click()
-  await shell.getByRole('button', { name: '技能中心', exact: true }).first().click()
+  await openUtility(shell, '技能中心')
   await shell.locator('.cete_scroll').waitFor({ state: 'detached' })
   await select(dm.name)
   await thinking.waitFor()

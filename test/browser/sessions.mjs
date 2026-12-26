@@ -1,3 +1,4 @@
+import { assertCentered } from './navigation.mjs'
 // Session UI smoke test. Use a disposable DSH host. All model sends are intercepted.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
@@ -98,10 +99,11 @@ try {
   await button(shell.locator('.cete_workspace_nav'), '查找会话').click()
   const result = dialog.locator('.cete_session_result').filter({ hasText: '登录权限评审' })
   await result.getByTitle('重命名会话').click()
-  await dialog.getByLabel('会话标题').fill('登录复核')
+  await dialog.getByLabel('会话标题', { exact: true }).fill('登录复核')
   await button(dialog, '保存').click()
   const renamed = dialog.locator('.cete_session_result').filter({ hasText: '登录复核' })
   await renamed.waitFor()
+  await assertCentered(dialog)
   await snapshot('session-browser')
   await renamed.getByTitle('归档会话').click()
   await dialog.waitFor({ state: 'hidden' })
@@ -130,6 +132,7 @@ try {
     assert.equal(await picks.count(), 2)
     await picks.filter({ hasText: excerpt }).click()
     await dialog.locator('select').selectOption({ label: '# 鲸群议会' })
+    await assertCentered(dialog)
     await snapshot('handoff')
     await button(dialog, '创建交接草稿').click()
     assert.equal(await editor.inputValue(), excerpt)
@@ -141,6 +144,7 @@ try {
     await handoff.click()
     await button(dialog, '从消息分支').click()
     await picks.filter({ hasText: reply }).click()
+    await assertCentered(dialog)
     await snapshot('branch')
     await button(dialog, '新建会话').click()
     await shell.locator('.cete_session_select').filter({ hasText: '分支 · 登录复核' }).waitFor()

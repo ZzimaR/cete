@@ -45,8 +45,6 @@ export function ConversationSidebar({
   selectItem, setEditorMode, openSettings, onRefresh, children, conversation,
 }: Props) {
   const { run } = conversation
-  const [filtering, setFiltering] = useState(false)
-  const [search, setSearch] = useState('')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const { sidebarLayout } = useWorkbenchPreferences()
   const [project, setProject] = useState('*')
@@ -73,17 +71,14 @@ export function ConversationSidebar({
     const resize = new ResizeObserver(showCurrent)
     resize.observe(list)
     return () => resize.disconnect()
-  }, [selectedId, collapsed, search])
-  const q = search.trim().toLowerCase()
-  const matches = (b: PublicBotRecord) => !q || b.name.toLowerCase().includes(q) || b.description.toLowerCase().includes(q)
-  const soloBots = bots.filter(b => b.kind === 'bot' && matches(b))
+  }, [selectedId, collapsed])
+  const soloBots = bots.filter(b => b.kind === 'bot')
   const allRooms = bots.filter(b => b.kind === 'room')
   const groupFor = (room: PublicBotRecord) => (groups.get(room.id) ??
     (['room-board', 'room-acceptance', 'room-discussion'].includes(room.id) ? t("鲸群议会") : '')) || t("已有群聊")
   const projects = [...new Set(allRooms.map(room => room.cwd ?? ''))]
   const filter = sidebarLayout === 'project' && projects.includes(project) ? project : '*'
-  const rooms = allRooms.filter(room => (matches(room) || groupFor(room).toLowerCase().includes(q)) &&
-    (filter === '*' || filter === (room.cwd ?? '')) )
+  const rooms = allRooms.filter(room => filter === '*' || filter === (room.cwd ?? ''))
 
   const channels = new Map<string, PublicBotRecord[]>()
   for (const room of rooms) {
@@ -91,13 +86,13 @@ export function ConversationSidebar({
     channels.set(group, [...(channels.get(group) ?? []), room])
   }
   const selected = bots.find(bot => bot.id === selectedId)
-  const rail = sidebarLayout === 'rail' && !q
+  const rail = sidebarLayout === 'rail'
   const selectedGroup = selected?.kind === 'room' ? groupFor(selected) : undefined
   const toggle = (key: string) => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
   const renderRosterItem = (bot: PublicBotRecord) => {
     const live = botStateFor(bot.id)
     const description = bot.description === BUTLER_DESCRIPTION ? t(BUTLER_DESCRIPTION) : bot.description
-    const preview = live.label ?? (displayTaskMessage(bot.lastMessagePreview ?? '') || (q && description))
+    const preview = live.label ?? (displayTaskMessage(bot.lastMessagePreview ?? ''))
     const unread = isUnread(bot)
     return (
       <div
@@ -152,10 +147,6 @@ export function ConversationSidebar({
           {collapsed[key] && <span className="cete_section_count">{items.length}</span>}
           {collapsed[key] && items.some(isUnread) && <span className="cete_unread" role="img" aria-label={t("未读消息")} />}
         </button>
-        {kind === 'room' && <button type="button" className="cete_icon_btn cete_filter_toggle" aria-pressed={filtering}
-          title={t("筛选智能体和群聊")} onClick={() => { setFiltering(!filtering); setSearch('') }}>
-          <Icon name="search" size={13} />
-        </button>}
         <button
           type="button"
           className="cete_icon_btn"
@@ -167,7 +158,7 @@ export function ConversationSidebar({
       </div>
       {!collapsed[key] ? (
         <div className="cete_section_list">
-          {items.length === 0 ? <div className="cete_section_empty">{q ? t("没有匹配项") : t("还没有条目")}</div> : kind === 'bot' ? items.map(renderRosterItem) :
+          {items.length === 0 ? <div className="cete_section_empty">{t("还没有条目")}</div> : kind === 'bot' ? items.map(renderRosterItem) :
             [...channels].map(([name, members]) => {
               if (rail && selectedGroup !== name) return null
               const group = 'group:' + name
@@ -215,12 +206,6 @@ export function ConversationSidebar({
             </button>
           ))}
           {sessions.error && <button type="button" className="cete_text_action" onClick={() => void sessions.refresh(selectedId)}>{t("重试加载会话")}</button>}
-        </div>}
-        {filtering && <div className="cete_search">
-          <Icon name="search" size={14} />
-          <input autoFocus placeholder={t("筛选智能体和群聊")} value={search} onChange={e => setSearch(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Escape') { setFiltering(false); setSearch('') } }} />
-          <button type="button" className="cete_icon_btn" aria-label={t("关闭")} onClick={() => { setFiltering(false); setSearch('') }}><Icon name="close" size={12} /></button>
         </div>}
         {sidebarLayout === 'project' && <select className="cete_input cete_channel_project" value={filter} aria-label={t("按项目筛选")}
           onChange={event => setProject(event.target.value)}>

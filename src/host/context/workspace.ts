@@ -13,6 +13,31 @@ export function resolveWorkingDirectory(store: CeteStore, speaker: BotRecord, ro
   return { cwd, extraCwds: normalizeExtraCwds(owner.extraCwds, cwd), isRoomShared: Boolean(room) }
 }
 
+function permissionSnapshot(record?: BotRecord) {
+  return record && JSON.stringify([
+    record.id, record.createdAtMs, record.mode, record.permissionPreset, record.deniedTools,
+    record.cwd, record.extraCwds, record.workspaceWriteCwds, record.memberIds,
+  ])
+}
+
+/** Room turns use the room's grant set. A role-wide read-only policy always wins. */
+export function desktopFolderGrants(store: CeteStore, workspace: ReturnType<typeof resolveWorkingDirectory>,
+  speaker: BotRecord, room?: BotRecord, inspectOnly?: boolean) {
+  const owner = room ?? speaker
+  const rolePolicy = permissionSnapshot(speaker)
+  const roomPolicy = permissionSnapshot(room)
+  const permitted = owner.cwd ? owner.workspaceWriteCwds ?? [workspace.cwd]
+    : [workspace.cwd, ...(owner.workspaceWriteCwds ?? [])]
+  return {
+    role: speaker.name, room: room?.name, managed: !owner.cwd,
+    extraCwds: workspace.extraCwds,
+    writeCwds: speaker.permissionPreset === 'read-only' || inspectOnly ? [] : permitted,
+    // A message also updates updatedAtMs. Only permission changes invalidate the running turn.
+    current: () => permissionSnapshot(store.getBot(speaker.id)) === rolePolicy &&
+      (!room || permissionSnapshot(store.getBot(room.id)) === roomPolicy),
+  }
+}
+
 export function reviewWorkspace(store: CeteStore, owner: BotRecord, room: BotRecord): string {
   return realpathSync.native(resolveWorkingDirectory(store, owner, room).cwd)
 }

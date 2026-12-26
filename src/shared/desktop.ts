@@ -1,5 +1,8 @@
+import type { ProviderId } from './providers.ts'
+
 export interface DesktopSettings {
-  model: 'deepseek-flash' | 'deepseek-v4-pro'
+  provider: ProviderId
+  model: string
   reasoningEffort: 'off' | 'high' | 'max'
   hasKey: boolean
   credentialStorage: 'system' | 'session' | 'environment' | 'none'
@@ -15,6 +18,7 @@ export interface DesktopSettings {
 export type SettingsPatch = Partial<Omit<DesktopSettings, 'hasKey' | 'credentialStorage' | 'dataDir'>> & {
   /** Empty string clears the saved key. Never returned to the renderer. */
   apiKey?: string
+  expectedProvider?: ProviderId
 }
 
 export type BackupMode = 'export' | 'restore' | 'import'
@@ -45,6 +49,7 @@ export interface DesktopBridge {
   saveSettings(patch: SettingsPatch): Promise<DesktopSettings>
   chooseFolder(): Promise<string | undefined>
   testConnection(): Promise<{ ok: boolean; message: string }>
+  onOpenSettings(callback: () => void): () => void
   onSettings(callback: (settings: DesktopSettings) => void): () => void
 }
 

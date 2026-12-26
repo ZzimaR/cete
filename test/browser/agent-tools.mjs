@@ -1,3 +1,4 @@
+import { openUtility } from './navigation.mjs'
 // Disposable DSH host only. Exercise tool discovery without starting a model turn.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -14,8 +15,7 @@ let tools = [{ name: 'subagent', description: '委派一个独立任务' }, { na
 let roleId
 let sent = false
 async function inspect(name, expected) {
-  await shell.locator('.cete_workspace_more summary').click()
-  await shell.locator('.cete_guide_link').click()
+  await openUtility(shell, '使用指南')
   await shell.locator('.cete_guide').getByText('DSH 子代理').click()
   await panel.getByText(expected, { exact: false }).first().waitFor()
   if (CETE_SHOTS) await modal.screenshot({ path: CETE_SHOTS + '/' + name + '.png', animations: 'disabled' })

@@ -1,15 +1,11 @@
-import type { MessageUsage, PublicAttachment } from '../../shared/types.ts'
+import type { PublicAttachment } from '../../shared/types.ts'
+import { providerUsage, ReplyTelemetry } from './telemetry.ts'
 import { CeteError } from '../errors.ts'
 import type { ResolvedRoute } from '../model-routing.ts'
 import type { CeteStore } from '../store.ts'
 import type { ChatHistoryItem, TurnOutput, TurnStreamCallbacks } from './types.ts'
 
-type OpenAIUsage = {
-  prompt_tokens?: number
-  completion_tokens?: number
-  prompt_cache_hit_tokens?: number
-  prompt_tokens_details?: { cached_tokens?: number }
-}
+type OpenAIUsage = Parameters<typeof providerUsage>[0]
 
 export async function runCustomOpenAiTurn(
   store: Pick<CeteStore, 'readAttachmentBytes'>,
@@ -20,12 +16,11 @@ export async function runCustomOpenAiTurn(
   callbacks?: TurnStreamCallbacks,
 ): Promise<TurnOutput> {
   const record = route.meter?.()
+  const telemetry = new ReplyTelemetry()
   const account = (usage?: OpenAIUsage) => {
-    const cached = usage?.prompt_tokens_details?.cached_tokens ?? usage?.prompt_cache_hit_tokens ?? 0
-    record?.({
-      inputTokens: usage?.prompt_tokens == null ? undefined : usage.prompt_tokens - cached,
-      cacheReadTokens: cached, outputTokens: usage?.completion_tokens,
-    })
+    const counts = usage ? providerUsage(usage) : undefined
+    telemetry.finish(counts)
+    record?.(counts)
   }
   const endpoint = route.baseUrl!
 
@@ -96,12 +91,7 @@ export async function runCustomOpenAiTurn(
       text,
       ...(reasoning ? { reasoning } : {}),
       modelUsed: `custom/${route.model}`,
-      ...(json.usage ? {
-        usage: {
-          inputTokens: json.usage.prompt_tokens,
-          outputTokens: json.usage.completion_tokens,
-        },
-      } : {}),
+      ...(json.usage ? { usage: telemetry.result(route.contextWindow) } : {}),
     }
   }
 
@@ -111,7 +101,6 @@ export async function runCustomOpenAiTurn(
   let text = ''
   let reasoning = ''
   let rawUsage: OpenAIUsage | undefined
-  let usage: MessageUsage | undefined
 
   let stopped = false
   let ended = false
@@ -145,6 +134,7 @@ export async function runCustomOpenAiTurn(
         if (!parsed || parsed.error) throw new CeteError('Custom model reported a stream error.', 'CETE_RUN_FAILED')
         const choice = parsed.choices?.[0]
         const delta = choice?.delta
+        if (delta?.reasoning_content || delta?.content) telemetry.delta()
         if (delta?.reasoning_content) {
           reasoning += delta.reasoning_content
           callbacks?.onReasoningDelta?.(delta.reasoning_content)
@@ -153,13 +143,7 @@ export async function runCustomOpenAiTurn(
           text += delta.content
           callbacks?.onTextDelta?.(delta.content)
         }
-        if (parsed.usage) {
-          rawUsage = parsed.usage
-          usage = {
-            inputTokens: parsed.usage.prompt_tokens,
-            outputTokens: parsed.usage.completion_tokens,
-          }
-        }
+        if (parsed.usage) rawUsage = parsed.usage
         if (choice?.finish_reason) {
           if (choice.finish_reason !== 'stop') {
             throw new CeteError('Custom model stopped without a complete text response.', 'CETE_RUN_FAILED')
@@ -178,6 +162,7 @@ export async function runCustomOpenAiTurn(
     account(rawUsage)
   }
 
+  const usage = telemetry.result(route.contextWindow)
   return {
     text,
     ...(reasoning.trim() ? { reasoning: reasoning.trim() } : {}),

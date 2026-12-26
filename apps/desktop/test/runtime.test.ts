@@ -29,13 +29,36 @@ test('DeepSeek assembles fragmented SSE, Unicode, indexed tool calls and usage',
       choice({ content: '鲸鱼 🐋' }),
       choice({ tool_calls: [{ index: 0, id: 'a', function: { name: 'list', arguments: '{"path":' } }] }),
       choice({ tool_calls: [{ index: 0, function: { arguments: '"."}' } }] }, 'tool_calls'),
-      { usage: { prompt_tokens: 20, completion_tokens: 4 } },
+      { usage: { prompt_tokens: 20, completion_tokens: 4, prompt_cache_hit_tokens: 6 } },
     ))
   })
   const chunks = await Array.fromAsync(llm.stream({ ...request, reasoningEffort: 'max' }))
   assert.deepEqual(chunks.map(c => c.type), ['reasoning-delta', 'text-delta', 'usage', 'block-end', 'finish'])
   assert.equal(chunks[1].text, '鲸鱼 🐋')
+  assert.deepEqual(chunks[2].usage, { inputTokens: 14, cacheReadTokens: 6, outputTokens: 4 })
   assert.equal(chunks[3].block.arguments, '{"path":"."}')
+})
+
+test('compatible providers use fixed origins and reject stale routes before sending', async t => {
+  const endpoints = { moonshot: 'https://api.moonshot.cn/v1', openrouter: 'https://openrouter.ai/api/v1' }
+  const mock = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    const payload = JSON.parse(String(options.body))
+    assert.equal(url, endpoints[payload.model as keyof typeof endpoints] + '/chat/completions')
+    assert.equal(options.redirect, 'error')
+    assert.equal(payload.thinking, undefined)
+    assert.equal(payload.reasoning_effort, undefined)
+    assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer test-' + payload.model)
+    return new Response(stream(choice({ content: 'ok' }, 'stop')))
+  })
+  for (const id of ['moonshot', 'openrouter'] as const) {
+    const client = new DeepSeek(() => ({ provider: id, model: id, reasoningEffort: 'max', maxToolSteps: 3 }), () => 'test-' + id)
+    assert.equal(client.listProviders()[0]?.id, id)
+    assert.equal(client.listModels()[0]?.id, id)
+    await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: 'deepseek-official', model: id })))
+    await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: id, model: '../invalid' })))
+    await Array.fromAsync(client.stream({ messages: [], provider: id, model: id }))
+  }
+  assert.equal(mock.mock.callCount(), 2)
 })
 
 test('provider boundary, broken streams and API errors fail closed', async t => {

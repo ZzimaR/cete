@@ -11,7 +11,7 @@ import { Icon } from './icons.tsx'
 import { EditorMemory } from './memory/EditorMemory.tsx'
 import { SafeMarkdown } from './markdown.tsx'
 import { CeteSelect, TagChipsInput } from './ui.tsx'
-import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
+import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 
 /** Tile colours: every preset's own ocean tone plus DeepSeek blue. */
 const SWATCHES = Array.from(new Set(['#4d6bfe', ...AVATAR_PRESETS.map(p => p.color)]))
@@ -322,6 +322,12 @@ export function BotEditorModal({
   const [channelMemory, setChannelMemory] = useState(initial?.channelMemory ?? '')
   const [cwd, setCwd] = useState(initial?.cwd ?? '')
   const [extraCwds, setExtraCwds] = useState<string[]>(initial?.extraCwds ?? [])
+  const [writeCwds, setWriteCwds] = useState(() => initialWriteCwds(initial))
+  const changeFolders = (primary: string, extras: string[], grants: string[]) => {
+    setCwd(primary)
+    setExtraCwds(extras)
+    setWriteCwds(grants)
+  }
   const [timeoutSecText, setTimeoutSecText] = useState(initial?.timeoutSec ? String(initial.timeoutSec) : '')
 
   const [modelSource, setModelSource] = useState<'dsh' | 'custom'>(desktop ? 'dsh' : initial?.modelConfig.source ?? 'dsh')
@@ -462,6 +468,7 @@ export function BotEditorModal({
       const mergedFolders = readWorkspaceFolders(e.currentTarget, cwd, extraCwds)
       await onSave({
         ...(initial ? { id: initial.id } : {}),
+        ...(desktop && (kind === 'room' || mode === 'agent') ? { workspaceWriteCwds: writeCwds } : {}),
         name: name.trim(),
         kind,
         mode: kind === 'room' ? 'chat' : mode,
@@ -877,7 +884,8 @@ export function BotEditorModal({
                 hint={desktop ? t("频道中的 Agent 共用这个工作区。") : t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群内所有 Agent 成员共享此目录列表。")}
                 cwd={cwd}
                 extraCwds={extraCwds}
-                onChange={(nextCwd, nextExtra) => { setCwd(nextCwd); setExtraCwds(nextExtra) }}
+                writeCwds={writeCwds}
+                onChange={changeFolders}
               />
             </>
           ) : null}
@@ -1002,6 +1010,13 @@ export function BotEditorModal({
 
           {activeTab === 'advanced' && kind === 'bot' ? (
             <>
+              {desktop && mode === 'chat' && <div className="cete_field">
+                <span className="cete_label">{t("项目目录与权限")}</span>
+                <span className="cete_hint">{t("Chat 无法访问文件。切换为 Agent 后，可以添加多个项目并分别设置权限。")}</span>
+                <button type="button" className="cete_btn" onClick={() => { setMode('agent'); setModelSource('dsh') }}>
+                  {t("切换为 Agent 并配置目录")}
+                </button>
+              </div>}
               {mode === 'agent' ? (
                 <div className="cete_field">
                   <div className="cete_field_head_row">
@@ -1061,7 +1076,8 @@ export function BotEditorModal({
                     hint={desktop ? t("私聊使用此目录，频道内使用频道工作区。") : t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群聊目录在对应群内自动生效，自定义目录用于 1:1 私聊。")}
                     cwd={cwd}
                     extraCwds={extraCwds}
-                    onChange={(nextCwd, nextExtra) => { setCwd(nextCwd); setExtraCwds(nextExtra) }}
+                    writeCwds={writeCwds}
+                    onChange={changeFolders}
                     inheritedRooms={joinedRooms}
                     host={workspaceHost}
                     permission={permission}

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useShellDialog } from './useShellDialog.ts'
 import type { PublicBotRecord } from '../../shared/types.ts'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
@@ -12,12 +12,7 @@ export function MemberProfile({ bot, inRoom, onClose, onDM, onMention, onEdit }:
   onMention?: () => void
   onEdit: (memory: boolean) => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const el = dialog.current!
-    el.showModal()
-    return () => el.close()
-  }, [])
+  const dialog = useShellDialog()
   return <dialog className="cete_profile" ref={dialog} aria-label={bot.name}
     onCancel={onClose} onClick={event => { if (event.target === event.currentTarget) onClose() }}>
     <div>

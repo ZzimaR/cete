@@ -1,4 +1,5 @@
 import { redactSecrets } from '../memory/extraction.ts'
+import { ReplyTelemetry } from './telemetry.ts'
 import type { JobSettledData } from '@deepseek-ai/dsh-jobs'
 import { type ShellJobTracker, trackShellChecks } from './shell-job.ts'
 import { coordinateFileWrites } from '../execution/file-writes.ts'
@@ -21,7 +22,7 @@ import {
 } from '../collaboration/tool-schemas.ts'
 import { MAX_DM_DEPTH, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
-import { buildWorkspaceHint, resolveWorkingDirectory } from '../context/workspace.ts'
+import { buildWorkspaceHint, desktopFolderGrants, resolveWorkingDirectory } from '../context/workspace.ts'
 import { CeteError, errorMessage } from '../errors.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import type { ResolvedRoute } from '../model-routing.ts'
@@ -106,6 +107,7 @@ export class DshAgentRunner {
     }
 
     const workspace = resolveWorkingDirectory(this.deps.store, bot, collabContext?.room)
+    const desktop = safeGetService(this.deps.ctx, 'ceteDesktop') === true
 
     let inheritedParent: SessionId | undefined = parentSessionId
     if (!inheritedParent && typeof agents.currentInitiator === 'function') {
@@ -160,6 +162,9 @@ export class DshAgentRunner {
         sessionId,
         meta: {
           cwd: workspace.cwd,
+          ...(desktop ? {
+            ceteWorkspace: desktopFolderGrants(this.deps.store, workspace, bot, collabContext?.room, liveState?.inspectOnly),
+          } : {}),
           origin: 'subagent' as const,
           ...(inheritedParent ? { parentSession: inheritedParent } : {}),
           ...(nextDepth !== undefined ? { delegationDepth: nextDepth } : {}),
@@ -461,7 +466,7 @@ export class DshAgentRunner {
             section?: (def: { name: string; order: number; interpolate: boolean; text: string }) => () => void
           } | undefined
           registerSystemPrompt = (registration?: WritableRootsRegistration) => {
-            const workspaceHint = buildWorkspaceHint(
+            const workspaceHint = desktop ? '' : buildWorkspaceHint(
               workspace.cwd,
               workspace.isRoomShared,
               workspace.extraCwds,
@@ -487,7 +492,7 @@ export class DshAgentRunner {
 
       const agent = handle.agent
       if (bot.permissionPreset) applyAgentPermission(this.deps.ctx, agent.session, bot.permissionPreset)
-      if (workspace.extraCwds.length > 0 && !liveState?.inspectOnly && bot.permissionPreset !== 'read-only') {
+      if (!desktop && workspace.extraCwds.length > 0 && !liveState?.inspectOnly && bot.permissionPreset !== 'read-only') {
         writableRoots = registerAdditionalWritableRoots(this.deps.ctx, agent.session, workspace.extraCwds)
       }
       registerSystemPrompt?.(writableRoots)
@@ -498,9 +503,7 @@ export class DshAgentRunner {
       let turnErrorMessage = ''
       let turnAborted = false
       let lastFinish: string | undefined
-      let totalInputTokens = 0
-      let totalOutputTokens = 0
-      let hasUsage = false
+      const telemetry = new ReplyTelemetry()
 
       const agentBus = agent.ctx as unknown as {
         on?: (event: string, listener: (...args: unknown[]) => void) => () => void
@@ -511,18 +514,21 @@ export class DshAgentRunner {
         const payload = rawPayload as { frame?: { type?: string; chunk?: { type?: string; text?: string; reason?: { kind?: string } } } } | undefined
         const frame = payload?.frame
         if (frame?.type === 'start') {
+          telemetry.start()
           textStepBreak = true
           return
         }
         if (frame?.type === 'chunk' && frame.chunk) {
           if (frame.chunk.type === 'finish') lastFinish = frame.chunk.reason?.kind
           if (frame.chunk.type === 'text-delta' && frame.chunk.text) {
+            telemetry.delta()
             // Separate text produced by successive steps (e.g. before and after a tool call).
             const delta = streamedText && textStepBreak ? `\n\n${frame.chunk.text}` : frame.chunk.text
             textStepBreak = false
             streamedText += delta
             callbacks?.onTextDelta?.(delta)
           } else if (frame.chunk.type === 'reasoning-delta' && frame.chunk.text) {
+            telemetry.delta()
             streamedReasoning += frame.chunk.text
             callbacks?.onReasoningDelta?.(frame.chunk.text)
           }
@@ -610,12 +616,8 @@ export class DshAgentRunner {
         } | undefined
         if (ev?.type !== 'assistant/message') return
         record?.(ev.data?.usage)
-        if (ev.data?.usage) {
-          hasUsage = true
-          totalInputTokens += Number(ev.data.usage.inputTokens || 0) + (ev.data.usage.cacheReadTokens ?? 0) + (ev.data.usage.cacheWriteTokens ?? 0)
-          totalOutputTokens += Number(ev.data.usage.outputTokens || 0)
-        }
         const blocks = ev.data?.message?.content ?? []
+        telemetry.finish(ev.data?.usage, blocks.some(b => b.type === 'tool-call'))
         const textParts = blocks
           .filter((b): b is { type: 'text'; text: string } => b.type === 'text' && Boolean(b.text))
           .map(b => b.text)
@@ -656,12 +658,13 @@ export class DshAgentRunner {
 
       const finalReasoning = (lastAssistantReasoning || streamedReasoning).trim()
       const text = lastAssistantText || streamedText
+      const usage = telemetry.result(route.contextWindow)
       return {
         text: text.trim() ? text : '(Agent completed without text output.)',
         ...(finalReasoning ? { reasoning: finalReasoning } : {}),
         ...(steps.length > 0 ? { steps } : {}),
         ...(invokedSkillIds.size > 0 ? { invokedSkillIds: [...invokedSkillIds] } : {}),
-        ...(hasUsage ? { usage: { inputTokens: totalInputTokens, outputTokens: totalOutputTokens } } : {}),
+        ...(usage ? { usage } : {}),
         modelUsed: `${route.provider}/${route.model}`,
       }
     } finally {

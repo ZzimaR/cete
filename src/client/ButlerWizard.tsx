@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PublicBotRecord, TeamDraft } from '../shared/types.ts'
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
+import { useShellDialog } from './workbench/useShellDialog.ts'
+import { BotAvatar, getPreset } from './avatars.tsx'
 import { ceteApi } from './api.ts'
 import { Icon } from './icons.tsx'
 import { t } from './i18n.ts'
@@ -27,12 +29,37 @@ const teams = [
     title: '内容编辑组', icon: 'edit', ids: ['researcher', 'editor', 'reviewer'], mode: 'relay',
     goal: '整理材料，撰写和校对', agreement: '先核实素材再成稿。保留出处，标明待核实的说法。',
   },
+  {
+    title: '产品设计组', icon: 'layers', ids: ['product', 'ux', 'reviewer'], mode: 'coordinator',
+    goal: '把需求变成界面流程和验收样例', agreement: '产品负责人确认范围，设计师交付界面状态表，复核者独立走查主路径和失败路径。汇总时交付需求稿、界面状态表和待决项。',
+  },
+  {
+    title: '文档验收组', icon: 'edit', ids: ['docs', 'tester', 'reviewer'], mode: 'relay',
+    goal: '让另一位成员照着指南完成一次安装', agreement: '文档作者整理步骤，测试人员在授权环境逐步验证，复核者列出阻碍首次使用的缺口。交付修订稿和每一步的验证记录。',
+  },
+  {
+    title: '需求评审组', icon: 'brain', ids: ['product', 'developer', 'tester', 'reviewer'], mode: 'roundtable',
+    goal: '分别评估用户价值、实现成本和测试风险', agreement: '产品、研发和测试分别给出判断依据。复核者找出冲突和遗漏，列出必须先验证的假设。交付优先级、风险和下一步验证计划。',
+  },
 ] as const
+
+const specialties = {
+  coordinator: { avatar: 'blue-whale', output: '分工表与交付清单' },
+  developer: { avatar: 'octopus', output: '实现改动与自测记录' },
+  tester: { avatar: 'pufferfish', output: '复现步骤与回归用例' },
+  reviewer: { avatar: 'orca', output: '独立复核报告' },
+  researcher: { avatar: 'narwhal', output: '来源与证据清单' },
+  analyst: { avatar: 'dolphin', output: '计算步骤与结果表' },
+  editor: { avatar: 'jellyfish', output: '校订稿与待核实项' },
+  product: { avatar: 'humpback', output: '需求稿与验收样例' },
+  ux: { avatar: 'beluga', output: '界面状态表与交互流程' },
+  docs: { avatar: 'sperm-whale', output: '分步指南与版本说明' },
+} as const
 
 type Role = TeamDraft['roles'][number]
 function makeRole(id: typeof ROLE_TEMPLATES[number]['id']): Role {
   const item = ROLE_TEMPLATES.find(template => template.id === id)!
-  return { name: t(item.name), mode: item.mode, description: t(item.description), systemPrompt: t(item.prompt) }
+  return { name: t(item.name), avatarPreset: specialties[id].avatar, mode: item.mode, description: t(item.description), systemPrompt: t(item.prompt) }
 }
 
 interface Props {
@@ -44,12 +71,12 @@ interface Props {
 
 export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
   const [single, setSingle] = useState(initialMode === 'single')
-  const dialog = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const node = dialog.current!
-    node.showModal()
-    return () => node.close()
-  }, [])
+  const dialog = useShellDialog()
+  const [query, setQuery] = useState('')
+  const matches = (...values: string[]) => {
+    const text = values.join(' ').toLocaleLowerCase()
+    return query.trim().toLocaleLowerCase().split(/\s+/).every(part => text.includes(part))
+  }
   const [prompt, setPrompt] = useState('')
   const [draft, setDraft] = useState<TeamDraft>()
   const [index, setIndex] = useState(-1)
@@ -146,8 +173,8 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
       <div className="cete_modal_head">
         <span className="cete_guide_icon"><Icon name={draft ? 'check' : single ? 'sparkle' : 'users'} size={20} /></span>
         <div className="cete_modal_title_wrap">
-          <div className="cete_modal_title" id="cete-wizard-title">{draft ? t('确认分工') : t('创建向导')}</div>
-          {!draft && <div className="cete_modal_sub">{t('选模板，或描述需求。')}</div>}
+          <div className="cete_modal_title" id="cete-wizard-title">{draft ? t('确认分工') : t('人才市场')}</div>
+          {!draft && <div className="cete_modal_sub">{t('本地模板可直接预览，确认后才会创建。')}</div>}
         </div>
         <button className="cete_btn" disabled={!!draft && busy} onClick={onClose}>{t('取消')}</button>
       </div>
@@ -159,17 +186,12 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
               {value ? t('单个助手') : t('协作团队')}
             </button>)}
           </div>
-          <div className="cete_wizard_generate">
-            <textarea className="cete_textarea" rows={2} maxLength={4000} disabled={busy} value={prompt}
-              aria-label={t('创建需求')} onChange={e => setPrompt(e.target.value)}
-              placeholder={single ? t('例如，帮我检查论文的统计方法，标出缺失的证据。') : t('比如，找人写初稿，再请另一位检查事实。')} />
-            <button className="cete_btn cete_btn_primary" disabled={busy || !prompt.trim()} onClick={generate}>
-              <Icon name="sparkle" size={15} />{busy ? t('正在生成…') : t('生成草稿')}
-            </button>
-          </div>
-          {error && <div role="alert" className="cete_modal_error">{error}</div>}
           <div className="cete_wizard_templates">
-            <span className="cete_hint">{t('直接选用模板')}</span>
+            <div className="cete_market_search">
+              <Icon name="search" size={16} />
+              <input type="search" aria-label={t('搜索人才市场')} placeholder={t('搜索职责、交付物或团队')}
+                value={query} onChange={e => setQuery(e.target.value)} />
+            </div>
             {sources.length > 0 && <select className="cete_input" value="" aria-label={t('沿用已有团队分工')} disabled={busy}
               onChange={e => {
                 const source = sources.find(b => b.id === e.target.value)
@@ -187,28 +209,47 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
             </select>}
           </div>
           <div className="cete_wizard_cards">
-            {single ? ROLE_TEMPLATES.map(item => (
+            {single ? ROLE_TEMPLATES.filter(item => matches(t(item.title), t(item.name), t(item.description), t(specialties[item.id].output), item.id)).map(item => (
               <button key={item.id} disabled={busy} onClick={() => preview({ name: '', description: '', roles: [makeRole(item.id)] })}>
-                <strong>{t(item.title)}</strong><span>{t(item.description)}</span>
+                <span className="cete_wizard_team">
+                  <BotAvatar seed={item.id} preset={specialties[item.id].avatar} letter={item.title[0]!}
+                    color={getPreset(specialties[item.id].avatar)?.color ?? '#137563'} size={30} />
+                  <strong>{t(item.title)}</strong><span>{item.mode === 'agent' ? t('可用工具') : t('仅对话')}</span>
+                </span>
+                <span>{t(item.description)}</span>
+                <small>{t('交付')} · {t(specialties[item.id].output)}</small>
               </button>
             )) : teams.map(team => {
               const roles = team.ids.map(makeRole)
               const description = team.ids.map(id => t(ROLE_TEMPLATES.find(item => item.id === id)!.title)).join(' · ')
+              if (!matches(t(team.title), t(team.goal), t(team.agreement), description)) return null
               return <button key={team.title} data-icon={team.icon} disabled={busy}
                 title={ROOM_MODE_META[team.mode].label + ' · ' + description} onClick={() => preview({
-                  name: t(team.title), description: '', roles, roomMode: team.mode, channelMemory: t(team.agreement),
+                  name: t(team.title), description: t(team.goal), roles, roomMode: team.mode, channelMemory: t(team.agreement),
                 })}>
                 <span className="cete_wizard_team"><span className="cete_guide_icon"><Icon name={team.icon} size={17} /></span><strong>{t(team.title)}</strong>
                   <span>{t('新增 {count} 位助手', { count: roles.length })}</span>
                 </span>
                 <span>{t(team.goal)}</span>
+                <small>{description}</small>
               </button>
             })}
           </div>
+          <p className="cete_market_empty cete_hint">{t('没有匹配项')}</p>
+          <div className="cete_wizard_generate">
+            <textarea className="cete_textarea" rows={2} maxLength={4000} disabled={busy} value={prompt}
+              aria-label={t('创建需求')} onChange={e => setPrompt(e.target.value)}
+              placeholder={single ? t('例如，帮我检查论文的统计方法，标出缺失的证据。') : t('比如，找人写初稿，再请另一位检查事实。')} />
+            <button className="cete_btn cete_btn_primary" disabled={busy || !prompt.trim()} onClick={generate}>
+              <Icon name="sparkle" size={15} />{busy ? t('正在生成…') : t('生成草稿')}
+            </button>
+          </div>
+          {error && <div role="alert" className="cete_modal_error">{error}</div>}
         </> : <>
           {reused ? <div className="cete_hint">{t('新助手默认只对话。请核对复制的简介和职责。不会复制聊天、记忆、权限或工作目录。')}</div>
             : renamed && <div className="cete_hint">{t('重名的成员或群聊已自动加上编号。')}</div>}
           {single ? fields : <>
+            {draft.channelMemory && <p className="cete_market_plan">{draft.channelMemory}</p>}
             <div className="cete_wizard_row">
               <label>{t('群聊名称')}<input className="cete_input" maxLength={80} value={draft.name}
                 onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>

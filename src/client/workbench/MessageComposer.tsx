@@ -7,6 +7,7 @@ import type { DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/ty
 import { Icon } from '../icons.tsx'
 import { DesktopModelPicker } from '../settings/DesktopOptions.tsx'
 import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
+import { SessionTelemetry } from './SessionTelemetry.tsx'
 import { avatarFor, modelLabel, type Conversation } from './display.tsx'
 
 const DISPATCH_OPTIONS = localize([
@@ -78,6 +79,7 @@ interface Props {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>
   selectedIdRef: React.RefObject<string>
   conversation: Pick<Conversation,
+    'messages' | 'earlierUsage' | 'compaction' |
     'composerText' | 'setComposerText' | 'pendingAtts' | 'setPendingAtts' | 'uploading' | 'uploadFiles' | 'sending' | 'handleSend' | 'handleStop' | 'stopping'>
 }
 
@@ -192,6 +194,7 @@ export function MessageComposer({
     selectedBot.modelConfig.source !== 'custom' && !selectedBot.modelConfig.model
 
   return (
+    <>
     <div
       className="cete_composer"
       data-drag={dragging}
@@ -502,5 +505,8 @@ export function MessageComposer({
         </div>
       </div>
     </div>
+    <SessionTelemetry messages={conversation.messages} earlierUsage={conversation.earlierUsage}
+      compaction={conversation.compaction} composerText={composerText} sending={sending} />
+    </>
   )
 }

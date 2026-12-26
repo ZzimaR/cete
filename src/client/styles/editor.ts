@@ -223,6 +223,21 @@ export const editorStyles = `
   gap: 6px;
   flex-shrink: 0;
 }
+.cete_folder_policy {
+  background: var(--cete-surface);
+  color: var(--cete-fg-2);
+  border: 1px solid var(--cete-line-strong);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  min-height: 28px;
+  padding: 2px 4px;
+  max-width: 132px;
+}
+.cete_folder_policy[data-writable=true] { color: var(--cete-accent); border-color: var(--cete-accent-ring); }
+.cete_folder_row:has(.cete_folder_policy, small) { flex-wrap: wrap; }
+.cete_folder_row:has(.cete_folder_policy, small) .cete_folder_path { flex-basis: 120px; }
+.cete_folder_row:has(.cete_folder_policy, small) .cete_folder_meta { margin-left: auto; max-width: 100%; flex-wrap: wrap; }
 .cete_folder_primary_chip {
   display: inline-flex;
   align-items: center;
@@ -460,6 +475,21 @@ dialog.cete_wizard:not([open]) { display: none; }
 .cete_wizard_templates, .cete_wizard_section {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
 }
+.cete_market_search {
+  display: flex; flex: 1; min-width: 130px; gap: 8px; align-items: center; height: 36px;
+  border: 1px solid var(--cete-line); border-radius: 9px; padding-inline: 10px; color: var(--cete-fg-3);
+}
+.cete_market_search:focus-within { border-color: var(--cete-accent-ring); }
+.cete_market_search input {
+  flex: 1; min-width: 0; width: 100%; background: transparent; border: none;
+  color: var(--cete-fg); font: inherit; font-size: 13px; outline: none;
+}
+.cete_market_empty { margin: 14px auto; }
+.cete_wizard_cards:not(:empty) + .cete_market_empty { display: none; }
+.cete_market_plan {
+  margin: 0; padding: 12px 14px; color: var(--cete-fg-2); background: var(--cete-subtle);
+  font-size: 13px; line-height: 1.65; border-radius: 10px; overflow-wrap: anywhere;
+}
 .cete_wizard_section { font-size: 14px; font-weight: 650; margin-top: 8px; }
 .cete_wizard_section .cete_input { width: auto; max-width: 55%; font-size: 12px; font-weight: 500; height: 32px; }
 .cete_wizard_templates .cete_input { width: auto; max-width: 55%; font-size: 12px; }
@@ -502,18 +532,23 @@ dialog.cete_wizard:not([open]) { display: none; }
 .cete_agreement[open] summary > svg:last-child { transform: rotate(90deg); }
 .cete_wizard_cards, .cete_wizard_row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cete_wizard_cards button {
-  display: flex; flex-direction: column; gap: 5px; text-align: left;
-  border: 1px solid var(--cete-line); border-radius: 12px; padding: 13px;
-  color: var(--cete-fg); background: var(--cete-subtle); cursor: pointer; font: inherit;
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+  border: 1px solid var(--cete-line); border-radius: 12px; padding: 10px 12px;
+  color: var(--cete-fg); background: var(--cete-canvas); cursor: pointer; font: inherit; min-width: 0;
+  overflow-wrap: anywhere; transition: background .14s ease, border-color .14s ease;
 }
 .cete_wizard_cards button:hover { border-color: var(--cete-accent); background: var(--cete-accent-soft); }
-.cete_wizard_cards strong { font-size: 14px; }
+.cete_wizard_cards strong { font-size: 14px; font-weight: 600; }
+.cete_wizard_cards button small { color: var(--cete-fg-3); margin-top: auto; padding-top: 2px; font-size: 12px; line-height: 1.5; }
+.cete_wizard_cards button .cete_av { flex: none; }
+.cete_wizard_cards button .cete_wizard_team .cete_av > * { margin: 0; }
+.cete_wizard_cards button .cete_wizard_team > span:last-child { font-size: 11px; }
 .cete_wizard_cards span { font-size: 13px; line-height: 1.55; color: var(--cete-fg-2); }
 .cete_wizard_cards .cete_wizard_team {
   display: flex; align-items: center; flex-wrap: wrap;
   gap: 5px 8px; width: 100%; color: var(--cete-fg); margin-bottom: 3px;
 }
-.cete_wizard_team span:last-child { margin-inline-start: auto; font-size: 12px; color: var(--cete-fg-3); }
+.cete_wizard_team > span:last-child { margin-inline-start: auto; font-size: 12px; color: var(--cete-fg-3); }
 .cete_wizard_team .cete_guide_icon { color: var(--cete-accent); width: 32px; height: 32px; }
 .cete_wizard_cards [data-icon=search] .cete_guide_icon { color: var(--cete-amber); }
 .cete_wizard_cards [data-icon=layers] .cete_guide_icon { color: var(--cete-sky); }
@@ -537,22 +572,6 @@ dialog.cete_wizard:not([open]) { display: none; }
   .cete_wizard_cards, .cete_wizard_row { grid-template-columns: minmax(0, 1fr); }
 }
 .cete_editor_modal[data-compact=true] { height: auto; min-height: min(420px, calc(100dvh - 48px)); }
-
-.cete_editor_backdrop[data-project=true] {
-  padding: 0;
-  justify-content: flex-end;
-  background: rgba(0,0,0,.24);
-}
-.cete_editor_backdrop[data-project=true] .cete_editor_modal {
-  width: min(640px, 100%);
-  height: 100%;
-  min-height: 0;
-  max-height: 100%;
-  max-width: none;
-  border: none;
-  border-radius: 0;
-  animation: cete_panel_in .18s ease-out;
-}
 
 .cete_member_list .cete_member_pick {
   border-color: transparent;

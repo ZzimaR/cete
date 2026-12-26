@@ -5,6 +5,7 @@ import {
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { BackupManager } from './backup.ts'
+import { attachPeek } from './tray.ts'
 import { Preferences } from './settings.ts'
 import { checkConnection } from './deepseek.ts'
 import type { Command, Reply } from './transport.ts'
@@ -23,6 +24,7 @@ protocol.registerSchemesAsPrivileged([{
 
 let window: BrowserWindow | undefined
 let tray: Tray | undefined
+let peek: ReturnType<typeof attachPeek> | undefined
 let preferences: Preferences
 let worker: UtilityProcess | undefined
 let quitting = false
@@ -36,6 +38,7 @@ const streams = new Map<number, {
 const post = (message: Command) => worker?.postMessage(message)
 const configure = () => post({ kind: 'configure', settings: preferences.publicSettings(), key: preferences.credential() })
 function show() {
+  peek?.hide()
   if (window?.isMinimized()) window.restore()
   window?.show()
   window?.focus()
@@ -52,6 +55,7 @@ function fail(id: number) {
 function stop() {
   if (quitting) return
   quitting = true
+  setTray(false)
   if (!worker) return app.quit()
   post({ kind: 'stop' })
   setTimeout(() => worker?.kill(), 3500).unref()
@@ -73,6 +77,7 @@ async function checkActivity(busy: boolean) {
 }
 
 function receive(message: Reply) {
+  if (message.kind === 'overview') return peek?.update(message.summary)
   if (message.kind === 'activity') return void checkActivity(message.busy)
   if (message.kind === 'ready') {
     if (window && !quitting) void window.loadURL(origin + '/').catch(() => {
@@ -145,10 +150,20 @@ async function handle(request: Request) {
 }
 
 function setTray(enabled: boolean) {
-  if (!enabled) { tray?.destroy(); tray = undefined; return }
+  if (!enabled) {
+    peek?.dispose()
+    peek = undefined
+    tray?.destroy()
+    tray = undefined
+    return
+  }
   if (tray) return
   tray = new Tray(icon)
-  tray.setToolTip('Cete')
+  peek = attachPeek(tray, () => post({ kind: 'overview' }), settings => {
+    show()
+    if (settings) window?.webContents.send('settings:open')
+  })
+  if (process.platform !== 'win32') tray.setToolTip('Cete')
   tray.on('click', show)
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '打开 Cete', click: show },
@@ -192,8 +207,8 @@ function registerSettings(backups: BackupManager) {
   ipcMain.handle('settings:test', async event => {
     trusted(event)
     try {
-      await checkConnection(preferences.credential(), preferences.publicSettings().model)
-      return { ok: true, message: 'DeepSeek 已连接' }
+      await checkConnection(preferences.credential(), preferences.publicSettings().model, preferences.publicSettings().provider)
+      return { ok: true, message: '已连接' }
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : '连接失败' }
     }
@@ -201,8 +216,7 @@ function registerSettings(backups: BackupManager) {
 }
 
 function showFailure() {
-  tray?.destroy()
-  tray = undefined
+  setTray(false)
   if (!window || window.isDestroyed()) {
     window = new BrowserWindow({ width: 560, height: 360, title: 'Cete', icon, webPreferences: { sandbox: true } })
     window.on('closed', () => app.quit())

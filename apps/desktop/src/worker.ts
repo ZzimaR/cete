@@ -1,3 +1,4 @@
+import { providers } from '../../../src/shared/providers.ts'
 import { CeteStore } from '../../../src/host/store.ts'
 import { CeteRuntime } from '../../../src/host/engine.ts'
 import { createCeteFetchRoutes } from '../../../src/host/routes.ts'
@@ -43,7 +44,7 @@ function register(tool: Tool) {
     sharedTools.push({ ...tool, description: 'Create or update a Cete bot or team. Use default model and managed workspace.',
       async execute(args, exec) {
         if (!['create', 'update'].includes(String(args.action)) || args.cwd !== undefined || args.extraCwds !== undefined ||
-            args.model || args.provider) throw Error('请在角色编辑器中执行此操作。')
+            args.workspaceWriteCwds !== undefined || args.model || args.provider) throw Error('请在角色编辑器中执行此操作。')
         const detail = redactSecrets(JSON.stringify(args, null, 2))
         if (detail.length > 2400) throw Error('请在角色编辑器中确认较长的配置。')
         if (!await approve('允许管家更改角色或频道？', detail, exec.signal)) throw Error('用户未批准本次操作。')
@@ -56,9 +57,11 @@ function register(tool: Tool) {
 }
 
 const services: Record<string, unknown> = {
+  ceteDesktop: true,
   llm,
-  agentDefaultModel: { currentSelection: () => ({ provider, model: settings.model, reasoningEffort: settings.reasoningEffort }) },
-  credentials: { resolve: (name: string) => name === 'DEEPSEEK_API_KEY' && apiKey ? { value: apiKey } : undefined },
+  agentDefaultModel: { currentSelection: () => ({ provider: settings.provider, model: settings.model,
+    ...(settings.provider === provider ? { reasoningEffort: settings.reasoningEffort } : {}) }) },
+  credentials: { resolve: (name: string) => name === 'DEEPSEEK_API_KEY' && settings.provider === provider && apiKey ? { value: apiKey } : undefined },
   agents: localAgents(llm, approve, () => settings.maxToolSteps,
     { tools: sharedTools, profile: () => realpathSync.native(dirname(settings.dataDir)) }),
   approval: { approve }, permissionPresets: permissions,
@@ -72,7 +75,7 @@ const services: Record<string, unknown> = {
 function configure(data: Extract<Command, { kind: 'configure' }>) {
   settings = data.settings
   apiKey = data.key
-  Object.assign(config, readCeteConfig(settings.config), { dataDir: settings.dataDir, defaultProvider: provider })
+  Object.assign(config, readCeteConfig(settings.config), { dataDir: settings.dataDir, defaultProvider: settings.provider })
   if (runtime) return
   const store = new CeteStore(settings.dataDir, {
     prepareStarters(bots) {
@@ -109,7 +112,7 @@ async function dispatch(command: Extract<Command, { kind: 'request' }>, signal: 
   if (url.pathname === '/api/cete/bots-save' && body) {
     const input = JSON.parse(new TextDecoder().decode(body))
     if (input.modelConfig?.source === 'custom' || input.modelConfig?.apiKey) {
-      return Response.json({ error: '桌面端仅使用 DeepSeek 官方接口。' }, { status: 400 })
+      return Response.json({ error: '请在桌面设置中配置模型服务商。' }, { status: 400 })
     }
     if (!input.id && !input.cwd && settings.defaultWorkspace) input.cwd = settings.defaultWorkspace
     body = new TextEncoder().encode(JSON.stringify(input))
@@ -154,6 +157,17 @@ process.parentPort.on('message', ({ data }: { data: Command }) => {
     case 'request': void serve(data); break
     case 'cancel': requests.get(data.id)?.abort(); break
     case 'approval': approvals.get(data.id)?.(data.accept); break
+    case 'overview': {
+      try {
+        if (!runtime) throw Error('Starting')
+        const { input, cached, output } = runtime.usage.report('today').totals
+        send({ kind: 'overview', summary: {
+          provider: providers[settings.provider].name, input, cached, output, active: runtime.getActiveRunsCount(),
+          tasks: runtime.tasks.countActiveTasks(), unread: runtime.tasks.getUnreadCount('user'),
+        } })
+      } catch { send({ kind: 'overview' }) }
+      break
+    }
     case 'check-exit':
       send({ kind: 'activity', busy: Boolean(runtime?.getActiveRunsCount() ||
         runtime?.tasks.listTasks({ status: 'active', preview: true }).some(task => task.status === 'running')) })

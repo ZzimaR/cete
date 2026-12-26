@@ -519,7 +519,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const limit = Number(url.searchParams.get('limit') || 60)
         const afterSeq = Number(url.searchParams.get('afterSeq') || 0)
         const beforeSeq = Number(url.searchParams.get('beforeSeq') || 0)
-        const page = store.getMessagePage(ref, { limit, afterSeq, beforeSeq, prefix: url.searchParams.get('prefix') || undefined, cursorId: url.searchParams.get('cursorId') || undefined })
+        const page = store.getMessagePage(ref, { limit, afterSeq, beforeSeq, includeUsage: true,
+          prefix: url.searchParams.get('prefix') || undefined, cursorId: url.searchParams.get('cursorId') || undefined })
         // Older messages may predate a change of memory policy. Keep the trace
         // but do not offer a feedback action the host would reject.
         const history = runtime.memory.markSharedReplies(bot.id, page.messages)

@@ -66,7 +66,7 @@ export function useRunStream(
   const [relayQueue, , , setRelayQueueForId] = useConversationState<RelayQueueState | null>(sessionKey, null)
   const [draft, , , setDraftForId] = useConversationState<StreamingDraft | null>(sessionKey, null)
   const [bannerError, setBannerError, , setBannerErrorForId] = useConversationState(sessionKey, '')
-  const { messages, setMessages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier, scrollAnchor,
+  const { messages, setMessages, compaction, setCompaction, historyReady, historyError, hasEarlier, earlierUsage, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh } = useConversationHistory(sessionKey, scrollRef, setAtBottom, visible && !sending, targetId, sessionId, Boolean(sendDraft))
   const { composerText, setComposerText, draftTexts, setTextForId, attachmentsById, pendingAtts, setPendingAtts, uploading, uploadFiles, uploadTargets }
     = useConversationDraft(sessionKey, setBannerError)
@@ -297,7 +297,7 @@ export function useRunStream(
 
   return {
     sessionId, draftTexts, setTextForId, attachmentsById, uploadTargets,
-    messages, compaction, setCompaction, historyReady, historyError, hasEarlier, loadingEarlier, scrollAnchor,
+    messages, compaction, setCompaction, historyReady, historyError, hasEarlier, earlierUsage, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh, composerText, setComposerText, pendingAtts,
     setPendingAtts, uploading, uploadFiles, sending, run, runs, relayQueue, draft, bannerError,
     setBannerError, queuedMessages,

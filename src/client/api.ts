@@ -105,6 +105,7 @@ export interface BotSavePayload {
   maxTurns?: number
   cwd?: string
   extraCwds?: string[]
+  workspaceWriteCwds?: string[]
   timeoutSec?: number | null
   canManageBots?: boolean
 }
@@ -219,7 +220,8 @@ export const ceteApi = {
     if (prefix) params.set('prefix', prefix)
     if (cursorId) params.set('cursorId', cursorId)
     if (beforeSeq !== undefined) params.set('beforeSeq', String(beforeSeq))
-    return fetchJson<{ ok: true; bot: PublicBotRecord; messages: MessageRecord[]; hasMore: boolean; prefix?: string; reset?: boolean; compaction?: CompactionSummary | null }>(
+    return fetchJson<{ ok: true; bot: PublicBotRecord; messages: MessageRecord[]; hasMore: boolean; prefix?: string;
+      earlierUsage?: import('../shared/sessions/telemetry.ts').SessionUsage; reset?: boolean; compaction?: CompactionSummary | null }>(
       `/api/cete/messages?${params}`,
     )
   },
