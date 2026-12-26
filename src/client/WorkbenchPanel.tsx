@@ -82,12 +82,13 @@ function usePaneLayout(shell: React.RefObject<HTMLDivElement | null>, preview: '
 export interface WorkbenchPanelProps {
   viewer?: import('./workbench/Viewer.tsx').ViewerIdentity
   configForm?: ConfigPageForm
+  needsCredential?: boolean
 }
 
 const EMPTY_SKILLS: string[] = []
 const DEFAULT_ARRANGEMENT: Arrangement = { mode: 'chat' }
 
-export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {}) {
+export function WorkbenchPanel({ configForm, viewer, needsCredential }: WorkbenchPanelProps = {}) {
   useLocaleRefresh()
   ensureCeteStyles()
 
@@ -920,7 +921,7 @@ export function WorkbenchPanel({ configForm, viewer }: WorkbenchPanelProps = {})
             />
             <DeliveryQueue conversation={conversation} />
             <fieldset className="cete_compose_scope" disabled={sessions.pending}>
-            <MessageComposer key={sessions.key} onConfigure={openSettings} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
+            <MessageComposer key={sessions.key} needsCredential={needsCredential} onConfigure={openSettings} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
               onEditModel={() => setEditorMode({ open: true, openModel: true, target: selectedBot })} inlineStop={inlineStop} arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
               roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
               selectedSkillIds={selectedSkillIds} setSelectedSkillIds={setSelectedSkillIds}

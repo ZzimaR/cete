@@ -60,7 +60,9 @@ try {
   const shell = page.locator('.cete_shell')
   await shell.waitFor()
 
-  // 1. Verify compact single-row sidebar icon rail (<= 44px height) and accessible tool buttons
+  // Wait for the initial server selection before opening the contextual menu.
+  await shell.locator('.cete_session_row').first().waitFor()
+  // 1. Verify the four primary navigation entries and accessible overflow actions.
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
   await nav.waitFor()
   const navBox = await nav.boundingBox()
@@ -73,7 +75,7 @@ try {
   assert.equal(await nav.getByRole('button', { name: /Cete 管家/ }).count(), 1)
   assert.equal(await nav.getByRole('button', { name: '模板与草稿', exact: true }).count(), 0)
   for (const label of ['定时任务', '宿主工具', '新建智能体', '组建团队', '任务与收件箱', '技能中心', '使用指南']) {
-    assert.equal(await nav.getByRole('button', { name: label, exact: true }).isVisible(), true)
+    await nav.getByRole('button', { name: label, exact: true }).waitFor()
   }
   await nav.getByRole('button', { name: '历史搜索', exact: true }).click()
   const toolDialog = shell.getByRole('dialog')

@@ -64,6 +64,7 @@ interface Props {
   onComposingChange?: (composing: boolean, text: string) => void
   onEditModel?: () => void
   onConfigure?: () => void
+  needsCredential?: boolean
   inlineStop: boolean
   arrangement: Arrangement
   setArrangement: (value: Arrangement) => void
@@ -82,7 +83,7 @@ interface Props {
 
 export function MessageComposer({
   inlineStop, arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
-  setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onConfigure,
+  setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onConfigure, needsCredential,
 }: Props) {
   const modifier = useWorkbenchPreferences().sendShortcut === 'modifier'
   const { composerText, setComposerText, pendingAtts, setPendingAtts, uploading, uploadFiles, sending, handleSend } = conversation
@@ -174,6 +175,10 @@ export function MessageComposer({
     input?.setSelectionRange(input.value.length, input.value.length)
   }
   const sendComposer = async (mode = dispatchMode) => {
+    if (needsCredential && onConfigure && (composerText.trim() || pendingAtts.length)) {
+      onConfigure()
+      return
+    }
     const skillsToSend = selectedSkillIds.length > 0 ? [...selectedSkillIds] : undefined
     if (await handleSend(undefined, skillsToSend, mode, mode === 'review' ? reviewReworks : undefined)) {
       setArrangement({ mode: 'chat' })

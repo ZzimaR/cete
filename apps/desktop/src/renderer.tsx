@@ -23,7 +23,7 @@ function App({ initial }: { initial: DesktopSettings }) {
       return true
     },
   }), [settings])
-  return <WorkbenchPanel configForm={form} />
+  return <WorkbenchPanel configForm={form} needsCredential={!settings.hasKey} />
 }
 
 const root = createRoot(document.getElementById('root')!)
