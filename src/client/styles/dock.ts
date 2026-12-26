@@ -1,0 +1,129 @@
+export const dockStyles = `
+dialog.cete_wizard {
+  margin: auto; padding: 0; width: min(650px, calc(100vw - 16px)); color: var(--cete-fg);
+  background: var(--cete-surface); border: 1px solid var(--cete-line-strong);
+  border-radius: 18px; box-shadow: 0 24px 76px -18px #11110e55;
+}
+dialog.cete_wizard:not([open]) { display: none; }
+.cete_wizard::backdrop { background: light-dark(#1716123b, #070706a6); backdrop-filter: blur(4px); }
+.cete_wizard .cete_modal_head { gap: 12px; padding-block: 18px; }
+.cete_wizard .cete_modal_title { font-size: 17px; }
+.cete_wizard .cete_dock_close, .cete_wizard :where(.cete_dock_filters,.cete_wizard_cards,.cete_dock_tabs) button {
+  font: inherit; color: inherit; background: transparent; padding: 0; border: none;
+  cursor: pointer; display: flex; align-items: center;
+}
+.cete_wizard button.cete_dock_close { width: 30px; height: 30px; justify-content: center; border-radius: 8px; color: var(--cete-fg-3); }
+.cete_wizard button.cete_dock_close:hover { background: var(--cete-hover); }
+dialog.cete_wizard[data-browse=true] {
+  display: grid; width: min(862px, calc(100vw - 16px)); height: min(654px, calc(100dvh - 40px));
+  container-type: inline-size; font-size: 14px; line-height: 1.5;
+  grid-template-columns: 192px minmax(0,1fr); grid-template-rows: 68px minmax(0,1fr) auto;
+}
+.cete_dock_rail {
+  grid-area: 1/1/4/2; background: var(--cete-canvas); border-right: 1px solid var(--cete-line);
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+}
+.cete_dock_rail #cete-wizard-title {
+  font-size: 17px; font-weight: 650; letter-spacing: -.025em; display: flex; align-items: center; gap: 9px;
+  min-height: 68px; padding-inline: 22px;
+}
+.cete_dock_filters { padding: 8px 12px; display: grid; gap: 3px; overflow-y: auto; }
+.cete_wizard .cete_dock_filters button { padding: 10px 12px; gap: 12px; border-radius: 9px; color: var(--cete-fg-2); text-align: left; }
+.cete_wizard .cete_dock_filters button:hover { background: var(--cete-hover); }
+.cete_wizard .cete_dock_filters button[aria-pressed=true] { background: var(--cete-session-selected); color: var(--cete-fg); font-weight: 600; box-shadow: 0 1px 3px #0000000c; }
+.cete_dock_filters svg { flex: none; }
+.cete_pier { margin-top: auto; margin-bottom: 11px; width: 100%; flex: 0 1 auto; min-height: 0; color: var(--cete-fg-3); opacity: .62; }
+.cete_workspace_nav button.cete_dock_btn svg { width: 19px; height: 19px; margin-inline: -1px; }
+.cete_dock_mobile_filter { display: none; }
+.cete_dock_tabs, .cete_dock_search, .cete_dock_close { grid-area: 1/2; }
+.cete_dock_tabs { display: flex; align-items: stretch; justify-self: start; gap: 22px; margin-left: 24px; }
+.cete_wizard .cete_dock_tabs button { color: var(--cete-fg-3); position: relative; font-size: 15px; }
+.cete_wizard .cete_dock_tabs button[aria-pressed=true] { color: var(--cete-fg); font-weight: 650; }
+.cete_dock_tabs button[aria-pressed=true]::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 2px; background: currentColor; border-radius: 1px;
+}
+.cete_dock_close { justify-self: end; align-self: center; }
+[data-browse=true] > .cete_dock_close { margin-right: 15px; }
+.cete_dock_search {
+  display: flex; justify-self: end; align-self: center; margin-right: 58px; width: min(215px, 40%); height: 34px;
+  border-radius: 10px; padding: 0 10px; background: var(--cete-subtle); align-items: center; gap: 7px;
+  color: var(--cete-fg-3); box-sizing: border-box;
+}
+.cete_dock_search:focus-within, .cete_dock_generate:focus-within { outline: 1px solid var(--cete-accent-ring); }
+.cete_dock_search input, .cete_dock_generate textarea {
+  color: var(--cete-fg); background: transparent; outline: none; border: 0; font: inherit; min-width: 0; padding: 0; flex: 1;
+}
+.cete_shell .cete_dock_search input:focus-visible, .cete_shell .cete_dock_generate textarea:focus-visible { outline: none; }
+.cete_shell .cete_wizard .cete_input:focus-visible, .cete_shell .cete_wizard .cete_textarea:focus-visible { outline: 1px solid var(--cete-accent-ring); outline-offset: 0; }
+.cete_wizard .cete_role_fields textarea, .cete_wizard .cete_modal_body > label textarea { min-height: 96px; max-height: 32dvh; field-sizing: content; }
+.cete_dock_search input { font-size: 13px; }
+.cete_dock_search input::placeholder, .cete_dock_generate textarea::placeholder { color: var(--cete-fg-4); opacity: 1; }
+.cete_dock_list { grid-area: 2/2; border-top: 1px solid var(--cete-line); overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.cete_wizard_cards { padding: 6px 12px; }
+.cete_wizard .cete_wizard_cards button[data-role] { padding-block: 12px; }
+.cete_wizard .cete_wizard_cards button {
+  width: 100%; text-align: left; gap: 14px; padding: 15px 13px; border-radius: 12px; line-height: 1.5;
+}
+.cete_wizard .cete_wizard_cards button:is(:hover,:focus-visible) { background: var(--cete-hover); }
+.cete_dock_copy { display: grid; gap: 3px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cete_dock_copy strong { font-weight: 600; font-size: 15px; }
+.cete_dock_copy > span { font-size: 13px; color: var(--cete-fg-3); }
+.cete_wizard_cards small { color: var(--cete-fg-3); font-size: 12px; }
+.cete_wizard_cards button > svg { color: var(--cete-fg-4); }
+.cete_dock_pair { display: grid; width: 40px; height: 42px; flex: none; }
+.cete_dock_pair > * { grid-area: 1/1; }
+.cete_dock_pair > :last-child { align-self: end; justify-self: end; box-shadow: 0 0 0 2px var(--cete-surface); }
+.cete_dock_empty { min-height: 80%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--cete-fg-3); }
+.cete_dock_footer { grid-area: 3/2; display: grid; min-width: 0; gap: 10px; padding: 14px 20px 19px; border-top: 1px solid var(--cete-line); }
+.cete_dock_reuse { justify-self: start; max-width: 100%; color: var(--cete-fg-2); background: var(--cete-surface); font: inherit; font-size: 13px; border: none; }
+.cete_dock_generate {
+  display: flex; align-items: center; gap: 12px; color: var(--cete-fg-3); min-height: 54px; padding: 9px 10px 9px 16px;
+  border-radius: 16px; border: 1px solid var(--cete-line-strong); box-sizing: border-box; box-shadow: 0 2px 5px #00000005;
+  background: var(--cete-session-selected);
+}
+.cete_dock_generate textarea { resize: none; field-sizing: content; line-height: 22px; max-height: 88px; min-height: 22px; }
+.cete_dock_generate button {
+  display: flex; align-items: center; gap: 5px; justify-content: center; border: none; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 550; min-height: 32px; padding: 0 10px 0 13px; border-radius: 10px;
+  color: var(--cete-on-accent); background: var(--cete-accent);
+}
+.cete_dock_generate button:disabled { cursor: default; background: var(--cete-subtle); color: var(--cete-fg-3); }
+.cete_dock_generate button:enabled:hover { opacity: .84; }
+@media (prefers-reduced-motion:no-preference) {
+  .cete_dock_btn:is(:hover,:focus-visible) .cete_spout, .cete_dock_rail:hover .cete_spout { transform-origin: 10px 6px; animation: cete-spout .7s ease-out; }
+  .cete_dock_btn:is(:hover,:focus-visible) > svg, .cete_wizard_cards button:hover > .cete_av { animation: cete-swim .52s ease-in-out; }
+  .cete_skiff { animation: cete-bob 5s ease-in-out infinite; transform-origin: 140px 92px; }
+  .cete_gulls { animation: cete-drift 8s ease-in-out infinite alternate; }
+  .cete_wizard_cards button > svg { transition: transform .16s; }
+  .cete_wizard_cards button:hover > svg { transform: translateX(3px); }
+}
+@keyframes cete-spout { 0% { transform: scale(.3); opacity: 0; } 40% { transform: translateY(-1px) scale(1.12); } }
+@keyframes cete-swim { 35% { transform: translate(-2px,-2px) rotate(7deg); } 70% { transform: translateX(1px) rotate(-4deg); } }
+@keyframes cete-bob { 50% { transform: rotate(3deg) translateY(-1px); } }
+@keyframes cete-drift { to { transform: translate(-12px,3px); } }
+@container (max-width: 682px) {
+  .cete_dock_rail { grid-area: 1/1/2/3; background: transparent; border: none; }
+  .cete_dock_rail #cete-wizard-title { min-height: 68px; padding-left: 16px; font-size: 16px; }
+  .cete_dock_filters, .cete_pier { display: none; }
+  .cete_dock_tabs { grid-area: 1/1/2/3; margin: 0 54px 0 0; justify-self: end; gap: 15px; z-index: 1;
+    align-self: center; height: 36px; }
+  .cete_dock_tabs button[aria-pressed=true]::after { inset-inline: 12%; }
+  .cete_dock_search { grid-area: 2/1/3/3; width: auto; align-self: start; justify-self: stretch; margin: 0 143px 0 14px; }
+  .cete_dock_mobile_filter { display: flex; grid-area: 2/1/3/3; justify-self: end; align-self: start; margin-right: 14px; }
+  .cete_dock_mobile_filter select { width: 120px; height: 34px; border: 1px solid var(--cete-line); border-radius: 9px; padding-inline: 6px; background: var(--cete-surface); color: var(--cete-fg); font: inherit; font-size: 13px; }
+  .cete_dock_close { z-index: 1; }
+  .cete_dock_list { grid-area: 2/1/3/3; margin-top: 45px; }
+  .cete_dock_footer { grid-area: 3/1/4/3; padding: 12px; }
+  .cete_wizard_cards { padding: 5px; }
+  .cete_wizard .cete_wizard_cards button { padding: 12px 9px; gap: 11px; }
+  .cete_wizard_cards small { display: none; }
+}
+@container (max-width: 394px) {
+  .cete_dock_rail #cete-wizard-title { font-size: 14px; padding-left: 12px; }
+  .cete_dock_rail #cete-wizard-title svg, .cete_dock_generate button span, .cete_dock_generate > svg { display: none; }
+  .cete_wizard .cete_dock_tabs button { font-size: 13px; }
+  .cete_dock_tabs { gap: 10px; margin-right: 42px; }
+  [data-browse=true] > .cete_dock_close { margin-right: 6px; }
+  .cete_dock_generate button { width: 32px; padding: 0; border-radius: 50%; }
+}
+`

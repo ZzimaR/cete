@@ -1,5 +1,6 @@
-import { BrowserWindow, ipcMain, screen, type Tray, type Point, type Rectangle } from 'electron'
+import { BrowserWindow, nativeTheme, ipcMain, screen, type Tray, type Point, type Rectangle } from 'electron'
 import { join } from 'node:path'
+import type { DesktopAppearance } from '../../../src/shared/desktop.ts'
 import type { TraySummary } from './transport.ts'
 
 const inside = ({ x, y }: Point, box: Rectangle) =>
@@ -48,7 +49,7 @@ export function attachPeek(tray: Tray, refresh: () => void, open: (settings: boo
       if (!panel) {
         panel = new BrowserWindow({
           width: 324, height: 316, show: false, resizable: false, frame: false, skipTaskbar: true,
-          alwaysOnTop: true, fullscreenable: false, backgroundColor: '#f8fbfa',
+          alwaysOnTop: true, fullscreenable: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#222221' : '#f3f2ee',
           webPreferences: { partition: 'cete-peek', sandbox: true, contextIsolation: true, nodeIntegration: false,
             preload: join(__dirname, 'tray-preload.cjs') },
         })
@@ -71,7 +72,7 @@ export function attachPeek(tray: Tray, refresh: () => void, open: (settings: boo
   ipcMain.on('tray:action', action)
   return {
     hide,
-    update(summary?: TraySummary) { if (panel?.isVisible()) panel.webContents.send('tray:data', summary) },
+    update(appearance: DesktopAppearance, summary?: TraySummary) { if (panel?.isVisible()) panel.webContents.send('tray:data', appearance, summary) },
     dispose() {
       hide()
       ipcMain.removeListener('tray:action', action)

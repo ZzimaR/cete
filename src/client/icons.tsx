@@ -1,7 +1,7 @@
 import React from 'react'
 
 type IconName =
-  | 'globe' | 'external' | 'maximize' | 'minimize' | 'wrap' | 'plus' | 'search' | 'edit' | 'trash' | 'refresh' | 'copy' | 'check' | 'thumbUp' | 'thumbDown'
+  | 'fish' | 'code' | 'video' | 'home' | 'chart' | 'grid' | 'globe' | 'external' | 'maximize' | 'minimize' | 'wrap' | 'plus' | 'search' | 'edit' | 'trash' | 'refresh' | 'copy' | 'check' | 'thumbUp' | 'thumbDown'
   | 'paperclip' | 'arrowUp' | 'stop' | 'chevronDown' | 'chevronRight' | 'sidebar' | 'close'
   | 'wrench' | 'x' | 'sparkle' | 'user' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'folder' | 'brain' | 'clock' | 'terminal' | 'layers'
   | 'relay' | 'repeat' | 'mail' | 'cornerDownRight' | 'arrowRight' | 'settings' | 'arrowLeft' | 'book' | 'history' | 'pin' | 'archive'
@@ -42,6 +42,16 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   globe: <><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18" /></>,
   external: <path d="M14 4h6v6m0-6-9 9m-1-8H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  fish: <g fill="currentColor" stroke="none">
+    <path fillRule="evenodd" d="M1.25 13.6C1.25 9 4.5 6.7 9 6.7c5.8 0 6.1 4.8 9.4 5.6-1.4-2.1-1.5-4.2-.4-6.5 2.2.8 3.5 2.4 3.6 4.3.8-.7 1.5-.9 2.3-.9-.2 2.8-1.6 4.6-4 5.4-1.9 4.2-5.6 6.2-10.1 6.2-4 0-6.6-1.9-7.8-4.5 2 .9 4.2 1 6.2.1.9-.4.5-1.5-.4-1.2-2.8.7-4.7 0-6.55-1.6ZM6 11.8a1.35 1.35 0 1 0 2.7 0 1.35 1.35 0 1 0-2.7 0Z" />
+    <path className="cete_spout" d="M9.4 5.4Q3 3 6.2 1.9q2.3-.4 3.2 3.5M10.7 5.4Q11 .7 13.4 1q3.2 1-2.7 4.4" />
+  </g>,
+  code: <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />,
+  video: <><rect x="3" y="5.5" width="18" height="13" rx="3" /><path d="m10 9 5 3-5 3z" /></>,
+  home: <path d="m3.5 10 8.5-7 8.5 7v9a2 2 0 0 1-2 2H15v-7H9v7H5.5a2 2 0 0 1-2-2Z" />,
+  chart: <path d="M3 3v17h18M8 15V9m5 6V4m5 11v-4" />,
+  grid: <><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" />
+    <rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></>,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>,
   edit: <><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></>,
   trash: <><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></>,

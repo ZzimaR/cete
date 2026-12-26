@@ -2,13 +2,21 @@ import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useState } from 'react'
 import { WorkbenchPanel } from '../../../src/client/WorkbenchPanel.tsx'
 import type { ConfigPageForm } from '../../../src/client/ConfigPage.tsx'
-import { installLocaleBridge } from '../../../src/client/i18n.ts'
+import { useWorkbenchPreferences } from '../../../src/client/workbenchPreferences.ts'
+import { getLocale, installLocaleBridge, useLocaleRefresh } from '../../../src/client/i18n.ts'
 import type { DesktopSettings } from '../../../src/shared/desktop.ts'
 
 const host = window.ceteDesktop!
 installLocaleBridge()
 
 function App({ initial }: { initial: DesktopSettings }) {
+  useLocaleRefresh()
+  const language = getLocale()
+  const { theme } = useWorkbenchPreferences()
+  useEffect(() => {
+    document.documentElement.lang = language
+    void host.setAppearance({ language, theme })
+  }, [language, theme])
   const [settings, update] = useState(initial)
   useEffect(() => host.onSettings(update), [])
   const form = useMemo<ConfigPageForm>(() => ({

@@ -156,7 +156,7 @@ export const activityStyles = `
 .cete_side_files svg { flex: none; }
 .cete_side_files p { margin: 18px 0; color: var(--cete-fg-3); font-size: 13px; }
 @container conversation (max-width: 770px) {
-  .cete_conversation_panel { position: absolute; z-index: 10; inset: 0 0 0 auto; width: min(100%, 365px); box-shadow: -9px 0 24px #102b280c; }
+  .cete_conversation_panel { position: absolute; z-index: 10; inset: 0 0 0 auto; width: min(100%, 365px); box-shadow: -9px 0 24px #1918150c; }
 }
 .cete_activity_wrap {
   display: flex;
@@ -292,7 +292,7 @@ export const activityStyles = `
   order: 1;
   flex: none;
   appearance: none;
-  background: light-dark(#838781,#747570);
+  background: light-dark(#868581,#74736f);
   border: none;
   border-radius: 20px;
   width: 34px;

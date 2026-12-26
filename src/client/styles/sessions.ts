@@ -58,11 +58,12 @@ export const sessionStyles = `
 .cete_recent_head:hover { color: var(--cete-fg); }
 .cete_session_row svg { color: var(--cete-fg-3); }
 .cete_session_row[aria-current=true] {
-  background: var(--cete-active); font-weight: 500;
+  background: var(--cete-session-selected); color: var(--cete-accent); font-weight: 550;
+  box-shadow: 0 1px 2px #00000008;
 }
 .cete_session_row[aria-current=true] svg, .cete_session_select > svg:first-child,
 .cete_session_result button[aria-pressed=true] { color: var(--cete-accent); }
-.cete_session_row:hover, .cete_session_select:hover, .cete_channels_head:hover,
+.cete_session_row:not([aria-current=true]):hover, .cete_session_select:hover, .cete_channels_head:hover,
 .cete_session_result:hover, .cete_session_excerpt button:hover { background: var(--cete-hover); }
 .cete_channels_head { gap: 10px; font-size: 13.5px; font-weight: 550; padding: 6px 10px; }
 .cete_channels_head > span:nth-child(2) { flex: 1; }

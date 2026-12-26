@@ -14,6 +14,7 @@ import { workspaceStyles } from './styles/workspace.ts'
 import { queueStyles } from './styles/queue.ts'
 import { responsiveStyles } from './styles/responsive.ts'
 import { selectStyles } from './styles/select.ts'
+import { dockStyles } from './styles/dock.ts'
 import { editorStyles } from './styles/editor.ts'
 import { projectStyles } from './styles/project.ts'
 import { knowledgeStyles } from './styles/knowledge.ts'
@@ -43,6 +44,7 @@ export const CETE_CSS = [
   responsiveStyles,
   selectStyles,
   editorStyles,
+  dockStyles,
   projectStyles,
   knowledgeStyles,
   inboxBadgeStyles,

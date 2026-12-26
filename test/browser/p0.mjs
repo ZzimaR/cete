@@ -67,7 +67,7 @@ try {
   await nav.waitFor()
   const navBox = await nav.boundingBox()
   assert.ok(navBox && navBox.height <= 2 * 44 + 8, `Workspace navigation exceeds two rows (got ${navBox?.height}px)`)
-  for (const name of ['新会话', '查找会话', '人才市场']) {
+  for (const name of ['新会话', '查找会话', '鱼才码头']) {
     assert.ok(await nav.getByRole('button', { name, exact: true }).isVisible())
   }
   await nav.getByLabel('更多工作台工具').click()

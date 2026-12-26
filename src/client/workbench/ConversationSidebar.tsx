@@ -1,5 +1,4 @@
-import { displayBotName, displayTaskMessage, t } from '../i18n.ts'
-import { BUTLER_DESCRIPTION } from '../../shared/butler.ts'
+import { displayBotDescription, displayBotName, displayTaskMessage, t } from '../i18n.ts'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Viewer, type ViewerIdentity } from './Viewer.tsx'
 import type { PublicBotRecord } from '../../shared/types.ts'
@@ -91,7 +90,7 @@ export function ConversationSidebar({
   const toggle = (key: string) => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
   const renderRosterItem = (bot: PublicBotRecord) => {
     const live = botStateFor(bot.id)
-    const description = bot.description === BUTLER_DESCRIPTION ? t(BUTLER_DESCRIPTION) : bot.description
+    const description = displayBotDescription(bot)
     const preview = live.label ?? (displayTaskMessage(bot.lastMessagePreview ?? ''))
     const unread = isUnread(bot)
     return (

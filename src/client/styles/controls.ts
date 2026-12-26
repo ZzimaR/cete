@@ -29,7 +29,7 @@ export const controlsStyles = `
   font-weight: 650;
 }
 @media (hover: hover) {
-  .cete_btn_primary:hover:not(:disabled) { filter: brightness(0.94); }
+  .cete_btn_primary:hover:not(:disabled) { background: color-mix(in srgb, var(--cete-accent) 86%, var(--cete-on-accent)); }
 }
 .cete_btn_danger {
   color: var(--dsw-alias-state-error-primary, #dc2626);

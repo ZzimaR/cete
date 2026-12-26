@@ -49,7 +49,7 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, onAgent, onT
       </button>
       <button type="button" className="cete_nav_search" disabled={!canStart} onClick={onFind}
         aria-label={t("查找会话")} title={t("查找会话和历史消息")}><Icon name="search" size={17} /></button>
-      <button type="button" className="cete_market_btn" onClick={onMarket}><Icon name="sparkle" size={15} />{t("人才市场")}</button>
+      <button type="button" className="cete_dock_btn" onClick={onMarket}><Icon name="fish" size={18} />{t("鱼才码头")}</button>
       <details
         className="cete_workspace_more"
         ref={more}

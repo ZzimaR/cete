@@ -23,7 +23,7 @@ export const composerStyles = `
   position: absolute; z-index: 18; left: 0; bottom: 100%; width: min(100%, 336px);
   padding: 16px; box-sizing: border-box; max-height: min(580px, 80dvh); overflow-y: auto; overscroll-behavior: contain;
   background: var(--cete-surface); border: 1px solid var(--cete-line); border-radius: 16px;
-  box-shadow: 0 4px 9px #112e4108, 0 18px 52px -14px #112e4138;
+  box-shadow: 0 4px 9px #19181508, 0 18px 52px -14px #19181538;
   display: grid; gap: 6px; color: var(--cete-fg-2); font-size: 12px; line-height: 1.5;
 }
 .cete_meter_card strong { color: var(--cete-fg); font-size: 14px; margin-bottom: 2px; white-space: nowrap; }
@@ -38,10 +38,10 @@ export const composerStyles = `
 }
 .cete_meter_card > div > i { height: 100%; background: var(--cete-accent); }
 .cete_meter_card span > i { display: inline-block; height: 7px; width: 7px; border-radius: 50%; margin-right: 7px; }
-.cete_meter_card i[data-band="0"] { background: #6484c8; }
-.cete_meter_card i[data-band="1"] { background: #28a28a; }
-.cete_meter_card i[data-band="2"] { background: #d68c49; }
-.cete_meter_card i[data-band="3"] { background: #9b7dc5; }
+.cete_meter_card i[data-band="0"] { background: var(--cete-accent); }
+.cete_meter_card i[data-band="1"] { background: light-dark(#555450, #bebdb8); }
+.cete_meter_card i[data-band="2"] { background: light-dark(#81807b, #93928d); }
+.cete_meter_card i[data-band="3"] { background: light-dark(#adaca7, #6e6d69); }
 .cete_meter_live i { width: 4px; height: 4px; background: var(--cete-accent); border-radius: 50%; }
 @media (prefers-reduced-motion: no-preference) {
   .cete_meter_card { animation: cete-meter-open .16s ease-out; }
@@ -85,7 +85,7 @@ export const composerStyles = `
   border-radius: 20px;
   border: 1px solid color-mix(in srgb, var(--cete-fg) 14%, transparent);
   background: var(--cete-surface);
-  box-shadow: 0 2px 5px #112e4105, 0 8px 24px -12px #112e411c;
+  box-shadow: 0 2px 5px #19181505, 0 8px 24px -12px #19181518;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -94,7 +94,7 @@ export const composerStyles = `
 .cete_composer:focus-within {
   border-color: var(--cete-accent-ring);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--cete-accent) 6%, transparent),
-    0 8px 30px -10px color-mix(in srgb, var(--cete-accent) 17%, transparent);
+    0 8px 30px -10px #1716131a;
 }
 .cete_composer[data-drag='true'] {
   border-style: dashed;

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { DesktopBridge, DesktopSettings } from '../../../src/shared/desktop.ts'
 
 const bridge: DesktopBridge = {
+  setAppearance: value => ipcRenderer.invoke('appearance:set', value),
   backupStatus: () => ipcRenderer.invoke('backup:status'),
   backupPreview: mode => ipcRenderer.invoke('backup:preview', mode),
   backupQueue: token => ipcRenderer.invoke('backup:queue', token),

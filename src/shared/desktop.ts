@@ -40,7 +40,10 @@ export interface BackupStatus {
   previous?: string
 }
 
+export type DesktopAppearance = { language: 'zh' | 'en'; theme: 'light' | 'dark' | 'system' }
+
 export interface DesktopBridge {
+  setAppearance(appearance: DesktopAppearance): Promise<void>
   backupStatus(): Promise<BackupStatus | undefined>
   backupPreview(mode: BackupMode): Promise<BackupPreview | undefined>
   backupQueue(token: string): Promise<BackupStatus>

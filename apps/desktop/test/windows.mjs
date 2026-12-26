@@ -9,6 +9,17 @@ const sandbox = mkdtempSync(join(tmpdir(), 'cete-electron-'))
 const profile = join(sandbox, 'profile')
 const executablePath = resolve('apps/desktop/out/Cete-win32-x64/Cete.exe')
 const errors = []
+async function captureTray(app) {
+  await app.evaluate(({ Tray }) => {
+    const original = Tray.prototype.setContextMenu
+    Tray.prototype.setContextMenu = function (menu) {
+      globalThis.testTray = this
+      Tray.prototype.setContextMenu = original
+      return original.call(this, menu)
+    }
+  })
+}
+
 async function boot(dir, run) {
   mkdirSync(dir, { recursive: true })
   const app = await electron.launch({
@@ -48,6 +59,16 @@ try {
     await page.waitForTimeout(200)
     await shot('home')
     assert.equal(await page.locator('.cete_model_picker img').evaluate(el => el.naturalWidth > 0), true)
+    const dock = page.locator('dialog.cete_wizard')
+    const dockButton = nav.getByRole('button', { name: '鱼才码头' })
+    await dockButton.hover()
+    assert.ok(await page.evaluate(() => document.getAnimations().some(a => a.animationName === 'cete-spout')))
+    await dockButton.click()
+    await dock.getByRole('button', { name: '日常生活' }).click()
+    await dock.getByText('日常问答', { exact: true }).waitFor()
+    await page.waitForTimeout(220)
+    await shot('everyday')
+    await page.keyboard.press('Escape')
     await page.locator('.cete_meter').hover()
     await page.locator('.cete_meter_card').waitFor()
     await page.locator('.cete_meter').click()
@@ -140,7 +161,34 @@ try {
         await page.getByText('Cete settings', { exact: false }).first().waitFor({ timeout: 1200 }).catch(() => {})
         assert.match(await page.locator('.cete_cfg_nav').innerText(), /[a-z]{5}/i)
         await shot('dark-english')
-        await options.nth(2).selectOption('zh')
+        await page.keyboard.press('Escape')
+        await nav.getByRole('button', { name: 'Crew Dock' }).click()
+        await page.waitForTimeout(240)
+        await shot('dock-en')
+        await dock.getByRole('button', { name: 'Video production' }).click()
+        await dock.getByLabel('Search Crew Dock').fill('transcript')
+        await page.waitForTimeout(250)
+        await shot('video-en')
+        assert.doesNotMatch(await dock.innerText(), /[\u4e00-\u9fff]/)
+        await dock.getByText('Video editing', { exact: true }).click()
+        await dock.getByLabel('Ongoing responsibilities').waitFor()
+        assert.doesNotMatch(await dock.getByLabel('Ongoing responsibilities').inputValue(), /[\u4e00-\u9fff]/)
+        await page.waitForTimeout(200)
+        await shot('role-en')
+        await page.keyboard.press('Escape')
+        await captureTray(app)
+        await page.evaluate(() => window.ceteDesktop.saveSettings({ closeToTray: true }))
+        const overview = app.waitForEvent('window', { timeout: 6000 })
+        await app.evaluate(({ screen }) => globalThis.testTray.emit('mouse-move', {}, screen.getCursorScreenPoint()))
+        const englishPeek = await overview
+        await englishPeek.getByText('Refresh', { exact: true }).waitFor({ timeout: 5000 })
+        assert.equal(await englishPeek.evaluate(() => document.documentElement.style.colorScheme), 'dark')
+        assert.doesNotMatch(await englishPeek.locator('body').innerText(), /[\u4e00-\u9fff]/)
+        if (process.env.CETE_SHOTS) await englishPeek.screenshot({ path: join(process.env.CETE_SHOTS, 'tray-en.png') })
+        await page.evaluate(() => window.ceteDesktop.saveSettings({ closeToTray: false }))
+        await page.locator('.cete_foot_settings_btn').click()
+        await page.locator('.cete_cfg_nav_item').nth(i).click()
+        await page.locator('.cete_cfg_main_body .cete_setting_choice select').nth(2).selectOption('zh')
         await options.nth(3).selectOption('rail')
         await options.nth(3).selectOption('project')
         await options.nth(3).selectOption('sections')
@@ -151,14 +199,7 @@ try {
         await options.nth(1).selectOption('default')
       }
       if (await tab.innerText() === '桌面与工具') {
-        await app.evaluate(({ Tray }) => {
-          const original = Tray.prototype.setContextMenu
-          Tray.prototype.setContextMenu = function (menu) {
-            globalThis.testTray = this
-            Tray.prototype.setContextMenu = original
-            return original.call(this, menu)
-          }
-        })
+        await captureTray(app)
         await page.getByLabel('关闭窗口时最小化到托盘').click()
         await page.waitForFunction(async () => (await window.ceteDesktop.getSettings()).closeToTray)
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
