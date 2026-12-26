@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { legacySessionId, SessionCatalog, type SessionCatalogData } from '../src/shared/sessions/catalog.ts'
+
+function fixture(targetId = 'bot-a') {
+  const disk = { data: undefined as unknown, writes: 0 }
+  const open = () => new SessionCatalog({
+    targetId, createdAtMs: 123,
+    read: () => disk.data,
+    write: data => { disk.data = data; disk.writes++ },
+    error: (message, code) => Object.assign(new Error(message), { code }),
+  })
+  return { disk, open, catalog: open() }
+}
+
+test('The original conversation is a lazy, stable session for its target', () => {
+  const { disk, open, catalog } = fixture()
+  const legacy = {
+    id: legacySessionId('bot-a'), targetId: 'bot-a', title: '', legacy: true, createdAtMs: 123, updatedAtMs: 123,
+  }
+  assert.deepEqual(catalog.list(), [legacy])
+  assert.deepEqual(open().get(), legacy)
+  assert.throws(() => catalog.archive(legacy.id), { code: 'CETE_INVALID_ARGS' })
+  assert.equal(disk.writes, 0)
+  catalog.rename(legacy.id, 'Existing discussion')
+  assert.equal(open().get().title, 'Existing discussion')
+  assert.equal(catalog.get().id, legacy.id)
+})
+
+test('Creation retries preserve subsequent edits without exposing the retry key', () => {
+  const { catalog, open, disk } = fixture('room-a')
+  const input = { title: '  Login  ', clientRequestId: 'draft:123' }
+  const a = catalog.create(input)
+  const b = catalog.create({ title: 'Login' })
+  assert.equal(a.title, b.title)
+  assert.notEqual(a.id, b.id)
+  assert.equal('clientRequestId' in a, false)
+  open().rename(a.id, 'Login review')
+  const archived = catalog.archive(a.id)
+  assert.ok(archived.archivedAtMs && archived.archivedAtMs >= a.createdAtMs)
+  assert.equal(archived.title, 'Login review')
+  assert.deepEqual(open().create(input), archived)
+  assert.deepEqual(open().archive(a.id), archived)
+  assert.equal(disk.writes, 4)
+  assert.equal(catalog.restore(a.id).archivedAtMs, undefined)
+  assert.deepEqual(open().get(b.id), b)
+  assert.ok(catalog.list().every(row => !('clientRequestId' in row)))
+  assert.equal(catalog.list().length, 3)
+})
+
+test('Unknown IDs never resolve to the original conversation or a session in another target', () => {
+  const { catalog, disk } = fixture()
+  const room = fixture('room-a').catalog
+  const input = { title: 'Login', clientRequestId: 'same-key' }
+  const other = room.create(input)
+  assert.notEqual(catalog.create(input).id, other.id)
+  for (const id of [null, '', ' ', '../x', room.get().id, other.id]) {
+    assert.throws(() => catalog.get(id as string), { code: 'CETE_NOT_FOUND' })
+    assert.throws(() => catalog.rename(id as string, 'Changed'), { code: 'CETE_NOT_FOUND' })
+  }
+  for (const title of ['', '  ', 'line\nbreak', 'x'.repeat(161)]) {
+    assert.throws(() => catalog.create({ title }), { code: 'CETE_INVALID_ARGS' })
+  }
+  for (const clientRequestId of ['', ' spaced ', 'x'.repeat(129)]) {
+    assert.throws(() => catalog.create({ title: 'Valid', clientRequestId }), { code: 'CETE_INVALID_ARGS' })
+  }
+  assert.equal(disk.writes, 1)
+})
+
+test('Malformed or cross-target catalogs fail closed and cannot be overwritten by mutations', () => {
+  const { catalog, disk } = fixture()
+  catalog.create({ title: 'A', clientRequestId: 'a' })
+  catalog.create({ title: 'B', clientRequestId: 'b' })
+  const data = disk.data as SessionCatalogData
+  const [legacy, a, b] = data.sessions
+  for (const invalid of [
+    null, {}, { ...data, version: 2 }, { ...data, targetId: 'room-b' },
+    ...[
+      [], [a], [legacy, null], [legacy, a, a], [legacy, { ...a, id: '../injected' }],
+      [legacy, { ...a, targetId: 'room-b' }], [legacy, a, { ...b, clientRequestId: 'a' }],
+      [{ ...legacy, archivedAtMs: 123 }], [legacy, { ...a, updatedAtMs: -1 }],
+    ].map(sessions => ({ ...data, sessions })),
+  ]) {
+    disk.data = invalid
+    assert.throws(() => catalog.list(), { code: 'CETE_RUN_FAILED' })
+    assert.throws(() => catalog.create({ title: 'Another' }), { code: 'CETE_RUN_FAILED' })
+    assert.equal(disk.data, invalid)
+  }
+  assert.equal(disk.writes, 2)
+})
