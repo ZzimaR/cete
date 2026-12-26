@@ -9,6 +9,7 @@ import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } f
 import { Icon } from '../icons.tsx'
 import { DesktopModelPicker } from '../settings/DesktopOptions.tsx'
 import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
+import { chosenOrder, ReplyOrderLine, type ChosenOrder } from './ReplyOrderLine.tsx'
 import { SessionTelemetry } from './SessionTelemetry.tsx'
 import { avatarFor, modelLabel, type Conversation } from './display.tsx'
 
@@ -23,6 +24,7 @@ export interface Arrangement {
   mode: DispatchMode
   limit?: number
   original?: { before: string; after: string }
+  order?: ChosenOrder
 }
 
 // The suggested partner is advisory. Explicit mentions and queued reviews never change.
@@ -189,7 +191,8 @@ export function MessageComposer({
       return
     }
     const skillsToSend = selectedSkillIds.length > 0 ? [...selectedSkillIds] : undefined
-    if (await handleSend(undefined, skillsToSend, mode, mode === 'review' ? reviewReworks : undefined)) {
+    if (await handleSend(undefined, skillsToSend, mode, mode === 'review' ? reviewReworks : undefined,
+      undefined, undefined, mode === 'chat' && selectedBot.kind === 'room' ? chosenOrder(composerText, roomMembers, arrangement.order) : undefined)) {
       setArrangement({ mode: 'chat' })
       if (skillsToSend && selectedIdRef.current === selectedId) setSelectedSkillIds([])
     }
@@ -337,6 +340,10 @@ export function MessageComposer({
         <MemberChip id={suggestion.reviewer.id} name={suggestion.reviewer.name} />
         <span>{t("只读复核")} · {t("返工 ≤ {count} 次", { count: suggestion.limit })}</span>
       </div>}
+      {dispatchMode === 'chat' && selectedBot.kind === 'room' && (
+        <ReplyOrderLine text={composerText} members={roomMembers} roomMode={selectedBot.roomMode ?? 'relay'}
+          chosen={arrangement.order} onChoose={order => setArrangement({ ...arrangement, order })} />
+      )}
       {dispatchMode === 'review' && (
         <div className="cete_review_roles" aria-live="polite">
           {direct && mentions.length === 2 ? <>

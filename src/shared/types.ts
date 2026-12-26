@@ -1,3 +1,4 @@
+import type { ReplyOrder } from './speaker-plan.ts'
 import type { MemoryGap, MemoryUse } from './memory-use.ts'
 export type BotKind = 'bot' | 'room'
 
@@ -340,6 +341,8 @@ export interface MessageRecord {
   mentionedBotNames?: string[]
   /** Discussion round index (1-based) in room relay/roundtable runs. */
   round?: number
+  /** Set when several members answered at the same time. */
+  together?: ReplyGroup
   /** Original prompt, history boundary and same-run replies after that boundary. */
   resumeContext?: { userMessageId: string; beforeSeq: number; replyIds?: string[] }
   handoffObjective?: string
@@ -499,6 +502,12 @@ export interface AttentionSnapshot {
   running: string[]
 }
 
+/** Members who answer at the same time. `index` is the order the user addressed them in. */
+export interface ReplyGroup {
+  id: string
+  index: number
+}
+
 export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?: number } & (
   | { type: 'agent-waiting'; runId: string; botId: string; botName: string }
   | { type: 'run-start'; runId: string; botId: string; userMessage: MessageRecord }
@@ -512,6 +521,7 @@ export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?
       mode: BotMode
       modelUsed: string
       replyToBotName?: string
+      together?: ReplyGroup
       turnIndex?: number
       maxTurns?: number
     }
@@ -519,6 +529,8 @@ export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?
       type: 'queue-update'
       runId: string
       currentBotId: string
+      /** Everyone replying right now, when several members answer at the same time. */
+      activeBotIds?: string[]
       queuedBotIds: string[]
       turnIndex: number
       maxTurns: number
@@ -786,6 +798,8 @@ export interface OutgoingMessage {
   replyTo?: MessageQuote
   dispatchMode?: DispatchMode
   reviewReworks?: number
+  /** Overrides the order read from the message when several members are mentioned. */
+  replyOrder?: ReplyOrder
   error?: string
   /** Waiting for the user after they stopped the reply ahead of it. */
   held?: boolean

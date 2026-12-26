@@ -1,5 +1,10 @@
+// Words and marks that put several names in one list: "@A @B", "@A、@B", "@A 和 @B", "@A and @B".
+export const NAME_JOINER = '[\\s,，、&＆+]|以及|和|与|跟|及|and(?=\\s)'
+const joinedName = new RegExp('^(?:' + NAME_JOINER + ')+(?=@)', 'iu')
+
 // Keep extraction and assignment on the same Unicode and case-folding rules.
-const mentionEnd = /(?:$|[\s,，。:：;；!?！？)）\]、]|\.(?!\w))/iu
+// "@A和@B" has no space, so a joiner only ends a name when another mention follows.
+const mentionEnd = /(?:$|[\s,，。:：;；!?！？)）\]、]|\.(?!\w)|(?:以及|[和与跟及&＆+])\s*@)/iu
 const MENTION_BOUNDARY = new RegExp('^' + mentionEnd.source, mentionEnd.flags)
 
 // Prose and code are not identities. Only an explicit @name in text can address a member.
@@ -40,6 +45,10 @@ export function extractExplicitRoomMentions<T extends { id: string; name: string
   return [...hits.values()]
 }
 
+/** Skip what separates a leading name from the next name, or from the request. */
+export function afterName(text: string): string {
+  return joinedName.test(text) ? text.replace(joinedName, '') : text.replace(/^[\s,，]+/, '')
+}
 
 // A name quoted later in the prompt does not make that member an assignee.
 export function isDirectAssignment(text: string, mentions: { name: string }[], batch = false): boolean {
@@ -49,7 +58,7 @@ export function isDirectAssignment(text: string, mentions: { name: string }[], b
     if (!remaining.toLowerCase().startsWith('@' + member.name.toLowerCase())) return false
     const after = remaining.slice(member.name.length + 1)
     if (!MENTION_BOUNDARY.test(after)) return false
-    remaining = after.replace(/^[\s,，]+/, '')
+    remaining = afterName(after)
     return true
   })
 }

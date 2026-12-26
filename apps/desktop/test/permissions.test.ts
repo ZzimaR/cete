@@ -7,7 +7,7 @@ import { CeteStore } from '../../../lib/index.js'
 import { testTempDir } from '../../../test/fixtures/cleanup.ts'
 import { workspaceTools, type Approve } from '../src/files.ts'
 import { workspaceScope, type FolderGrants } from '../src/workspace.ts'
-import { changePreview } from '../src/review.ts'
+import { changePreview, partialChange } from '../src/review.ts'
 
 function folders(t: TestContext) {
   const dir = realpathSync.native(testTempDir(t, 'cete-folders-'))
@@ -88,7 +88,9 @@ test('Approval previews focus on the changed lines and bound large redacted edit
   assert.doesNotMatch(diff, /keep/)
   const huge = changePreview('', 'sk-' + 'a'.repeat(36) + '\n' + 'more'.repeat(5000))
   assert.ok(huge.length < 2200)
-  assert.match(huge, /仅显示部分/)
+  assert.ok(huge.includes(partialChange))
+  assert.doesNotMatch(huge, /\p{Script=Han}/u, 'the marker reads the same in every language')
+  assert.ok(!changePreview('', 'a\n⋯⋯⋯\nb').includes(partialChange), 'file content cannot imitate the marker')
   assert.doesNotMatch(huge, /a{36}/)
 })
 

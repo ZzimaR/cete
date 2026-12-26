@@ -7,6 +7,7 @@ import type { BotRecord, CeteStreamEvent, DeliverySnapshot, OutgoingMessage } fr
 import type { AskOptions } from '../engine.ts'
 import { withStoreLock } from '../persistence.ts'
 import type { CeteStore } from '../store.ts'
+import { unfinishedEvents } from './replay.ts'
 import { CeteError, errorMessage } from '../errors.ts'
 
 interface Subscription {
@@ -40,6 +41,7 @@ function submissionHash(item: OutgoingMessage): string {
     ...(item.sessionId ? [item.sessionId] : []), item.text.trim(), item.attachmentIds, item.explicitSkillIds ?? [], item.dispatchMode ?? 'chat',
     ...(item.dispatchMode === 'review' ? [item.reviewReworks ?? 1] : []),
     ...(item.replyTo ? [item.replyTo.messageId] : []),
+    ...(item.replyOrder ? [{ replyOrder: item.replyOrder }] : []),
   ])).digest('hex')
 }
 
@@ -302,12 +304,15 @@ export class MessageOutbox {
     const onEvent = (event: CeteStreamEvent) => {
       if (this.disposed || delivery.controller.signal.aborted && event.type === 'run-error') return
       if (event.type === 'run-start') started = true
-      if (event.type === 'agent-waiting' || event.type === 'bot-start') {
-        this.db.prepare('UPDATE outbox SET waiting=? WHERE id=? AND token=?').run(event.type === 'agent-waiting' ? event.botName : null, row.id, row.token)
+      if (event.type === 'agent-waiting') {
+        this.db.prepare('UPDATE outbox SET waiting=? WHERE id=? AND token=?').run(event.botName, row.id, row.token)
+      } else if (event.type === 'bot-start') {
+        // Another member may still be waiting while this one starts.
+        this.db.prepare('UPDATE outbox SET waiting=NULL WHERE id=? AND token=? AND waiting=?').run(row.id, row.token, event.botName)
       }
       if (event.type === 'bot-done' || event.type === 'bot-pass' || event.type === 'bot-error') {
         replied = true
-        delivery.events.length = 1
+        delivery.events = unfinishedEvents(delivery.events, event.botId)
       }
       delivery.events.push(event)
       for (const subscriber of delivery.subscribers) subscriber.emit(event)
@@ -316,6 +321,7 @@ export class MessageOutbox {
       await this.ask({
         botIdOrName: target, sessionId: item.sessionId, text: item.text, attachmentIds: item.attachmentIds,
         explicitSkillIds: item.explicitSkillIds, replyTo: item.replyTo, dispatchMode: item.dispatchMode, reviewReworks: item.reviewReworks,
+        replyOrder: item.replyOrder,
         signal: delivery.controller.signal, onEvent,
       })
     } catch (error) {

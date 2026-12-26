@@ -5,8 +5,7 @@ import { CeteRuntime, CeteStore } from '../lib/index.js'
 import { failureCause } from '../src/client/attention/failure.ts'
 import { activityCounts } from '../src/client/workbench/toolActivity.ts'
 import { ApprovalDesk, type ApprovalOutcome } from '../src/host/approvals.ts'
-import { directRoomSpeakers } from '../src/host/collaboration/router.ts'
-import type { BotRecord, ToolStep } from '../src/shared/types.ts'
+import type { ToolStep } from '../src/shared/types.ts'
 import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 
 // The desk never keeps a host process alive by itself.
@@ -103,15 +102,6 @@ test('Cancelling the turn withdraws its request, and waiting counts as progress'
   assert.equal(await approvals.request(edit, controller.signal), 'cancelled')
 })
 
-test('Leading mentions always choose the speakers without a router', () => {
-  const [moby, lumi, orca] = ['Moby', 'Lumi', 'Orca'].map(name => ({ id: name, name }) as BotRecord)
-  const names = (text: string, mentioned: Array<BotRecord | undefined>) =>
-    directRoomSpeakers(text, mentioned as BotRecord[], false).map(bot => bot.name)
-  assert.deepEqual(names('@Moby @Lumi compare both options', [moby, lumi]), ['Moby', 'Lumi'])
-  assert.deepEqual(names('@Moby @Lumi compare this with @Orca', [moby, lumi, orca]), ['Moby', 'Lumi'])
-  assert.deepEqual(names('@Moby 你好', [moby]), ['Moby'])
-})
-
 test('Failures map to one plain cause and a refusal is not a failure', () => {
   const causes = {
     'HTTP 401 Unauthorized': 'key', 'Authentication Fails': 'key', 'DeepSeek API 402: Insufficient Balance': 'balance', 'HTTP 429 Too Many Requests': 'limit',
@@ -177,4 +167,37 @@ test('Stopping a turn holds later messages until the user resumes them, and fail
   assert.equal(store.listFailures().length, 1)
   assert.equal(store.listFailures()[0]!.targetId, bot.id)
   assert.match(store.listFailures()[0]!.error ?? '', /401/)
+})
+
+test('Listing failures reads a conversation again only when it changed', t => {
+  const dir = testTempDir(t, 'cete-failures-')
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const other = new CeteStore(dir, { seedDefaults: false })
+  const bots = ['A', 'B'].map(name => store.saveBot({ name, kind: 'bot', mode: 'chat' }))
+  const fail = (host: CeteStore, id: string) => {
+    host.appendMessage(id, { role: 'user', text: 'Go', status: 'done' })
+    return host.appendMessage(id, { role: 'bot', senderId: id, text: '', status: 'error', error: 'HTTP 503' })
+  }
+  const failed = () => store.listFailures().map(item => item.targetId).sort()
+  assert.deepEqual(failed(), [])
+
+  const opened: string[] = []
+  const read = (store as unknown as { sessionHistory: (session: { targetId: string }) => unknown }).sessionHistory
+  Object.assign(store, { sessionHistory(session: { targetId: string }) { opened.push(session.targetId); return read.call(store, session) } })
+  failed()
+  assert.deepEqual(opened, [], 'nothing changed')
+
+  fail(store, bots[0]!.id)
+  assert.deepEqual(failed(), [bots[0]!.id])
+  assert.deepEqual([...new Set(opened)], [bots[0]!.id], 'only the changed conversation is read')
+
+  // Another host shares the data folder.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 5 })
+  const remote = fail(other, bots[1]!.id)
+  assert.deepEqual(failed(), bots.map(bot => bot.id).sort())
+  other.deleteMessage(bots[1]!.id, remote.id)
+  t.mock.timers.setTime(Date.now() + 31_000)
+  assert.deepEqual(failed(), [bots[0]!.id], 'the rotation finds a deletion made elsewhere')
+  store.clearMessages(bots[0]!.id)
+  assert.deepEqual(failed(), [], 'a local change shows at once')
 })

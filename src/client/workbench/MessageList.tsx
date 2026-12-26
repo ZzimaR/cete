@@ -8,6 +8,7 @@ import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
 import React, { useEffect, useMemo, useState } from 'react'
 import type { ToolStep, MemoryRecord, MessageQuote, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { buildQuotePreview } from '../../shared/quote.ts'
+import { inAddressedOrder } from '../../shared/sessions/reply-group.ts'
 import { ceteApi } from '../api.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
 import { ContextTraceBar, DivingIndicator, formatDuration, processSummary, MessageActions, ThinkingBlock, ToolSteps } from '../chatParts.tsx'
@@ -50,7 +51,7 @@ interface Props {
   setMainView: (view: MainView) => void
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>
   conversation: Pick<Conversation,
-    'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'draft' | 'setBannerError' | 'setReplyTo' | 'handleSend' | 'handleResumeFromMessage'>
+    'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'drafts' | 'setBannerError' | 'setReplyTo' | 'handleSend' | 'handleResumeFromMessage'>
 }
 
 export function MessageList({
@@ -59,7 +60,7 @@ export function MessageList({
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
   setMainView, textareaRef, conversation, onMention, waitingCalls, waitingHere, onConfigure,
 }: Props) {
-  const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, draft, setBannerError, setReplyTo, handleSend, handleResumeFromMessage } = conversation
+  const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, setReplyTo, handleSend, handleResumeFromMessage } = conversation
   const [profileId, setProfileId] = useState('')
   const profile = botById.get(profileId)
   useEffect(() => setProfileId(''), [selectedId])
@@ -345,11 +346,12 @@ export function MessageList({
 
   const renderDraft = (d: StreamingDraft) => {
     const speaker = botById.get(d.botId)
-    const phase: AvatarState = waitingHere(d.botId) ? 'waiting' : run?.speakerId === d.botId
-      ? run.waiting ? 'waiting' : run.phase
+    const state = run?.speakers?.get(d.botId)
+    const phase: AvatarState = waitingHere(d.botId) ? 'waiting' : state
+      ? state.waiting ? 'waiting' : state.phase
       : d.text ? 'working' : 'thinking'
     return (
-      <div className="cete_turn" data-role="bot" data-room={selectedBot.kind === 'room' || undefined} data-live="true" data-relay={Boolean(d.replyToBotName)}>
+      <div key={'live-' + d.botId} className="cete_turn" data-role="bot" data-room={selectedBot.kind === 'room' || undefined} data-live="true" data-relay={Boolean(d.replyToBotName)}>
         <div className="cete_turn_head">
           <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor || speaker?.avatarColor || '#334155'} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
           <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>
@@ -402,7 +404,14 @@ export function MessageList({
   )
   let inserted = false
   const rendered: React.ReactNode[] = []
-  for (const msg of messages) {
+  const live = run?.targetId === selectedBot.id ? drafts : []
+  // Finished and live replies of one group share the order the user addressed them in.
+  for (const item of inAddressedOrder<MessageRecord | StreamingDraft>([...messages, ...live])) {
+    if ('startedAt' in item) {
+      rendered.push(renderDraft(item))
+      continue
+    }
+    const msg = item
     if (compaction && msg.seq > compaction.upToSeq && !inserted) {
       rendered.push(dividerBar)
       inserted = true
@@ -448,7 +457,6 @@ export function MessageList({
         onEdit={memory => { setProfileId(''); setEditorMode({ open: true, target: profile, memory }) }}
       />}
       {unanchored.length > 0 && <MemorySuggestionList suggestions={unanchored} bots={bots} onResolved={onResolved} />}
-      {run?.targetId === selectedBot.id && draft ? renderDraft(draft) : null}
     </>
   )
 }

@@ -97,7 +97,7 @@ export function workspaceTools(cwd: string | WorkspaceScope, approve: Approve, w
     tool('grep', 'Find a literal substring in a text file with line numbers.', ['file_path', 'pattern'], async args =>
       redactSecrets(textFile(pathFor(args.file_path))).split('\n').flatMap((s,i) => s.includes(String(args.pattern))
         ? [String(i + 1) + ': ' + s] : []).slice(0, 100).join('\n').slice(0, 24000)),
-    tool('git_diff', 'Review one existing workspace text file against its committed HEAD version. Use a configured repository root.', ['file_path'], async (args, run) => {
+    tool('git_diff', 'Review one existing workspace text file against its committed HEAD version. Use a configured repository root. A ⋯⋯⋯ line marks omitted changes.', ['file_path'], async (args, run) => {
       const { path, root } = scope.resolveFile(args.file_path)
       const before = await headText(root, path, run.signal)
       return changePreview(before, textFile(pathFor(path)), 16000)

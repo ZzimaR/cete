@@ -11,6 +11,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
 import type { ApprovalDecision, DispatchMode, CeteStreamEvent, CollabTaskStatus, MemoryScope, MemoryStatus, MemoryType, MessageQuote, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import { sanitizeMessageQuote } from '../shared/quote.ts'
+import type { ReplyOrder } from '../shared/speaker-plan.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
 import type { ConfirmPendingInput, CreateMemoryInput, UpdateMemoryInput } from './memory/service.ts'
@@ -58,6 +59,10 @@ async function readJson<T>(req: Request, scoped = false): Promise<T & { sessionI
     throw new CeteError('This endpoint does not support a session selector.', 'CETE_INVALID_ARGS')
   }
   return body
+}
+
+function replyOrder(value: unknown): { replyOrder?: ReplyOrder } {
+  return value === 'together' || value === 'in-order' ? { replyOrder: value } : {}
 }
 
 function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
@@ -744,7 +749,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         if (req.method === 'POST') {
           const body = await readJson<{
             action: string; id: string; text?: string; attachmentIds?: string[]
-            explicitSkillIds?: string[]; replyTo?: MessageQuote; dispatchMode?: DispatchMode; reviewReworks?: number
+            explicitSkillIds?: string[]; replyTo?: MessageQuote; dispatchMode?: DispatchMode; reviewReworks?: number; replyOrder?: ReplyOrder
           }>(req, true)
           if (body?.sessionId !== undefined) {
             if (queryId !== undefined && body.sessionId !== queryId) throw new CeteError('Conflicting session ids.', 'CETE_INVALID_ARGS')
@@ -761,7 +766,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
               id: body.id, sessionId, text, attachmentIds: attachments.map(a => a.id), fileNames: attachments.map(a => a.fileName),
               explicitSkillIds: Array.isArray(body.explicitSkillIds) ? body.explicitSkillIds.map(String) : undefined,
               ...(replyTo ? { replyTo } : {}),
-              dispatchMode: body.dispatchMode, reviewReworks: body.reviewReworks,
+              dispatchMode: body.dispatchMode, reviewReworks: body.reviewReworks, ...replyOrder(body.replyOrder),
             })
           } else {
             runtime.outbox.change(target.id, body.id, body.action, body.text, sessionId)
@@ -790,6 +795,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           resumeFromMessageId?: string
           dispatchMode?: DispatchMode
           reviewReworks?: number
+          replyOrder?: ReplyOrder
         }>(req, true)
         if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
 
@@ -799,7 +805,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         if (!wantStream) {
           const result = await runtime.ask({
             botIdOrName: body.botId, sessionId,
-            dispatchMode: body.dispatchMode, reviewReworks: body.reviewReworks,
+            dispatchMode: body.dispatchMode, reviewReworks: body.reviewReworks, ...replyOrder(body.replyOrder),
             text: body.text || '',
             attachmentIds: body.attachmentIds,
             explicitSkillIds: body.explicitSkillIds,
@@ -867,7 +873,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
             }
             void runtime.ask({
               botIdOrName: body.botId!, sessionId,
-              dispatchMode: body.dispatchMode, reviewReworks: body.reviewReworks,
+              dispatchMode: body.dispatchMode, reviewReworks: body.reviewReworks, ...replyOrder(body.replyOrder),
               text: body.text || '',
               attachmentIds: body.attachmentIds,
               explicitSkillIds: body.explicitSkillIds,

@@ -490,6 +490,7 @@ export class CeteStore {
   private readonly skillsFile: string
   private readonly historyDir: string
   private readonly histories = new Map<string, SessionHistory>()
+  private readonly failures = new Map<string, { updatedAtMs: number; checkedAtMs: number; items: FailedConversation[] }>()
   private readonly attachmentsDir: string
   private readonly attachmentsIndexFile: string
   private readonly workspacesDir: string
@@ -1193,6 +1194,7 @@ export class CeteStore {
             const history = this.sessionHistory(session)
             if (history.getMessageCount() || history.getCompaction()) {
               historyCleared += history.clearMessages().cleared
+              this.failures.delete(session.targetId)
             }
           }
         })
@@ -1251,11 +1253,28 @@ export class CeteStore {
 
   /** Conversations whose latest reply failed, for badges outside the open conversation. */
   listFailures(): FailedConversation[] {
-    return this.listBots().flatMap(bot => openCatalog(this.dir, bot).list().flatMap(session => {
-      if (session.archivedAtMs !== undefined) return []
-      const { failure, atMs } = this.sessionHistory(session).historySummary()
-      return failure && atMs ? [{ targetId: bot.id, sessionId: session.id, legacy: Boolean(session.legacy), atMs, error: failure }] : []
-    }))
+    const bots = this.listBots()
+    const known = new Set(bots.map(bot => bot.id))
+    for (const id of this.failures.keys()) if (!known.has(id)) this.failures.delete(id)
+    // The workbench asks every few seconds. Every new message, from any host, moves updatedAtMs, so only
+    // targets with news are read again. Other changes made by another host are found by a slow rotation.
+    const now = Date.now()
+    const stale = bots.flatMap(bot => {
+      const cached = this.failures.get(bot.id)
+      return cached && now - cached.checkedAtMs > 30_000 ? [{ id: bot.id, checkedAtMs: cached.checkedAtMs }] : []
+    }).sort((a, b) => a.checkedAtMs - b.checkedAtMs).slice(0, 2)
+    for (const { id } of stale) this.failures.delete(id)
+    return bots.flatMap(bot => {
+      const cached = this.failures.get(bot.id)
+      if (cached?.updatedAtMs === bot.updatedAtMs) return cached.items
+      const items = openCatalog(this.dir, bot).list().flatMap(session => {
+        if (session.archivedAtMs !== undefined) return []
+        const { failure, atMs } = this.sessionHistory(session).historySummary()
+        return failure && atMs ? [{ targetId: bot.id, sessionId: session.id, legacy: Boolean(session.legacy), atMs, error: failure }] : []
+      })
+      this.failures.set(bot.id, { updatedAtMs: bot.updatedAtMs, checkedAtMs: now, items })
+      return items
+    })
   }
 
   /** What clearing managed workspaces would remove. Stops early on very large trees. */
@@ -1398,10 +1417,12 @@ export class CeteStore {
 
   archiveSession(targetId: string, sessionId: string): SessionRecord {
     const resolved = this.resolveSessionId(targetId, sessionId)
+    this.failures.delete(targetId)
     return this.withIdleConversation(historyTarget(targetId, resolved), () => this.catalog(targetId).archive(sessionId))
   }
 
   restoreSession(targetId: string, sessionId: string): SessionRecord {
+    this.failures.delete(targetId)
     return withStoreLock(this.dir, () => this.catalog(targetId).restore(sessionId))
   }
 
@@ -1412,6 +1433,8 @@ export class CeteStore {
   }
 
   private history(target: HistoryTarget, write = false): SessionHistory {
+    // The write follows in the same turn of the event loop, before anyone can list failures again.
+    if (write) this.failures.delete(typeof target === 'string' ? target : target.targetId)
     if (typeof target === 'string') return this.legacyHistory(target)
     if (!target?.sessionId) throw new CeteError('Explicit session id required.', 'CETE_INVALID_ARGS')
     const session = this.getSession(target.targetId, target.sessionId)

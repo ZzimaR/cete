@@ -226,7 +226,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       }
     })
   const { messages, historyReady, historyError, loadingEarlier, scrollAnchor, loadMessages,
-    resetHistory, setHistoryRefresh, setComposerText, sending, run, runs, relayQueue, draft, bannerError,
+    resetHistory, setHistoryRefresh, setComposerText, sending, run, runs, relayQueue, drafts, bannerError,
     setBannerError, stopping } = conversation
   usePersistedDrafts(bots, sessions, conversation)
   const priorDraft = useRef<WorkSession | undefined>(undefined)
@@ -450,7 +450,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         lastScrollTop.current = el.scrollTop
       })
     }
-  }, [sessions.key, messages.length, draft?.text, draft?.reasoning, draft?.steps, atBottom, botTab, expandedReplies, mainView])
+  }, [sessions.key, messages.length, drafts, atBottom, botTab, expandedReplies, mainView])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -606,8 +606,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       const sender = current?.consultations?.get(id)
       if (sender) return { state: 'working', label: t("正在处理 {name} 的私信…", { name: sender }) }
     }
-    const live = [...runs.values()].find(other => other?.speakerId === id && !other.waiting)
-      ?? [...runs.values()].find(other => other?.targetId === id) ?? [...runs.values()].find(other => other?.speakerId === id)
+    const speaking = [...runs.values()].flatMap(other => other?.speakers?.get(id) ?? [])
+    const live = speaking.find(speaker => !speaker.waiting) ?? [...runs.values()].find(other => other?.targetId === id) ?? speaking[0]
     if (live) return { state: live.waiting ? 'waiting' : live.phase, label: live.label }
     if (attention.running.includes(id)) return { state: 'working', label: t("正在工作") }
     if (unseenFailures.some(failure => failure.targetId === id)) return { state: 'failed', label: t("回复失败"), need: 'failed' }
@@ -805,7 +805,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         ) : null}
 
         {selectedBot && run && showRibbon ? (
-          <RelayRibbon queue={relayQueue} run={waitingHere(relayQueue?.currentBotId ?? run.speakerId) ? { ...run, phase: 'waiting', label: t("等你批准") } : run}
+          <RelayRibbon queue={relayQueue} waitingHere={waitingHere}
+            run={!relayQueue && waitingHere(run.speakerId) ? { ...run, phase: 'waiting', label: t("等你批准") } : run}
             bots={botById} stopping={stopping} />
         ) : null}
 
@@ -960,7 +961,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         </div>
         ) : null}
 
-        {!atBottom && (messages.length > 0 || draft) ? (
+        {!atBottom && (messages.length > 0 || drafts.length > 0) ? (
           <button type="button" className="cete_jump" onClick={scrollToBottom} title={t("回到底部")}>
             <Icon name="arrowDown" size={15} />
             {selectedBot && sessions.active && isSessionUnread(sessions.active) && <span>{t("有新消息")}</span>}
