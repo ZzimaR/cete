@@ -20,11 +20,13 @@ type Props = {
   mainView: MainView
   setMainView: (view: MainView) => void
   workspaceTool: WorkspaceTool | null
+  /** Approvals and unseen failures. These outrank ordinary notifications. */
+  needCount?: number
   unreadInboxCount?: number
   activeTasksCount?: number
 }
 
-export function WorkspaceNav({ canStart, onStart, onFind, onMarket, onAgent, onTeam, assistantActive, assistantMissing, openingAssistant, openAssistantChat, mainView, setMainView, workspaceTool, unreadInboxCount = 0, activeTasksCount = 0 }: Props) {
+export function WorkspaceNav({ canStart, onStart, onFind, onMarket, onAgent, onTeam, assistantActive, assistantMissing, openingAssistant, openAssistantChat, mainView, setMainView, workspaceTool, needCount = 0, unreadInboxCount = 0, activeTasksCount = 0 }: Props) {
   const more = useRef<HTMLDetailsElement>(null)
   const moreTrigger = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
@@ -65,13 +67,15 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, onAgent, onT
       <button
         type="button"
         aria-label={t("任务与收件箱")}
-        title={unreadInboxCount > 0 ? t("任务与收件箱（{count} 条未读）", { count: unreadInboxCount }) : activeTasksCount > 0 ? t("任务与收件箱（{count} 个后台任务运行中）", { count: activeTasksCount }) : t("任务与收件箱")}
+        title={needCount > 0 ? t("任务与收件箱（{count} 项需要你处理）", { count: needCount }) : unreadInboxCount > 0 ? t("任务与收件箱（{count} 条未读）", { count: unreadInboxCount }) : activeTasksCount > 0 ? t("任务与收件箱（{count} 个后台任务运行中）", { count: activeTasksCount }) : t("任务与收件箱")}
         className="cete_nav_inbox_btn"
         data-active={mainView === 'tasks' && !workspaceTool}
         onClick={() => setMainView(mainView === 'tasks' ? 'chat' : 'tasks')}
       >
         <Icon name="mail" size={16} /><span className="cete_nav_label">{t("收件箱")}</span>
-        {unreadInboxCount > 0 ? (
+        {needCount > 0 ? (
+          <span className="cete_nav_badge cete_nav_badge_need">{needCount > 99 ? '99+' : needCount}</span>
+        ) : unreadInboxCount > 0 ? (
           <span className="cete_nav_badge">{unreadInboxCount > 99 ? '99+' : unreadInboxCount}</span>
         ) : activeTasksCount > 0 ? (
           <span className="cete_nav_badge cete_nav_badge_run">{activeTasksCount}</span>

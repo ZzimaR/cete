@@ -9,6 +9,8 @@ const git = (process.platform === 'win32'
   ? [join(process.env.ProgramFiles || 'C:\\Program Files', 'Git', 'cmd', 'git.exe')]
   : ['/usr/bin/git', '/opt/homebrew/bin/git', '/usr/local/bin/git']).find(path => existsSync(path))
 
+export const partialChange = '…（仅显示部分改动）…'
+
 /** Render the changed range, not just the beginning of the resulting file. */
 export function changePreview(before: string, after: string, limit = 2000) {
   if (before === after) return '没有改动。'
@@ -25,9 +27,9 @@ export function changePreview(before: string, after: string, limit = 2000) {
       c === '\t' ? '  ' : '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))).join('\n')
     const max = deleted && added ? Math.floor(limit / 2) : limit
     return segment.length <= max ? segment : segment.slice(0, Math.floor(max * .65)) +
-      '\n…（仅显示部分改动）…\n' + segment.slice(-Math.floor(max * .35))
+      '\n' + partialChange + '\n' + segment.slice(-Math.floor(max * .35))
   }
-  return [`@@ 第 ${start + 1} 行 · −${deleted} / +${added} · ${Buffer.byteLength(before)} → ${Buffer.byteLength(after)} B @@`,
+  return [`@@ L${start + 1} · −${deleted} / +${added} · ${Buffer.byteLength(before)} → ${Buffer.byteLength(after)} B @@`,
     excerpt(before, deleted, '-'), excerpt(after, added, '+')].filter(Boolean).join('\n')
 }
 

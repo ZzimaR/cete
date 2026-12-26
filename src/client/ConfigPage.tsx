@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { SKILL_TEMPLATES, type SkillTemplate } from '../shared/templates.ts'
 import type { CeteStatusSnapshot, SkillRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
+import { fileSize } from './fileSize.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { SmoothCollapse } from './ui.tsx'
@@ -178,6 +179,7 @@ export function ConfigPage({ onOpenTool, renderInlineTool, initialInlineTool = n
   const [cleanupConfirm, setCleanupConfirm] = useState<CleanupTarget | null>(null)
   const [cleaningUp, setCleaningUp] = useState(false)
   const [cleanupNotice, setCleanupNotice] = useState('')
+  const [workspaceUse, setWorkspaceUse] = useState<Awaited<ReturnType<typeof ceteApi.measureWorkspaces>> | 'unknown'>()
 
   const memoryControl = useRef<HTMLSelectElement>(null)
   useEffect(() => {
@@ -380,19 +382,31 @@ export function ConfigPage({ onOpenTool, renderInlineTool, initialInlineTool = n
       })
       setCleanupConfirm(null)
       await loadStatus()
-      if (cleanupConfirm === 'history') setCleanupNotice(`已清理 ${res.historyCleared} 条对话记录`)
-      else if (cleanupConfirm === 'attachments') setCleanupNotice(`已清理 ${res.attachmentsCleared} 个附件缓存`)
-      else setCleanupNotice(`已清理 ${res.workspacesCleared} 个托管工作目录`)
+      if (cleanupConfirm === 'history') setCleanupNotice(t("已清理 {count} 条对话记录", { count: res.historyCleared }))
+      else if (cleanupConfirm === 'attachments') setCleanupNotice(t("已清理 {count} 个附件缓存", { count: res.attachmentsCleared }))
+      else setCleanupNotice(t("已清理 {count} 个托管工作目录", { count: res.workspacesCleared }))
       setTimeout(() => setCleanupNotice(''), 3500)
     } catch (err) {
       setCleanupConfirm(null)
-      setCleanupNotice(`清理失败：${err instanceof Error ? err.message : String(err)}`)
+      setCleanupNotice(t("清理失败：{error}", { error: err instanceof Error ? err.message : String(err) }))
     } finally {
       setCleaningUp(false)
     }
   }
 
   const installedNames = new Set(skills.map(s => s.name.toLowerCase()))
+
+  const askWorkspaceCleanup = () => {
+    setWorkspaceUse(undefined)
+    setCleanupConfirm('workspaces')
+    void ceteApi.measureWorkspaces().then(setWorkspaceUse, () => setWorkspaceUse('unknown'))
+  }
+  const workspaceMessage = workspaceUse === undefined ? t("正在统计文件…")
+    : workspaceUse === 'unknown' ? t("无法统计文件数量。继续将永久删除智能体在托管目录中创建的全部文件。")
+    : !workspaceUse.files ? t("托管目录里没有文件。")
+    : t("将永久删除智能体创建的 {count} 个文件（{size}），你自己指定的项目目录不受影响。需要保留的内容请先从这里复制：{path}", {
+      count: workspaceUse.files + (workspaceUse.partial ? '+' : ''), size: fileSize(workspaceUse.bytes), path: workspaceUse.path,
+    })
 
   const CLEANUP_META: Record<CleanupTarget, { title: string; message: string; confirmLabel: string }> = {
     history: {
@@ -407,7 +421,7 @@ export function ConfigPage({ onOpenTool, renderInlineTool, initialInlineTool = n
     },
     workspaces: {
       title: t("清理全部托管工作目录"),
-      message: t("将清空 Cete 托管的 workspaces 目录下的全部文件（不会影响你手动指定的外部项目目录）。此操作无法撤销。"),
+      message: workspaceMessage,
       confirmLabel: t("确认清理工作区"),
     },
   }
@@ -444,7 +458,7 @@ export function ConfigPage({ onOpenTool, renderInlineTool, initialInlineTool = n
       <aside className="cete_cfg_nav" aria-label={t("设置分区")}>
         <div className="cete_cfg_nav_top" data-window-drag="">
           {onClose ? (
-            <button type="button" className="cete_cfg_back_btn" onClick={onClose} aria-label={t("返回工作台")}>
+            <button ref={closeBtnRef} type="button" className="cete_cfg_back_btn" title={t("返回工作台（Esc）")} onClick={onClose} aria-label={t("返回工作台")}>
               <Icon name="arrowLeft" size={15} />
               <span>{t("返回工作台")}</span>
             </button>
@@ -528,18 +542,6 @@ export function ConfigPage({ onOpenTool, renderInlineTool, initialInlineTool = n
               <Icon name="arrowLeft" size={14} />{t("返回预览")}
             </button>
           )}
-          {onClose ? (
-            <button
-              ref={closeBtnRef}
-              type="button"
-              className="cete_icon_btn"
-              aria-label={t("关闭设置")}
-              title={t("关闭（Esc）")}
-              onClick={onClose}
-            >
-              <Icon name="close" size={16} />
-            </button>
-          ) : null}
         </div>
         <div key={tab + ':' + (inlineTool ?? '')} className="cete_cfg_main_body" data-wide-tool={Boolean(tab === 'workbench' && inlineTool) || undefined} role="tabpanel" id={preferencesId + '-panel'}
           aria-label={sections[tab].label}>
@@ -835,9 +837,9 @@ export function ConfigPage({ onOpenTool, renderInlineTool, initialInlineTool = n
               </div>
               <div className="cete_skill_card">
                 <div className="cete_skill_card_name">{t("托管工作区")}</div>
-                <div className="cete_skill_card_desc">{t("清空 Cete 托管的 workspaces 临时产物")}</div>
+                <div className="cete_skill_card_desc">{t("清空智能体在 Cete 托管目录中创建的文件")}</div>
                 <div className="cete_skill_card_foot">
-                  <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('workspaces')}>{t("清理工作区")}</button>
+                  <button type="button" className="cete_btn cete_btn_danger" onClick={askWorkspaceCleanup}>{t("清理工作区")}</button>
                 </div>
               </div>
             </div>
@@ -874,7 +876,7 @@ export function ConfigPage({ onOpenTool, renderInlineTool, initialInlineTool = n
           title={CLEANUP_META[cleanupConfirm].title}
           message={CLEANUP_META[cleanupConfirm].message}
           confirmLabel={CLEANUP_META[cleanupConfirm].confirmLabel}
-          busy={cleaningUp}
+          busy={cleaningUp || (cleanupConfirm === 'workspaces' && workspaceUse === undefined)}
           onConfirm={() => void confirmCleanup()}
           onCancel={() => setCleanupConfirm(null)}
         />

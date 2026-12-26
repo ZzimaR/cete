@@ -69,6 +69,7 @@ export function useOutbox(
   const removeQueuedMessage = (id: string) => changeQueue('remove', id)
   const updateQueuedMessage = (id: string, text: string) => changeQueue('edit', id, text)
   const sendQueuedNow = (id: string) => changeQueue('promote', id)
+  const resumeQueue = (id: string) => changeQueue('resume', id)
 
   const submit = async (message: Submission) => {
     if (!selectedBot) return false
@@ -98,5 +99,5 @@ export function useOutbox(
 
   const activeId = () => snapshots.current.get(sessionKey)?.active?.id
   const stopDelivery = (id: string) => changeQueue('stop', id)
-  return { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow }
+  return { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue }
 }

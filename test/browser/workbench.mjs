@@ -60,6 +60,9 @@ async function checkWorkspaceFolders(page, shell, room) {
   assert.equal(await editor.getByRole('radio', { name: /自动审批/ }).getAttribute('aria-checked'), 'true')
   assert.equal(await editor.locator('.cete_folder_help[open]').count(), 0)
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
+  // Edited forms ask before they close.
+  await shell.getByRole('alertdialog').getByRole('button', { name: '放弃内容' }).click()
+  await editor.waitFor({ state: 'detached' })
 }
 
 async function openWorkbench(page, shell) {
@@ -340,7 +343,7 @@ try {
     return body && body.scrollWidth <= body.clientWidth + 1
   })
   await page.setViewportSize({ width: 1360, height: 850 })
-  await shell.locator('.cete_settings_modal').getByRole('button', { name: '关闭设置' }).click()
+  await shell.locator('.cete_settings_modal').getByRole('button', { name: '返回工作台', exact: true }).click()
 
   const select = name => shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) }).click()
   const input = shell.locator('.cete_composer_input')

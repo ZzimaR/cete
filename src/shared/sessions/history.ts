@@ -46,6 +46,8 @@ export interface HistorySummary {
   count: number
   preview?: string
   atMs?: number
+  /** Set when the latest reply failed. A reply the user stopped is not a failure. */
+  failure?: string
 }
 
 export type MessageInput = Omit<MessageRecord, 'seq' | 'id' | 'timestampMs'> & { id?: string; timestampMs?: number }
@@ -107,6 +109,8 @@ export class SessionHistory {
       count: messages.length,
       preview: last ? markdownPreview(last.text) : undefined,
       atMs: last?.timestampMs,
+      ...(last?.role === 'bot' && (last.status === 'error' || last.abortedReason === 'timeout')
+        ? { failure: (last.error || 'error').slice(0, 300) } : {}),
     }
     this.cached = summary
     try { this.io.writeSummary(summary) } catch {

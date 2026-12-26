@@ -278,6 +278,8 @@ export interface ToolStep {
   /** Short, truncated preview of the tool result text. */
   resultPreview?: string
   permissionIssue?: import('./permissionIssues.ts').PermissionIssue
+  /** The user declined this call. It is a decision, not a malfunction. */
+  declined?: boolean
   /** For transparent cete_dm delegation: target teammate identity, reasoning, and nested tool steps. */
   dmTargetId?: string
   dmTargetName?: string
@@ -452,6 +454,49 @@ export interface CeteStatusSnapshot {
   hasApproval: boolean
   defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
   models: AvailableModelInfo[]
+}
+
+/** A tool call that cannot continue until the user answers. */
+export interface PendingApproval {
+  id: string
+  botId: string
+  botName: string
+  /** Room or agent whose conversation is waiting. */
+  targetId: string
+  targetName: string
+  sessionId?: string
+  taskId?: string
+  callId?: string
+  tool: string
+  /** What the user is deciding, so each client can word it in its own language. */
+  kind: 'create' | 'edit' | 'roster' | 'tool'
+  path?: string
+  /** Redacted diff, command or arguments. */
+  detail?: string
+  /** The host could not show everything. Never offer a silent approval of hidden content. */
+  truncated?: boolean
+  reason?: { zh?: string; en?: string }
+  /** The host can remember this kind of edit for the current session. */
+  canRemember: boolean
+  createdAtMs: number
+}
+
+export type ApprovalDecision = 'allow' | 'allow-session' | 'deny'
+
+/** The latest reply in a conversation failed. Reading it is tracked by each client. */
+export interface FailedConversation {
+  targetId: string
+  sessionId: string
+  legacy: boolean
+  atMs: number
+  error?: string
+}
+
+export interface AttentionSnapshot {
+  approvals: PendingApproval[]
+  failures: FailedConversation[]
+  /** Agents and rooms at work on this host, including runs that no open page started. */
+  running: string[]
 }
 
 export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?: number } & (
@@ -742,6 +787,8 @@ export interface OutgoingMessage {
   dispatchMode?: DispatchMode
   reviewReworks?: number
   error?: string
+  /** Waiting for the user after they stopped the reply ahead of it. */
+  held?: boolean
 }
 
 export interface DeliverySnapshot {

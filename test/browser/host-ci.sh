@@ -37,6 +37,7 @@ for attempt in {1..60}; do
     node test/browser/room-work.mjs
     node test/browser/workbench.mjs
     node test/browser/wizard.mjs
+    node test/browser/attention.mjs
     exit 0
   fi
   kill -0 "$pid" || break

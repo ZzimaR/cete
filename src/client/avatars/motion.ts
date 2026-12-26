@@ -1,4 +1,5 @@
-export type AvatarState = 'idle' | 'waiting' | 'thinking' | 'working'
+/** `failed` plays the error reaction once, then stays slumped until something changes. */
+export type AvatarState = 'idle' | 'waiting' | 'thinking' | 'working' | 'failed'
 /** One-shot reactions played on top of the current state. */
 export type AvatarCue = 'done' | 'error'
 
@@ -34,7 +35,7 @@ export interface FrameSpec {
 }
 
 interface ClipSpec { enter: FrameSpec[]; loop: FrameSpec[]; still: FrameSpec }
-export type AvatarClipName = AvatarState | AvatarCue
+export type AvatarClipName = Exclude<AvatarState, 'failed'> | AvatarCue
 type ClipSet = Record<AvatarClipName, ClipSpec>
 export interface Rig { poses?: Poses; members?: readonly Rect[]; clips: ClipSet }
 

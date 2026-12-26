@@ -43,10 +43,13 @@ test('A nested read-only folder wins over its parent; a revoked approval cannot 
   writeFileSync(related, 'reference')
   let count = 0
   let current = true
-  const run = call(async (_summary, detail) => {
+  const run = call(async request => {
     count++
-    assert.match(detail, /Moby/)
-    assert.match(detail, /- original\n\+ updated/)
+    assert.equal(request.kind, 'edit')
+    assert.equal(request.hostSessionId, 'test')
+    assert.equal(request.callId, 'one')
+    assert.equal(request.path, join(app, 'index.ts'))
+    assert.match(request.detail, /- original\n\+ updated/)
     current = false
     return true
   }, { ...access, current: () => current })

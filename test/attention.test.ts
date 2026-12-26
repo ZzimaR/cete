@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import test, { after } from 'node:test'
+import { setTimeout as wait } from 'node:timers/promises'
+import { CeteRuntime, CeteStore } from '../lib/index.js'
+import { failureCause } from '../src/client/attention/failure.ts'
+import { activityCounts } from '../src/client/workbench/toolActivity.ts'
+import { ApprovalDesk, type ApprovalOutcome } from '../src/host/approvals.ts'
+import { directRoomSpeakers } from '../src/host/collaboration/router.ts'
+import type { BotRecord, ToolStep } from '../src/shared/types.ts'
+import { afterTest, testTempDir } from './fixtures/cleanup.ts'
+
+// The desk never keeps a host process alive by itself.
+const alive = setInterval(() => {}, 1000)
+after(() => clearInterval(alive))
+
+const scope = { botId: 'bot-moby', botName: 'Moby', targetId: 'room-web', targetName: 'Web', sessionId: 'ws-1' }
+const edit = { hostSessionId: 'host-1', callId: 'call-1', tool: 'write', kind: 'edit' as const, path: '/a.ts', detail: '+ x', canRemember: true }
+const command = { hostSessionId: 'host-1', callId: 'call-2', tool: 'bash', kind: 'tool' as const, detail: 'rm -rf build' }
+
+function desk(options = {}) {
+  const value = new ApprovalDesk({ settleMs: 5, tickMs: 5, attendedMs: 40, ...options })
+  value.enter('host-1', scope)
+  return value
+}
+
+test('An approval names its conversation, applies once, and reports a refusal by call', async () => {
+  const approvals = desk()
+  const seen: string[] = []
+  approvals.onPending(item => seen.push(item.botName))
+  const first = approvals.request(edit)
+  const [item] = approvals.list()
+  assert.deepEqual([item?.botId, item?.targetId, item?.sessionId, item?.path, item?.canRemember], ['bot-moby', 'room-web', 'ws-1', '/a.ts', true])
+  assert.equal('hostSessionId' in item!, false)
+  assert.deepEqual(seen, ['Moby'])
+  assert.equal(approvals.decide(item!.id, 'deny'), true)
+  assert.equal(await first, 'rejected')
+  assert.equal(approvals.wasDeclined('host-1', 'call-1'), true)
+  assert.equal(approvals.decide(item!.id, 'allow'), false)
+
+  const second = approvals.request(edit)
+  approvals.decide(approvals.list()[0]!.id, 'allow')
+  assert.equal(await second, 'allowed-once')
+  void approvals.request(edit)
+  assert.equal(approvals.list().length, 1, 'one approval must not cover the next call')
+  approvals.dispose()
+})
+
+test('A session grant covers file edits of that agent and conversation only', async () => {
+  const approvals = desk()
+  approvals.enter('host-2', { ...scope, sessionId: 'ws-2' })
+  approvals.enter('host-3', { ...scope, botId: 'bot-lumi' })
+  const parallel = [approvals.request(edit), approvals.request({ ...edit, callId: 'call-9' })]
+  approvals.decide(approvals.list()[0]!.id, 'allow-session')
+  assert.deepEqual(await Promise.all(parallel), ['allowed-once', 'allowed-once'])
+  assert.equal(await approvals.request(edit), 'allowed-once')
+  const others = [
+    approvals.request({ ...edit, hostSessionId: 'host-2' }),
+    approvals.request({ ...edit, hostSessionId: 'host-3' }),
+    approvals.request(command),
+    approvals.request({ ...edit, hostSessionId: 'unknown' }),
+  ]
+  assert.equal(approvals.list().length, 4)
+  const shell = approvals.list().find(item => item.tool === 'bash')!
+  assert.equal(approvals.decide(shell.id, 'allow-session'), false, 'a command can never be remembered')
+  approvals.dispose()
+  assert.deepEqual(new Set(await Promise.all(others)), new Set(['cancelled']))
+})
+
+test('Host answerers win when they decide, and an unattended request fails closed', async () => {
+  const approvals = desk()
+  assert.equal(await approvals.request(command, undefined, async () => 'allowed-once'), 'allowed-once')
+  assert.equal(await approvals.request(command, undefined, async () => 'unavailable'), 'unavailable')
+  assert.equal(await approvals.request(command, undefined, async () => { throw Error('host') }), 'unavailable')
+  assert.equal(approvals.list().length, 0)
+
+  const answer = Promise.withResolvers<ApprovalOutcome>()
+  const late = approvals.request(command, undefined, () => answer.promise)
+  await wait(15)
+  assert.equal(approvals.list().length, 1)
+  answer.resolve('rejected')
+  assert.equal(await late, 'rejected')
+  assert.equal(approvals.list().length, 0)
+  assert.equal(approvals.wasDeclined('host-1', 'call-2'), true)
+
+  approvals.markSeen()
+  const shown = approvals.request(command, undefined, async () => 'unavailable')
+  await wait(15)
+  assert.equal(approvals.list().length, 1, 'an open workbench can answer without a host dialog')
+  assert.equal(await shown, 'unavailable', 'the request ends when the workbench goes away')
+})
+
+test('Cancelling the turn withdraws its request, and waiting counts as progress', async () => {
+  const approvals = new ApprovalDesk({ tickMs: 5 })
+  let alive = 0
+  approvals.enter('host-1', { ...scope, keepAlive: () => { alive++ } })
+  const controller = new AbortController()
+  const request = approvals.request(edit, controller.signal)
+  await wait(30)
+  assert.ok(alive > 0)
+  controller.abort()
+  assert.equal(await request, 'cancelled')
+  assert.equal(approvals.list().length, 0)
+  assert.equal(await approvals.request(edit, controller.signal), 'cancelled')
+})
+
+test('Leading mentions always choose the speakers without a router', () => {
+  const [moby, lumi, orca] = ['Moby', 'Lumi', 'Orca'].map(name => ({ id: name, name }) as BotRecord)
+  const names = (text: string, mentioned: Array<BotRecord | undefined>) =>
+    directRoomSpeakers(text, mentioned as BotRecord[], false).map(bot => bot.name)
+  assert.deepEqual(names('@Moby @Lumi compare both options', [moby, lumi]), ['Moby', 'Lumi'])
+  assert.deepEqual(names('@Moby @Lumi compare this with @Orca', [moby, lumi, orca]), ['Moby', 'Lumi'])
+  assert.deepEqual(names('@Moby 你好', [moby]), ['Moby'])
+})
+
+test('Failures map to one plain cause and a refusal is not a failure', () => {
+  const causes = {
+    'HTTP 401 Unauthorized': 'key', 'Authentication Fails': 'key', 'DeepSeek API 402: Insufficient Balance': 'balance', 'HTTP 429 Too Many Requests': 'limit',
+    terminated: 'connection', 'fetch failed': 'connection', 'read ECONNRESET': 'connection', 'HTTP 503 Service Unavailable': 'service',
+    '模型没有返回文本。': 'empty', '请求超时，请重试。': 'timeout', 'Something else': 'other',
+  }
+  for (const [error, cause] of Object.entries(causes)) assert.equal(failureCause(error), cause, error)
+  const step = (status: ToolStep['status'], declined?: boolean) =>
+    ({ callId: 'a', name: 'write', argsPreview: '', startedAtMs: 0, status, ...(declined ? { declined } : {}) }) as ToolStep
+  const counts = activityCounts([step('error'), step('error', true), step('done')])
+  assert.deepEqual([counts.failed.length, counts.declined.length, counts.done.get('edit')], [1, 1, 1])
+})
+
+test('Stopping a turn holds later messages until the user resumes them, and failures reach the attention list', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-attention-'), { seedDefaults: false })
+  const bot = store.saveBot({ name: 'Moby', kind: 'bot', mode: 'chat' })
+  const gates: Array<() => void> = []
+  let fail = false
+  const ctx = { get(key: string) {
+    if (key === 'tools') return { definitions: () => [] }
+    if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
+    if (key === 'llm') return {
+      listProviders: () => [{ id: 'mock', name: 'Mock' }],
+      listModels: async () => [{ provider: 'mock', id: 'm1', name: 'M1' }],
+      async *stream() {
+        const gate = Promise.withResolvers<void>()
+        gates.push(gate.resolve)
+        await gate.promise
+        if (fail) throw Error('HTTP 401 Unauthorized')
+        yield { type: 'text-delta', index: 0, text: 'ok' }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    }
+  } }
+  const host = new CeteRuntime(ctx as never, store)
+  afterTest(t, () => { host.dispose(); for (const release of gates) release() })
+  const until = async (done: () => boolean) => {
+    for (let i = 0; i < 400 && !done(); i++) await wait(5)
+    assert.ok(done())
+  }
+  const item = (id: string) => ({ id, text: id, attachmentIds: [], fileNames: [] })
+  host.outbox.submit(bot.id, item('message-one'))
+  await until(() => gates.length === 1)
+  assert.deepEqual(host.attention().running, [bot.id])
+  host.outbox.submit(bot.id, item('message-two'))
+  host.outbox.submit(bot.id, item('message-three'))
+  host.outbox.change(bot.id, 'message-one', 'stop')
+  gates[0]!()
+  await until(() => !host.outbox.snapshot(bot.id).active)
+  await wait(30)
+  assert.equal(gates.length, 1, 'nothing may start after a stop')
+  assert.deepEqual(host.outbox.snapshot(bot.id).queued.map(row => [row.id, row.held]), [['message-two', true], ['message-three', true]])
+  assert.deepEqual(host.attention().failures, [], 'a reply the user stopped is not a failure')
+
+  fail = true
+  host.outbox.change(bot.id, 'message-two', 'resume')
+  await until(() => gates.length === 2)
+  assert.equal(host.outbox.snapshot(bot.id).active?.id, 'message-two')
+  gates[1]!()
+  await until(() => gates.length === 3)
+  gates[2]!()
+  await until(() => !host.outbox.snapshot(bot.id).active)
+  assert.equal(store.listFailures().length, 1)
+  assert.equal(store.listFailures()[0]!.targetId, bot.id)
+  assert.match(store.listFailures()[0]!.error ?? '', /401/)
+})

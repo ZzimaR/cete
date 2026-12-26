@@ -3,11 +3,21 @@ import { relative, dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { redactSecrets } from '../../../src/host/memory/extraction.ts'
 import { workspaceScope, type WorkspaceScope } from './workspace.ts'
-import { changePreview, headText } from './review.ts'
+import { changePreview, headText, partialChange } from './review.ts'
 export { checkedPath, guardProfile } from './workspace.ts'
 import type { ToolSchema } from './deepseek.ts'
 
-export type Approve = (summary: string, detail: string, signal: AbortSignal) => Promise<boolean>
+export interface ApprovalInput {
+  hostSessionId?: string
+  callId?: string
+  tool: string
+  kind: 'create' | 'edit' | 'roster'
+  path?: string
+  detail: string
+  truncated?: boolean
+  canRemember?: boolean
+}
+export type Approve = (request: ApprovalInput, signal: AbortSignal) => Promise<boolean>
 export interface Tool extends ToolSchema {
   execute(args: Record<string, unknown>, context: Execution): Promise<unknown>
   output?: { render(args: Record<string, unknown>, result: unknown): { text?: string }[] }
@@ -52,9 +62,12 @@ export function workspaceTools(cwd: string | WorkspaceScope, approve: Approve, w
     }
     if (typeof content !== 'string' || Buffer.byteLength(content) > 1024 * 1024) throw Error('文件内容无效或过大。')
     if (content === previous) return 'No changes'
-    const preview = changePreview(previous ?? '', content)
-    const consent = await approve(stat ? '允许修改文件？' : '允许新建文件？',
-      [scope.actor, path, '', preview].join('\n'), run.signal)
+    const detail = changePreview(previous ?? '', content, 16_000)
+    // A session grant skips the question only. Role, folder and staleness checks below still apply.
+    const consent = await approve({
+      hostSessionId: run.agent.id, callId: run.callId, tool: run.name, kind: stat ? 'edit' : 'create', path, detail,
+      truncated: detail.includes(partialChange), canRemember: true,
+    }, run.signal)
     run.signal.throwIfAborted()
     if (!consent) throw Error('用户未批准本次写入。')
     if (!writable()) throw Error('当前角色仅可读取文件。')

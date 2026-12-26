@@ -1,0 +1,152 @@
+// Approvals, failures, stopped queues and unsaved edits, on a disposable profile with a mocked API.
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+
+const now = Date.now()
+const bot = (id, name, extra = {}) => ({
+  id, name, kind: 'bot', mode: 'agent', description: '', systemPrompt: '', avatarColor: '#2563eb', avatarEmoji: name[0],
+  modelConfig: { source: 'dsh', provider: '', model: '' }, memberIds: [], skillIds: [], messageCount: 1, lastMessageAtMs: now, ...extra,
+})
+const bots = [
+  bot('bot-idle', 'Idle'), bot('bot-working', 'Working'), bot('bot-waiting', 'Waiting'), bot('bot-failed', 'Failed'),
+  bot('room-crew', 'Crew', { kind: 'room', mode: 'chat', memberIds: ['bot-idle', 'bot-working', 'bot-waiting'], roomMode: 'relay' }),
+]
+const failures = ['HTTP 401 Unauthorized', 'HTTP 429 Too Many Requests', 'terminated', '模型没有返回文本。', '请求超时，请重试。']
+const message = (id, extra) => ({ seq: extra.seq, id, timestampMs: now, ...extra })
+const histories = {
+  'bot-idle': [message('mention', { seq: 1, role: 'user', text: '@Working @Waiting 比较两种方案' }),
+    message('long', { seq: 2, role: 'bot', senderId: 'bot-idle', senderName: 'Idle', status: 'done', text: '请 @Working 先看，再由 @Waiting 复核。' })],
+  'bot-failed': [message('ask', { seq: 1, role: 'user', text: 'Go' }), ...failures.map((error, i) =>
+    message('failed-' + i, { seq: i + 2, role: 'bot', senderId: 'bot-failed', senderName: 'Failed', status: 'error', text: '', error,
+      ...(i === 4 ? { abortedReason: 'timeout' } : {}) })),
+  message('stopped', { seq: 9, role: 'bot', senderId: 'bot-failed', senderName: 'Failed', status: 'aborted', abortedReason: 'user', text: 'Half a reply' })],
+}
+const approval = {
+  id: 'approval-one', botId: 'bot-waiting', botName: 'Waiting', targetId: 'bot-waiting', targetName: 'Waiting', callId: 'call-one',
+  tool: 'write', kind: 'edit', path: '/work/app/index.ts', detail: '@@ L1 · -1 +1\n- before\n+ after', canRemember: true, createdAtMs: now,
+}
+
+const browser = await chromium.launch(process.env.CETE_BROWSER_CHANNEL ? { channel: process.env.CETE_BROWSER_CHANNEL } : {})
+try {
+  for (const locale of ['zh-CN', 'en-US']) {
+    const zh = locale === 'zh-CN'
+    const page = await browser.newPage({ locale, viewport: { width: 1360, height: 850 }, deviceScaleFactor: 2 })
+    page.setDefaultTimeout(10000)
+    const shell = page.locator('.cete_shell')
+    const shot = async name => {
+      if (!process.env.CETE_VISUAL_DIR) return
+      await page.waitForTimeout(250) // Let entrance fades finish.
+      await mkdir(process.env.CETE_VISUAL_DIR, { recursive: true })
+      await page.screenshot({ path: join(process.env.CETE_VISUAL_DIR, `${zh ? 'zh' : 'en'}-${name}.png`) })
+    }
+    let approvals = [approval]
+    const decisions = []
+    const failure = { targetId: 'bot-failed', sessionId: 'legacy:bot-failed', legacy: true, atMs: now, error: failures[0] }
+    await page.route('**/api/cete/bots', route => route.fulfill({ json: { ok: true, bots } }))
+    await page.route('**/api/cete/attention', route => {
+      if (route.request().method() === 'POST') {
+        decisions.push(route.request().postDataJSON())
+        approvals = []
+      }
+      return route.fulfill({ json: { approvals, failures: [failure], running: ['bot-working'] } })
+    })
+    await page.route('**/api/cete/messages?*', route => {
+      const messages = histories[new URL(route.request().url()).searchParams.get('botId')] ?? []
+      return route.fulfill({ json: { ok: true, messages, hasEarlier: false, total: messages.length, compaction: null } })
+    })
+    if (!zh) await page.addInitScript(() => localStorage.setItem('cete.locale', 'en'))
+    await page.goto(process.env.CETE_WEB_URL)
+    const proceed = page.getByRole('button', { name: /^(Continue|继续)$/, disabled: false }).first()
+    await proceed.click({ timeout: 2500 }).catch(() => {})
+    const mask = page.locator('[role=presentation] > [aria-hidden=true]').first()
+    await page.addLocatorHandler(mask, async () => {
+      if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
+      else await mask.click({ position: { x: 4, y: 4 } })
+    }, { noWaitAfter: true })
+    await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+
+    // Every state is named in the sidebar, in words and with a mark.
+    const row = name => shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) })
+    await row('Idle').click()
+    await row('Waiting').getByText(zh ? '等你批准 · index.ts' : 'Needs your approval · index.ts', { exact: true }).waitFor()
+    await row('Failed').getByText(zh ? '回复失败' : 'Reply failed', { exact: true }).waitFor()
+    await row('Working').getByText(zh ? '正在工作' : 'Working', { exact: true }).last().waitFor()
+    assert.equal(await row('Waiting').locator('.cete_need[data-need=approval]').count(), 1)
+    assert.equal(await row('Failed').locator('.cete_need[data-need=failed]').count(), 1)
+    assert.equal(await row('Failed').locator('.cete_av').getAttribute('data-state'), 'failed')
+    assert.equal(await shell.locator('.cete_nav_badge_need').innerText(), '2')
+
+    // A mention sits on the baseline of the text around it.
+    const offsets = await shell.locator('.cete_md_bot_name').evaluateAll(names => names.map(name => {
+      const bottom = (node, before) => {
+        const mark = document.createElement('span')
+        mark.style.cssText = 'display:inline-block;width:1px;height:0;vertical-align:baseline'
+        if (before) node.before(mark); else node.append(mark)
+        const y = mark.getBoundingClientRect().bottom
+        mark.remove()
+        return y
+      }
+      return Math.abs(bottom(name) - bottom(name.closest('.cete_md_bot_chip'), true))
+    }))
+    assert.equal(offsets.length, 4)
+    assert.ok(offsets.every(offset => offset <= 0.5), JSON.stringify(offsets))
+    await shot('states')
+
+    // Five causes, one layout, no raw provider text on the surface.
+    await row('Failed').click()
+    const endings = shell.locator('.cete_ending')
+    await endings.nth(5).waitFor()
+    const texts = await endings.locator('> div > span').allInnerTexts()
+    assert.equal(new Set(texts).size, 6)
+    assert.ok(texts.every(text => !/HTTP|terminated/.test(text)), texts.join('\n'))
+    if (!zh) assert.ok(texts.every(text => !/\p{Script=Han}/u.test(text)), texts.join('\n'))
+    assert.equal(new Set(await endings.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))).size, 1)
+    assert.deepEqual(await endings.evaluateAll(nodes => nodes.map(node => node.dataset.tone)), [...failures.map(() => 'error'), 'neutral'])
+    assert.equal(await shell.locator('.cete_banner').count(), 0)
+    assert.equal(await shell.locator('.cete_remember_btn').count(), 1, 'only the stopped reply with text can be saved')
+    await shot('failures')
+
+    // The request sits next to the message box and answers one call.
+    await row('Waiting').click()
+    const card = shell.locator('.cete_approval')
+    await card.waitFor()
+    assert.equal(await card.locator('[data-kind=add]').innerText().then(text => text.trim()), '+ after')
+    if (!zh) assert.doesNotMatch(await card.innerText(), /\p{Script=Han}/u)
+    await shot('approval')
+    await shell.locator('.cete_nav_inbox_btn').click()
+    await shell.locator('.cete_needs .cete_approval').waitFor()
+    await shot('inbox')
+    await row('Waiting').click()
+    await card.getByRole('button', { name: zh ? '允许这一次' : 'Allow once' }).click()
+    await card.waitFor({ state: 'detached' })
+    assert.deepEqual(decisions, [{ id: approval.id, decision: 'allow' }])
+
+    // Unsaved edits survive Escape and a click outside. An untouched form closes at once.
+    await row('Idle').hover()
+    await row('Idle').locator('.cete_item_edit').click()
+    const editor = shell.locator('.cete_editor_modal')
+    await editor.waitFor()
+    await page.keyboard.press('Escape')
+    await editor.waitFor({ state: 'detached' })
+    await row('Idle').hover()
+    await row('Idle').locator('.cete_item_edit').click()
+    const name = editor.locator('input').first()
+    await name.fill('Renamed')
+    const ask = shell.getByRole('alertdialog')
+    for (const leave of [() => page.keyboard.press('Escape'), () => page.locator('.cete_editor_backdrop').click({ position: { x: 5, y: 5 } })]) {
+      await leave()
+      await ask.waitFor()
+      await shot('unsaved')
+      await page.keyboard.press('Escape')
+      await ask.waitFor({ state: 'detached' })
+      assert.equal(await name.inputValue(), 'Renamed')
+    }
+    await name.fill('Idle')
+    await page.keyboard.press('Escape')
+    await editor.waitFor({ state: 'detached' })
+    await page.close()
+  }
+  console.log('Approvals, failures, mention baseline and unsaved edits OK in both languages')
+} finally { await browser.close() }

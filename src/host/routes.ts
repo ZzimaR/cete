@@ -9,7 +9,7 @@ import { resolveWorkingDirectory } from './context/workspace.ts'
 import { resolveAttachments } from './context/attachments.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
-import type { DispatchMode, CeteStreamEvent, CollabTaskStatus, MemoryScope, MemoryStatus, MemoryType, MessageQuote, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
+import type { ApprovalDecision, DispatchMode, CeteStreamEvent, CollabTaskStatus, MemoryScope, MemoryStatus, MemoryType, MessageQuote, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import { sanitizeMessageQuote } from '../shared/quote.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
@@ -189,6 +189,23 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       fetch: wrap(async () => {
         const status = await runtime.getStatus()
         return jsonResponse(status)
+      }),
+    },
+    {
+      path: '/api/cete/attention',
+      methods: ['GET', 'POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        if (req.method === 'POST') {
+          const body = await readJson<{ id?: string; decision?: string }>(req)
+          if (typeof body?.id !== 'string' || !['allow', 'allow-session', 'deny'].includes(String(body.decision))) {
+            throw new CeteError('Invalid approval decision.', 'CETE_INVALID_ARGS')
+          }
+          if (!runtime.approvals.decide(body.id, body.decision as ApprovalDecision)) {
+            throw new CeteError('这次请求已处理或已取消。', 'CETE_NOT_FOUND')
+          }
+        }
+        return jsonResponse(runtime.attention())
       }),
     },
     {
@@ -566,9 +583,10 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
     },
     {
       path: '/api/cete/storage-cleanup',
-      methods: ['POST'],
+      methods: ['GET', 'POST'],
       requestBody: 'buffered',
       fetch: wrap(async (req) => {
+        if (req.method === 'GET') return jsonResponse({ ok: true, workspaces: store.measureWorkspaces() })
         if (runtime.getActiveRunsCount() > 0) {
           throw new CeteError('Cannot clean up storage while a conversation run is active.', 'CETE_RUN_ACTIVE')
         }

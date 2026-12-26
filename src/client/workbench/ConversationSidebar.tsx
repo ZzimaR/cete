@@ -92,6 +92,22 @@ function RecentPlaceholders({ rows, loading, preview }: {
   ))
 }
 
+/** An icon as well as a color, because the state must survive color blindness and grayscale. */
+function NeedMark({ need }: { need: 'approval' | 'failed' }) {
+  const label = need === 'approval' ? t("等你批准") : t("回复失败")
+  return <span className="cete_need" data-need={need} role="img" aria-label={label} title={label}><Icon name={need === 'approval' ? 'ask' : 'alert'} size={15} strokeWidth={2} /></span>
+}
+
+/** A collapsed group must not hide a request. */
+function GroupMark({ items, botStateFor, isUnread }: {
+  items: PublicBotRecord[]; botStateFor: BotStateFor; isUnread: (bot: PublicBotRecord) => boolean
+}) {
+  const needs = items.map(item => botStateFor(item.id).need)
+  const need = needs.includes('approval') ? 'approval' : needs.includes('failed') ? 'failed' : undefined
+  if (need) return <NeedMark need={need} />
+  return items.some(isUnread) ? <span className="cete_unread" role="img" aria-label={t("未读消息")} /> : null
+}
+
 interface Props {
   sessions: WorkSessions
   titleFor: (row: WorkSession) => string
@@ -271,7 +287,7 @@ export function ConversationSidebar({
   const renderRosterItem = (bot: PublicBotRecord) => {
     const live = botStateFor(bot.id)
     const description = displayBotDescription(bot)
-    const preview = live.label ?? (displayTaskMessage(bot.lastMessagePreview ?? ''))
+    const preview = live.label ?? live.note ?? (displayTaskMessage(bot.lastMessagePreview ?? ''))
     const unread = isUnread(bot)
     const pinned = pinnedTargets.has(bot.id)
     const allTargetSessions = treeMode
@@ -298,7 +314,8 @@ export function ConversationSidebar({
           data-drop={dropPos}
           title={description || undefined}
           data-selected={bot.id === selectedId}
-          data-live={live.label !== undefined}
+          data-live={live.label !== undefined && !live.need}
+          data-need={live.need}
           onDragStart={e => {
             setDragState({ id: bot.id, kind: bot.kind })
             e.dataTransfer.effectAllowed = 'move'
@@ -350,10 +367,10 @@ export function ConversationSidebar({
               )}
               {bot.mode === 'agent' && bot.kind === 'bot' ? <span className="cete_agent_mark" title={t("Agent 模式 · 可调用工具")}><Icon name="terminal" size={12} strokeWidth={1.9} /></span> : null}
             </div>
-            {preview && <div className="cete_item_sub" data-live={live.label !== undefined}>{preview}</div>}
+            {preview && <div className="cete_item_sub" data-live={live.label !== undefined && !live.need} data-need={live.need}>{preview}</div>}
           </div>
           <div className="cete_item_tail">
-            {unread ? <span className="cete_unread" role="img" aria-label={t("未读消息")} /> : <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs)}</span>}
+            {live.need ? <NeedMark need={live.need} /> : unread ? <span className="cete_unread" role="img" aria-label={t("未读消息")} /> : <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs)}</span>}
             <span className="cete_item_actions">
               <button type="button" className="cete_icon_btn" data-active={pinned || undefined} title={pinned ? t("取消置顶") : t("置顶")}
                 onClick={event => { event.stopPropagation(); togglePinTarget(bot.id) }}>
@@ -423,7 +440,7 @@ export function ConversationSidebar({
           <Icon name={collapsed[key] ? 'chevronRight' : 'chevronDown'} size={12} />
           <span>{title}</span>
           {collapsed[key] && <span className="cete_section_count">{items.length}</span>}
-          {collapsed[key] && items.some(isUnread) && <span className="cete_unread" role="img" aria-label={t("未读消息")} />}
+          {collapsed[key] && <GroupMark items={items} botStateFor={botStateFor} isUnread={isUnread} />}
         </button>
         <div className="cete_section_acts">
           {items.length > 1 && <button
@@ -456,7 +473,7 @@ export function ConversationSidebar({
                 <button type="button" className="cete_channels_head" aria-expanded={!collapsed[group]} onClick={() => toggle(group)}>
                   {avatarFor(members[0]!, 23, 'idle', false)}
                   <span>{name}</span>
-                  {collapsed[group] && members.some(isUnread) && <i className="cete_unread" aria-label={t("未读消息")} />}
+                  {collapsed[group] && <GroupMark items={members} botStateFor={botStateFor} isUnread={isUnread} />}
                   <Icon name={collapsed[group] ? 'chevronRight' : 'chevronDown'} size={13} />
                 </button>
                 {!collapsed[group] && members.map(renderRosterItem)}

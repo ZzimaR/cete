@@ -1,4 +1,4 @@
-import type { ChangeDetail } from '../shared/types.ts'
+import type { ApprovalDecision, AttentionSnapshot, ChangeDetail } from '../shared/types.ts'
 import type { SessionAccess, SessionListItem, SessionRecord } from '../shared/sessions/catalog.ts'
 import type { Consolidation, Finding, MemorySource } from '../shared/consolidation.ts'
 import type { TaskTextPage, HistorySearchHit, ScheduledRun, ScheduledTask, TeamDraft } from '../shared/types.ts'
@@ -142,6 +142,19 @@ export const ceteApi = {
 
   getStatus(): Promise<CeteStatusSnapshot> {
     return fetchJson<CeteStatusSnapshot>('/api/cete/status')
+  },
+
+  attention() {
+    return fetchJson<AttentionSnapshot>('/api/cete/attention')
+  },
+
+  decideApproval(id: string, decision: ApprovalDecision) {
+    return fetchJson<AttentionSnapshot>('/api/cete/attention', { method: 'POST', body: JSON.stringify({ id, decision }) })
+  },
+
+  async measureWorkspaces() {
+    const res = await fetchJson<{ workspaces: { path: string; files: number; bytes: number; partial: boolean } }>('/api/cete/storage-cleanup')
+    return res.workspaces
   },
 
   async listBots(): Promise<PublicBotRecord[]> {

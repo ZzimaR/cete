@@ -16,21 +16,8 @@ import { realpathSync } from 'node:fs'
 
 const send = (data: Reply) => process.parentPort.postMessage(data)
 const requests = new Map<number, AbortController>()
-const approvals = new Map<number, (accepted: boolean) => void>()
-let approvalId = 0
-const approve: Approve = (summary, detail, signal) => new Promise(resolve => {
-  const id = ++approvalId
-  const cancel = () => finish(false)
-  const finish = (accept: boolean) => {
-    approvals.delete(id)
-    signal.removeEventListener('abort', cancel)
-    resolve(accept)
-  }
-  if (signal.aborted) return finish(false)
-  approvals.set(id, finish)
-  signal.addEventListener('abort', cancel, { once: true })
-  send({ kind: 'approve', id, summary, detail })
-})
+const approve: Approve = async (request, signal) =>
+  await runtime!.approvals.request(request, signal) === 'allowed-once'
 
 let settings: DesktopSettings
 let apiKey = ''
@@ -48,7 +35,9 @@ function register(tool: Tool) {
             args.workspaceWriteCwds !== undefined || args.model || args.provider) throw Error('请在角色编辑器中执行此操作。')
         const detail = redactSecrets(JSON.stringify(args, null, 2))
         if (detail.length > 2400) throw Error('请在角色编辑器中确认较长的配置。')
-        if (!await approve('允许管家更改角色或频道？', detail, exec.signal)) throw Error('用户未批准本次操作。')
+        if (!await approve({
+          hostSessionId: exec.agent.id, callId: exec.callId, tool: 'cete_bot_manage', kind: 'roster', detail,
+        }, exec.signal)) throw Error('用户未批准本次操作。')
         exec.signal.throwIfAborted()
         return tool.execute(args, exec)
       },
@@ -84,6 +73,7 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
   services.tools = { getAll: () => definitions }
   const context = { tools: { register }, get: (name: string) => services[name], effect: () => {} }
   runtime = new CeteRuntime(context as never, store, config)
+  runtime.approvals.onPending(({ botName, path }) => send({ kind: 'attention', name: botName, ...(path ? { path } : {}) }))
   registerCeteTools(context as never, runtime)
   routes = createCeteFetchRoutes(runtime)
   runtime.startTaskRecovery()
@@ -129,7 +119,7 @@ async function serve(data: Extract<Command, { kind: 'request' }>) {
     }
     send({ kind: 'end', id })
     if (new URL(data.url).pathname === '/api/cete/send' && response.ok && !controller.signal.aborted) {
-      send({ kind: 'notify', text: '本轮对话已结束' })
+      send({ kind: 'notify', event: 'turn-finished' })
     }
   } catch {
     send({ kind: 'error', id })
@@ -143,7 +133,6 @@ process.parentPort.on('message', ({ data }: { data: Command }) => {
     case 'configure': configure(data); break
     case 'request': void serve(data); break
     case 'cancel': requests.get(data.id)?.abort(); break
-    case 'approval': approvals.get(data.id)?.(data.accept); break
     case 'overview': {
       try {
         if (!runtime) throw Error('Starting')

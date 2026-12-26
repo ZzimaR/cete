@@ -18,9 +18,9 @@ import { SaveSkillModal } from './skills/SaveSkillModal.tsx'
 import { BUTLER_DESCRIPTION, BUTLER_NAME, BUTLER_QUICK_PROMPTS, BUTLER_SYSTEM_PROMPT } from '../shared/butler.ts'
 import { RelayRibbon } from './RelayRibbon.tsx'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { BotTeamActivityItem, CeteStatusSnapshot, PublicBotRecord, SkillRecord } from '../shared/types.ts'
+import type { BotTeamActivityItem, CeteStatusSnapshot, FailedConversation, PublicBotRecord, SkillRecord } from '../shared/types.ts'
 import { ceteApi, type BotSavePayload } from './api.ts'
-import { BotAvatar, type AvatarState } from './avatars.tsx'
+import { BotAvatar } from './avatars.tsx'
 import { BotEditorModal } from './BotEditorModal.tsx'
 import { DivingIndicator } from './chatParts.tsx'
 import { ConfigPage, type ConfigPageForm } from './ConfigPage.tsx'
@@ -35,7 +35,9 @@ import { ProjectDrawer } from './ProjectDrawer.tsx'
 import { RoomPatrol } from './RoomPatrol.tsx'
 import type { PatrolIssue } from '../shared/types.ts'
 import { ensureCeteStyles } from './styles.ts'
-import { avatarFor, modelLabel, type EditorMode } from './workbench/display.tsx'
+import { ApprovalCard, approvalSummary } from './attention/ApprovalCard.tsx'
+import { useAttention } from './attention/useAttention.ts'
+import { avatarFor, modelLabel, type BotStateFor, type EditorMode } from './workbench/display.tsx'
 import { DeliveryQueue } from './workbench/DeliveryQueue.tsx'
 import { useConversationState } from './conversation.ts'
 import { Guide, RoomExamples } from './workbench/Guide.tsx'
@@ -225,7 +227,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     })
   const { messages, historyReady, historyError, loadingEarlier, scrollAnchor, loadMessages,
     resetHistory, setHistoryRefresh, setComposerText, sending, run, runs, relayQueue, draft, bannerError,
-    setBannerError, handleStop, stopping } = conversation
+    setBannerError, stopping } = conversation
   usePersistedDrafts(bots, sessions, conversation)
   const priorDraft = useRef<WorkSession | undefined>(undefined)
   useEffect(() => {
@@ -582,7 +584,24 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     ? selectedBot.memberIds.map(id => botById.get(id)).filter((b): b is PublicBotRecord => Boolean(b))
     : []
 
-  const botStateFor = (id: string): { state: AvatarState; label?: string } => {
+  const attention = useAttention([...runs.values()].filter(Boolean).length, () => {
+    void refreshAll()
+    void sessions.refresh(selectedIdRef.current)
+  })
+  const isLegacy = (failure: { targetId: string; sessionId: string }) => failure.sessionId === legacySessionId(failure.targetId)
+  const failureUnread = (failure: FailedConversation) => unread({
+    id: isLegacy(failure) ? failure.targetId : failure.sessionId, lastMessageAtMs: failure.atMs, messageCount: 1,
+  })
+  const openAttention = (target: string, session?: string) => {
+    if (selectItem(target)) sessions.choose(target, session ?? legacySessionId(target))
+  }
+  const hereApprovals = attention.approvals.filter(item => item.botId === selectedId || item.targetId === selectedId)
+  const waitingCalls = new Set(attention.approvals.map(item => item.callId).filter((id): id is string => Boolean(id)))
+  const waitingHere = (id?: string) => attention.approvals.some(item => item.targetId === selectedId && item.botId === id)
+
+  const botStateFor: BotStateFor = id => {
+    const approval = attention.approvals.find(item => item.botId === id || item.targetId === id)
+    if (approval) return { state: 'waiting', label: approvalSummary(approval), need: 'approval' }
     for (const current of runs.values()) {
       const sender = current?.consultations?.get(id)
       if (sender) return { state: 'working', label: t("正在处理 {name} 的私信…", { name: sender }) }
@@ -590,6 +609,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     const live = [...runs.values()].find(other => other?.speakerId === id && !other.waiting)
       ?? [...runs.values()].find(other => other?.targetId === id) ?? [...runs.values()].find(other => other?.speakerId === id)
     if (live) return { state: live.waiting ? 'waiting' : live.phase, label: live.label }
+    if (attention.running.includes(id)) return { state: 'working', label: t("正在工作") }
+    if (unseenFailures.some(failure => failure.targetId === id)) return { state: 'failed', label: t("回复失败"), need: 'failed' }
+    // After it was seen, only the latest conversation keeps the mark. Older failures are history.
+    const last = attention.failures.filter(failure => failure.targetId === id).sort((a, b) => b.atMs - a.atMs)[0]
+    if (last && !sessions.sorted.some(row => row.targetId === id && (row.lastAtMs ?? 0) > last.atMs)) return { state: 'failed', note: t("上次回复失败") }
     return { state: 'idle' }
   }
 
@@ -601,7 +625,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       requestAnimationFrame(() => textareaRef.current?.focus())
     }
   // Relay and recovery states need a separate banner. In a DM, progress lives in the turn itself.
-  const inlineStop = Boolean(sending && run && selectedBot?.kind === 'bot' && !relayQueue && !run.waiting && !run.recovering)
+  const showRibbon = Boolean(sending && run && (selectedBot?.kind !== 'bot' || relayQueue || run.waiting || run.recovering))
+  // One place to stop, for agents and rooms alike.
+  const inlineStop = Boolean(sending && run && !run.recovering)
   const isBotActivityTab = Boolean(selectedBot?.kind === 'bot' && botTab === 'activity')
   const conversationTasks = useConversationTasks(
     mainView === 'chat' && selectedBot && !sessions.active?.draft && !sessions.unavailable ? selectedId : '',
@@ -620,6 +646,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     canRead && !sessions.unavailable && !sessions.active?.draft && !sessions.browser && !handoff, scrollRef)
   const isSessionUnread = (row: WorkSession) => prefs.showUnread && !row.draft && row.archivedAtMs === undefined &&
     unread({ id: row.legacy ? row.targetId : row.id, lastMessageAtMs: row.lastAtMs, messageCount: row.messageCount })
+  const unseenFailures = attention.failures.filter(failure => botById.has(failure.targetId) && failureUnread(failure))
   const unreadTargets = new Set(sessions.sorted.filter(isSessionUnread).map(row => row.targetId))
   const isUnread = (bot: PublicBotRecord) => prefs.showUnread && (unread(bot) || unreadTargets.has(bot.id))
   const activeTeamActivity = teamActivity && selectedBot && teamActivity.botId === selectedBot.id ? teamActivity : null
@@ -669,6 +696,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           mainView={mainView}
           setMainView={v => { if (!setMainView(v)) return; setWorkspaceTool(null); if (narrow) setSidebarOpen(false) }}
           workspaceTool={workspaceTool}
+          needCount={attention.approvals.length + unseenFailures.length}
           unreadInboxCount={status?.unreadInboxCount ?? 0}
           activeTasksCount={status?.activeTasksCount ?? 0}
         />
@@ -686,7 +714,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {/* ── Main ── */}
       <DeliveryPreview sessionId={sessions.active?.projectSource ?? sessionId} view={mainView + sessions.key} onPreview={onPreview} onLayout={setPreview}>
       <section className="cete_main" data-drawer-suspended={drawer === 'suspended'}>
-        <ConversationHeader archived={archived} hasUnread={!sidebarOpen && bots.some(isUnread)} onCreateWithButler={() => setWizard('single')} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
+        <ConversationHeader archived={archived} hasUnread={!sidebarOpen && bots.some(bot => isUnread(bot) || botStateFor(bot.id).need)} onCreateWithButler={() => setWizard('single')} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
           isBotActivityTab={isBotActivityTab} modeMenuOpen={modeMenuOpen}
           setSidebarOpen={setSidebarOpen} setModeMenuOpen={setModeMenuOpen}
           setProjectDrawerOpen={setProjectDrawerOpen}
@@ -748,6 +776,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           <TasksInboxPanel
             bots={bots}
             view={taskView} inboxRequest={inboxRequest}
+            approvals={attention.approvals} failures={unseenFailures} decide={attention.decide} openAttention={openAttention}
             onJump={item => {
               if (!item.conversationId) return
               selectItem(item.conversationId)
@@ -775,8 +804,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           </div>
         ) : null}
 
-        {selectedBot && sending && run && !inlineStop ? (
-          <RelayRibbon queue={relayQueue} run={run} bots={botById} onStop={handleStop} stopping={stopping} />
+        {selectedBot && run && showRibbon ? (
+          <RelayRibbon queue={relayQueue} run={waitingHere(relayQueue?.currentBotId ?? run.speakerId) ? { ...run, phase: 'waiting', label: t("等你批准") } : run}
+            bots={botById} stopping={stopping} />
         ) : null}
 
         {jump && jumpMissing && (
@@ -915,6 +945,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               </div>
             ) : (
               <MessageList key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
+                waitingCalls={waitingCalls} waitingHere={waitingHere} onConfigure={window.ceteDesktop ? openSettings : undefined}
                 setProjectDrawerOpen={setProjectDrawerOpen}
                 setCompactionExpanded={setCompactionExpanded} selectedId={selectedId} bots={bots}
                 selectedBot={selectedBot} skills={skills} botById={botById} selectItem={selectItem}
@@ -949,6 +980,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 setMainView('memory')
               }}>{t("管理记忆")}</button>
             </div>}
+            {hereApprovals.length > 0 && <ApprovalCard key={hereApprovals[0]!.id} item={hereApprovals[0]!} bot={botById.get(hereApprovals[0]!.botId)}
+              more={hereApprovals.length - 1} decide={attention.decide}
+              here={hereApprovals[0]!.targetId === selectedId &&
+                (hereApprovals[0]!.sessionId ?? legacySessionId(selectedId)) === (sessionId ?? legacySessionId(selectedId))}
+              onOpen={() => openAttention(hereApprovals[0]!.targetId, hereApprovals[0]!.sessionId)} />}
             {!sending && queuesBehindDm ? (
               <div className="cete_waiting" role="status">
                 <MemberLabel template={t("{name} 正在执行团队任务，此处私信可独立并行回复。")}>
@@ -1190,7 +1226,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {clearConfirmBot ? (
         <ConfirmDialog
           title={t("清空对话记录")}
-          message={`确定要清空「${clearConfirmBot.name}」的全部对话记录吗？此操作无法撤销。`}
+          message={t("确定要清空「{name}」的全部对话记录吗？此操作无法撤销。", { name: displayBotName(clearConfirmBot.id, clearConfirmBot.name) })}
           confirmLabel={t("确认清空")}
           busy={clearingMessages}
           onConfirm={() => void confirmClearMessages()}

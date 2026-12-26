@@ -82,6 +82,12 @@ export function directRoomSpeakers(text: string, mentioned: BotRecord[], batch: 
   const unquoted = maskQuotedText(text)
   const mentions = unquoted === text ? mentioned : extractExplicitRoomMentions(unquoted, mentioned)
   if (isDirectAssignment(unquoted, mentions, batch)) return mentions
+  // Addressing several members up front is an explicit choice of speakers. A router may
+  // return a smaller set, or only the first name on failure, and would drop someone silently.
+  if (!batch) {
+    const leading = mentions.filter((_, index) => isDirectAssignment(unquoted, mentions.slice(0, index + 1), true))
+    if (leading.length > 1) return leading
+  }
   if (!batch && mentions.length > 1) {
     const first = mentions[0]!
     const body = unquoted.trimStart().slice(first.name.length + 1).trimStart()

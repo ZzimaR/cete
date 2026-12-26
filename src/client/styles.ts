@@ -1,3 +1,4 @@
+import { attentionStyles } from './styles/attention.ts'
 import { deliveryStyles } from './styles/delivery.ts'
 import { sessionStyles } from './styles/sessions.ts'
 import { usageStyles } from './styles/usage.ts'
@@ -58,6 +59,7 @@ export const CETE_CSS = [
   sessionStyles,
   sessionFilterStyles,
   deliveryStyles,
+  attentionStyles,
 ].join('\n')
 
 export function ensureCeteStyles(): void {

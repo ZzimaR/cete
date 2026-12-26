@@ -101,7 +101,7 @@ export function ConversationHeader({
               <button type="button" className="cete_session_select" data-named={!!title}
                 title={sessions ? t("查看 {name} 的全部会话", { name: selectedName }) : selectedName}
                 disabled={!sessions} onClick={() => sessions?.openBrowser(selectedBot.id)}>
-                {avatarFor(selectedBot, 24, 'idle')}
+                {avatarFor(selectedBot, 24, botStateFor(selectedBot.id).state === 'failed' ? 'failed' : 'idle')}
                 <span className="cete_header_title" title={selectedName}>{selectedName}</span>
                 {title && <><span className="cete_crumb" aria-hidden="true">/</span><strong title={title}>{title}</strong></>}
                 {sessions && <Icon name="chevronDown" size={13} />}

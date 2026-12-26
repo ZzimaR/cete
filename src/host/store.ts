@@ -7,7 +7,7 @@ import { inspectPhysicalDirectory } from './workspace-paths.ts'
 import { atomicWriteJson, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type {
@@ -22,6 +22,7 @@ import type {
   HistorySearchHit,
   TeamDraft,
   PublicAttachment,
+  FailedConversation,
   PublicBotRecord,
   RoleMemoryConfig,
   RoomMode,
@@ -1246,6 +1247,36 @@ export class CeteStore {
       const { count, preview, atMs } = this.sessionHistory(session).historySummary()
       return { ...session, messageCount: count, lastPreview: preview, lastAtMs: atMs }
     }).sort((a, b) => (b.lastAtMs ?? b.createdAtMs) - (a.lastAtMs ?? a.createdAtMs))
+  }
+
+  /** Conversations whose latest reply failed, for badges outside the open conversation. */
+  listFailures(): FailedConversation[] {
+    return this.listBots().flatMap(bot => openCatalog(this.dir, bot).list().flatMap(session => {
+      if (session.archivedAtMs !== undefined) return []
+      const { failure, atMs } = this.sessionHistory(session).historySummary()
+      return failure && atMs ? [{ targetId: bot.id, sessionId: session.id, legacy: Boolean(session.legacy), atMs, error: failure }] : []
+    }))
+  }
+
+  /** What clearing managed workspaces would remove. Stops early on very large trees. */
+  measureWorkspaces(limit = 20_000): { path: string; files: number; bytes: number; partial: boolean } {
+    const result = { path: this.workspacesDir, files: 0, bytes: 0, partial: false }
+    const pending = (['bots', 'rooms'] as const).map(sub => join(this.workspacesDir, sub))
+    while (pending.length) {
+      const dir = pending.pop()!
+      let entries
+      try { entries = readdirSync(dir, { withFileTypes: true }) } catch { continue }
+      for (const entry of entries) {
+        if (result.files >= limit) return { ...result, partial: true }
+        const path = join(dir, entry.name)
+        if (entry.isDirectory()) pending.push(path)
+        else {
+          result.files++
+          try { result.bytes += lstatSync(path).size } catch { /* Removed while counting. */ }
+        }
+      }
+    }
+    return result
   }
 
   listAllSessions(): SessionListItem[] {

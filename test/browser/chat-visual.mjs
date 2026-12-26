@@ -37,7 +37,7 @@ async function shot(name) {
   await page.mouse.move(1, 1)
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const issues = await main.evaluate(node => [...node.querySelectorAll(
-    '.cete_thread, .cete_turn, .cete_edit_inline, .cete_user_bubble, .cete_process_body, .cete_steps, .cete_step_head, .cete_think_body, .cete_reply_footer, .cete_err_line, .cete_composer'
+    '.cete_thread, .cete_turn, .cete_edit_inline, .cete_user_bubble, .cete_process_body, .cete_steps, .cete_step_head, .cete_think_body, .cete_reply_footer, .cete_ending, .cete_composer'
   )].filter(el => el.checkVisibility() && !el.closest('[inert]') && el.clientWidth && el.scrollWidth > el.clientWidth + 1).map(el => [el.className, el.clientWidth, el.scrollWidth]))
   if (issues.length) layoutIssues.push([name, issues])
   if (CETE_SHOTS) await main.screenshot({ path: CETE_SHOTS + '/' + name + '.png', animations: 'disabled' })
@@ -106,12 +106,12 @@ try {
     steps: [{ ...steps[0], status: 'error', resultPreview: 'Timeout after 30s' }] }]
   await appearance('dark', desktop)
   await open()
-  await main.locator('.cete_err_line').waitFor()
+  await main.locator('.cete_ending').waitFor()
   await details.locator('.cete_step_head').first().click()
   await shot('desktop-05-error')
   await appearance('light', phone)
   await shot('phone-05-error')
-  assert.ok(await main.locator('.cete_err_action_btn').evaluateAll(nodes => nodes.length === 2 &&
+  assert.ok(await main.locator('.cete_ending_actions .cete_btn').evaluateAll(nodes => nodes.length === 2 &&
     nodes.every(node => node.scrollHeight <= node.clientHeight + 1)))
   const dm = { ...steps[0], name: 'cete_dm', dmTargetId: 'bot-researcher', dmTargetName: 'Orca',
     argsPreview: JSON.stringify({ bot: 'Orca', message: '能帮我复核接口吗？' }),

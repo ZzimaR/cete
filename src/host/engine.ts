@@ -32,6 +32,8 @@ import type {
   RoomMode,
   ToolStep,
   TeamDraft,
+  AttentionSnapshot,
+  FailedConversation,
 } from '../shared/types.ts'
 import { type RawCeteConfig, readCeteConfig, type ResolvedCeteConfig } from './config.ts'
 import { CeteError, errorMessage, isAbortError } from './errors.ts'
@@ -68,6 +70,7 @@ import { runCustomOpenAiTurn } from './turns/custom-openai.ts'
 import { DshAgentRunner } from './turns/dsh-agent.ts'
 import { DshChatRunner } from './turns/dsh-chat.ts'
 import { DshTurnImages } from './turns/dsh-images.ts'
+import { ApprovalDesk } from './approvals.ts'
 import { describeProgress, taskActivity, type TaskProgress } from './tasks/progress.ts'
 import type { TurnOutput } from './turns/types.ts'
 
@@ -149,6 +152,8 @@ export class CeteRuntime {
   readonly memory: CeteMemoryService
   readonly outbox: MessageOutbox
   readonly tasks: CeteTaskInboxService
+  readonly approvals = new ApprovalDesk()
+  private failures?: { atMs: number; items: FailedConversation[] }
 
   constructor(
     private readonly ctx: Context,
@@ -202,6 +207,7 @@ export class CeteRuntime {
       ctx,
       store,
       memory: this.memory,
+      approvals: this.approvals,
       images,
       collaboration,
       getConfig: () => this.getConfig(),
@@ -494,6 +500,7 @@ export class CeteRuntime {
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
+    this.approvals.dispose()
     this.schedules.dispose()
     clearInterval(this.recoveryTimer)
     this.executor.dispose()
@@ -886,6 +893,17 @@ export class CeteRuntime {
       defaultSelection,
       models,
     }
+  }
+
+  /** Everything that needs the user, across conversations. Polling also proves someone can answer. */
+  attention(): AttentionSnapshot {
+    this.approvals.markSeen()
+    if (!this.failures || Date.now() - this.failures.atMs > 2500) {
+      this.failures = { atMs: Date.now(), items: this.store.listFailures() }
+    }
+    const running = new Set(this.executor.busyOwners())
+    for (const run of this.activeRuns.values()) running.add(run.botId)
+    return { approvals: this.approvals.list(), failures: this.failures.items, running: [...running] }
   }
 
   /**
@@ -1820,6 +1838,7 @@ export class CeteRuntime {
       cleanup()
       const afterDispatch = this.activeRuns.get(runId)?.afterDispatch
       this.activeRuns.delete(runId)
+      this.failures = undefined
       conversation.release()
       if (!this.disposed) afterDispatch?.()
     }

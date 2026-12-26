@@ -1,5 +1,6 @@
 import { updateThinking, type ThinkingTime } from '../shared/thinking.ts'
 import { t } from './i18n.ts'
+import { failureText } from './attention/failure.ts'
 import { useEffect, useRef, type RefObject } from 'react'
 import type { DispatchMode, CeteStreamEvent, MessageQuote, MessageRecord, PublicBotRecord, ToolStep } from '../shared/types.ts'
 import { playAvatarCue, type AvatarState } from './avatars.tsx'
@@ -106,6 +107,8 @@ export function useRunStream(
     }
     const pendingTools = new Map<string, string>()
     let targetErrorSeen = false
+    // A failed reply explains itself in the conversation. Repeat it in the banner only without one.
+    let failureShown = false
     let lastEvent = -1
     activeRequests.current.set(sessionKey, request)
     try {
@@ -187,6 +190,7 @@ export function useRunStream(
             const message = ev.message
             if (ev.type === 'bot-error') {
               if (ev.botId === targetId) targetErrorSeen = true
+              if (message) failureShown = true
               if (message?.status !== 'aborted') playAvatarCue(ev.botId, 'error')
             } else if (message?.status === 'done') {
               playAvatarCue(ev.botId, 'done')
@@ -200,7 +204,7 @@ export function useRunStream(
           } else if (ev.type === 'run-error') {
             setDraftForId(sessionKey, null)
             setRelayQueueForId(sessionKey, null)
-            setBannerErrorForId(sessionKey, ev.error)
+            if (!failureShown) setBannerErrorForId(sessionKey, failureText(ev.error))
             if (!targetErrorSeen && !request.controller.signal.aborted) playAvatarCue(targetId, 'error')
           } else if (ev.type === 'run-done') {
             setDraftForId(sessionKey, null)
@@ -213,7 +217,7 @@ export function useRunStream(
         request.controller.signal,
       )
     } catch (err) {
-      if (!request.controller.signal.aborted && !watchId) setBannerErrorForId(sessionKey, String(err))
+      if (!request.controller.signal.aborted && !watchId) setBannerErrorForId(sessionKey, failureText(err instanceof Error ? err.message : String(err)))
     } finally {
       activeRequests.current.delete(sessionKey)
       setStopIdForId(sessionKey, '')
@@ -225,7 +229,7 @@ export function useRunStream(
     }
   }
 
-  const { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow }
+  const { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue }
     = useOutbox(sessionKey, selectedBot, visible && !sendDraft, sessionId, setBannerError, (target, next, previous, submitted) => {
       const id = sessionKey
       if (previous?.revision !== next.revision || previous?.active?.id !== next.active?.id
@@ -311,7 +315,7 @@ export function useRunStream(
     loadMessages, resetHistory, setHistoryRefresh, composerText, setComposerText, pendingAtts,
     setPendingAtts, replyTo, setReplyTo, uploading, uploadFiles, sending, run, runs, relayQueue, draft, bannerError,
     setBannerError, queuedMessages,
-    removeQueuedMessage, updateQueuedMessage, sendQueuedNow,
+    removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue,
     handleSend, handleResumeFromMessage, handleStop, stopping: Boolean(stopId),
   }
 }

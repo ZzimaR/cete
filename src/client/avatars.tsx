@@ -78,7 +78,7 @@ function useSpriteFrame(presetId: string | null, state: AvatarState, animate: bo
   const enabled = Boolean(presetId) && (animate || reactive)
   const reduced = React.useSyncExternalStore(enabled ? subscribeMotion : noSubscription, enabled ? readMotion : noMotion, noMotion)
   const canReact = enabled && !reduced
-  const clip = presetId ? avatarClip(presetId, state) : null
+  const clip = presetId ? avatarClip(presetId, state === 'failed' ? 'error' : state) : null
   const [base, setBase] = React.useState<{ clip: typeof clip; frame: SpriteFrame } | null>(null)
   const [reaction, setReaction] = React.useState<{ seed: string; presetId: string; frame: SpriteFrame } | null>(null)
 
@@ -172,7 +172,7 @@ function StatusGlyph({ state }: { state: AvatarState }) {
   return (
     <span className="cete_av_status" aria-hidden="true">
       <svg viewBox="0 0 7 7" shapeRendering="crispEdges">
-        <path fill="currentColor" d={state === 'working' ? 'M2 1h1v1h1v1h1v1h-1v1h-1v1h-1z' : 'M1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1z'} />
+        <path fill="currentColor" d={state === 'failed' ? 'M1 1h1v1h1v1h1v-1h1v-1h1v1h-1v1h-1v1h1v1h1v1h-1v-1h-1v-1h-1v1h-1v1h-1v-1h1v-1h1v-1h-1v-1h-1z' : state === 'working' ? 'M2 1h1v1h1v1h1v1h-1v1h-1v1h-1z' : 'M1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1z'} />
       </svg>
     </span>
   )
@@ -210,7 +210,7 @@ export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, 
       ) : (
         <>
           <span className="cete_av_letter" style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }}>{letter}</span>
-          {state === 'thinking' || state === 'working' ? <StatusGlyph state={state} /> : null}
+          {state === 'thinking' || state === 'working' || state === 'failed' ? <StatusGlyph state={state} /> : null}
         </>
       )}
     </span>

@@ -212,7 +212,8 @@ export class MessageOutbox {
           ? { id: row.id, local, recoveryRemainingMs: Math.max(0, (row.expires ?? 0) - now) }
           : { id: row.id, local, waitingFor: row.waiting }
       } else if (row.status !== 'dispatching') {
-        snapshot.queued.push({ ...JSON.parse(row.payload), error: row.error })
+        snapshot.queued.push({ ...JSON.parse(row.payload), error: row.error,
+          ...(row.status === 'interrupted' && !row.error ? { held: true } : {}) })
       }
     }
     return snapshot
@@ -229,7 +230,19 @@ export class MessageOutbox {
         payload=CASE WHEN status='queued' THEN NULL ELSE payload END
         WHERE target=? AND session_id IS ? AND id=? AND (status='running' OR (status='queued' AND token IS NOT NULL))`)
         .run(now, target, sessionId ?? null, id).changes
-      if (changed) this.live.get(id)?.controller.abort()
+      if (changed) {
+        // Stop means stop. Hold later messages until the user sends or resumes them.
+        // Reuse 'interrupted' without an error so an older version can still edit, send or remove them.
+        this.db.prepare(`UPDATE outbox SET status='interrupted',error=NULL,updated=?
+          WHERE target=? AND session_id IS ? AND id!=? AND status='queued' AND cancelled=0`)
+          .run(now, target, sessionId ?? null, id)
+        this.live.get(id)?.controller.abort()
+      }
+    } else if (action === 'resume') {
+      changed = !!this.db.prepare(`UPDATE outbox SET status='queued',updated=?
+        WHERE target=? AND session_id IS ? AND status='interrupted' AND error IS NULL AND cancelled=0`)
+        .run(now, target, sessionId ?? null).changes
+      if (changed) this.drain(target, sessionId)
     } else if (action === 'remove') {
       changed = !!this.db.prepare("UPDATE outbox SET status='done',payload=NULL,updated=? WHERE target=? AND session_id IS ? AND id=? AND status IN ('queued','interrupted')").run(now, target, sessionId ?? null, id).changes
     } else if (action === 'edit' && typeof text === 'string') {

@@ -119,35 +119,6 @@ export const queueStyles = `
   font-weight: 600;
   color: var(--cete-fg-3);
 }
-.cete_err_actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  flex-wrap: wrap;
-}
-.cete_err_action_btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-  background: transparent;
-  color: inherit;
-  font-size: 11.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.12s ease;
-}
-.cete_err_action_btn:hover:not(:disabled) {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-.cete_err_action_btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .cete_butler_grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

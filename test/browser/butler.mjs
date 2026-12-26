@@ -158,7 +158,7 @@ try {
   assert.deepEqual(await bounds(settings), mobileSize)
   assert.ok(mobileSize.width <= 390 && mobileSize.height <= 700)
   if (process.env.CETE_SETTINGS_SCREENSHOT) await settings.screenshot({ path: process.env.CETE_SETTINGS_SCREENSHOT })
-  await settings.getByRole('button', { name: '关闭设置' }).click()
+  await settings.getByRole('button', { name: '返回工作台', exact: true }).click()
   assert.deepEqual(pageErrors, [])
   console.log('Stable agent, project, and settings tab sizes, visible settings selection, and separate avatar sets verified.')
 } finally {

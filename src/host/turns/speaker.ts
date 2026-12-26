@@ -294,6 +294,7 @@ export async function executeSpeakerTurn(
         partialText += delta
         emit({ type: 'text-delta', runId, botId: speaker.id, delta })
       },
+      onWaiting: () => { if (!turnController.signal.aborted) turnWatchdog.touch() },
       onToolCall: (step) => {
         if (turnController.signal.aborted) return
         turnWatchdog.touch()

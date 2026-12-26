@@ -9,10 +9,9 @@ type Props = {
   queue: Queue | null
   run: { phase: AvatarState; label: string; waiting?: boolean; recovering?: boolean }
   bots: ReadonlyMap<string, PublicBotRecord>
-  onStop: () => void
 }
 
-export function RelayRibbon({ queue, run, bots, onStop, stopping }: Props) {
+export function RelayRibbon({ queue, run, bots, stopping }: Props) {
   const current = queue && bots.get(queue.currentBotId)
   const waiting = (queue?.queuedBotIds ?? []).map(id => bots.get(id)).filter((bot): bot is PublicBotRecord => !!bot)
   return (
@@ -44,11 +43,7 @@ export function RelayRibbon({ queue, run, bots, onStop, stopping }: Props) {
       </div>
       <div className="cete_relay_meta">
         {queue && <span className="cete_relay_counter">{t("第 {current} 次发言 · 上限 {total}", { current: queue.turnIndex, total: queue.maxTurns })}</span>}
-        {!run.recovering && (
-          <button type="button" className="cete_relay_stop" onClick={onStop} disabled={stopping} title={t("停止")}>
-            <Icon name="stop" size={11} />{stopping ? t("正在停止…") : t("停止本轮")}
-          </button>
-        )}
+        {stopping && <span role="status">{t("正在停止…")}</span>}
       </div>
     </div>
   )

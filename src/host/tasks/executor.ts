@@ -39,6 +39,7 @@ export interface ActiveAsyncTaskState extends TaskProgress {
   askUser?: (input: Record<string, unknown>) => void
   controller: AbortController
   taskId: string
+  ownerId: string
   audit?: DeliveryAudit
   reviewing?: boolean
   planning?: boolean
@@ -265,6 +266,11 @@ export class TaskExecutor {
     return live ? this.forwardGuidance(live) : false
   }
 
+  /** Agents that are working on a background task right now. */
+  busyOwners(): string[] {
+    return [...this.activeAsyncTasks.values()].filter(live => !live.controller.signal.aborted).map(live => live.ownerId)
+  }
+
   getTaskLiveProgress(taskId: string): CollabTaskLiveProgress | undefined {
     const live = this.activeAsyncTasks.get(taskId)
     if (!live || live.controller.signal.aborted) return undefined
@@ -436,6 +442,7 @@ export class TaskExecutor {
     const liveState: ActiveAsyncTaskState = {
       controller,
       taskId: task.id,
+      ownerId: (task.reviewPhase && task.acceptance?.reviewer?.id) || owner.id,
       inspectOnly: task.inspectOnly,
       suppressPreview: !!task.reviewPhase || (owner.mode === 'chat' && usesChatEnvelope(task.acceptance, task.inspectOnly)),
       startedAtMs,

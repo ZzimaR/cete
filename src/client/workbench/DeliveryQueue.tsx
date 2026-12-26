@@ -5,13 +5,14 @@ import { type Conversation } from './display.tsx'
 
 interface Props {
   conversation: Pick<Conversation,
-    'queuedMessages' | 'removeQueuedMessage' | 'updateQueuedMessage' | 'sendQueuedNow'>
+    'queuedMessages' | 'removeQueuedMessage' | 'updateQueuedMessage' | 'sendQueuedNow' | 'resumeQueue'>
 }
 
 export function DeliveryQueue({
   conversation,
 }: Props) {
-  const { queuedMessages, removeQueuedMessage, updateQueuedMessage, sendQueuedNow } = conversation
+  const { queuedMessages, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue } = conversation
+  const held = queuedMessages.filter(item => item.held)
   const [editingQueue, setEditingQueue] = useState<{ id: string; text: string } | null>(null)
   useEffect(() => {
     if (editingQueue && !queuedMessages.some(item => item.id === editingQueue.id)) {
@@ -22,6 +23,10 @@ export function DeliveryQueue({
 
   return (
     <div className="cete_queue_bar" aria-label={t("排队待发消息")}>
+      {held.length > 0 && <div className="cete_queue_held" role="status">
+        <span>{t("已暂停 {count} 条待发消息", { count: held.length })}</span>
+        <button type="button" className="cete_btn cete_btn_sm" onClick={() => void resumeQueue(held[0]!.id)}>{t("继续发送")}</button>
+      </div>}
       {queuedMessages.map((item) => {
         const isEditing = editingQueue?.id === item.id
         const saveEdit = async () => {

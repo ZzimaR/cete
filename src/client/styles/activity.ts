@@ -140,7 +140,6 @@ export const activityStyles = `
   gap: 12px;
   box-sizing: border-box;
   width: 100%;
-  max-width: 820px;
   min-height: 68px;
   padding: 16px 32px 14px;
   border-bottom: 1px solid var(--cete-line);
