@@ -1,0 +1,330 @@
+import { createHash, randomUUID } from 'node:crypto'
+import type { CompactionSummary, MessageRecord } from '../types.ts'
+
+/** Flatten markdown into a single readable line for roster subtitles. */
+export function markdownPreview(text: string, max = 90): string {
+  const out: string[] = []
+  let inFence = false
+  for (const raw of text.replace(/\r\n/g, '\n').split('\n')) {
+    const line = raw.trim()
+    if (/^(```|~~~)/.test(line)) {
+      if (!inFence) out.push('[代码]')
+      inFence = !inFence
+      continue
+    }
+    if (inFence || line === '' || /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/.test(line) || /^(-{3,}|\*{3,}|_{3,})$/.test(line)) continue
+    let t = line
+      .replace(/^#{1,6}\s+/, '')
+      .replace(/^>\s?/, '')
+      .replace(/^([-*+]|\d+[.)])\s+/, '')
+    if (t.startsWith('|')) t = t.replace(/^\||\|$/g, '').split('|').map(c => c.trim()).filter(Boolean).join(' · ')
+    t = t
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/(\*\*|__|~~)(.+?)\1/g, '$2')
+      .replace(/`+([^`]*)`+/g, '$1')
+      .replace(/(^|[^*\w])\*(\S.*?)\*(?!\w)/g, '$1$2')
+    if (t) out.push(t)
+    if (out.join(' ').length >= max) break
+  }
+  return out.join(' ').replace(/\s+/g, ' ').trim().slice(0, max)
+}
+
+export function historyPrefix(messages: MessageRecord[], count = messages.length): string {
+  const hash = createHash('sha256')
+  for (let i = 0; i < count; i++) hash.update(messages[i]!.id).update('\0')
+  return hash.digest('hex')
+}
+
+export interface HistorySummary {
+  prefix?: string
+  lastId?: string
+  revision: string
+  count: number
+  preview?: string
+  atMs?: number
+}
+
+export type MessageInput = Omit<MessageRecord, 'seq' | 'id' | 'timestampMs'> & { id?: string; timestampMs?: number }
+
+export interface HistoryPageOptions {
+  prefix?: string
+  cursorId?: string
+  limit?: number
+  afterSeq?: number
+  beforeSeq?: number
+  maxChars?: number
+}
+
+/** Bound to one session. Message reads return a private snapshot for editing. */
+export interface HistoryIO {
+  revision(): string | undefined
+  readMessages(): MessageRecord[]
+  writeMessages(messages: MessageRecord[]): string | undefined
+  readSummary(): HistorySummary | null
+  writeSummary(summary: HistorySummary): void
+  readCompaction(): CompactionSummary | null
+  writeCompaction(record: CompactionSummary): void
+  clearCompaction(): void
+  error(message: string, code: 'CETE_INVALID_ARGS' | 'CETE_NOT_FOUND'): Error
+}
+
+/** Hosts resolve ownership and hold the write lock for each mutation. */
+export class SessionHistory {
+  private readonly io: HistoryIO
+  private cached?: HistorySummary
+
+  constructor(io: HistoryIO) {
+    this.io = io
+  }
+
+  historyRevision(): string | undefined {
+    return this.io.revision()
+  }
+
+  readAllMessages(): MessageRecord[] {
+    const raw = this.io.readMessages()
+    return Array.isArray(raw) ? raw : []
+  }
+
+  private writeMessages(messages: MessageRecord[]) {
+    const revision = this.io.writeMessages(messages)
+    if (revision) this.persistHistorySummary(revision, messages)
+  }
+
+  private persistHistorySummary(revision: string, messages: MessageRecord[]): HistorySummary {
+    const last = messages.at(-1)
+    const summary = {
+      revision,
+      prefix: historyPrefix(messages),
+      lastId: last?.id,
+      count: messages.length,
+      preview: last ? markdownPreview(last.text) : undefined,
+      atMs: last?.timestampMs,
+    }
+    this.cached = summary
+    try { this.io.writeSummary(summary) } catch {
+      // The original history is authoritative and remains usable without its index.
+    }
+    return summary
+  }
+
+  historySummary(): HistorySummary {
+    const revision = this.historyRevision()
+    if (!revision) return { revision: '', count: 0 }
+    const cached = this.cached
+    if (cached?.revision === revision) return cached
+    let disk: HistorySummary | null = null
+    try { disk = this.io.readSummary() } catch { /* Rebuild the derived index. */ }
+    if (disk?.revision === revision && disk.prefix && Number.isSafeInteger(disk.count) && disk.count >= 0 &&
+        (disk.preview === undefined || typeof disk.preview === 'string') &&
+        (disk.atMs === undefined || Number.isFinite(disk.atMs))) {
+      this.cached = disk
+      return disk
+    }
+    return this.persistHistorySummary(revision, this.readAllMessages())
+  }
+
+  getResumeContext(messageId: string) {
+    const history = this.readAllMessages()
+    const targetIdx = history.findIndex(m => m.id === messageId)
+    if (targetIdx < 0) {
+      throw this.io.error(`Message "${messageId}" not found for resume.`, 'CETE_NOT_FOUND')
+    }
+    const failedMsg = history[targetIdx]!
+    if (failedMsg.role !== 'bot') {
+      throw this.io.error('Can only resume from a bot reply message.', 'CETE_INVALID_ARGS')
+    }
+    const checkpoint = failedMsg.resumeContext
+    const preceding = checkpoint
+      ? history.slice(0, targetIdx).filter(message => message.seq < checkpoint.beforeSeq ||
+        (message.role === 'bot' && checkpoint.replyIds?.includes(message.id)))
+      : history.slice(0, targetIdx)
+    const prevUser = preceding.findLast(message =>
+      message.role === 'user' && (!checkpoint || message.id === checkpoint.userMessageId),
+    )
+    if (!prevUser) {
+      throw this.io.error('No preceding user message found for resume.', 'CETE_INVALID_ARGS')
+    }
+    return {
+      failedMsg,
+      prevUser,
+      preceding,
+      resumeContext: checkpoint ?? { userMessageId: prevUser.id, beforeSeq: failedMsg.seq },
+    }
+  }
+
+  getMessageCount(): number {
+    return this.historySummary().count
+  }
+
+  /**
+   * Locate a specific messageId anywhere in a conversation's stored history and return
+   * a slice ending at that message (up to `maxBefore` preceding messages).
+   * Returns `undefined` when the messageId does not exist.
+   */
+  getMessagesAround(messageId: string, maxBefore = 60): MessageRecord[] | undefined {
+    const cleanId = String(messageId ?? '').trim()
+    if (!cleanId) return undefined
+    const all = this.readAllMessages()
+    const idx = all.findIndex(m => m.id === cleanId)
+    if (idx < 0) return undefined
+    const start = Math.max(0, idx - Math.max(0, maxBefore))
+    return all.slice(start, idx + 1)
+  }
+
+  getMessages(options?: HistoryPageOptions): MessageRecord[] {
+    return this.getMessagePage(options).messages
+  }
+
+  getMessagePage(options?: HistoryPageOptions) {
+    if (options?.cursorId && !options.beforeSeq) {
+      const summary = this.historySummary()
+      if (summary.lastId === options.cursorId && (!options.prefix || options.prefix === summary.prefix)) {
+        return { messages: [], hasMore: false, reset: false, prefix: summary.prefix }
+      }
+    }
+    const all = this.readAllMessages()
+    const cursorIndex = options?.cursorId ? all.findIndex(m => m.id === options.cursorId) : -1
+    const cursor = all[cursorIndex]
+    const reset = Boolean(options?.cursorId && (!cursor ||
+      (options.prefix && options.prefix !== historyPrefix(all, cursorIndex + 1))))
+    const prefix = historyPrefix(all)
+    const afterSeq = reset ? 0 : cursor && !options?.beforeSeq ? cursor.seq : Number(options?.afterSeq || 0)
+    const beforeSeq = reset ? Infinity : options?.beforeSeq || Infinity
+    const filtered = afterSeq > 0 || beforeSeq < Infinity
+      ? all.filter(m => m.seq > afterSeq && m.seq < beforeSeq)
+      : all
+    const limit = Math.min(Math.max(Math.trunc(Number(options?.limit || 50)), 1), 200)
+    const hasMore = filtered.length > limit
+    const sliced = filtered.slice(-limit)
+    const maxChars = Number(options?.maxChars || 0)
+    if (maxChars > 0) {
+      return { hasMore, prefix, reset, messages: sliced.map(m => ({
+        ...m,
+        text: m.text.length > maxChars ? `${m.text.slice(0, maxChars)}…` : m.text,
+      })) }
+    }
+    return { messages: sliced, hasMore, prefix, reset: reset || Boolean(cursor && !options?.beforeSeq && hasMore) }
+  }
+
+  appendMessage(msg: MessageInput, options?: { replaceMessageId?: string }): MessageRecord {
+    const all = this.readAllMessages()
+    const nextSeq = (all.at(-1)?.seq ?? 0) + 1
+    const replaceIndex = options?.replaceMessageId === undefined
+      ? -1
+      : all.findIndex(message => message.id === options.replaceMessageId)
+    if (options?.replaceMessageId !== undefined && replaceIndex < 0) {
+      throw this.io.error(`Message "${options.replaceMessageId}" not found for resume.`, 'CETE_NOT_FOUND')
+    }
+    const record: MessageRecord = {
+      seq: nextSeq,
+      id: msg.id ?? `msg-${randomUUID().slice(0, 12)}`,
+      role: msg.role,
+      ...(msg.reviewTaskId ? { reviewTaskId: msg.reviewTaskId } : {}),
+      ...(msg.reviewTaskId && msg.reviewLimited ? { reviewLimited: true } : {}),
+      ...(msg.reviewerBotId ? { reviewerBotId: msg.reviewerBotId } : {}),
+      ...(msg.senderId ? { senderId: msg.senderId } : {}),
+      ...(msg.senderName ? { senderName: msg.senderName } : {}),
+      ...(msg.senderColor ? { senderColor: msg.senderColor } : {}),
+      ...(msg.senderAvatar ? { senderAvatar: msg.senderAvatar } : {}),
+      ...(msg.replyToBotId ? { replyToBotId: msg.replyToBotId } : {}),
+      ...(msg.replyToBotName ? { replyToBotName: msg.replyToBotName } : {}),
+      ...(msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? { mentionedBotNames: msg.mentionedBotNames } : {}),
+      ...(typeof msg.round === 'number' && msg.round > 0 ? { round: msg.round } : {}),
+      ...(msg.resumeContext ? { resumeContext: msg.resumeContext } : {}),
+      ...(msg.handoffObjective ? { handoffObjective: msg.handoffObjective } : {}),
+      ...(msg.dmFromBotId ? { dmFromBotId: msg.dmFromBotId } : {}),
+      ...(msg.dmFromBotName ? { dmFromBotName: msg.dmFromBotName } : {}),
+      ...(msg.dmFromColor ? { dmFromColor: msg.dmFromColor } : {}),
+      ...(msg.dmFromAvatar ? { dmFromAvatar: msg.dmFromAvatar } : {}),
+      text: msg.text,
+      ...(msg.reasoning ? { reasoning: msg.reasoning } : {}),
+      ...(msg.steps && msg.steps.length > 0 ? { steps: msg.steps } : {}),
+      ...(typeof msg.thinkingMs === 'number' && msg.thinkingMs > 0 ? { thinkingMs: Math.round(msg.thinkingMs) } : {}),
+      ...(typeof msg.durationMs === 'number' && msg.durationMs > 0 ? { durationMs: Math.round(msg.durationMs) } : {}),
+      ...(msg.attachments && msg.attachments.length > 0 ? { attachments: msg.attachments } : {}),
+      ...(msg.modelUsed ? { modelUsed: msg.modelUsed } : {}),
+      ...(msg.modeUsed ? { modeUsed: msg.modeUsed } : {}),
+      ...(msg.usage ? { usage: msg.usage } : {}),
+      ...(msg.explicitSkillIds && msg.explicitSkillIds.length > 0 ? { explicitSkillIds: msg.explicitSkillIds } : {}),
+      ...(msg.sharedDecisionRefs?.length ? { sharedDecisionRefs: msg.sharedDecisionRefs } : {}),
+      ...(msg.contextTrace ? { contextTrace: msg.contextTrace } : {}),
+      status: msg.status,
+      ...(msg.abortedReason ? { abortedReason: msg.abortedReason } : {}),
+      ...(msg.error ? { error: msg.error } : {}),
+      timestampMs: msg.timestampMs ?? Date.now(),
+    }
+    if (replaceIndex >= 0) {
+      // Keep the original reply visible until the new history is ready to commit.
+      const replaced = all[replaceIndex]!
+      const compacted = this.getCompaction()
+      if (compacted && replaced.seq <= compacted.upToSeq) this.clearCompaction()
+      all.splice(replaceIndex, 1)
+    }
+    all.push(record)
+    // Keep up to 1000 messages per session on disk to avoid unbounded growth
+    const trimmed = all.length > 1000 ? all.slice(-1000) : all
+    this.writeMessages(trimmed)
+    return record
+  }
+
+  getCompaction(): CompactionSummary | null {
+    const raw = this.io.readCompaction()
+    if (!raw || typeof raw.summary !== 'string' || !Number.isFinite(raw.upToSeq)) return null
+    return raw
+  }
+
+  getCompactionWindow(keepRecent: number, beforeSeq = Infinity) {
+    const revision = this.historyRevision()
+    const existing = this.getCompaction()
+    const candidates = this.readAllMessages()
+      .filter(message => message.seq < beforeSeq && message.seq > (existing?.upToSeq ?? 0))
+      .slice(0, -keepRecent)
+      .filter(message => message.status === 'done' || message.text.trim())
+    return { revision, existing, candidates }
+  }
+
+  commitCompaction(revision: string | undefined, record: CompactionSummary, count: number) {
+    const current = this.getCompaction()
+    if (this.historyRevision() !== revision || (current?.upToSeq ?? 0) >= record.upToSeq) {
+      return { compaction: current, summarizedNow: 0 }
+    }
+    return { compaction: this.saveCompaction(record), summarizedNow: count }
+  }
+
+  saveCompaction(record: CompactionSummary): CompactionSummary {
+    const clean: CompactionSummary = {
+      upToSeq: Math.max(0, Math.floor(record.upToSeq)),
+      summarizedCount: Math.max(0, Math.floor(record.summarizedCount)),
+      summary: String(record.summary || '').trim(),
+      updatedAtMs: record.updatedAtMs || Date.now(),
+    }
+    this.io.writeCompaction(clean)
+    return clean
+  }
+
+  clearCompaction(): void {
+    this.io.clearCompaction()
+  }
+
+  clearMessages(): { cleared: number } {
+    const count = this.getMessageCount()
+    this.writeMessages([])
+    this.clearCompaction()
+    return { cleared: count }
+  }
+
+  deleteMessage(messageId: string, options?: { truncateAfter?: boolean }): { deletedCount: number; remaining: number } {
+    const cleanId = String(messageId || '').trim()
+    if (!cleanId) throw this.io.error('Message id is required.', 'CETE_INVALID_ARGS')
+    const all = this.readAllMessages()
+    const idx = all.findIndex(m => m.id === cleanId)
+    if (idx < 0) throw this.io.error(`Message "${cleanId}" not found.`, 'CETE_NOT_FOUND')
+    const next = options?.truncateAfter ? all.slice(0, idx) : [...all.slice(0, idx), ...all.slice(idx + 1)]
+    const compacted = this.getCompaction()
+    if (compacted && all[idx]!.seq <= compacted.upToSeq) this.clearCompaction()
+    const deletedCount = all.length - next.length
+    this.writeMessages(next)
+    return { deletedCount, remaining: next.length }
+  }
+}

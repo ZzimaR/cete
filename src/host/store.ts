@@ -1,9 +1,11 @@
+import { openHistory, removeHistory } from './session-files.ts'
+import type { HistoryPageOptions, MessageInput, SessionHistory } from '../shared/sessions/history.ts'
 import { isPreviewName } from '../shared/workspacePreview.ts'
 import { inspectPhysicalDirectory } from './workspace-paths.ts'
-import { atomicWriteJson, fileRevision, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
+import { atomicWriteJson, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import type {
@@ -292,33 +294,7 @@ export function normalizeAndValidateExtraCwds(raw: unknown, primaryCwd?: string,
   return dirs
 }
 
-/** Flatten markdown into a single readable line for roster subtitles. */
-export function markdownPreview(text: string, max = 90): string {
-  const out: string[] = []
-  let inFence = false
-  for (const raw of text.replace(/\r\n/g, '\n').split('\n')) {
-    const line = raw.trim()
-    if (/^(```|~~~)/.test(line)) {
-      if (!inFence) out.push('[代码]')
-      inFence = !inFence
-      continue
-    }
-    if (inFence || line === '' || /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/.test(line) || /^(-{3,}|\*{3,}|_{3,})$/.test(line)) continue
-    let t = line
-      .replace(/^#{1,6}\s+/, '')
-      .replace(/^>\s?/, '')
-      .replace(/^([-*+]|\d+[.)])\s+/, '')
-    if (t.startsWith('|')) t = t.replace(/^\||\|$/g, '').split('|').map(c => c.trim()).filter(Boolean).join(' · ')
-    t = t
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/(\*\*|__|~~)(.+?)\1/g, '$2')
-      .replace(/`+([^`]*)`+/g, '$1')
-      .replace(/(^|[^*\w])\*(\S.*?)\*(?!\w)/g, '$1$2')
-    if (t) out.push(t)
-    if (out.join(' ').length >= max) break
-  }
-  return out.join(' ').replace(/\s+/g, ' ').trim().slice(0, max)
-}
+export { markdownPreview } from '../shared/sessions/history.ts'
 
 export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview?: string; lastAtMs?: number }): PublicBotRecord {
   const { apiKey, ...restModel } = bot.modelConfig
@@ -556,27 +532,12 @@ function normalizeRoleMemory(raw?: Partial<RoleMemoryConfig>, prev?: RoleMemoryC
   return { enabled, content }
 }
 
-function historyPrefix(messages: MessageRecord[], count = messages.length): string {
-  const hash = createHash('sha256')
-  for (let i = 0; i < count; i++) hash.update(messages[i]!.id).update('\0')
-  return hash.digest('hex')
-}
-
-interface HistorySummary {
-  prefix?: string
-  lastId?: string
-  revision: string
-  count: number
-  preview?: string
-  atMs?: number
-}
-
 export class CeteStore {
   private readonly dir: string
   private readonly botsFile: string
   private readonly skillsFile: string
   private readonly historyDir: string
-  private readonly historySummaries = new Map<string, HistorySummary>()
+  private readonly histories = new Map<string, SessionHistory>()
   private readonly attachmentsDir: string
   private readonly attachmentsIndexFile: string
   private readonly workspacesDir: string
@@ -889,7 +850,7 @@ export class CeteStore {
 
   listPublicBots(): PublicBotRecord[] {
     return this.listBots().map((bot) => {
-      const info = this.historySummary(bot.id)
+      const info = this.history(bot.id).historySummary()
       return toPublicBot(bot, { count: info.count, lastPreview: info.preview, lastAtMs: info.atMs })
     })
   }
@@ -1156,13 +1117,8 @@ export class CeteStore {
           ? { ...b, memberIds: b.memberIds.filter(mid => mid !== target.id) }
           : b)
       atomicWriteJson(this.botsFile, remaining)
-      this.historySummaries.delete(target.id)
-      try { rmSync(this.historySummaryPath(target.id), { force: true }) } catch {}
-      this.clearCompaction(target.id)
-      const histFile = this.historyPath(target.id)
-      if (existsSync(histFile)) {
-        try { unlinkSync(histFile) } catch {}
-      }
+      this.histories.delete(target.id)
+      removeHistory(this.historyDir, target.id)
       let workspaceRemoved = false
       if (options?.deleteWorkspace) {
         const safeId = target.id.replace(/[^A-Za-z0-9._-]/g, '_')
@@ -1227,48 +1183,21 @@ export class CeteStore {
     return { historyCleared, attachmentsCleared, workspacesCleared }
   }
 
-  private historyPath(botId: string): string {
-    const safeId = botId.replace(/[^A-Za-z0-9._-]/g, '_')
-    return join(this.historyDir, `${safeId}.json`)
+  private history(botId: string): SessionHistory {
+    let history = this.histories.get(botId)
+    if (!history) {
+      history = openHistory(this.historyDir, botId)
+      this.histories.set(botId, history)
+    }
+    return history
   }
 
   historyRevision(botId: string): string | undefined {
-    return fileRevision(this.historyPath(botId))
+    return this.history(botId).historyRevision()
   }
 
   readAllMessages(botId: string): MessageRecord[] {
-    const raw = readJsonFile<MessageRecord[]>(this.historyPath(botId), [])
-    return Array.isArray(raw) ? raw : []
-  }
-
-  private historySummaryPath(botId: string): string {
-    return join(this.historyDir, '.summary', basename(this.historyPath(botId)))
-  }
-
-  private persistHistorySummary(botId: string, revision: string, messages: MessageRecord[]): HistorySummary {
-    const last = messages.at(-1)
-    const summary = { revision, prefix: historyPrefix(messages), lastId: last?.id, count: messages.length, preview: last ? markdownPreview(last.text) : undefined, atMs: last?.timestampMs }
-    this.historySummaries.set(botId, summary)
-    try { atomicWriteJson(this.historySummaryPath(botId), summary) } catch {
-      // The original history is authoritative and remains usable without its index.
-    }
-    return summary
-  }
-
-  private historySummary(botId: string): HistorySummary {
-    const revision = fileRevision(this.historyPath(botId))
-    if (!revision) return { revision: '', count: 0 }
-    const cached = this.historySummaries.get(botId)
-    if (cached?.revision === revision) return cached
-    let disk: HistorySummary | null = null
-    try { disk = readJsonFile<HistorySummary | null>(this.historySummaryPath(botId), null) } catch { /* Rebuild the derived index. */ }
-    if (disk?.revision === revision && disk.prefix && Number.isSafeInteger(disk.count) && disk.count >= 0 &&
-        (disk.preview === undefined || typeof disk.preview === 'string') &&
-        (disk.atMs === undefined || Number.isFinite(disk.atMs))) {
-      this.historySummaries.set(botId, disk)
-      return disk
-    }
-    return this.persistHistorySummary(botId, revision, this.readAllMessages(botId))
+    return this.history(botId).readAllMessages()
   }
 
   searchHistory(query: string, botId?: string): HistorySearchHit[] {
@@ -1293,152 +1222,28 @@ export class CeteStore {
   }
 
   getResumeContext(botId: string, messageId: string) {
-    const history = this.readAllMessages(botId)
-    const targetIdx = history.findIndex(m => m.id === messageId)
-    if (targetIdx < 0) {
-      throw new CeteError(`Message "${messageId}" not found for resume.`, 'CETE_NOT_FOUND')
-    }
-    const failedMsg = history[targetIdx]!
-    if (failedMsg.role !== 'bot') {
-      throw new CeteError('Can only resume from a bot reply message.', 'CETE_INVALID_ARGS')
-    }
-    const checkpoint = failedMsg.resumeContext
-    const preceding = checkpoint
-      ? history.slice(0, targetIdx).filter(message => message.seq < checkpoint.beforeSeq ||
-        (message.role === 'bot' && checkpoint.replyIds?.includes(message.id)))
-      : history.slice(0, targetIdx)
-    const prevUser = preceding.findLast(message =>
-      message.role === 'user' && (!checkpoint || message.id === checkpoint.userMessageId),
-    )
-    if (!prevUser) {
-      throw new CeteError('No preceding user message found for resume.', 'CETE_INVALID_ARGS')
-    }
-    return {
-      failedMsg,
-      prevUser,
-      preceding,
-      resumeContext: checkpoint ?? { userMessageId: prevUser.id, beforeSeq: failedMsg.seq },
-    }
+    return this.history(botId).getResumeContext(messageId)
   }
 
   getMessageCount(botId: string): number {
-    return this.historySummary(botId).count
+    return this.history(botId).getMessageCount()
   }
 
-  /**
-   * Locate a specific messageId anywhere in a conversation's stored history and return
-   * a slice ending at that message (up to `maxBefore` preceding messages).
-   * Returns `undefined` when the messageId does not exist.
-   */
   getMessagesAround(botId: string, messageId: string, maxBefore = 60): MessageRecord[] | undefined {
-    const cleanId = String(messageId ?? '').trim()
-    if (!cleanId) return undefined
-    const all = this.readAllMessages(botId)
-    const idx = all.findIndex(m => m.id === cleanId)
-    if (idx < 0) return undefined
-    const start = Math.max(0, idx - Math.max(0, maxBefore))
-    return all.slice(start, idx + 1)
+    return this.history(botId).getMessagesAround(messageId, maxBefore)
   }
 
-  getMessages(botId: string, options?: { limit?: number; afterSeq?: number; beforeSeq?: number; maxChars?: number }): MessageRecord[] {
-    return this.getMessagePage(botId, options).messages
+  getMessages(botId: string, options?: HistoryPageOptions): MessageRecord[] {
+    return this.history(botId).getMessages(options)
   }
 
-  getMessagePage(botId: string, options?: { prefix?: string; cursorId?: string; limit?: number; afterSeq?: number; beforeSeq?: number; maxChars?: number }) {
-    if (options?.cursorId && !options.beforeSeq) {
-      const summary = this.historySummary(botId)
-      if (summary.lastId === options.cursorId && (!options.prefix || options.prefix === summary.prefix)) {
-        return { messages: [], hasMore: false, reset: false, prefix: summary.prefix }
-      }
-    }
-    const all = this.readAllMessages(botId)
-    const cursorIndex = options?.cursorId ? all.findIndex(m => m.id === options.cursorId) : -1
-    const cursor = all[cursorIndex]
-    const reset = Boolean(options?.cursorId && (!cursor ||
-      (options.prefix && options.prefix !== historyPrefix(all, cursorIndex + 1))))
-    const prefix = historyPrefix(all)
-    const afterSeq = reset ? 0 : cursor && !options?.beforeSeq ? cursor.seq : Number(options?.afterSeq || 0)
-    const beforeSeq = reset ? Infinity : options?.beforeSeq || Infinity
-    const filtered = afterSeq > 0 || beforeSeq < Infinity
-      ? all.filter(m => m.seq > afterSeq && m.seq < beforeSeq)
-      : all
-    const limit = Math.min(Math.max(Math.trunc(Number(options?.limit || 50)), 1), 200)
-    const hasMore = filtered.length > limit
-    const sliced = filtered.slice(-limit)
-    const maxChars = Number(options?.maxChars || 0)
-    if (maxChars > 0) {
-      return { hasMore, prefix, reset, messages: sliced.map(m => ({
-        ...m,
-        text: m.text.length > maxChars ? `${m.text.slice(0, maxChars)}…` : m.text,
-      })) }
-    }
-    return { messages: sliced, hasMore, prefix, reset: reset || Boolean(cursor && !options?.beforeSeq && hasMore) }
+  getMessagePage(botId: string, options?: HistoryPageOptions) {
+    return this.history(botId).getMessagePage(options)
   }
 
-  appendMessage(
-    botId: string,
-    msg: Omit<MessageRecord, 'seq' | 'id' | 'timestampMs'> & { id?: string; timestampMs?: number },
-    options?: { replaceMessageId?: string },
-  ): MessageRecord {
+  appendMessage(botId: string, msg: MessageInput, options?: { replaceMessageId?: string }): MessageRecord {
     return withStoreLock(this.dir, () => {
-      const all = this.readAllMessages(botId)
-      const nextSeq = (all.at(-1)?.seq ?? 0) + 1
-      const replaceIndex = options?.replaceMessageId === undefined
-        ? -1
-        : all.findIndex(message => message.id === options.replaceMessageId)
-      if (options?.replaceMessageId !== undefined && replaceIndex < 0) {
-        throw new CeteError(`Message "${options.replaceMessageId}" not found for resume.`, 'CETE_NOT_FOUND')
-      }
-      const record: MessageRecord = {
-        seq: nextSeq,
-        id: msg.id ?? `msg-${randomUUID().slice(0, 12)}`,
-        role: msg.role,
-        ...(msg.reviewTaskId ? { reviewTaskId: msg.reviewTaskId } : {}),
-        ...(msg.reviewTaskId && msg.reviewLimited ? { reviewLimited: true } : {}),
-        ...(msg.reviewerBotId ? { reviewerBotId: msg.reviewerBotId } : {}),
-        ...(msg.senderId ? { senderId: msg.senderId } : {}),
-        ...(msg.senderName ? { senderName: msg.senderName } : {}),
-        ...(msg.senderColor ? { senderColor: msg.senderColor } : {}),
-        ...(msg.senderAvatar ? { senderAvatar: msg.senderAvatar } : {}),
-        ...(msg.replyToBotId ? { replyToBotId: msg.replyToBotId } : {}),
-        ...(msg.replyToBotName ? { replyToBotName: msg.replyToBotName } : {}),
-        ...(msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? { mentionedBotNames: msg.mentionedBotNames } : {}),
-        ...(typeof msg.round === 'number' && msg.round > 0 ? { round: msg.round } : {}),
-        ...(msg.resumeContext ? { resumeContext: msg.resumeContext } : {}),
-        ...(msg.handoffObjective ? { handoffObjective: msg.handoffObjective } : {}),
-        ...(msg.dmFromBotId ? { dmFromBotId: msg.dmFromBotId } : {}),
-        ...(msg.dmFromBotName ? { dmFromBotName: msg.dmFromBotName } : {}),
-        ...(msg.dmFromColor ? { dmFromColor: msg.dmFromColor } : {}),
-        ...(msg.dmFromAvatar ? { dmFromAvatar: msg.dmFromAvatar } : {}),
-        text: msg.text,
-        ...(msg.reasoning ? { reasoning: msg.reasoning } : {}),
-        ...(msg.steps && msg.steps.length > 0 ? { steps: msg.steps } : {}),
-        ...(typeof msg.thinkingMs === 'number' && msg.thinkingMs > 0 ? { thinkingMs: Math.round(msg.thinkingMs) } : {}),
-        ...(typeof msg.durationMs === 'number' && msg.durationMs > 0 ? { durationMs: Math.round(msg.durationMs) } : {}),
-        ...(msg.attachments && msg.attachments.length > 0 ? { attachments: msg.attachments } : {}),
-        ...(msg.modelUsed ? { modelUsed: msg.modelUsed } : {}),
-        ...(msg.modeUsed ? { modeUsed: msg.modeUsed } : {}),
-        ...(msg.usage ? { usage: msg.usage } : {}),
-        ...(msg.explicitSkillIds && msg.explicitSkillIds.length > 0 ? { explicitSkillIds: msg.explicitSkillIds } : {}),
-        ...(msg.sharedDecisionRefs?.length ? { sharedDecisionRefs: msg.sharedDecisionRefs } : {}),
-        ...(msg.contextTrace ? { contextTrace: msg.contextTrace } : {}),
-        status: msg.status,
-        ...(msg.abortedReason ? { abortedReason: msg.abortedReason } : {}),
-        ...(msg.error ? { error: msg.error } : {}),
-        timestampMs: msg.timestampMs ?? Date.now(),
-      }
-      if (replaceIndex >= 0) {
-        // Keep the original reply visible until the new history is ready to commit.
-        const replaced = all[replaceIndex]!
-        const compacted = this.getCompaction(botId)
-        if (compacted && replaced.seq <= compacted.upToSeq) this.clearCompaction(botId)
-        all.splice(replaceIndex, 1)
-      }
-      all.push(record)
-      // Keep up to 1000 messages per bot/room on disk to avoid unbounded growth
-      const trimmed = all.length > 1000 ? all.slice(-1000) : all
-      const revision = atomicWriteJson(this.historyPath(botId), trimmed, true)
-      if (revision) this.persistHistorySummary(botId, revision, trimmed)
+      const record = this.history(botId).appendMessage(msg, options)
 
       // History is already committed. A roster timestamp failure cannot undo it.
       try {
@@ -1455,49 +1260,24 @@ export class CeteStore {
     })
   }
 
-  private compactionPath(botId: string): string {
-    return join(this.historyDir, `${botId.replace(/[^a-zA-Z0-9_-]/g, '_')}.compaction.json`)
-  }
-
   getCompaction(botId: string): CompactionSummary | null {
-    const raw = readJsonFile<CompactionSummary | null>(this.compactionPath(botId), null)
-    if (!raw || typeof raw.summary !== 'string' || !Number.isFinite(raw.upToSeq)) return null
-    return raw
+    return this.history(botId).getCompaction()
   }
 
   getCompactionWindow(botId: string, keepRecent: number, beforeSeq = Infinity) {
-    const revision = this.historyRevision(botId)
-    const existing = this.getCompaction(botId)
-    const candidates = this.readAllMessages(botId)
-      .filter(message => message.seq < beforeSeq && message.seq > (existing?.upToSeq ?? 0))
-      .slice(0, -keepRecent)
-      .filter(message => message.status === 'done' || message.text.trim())
-    return { revision, existing, candidates }
+    return this.history(botId).getCompactionWindow(keepRecent, beforeSeq)
   }
 
   commitCompaction(botId: string, revision: string | undefined, record: CompactionSummary, count: number) {
-    return withStoreLock(this.dir, () => {
-      const current = this.getCompaction(botId)
-      if (this.historyRevision(botId) !== revision || (current?.upToSeq ?? 0) >= record.upToSeq) {
-        return { compaction: current, summarizedNow: 0 }
-      }
-      return { compaction: this.saveCompaction(botId, record), summarizedNow: count }
-    })
+    return withStoreLock(this.dir, () => this.history(botId).commitCompaction(revision, record, count))
   }
 
   saveCompaction(botId: string, record: CompactionSummary): CompactionSummary {
-    const clean: CompactionSummary = {
-      upToSeq: Math.max(0, Math.floor(record.upToSeq)),
-      summarizedCount: Math.max(0, Math.floor(record.summarizedCount)),
-      summary: String(record.summary || '').trim(),
-      updatedAtMs: record.updatedAtMs || Date.now(),
-    }
-    atomicWriteJson(this.compactionPath(botId), clean)
-    return clean
+    return this.history(botId).saveCompaction(record)
   }
 
   clearCompaction(botId: string): void {
-    rmSync(this.compactionPath(botId), { force: true })
+    this.history(botId).clearCompaction()
   }
 
   claimConversation(botId: string): () => void {
@@ -1542,11 +1322,7 @@ export class CeteStore {
     botId = this.requireBot(botId).id
     return this.withIdleConversation(botId, () => {
       this.requireBot(botId)
-      const count = this.getMessageCount(botId)
-      const revision = atomicWriteJson(this.historyPath(botId), [], true)
-      if (revision) this.persistHistorySummary(botId, revision, [])
-      this.clearCompaction(botId)
-      return { cleared: count }
+      return this.history(botId).clearMessages()
     })
   }
 
@@ -1557,18 +1333,7 @@ export class CeteStore {
 
   private deleteMessageLocked(botId: string, messageId: string, truncateAfter: boolean) {
     this.requireBot(botId)
-    const cleanId = String(messageId || '').trim()
-    if (!cleanId) throw new CeteError('Message id is required.', 'CETE_INVALID_ARGS')
-    const all = this.readAllMessages(botId)
-    const idx = all.findIndex(m => m.id === cleanId)
-    if (idx < 0) throw new CeteError(`Message "${cleanId}" not found.`, 'CETE_NOT_FOUND')
-    const next = truncateAfter ? all.slice(0, idx) : [...all.slice(0, idx), ...all.slice(idx + 1)]
-    const compacted = this.getCompaction(botId)
-    if (compacted && all[idx]!.seq <= compacted.upToSeq) this.clearCompaction(botId)
-    const deletedCount = all.length - next.length
-    const revision = atomicWriteJson(this.historyPath(botId), next, true)
-    if (revision) this.persistHistorySummary(botId, revision, next)
-    return { deletedCount, remaining: next.length }
+    return this.history(botId).deleteMessage(messageId, { truncateAfter })
   }
 
   /**
