@@ -11,8 +11,6 @@ export const sessionStyles = `
 .cete_group_rail button[aria-pressed=true] { background: var(--cete-active); color: var(--cete-accent); }
 .cete_group_rail span:not(.cete_av) { max-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_channel_project { margin: 4px 0; max-width: 100%; }
-.cete_filter_toggle { margin-left: auto; }
-.cete_sidebar_scroll > .cete_search { margin-inline: 2px; }
 .cete_sessions_recent { margin-bottom: 14px; }
 .cete_sidebar .cete_sidebar_scroll { padding-inline: 10px; scrollbar-width: thin; }
 .cete_sidebar .cete_brand { gap: 9px; padding-left: max(16px, var(--dsh-frame-leading-clearance, 16px)); }
@@ -100,6 +98,17 @@ export const sessionStyles = `
 .cete_compose_scope { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .cete_compose_scope:disabled { opacity: .7; pointer-events: none; }
 .cete_modal.cete_sessions_browser { width: min(560px, 100%); }
+.cete_modal.cete_session_search { width: min(610px, 100%); height: min(380px, 100%); }
+.cete_sessions_browser:not(.cete_session_search) .cete_modal_body { gap: 12px; }
+.cete_sessions_browser:not(.cete_session_search) .cete_hint { margin: 0; }
+.cete_sessions_browser:not(.cete_session_search) .cete_segment { margin-bottom: 2px; }
+.cete_sessions_browser:not(.cete_session_search) label { display: grid; gap: 6px; }
+.cete_session_search .cete_modal_head { padding-bottom: 4px; }
+.cete_session_search .cete_modal_body { gap: 5px; padding-top: 12px; }
+.cete_session_search .cete_workspace_actions { flex-wrap: nowrap; }
+.cete_session_search .cete_workspace_actions input { min-width: 0; }
+.cete_session_search .cete_workspace_actions button { flex: none; }
+.cete_session_filters > input { width: 100%; }
 .cete_session_filters { padding: 12px 18px; flex-wrap: wrap; justify-content: space-between; border-bottom: 1px solid var(--cete-line); }
 .cete_session_filters .cete_segment { min-width: 0; max-width: 100%; }
 .cete_sessions_browser form { width: 100%; }

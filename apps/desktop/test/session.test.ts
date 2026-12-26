@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { CeteRuntime, CeteStore, registerCeteTools } from '../../../lib/index.js'
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
@@ -11,7 +11,8 @@ import { DeepSeek, provider } from '../src/deepseek.ts'
 test('Desktop honors clean history and effective file permissions on the actual provider request', async t => {
   const store = new CeteStore(testTempDir(t, 'cete-profile-'), { seedDefaults: false })
   const cwd = testTempDir(t, 'cete-files-')
-  const file = join(cwd, 'test.md')
+  const other = testTempDir(t, 'cete-extra-')
+  const file = join(other, 'test.md')
   const model = 'deepseek-flash'
   const llm = new DeepSeek(() => ({ model, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
   let approvals = 0
@@ -19,7 +20,7 @@ test('Desktop honors clean history and effective file permissions on the actual 
   const services = {
     agents: localAgents(llm, async () => { approvals++; return true }, () => 3, { tools }),
     agentDefaultModel: { currentSelection: () => ({ provider, model }) },
-    permissionPresets: permissions, llm,
+    ceteDesktop: true, permissionPresets: permissions, llm,
   }
   const context = {
     tools: { register(tool: Tool) {
@@ -34,6 +35,7 @@ test('Desktop honors clean history and effective file permissions on the actual 
   registerCeteTools(context as never, runtime)
   const bot = store.saveBot({
     name: 'Reader', mode: 'agent', permissionPreset: 'read-only', deniedTools: ['read'], cwd,
+    extraCwds: [other], workspaceWriteCwds: [other],
     roleMemory: { enabled: true, content: 'ROLE-MARKER' },
   })
   const isolated = store.createSession(bot.id, { title: 'Independent', contextMode: 'clean' }).id
@@ -51,7 +53,7 @@ test('Desktop honors clean history and effective file permissions on the actual 
       index, id: 'call-' + index, function: { name, arguments: JSON.stringify(args) },
     })
     const delta = invoke ? { tool_calls: [
-      call(0, 'write', { file_path: 'test.md', content: 'done' }),
+      call(0, 'write', { file_path: file, content: 'done' }),
       call(1, 'cete_history', { bot: bot.id }),
       call(2, 'cete_history', { bot: bot.id, sessionId: requests.length === 1 ? store.getSession(bot.id).id : isolated }),
     ] } : { content: 'OK' }
@@ -79,10 +81,12 @@ test('Desktop honors clean history and effective file permissions on the actual 
   assert.ok(names(2).some(name => name.startsWith('cete_memory_')))
   for (const tool of requests[2]!.tools) assert.equal(tool.function.parameters.type, 'object', tool.function.name)
   const prompt = JSON.stringify(requests[2]!.messages)
+  assert.ok(requests[2]!.messages[0]!.content.includes(JSON.stringify(realpathSync.native(other))))
+  assert.ok(requests[2]!.messages[0]!.content.includes('Primary (read-only)'))
   assert.match(prompt, /ROLE-MARKER/)
   assert.match(prompt, /PERSISTED-MARKER/)
   assert.doesNotMatch(prompt, /CLEAN-MARKER|LEGACY-MARKER/)
-  assert.equal(approvals, 1)
+  assert.equal(approvals, 1, steps(shared)?.[0]?.resultPreview)
   assert.equal(readFileSync(file, 'utf8'), 'done')
   assert.deepEqual(steps(shared)?.map(step => step.status), ['done', 'done', 'error'])
   assert.match(requests[3]!.messages.at(-2)!.content, /Write now/)

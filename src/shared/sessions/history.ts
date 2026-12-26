@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { branchableMessageIds } from './branch.ts'
+import { summarizeUsage } from './telemetry.ts'
 import type { CompactionSummary, MessageRecord } from '../types.ts'
 
 /** Flatten markdown into a single readable line for roster subtitles. */
@@ -50,6 +51,7 @@ export interface HistorySummary {
 export type MessageInput = Omit<MessageRecord, 'seq' | 'id' | 'timestampMs'> & { id?: string; timestampMs?: number }
 
 export interface HistoryPageOptions {
+  includeUsage?: boolean
   prefix?: string
   cursorId?: string
   limit?: number
@@ -208,7 +210,12 @@ export class SessionHistory {
         text: m.text.length > maxChars ? `${m.text.slice(0, maxChars)}…` : m.text,
       })) }
     }
-    return { messages: sliced, hasMore, prefix, reset: reset || Boolean(cursor && !options?.beforeSeq && hasMore) }
+    // Capture counters from the same snapshot as the visible page. A delta
+    // refresh retains its prefix on the client unless it resets the cursor.
+    const earlierUsage = options?.includeUsage && hasMore && sliced.length
+      ? summarizeUsage(all.slice(0, all.indexOf(sliced[0]!))) : undefined
+    return { messages: sliced, hasMore, prefix, reset: reset || Boolean(cursor && !options?.beforeSeq && hasMore),
+      ...(earlierUsage ? { earlierUsage } : {}) }
   }
 
   /** Copy visible text only. Never replay a turn or carry over side effects and private state. */

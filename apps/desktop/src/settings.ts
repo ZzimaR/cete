@@ -3,7 +3,12 @@ import { readFileSync, renameSync, writeFileSync, existsSync, realpathSync, stat
 import { join } from 'node:path'
 import type { DesktopSettings, SettingsPatch } from '../../../src/shared/desktop.ts'
 
+import { isProvider, official, providers, validModel, type ProviderId } from '../../../src/shared/providers.ts'
+
+type Profile = { model: string; encryptedKey?: string }
 interface Stored {
+  provider: ProviderId
+  profiles: Partial<Record<ProviderId, Profile>>
   model: DesktopSettings['model']
   reasoningEffort: DesktopSettings['reasoningEffort']
   defaultWorkspace: string
@@ -12,14 +17,22 @@ interface Stored {
   startAtLogin: boolean
   maxToolSteps: number
   config: Record<string, unknown>
-  encryptedKey?: string
 }
 
 const configKeys = new Set(['defaultTimeoutSec', 'maxHistoryMessages', 'maxAttachmentMb', 'enableAgentMode',
   'semanticRecall', 'memoryWritePolicy', 'backgroundModelMode', 'backgroundProvider', 'backgroundModel'])
 
 function apply(stored: Stored, patch: SettingsPatch) {
-  if (patch.model === 'deepseek-flash' || patch.model === 'deepseek-v4-pro') stored.model = patch.model
+  if (patch.provider !== undefined) {
+    if (!isProvider(patch.provider)) throw Error('Invalid provider')
+    stored.provider = patch.provider
+    stored.model = stored.profiles[stored.provider]?.model ?? providers[stored.provider].model
+  }
+  if (patch.model !== undefined) {
+    if (typeof patch.model !== 'string' || !validModel(stored.provider, patch.model)) throw Error('Invalid model')
+    stored.model = patch.model
+  }
+  stored.profiles[stored.provider] = { ...stored.profiles[stored.provider], model: stored.model }
   if (patch.reasoningEffort === 'off' || patch.reasoningEffort === 'high' || patch.reasoningEffort === 'max') {
     stored.reasoningEffort = patch.reasoningEffort
   }
@@ -40,42 +53,49 @@ export class Preferences {
   private file: string
   private dataDir: string
   private stored: Stored = {
-    model: 'deepseek-flash', reasoningEffort: 'off', defaultWorkspace: '',
+    provider: official, profiles: {}, model: 'deepseek-flash', reasoningEffort: 'off', defaultWorkspace: '',
     notifications: false, closeToTray: false, startAtLogin: false, maxToolSteps: 8,
     config: { memoryWritePolicy: 'suggest', backgroundModelMode: 'off' },
   }
-  private key = ''
-  private storage: DesktopSettings['credentialStorage'] = 'none'
+  private keys = new Map<ProviderId, { key: string; storage: DesktopSettings['credentialStorage'] }>()
 
   constructor(dir: string, environmentKey?: string) {
     this.file = join(dir, 'settings.json')
     this.dataDir = join(dir, 'data')
     if (existsSync(this.file)) {
       const saved = JSON.parse(readFileSync(this.file, 'utf8')) as Stored
+      for (const id of Object.keys(providers) as ProviderId[]) {
+        const profile = saved.profiles?.[id] ?? (id === official ? saved as Profile : undefined)
+        if (!profile || !validModel(id, profile.model)) continue
+        const { model, encryptedKey } = profile
+        this.stored.profiles[id] = { model, encryptedKey }
+        if (encryptedKey) {
+          try {
+            this.keys.set(id, { key: safeStorage.decryptString(Buffer.from(encryptedKey, 'base64')), storage: 'system' })
+          } catch { /* Preserve ciphertext if the system vault is temporarily unavailable. */ }
+        }
+      }
       apply(this.stored, saved)
       if (typeof saved.defaultWorkspace === 'string') this.stored.defaultWorkspace = saved.defaultWorkspace
-      if (saved.encryptedKey) {
-        this.stored.encryptedKey = saved.encryptedKey
-        try {
-          this.key = safeStorage.decryptString(Buffer.from(saved.encryptedKey, 'base64'))
-          this.storage = 'system'
-        } catch { /* Preserve the encrypted value if the OS vault is temporarily unavailable. */ }
-      }
     }
-    if (!this.key && environmentKey?.trim()) {
-      this.key = environmentKey.trim()
-      this.storage = 'environment'
+    if (!this.keys.has(official) && environmentKey?.trim()) {
+      this.keys.set(official, { key: environmentKey.trim(), storage: 'environment' })
     }
   }
 
   publicSettings(): DesktopSettings {
-    const { encryptedKey: _, ...values } = this.stored
-    return { ...values, dataDir: this.dataDir, credentialStorage: this.storage, hasKey: Boolean(this.key) }
+    const { profiles: _, ...values } = this.stored
+    return { ...values, dataDir: this.dataDir, credentialStorage: this.keys.get(values.provider)?.storage ?? 'none',
+      hasKey: Boolean(this.credential()) }
   }
 
-  credential() { return this.key }
+  credential() { return this.keys.get(this.stored.provider)?.key ?? '' }
 
   save(patch: SettingsPatch) {
+    if ((patch.expectedProvider !== undefined && patch.expectedProvider !== this.stored.provider) ||
+      (patch.apiKey !== undefined && patch.provider !== undefined && patch.provider !== this.stored.provider)) {
+      throw Error('Provider changed')
+    }
     const next = structuredClone(this.stored)
     apply(next, patch)
     if (typeof patch.defaultWorkspace === 'string') {
@@ -83,23 +103,24 @@ export class Preferences {
       if (folder && (!statSync(folder).isDirectory() || realpathSync.native(folder) !== folder)) throw Error('请选择有效的物理目录。')
       next.defaultWorkspace = folder
     }
-    let key = this.key
-    let storage = this.storage
+    let key = ''
+    let storage: DesktopSettings['credentialStorage'] = 'none'
     if (typeof patch.apiKey === 'string') {
       key = patch.apiKey.trim()
-      if (key && !/^sk-[a-zA-Z0-9_-]{12,256}$/.test(key)) throw Error('DeepSeek API Key 格式不正确。')
-      delete next.encryptedKey
+      if (key && !(next.provider === official ? /^sk-[a-zA-Z0-9_-]{12,256}$/ : /^[!-~]{12,512}$/).test(key)) {
+        throw Error('Invalid API key')
+      }
+      delete next.profiles[next.provider]!.encryptedKey
       storage = key ? 'session' : 'none'
       if (key && safeStorage.isEncryptionAvailable() &&
         (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text')) {
-        next.encryptedKey = safeStorage.encryptString(key).toString('base64')
+        next.profiles[next.provider]!.encryptedKey = safeStorage.encryptString(key).toString('base64')
         storage = 'system'
       }
     }
     writeFileSync(this.file + '.tmp', JSON.stringify(next, null, 2), { mode: 0o600 })
     renameSync(this.file + '.tmp', this.file)
-    this.key = key
-    this.storage = storage
+    if (typeof patch.apiKey === 'string') this.keys.set(next.provider, { key, storage })
     this.stored = next
     return this.publicSettings()
   }

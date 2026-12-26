@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { CompactionSummary, MessageRecord, PublicAttachment } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
+import type { SessionUsage } from '../shared/sessions/telemetry.ts'
 
 export function useConversationState<T>(id: string, initial: T) {
   const [values, setValues] = useState(new Map<string, T>())
@@ -60,6 +61,7 @@ export function useConversationHistory(sessionKey: string, scrollRef: React.RefO
   const [historyRefresh, setHistoryRefresh] = useState(0)
   const [historyReady, setHistoryReady, , setHistoryReadyForId] = useConversationState(sessionKey, false)
   const [hasEarlier, setHasEarlier, , setHasEarlierForId] = useConversationState(sessionKey, false)
+  const [earlierUsage, setEarlierUsage, , setEarlierUsageForId] = useConversationState<SessionUsage | undefined>(sessionKey, undefined)
   const [loadingEarlier, setLoadingEarlier, , setLoadingEarlierForId] = useConversationState(sessionKey, false)
   const [historyError, setHistoryError, , setHistoryErrorForId] = useConversationState(sessionKey, '')
   const [compaction, setCompaction, , setCompactionForId] = useConversationState<CompactionSummary | null>(sessionKey, null)
@@ -96,7 +98,10 @@ export function useConversationHistory(sessionKey: string, scrollRef: React.RefO
         for (const message of res.messages) byId.set(message.id, message)
         return [...byId.values()].sort((a, b) => a.seq - b.seq)
       })
-      if (beforeSeq !== undefined || !cursor || res.reset) setHasEarlierForId(sessionKey, res.hasMore)
+      if (beforeSeq !== undefined || !cursor || res.reset) {
+        setHasEarlierForId(sessionKey, res.hasMore)
+        setEarlierUsageForId(sessionKey, res.earlierUsage)
+      }
       if (res.compaction !== undefined) setCompactionForId(sessionKey, res.compaction)
       setHistoryReadyForId(sessionKey, true)
     } catch (err) {
@@ -107,7 +112,8 @@ export function useConversationHistory(sessionKey: string, scrollRef: React.RefO
         setLoadingEarlierForId(sessionKey, false)
       }
     }
-  }, [targetId, sessionId, isDraft, sessionKey, setHistoryErrorForId, setLoadingEarlierForId, setMessagesForId, setHasEarlierForId, setHistoryReadyForId, sessionKeyRef, scrollRef, setAtBottom])
+  }, [targetId, sessionId, isDraft, sessionKey, setHistoryErrorForId, setLoadingEarlierForId, setMessagesForId, setHasEarlierForId,
+    setEarlierUsageForId, setCompactionForId, setHistoryReadyForId, sessionKeyRef, scrollRef, setAtBottom])
 
   useEffect(() => {
     if (!visible || !targetId || !sessionKey || isDraft) return
@@ -131,11 +137,12 @@ export function useConversationHistory(sessionKey: string, scrollRef: React.RefO
     loadSeqRef.current.set(sessionKey, (loadSeqRef.current.get(sessionKey) ?? 0) + 1)
     setMessages(EMPTY_HISTORY)
     setHasEarlier(false)
+    setEarlierUsage(undefined)
     setHistoryError('')
     setHistoryReady(true)
     setLoadingEarlier(false)
     setCompaction(null)
   }
-  return { messages, setMessages, compaction, setCompaction, historyReady: isDraft || historyReady, historyError, hasEarlier, loadingEarlier,
+  return { messages, setMessages, compaction, setCompaction, historyReady: isDraft || historyReady, historyError, hasEarlier, earlierUsage, loadingEarlier,
     scrollAnchor, loadMessages, resetHistory, setHistoryRefresh }
 }

@@ -1,7 +1,8 @@
 export const workspaceStyles = `
 /* Workspace navigation and shared panels */
 .cete_workspace_nav {
-  flex: none; margin: 0 10px 12px;
+  position: relative; flex: none; margin: 0 10px 12px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 36px; gap: 1px 4px;
 }
 .cete_workspace_nav :is(button, summary) {
   display: flex; align-items: center; gap: 10px; padding: 0 10px; width: 100%; height: 35px;
@@ -14,8 +15,9 @@ export const workspaceStyles = `
 .cete_workspace_nav :is(button, summary):focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: 1px; }
 .cete_workspace_nav :is(button, summary) svg { flex: none; width: 17px; height: 17px; color: var(--cete-fg-2); }
 .cete_workspace_nav .cete_nav_label { display: inline; }
-.cete_workspace_more { position: relative; }
-.cete_workspace_more summary { list-style: none; }
+.cete_workspace_nav .cete_nav_search, .cete_workspace_more summary {
+  position: relative; list-style: none; justify-content: center; padding: 0;
+}
 .cete_workspace_more summary::-webkit-details-marker { display: none; }
 .cete_workspace_more > .cete_pop_menu {
   left: 0; right: 0; width: auto; max-height: min(420px, var(--cete-menu-height, 50vh));
@@ -27,12 +29,25 @@ export const workspaceStyles = `
 .cete_workspace_nav .cete_pop_menu button svg { width: 16px; height: 16px; color: var(--cete-fg-3); }
 .cete_workspace_nav :is(button, summary):is(:hover, :focus-visible, [data-active=true]) svg { color: var(--cete-accent); }
 .cete_workspace_nav .cete_pop_menu button { flex: none; height: 33px; font-size: 13px; font-weight: 450; }
-.cete_workspace_more .cete_more_count { margin-left: auto; color: var(--cete-accent); font-size: 12px; }
+.cete_workspace_more .cete_more_count {
+  position: absolute; inset: -1px -1px auto auto; min-width: 14px; padding: 0 3px;
+  background: var(--cete-accent); color: var(--cete-on-accent); border-radius: 8px;
+  font-size: 10px; line-height: 14px; text-align: center;
+}
 .cete_workspace_nav .cete_session_launch { font-weight: 550; }
 @media (max-height: 520px) and (hover:hover) {
   .cete_workspace_nav { margin-bottom: 4px; }
   .cete_workspace_nav :is(button, summary) { height: 30px; }
 }
+.cete_cfg_card.cete_utilities { gap: 2px; padding: 6px; }
+.cete_utilities > button {
+  display: flex; width: 100%; align-items: center; gap: 14px; padding: 14px; color: var(--cete-fg-3);
+  border: 0; border-radius: 9px; background: transparent; font: inherit; text-align: start; cursor: pointer;
+}
+.cete_utilities > button:hover { background: var(--cete-hover); color: var(--cete-accent); }
+.cete_utilities > button span { display: grid; gap: 5px; flex: 1; min-width: 0; }
+.cete_utilities > button strong { font-size: 14px; font-weight: 550; color: var(--cete-fg); }
+.cete_utilities > button small { font-size: 12px; color: var(--cete-fg-3); overflow-wrap: anywhere; }
 .cete_workspace_modal .cete_modal_head { padding-bottom: 18px; }
 .cete_workspace_modal .cete_modal_body { padding-top: 10px; scrollbar-gutter: stable; }
 .cete_workspace_result {

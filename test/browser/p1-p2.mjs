@@ -1,3 +1,4 @@
+import { openUtility } from './navigation.mjs'
 // Comprehensive Browser E2E suite for P1 + P2 features & edge cases.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -26,7 +27,9 @@ try {
   await page.addLocatorHandler(hostMask, async () => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
-    else await hostMask.click({ position: { x: 4, y: 4 } })
+    else if (await hostMask.evaluate(mask => document.elementFromPoint(4, 4) === mask)) {
+      await hostMask.click({ position: { x: 4, y: 4 } })
+    }
   }, { noWaitAfter: true })
 
   const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
@@ -126,8 +129,7 @@ try {
 
   // 4. Cron Schedule creation & removal via built-in ConfirmDialog
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
-  await nav.getByLabel('更多工作台工具').click()
-  await nav.getByRole('button', { name: '定时任务', exact: true }).click()
+  await openUtility(shell, '定时任务')
   const schedDialog = shell.getByRole('dialog')
   await schedDialog.getByLabel('任务名称').fill('早报定时')
   await schedDialog.getByRole('button', { name: '目标会话' }).click()

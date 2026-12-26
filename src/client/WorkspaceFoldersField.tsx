@@ -10,7 +10,6 @@ const pendingPath = 'workspaceFolder'
 function appendFolder(cwd: string, extraCwds: string[], raw: string) {
   // The host owns platform-specific path normalization and case folding.
   const path = raw.trim()
-  if (path && window.ceteDesktop) return { cwd: path, extraCwds: [] }
   if (!path || path === cwd || extraCwds.includes(path)) return { cwd, extraCwds }
   return cwd ? { cwd, extraCwds: [...extraCwds, path] } : { cwd: path, extraCwds }
 }
@@ -21,12 +20,17 @@ export function readWorkspaceFolders(form: HTMLFormElement, cwd: string, extraCw
   return appendFolder(cwd, extraCwds, input instanceof HTMLInputElement ? input.value : '')
 }
 
+export function initialWriteCwds(record?: PublicBotRecord | null) {
+  return record?.workspaceWriteCwds ?? (record?.cwd ? [record.cwd] : [])
+}
+
 export interface WorkspaceFoldersFieldProps {
   label?: string
   hint?: string
   cwd: string
   extraCwds: string[]
-  onChange: (nextCwd: string, nextExtraCwds: string[]) => void
+  onChange: (nextCwd: string, nextExtraCwds: string[], writeCwds: string[]) => void
+  writeCwds?: string[]
   inheritedRooms?: readonly PublicBotRecord[]
   host?: WorkspaceHost
   permission?: AgentPermissionPreset | ''
@@ -39,13 +43,28 @@ export function WorkspaceFoldersField({
   hint,
   cwd,
   extraCwds,
-  onChange,
+  onChange: update,
+  writeCwds = [],
   inheritedRooms = [],
   host,
   permission,
   onSelectAuto,
   compact = false,
 }: WorkspaceFoldersFieldProps) {
+  const onChange = (primary: string, extra: string[]) => {
+    update(primary, extra, writeCwds.filter(path => path === primary || extra.includes(path)))
+  }
+  const grantControl = (path: string) => {
+    if (!window.ceteDesktop) return null
+    const active = permission !== 'read-only' && writeCwds.includes(path)
+    return <select className="cete_folder_policy" data-writable={active} value={active ? 'ask' : 'read'}
+      aria-label={t("目录权限 · {path}", { path })} disabled={permission === 'read-only'}
+      onChange={event => update(cwd, extraCwds, event.target.value === 'ask'
+        ? [...writeCwds, path] : writeCwds.filter(dir => dir !== path))}>
+      <option value="read">{t("只读")}</option>
+      <option value="ask">{t("修改前确认")}</option>
+    </select>
+  }
   const [adding, setAdding] = useState(false)
   const [pickerFailed, setPickerFailed] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -120,6 +139,7 @@ export function WorkspaceFoldersField({
               <span className="cete_folder_path" title={cwd.trim()}>{cwd.trim()}</span>
               <span className="cete_folder_meta">
                 <span className="cete_folder_primary_chip">{t("主目录")}</span>
+                {grantControl(cwd)}
                 <button
                   type="button"
                   className="cete_icon_btn cete_icon_btn_xs"
@@ -155,6 +175,7 @@ export function WorkspaceFoldersField({
                 >
                   {t("设为主目录")}
                 </button>
+                {grantControl(dir)}
                 <button
                   type="button"
                   className="cete_icon_btn cete_icon_btn_xs"
@@ -179,6 +200,8 @@ export function WorkspaceFoldersField({
               <span className="cete_folder_icon"><Icon name="folder" size={15} /></span>
               <span className="cete_folder_path" title={entry.dir}>{entry.dir}</span>
               <span className="cete_folder_meta">
+                {window.ceteDesktop && <small>{permission !== 'read-only' &&
+                  (entry.isDefault || initialWriteCwds(entry.room).includes(entry.dir)) ? t("修改前确认") : t("只读")}</small>}
                 <span className="cete_folder_room_chip">
                   <BotAvatar
                     preset={entry.room.avatarPreset}
@@ -197,7 +220,7 @@ export function WorkspaceFoldersField({
         <div className="cete_folders_footer">
           {window.ceteDesktop && !adding && (
             <button type="button" className="cete_folders_add_btn" disabled={picking} onClick={() => void selectFolder()}>
-              <Icon name="folder" size={14} />{cwd ? t("更换目录") : t("选择目录")}
+              <Icon name="folder" size={14} />{cwd ? t("添加工作目录") : t("选择目录")}
             </button>
           )}
           {adding ? (
@@ -240,6 +263,10 @@ export function WorkspaceFoldersField({
         </div>
       </div>
       {pickerFailed && <span className="cete_modal_error" role="alert">{t("无法选择工作目录。")}</span>}
+      {window.ceteDesktop && <span className="cete_hint">
+        {permission === 'read-only' ? t("角色为只读，所有目录都禁止修改。")
+          : t("新添加的目录默认只读。设为主目录不会改变权限，子目录遵循各自的设置。")}
+      </span>}
       {hint ? <span className="cete_hint">{hint}</span> : null}
       {paths.length && help ? (
         <details className="cete_folder_help cete_hint" open={expand} key={expand ? 'grant' : 'help'}>

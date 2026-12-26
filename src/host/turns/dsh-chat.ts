@@ -13,7 +13,8 @@ import {
   type ToolSchema,
 } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
-import type { BotRecord, MessageUsage, ToolStep } from '../../shared/types.ts'
+import type { BotRecord, ToolStep } from '../../shared/types.ts'
+import { ReplyTelemetry } from './telemetry.ts'
 import {
   CETE_ASK_USER_TOOL_SCHEMA, CETE_DELEGATE_ASYNC_TOOL_SCHEMA, createDmToolSchema, CETE_HANDOFF_TOOL_SCHEMA, CETE_TASK_STATUS_TOOL_SCHEMA,
 } from '../collaboration/tool-schemas.ts'
@@ -121,7 +122,7 @@ export class DshChatRunner {
 
       let text = ''
       let reasoning = ''
-      let usage: MessageUsage | undefined
+      const telemetry = new ReplyTelemetry()
       let deliveredAny = false
       let retryWithAccount = false
       const steps: ToolStep[] = []
@@ -167,12 +168,14 @@ export class DshChatRunner {
             signal,
           }), signal)) {
             if (chunk.type === 'text-delta') {
+              if (chunk.text) telemetry.delta()
               deliveredAny = true
               const prefix = text && !stepText ? '\n\n' : ''
               stepText += chunk.text
               text += `${prefix}${chunk.text}`
               callbacks?.onTextDelta?.(`${prefix}${chunk.text}`)
             } else if (chunk.type === 'reasoning-delta') {
+              if (chunk.text) telemetry.delta()
               deliveredAny = true
               stepReasoning += chunk.text
               reasoning += chunk.text
@@ -196,10 +199,6 @@ export class DshChatRunner {
               pendingToolCalls.delete(chunk.index)
             } else if (chunk.type === 'usage') {
               counters = chunk.usage
-              usage = {
-                inputTokens: (usage?.inputTokens ?? 0) + chunk.usage.inputTokens + (chunk.usage.cacheReadTokens ?? 0) + (chunk.usage.cacheWriteTokens ?? 0),
-                outputTokens: (usage?.outputTokens ?? 0) + chunk.usage.outputTokens,
-              }
             } else if (chunk.type === 'finish') {
               finished = true
               if (chunk.reason.kind === 'max-tokens') {
@@ -238,6 +237,7 @@ export class DshChatRunner {
           }
         }
 
+        telemetry.finish(counters, completedToolCalls.length > 0)
         if (completedToolCalls.length === 0) {
           if (taskReader) text = stepText
           break
@@ -358,6 +358,7 @@ export class DshChatRunner {
       }
 
       if (retryWithAccount) continue
+      const usage = telemetry.result(route.contextWindow)
 
       return {
         text: text.trim() ? text : '',

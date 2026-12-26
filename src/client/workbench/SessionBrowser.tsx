@@ -2,6 +2,7 @@ import { branchableMessageIds } from '../../shared/sessions/branch.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { MessageRecord, PublicBotRecord } from '../../shared/types.ts'
 import { displayBotName, t } from '../i18n.ts'
+import { HistorySearch } from '../WorkspaceTools.tsx'
 import { Icon } from '../icons.tsx'
 import { ceteApi } from '../api.ts'
 import { sessionTitle, type WorkSession, type WorkSessions } from './useWorkSessions.ts'
@@ -12,54 +13,39 @@ interface BrowserProps {
   targetId: string
   titleFor: (row: WorkSession) => string
   choose: (row: WorkSession) => void
+  onHistorySelect: (targetId: string, sessionId?: string) => void
 }
 
-export function SessionBrowser({ sessions, bots, targetId, titleFor, choose }: BrowserProps) {
-  const [all, setAll] = useState(false)
+export function SessionBrowser({ sessions, bots, targetId, titleFor, choose, onHistorySelect }: BrowserProps) {
+  const [scope, setScope] = useState<'current' | 'all'>()
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<WorkSession>()
   const [title, setTitle] = useState('')
   const [archived, setArchived] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [matches, setMatches] = useState<Map<string, string>>()
-  const search = useRef(0)
+  const [history, setHistory] = useState(false)
   const close = () => sessions.setBrowser(false)
+  useEffect(() => {
+    // The focused submit button can be disabled while searching, leaving focus on body.
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.isComposing && event.target === document.body) sessions.setBrowser(false)
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [sessions.setBrowser])
   const targets = new Map(bots.map(bot => [bot.id, displayBotName(bot.id, bot.name)]))
   const needle = query.trim().toLocaleLowerCase()
+  const all = scope === 'all' || (!scope && !!needle)
+  const descriptions = new Map(bots.map(bot => [bot.id, bot.description]))
   const rows = sessions.sorted.filter(row => targets.has(row.targetId) &&
     (all || row.targetId === targetId) && archived === (row.archivedAtMs !== undefined))
-  const filtered = rows.filter(row => !needle || matches?.has(row.id) ||
-    [titleFor(row), targets.get(row.targetId), row.lastPreview].some(part => part?.toLocaleLowerCase().includes(needle)))
+  const filtered = rows.filter(row => !needle ||
+    [titleFor(row), targets.get(row.targetId), descriptions.get(row.targetId), row.lastPreview].some(part => part?.toLocaleLowerCase().includes(needle)))
   useEffect(() => {
     if (all) for (const bot of bots) if (bot.id !== targetId) void sessions.refresh(bot.id)
   }, [all, bots, targetId, sessions.refresh])
-  const resetSearch = () => { search.current++; setMatches(undefined); setBusy(false); setError('') }
-
-  const searchMessages = async () => {
-    if (!needle || busy) return
-    const seq = ++search.current
-    setBusy(true)
-    setError('')
-    try {
-      const result = new Map<string, string>()
-      // Keep the number of simultaneous searches bounded, even for large catalogs.
-      const queue = rows.filter(row => !row.draft)
-      const worker = async () => {
-        while (queue.length && search.current === seq) {
-          const row = queue.shift()!
-          const [hit] = await ceteApi.searchHistory(query.trim(), row.targetId, row.legacy ? undefined : row.id)
-          if (hit) result.set(row.id, hit.snippet)
-        }
-      }
-      await Promise.all(Array.from({ length: 3 }, worker))
-      if (search.current === seq) setMatches(result)
-    } catch (err) {
-      if (search.current === seq) setError(String(err))
-    } finally {
-      if (search.current === seq) setBusy(false)
-    }
-  }
+  const resetSearch = () => { setEditing(undefined); setError('') }
   const save = async (row: WorkSession, action: 'rename' | 'archive' | 'restore') => {
     setBusy(true)
     setError('')
@@ -73,21 +59,26 @@ export function SessionBrowser({ sessions, bots, targetId, titleFor, choose }: B
     }
   }
   return <div className="cete_backdrop" onClick={e => { if (e.target === e.currentTarget) close() }}>
-    <section className="cete_modal cete_sessions_browser" role="dialog" aria-modal="true" aria-label={t("查找会话")}
+    <section className="cete_modal cete_sessions_browser cete_session_search" role="dialog" aria-modal="true" aria-label={t("查找会话")}
       onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.stopPropagation(); if (editing) setEditing(undefined); else close() } }}>
       <div className="cete_modal_head">
-        <strong>{t("查找会话")}</strong>
+        <div className="cete_segment">
+          <button type="button" className="cete_segment_opt" aria-pressed={!history} data-active={!history}
+            onClick={() => { resetSearch(); setHistory(false) }}>{t("查找会话")}</button>
+          <button type="button" className="cete_segment_opt" aria-pressed={history} data-active={history}
+            onClick={() => { resetSearch(); setHistory(true) }}>{t("历史搜索")}</button>
+        </div>
         <button className="cete_icon_btn" type="button" aria-label={t("关闭")} onClick={close}><Icon name="close" /></button>
       </div>
+      {history ? <div className="cete_modal_body">
+        <HistorySearch bots={bots} initialQuery={query} onSelect={onHistorySelect} />
+      </div> : <>
       <div className="cete_session_filters">
-        <form onSubmit={e => { e.preventDefault(); void searchMessages() }}>
-          <input autoFocus className="cete_input" value={query} maxLength={200} placeholder={t("筛选会话标题或对象")}
-            onChange={e => { resetSearch(); setQuery(e.target.value) }} />
-          <button className="cete_btn" disabled={!needle || busy}>{t("搜索正文")}</button>
-        </form>
+        <input type="search" autoFocus className="cete_input" value={query} maxLength={200} aria-label={t("筛选会话标题或对象")}
+          placeholder={t("筛选会话标题或对象")} onChange={e => { resetSearch(); setQuery(e.target.value) }} />
         <div className="cete_segment">
-          <button className="cete_segment_opt" data-active={!all} aria-pressed={!all} onClick={() => { resetSearch(); setAll(false) }}>{targets.get(targetId)}</button>
-          <button className="cete_segment_opt" data-active={all} aria-pressed={all} onClick={() => { resetSearch(); setAll(true) }}>{t("全部对象")}</button>
+          <button className="cete_segment_opt" data-active={!all} aria-pressed={!all} onClick={() => { resetSearch(); setScope('current') }}>{targets.get(targetId)}</button>
+          <button className="cete_segment_opt" data-active={all} aria-pressed={all} onClick={() => { resetSearch(); setScope('all') }}>{t("全部对象")}</button>
         </div>
         <button className="cete_btn cete_btn_sm" data-active={archived} aria-pressed={archived}
           onClick={() => { resetSearch(); setArchived(!archived) }}><Icon name="archive" size={14} />{archived ? t("返回活跃会话") : t("已归档")}</button>
@@ -104,7 +95,6 @@ export function SessionBrowser({ sessions, bots, targetId, titleFor, choose }: B
             <button type="button" className="cete_session_hit" onClick={() => choose(row)}>
               <strong>{titleFor(row)}</strong>
               <small>{targets.get(row.targetId)} · {row.draft ? t("草稿") : t("{count} 条消息", { count: row.messageCount })} · {new Date(row.lastAtMs ?? row.updatedAtMs).toLocaleString()}</small>
-              {matches?.has(row.id) && <span>{matches.get(row.id)}</span>}
             </button>
             {!row.draft && <button className="cete_icon_btn" title={sessions.pins.has(row.id) ? t("取消置顶") : t("置顶")} aria-pressed={sessions.pins.has(row.id)} onClick={() => sessions.pin(row.id)}><Icon name="pin" size={15} /></button>}
             <button className="cete_icon_btn" disabled={busy} title={t("重命名会话")} onClick={() => { setEditing(row); setTitle(titleFor(row)) }}><Icon name="edit" size={15} /></button>
@@ -113,6 +103,7 @@ export function SessionBrowser({ sessions, bots, targetId, titleFor, choose }: B
           </>}
         </div>)}
       </div>
+      </>}
     </section>
   </div>
 }

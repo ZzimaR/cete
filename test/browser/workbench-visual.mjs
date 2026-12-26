@@ -1,3 +1,4 @@
+import { assertCentered, openUtility } from './navigation.mjs'
 // Capture the workbench using a disposable DSH Web profile. Does not call a model.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
@@ -31,6 +32,7 @@ async function shot(name, root = shell) {
   await root.waitFor()
   await page.mouse.move(1, 1)
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  if (await root.evaluate(el => el.matches('.cete_modal'))) await assertCentered(root)
   const overflow = await root.evaluate(node => [node, ...node.querySelectorAll(
     '.cete_modal_body,.cete_center_view,.cete_modal_foot,.cete_center_head,.cete_cfg_main_body,.cete_center_toolbar,.cete_modal_tabs,.cete_cfg_card,.cete_guide,.cete_wizard_cards,.cete_field_grid,.cete_workspace_actions,.cete_usage_toolbar'
   )].filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 2).map(el => el.className))
@@ -93,7 +95,8 @@ try {
   await shell.locator('.cete_composer_input').clear()
   await nav.locator('summary').click()
   await shot('workspace-more')
-  await shell.locator('.cete_guide_link').click()
+  await nav.locator('summary').click()
+  await openUtility(shell, '使用指南')
   await shell.locator('.cete_guide').waitFor()
   await responsive('guide')
   await row('鲸群议会').click()
@@ -121,9 +124,17 @@ try {
   await shell.locator('.cete_new_btn').click()
   await responsive('create-agent', edit)
   await escape(edit)
-  await nav.locator('summary').click()
-  await shell.locator('.cete_team_btn').click()
+  await button(nav, '人才市场').click()
+  await button(wizard, '协作团队').click()
   await responsive('create-team', wizard)
+  await button(wizard, '单个助手').click()
+  await responsive('talent-gallery', wizard)
+  await wizard.getByLabel('搜索人才市场').fill('界面状态表')
+  await wizard.locator('.cete_wizard_cards button').filter({ hasText: '交互设计' }).click()
+  assert.match(await wizard.getByLabel('长期职责').inputValue(), /交互设计/)
+  await button(wizard, '重新选择').click()
+  await wizard.getByLabel('搜索人才市场').clear()
+  await button(wizard, '协作团队').click()
   await wizard.locator('.cete_wizard_cards button').filter({ hasText: '回归排查组' }).click()
   await wizard.locator('.cete_role_toggle').first().click()
   await responsive('review-team', wizard)
@@ -136,8 +147,7 @@ try {
     await responsive('settings-' + name, settings)
   }
   await escape(settings)
-  await nav.locator('summary').click()
-  await button(nav, '技能中心').click()
+  await openUtility(shell, '技能中心')
   const center = shell.locator('.cete_center_view')
   await center.getByRole('tab', { name: '内置模板' }).click()
   await responsive('skills-library')
@@ -151,16 +161,16 @@ try {
   await responsive('skills-import')
   await button(center, '返回对话').click()
   await theme('light')
-  await nav.locator('summary').click()
-  await button(nav, '历史搜索').click()
-  await tools.locator('input').first().fill('测试')
-  await button(tools, '搜索').click()
-  await tools.getByText('没有匹配消息。').waitFor()
-  await responsive('history', tools)
-  await escape(tools)
+  await button(nav, '查找会话').click()
+  const searchDialog = shell.locator('.cete_session_search')
+  await button(searchDialog, '历史搜索').click()
+  await searchDialog.getByLabel('搜索消息正文').fill('测试')
+  await button(searchDialog, '搜索').click()
+  await searchDialog.getByText('没有匹配消息。').waitFor()
+  await responsive('history', searchDialog)
+  await escape(searchDialog)
   for (const [label, name] of [['定时任务', 'schedule'], ['宿主工具', 'host-tools'], ['用量与预算', 'usage']]) {
-    await nav.locator('summary').click()
-    await button(nav, label).click()
+    await openUtility(shell, label)
     const usage = name === 'usage'
     const target = usage ? shell.locator('.cete_usage') : tools
     await target.waitFor()

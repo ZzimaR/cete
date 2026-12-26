@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DesktopSettings, SettingsPatch } from '../../shared/desktop.ts'
+import { official, providers, type ProviderId, validModel } from '../../shared/providers.ts'
+import { deepSeekIcon } from './deepseek-icon.ts'
 import { Icon } from '../icons.tsx'
 import { t } from '../i18n.ts'
 import { Options, Switch } from './WorkbenchOptions.tsx'
@@ -35,7 +37,7 @@ function useDesktopSettings() {
     setBusy(true)
     setError(false)
     try {
-      setSettings(await window.ceteDesktop.saveSettings(patch))
+      setSettings(await window.ceteDesktop.saveSettings({ expectedProvider: settings?.provider, ...patch }))
       return true
     } catch {
       // Never echo native exception text or credentials in the UI.
@@ -46,22 +48,8 @@ function useDesktopSettings() {
   return { settings, busy, save, error }
 }
 
-function PilotWhale({ pro }: { pro: boolean }) {
-  return <svg className="cete_pilot" data-pro={pro} width="22" height="20" viewBox="0 0 30 26" aria-hidden="true">
-    <g className="cete_pilot_spray" stroke="currentColor" strokeLinecap="round" strokeWidth="2.3" fill="none">
-      <path d="M17.8 5.3Q17 3.2 15 3.3M20.7 5.2Q21.4 2 24 2.2" />
-    </g>
-    <path className="cete_pilot_tail" d="M9 16C3 16 1 13 1 8q3.7.2 5 2.9Q6.9 7.6 10.5 7C11 10.7 9.4 12 8 13Z" fill="currentColor" />
-    <path d="M5.7 13C12 17 10.5 7.4 20.5 7.4c6.4 0 9.5 5.8 7.6 10.7-3.2 8.8-20 6.2-22.4-5.1" fill="currentColor" />
-    <path d="M12.1 18.1Q19 20.5 27.8 17.2C26 23.7 15.6 24 12.1 18.1" fill="#ccf5fa" />
-    <path d="M12.1 21.7Q12.4 17 16 16q.2 4.1-3.9 5.7" fill="currentColor" />
-    <circle cx="22.8" cy="13.7" r="1.55" fill="#0a2747" />
-    <circle cx="23.2" cy="13.2" r=".48" fill="white" />
-  </svg>
-}
-
 function Depth({ level }: { level: DesktopSettings['reasoningEffort'] }) {
-  return <svg className="cete_depth" viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"
+  return <svg key={level} className="cete_depth" viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"
     data-level={level} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
     <path d="M1.5 5q2 1.8 5 0t5.2 0 4.8 0" />
     <path d="M1.5 9q2 1.8 5 0t5.2 0 4.8 0" />
@@ -74,11 +62,12 @@ export function DesktopModelPicker({ inherited, onConfigure }: { inherited: bool
   const { settings, save, error, busy } = useDesktopSettings()
   if (!settings) return error ? <span role="alert" className="cete_hint">{t("无法读取桌面设置。")}</span> : null
   const scope = t("桌面默认值，适用于后续请求")
+  const deepSeek = settings.provider === official
   const pro = settings.model === 'deepseek-v4-pro'
   const effort = efforts().find(([id]) => id === settings.reasoningEffort)?.[1]
   return <>
     {!settings.hasKey && onConfigure && <button type="button" className="cete_key_shortcut" onClick={onConfigure} aria-haspopup="dialog"
-      aria-label={t("设置 DeepSeek API 密钥")} title={t("设置 DeepSeek API 密钥")}>
+      aria-label={t("设置模型密钥")} title={t("设置模型密钥")}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true">
         <path d="M10.4 9a6.4 6.4 0 1 1 4.6 4.6L12.6 16H10v3H7v2H3v-4.6Z" />
         <circle cx="17.5" cy="6.5" r="1" />
@@ -87,8 +76,11 @@ export function DesktopModelPicker({ inherited, onConfigure }: { inherited: bool
     </button>}
     {error && <span className="cete_hint" role="alert">{t("设置未保存")}</span>}
     {inherited && <div className="cete_model_picker">
-      <label title={scope}>
-        <PilotWhale pro={pro} />
+      {!deepSeek ? <button type="button" className="cete_model_edit" onClick={onConfigure}
+        title={providers[settings.provider].name + ' · ' + settings.model}>
+        <Icon name="layers" size={15} /><span>{settings.model}</span><Icon name="chevronDown" size={12} />
+      </button> : <><label title={scope}>
+        <img width="19" height="14" src={deepSeekIcon} alt="" />
         <span><span className="cete_provider_name">DeepSeek </span>{pro ? 'V4 Pro' : 'Flash'}</span>
         <Icon name="chevronDown" size={12} />
         <select aria-label={t("桌面默认模型")} value={settings.model} disabled={busy} onChange={event => {
@@ -106,13 +98,14 @@ export function DesktopModelPicker({ inherited, onConfigure }: { inherited: bool
         }}>
           {efforts().map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
-      </label>
+      </label></>}
     </div>}
   </>
 }
 
 export function DesktopOptions({ section }: { section: 'provider' | 'desktop' }) {
   const { settings, save, error, busy } = useDesktopSettings()
+  const [candidate, choose] = useState<ProviderId>()
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
   const [removing, setRemoving] = useState(false)
@@ -120,6 +113,8 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
   const bridge = window.ceteDesktop
   if (!bridge) return null
   if (!settings) return <div className="cete_hint" role="status">{error ? t("无法读取桌面设置。") : t("正在读取…")}</div>
+  const current = providers[settings.provider]
+  const switching = candidate && candidate !== settings.provider
   const disabled = busy || pending
   const pickFolder = async () => {
     setPending(true)
@@ -145,7 +140,7 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
     const apiKey = clear ? '' : input.value.trim()
     if (!clear && !apiKey) { input.focus(); return }
     setNotice('')
-    if (await save({ apiKey })) {
+    if (await save({ apiKey, expectedProvider: settings.provider })) {
       input.value = ''
       setRemoving(false)
       setNotice(clear ? t("已移除本地密钥") : t("已更新密钥"))
@@ -161,12 +156,24 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
     {error && <div className="cete_modal_error" role="alert">{t("未能更新桌面设置。请检查输入后重试。")}</div>}
     {section === 'provider' ? <>
       <div className="cete_cfg_card">
-        <div className="cete_card_title">DeepSeek</div>
+        <Options label={t("模型服务商")} value={candidate ?? settings.provider} disabled={disabled}
+          options={Object.entries(providers).map(([id, p]) => [id as ProviderId, p.name])}
+          onChange={id => { choose(id); setNotice(''); setRemoving(false) }} />
+        <div className="cete_hint">{providers[candidate ?? settings.provider].url}</div>
+        {switching && <>
+          <div className="cete_hint">{t("切换后，使用默认模型的对话、定时任务和后台请求会将上下文发送给新服务商。密钥分别保存。")}</div>
+          <div className="cete_workspace_actions">
+            <button type="button" className="cete_btn cete_btn_primary" disabled={disabled}
+              onClick={async () => { if (await save({ provider: candidate })) choose(undefined) }}>{t("切换服务商")}</button>
+            <button type="button" className="cete_btn" onClick={() => choose(undefined)} disabled={disabled}>{t("取消")}</button>
+          </div>
+        </>}
+        {!switching && <>
         <div className="cete_hint">{source[settings.credentialStorage]}</div>
         <form className="cete_key_setup" onSubmit={event => { event.preventDefault(); void saveKey(false) }}>
           <input type="password" autoComplete="new-password" spellCheck={false} className="cete_input" required
-            ref={keyInput} disabled={disabled} aria-label="DeepSeek API Key"
-            placeholder={settings.hasKey ? t("输入新密钥以替换") : 'DeepSeek API Key'} />
+            ref={keyInput} disabled={disabled} aria-label={current.name + " API Key"}
+            placeholder={settings.hasKey ? t("输入新密钥以替换") : current.name + " API Key"} />
           <button type="submit" className="cete_btn cete_btn_primary" disabled={disabled}>{t("保存密钥")}</button>
         </form>
         <div className="cete_workspace_actions">
@@ -180,17 +187,31 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
             </> : <button type="button" className="cete_btn" disabled={disabled} onClick={() => setRemoving(true)}>{t("移除密钥")}</button>
           )}
         </div>
-        <div className="cete_hint">{t("测试会连接 DeepSeek，使用已保存的凭据。")}</div>
+        <div className="cete_hint">{t("测试只使用当前服务商的密钥查询模型列表。")}</div>
         {notice && <span role="status" className="cete_hint">{notice}</span>}
+        </>}
       </div>
-      <div className="cete_cfg_card">
+      {!switching && <div className="cete_cfg_card">
+        {settings.provider === official ? <>
         <div className="cete_card_title">{t("模型与推理")}</div>
         <Options label={t("桌面默认模型")} value={settings.model} options={models} disabled={disabled}
           onChange={model => void save({ model })} />
         <Options label={t("推理强度")} value={settings.reasoningEffort} options={efforts()} disabled={disabled}
           onChange={reasoningEffort => void save({ reasoningEffort })} />
         <div className="cete_hint">{t("仅影响采用默认模型的后续请求。更强的推理可能增加用量与耗时。")}</div>
-      </div>
+        </> : <form className="cete_key_setup" key={settings.provider + settings.model} onSubmit={event => {
+          event.preventDefault()
+          const model = String(new FormData(event.currentTarget).get('model')).trim()
+          if (validModel(settings.provider, model)) {
+            setNotice('')
+            void save({ model, expectedProvider: settings.provider }).then(ok => { if (ok) setNotice(t("已保存模型")) })
+          } else setNotice(t("请检查模型 ID"))
+        }}>
+          <input className="cete_input" aria-label={t("模型 ID")} name="model" required maxLength={128}
+            spellCheck={false} defaultValue={settings.model} disabled={disabled} />
+          <button type="submit" className="cete_btn" disabled={disabled}>{t("保存模型")}</button>
+        </form>}
+      </div>}
     </> : <>
       <div className="cete_cfg_card">
         <div className="cete_card_title">{t("工作目录与工具")}</div>

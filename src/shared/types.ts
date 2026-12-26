@@ -210,6 +210,8 @@ export interface BotRecord {
   cwd?: string
   /** Optional additional working directories for multi-directory projects (absolute paths or ~/...). */
   extraCwds?: string[]
+  /** Desktop folders where an agent may request one-time approval to write. Empty means read-only. */
+  workspaceWriteCwds?: string[]
   /** Optional per-turn timeout override in seconds (10..1800; empty inherits global defaultTimeoutSec). */
   timeoutSec?: number
   createdAtMs: number
@@ -239,8 +241,20 @@ export interface PublicAttachment extends Omit<AttachmentRecord, 'storedName'> {
 }
 
 export interface MessageUsage {
+  /** Total across this reply's calls, including cache hits and writes. */
   inputTokens?: number
   outputTokens?: number
+  cacheReadTokens?: number
+  cacheWriteTokens?: number
+  /** Only measured streaming calls contribute to both of these numbers. */
+  generatedTokens?: number
+  generationMs?: number
+  /** Last call's input, never the sum of multiple tool-loop prompts. */
+  contextTokens?: number
+  contextWindow?: number
+  /** Initial text-only prompt before host wrappers, images and subsequent tool calls. */
+  promptEstimate?: { system: number; memory: number; skills: number; conversation: number }
+  incomplete?: boolean
 }
 
 /** Rolling structured checkpoint summary for compacted conversation history. */
@@ -491,6 +505,7 @@ export interface TeamDraft {
   description: string
   roles: Array<{
     name: string
+    avatarPreset?: string
     description: string
     systemPrompt: string
     mode: BotMode

@@ -1,6 +1,11 @@
 import type { DesktopSettings } from '../../../src/shared/desktop.ts'
 
+export type TraySummary = {
+  provider: string; input: number; cached: number; output: number; active: number; tasks: number; unread: number
+}
+
 export type Command =
+  | { kind: 'overview' }
   | { kind: 'configure'; settings: DesktopSettings; key: string }
   | { kind: 'request'; id: number; url: string; contentType: string; method: string; body?: Uint8Array }
   | { kind: 'cancel'; id: number }
@@ -9,6 +14,7 @@ export type Command =
   | { kind: 'stop' }
 
 export type Reply =
+  | { kind: 'overview'; summary?: TraySummary }
   | { kind: 'ready' }
   | { kind: 'activity'; busy: boolean }
   | { kind: 'approve'; id: number; summary: string; detail: string }

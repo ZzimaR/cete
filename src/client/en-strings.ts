@@ -1,4 +1,21 @@
+import { enPermissions } from './en-permissions.ts'
+import { enTelemetry } from './en-telemetry.ts'
+import { navStrings } from './en-nav.ts'
+
 export const en: Record<string, string> = {
+  ...navStrings,
+  ...enTelemetry,
+  ...enPermissions,
+  "设置模型密钥": "Set model API key",
+  "管理服务商、密钥和默认模型": "Manage providers, keys and the default model",
+  "模型服务商": "Model provider",
+  "切换后，使用默认模型的对话、定时任务和后台请求会将上下文发送给新服务商。密钥分别保存。": "Switching sends context from chats, schedules and background requests using the default model to the new provider. Keys are separate.",
+  "切换服务商": "Switch provider",
+  "测试只使用当前服务商的密钥查询模型列表。": "Tests the model list with the active provider’s key only.",
+  "已保存模型": "Model saved",
+  "请检查模型 ID": "Check the model ID",
+  "模型 ID": "Model ID",
+  "保存模型": "Save model",
   "分支 · {title}": "Branch · {title}",
   "会话侧栏": "Session panel",
   "收起会话侧栏": "Close session panel",

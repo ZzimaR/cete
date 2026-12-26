@@ -11,7 +11,7 @@ import type { ConversationTasks } from './BackgroundTasks.tsx'
 import { RoomTasks } from './RoomTasks.tsx'
 import { RoomFlow, RoomResults } from './RoomWork.tsx'
 import type { PatrolIssue, CollabTaskRecord } from '../shared/types.ts'
-import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
+import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 
 function formatSize(bytes?: number): string {
   if (bytes === undefined) return ''
@@ -78,11 +78,12 @@ export function ProjectDrawer({
     const timer = setTimeout(() => setCopyNotice(undefined), 1500)
     return () => clearTimeout(timer)
   }, [copyNotice])
-  const [folders, setFolders] = useState<{ cwd: string; extraCwds: string[] } | null>(null)
+  const [folders, setFolders] = useState<{ cwd: string; extraCwds: string[]; writeCwds: string[] } | null>(null)
   const [activeDirIdx, setActiveDirIdx] = useState(0)
   const [savingCwd, setSavingCwd] = useState(false)
   const [cwdError, setCwdError] = useState('')
   const extraCwdsKey = (room.extraCwds ?? []).join('\n')
+  const writeCwdsKey = initialWriteCwds(room).join('\n')
 
   useEffect(() => {
     setMemory(room.channelMemory ?? '')
@@ -92,7 +93,7 @@ export function ProjectDrawer({
     setActiveDirIdx(0)
     setFolders(null)
     setCwdError('')
-  }, [room.id, room.cwd, extraCwdsKey])
+  }, [room.id, room.cwd, extraCwdsKey, writeCwdsKey])
 
   useEffect(() => {
     setSaveNotice('')
@@ -154,6 +155,7 @@ export function ProjectDrawer({
         name: room.name,
         kind: 'room',
         ...readWorkspaceFolders(e.currentTarget, folders.cwd, folders.extraCwds),
+        ...(window.ceteDesktop && { workspaceWriteCwds: folders.writeCwds }),
       })
       onSaved(updated)
       setFolders(null)
@@ -257,7 +259,7 @@ export function ProjectDrawer({
                 disabled={savingCwd}
                 onClick={() => {
                   setCwdError('')
-                  setFolders(folders ? null : { cwd: room.cwd ?? '', extraCwds: room.extraCwds ?? [] })
+                  setFolders(folders ? null : { cwd: room.cwd ?? '', extraCwds: room.extraCwds ?? [], writeCwds: initialWriteCwds(room) })
                 }}
               >
                 {folders ? t("取消") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
@@ -283,7 +285,7 @@ export function ProjectDrawer({
                 compact
                 host={workspaceHost}
                 {...folders}
-                onChange={(cwd, extraCwds) => setFolders({ cwd, extraCwds })}
+                onChange={(cwd, extraCwds, writeCwds) => setFolders({ cwd, extraCwds, writeCwds })}
               />
               {cwdError ? <div className="cete_modal_error">{cwdError}</div> : null}
               <div className="cete_proj_drawer_row">

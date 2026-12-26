@@ -278,6 +278,30 @@ export function normalizeExtraCwds(raw: unknown, primaryCwd?: string): string[] 
   return out
 }
 
+/** Keep grants attached to paths across removal, promotion or edits from an older client. */
+function writableDirectories(input: string[] | undefined, existing: BotRecord | undefined,
+  cwd: string | undefined, extra: string[]): string[] | undefined {
+  if (input === undefined && (!existing || (existing.workspaceWriteCwds === undefined && existing.cwd === cwd))) return
+  const roots = [...(cwd ? [cwd] : []), ...extra]
+  const key = (path: string) => process.platform === 'win32' ? path.toLowerCase() : path
+  const requested = input === undefined
+    ? existing?.workspaceWriteCwds ?? (existing?.cwd ? [existing.cwd] : [])
+    : input
+  if (!Array.isArray(requested) || requested.length > MAX_EXTRA_CWDS + 1) {
+    throw new CeteError('Invalid workspace write grants.', 'CETE_INVALID_ARGS')
+  }
+  const granted = new Set<string>()
+  for (const raw of requested) {
+    const path = typeof raw === 'string' && normalizeAndValidateCwd(raw)
+    if (!path || !roots.some(root => key(root) === key(path))) {
+      if (input !== undefined) throw new CeteError('Write access requires a configured working directory.', 'CETE_INVALID_ARGS')
+      continue
+    }
+    granted.add(key(path))
+  }
+  return roots.filter(root => granted.has(key(root)))
+}
+
 /** Validate new grants only. A stale saved path must not prevent unrelated edits. */
 export function normalizeAndValidateExtraCwds(raw: unknown, primaryCwd?: string, previous: readonly string[] = []): string[] {
   const dirs = normalizeExtraCwds(raw, primaryCwd)
@@ -333,6 +357,7 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
     } : {}),
     ...(bot.cwd ? { cwd: bot.cwd } : {}),
     ...(bot.extraCwds && bot.extraCwds.length > 0 ? { extraCwds: [...bot.extraCwds] } : {}),
+    ...(bot.workspaceWriteCwds ? { workspaceWriteCwds: [...bot.workspaceWriteCwds] } : {}),
     ...(typeof bot.timeoutSec === 'number' && bot.timeoutSec > 0 ? { timeoutSec: bot.timeoutSec } : {}),
     createdAtMs: bot.createdAtMs,
     updatedAtMs: bot.updatedAtMs,
@@ -516,6 +541,7 @@ export interface SaveBotInput {
   maxTurns?: number
   cwd?: string
   extraCwds?: string[]
+  workspaceWriteCwds?: string[]
   timeoutSec?: number | null
 }
 
@@ -902,6 +928,8 @@ export class CeteStore {
         return this.applyBotInput(bots, {
           kind: 'bot', name: role.name, description: role.description,
           mode: role.mode, systemPrompt: role.systemPrompt,
+          ...(typeof role.avatarPreset === 'string' && Object.hasOwn(SEA_CREATURE_PRESETS, role.avatarPreset)
+            ? { avatarPreset: role.avatarPreset } : {}),
         })
       })
       const team = draft.name?.trim() ? this.applyBotInput(bots, {
@@ -1057,6 +1085,7 @@ export class CeteStore {
     const extraCwds = input.extraCwds !== undefined
       ? normalizeAndValidateExtraCwds(input.extraCwds, cwd, existing?.extraCwds)
       : normalizeExtraCwds(existing?.extraCwds, cwd)
+    const writeCwds = writableDirectories(input.workspaceWriteCwds, existing, cwd, extraCwds)
     const roleMemory = kind === 'bot'
       ? normalizeRoleMemory(input.roleMemory, existing?.roleMemory)
       : undefined
@@ -1099,6 +1128,7 @@ export class CeteStore {
       ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns, useRoleMemory, ...(channelMemory ? { channelMemory } : {}) } : {}),
       ...(cwd ? { cwd } : {}),
       ...(extraCwds.length > 0 ? { extraCwds } : {}),
+      ...(writeCwds ? { workspaceWriteCwds: writeCwds } : {}),
       ...(timeoutSec !== undefined ? { timeoutSec } : {}),
       createdAtMs: existing?.createdAtMs ?? now,
       updatedAtMs: now,

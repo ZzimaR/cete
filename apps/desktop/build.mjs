@@ -20,7 +20,7 @@ await Promise.all([
     legalComments: 'eof',
   }),
   build({
-    entryPoints: ['src/preload.ts'], outfile: 'dist/preload.cjs', bundle: true,
+    entryPoints: ['src/preload.ts', 'src/tray-preload.ts'], outdir: 'dist', outExtension: { '.js': '.cjs' }, bundle: true,
     external: ['electron'], platform: 'node', target: 'node22', format: 'cjs',
   }),
   build({
@@ -29,6 +29,7 @@ await Promise.all([
     alias: { react: join(process.cwd(), 'node_modules/react') },
     platform: 'browser', jsx: 'automatic', minify: true, target: 'chrome135', define: prod,
   }),
+  copyFile('src/tray.html', 'dist/tray.html'),
   copyFile('src/index.html', 'dist/index.html'),
   copyFile('../../docs/screenshots/market-icon.png', 'dist/icon.png'),
   copyFile('../../LICENSE', 'dist/LICENSE'),

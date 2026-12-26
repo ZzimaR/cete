@@ -1,5 +1,9 @@
 export const modalStyles = `
 /* ── Modal ──────────────────────────────────────────────────────────────────── */
+/* DSH can reserve another panel beside Cete. Fixed overlays belong to our shell. */
+.cete_shell { contain: layout; }
+.cete_shell .cete_backdrop { padding: clamp(8px, 2vw, 24px); }
+.cete_shell .cete_backdrop > :is(.cete_modal, .cete_lightbox_img) { max-width: 100%; max-height: 100%; }
 .cete_backdrop {
   position: fixed;
   inset: 0;

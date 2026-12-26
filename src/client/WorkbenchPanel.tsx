@@ -339,8 +339,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     setSettingsOpen(true)
   }, [narrow])
 
+  useEffect(() => window.ceteDesktop?.onOpenSettings(openSettings), [openSettings])
+
   const closeSettings = useCallback(() => {
-    if (settingsCloseGuard.current && !settingsCloseGuard.current()) return
+    if (settingsCloseGuard.current && !settingsCloseGuard.current()) return false
     setSettingsOpen(false)
     setMemorySettings(false)
     void refreshStatusAndSkills()
@@ -348,6 +350,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       // Do not steal focus if the reader already moved to another control.
       if (document.activeElement === document.body) settingsTriggerRef.current?.focus()
     })
+    return true
   }, [refreshStatusAndSkills])
 
   const loadTeamActivity = useCallback(async (botId: string) => {
@@ -628,7 +631,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         conversation={conversation}>
         <WorkspaceNav
           canStart={Boolean(selectedBot)} onStart={() => startSession(selectedId)} onFind={() => sessions.setBrowser(true)}
-          onGuide={openGuide} onAgent={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })} onTeam={() => setWizard('team')}
+          onMarket={() => setWizard('single')} onAgent={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })} onTeam={() => setWizard('team')}
           assistantActive={Boolean(selectedBot?.canManageBots)}
           assistantMissing={loaded && !assistant}
           openingAssistant={!loaded || openingAssistant}
@@ -636,7 +639,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           mainView={mainView}
           setMainView={v => { if (!setMainView(v)) return; setWorkspaceTool(null); if (narrow) setSidebarOpen(false) }}
           workspaceTool={workspaceTool}
-          setWorkspaceTool={setWorkspaceTool}
           unreadInboxCount={status?.unreadInboxCount ?? 0}
           activeTasksCount={status?.activeTasksCount ?? 0}
         />
@@ -966,7 +968,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       </section>
       </DeliveryPreview>
 
-      {sessions.browser && <SessionBrowser sessions={sessions} titleFor={titleFor} bots={bots} targetId={selectedId} choose={openSession} />}
+      {sessions.browser && <SessionBrowser sessions={sessions} titleFor={titleFor} bots={bots} targetId={selectedId} choose={openSession}
+        onHistorySelect={(id, sourceSession) => {
+          if (!selectItem(id)) return
+          sessions.choose(id, sourceSession ?? legacySessionId(id))
+          setHistoryRefresh(value => value + 1)
+        }} />}
       {handoff && <SessionHandoff key={sessions.key} sessions={sessions} bots={bots} targetId={selectedId} messages={messages} close={() => setHandoff(false)} start={startSession} />}
 
       {saveMemoryTarget && selectedBot ? (
@@ -1057,6 +1064,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               view="page"
               form={configForm}
               onClose={closeSettings}
+              onOpenTool={tool => {
+                if (!closeSettings()) return
+                if (tool === 'guide') openGuide()
+                else if (tool === 'usage' || tool === 'skills') setMainView(tool)
+                else setWorkspaceTool(tool)
+              }}
               focusMemory={memorySettings}
               closeGuard={settingsCloseGuard}
               closeBtnRef={settingsCloseBtnRef}
