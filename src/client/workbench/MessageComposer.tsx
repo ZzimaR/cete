@@ -3,7 +3,7 @@ import { MemberChip } from '../markdown.tsx'
 import { ceteApi } from '../api.ts'
 import { localize, t } from '../i18n.ts'
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { EffortMenu, ModelControl, ProjectAccess } from './ComposerControls.tsx'
+import { ModelControl, ProjectAccess } from './ComposerControls.tsx'
 import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { Icon } from '../icons.tsx'
 import { DesktopModelPicker } from '../settings/DesktopOptions.tsx'
@@ -502,16 +502,13 @@ export function MessageComposer({
             : sending && !parallel ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
         </div>
         {desktopDefaults ? <DesktopModelPicker onConfigure={onConfigure} /> :
-          selectedBot.kind === 'bot' && onEditModel && <>
-            <ModelControl onEdit={onEditModel} effortTarget={effortId}
-              scope={t("编辑角色的模型与推理设置")} model={modelLabel(config.model || t("默认模型"))}
-              levels={reasoning?.efforts.map(e => e.id) ?? []}
-              effort={currentEffort && { id: currentEffort.id, name: t(currentEffort.name) }} />
-            {currentEffort && reasoning && <EffortMenu id={effortId}
-              options={reasoning.efforts.map(e => ({ id: e.id, name: t(e.name) }))}
-              selected={currentEffort.id} inherited={!config.reasoningEffort} busy={savingEffort} error={effortError}
-              select={value => void saveEffort(value)} reset={() => void saveEffort('')} />}
-          </>}
+          selectedBot.kind === 'bot' && onEditModel && <ModelControl onEdit={onEditModel}
+            scope={t("编辑角色的模型与推理设置")} model={modelLabel(config.model || t("默认模型"))}
+            reasoning={currentEffort && reasoning ? {
+              id: effortId, selected: currentEffort.id, inherited: !config.reasoningEffort,
+              options: reasoning.efforts.map(e => ({ id: e.id, name: t(e.name) })),
+              busy: savingEffort, error: effortError, select: saveEffort, reset: () => void saveEffort(''),
+            } : undefined} />}
         <div className="cete_composer_right">
           {sending && direct && dispatchMode === 'chat' && !selectedSkillIds.length && (
             <button type="button" className="cete_btn" disabled={uploading}

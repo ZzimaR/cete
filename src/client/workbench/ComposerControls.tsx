@@ -90,19 +90,25 @@ function EffortWater({ strength }: { strength: number }) {
   </div>
 }
 
-export function EffortMenu<T extends string>({ id, options, selected, inherited, select, busy, error, reset }: {
+interface EffortConfig<T extends string> {
   id: string
-  options: { id: T; name: string }[]
+  options: { id: T; name: string; short?: string }[]
   selected: T
   inherited?: boolean
-  select: (id: T) => void
+  select: (id: T) => Promise<void>
   busy: boolean
   error: boolean
   reset?: () => void
+}
+
+function EffortMenu<T extends string>({ config, preview, setPreview }: {
+  config: EffortConfig<T>
+  preview?: number
+  setPreview: (value?: number) => void
 }) {
+  const { id, options, selected, inherited, select, busy, error, reset } = config
   const levels = options.map(e => e.id)
   const last = options.length - 1
-  const [preview, setPreview] = useState<number>()
   const pointer = useRef<number | null>(null)
   const position = Math.min(last, preview ?? Math.max(0, levels.indexOf(selected)))
   const index = Math.min(last, Math.round(position))
@@ -113,11 +119,17 @@ export function EffortMenu<T extends string>({ id, options, selected, inherited,
     setPreview(undefined)
   }
   const commit = (value: number) => {
-    const option = options[Math.round(value)]
-    cancel()
-    if (!option || busy) return
-    if (!inherited && option.id === selected) document.getElementById(id)?.hidePopover()
-    else select(option.id)
+    pointer.current = null
+    const next = Math.round(value)
+    const option = options[next]
+    if (!option || busy) return cancel()
+    if (!inherited && option.id === selected) {
+      document.getElementById(id)?.hidePopover()
+      return cancel()
+    }
+    // Keep both labels on the chosen level while the host persists the setting.
+    setPreview(next)
+    void select(option.id).finally(cancel)
   }
   // Track the pointer continuously, but expose and persist only real model levels.
   const locate = (event: React.PointerEvent<HTMLInputElement>) => {
@@ -152,7 +164,7 @@ export function EffortMenu<T extends string>({ id, options, selected, inherited,
         onPointerUp={event => {
           if (event.pointerId === pointer.current) commit(locate(event))
         }}
-        onLostPointerCapture={cancel} onPointerCancel={cancel}
+        onLostPointerCapture={() => { if (pointer.current !== null) cancel() }} onPointerCancel={cancel}
         onChange={event => { if (pointer.current === null) setPreview(event.target.valueAsNumber) }}
         onKeyDown={event => {
           if (event.key === 'Escape') cancel()
@@ -162,7 +174,7 @@ export function EffortMenu<T extends string>({ id, options, selected, inherited,
           }
         }} />
     </div>
-    {preview !== undefined && pointer.current === null &&
+    {!busy && preview !== undefined && pointer.current === null &&
       <div className="cete_effort_hint">{t("按 Enter 确认，Esc 取消")}</div>}
     {reset && <button type="button" className="cete_effort_reset" disabled={busy} onClick={reset}>
       <span>{t("跟随宿主")}</span>{inherited && <Icon name="check" size={15} />}
@@ -185,29 +197,33 @@ export function ProjectAccess({ bot, edit }: { bot: PublicBotRecord; edit: () =>
   </button>
 }
 
-export function ModelControl({ model, deepSeek, effort, levels, scope, onEdit, modelTarget, effortTarget }: {
+export function ModelControl<T extends string>({ model, deepSeek, reasoning, scope, onEdit, modelTarget }: {
   model: string
   deepSeek?: boolean
-  effort?: { id: string; name: string }
-  levels: string[]
+  reasoning?: EffortConfig<T>
   scope: string
   onEdit?: () => void
   modelTarget?: string
-  effortTarget?: string
 }) {
+  const [preview, setPreview] = useState<number>()
+  const saved = reasoning?.options.find(e => e.id === reasoning.selected)
+  const effort = (preview !== undefined ? reasoning?.options[Math.round(preview)] : undefined) ?? saved
   const title = [model, effort?.name, scope].filter(Boolean).join(' · ')
-  return <div className="cete_model_picker" role="group" aria-label={t("模型与推理")}>
-    <button type="button" className="cete_model_edit" title={title} aria-label={title}
-      popoverTarget={modelTarget} onClick={onEdit} aria-haspopup="dialog">
-      {deepSeek ? <img width="18" height="14" src={deepSeekIcon} alt="" /> : <Icon name="layers" size={15} />}
-      <span className="cete_model_name">{deepSeek && model.startsWith('DeepSeek ')
-        ? <><span className="cete_provider_name">DeepSeek </span>{model.slice(9)}</> : model}</span>
-      <Icon name="chevronDown" size={12} />
-    </button>
-    {effort && <button type="button" className="cete_effort_picker" title={title} aria-haspopup="dialog"
-      aria-label={t("推理强度") + ' · ' + effort.name} popoverTarget={effortTarget} onClick={effortTarget ? undefined : onEdit}>
-      <ReasoningWaves level={effort.id} levels={levels} />
-      <span>{effort.name}</span>
-    </button>}
-  </div>
+  return <>
+    <div className="cete_model_picker" role="group" aria-label={t("模型与推理")}>
+      <button type="button" className="cete_model_edit" title={title} aria-label={title}
+        popoverTarget={modelTarget} onClick={onEdit} aria-haspopup="dialog">
+        {deepSeek ? <img width="18" height="14" src={deepSeekIcon} alt="" /> : <Icon name="layers" size={15} />}
+        <span className="cete_model_name">{deepSeek && model.startsWith('DeepSeek ')
+          ? <><span className="cete_provider_name">DeepSeek </span>{model.slice(9)}</> : model}</span>
+        <Icon name="chevronDown" size={12} />
+      </button>
+      {reasoning && effort && <button type="button" className="cete_effort_picker" title={title} aria-haspopup="dialog"
+        aria-label={t("推理强度") + ' · ' + effort.name} popoverTarget={reasoning.id}>
+        <ReasoningWaves level={effort.id} levels={reasoning.options.map(e => e.id)} />
+        <span>{effort.short ?? effort.name}</span>
+      </button>}
+    </div>
+    {reasoning && <EffortMenu config={reasoning} preview={preview} setPreview={setPreview} />}
+  </>
 }

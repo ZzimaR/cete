@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { DesktopSettings, SettingsPatch } from '../../shared/desktop.ts'
 import { official, providers, type ProviderId, validModel } from '../../shared/providers.ts'
 import { effortNames, supportedEfforts, type Effort } from '../../shared/reasoning.ts'
-import { ModelControl, PickerMenu, EffortMenu } from '../workbench/ComposerControls.tsx'
+import { ModelControl, PickerMenu } from '../workbench/ComposerControls.tsx'
 import { Icon } from '../icons.tsx'
 import { getLocale, t } from '../i18n.ts'
 import { Options, Switch } from './WorkbenchOptions.tsx'
@@ -74,8 +74,12 @@ export function DesktopModelPicker({ onConfigure }: { onConfigure: () => void })
   const failure = error && <div role="alert">{t("设置未保存")}</div>
   return <>
     <ModelControl model={model} deepSeek={deepSeek} scope={t("桌面默认值，适用于后续请求")}
-      levels={levels} effort={levels.length ? { id: effort, name: shortName(effort) } : undefined}
-      modelTarget={deepSeek ? modelId : undefined} onEdit={deepSeek ? undefined : configure} effortTarget={effortId} />
+      modelTarget={deepSeek ? modelId : undefined} onEdit={deepSeek ? undefined : configure}
+      reasoning={levels.length ? {
+        id: effortId, selected: effort, busy, error,
+        options: levels.map(value => ({ id: value, name: t(effortNames[value]), short: shortName(value) })),
+        select: value => choose(effortId, { reasoningEffort: value }),
+      } : undefined} />
     {deepSeek && <PickerMenu id={modelId} label={t("桌面默认模型")}>
       {models.map(([value, name]) =>
         <button type="button" key={value} aria-pressed={settings.model === value} disabled={busy}
@@ -87,9 +91,6 @@ export function DesktopModelPicker({ onConfigure }: { onConfigure: () => void })
       </button>
       {failure}
     </PickerMenu>}
-    {levels.length > 0 && <EffortMenu id={effortId} selected={effort}
-      options={levels.map(value => ({ id: value, name: t(effortNames[value]) }))}
-      busy={busy} error={error} select={value => void choose(effortId, { reasoningEffort: value })} />}
   </>
 }
 
