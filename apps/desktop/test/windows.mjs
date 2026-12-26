@@ -66,9 +66,41 @@ try {
     const modelButton = picker.locator('.cete_model_edit')
     const effortButton = picker.locator('.cete_effort_picker')
     const menu = page.locator('.cete_model_menu:popover-open')
+    const slider = menu.getByRole('slider')
     const choose = async name => {
-      await (name.startsWith('DeepSeek') || name === '模型与连接' ? modelButton : effortButton).click()
-      await menu.getByRole('button', { name, exact: true }).click()
+      if (name.startsWith('DeepSeek') || name === '模型与连接') {
+        await modelButton.click()
+        await menu.getByRole('button', { name, exact: true }).click()
+      } else {
+        await effortButton.click()
+        await slider.waitFor()
+        const last = Number(await slider.getAttribute('max'))
+        const values = last === 3 ? ['关闭推理', '低', '高', '最高'] : ['关闭推理', '低', '中', '高', '超高']
+        const before = await page.evaluate(async () => (await window.ceteDesktop.getSettings()).reasoningEffort)
+        const box = await slider.boundingBox()
+        const move = (at, steps) => page.mouse.move(box.x + 14 + (box.width - 28) * at / last, box.y + box.height / 2, { steps })
+        await move(Number(await slider.inputValue()), 1)
+        await page.mouse.down()
+        await move(values.indexOf(name), 10)
+        assert.equal(await slider.getAttribute('aria-valuetext'), name)
+        assert.equal(await page.evaluate(async () => (await window.ceteDesktop.getSettings()).reasoningEffort), before)
+        const water = menu.locator('.cete_effort_water path')
+        if (name === '关闭推理') assert.equal(await water.count(), 0)
+        else {
+          const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+          const motion = await water.first().evaluate(el => getComputedStyle(el).animationName)
+          assert.equal(motion, reduced ? 'none' : 'cete-current')
+          if (!reduced) {
+            const strength = values.indexOf(name) / last
+            await page.waitForFunction(expected => {
+              const wave = document.querySelector('.cete_model_menu:popover-open .cete_effort_water path')
+              return Math.abs(wave.getAnimations()[0].playbackRate - expected) < .04
+            }, .38 + 1.45 * strength ** 2)
+          }
+        }
+        if (name === '高') await shot('slider-drag-' + last)
+        await page.mouse.up()
+      }
       await menu.waitFor({ state: 'hidden' })
     }
     const target = name => page.locator('.cete_item').filter({ hasText: name }).first()
@@ -227,7 +259,19 @@ try {
         await page.locator('.cete_model_picker').screenshot({ path: join(process.env.CETE_SHOTS, 'effort-' + id + '-' + count + '.png') })
       }
     }
-    assert.equal(await page.locator('.cete_effort_steps button').count(), 4)
+    await effortButton.click()
+    assert.equal(await slider.getAttribute('max'), '3')
+    await slider.press('End')
+    assert.equal(await slider.getAttribute('aria-valuetext'), '最高')
+    await slider.press('Escape')
+    await menu.waitFor({ state: 'hidden' })
+    await effortButton.click()
+    assert.equal(await slider.inputValue(), '0')
+    await slider.press('ArrowRight')
+    assert.equal(await slider.getAttribute('aria-valuetext'), '低')
+    await slider.press('Enter')
+    await menu.waitFor({ state: 'hidden' })
+    await choose('关闭推理')
     assert.equal(await waves.count(), 0)
     await checkWaves('low', 1)
     await checkWaves('high', 2)
@@ -235,7 +279,7 @@ try {
     const switchModel = (provider, model) => page.evaluate(patch => window.ceteDesktop.saveSettings(patch), { provider, model })
     await switchModel('openai', 'gpt-5.4')
     await picker.getByText('gpt-5.4').waitFor()
-    assert.equal(await page.locator('.cete_effort_steps button').count(), 5)
+    assert.equal(await page.locator('.cete_effort_track input').getAttribute('max'), '4')
     assert.equal(await waves.count(), 0)
     assert.ok((await picker.boundingBox()).width < flashWidth)
     await checkWaves('medium', 2)

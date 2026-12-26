@@ -88,8 +88,7 @@ export function DesktopModelPicker({ onConfigure }: { onConfigure: () => void })
       {failure}
     </PickerMenu>}
     {levels.length > 0 && <EffortMenu id={effortId} selected={effort}
-      options={levels.map(value => ({ id: value, name: t(effortNames[value]),
-        short: value === 'off' ? t("关") : shortName(value) }))}
+      options={levels.map(value => ({ id: value, name: t(effortNames[value]) }))}
       busy={busy} error={error} select={value => void choose(effortId, { reasoningEffort: value })} />}
   </>
 }

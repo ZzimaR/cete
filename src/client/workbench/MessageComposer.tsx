@@ -509,7 +509,7 @@ export function MessageComposer({
               effort={currentEffort && { id: currentEffort.id, name: t(currentEffort.name) }} />
             {currentEffort && reasoning && <EffortMenu id={effortId}
               options={reasoning.efforts.map(e => ({ id: e.id, name: t(e.name) }))}
-              selected={config.reasoningEffort} busy={savingEffort} error={effortError}
+              selected={currentEffort.id} inherited={!config.reasoningEffort} busy={savingEffort} error={effortError}
               select={value => void saveEffort(value)} reset={() => void saveEffort('')} />}
           </>}
         <div className="cete_composer_right">

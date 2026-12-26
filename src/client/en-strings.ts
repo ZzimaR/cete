@@ -11,6 +11,7 @@ export const en: Record<string, string> = {
   ...enTelemetry,
   ...enPermissions,
   "频道权限": "Channel access",
+  "按 Enter 确认，Esc 取消": "Enter to apply, Esc to cancel",
   "不推理": "Off",
   "最高档": "Max",
   "按目录授权": "Per folder",

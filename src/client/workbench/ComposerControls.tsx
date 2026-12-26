@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { waveCount } from '../../shared/reasoning.ts'
 import type { PublicBotRecord } from '../../shared/types.ts'
 import { initialWriteCwds } from '../WorkspaceFoldersField.tsx'
 import { ReasoningWaves } from '../ReasoningWaves.tsx'
@@ -25,7 +24,9 @@ function permissionSummary(bot: PublicBotRecord) {
   }
 }
 
-export function PickerMenu({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+export function PickerMenu({ id, label, children, onDismiss }: {
+  id: string; label: string; children: React.ReactNode; onDismiss?: () => void
+}) {
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   useLayoutEffect(() => {
@@ -53,37 +54,118 @@ export function PickerMenu({ id, label, children }: { id: string; label: string;
       const panel = event.currentTarget
       const shown = panel.matches(':popover-open')
       setOpen(shown)
-      if (shown) (panel.querySelector<HTMLButtonElement>('[aria-pressed=true]') ??
-        panel.querySelector('button'))?.focus({ preventScroll: true })
+      if (!shown) return onDismiss?.()
+      const focus = panel.querySelector<HTMLElement>('input[type=range], [aria-pressed=true]') ?? panel.querySelector('button')
+      focus?.focus({ preventScroll: true })
     }}>
     <div className="cete_model_heading">{label}</div>
     {children}
   </div>
 }
 
-export function EffortMenu<T extends string>({ id, options, selected, select, busy, error, reset }: {
+/** Two overlapping swells. Change speed without jumping to a different phase mid-drag. */
+function EffortWater({ strength }: { strength: number }) {
+  const water = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = water.current!
+    const panel = node.closest('[popover]')
+    const sync = () => {
+      const rate = .38 + 1.45 * strength * strength
+      for (const animation of node.getAnimations({ subtree: true })) animation.updatePlaybackRate(rate)
+    }
+    sync()
+    panel?.addEventListener('toggle', sync)
+    return () => panel?.removeEventListener('toggle', sync)
+  }, [strength])
+  // One wavelength is 40 px. At the top of the dial, the face steepens and catches light.
+  const swell = .3 + 5 * strength ** 1.6
+  const face = 10 - strength * 6
+  return <div ref={water} className="cete_effort_water" style={{ width: (100 * strength) + '%' }}>
+    {strength > 0 && <svg width="360" height="18" viewBox="0 0 360 18">
+      <path d={'M0 7' + ('q10 ' + (-1.75 * swell) + ' 20 0t20 0').repeat(9) + 'V18H0Z'} />
+      <path d={'M0 ' + (10 + swell) + ('c12 0 ' + (20 - face) + ' ' + (-2 * swell) + ' 20 ' +
+        (-2 * swell) + 's8 ' + (2 * swell) + ' 20 ' + (2 * swell)).repeat(9) + 'V19H0Z'}
+        stroke="white" strokeOpacity={Math.max(0, strength * 2 - 1.3)} strokeWidth="1.2" />
+    </svg>}
+  </div>
+}
+
+export function EffortMenu<T extends string>({ id, options, selected, inherited, select, busy, error, reset }: {
   id: string
-  options: { id: T; name: string; short?: string }[]
-  selected?: T
+  options: { id: T; name: string }[]
+  selected: T
+  inherited?: boolean
   select: (id: T) => void
   busy: boolean
   error: boolean
   reset?: () => void
 }) {
   const levels = options.map(e => e.id)
-  return <PickerMenu id={id} label={t("推理强度")}>
-    <div className="cete_effort_steps">
-      {options.map(value => <button type="button" key={value.id} aria-pressed={value.id === selected} disabled={busy}
-        title={value.name} aria-label={value.name} onClick={() => select(value.id)}>
-        {waveCount(value.id, levels) === 0 ? <svg width="18" height="18" viewBox="0 0 20 20" fill="none"
-          stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-          <circle cx="10" cy="10" r="7" /><path d="m5 15 10-10" />
-        </svg> : <ReasoningWaves level={value.id} levels={levels} />}
-        <span>{value.short ?? value.name}</span>
-      </button>)}
+  const last = options.length - 1
+  const [preview, setPreview] = useState<number>()
+  const pointer = useRef<number | null>(null)
+  const position = Math.min(last, preview ?? Math.max(0, levels.indexOf(selected)))
+  const index = Math.min(last, Math.round(position))
+  const current = options[index]
+  if (!current) return null
+  const cancel = () => {
+    pointer.current = null
+    setPreview(undefined)
+  }
+  const commit = (value: number) => {
+    const option = options[Math.round(value)]
+    cancel()
+    if (!option || busy) return
+    if (!inherited && option.id === selected) document.getElementById(id)?.hidePopover()
+    else select(option.id)
+  }
+  // Track the pointer continuously, but expose and persist only real model levels.
+  const locate = (event: React.PointerEvent<HTMLInputElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return Math.max(0, Math.min(last, last * (event.clientX - rect.left - 14) / Math.max(1, rect.width - 28)))
+  }
+  const percent = (value: number) => (100 * value / Math.max(1, last)) + '%'
+  return <PickerMenu id={id} label={t("推理强度")} onDismiss={cancel}>
+    <div className="cete_effort_value" title={current.name}>
+      <ReasoningWaves level={current.id} levels={levels} />
+      <strong>{current.name}</strong>
     </div>
+    <div className="cete_effort_track" data-drag={pointer.current !== null}>
+      <div className="cete_effort_rail" aria-hidden="true">
+        <EffortWater strength={position / Math.max(1, last)} />
+        {levels.map((level, i) => <i key={level} style={{ left: percent(i) }} data-filled={i < position} />)}
+        <span style={{ left: percent(position) }} />
+      </div>
+      <input type="range" aria-label={t("推理强度")} aria-valuetext={current.name}
+        min={0} max={last} step={1} value={index} disabled={busy || !last}
+        onPointerDown={event => {
+          if (!event.isPrimary || event.button !== 0 || busy || !last) return
+          event.preventDefault()
+          event.currentTarget.focus({ preventScroll: true })
+          event.currentTarget.setPointerCapture(event.pointerId)
+          pointer.current = event.pointerId
+          setPreview(locate(event))
+        }}
+        onPointerMove={event => {
+          if (event.pointerId === pointer.current) setPreview(locate(event))
+        }}
+        onPointerUp={event => {
+          if (event.pointerId === pointer.current) commit(locate(event))
+        }}
+        onLostPointerCapture={cancel} onPointerCancel={cancel}
+        onChange={event => { if (pointer.current === null) setPreview(event.target.valueAsNumber) }}
+        onKeyDown={event => {
+          if (event.key === 'Escape') cancel()
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            commit(index)
+          }
+        }} />
+    </div>
+    {preview !== undefined && pointer.current === null &&
+      <div className="cete_effort_hint">{t("按 Enter 确认，Esc 取消")}</div>}
     {reset && <button type="button" className="cete_effort_reset" disabled={busy} onClick={reset}>
-      <span>{t("跟随宿主")}</span>{!selected && <Icon name="check" size={15} />}
+      <span>{t("跟随宿主")}</span>{inherited && <Icon name="check" size={15} />}
     </button>}
     {error && <div role="alert">{t("设置未保存")}</div>}
   </PickerMenu>
