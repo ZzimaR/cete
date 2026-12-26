@@ -41,6 +41,7 @@ import { Guide, RoomExamples } from './workbench/Guide.tsx'
 import { MessageComposer, type Arrangement } from './workbench/MessageComposer.tsx'
 import { ConversationPanel } from './workbench/ConversationPanel.tsx'
 import { TeamActivity } from './workbench/TeamActivity.tsx'
+import { SidebarResize } from './workbench/SidebarResize.tsx'
 import { ConversationSidebar } from './workbench/ConversationSidebar.tsx'
 import { ButlerWizard } from './ButlerWizard.tsx'
 import { WelcomeTide } from './workbench/WelcomeTide.tsx'
@@ -148,6 +149,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   }, [memoryNotice])
   useEffect(() => { setMemoryNotice('') }, [selectedId])
   const [memoryRevision, setMemoryRevision] = useState(0)
+  const [keyPrompt, setKeyPrompt] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [clearConfirmBot, setClearConfirmBot] = useState<PublicBotRecord | null>(null)
   const [clearingMessages, setClearingMessages] = useState(false)
@@ -611,7 +613,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     && selectedBot?.mode === 'agent' && selectedBot.modelConfig?.source !== 'custom'
   const canRead = !covered && mainView === 'chat' && !(isBotActivityTab && narrow) && atBottom && historyReady && !historyError &&
     !settingsOpen && !editorMode.open && !wizard && !workspaceTool && !saveMemoryTarget && !saveSkillTarget &&
-    !clearConfirmBot && !lightboxUrl && !(narrow && (sidebarOpen || projectDrawerOpen))
+    !keyPrompt && !clearConfirmBot && !lightboxUrl && !(narrow && (sidebarOpen || projectDrawerOpen))
   const unread = useReadReceipts(sessionId ?? selectedId, messages.at(-1)?.timestampMs ?? 0,
     canRead && !sessions.unavailable && !sessions.active?.draft && !sessions.browser && !handoff, scrollRef)
   const isSessionUnread = (row: WorkSession) => prefs.showUnread && !row.draft && row.archivedAtMs === undefined &&
@@ -663,6 +665,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           setPatrolTarget({ ...issue })
         }} />
       </ConversationSidebar>
+
+      {!narrow && <SidebarResize split={preview !== 'closed'} />}
 
       {/* ── Main ── */}
       <DeliveryPreview view={mainView + sessions.key} onPreview={onPreview} onLayout={setPreview}>
@@ -937,6 +941,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             <DeliveryQueue conversation={conversation} />
             <fieldset className="cete_compose_scope" disabled={sessions.pending}>
             <MessageComposer key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={openSettings} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
+              onBotSaved={updated => setBots(prev => prev.map(b => b.id === updated.id ? updated : b))}
+              onMissingKey={() => setKeyPrompt(true)}
+              onEditAccess={() => setEditorMode({ open: true, target: selectedBot, ...(!window.ceteDesktop && selectedBot.kind === 'bot' && selectedBot.mode === 'chat'
+                ? { openModel: true } : { workspace: true }) })}
               onEditModel={() => setEditorMode({ open: true, openModel: true, target: selectedBot })} inlineStop={inlineStop} arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
               roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
               selectedSkillIds={selectedSkillIds} setSelectedSkillIds={setSelectedSkillIds}
@@ -1090,6 +1098,16 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           </div>
         </div>
       ) : null}
+
+      {keyPrompt && needsCredential && (
+        <ConfirmDialog danger={false}
+          title={t("发送前需要 API 密钥")}
+          message={t("当前服务商还没有密钥。草稿会保留，设置完成后请再次发送。")}
+          confirmLabel={t("去设置")}
+          onConfirm={() => { setKeyPrompt(false); openSettings() }}
+          onCancel={() => { setKeyPrompt(false); textareaRef.current?.focus() }}
+        />
+      )}
 
       {clearConfirmBot ? (
         <ConfirmDialog
