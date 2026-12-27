@@ -268,7 +268,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     setHandoff(false)
     requestAnimationFrame(() => textareaRef.current?.focus())
   }
-  const { jump, jumpMissing, startJump, setJump } = useTaskJump(
+  const { jump, jumpMissing, startJump, startMessage, setJump } = useTaskJump(
     selectedId, sessions.key, mainView === 'chat', scrollRef, setAtBottom, conversation,
   )
   const [compactionExpanded, setCompactionExpanded] = useState(false)
@@ -861,6 +861,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           <MemoryCenter
             closeGuard={memoryCloseGuard}
             onOpenConversation={selectItem}
+            onOpenSource={memory => {
+              const target = memory.sourceConversationId
+              if (!target || !memory.sourceMessageId || !selectItem(target)) return
+              sessions.choose(target, memory.sourceSessionId ?? legacySessionId(target))
+              startMessage(target, memory.sourceSessionId, memory.sourceMessageId)
+            }}
             bots={bots}
             conversation={selectedBot}
             onSettings={() => openSettings('agents')}
@@ -922,8 +928,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
         {jump && jumpMissing && (
           <div className="cete_result_missing" role="status">
-            <span>{jump.fromResults ? t("会话中未找到原消息，成果仍保留在群聊面板。") : t("会话中未找到原消息，收件箱仍可查看通知。")}</span>
-            <button type="button" className="cete_text_action" onClick={() => {
+            <span>{jump.messageId ? t("原消息已删除，或不在这个会话里。记忆内容仍然保留。") : jump.fromResults ? t("会话中未找到原消息，成果仍保留在群聊面板。") : t("会话中未找到原消息，收件箱仍可查看通知。")}</span>
+            {!jump.messageId && <button type="button" className="cete_text_action" onClick={() => {
               if (jump.fromResults) {
                 setJump(undefined)
                 setTaskFocus(undefined)
@@ -933,7 +939,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               taskView.current.expanded = jump.id
               setJump(undefined)
               setMainView('tasks')
-            }}>{jump.fromResults ? t("群聊面板") : t("返回收件箱")}</button>
+            }}>{jump.fromResults ? t("群聊面板") : t("返回收件箱")}</button>}
             <button type="button" className="cete_icon_btn" aria-label={t("关闭")} onClick={() => setJump(undefined)}>
               <Icon name="close" size={14} />
             </button>
@@ -1029,6 +1035,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 refreshAll={refreshAll} teammateLink={teammateLink}
                 pendingSuggestions={pendingSuggestions} setSaveSkillTarget={setSaveSkillTarget}
                 setSaveMemoryTarget={setSaveMemoryTarget} setLightboxUrl={setLightboxUrl}
+                onOpenMessage={(id, at) => startMessage(selectedId, sessionId, id, at)}
                 setMainView={setMainView} textareaRef={textareaRef} conversation={conversation} />
             )}
           </div>

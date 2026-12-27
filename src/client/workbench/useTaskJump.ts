@@ -3,7 +3,7 @@ import { legacySessionId } from '../../shared/sessions/catalog.ts'
 import type { InboxItemRecord } from '../../shared/types.ts'
 import type { Conversation } from './display.tsx'
 
-type Jump = Pick<InboxItemRecord, 'id' | 'taskId' | 'kind' | 'conversationId' | 'sessionId' | 'fromBotId' | 'createdAtMs'> & { fromResults?: boolean }
+type Jump = Pick<InboxItemRecord, 'id' | 'taskId' | 'kind' | 'conversationId' | 'sessionId' | 'fromBotId' | 'createdAtMs'> & { fromResults?: boolean; messageId?: string }
 
 export function useTaskJump(
   selectedId: string,
@@ -25,15 +25,22 @@ export function useTaskJump(
     setJump(item)
   }
 
+  /** Open the message a memory was saved from, paging back until it is found. */
+  const startMessage = (conversationId: string, sessionId: string | undefined, messageId: string, at = 0) => {
+    checkedJump.current = undefined
+    setJumpMissing(false)
+    setJump({ id: messageId, messageId, kind: 'task_completed', conversationId, sessionId, createdAtMs: at })
+  }
+
   // Follow the persisted task marker, even when the result predates the loaded page.
   useEffect(() => {
-    if (!jump?.taskId) return
+    if (!jump?.taskId && !jump?.messageId) return
     if (!visible || selectedId !== jump.conversationId || sessionKey !== (jump.sessionId ?? legacySessionId(selectedId))) {
       setJump(undefined)
       return
     }
     if (jumpMissing || !historyReady || loadingEarlier || historyError) return
-    const match = messages.find(message => message.role === 'bot'
+    const match = jump.messageId ? messages.find(message => message.id === jump.messageId) : messages.find(message => message.role === 'bot'
       && (!jump.fromBotId || message.senderId === jump.fromBotId)
       && ['已完成', '超时终止', '执行失败'].some(state =>
         message.text.startsWith(`**[后台任务${state} · ${jump.taskId}]**`)))
@@ -58,5 +65,5 @@ export function useTaskJump(
   }, [jump, jumpMissing, visible, selectedId, sessionKey, historyReady, historyError, loadingEarlier,
     messages, hasEarlier, loadMessages, setAtBottom])
 
-  return { jump, jumpMissing, startJump, setJump }
+  return { jump, jumpMissing, startJump, startMessage, setJump }
 }

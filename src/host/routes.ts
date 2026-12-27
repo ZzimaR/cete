@@ -9,14 +9,15 @@ import { resolveWorkingDirectory } from './context/workspace.ts'
 import { resolveAttachments } from './context/attachments.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionFetchRoute, HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
-import type { ApprovalDecision, DispatchMode, CeteStreamEvent, CollabTaskStatus, MemoryScope, MemoryStatus, MemoryType, MessageQuote, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
+import type { ApprovalDecision, DispatchMode, CeteStreamEvent, CollabTaskStatus, MemoryRecord, MemoryScope, MemoryStatus, MemoryType, MessageQuote, RoomMode, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import { sanitizeMessageQuote } from '../shared/quote.ts'
 import type { ReplyOrder } from '../shared/speaker-plan.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
+import { correctedQuotes } from './memory/atlas-reader.ts'
 import type { ConfirmPendingInput, CreateMemoryInput, UpdateMemoryInput } from './memory/service.ts'
 import { exportSkillToMarkdown, parseSkillMarkdown } from './skills/importer.ts'
-import { normalizeAndValidateCwd, type SaveBotInput, type SaveSkillInput, toPublicAttachment, toPublicBot } from './store.ts'
+import { normalizeAndValidateCwd, type CeteStore, type SaveBotInput, type SaveSkillInput, toPublicAttachment, toPublicBot } from './store.ts'
 import { testCustomModelEndpoint } from './custom-model.ts'
 
 const DANGEROUS_MIME_RE = /(?:svg|html|xhtml|xml|javascript|ecmascript)/i
@@ -1026,9 +1027,20 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         runtime.memory.feedback.annotate(memories)
         runtime.memory.annotatePublications(memories)
         const held = runtime.memory.pendingChangeIds(memories)
+        const corrected = correctedQuotes(runtime.memory, memories)
+        const atlas = runtime.getConfig().memoryAtlas
         return jsonResponse({
           ok: true,
-          memories: memories.map(m => held.has(m.id) ? { ...m, recallPaused: true } : m),
+          memories: memories.map(m => {
+            const sourceSession = messageSource(store, m)
+            return { ...m,
+              ...(held.has(m.id) && { recallPaused: true }),
+              ...(corrected.has(m.id) && { correctedBy: corrected.get(m.id) }),
+              ...(sourceSession && { sourceSession }),
+              // The same boundary as private recall in service.ts.
+              ...(atlas && m.scope === 'bot' && m.dmOnly && m.sourceConversationId === m.scopeId && !m.lessonKind && { sessionOnly: true }),
+            }
+          }),
           consolidations: runtime.memory.consolidations.visible(memories),
           findings: runtime.memory.organization.visible(memories),
           counts: runtime.memory.counts(),
@@ -1180,6 +1192,18 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
   ]
+}
+
+/** The conversation a memory was saved from. Shared copies never point back to their private source. */
+function messageSource(store: CeteStore, memory: MemoryRecord): MemoryRecord['sourceSession'] {
+  if (!memory.sourceMessageId || !memory.sourceConversationId || memory.published || memory.lessonKind) return
+  try {
+    const { title, legacy } = store.getSession(memory.sourceConversationId, memory.sourceSessionId)
+    return { title, legacy }
+  } catch {
+    // The conversation was deleted after the memory was saved.
+    return
+  }
 }
 
 /**

@@ -409,9 +409,18 @@ const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', 
   invoked: '主动调用',
 })
 
+const SKIPPED_LABEL: Record<NonNullable<ContextTrace['atlasReason']>, string> = localize({
+  sharing: '这条内容可能会发给别人，所以没有引用你的记忆。',
+  asked: '按你的要求，这次没有引用过去的记忆。',
+  current_only: '按你的要求，这次没有使用聊天记录和记忆。',
+  sensitive: '消息里可能有密钥等敏感信息，这次没有查找记忆。',
+  long: '消息较长，这次没有查找记忆。',
+  changed: '暂时无法核对记忆，这次没有引用。',
+})
+
 export function ContextTraceBar({ trace, onSource, conversationId, sessionId, messageId, onOpenMemoryCenter, onOpenSkillCenter }: {
   trace: ContextTrace
-  onSource?: (id: string) => (() => void) | undefined
+  onSource?: (id: string, at: number) => void
   conversationId: string
   sessionId?: string
   messageId: string
@@ -422,9 +431,11 @@ export function ContextTraceBar({ trace, onSource, conversationId, sessionId, me
   const memCount = trace.loadedMemories.length
   const skillCount = trace.loadedSkills.length
   const gap = trace.memoryGap
-  if (trace.atlas === 'unavailable' && !skillCount) return <span className="cete_hint">{t("本轮暂时无法核对记忆")}</span>
-  if (!gap && memCount === 0 && skillCount === 0) return null
-  return (
+  const skipped = trace.atlas === 'unavailable' ? t("暂时无法核对记忆，这次没有引用。") : trace.atlasReason && SKIPPED_LABEL[trace.atlasReason]
+  const notice = skipped && <span className="cete_hint cete_trace_skipped">{skipped}</span>
+  if (!gap && memCount === 0 && skillCount === 0) return notice || null
+  return (<>
+    {notice}
     <div className="cete_trace_wrap" data-open={open}>
       <button type="button" className="cete_trace_toggle" aria-expanded={open} onClick={() => setOpen(v => !v)}>
         {gap && <MemoryUseHint advice={gap} brief />}
@@ -442,7 +453,7 @@ export function ContextTraceBar({ trace, onSource, conversationId, sessionId, me
           {memCount > 0 || gap ? (
             <div className="cete_trace_section">
               <div className="cete_trace_sec_head">
-                <strong>{t("本轮记忆判断")}</strong>
+                <strong>{t("这次参考的记忆")}</strong>
                 {onOpenMemoryCenter ? (
                   <button type="button" className="cete_link_btn" onClick={onOpenMemoryCenter}>{t("管理记忆")}</button>
                 ) : null}
@@ -455,14 +466,14 @@ export function ContextTraceBar({ trace, onSource, conversationId, sessionId, me
                     {m.atlas ? <span>{m.atlas.spans.some(s => s.use === 'schedule') ? t("当日安排")
                       : m.atlas.spans.some(s => s.use === 'support') ? t("关联证据") : t("用户原话")}</span>
                       : m.use && <MemoryUseHint advice={m.use} />}
-                    <span>{m.scope === 'room' && m.type === 'decision' ? t("本群决定") : TRACE_SCOPE_LABEL[m.scope]}{m.semantic && ' · ' + t("语义匹配")}</span>
+                    <span>{m.atlas ? t("来自本会话") : m.scope === 'room' && m.type === 'decision' ? t("本群决定") : TRACE_SCOPE_LABEL[m.scope]}{m.semantic && ' · ' + t("语义匹配")}</span>
                   </div>
                   <div className="cete_judgment_body">
                     <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>
                     {m.atlas?.spans[0] && <span className="cete_judgment_note">
                       {t("原话 · {date}", { date: new Date(m.atlas.spans[0].at).toLocaleDateString(getLocale()) })}
-                      {onSource?.(m.atlas.messageId) && <button type="button" className="cete_link_btn"
-                        onClick={onSource(m.atlas.messageId)}>{t("查看原话")}</button>}
+                      {onSource && <button type="button" className="cete_link_btn"
+                        onClick={() => onSource(m.atlas!.messageId, m.atlas!.spans[0]!.at)}>{t("查看原话")}</button>}
                     </span>}
                     {m.judgmentRef && <ReportMisuse id={m.id} sessionId={sessionId} conversationId={conversationId} messageId={messageId} />}
                   </div>
@@ -489,7 +500,7 @@ export function ContextTraceBar({ trace, onSource, conversationId, sessionId, me
         </div>
       ) : null}
     </div>
-  )
+  </>)
 }
 
 export function MessageActions({

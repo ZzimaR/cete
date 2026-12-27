@@ -1,8 +1,9 @@
 import { containsSecretPattern } from '../../shared/secret-patterns.ts'
-import type { MemoryRecord, MessageRecord } from '../../shared/types.ts'
+import type { ContextTraceMemoryItem, MemoryRecord, MessageRecord } from '../../shared/types.ts'
 import { Atlas, type Passage } from './atlas.ts'
 import { opportunity } from './atlas-contribution.ts'
 import { reviewEvidence } from './atlas-evidence.ts'
+import { DecisionIndex, type Claim } from './atlas-decision.ts'
 import type { LocalRecall } from './hybrid.ts'
 import type { CeteMemoryService } from './service.ts'
 
@@ -19,7 +20,13 @@ type Audience = {
 }
 type Snapshot = ReturnType<typeof snapshot>
 type Partition = { rows: Passage[]; index: Atlas }
+type Turn = { recorded: boolean; user?: string; assistant?: string; messages: MessageRecord[] }
 export type AtlasRead = () => ReturnType<typeof project> | undefined
+
+/** The user limited this answer to the material in the message, or refused history outright. */
+export function refusesHistory(text: string) {
+  return /(?:不要|不用|不准|别|禁止).{0,5}(?:历史|记忆)|(?:仅|只)(?:按|根据|用|看|基于)(?:本次|本轮|以下|下面|这[段条次])/u.test(text)
+}
 
 // From journal-recall. Only a user can supply a personal fact.
 export function personalSource(m: MessageRecord, bot: string, now: number) {
@@ -32,6 +39,25 @@ export function personalSource(m: MessageRecord, bot: string, now: number) {
 
 function version(service: CeteMemoryService, audience: Audience) {
   return JSON.stringify([audience.revision?.(), service.evidenceVersion()])
+}
+
+// Same wording the frozen decision module treats as confidential.
+const confidential = /保密|别.{0,4}(?:提起|外传|告诉|说出去)|不(?:想|要|准).{0,4}(?:提起|公开|外传|告诉)|仅限私聊/u
+const revision = /更正|纠正|说错|记错|改正|改成|改到|改为|改在|改期|推迟|延期|提前到|取消|作废|不再/u
+const PLACEHOLDER = '（这条消息的内容已列入本轮记忆，或已被后续消息更正。）'
+
+function pairs(text: string) {
+  const keys = new Set<string>()
+  for (const [word] of text.matchAll(/[\p{Script=Han}]+/gu)) for (let i = 1; i < word.length; i++) keys.add(word.slice(i - 1, i + 1))
+  return keys
+}
+const values = (text: string) => text.match(/\d+(?:\.\d+)?|[零一二两三四五六七八九十百千万]{2,}/gu) ?? []
+
+/** Values in an older quote that a later saved correction on the same subject no longer contains. */
+function retiredValues(text: string, seq: number, revisions: Passage[]) {
+  const keys = pairs(text)
+  const later = revisions.filter(r => r.seq > seq && [...pairs(r.user)].filter(k => keys.has(k)).length >= 2)
+  return { corrected: later.length > 0, values: later.length ? values(text).filter(v => !later.some(r => r.user.includes(v))) : [] }
 }
 
 function snapshot(service: CeteMemoryService, audience: Audience) {
@@ -54,16 +80,33 @@ function snapshot(service: CeteMemoryService, audience: Audience) {
   const edited = new Set<string>()
   const excluded = new Set<string>()
   const history = audience.history()
+  const states = service.sourceStates(bot, session, now)
+  const withheldText = new Set<string>()
+  const withhold = (text: string) => {
+    withheldText.add(text.trim())
+    for (const part of text.split(/(?<=[。！？!?；;\n])/u)) if (part.trim()) withheldText.add(part.trim())
+  }
+  const quoted = new Map<string, Passage>()
   let visible = 0
   const before = audience.beforeSeq ?? (history.at(-1)?.seq ?? 0) + 1
   // Restrict first, then filter. Removing a saved message must not pull
   // an older unsaved turn back across the active window or checkpoint.
   const floor = Math.max(audience.afterSeq ?? 0, before - (audience.window ?? 0))
-  const recent: MessageRecord[] = []
+  const recent: Array<{ message: MessageRecord; recorded: boolean }> = []
   let protectedTurn = false
+  let withheldTurn = false
+  let skippedTurn = false
   for (const m of history) {
     if (m.seq >= before || m.timestampMs > now) continue
-    if (m.role === 'user') protectedTurn = protectedIds.has(m.id)
+    if (m.role === 'user') {
+      protectedTurn = protectedIds.has(m.id)
+      const state = states.get(m.id)
+      // An edited record replaces its source. A shorter note saved alongside the message does not.
+      withheldTurn = !!state?.withheld || !!state?.edited?.some(content => content !== m.text.trim()) ||
+        protectedTurn && confidential.test(m.text)
+      if (withheldTurn) withhold(m.text)
+      skippedTurn = !!m.dmFromBotId || !!m.reviewTaskId || !!m.handoffObjective || !!m.outdatedBasis || m.status !== 'done'
+    }
     const loaded = m.contextTrace?.loadedMemories ?? []
     if (m.role === 'bot' && m.status === 'done' && m.senderId === bot &&
         new Date(now).toDateString() === new Date(m.timestampMs).toDateString()) {
@@ -72,12 +115,15 @@ function snapshot(service: CeteMemoryService, audience: Audience) {
         if (id !== undefined) delivered.add(id)
       }
     }
-    // Neither the chat window nor an old model answer is a second copy
-    // of the memory bank. The remaining live window is transient only.
-    if (m.seq > floor && !protectedTurn && !loaded.length && !m.dmFromBotId &&
-        !(m.replyTo && protectedIds.has(m.replyTo.messageId)) &&
+    // The conversation stays readable after a message is saved or cited. The decision
+    // core still sees only unmanaged turns, so its choices do not depend on this window.
+    if (m.seq > floor && !withheldTurn && !m.dmFromBotId &&
+        !(m.replyTo && states.get(m.replyTo.messageId)?.withheld) &&
         !m.reviewTaskId && !m.handoffObjective && !m.outdatedBasis && m.status === 'done' &&
-        (m.role === 'user' || m.senderId === bot)) recent.push(m)
+        (m.role === 'user' || m.senderId === bot && !skippedTurn)) {
+      recent.push({ message: m, recorded: protectedTurn || !!loaded.length ||
+        !!m.replyTo && protectedIds.has(m.replyTo.messageId) })
+    }
     const group = sources.get(m.id)
     if (!group && m.seq <= floor) continue
     if (!personalSource(m, bot, now)) continue
@@ -94,23 +140,73 @@ function snapshot(service: CeteMemoryService, audience: Audience) {
     bySeq.set(m.seq, record)
     seq.set(record.id, m.seq)
     rows.push({ seq: m.seq, at: m.timestampMs, user: record.content })
+    quoted.set(m.id, rows.at(-1)!)
     excluded.add(record.content.trim())
     for (const part of record.content.split(/(?<=[。！？!?；;\n])/u)) if (part.trim()) excluded.add(part.trim())
   }
   const messages = audience.window && audience.window > 1 ? recent.slice(1 - audience.window) : []
-  const tail: Array<{ user: string; assistant?: string; messages: MessageRecord[] }> = []
-  for (const m of messages) {
-    if (excluded.has(m.text.trim())) continue
-    if (m.role === 'user') tail.push({ user: m.text, messages: [m] })
-    else {
-      const last = tail.at(-1)
-      if (last && last.messages.at(-1)!.seq + 1 === m.seq) {
-        last.assistant = m.text
-        last.messages.push(m)
-      }
+  const cited = service.citedVersions([...new Set(messages.flatMap(({ message: m }) =>
+    (m.contextTrace?.loadedMemories ?? []).flatMap(ref => ref.sourceIds ?? [ref.id])))], now)
+  const revisions = rows.filter(r => revision.test(r.user))
+  // A reply may repeat what it was given. Drop it once that memory is gone, edited or corrected, or if it was told in confidence.
+  const citesCurrent = (m: MessageRecord) => (m.contextTrace?.loadedMemories ?? []).every(ref =>
+    (ref.sourceIds ?? [ref.id]).every(id => {
+      const record = cited.get(id)
+      if (!record || confidential.test(record.content) || !ref.sourceIds && record.updatedAtMs > m.timestampMs && !unchanged(ref, record)) return false
+      return !retiredValues(record.content, seq.get(id) ?? Infinity, revisions).values.some(v => m.text.includes(v))
+    }))
+  const turns: Turn[] = []
+  let retired: string[] = []
+  let repeated = false
+  for (const { message: m, recorded } of messages) {
+    // A repeat of a withdrawn message takes its reply with it.
+    if (m.role === 'user') repeated = withheldText.has(m.text.trim())
+    if (repeated || withheldText.has(m.text.trim())) continue
+    const hidden = recorded || excluded.has(m.text.trim())
+    if (m.role === 'user') {
+      const row = quoted.get(m.id)
+      const stale = row ? retiredValues(row.user, row.seq, revisions) : undefined
+      retired = stale?.values ?? []
+      turns.push({ recorded: hidden, user: m.text, messages: [stale?.corrected ? { ...m, text: PLACEHOLDER } : m] })
+      continue
     }
+    if (!citesCurrent(m) || retired.some(v => m.text.includes(v))) continue
+    const last = turns.at(-1)
+    if (!last || last.messages.at(-1)!.seq + 1 !== m.seq) {
+      turns.push({ recorded: true, messages: [m] })
+      continue
+    }
+    if (!hidden) last.assistant = m.text
+    last.messages.push(m)
   }
-  return { stamp, now, rows, bySeq, seq, delivered, edited, excluded, tail, visible, bot, session, protectedIds }
+  const tail = turns.filter((t): t is Turn & { user: string } => !t.recorded && t.user !== undefined)
+  return { stamp, now, rows, bySeq, seq, delivered, edited, excluded, turns, tail, visible, bot, session, protectedIds }
+}
+
+function unchanged(ref: ContextTraceMemoryItem, record: MemoryRecord) {
+  const flat = record.content.replace(/\s+/gu, ' ').trim()
+  return ref.preview.endsWith('…') ? flat.startsWith(ref.preview.slice(0, -1)) : flat === ref.preview ||
+    !!ref.atlas && flat.includes(ref.preview)
+}
+
+/** The live window for one request. A quote delivered as memory is not repeated here. */
+function conversation(live: Snapshot, kept: ReadonlySet<Turn>, loaded: readonly ContextTraceMemoryItem[]) {
+  const delivered = new Map(loaded.flatMap(ref => ref.atlas ? [[ref.atlas.messageId, ref.atlas.spans] as const] : []))
+  return live.turns.filter(t => t.recorded || kept.has(t)).flatMap(turn => {
+    const messages = turn.messages.map(m => {
+      const spans = m.role === 'user' ? delivered.get(m.id) : undefined
+      if (!spans || m.text === PLACEHOLDER) return m
+      const text = m.text.trim()
+      let rest = '', at = 0
+      for (const span of [...spans].sort((a, b) => a.start - b.start)) {
+        rest += text.slice(at, Math.max(at, span.start))
+        at = Math.max(at, span.end)
+      }
+      rest = (rest + text.slice(at)).trim()
+      return { ...m, text: rest || PLACEHOLDER }
+    })
+    return messages.length === 1 && messages[0]!.text === PLACEHOLDER ? [] : messages
+  })
 }
 
 function prefix(a: Passage[], b: Passage[]) {
@@ -135,7 +231,8 @@ function project(live: Snapshot, query: string, result: ReturnType<Atlas['decide
   return {
     bot: live.bot, session: live.session, mode, evidence, agenda, presentation, allowNative, result,
     visibleCount: live.visible, indexedCount: live.rows.length,
-    history: tailIndices.flatMap(i => live.tail[i]!.messages),
+    history: (loaded: readonly ContextTraceMemoryItem[] = []) =>
+      conversation(live, new Set(tailIndices.map(i => live.tail[i]!)), loaded),
     hint: reviewEvidence(query, [], [], !!agenda.length),
     spans: (m: MemoryRecord) => trace.filter(t => t.seq === live.seq.get(m.id)),
     check: (chosen: MemoryRecord[]) => promote
@@ -163,6 +260,12 @@ export class AtlasReader {
   }
 
   clear() { this.partitions.clear() }
+
+  /** Recent conversation without any recall, for turns that must not load saved memories. */
+  recent(service: CeteMemoryService, audience: Omit<Audience, 'active'>) {
+    const live = snapshot(service, { ...audience, active: () => true })
+    return conversation(live, new Set(live.tail), [])
+  }
 
   observe(service: CeteMemoryService, audience: Audience) {
     if (audience.active()) this.refresh(audience, snapshot(service, audience))
@@ -199,4 +302,31 @@ export class AtlasReader {
       return project(start, query, result)
     }
   }
+}
+
+/** Older quotes whose value a later explicit correction replaced, using the same rule as recall. */
+export function correctedQuotes(service: CeteMemoryService, records: readonly MemoryRecord[]) {
+  const result = new Map<string, NonNullable<MemoryRecord['correctedBy']>>()
+  const audiences = new Map<string, [string, string]>()
+  for (const r of records) {
+    if (r.scope === 'bot' && r.dmOnly && r.scopeId && r.sourceMessageId && r.sourceConversationId === r.scopeId) {
+      const audience: [string, string] = [r.scopeId, r.sourceSessionId ?? '']
+      audiences.set(JSON.stringify(audience), audience)
+    }
+  }
+  for (const [bot, session] of audiences.values()) {
+    const quotes = service.evidenceRecords(bot, Date.now(), session).reverse()
+    if (!quotes.some(r => /更正|纠正|说错|记错|改正|更新/u.test(r.content))) continue
+    const index = new DecisionIndex()
+    quotes.forEach((r, seq) => index.add({ seq, at: r.createdAtMs, user: r.content }))
+    const retired = new Map<number, Claim[]>()
+    for (const claim of index['superseded']) retired.set(claim.seq, [...retired.get(claim.seq) ?? [], claim])
+    for (const [seq, claims] of retired) {
+      const latest = index['live'].get(claims.at(-1)!.binding!)
+      const by = latest && quotes[latest.seq]
+      if (by) result.set(quotes[seq]!.id, { id: by.id, content: by.content,
+        partial: claims.length < index['rows'].get(seq)!.length })
+    }
+  }
+  return result
 }

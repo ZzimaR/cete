@@ -1,5 +1,5 @@
 import { historyTarget } from '../../shared/sessions/catalog.ts'
-import { AtlasReader, personalSource } from '../memory/atlas-reader.ts'
+import { AtlasReader, personalSource, refusesHistory } from '../memory/atlas-reader.ts'
 import { restrictHistory } from '../memory/atlas-decision.ts'
 import { SelectionCache } from '../memory/selection-cache.ts'
 import { calendarDates, commitmentSubjects, commitmentWindow } from '../memory/lifecycle.ts'
@@ -10,7 +10,7 @@ import type { MemorySource } from '../../shared/consolidation.ts'
 import { CONSOLIDATION_SYSTEM, parseSummary } from '../memory/consolidation.ts'
 import type { RecallEvidence } from '../memory/evidence.ts'
 import type { Context } from '@deepseek-ai/cordis'
-import type { BotRecord, CollabTaskRecord, CompactionSummary, MessageRecord } from '../../shared/types.ts'
+import type { BotRecord, CollabTaskRecord, CompactionSummary, ContextTrace, MessageRecord } from '../../shared/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError } from '../errors.ts'
 import {
@@ -105,11 +105,24 @@ export class ConversationMaintenance {
     if (cfg.memoryAtlas && input.personalTurn && target.kind === 'bot' && target.id === targetId &&
         !input.room && !input.currentTaskId && !input.memoryQueries && !input.independentReview &&
         !input.inspectOnly && /\p{Script=Han}/u.test(input.userText)) {
-      const closed = (mode: 'closed' | 'unavailable') => {
+      const audience = {
+        bot: targetId, session: input.sessionId ?? '', history: input.readLocalHistory!, beforeSeq: input.beforeSeq,
+        afterSeq: this.store.getCompaction(ref)?.upToSeq,
+        window: input.speaker.mode === 'agent' ? Math.min(16, cfg.maxHistoryMessages) : cfg.maxHistoryMessages,
+        revision: () => this.store.historyRevision(ref),
+      }
+      const closed = (mode: 'closed' | 'unavailable', reason?: ContextTrace['atlasReason']) => {
         const built = buildTurnContext({ ...input, speaker: { ...input.speaker, roleMemory: undefined },
           memoryService: undefined, includeLocalAgreements: false, readLocalHistory: undefined })
         built.trace.atlas = mode
+        // A turn without recall still belongs to the conversation in front of the user.
         built.atlasHistory = []
+        try {
+          if (reason && this.memory.counts().active) built.trace.atlasReason = reason
+          if (reason !== 'current_only') built.atlasHistory = this.atlas.recent(this.memory, audience)
+        } catch (error) {
+          if (this.isDisposed()) throw error
+        }
         return built
       }
       const active = () => {
@@ -120,33 +133,33 @@ export class ConversationMaintenance {
         const entry = this.store.getSession(targetId, input.sessionId)
         return entry.contextMode !== 'clean' && entry.archivedAtMs === undefined
       }
-      if (!input.memoryService || !active() || restrictHistory(input.userText) || containsSecretPattern(input.userText) ||
-          input.userText.length > 1600) return closed('closed')
+      const text = input.userText
+      if (!input.memoryService || !active()) return closed('closed')
+      if (refusesHistory(text)) return closed('closed', 'current_only')
+      if (restrictHistory(text)) return closed('closed', /翻旧账|提过去|提以前|提之前/u.test(text) ? 'asked' : 'sharing')
+      if (containsSecretPattern(text)) return closed('closed', 'sensitive')
+      if (text.length > 1600) return closed('closed', 'long')
       try {
         const read = await this.atlas.prepare(this.memory, {
-          bot: targetId, session: input.sessionId ?? '', history: input.readLocalHistory!, active,
-          query: input.userText, signal, beforeSeq: input.beforeSeq, proactive: cfg.memoryAtlasProactive,
-          afterSeq: this.store.getCompaction(ref)?.upToSeq,
-          window: input.speaker.mode === 'agent' ? Math.min(16, cfg.maxHistoryMessages) : cfg.maxHistoryMessages,
-          revision: () => this.store.historyRevision(ref),
+          ...audience, active, query: text, signal, proactive: cfg.memoryAtlasProactive,
         }, this.localRecall)
         signal.throwIfAborted()
         if (!active()) return closed('closed')
         const focus = read?.()
-        if (!focus) return closed('unavailable')
+        if (!focus) return closed('unavailable', 'changed')
         if (focus.mode === 'closed') {
           // A focused task can still refer to material in the live conversation.
-          return { ...closed('closed'), atlasHistory: focus.history }
+          return { ...closed('closed'), atlasHistory: focus.history() }
         }
         const built = buildTurnContext({ ...input, journalRead: () => focus })
         built.trace.atlas = focus.mode
-        built.atlasHistory = focus.history
+        built.atlasHistory = focus.history(built.trace.loadedMemories)
         return built
       } catch (error) {
         signal.throwIfAborted()
         if (this.isDisposed()) throw error
         this.atlas.clear()
-        return closed('unavailable')
+        return closed('unavailable', 'changed')
       }
     }
     if (!cfg.semanticRecall || cfg.backgroundModelMode === 'off' || !input.memoryService) {

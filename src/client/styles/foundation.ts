@@ -163,6 +163,7 @@ export const foundationStyles = `
   color: var(--cete-fg-3);
 }
 .cete_chip[data-tone='agent'] { background: color-mix(in srgb, var(--cete-ok) 13%, transparent); color: var(--cete-ok); }
+.cete_chip[data-tone='warn'] { background: color-mix(in srgb, var(--cete-amber) 14%, transparent); color: var(--cete-amber); }
 .cete_chip[data-tone='room'] { background: color-mix(in srgb, var(--cete-done) 13%, transparent); color: var(--cete-done); }
 .cete_chip[data-tone='model'] {
   background: transparent;

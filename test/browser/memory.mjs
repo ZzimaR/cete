@@ -227,7 +227,7 @@ try {
   assert.equal((await published).postDataJSON().pinned, true)
   const releaseCard = center.locator('.cete_memory_card').filter({ has: page.locator('.cete_memory_content', { hasText: '每周五前核对月报数字。' }) })
   await releaseCard.locator('.cete_chip').filter({ hasText: /^已共享$/ }).waitFor()
-  await releaseCard.locator('.cete_chip').filter({ hasText: /^置顶$/ }).waitFor()
+  await releaseCard.locator('.cete_chip').filter({ hasText: /^已置顶$/ }).waitFor()
   assert.equal(await releaseCard.getByRole('button', { name: '编辑', exact: true }).count(), 0)
   await legacy.getByRole('button', { name: '编辑', exact: true }).click()
   const sourceEditor = center.locator('.cete_center_editor')

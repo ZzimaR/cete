@@ -2,6 +2,36 @@
 
 [简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/cete/releases)
 
+## v0.3.1 · 找回上文与当前日期 / Restored context and today's date
+
+### 简体中文
+
+- **修复：开启 Atlas 后丢失上文。** 已保存的原话、引用过记忆的回复，以及要发给别人的内容或长消息，不再让近期聊天从上下文中消失。已更正、归档、删除或要求保密的内容，以及复述它们的回复，不会重新带入。
+- **修复：Chat 模式不知道今天几号。** 单聊、群聊、成员私信和后台任务的请求现在带上本机当前日期，自定义模型接口也一样，“今天”“明天”不再靠模型猜。Agent 模式沿用 DSH 提供的时间。
+- **说明为什么没用记忆。** Atlas 跳过记忆时，回复下方会写明原因。
+- **查看原话。** 不再要求消息已加载，会自动向前翻页并定位。原消息已删除时给出提示。
+- **记忆页。** 标出被更正的原话和新说法，显示记忆是否仅限原会话，并可打开来源会话。
+- **设置。** 可以一步开启 Atlas，需要同时开启其他选项时先确认。连带关闭时会提示，并可恢复刚才的设置。
+- **文案与英文界面。** 回复详情改用更直白的说法，补上遗漏的英文翻译，日期跟随界面语言。
+
+兼容范围与 v0.3.0 相同，无需迁移数据。在 DSH 插件页更新 `dsh-cete`，然后重启。
+
+已知问题：Atlas 只引用当前会话的原话。按日期询问时，它只能找到今天到期、且在今天之前说过的安排。询问「明天的日程」或其他日期会遗漏，或误取今天的安排。直接问具体事项（如「我什么时候去牙科复诊」）不受影响。准时提醒请使用定时任务。
+
+### English
+
+- **Fixed: lost context with Atlas on.** Saved quotes, replies that cited memories, content meant for other people and long messages no longer remove recent chat from the context. Content that was corrected, archived, deleted or told in confidence stays out, along with replies that repeat it.
+- **Fixed: Chat mode did not know today's date.** Direct chats, rooms, teammate messages and background tasks now include the host's current date, also with custom model endpoints, so the model no longer guesses what "today" and "tomorrow" mean. Agent mode keeps the clock provided by DSH.
+- **Why memory was not used.** When Atlas skips memory, a note below the reply gives the reason.
+- **View original.** The message no longer has to be loaded. Cete pages back to find it and tells you if it was deleted.
+- **Memory page.** Corrected quotes show the newer wording. Cards show when a memory is limited to its original session and link to that session.
+- **Settings.** Turn on Atlas in one step, with a confirmation when other options must be enabled too. If a change turns Atlas off, the page says so and can restore the previous settings.
+- **Wording and English UI.** Reply details use plainer wording, missing English translations are filled in, and dates follow the interface language.
+
+Compatibility matches v0.3.0 and no data migration is needed. Update `dsh-cete` in DSH Plugins, then restart.
+
+Known issues: Atlas only cites quotes from the current session. When asked by date, it only finds plans that are due today and were mentioned before today. Questions about tomorrow or another date can miss a plan or return today's instead. Asking about a specific item, such as when a dental visit is, still works. Use a schedule for reminders that must arrive on time.
+
 ## v0.3.0 · 项目会话、协作验收与记忆 / Project sessions, review and memory
 
 ### 简体中文

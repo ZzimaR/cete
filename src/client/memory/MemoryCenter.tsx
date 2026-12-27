@@ -20,6 +20,8 @@ export interface MemoryCenterProps {
   conversation?: PublicBotRecord | null
   closeGuard?: React.MutableRefObject<(() => boolean) | undefined>
   onOpenConversation?: (id: string) => void
+  /** Opens the message a memory was saved from. */
+  onOpenSource?: (memory: MemoryRecord) => void
   onSettings?: () => void
   revision?: number
   bots: PublicBotRecord[]
@@ -43,7 +45,7 @@ export const TYPE_LABELS: Record<MemoryType, string> = localize({
   summary: '摘要',
 })
 
-export function MemoryCenter({ closeGuard, onOpenConversation, conversation, onSettings, bots, onEditBot, onChanged, revision }: MemoryCenterProps) {
+export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, conversation, onSettings, bots, onEditBot, onChanged, revision }: MemoryCenterProps) {
   const [tab, setTab] = useState<TabKey>('all')
   const [currentOnly, setCurrentOnly] = useState(false)
   const [notice, setNotice] = useState<{ text: string; targetId?: string }>()
@@ -501,7 +503,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, conversation, onS
               <div className="cete_cfg_card cete_memory_card" key={mem.id}>
                 <div className="cete_memory_card_head" data-compact={mem.status === 'active' && tab !== 'expired'}>
                   <div className="cete_memory_badges">
-                    {mem.pinned ? <span className="cete_chip" data-tone="agent">{t("置顶")}</span> : null}
+                    {mem.pinned ? <span className="cete_chip" data-tone="agent">{t("已置顶")}</span> : null}
                     {mem.lessonKind ? <LessonOrigin item={mem} bots={bots} onOpen={onEditBot} /> : <>
                     {scopeEntity ? (
                       <MemoryEntity bot={scopeEntity} onOpen={onEditBot} />
@@ -513,10 +515,13 @@ export function MemoryCenter({ closeGuard, onOpenConversation, conversation, onS
                     <span className="cete_chip">{TYPE_LABELS[mem.type]}</span>
                     {mem.published && <span className="cete_chip" data-tone="room">{t("已共享")}</span>}
                     {mem.scope === 'bot' && <span className="cete_chip">
-                      {mem.dmOnly ? t("仅单聊") : mem.scopeId && mem.sourceConversationId === mem.scopeId
+                      {mem.sessionOnly ? t("仅限原会话") : mem.dmOnly ? t("仅单聊") : mem.scopeId && mem.sourceConversationId === mem.scopeId
                         ? t("来自单聊 · 群聊可用") : t("单聊与群聊")}
                     </span>}
                     </>}
+                    {mem.correctedBy && <span className="cete_chip" data-tone="warn">
+                      {mem.correctedBy.partial ? t("部分已更正") : t("已更正")}
+                    </span>}
                     <LifetimeBadge item={mem} />
                     {mem.lessonKind && mem.status === 'pending' && <span className="cete_chip">{t("待确认")}</span>}
                     {!mem.lessonKind && (mem.tags ?? []).map(tag => <span className="cete_chip" key={tag}>#{tag}</span>)}
@@ -568,7 +573,10 @@ export function MemoryCenter({ closeGuard, onOpenConversation, conversation, onS
                 ) : (
                   <div className="cete_memory_content">{mem.lessonKind ? <RuleText content={mem.content} /> : mem.content}</div>
                 )}
-                <MemoryDetails item={mem} reload={changed} rooms={rooms} onEdit={text => edit(mem, text)} />
+                {mem.correctedBy && <div className="cete_hint">
+                  {t("后来更正为：{text}", { text: mem.correctedBy.content })}
+                </div>}
+                <MemoryDetails item={mem} onSource={onOpenSource} reload={changed} rooms={rooms} onEdit={text => edit(mem, text)} />
               </div>
             )
           }}
@@ -582,12 +590,12 @@ export function MemoryCenter({ closeGuard, onOpenConversation, conversation, onS
             {soloBots.filter(b => b.roleMemory?.content?.trim()).map(bot => (
               <button type="button" className="cete_workspace_result" key={bot.id} onClick={() => onEditBot(bot)}>
                 <strong>{t("{name}（智能体说明）", { name: bot.name })}</strong>
-                <span>{bot.roleMemory?.enabled ? t("已启用") : t("已关闭")} · 点击编辑</span>
+                <span>{bot.roleMemory?.enabled ? t("已启用") : t("已关闭")} · {t("点击编辑")}</span>
               </button>
             ))}
             {rooms.filter(r => r.channelMemory?.trim()).map(room => (
               <button type="button" className="cete_workspace_result" key={room.id} onClick={() => onEditBot(room)}>
-                <strong>{room.name}（群备忘）</strong>
+                <strong>{t("{name}（群备忘）", { name: room.name })}</strong>
                 <span>{t("点击编辑")}</span>
               </button>
             ))}

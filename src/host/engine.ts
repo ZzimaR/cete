@@ -12,6 +12,7 @@ import { MessageOutbox } from './messages/outbox.ts'
 import { AgentScheduler } from './execution/scheduler.ts'
 import { clip } from './text.ts'
 import { estimateTokens } from './context/budget.ts'
+import { currentDateHint } from './context/date.ts'
 import { reviewWorkspace } from './context/workspace.ts'
 import manifest from '../../package.json'
 import { createHash, randomUUID } from 'node:crypto'
@@ -1373,7 +1374,8 @@ export class CeteRuntime {
         turnOptions.liveState.quiet = built.trace.judgmentSource === 'quiet'
         if (turnOptions.liveState.quiet) askUser = undefined
       }
-      const effectiveSystem = built.systemPrompt.trim() + (askUser ? '\nIf a necessary user decision or missing fact blocks this task, call cete_ask_user alone before any dependent actions. Do not ask in a final reply. Answers resume the task. Never request secrets or use this for tool permissions.' : '')
+      const nativeAgent = targetBot.mode === 'agent' && route.source === 'dsh'
+      const effectiveSystem = built.systemPrompt.trim() + (nativeAgent ? '' : currentDateHint()) + (askUser ? '\nIf a necessary user decision or missing fact blocks this task, call cete_ask_user alone before any dependent actions. Do not ask in a final reply. Answers resume the task. Never request secrets or use this for tool permissions.' : '')
       const dmPrompt = isAsyncTask
         ? (collabContext.room
             ? `[来自同事 ${senderBot.name} 在项目频道「${collabContext.room.name}」派发的后台任务]:\n${dmText}`
@@ -1387,7 +1389,7 @@ export class CeteRuntime {
       })
 
       let output: TurnOutput
-      if (targetBot.mode === 'agent' && route.source === 'dsh') {
+      if (nativeAgent) {
         output = await this.agentRunner.run(
           targetBot,
           route,

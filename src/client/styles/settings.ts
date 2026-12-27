@@ -115,6 +115,9 @@ code.cete_set_value { font-family: var(--cete-mono); font-size: 12px; }
 .cete_look_preview { display: flex; align-items: center; gap: 14px; padding: 18px 0; font-size: var(--cete-reading-size, 14px); line-height: 1.6; overflow-wrap: anywhere; }
 .cete_look_preview strong { font-size: 13px; }
 .cete_set_status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--cete-fg-4); }
+.cete_set_undo { color: var(--cete-fg-2); font-size: 13px; }
+.cete_set_undo > span { flex: 1; min-width: 0; }
+.cete_set_undo > button { flex: none; }
 .cete_set_status[data-state=true] { color: var(--cete-ok); }
 .cete_set_status[data-state=false] { color: var(--cete-err); }
 .cete_key_setup { display: flex; gap: 8px; align-items: center; min-width: 0; }
