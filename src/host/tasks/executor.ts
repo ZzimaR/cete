@@ -4,7 +4,7 @@ import type { RecallEvidence } from '../memory/evidence.ts'
 import { describeProgress, type TaskProgress } from './progress.ts'
 import { parseQuestion } from './questions.ts'
 import { reviewWorkspace } from '../context/workspace.ts'
-import { DeliveryAudit, parseReviewPlan, reviewPlanPrompt } from './delivery-audit.ts'
+import { DeliveryAudit, parseReviewPlan, reviewPlanPrompt, windowsPlanHint } from './delivery-audit.ts'
 import { randomUUID } from 'node:crypto'
 import type { AgentHandle } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -579,7 +579,7 @@ export class TaskExecutor {
         id => this.tasks.canReuseResult(id, task.conversationId, inherited)) +
         (task.answers?.length ? '\n[用户对本任务的答复]\n' + JSON.stringify(task.answers.map(({ question, answer }) => ({ question, answer }))) : '')
       if (task.reviewPhase === 'plan') {
-        const request = reviewPlanPrompt + '\n' + JSON.stringify({ platform: process.platform, objective: redactSecrets(latestObjective + guidance), upstream: redactSecrets(context) })
+        const request = reviewPlanPrompt + (process.platform === 'win32' ? '\n' + windowsPlanHint : '') + '\n' + JSON.stringify({ platform: process.platform, objective: redactSecrets(latestObjective + guidance), upstream: redactSecrets(context) })
         const result = await this.consultReviewer(task, owner, guidance, collabContext, liveState, request,
           reply => parseReviewPlan(reply, acceptance?.itemized))
         liveState.assertWriteAllowed()

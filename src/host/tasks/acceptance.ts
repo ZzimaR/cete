@@ -155,6 +155,9 @@ export function usesChatEnvelope(state?: TaskAcceptance, inspectOnly = false) {
 export function acceptanceContext(state?: TaskAcceptance, chat = false, inspectOnly = false): string {
   const choices = state?.firstLineChoices
   const lines = state?.criteria.length ? ['[验收标准]', ...state.criteria.map((item, i) => `${i + 1}. ${item}`)] : []
+  if (state?.reviewer && !inspectOnly) {
+    lines.push('另一位成员会独立复核，任务里的复核由对方完成。只交付成品，不附自评。自己发现的缺口先改好，缺少事实才列出待确认项。')
+  }
   if (state?.plan) {
     lines.push('[验收人预先制定的核对范围]', state.plan.summary)
     if (state.checks) lines.push('交付文件及测试见下方数据。仅执行已确认安全、符合任务范围的测试，拒绝额外操作，只能修改交付文件，不得改动测试环境、依赖、已有断言或验收方案。', JSON.stringify(state.checks))

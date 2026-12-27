@@ -108,7 +108,7 @@ export function availablePermissionPresets(ctx: Context) {
 export function applyAgentPermission(ctx: Context, session: AgentSession, name: AgentPermissionPreset) {
   const service = availableService(ctx, name)
   if (!session || !service) {
-    throw new CeteError('当前 DSH 无法应用该智能体的执行权限，请检查插件或在高级设置中重新选择。', 'CETE_AGENT_UNAVAILABLE')
+    throw new CeteError('当前 DSH 无法应用该智能体的执行权限，请检查插件或在智能体主页的「文件与权限」中重新选择。', 'CETE_AGENT_UNAVAILABLE')
   }
   // Use the canonical setter so Auto admission, approval policy and session events stay in DSH.
   try {

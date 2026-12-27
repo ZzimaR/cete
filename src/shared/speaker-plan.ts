@@ -27,6 +27,17 @@ const DEPENDS = /^[\s:：,，]*(?:(?:来|去|负责|帮忙|请|再|to|please|wil
 const ONE_BY_ONE = /依次|按顺序|逐个|轮流(?:回答|回复|发言|说|讲|来)|先后(?:回答|回复|发言)|one by one|one at a time|\bin turn\b|\bin order\b(?! to\b)|take turns/iu
 const AT_ONCE = /同时(?:回答|回复|开始|进行)|分别|各自|at the same time|in parallel|simultaneously|independently|separately/iu
 
+const NEXT_STEP = '(?:(?:然后|再|接着|随后|最后|接下来)[\\s,，]*(?:请|让|由|叫)|\\b(?:then|afterwards?|next|finally)[\\s,]+(?:ask|have|get|let))\\s*'
+
+/** People often leave out the @ for the last step ("最后由 Lumi 汇总"). Without it that step would be lost. */
+function markNamedSteps(text: string, members: readonly { name: string }[]): string {
+  const names = members.map(member => member.name.trim()).filter(Boolean).sort((a, b) => b.length - a.length)
+    .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (/\w$/.test(name) ? '(?!\\w)' : ''))
+  if (!names.length || !/[@＠]/u.test(text)) return text
+  return text.replace(new RegExp('(' + NEXT_STEP + ')(' + names.join('|') + ')', 'giu'), (whole, step: string, name: string, at: number) =>
+    REFERRED.test(text.slice(at + whole.length)) ? whole : step + '@' + name)
+}
+
 export function maskQuotedText(text: string): string {
   return text.replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"|`[^`\n]*`/gu, '…')
 }
@@ -41,7 +52,7 @@ export function planSpeakers<T extends { id: string; name: string }>(
   text: string, members: readonly T[], order?: ReplyOrder,
 ): SpeakerStages<T> {
   // A quoted @Name is an example, not an address.
-  const source = maskQuotedText(text)
+  const source = markNamedSteps(maskQuotedText(text), members)
   if (order) {
     // The choice changes when members answer. It only adds someone when one member would answer alone.
     const addressed = [...new Set(planSpeakers(text, members).flat())]
