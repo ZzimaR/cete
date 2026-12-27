@@ -18,7 +18,8 @@ try {
   const mask = page.locator('[role=presentation] > [aria-hidden=true]').first()
   await page.addLocatorHandler(mask, async () => {
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
-    else await mask.click({ position: { x: 4, y: 4 } })
+    // The host sheet can appear while Crew Dock is open. It is underneath then, so leave it for later.
+    else if (!await page.locator('dialog:modal').count()) await mask.click({ timeout: 600, position: { x: 4, y: 4 } }).catch(() => {})
   }, { noWaitAfter: true })
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   const welcome = shell.locator('.cete_welcome_actions')
@@ -26,6 +27,7 @@ try {
   assert.deepEqual(await shell.locator('.cete_item_name > span:first-child').allTextContents(), ['Cete 管家'])
   assert.equal(await welcome.locator('button').count(), 3)
   await shell.locator('.cete_dock_btn').click()
+  await shell.locator('.cete_dock_tabs').getByRole('button', { name: '招募' }).click()
   await shell.locator('[data-starter="bot-scribe"]').waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await shell.locator('.cete_item').count(), 1)
