@@ -4,7 +4,7 @@ export const enTelemetry = {
   "最近一次模型输入": "Last model input",
   "首次输入估算": "Initial request estimate",
   "初始文本构成（估算）": "Initial text breakdown (est.)",
-  "系统与角色": "System and agent",
+  "系统与智能体设定": "System and agent",
   "记忆与备忘": "Memory and notes",
   "技能与目录": "Skills and catalog",
   "对话与任务": "Conversation and task",

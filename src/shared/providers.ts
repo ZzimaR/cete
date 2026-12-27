@@ -73,6 +73,14 @@ export function resolveProviderInfo(
   return { id: custom.id, name: custom.name, url, model: custom.model, isCustom: true }
 }
 
+/** Check the shape of a key before it is sent anywhere. An empty key means none. */
+export function validKey(id: ProviderId, key: string) {
+  if (!key) return true
+  if (id === official) return /^sk-[a-zA-Z0-9_-]{12,256}$/.test(key)
+  if (isCustomProviderId(id)) return /^[!-~]{1,512}$/.test(key)
+  return /^[!-~]{12,512}$/.test(key)
+}
+
 export function validModel(id: ProviderId, model: string) {
   if (typeof model !== 'string') return false
   if (id === official) return ['deepseek-flash', 'deepseek-v4-pro'].includes(model)

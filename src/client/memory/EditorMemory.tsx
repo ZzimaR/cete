@@ -45,7 +45,7 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
     !pending.some(p => p.suggestedAction !== 'add' && p.targetMemoryId === m.id && !!p.dmOnly === !!m.dmOnly &&
       (!p.previousContent || p.previousContent === m.content) &&
       (p.suggestedAction === 'archive' || p.content !== m.content))).slice(0, 3) ?? []
-  const toggle = room ? t("允许成员参考各自的角色记忆") : t("启用长期说明")
+  const toggle = room ? t("允许成员参考各自的记忆") : t("启用长期说明")
   const limit = room ? 8000 : 16000
   const control = (
     <div className="cete_memory_control">
@@ -53,7 +53,7 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
         <strong>{toggle}</strong>
         <div id="cete-memory-info" className="cete_hint">{room
           ? t("仅在本群生效。标为「仅单聊」的记忆始终不会带入群聊。")
-          : t("仅控制下方手写内容。单聊和允许角色记忆的群聊会参考它。")}</div>
+          : t("仅控制下方手写内容。单聊和允许成员记忆的群聊会参考它。")}</div>
       </div>
       <button type="button" role="switch" className="cete_memory_switch" aria-label={toggle}
         aria-describedby="cete-memory-info" aria-checked={enabled} onClick={() => setEnabled(!enabled)} />
@@ -69,7 +69,7 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
         </div>
         <textarea id="cete-memory-note" className="cete_textarea" maxLength={limit} value={note}
           onChange={e => setNote(e.target.value)} rows={2}
-          placeholder={room ? t("记录群聊目标、背景约束、技术栈或输出规范，群内每位成员回复时都会自动参考…") : t("填写仅对该角色生效的长期约束或规范…")} />
+          placeholder={room ? t("记录群聊目标、背景约束、技术栈或输出规范，群内每位成员回复时都会自动参考…") : t("填写仅对该智能体生效的长期约束或规范…")} />
         {room ? <span className="cete_hint">{t("所有成员共享，后台任务和验收也会参考。")}</span>
           : !enabled && <span className="cete_hint">{t("关闭时仍可编辑和保存，开启后才会引用。")}</span>}
       </div>
@@ -83,7 +83,7 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
               onResolved?.()
             }} />
           </>}
-          <strong>{room ? t("本群记忆") : t("角色经验")}</strong>
+          <strong>{room ? t("本群记忆") : t("智能体经验")}</strong>
           <div className="cete_hint">{room ? t("仅本群按需引用。可在记忆中心管理全部记录。") : t("按需引用，独立于长期说明。可在记忆中心管理全部记录。")}</div>
           {active.map(m => <div className="cete_memory_entry" key={m.id}>
             <span className="cete_chip">{m.lessonKind ? lessonLabel(m.lessonKind) : TYPE_LABELS[m.type]}</span>

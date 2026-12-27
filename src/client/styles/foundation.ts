@@ -51,6 +51,7 @@ export const foundationStyles = `
   --cete-done: var(--dsw-alias-state-done-primary, #4f46e5);
   --cete-sidebar-w: 258px;
   --cete-content-width: 760px;
+  --cete-page-width: 920px;
   --cete-r-sm: 8px;
   accent-color: var(--cete-accent);
 }

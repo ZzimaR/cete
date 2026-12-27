@@ -11,9 +11,29 @@
 - 在群里同时 @ 多位成员（空格、逗号、`、`、「和」或 and 连接都可以），他们会同时开始回复，各自独立作答，按你点名的顺序显示。写明先后时依次进行，例如 `@A 写方案，然后 @B 复核`，后一位会读到前一位的结果。发送前，输入框上方会显示谁来回复、是否同时，可一键切换。点名后不再额外调用模型判断由谁发言。只是提到某位成员的作品或请人私信对方时，对方不会回复。
 - 多轮圆桌的第一轮改为各自独立、同时发表看法，之后再轮流讨论。同时回复的成员在同一目录执行命令时仍会依次进行。一位失败不影响其他人，可单独重试。
 - 出错时统一说明原因和可做的操作，原始报错收在「错误详情」里。没有内容的失败回复不再提供保存为记忆或技能。
-- 编辑智能体、群聊或团队草稿时，按 Esc、点空白处或取消会先确认，不再直接丢掉改动。清理托管目录前会列出文件数量、大小和位置。消息中的成员名称重新与文字对齐。设置页统一从左上角返回。
+- 编辑智能体、群聊或团队草稿时，按 Esc、点空白处或取消会先确认，不再直接丢掉改动。清理托管目录前会列出文件数量、大小和位置。消息中的成员名称重新与文字对齐。
 
-- 新装桌面版和 DSH 插件只创建 Cete 管家。首屏可只读打开项目、整理材料或体验团队协作。鱼才码头按需添加助手和团队。升级后沿用已有角色、群聊和历史。在全新配置上，按名称或 ID 调用示例角色的脚本需要先创建对应角色。
+- 首次使用时，首屏先请你连接模型。桌面版直接在卡片里选服务商、粘贴密钥并测试，密钥格式不对会当场说明。没有连接就发送时，填好密钥后草稿会自动发出。DSH 插件会说明去哪里填写。
+- 设置改为单独的一整页，左侧是「返回」和五个分类（模型、智能体默认值、外观、输入与通知、数据），右侧内容居中。所有修改自动保存。
+- 新增快捷键：搜索、新会话、设置，以及切换到前九个智能体或群聊。搜索窗口也能直接跳到智能体和群聊。完整列表见使用指南。鼠标停在侧栏列表上时，新消息不会让条目换位置。
+- 每个操作只保留一个入口，各页面共用同一种标题栏，按 Esc 离开。位置变化如下：
+
+  | 操作 | 原来 | 现在 |
+  | --- | --- | --- |
+  | 新建智能体、群聊 | 侧栏「更多」、分区「+」 | 鱼才码头 |
+  | 技能 | 侧栏「更多」、设置 → 技能中心 | 侧栏「技能」 |
+  | 定时任务 | 侧栏「更多」 | 收件箱页的标签 |
+  | 用量与预算、使用指南 | 侧栏「更多」 | 左下角头像菜单 |
+  | 宿主工具 | 侧栏「更多」 | 使用指南 |
+  | 模型与连接 | 设置 → 模型与连接 | 设置 → 模型 |
+  | 语义召回、工具、超时与上下文 | 设置 → 通用设置 | 设置 → 智能体默认值 |
+  | 语言、侧栏布局、展开执行过程 | 设置 → 通用设置、外观与导航 | 设置 → 外观 |
+  | 托盘、开机启动、桌面通知 | 设置 → 桌面与工具 | 设置 → 输入与通知 |
+  | 备份、存储与诊断 | 设置 → 存储与诊断 | 设置 → 数据 |
+
+- 用词统一为「智能体」「群聊」「会话」。「团队」只指模板，「成员」只指群聊里的智能体。没有用过的「原有会话」不再显示，权限菜单合并了重复的选项并标出默认值。
+
+- 新装桌面版和 DSH 插件只创建 Cete 管家。首屏可只读打开项目、整理材料或体验多人协作。鱼才码头按需添加智能体和团队模板。升级后沿用已有智能体、群聊和历史。在全新配置上，按名称或 ID 调用示例智能体的脚本需要先创建对应智能体。
 
 - 输入框可切换项目、打开文件夹或回到托管目录。同一角色或群聊可按项目保留会话和手写约定。权限菜单只调整当前会话，选项取决于宿主。
 - 点击交付文件可在侧栏查看文本、Markdown、CSV 和图片。回复下方列出已记录的文件改动和行数。逐文件核对差异并确认后可撤销或重新应用。仅支持主目录内完整记录的受支持文本，不涵盖终端、二进制文件或已有其他改动的版本。
@@ -31,9 +51,29 @@
 - Mention several members in a room, joined by spaces, commas, `、`, 和 or "and", and they start replying at the same time. Each answers independently, and replies appear in the order you mentioned them. State an order to make them take turns, for example `@A draft it, then @B review it`. The later member reads the earlier result. Before you send, a line above the message box shows who will reply and whether they reply together, with one click to switch. Mentions no longer need an extra model call to pick speakers. A member whose work you only refer to, or whom you ask someone to message privately, does not reply.
 - Roundtables now open with independent views given at the same time, followed by discussion in turn. Members who reply together still take turns running commands in a shared folder. One failure does not affect the others and can be retried by itself.
 - Errors share one layout that states the cause and what you can do. The original message is under **Error details**. Failed replies without content no longer offer to be saved as a memory or skill.
-- Editing an agent, room or team draft asks before Escape, a click outside or Cancel discards your changes. Clearing managed folders first shows the number, size and location of the files. Member names in messages line up with the text again. Settings now has one way back, at the top left.
+- Editing an agent, room or team draft asks before Escape, a click outside or Cancel discards your changes. Clearing managed folders first shows the number, size and location of the files. Member names in messages line up with the text again.
 
-- New Desktop and DSH installations start with Cete Butler alone. Open a project read-only, organize notes or try teamwork from the welcome screen. Add assistants and teams on demand from Crew Dock. Upgrades preserve existing roles, rooms and history. Scripts targeting sample roles by name or ID must create those roles first on a fresh profile.
+- The first screen now starts by connecting a model. On Desktop, choose a provider, paste the key and test it right in the card. A key in the wrong format is explained on the spot. If you send before connecting, the waiting draft goes out as soon as the key works. The DSH plugin tells you where to enter it.
+- Settings is now a page of its own, with **Back** and five sections (Model, Agent defaults, Appearance, Input & notifications, Data) on the left and centered content on the right. Every change saves automatically.
+- New keyboard shortcuts open search, a new session and settings, and switch to the first nine agents or rooms. Search also jumps straight to agents and rooms. See the Guide for the full list. New messages no longer reorder the sidebar while the pointer is over it.
+- Each action has one entry, and pages share one title bar and close with Escape. What moved:
+
+  | Action | Before | Now |
+  | --- | --- | --- |
+  | Create an agent or room | Sidebar **More**, section **+** | Crew Dock |
+  | Skills | Sidebar **More**, Settings → Skill center | **Skills** in the sidebar |
+  | Scheduled tasks | Sidebar **More** | A tab on the Inbox page |
+  | Usage and budgets, Guide | Sidebar **More** | Profile menu at the bottom left |
+  | Host tools | Sidebar **More** | Guide |
+  | Model and connection | Settings → Model and connection | Settings → Model |
+  | Semantic recall, tools, timeout and context | Settings → General | Settings → Agent defaults |
+  | Language, sidebar layout, expanded execution details | Settings → General, Appearance and navigation | Settings → Appearance |
+  | Tray, start at login, desktop notifications | Settings → Desktop and tools | Settings → Input & notifications |
+  | Backup, storage and diagnostics | Settings → Storage and diagnostics | Settings → Data |
+
+- Wording is now consistent: agent, room and session. "Team" only means a template, and "member" only means an agent in a room. An original session you never used stays hidden, and the permission menu merges duplicate choices and marks the default.
+
+- New Desktop and DSH installations start with Cete Butler alone. Open a project read-only, organize notes or try working together from the welcome screen. Add agents and team templates on demand from Crew Dock. Upgrades preserve existing agents, rooms and history. Scripts targeting sample agents by name or ID must create those agents first on a fresh profile.
 
 - Switch projects, open a folder or return to the managed workspace from the composer. Each agent or room can keep separate project conversations and user-written notes. The permission menu affects the current session only and reflects host capabilities.
 - Open text, Markdown, CSV and image deliveries in the side panel. Recorded changes and line counts appear below replies. Review a diff and confirm undo or reapply per file. Only fully captured, supported text files in the primary folder qualify. Shell commands, binary files and diverged versions are excluded.

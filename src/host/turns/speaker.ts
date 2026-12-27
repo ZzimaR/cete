@@ -407,7 +407,7 @@ export async function executeSpeakerTurn(
     const aborted = timedOut || userAborted || isAbortError(err)
     const abortedReason: 'timeout' | 'user' | undefined = timedOut ? 'timeout' : (aborted ? 'user' : undefined)
     const msg = timedOut
-      ? `单轮无进展超时（连续 ${speakerTimeoutSec} 秒无新进展或达安全上限），可在群组/角色设置中调高超时阈值。`
+      ? `单轮无进展超时（连续 ${speakerTimeoutSec} 秒无新进展或达安全上限），可在群聊或智能体设置中调高超时阈值。`
       : errorMessage(err)
     if (publicTask) {
       if (userAborted) services.tasks.markCancelled(publicTask.id, '任务已由用户取消')

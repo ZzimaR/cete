@@ -277,8 +277,8 @@ function registerSettings(backups: BackupManager) {
       }
       const info = resolveProviderInfo(current.provider, current.customProviders)
       return await checkConnection(preferences.credential(), current.model, current.provider, info?.isCustom ? info.url : undefined)
-    } catch {
-      return { status: 'failed' as const }
+    } catch (error) {
+      return { status: error instanceof Error && error.cause === 'rejected' ? 'rejected' as const : 'failed' as const }
     }
   })
 }

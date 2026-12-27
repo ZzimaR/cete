@@ -25,10 +25,10 @@ export function TeamActivity({
 }: Props) {
   const items = activeTeamActivity?.items ?? []
   return (
-    <div className="cete_activity_wrap" role="region" aria-label={t("{name} 的团队动态", { name: bot.name })}>
+    <div className="cete_activity_wrap" role="region" aria-label={t("{name} 的群聊动态", { name: bot.name })}>
       <div className="cete_activity_bar">
         <div className="cete_activity_note">
-          <span>{t("{name} 的团队动态", { name: bot.name })}</span>
+          <span>{t("{name} 的群聊动态", { name: bot.name })}</span>
         </div>
         <button
           type="button"
@@ -47,13 +47,13 @@ export function TeamActivity({
           <button type="button" className="cete_btn" onClick={() => void loadTeamActivity(bot.id)}>{t("重试")}</button>
         </div>
       ) : activityLoading && !activeTeamActivity ? (
-        <div className="cete_hero"><DivingIndicator label={t("正在读取团队动态…")} /></div>
+        <div className="cete_hero"><DivingIndicator label={t("正在读取群聊动态…")} /></div>
       ) : items.length === 0 ? (
         <div className="cete_hero cete_activity_empty">
           <Icon name="users" size={24} />
-          <div className="cete_hero_title">{t("暂无团队动态")}</div>
+          <div className="cete_hero_title">{t("暂无群聊动态")}</div>
           <div className="cete_hero_desc">
-            {t("{name} 在团队房间发言后，回复会出现在这里。", { name: bot.name })}
+            {t("{name} 在群聊中发言后，回复会出现在这里。", { name: bot.name })}
           </div>
         </div>
       ) : (
@@ -78,15 +78,15 @@ export function TeamActivity({
                     />
                     <span className="cete_activity_room_name">{item.roomName}</span>
                     {!item.isCurrentMember ? (
-                      <span className="cete_chip" title={t("该角色已不在当前房间成员列表中")}>{t("曾参与")}</span>
+                      <span className="cete_chip" title={t("该智能体已不在当前群聊成员列表中")}>{t("曾参与")}</span>
                     ) : null}
                     {item.viaDm ? (
-                      <span className="cete_handoff_pill" title={`在房间内由 @${item.replyToBotName || '队友'} 通过协作私信委派`}>
+                      <span className="cete_handoff_pill" title={t("由 @{name} 在群聊中私信委派", { name: item.replyToBotName || t("队友") })}>
                         <Icon name="mail" size={11} strokeWidth={2} />
                         <span>{t("协作私信 · ")}{item.replyToBotName ? teammateLink(item.replyToBotName) : t("队友")}</span>
                       </span>
                     ) : item.replyToBotName ? (
-                      <span className="cete_handoff_pill" title={`由 @${item.replyToBotName} 点名接力`}>
+                      <span className="cete_handoff_pill" title={t("由 @{name} 点名接力", { name: item.replyToBotName })}>
                         <Icon name="cornerDownRight" size={11} strokeWidth={2} />
                         <span>{t("接力")} {teammateLink(item.replyToBotName)}</span>
                       </span>
@@ -97,9 +97,9 @@ export function TeamActivity({
                     type="button"
                     className="cete_activity_open_btn"
                     onClick={() => selectItem(item.roomId, item.sessionId)}
-                    title={`打开来源房间「${item.roomName}」`}
+                    title={t("打开来源群聊「{name}」", { name: item.roomName })}
                   >
-                    <span>{t("打开来源房间")}</span>
+                    <span>{t("打开来源群聊")}</span>
                     <Icon name="arrowRight" size={12} />
                   </button>
                 </div>
@@ -116,7 +116,7 @@ export function TeamActivity({
           })}
           {activeTeamActivity?.hasMore ? (
             <div className="cete_activity_more">
-              {t("已展示最近 {count} 条（共 {total} 条），更早内容请打开对应团队房间查看。", { count: items.length, total: activeTeamActivity.total })}
+              {t("已展示最近 {count} 条（共 {total} 条），更早内容请打开对应群聊查看。", { count: items.length, total: activeTeamActivity.total })}
             </div>
           ) : null}
         </div>

@@ -51,14 +51,13 @@ export const sessionStyles = `
   }
 }
 .cete_sidebar .cete_item[data-selected=true] {
-  --cete-item-bg: color-mix(in srgb, var(--cete-fg) 6%, var(--cete-rail));
+  --cete-item-bg: var(--cete-session-selected);
   background: var(--cete-item-bg);
 }
-@media (hover: hover) {
-  .cete_sidebar .cete_item[data-selected=true]:hover {
-    --cete-item-bg: color-mix(in srgb, var(--cete-fg) 8%, var(--cete-rail));
-    background: var(--cete-item-bg);
-  }
+/* When its open session is listed below, only that session is highlighted. */
+.cete_sidebar .cete_tree_node:has(.cete_tree_session[aria-current=true]) > .cete_item[data-selected=true]:not(:hover) {
+  --cete-item-bg: var(--cete-rail);
+  background: transparent; box-shadow: none;
 }
 .cete_sidebar .cete_item[data-dragging=true] { opacity: 0.42; }
 .cete_sidebar .cete_item[data-drop=before]::after,
@@ -350,7 +349,7 @@ export const sessionStyles = `
 .cete_compose_scope { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .cete_compose_scope:disabled { opacity: .7; pointer-events: none; }
 .cete_modal.cete_sessions_browser { width: min(560px, 100%); }
-.cete_modal.cete_session_search { width: min(610px, 100%); height: min(380px, 100%); }
+.cete_modal.cete_session_search { width: min(610px, 100%); height: min(540px, 100%); }
 .cete_sessions_browser:not(.cete_session_search) .cete_modal_body { gap: 12px; }
 .cete_sessions_browser:not(.cete_session_search) .cete_hint { margin: 0; }
 .cete_sessions_browser:not(.cete_session_search) .cete_segment { margin-bottom: 2px; }

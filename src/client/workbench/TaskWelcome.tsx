@@ -7,13 +7,12 @@ import type { WorkSessions } from './useWorkSessions.ts'
 const actions = [
   ['bot-researcher', 'folder', '打开项目', 'Orca 只读查看文件夹', 'chat'],
   ['bot-scribe', 'file', '整理一份材料', 'Lumi 提炼要点和待办', 'parallel'],
-  ['room-acceptance', 'users', '体验团队协作', 'Lumi 起草，Moby 复核', 'review'],
+  ['room-acceptance', 'users', '体验多人协作', 'Lumi 起草，Moby 复核', 'review'],
 ] as const
 
-export function TaskWelcome({ sessions, browse, begin, canRead }: {
+export function TaskWelcome({ sessions, begin, canRead }: {
   canRead: boolean
   sessions: WorkSessions
-  browse: () => void
   begin: (id: string, text: string, review: boolean, projectSession?: string) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
@@ -26,7 +25,7 @@ export function TaskWelcome({ sessions, browse, begin, canRead }: {
     try {
       // Cancelling the native dialog should leave the roster untouched.
       if (id === 'bot-researcher' && !canRead) {
-        setError(t("当前宿主未提供只读权限，请通过角色设置选择工作目录。"))
+        setError(t("当前宿主未提供只读权限，请在智能体设置中选择工作目录。"))
         return
       }
       if (id === 'bot-researcher' && !window.ceteDesktop && path === undefined) {
@@ -76,7 +75,6 @@ export function TaskWelcome({ sessions, browse, begin, canRead }: {
           <Icon name="arrowRight" size={14} />
         </button>)}
     </div>
-    <button type="button" className="cete_text_action" onClick={browse} disabled={busy}>{t("浏览更多角色")}</button>
     {error && <div role="alert" className="cete_modal_error">{error}</div>}
   </>
 }

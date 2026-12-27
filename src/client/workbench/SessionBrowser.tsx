@@ -1,7 +1,8 @@
 import { branchableMessageIds } from '../../shared/sessions/branch.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { MessageRecord, PublicBotRecord } from '../../shared/types.ts'
-import { displayBotName, getLocale, t } from '../i18n.ts'
+import { displayBotDescription, displayBotName, getLocale, t } from '../i18n.ts'
+import { shortcutKeys } from '../shortcuts.ts'
 import { channelGroupName, readChannelGroups } from './channelGroups.ts'
 import { avatarFor } from './display.tsx'
 import { HistorySearch } from '../WorkspaceTools.tsx'
@@ -17,9 +18,12 @@ interface BrowserProps {
   titleFor: (row: WorkSession) => string
   choose: (row: WorkSession) => void
   onHistorySelect: (targetId: string, sessionId?: string) => void
+  /** Sidebar order. The first nine have a shortcut. */
+  order: string[]
+  open: (targetId: string) => void
 }
 
-export function SessionBrowser({ sessions, bots, targetId, initialScope = '', titleFor, choose, onHistorySelect }: BrowserProps) {
+export function SessionBrowser({ sessions, bots, targetId, initialScope = '', titleFor, choose, onHistorySelect, order, open }: BrowserProps) {
   const [scope, setScope] = useState(initialScope)
   const [groups] = useState(readChannelGroups)
   const [loading, setLoading] = useState(false)
@@ -30,6 +34,7 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [history, setHistory] = useState(false)
+  const [numbered] = useState(order)
   const close = () => sessions.setBrowser(false)
   useEffect(() => {
     // The focused submit button can be disabled while searching, leaving focus on body.
@@ -55,6 +60,13 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
     (!scope || row.targetId === scope) && archived === (row.archivedAtMs !== undefined))
   const filtered = rows.filter(row => !needle ||
     [titleFor(row), row.project?.cwd, targets.get(row.targetId), roster.get(row.targetId)?.description, row.lastPreview].some(part => part?.toLocaleLowerCase().includes(needle)))
+  const rank = (bot: PublicBotRecord) => {
+    const index = numbered.indexOf(bot.id)
+    return index < 0 ? numbered.length : index
+  }
+  const people = scope || archived ? [] : bots
+    .filter(bot => !needle || [targets.get(bot.id), bot.description].some(part => part?.toLocaleLowerCase().includes(needle)))
+    .sort((a, b) => rank(a) - rank(b)).slice(0, needle ? 6 : 5)
   useEffect(() => {
     if (history) return
     // The current target is refreshed separately by useWorkSessions.
@@ -82,7 +94,15 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
   }
   return <div className="cete_backdrop" onClick={e => { if (e.target === e.currentTarget) close() }}>
     <section className="cete_modal cete_sessions_browser cete_session_search" role="dialog" aria-modal="true" aria-label={t("查找会话")}
-      onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.stopPropagation(); if (editing) setEditing(undefined); else close() } }}>
+      onKeyDown={e => {
+        if (e.nativeEvent.isComposing) return
+        if (e.key === 'Escape') { e.stopPropagation(); if (editing) setEditing(undefined); else close(); return }
+        const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+        if (!step || history || !(e.target instanceof HTMLElement) || !e.target.matches('input[type=search], .cete_session_hit')) return
+        e.preventDefault()
+        const stops = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('input[type=search], .cete_session_hit'))
+        stops[Math.max(0, Math.min(stops.length - 1, stops.indexOf(e.target) + step))]?.focus()
+      }}>
       <div className="cete_modal_head">
         <div className="cete_segment">
           <button type="button" className="cete_segment_opt" aria-pressed={!history} data-active={!history}
@@ -92,8 +112,8 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
         </div>
         <select className="cete_input cete_session_scope" aria-label={t("搜索范围")} value={scope}
           onChange={event => { resetSearch(); setScope(event.target.value) }}>
-          <option value="">{t("全部对象")}</option>
-          {scope && !targets.has(scope) && <option value={scope} disabled>{t("对象已移除")}</option>}
+          <option value="">{t("全部智能体与群聊")}</option>
+          {scope && !targets.has(scope) && <option value={scope} disabled>{t("智能体或群聊已移除")}</option>}
           {!!direct.length && <optgroup label={t("私聊")}>
             {direct.map(bot => <option key={bot.id} value={bot.id}>@ {targets.get(bot.id)}</option>)}
           </optgroup>}
@@ -108,14 +128,30 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
           initialQuery={query} onQueryChange={setQuery} onSelect={onHistorySelect} />
       </div> : <>
       <div className="cete_session_filters">
-        <input type="search" autoFocus className="cete_input" value={query} maxLength={200} aria-label={t("筛选会话标题或对象")}
-          placeholder={t("筛选会话标题或对象")} onChange={e => { resetSearch(); setQuery(e.target.value) }} />
+        <input type="search" autoFocus className="cete_input" value={query} maxLength={200} aria-label={t("搜索智能体、群聊或会话")}
+          placeholder={t("搜索智能体、群聊或会话")} onChange={e => { resetSearch(); setQuery(e.target.value) }}
+          onKeyDown={e => {
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            if (people[0]) open(people[0].id)
+            else if (filtered[0]) choose(filtered[0])
+          }} />
         <button className="cete_btn cete_btn_sm" data-active={archived} aria-pressed={archived}
           onClick={() => { resetSearch(); setArchived(!archived) }}><Icon name="archive" size={14} />{archived ? t("返回活跃会话") : t("已归档")}</button>
       </div>
       <div className="cete_modal_body">
         {error && <div role="alert" className="cete_modal_error">{error}</div>}
-        {filtered.length === 0 && <p className="cete_hint">{busy || loading ? t("加载中…") : t("没有匹配项")}</p>}
+        {people.length > 0 && <section className="cete_switch" aria-label={t("智能体与群聊")}>
+          <h3>{t("智能体与群聊")}</h3>
+          {people.map(bot => <button key={bot.id} type="button" className="cete_session_hit" onClick={() => open(bot.id)}>
+            {avatarFor(bot, 28, 'idle', false)}
+            <strong>{targets.get(bot.id)}</strong>
+            <small>{displayBotDescription(bot) || (bot.kind === 'room' ? t("{count} 位成员", { count: bot.memberIds.length }) : t("智能体"))}</small>
+            {rank(bot) < 9 && rank(bot) < numbered.length && <kbd>{shortcutKeys(rank(bot) + 1)}</kbd>}
+          </button>)}
+          {filtered.length > 0 && <h3>{t("会话")}</h3>}
+        </section>}
+        {filtered.length === 0 && !people.length && <p className="cete_hint">{busy || loading ? t("加载中…") : t("没有匹配项")}</p>}
         {filtered.map(row => <div className="cete_session_result" key={row.id} data-current={row.id === sessions.key}>
           {editing?.id === row.id ? <form onSubmit={e => { e.preventDefault(); void save(row, 'rename') }}>
             <input autoFocus className="cete_input" value={title} maxLength={160} aria-label={t("会话标题")} onChange={e => setTitle(e.target.value)} />
@@ -187,7 +223,7 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
           <button type="button" className="cete_segment_opt" data-active={branch} disabled={busy} onClick={() => setBranch(true)}>{t("从消息分支")}</button>
         </div>
         {branch ? <>
-          <p className="cete_hint">{t("在同一对象下新建会话，只保留截至所选消息的可用对话文字。")}</p>
+          <p className="cete_hint">{t("在同一智能体或群聊下新建会话，只保留截至所选消息的可用对话文字。")}</p>
           {eligible.size ? <div className="cete_session_excerpt" aria-label={t("选择分支起点")}>
             {messages.map(m => eligible.has(m.id) && <button type="button" key={m.id} aria-pressed={selected === m.id}
               disabled={busy} title={m.text} onClick={() => setSelected(m.id)}>

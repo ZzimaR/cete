@@ -176,8 +176,6 @@ export const editorStyles = `
   .cete_editor_modal .cete_modal_body { padding: 16px; }
   .cete_editor_modal .cete_modal_foot { padding-inline: 16px; }
   .cete_modal_tabs { margin-inline: 16px; gap: 2px; }
-  .cete_cfg_main_head { min-height: 92px; padding-inline: 16px; }
-  .cete_cfg_main_body { padding-inline: 16px; }
 }
 
 .cete_template_picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

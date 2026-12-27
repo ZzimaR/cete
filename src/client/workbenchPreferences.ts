@@ -66,6 +66,7 @@ export function subscribeWorkbenchPreferences(listener: () => void) {
   }
 }
 
+/** Returns false when the choice could only be kept for this visit. */
 export function updatePreferences(changes: Partial<WorkbenchPreferences>) {
   snapshot = { ...snapshot, ...changes }
   try {
@@ -73,6 +74,7 @@ export function updatePreferences(changes: Partial<WorkbenchPreferences>) {
     temporary = false
   } catch { temporary = true }
   notify()
+  return !temporary
 }
 
 export function prefersLessMotion() { return snapshot.reduceMotion }

@@ -25,12 +25,12 @@ function Portrait({ name, url }: { name: string; url?: string }) {
   </span>
 }
 
-export function Viewer({ identity, subtitle, statusTone, onRefresh, onSettings }: {
+export function Viewer({ identity, subtitle, statusTone, onUsage, onGuide }: {
   identity?: ViewerIdentity
   subtitle?: string
   statusTone?: 'ok' | 'warn'
-  onRefresh: () => void
-  onSettings: () => void
+  onUsage: () => void
+  onGuide: () => void
 }) {
   const [nickname, setNickname] = useState(localName)
   const [draft, setDraft] = useState<string>()
@@ -96,11 +96,11 @@ export function Viewer({ identity, subtitle, statusTone, onRefresh, onSettings }
           placeholder={t("本机昵称")} value={draft} onChange={event => setDraft(event.target.value)} />
         <button type="submit" aria-label={t("保存昵称")}><Icon name="check" size={16} /></button>
       </form>)}
-      <button type="button" onClick={() => { close(); onSettings() }}>
-        <Icon name="settings" size={15} />{t("设置")}
+      <button type="button" onClick={() => { close(); onUsage() }}>
+        <Icon name="chart" size={15} />{t("用量与预算")}
       </button>
-      <button type="button" title={t("刷新")} onClick={() => { close(true); onRefresh() }}>
-        <Icon name="refresh" size={15} />{t("刷新")}
+      <button type="button" onClick={() => { close(); onGuide() }}>
+        <Icon name="book" size={15} />{t("使用指南")}
       </button>
     </div>}
   </div>

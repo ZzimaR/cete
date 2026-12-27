@@ -629,7 +629,7 @@ export function BotEditorModal({
             aria-selected={activeTab === 'memory'} data-active={activeTab === 'memory'}
             aria-controls="cete-memory-panel" onClick={() => setActiveTab('memory')}>
             <Icon name="brain" size={15} />
-            {kind === 'room' ? t("群聊记忆") : tabLabel(t("角色记忆"), t("记忆"))}
+            {kind === 'room' ? t("群聊记忆") : tabLabel(t("智能体记忆"), t("记忆"))}
           </button>
           {kind === 'bot' ? (
             <button
@@ -703,7 +703,7 @@ export function BotEditorModal({
               </label>
 
               <div className="cete_field">
-                <span className="cete_label">{kind === 'room' ? t("群组头像") : t("智能体头像")}</span>
+                <span className="cete_label">{kind === 'room' ? t("群聊头像") : t("智能体头像")}</span>
                 <div className="cete_av_grid">
                   {avatarPresetsFor(kind).map(p => (
                     <button
@@ -805,7 +805,7 @@ export function BotEditorModal({
                   aria-label={t("系统提示词")}
                   value={systemPrompt}
                   onChange={event => setSystemPrompt(event.target.value)}
-                  placeholder={t("定义它的角色、语气与工作方式…")}
+                  placeholder={t("定义它的职责、语气与工作方式…")}
                   spellCheck={false}
                 />
               )}
@@ -817,7 +817,7 @@ export function BotEditorModal({
               <div className="cete_field">
                 <span className="cete_label">{t("成员 · 已选 {count}", { count: memberIds.length })}</span>
                 {soloBots.length === 0 ? (
-                  <div className="cete_hint">{t("请先创建至少一个智能体，再把它们拉进团队。")}</div>
+                  <div className="cete_hint">{t("请先创建至少一个智能体，再把它们加入群聊。")}</div>
                 ) : (
                   <div className="cete_member_list">
                     {soloBots.map(bot => {
@@ -896,7 +896,7 @@ export function BotEditorModal({
               <WorkspaceFoldersField
                 host={workspaceHost}
                 label={t("共享工作目录")}
-                hint={desktop ? t("频道中的 Agent 共用这个工作区。") : t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群内所有 Agent 成员共享此目录列表。")}
+                hint={desktop ? t("群聊中的智能体共用这个工作区。") : t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群内所有 Agent 成员共享此目录列表。")}
                 cwd={cwd}
                 extraCwds={extraCwds}
                 writeCwds={writeCwds}
@@ -1127,7 +1127,7 @@ export function BotEditorModal({
                   </div>
                   <WorkspaceFoldersField
                     label={t("工作目录")}
-                    hint={desktop ? t("私聊使用此目录，频道内使用频道工作区。") : t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群聊目录在对应群内自动生效，自定义目录用于 1:1 私聊。")}
+                    hint={desktop ? t("私聊使用此目录，群聊中使用群聊的工作区。") : t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群聊目录在对应群内自动生效，自定义目录用于 1:1 私聊。")}
                     cwd={cwd}
                     extraCwds={extraCwds}
                     writeCwds={writeCwds}

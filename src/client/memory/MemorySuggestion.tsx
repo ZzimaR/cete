@@ -16,7 +16,7 @@ export interface MemorySuggestionListProps {
 
 const SCOPE_LABELS: Record<MemoryScope, string> = localize({
   user: '全局偏好',
-  bot: '角色记忆',
+  bot: '智能体记忆',
   room: '群聊记忆',
 })
 

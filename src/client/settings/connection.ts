@@ -1,0 +1,30 @@
+import type { TestConnectionResult } from '../../shared/desktop.ts'
+import { isBuiltInProvider, official, providers, validKey, type CustomProvider, type ProviderId } from '../../shared/providers.ts'
+import { t } from '../i18n.ts'
+
+export function providerName(id: ProviderId, customProviders?: readonly CustomProvider[]) {
+  if (id === 'qwen') return t("阿里云百炼（北京）")
+  if (id === 'zhipu') return t("智谱 AI")
+  if (id === 'siliconflow') return t("硅基流动")
+  if (isBuiltInProvider(id)) return providers[id].name
+  return customProviders?.find(item => item.id === id)?.name ?? id
+}
+
+/** Say what is wrong with the shape of a key before sending it anywhere. */
+export function keyProblem(id: ProviderId, key: string) {
+  if (validKey(id, key)) return ''
+  if (/\s/.test(key)) return t("密钥中间有空格或换行，请重新复制。")
+  if (id === official && !key.startsWith('sk-')) return t("DeepSeek 密钥以 sk- 开头，请检查是否复制了别的内容。")
+  return t("密钥长度或字符不对，请重新复制完整的密钥。")
+}
+
+export function testNote(result: TestConnectionResult) {
+  const count = result.models?.length ?? 0
+  switch (result.status) {
+    case 'listed': return t("连接成功，获取到 {count} 个模型", { count })
+    case 'unlisted': return t("已连接（{count} 个可用模型），列表中没有当前模型，请在下方选择或核对模型 ID。", { count })
+    case 'unsupported': return t("此接口未提供模型列表，无法验证连接。可手动填写模型 ID。")
+    case 'rejected': return t("服务商拒绝了这个密钥。请确认密钥有效，并且属于所选服务商。")
+    default: return t("连接失败，请检查接口地址、密钥和网络。")
+  }
+}

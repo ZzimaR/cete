@@ -106,7 +106,9 @@ export const conversationStyles = `
   min-height: 0;
   overflow-y: auto;
   overflow-anchor: none;
-  padding: 8px 24px 24px;
+  /* With the 8px gutters, the thread keeps the same edges as the composer whether or not it scrolls. */
+  scrollbar-gutter: stable both-edges;
+  padding: 8px 16px 24px;
 }
 .cete_thread {
   max-width: var(--cete-content-width);
@@ -124,11 +126,8 @@ export const conversationStyles = `
 }
 .cete_guide_link:hover { background: var(--cete-hover); color: var(--cete-accent); }
 .cete_guide { max-width: 660px; margin: 22px auto; }
-.cete_guide header, .cete_guide h3, .cete_guide header button { display: flex; align-items: center; gap: 7px; }
-.cete_guide header { justify-content: space-between; }
-.cete_guide header button { margin: 0; }
+.cete_guide h3 { display: flex; align-items: center; gap: 7px; }
 .cete_guide_room { margin: 18px 0 0; width: 100%; overflow-wrap: anywhere; }
-.cete_guide h2 { font-size: 20px; margin: 0; }
 .cete_guide h3 { font-size: 14px; margin: 24px 0 10px; overflow-wrap: anywhere; }
 .cete_guide_grid, .cete_guide .cete_starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 8px; margin: 0; }
 .cete_starters { margin-top: 12px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 7px; }
@@ -234,6 +233,27 @@ export const conversationStyles = `
 }
 .cete_hero > .cete_av { margin-bottom: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 -4px 0 rgba(0,0,0,0.16), 0 10px 30px -12px var(--cete-av-bg, #334155); }
 .cete_hero .cete_welcome_actions + .cete_text_action { align-self: center; margin: 2px auto 0; }
+.cete_connect {
+  width: 100%; display: grid; gap: 14px; padding: 18px; margin-top: 14px; text-align: start;
+  border: 1px solid color-mix(in srgb, var(--cete-brand) 45%, var(--cete-line)); border-radius: 16px; background: var(--cete-surface);
+}
+.cete_connect header { display: flex; align-items: center; gap: 12px; }
+.cete_connect header > div { flex: 1; min-width: 0; }
+.cete_connect header b { font-size: 15px; font-weight: 600; }
+.cete_connect header small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.5; color: var(--cete-fg-3); }
+.cete_connect .cete_btn { flex: none; }
+.cete_connect_form { display: grid; gap: 10px; }
+.cete_connect_form small, .cete_connect_reason { font-size: 12.5px; line-height: 1.5; color: var(--cete-fg-3); }
+.cete_connect_form small .cete_text_action { margin-inline-start: 6px; }
+.cete_connect_fields { display: flex; flex-wrap: wrap; gap: 8px; }
+.cete_connect_fields .cete_input { height: 38px; }
+.cete_connect_fields select { flex: 0 1 170px; min-width: 0; }
+.cete_connect_fields input { flex: 1 1 200px; min-width: 0; }
+.cete_connect_fields .cete_btn { height: 38px; }
+.cete_connect_problem .cete_text_action { min-height: 0; }
+.cete_connect_problem { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; line-height: 1.5; color: var(--cete-err); }
+.cete_connect_dialog { width: min(560px, 100%); }
+.cete_connect_dialog .cete_hint { margin: 0 0 14px; }
 .cete_start_path { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; width: min(420px, 100%); }
 .cete_start_path label { width: 100%; text-align: left; font-size: 13px; }
 .cete_start_path input { margin-top: 8px; width: 100%; }
@@ -258,6 +278,12 @@ export const conversationStyles = `
   .cete_tide { height: 88px; }
   .cete_hero .cete_starters { gap: 7px; margin-top: 6px; }
   .cete_hero .cete_starter { padding: 10px 12px; gap: 9px; }
+}
+/* Connecting a model comes first, so its card and the starters share the first screen. */
+@media (max-height: 940px) {
+  .cete_hero:has(.cete_connect) { margin-top: clamp(0px, 100vh - 815px, 60px); gap: 8px; }
+  .cete_hero:has(.cete_connect) .cete_tide { height: 84px; }
+  .cete_hero:has(.cete_connect) .cete_connect { margin-top: 8px; }
 }
 /* Reserve space for all three actions above the composer on short screens. */
 @media (max-height: 750px) {
@@ -836,7 +862,7 @@ export const conversationStyles = `
 @media (hover: hover) and (pointer: fine) {
   .cete_turn:not(:last-child):not(:hover):not(:focus-within) .cete_msg_actions { opacity: 0; }
 }
-@media (max-width: 540px) {
+@media (max-width: 767px) {
   .cete_remember_btn span { display: none; }
 }
 

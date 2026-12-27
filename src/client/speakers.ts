@@ -44,7 +44,7 @@ function summarize(run: RunState, speakers: ReadonlyMap<string, SpeakerState>): 
 
 export function toolLabel(name: string): string {
   const known: Record<string, string> = {
-    cete_dm: t("私信同事中…"),
+    cete_dm: t("正在私信其他智能体…"),
     cete_handoff: t("移交发言"),
     cete_delegate_async: t("派发后台任务"),
     cete_task_status: t("查询任务状态"),

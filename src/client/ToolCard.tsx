@@ -63,7 +63,7 @@ export function CeteToolCard({ toolName, phase, block, useDisclosure }: ToolView
   } else if (toolName === 'cete_history') {
     summary = `${String(meta?.name || args.bot || '')}${meta ? ` · ${String(meta.count ?? 0)} 条` : ''}`
   } else if (toolName === 'cete_status') {
-    summary = meta ? `${String(meta.botsCount ?? 0)} Bot · ${String(meta.roomsCount ?? 0)} 房间` : t("检查状态")
+    summary = meta ? t("{bots} 个智能体，{rooms} 个群聊", { bots: String(meta.botsCount ?? 0), rooms: String(meta.roomsCount ?? 0) }) : t("检查状态")
   } else {
     summary = String(meta?.fileName || args.filePath || args.attachmentId || '')
   }

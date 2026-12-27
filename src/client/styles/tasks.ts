@@ -4,7 +4,7 @@ export const taskStyles = `
   min-height: 0;
   display: flex;
   flex-direction: column;
-  width: min(100%, 920px);
+  width: min(100%, var(--cete-page-width));
   margin: 0 auto;
   padding: 16px 24px;
   container: tasks / inline-size;

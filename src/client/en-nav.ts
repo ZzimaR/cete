@@ -2,18 +2,8 @@ import { roleStrings } from './en-roles.ts'
 
 export const navStrings: Record<string, string> = {
   ...roleStrings,
-  "查找会话和历史消息": "Find sessions and messages",
   "鱼才码头": "Crew Dock",
-  "工作台工具": "Workbench tools",
-  "管理用量和定时任务，查看工具与指南": "Manage usage and scheduled tasks. Explore tools and guides.",
-  "查看模型用量和预算提醒": "Check model usage and budget alerts",
-  "安排周期性工作，检查执行记录": "Schedule recurring work and inspect run history",
-  "查看当前对象可以使用的工具": "See which tools are available for this conversation",
-  "打开技能库": "Open skill library",
-  "学习会话、群组协作和记忆的用法": "Explore sessions, teamwork and memory",
-  "本地模板可直接预览，确认后才会创建。": "Preview a local template and review it before creating.",
   "搜索鱼才码头": "Search Crew Dock",
-  "搜索职责、交付物或团队": "Search roles, deliverables or teams",
   "交付": "Output",
   "产品策划": "Product planning",
   "策划鱼": "Planner",

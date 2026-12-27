@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { CeteStore } from '../../lib/index.js'
+import { openUtility } from './navigation.mjs'
 
 const { CETE_WEB_URL, CETE_MEMORY_FIXTURE_DIR, CETE_SHOTS } = process.env
 assert.ok(CETE_WEB_URL && CETE_MEMORY_FIXTURE_DIR)
@@ -15,7 +16,7 @@ const shell = page.locator('.cete_shell')
 const center = shell.locator('.cete_memory_center')
 const button = (root, name) => root.getByRole('button', { name, exact: true })
 async function shot(name) {
-  const subject = name.startsWith('settings-') ? shell.locator('.cete_settings_modal') : shell
+  const subject = name.startsWith('settings-') ? shell.locator('.cete_cfg_shell') : shell
   if (CETE_SHOTS) await subject.screenshot({ path: CETE_SHOTS + '/' + name + '.png', animations: 'disabled' })
 }
 async function theme(scheme) {
@@ -75,7 +76,7 @@ try {
   assert.ok(await tiles.evaluateAll(nodes => nodes.every(node =>
     getComputedStyle(node).backgroundColor !== 'rgba(0, 0, 0, 0)')))
   await shot('chat-dark')
-  const group = shell.locator('.cete_section_toggle').filter({ hasText: '私聊' })
+  const group = shell.locator('.cete_section_toggle').filter({ hasText: '我的智能体' })
   await group.click()
   await group.locator('.cete_unread').waitFor()
   await group.click()
@@ -100,8 +101,7 @@ try {
   await page.keyboard.press('Escape')
   await shell.locator('.cete_editor_modal').waitFor({ state: 'hidden' })
   await theme('light')
-  await shell.locator('.cete_workspace_more summary').click()
-  await button(shell.getByRole('navigation', { name: 'Cete 工作台' }), '记忆中心').click()
+  await openUtility(shell, '记忆中心')
   const examples = center.locator('.cete_memory_start button')
   await examples.last().waitFor()
   assert.equal(await examples.count(), 3)
@@ -113,7 +113,7 @@ try {
   const draft = '仅在私聊中整理周报时，先问我本周的重点。'
   await note.fill(draft)
   page.once('dialog', dialog => dialog.dismiss())
-  await button(center, '返回对话').click()
+  await shell.locator('[data-memory]').click()
   assert.equal(await note.inputValue(), draft)
   const changeAudience = async name => {
     await button(center, '记忆作用域').click()
@@ -123,7 +123,7 @@ try {
   assert.equal(await note.inputValue(), '')
   assert.ok(await button(center, '保存记忆').isDisabled())
   await note.fill('全组草稿')
-  await changeAudience('角色记忆（单个智能体）')
+  await changeAudience('智能体记忆（单个智能体）')
   assert.equal(await note.inputValue(), draft)
   const memories = () => page.evaluate(async () => (await (await fetch('/api/cete/memories')).json()).memories)
   assert.equal((await memories()).length, 0)
@@ -140,8 +140,7 @@ try {
   await button(center, '去对话里试试').click()
   await shell.locator('.cete_header_title').filter({ hasText: members.find(m => m.id === saved[0].scopeId).name }).waitFor()
   await shell.locator('.cete_item').filter({ hasText: room.name }).first().click()
-  await shell.locator('.cete_workspace_more summary').click()
-  await button(shell.getByRole('navigation', { name: 'Cete 工作台' }), '记忆中心').click()
+  await openUtility(shell, '记忆中心')
   await button(center.locator('.cete_memory_card'), '编辑').click()
   await changeAudience('群聊记忆（单个群聊）')
   const approve = center.getByRole('checkbox', { name: '我已检查内容，确认更改使用范围' })
@@ -159,34 +158,26 @@ try {
   await page.setViewportSize(desktop)
   await button(center, '记忆偏好').click()
   await shell.locator('.cete_cfg_shell').waitFor()
-  const settings = shell.locator('.cete_settings_modal')
-  await settings.getByRole('tab', { name: '通用设置', selected: true }).waitFor()
-  const save = button(settings, '保存设置')
-  assert.ok(await save.isDisabled())
+  const settings = shell.locator('.cete_cfg_shell')
+  await settings.getByRole('tab', { name: '智能体默认值', selected: true }).waitFor()
   await shot('settings-dark')
   await theme('light')
   await shot('settings-light')
-  const policy = settings.locator('select').first()
+  const policy = settings.getByLabel('保存记忆', { exact: true })
   await policy.selectOption('manual')
-  assert.ok(await save.isEnabled())
-  page.once('dialog', dialog => dialog.dismiss())
-  await page.keyboard.press('Escape')
-  assert.equal(await policy.inputValue(), 'manual')
-  await save.click()
   await settings.getByText('已保存', { exact: true }).waitFor()
-  assert.ok(await save.isDisabled())
-  await page.keyboard.press('Escape')
-  await settings.waitFor({ state: 'hidden' })
+  assert.equal(await policy.inputValue(), 'manual')
+  await page.locator('body').press('Escape')
+  await settings.waitFor({ state: 'detached' })
   await page.evaluate(() => localStorage.setItem('cete.locale', 'en'))
   await page.reload()
   await button(page, 'Cete').first().click()
   await shell.locator('.cete_item').filter({ hasText: room.name }).first().click()
   await footer.getByText('小禾').waitFor()
-  await shell.locator('.cete_workspace_more summary').click()
   await button(shell.getByRole('navigation', { name: 'Cete workbench' }), 'Memory').click()
   await button(center, 'Try an example').click()
   await center.getByText('Who should remember this next time?').waitFor()
-  const actions = shell.locator('.cete_workspace_nav > button, .cete_workspace_more summary')
+  const actions = shell.locator('.cete_workspace_nav > button')
   assert.ok(await actions.evaluateAll(nodes => nodes.length >= 4 && nodes.every(node => node.scrollWidth <= node.clientWidth + 1)))
   await shot('memory-en')
   await page.setViewportSize({ width: 320, height: 750 })

@@ -67,23 +67,26 @@ export function useTaskCenter(
     const resume = () => { if (!document.hidden) void loadAll(true) }
     void loadAll()
     document.addEventListener('visibilitychange', resume)
+    window.addEventListener('focus', resume)
     return () => {
       generation.current++
       document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('focus', resume)
     }
   }, [loadAll])
 
   const progressing = tasks.some(task => task.question || taskGroup(task) === 'active')
-  // Schedule the next poll only after the previous snapshot has settled.
+  // Schedule the next poll only after the previous snapshot has settled. There is no manual refresh.
   useEffect(() => {
-    if ((!progressing && !syncError) || busy) return
+    if (busy) return
+    const delay = progressing || syncError ? 3000 : 15_000
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
       if (!document.hidden) await loadAll(true)
-      if (!stopped) timer = setTimeout(poll, 3000)
+      if (!stopped) timer = setTimeout(poll, delay)
     }
-    timer = setTimeout(poll, 3000)
+    timer = setTimeout(poll, delay)
     return () => { stopped = true; clearTimeout(timer) }
   }, [progressing, loadAll, busy, syncError])
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import type { DesktopSettings, SettingsPatch, TestConnectionResult } from '../../shared/desktop.ts'
 import {
   isBuiltInProvider,
@@ -17,53 +17,13 @@ import { effortNames, supportedEfforts, type Effort } from '../../shared/reasoni
 import { ModelControl, PickerMenu } from '../workbench/ComposerControls.tsx'
 import { Icon } from '../icons.tsx'
 import { getLocale, t } from '../i18n.ts'
-import { Options, Switch } from './WorkbenchOptions.tsx'
+import { keyProblem, providerName, testNote } from './connection.ts'
+import { Choice, SettingGroup, SettingRow, TextSetting, Toggle, useReported } from './rows.tsx'
+import { useDesktopSettings, type DesktopState } from './useDesktopSettings.ts'
 
 const models: Array<[DesktopSettings['model'], string]> = [
   ['deepseek-flash', 'DeepSeek Flash'], ['deepseek-v4-pro', 'DeepSeek V4 Pro'],
 ]
-
-function providerName(id: ProviderId, customProviders?: readonly CustomProvider[]) {
-  if (id === 'qwen') return t("阿里云百炼（北京）")
-  if (id === 'zhipu') return t("智谱 AI")
-  if (id === 'siliconflow') return t("硅基流动")
-  if (isBuiltInProvider(id)) return providers[id].name
-  return customProviders?.find(item => item.id === id)?.name ?? id
-}
-
-function useDesktopSettings() {
-  const [settings, setSettings] = useState<DesktopSettings>()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(false)
-  useEffect(() => {
-    const bridge = window.ceteDesktop
-    if (!bridge) return
-    let pending = true
-    const off = bridge.onSettings(value => {
-      pending = false
-      setSettings(value)
-      setError(false)
-    })
-    void bridge.getSettings().then(value => {
-      if (pending) setSettings(value)
-    }).catch(() => { if (pending) setError(true) })
-    return () => { pending = false; off() }
-  }, [])
-  const save = async (patch: SettingsPatch) => {
-    if (busy || !window.ceteDesktop) return false
-    setBusy(true)
-    setError(false)
-    try {
-      setSettings(await window.ceteDesktop.saveSettings({ expectedProvider: settings?.provider, ...patch }))
-      return true
-    } catch {
-      // Never echo native exception text or credentials in the UI.
-      setError(true)
-      return false
-    } finally { setBusy(false) }
-  }
-  return { settings, busy, save, error }
-}
 
 /** Only offer model changes when the agent follows the desktop defaults. */
 export function DesktopModelPicker({ onConfigure }: { onConfigure: () => void }) {
@@ -127,8 +87,11 @@ function emptyCustomDraft(): CustomDraft {
   return { name: '', baseUrl: '', apiKey: '', model: '', models: [] }
 }
 
-export function DesktopOptions({ section }: { section: 'provider' | 'desktop' }) {
-  const { settings, save, error, busy } = useDesktopSettings()
+export function DesktopModels({ desktop }: { desktop: DesktopState }) {
+  const { settings, busy, clearError } = desktop
+  const report = useReported()
+  const save = (patch: SettingsPatch) => report(desktop.save(patch))
+  const error = desktop.error
   const [candidate, choose] = useState<ProviderId>()
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
@@ -138,8 +101,6 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
   const [modelFilter, setModelFilter] = useState('')
   const [customForm, setCustomForm] = useState<CustomDraft | null>(null)
   const [customTesting, setCustomTesting] = useState(false)
-  const [workspaceDraft, setWorkspaceDraft] = useState<string | null>(null)
-  const modelInput = useRef<HTMLInputElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
   const bridge = window.ceteDesktop
 
@@ -170,32 +131,6 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
   const switching = viewedId !== settings.provider
   const disabled = busy || pending || customTesting
 
-  const pickFolder = async () => {
-    setPending(true)
-    setNotice('')
-    try {
-      const folder = await bridge.chooseFolder()
-      if (folder && await save({ defaultWorkspace: folder })) {
-        setWorkspaceDraft(null)
-        setNotice(t("已保存默认目录"))
-      }
-    } catch { setNotice(t("无法选择工作目录。")) }
-    finally { setPending(false) }
-  }
-  const saveWorkspacePath = async (raw: string) => {
-    const next = raw.trim()
-    setNotice('')
-    if (next === settings.defaultWorkspace) {
-      setWorkspaceDraft(null)
-      return
-    }
-    if (await save({ defaultWorkspace: next })) {
-      setWorkspaceDraft(null)
-      setNotice(next ? t("已保存默认目录") : t("已重置默认目录"))
-    } else {
-      setNotice(t("请输入有效的本地目录路径。"))
-    }
-  }
   const test = async () => {
     setNotice('')
     setPending(true)
@@ -206,13 +141,7 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
       if (fetched.length > 0) {
         await save({ models: fetched, expectedProvider: settings.provider })
       }
-      setNotice(result.status === 'listed'
-        ? t("连接成功，获取到 {count} 个模型", { count: fetched.length })
-        : result.status === 'unlisted'
-          ? t("已连接（{count} 个可用模型），列表中没有当前模型，请在下方选择或核对模型 ID。", { count: fetched.length })
-          : result.status === 'unsupported'
-            ? t("此接口未提供模型列表，无法验证连接。可手动填写模型 ID。")
-            : t("连接失败，请检查接口地址、密钥和网络。"))
+      setNotice(testNote(result))
     } catch { setNotice(t("连接失败，请检查接口地址、密钥和网络。")) }
     finally { setPending(false) }
   }
@@ -221,12 +150,15 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
     if (!input) return
     const apiKey = clear ? '' : input.value.trim()
     if (!clear && !apiKey) { input.focus(); return }
-    setNotice('')
+    const problem = keyProblem(settings.provider, apiKey)
+    setNotice(problem)
+    if (problem) { input.focus(); return }
     if (await save({ apiKey, expectedProvider: settings.provider })) {
       input.value = ''
       setListed([])
       setRemoving(false)
       setNotice(clear ? t("已移除本地密钥") : t("已更新密钥"))
+      if (!clear) await test()
     }
   }
 
@@ -275,7 +207,7 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
               : t("连接成功，未返回可用模型 ID，请手动填写。"))
             : result.status === 'unsupported'
               ? t("此接口未提供 /models 列表，请手动填写模型 ID。")
-              : t("连接失败，请检查 Base URL、API Key 与网络。")
+              : result.status === 'rejected' ? testNote(result) : t("连接失败，请检查 Base URL、API Key 与网络。")
         return { ...prev, model: nextModel, models: fetched, testStatus: result.status, testNote: note }
       })
     } catch {
@@ -335,18 +267,11 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
   const allProviderIds: ProviderId[] = [...builtInIds, ...customProviders.map(item => item.id)]
 
   return <>
-    {error && <div className="cete_modal_error" role="alert">{t("未能更新桌面设置。请检查输入后重试。")}</div>}
-    {section === 'provider' ? <>
-      <div className="cete_cfg_card">
-        <div className="cete_cfg_head">
-          <div className="cete_card_title">{t("模型服务商")}</div>
-          {!customForm && (
-            <button type="button" className="cete_btn" disabled={disabled} onClick={openAddCustom}>
-              <Icon name="plus" size={14} />{t("添加自定义服务商")}
-            </button>
-          )}
-        </div>
-
+    <SettingGroup title={t("模型服务商")} note={t("密钥按服务商分别保存。绿点表示已设置。")} action={!customForm && (
+      <button type="button" className="cete_btn cete_btn_sm" disabled={disabled} onClick={openAddCustom}>
+        <Icon name="plus" size={14} />{t("添加自定义服务商")}
+      </button>)}>
+      <div className="cete_set_block">
         <div className="cete_provider_grid" role="radiogroup" aria-label={t("模型服务商")}>
           {allProviderIds.map(id => {
             const isActive = id === settings.provider
@@ -364,6 +289,7 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
                 data-viewed={isViewed}
                 disabled={disabled}
                 onClick={() => {
+                  clearError()
                   setCustomForm(null)
                   setDeletingCustom(null)
                   choose(id === settings.provider ? undefined : id)
@@ -482,156 +408,107 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
           </div>
         ) : (
           <>
-            <div className="cete_provider_endpoint_row">
-              <code className="cete_endpoint_url">{viewedInfo?.url}</code>
-              {viewedCustom && (
-                <div className="cete_provider_inline_acts">
-                  <button type="button" className="cete_btn" disabled={disabled} onClick={() => openEditCustom(viewedCustom)}>
-                    <Icon name="edit" size={13} />{t("编辑")}
-                  </button>
-                  {deletingCustom === viewedCustom.id ? (
-                    <>
-                      <button type="button" className="cete_btn cete_btn_danger" disabled={disabled}
-                        onClick={() => void confirmDeleteCustom(viewedCustom.id)}>{t("确认删除")}</button>
-                      <button type="button" className="cete_btn" disabled={disabled}
-                        onClick={() => setDeletingCustom(null)}>{t("取消")}</button>
-                    </>
-                  ) : (
-                    <button type="button" className="cete_btn" disabled={disabled} onClick={() => setDeletingCustom(viewedCustom.id)}>
-                      <Icon name="trash" size={13} />{t("删除")}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {switching ? (
-              <>
-                <div className="cete_hint">{t("切换后，使用默认模型的对话、定时任务和后台请求会将上下文发送给新服务商。密钥分别保存。")}</div>
-                <div className="cete_workspace_actions">
-                  <button type="button" className="cete_btn cete_btn_primary" disabled={disabled}
-                    onClick={async () => { if (await save({ provider: viewedId })) choose(undefined) }}>{t("切换服务商")}</button>
-                  <button type="button" className="cete_btn" onClick={() => choose(undefined)} disabled={disabled}>{t("取消")}</button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="cete_hint">{source[settings.credentialStorage]}</div>
-                <form className="cete_key_setup" onSubmit={event => { event.preventDefault(); void saveKey(false) }}>
-                  <input type="password" autoComplete="new-password" spellCheck={false} className="cete_input" required
-                    ref={keyInput} disabled={disabled} aria-label={current + " API Key"}
-                    placeholder={settings.hasKey ? t("输入新密钥以替换") : current + " API Key"} />
-                  <button type="submit" className="cete_btn cete_btn_primary" disabled={disabled}>{t("保存密钥")}</button>
-                </form>
-                <div className="cete_workspace_actions">
-                  <button type="button" className="cete_btn" disabled={disabled || (!activeIsCustom && !settings.hasKey)} onClick={() => void test()}>
-                    {pending ? t("正在测试…") : t("测试连接并获取模型")}
-                  </button>
-                  {settings.hasKey && settings.credentialStorage !== 'environment' && (
-                    removing ? <>
-                      <button type="button" className="cete_btn cete_btn_danger" disabled={disabled} onClick={() => void saveKey(true)}>{t("确认移除密钥")}</button>
-                      <button type="button" className="cete_btn" disabled={disabled} onClick={() => setRemoving(false)}>{t("取消")}</button>
-                    </> : <button type="button" className="cete_btn" disabled={disabled} onClick={() => setRemoving(true)}>{t("移除密钥")}</button>
-                  )}
-                </div>
-                <div className="cete_hint">{t("测试只使用当前服务商的密钥查询模型列表。")}</div>
-                {notice && <span role="status" className="cete_hint">{notice}</span>}
-              </>
-            )}
+            {error && <div className="cete_modal_error" role="alert">{t("未能更新桌面设置。请检查输入后重试。")}</div>}
           </>
         )}
       </div>
+      {!customForm && <>
+        <SettingRow label={t("接口地址")} hint={<code className="cete_endpoint_url">{viewedInfo?.url}</code>}>
+          {viewedCustom && <>
+            <button type="button" className="cete_btn" disabled={disabled} onClick={() => openEditCustom(viewedCustom)}>{t("编辑")}</button>
+            {deletingCustom === viewedCustom.id ? <>
+              <button type="button" className="cete_btn cete_btn_danger" disabled={disabled}
+                onClick={() => void confirmDeleteCustom(viewedCustom.id)}>{t("确认删除")}</button>
+              <button type="button" className="cete_btn" disabled={disabled} onClick={() => setDeletingCustom(null)}>{t("取消")}</button>
+            </> : <button type="button" className="cete_btn" disabled={disabled} onClick={() => setDeletingCustom(viewedCustom.id)}>{t("删除")}</button>}
+          </>}
+        </SettingRow>
+        {switching ? <SettingRow label={t("切换到 {name}", { name: providerName(viewedId, customProviders) })}
+          hint={t("切换后，使用默认模型的对话、定时任务和后台请求会将上下文发送给新服务商。密钥分别保存。")}>
+          <button type="button" className="cete_btn" onClick={() => choose(undefined)} disabled={disabled}>{t("取消")}</button>
+          <button type="button" className="cete_btn cete_btn_primary" disabled={disabled}
+            onClick={async () => { if (await save({ provider: viewedId })) choose(undefined) }}>{t("切换服务商")}</button>
+        </SettingRow> : <>
+          <SettingRow label={t("API 密钥")} hint={source[settings.credentialStorage]}>
+            <form className="cete_key_setup" onSubmit={event => { event.preventDefault(); void saveKey(false) }}>
+              <input type="password" autoComplete="new-password" spellCheck={false} className="cete_input" required
+                ref={keyInput} disabled={disabled} aria-label={current + " API Key"}
+                placeholder={settings.hasKey ? t("输入新密钥以替换") : current + " API Key"} />
+              <button type="submit" className="cete_btn cete_btn_primary" disabled={disabled}>{t("保存密钥")}</button>
+            </form>
+          </SettingRow>
+          <SettingRow label={t("连接")} hint={<span role="status">{notice || t("测试只使用当前服务商的密钥查询模型列表。")}</span>}>
+            {settings.hasKey && settings.credentialStorage !== 'environment' && (removing ? <>
+              <button type="button" className="cete_btn cete_btn_danger" disabled={disabled} onClick={() => void saveKey(true)}>{t("确认移除密钥")}</button>
+              <button type="button" className="cete_btn" disabled={disabled} onClick={() => setRemoving(false)}>{t("取消")}</button>
+            </> : <button type="button" className="cete_btn" disabled={disabled} onClick={() => setRemoving(true)}>{t("移除密钥")}</button>)}
+            <button type="button" className="cete_btn" disabled={disabled || (!activeIsCustom && !settings.hasKey)} onClick={() => void test()}>
+              {pending ? t("正在测试…") : t("测试连接并获取模型")}
+            </button>
+          </SettingRow>
+        </>}
+      </>}
+    </SettingGroup>
 
-      {!switching && !customForm && <div className="cete_cfg_card">
-        <div className="cete_card_title">{levels.length ? t("模型与推理") : t("模型 ID")}</div>
-        {settings.provider === official ? <>
-          <Options label={t("桌面默认模型")} value={settings.model} options={models} disabled={disabled}
-            onChange={model => void save({ model })} />
-        </> : <>
-          {activeListed.length > 0 && (
-            <div className="cete_fetched_models">
-              {activeListed.length > 10 && (
-                <input
-                  className="cete_input"
-                  value={modelFilter}
-                  placeholder={t("筛选已获取的 {count} 个模型…", { count: activeListed.length })}
-                  onChange={e => setModelFilter(e.target.value)}
-                />
-              )}
-              <div className="cete_model_chips">
-                {filteredModels.slice(0, 30).map(id => (
-                  <button
-                    key={id}
-                    type="button"
-                    className="cete_model_chip"
-                    data-active={settings.model === id}
-                    disabled={disabled}
-                    onClick={() => {
-                      if (modelInput.current) modelInput.current.value = id
-                      setNotice('')
-                      void save({ model: id, expectedProvider: settings.provider }).then(ok => { if (ok) setNotice(t("已切换模型")) })
-                    }}
-                  >
-                    {id}
-                  </button>
-                ))}
-              </div>
+    {!switching && !customForm && <SettingGroup title={t("默认模型")} note={t("用于没有单独指定模型的智能体和后台任务。")}>
+      {settings.provider === official
+        ? <Choice label={t("模型")} value={settings.model} options={models} disabled={disabled} onChange={model => void save({ model })} />
+        : <>
+          {activeListed.length > 0 && <div className="cete_set_block">
+            {activeListed.length > 10 && <input className="cete_input" type="search" value={modelFilter}
+              aria-label={t("筛选已获取的 {count} 个模型…", { count: activeListed.length })}
+              placeholder={t("筛选已获取的 {count} 个模型…", { count: activeListed.length })} onChange={e => setModelFilter(e.target.value)} />}
+            <div className="cete_model_chips">
+              {filteredModels.slice(0, 30).map(id => <button key={id} type="button" className="cete_model_chip"
+                data-active={settings.model === id} disabled={disabled}
+                onClick={() => void save({ model: id, expectedProvider: settings.provider })}>{id}</button>)}
             </div>
-          )}
-          <form className="cete_key_setup" key={settings.provider + settings.model} onSubmit={event => {
-            event.preventDefault()
-            const model = String(new FormData(event.currentTarget).get('model')).trim()
-            if (validModel(settings.provider, model)) {
-              setNotice('')
-              void save({ model, expectedProvider: settings.provider }).then(ok => { if (ok) setNotice(t("已保存模型")) })
-            } else setNotice(t("请检查模型 ID"))
-          }}>
-            <input ref={modelInput} className="cete_input" aria-label={t("模型 ID")} name="model" required maxLength={128}
-              spellCheck={false} defaultValue={settings.model} disabled={disabled} />
-            <button type="submit" className="cete_btn" disabled={disabled}>{t("保存模型")}</button>
-          </form>
+          </div>}
+          <TextSetting key={settings.provider} label={t("模型 ID")} hint={t("从上方选择，或填写服务商提供的名称。")} value={settings.model} disabled={disabled}
+            onSave={async model => validModel(settings.provider, model) && await save({ model, expectedProvider: settings.provider })} />
         </>}
-        {levels.length > 0 && <>
-          <Options<Effort> label={t("推理强度")} value={settings.reasoningEffort} disabled={disabled}
-            options={levels.map(id => [id, t(effortNames[id])])} onChange={reasoningEffort => void save({ reasoningEffort })} />
-          <div className="cete_hint">{t("仅影响采用默认模型的后续请求。更强的推理可能增加用量与耗时。")}</div>
-        </>}
-      </div>}
-    </> : <>
-      <div className="cete_cfg_card">
-        <div className="cete_card_title">{t("工作目录与工具")}</div>
-        <div className="cete_hint">{t("默认目录仅用于新建的角色和频道，已有工作区不受影响。")}</div>
-        <form className="cete_key_setup" onSubmit={event => {
-          event.preventDefault()
-          void saveWorkspacePath(workspaceDraft ?? settings.defaultWorkspace)
-        }}>
-          <input
-            className="cete_input"
-            aria-label={t("默认工作目录")}
-            spellCheck={false}
-            disabled={disabled}
-            value={workspaceDraft ?? settings.defaultWorkspace}
-            onChange={e => { setWorkspaceDraft(e.target.value); setNotice('') }}
-            placeholder={t("输入绝对路径或点击右侧选择目录")}
-          />
-          {workspaceDraft !== null && workspaceDraft.trim() !== settings.defaultWorkspace && (
-            <button type="submit" className="cete_btn cete_btn_primary" disabled={disabled}>{t("保存")}</button>
-          )}
-          <button type="button" className="cete_btn" disabled={disabled} onClick={() => void pickFolder()}><Icon name="folder" size={14} />{t("选择目录")}</button>
-          {(settings.defaultWorkspace || workspaceDraft) && <button type="button" className="cete_btn" disabled={disabled}
-            onClick={() => { setWorkspaceDraft(null); void saveWorkspacePath('') }}>{t("重置")}</button>}
-        </form>
-        {notice && <span role="status" className="cete_hint">{notice}</span>}
-        <Options label={t("每轮最大工具步数")} value={settings.maxToolSteps} disabled={disabled}
-          options={Array.from({ length: 32 }, (_, index) => [index + 1, String(index + 1)])}
-          onChange={maxToolSteps => void save({ maxToolSteps })} />
-      </div>
-      <div className="cete_cfg_card">
-        <div className="cete_card_title">{t("窗口与通知")}</div>
-        <Switch label={t("开机时启动 Cete")} value={settings.startAtLogin} disabled={disabled} onChange={startAtLogin => void save({ startAtLogin })} />
-        <Switch label={t("关闭窗口时最小化到托盘")} value={settings.closeToTray} disabled={disabled} onChange={closeToTray => void save({ closeToTray })} />
-        <Switch label={t("桌面通知")} value={settings.notifications} disabled={disabled} onChange={notifications => void save({ notifications })} />
-      </div>
-    </>}
+      {levels.length > 0 && <Choice<Effort> menu label={t("推理强度")} value={settings.reasoningEffort} disabled={disabled}
+        hint={t("仅影响采用默认模型的后续请求。更强的推理可能增加用量与耗时。")}
+        options={levels.map(id => [id, t(effortNames[id])])} onChange={reasoningEffort => void save({ reasoningEffort })} />}
+    </SettingGroup>}
   </>
+}
+
+/** Workspace and step limit for new agents. */
+export function DesktopWorkspace({ desktop }: { desktop: DesktopState }) {
+  const report = useReported()
+  const [picking, setPicking] = useState(false)
+  const settings = desktop.settings
+  if (!settings) return null
+  const disabled = desktop.busy || picking
+  const pick = async () => {
+    setPicking(true)
+    try {
+      const folder = await window.ceteDesktop!.chooseFolder()
+      if (folder) await report(desktop.save({ defaultWorkspace: folder }))
+    } catch { await report(Promise.resolve(false)) } finally { setPicking(false) }
+  }
+  return <>
+    <TextSetting stacked label={t("默认工作目录")} hint={t("仅用于新建的智能体和群聊，已有工作区不受影响。")} value={settings.defaultWorkspace}
+      disabled={disabled} placeholder={t("输入绝对路径或点击右侧选择目录")} onSave={folder => report(desktop.save({ defaultWorkspace: folder }))}>
+      <button type="button" className="cete_btn" disabled={disabled} onClick={() => void pick()}><Icon name="folder" size={14} />{t("选择目录")}</button>
+      {settings.defaultWorkspace && <button type="button" className="cete_btn" disabled={disabled}
+        onClick={() => void report(desktop.save({ defaultWorkspace: '' }))}>{t("重置")}</button>}
+    </TextSetting>
+    <Choice label={t("每轮最大工具步数")} hint={t("一次回复中最多连续使用多少次工具。")} value={settings.maxToolSteps} disabled={disabled}
+      options={Array.from({ length: 32 }, (_, index) => [index + 1, String(index + 1)] as const)}
+      onChange={maxToolSteps => void report(desktop.save({ maxToolSteps }))} />
+  </>
+}
+
+export function DesktopWindow({ desktop }: { desktop: DesktopState }) {
+  const report = useReported()
+  const settings = desktop.settings
+  if (!settings) return null
+  const set = (patch: SettingsPatch) => void report(desktop.save(patch))
+  return <SettingGroup title={t("窗口与通知")}>
+    <Toggle label={t("桌面通知")} hint={t("回复完成、失败或等你批准时提醒。")} value={settings.notifications} disabled={desktop.busy} onChange={notifications => set({ notifications })} />
+    <Toggle label={t("开机时启动 Cete")} value={settings.startAtLogin} disabled={desktop.busy} onChange={startAtLogin => set({ startAtLogin })} />
+    <Toggle label={t("关闭窗口时最小化到托盘")} hint={t("定时任务和正在进行的回复会继续运行。")} value={settings.closeToTray} disabled={desktop.busy} onChange={closeToTray => set({ closeToTray })} />
+  </SettingGroup>
 }

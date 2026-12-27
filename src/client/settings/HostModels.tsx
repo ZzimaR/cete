@@ -1,0 +1,32 @@
+import type { CeteStatusSnapshot } from '../../shared/types.ts'
+import type { ConfigPageForm } from '../ConfigPage.tsx'
+import { t } from '../i18n.ts'
+import { modelLabel } from '../workbench/display.tsx'
+import { SettingGroup, SettingRow, TextSetting } from './rows.tsx'
+import { useConfigForm } from './useConfigForm.ts'
+
+/** Whether DSH lists models but none of them can be used yet. */
+export function modelsUnavailable(status: CeteStatusSnapshot | null | undefined) {
+  return Boolean(status?.models.length && status.models.every(model => model.available === false))
+}
+
+/** In DSH the host owns providers and keys. Cete only chooses which model to use by default. */
+export function HostModels({ form, status }: { form?: ConfigPageForm; status?: CeteStatusSnapshot }) {
+  const { read, save, readOnly, missing } = useConfigForm(form)
+  const disconnected = modelsUnavailable(status)
+  const reason = status?.models.find(model => model.unavailableReason)?.unavailableReason
+  return <>
+    <SettingGroup title={t("连接")} note={t("服务商、密钥和账号由 DSH 统一管理，请前往 DSH 的「设置 → 模型」修改。")}>
+      <SettingRow label={t("当前模型")} hint={disconnected ? t(reason ?? '') || t("还没有可用的模型。") : undefined}>
+        <span className="cete_set_value" data-ok={status ? !disconnected : undefined}>{!status ? t("正在读取…")
+          : disconnected ? t("未连接") : status.defaultSelection ? modelLabel(status.defaultSelection.model) : t("未设置")}</span>
+      </SettingRow>
+    </SettingGroup>
+    <SettingGroup title={t("默认模型")} note={t("用于没有单独指定模型的智能体和后台任务。")}>
+      {missing ? <div className="cete_set_block"><div className="cete_hint">{t("当前视图未挂载可写配置表单，请在 DSH 插件设置页中调整默认参数。")}</div></div> : <>
+        <TextSetting label={t("默认服务商")} placeholder={t("跟随 DSH")} value={read('defaultProvider', '')} disabled={readOnly} onSave={value => save('defaultProvider', value)} />
+        <TextSetting label={t("默认模型")} placeholder={t("跟随 DSH")} value={read('defaultModel', '')} disabled={readOnly} onSave={value => save('defaultModel', value)} />
+      </>}
+    </SettingGroup>
+  </>
+}

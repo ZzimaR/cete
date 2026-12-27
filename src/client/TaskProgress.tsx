@@ -204,7 +204,7 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
           <summary><Icon name="chevronRight" size={13} />{t("验收详情")}</summary>
           {single && <time>{format(entry.atMs)}</time>}
           {repair && <p>{reason}</p>}
-          {entry.source === 'host' && !entry.failedCheck && <p>{t("系统检查未完成或未通过，本版没有有效的同事结论。")}</p>}
+          {entry.source === 'host' && !entry.failedCheck && <p>{t("系统检查未完成或未通过，本版没有有效的验收结论。")}</p>}
           {entry.source === 'reviewer' && <p>{t("由 {name} 复核", { name: reviewer?.name ?? task.verifierId ?? '' })}</p>}
           <div className="cete_review_full"><MentionText text={entry.reason} /></div>
           {!!entry.sharedRoomMemories && <p>{t("执行人与验收人都加载了 {count} 条相同的群记忆。请以实际检查结果为准。", { count: entry.sharedRoomMemories })}</p>}

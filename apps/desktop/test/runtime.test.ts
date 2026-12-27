@@ -110,7 +110,7 @@ test('connection test lists distinct valid IDs without generating text or passin
   mock.mock.mockImplementation(async () => new Response('', { status: 405 }))
   assert.equal((await checkConnection('test-only', 'other', 'openai')).status, 'unsupported')
   mock.mock.mockImplementation(async () => new Response('', { status: 401 }))
-  await assert.rejects(checkConnection('test-only', 'other', 'openai'), /无效/)
+  await assert.rejects(checkConnection('test-only', 'other', 'openai'), { message: /无效/, cause: 'rejected' })
 })
 
 test('provider boundary, broken streams and API errors fail closed', async t => {

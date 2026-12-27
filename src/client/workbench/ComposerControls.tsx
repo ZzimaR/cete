@@ -1,20 +1,32 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { PublicBotRecord } from '../../shared/types.ts'
+import type { AgentPermissionPreset, PublicBotRecord } from '../../shared/types.ts'
 import { initialWriteCwds } from '../WorkspaceFoldersField.tsx'
 import { ReasoningWaves } from '../ReasoningWaves.tsx'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 import { deepSeekIcon } from '../settings/deepseek-icon.ts'
 
+/** The session choice that means the same as the agent's own setting, when there is one. */
+export function defaultPermission(bot: PublicBotRecord): AgentPermissionPreset | undefined {
+  if (bot.kind === 'room') return
+  if (!window.ceteDesktop || bot.permissionPreset === 'read-only') return bot.permissionPreset
+  const { writable, total } = folderAccess(bot)
+  return writable === 0 ? 'read-only' : writable === total ? 'workspace-write' : undefined
+}
+
+function folderAccess(bot: PublicBotRecord) {
+  const folders = [bot.cwd, ...(bot.extraCwds ?? [])]
+  const permitted = initialWriteCwds(bot)
+  return { writable: folders.filter(path => !path || permitted.includes(path)).length, total: folders.length }
+}
+
 export function permissionSummary(bot: PublicBotRecord) {
-  if (bot.kind === 'room') return t("频道权限")
+  if (bot.kind === 'room') return t("群聊权限")
   if (bot.mode === 'chat') return t("仅对话")
   if (bot.permissionPreset === 'read-only') return t("只读")
   if (window.ceteDesktop) {
-    const folders = [bot.cwd, ...(bot.extraCwds ?? [])]
-    const permitted = initialWriteCwds(bot)
-    const count = folders.filter(path => !path || permitted.includes(path)).length
-    return count === 0 ? t("只读") : count === folders.length ? t("修改前确认") : t("按目录授权")
+    const { writable, total } = folderAccess(bot)
+    return writable === 0 ? t("只读") : writable === total ? t("修改前确认") : t("按目录授权")
   }
   switch (bot.permissionPreset) {
     case 'auto': return t("自动审批")

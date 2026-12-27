@@ -1,3 +1,4 @@
+import { PageHeader } from './workbench/PageFrame.tsx'
 import { useEffect, useRef, useState } from 'react'
 import type { PublicBotRecord } from '../shared/types.ts'
 import type { Breakdown, Budget, Range, Totals, UsageChange, UsageReport } from '../shared/usage.ts'
@@ -40,7 +41,7 @@ function splitModelId(id: string): { provider?: string; name: string } {
   return { provider: id.slice(0, idx), name: id.slice(idx + 1) }
 }
 
-export function UsageCenter({ bots, onClose }: { bots: PublicBotRecord[]; onClose: () => void }) {
+export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
   const [range, setRange] = useState<Range>('month')
   const [group, setGroup] = useState<Group>('model')
   const [data, setData] = useState<UsageReport>()
@@ -70,7 +71,10 @@ export function UsageCenter({ bots, onClose }: { bots: PublicBotRecord[]; onClos
     setData(undefined)
     setActiveDay(null)
     void load()
-    return () => { generation.current++ }
+    // Budgets move while agents work elsewhere. Refresh on return instead of asking for a click.
+    const resume = () => { if (!document.hidden) void load() }
+    window.addEventListener('focus', resume)
+    return () => { generation.current++; window.removeEventListener('focus', resume) }
   }, [range])
 
   const botById = new Map(bots.map(bot => [bot.id, bot]))
@@ -153,19 +157,9 @@ export function UsageCenter({ bots, onClose }: { bots: PublicBotRecord[]; onClos
   }
 
   return (
-    <section className="cete_tasks_panel cete_usage" aria-label={t("用量与预算")}>
-      <header className="cete_tasks_head">
-        <strong>{t("用量与预算")}</strong>
-        <div className="cete_tasks_head_actions">
-          <button className="cete_icon_btn" disabled={busy} aria-label={t("刷新")} onClick={() => void load()}>
-            <Icon name="refresh" />
-          </button>
-          <button className="cete_icon_btn" aria-label={t("关闭")} onClick={onClose}>
-            <Icon name="close" />
-          </button>
-        </div>
-      </header>
-
+    <section className="cete_page" aria-label={t("用量与预算")}>
+      <PageHeader icon="chart" title={t("用量与预算")} />
+      <div className="cete_tasks_panel cete_usage">
       <div className="cete_usage_scroll">
         <div className="cete_usage_toolbar">
           <div className="cete_usage_seg" role="group" aria-label={t("统计范围")}>
@@ -551,6 +545,7 @@ export function UsageCenter({ bots, onClose }: { bots: PublicBotRecord[]; onClos
             </details>
           </>
         )}
+      </div>
       </div>
     </section>
   )

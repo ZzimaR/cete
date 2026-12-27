@@ -100,6 +100,8 @@ export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<H
   useLayoutEffect(() => {
     const node = tipRef.current
     if (!tip || !node || !tip.target.isConnected) return
+    // The top layer is placed against the window. Host panels with containment would shift a fixed element.
+    if (!node.matches(':popover-open')) node.showPopover()
     const rect = tip.target.getBoundingClientRect()
     const tipRect = node.getBoundingClientRect()
     const gap = 7
@@ -117,7 +119,7 @@ export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<H
 
   if (!tip) return null
   return (
-    <div ref={tipRef} className="cete_tooltip" role="tooltip" aria-live="off">
+    <div ref={tipRef} popover="manual" className="cete_tooltip" role="tooltip" aria-live="off">
       {tip.text}
     </div>
   )

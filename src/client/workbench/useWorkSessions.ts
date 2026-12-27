@@ -4,6 +4,7 @@ import { ceteApi } from '../api.ts'
 import { t } from '../i18n.ts'
 import type { Submission } from '../useOutbox.ts'
 import type { WorkbenchPreferences } from '../workbenchPreferences.ts'
+import { isUnusedOriginal } from './sessionList.ts'
 
 export type WorkSession = SessionListItem & { draft?: boolean; confirmedId?: string; projectSource?: string }
 export type WorkSessions = ReturnType<typeof useWorkSessions>
@@ -242,7 +243,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   const all = [...drafts.map(row => row.projectSource ? {
     ...row, project: catalog.get(row.targetId)?.find(item => item.id === row.projectSource)?.project,
   } : row), ...[...catalog.values()].flat().filter(row => !pendingIds.has(row.id))]
-  const sorted = all.sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
+  const sorted = all.filter(row => !isUnusedOriginal(row, all, key, pins)).sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
     (b.lastAtMs ?? b.updatedAtMs) - (a.lastAtMs ?? a.updatedAtMs))
   return {
     drafts, selections, catalog, allLoaded, restoreDrafts, configure, openProject, createProject,

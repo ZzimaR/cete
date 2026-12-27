@@ -25,7 +25,7 @@ try {
   await welcome.waitFor()
   assert.deepEqual(await shell.locator('.cete_item_name > span:first-child').allTextContents(), ['Cete 管家'])
   assert.equal(await welcome.locator('button').count(), 3)
-  await shell.getByText('浏览更多角色', { exact: true }).click()
+  await shell.locator('.cete_dock_btn').click()
   await shell.locator('[data-starter="bot-scribe"]').waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await shell.locator('.cete_item').count(), 1)

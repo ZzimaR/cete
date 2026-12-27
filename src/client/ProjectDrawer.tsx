@@ -129,7 +129,7 @@ export function ProjectDrawer({
         channelMemory: memory,
       })
       onSaved(updated)
-      setSaveNotice(t("已保存，本频道所有成员可见"))
+      setSaveNotice(t("已保存，本群所有成员可见"))
       setTimeout(() => setSaveNotice(''), 2500)
     } catch (err) {
       setSaveNotice(err instanceof Error ? err.message : String(err))
@@ -285,7 +285,7 @@ export function ProjectDrawer({
               />
               {cwdError ? <div className="cete_modal_error">{cwdError}</div> : null}
               <div className="cete_proj_drawer_row">
-                <span className="cete_hint">{window.ceteDesktop ? t("频道中的 Agent 共用这个工作区。") : t("附加目录会同步注册到 DSH 权限，终端与最终执行仍由 DSH 控制")}</span>
+                <span className="cete_hint">{window.ceteDesktop ? t("群聊中的智能体共用这个工作区。") : t("附加目录会同步注册到 DSH 权限，终端与最终执行仍由 DSH 控制")}</span>
                 <div className="cete_workspace_actions">
                   <button type="button" className="cete_btn cete_proj_btn" disabled={savingCwd} onClick={() => { setFolders(null); setCwdError('') }}>
                     {t("取消")}
@@ -349,7 +349,7 @@ export function ProjectDrawer({
               ) : activeDir.status === 'unreadable' ? (
                 <div className="cete_hint">{t("无法读取目录，请检查当前进程的访问权限。")}</div>
               ) : activeDir.files.length === 0 ? (
-                <div className="cete_hint">{t("目录中还没有文件。Agent 成员在此频道创建或修改的文件会显示在这里。")}</div>
+                <div className="cete_hint">{t("目录中还没有文件。Agent 成员在此群聊中创建或修改的文件会显示在这里。")}</div>
               ) : (
                 <WorkspaceTree botId={room.id} sessionId={sessionId} files={activeDir.files} canPreview={activeDir.isPrimary} showSize />
               )}

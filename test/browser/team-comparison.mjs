@@ -1,6 +1,7 @@
 // Create two matching teams and exercise the optional regression team on supported builds.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+import { openDock } from './navigation.mjs'
 
 const url = process.env.CETE_WEB_URL
 assert.ok(url, 'Set CETE_WEB_URL to a disposable DSH Web profile.')
@@ -34,9 +35,7 @@ try {
   const button = name => wizard.getByRole('button', { name, exact: true })
   const open = async () => {
     await shell.locator('.cete_item').first().waitFor()
-    await shell.locator('.cete_workspace_more summary').click()
-    await nav.getByRole('button', { name: /Cete 管家/ }).click()
-    await shell.getByRole('button', { name: '创建向导' }).click()
+    await openDock(shell)
   }
   await open()
   const initial = await getBots()
@@ -45,7 +44,7 @@ try {
     drafts++
     return route.abort()
   })
-  await button('协作团队').click()
+  await button('团队模板').click()
   const cards = wizard.locator('.cete_wizard_cards button')
   const titles = await cards.locator('strong').allTextContents()
   const direct = titles.includes('修复搭档')
@@ -73,7 +72,7 @@ try {
   for (let i = 0; i < 2; i++) {
     if (i) {
       await open()
-      await button('协作团队').click()
+      await button('团队模板').click()
     }
     await cards.getByText(direct ? '修复搭档' : '软件交付组', { exact: true }).click()
     const actions = ['choose']
@@ -114,7 +113,7 @@ try {
   }
   if (titles.includes('回归排查组')) {
     await open()
-    await button('协作团队').click()
+    await button('团队模板').click()
     await cards.getByText('回归排查组', { exact: true }).click()
     const name = await wizard.getByLabel('群聊名称').inputValue()
     await button('确认创建').click()
@@ -155,7 +154,7 @@ try {
     assert.ok((await input.inputValue()).startsWith('@' + members[0].name + ' @' + members[1].name + ' '))
     await page.setViewportSize({ width: 1360, height: 860 })
     await open()
-    await button('协作团队').click()
+    await button('团队模板').click()
     await wizard.getByLabel('沿用已有团队分工').selectOption(room.id)
     assert.equal(await wizard.getByLabel('项目约定').inputValue(), '')
     const toggles = wizard.locator('.cete_role_toggle')

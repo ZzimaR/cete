@@ -1,7 +1,9 @@
 import type { DispatchMode, PublicBotRecord } from '../../shared/types.ts'
 import { Icon } from '../icons.tsx'
 import { t } from '../i18n.ts'
+import { shortcutKeys } from '../shortcuts.ts'
 import { avatarFor } from './display.tsx'
+import { PageHeader } from './PageFrame.tsx'
 
 const examples = [
   ['chat', 'users', '一起讨论', '听听不同看法', '我们想做一个让人愿意每天打开的工具。大家各提一个想法，再选出最值得试的那个。'],
@@ -40,23 +42,20 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
   selectRoom: (id: string) => void
   members: PublicBotRecord[]
   fill?: (text: string, mode: DispatchMode) => void
-  actions: Record<'chat' | 'team' | 'workspace' | 'memory' | 'skills' | 'tasks' | 'schedule' | 'host', () => void>
+  actions: Record<'team' | 'workspace' | 'memory' | 'skills' | 'tasks' | 'schedule' | 'host', () => void>
 }) {
   const links = [
-    ['host', 'layers', window.ceteDesktop ? '工作区工具' : 'DSH 子代理', window.ceteDesktop ? '查看可用的文件与协作工具' : '检查当前角色的委派工具'],
-    ['team', 'users', '组建团队', '请管家帮你搭配成员'],
+    ['host', 'layers', window.ceteDesktop ? '工作区工具' : 'DSH 子代理', window.ceteDesktop ? '查看可用的文件与协作工具' : '检查当前智能体的委派工具'],
+    ['team', 'users', '组建群聊', '请管家帮你搭配成员'],
     ['workspace', 'folder', '关联本地项目', '选择当前会话的工作目录'],
     ['tasks', 'check', '查看交付进度', '跟进任务、返工和验收'],
-    ['memory', 'brain', '记住我的偏好', '为自己或团队保存一条记忆'],
+    ['memory', 'brain', '记住我的偏好', '为自己或群聊保存一条记忆'],
     ['skills', 'sparkle', '复用常用做法', '创建技能后，在对话中输入 / 调用'],
     ['schedule', 'clock', '定时执行', '安排周期任务，查看记录'],
   ] as const
-  return <div className="cete_scroll">
-    <section className="cete_guide" aria-label={t("使用指南")}>
-      <header>
-        <h2>{t("使用指南")}</h2>
-        <button className="cete_text_action" type="button" onClick={actions.chat}><Icon name="arrowLeft" size={14} />{t("返回会话")}</button>
-      </header>
+  return <section className="cete_page" aria-label={t("使用指南")}>
+    <PageHeader icon="book" title={t("使用指南")} />
+    <div className="cete_scroll"><div className="cete_guide">
       {members.length >= 2 && bot && <>
         <h3>{avatarFor(bot, 22)}{bot.name}</h3>
         <RoomExamples members={members} fill={fill} full />
@@ -75,6 +74,13 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
             <Icon name="chevronRight" size={14} />
           </button>)}
       </div>
-    </section>
-  </div>
+      <h3>{t("快捷键")}</h3>
+      <dl className="cete_guide_keys">
+        <div><dt>{t("查找智能体、会话和历史消息")}</dt><dd><kbd>{shortcutKeys('find')}</kbd></dd></div>
+        <div><dt>{t("新会话")}</dt><dd><kbd>{shortcutKeys('new')}</kbd></dd></div>
+        <div><dt>{t("打开侧栏中的第 1 到 9 项")}</dt><dd><kbd>{shortcutKeys(1)}</kbd> – <kbd>9</kbd></dd></div>
+        <div><dt>{t("设置")}</dt><dd><kbd>{shortcutKeys('settings')}</kbd></dd></div>
+      </dl>
+    </div></div>
+  </section>
 }

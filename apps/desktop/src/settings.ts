@@ -12,6 +12,7 @@ import {
   official,
   providers,
   resolveProviderInfo,
+  validKey,
   validModel,
   type CustomProvider,
   type CustomProviderId,
@@ -50,13 +51,6 @@ function sanitizeModelList(id: ProviderId, raw: unknown): string[] | undefined {
     }
   }
   return unique.size > 0 ? [...unique] : []
-}
-
-function validateApiKey(id: ProviderId, key: string) {
-  if (!key) return true
-  if (id === official) return /^sk-[a-zA-Z0-9_-]{12,256}$/.test(key)
-  if (isCustomProviderId(id)) return /^[!-~]{1,512}$/.test(key)
-  return /^[!-~]{12,512}$/.test(key)
 }
 
 function encryptKey(key: string): { encryptedKey?: string; storage: DesktopSettings['credentialStorage'] } {
@@ -248,7 +242,7 @@ export class Preferences {
       }
       if (typeof input.apiKey === 'string') {
         const key = input.apiKey.trim()
-        if (!validateApiKey(record.id, key)) throw Error('Invalid API key')
+        if (!validKey(record.id, key)) throw Error('Invalid API key')
         delete nextProfile.encryptedKey
         const sealed = encryptKey(key)
         if (sealed.encryptedKey) nextProfile.encryptedKey = sealed.encryptedKey
@@ -283,7 +277,7 @@ export class Preferences {
 
     if (typeof patch.apiKey === 'string') {
       const key = patch.apiKey.trim()
-      if (!validateApiKey(next.provider, key)) throw Error('Invalid API key')
+      if (!validKey(next.provider, key)) throw Error('Invalid API key')
       delete next.profiles[next.provider]!.encryptedKey
       const sealed = encryptKey(key)
       if (sealed.encryptedKey) next.profiles[next.provider]!.encryptedKey = sealed.encryptedKey

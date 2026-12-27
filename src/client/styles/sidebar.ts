@@ -39,56 +39,6 @@ export const sidebarStyles = `
   gap: 6px;
   flex: none;
 }
-.cete_brand_menu_wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-.cete_brand_trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 7px 0 5px;
-  border: none;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--cete-fg);
-  cursor: pointer;
-  transition: background 0.14s ease;
-}
-.cete_brand_trigger:hover,
-.cete_brand_trigger[aria-expanded='true'] {
-  background: var(--cete-hover);
-}
-.cete_brand_chev {
-  color: var(--cete-fg-3);
-  transition: transform 0.18s ease, color 0.14s ease;
-}
-.cete_brand_trigger[aria-expanded='true'] .cete_brand_chev {
-  transform: rotate(180deg);
-  color: var(--cete-fg);
-}
-.cete_brand_pop {
-  top: calc(100% + 6px);
-  left: 0;
-  width: 192px;
-  padding: 6px;
-}
-.cete_brand_pop .cete_pop_opt {
-  flex-direction: row;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 10px;
-  font-size: 13px;
-}
-.cete_brand_pop .cete_pop_opt svg { color: var(--cete-fg-3); flex: none; }
-.cete_brand_pop .cete_pop_opt:hover svg { color: var(--cete-accent); }
-.cete_brand_pop hr {
-  border: none;
-  border-top: 1px solid var(--cete-line);
-  margin: 4px 6px;
-}
 .cete_brand_actions {
   display: inline-flex;
   align-items: center;
@@ -100,27 +50,6 @@ export const sidebarStyles = `
   font-size: 19px;
   letter-spacing: -0.01em;
 }
-.cete_create_row {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
-  padding: 5px 12px 10px;
-}
-.cete_new_btn, .cete_team_btn {
-  min-height: 34px; padding: 5px; gap: 4px;
-  display: flex; align-items: center; justify-content: center;
-  font: inherit; font-size: 13px; font-weight: 600; line-height: 1.3;
-  border-radius: 8px; border: 1px solid var(--cete-line-strong);
-  color: var(--cete-fg); background: var(--cete-surface); cursor: pointer;
-  transition: background .15s, border-color .15s;
-}
-.cete_create_row svg { flex: none; }
-.cete_team_btn {
-  color: var(--cete-accent); background: var(--cete-accent-soft); border-color: transparent;
-}
-@media (hover:hover) {
-  .cete_new_btn:hover { border-color: var(--cete-accent-ring); }
-  .cete_team_btn:hover { background: color-mix(in srgb,var(--cete-accent) 91%,var(--cete-on-accent)); }
-}
-
 .cete_search {
   margin: 0 12px 8px;
   height: 34px;
@@ -216,8 +145,8 @@ export const sidebarStyles = `
   .cete_item:hover { background: var(--cete-hover); }
 }
 .cete_item[data-selected='true'] {
-  background: var(--cete-active);
-
+  background: var(--cete-session-selected);
+  box-shadow: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 .5px var(--cete-line);
 }
 .cete_item[data-live='true'] .cete_av { box-shadow: 0 0 0 2px var(--cete-accent-soft); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -438,6 +367,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   }
   .cete_shell .cete_tracking > button:enabled:is(:hover,:focus-visible) { background: transparent; }
 }
+.cete_foot_settings_btn[data-active=true] { background: var(--cete-session-selected); color: var(--cete-accent); box-shadow: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 .5px var(--cete-line); }
 @media (hover: hover) {
   .cete_foot_settings_btn:hover,
   .cete_foot_theme_btn:hover {

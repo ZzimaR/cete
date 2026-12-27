@@ -1,4 +1,4 @@
-import { localize, t } from './i18n.ts'
+import { t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { HistorySearchHit, MessageRecord, PublicBotRecord, ScheduledTask, SkillRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
@@ -7,34 +7,23 @@ import { Icon } from './icons.tsx'
 import { CeteSelect } from './ui.tsx'
 import { legacySessionId, type SessionListItem } from '../shared/sessions/catalog.ts'
 
-export type WorkspaceTool = 'search' | 'memory' | 'schedule' | 'host'
-
-const TITLES: Record<WorkspaceTool, string> = localize({
-  search: '搜索历史消息',
-  memory: '管理记忆',
-  schedule: '定时任务与运行记录',
-  host: '宿主工具',
-})
-
 type Props = {
-  tool: WorkspaceTool
   current?: PublicBotRecord | null
   hostReady?: boolean
   showSubagents?: boolean
   onFillExample?: (text: string) => void
-  bots: PublicBotRecord[]
-  skills?: SkillRecord[]
   onClose: () => void
   onEditBot: (bot: PublicBotRecord) => void
-  onSelect: (botId: string, sessionId?: string) => void
 }
+
+type Targets = { bots: PublicBotRecord[]; onSelect: (botId: string, sessionId?: string) => void }
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export function WorkspaceTools(props: Props) {
-  const { onClose, tool } = props
+export function HostToolsDialog(props: Props) {
+  const { onClose } = props
   useEffect(() => {
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', close)
@@ -45,18 +34,10 @@ export function WorkspaceTools(props: Props) {
     <div className="cete_backdrop" onClick={event => { if (event.target === event.currentTarget) onClose() }}>
       <section className="cete_modal cete_workspace_modal" role="dialog" aria-modal="true" aria-labelledby="cete_workspace_tool_title">
         <div className="cete_modal_head">
-          <div className="cete_modal_title" id="cete_workspace_tool_title">{window.ceteDesktop && tool === 'host' ? t("工作区工具") : TITLES[tool]}</div>
-          <div className="cete_workspace_actions">
-            <button type="button" className="cete_btn cete_btn_ghost" onClick={onClose}><Icon name="arrowLeft" size={14} />{t("返回")}</button>
-            <button type="button" className="cete_icon_btn" autoFocus onClick={onClose} title={t("关闭")}><Icon name="close" size={16} /></button>
-          </div>
+          <div className="cete_modal_title" id="cete_workspace_tool_title">{window.ceteDesktop ? t("工作区工具") : t("宿主工具")}</div>
+          <button type="button" className="cete_icon_btn" autoFocus onClick={onClose} title={t("关闭")}><Icon name="close" size={16} /></button>
         </div>
-        <div className="cete_modal_body">
-          {tool === 'search' ? <HistorySearch bots={props.bots} onSelect={props.onSelect} /> : null}
-          {tool === 'memory' ? <MemoryIndex {...props} /> : null}
-          {tool === 'schedule' ? <ScheduleEditor bots={props.bots} skills={props.skills ?? []} onSelect={props.onSelect} /> : null}
-          {tool === 'host' ? <HostTools key={props.current?.id} {...props} /> : null}
-        </div>
+        <div className="cete_modal_body"><HostTools key={props.current?.id} {...props} /></div>
       </section>
     </div>
   )
@@ -64,7 +45,7 @@ export function WorkspaceTools(props: Props) {
 
 type SearchResult = HistorySearchHit & { sessionTitle?: string }
 
-export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange }: Pick<Props, 'bots' | 'onSelect'> & {
+export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange }: Targets & {
   initialQuery?: string
   onQueryChange?: (value: string) => void
 }) {
@@ -143,28 +124,7 @@ export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange
   )
 }
 
-function MemoryIndex({ bots, onEditBot }: Pick<Props, 'bots' | 'onEditBot'>) {
-  const rooms = bots.filter(bot => bot.kind === 'room')
-  return (
-    <>
-      <h3>{t("角色记忆（单聊与群聊均生效）")}</h3>
-      {bots.filter(bot => bot.kind === 'bot').map(bot => (
-        <button type="button" className="cete_workspace_result" key={bot.id} onClick={() => onEditBot(bot)}>
-          <strong>{bot.name}</strong><span>{bot.roleMemory?.enabled ? t("已启用") : t("已关闭")}{bot.roleMemory?.content ? t(" · 已保存说明") : ''}</span>
-        </button>
-      ))}
-      <h3>{t("群备忘（群聊共享记忆）")}</h3>
-      {rooms.length === 0 ? <p className="cete_hint">{t("还没有群聊。")}</p> : null}
-      {rooms.map(room => (
-        <button type="button" className="cete_workspace_result" key={room.id} onClick={() => onEditBot(room)}>
-          <strong>{room.name}</strong><span>{room.channelMemory?.trim() ? t("有群备忘") : t("暂无备忘")}</span>
-        </button>
-      ))}
-    </>
-  )
-}
-
-export function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSelect'> & { skills: SkillRecord[] }) {
+export function ScheduleEditor({ bots, skills, onSelect }: Targets & { skills: SkillRecord[] }) {
   const [state, setState] = useState<Awaited<ReturnType<typeof ceteApi.schedules>>>({ tasks: [], runs: [] })
   const [draft, setDraft] = useState<Omit<ScheduledTask, 'id' | 'nextAtMs'> & { id?: string }>({
     name: '', botId: '', prompt: '', skillIds: [], intervalMinutes: 60, cron: '', enabled: true,
@@ -231,10 +191,10 @@ export function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 
           <span className="cete_label">{t("目标会话")}</span>
           <CeteSelect
             ariaLabel={t("目标会话")}
-            placeholder={t("选择角色或团队")}
+            placeholder={t("选择智能体或群聊")}
             value={draft.botId}
             onChange={val => setDraft({ ...draft, botId: val, sessionId: undefined })}
-            options={bots.map(bot => ({ value: bot.id, label: bot.name, hint: bot.kind === 'room' ? t("团队") : bot.mode === 'agent' ? 'Agent' : 'Chat' }))}
+            options={bots.map(bot => ({ value: bot.id, label: bot.name, hint: bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? 'Agent' : 'Chat' }))}
           />
         </div>
         {draft.botId && <label className="cete_field">{t("每次运行所在的会话")}
@@ -344,7 +304,7 @@ export function HostTools({ current, hostReady, showSubagents, onFillExample, on
     : error ? t("工具列表加载失败")
     : !tools ? t("加载中…")
     : !delegation.length ? t("未发现子代理工具")
-    : !permitted.length ? t("当前角色已禁用") : ''
+    : !permitted.length ? t("当前智能体已禁用") : ''
   return (
     <>
       {!window.ceteDesktop && <details className="cete_subagent_guide" open={showSubagents}>
@@ -367,7 +327,7 @@ export function HostTools({ current, hostReady, showSubagents, onFillExample, on
           <button type="button" className="cete_btn" onClick={() => onEditBot(agent)}>{t("编辑智能体")}</button>}
         <p>{t("要让 Cete 群成员协作，请在群聊输入框的「＋」菜单选「后台并行」。")}</p>
       </details>}
-      <p>{window.ceteDesktop ? t("在角色的高级设置里调整工具权限。每次修改文件前都需要确认。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
+      <p>{window.ceteDesktop ? t("在智能体的高级设置里调整工具权限。每次修改文件前都需要确认。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
       {error ? <p role="alert" className="cete_modal_error">{error}</p> : null}
       {tools?.length === 0 ? <p className="cete_hint">{window.ceteDesktop ? t("当前没有可用工具。") : t("宿主当前没有全局注册的外部工具。Agent 专属工具会在它的执行会话中加载。")}</p> : null}
       {tools?.length ? <>
@@ -375,7 +335,7 @@ export function HostTools({ current, hostReady, showSubagents, onFillExample, on
           placeholder={t("搜索工具名称或说明")} aria-label={t("搜索工具名称或说明")} />
         <div className="cete_host_tools">
           {tools.filter(tool => (tool.name + ' ' + tool.description).toLowerCase().includes(search.trim().toLowerCase()))
-            .map(tool => <div key={tool.name}><strong>{tool.name}{tool.denied ? ' · ' + t("当前角色已禁用") : ''}</strong><span>{tool.description}</span></div>)}
+            .map(tool => <div key={tool.name}><strong>{tool.name}{tool.denied ? ' · ' + t("当前智能体已禁用") : ''}</strong><span>{tool.description}</span></div>)}
           <p className="cete_hint">{t("没有匹配的工具。")}</p>
         </div>
       </> : null}

@@ -13,10 +13,11 @@ import { resumeLabel, TaskTimeline, taskStatus, stepSummary, taskGroup, reviewSu
 import { isActiveTask, useTaskCenter, type TaskFilter } from './useTaskCenter.ts'
 import { InboxCard } from './InboxCard.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
+import { PageHeader } from './workbench/PageFrame.tsx'
 import { ApprovalCard } from './attention/ApprovalCard.tsx'
 import { failureText } from './attention/failure.ts'
 
-export type TaskView = { tab: 'inbox' | 'tasks'; filter: TaskFilter; scroll: number; expanded?: string }
+export type TaskView = { tab: 'inbox' | 'tasks' | 'schedules'; filter: TaskFilter; scroll: number; expanded?: string }
 
 function formatTimeAgo(ms: number): string {
   const diff = Math.max(0, Date.now() - ms)
@@ -36,7 +37,7 @@ export function TasksInboxPanel({
   openAttention,
   onJump,
   onSelectBot,
-  onClose,
+  schedules,
   onUnreadChange,
 }: {
   view: React.MutableRefObject<TaskView>
@@ -48,7 +49,8 @@ export function TasksInboxPanel({
   onJump: (item: InboxItemRecord) => void
   bots: readonly PublicBotRecord[]
   onSelectBot: (id: string) => void
-  onClose: () => void
+  /** The schedule editor, shown as the third tab. */
+  schedules: React.ReactNode
   onUnreadChange?: (unread: number, activeTasks: number) => void
 }) {
   const [tab, setTab] = useState(view.current.tab)
@@ -164,6 +166,11 @@ export function TasksInboxPanel({
     if (statusFilter === 'completed') return task.status === 'completed'
     return statusFilter === 'all' || isActiveTask(task)
   })
+  const tabs = [
+    ['inbox', 'mail', t("收件箱"), unreadCount + needs, false],
+    ['tasks', 'check', t("任务中心"), activeCount, true],
+    ['schedules', 'clock', t("定时任务"), 0, false],
+  ] as const
   const groups = [
     { id: 'attention', label: t("需处理") },
     { id: 'active', label: t("执行中") },
@@ -173,58 +180,29 @@ export function TasksInboxPanel({
     onScroll: (event: React.UIEvent<HTMLDivElement>) => { view.current.scroll = event.currentTarget.scrollTop } }
 
   return (
-    <section className="cete_tasks_panel" aria-label={t("任务与收件箱")}>
+    <section className="cete_page" aria-label={t("任务与收件箱")}>
+      <PageHeader icon="mail" title={t("任务与收件箱")}>
+        {tab === 'inbox' && unreadCount > 0 && <button type="button" className="cete_btn cete_btn_sm"
+          disabled={busy} onClick={() => void change(() => ceteApi.markAllInboxRead())}>{t("全部已读")}</button>}
+      </PageHeader>
+      <div className="cete_tasks_panel">
       <div className="cete_tasks_head">
         <div className="cete_segment" role="tablist" aria-label={t("任务与收件箱")} onKeyDown={event => {
-          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+          const keys: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, Home: -9, End: 9 }
+          const step = keys[event.key]
+          if (!step) return
           event.preventDefault()
-          const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : Number(tab === 'inbox')
-          selectTab(next ? 'tasks' : 'inbox')
+          const index = tabs.findIndex(([id]) => id === tab) + step
+          const next = Math.abs(step) === 1 ? (index + tabs.length) % tabs.length : step < 0 ? 0 : tabs.length - 1
+          selectTab(tabs[next]![0])
           event.currentTarget.querySelectorAll('button')[next]?.focus()
         }}>
-          <button
-            type="button"
-            role="tab"
-            className="cete_segment_opt"
-            aria-selected={tab === 'inbox'}
-            tabIndex={tab === 'inbox' ? 0 : -1}
-            data-active={tab === 'inbox'}
-            onClick={() => selectTab('inbox')}
-          >
-            <Icon name="mail" size={13} />
-            <span>{t("收件箱")}</span>
-            {unreadCount + needs > 0 ? <span className="cete_tasks_badge">{unreadCount + needs}</span> : null}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="cete_segment_opt"
-            aria-selected={tab === 'tasks'}
-            tabIndex={tab === 'tasks' ? 0 : -1}
-            data-active={tab === 'tasks'}
-            onClick={() => selectTab('tasks')}
-          >
-            <Icon name="clock" size={13} />
-            <span>{t("任务中心")}</span>
-            {activeCount > 0 ? <span className="cete_tasks_badge cete_tasks_badge_run">{activeCount}</span> : null}
-          </button>
-        </div>
-        <div className="cete_tasks_head_actions">
-          {tab === 'inbox' && unreadCount > 0 ? (
-            <button
-              type="button"
-              className="cete_btn cete_btn_sm"
-              disabled={busy} onClick={() => void change(() => ceteApi.markAllInboxRead())}
-            >
-              {t("全部已读")}
-            </button>
-          ) : null}
-          <button type="button" className="cete_icon_btn cete_icon_btn_sm" onClick={() => { setError(null); void loadAll() }} title={t("刷新")} aria-label={t("刷新")}>
-            <Icon name="refresh" size={14} />
-          </button>
-          <button type="button" className="cete_icon_btn cete_icon_btn_sm" onClick={onClose} title={t("返回对话")} aria-label={t("返回对话")}>
-            <Icon name="x" size={14} />
-          </button>
+          {tabs.map(([id, icon, label, count, running]) => <button key={id} type="button" role="tab" className="cete_segment_opt"
+            aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} data-active={tab === id} onClick={() => selectTab(id)}>
+            <Icon name={icon} size={13} />
+            <span>{label}</span>
+            {count > 0 && <span className={'cete_tasks_badge' + (running ? ' cete_tasks_badge_run' : '')}>{count}</span>}
+          </button>)}
         </div>
       </div>
 
@@ -249,7 +227,7 @@ export function TasksInboxPanel({
       {tab === 'inbox' ? (
         <div {...listProps} role="tabpanel" aria-label={t("收件箱")}>
           {!inbox.length && (loading || !needs) && <div className="cete_tasks_empty"><CeteLogo size={40} />
-            {loading ? t("加载收件箱…") : t("收件箱为空。派发后台异步任务后，同事完成或异常时会在这里持久通知你。")}
+            {loading ? t("加载收件箱…") : t("收件箱为空。后台任务完成或出错时会显示在这里。")}
           </div>}
           {inbox.map(item => (
             <InboxCard key={item.id} item={item} time={formatTimeAgo(item.createdAtMs)}
@@ -268,6 +246,8 @@ export function TasksInboxPanel({
             />
           ))}
         </div>
+      ) : tab === 'schedules' ? (
+        <div className="cete_tasks_body cete_tasks_schedules" role="tabpanel" aria-label={t("定时任务")}>{schedules}</div>
       ) : (
         <div className="cete_tasks_body" role="tabpanel" aria-label={t("任务中心")}>
           {!recipient && <form className="cete_task_create" onSubmit={handleCreateTask} inert={creating} aria-busy={creating}>
@@ -411,6 +391,7 @@ export function TasksInboxPanel({
           </div>
         </div>
       )}
+      </div>
     </section>
   )
 }

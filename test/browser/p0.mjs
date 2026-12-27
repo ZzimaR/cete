@@ -63,23 +63,14 @@ try {
   await shell.waitFor()
 
   // Wait for the initial server selection before opening the contextual menu.
-  await shell.locator('.cete_session_row').first().waitFor()
-  // 1. Verify the four primary navigation entries and accessible overflow actions.
+  await shell.locator('.cete_item[data-selected=true]').waitFor()
+  // 1. Every page and action has one labelled row.
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
   await nav.waitFor()
-  const navBox = await nav.boundingBox()
-  assert.ok(navBox && navBox.height <= 2 * 44 + 8, `Workspace navigation exceeds two rows (got ${navBox?.height}px)`)
-  for (const name of ['新会话', '查找会话', '鱼才码头']) {
-    assert.ok(await nav.getByRole('button', { name, exact: true }).isVisible())
+  for (const name of ['新会话', '搜索', '任务与收件箱', '记忆', '技能', /^鱼才码头/]) {
+    assert.equal(await nav.getByRole('button', { name, exact: true }).count(), 1)
   }
-  await nav.getByLabel('更多工作台工具').click()
-
-  assert.equal(await nav.getByRole('button', { name: /Cete 管家/ }).count(), 1)
-  assert.equal(await nav.getByRole('button', { name: '模板与草稿', exact: true }).count(), 0)
-  for (const label of ['新建智能体', '组建团队', '记忆中心', '任务与收件箱']) {
-    await nav.getByRole('button', { name: label, exact: true }).waitFor()
-  }
-  await nav.getByRole('button', { name: '查找会话', exact: true }).click()
+  await nav.getByRole('button', { name: '搜索', exact: true }).click()
   await shell.getByRole('dialog').getByRole('button', { name: '历史搜索', exact: true }).click()
   const toolDialog = shell.getByRole('dialog')
   await toolDialog.waitFor()
@@ -101,7 +92,7 @@ try {
   await shell.getByText('hello p0', { exact: true }).waitFor({ state: 'detached' })
 
   assert.deepEqual(errors, [], `Unexpected page errors: ${errors.join('; ')}`)
-  console.log('P0 browser E2E checks passed (compact nav height:', Math.round(navBox.height), 'px)')
+  console.log('P0 browser E2E checks passed')
 } finally {
   await browser.close()
 }

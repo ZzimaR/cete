@@ -15,10 +15,14 @@ interface Props {
   initialMode: 'single' | 'team'
   bots: PublicBotRecord[]
   onClose: () => void
+  /** Start from an empty editor instead of a template. */
+  onBlank: (kind: 'bot' | 'room') => void
+  /** Offered only while the built-in butler is missing. */
+  onButler?: () => void
   onCreated: (id: string) => void
 }
 
-export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
+export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, onCreated }: Props) {
   const [single, setSingle] = useState(initialMode === 'single')
   const dialog = useShellDialog()
   const [query, setQuery] = useState('')
@@ -121,12 +125,12 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
 
   const fields = role && <>
     <div className="cete_wizard_row">
-      <label>{t('助手名称')}<input autoFocus={single} className="cete_input" maxLength={80} value={role.name} onChange={e => update({ name: e.target.value })} /></label>
+      <label>{t('智能体名称')}<input autoFocus={single} className="cete_input" maxLength={80} value={role.name} onChange={e => update({ name: e.target.value })} /></label>
       <label>{t('工作模式')}<select className="cete_input" value={role.mode} onChange={e => update({ mode: e.target.value as Role['mode'] })}>
         <option value="chat">{t('仅对话')}</option><option value="agent">{t('按权限使用工具')}</option>
       </select></label>
     </div>
-    <label>{t('助手简介')}<input className="cete_input" value={role.description} maxLength={200} onChange={e => update({ description: e.target.value })} /></label>
+    <label>{t('智能体简介')}<input className="cete_input" value={role.description} maxLength={200} onChange={e => update({ description: e.target.value })} /></label>
     <label>{t('长期职责')}<textarea className="cete_textarea" rows={4} maxLength={4000} value={role.systemPrompt} onChange={e => update({ systemPrompt: e.target.value })} /></label>
     {role.mode === 'agent' && <div className="cete_hint">{t('职责说明不会限制工具权限。只读检查请选「交付验收」。')}</div>}
   </>
@@ -146,7 +150,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
         <div className="cete_dock_tabs">
           {[true, false].map(value => <button key={String(value)} type="button"
             aria-pressed={single === value} disabled={busy} onClick={() => { setSingle(value); setError('') }}>
-            {value ? t('单个助手') : t('协作团队')}
+            {value ? t('智能体') : t('团队模板')}
           </button>)}
         </div>
         <div className="cete_dock_search">
@@ -154,9 +158,14 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
           <input type="search" aria-label={t('搜索鱼才码头')} placeholder={t('搜索职责')}
             value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-        <CrewDock bots={bots} openStarter={openStarter} single={single} disabled={busy} category={category} select={setCategory}
+        <CrewDock onButler={onButler} bots={bots} openStarter={openStarter} single={single} disabled={busy} category={category} select={setCategory}
           query={query} clear={() => { setQuery(''); setCategory('all') }} preview={next => preview(next)} />
         <div className="cete_dock_footer">
+          <div className="cete_dock_origin">
+          <button type="button" className="cete_text_action" disabled={busy}
+            onClick={() => guard.leave(() => onBlank(single ? 'bot' : 'room'))}>
+            <Icon name="plus" size={14} />{single ? t('从空白创建智能体') : t('从空白创建群聊')}
+          </button>
           {sources.length > 0 && <select className="cete_dock_reuse" value="" aria-label={t('沿用已有团队分工')} disabled={busy}
               onChange={e => {
                 const source = sources.find(b => b.id === e.target.value)
@@ -172,6 +181,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
               <option value="">{t('沿用已有团队分工')}</option>
               {sources.map(room => <option key={room.id} value={room.id}>{displayBotName(room.id, room.name)}</option>)}
             </select>}
+          </div>
           {error && <div role="alert" className="cete_modal_error">{error}</div>}
           <div className="cete_dock_generate">
             <Icon name="edit" size={17} />
@@ -183,7 +193,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
                   void generate()
                 }
               }}
-              placeholder={single ? t('描述你需要的助手…') : t('描述你想组建的团队…')} />
+              placeholder={single ? t('描述你需要的智能体…') : t('描述你想组建的团队…')} />
             <button type="button" aria-label={busy ? t('正在生成…') : t('生成草稿')}
               title={t('让模型起草，确认后创建')} disabled={busy || !prompt.trim()} onClick={generate}>
               <span>{busy ? t('正在生成…') : t('生成草稿')}</span>
@@ -196,14 +206,14 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
           {single && role ? <BotAvatar seed={role.name} preset={role.avatarPreset} color={getPreset(role.avatarPreset)?.color ?? '#545352'} size={34} letter={role.name[0] ?? ''} />
             : <Icon name="users" size={22} />}
           <div className="cete_modal_title_wrap">
-            <div className="cete_modal_title" id="cete-wizard-title">{single ? t('确认助手') : t('确认分工')}</div>
+            <div className="cete_modal_title" id="cete-wizard-title">{single ? t('确认智能体') : t('确认分工')}</div>
           </div>
           <button className="cete_dock_close" disabled={busy} aria-label={t('取消')} title={t('取消')} onClick={() => guard.leave(onClose)}>
             <Icon name="close" size={18} />
           </button>
         </div>
         <div className="cete_modal_body">
-          {reused ? <div className="cete_hint">{t('新助手默认只对话。请核对复制的简介和职责。不会复制聊天、记忆、权限或工作目录。')}</div>
+          {reused ? <div className="cete_hint">{t('新智能体默认只对话。请核对复制的简介和职责。不会复制聊天、记忆、权限或工作目录。')}</div>
             : renamed && <div className="cete_hint">{t('重名的成员或群聊已自动加上编号。')}</div>}
           {single ? fields : <>
             {draft.channelMemory && <p className="cete_dock_plan">{draft.channelMemory}</p>}
