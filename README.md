@@ -4,7 +4,7 @@
 
 # Cete
 
-**按任务开会话，让不同分工的 AI 助手在同一个频道里协作。**
+**按任务开会话，让不同分工的 AI 助手在同一个群聊里协作。**
 
 [English](README.en.md) · [DSH 插件](#安装) · [Windows 桌面开发版](apps/desktop/README.md) · [使用手册](docs/guide.md) · [反馈](https://github.com/ZzimaR/cete/issues/new/choose)
 
@@ -45,7 +45,7 @@ dsh plugin --profile web add dsh-cete
 | [一个人聊，或整组讨论](docs/screenshots/dm.gif) | 私信专家、让总管拆解任务，或开圆桌收集不同意见。 |
 | [并行与接力](docs/screenshots/team-relay.gif) | 两人同时调研，或等第一人写完再交给下一人。群聊共享目录和备忘。 |
 | [持续跟进](docs/screenshots/task-inbox.gif) | 后台执行、补充指令、暂停或恢复。定时跑例行任务，结果进收件箱。 |
-| [长期记忆](docs/screenshots/memory.gif)与[技能](docs/screenshots/skills.gif) | 分开保存个人、角色和群聊偏好。把常用流程做成技能，输入 `/` 调用。 |
+| [长期记忆](docs/screenshots/memory.gif)与[技能](docs/screenshots/skills.gif) | 分开保存个人、智能体和群聊偏好。把常用流程做成技能，输入 `/` 调用。 |
 
 会话和工作区默认保存在宿主的 `$DSH_HOME/cete`。模型请求会发送到配置的服务。绑定目录前请核对成员权限。
 

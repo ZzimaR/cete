@@ -4,7 +4,7 @@
 
 # Cete
 
-**Start a session for each task and bring AI specialists together in one channel.**
+**Start a session for each task and bring AI specialists together in one room.**
 
 [简体中文](README.md) · [DSH plugin](#install) · [Windows desktop development build](apps/desktop/README.md#english) · [User guide](docs/guide.en.md) · [Feedback](https://github.com/ZzimaR/cete/issues/new/choose)
 
@@ -32,9 +32,9 @@ Restart the Web host after installing from the command line. Existing users can 
 
 ## Start with one message
 
-1. Ask **Cete Butler** to create a developer and a reviewer. Use native **Agent** roles for file access. In their channel, open **Guide → Connect a local project**, choose the working folder and save.
+1. Ask **Cete Butler** to create a developer and a reviewer. Use native **Agent** mode for file access. In their room, open **Guide → Connect a local project**, choose the working folder and save.
 2. Type `@Dev Remember my board order after a refresh. Keep each account’s settings separate.` Use a teammate’s actual name. Click **Add reviewer**, check the roles and send.
-3. Follow progress in **Channel panel → Room tasks**. On delivery, click **View review history** for the plan, feedback and test results.
+3. Follow progress in **Room panel → Room tasks**. On delivery, click **View review history** for the plan, feedback and test results.
 
 Checks cover only the selected files and tests. Cete flags missing regression coverage. Reviews and retries use additional model calls. Previews support UTF-8 text up to 256 KiB. The reply archive excludes workspace source files.
 
@@ -45,7 +45,7 @@ Checks cover only the selected files and tests. Cete flags missing regression co
 | [Private chats and group discussions](docs/screenshots/en/dm.gif) | Ask a specialist, let a lead delegate, or run a roundtable to compare ideas. |
 | [Parallel work and handoffs](docs/screenshots/en/team-relay.gif) | Research two topics at once or have an editor wait for a draft. Share project folders and notes. |
 | [Background work](docs/screenshots/en/task-inbox.gif) | Add instructions, pause or resume a task. Schedule recurring work and collect results in Inbox. |
-| [Memory](docs/screenshots/en/memory.gif) and [skills](docs/screenshots/en/skills.gif) | Keep personal, role and channel preferences separate. Turn a routine into a skill and invoke it with `/`. |
+| [Memory](docs/screenshots/en/memory.gif) and [skills](docs/screenshots/en/skills.gif) | Keep personal, agent and room preferences separate. Turn a routine into a skill and invoke it with `/`. |
 
 Cete stores conversations and managed workspaces under `$DSH_HOME/cete` by default. Model requests go to the configured service. Review teammate permissions before connecting a directory.
 
