@@ -108,7 +108,7 @@ try {
 
   // 2. Switch Room Mode to Coordinator
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
-  await shell.getByTitle('切换团队协作模式').click()
+  await shell.getByTitle('切换协作模式').click()
   await shell.getByRole('button', { name: /总管统筹/ }).click()
   await shell.locator('.cete_mode_pill[data-mode="coordinator"]').filter({ hasText: '总管' }).waitFor()
 
@@ -132,7 +132,7 @@ try {
   // 4. Cron Schedule creation & removal via built-in ConfirmDialog
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
   await openUtility(shell, '定时任务')
-  const schedDialog = shell.getByRole('dialog')
+  const schedDialog = shell.locator('.cete_page')
   await schedDialog.getByLabel('任务名称').fill('早报定时')
   await schedDialog.getByRole('button', { name: '目标会话' }).click()
   await schedDialog.getByRole('option', { name: /^Moby/ }).click()
@@ -146,31 +146,28 @@ try {
   await schedConfirm.waitFor()
   await schedConfirm.getByRole('button', { name: '确认移除', exact: true }).click()
   await schedDialog.getByText('早报定时 · Cron 0 9 * * *', { exact: true }).waitFor({ state: 'detached' })
-  await schedDialog.getByRole('button', { name: '关闭' }).click()
 
   // 5. Install a skill template and clean the attachment cache from Settings.
-  await shell.getByTitle('打开 Cete 设置').click()
-  const settingsDialog = shell.getByRole('dialog')
-  await settingsDialog.waitFor()
-  await settingsDialog.getByRole('tab', { name: '技能中心', exact: true }).click()
-  // Confirm RD/QA section is gone from Settings
-  assert.equal(await settingsDialog.getByText('项目角色能力与私有记忆').count(), 0, 'Global RD/QA section must be removed from Settings')
+  await openUtility(shell, '技能中心')
+  await shell.getByRole('tab', { name: '内置模板' }).click()
   // One-click install the deep-research skill template
-  const researchCard = settingsDialog.locator('.cete_skill_card').filter({ hasText: '深度调研' })
+  const researchCard = shell.locator('.cete_skill_card').filter({ hasText: '深度调研' })
   const installed = researchCard.getByText('已添加', { exact: true })
   const install = researchCard.getByRole('button', { name: '添加到技能库', exact: true })
   await installed.or(install).first().waitFor()
   if (!await installed.isVisible()) await install.click()
   await installed.waitFor()
   // Switch to Storage tab and test attachment cleanup via alertdialog
-  await settingsDialog.getByRole('tab', { name: /存储与诊断/ }).click()
+  await shell.locator('.cete_foot_settings_btn').click()
+  const settingsDialog = shell.locator('.cete_cfg_shell')
+  await settingsDialog.getByRole('tab', { name: '数据' }).click()
   await settingsDialog.getByRole('button', { name: '清理附件', exact: true }).click()
   const cleanConfirm = shell.getByRole('alertdialog')
   await cleanConfirm.waitFor()
   await cleanConfirm.getByRole('button', { name: '确认清理附件', exact: true }).click()
   await cleanConfirm.waitFor({ state: 'hidden' })
   await settingsDialog.getByText(/已清理/).waitFor()
-  await settingsDialog.getByRole('button', { name: '返回工作台' }).click()
+  await page.keyboard.press('Escape')
 
   // Queue a room message with an explicit skill and background dispatch.
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
@@ -227,7 +224,6 @@ try {
     return route.fulfill({ json: { ok: true, items: [], unreadCount: 0 } })
   })
   await page.route('**/api/cete/tasks?*', route => route.fulfill({ json: { ok: true, tasks: [], activeCount: 0 } }))
-  await shell.locator('.cete_workspace_more summary').click()
   await shell.getByRole('button', { name: '任务与收件箱' }).click()
   await shell.getByText(/收件箱为空/).waitFor()
   await shell.getByText('任务中心', { exact: true }).click()

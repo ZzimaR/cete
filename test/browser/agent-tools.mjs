@@ -28,7 +28,7 @@ try {
   await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async backdrop => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
-    else if (!await shell.locator('.cete_backdrop').isVisible()) await backdrop.click({ position: { x: 4, y: 4 } })
+    else await backdrop.click({ timeout: 600, position: { x: 4, y: 4 } }).catch(() => {})
   }, { noWaitAfter: true })
   await page.route('**/api/cete/send', route => { sent = true; return route.abort() })
   await page.route('**/api/cete/host-tools*', route => {
@@ -56,7 +56,7 @@ try {
   await inspect('draft', '已有草稿')
   await modal.getByTitle('关闭', { exact: true }).click()
   tools = [{ name: 'subagent_fork', description: '分派任务', denied: true }]
-  await inspect('denied', '当前角色已禁用')
+  await inspect('denied', '当前智能体已禁用')
   assert.equal(await panel.getByText('填入示例').count(), 0)
   await modal.getByTitle('关闭', { exact: true }).click()
   tools = [{ name: 'other_subagent', description: 'not a delegation tool' }]

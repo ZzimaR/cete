@@ -1,13 +1,33 @@
 import assert from 'node:assert/strict'
 
+const nav = shell => shell.locator('.cete_workspace_nav')
+
+/** Each page has one entry: the sidebar, the profile menu, or a tab inside a page. */
 export async function openUtility(shell, name) {
-  await shell.locator('.cete_foot_settings_btn').click()
-  const settings = shell.locator('.cete_settings_modal')
-  const skills = name === '技能中心'
-  await settings.getByRole('tab', { name: skills ? name : '工作台工具', exact: true }).click()
-  await settings.getByRole('button', { name: skills ? '打开技能库' : name, exact: true }).click()
-  if (skills) await settings.waitFor({ state: 'hidden' })
-  else await settings.locator('.cete_cfg_inline_tool').waitFor()
+  if (name === '技能中心') return nav(shell).getByRole('button', { name: '技能', exact: true }).click()
+  if (name === '记忆中心') return nav(shell).locator('[data-memory]').click()
+  if (name === '定时任务') {
+    const tab = shell.getByRole('tab', { name, exact: true })
+    if (!await tab.isVisible()) await nav(shell).locator('.cete_nav_inbox_btn').click()
+    return tab.click()
+  }
+  if (name === '宿主工具') {
+    await openUtility(shell, '使用指南')
+    return shell.getByRole('button', { name: /^DSH 子代理/ }).click()
+  }
+  await shell.locator('.cete_viewer').click()
+  await shell.locator('.cete_viewer_options').getByRole('button', { name, exact: true }).click()
+}
+
+export async function openDock(shell, tab = '智能体') {
+  await nav(shell).locator('.cete_dock_btn').click()
+  await shell.locator('.cete_dock_tabs').getByRole('button', { name: tab, exact: true }).click()
+}
+
+/** The blank editors open from Crew Dock. */
+export async function newTarget(shell, kind) {
+  await openDock(shell, kind === 'room' ? '团队模板' : '智能体')
+  await shell.getByRole('button', { name: kind === 'room' ? '从空白创建群聊' : '从空白创建智能体' }).click()
 }
 
 export async function assertCentered(dialog) {

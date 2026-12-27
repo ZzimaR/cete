@@ -20,7 +20,7 @@ async function capture(name, target) {
     path: process.env.CETE_SHOTS + '/' + name + '.png', animations: 'disabled',
   })
   const overflow = await target.evaluate(root => [root, ...root.querySelectorAll(
-    '.cete_tasks_head, .cete_task_card, .cete_inbox_card, .cete_task_filters, .cete_task_create, .cete_question, .cete_proj_drawer_sec, .cete_proj_dir_tabs, .cete_proj_drawer_body, .cete_roster_pop_row',
+    '.cete_page_head, .cete_task_card, .cete_inbox_card, .cete_task_filters, .cete_task_create, .cete_question, .cete_proj_drawer_sec, .cete_proj_dir_tabs, .cete_proj_drawer_body, .cete_roster_pop_row',
   )].filter(node => node.clientWidth && node.scrollWidth > node.clientWidth + 1)
     .map(node => [node.className, node.clientWidth, node.scrollWidth]))
   if (overflow.length) errors.push([name, overflow])
@@ -102,7 +102,6 @@ try {
   await capture('results-dark-320', drawer)
   await drawer.getByRole('button', { name: '关闭群聊面板' }).click()
   await page.setViewportSize(desktop)
-  await shell.locator('.cete_workspace_more summary').click()
   await shell.locator('.cete_nav_inbox_btn').click()
   await panel.locator('.cete_inbox_card .cete_question').waitFor()
   assert.equal(await panel.locator('.cete_inbox_card .cete_question_meta').count(), 0)
@@ -113,7 +112,7 @@ try {
   await capture('inbox-open', panel)
   await page.setViewportSize({ width: 320, height: 740 })
   await capture('inbox-320', panel)
-  await panel.getByRole('tab').last().click()
+  await panel.getByRole('tab', { name: /^任务中心/ }).click()
   await panel.locator('.cete_task_card').first().waitFor()
   await capture('tasks-320', panel)
   await theme('dark')

@@ -1,6 +1,7 @@
 // Run only on a disposable DSH Web profile.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+import { openUtility } from './navigation.mjs'
 
 const url = process.env.CETE_WEB_URL
 assert.ok(url)
@@ -46,10 +47,9 @@ try {
   await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async () => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
-    else if (await shell.locator('.cete_backdrop').isVisible()) return
     else await page.locator('[role=presentation] > [aria-hidden=true]').first().click({
-      position: { x: page.viewportSize().width - 4, y: 4 },
-    })
+      timeout: 1000, position: { x: page.viewportSize().width - 4, y: 4 },
+    }).catch(() => {})
   }, { noWaitAfter: true })
   const { bot, room } = await page.evaluate(async () => {
     const post = async (name, body) => {
@@ -75,7 +75,7 @@ try {
   })
   await page.reload()
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
-  await edit(bot.name, '角色记忆')
+  await edit(bot.name, '智能体记忆')
   assert.doesNotMatch(await editor.innerText(), /UNRELATED|当月下单/)
   await shot('memory-agent')
   const toggle = editor.getByRole('switch')
@@ -86,7 +86,7 @@ try {
   await page.setViewportSize(desktop)
   await editor.getByRole('button', { name: '保存', exact: true }).click()
   await editor.waitFor({ state: 'hidden' })
-  await edit(bot.name, '角色记忆')
+  await edit(bot.name, '智能体记忆')
   assert.equal(await toggle.getAttribute('aria-checked'), 'false')
   assert.equal(await editor.getByLabel('长期说明', { exact: true }).inputValue(), bot.roleMemory.content)
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
@@ -106,10 +106,9 @@ try {
   assert.equal(await toggle.getAttribute('aria-checked'), 'false')
   assert.equal(await editor.getByLabel('群备忘', { exact: true }).inputValue(), room.channelMemory)
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
-  await shell.locator('.cete_workspace_more summary').click()
-  await shell.getByRole('navigation', { name: 'Cete 工作台' }).getByRole('button', { name: '记忆中心' }).click()
+  await openUtility(shell, '记忆中心')
   await shell.locator('button.cete_memory_scope_chip').filter({ hasText: bot.name }).first().click()
-  await editor.getByRole('tab', { name: '角色记忆', selected: true }).waitFor()
+  await editor.getByRole('tab', { name: '智能体记忆', selected: true }).waitFor()
   assert.equal(await toggle.getAttribute('aria-checked'), 'false')
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
   await page.evaluate(async ({ room, bot }) => {
@@ -139,8 +138,7 @@ try {
   await page.reload()
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
-  await shell.locator('.cete_workspace_more summary').click()
-  await nav.getByRole('button', { name: '记忆中心' }).click()
+  await openUtility(shell, '记忆中心')
   const center = shell.locator('.cete_memory_center')
   assert.equal(await center.getByRole('tab').count(), 3)
   for (const name of [/^待确认/, /^已归档/, /^全部/]) {
@@ -172,7 +170,7 @@ try {
   const legacy = center.locator('.cete_memory_card').filter({ hasText: '周报草稿只交给我' })
   await legacy.getByText('来自单聊 · 群聊可用').waitFor()
   await legacy.getByRole('button', { name: '编辑', exact: true }).click()
-  await center.getByLabel('仅用于你和该角色的单聊').check()
+  await center.getByLabel('仅用于你和该智能体的单聊').check()
   await center.getByRole('button', { name: '保存记忆', exact: true }).click()
   await legacy.getByText('仅单聊', { exact: true }).waitFor()
   const revisions = center.locator('.cete_memory_card').filter({ hasText: '复购率以当月实付人数' })

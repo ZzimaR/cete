@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
+import { newTarget } from './navigation.mjs'
 
 const url = process.env.CETE_WEB_URL
 assert.ok(url, 'Set CETE_WEB_URL to a disposable, model-enabled DSH Web profile.')
@@ -35,7 +36,7 @@ try {
 
   // 1. Verify unified 2-section sidebar (Channels + DMs, no legacy RD/QA ticket button)
   const sectionTitles = await shell.locator('.cete_section_toggle > span:first-of-type').allTextContents()
-  assert.deepEqual(sectionTitles, ['群组与频道', '私聊'], `Unexpected sidebar sections: ${JSON.stringify(sectionTitles)}`)
+  assert.deepEqual(sectionTitles, ['我的群聊', '我的智能体'], `Unexpected sidebar sections: ${JSON.stringify(sectionTitles)}`)
   assert.equal(await shell.locator('button[title="新建本地项目"]').count(), 0, 'Legacy RD/QA project button should be removed')
 
   const suffix = Date.now().toString(36)
@@ -45,8 +46,7 @@ try {
   const projSecret = `PROJ-MEM-${suffix.toUpperCase()}`
 
   // 2. Test tabbed BotEditorModal for creating a Bot with universal roleMemory & zero RD/QA cards
-  await shell.locator('.cete_workspace_more summary').click()
-  await shell.locator('.cete_new_btn').click()
+  await newTarget(shell, 'bot')
   const editorModal = shell.locator('form.cete_editor_modal')
   await editorModal.waitFor({ state: 'visible' })
   const tabLabels = await editorModal.getByRole('tab').allTextContents()
@@ -61,9 +61,9 @@ try {
 
   await editorModal.getByRole('tab', { name: /高级设置/ }).click()
   assert.equal(await editorModal.getByText('自动项目交付角色').count(), 0, 'RD/QA role cards should be removed')
-  await editorModal.getByRole('tab', { name: '角色记忆' }).click()
+  await editorModal.getByRole('tab', { name: '智能体记忆' }).click()
   await editorModal.getByRole('switch', { name: '启用长期说明' }).click()
-  await editorModal.getByPlaceholder(/长期约束或规范/).fill(`你的角色记忆暗号是 ${roleSecret}`)
+  await editorModal.getByPlaceholder(/长期约束或规范/).fill(`你的智能体记忆暗号是 ${roleSecret}`)
   await editorModal.getByRole('button', { name: '创建智能体' }).click()
   await editorModal.waitFor({ state: 'hidden' })
 
@@ -76,7 +76,7 @@ try {
   assert.ok(createdBot?.id, 'Created bot must exist in /api/cete/bots')
 
   // 3. Create a Project Channel via the tabbed modal (Basic Info + Members & Collaboration)
-  await shell.locator('button[title="新建群聊"]').click()
+  await newTarget(shell, 'room')
   await editorModal.waitFor({ state: 'visible' })
   await editorModal.getByLabel('名称').fill(projName)
   await editorModal.getByRole('tab', { name: /成员与协作/ }).click()
@@ -131,12 +131,10 @@ try {
 
   // 6. Verify ConfigPage SmoothCollapse and removal of RD/QA max returns/stages fields
   await shell.getByRole('button', { name: '设置' }).click()
-  const settingsModal = shell.locator('.cete_settings_modal')
+  const settingsModal = shell.locator('.cete_cfg_shell')
   await settingsModal.waitFor({ state: 'visible' })
-  await settingsModal.getByRole('tab', { name: '通用设置' }).click()
-  const collapseBtn = settingsModal.getByRole('button', { name: '高级参数' })
-  await collapseBtn.click()
-  assert.equal(await collapseBtn.getAttribute('aria-expanded'), 'true')
+  await settingsModal.getByRole('tab', { name: '智能体默认值' }).click()
+  await settingsModal.getByText('限制', { exact: true }).waitFor()
   assert.equal(await settingsModal.getByText('项目默认最大复核退回').count(), 0, 'Legacy QA return setting should be removed')
   await settingsModal.getByRole('button', { name: '关闭' }).click()
   await settingsModal.waitFor({ state: 'hidden' })
@@ -146,7 +144,7 @@ try {
   await nav.getByLabel('更多工作台工具').click()
   await nav.getByRole('button', { name: '记忆', exact: true }).click()
   const memDialog = shell.getByRole('dialog')
-  await memDialog.getByText('角色记忆（单聊与群聊均生效）').waitFor()
+  await memDialog.getByText('智能体记忆（单聊与群聊均生效）').waitFor()
   await memDialog.getByText('群备忘（群聊共享记忆）').waitFor()
   await memDialog.getByRole('button', { name: new RegExp(botName) }).waitFor()
   await memDialog.getByRole('button', { name: new RegExp(projName) }).waitFor()

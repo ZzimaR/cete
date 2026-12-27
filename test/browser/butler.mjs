@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { newTarget } from './navigation.mjs'
 
 const url = process.env.CETE_WEB_URL
 assert.ok(url, 'Set CETE_WEB_URL to a disposable, model-enabled DSH Web profile.')
@@ -29,7 +30,7 @@ try {
   const shell = page.locator('.cete_shell')
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
   const editor = shell.locator('.cete_editor_modal')
-  const settings = shell.locator('.cete_settings_modal')
+  const settings = shell.locator('.cete_cfg_shell')
   const composer = shell.locator('.cete_composer_input')
   const bounds = async locator => {
     await locator.waitFor()
@@ -71,12 +72,10 @@ try {
 
   await shell.locator('.cete_sidebar_scroll .cete_item').first().waitFor()
   assert.equal(await nav.getByRole('button', { name: '模板与草稿', exact: true }).count(), 0)
-  await shell.locator('.cete_workspace_more summary').click()
-  await nav.getByRole('button', { name: /Cete 管家/ }).click()
   await shell.locator('.cete_header_title').getByText('Cete 管家', { exact: true }).waitFor()
   await shell.locator('.cete_welcome_actions').waitFor()
   assert.equal(await shell.locator('.cete_welcome_actions button').count(), 3)
-  await shell.getByRole('button', { name: '浏览更多角色' }).click()
+  await nav.getByRole('button', { name: /^鱼才码头/ }).click()
   await shell.locator('[data-starter="bot-architect"]').waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await composer.inputValue(), '')
@@ -121,7 +120,7 @@ try {
   assert.match(roomReplies.at(-1).text, /4|四/)
   console.log('Live Butler created a default-named agent and a two-role project. Coordinator delegated and synthesized.')
 
-  await shell.getByTitle('新建智能体', { exact: true }).click()
+  await newTarget(shell, 'bot')
   const editorSize = await bounds(editor)
   await editor.getByLabel('名称', { exact: true }).fill('蓝鲸 · 端到端校验')
   await editor.getByRole('tab', { name: '模型与技能' }).click()
@@ -133,9 +132,9 @@ try {
   assert.equal(await editor.getByTitle('珊瑚鱼群').count(), 0)
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
 
-  await shell.getByTitle('新建群聊', { exact: true }).click()
+  await newTarget(shell, 'room')
   const projectSize = await bounds(editor)
-  assert.equal(await editor.getByText('群组头像', { exact: true }).count(), 1)
+  assert.equal(await editor.getByText('群聊头像', { exact: true }).count(), 1)
   assert.equal(await editor.locator('.cete_av_pick').count(), 5)
   await editor.getByRole('tab', { name: /成员与协作/ }).click()
   assert.deepEqual(await bounds(editor), projectSize)
@@ -143,22 +142,17 @@ try {
 
   await shell.getByRole('button', { name: '设置', exact: true }).click()
   const desktopSize = await bounds(settings)
-  await selectSettings('通用设置')
-  const disclosure = settings.getByRole('button', { name: '高级参数' })
-  assert.equal(await disclosure.evaluate(el => getComputedStyle(el.parentElement).opacity), '1')
-  await disclosure.click()
-  assert.equal(await disclosure.getAttribute('aria-expanded'), 'true')
-  await disclosure.click()
-  await selectSettings('存储与诊断')
+  for (const name of ['智能体默认值', '外观', '输入与通知', '数据']) await selectSettings(name)
   assert.deepEqual(await bounds(settings), desktopSize)
   await page.setViewportSize({ width: 390, height: 700 })
   const mobileSize = await bounds(settings)
-  await selectSettings('技能中心')
-  await selectSettings('通用设置')
+  await selectSettings('外观')
+  await selectSettings('智能体默认值')
   assert.deepEqual(await bounds(settings), mobileSize)
   assert.ok(mobileSize.width <= 390 && mobileSize.height <= 700)
   if (process.env.CETE_SETTINGS_SCREENSHOT) await settings.screenshot({ path: process.env.CETE_SETTINGS_SCREENSHOT })
-  await settings.getByRole('button', { name: '返回工作台', exact: true }).click()
+  await page.keyboard.press('Escape')
+  await settings.waitFor({ state: 'detached' })
   assert.deepEqual(pageErrors, [])
   console.log('Stable agent, project, and settings tab sizes, visible settings selection, and separate avatar sets verified.')
 } finally {
