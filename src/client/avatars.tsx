@@ -1,6 +1,6 @@
 import React from 'react'
 import { prefersLessMotion, subscribeWorkbenchPreferences } from './workbenchPreferences.ts'
-import { AVATAR_PRESETS, avatarPresetsFor, getPreset, hashSeed, LETTER_PRESET, presetTileColor, resolvePresetId } from './avatars/presets.ts'
+import { AVATAR_PRESETS, avatarPresetsFor, getPreset, hashSeed, LETTER_PRESET, resolvePresetId, spriteFor } from './avatars/presets.ts'
 import { avatarClip, type SpriteFrame } from './avatars/renderer.ts'
 import type { AvatarCue, AvatarState } from './avatars/motion.ts'
 
@@ -157,7 +157,7 @@ export interface BotAvatarProps {
   className?: string
 }
 
-// Use relative luminance for user-selected swatches, including white letter tiles.
+// Pale letter badges need dark text.
 function tileLuminance(color: string): number {
   const hex = color.trim()
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return 0.1
@@ -178,10 +178,12 @@ function StatusGlyph({ state }: { state: AvatarState }) {
   )
 }
 
-/** Rounded pixel tile with the bot's sea creature (or a letter badge fallback). */
+// Small creatures inside text and the large ones on empty pages stand by themselves.
+const DISC_SIZES = [22, 56] as const
+
+/** The bot's sea creature on a faint grey disc, or a coloured letter badge. */
 export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, state = 'idle', animate = false, reactive = false, className }: BotAvatarProps) {
-  const presetId = resolvePresetId(preset, seed)
-  const presetObj = getPreset(presetId)
+  const presetId = spriteFor(preset, seed)
   const tile = React.useRef<HTMLSpanElement>(null)
   const [visible, setVisible] = React.useState(true)
   React.useEffect(() => {
@@ -190,23 +192,23 @@ export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, 
     observer.observe(tile.current)
     return () => observer.disconnect()
   }, [animate])
-  const frame = useSpriteFrame(presetObj ? presetId : null, state, animate && visible, reactive, seed)
-  const presetTile = presetTileColor(presetObj, seed, color)
-  const luminance = tileLuminance(color)
-  const lift = presetObj?.darkBody && !presetTile && luminance < 0.045
-  const radius = Math.max(4, Math.round(size * 0.26))
+  const frame = useSpriteFrame(presetId, state, animate && visible, reactive, seed)
+  const disc = !!frame && size >= DISC_SIZES[0] && size < DISC_SIZES[1]
   return (
     <span
       ref={tile}
       className={`cete_av${className ? ` ${className}` : ''}`}
-      data-preset={presetTile ? 'true' : undefined}
+      data-letter={frame ? undefined : 'true'}
+      data-disc={disc || undefined}
       data-state={state}
-      data-plain={color === 'transparent' ? 'true' : undefined}
-      data-contrast={lift ? 'lift' : !presetTile && luminance > 0.18 ? 'light' : undefined}
-      style={{ width: size, height: size, borderRadius: radius, ['--cete-av-bg' as string]: presetTile ?? color }}
+      data-contrast={!frame && tileLuminance(color) > 0.18 ? 'light' : undefined}
+      style={{
+        width: size, height: size, borderRadius: disc ? '50%' : Math.max(4, Math.round(size * 0.26)),
+        ...(!frame && { ['--cete-av-bg' as string]: color }),
+      }}
     >
       {frame ? (
-        <SpriteSvg frame={frame} size={Math.round(size * 0.86)} />
+        <SpriteSvg frame={frame} size={disc ? Math.round(size * 0.76) : size} />
       ) : (
         <>
           <span className="cete_av_letter" style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }}>{letter}</span>

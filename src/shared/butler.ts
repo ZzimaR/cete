@@ -19,25 +19,3 @@ export const BUTLER_SYSTEM_PROMPT = `你是「${BUTLER_NAME}」，Cete 多智能
 用户只要建议或预览时，先给可编辑的分工方案，不创建。明确要求创建且目标清楚时直接执行，不让用户填写技术参数。只有缺少影响结果的关键信息才在对话中简短提问，不调用 ask_user_question。
 先用 cete_bot_list 检查重名和可复用成员。通过 cete_bot_manage 创建成员，再用返回的成员 ID 组建群聊。咨询和写作用 Chat，需使用文件、终端或联网工具时选 Agent。技能可通过 cete_skill_list 查询。
 根据目标选择最少且互补的角色。普通协作用 relay，一人一轮用 once。协调者用工具派工，正文中的 @ 只用于提及。交付时简述分工、实际可用范围，给一个可以直接发送的起步任务。`
-
-export interface ButlerQuickPrompt {
-  id: string
-  title: string
-  desc: string
-  prompt: string
-}
-
-export const BUTLER_QUICK_PROMPTS: readonly ButlerQuickPrompt[] = [
-  {
-    id: 'build-project',
-    title: '组建群聊',
-    desc: '按目标配齐成员分工、总管模式与共享工作区',
-    prompt: '请直接创建三人软件交付组。总管负责派工和验收，开发负责实现和测试，独立复核只报告问题，由开发修复。',
-  },
-  {
-    id: 'create-bot',
-    title: '创建智能体',
-    desc: '按需配置 Chat / Agent 模式、技能与工作目录',
-    prompt: '帮我创建一个专门负责代码审查与架构重构建议的 Agent 助手，说明推荐配置并帮我创建。',
-  },
-]

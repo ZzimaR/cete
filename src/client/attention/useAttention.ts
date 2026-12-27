@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ApprovalDecision, AttentionSnapshot } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 
-const EMPTY: AttentionSnapshot = { approvals: [], failures: [], running: [] }
+const EMPTY: AttentionSnapshot = { approvals: [], failures: [], tasks: [], running: [] }
 
 /** Follow every conversation, including rooms and background tasks without an open stream. */
 export function useAttention(runs: number, onChanged: () => void) {
@@ -63,5 +63,5 @@ export function useAttention(runs: number, onChanged: () => void) {
     }
   }, [accept, refresh])
 
-  return { ...snapshot, decide }
+  return { ...snapshot, decide, refresh }
 }

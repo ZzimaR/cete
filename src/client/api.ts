@@ -8,7 +8,6 @@ import type {
   CeteStreamEvent,
   DeliverySnapshot,
   CollabTaskRecord,
-  PatrolIssue,
   CollabTaskStatus,
   CompactionSummary,
   InboxItemRecord,
@@ -481,10 +480,6 @@ export const ceteApi = {
 
   taskText(params: URLSearchParams, signal: AbortSignal) {
     return fetchJson<TaskTextPage>('/api/cete/task-text?' + params, { signal })
-  },
-
-  patrol(signal: AbortSignal) {
-    return fetchJson<{ issues: PatrolIssue[] }>('/api/cete/tasks?patrol=1', { signal })
   },
 
   results(conversationId: string, before: string, signal: AbortSignal, sessionId?: string) {

@@ -71,7 +71,7 @@ dialog.cete_wizard[data-browse=true] {
 .cete_wizard_cards button > svg { flex: none; color: var(--cete-fg-4); }
 .cete_dock_pair { display: grid; width: 40px; height: 42px; flex: none; }
 .cete_dock_pair > * { grid-area: 1/1; }
-.cete_dock_pair > :last-child { align-self: end; justify-self: end; box-shadow: 0 0 0 2px var(--cete-surface); }
+.cete_dock_pair > :last-child { align-self: end; justify-self: end; }
 .cete_dock_empty { min-height: 80%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--cete-fg-3); }
 .cete_dock_footer { grid-area: 3/2; display: grid; min-width: 0; gap: 10px; padding: 14px 20px 19px; border-top: 1px solid var(--cete-line); }
 .cete_dock_origin { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-width: 0; }

@@ -1,17 +1,19 @@
 import { useState } from 'react'
-import { Icon } from '../icons.tsx'
 import { t } from '../i18n.ts'
 import { ceteApi } from '../api.ts'
+import { StarterList, type Starter } from './StarterList.tsx'
 import type { WorkSessions } from './useWorkSessions.ts'
 
 const actions = [
-  ['bot-researcher', 'folder', '打开项目', 'Orca 只读查看文件夹', 'chat'],
-  ['bot-scribe', 'file', '整理一份材料', 'Lumi 提炼要点和待办', 'parallel'],
-  ['room-acceptance', 'users', '体验多人协作', 'Lumi 起草，Moby 复核', 'review'],
+  ['bot-researcher', 'folder', '打开一个项目，先看看它怎么跑起来'],
+  ['bot-scribe', 'file', '整理一份材料，提炼要点和待办'],
+  ['room-acceptance', 'users', '看两位智能体协作写一封通知'],
 ] as const
 
-export function TaskWelcome({ sessions, begin, canRead }: {
+/** The first three starters open the agent or room that does the work. */
+export function TaskWelcome({ sessions, begin, canRead, more }: {
   canRead: boolean
+  more: readonly Starter[]
   sessions: WorkSessions
   begin: (id: string, text: string, review: boolean, projectSession?: string) => Promise<void>
 }) {
@@ -67,14 +69,7 @@ export function TaskWelcome({ sessions, begin, canRead }: {
     {error && <div role="alert" className="cete_modal_error">{error}</div>}
   </>
   return <>
-    <div className="cete_starters cete_welcome_actions" aria-label={t("从任务开始")}>
-      {actions.map(([id, icon, title, detail, mode]) =>
-        <button type="button" key={id} data-mode={mode} className="cete_starter" disabled={busy} onClick={() => void start(id)}>
-          <span className="cete_guide_icon"><Icon name={icon} size={19} /></span>
-          <span><b>{t(title)}</b><small>{t(detail)}</small></span>
-          <Icon name="arrowRight" size={14} />
-        </button>)}
-    </div>
+    <StarterList busy={busy} items={[...actions.map(([id, icon, label]) => ({ icon, label, run: () => void start(id) })), ...more]} />
     {error && <div role="alert" className="cete_modal_error">{error}</div>}
   </>
 }

@@ -902,7 +902,11 @@ export class CeteRuntime {
     this.approvals.markSeen()
     const running = new Set(this.executor.busyOwners())
     for (const run of this.activeRuns.values()) running.add(run.botId)
-    return { approvals: this.approvals.list(), failures: this.store.listFailures(), running: [...running] }
+    const rooms = new Map(this.store.listBots().filter(bot => bot.kind === 'room').map(room => [room.id, new Set(room.memberIds)]))
+    return {
+      approvals: this.approvals.list(), failures: this.store.listFailures(),
+      tasks: rooms.size ? this.tasks.issues(rooms) : [], running: [...running],
+    }
   }
 
   /**

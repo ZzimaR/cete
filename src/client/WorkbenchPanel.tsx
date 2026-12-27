@@ -9,7 +9,7 @@ import { ConnectDialog, ConnectModel } from './workbench/ConnectModel.tsx'
 import { modelsUnavailable } from './settings/HostModels.tsx'
 import { useReadReceipts } from './workbench/useReadReceipts.ts'
 import { UsageCenter } from './UsageCenter.tsx'
-import { displayBotDescription, displayBotName, localize, t, useLocaleRefresh } from './i18n.ts'
+import { displayBotDescription, displayBotName, t, useLocaleRefresh } from './i18n.ts'
 import { WorkspaceNav, type MainView } from './WorkspaceNav.tsx'
 import { useExpandedReplies } from './replyPreferences.ts'
 import { useRunStream } from './useRunStream.ts'
@@ -19,7 +19,7 @@ import { MemoryCenter } from './memory/MemoryCenter.tsx'
 import { SaveMemoryModal } from './memory/SaveMemoryModal.tsx'
 import { SkillCenter } from './skills/SkillCenter.tsx'
 import { SaveSkillModal } from './skills/SaveSkillModal.tsx'
-import { BUTLER_DESCRIPTION, BUTLER_NAME, BUTLER_QUICK_PROMPTS, BUTLER_SYSTEM_PROMPT } from '../shared/butler.ts'
+import { BUTLER_DESCRIPTION, BUTLER_NAME, BUTLER_SYSTEM_PROMPT } from '../shared/butler.ts'
 import { RelayRibbon } from './RelayRibbon.tsx'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BotTeamActivityItem, CeteStatusSnapshot, FailedConversation, PublicBotRecord, SkillRecord } from '../shared/types.ts'
@@ -37,15 +37,17 @@ import { BackgroundTasks, useConversationTasks } from './BackgroundTasks.tsx'
 import { TasksInboxPanel, type TaskView } from './TasksInboxPanel.tsx'
 import { DeliveryPreview } from './DeliveryPreview.tsx'
 import { ProjectDrawer } from './ProjectDrawer.tsx'
-import { RoomPatrol } from './RoomPatrol.tsx'
-import type { PatrolIssue } from '../shared/types.ts'
+import { issueText } from './attention/taskIssue.ts'
+import type { TaskIssue } from '../shared/types.ts'
 import { ensureCeteStyles } from './styles.ts'
 import { ApprovalCard, approvalSummary } from './attention/ApprovalCard.tsx'
 import { useAttention } from './attention/useAttention.ts'
 import { avatarFor, modelLabel, type BotStateFor, type EditorMode } from './workbench/display.tsx'
 import { DeliveryQueue } from './workbench/DeliveryQueue.tsx'
 import { useConversationState } from './conversation.ts'
-import { Guide, RoomExamples } from './workbench/Guide.tsx'
+import { Guide } from './workbench/Guide.tsx'
+import { StarterList, type Starter } from './workbench/StarterList.tsx'
+import { STARTER_PROMPTS } from './workbench/starterPrompts.ts'
 import { MessageComposer, type Arrangement } from './workbench/MessageComposer.tsx'
 import { ConversationPanel } from './workbench/ConversationPanel.tsx'
 import { TeamActivity } from './workbench/TeamActivity.tsx'
@@ -60,11 +62,6 @@ import { MessageList } from './workbench/MessageList.tsx'
 
 import { useTaskJump } from './workbench/useTaskJump.ts'
 import { usePendingSuggestions } from './workbench/usePendingSuggestions.ts'
-const SUGGESTIONS: Record<'chat' | 'agent', string[]> = localize({
-  chat: ['帮我评审这段设计的边界条件', '用三句话解释 CAP 定理', '把下面这段话改得更简洁'],
-  agent: ['看看当前目录有哪些文件', '帮我找出项目里所有 TODO', '检查 package.json 里的依赖版本'],
-})
-
 // Keep in sync with the `@media (max-width: 767px)` block in styles/responsive.ts.
 // Prefer chat + preview over keeping the 258px navigation column pinned.
 function usePaneLayout(shell: React.RefObject<HTMLDivElement | null>, preview: 'closed' | 'split' | 'wide') {
@@ -149,7 +146,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     setDrawer(previous => previous && (open ? 'suspended' : true))
     if (open) setBotTab('messages')
   }, [])
-  const [patrolTarget, setPatrolTarget] = useState<PatrolIssue>()
+  const [taskFocus, setTaskFocus] = useState<TaskIssue>()
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
 
   const [wizard, setWizard] = useState<'mine' | 'single' | 'team' | null>(null)
@@ -536,11 +533,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   }, [selectedId])
 
   useEffect(() => {
-    if (patrolTarget?.conversationId === selectedId) setProjectDrawerOpen(true)
-    else setPatrolTarget(undefined)
-  }, [patrolTarget, selectedId])
+    if (taskFocus?.conversationId === selectedId) setProjectDrawerOpen(true)
+    else setTaskFocus(undefined)
+  }, [taskFocus, selectedId])
   useEffect(() => {
-    if (!projectDrawerOpen) setPatrolTarget(undefined)
+    if (!projectDrawerOpen) setTaskFocus(undefined)
   }, [projectDrawerOpen])
 
   const insertMention = (name: string) => {
@@ -653,6 +650,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const openAttention = (target: string, session?: string) => {
     if (selectItem(target)) sessions.choose(target, session ?? legacySessionId(target))
   }
+  const openIssue = (issue: TaskIssue) => {
+    openAttention(issue.conversationId, issue.sessionId)
+    setTaskFocus({ ...issue })
+  }
+  const issues = attention.tasks.filter(issue => botById.get(issue.conversationId)?.kind === 'room')
   const hereApprovals = attention.approvals.filter(item => item.botId === selectedId || item.targetId === selectedId)
   const waitingCalls = new Set(attention.approvals.map(item => item.callId).filter((id): id is string => Boolean(id)))
   const waitingHere = (id?: string) => attention.approvals.some(item => item.targetId === selectedId && item.botId === id)
@@ -669,6 +671,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     if (live) return { state: live.waiting ? 'waiting' : live.phase, label: live.label }
     if (attention.running.includes(id)) return { state: 'working', label: t("正在工作") }
     if (unseenFailures.some(failure => failure.targetId === id)) return { state: 'failed', label: t("回复失败"), need: 'failed' }
+    const issue = issues.find(item => item.conversationId === id)
+    if (issue) return { state: 'waiting', label: issueText(issue), need: 'task' }
     // After it was seen, only the latest conversation keeps the mark. Older failures are history.
     const last = attention.failures.filter(failure => failure.targetId === id).sort((a, b) => b.atMs - a.atMs)[0]
     if (last && !sessions.sorted.some(row => row.targetId === id && (row.lastAtMs ?? 0) > last.atMs)) return { state: 'failed', note: t("上次回复失败") }
@@ -682,6 +686,17 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       setComposerText(text)
       requestAnimationFrame(() => textareaRef.current?.focus())
     }
+  const starters: Starter[] = []
+  if (selectedBot) {
+    const [first, second] = roomMembers
+    const kind = selectedBot.kind === 'room' ? 'room' : selectedBot.canManageBots ? 'butler' : selectedBot.mode
+    for (const item of STARTER_PROMPTS[kind]) {
+      if (item.files && first?.mode !== 'agent') continue
+      const prefix = item.mode && item.mode !== 'chat' ? `@${first?.name} @${second?.name} ` : ''
+      starters.push({ icon: item.icon, label: item.label,
+        run: fillExample && (() => fillExample(prefix + t(item.prompt) + (item.paste ? '\n\n' : ''), item.mode)) })
+    }
+  }
   const disconnected = needsCredential || modelsUnavailable(status)
   const connected = () => {
     setBannerError('')
@@ -742,17 +757,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             if (view === 'tasks') taskView.current.tab = 'inbox'
             openPage(view)
           }}
-          needCount={attention.approvals.length + unseenFailures.length}
+          needCount={attention.approvals.length + unseenFailures.length + issues.length}
           unreadInboxCount={status?.unreadInboxCount ?? 0}
           activeTasksCount={status?.activeTasksCount ?? 0}
         />
-        <RoomPatrol botById={botById} onOpen={id => {
-          setProjectDrawerOpen(false)
-          selectItem(id)
-        }} onSelect={issue => {
-          selectItem(issue.conversationId)
-          setPatrolTarget({ ...issue })
-        }} />
       </ConversationSidebar>
 
       {!narrow && <SidebarResize split={preview !== 'closed'} />}
@@ -845,7 +853,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           <TasksInboxPanel
             bots={bots}
             view={taskView} inboxRequest={inboxRequest}
-            approvals={attention.approvals} failures={unseenFailures} decide={attention.decide} openAttention={openAttention}
+            approvals={attention.approvals} failures={unseenFailures} issues={issues} decide={attention.decide} openAttention={openAttention}
+            openIssue={openIssue} refreshAttention={attention.refresh}
             onJump={item => {
               if (!item.conversationId) return
               selectItem(item.conversationId)
@@ -889,7 +898,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             <button type="button" className="cete_text_action" onClick={() => {
               if (jump.fromResults) {
                 setJump(undefined)
-                setPatrolTarget(undefined)
+                setTaskFocus(undefined)
                 setProjectDrawerOpen(true)
                 return
               }
@@ -976,7 +985,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 ) : null}
                 {disconnected && <ConnectModel status={status} onCheck={() => void refreshAll()} onConnected={connected} onMore={() => openSettings('models')} />}
                 {showWelcome ? (
-                  <TaskWelcome canRead={!!status?.permissionPresets?.includes('read-only')} sessions={sessions}
+                  <TaskWelcome more={starters} canRead={!!status?.permissionPresets?.includes('read-only')} sessions={sessions}
                     begin={async (id, text, review, projectSession) => {
                     await refreshAll()
                     if (selectedIdRef.current !== selectedId || !selectItem(id)) return
@@ -986,35 +995,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                     if (review) arrangeFor(key, { mode: 'review', limit: 1 })
                     requestAnimationFrame(() => textareaRef.current?.focus())
                   }} />
-                ) : selectedBot.canManageBots ? (
-                  <div className="cete_butler_grid" aria-label={t("Cete 管家快捷能力")}>
-                    {BUTLER_QUICK_PROMPTS.map(item => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className="cete_butler_card"
-                        disabled={!fillExample}
-                        onClick={() => fillExample?.(t(item.prompt))}
-                      >
-                        <span className="cete_butler_card_title">{t(item.title)}</span>
-                        <div className="cete_butler_card_desc">{t(item.desc)}</div>
-                      </button>
-                    ))}
-                  </div>
-                ) : selectedBot.kind === 'room' ? (
-                  roomMembers.length >= 2 ? <RoomExamples members={roomMembers} fill={fillExample} /> :
-                    <button type="button" className="cete_btn" onClick={() => setEditorMode({ open: true, target: selectedBot })}>
-                      <Icon name="plus" size={14} />{t("邀请成员一起协作")}
-                    </button>
+                ) : selectedBot.kind === 'room' && roomMembers.length < 2 ? (
+                  <button type="button" className="cete_btn" onClick={() => setEditorMode({ open: true, target: selectedBot })}>
+                    <Icon name="plus" size={14} />{t("邀请成员一起协作")}
+                  </button>
                 ) : (
-                  <div className="cete_suggest">
-                    {SUGGESTIONS[selectedBot.mode === 'agent' ? 'agent' : 'chat'].map(s => (
-                      <button key={s} type="button" className="cete_suggest_item" onClick={() => fillExample?.(s)} disabled={!fillExample}>
-                        <Icon name="sparkle" size={13} />
-                        <span>{s}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <StarterList key={selectedBot.id} items={starters} />
                 )}
               </div>
             ) : (
@@ -1101,7 +1087,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         {selectedBot?.kind === 'room' && drawer ? (
           <ProjectDrawer sessionId={sessions.active?.projectSource ?? sessionId} bound={!!sessions.active?.project}
             key={sessions.key}
-            focus={patrolTarget}
+            focus={taskFocus}
             onJump={task => {
               setProjectDrawerOpen(false)
               sessions.choose(selectedId, task.sessionId ?? legacySessionId(selectedId))

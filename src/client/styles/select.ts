@@ -26,7 +26,6 @@ export const selectStyles = `
   line-height: 1.45;
 }
 .cete_md_bot_chip_btn {
-  --chip-tone: var(--cete-chip-c, var(--cete-accent));
   cursor: pointer;
   padding-inline: 2px;
 }
@@ -48,7 +47,8 @@ export const selectStyles = `
   content: '↗';
   position: absolute; inset: 0; z-index: 1;
   display: grid; place-items: center;
-  background: color-mix(in srgb, var(--chip-tone) 40%, #111827);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--cete-accent) 40%, #111827);
   color: white;
   font: 600 12px/1 sans-serif;
   pointer-events: none;
@@ -442,12 +442,9 @@ export const selectStyles = `
 .cete_av_stack {
   display: inline-flex;
   align-items: center;
-}
-.cete_av_stack > * + * {
-  margin-left: -6px;
+  gap: 2px;
 }
 .cete_av_stack > * {
-  box-shadow: 0 0 0 2px var(--cete-surface), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
   transition: transform 0.14s ease;
 }
 @media (hover: hover) {

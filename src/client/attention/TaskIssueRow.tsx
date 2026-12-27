@@ -1,0 +1,34 @@
+import type { CollabTaskRecord, PublicBotRecord, TaskIssue } from '../../shared/types.ts'
+import { t } from '../i18n.ts'
+import { Icon } from '../icons.tsx'
+import { BotInlineChip } from '../markdown.tsx'
+import { TaskQuestion } from '../TaskQuestion.tsx'
+import { issueText } from './taskIssue.ts'
+
+/** A room task that waits for the user. A question can be answered right here. */
+export function TaskIssueRow({ item, room, owner, task, onOpen, onSelectBot, refresh }: {
+  item: TaskIssue
+  room: PublicBotRecord
+  owner?: PublicBotRecord
+  task?: CollabTaskRecord
+  onOpen: () => void
+  onSelectBot: (id: string) => void
+  refresh: () => void
+}) {
+  return (
+    <article className="cete_need_task" data-reason={item.reason}>
+      <header>
+        <Icon name={item.reason === 'answer' ? 'ask' : 'alert'} size={15} />
+        <strong title={item.objective}>{item.objective}</strong>
+        <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>{t("查看任务")}</button>
+      </header>
+      <div className="cete_need_team">
+        <em>{issueText(item)}</em>
+        <BotInlineChip bot={room} compact onSelect={onSelectBot} />
+        {owner?.kind === 'bot' ? <BotInlineChip bot={owner} compact onSelect={onSelectBot} /> : <span title={item.ownerName}>{item.ownerName}</span>}
+        {item.blocked > 0 && <span>{t("影响 {count} 项后续任务", { count: item.blocked })}</span>}
+      </div>
+      {item.reason === 'answer' && task?.question && <TaskQuestion task={task} refresh={refresh} showMeta={false} />}
+    </article>
+  )
+}

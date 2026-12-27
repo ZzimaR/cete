@@ -8,7 +8,7 @@ import { Icon } from './icons.tsx'
 import type { ConversationTasks } from './BackgroundTasks.tsx'
 import { RoomTasks } from './RoomTasks.tsx'
 import { RoomFlow, RoomResults } from './RoomWork.tsx'
-import type { PatrolIssue, CollabTaskRecord } from '../shared/types.ts'
+import type { TaskIssue, CollabTaskRecord } from '../shared/types.ts'
 import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 import { WorkspaceTree } from './workbench/ConversationPanel.tsx'
 import { RightPanelResize } from './workbench/SidebarResize.tsx'
@@ -38,7 +38,7 @@ export function ProjectDrawer({
   sessionId?: string
   bound?: boolean
   taskState: ConversationTasks
-  focus?: PatrolIssue
+  focus?: TaskIssue
   onJump: (task: CollabTaskRecord) => void
   workspaceHost?: WorkspaceHost
   room: PublicBotRecord

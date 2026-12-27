@@ -153,7 +153,7 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
     appearance: { label: t("外观"), icon: 'sun',
       keywords: '外观 导航 字号 主题 深色 浅色 语言 侧栏 动画 动效 未读 展开 执行过程 appearance theme dark light font text size language sidebar animation motion unread' },
     input: { label: t("输入与通知"), icon: 'edit',
-      keywords: '输入 发送 快捷键 启动 草稿 上下文 通知 托盘 开机 窗口 input send shortcuts enter draft startup tray notifications login context' },
+      keywords: '输入 发送 快捷键 启动 草稿 上下文 起始提示 通知 托盘 开机 窗口 input send shortcuts enter draft starters startup tray notifications login context' },
     data: { label: t("数据"), icon: 'archive',
       keywords: '数据 清理 存储 历史 附件 目录 诊断 状态 备份 迁移 导入 恢复 data storage history diagnostics cleanup backup migration restore import export' },
   }
