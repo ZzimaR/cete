@@ -23,6 +23,7 @@ import { useShellDialog } from '../workbench/useShellDialog.ts'
 import { modelLabel } from '../workbench/display.tsx'
 import { connectedProviders, connectProvider, keyPages, keyProblem, providerName, testNote } from './connection.ts'
 import { deepSeekIcon } from './deepseek-icon.ts'
+import { providerDrawing } from './providerMarks.tsx'
 import { Choice, SettingGroup, SettingRow, useReported } from './rows.tsx'
 import type { DesktopState } from './useDesktopSettings.ts'
 
@@ -30,11 +31,17 @@ const builtInIds = Object.keys(providers) as BuiltInProviderId[]
 const LONG_LIST = 8
 const SHOWN = 200
 
-function ProviderMark({ id, name, generic }: { id?: ProviderId; name: string; generic?: boolean }) {
+function ProviderMark({ id, name, generic }: { id?: string; name: string; generic?: boolean }) {
   return <span className="cete_provider_mark" aria-hidden="true">
     {id === official ? <img width="20" height="15" src={deepSeekIcon} alt="" />
-      : generic ? <Icon name="globe" size={16} /> : name.trim().slice(0, 1).toUpperCase()}
+      : generic ? <Icon name="globe" size={16} /> : providerDrawing(id) ?? name.trim().slice(0, 1).toUpperCase()}
   </span>
+}
+
+/** Ollama and LM Studio are saved as custom providers. Their address tells them apart. */
+function localId(id: ProviderId, settings: DesktopSettings) {
+  const url = settings.customProviders.find(item => item.id === id)?.baseUrl
+  return localProviders.find(item => item.url === url)?.id
 }
 
 /** Default model first, then the providers it can come from. */
@@ -71,7 +78,7 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
       {connected.map(id => {
         const name = providerName(id, settings.customProviders)
         return <button key={id} type="button" className="cete_provider_row" onClick={() => setDialog({ kind: 'models', id })}>
-          <ProviderMark id={id} name={name} />
+          <ProviderMark id={localId(id, settings) ?? id} name={name} />
           <span><strong>{name}</strong><small>{t("{count} 个模型", { count: settings.enabledModels[id]?.length ?? 0 })}</small></span>
           {id === settings.provider && <em>{t("默认")}</em>}
           <Icon name="chevronRight" size={15} />
@@ -126,9 +133,9 @@ function ProviderDialog({ settings, view, setView, onClose }: {
 function ChooseProvider({ settings, connected, setView }: {
   settings: DesktopSettings; connected: readonly ProviderId[]; setView: (view: DialogView) => void
 }) {
-  const tile = (key: string, name: string, note: string, done: boolean, pick: () => void, id?: ProviderId) =>
+  const tile = (key: string, name: string, note: string, done: boolean, pick: () => void) =>
     <button key={key} type="button" className="cete_provider_tile" onClick={pick}>
-      <ProviderMark id={id} name={name} generic={key === 'custom'} />
+      <ProviderMark id={key} name={name} generic={key === 'custom'} />
       <span><strong>{name}</strong>{note && <small>{note}</small>}</span>
       {done && <Icon name="check" size={15} />}
     </button>
@@ -137,7 +144,7 @@ function ChooseProvider({ settings, connected, setView }: {
     <section className="cete_provider_group">
       <h4>{t("用 API 密钥连接")}</h4>
       <div>{builtInIds.map(id => tile(id, providerName(id), '', connected.includes(id),
-        () => setView(connected.includes(id) ? { kind: 'models', id } : { kind: 'key', id }), id))}</div>
+        () => setView(connected.includes(id) ? { kind: 'models', id } : { kind: 'key', id })))}</div>
     </section>
     <section className="cete_provider_group">
       <h4>{t("其他方式")}</h4>

@@ -875,9 +875,9 @@ export function BotEditorModal({
               {effortOptions.length > 0 ? (
                 <div className="cete_field">
                   <span className="cete_label cete_label_icon">
-                    <Icon name="brain" size={12} /> {t("思考程度")}
+                    <Icon name="brain" size={12} /> {t("默认推理强度")}
                   </span>
-                  <div className="cete_segment cete_segment_wrap" role="radiogroup" aria-label={t("思考程度")}>
+                  <div className="cete_segment cete_segment_wrap" role="radiogroup" aria-label={t("默认推理强度")}>
                     <button
                       type="button"
                       className="cete_segment_opt"
@@ -915,7 +915,7 @@ export function BotEditorModal({
                   </span>
                 </div>
               ) : modelSource === 'dsh' && models.length > 0 ? (
-                <div className="cete_hint">{t("当前所选模型未提供可调节的思考程度。")}</div>
+                <div className="cete_hint">{t("当前所选模型没有可调节的推理强度。")}</div>
               ) : null}
     </>
   )

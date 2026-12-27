@@ -35,6 +35,8 @@ export function historyTarget(targetId: string, sessionId?: string): HistoryTarg
 
 export interface SessionRecord extends SessionAccess {
   contextMode?: SessionContextMode
+  /** Reasoning strength of this session. Missing means the agent's default. */
+  reasoningEffort?: string
   parentSessionId?: string
   parentMessageId?: string
   id: string
@@ -50,6 +52,7 @@ export interface SessionRecord extends SessionAccess {
 export interface CreateSessionInput extends SessionAccess {
   contextMode?: SessionContextMode
   title: string
+  reasoningEffort?: string
   clientRequestId?: string
 }
 
@@ -85,11 +88,17 @@ function validRequestId(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(value)
 }
 
-function publicSession({ project, permission, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
+/** Levels are named by the model, so only the shape is checked. */
+function validEffort(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-zA-Z0-9._-]{1,40}$/.test(value)
+}
+
+function publicSession({ project, permission, reasoningEffort, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
   return {
     id, targetId, title, legacy, createdAtMs, updatedAtMs,
     ...(project && { project }), ...(permission && { permission }),
     ...(contextMode ? { contextMode } : {}),
+    ...(reasoningEffort ? { reasoningEffort } : {}),
     ...(parentSessionId ? { parentSessionId, parentMessageId } : {}),
     ...(archivedAtMs !== undefined ? { archivedAtMs } : {}),
   }
@@ -121,6 +130,7 @@ function validCatalog(data: unknown, targetId: string): data is SessionCatalogDa
       (item.project.extraCwds !== undefined && (!Array.isArray(item.project.extraCwds) ||
         item.project.extraCwds.some((path: unknown) => typeof path !== 'string'))))) return false
     if (item.permission !== undefined && !['read-only', 'workspace-write', 'auto', 'danger-full-access'].includes(item.permission)) return false
+    if (item.reasoningEffort !== undefined && !validEffort(item.reasoningEffort)) return false
     if (!validTimestamps(item)) return false
     ids.add(item.id)
     if (item.clientRequestId !== undefined) {
@@ -167,6 +177,12 @@ export class SessionCatalog {
     return title
   }
 
+  private effort(value?: string): string | undefined {
+    if (value === undefined || value === '') return undefined
+    if (!validEffort(value)) throw this.options.error('Invalid reasoning effort.', 'CETE_INVALID_ARGS')
+    return value
+  }
+
   list(): SessionRecord[] {
     return this.load().sessions.map(publicSession)
   }
@@ -189,7 +205,7 @@ export class SessionCatalog {
     }
     return this.insert(data, {
       project: source.project, permission: source.permission === 'read-only' ? 'read-only' : undefined,
-      contextMode: source.contextMode, clientRequestId: input.clientRequestId,
+      contextMode: source.contextMode, reasoningEffort: source.reasoningEffort, clientRequestId: input.clientRequestId,
       title: input.title ?? (source.title || new Date().toISOString()),
     }, {
       parentSessionId: source.id, parentMessageId: messageId,
@@ -204,6 +220,7 @@ export class SessionCatalog {
   }): SessionRecord {
     const title = this.title(input?.title)
     const { clientRequestId, contextMode } = input
+    const reasoningEffort = this.effort(input.reasoningEffort)
     if (contextMode !== undefined && contextMode !== 'standard' && contextMode !== 'clean') {
       throw this.options.error('Unknown session context mode.', 'CETE_INVALID_ARGS')
     }
@@ -227,6 +244,7 @@ export class SessionCatalog {
     const row: StoredSession = {
       ...(input.project && { project: input.project }), ...(input.permission && { permission: input.permission }),
       id: globalThis.crypto.randomUUID(), targetId: data.targetId, legacy: false, title, ...(contextMode ? { contextMode } : {}),
+      ...(reasoningEffort ? { reasoningEffort } : {}),
       createdAtMs: now, updatedAtMs: now, ...(clientRequestId ? { clientRequestId } : {}),
       ...(branch ? { parentSessionId: branch.parentSessionId, parentMessageId: branch.parentMessageId } : {}),
     }
@@ -262,6 +280,17 @@ export class SessionCatalog {
     else delete row.permission
     if (row.project && extraCwds) row.project = { ...row.project, extraCwds }
     row.updatedAtMs = Math.max(row.updatedAtMs, Date.now())
+    this.options.write(data)
+    return publicSession(row)
+  }
+
+  /** An empty level follows the agent again. This is a preference, so the session keeps its place in the list. */
+  setEffort(id: string, value: string): SessionRecord {
+    const effort = this.effort(value)
+    const data = this.load()
+    const row = this.find(data, id)
+    if (effort) row.reasoningEffort = effort
+    else delete row.reasoningEffort
     this.options.write(data)
     return publicSession(row)
   }

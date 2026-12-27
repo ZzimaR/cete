@@ -39,6 +39,6 @@ pnpm run desktop:dev
 
 ### 品牌素材 / Brand assets
 
-[DeepSeek ICON.svg](https://github.com/deepseek-ai/awesome-deepseek-integration/tree/main/docs/_logo%20svg) 仅用于标识已接入的服务。权利归原权利人所有，项目许可证不授予商标权。Cete 与服务商无隶属或背书关系。
+[DeepSeek ICON.svg](https://github.com/deepseek-ai/awesome-deepseek-integration/tree/main/docs/_logo%20svg) 仅用于标识已接入的服务。权利归原权利人所有，项目许可证不授予商标权。其他服务商使用 Cete 自己绘制的像素图案，不是它们的标志。Cete 与服务商无隶属或背书关系。
 
-The original DeepSeek icon identifies the integrated provider. Rights remain with their owners. This project's license grants no trademark rights. Cete has no affiliation with or endorsement from the providers.
+The original DeepSeek icon identifies the integrated provider. Rights remain with their owners. This project's license grants no trademark rights. Other providers are shown with Cete's own pixel drawings, not their logos. Cete has no affiliation with or endorsement from the providers.

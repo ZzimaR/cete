@@ -7,7 +7,7 @@ import { type StreamingDraft } from '../useRunStream.ts'
 import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { ToolStep, MemoryRecord, MessageQuote, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
-import { buildQuotePreview } from '../../shared/quote.ts'
+import { addQuote, buildQuotePreview, MAX_QUOTES, quotesOf } from '../../shared/quote.ts'
 import { inAddressedOrder } from '../../shared/sessions/reply-group.ts'
 import { ceteApi } from '../api.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
@@ -55,7 +55,7 @@ interface Props {
   setMainView: (view: MainView) => void
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>
   conversation: Pick<Conversation,
-    'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'drafts' | 'setBannerError' | 'setReplyTo' | 'handleSend' | 'handleResumeFromMessage'>
+    'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'drafts' | 'setBannerError' | 'quotes' | 'setQuotes' | 'handleSend' | 'handleResumeFromMessage'>
 }
 
 export function MessageList({
@@ -64,7 +64,7 @@ export function MessageList({
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
   setMainView, textareaRef, conversation, onMention, waitingCalls, waitingHere, onConfigure, onOpenMessage,
 }: Props) {
-  const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, setReplyTo, handleSend, handleResumeFromMessage } = conversation
+  const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, quotes, setQuotes, handleSend, handleResumeFromMessage } = conversation
   const [profileId, setProfileId] = useState('')
   const profile = botById.get(profileId)
   useEffect(() => setProfileId(''), [selectedId])
@@ -102,7 +102,8 @@ export function MessageList({
 
   const quoteMessage = (quote: MessageQuote) => {
     if (archived) return
-    setReplyTo(quote)
+    if (quotes.length >= MAX_QUOTES) setBannerError(t("一条消息最多引用 {count} 段。", { count: MAX_QUOTES }))
+    setQuotes(previous => addQuote(previous, quote))
     requestAnimationFrame(() => textareaRef?.current?.focus())
   }
 
@@ -156,7 +157,7 @@ export function MessageList({
       await ceteApi.deleteMessage(selectedBot.id, userMsg.id, true, conversation.sessionId)
       resetHistory()
       await loadMessages(selectedBot.id)
-      await handleSend(userMsg.text, userMsg.explicitSkillIds, 'chat', undefined, origAttachmentIds, userMsg.replyTo ?? null)
+      await handleSend(userMsg.text, userMsg.explicitSkillIds, 'chat', undefined, origAttachmentIds, quotesOf(userMsg))
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }
@@ -177,7 +178,7 @@ export function MessageList({
       await ceteApi.deleteMessage(selectedBot.id, targetId, true, conversation.sessionId)
       resetHistory()
       await loadMessages(selectedBot.id)
-      await handleSend(nextText, nextSkills, 'chat', undefined, origAttachmentIds, origMsg?.replyTo ?? null)
+      await handleSend(nextText, nextSkills, 'chat', undefined, origAttachmentIds, origMsg ? quotesOf(origMsg) : [])
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }

@@ -1,5 +1,6 @@
 import { t } from '../i18n.ts'
 import { useEffect, useState } from 'react'
+import { quotesOf } from '../../shared/quote.ts'
 import { Icon } from '../icons.tsx'
 import { type Conversation } from './display.tsx'
 
@@ -61,9 +62,9 @@ export function DeliveryQueue({
                 }}
               />
             ) : (
-              <span className="cete_queue_text" title={[item.replyTo ? `${item.replyTo.senderName}: ${item.replyTo.preview}` : '', item.text, ...item.fileNames].filter(Boolean).join(' · ')}>
+              <span className="cete_queue_text" title={[...quotesOf(item).map(quote => `${quote.senderName}: ${quote.preview}`), item.text, ...item.fileNames].filter(Boolean).join(' · ')}>
                 {item.error ? `${t(item.error)} · ` : ''}
-                {item.replyTo ? <span className="cete_queue_quote">↩ {item.replyTo.senderName} · </span> : null}
+                {item.replyTo ? <span className="cete_queue_quote">↩ {[...new Set(quotesOf(item).map(quote => quote.senderName))].join(t("、"))} · </span> : null}
                 {item.text}{item.fileNames.length ? ` [${item.fileNames.join(', ')}]` : ''}
               </span>
             )}

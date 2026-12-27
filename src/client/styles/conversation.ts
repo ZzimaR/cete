@@ -295,7 +295,7 @@ export const conversationStyles = `
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  max-width: min(74%, 440px);
+  max-width: min(74%, 320px);
   height: 27px;
   margin-bottom: 5px;
   padding: 0 11px 0 9px;
@@ -329,10 +329,6 @@ export const conversationStyles = `
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.cete_quote_card_sep {
-  flex: none;
-  color: var(--cete-fg-3);
 }
 .cete_quote_card_body {
   flex: 1;
@@ -498,6 +494,14 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-family: var(--cete-mono); font-size: 12px;
 }
+/* Whole-pixel steps, like the avatars. */
+.cete_process_line > .cete_bubbles { overflow: visible; fill: light-dark(#477fc7, #699eec); stroke: none; transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .cete_bubbles path { animation: cete-bubble 1.6s steps(6, end) infinite; }
+  .cete_bubbles path:nth-child(2) { animation-duration: 1.2s; animation-delay: -.5s; }
+  .cete_bubbles path:nth-child(3) { animation-duration: 1.4s; animation-delay: -.9s; }
+}
+@keyframes cete-bubble { from { transform: translateY(3px); opacity: 1; } 70% { opacity: .9; } to { transform: translateY(-6px); opacity: 0; } }
 .cete_process_failed { color: var(--cete-err); }
 .cete_process_clock { margin-inline-start: auto; color: var(--cete-fg-4); font-size: 12px; font-variant-numeric: tabular-nums; }
 .cete_process_line > svg { color: var(--cete-fg-4); transition: transform var(--cete-fast) ease; }

@@ -13,9 +13,12 @@ function step(from: HTMLElement, by: number) {
   stops[Math.max(0, Math.min(stops.length - 1, stops.indexOf(from) + by))]?.focus()
 }
 
-/** Choose the model and thinking level of one agent without leaving the conversation. */
-export function AgentModelPicker({ bot, status, onSaved, onMore, onProviders }: {
+/** Choose the model of one agent and the thinking level of the open session without leaving the conversation. */
+export function AgentModelPicker({ bot, session, setSessionEffort, status, onSaved, onMore, onProviders }: {
   bot: PublicBotRecord
+  /** The open session. Its strength wins over the default of the agent. */
+  session?: { reasoningEffort?: string }
+  setSessionEffort: (level: string) => Promise<void>
   status?: Pick<CeteStatusSnapshot, 'models' | 'defaultSelection'> | null
   onSaved: (bot: PublicBotRecord) => void
   /** Open the full model settings of this agent. */
@@ -29,20 +32,23 @@ export function AgentModelPicker({ bot, status, onSaved, onMore, onProviders }: 
   const find = (provider?: string, model?: string) => models.find(item => item.id === model && item.provider === provider)
   const reasoning = find(config.provider || inherited?.provider, config.model || inherited?.model)?.reasoning
   // The default model can change under an agent whose own level the new model does not have.
-  const effort = [config.reasoningEffort, !config.model && inherited?.reasoningEffort, reasoning?.defaultEffort]
-    .map(level => reasoning?.efforts.find(item => item.id === level)).find(Boolean)
+  const levels = reasoning?.efforts ?? []
+  const standard = [config.reasoningEffort, !config.model && inherited?.reasoningEffort, reasoning?.defaultEffort]
+    .map(level => levels.find(item => item.id === level)).find(Boolean)
+  const own = levels.find(item => item.id === session?.reasoningEffort)
+  const effort = own ?? standard
   const label = modelLabel(config.model || inherited?.model || t("默认模型"))
   const modelId = useId()
   const effortId = useId()
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
   const [failed, setFailed] = useState<'model' | 'effort'>()
-  const save = async (kind: 'model' | 'effort', modelConfig: { provider?: string; model?: string; reasoningEffort?: string }) => {
+  const save = async (kind: 'model' | 'effort', change: () => Promise<void>) => {
     if (busy) return
     setBusy(true)
     setFailed(undefined)
     try {
-      onSaved(await ceteApi.saveBot({ id: bot.id, name: bot.name, modelConfig }))
+      await change()
       document.getElementById(kind === 'model' ? modelId : effortId)?.hidePopover()
     } catch {
       setFailed(kind)
@@ -51,12 +57,12 @@ export function AgentModelPicker({ bot, status, onSaved, onMore, onProviders }: 
     }
   }
   const choose = (next?: AvailableModelInfo) => {
-    const levels = (next ?? find(inherited?.provider, inherited?.model))?.reasoning?.efforts ?? []
-    void save('model', {
+    const offered = (next ?? find(inherited?.provider, inherited?.model))?.reasoning?.efforts ?? []
+    void save('model', async () => onSaved(await ceteApi.saveBot({ id: bot.id, name: bot.name, modelConfig: {
       provider: next?.provider ?? '', model: next?.id ?? '',
       // Another model may not have the level chosen for this one.
-      ...(config.reasoningEffort && !levels.some(item => item.id === config.reasoningEffort) ? { reasoningEffort: '' } : {}),
-    })
+      ...(config.reasoningEffort && !offered.some(item => item.id === config.reasoningEffort) ? { reasoningEffort: '' } : {}),
+    } })))
   }
   // Models without a key cannot answer. Keep the current one visible so the choice is never blank.
   const offered = models.filter(item => item.available || (item.id === config.model && item.provider === config.provider))
@@ -71,10 +77,10 @@ export function AgentModelPicker({ bot, status, onSaved, onMore, onProviders }: 
   return <>
     <ModelControl model={label} deepSeek={label.startsWith('DeepSeek ')} scope={t("只用于「{name}」", { name: bot.name })}
       modelTarget={hasMenu ? modelId : undefined} onEdit={hasMenu ? undefined : onProviders ?? onMore}
-      reasoning={effort && reasoning ? {
-        id: effortId, selected: effort.id, inherited: !config.reasoningEffort, busy, error: failed === 'effort',
-        options: reasoning.efforts.map(item => ({ id: item.id, name: t(item.name), ...(item.id === 'off' && { short: t("不推理") }) })),
-        select: value => save('effort', { reasoningEffort: value }), reset: () => void save('effort', { reasoningEffort: '' }),
+      reasoning={effort ? {
+        id: effortId, selected: effort.id, inherited: !own, standard: standard && t(standard.name), busy, error: failed === 'effort',
+        options: levels.map(item => ({ id: item.id, name: t(item.name), ...(item.id === 'off' && { short: t("不推理") }) })),
+        select: level => save('effort', () => setSessionEffort(level)), reset: () => void save('effort', () => setSessionEffort('')),
       } : undefined} />
     {hasMenu && <PickerMenu id={modelId} label={t("「{name}」使用的模型", { name: bot.name })} onDismiss={() => setQuery('')}>
       {offered.length > LONG_MODEL_LIST && <label className="cete_model_search">

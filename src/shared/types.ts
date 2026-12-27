@@ -331,10 +331,15 @@ export interface MessageQuote {
   preview: string
 }
 
-export interface MessageRecord {
-  changes?: FileChange[]
+export interface QuotedMessage {
   /** Optional reference to an earlier message quoted/replied to by the user. */
   replyTo?: MessageQuote
+  /** Further passages quoted by the same message. Hosts from before several quotes ignore them. */
+  moreQuotes?: MessageQuote[]
+}
+
+export interface MessageRecord extends QuotedMessage {
+  changes?: FileChange[]
   /** Versions of shared room conclusions directly used in this reply. No source IDs or text. */
   sharedDecisionRefs?: Array<{ id: string; updatedAtMs: number }>
   /** Read-time flag only. The original message remains unchanged. */
@@ -806,14 +811,13 @@ export interface InboxItemRecord {
 
 export type DispatchMode = 'chat' | 'parallel' | 'review' | 'sequence' | 'coordinator'
 
-export interface OutgoingMessage {
+export interface OutgoingMessage extends QuotedMessage {
   sessionId?: string
   id: string
   text: string
   attachmentIds: string[]
   fileNames: string[]
   explicitSkillIds?: string[]
-  replyTo?: MessageQuote
   dispatchMode?: DispatchMode
   reviewReworks?: number
   /** Overrides the order read from the message when several members are mentioned. */

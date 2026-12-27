@@ -1,6 +1,7 @@
 import { t } from '../i18n.ts'
 import React from 'react'
 import type { MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
+import { quotesOf } from '../../shared/quote.ts'
 import { MentionText } from '../markdown.tsx'
 import { BotAvatar } from '../avatars.tsx'
 import { Icon } from '../icons.tsx'
@@ -63,19 +64,19 @@ export function UserMessage({
   const isEditing = editingMsg?.id === msg.id
   return (
     <div data-cete-message={msg.id} className="cete_turn" data-role="user">
-      {!isEditing && msg.replyTo ? (
+      {!isEditing && quotesOf(msg).map(quote => (
         <button
           type="button"
+          key={quote.messageId + quote.preview}
           className="cete_quote_card"
-          title={`${t("跳转到原消息")} · ${msg.replyTo.senderName}: ${msg.replyTo.preview}`}
-          onClick={() => onJumpToMessage?.(msg.replyTo!.messageId)}
+          title={`${t("跳转到原消息")} · ${quote.senderName}: ${quote.preview}`}
+          onClick={() => onJumpToMessage?.(quote.messageId)}
         >
           <span className="cete_quote_card_icon" aria-hidden="true"><Icon name="quote" size={13} /></span>
-          <span className="cete_quote_card_who">{msg.replyTo.senderName}</span>
-          <span className="cete_quote_card_sep" aria-hidden="true">·</span>
-          <span className="cete_quote_card_body">{msg.replyTo.preview}</span>
+          <span className="cete_quote_card_who">{quote.senderName}</span>
+          <span className="cete_quote_card_body">{quote.preview}</span>
         </button>
-      ) : null}
+      ))}
       <div className="cete_user_bubble">
         {isEditing ? (
           <div className="cete_edit_inline">

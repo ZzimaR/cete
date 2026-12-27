@@ -445,11 +445,11 @@ Under **Settings → Appearance**, turn on **Expand execution details and usage 
 
 A line above each reply says what it did. While the agent works, it shows the current action, the step and the time. Afterwards it shows the total time. Select the line to see the thinking and every step, then select a step for its arguments and result. Scrolling up in the list pauses automatic scrolling, and scrolling back to the end resumes it.
 
-Select the model name in the message box to change the model of the current agent. All of its sessions use the new model, and other agents are not affected. Models are grouped by provider, with search when the list is long. The wave icon next to it sets the thinking level.
+Select the model name in the message box to change the model of the current agent. All of its sessions use the new model, and other agents are not affected. Models are grouped by provider, with search when the list is long. The wave icon next to it sets the reasoning effort for the current session only. New sessions start from **Default reasoning effort** in the agent's settings, and **Use the default** returns to it.
 
 Mermaid diagrams in replies are drawn in place. Select one to enlarge it, or point at it and use the button in its corner to view the source. Math works with `$…$`, `$$…$$`, `\(…\)` and `\[…\]`. If a diagram or formula is invalid, you see the original text.
 
-Select a passage in a reply, choose **Quote and ask**, and write your question. A quote holds up to 1,000 characters. To quote the whole message, use **Reply / Quote** below it.
+Select a passage in a reply, choose **Quote and ask**, and write your question. Each quote holds up to 1,000 characters, and one message can carry up to 5 quotes. To quote the whole message, use **Reply / Quote** below it.
 
 **Context** below the message box shows how much room the last model input took. In a longer conversation, select **Summarize earlier messages** in its card. The original messages remain available.
 

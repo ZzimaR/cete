@@ -198,7 +198,11 @@ export function effectiveSelection(cfg: Pick<ResolvedCeteConfig, 'defaultProvide
   return host?.provider === provider && host.model === model ? host : { provider, model }
 }
 
-export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'modelConfig'> & { name?: string }, cfg: ResolvedCeteConfig, purpose?: 'routing'): Promise<ResolvedRoute> {
+export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'modelConfig'> & { name?: string }, cfg: ResolvedCeteConfig, { purpose, effort: chosen }: {
+  purpose?: 'routing'
+  /** Reasoning strength of the current session. Ignored by models that do not have it. */
+  effort?: string
+} = {}): Promise<ResolvedRoute> {
   const mc = bot.modelConfig
   if (mc.source === 'custom') {
     const baseUrl = customModelEndpoint(mc.baseUrl)
@@ -261,7 +265,8 @@ export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'mode
 
   const selected = models.find(m => m.provider === provider && m.id === model)
   // Keep the short routing budget available for the actual JSON response.
-  const effort = purpose === 'routing' && selected?.reasoning?.efforts.some(e => e.id === 'off') ? 'off' : mc.reasoningEffort
+  const has = (level?: string) => selected?.reasoning?.efforts.some(e => e.id === level)
+  const effort = purpose === 'routing' && has('off') ? 'off' : has(chosen) ? chosen : mc.reasoningEffort
   return {
     source: 'dsh',
     provider,

@@ -113,6 +113,8 @@ interface EffortConfig<T extends string> {
   options: { id: T; name: string; short?: string }[]
   selected: T
   inherited?: boolean
+  /** Name of the level used when nothing is chosen here. */
+  standard?: string
   select: (id: T) => Promise<void>
   busy: boolean
   error: boolean
@@ -124,7 +126,7 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
   preview?: number
   setPreview: (value?: number) => void
 }) {
-  const { id, options, selected, inherited, select, busy, error, reset } = config
+  const { id, options, selected, inherited, standard, select, busy, error, reset } = config
   const levels = options.map(e => e.id)
   const last = options.length - 1
   const pointer = useRef<number | null>(null)
@@ -155,7 +157,7 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
     return Math.max(0, Math.min(last, last * (event.clientX - rect.left - 14) / Math.max(1, rect.width - 28)))
   }
   const percent = (value: number) => (100 * value / Math.max(1, last)) + '%'
-  return <PickerMenu id={id} label={t("推理强度")} onDismiss={cancel}>
+  return <PickerMenu id={id} label={t("当前会话的推理强度")} onDismiss={cancel}>
     <div className="cete_effort_value" title={current.name}>
       <ReasoningWaves level={current.id} levels={levels} />
       <strong>{current.name}</strong>
@@ -195,7 +197,7 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
     {!busy && preview !== undefined && pointer.current === null &&
       <div className="cete_effort_hint">{t("按 Enter 确认，Esc 取消")}</div>}
     {reset && <button type="button" className="cete_effort_reset" disabled={busy} onClick={reset}>
-      <span>{window.ceteDesktop ? t("跟随默认") : t("跟随宿主")}</span>{inherited && <Icon name="check" size={15} />}
+      <span>{t("跟随默认")}{standard && <small>{standard}</small>}</span>{inherited && <Icon name="check" size={15} />}
     </button>}
     {error && <div role="alert">{t("设置未保存")}</div>}
   </PickerMenu>
@@ -226,7 +228,8 @@ export function ModelControl<T extends string>({ model, deepSeek, reasoning, sco
   const [preview, setPreview] = useState<number>()
   const saved = reasoning?.options.find(e => e.id === reasoning.selected)
   const effort = (preview !== undefined ? reasoning?.options[Math.round(preview)] : undefined) ?? saved
-  const title = [model, effort?.name, scope].filter(Boolean).join(' · ')
+  const title = [model, scope].join(' · ')
+  const effortTitle = [t("推理强度"), effort?.name, t("只用于当前会话")].join(' · ')
   return <>
     <div className="cete_model_picker" role="group" aria-label={t("模型与推理")}>
       <button type="button" className="cete_model_edit" title={title} aria-label={title}
@@ -236,8 +239,8 @@ export function ModelControl<T extends string>({ model, deepSeek, reasoning, sco
           ? <><span className="cete_provider_name">DeepSeek </span>{model.slice(9)}</> : model}</span>
         <Icon name="chevronDown" size={12} />
       </button>
-      {reasoning && effort && <button type="button" className="cete_effort_picker" title={title} aria-haspopup="dialog"
-        aria-label={t("推理强度") + ' · ' + effort.name} popoverTarget={reasoning.id}>
+      {reasoning && effort && <button type="button" className="cete_effort_picker" title={effortTitle} aria-haspopup="dialog"
+        aria-label={effortTitle} popoverTarget={reasoning.id}>
         <ReasoningWaves level={effort.id} levels={reasoning.options.map(e => e.id)} />
         <span>{effort.short ?? effort.name}</span>
       </button>}

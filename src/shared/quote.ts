@@ -1,9 +1,11 @@
-import type { MessageQuote } from './types.ts'
+import type { MessageQuote, QuotedMessage } from './types.ts'
 
 /** Long enough for a passage the user selected in a reply. */
 const MAX_QUOTE_PREVIEW = 1000
 const MAX_QUOTE_SENDER = 80
 const MAX_QUOTE_ID = 128
+/** Passages one message can quote. */
+export const MAX_QUOTES = 5
 
 function collapseWhitespace(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim()
@@ -47,10 +49,32 @@ export function sanitizeMessageQuote(raw: unknown): MessageQuote | undefined {
   }
 }
 
-export function formatQuotedContext(quote?: MessageQuote): string {
-  if (!quote) return ''
-  const sender = collapseWhitespace(quote.senderName)
-  const preview = collapseWhitespace(quote.preview)
-  if (!sender || !preview) return ''
-  return `[引用 ${sender} 的消息]: "${preview}"`
+/** Every passage a message quotes, in the order the user picked them. */
+export function quotesOf({ replyTo, moreQuotes = [] }: QuotedMessage): MessageQuote[] {
+  return replyTo ? [replyTo, ...moreQuotes] : []
+}
+
+export function quoteFields([replyTo, ...moreQuotes]: readonly MessageQuote[]): QuotedMessage {
+  return replyTo ? { replyTo, ...(moreQuotes.length ? { moreQuotes } : {}) } : {}
+}
+
+/** The same passage twice adds nothing. A full list keeps what is already there. */
+export function addQuote(quotes: readonly MessageQuote[], quote: MessageQuote): readonly MessageQuote[] {
+  return quotes.length >= MAX_QUOTES || quotes.some(item => item.messageId === quote.messageId && item.preview === quote.preview)
+    ? quotes : [...quotes, quote]
+}
+
+/** Checked quote fields of an untrusted request. */
+export function sanitizeQuotes(raw: { replyTo?: unknown; moreQuotes?: unknown }): QuotedMessage {
+  const list = [raw.replyTo, ...(Array.isArray(raw.moreQuotes) ? raw.moreQuotes.slice(0, MAX_QUOTES) : [])]
+  return quoteFields(list.flatMap(item => sanitizeMessageQuote(item) ?? [])
+    .reduce<readonly MessageQuote[]>(addQuote, []))
+}
+
+export function formatQuotedContext(message: QuotedMessage): string {
+  return quotesOf(message).flatMap(quote => {
+    const sender = collapseWhitespace(quote.senderName)
+    const preview = collapseWhitespace(quote.preview)
+    return sender && preview ? `[引用 ${sender} 的消息]: "${preview}"` : []
+  }).join('\n')
 }

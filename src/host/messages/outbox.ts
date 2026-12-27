@@ -1,6 +1,7 @@
 import { historyTarget } from '../../shared/sessions/catalog.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { extractExplicitRoomMentions, isDirectAssignment } from '../../shared/mentions.ts'
+import { quoteFields, quotesOf } from '../../shared/quote.ts'
 import { reviewAssignment, validateSequence } from '../collaboration/router.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { BotRecord, CeteStreamEvent, DeliverySnapshot, OutgoingMessage } from '../../shared/types.ts'
@@ -40,7 +41,7 @@ function submissionHash(item: OutgoingMessage): string {
   return createHash('sha256').update(JSON.stringify([
     ...(item.sessionId ? [item.sessionId] : []), item.text.trim(), item.attachmentIds, item.explicitSkillIds ?? [], item.dispatchMode ?? 'chat',
     ...(item.dispatchMode === 'review' ? [item.reviewReworks ?? 1] : []),
-    ...(item.replyTo ? [item.replyTo.messageId] : []),
+    ...quotesOf(item).map(quote => quote.messageId),
     ...(item.replyOrder ? [{ replyOrder: item.replyOrder }] : []),
   ])).digest('hex')
 }
@@ -320,7 +321,7 @@ export class MessageOutbox {
     try {
       await this.ask({
         botIdOrName: target, sessionId: item.sessionId, text: item.text, attachmentIds: item.attachmentIds,
-        explicitSkillIds: item.explicitSkillIds, replyTo: item.replyTo, dispatchMode: item.dispatchMode, reviewReworks: item.reviewReworks,
+        explicitSkillIds: item.explicitSkillIds, ...quoteFields(quotesOf(item)), dispatchMode: item.dispatchMode, reviewReworks: item.reviewReworks,
         replyOrder: item.replyOrder,
         signal: delivery.controller.signal, onEvent,
       })

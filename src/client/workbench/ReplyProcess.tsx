@@ -6,6 +6,13 @@ import { Icon } from '../icons.tsx'
 import type { WorkspaceLinks } from '../markdown.tsx'
 import { activityCounts } from './toolActivity.ts'
 
+/** Pixel bubbles that rise while the agent is busy. They stop when motion is reduced. */
+function Bubbles() {
+  return <svg className="cete_bubbles" width="14" height="14" viewBox="0 0 14 14" shapeRendering="crispEdges" aria-hidden="true">
+    <path d="M0 8h4v4H0z" /><path d="M6 6h3v3H6z" /><path d="M11 9h3v3h-3z" />
+  </svg>
+}
+
 /**
  * One line that says how a reply came about, with the steps behind it.
  * A reply keeps this line in the same place while it is being written and after it is done.
@@ -36,6 +43,7 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps, durationMs, li
   const errors = failed.length > 0 && <span className="cete_process_failed">{t("{count} 项失败", { count: failed.length })}</span>
 
   const line = working ? <>
+    {!waiting && <Bubbles />}
     {current ? <>
       <strong data-waiting={waiting ? true : undefined}>{waiting ? t("等你批准") : stepSummary(current, workspace?.root).label}</strong>
       <span className="cete_process_target">{stepSummary(current, workspace?.root).target}</span>

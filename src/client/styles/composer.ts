@@ -101,12 +101,13 @@ export const composerStyles = `
   background: color-mix(in srgb, var(--cete-accent) 5%, var(--cete-surface));
 }
 .cete_composer > .cete_att_list { margin: 0 0 4px; }
+.cete_quote_row { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+/* A name and about a dozen characters. The title holds the whole passage. */
 .cete_reply_bar {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
   gap: 6px;
-  max-width: min(100%, 420px);
+  max-width: min(100%, 230px);
   height: 29px;
   padding: 0 6px 0 10px;
   border-radius: 999px;
@@ -131,10 +132,6 @@ export const composerStyles = `
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.cete_reply_bar_sep {
-  flex: none;
-  color: var(--cete-fg-3);
 }
 .cete_reply_bar_text {
   flex: 1;
@@ -236,7 +233,7 @@ export const composerStyles = `
 /* Long lists scroll. The link to all settings stays in view. */
 .cete_model_list { max-height: min(320px, 50dvh); overflow-y: auto; overscroll-behavior: contain; }
 .cete_model_list button > span { flex: 1; text-align: left; }
-.cete_model_list small { margin-inline-start: 8px; color: var(--cete-fg-3); font-size: 12px; font-weight: 450; }
+:is(.cete_model_list, .cete_effort_reset) small { margin-inline-start: 8px; color: var(--cete-fg-3); font-size: 12px; font-weight: 450; }
 .cete_model_menu button:is(:hover,:focus-visible) { background: var(--cete-hover); }
 .cete_model_menu button[aria-pressed=true] { font-weight: 600; }
 .cete_model_menu .cete_model_settings { margin-top: 6px; position: relative; }
@@ -374,7 +371,7 @@ export const composerStyles = `
   color: var(--cete-fg-3);
   overflow-wrap: anywhere;
 }
-.cete_review_roles .cete_review_partner { width: auto; min-width: 0; max-width: min(100%, 250px); font-size: 12px; padding-block: 3px; }
+.cete_review_roles .cete_review_partner { width: auto; min-width: 0; max-width: min(100%, 230px); font-size: 12px; padding-block: 3px; }
 .cete_review_pair, .cete_review_pair > span, .cete_check_action {
   display: inline-flex;
   align-items: center;

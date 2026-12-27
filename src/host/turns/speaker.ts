@@ -11,7 +11,7 @@ import { MAX_DM_DEPTH } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { buildAgentPrompt, buildChatHistory, buildConversationEntries, fitConversation } from '../context/conversation.ts'
 import { prepareHistory } from '../context/history.ts'
-import { estimateTokens } from '../context/budget.ts'
+import { countTokens } from '../../shared/token-count.ts'
 import { currentDateHint } from '../context/date.ts'
 import type { ConversationMaintenance } from '../context/maintenance.ts'
 import type { AskOptions } from '../engine.ts'
@@ -174,7 +174,7 @@ async function runModel(
   }, route, effectiveSystem)
   if (nativeAgent) {
     const promptWithHistory = buildAgentPrompt(promptInput)
-    conversationTokens = estimateTokens(promptWithHistory)
+    conversationTokens = countTokens(promptWithHistory)
     const turnImages = (userMessage.attachments ?? []).filter(a => a.isImage)
     collabContext.correction = isUserCorrection(userMessage.text)
     collabContext.excludedMemoryKeys = builtContext.excludedMemoryKeys
@@ -194,7 +194,7 @@ async function runModel(
     )
   } else {
     const history = buildChatHistory(promptInput)
-    conversationTokens = history.reduce((sum, message) => sum + estimateTokens(message.content), 0)
+    conversationTokens = history.reduce((sum, message) => sum + countTokens(message.content), 0)
     if (route.source === 'custom') {
       output = await runCustomOpenAiTurn(services.store, route, effectiveSystem, history, signal, callbacks)
     } else {
@@ -224,7 +224,7 @@ async function runModel(
     ...(route.contextWindow ? { contextWindow: route.contextWindow } : {}),
     promptEstimate: {
       memory, skills, conversation: conversationTokens,
-      system: Math.max(0, estimateTokens(effectiveSystem) - memory - skills),
+      system: Math.max(0, countTokens(effectiveSystem) - memory - skills),
     },
   }
   return { output, trace: builtContext.trace }
@@ -285,7 +285,9 @@ export async function executeSpeakerTurn(
       services.tasks.markRunning(publicTask.id)
       collabContext.parentTaskId = publicTask.id
     }
-    const route = await resolveModelRoute(services.ctx, speaker, cfg)
+    // A session has its own strength only in a direct chat. Room members and consulted teammates use their default.
+    const session = target.kind === 'bot' && !run.options.dmFrom ? services.store.getSession(target.id, collabContext.sessionId) : undefined
+    const route = await resolveModelRoute(services.ctx, speaker, cfg, { effort: session?.reasoningEffort })
     route.meter = services.usage.meter(route, {
       bot: speaker.id, room: collabContext.room?.id, task: publicTask?.id, kind: speaker.mode,
     })

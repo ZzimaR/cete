@@ -3,6 +3,7 @@ import { t } from './i18n.ts'
 import { failureText } from './attention/failure.ts'
 import { useEffect, useRef, type RefObject } from 'react'
 import type { ReplyOrder } from '../shared/speaker-plan.ts'
+import { quoteFields } from '../shared/quote.ts'
 import type { DispatchMode, CeteStreamEvent, MessageQuote, MessageRecord, PublicBotRecord, ReplyGroup, ToolStep } from '../shared/types.ts'
 import { playAvatarCue } from './avatars.tsx'
 import { toolLabel, withoutSpeaker, withSpeaker, type RunState, type SpeakerState } from './speakers.ts'
@@ -45,6 +46,9 @@ function appendUniqueMessage(prev: MessageRecord[], next: MessageRecord): Messag
   return [...prev, next]
 }
 
+/** One shared value, so an empty list never counts as a change. */
+const NO_QUOTES: readonly MessageQuote[] = []
+
 export function useRunStream(
   targetId: string,
   scope: { key: string; sessionId?: string; sendDraft?: (submission: Submission) => Promise<void> },
@@ -60,7 +64,7 @@ export function useRunStream(
   const [run, , runs, setRunForId] = useConversationState<RunState | null>(sessionKey, null)
   const [relayQueue, , , setRelayQueueForId] = useConversationState<RelayQueueState | null>(sessionKey, null)
   const [drafts, , , setDraftsForId] = useConversationState(sessionKey, NO_DRAFTS)
-  const [replyTo, setReplyTo, , setReplyToForId] = useConversationState<MessageQuote | null>(sessionKey, null)
+  const [quotes, setQuotes, , setQuotesForId] = useConversationState(sessionKey, NO_QUOTES)
   const [bannerError, setBannerError, , setBannerErrorForId] = useConversationState(sessionKey, '')
   const { messages, setMessages, compaction, setCompaction, historyReady, historyError, hasEarlier, earlierUsage, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh } = useConversationHistory(sessionKey, scrollRef, setAtBottom, visible && !sending, targetId, sessionId, Boolean(sendDraft))
@@ -278,7 +282,7 @@ export function useRunStream(
     dispatchMode: DispatchMode = 'chat',
     reviewReworks?: number,
     overrideAttachmentIds?: string[],
-    overrideReplyTo?: MessageQuote | null,
+    overrideQuotes?: readonly MessageQuote[],
     replyOrder?: ReplyOrder,
   ) => {
     if (!selectedBot || uploadTargets.current.has(sessionKey)) return
@@ -286,12 +290,11 @@ export function useRunStream(
     const text = submitted.trim()
     const usingDraftAttachments = overrideAttachmentIds === undefined
     const attachmentIds = usingDraftAttachments ? pendingAtts.map(a => a.id) : overrideAttachmentIds
-    const usingDraftReply = overrideReplyTo === undefined
-    const activeReply = usingDraftReply ? replyTo : overrideReplyTo
+    const activeQuotes = overrideQuotes ?? quotes
     if (!text && !attachmentIds.length) return
     const outgoing: Submission = {
       text, attachmentIds, explicitSkillIds, dispatchMode, reviewReworks,
-      ...(activeReply ? { replyTo: activeReply } : {}),
+      ...quoteFields(activeQuotes),
       ...(replyOrder ? { replyOrder } : {}),
     }
     if (sendDraft) {
@@ -307,8 +310,11 @@ export function useRunStream(
     if (usingDraftAttachments) {
       setPendingAtts(previous => previous.filter(a => !attachmentIds.includes(a.id)))
     }
-    if (usingDraftReply && activeReply) {
-      setReplyToForId(sessionKey, prev => prev?.messageId === activeReply.messageId ? null : prev)
+    if (!overrideQuotes) {
+      setQuotesForId(sessionKey, prev => {
+        const left = prev.filter(quote => !activeQuotes.includes(quote))
+        return left.length ? left : NO_QUOTES
+      })
     }
     setAtBottom(true)
     return true
@@ -323,7 +329,7 @@ export function useRunStream(
     sessionId, draftTexts, setTextForId, attachmentsById, uploadTargets,
     messages, compaction, setCompaction, historyReady, historyError, hasEarlier, earlierUsage, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh, composerText, setComposerText, pendingAtts,
-    setPendingAtts, replyTo, setReplyTo, uploading, uploadFiles, sending, run, runs, relayQueue, drafts, bannerError,
+    setPendingAtts, quotes, setQuotes, uploading, uploadFiles, sending, run, runs, relayQueue, drafts, bannerError,
     setBannerError, queuedMessages,
     removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue,
     handleSend, handleResumeFromMessage, handleStop, stopping: Boolean(stopId),

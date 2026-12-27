@@ -102,14 +102,22 @@ try {
     const effortButton = picker.locator('.cete_effort_picker')
     const menu = page.locator('.cete_model_menu:popover-open')
     const slider = menu.getByRole('slider')
-    // Model and thinking level belong to the agent, not to the desktop default.
+    // The model belongs to the agent and the thinking level to the open session, not to the desktop default.
     const agentConfig = () => page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots.find(bot => bot.name === 'Moby').modelConfig)
+    const sessionEffort = () => page.evaluate(async () => {
+      const { bots } = await (await fetch('/api/cete/bots')).json()
+      const { id } = bots.find(bot => bot.name === 'Moby')
+      const open = new Map(JSON.parse(localStorage.getItem('cete.work.last.v1') ?? '[]')).get(id) ?? 'legacy:' + id
+      const { sessions } = await (await fetch('/api/cete/sessions?botId=' + id)).json()
+      return sessions.find(session => session.id === open)?.reasoningEffort
+    })
     const saved = async (key, value) => {
+      const read = async () => key === 'reasoningEffort' ? sessionEffort() : (await agentConfig())[key]
       for (let i = 0; i < 40; i++) {
-        if ((await agentConfig())[key] === value) return
+        if (await read() === value) return
         await page.waitForTimeout(50)
       }
-      assert.equal((await agentConfig())[key], value)
+      assert.equal(await read(), value)
     }
     const choose = async name => {
       if (name.startsWith('DeepSeek') || name === '管理服务商与模型') {
@@ -121,7 +129,7 @@ try {
         await page.locator('.cete_model_menu:popover-open[data-ready=true]').getByRole('slider').waitFor()
         const last = Number(await slider.getAttribute('max'))
         const values = last === 3 ? ['关闭推理', '低', '高', '最高'] : ['关闭推理', '低', '中', '高', '超高']
-        const before = (await agentConfig()).reasoningEffort
+        const before = await sessionEffort()
         const box = await slider.boundingBox()
         const move = (at, steps) => page.mouse.move(box.x + 14 + (box.width - 28) * at / last, box.y + box.height / 2, { steps })
         await move(Number(await slider.inputValue()), 1)
@@ -130,7 +138,7 @@ try {
         assert.equal(await slider.getAttribute('aria-valuetext'), name)
         assert.equal(await effortButton.innerText(), name === '关闭推理' ? '不推理' : name)
         assert.equal(await effortButton.locator('.cete_depth path').count(), values.indexOf(name))
-        assert.equal((await agentConfig()).reasoningEffort, before)
+        assert.equal(await sessionEffort(), before)
         const water = menu.locator('.cete_effort_water path')
         if (name === '关闭推理') assert.equal(await water.count(), 0)
         else {
@@ -495,6 +503,8 @@ try {
     await saved('model', 'deepseek-v4-pro')
     assert.equal(await page.evaluate(async () => (await window.ceteDesktop.getSettings()).model), 'deepseek-flash')
     await button('新会话').click()
+    // The next session starts from the agent's default again.
+    assert.notEqual(await effortButton.innerText(), '高')
     await page.locator('.cete_session_modes').getByText('全新上下文').click()
     await setKeys('', '')
     await editor.fill('检查权限与上下文')
@@ -661,7 +671,7 @@ try {
     await page.locator('.cete_session_row').filter({ hasText: '检查权限与上下文' }).waitFor()
     const [settings, backup] = await page.evaluate(() => Promise.all([window.ceteDesktop.getSettings(), window.ceteDesktop.backupStatus()]))
     const moby = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots.find(bot => bot.name === 'Moby').modelConfig)
-    assert.deepEqual([settings.model, settings.reasoningEffort, moby.model, moby.reasoningEffort], ['deepseek-v4-pro', 'high', 'deepseek-v4-pro', 'high'])
+    assert.deepEqual([settings.model, settings.reasoningEffort, moby.model, moby.reasoningEffort], ['deepseek-v4-pro', 'high', 'deepseek-v4-pro', undefined])
     assert.equal(settings.notifications, true)
     assert.equal(settings.hasKey, false)
     assert.equal(backup.state, 'complete')

@@ -88,3 +88,21 @@ test('Malformed or cross-target catalogs fail closed and cannot be overwritten b
   }
   assert.equal(disk.writes, 2)
 })
+
+test('A session keeps its own reasoning strength until it follows the agent again', () => {
+  const { catalog, open, disk } = fixture()
+  const legacy = legacySessionId('bot-a')
+  assert.equal(catalog.setEffort(legacy, 'high').reasoningEffort, 'high')
+  const created = catalog.create({ title: 'Plan', reasoningEffort: 'low' })
+  assert.equal(created.reasoningEffort, 'low')
+  assert.equal(catalog.branch(created.id, 'm1', {}, () => {}).reasoningEffort, 'low')
+  assert.equal(catalog.create({ title: 'Other' }).reasoningEffort, undefined)
+  const before = open().get(created.id).updatedAtMs
+  assert.equal('reasoningEffort' in open().setEffort(created.id, ''), false)
+  assert.equal(open().get(created.id).updatedAtMs, before)
+  assert.equal(open().get(legacy).reasoningEffort, 'high')
+  assert.throws(() => catalog.setEffort(created.id, 'very high'), { code: 'CETE_INVALID_ARGS' })
+  const saved = disk.data as SessionCatalogData
+  disk.data = { ...saved, sessions: saved.sessions.map(row => ({ ...row, reasoningEffort: 3 })) }
+  assert.throws(() => open().list(), { code: 'CETE_RUN_FAILED' })
+})

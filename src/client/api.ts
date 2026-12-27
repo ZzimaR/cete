@@ -258,7 +258,8 @@ export const ceteApi = {
 
   async changeSession(input: { botId: string } & SessionAccess & (
     | { action: 'configure'; sessionId: string }
-    | { action: 'create'; title: string; contextMode: 'standard' | 'clean'; clientRequestId: string }
+    | { action: 'create'; title: string; contextMode: 'standard' | 'clean'; clientRequestId: string; reasoningEffort?: string }
+    | { action: 'effort'; sessionId: string; reasoningEffort: string }
     | { action: 'rename'; sessionId: string; title: string }
     | { action: 'branch'; sessionId: string; messageId: string; title: string; clientRequestId: string }
     | { action: 'archive' | 'restore'; sessionId: string }

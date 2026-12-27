@@ -7,7 +7,10 @@
 ### 简体中文
 
 - **流程图和公式。** 回复里的 Mermaid 图直接画出来，可放大、可看源码，颜色跟随浅色或深色主题。数学公式按排版显示，写错的公式保持原文。金额和 `$HOME` 这类写法不会被当成公式。
-- **选中就能引用。** 在回复里选中一段话，点「引用追问」，这段话会随下一条消息一起发给模型。
+- **选中就能引用。** 在回复里选中一段话，点「引用追问」，这段话会随下一条消息一起发给模型。一条消息最多引用 5 段，可以来自不同的回复。
+- **推理强度跟着会话走。** 输入框右下角调整的推理强度只用于当前会话，新会话从智能体设置里的「默认推理强度」开始。以前在输入框里选过的强度保留为该智能体的默认值。模型仍属于智能体，对它的所有会话生效。
+- **思考时的动画。** 智能体思考或调用工具时，状态文字前有一串像素气泡。开启减少动效后保持静止。
+- **上下文估算更接近实际。** 服务商没有返回用量时，带「≈」的数字对英文、JSON 和表格更准。有实际用量时仍显示实际值。
 - **模型菜单。** 按服务商分组，模型较多时可以搜索。
 - **首页。** 还没有连接模型时，只提示连接模型，不再同时列出起步建议。
 - **记忆页。** 记忆按用在哪里分组，每条基本一行，左边内容、右边日期。查看原消息、置顶和编辑在指向时出现，其余操作收进菜单，手机上点「⋯」即可。待确认、已归档、已过期、经验学习和类型都在「筛选」里，有待确认的记忆时列表上方会提示。
@@ -19,7 +22,10 @@
 ### English
 
 - **Diagrams and formulas.** Mermaid diagrams in replies are drawn in place. Enlarge them or view the source, and their colors follow the light or dark theme. Math is typeset, and invalid formulas stay as written. Prices and text such as `$HOME` are not treated as formulas.
-- **Quote a selection.** Select a passage in a reply and choose **Quote and ask** to send it along with your next message.
+- **Quote a selection.** Select a passage in a reply and choose **Quote and ask** to send it along with your next message. One message can quote up to 5 passages, from different replies if you like.
+- **Reasoning effort per session.** The effort set at the bottom right of the message box now applies to the open session only. New sessions start from **Default reasoning effort** in the agent's settings. A level you chose in the message box before stays as that agent's default. The model still belongs to the agent and applies to all of its sessions.
+- **Thinking animation.** Pixel bubbles rise next to the status line while an agent thinks or uses tools. They stay still when motion is reduced.
+- **Closer context estimates.** When a provider reports no usage, the figure marked "≈" is more accurate for English, JSON and tables. Reported usage is still shown as is.
 - **Model menu.** Models are grouped by provider, with search when the list is long.
 - **Home screen.** Until a model is connected, it only asks you to connect one and no longer lists starter prompts.
 - **Memory page.** Memories are grouped by where they are used, mostly one line each with the text on the left and the date on the right. Viewing the original message, pinning and editing appear when you point at a memory, and other actions are in a menu. On a phone, tap "⋯". Pending, archived and expired memories, lessons and types are under Filter. A notice above the list appears when something needs your review.

@@ -1411,6 +1411,13 @@ export class CeteStore {
     })
   }
 
+  setSessionEffort(targetId: string, sessionId: string, effort: string): SessionRecord {
+    return withStoreLock(this.dir, () => {
+      this.resolveSessionId(targetId, sessionId, true)
+      return this.catalog(targetId).setEffort(sessionId, effort)
+    })
+  }
+
   renameSession(targetId: string, sessionId: string, title: string): SessionRecord {
     return withStoreLock(this.dir, () => this.catalog(targetId).rename(sessionId, title))
   }
