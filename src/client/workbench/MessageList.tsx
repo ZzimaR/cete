@@ -43,6 +43,8 @@ interface Props {
   setEditorMode: (value: EditorMode) => void
   onMention: (name: string) => void
   onResolved: () => void
+  /** Finds a message that may not be loaded yet. */
+  onOpenMessage: (id: string, at?: number) => void
   refreshAll: (id?: string) => Promise<void>
   teammateLink: (name: string, id?: string) => React.ReactNode
   pendingSuggestions: MemoryRecord[]
@@ -59,7 +61,7 @@ export function MessageList({
   archived, clean, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
-  setMainView, textareaRef, conversation, onMention, waitingCalls, waitingHere, onConfigure,
+  setMainView, textareaRef, conversation, onMention, waitingCalls, waitingHere, onConfigure, onOpenMessage,
 }: Props) {
   const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, setReplyTo, handleSend, handleResumeFromMessage } = conversation
   const [profileId, setProfileId] = useState('')
@@ -312,7 +314,7 @@ export function MessageList({
         <div className="cete_reply_footer">
           {msg.contextTrace && (
             <ContextTraceBar sessionId={conversation.sessionId} trace={msg.contextTrace} conversationId={selectedId} messageId={msg.id}
-              onSource={id => messages.some(m => m.id === id && m.role === 'user') ? () => jumpToMessage(id) : undefined}
+              onSource={(id, at) => messages.some(m => m.id === id) ? jumpToMessage(id) : onOpenMessage(id, at)}
               onOpenMemoryCenter={() => setMainView('memory')}
               onOpenSkillCenter={() => setMainView('skills')} />
           )}

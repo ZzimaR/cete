@@ -1,6 +1,6 @@
 import type { MemoryRecord } from '../../shared/types.ts'
 import type { MemorySavePayload } from '../api.ts'
-import { t } from '../i18n.ts'
+import { getLocale, t } from '../i18n.ts'
 import { CeteSelect } from '../ui.tsx'
 
 type Lifetime = Pick<MemorySavePayload, 'idleDays' | 'expiresAtMs'>
@@ -44,9 +44,9 @@ export function LifetimeEditor({ value, onChange }: { value: Lifetime; onChange:
 
 export function LifetimeBadge({ item }: { item: MemoryRecord }) {
   if (item.expiresAtMs == null) return null
-  const date = new Date(item.expiresAtMs).toLocaleDateString()
+  const date = new Date(item.expiresAtMs).toLocaleDateString(getLocale())
   const expired = item.expiresAtMs <= Date.now()
-  return <span className="cete_lifetime" data-expired={expired} title={new Date(item.expiresAtMs).toLocaleString()}>
+  return <span className="cete_lifetime" data-expired={expired} title={new Date(item.expiresAtMs).toLocaleString(getLocale())}>
     {expired ? t("已于 {date} 过期", { date }) : item.idleDays
       ? t("{days} 天未引用后过期", { days: item.idleDays }) : t("保留至 {date}", { date })}
   </span>

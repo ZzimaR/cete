@@ -6,12 +6,12 @@ import { useEffect, useState } from 'react'
 import { ShareDecision } from './ShareDecision.tsx'
 import type { MemoryRecord, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
-import { t } from '../i18n.ts'
+import { getLocale, t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 import { LessonHistory } from './LessonOrigin.tsx'
 
 function dateLabel(ms: number) {
-  return new Date(ms).toLocaleString(undefined, {
+  return new Date(ms).toLocaleString(getLocale(), {
     year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
     month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
   })
@@ -19,7 +19,7 @@ function dateLabel(ms: number) {
 
 export function SupportLabel({ item }: { item: MemoryRecord }) {
   if (!item.supportCount || !item.lastSupportedAtMs) return null
-  return <span className="cete_support" title={t("最近佐证于 {date}。仅统计当前版本最近 32 次有具体依据的一次通过。", { date: new Date(item.lastSupportedAtMs).toLocaleString() })}>
+  return <span className="cete_support" title={t("最近佐证于 {date}。仅统计当前版本最近 32 次有具体依据的一次通过。", { date: new Date(item.lastSupportedAtMs).toLocaleString(getLocale()) })}>
     <Icon name="check" size={14} />{t("验收佐证 {count} 次", { count: item.supportCount })}
   </span>
 }
@@ -47,7 +47,7 @@ function RevisionHistory({ item, onEdit }: Props) {
   return <ol className="cete_version_list">
     {versions.map((version, index) => <li className="cete_version_row" key={index}>
       <div className="cete_version_head">
-        <time title={new Date(version.replacedAtMs).toLocaleString()}>{t("{date} 前的版本", { date: dateLabel(version.replacedAtMs) })}</time>
+        <time title={new Date(version.replacedAtMs).toLocaleString(getLocale())}>{t("{date} 前的版本", { date: dateLabel(version.replacedAtMs) })}</time>
         {item.status === 'active' && <button type="button" className="cete_memory_link" onClick={() => onEdit(version.content)}>
           <Icon name="history" size={14} />{t("用此版编辑")}
         </button>}
@@ -57,7 +57,7 @@ function RevisionHistory({ item, onEdit }: Props) {
   </ol>
 }
 
-export function MemoryDetails({ item, onEdit, reload, rooms = [] }: Props & { reload: () => void; rooms?: PublicBotRecord[] }) {
+export function MemoryDetails({ item, onEdit, reload, onSource, rooms = [] }: Props & { reload: () => void; onSource?: (item: MemoryRecord) => void; rooms?: PublicBotRecord[] }) {
   const [panel, setPanel] = useState<'details' | 'history' | 'source' | 'publish'>()
   const source = item.lessonTaskId && item.sourceConversationId && item.scopeId
   const updated = new Date(item.updatedAtMs)
@@ -70,7 +70,11 @@ export function MemoryDetails({ item, onEdit, reload, rooms = [] }: Props & { re
       {active && !!item.judgmentHealth?.conflict && <strong className="cete_memory_conflict">
         {t("{count} 项判断有分歧，暂不引用", { count: item.judgmentHealth.conflict })}
       </strong>}
-      <time title={updated.toLocaleString()}>{t("更新于 {date}", { date: dateLabel(item.updatedAtMs) })}</time>
+      <time title={updated.toLocaleString(getLocale())}>{t("更新于 {date}", { date: dateLabel(item.updatedAtMs) })}</time>
+      {onSource && item.sourceSession && <button type="button" className="cete_memory_link cete_memory_source" title={t("查看原消息")}
+        onClick={() => onSource(item)}>
+        {t("来自「{name}」", { name: item.sourceSession.title || (item.sourceSession.legacy ? t("原有会话") : t("新会话")) })}
+      </button>}
       <div className="cete_memory_links">
         {!!canShare && <button type="button" className="cete_memory_link" aria-expanded={panel === 'publish'}
           onClick={() => setPanel(panel === 'publish' ? undefined : 'publish')}>
@@ -89,7 +93,7 @@ export function MemoryDetails({ item, onEdit, reload, rooms = [] }: Props & { re
       <SupportLabel item={item} />
       {item.published && <span className="cete_hint">{t("共享内容由用户单独填写，原文不会带入。来源变更后需重新共享。")}</span>}
       {!item.lessonKind && <span>{t("重要度 {score}/5", { score: item.importance })}</span>}
-      {item.lastUsedAtMs && <time title={new Date(item.lastUsedAtMs).toLocaleString()}>
+      {item.lastUsedAtMs && <time title={new Date(item.lastUsedAtMs).toLocaleString(getLocale())}>
         {t("最近加载于 {date}", { date: dateLabel(item.lastUsedAtMs) })}
       </time>}
       {(source || item.hasHistory) && <div className="cete_memory_links">

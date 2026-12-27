@@ -3,7 +3,7 @@ import { collectExceptions, MAX_SUMMARY, type ConsolidationCheck, type Finding }
 import { formatRule } from '../../shared/lesson-rules.ts'
 import type { MemoryRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
-import { t } from '../i18n.ts'
+import { getLocale, t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 import { ReviewHistory } from './LessonOrigin.tsx'
 import { RuleText } from './LessonRule.tsx'
@@ -95,7 +95,7 @@ export function GroupChecks({ checks = [], roomId }: { checks?: ConsolidationChe
       {checks.map(c => <div key={c.taskId}>
         <button className="cete_memory_link" type="button" aria-expanded={open === c.taskId}
           onClick={() => setOpen(open === c.taskId ? undefined : c.taskId)}>
-          {c.outcome === 'supported' ? t("已佐证") : t("待复核")} · {c.taskId} · {new Date(c.atMs).toLocaleDateString()}
+          {c.outcome === 'supported' ? t("已佐证") : t("待复核")} · {c.taskId} · {new Date(c.atMs).toLocaleDateString(getLocale())}
         </button>
         {open === c.taskId && <ReviewHistory taskId={c.taskId} conversationId={roomId} ownerId={c.ownerId} />}
       </div>)}
