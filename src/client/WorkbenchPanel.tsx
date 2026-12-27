@@ -61,6 +61,7 @@ import { ConversationHeader } from './workbench/ConversationHeader.tsx'
 import { MessageList } from './workbench/MessageList.tsx'
 
 import { useTaskJump } from './workbench/useTaskJump.ts'
+import { useSteadyScroll } from './workbench/useSteadyScroll.ts'
 import { usePendingSuggestions } from './workbench/usePendingSuggestions.ts'
 // Keep in sync with the `@media (max-width: 767px)` block in styles/responsive.ts.
 // Prefer chat + preview over keeping the 258px navigation column pinned.
@@ -208,6 +209,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const statusRefreshSeqRef = useRef<number>(0)
   const refreshAllSeqRef = useRef<number>(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  // The view mounts after the first load and again after other pages, so effects follow the node itself.
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
+  const attachScroller = useCallback((node: HTMLDivElement | null) => {
+    scrollRef.current = node
+    setScroller(node)
+  }, [])
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   selectedIdRef.current = selectedId
@@ -546,9 +553,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     textareaRef.current?.focus()
   }
 
+  const resizing = useSteadyScroll(scroller, followLatest, lastScrollTop)
   const handleScroll = () => {
     const el = scrollRef.current
-    if (!el) return
+    if (!el || resizing()) return
     const top = el.scrollTop
     const movedUp = top < lastScrollTop.current
     lastScrollTop.current = top
@@ -570,7 +578,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   }
 
   useLayoutEffect(() => {
-    const el = scrollRef.current
+    const el = scroller
     if (!el) return
     const desktop = /Windows.*Electron\//.test(navigator.userAgent)
 
@@ -595,7 +603,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     }
     el.addEventListener('wheel', wheel, { passive: !desktop })
     return () => el.removeEventListener('wheel', wheel)
-  }, [mainView, setAtBottom])
+  }, [scroller, setAtBottom])
 
   const handleSaveBot = async (payload: BotSavePayload) => {
     const saved = await ceteApi.saveBot(payload)
@@ -922,7 +930,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         {true ? (
         <div
           className="cete_scroll"
-          ref={scrollRef}
+          ref={attachScroller}
           onScroll={handleScroll}
         >
           <div className="cete_thread">
