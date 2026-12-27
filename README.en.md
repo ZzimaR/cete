@@ -10,6 +10,10 @@
 
 </div>
 
+![Orca and Lumi reply in order, then the reader switches between invitation code and test notes beside the conversation](docs/screenshots/en/software-feature.gif)
+
+**From a duplicate invite to a verified fix.** Recorded in DSH Web at 25 fps with local simulated replies and sample files. [Play GIF](docs/screenshots/en/software-feature.gif) · [View still](docs/screenshots/en/software-feature.png) · [More demos](docs/guide.en.md#demos)
+
 ## What’s new in v0.3.0
 
 Since v0.2.3, you can keep separate project sessions in a room, ask members for independent opinions or hand off work in order, and return to the original session to review the result.
@@ -18,14 +22,6 @@ Since v0.2.3, you can keep separate project sessions in a room, ask members for 
 - **Project sessions.** Keep histories and project notes separate. Branch from a reply or open a clean session to pause long-term memory reads and writes. Sessions can still share a directory.
 - **Collaboration and review.** Mention several members for independent answers, or specify an order for a handoff. Assign a worker and a read-only reviewer and inspect requests for changes, revisions and follow-up checks.
 - **Memory and sources.** Keep personal preferences, agent experience and room decisions separate. Chinese DMs can opt in to Atlas quote recall to check corrections and sources. The trial and conversational reminders are off by default.
-
-### From a duplicate invite to a verified fix
-
-`@Orca fix the duplicate invites, then @Lumi verify the change.`
-
-<img src="docs/screenshots/en/software-feature.gif" width="100%" alt="Orca and Lumi reply in order, then the reader switches between invitation code and test notes beside the conversation">
-
-<sub>Recorded in DSH Web with local simulated replies and sample files. <a href="docs/screenshots/en/software-feature.png">View still</a> · <a href="docs/guide.en.md#demos">More demos</a></sub>
 
 ## Release plans
 

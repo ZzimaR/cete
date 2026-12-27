@@ -10,6 +10,10 @@
 
 </div>
 
+![Orca 排查重复邀请，Lumi 复核修复结果，随后在聊天旁查看实现和测试记录](docs/screenshots/software-feature.gif)
+
+**一条群消息，从排查到复核。** DSH Web 界面录制，25 帧/秒，使用本地模拟回复和示例文件。[查看动图](docs/screenshots/software-feature.gif) · [查看静态图](docs/screenshots/software-feature.png) · [更多演示](docs/guide.md#功能演示)
+
 ## v0.3.0 有哪些变化
 
 从 v0.2.3 升级后，你可以在同一个群聊里按项目开不同会话，让成员独立分析或接力完成任务，再回到原会话检查交付。
@@ -18,14 +22,6 @@
 - **按项目管理会话。** 为不同任务保留各自的消息和项目约定。可以从一条回复分支，也可以开干净会话，暂停长期记忆读写。不同会话仍可能共用文件目录。
 - **协作与验收。** 同时点名让成员各自作答，写明先后就能接力。也可以指定一人执行、一人只读验收，查看退回原因、返工和复核记录。
 - **记忆与来源。** 区分个人偏好、智能体经验和群聊决定。中文私聊可以自愿试用 Atlas 原话回忆，核对更正和出处。试用与聊天提醒默认关闭。
-
-### 一条群消息，从排查到复核
-
-`@Orca 排查邀请邮件重复发送的问题，然后 @Lumi 复核修复结果。`
-
-<img src="docs/screenshots/software-feature.gif" width="100%" alt="输入群消息，Orca 和 Lumi 依次回复，随后在右侧切换邀请接口代码和验证记录">
-
-<sub>DSH Web 界面录制，使用本地模拟回复和示例文件。<a href="docs/screenshots/software-feature.png">查看静态图</a> · <a href="docs/guide.md#功能演示">更多演示</a></sub>
 
 ## 发布计划
 
