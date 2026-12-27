@@ -1,4 +1,4 @@
-import { GROUP_AVATAR_PRESETS } from '../../shared/avatars.ts'
+import { GROUP_AVATAR_PRESETS, isPhoto } from '../../shared/avatars.ts'
 import { localize } from '../i18n.ts'
 
 /**
@@ -385,6 +385,11 @@ const PRESET_MAP = new Map([...AVATAR_PRESETS, butler].map(p => [p.id, p]))
 /** Sentinel preset id meaning "show the letter badge instead of a sprite". */
 export const LETTER_PRESET = 'letter'
 
+/** Where to load an uploaded photo from. A photo that is not saved yet is a data URL. */
+export function photoSource(preset: string | undefined): string | undefined {
+  return isPhoto(preset) ? '/api/cete/avatar?id=' + preset : preset?.startsWith('data:image/') ? preset : undefined
+}
+
 export function hashSeed(seed: string): number {
   let h = 0
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
@@ -393,7 +398,7 @@ export function hashSeed(seed: string): number {
 
 /** Bots created before avatars existed get a stable preset derived from their id. */
 export function resolvePresetId(preset: string | undefined, seed: string): string | null {
-  if (preset === LETTER_PRESET) return null
+  if (preset === LETTER_PRESET || photoSource(preset)) return null
   if (preset && PRESET_MAP.has(preset)) return preset
   const pool = avatarPresetsFor(seed.startsWith('room-') ? 'room' : 'bot')
   return pool[hashSeed(seed) % pool.length]!.id

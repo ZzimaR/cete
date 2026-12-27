@@ -1,15 +1,12 @@
 export const providerStyles = `
 /* ── Model providers ────────────────────────────────────────────────────────── */
-.cete_provider_mark {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px;
-  background: var(--cete-subtle); color: var(--cete-fg-2); font-size: 14px; font-weight: 600;
-}
+.cete_provider_row strong > img, .cete_provider_tile strong > img { margin-inline-start: 7px; vertical-align: -1px; }
 .cete_provider_row {
   display: flex; align-items: center; gap: 12px; width: calc(100% + 20px); margin-inline: -10px; padding: 12px 10px;
   border: 0; background: none; color: var(--cete-fg); font: inherit; text-align: start; cursor: pointer;
 }
 .cete_provider_row + .cete_provider_row { border-top: 1px solid var(--cete-line); }
-.cete_provider_row > span:nth-child(2) { flex: 1; min-width: 0; }
+.cete_provider_row > span { flex: 1; min-width: 0; }
 .cete_provider_row strong, .cete_provider_tile strong {
   display: block; font-size: 14px; font-weight: 500; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -32,7 +29,7 @@ export const providerStyles = `
   background: none; color: var(--cete-fg); font: inherit; text-align: start; cursor: pointer;
   transition: background var(--cete-fast), border-color var(--cete-fast);
 }
-.cete_provider_tile > span:nth-child(2) { flex: 1; min-width: 0; }
+.cete_provider_tile > span { flex: 1; min-width: 0; }
 .cete_provider_tile > svg { flex: none; color: var(--cete-ok); }
 @media (hover: hover) {
   .cete_provider_tile:hover { background: var(--cete-hover); border-color: var(--cete-line-strong); }

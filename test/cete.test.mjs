@@ -970,7 +970,7 @@ test('reasoningEffort metadata is resolved, persisted, and forwarded to DSH chat
         name: 'Mock R1',
         reasoning: {
           efforts: [
-            { id: 'low', name: '低' },
+            { id: 'low', name: 'Low' },
             { id: 'medium', name: '中' },
             { id: 'high', name: '高', description: '深度思考' },
           ],

@@ -112,6 +112,7 @@ export const sidebarStyles = `
   border: none;
   background: transparent;
   padding: 0;
+  min-height: 24px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -321,6 +322,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
 .cete_viewer_portraits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px 6px 8px; }
 .cete_viewer_options .cete_viewer_portraits button { justify-content: center; padding: 6px 0; border-radius: 10px; }
 .cete_viewer_portraits button[aria-pressed=true] .cete_viewer_avatar { box-shadow: 0 0 0 2px var(--cete-surface), 0 0 0 4px var(--cete-accent); }
+.cete_viewer_upload { display: grid; place-items: center; width: 36px; height: 36px; border: 1px dashed var(--cete-line-strong); border-radius: 50%; corner-shape: round; color: var(--cete-fg-3); }
 .cete_viewer_options input { min-width: 0; }
 .cete_viewer_options form { gap: 4px; }
 .cete_foot_actions {

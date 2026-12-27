@@ -35,9 +35,9 @@ export function UserMessage({
         <div className="cete_dm_in_card">
           <div className="cete_dm_in_head">
             <BotAvatar
-              preset={msg.dmFromAvatar ?? fromBot?.avatarPreset}
+              preset={fromBot ? fromBot.avatarPreset : msg.dmFromAvatar}
               seed={msg.dmFromBotId || msg.dmFromBotName}
-              color={msg.dmFromColor || fromBot?.avatarColor || '#4d6bfe'}
+              color={fromBot?.avatarColor || msg.dmFromColor || '#4d6bfe'}
               letter={msg.dmFromBotName.slice(0, 1).toUpperCase()}
               size={18}
               animate={false}

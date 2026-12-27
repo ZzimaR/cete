@@ -46,6 +46,7 @@ dialog.cete_wizard[data-browse=true] {
 .cete_dock_tabs, .cete_dock_search, .cete_dock_close { grid-area: 1/2; }
 .cete_dock_tabs { display: flex; align-items: stretch; justify-self: start; gap: 22px; margin-left: 24px; }
 .cete_wizard .cete_dock_tabs button { color: var(--cete-fg-3); position: relative; font-size: 14px; }
+.cete_wizard .cete_dock_tabs button:hover { color: var(--cete-fg); }
 .cete_wizard .cete_dock_tabs button[aria-pressed=true] { color: var(--cete-fg); font-weight: 650; }
 .cete_dock_tabs button[aria-pressed=true]::after {
   content: ''; position: absolute; inset: auto 0 0; height: 2px; background: currentColor; border-radius: 999px;

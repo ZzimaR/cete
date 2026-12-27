@@ -4,6 +4,7 @@ import type { HistoryPageOptions, MessageInput, SessionHistory } from '../shared
 import { starters } from '../shared/starters.ts'
 import { imageName, isPreviewName } from '../shared/workspacePreview.ts'
 import { inspectPhysicalDirectory } from './workspace-paths.ts'
+import { AvatarPhotos } from './avatars.ts'
 import { atomicWriteJson, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
@@ -452,6 +453,8 @@ export interface SaveBotInput {
   avatarColor?: string
   avatarEmoji?: string
   avatarPreset?: string
+  /** A new photo as base64. It takes the place of `avatarPreset`. */
+  avatarPhoto?: string
   modelConfig?: Partial<BotModelConfig> & { clearApiKey?: boolean }
   memberIds?: string[]
   skillIds?: string[]
@@ -487,6 +490,7 @@ function normalizeRoleMemory(raw?: Partial<RoleMemoryConfig>, prev?: RoleMemoryC
 export class CeteStore {
   private readonly dir: string
   private readonly botsFile: string
+  readonly photos: AvatarPhotos
   private readonly skillsFile: string
   private readonly historyDir: string
   private readonly histories = new Map<string, SessionHistory>()
@@ -502,6 +506,7 @@ export class CeteStore {
     this.desktop = options?.desktop === true
     this.dir = resolve(dataDir)
     this.botsFile = join(this.dir, 'bots.json')
+    this.photos = new AvatarPhotos(this.dir)
     this.skillsFile = join(this.dir, 'skills.json')
     this.historyDir = join(this.dir, 'history')
     this.attachmentsDir = join(this.dir, 'attachments')
@@ -863,6 +868,7 @@ export class CeteStore {
       const bots = this.listBots()
       const saved = this.applyBotInput(bots, input)
       atomicWriteJson(this.botsFile, bots)
+      if (input.avatarPhoto !== undefined || input.avatarPreset !== undefined) this.photos.prune(new Set(bots.map(b => b.avatarPreset)))
       return saved
     })
   }
@@ -1099,6 +1105,12 @@ export class CeteStore {
       ? Math.min(Math.max(Math.round(rawTimeoutSec), 10), 1800)
       : undefined
 
+    if (input.avatarPhoto !== undefined) {
+      const photo = typeof input.avatarPhoto === 'string' ? this.photos.save(Buffer.from(input.avatarPhoto, 'base64')) : undefined
+      if (!photo) throw new CeteError('头像图片无法使用，请换一张 JPG、PNG 或 WebP。', 'CETE_INVALID_ARGS')
+      avatarPreset = photo
+    }
+
     const saved: BotRecord = {
       id,
       name,
@@ -1147,6 +1159,7 @@ export class CeteStore {
             ? { ...b, memberIds: b.memberIds.filter(mid => mid !== target.id) }
             : b)
         atomicWriteJson(this.botsFile, remaining)
+        this.photos.prune(new Set(remaining.map(b => b.avatarPreset)))
         this.histories.delete(target.id)
         removeHistory(this.historyDir, target.id)
         try {

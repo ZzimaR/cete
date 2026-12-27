@@ -50,11 +50,11 @@ export const consultationsStyles = `
   font: inherit;
   font-weight: 500;
   cursor: pointer;
-  transition: background var(--cete-fast), transform var(--cete-fast);
+  transition: background var(--cete-fast), scale var(--cete-fast);
 }
 .cete_consult button:where([type='button']):focus-visible { outline: 2px solid var(--cete-accent); outline-offset: 2px; }
 .cete_consult button:where([type='button']):hover:not(:disabled) { background: color-mix(in srgb, var(--cete-fg) 9%, var(--cete-surface)); }
-.cete_consult button:where([type='button']):active:not(:disabled) { transform: scale(.97); }
+.cete_consult button:where([type='button']):active:not(:disabled) { scale: .96; }
 .cete_consult button:where([type='button']):disabled { opacity: .5; cursor: default; }
 .cete_consult_head > button, .cete_consult_actions button:last-child, .cete_consult_footer button:first-of-type { margin-left: auto; }
 .cete_consult_actions button[aria-expanded] { margin-left: 0; padding-left: 7px; }

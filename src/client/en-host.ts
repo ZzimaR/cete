@@ -6,6 +6,7 @@ export const enHost: Record<string, string> = {
   "后台生成功能已关闭，请在设置中调整「后台模型策略」后再试。": "Background generation is off. Change the background model policy in settings and try again.",
   "未找到指定的历史消息（可能已被删除或清理），请刷新后重试。": "That message was not found. It may have been deleted. Refresh and try again.",
   "当前会话暂无消息，无法生成技能草稿。": "This session has no messages to turn into a skill.",
+  "头像图片无法使用，请换一张 JPG、PNG 或 WebP。": "This picture cannot be used. Choose a JPG, PNG or WebP.",
   "上下文摘要为空，请重试。": "The summary came back empty. Try again.",
   "项目文件夹已不可用，请重新选择。": "The project folder is no longer available. Choose another one.",
   "DeepSeek 账号登录": "DeepSeek account",

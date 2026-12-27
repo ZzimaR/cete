@@ -110,7 +110,7 @@ function EffortWater({ strength }: { strength: number }) {
 
 interface EffortConfig<T extends string> {
   id: string
-  options: { id: T; name: string; short?: string }[]
+  options: { id: T; name: string }[]
   selected: T
   inherited?: boolean
   /** Name of the level used when nothing is chosen here. */
@@ -242,7 +242,7 @@ export function ModelControl<T extends string>({ model, deepSeek, reasoning, sco
       {reasoning && effort && <button type="button" className="cete_effort_picker" title={effortTitle} aria-haspopup="dialog"
         aria-label={effortTitle} popoverTarget={reasoning.id}>
         <ReasoningWaves level={effort.id} levels={reasoning.options.map(e => e.id)} />
-        <span>{effort.short ?? effort.name}</span>
+        <span>{effort.name}</span>
       </button>}
     </div>
     {reasoning && <EffortMenu config={reasoning} preview={preview} setPreview={setPreview} />}

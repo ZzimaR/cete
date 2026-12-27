@@ -10,6 +10,14 @@ interface TipState {
  * temporarily stashing them into `data-cete-tip` so the OS/browser white-box
  * tooltip never appears, and renders a unified styled floating tooltip instead.
  */
+const TIPPED = '[title], [data-cete-tip], button[aria-label], summary[aria-label]'
+
+/** An icon has no words of its own, so its accessible name is the tip. Pictures and open menus need none. */
+function nameOf(el: HTMLElement) {
+  const open = el.getAttribute('aria-expanded') === 'true' || (el.parentElement as HTMLDetailsElement | null)?.open
+  return open || el.offsetWidth > 120 || el.innerText.trim() ? '' : el.getAttribute('aria-label') ?? ''
+}
+
 export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<HTMLElement | null> }) {
   const [tip, setTip] = useState<TipState | null>(null)
   const tipRef = useRef<HTMLDivElement | null>(null)
@@ -44,7 +52,7 @@ export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<H
 
     const onOver = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return
-      const el = (event.target as Element | null)?.closest<HTMLElement>('[title], [data-cete-tip]')
+      const el = (event.target as Element | null)?.closest<HTMLElement>(TIPPED)
       if (!el || !root.contains(el)) {
         if (activeEl.current) hide()
         return
@@ -53,15 +61,17 @@ export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<H
       if (activeEl.current) restore(activeEl.current)
       window.clearTimeout(timer.current)
 
-      const raw = el.getAttribute('title') ?? el.dataset.ceteTip ?? ''
-      const text = raw.trim()
+      const raw = el.getAttribute('title') ?? el.dataset.ceteTip
+      const text = (raw ?? nameOf(el)).trim()
       if (!text) {
         activeEl.current = null
         setTip(null)
         return
       }
-      el.dataset.ceteTip = raw
-      el.removeAttribute('title')
+      if (raw !== undefined) {
+        el.dataset.ceteTip = raw
+        el.removeAttribute('title')
+      }
       activeEl.current = el
 
       const warm = Date.now() - lastClosedAt.current < 300

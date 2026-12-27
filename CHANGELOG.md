@@ -9,7 +9,10 @@
 - **流程图和公式。** 回复里的 Mermaid 图直接画出来，可放大、可看源码，颜色跟随浅色或深色主题。数学公式按排版显示，写错的公式保持原文。金额和 `$HOME` 这类写法不会被当成公式。
 - **选中就能引用。** 在回复里选中一段话，点「引用追问」，这段话会随下一条消息一起发给模型。一条消息最多引用 5 段，可以来自不同的回复。
 - **推理强度跟着会话走。** 输入框右下角调整的推理强度只用于当前会话，新会话从智能体设置里的「默认推理强度」开始。以前在输入框里选过的强度保留为该智能体的默认值。模型仍属于智能体，对它的所有会话生效。
-- **思考时的动画。** 智能体思考或调用工具时，状态文字前有一串像素气泡。开启减少动效后保持静止。
+- **工作时的动画。** 智能体思考时，状态文字前冒出像素气泡，调用工具时有一条小鱼游动，每换一步文字会轻轻浮上来。开启减少动效后保持静止。
+- **用照片当头像。** 智能体、群聊和你自己都可以上传照片。上传后拖动、缩放选好范围，原图不会保存。
+- **推理强度统一用英文名。** 中文界面也显示 Off、Low、Medium、High、XHigh、Max，和服务商的叫法一致。
+- **按钮细节。** 所有按钮按下时都有反馈，只有图标的按钮悬停时都会显示名称，折叠项的箭头样式一致。
 - **上下文估算更接近实际。** 服务商没有返回用量时，带「≈」的数字对英文、JSON 和表格更准。有实际用量时仍显示实际值。
 - **模型菜单。** 按服务商分组，模型较多时可以搜索。
 - **首页。** 还没有连接模型时，只提示连接模型，不再同时列出起步建议。
@@ -24,7 +27,10 @@
 - **Diagrams and formulas.** Mermaid diagrams in replies are drawn in place. Enlarge them or view the source, and their colors follow the light or dark theme. Math is typeset, and invalid formulas stay as written. Prices and text such as `$HOME` are not treated as formulas.
 - **Quote a selection.** Select a passage in a reply and choose **Quote and ask** to send it along with your next message. One message can quote up to 5 passages, from different replies if you like.
 - **Reasoning effort per session.** The effort set at the bottom right of the message box now applies to the open session only. New sessions start from **Default reasoning effort** in the agent's settings. A level you chose in the message box before stays as that agent's default. The model still belongs to the agent and applies to all of its sessions.
-- **Thinking animation.** Pixel bubbles rise next to the status line while an agent thinks or uses tools. They stay still when motion is reduced.
+- **Working animations.** Pixel bubbles rise next to the status line while an agent thinks, a small fish swims while it uses tools, and each new step floats into place. They stay still when motion is reduced.
+- **Photos as avatars.** Upload a photo for an agent, a room or yourself. Drag and zoom to choose the area. The original photo is not kept.
+- **English names for reasoning effort.** The Chinese interface now also shows Off, Low, Medium, High, XHigh and Max, matching what providers call them.
+- **Button details.** Every button responds when pressed, every icon-only button shows its name when you point at it, and expandable sections share one arrow style.
 - **Closer context estimates.** When a provider reports no usage, the figure marked "≈" is more accurate for English, JSON and tables. Reported usage is still shown as is.
 - **Model menu.** Models are grouped by provider, with search when the list is long.
 - **Home screen.** Until a model is connected, it only asks you to connect one and no longer lists starter prompts.

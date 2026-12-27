@@ -176,6 +176,7 @@ export const projectStyles = `
 /* The primary action covers the card. Conversation links stay above it as separate tab stops. */
 .cete_product_toggle, .cete_flow_action { padding: 0; min-width: 0; }
 :is(.cete_product_toggle, .cete_flow_action, .cete_dm_toggle)::after { content: ''; position: absolute; inset: 0; border-radius: 10px; }
+:is(.cete_product_toggle, .cete_flow_action, .cete_dm_toggle):active::after { background: var(--cete-hover); }
 .cete_shell :is(.cete_product_toggle, .cete_flow_action, .cete_dm_toggle):focus-visible { outline: none; }
 :is(.cete_product_toggle, .cete_flow_action, .cete_dm_toggle):focus-visible::after { outline: 2px solid var(--cete-accent); outline-offset: -2px; }
 :is(.cete_product_head, .cete_flow_node, .cete_dm_title) .cete_md_bot_chip { position: relative; z-index: 1; }
@@ -433,7 +434,7 @@ button.cete_proj_file_name:hover { color: var(--cete-accent); text-decoration: u
 .cete_perm_pill {
   display: inline-flex;
   align-items: center;
-  height: 19px;
+  height: 22px;
   padding: 0 7px;
   border-radius: 6px;
   border: 1px solid transparent;

@@ -210,14 +210,16 @@ export function MessageList({
 
   const renderBotMessage = (msg: MessageRecord) => {
     const sender = (msg.senderId && botById.get(msg.senderId)) || selectedBot
+    // A new avatar also shows on earlier replies. Agents that are gone keep the one they had.
+    const known = msg.senderId ? botById.get(msg.senderId) : sender
     const senderName = displayBotName(msg.senderId ?? sender?.id, msg.senderName || sender?.name || 'Bot')
     const failed = msg.status === 'error' || msg.status === 'aborted'
     const timedOut = msg.abortedReason === 'timeout' || (msg.status === 'error' && failureCause(msg.error) === 'timeout')
     const stopped = msg.status === 'aborted' && !timedOut
     const portrait = <BotAvatar
-      preset={msg.senderAvatar ?? sender.avatarPreset}
+      preset={known ? known.avatarPreset : msg.senderAvatar}
       seed={msg.senderId || sender.id || senderName}
-      color={msg.senderColor || sender.avatarColor || '#334155'}
+      color={known?.avatarColor || msg.senderColor || '#334155'}
       letter={senderName.slice(0, 1).toUpperCase()}
       size={30}
       state={failed && !stopped ? 'failed' : 'idle'}
@@ -356,7 +358,7 @@ export function MessageList({
     return (
       <div key={'live-' + d.botId} className="cete_turn" data-role="bot" data-room={selectedBot.kind === 'room' || undefined} data-live="true" data-relay={Boolean(d.replyToBotName)}>
         <div className="cete_turn_head">
-          <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor || speaker?.avatarColor || '#334155'} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
+          <BotAvatar preset={speaker ? speaker.avatarPreset : d.botAvatar} seed={d.botId} color={speaker?.avatarColor || d.botColor || '#334155'} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
           <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>
           {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {d.replyToBotName ? (

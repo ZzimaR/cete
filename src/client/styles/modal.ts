@@ -104,8 +104,9 @@ export const modalStyles = `
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, scale var(--cete-fast) ease;
 }
+.cete_segment_opt:hover:not(:disabled) { color: var(--cete-fg); }
 .cete_segment_opt[data-active='true'] {
   background: var(--dsw-alias-bg-base, #fff);
   color: var(--dsw-alias-label-primary, inherit);
@@ -156,6 +157,28 @@ export const modalStyles = `
   background: var(--cete-accent);
   color: var(--cete-on-accent);
 }
+
+.cete_av_upload { display: grid; place-items: center; width: 38px; height: 38px; border: 1px dashed var(--cete-line-strong); border-radius: 50%; corner-shape: round; }
+.cete_photo_dialog { width: min(340px, 100%); height: fit-content; margin: auto; padding: 0; color: var(--cete-fg); }
+.cete_photo_dialog:not([open]) { display: none; }
+.cete_photo_dialog .cete_modal_body { align-items: center; }
+.cete_photo_stage {
+  position: relative; width: 240px; height: 240px; overflow: hidden; border-radius: 10px; background: var(--cete-subtle);
+  cursor: grab; touch-action: none; user-select: none;
+}
+.cete_photo_stage:active { cursor: grabbing; }
+.cete_photo_stage:focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: 2px; }
+.cete_photo_stage > img { position: absolute; top: 50%; left: 50%; max-width: none; opacity: 0; pointer-events: none; }
+.cete_photo_stage[data-ready] > img { opacity: 1; transition: opacity var(--cete-move) ease; }
+/* The part outside the round frame stays visible, but dimmed. */
+.cete_photo_stage::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; corner-shape: round; pointer-events: none;
+  box-shadow: 0 0 0 200px color-mix(in srgb, var(--cete-surface) 62%, transparent), inset 0 0 0 1.5px #ffffffb3;
+}
+.cete_photo_zoom { display: flex; align-items: center; gap: 10px; width: 240px; color: var(--cete-fg-3); }
+.cete_photo_zoom > input { flex: 1; min-width: 0; accent-color: var(--cete-accent); }
+.cete_photo_foot > :first-child { margin-inline: -10px auto; }
+.cete_photo_error { margin: 0; padding: 28px 0; font-size: 13px; line-height: 1.6; color: var(--cete-fg-2); }
 
 .cete_swatch_row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-block: 5px; }
 .cete_swatch {

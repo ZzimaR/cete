@@ -960,6 +960,22 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
+      path: '/api/cete/avatar',
+      methods: ['GET', 'HEAD'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        const photo = store.photos.read(new URL(req.url).searchParams.get('id') ?? '')
+        if (!photo) return new Response(null, { status: 404 })
+        return new Response(req.method === 'HEAD' ? null : new Uint8Array(photo.bytes), {
+          headers: {
+            'content-type': photo.type, 'content-length': String(photo.bytes.length), 'x-content-type-options': 'nosniff',
+            // The id changes with the picture.
+            'cache-control': 'private, max-age=31536000, immutable',
+          },
+        })
+      }),
+    },
+    {
       path: '/api/cete/attachment-file',
       methods: ['GET', 'HEAD'],
       requestBody: 'buffered',

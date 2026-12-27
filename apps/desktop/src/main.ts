@@ -236,6 +236,11 @@ function registerSettings(backups: BackupManager) {
     window?.webContents.send('settings:changed', result)
     return result
   })
+  ipcMain.handle('data:open', async event => {
+    trusted(event)
+    const problem = await shell.openPath(join(app.getPath('userData'), 'data'))
+    if (problem) throw Error('Folder unavailable')
+  })
   ipcMain.handle('workspace:choose', async event => {
     trusted(event)
     const result = await dialog.showOpenDialog(window!, { properties: ['openDirectory', 'createDirectory'] })

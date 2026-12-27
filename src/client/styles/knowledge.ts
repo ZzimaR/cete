@@ -591,6 +591,7 @@ export const knowledgeStyles = `
   font-size: 14px; font-weight: 600; list-style: none; cursor: pointer;
 }
 .cete_templates > summary::-webkit-details-marker { display: none; }
+.cete_templates > summary:hover svg { color: var(--cete-fg); }
 .cete_templates > summary svg { color: var(--cete-fg-3); transition: transform var(--cete-fast) ease; }
 .cete_templates[open] > summary svg { transform: rotate(90deg); }
 .cete_templates strong small { margin-inline-start: 8px; color: var(--cete-fg-3); font-size: 12px; font-weight: 450; }

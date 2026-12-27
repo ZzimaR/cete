@@ -437,7 +437,7 @@ export const composerStyles = `
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: opacity var(--cete-fast) ease, transform var(--cete-fast) ease, background var(--cete-fast) ease;
+  transition: opacity var(--cete-fast) ease, transform var(--cete-fast) ease, background var(--cete-fast) ease, scale var(--cete-fast) ease;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cete_send:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px var(--cete-accent-soft); }

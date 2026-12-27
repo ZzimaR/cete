@@ -360,7 +360,7 @@ try {
   await shell.getByText('private suggestion', { exact: true }).waitFor()
   await input.fill('draft for Moby')
   const uploaded = page.waitForResponse(response => response.url().endsWith('/attachment-upload'))
-  await shell.locator('input[type=file]').setInputFiles({
+  await shell.locator('.cete_composer input[type=file]').setInputFiles({
     name: 'private.txt', mimeType: 'text/plain', buffer: Buffer.from('sample attachment'),
   })
   await uploadStarted.promise

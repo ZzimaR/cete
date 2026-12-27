@@ -22,3 +22,8 @@ export function namedCreaturePreset(name: string): string | undefined {
   const creature = name.trim().split(/[\s·・:：—-]/, 1)[0]
   return Object.entries(SEA_CREATURE_PRESETS).find(([, label]) => label === creature)?.[0]
 }
+
+/** Uploaded photos are stored by the host and named by their content. */
+export function isPhoto(preset: string | undefined): boolean {
+  return !!preset && /^photo-[a-f0-9]{24}$/.test(preset)
+}

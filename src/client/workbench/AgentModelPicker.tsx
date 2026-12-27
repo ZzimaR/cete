@@ -78,8 +78,8 @@ export function AgentModelPicker({ bot, session, setSessionEffort, status, onSav
     <ModelControl model={label} deepSeek={label.startsWith('DeepSeek ')} scope={t("只用于「{name}」", { name: bot.name })}
       modelTarget={hasMenu ? modelId : undefined} onEdit={hasMenu ? undefined : onProviders ?? onMore}
       reasoning={effort ? {
-        id: effortId, selected: effort.id, inherited: !own, standard: standard && t(standard.name), busy, error: failed === 'effort',
-        options: levels.map(item => ({ id: item.id, name: t(item.name), ...(item.id === 'off' && { short: t("不推理") }) })),
+        id: effortId, selected: effort.id, inherited: !own, standard: standard?.name, busy, error: failed === 'effort',
+        options: levels.map(item => ({ id: item.id, name: item.name })),
         select: level => save('effort', () => setSessionEffort(level)), reset: () => void save('effort', () => setSessionEffort('')),
       } : undefined} />
     {hasMenu && <PickerMenu id={modelId} label={t("「{name}」使用的模型", { name: bot.name })} onDismiss={() => setQuery('')}>

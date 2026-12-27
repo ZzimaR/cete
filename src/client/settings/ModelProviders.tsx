@@ -23,7 +23,6 @@ import { useShellDialog } from '../workbench/useShellDialog.ts'
 import { modelLabel } from '../workbench/display.tsx'
 import { connectedProviders, connectProvider, keyPages, keyProblem, providerName, testNote } from './connection.ts'
 import { deepSeekIcon } from './deepseek-icon.ts'
-import { providerDrawing } from './providerMarks.tsx'
 import { Choice, SettingGroup, SettingRow, useReported } from './rows.tsx'
 import type { DesktopState } from './useDesktopSettings.ts'
 
@@ -31,17 +30,9 @@ const builtInIds = Object.keys(providers) as BuiltInProviderId[]
 const LONG_LIST = 8
 const SHOWN = 200
 
-function ProviderMark({ id, name, generic }: { id?: string; name: string; generic?: boolean }) {
-  return <span className="cete_provider_mark" aria-hidden="true">
-    {id === official ? <img width="20" height="15" src={deepSeekIcon} alt="" />
-      : generic ? <Icon name="globe" size={16} /> : providerDrawing(id) ?? name.trim().slice(0, 1).toUpperCase()}
-  </span>
-}
-
-/** Ollama and LM Studio are saved as custom providers. Their address tells them apart. */
-function localId(id: ProviderId, settings: DesktopSettings) {
-  const url = settings.customProviders.find(item => item.id === id)?.baseUrl
-  return localProviders.find(item => item.url === url)?.id
+/** Only DeepSeek allows its icon to be shown here. Every other provider goes by name. */
+function ProviderName({ id, name }: { id: string; name: string }) {
+  return <strong>{name}{id === official && <img width="17" height="13" src={deepSeekIcon} alt="" />}</strong>
 }
 
 /** Default model first, then the providers it can come from. */
@@ -71,15 +62,14 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
       </SettingRow>
       {levels.length > 0 && <Choice<Effort> menu label={t("推理强度")} value={settings.reasoningEffort} disabled={busy}
         hint={t("更强的推理可能增加用量与耗时。")}
-        options={levels.map(id => [id, t(effortNames[id])])} onChange={reasoningEffort => save({ reasoningEffort })} />}
+        options={levels.map(id => [id, effortNames[id]])} onChange={reasoningEffort => save({ reasoningEffort })} />}
     </SettingGroup>}
     <SettingGroup title={t("服务商")} note={t("可以同时连接多家，再为每个智能体选用不同的模型。密钥只保存在这台电脑上。")}
       action={connected.length > 0 && <button type="button" className="cete_btn cete_btn_sm" onClick={add}><Icon name="plus" size={14} />{t("添加服务商")}</button>}>
       {connected.map(id => {
         const name = providerName(id, settings.customProviders)
         return <button key={id} type="button" className="cete_provider_row" onClick={() => setDialog({ kind: 'models', id })}>
-          <ProviderMark id={localId(id, settings) ?? id} name={name} />
-          <span><strong>{name}</strong><small>{t("{count} 个模型", { count: settings.enabledModels[id]?.length ?? 0 })}</small></span>
+          <span><ProviderName id={id} name={name} /><small>{t("{count} 个模型", { count: settings.enabledModels[id]?.length ?? 0 })}</small></span>
           {id === settings.provider && <em>{t("默认")}</em>}
           <Icon name="chevronRight" size={15} />
         </button>
@@ -135,8 +125,7 @@ function ChooseProvider({ settings, connected, setView }: {
 }) {
   const tile = (key: string, name: string, note: string, done: boolean, pick: () => void) =>
     <button key={key} type="button" className="cete_provider_tile" onClick={pick}>
-      <ProviderMark id={key} name={name} generic={key === 'custom'} />
-      <span><strong>{name}</strong>{note && <small>{note}</small>}</span>
+      <span><ProviderName id={key} name={name} />{note && <small>{note}</small>}</span>
       {done && <Icon name="check" size={15} />}
     </button>
   const saved = (url: string) => settings.customProviders.find(item => item.baseUrl === url)

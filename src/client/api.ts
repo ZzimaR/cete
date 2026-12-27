@@ -82,6 +82,8 @@ export interface BotSavePayload {
   avatarColor?: string
   avatarEmoji?: string
   avatarPreset?: string
+  /** A new photo as base64. */
+  avatarPhoto?: string
   modelConfig?: {
     source?: 'dsh' | 'custom'
     provider?: string

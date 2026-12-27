@@ -495,17 +495,26 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
   font-family: var(--cete-mono); font-size: 12px;
 }
 /* Whole-pixel steps, like the avatars. */
-.cete_process_line > .cete_bubbles { overflow: visible; fill: light-dark(#477fc7, #699eec); stroke: none; transform: none; }
+.cete_process_line > :is(.cete_bubbles, .cete_swimmer) { overflow: visible; fill: light-dark(#477fc7, #699eec); stroke: none; }
+.cete_swimmer path:nth-child(3) { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
+  .cete_swimmer { animation: cete-swimmer 1.6s steps(1, end) infinite; }
+  .cete_swimmer path:nth-child(n+2) { animation: cete-tail .4s steps(1, end) infinite; }
+  .cete_swimmer path:nth-child(3) { animation-delay: -.2s; }
+  /* The next step takes the place of the last one instead of just replacing its words. */
+  .cete_process[data-live] > .cete_process_line > :is(strong, .cete_process_target) { animation: cete_in var(--cete-move) var(--cete-ease) both; }
+  .cete_process[data-live] .cete_step { animation: cete_in var(--cete-move) var(--cete-ease) both; }
   .cete_bubbles path { animation: cete-bubble 1.6s steps(6, end) infinite; }
   .cete_bubbles path:nth-child(2) { animation-duration: 1.2s; animation-delay: -.5s; }
   .cete_bubbles path:nth-child(3) { animation-duration: 1.4s; animation-delay: -.9s; }
 }
+@keyframes cete-swimmer { 0% { translate: 0 0; } 25% { translate: 1px -1px; } 50% { translate: 2px 0; } 75% { translate: 1px 1px; } }
+@keyframes cete-tail { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes cete-bubble { from { transform: translateY(3px); opacity: 1; } 70% { opacity: .9; } to { transform: translateY(-6px); opacity: 0; } }
 .cete_process_failed { color: var(--cete-err); }
 .cete_process_clock { margin-inline-start: auto; color: var(--cete-fg-4); font-size: 12px; font-variant-numeric: tabular-nums; }
 .cete_process_line > svg { color: var(--cete-fg-4); transition: transform var(--cete-fast) ease; }
-.cete_process:not([open]) > .cete_process_line > svg { transform: rotate(-90deg); }
+.cete_process:not([open]) > .cete_process_line > svg:last-child { transform: rotate(-90deg); }
 .cete_process[open] > .cete_process_line, summary.cete_process_line:hover { color: var(--cete-fg-2); }
 .cete_process_body { display: flex; flex-direction: column; min-width: 0; padding: 2px 0 6px; }
 .cete_process_body .cete_steps > div { max-height: min(48vh, 480px); overflow-y: auto; }
@@ -698,9 +707,11 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
   border: none;
   background: none;
   padding: 0;
-  border-radius: 10px;
+  border-radius: 50%;
   cursor: pointer;
+  transition: box-shadow var(--cete-fast) ease, scale var(--cete-fast) ease;
 }
+.cete_profile_trigger:hover { box-shadow: 0 0 0 3px var(--cete-hover); }
 .cete_profile { width: min(360px, 92vw); padding: 0; color: var(--cete-fg); }
 .cete_profile > div { padding: 18px; }
 .cete_profile header { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }

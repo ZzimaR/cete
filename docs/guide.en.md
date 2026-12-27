@@ -55,7 +55,7 @@ Every empty session offers a few starter prompts like these, chosen for the agen
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
 3. Open a direct message from **Agents** or a shared workspace from **Rooms** in the sidebar. In rooms, use `@name` to choose the first teammate or let Cete route the request.
 
-Select your profile at the bottom left and open **Guide** to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your room’s teammates and fill in a draft. You choose when to send it. Your own avatar and nickname are in the same menu and stay on this device.
+Select your profile at the bottom left and open **Guide** to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your room’s teammates and fill in a draft. You choose when to send it. Your own avatar, which can be an uploaded photo, and nickname are in the same menu and stay on this device.
 
 ### Choose agents and teams
 
@@ -69,7 +69,7 @@ Every agent has its own page. Hover over it in the sidebar and select edit, or s
 - **Memory**: standing notes and the lessons it has gathered.
 - **Files and access**: run mode, permissions, folders and blocked tools.
 - **Schedule**: its own scheduled tasks.
-- **Instructions**: name, system prompt, model, skills, avatar and reply limits.
+- **Instructions**: name, system prompt, model, skills, avatar and reply limits. The avatar can be a pixel creature, a letter or an uploaded photo. Choose **Upload photo**, then drag and zoom to pick the area. Room settings offer the same for rooms.
 
 A save bar appears at the bottom after a change. Leaving with unsaved changes asks first.
 

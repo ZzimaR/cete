@@ -1,7 +1,8 @@
 import { official, type ProviderId } from './providers.ts'
 
+/** Level names are the same in every language, as the providers and DSH write them. */
 export const effortNames = {
-  off: '关闭推理', low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高',
+  off: 'Off', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max',
 } as const
 export type Effort = keyof typeof effortNames
 

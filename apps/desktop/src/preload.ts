@@ -10,6 +10,7 @@ const bridge: DesktopBridge = {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: patch => ipcRenderer.invoke('settings:save', patch),
   testConnection: input => ipcRenderer.invoke('settings:test', input),
+  openDataFolder: () => ipcRenderer.invoke('data:open'),
   chooseFolder: () => ipcRenderer.invoke('workspace:choose'),
   onOpenSettings(callback) {
     const listener = () => callback()
