@@ -2,7 +2,7 @@ import { feedbackEligible, type FeedbackHistory } from '../memory/feedback.ts'
 import { canJudge, selectForTurn, type Judgments, type SelectedMemory } from '../memory/judgment.ts'
 import type { LessonRef } from '../memory/evidence.ts'
 import type { BotRecord, ContextTrace, JudgmentRef, MemoryScope, MessageRecord, SkillRecord } from '../../shared/types.ts'
-import { dueLine, recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/retrieval.ts'
+import { atlasLine, dueLine, recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
 import { estimateTokens, truncateToTokenBudget } from './budget.ts'
@@ -29,6 +29,9 @@ export interface BuildTurnContextInput {
   memoryService?: CeteMemoryService
   readLocalHistory?: () => MessageRecord[]
   includeLocalAgreements?: boolean
+  privateSession?: string
+  journalRead?: RecallMemoriesOptions['journalRead']
+  beforeSeq?: number
   personalTurn?: boolean
   roomContextHint?: string
   workspaceHint?: string
@@ -38,6 +41,7 @@ export interface BuildTurnContextInput {
 }
 
 export interface BuildTurnContextOutput {
+  atlasHistory?: MessageRecord[]
   excludedMemoryKeys: ReadonlySet<string>
   questionRef?: JudgmentRef
   judgmentRefs: JudgmentRef[]
@@ -70,7 +74,7 @@ function agreementTimeline(items: SelectedMemory[], input: BuildTurnContextInput
   const bySource = new Map<string, SelectedMemory>()
   for (const item of items) {
     const m = item.record
-    if (!item.due && (item.use.reason === 'agreement' || item.use.reason === 'observation') && !m.lessonKind && m.sourceMessageId &&
+    if (!item.atlas && !item.due && (item.use.reason === 'agreement' || item.use.reason === 'observation') && !m.lessonKind && m.sourceMessageId &&
         m.sourceConversationId === target.id && m.scopeId === target.id &&
         m.scope === target.kind && (m.scope === 'room' || m.dmOnly)) {
       bySource.set(m.sourceMessageId, item)
@@ -108,7 +112,8 @@ function formatStructuredMemories(items: SelectedMemory[], input: BuildTurnConte
       return `[${guidance}] ${record.pinned ? '[置顶] ' : ''}[${label}] ${content}`
     }
     const timeline = agreementTimeline(list, input)
-    const lines = list.filter(i => !timeline.has(i)).map(item => `- ${format(item)}`)
+    const lines = list.filter(i => !timeline.has(i)).map(item => `- ${item.atlas ? atlasLine(item) : format(item)}`)
+    for (const item of list) if (item.reviewCue) lines.push(item.reviewCue)
     if (timeline.size) {
       lines.push('以下按本会话用户消息从早到晚排列。根据所问的时间和条件，依次应用变更。新约定只替换相同范围的旧约定，例外只在对应条件下生效。',
         ...Array.from(timeline, ([item, source], index) =>
@@ -141,6 +146,8 @@ export function recallOptions(input: BuildTurnContextInput): RecallMemoriesOptio
     additionalQueries: input.memoryQueries?.slice(1),
     holdPendingChanges: true,
     includeLocalAgreements: input.includeLocalAgreements,
+    privateSession: input.privateSession,
+    journalRead: input.journalRead,
     reminderHistory: input.personalTurn && input.includeLocalAgreements && !input.currentTaskId &&
       !input.memoryQueries && !input.room && !input.inspectOnly && !input.independentReview
       ? input.readLocalHistory : undefined,
@@ -299,6 +306,7 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
     ...(gap && { memoryGap: { action: mode === 'readonly' ? 'verify' : 'ask', reason: gap } }),
     loadedMemories: selected.map(item => ({
       id: item.record.id,
+      ...(item.atlas && { atlas: item.atlas }),
       use: item.use,
       ...(input.feedbackKey && { judgmentRef: reference(item) }),
       ...(item.sourceIds && { sourceIds: item.sourceIds }),

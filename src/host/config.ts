@@ -13,6 +13,8 @@ export interface RawCeteConfig {
   maxAttachmentMb?: Volatile<number> | number
   enableAgentMode?: Volatile<boolean> | boolean
   dataDir?: Volatile<string> | string
+  memoryAtlas?: Volatile<boolean> | boolean
+  memoryAtlasProactive?: Volatile<boolean> | boolean
   semanticRecall?: Volatile<boolean> | boolean
   memoryWritePolicy?: Volatile<string> | string
   backgroundModelMode?: Volatile<string> | string
@@ -28,6 +30,8 @@ export interface ResolvedCeteConfig {
   maxAttachmentMb: number
   enableAgentMode: boolean
   dataDir: string
+  memoryAtlas: boolean
+  memoryAtlasProactive: boolean
   semanticRecall: boolean
   memoryWritePolicy: MemoryWritePolicy
   backgroundModelMode: BackgroundModelMode
@@ -49,6 +53,8 @@ export const Config = z.object({
   maxAttachmentMb: z.number().min(1).max(100).default(25).volatile().description('Maximum single attachment upload size in MiB'),
   enableAgentMode: z.boolean().default(true).volatile().description('Allow Bots configured in Agent mode to run via DSH ctx.agents with tools'),
   dataDir: z.string().default('').description('Custom storage directory (empty = $DSH_HOME/cete; requires Host restart)'),
+  memoryAtlas: z.boolean().default(false).volatile().description('Opt into Atlas Value for Chinese personal chats with agreement learning'),
+  memoryAtlasProactive: z.boolean().default(false).volatile().description('Allow Atlas to mention due plans during conversational breaks'),
   semanticRecall: z.boolean().default(false).volatile().description('Allow background relevance and freshness checks, plus short-message agreement detection in suggest mode'),
   memoryWritePolicy: z.union(['manual', 'suggest', 'auto', 'learn']).default('suggest').volatile().description('Memory write policy for background extraction and Agent tools (manual / suggest / auto / learn)'),
   backgroundModelMode: z.union(['follow_bot', 'dsh_default', 'custom', 'off']).default('follow_bot').volatile().description('Model strategy for background tasks like skill draft generation (follow_bot / dsh_default / custom / off)'),
@@ -83,6 +89,8 @@ export function readCeteConfig(raw?: RawCeteConfig): ResolvedCeteConfig {
     maxAttachmentMb: Number.isFinite(maxAttachmentMb) ? Math.min(Math.max(Math.round(maxAttachmentMb), 1), 100) : 25,
     enableAgentMode: Boolean(unwrap(raw?.enableAgentMode, true)),
     dataDir: String(unwrap(raw?.dataDir, '')).trim(),
+    memoryAtlas: unwrap(raw?.memoryAtlas, false) === true,
+    memoryAtlasProactive: unwrap(raw?.memoryAtlasProactive, false) === true,
     semanticRecall: Boolean(unwrap(raw?.semanticRecall, false)),
     memoryWritePolicy,
     backgroundModelMode,

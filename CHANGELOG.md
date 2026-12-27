@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 新增可选的 Atlas 原话回忆。中文私聊可按当前会话已保存的原话核对更正、关联证据和当日安排，在回复下查看出处。升级后默认关闭，无需迁移。请在记忆偏好中启用自动记住明确约定和后台模型，再开启试用。顺带提醒单独开启，相似事项可能混淆，准时投递请用定时任务。关闭试用即可恢复原检索。纯英文、群聊及协作保留原有检索。
+
 - 智能体等你批准、正在工作或回复失败时，侧栏会用文字和图标标明，失败的头像会保持垂头的样子。批准请求显示在对应会话的输入框上方和收件箱，可查看完整命令或改动，再选择拒绝或允许。DSH 自己的审批窗口仍然可用，谁先答复以谁为准。桌面版不再弹出系统对话框，窗口在后台时改发系统通知，写文件可选「本会话都允许」。
 - 停止回复后，后面排队的消息会暂停，点「继续发送」再发出。你主动停止或拒绝的操作不再显示为失败。群聊的停止按钮与单聊一样放在输入框内。
 - 在群里同时 @ 多位成员（空格、逗号、`、`、「和」或 and 连接都可以），他们会同时开始回复，各自独立作答，按你点名的顺序显示。写明先后时依次进行，例如 `@A 写方案，然后 @B 复核`，后一位会读到前一位的结果。发送前，输入框上方会显示谁来回复、是否同时，可一键切换。点名后不再额外调用模型判断由谁发言。只是提到某位成员的作品或请人私信对方时，对方不会回复。
@@ -67,6 +69,8 @@
 - 语义召回默认关闭，开启后相关性和时效判断可能产生额外调用。建议或自动写入下，任务经验提取与整理也可能使用后台模型。要停用这些后台分析，可选择手动写入或关闭后台模型。此次不启用研究采集。
 
 ### English
+
+- Added opt-in Atlas quote recall for Chinese DMs. It checks corrections, supporting evidence and today's plans against saved quotes in this session and shows sources under replies. The upgrade leaves it off and requires no manual migration. Enable agreement learning and the background model in Memory preferences before trying it. In-chat reminders have a separate switch. Similar events may be confused. Use scheduled tasks for timed delivery. Turning off the preview restores previous retrieval. English-only chats, rooms and collaboration keep their existing retrieval.
 
 - The sidebar now says in words and with an icon when an agent needs your approval, is working or failed to reply, and a failed agent's avatar stays slumped. Approval requests appear above the message box of the conversation and in the inbox, with the full command or change to review before you allow or deny. DSH's own approval prompt still works, and the first answer counts. Desktop no longer opens a system dialog. It sends a system notification when the window is in the background, and file writes can be allowed for the session.
 - Stopping a reply pauses the messages queued behind it until you select **Resume sending**. Replies you stop and requests you deny no longer look like failures. The stop button in rooms now sits in the message box, as in direct chats.

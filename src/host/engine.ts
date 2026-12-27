@@ -162,7 +162,7 @@ export class CeteRuntime {
     private readonly store: CeteStore,
     private readonly rawConfig?: RawCeteConfig,
   ) {
-    this.memory = new CeteMemoryService(this.store.dataDir)
+    this.memory = new CeteMemoryService(this.store.dataDir, () => this.getConfig().memoryAtlas)
     this.tasks = new CeteTaskInboxService(this.store.dataDir,
       (room, refs) => this.memory.revisedRoomDecisions(room, refs))
     this.usage = new UsageLedger(this.tasks)
@@ -509,6 +509,7 @@ export class CeteRuntime {
     this.outbox.dispose()
     this.scheduler.dispose()
     this.tasks.dispose()
+    this.maintenance.atlas.clear()
     this.maintenance.localRecall?.dispose()
     this.memory.dispose()
     for (const run of this.activeRuns.values()) {

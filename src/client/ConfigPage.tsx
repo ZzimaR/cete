@@ -108,11 +108,12 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
   const [statusError, setStatusError] = useState('')
   const desktop = useDesktopSettings()
   const isDesktop = typeof window !== 'undefined' && Boolean(window.ceteDesktop)
-  const [saved, setSaved] = useState<boolean>()
+  const [saved, setSaved] = useState<boolean | 'saving'>()
   const fade = useRef<number | undefined>(undefined)
-  const report = (value: boolean) => {
+  const report = (value: boolean | 'saving') => {
     window.clearTimeout(fade.current)
     setSaved(value)
+    if (value === 'saving') return
     fade.current = window.setTimeout(() => setSaved(undefined), value ? 2200 : 6000)
   }
   useEffect(() => () => window.clearTimeout(fade.current), [])
@@ -149,7 +150,7 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
     models: { label: t("模型"), icon: 'cpu',
       keywords: '模型 连接 密钥 服务商 推理 model provider deepseek moonshot kimi qwen 阿里云 百炼 千问 zhipu 智谱 glm siliconflow 硅基流动 openai gpt google gemini groq openrouter api key reasoning effort' },
     agents: { label: t("智能体默认值"), icon: 'users',
-      keywords: '智能体 默认 工具 步数 工作目录 记忆 语义 召回 超时 上下文 附件 执行 agents defaults tools steps workspace folder memory recall timeout context attachments' },
+      keywords: '智能体 默认 工具 步数 工作目录 记忆 语义 召回 原话 atlas 提醒 超时 上下文 附件 执行 agents defaults tools steps workspace folder memory recall timeout context attachments' },
     appearance: { label: t("外观"), icon: 'sun',
       keywords: '外观 导航 字号 主题 深色 浅色 语言 侧栏 动画 动效 未读 展开 执行过程 appearance theme dark light font text size language sidebar animation motion unread' },
     input: { label: t("输入与通知"), icon: 'edit',

@@ -72,11 +72,12 @@ export class LocalRecall {
     const records = service.queryScopedRecent(scope, capacity + 1)
     if (!records.length || records.length > capacity) return []
     const held = service.pendingChangeIds(records)
-    const paths = await this.paths(records.filter(m => !held.has(m.id)), query, signal, false)
+    const paths = await this.paths(records.filter(m => !held.has(m.id)), query, signal, false,
+      [scope.botId, scope.roomId, scope.conversationId, scope.privateSession])
     return paths?.dense.slice(0, 8) ?? []
   }
 
-  async paths(records: MemoryRecord[], query: string, signal: AbortSignal, expand = true) {
+  async paths(records: MemoryRecord[], query: string, signal: AbortSignal, expand = true, audience: unknown[] = []) {
     if (this.stopped || signal.aborted || !records.length || records.length > capacity ||
         !/\p{Script=Han}/u.test(query) || containsSecretPattern(query)) return
     const until = performance.now() + 350
@@ -86,7 +87,7 @@ export class LocalRecall {
       // Bound cold indexing across turns. A partial index must never vote.
       if (signal.aborted || this.stopped || performance.now() > until) return
       if (containsSecretPattern(record.content)) continue
-      const key = fingerprint([record.id, record.content])
+      const key = fingerprint([audience, record.id, record.updatedAtMs, record.content])
       let vector = this.vectors.get(key)
       if (!vector) {
         vector = await this.encode(record.content)

@@ -3,7 +3,7 @@ import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 
 /** Rows report each saved change here, so the page can confirm it in one place. */
-export const SaveReport = createContext<(saved: boolean) => void>(() => {})
+export const SaveReport = createContext<(saved: boolean | 'saving') => void>(() => {})
 
 /** A heading above one card. Every settings section is built from these. */
 export function SettingGroup({ title, note, action, children }: {
@@ -113,14 +113,15 @@ export function TextSetting({ label, hint, value, onSave, disabled, placeholder,
 export function useReported() {
   const report = useContext(SaveReport)
   return async (work: Promise<boolean>) => {
+    report('saving')
     const saved = await work.catch(() => false)
     report(saved)
     return saved
   }
 }
 
-export function SaveStatus({ state }: { state?: boolean }) {
+export function SaveStatus({ state }: { state?: boolean | 'saving' }) {
   return <span className="cete_set_status" role="status" data-state={state}>
-    {state === undefined ? t("修改会自动保存") : state ? <><Icon name="check" size={14} />{t("已保存")}</> : t("未能保存，已恢复原来的设置。")}
+    {state === 'saving' ? t("正在保存…") : state === undefined ? t("修改会自动保存") : state ? <><Icon name="check" size={14} />{t("已保存")}</> : t("未能保存，已恢复原来的设置。")}
   </span>
 }

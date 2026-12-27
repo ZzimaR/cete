@@ -1,7 +1,7 @@
 import { activityCounts, toolActivity, type Activity } from './workbench/toolActivity.ts'
 import { JudgmentNote, ReportMisuse } from './memory/JudgmentFeedback.tsx'
 import { MemoryUseHint } from './memory/MemoryUseHint.tsx'
-import { localize, t } from './i18n.ts'
+import { getLocale, localize, t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ContextTrace, ToolStep } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
@@ -409,8 +409,9 @@ const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', 
   invoked: '主动调用',
 })
 
-export function ContextTraceBar({ trace, conversationId, sessionId, messageId, onOpenMemoryCenter, onOpenSkillCenter }: {
+export function ContextTraceBar({ trace, onSource, conversationId, sessionId, messageId, onOpenMemoryCenter, onOpenSkillCenter }: {
   trace: ContextTrace
+  onSource?: (id: string) => (() => void) | undefined
   conversationId: string
   sessionId?: string
   messageId: string
@@ -421,6 +422,7 @@ export function ContextTraceBar({ trace, conversationId, sessionId, messageId, o
   const memCount = trace.loadedMemories.length
   const skillCount = trace.loadedSkills.length
   const gap = trace.memoryGap
+  if (trace.atlas === 'unavailable' && !skillCount) return <span className="cete_hint">{t("本轮暂时无法核对记忆")}</span>
   if (!gap && memCount === 0 && skillCount === 0) return null
   return (
     <div className="cete_trace_wrap" data-open={open}>
@@ -450,11 +452,18 @@ export function ContextTraceBar({ trace, conversationId, sessionId, messageId, o
               {trace.loadedMemories.map(m => (
                 <div className="cete_use_record" key={m.id}>
                   <div className="cete_use_head">
-                    {m.use && <MemoryUseHint advice={m.use} />}
+                    {m.atlas ? <span>{m.atlas.spans.some(s => s.use === 'schedule') ? t("当日安排")
+                      : m.atlas.spans.some(s => s.use === 'support') ? t("关联证据") : t("用户原话")}</span>
+                      : m.use && <MemoryUseHint advice={m.use} />}
                     <span>{m.scope === 'room' && m.type === 'decision' ? t("本群决定") : TRACE_SCOPE_LABEL[m.scope]}{m.semantic && ' · ' + t("语义匹配")}</span>
                   </div>
                   <div className="cete_judgment_body">
                     <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>
+                    {m.atlas?.spans[0] && <span className="cete_judgment_note">
+                      {t("原话 · {date}", { date: new Date(m.atlas.spans[0].at).toLocaleDateString(getLocale()) })}
+                      {onSource?.(m.atlas.messageId) && <button type="button" className="cete_link_btn"
+                        onClick={onSource(m.atlas.messageId)}>{t("查看原话")}</button>}
+                    </span>}
                     {m.judgmentRef && <ReportMisuse id={m.id} sessionId={sessionId} conversationId={conversationId} messageId={messageId} />}
                   </div>
                 </div>

@@ -2,7 +2,8 @@ import { diversify, rankCompanions, duplicateKey } from './diversity.ts'
 import { collectExceptions, type Consolidation } from '../../shared/consolidation.ts'
 import { formatRule, readRule } from '../../shared/lesson-rules.ts'
 import { supportBonus } from './evidence.ts'
-import type { MemoryRecord, MessageRecord } from '../../shared/types.ts'
+import type { AtlasRead } from './atlas-reader.ts'
+import type { AtlasSource, MemoryRecord, MessageRecord } from '../../shared/types.ts'
 import { estimateTokens } from '../context/budget.ts'
 import type { CeteMemoryService, MemoryAudience } from './service.ts'
 
@@ -11,6 +12,7 @@ export type SemanticMatch = { content: string; rank: number; outside?: boolean; 
 export type SemanticSelection = ReadonlyMap<string, SemanticMatch>
 
 export interface RecallMemoriesOptions {
+  privateSession?: string
   botId: string
   roomId?: string
   conversationId?: string
@@ -21,6 +23,7 @@ export interface RecallMemoriesOptions {
   /** Hold unresolved revisions out of model context, before charging the token budget. */
   holdPendingChanges?: boolean
   includeLocalAgreements?: boolean
+  journalRead?: AtlasRead
   reminderHistory?: () => MessageRecord[]
   originalsOnly?: boolean
   localOnly?: boolean
@@ -34,6 +37,8 @@ export interface RecallMemoriesOptions {
 export interface RecalledMemoryItem {
   record: MemoryRecord
   content: string
+  atlas?: AtlasSource
+  reviewCue?: string
   semantic?: boolean
   truncated?: boolean
   supported?: boolean
@@ -41,6 +46,13 @@ export interface RecalledMemoryItem {
   due?: boolean
   sourceIds?: string[]
   consolidationId?: string
+}
+
+export function atlasLine(item: RecalledMemoryItem) {
+  const span = item.atlas!.spans[0]!
+  const d = new Date(span.at)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `【${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}】用户：${item.content}`
 }
 
 export function dueLine(content: string) {
@@ -296,10 +308,21 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const tokenBudget = Math.max(0, options.tokenBudget ?? 1500)
   if (tokenBudget < 32) return { memories: [], items: [], estimatedTokens: 0 }
 
+  const focus = options.journalRead?.()
+  if (options.journalRead && (!focus || focus.mode === 'closed' || focus.bot !== options.botId ||
+      options.privateSession !== undefined && options.privateSession !== focus.session ||
+      options.roomId || options.includeBotMemory === false || !options.includeLocalAgreements ||
+      !options.reminderHistory || options.inspectOnly || options.independentReview || options.originalsOnly ||
+      options.conversationId && options.conversationId !== options.botId)) {
+    return { memories: [], items: [], estimatedTokens: 0 }
+  }
+
   const scopeOpts = {
     // A date is not a standing instruction. The due channel below is the
     // only automatic route. Explicit memory searches remain available.
     omitCommitments: true,
+    atlasSession: focus?.session,
+    privateSession: focus ? undefined : options.privateSession,
     botId: options.botId,
     localOnly: options.localOnly,
     roomId: options.roomId,
@@ -309,13 +332,14 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   }
 
   const pinned = service.queryScopedPinned(scopeOpts, Math.max(maxPinned * 2, 12))
+    .filter(r => !focus || focus.allowNative(r))
     .sort((a, b) => scopePriority(b.scope) - scopePriority(a.scope) || b.importance - a.importance || b.updatedAtMs - a.updatedAtMs)
 
   // Only a direct chat can surface one local commitment. A failed turn or
   // a context preview must not consume the reminder.
   let due: MemoryRecord | undefined
   let dueContent: string | undefined
-  if (options.reminderHistory && !scopeOpts.roomId && scopeOpts.includeBotMemory &&
+  if (!focus && options.reminderHistory && !scopeOpts.roomId && scopeOpts.includeBotMemory &&
       (!options.conversationId || options.conversationId === options.botId) &&
       !options.originalsOnly && !options.inspectOnly && !options.independentReview && maxRegular > 0) {
     const read = options.reminderHistory
@@ -350,7 +374,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   // Reload the selected rows under live SQL visibility, expiration and pending-change rules.
   const semantic = new Map<string, number>()
   const excluded = new Set<string>()
-  if (options.semanticMatches?.size) {
+  if (!focus && options.semanticMatches?.size) {
     const visible = new Map(candidateMap)
     for (const rec of service.queryScopedRecent(scopeOpts, options.semanticMatches.size, [...options.semanticMatches.keys()])) visible.set(rec.id, rec)
     for (const rec of visible.values()) {
@@ -383,7 +407,11 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     }
     supporting.push(...evidence.values())
   }
-  if (!options.originalsOnly) {
+  if (focus) {
+    // Never expand Atlas sources via cached judgments, topic peers or
+    // consolidated summaries. Only independent, curated records remain.
+    for (const [id, m] of candidateMap) if (!focus.allowNative(m)) candidateMap.delete(id)
+  } else if (!options.originalsOnly) {
     const hits = [...candidateMap.values(), ...pinned].filter(r =>
       r.type === 'decision' || (r.type === 'fact' && r.sourceMessageId)).map(r => r.id)
     const peers = service.agreementPeers(scopeOpts, hits.concat(supporting.map(r => r.id)))
@@ -442,7 +470,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     ? service.pendingChangeIds([...pinned, ...eligible.map(item => item.record), ...supporting])
     : undefined
   const groups = new Map<string, Consolidation>()
-  if (!options.originalsOnly && !options.independentReview) {
+  if (!focus && !options.originalsOnly && !options.independentReview) {
     for (const group of service.consolidations.visible(eligible.map(e => e.record))) {
       if (group.checks?.some(c => c.outcome === 'challenged')) continue
       // A read-only check cannot validate a projection. Use the scoped originals
@@ -563,6 +591,38 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     items[items.length - 1]!.due = true
     remaining--
   }
+  if (focus) {
+    // A reminder chain and each attested projection are indivisible.
+    const chosen: RecalledMemoryItem[] = []
+    const add = (records: MemoryRecord[], agenda: boolean) => {
+      if (!records.length || records.length > remaining) return
+      const batch: RecalledMemoryItem[] = []
+      for (const record of records) {
+        const content = focus.presentation.get(record.id)
+        const spans = focus.spans(record)
+        if (!content || !spans.length || !record.sourceMessageId) return
+        if (!agenda && chosen.some(i => i.content === content)) return
+        batch.push({ record, content, atlas: { messageId: record.sourceMessageId, version: record.updatedAtMs, spans } })
+      }
+      const all = [...chosen, ...batch]
+      const hint = agenda ? focus.hint : focus.check(all.map(i => i.record))
+      const cost = all.reduce((n, i) => n + estimateTokens(atlasLine(i)) + OVERHEAD_TOKENS, 0)
+        + estimateTokens(hint || (focus.agenda.length && chosen.length ? focus.hint : ''))
+      if (usedTokens + cost > tokenBudget) return
+      chosen.push(...batch)
+      remaining -= batch.length
+      if (hint) {
+        for (const i of chosen) delete i.reviewCue
+        chosen.at(-1)!.reviewCue = hint
+      }
+    }
+    add(focus.agenda, true)
+    for (const record of focus.evidence) add([record], false)
+    for (const item of chosen) {
+      usedTokens += estimateTokens(atlasLine(item)) + OVERHEAD_TOKENS + estimateTokens(item.reviewCue ?? '')
+      items.push(item)
+    }
+  }
   // Reserve a usable excerpt per source, then finish higher ranked records
   // before spending any spare space on fragments that still won't fit.
   const floor = OVERHEAD_TOKENS + MIN_TRUNCATED_CONTENT_TOKENS
@@ -613,7 +673,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
 
   // Spend only unused chat capacity. Never replace a ranked result, revive
   // an exclusion, or put a partial background history into the prompt.
-  if (options.includeLocalAgreements && !options.independentReview && !options.inspectOnly &&
+  if (!focus && options.includeLocalAgreements && !options.independentReview && !options.inspectOnly &&
       !options.originalsOnly && allTerms.length && !options.semanticMatches?.size && !withheld && !incomplete &&
       !items.some(item => item.sourceIds || item.truncated)) {
     const free = maxRegular - items.filter(i => !i.record.pinned).length
@@ -642,6 +702,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
  * Unlike `recallMemories`, this NEVER injects unrelated pinned memories or preferences.
  */
 export function searchMemories(service: CeteMemoryService, options: {
+  privateSession?: string
   botId: string
   roomId?: string
   conversationId?: string
@@ -654,6 +715,7 @@ export function searchMemories(service: CeteMemoryService, options: {
   const now = Date.now()
   const limit = Math.min(Math.max(options.limit ?? 10, 1), 30)
   const scopeOpts = {
+    privateSession: options.privateSession,
     botId: options.botId,
     roomId: options.roomId,
     conversationId: options.conversationId,

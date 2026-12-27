@@ -136,6 +136,17 @@ Choose **Save as memory** on a room message. Keep the room scope and decision ty
 
 Room review details show the count of common room memories when available. Matching uses record IDs, not versions. Private agent records are excluded. No notice does not imply independence, and loading a record does not prove use.
 
+#### Trying Atlas quote recall
+
+Open **Memory → Memory preferences → Agent defaults**. Set **Save memory** to **Remember clear agreements (preview)**, check that the background model is enabled, then enable **Recall exact quotes (Atlas preview)**. Both preview switches default to off. Checking short messages with the background model consumes model quota. Atlas selects evidence locally. Your chosen model still generates the reply.
+
+In a Chinese DM, try “我买的海岛套票实付320元。入场要走西门。” followed by “更正，我买的海岛套票实付230元。” Once both quotes are saved, ask “我的海岛套票实付多少，走哪个门？” Expand the memories below the reply to check the excerpts and original dates. **View original** jumps to a message still loaded in the chat. A loaded quote cannot establish that the answer is correct. Use **Manage memory** to edit, archive or delete an incorrect entry.
+
+- **Mention plans during chat** allows the agent to mention today's plans during a suitable pause. You can still ask about plans when it is off. Dates use the host's local day. Similar events may be confused or missed. Use **Scheduled tasks** for timed delivery.
+- Atlas draws evidence from authorized quotes in this session. The live conversation still has short-term context. This path skips older compressed summaries. Standing notes, pinned preferences and independent notes retain their own scopes. Clean sessions omit long-term memory.
+- Mixed input containing Han characters also takes this path. English-only requests, rooms, teammate consultations and background tasks keep their existing retrieval. Room sharing follows room settings.
+- Turn off **Recall exact quotes** to restore the previous retrieval path and keep saved data. To stop learning too, change the write policy to **Manual only**. Existing conversations and reply details remain available.
+
 #### Semantic recall and retention
 
 **Settings → Agent defaults** includes a **Semantic recall** switch, disabled by default. When keyword results are weak, the background model can select relevant excerpts visible to the current agent. This can add one model request per context, increasing latency and usage. Disabling the background model also disables semantic recall. Workers and reviewers retrieve independently. The submission itself is excluded from review queries. Expand a reply’s context details to see semantic matches.

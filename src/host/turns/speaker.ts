@@ -139,6 +139,7 @@ async function runModel(
     room: target.kind === 'room' ? target : undefined,
     baseSystemPrompt: `${basePrompt}${creationGuidance}`,
     userText: originalTaskContent || userMessage.text,
+    beforeSeq: userMessage.seq,
     personalTurn: target.kind === 'bot' && !options.scheduled && !options.dmFrom && !userMessage.dmFromBotId && !options.parentSessionId,
     explicitSkillIds: userMessage.explicitSkillIds ?? options.explicitSkillIds,
     allSkills: services.store.listSkills(),
@@ -153,9 +154,13 @@ async function runModel(
   let output: TurnOutput
   let conversationTokens: number
   const activeWindow = speaker.mode === 'agent' ? Math.min(cfg.maxHistoryMessages, 16) : cfg.maxHistoryMessages
-  const { messages, compaction, earlier } = await prepareHistory(
-    services.store, services.maintenance, target.id, run, activeWindow, signal, earlierReplies, collabContext.sessionId,
-  )
+  // An opaque checkpoint or the raw conversation can repeat a rejected
+  // clause. Atlas returns the eligible live window from the same snapshot.
+  const { messages, compaction, earlier } = builtContext.atlasHistory
+    ? { messages: [...builtContext.atlasHistory, userMessage], compaction: null, earlier: '' }
+    : await prepareHistory(
+        services.store, services.maintenance, target.id, run, activeWindow, signal, earlierReplies, collabContext.sessionId,
+      )
   const isRoom = target.kind === 'room'
   const entries = buildConversationEntries(services.store, messages, {
     speaker, isRoom, currentUserMessageId: userMessage.id,
@@ -170,6 +175,7 @@ async function runModel(
     const turnImages = (userMessage.attachments ?? []).filter(a => a.isImage)
     collabContext.correction = isUserCorrection(userMessage.text)
     collabContext.excludedMemoryKeys = builtContext.excludedMemoryKeys
+    collabContext.atlasMode = builtContext.trace.atlas
     output = await services.agentRunner.run(
       speaker,
       route,
@@ -386,7 +392,7 @@ export async function executeSpeakerTurn(
       ...(output.steps ? { steps: output.steps } : {}),
       modelUsed: output.modelUsed,
       ...(output.usage ? { usage: output.usage } : {}),
-      ...(trace.memoryGap || trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0
+      ...(trace.atlas || trace.memoryGap || trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0
         ? { contextTrace: trace }
         : {}),
       status: 'done',

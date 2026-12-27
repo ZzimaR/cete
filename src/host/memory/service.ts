@@ -78,6 +78,8 @@ export interface ListMemoryFilter {
 }
 
 export interface MemoryAudience {
+  privateSession?: string
+  atlasSession?: string
   omitCommitments?: boolean
   /** Background edits may target only records owned by this conversation. */
   localOnly?: boolean
@@ -215,7 +217,7 @@ export class CeteMemoryService {
   private db?: DatabaseSync
   private disposed = false
 
-  constructor(private readonly dataDir: string) {}
+  constructor(private readonly dataDir: string, private readonly atlasEnabled = () => false) {}
 
   readonly feedback = new JudgmentFeedback(() => this.database(), this)
   readonly organization = new MemoryOrganization(() => this.database(), this)
@@ -253,6 +255,12 @@ export class CeteMemoryService {
     installFeedback(db)
     installConsolidations(db)
     installOrganization(db)
+    // Only IDs, never deleted text. Prevent the recent chat window from
+    // reintroducing a withdrawn quote after a restart.
+    db.exec(`CREATE TABLE IF NOT EXISTS memory_withdrawals (
+      bot TEXT NOT NULL, session TEXT NOT NULL, message TEXT NOT NULL,
+      PRIMARY KEY(bot, session, message)
+    ) WITHOUT ROWID`)
     this.db = db
     return db
   }
@@ -525,6 +533,10 @@ export class CeteMemoryService {
     }
   }
 
+  isAgreement(id: string) {
+    return !!this.database().prepare('SELECT 1 FROM agreement_members WHERE memory_id=?').get(id)
+  }
+
   history(id: string) {
     this.require(id)
     return this.database().prepare(
@@ -748,6 +760,37 @@ export class CeteMemoryService {
     return spans.filter(s => live.get(s.messageId) === s.content).map(s => s.text)
   }
 
+  // Same audience as the frozen reader. When Atlas owns calendar decisions,
+  // active dated commitments also go through its privacy and timing checks.
+  evidenceRecords(botId: string, nowMs: number, session: string): MemoryRecord[] {
+    const { whereSql, params } = this.buildScopeFilter({ botId, nowMs, localOnly: true, includeBotMemory: true })
+    const rows = this.database().prepare(`
+      SELECT * FROM memories WHERE ${whereSql} AND source_conversation_id=?
+        AND source_message_id IS NOT NULL AND lesson_kind IS NULL AND pinned=0
+        AND type IN ('decision','fact') AND length(content)<=800
+        AND coalesce(source_session_id,'')=?
+      ORDER BY created_at_ms DESC, rowid DESC LIMIT 16384
+    `).all(...params, botId, session) as unknown as MemoryRow[]
+    const records = rows.map(rowToRecord)
+    const held = this.pendingChangeIds(records)
+    return records.filter(r => !held.has(r.id) && !containsSecretPattern(r.content))
+  }
+
+  // Metadata only, including unavailable rows. Never hydrate a withdrawn quote.
+  protectedSources(bot: string, session: string) {
+    const rows = this.database().prepare(`
+      SELECT source_message_id AS message FROM memories WHERE scope='bot' AND scope_id=? AND dm_only=1
+        AND source_conversation_id=? AND coalesce(source_session_id,'')=? AND source_message_id IS NOT NULL
+      UNION SELECT message FROM memory_withdrawals WHERE bot=? AND session=?
+    `).all(bot, bot, session, bot, session) as Array<{ message: string }>
+    return new Set(rows.map(r => r.message))
+  }
+
+  evidenceVersion() {
+    const db = this.database()
+    return db.prepare('SELECT total_changes() AS local, data_version AS remote FROM pragma_data_version').get()
+  }
+
   nextCommitment(botId: string, history: () => MessageRecord[], now: number) {
     const open = this.commitments(botId).filter(c => c.starts <= now)
     if (!open.length) return
@@ -858,8 +901,8 @@ export class CeteMemoryService {
     const previous = db.prepare(`
       SELECT content FROM memories WHERE scope=? AND scope_id=? AND dm_only=?
       AND status IN ('active','pending') AND (expires_at_ms IS NULL OR expires_at_ms>?)
-      AND lesson_kind IS NULL ORDER BY created_at_ms DESC, rowid DESC LIMIT 1
-    `).get(scope, scopeId, Number(scope === 'bot'), Date.now())
+      AND lesson_kind IS NULL AND coalesce(source_session_id,'')=? ORDER BY created_at_ms DESC, rowid DESC LIMIT 1
+    `).get(scope, scopeId, Number(scope === 'bot'), Date.now(), sourceSessionId ?? '')
     if (previous?.content === content || db.prepare(`
       SELECT 1 FROM memories WHERE scope=? AND scope_id=? AND source_conversation_id=? AND source_message_id=? LIMIT 1
     `).get(scope, scopeId, scopeId, sourceMessageId)) return 0
@@ -924,6 +967,12 @@ export class CeteMemoryService {
     db.exec('BEGIN IMMEDIATE')
     try {
       db.prepare('DELETE FROM memories_fts WHERE id = ?').run(cleanId)
+      if (this.atlasEnabled()) {
+        db.prepare(`INSERT OR IGNORE INTO memory_withdrawals
+          SELECT scope_id, coalesce(source_session_id,''), source_message_id FROM memories
+          WHERE id=? AND scope='bot' AND dm_only=1 AND source_conversation_id=scope_id
+            AND source_message_id IS NOT NULL`).run(cleanId)
+      }
       const res = db.prepare('DELETE FROM memories WHERE id = ?').run(cleanId)
       db.exec('COMMIT')
       return Number(res.changes) > 0
@@ -1171,8 +1220,19 @@ export class CeteMemoryService {
       params.push(options.roomId)
     }
 
+    // Keep the Value corpus out of even the native BM25 statistics.
+    const curated = options.atlasSession === undefined ? '' : `
+      AND (scope <> 'bot' OR dm_only=0 OR source_conversation_id IS NOT scope_id OR lesson_kind IS NOT NULL
+        OR (coalesce(source_session_id,'')=? AND (source_message_id IS NULL OR pinned=1
+          OR type NOT IN ('fact','decision') OR id NOT IN (SELECT memory_id FROM agreement_members))))`
+    if (options.atlasSession !== undefined) params.push(options.atlasSession)
+    const session = options.privateSession === undefined ? '' : `
+      AND (scope <> 'bot' OR dm_only=0 OR source_conversation_id IS NOT scope_id
+        OR lesson_kind IS NOT NULL OR coalesce(source_session_id,'')=?)`
+    if (options.privateSession !== undefined) params.push(options.privateSession)
     return {
       whereSql: `status = 'active' AND (expires_at_ms IS NULL OR expires_at_ms > ?) AND (${clauses.join(' OR ')})`
+        + curated + session
         + (options.omitCommitments ? ' AND id NOT IN (SELECT memory_id FROM memory_commitments)' : '')
         + (options.localOnly ? ' AND ' + local : ''),
       params,
@@ -1189,6 +1249,7 @@ export class CeteMemoryService {
     const now = Date.now()
     db.exec('BEGIN IMMEDIATE')
     try {
+      if (scope === 'bot') db.prepare('DELETE FROM memory_withdrawals WHERE bot=?').run(cleanId)
       const condition = "(scope = ? AND scope_id = ? OR lesson_kind IS NOT NULL AND source_conversation_id = ?) AND status != 'archived'"
       const ids = db.prepare('SELECT id FROM memories WHERE ' + condition).all(scope, cleanId, cleanId) as Array<{ id: string }>
       if (ids.length === 0) {
