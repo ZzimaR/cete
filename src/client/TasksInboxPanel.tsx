@@ -1,7 +1,7 @@
 import { TaskText } from './TaskText.tsx'
 import { displayBotName, getLocale, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import type { ApprovalDecision, CollabTaskRecord, FailedConversation, InboxItemRecord, PendingApproval, PublicBotRecord } from '../shared/types.ts'
+import type { ApprovalDecision, CollabTaskRecord, FailedConversation, InboxItemRecord, PendingApproval, PublicBotRecord, TaskIssue } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { Icon } from './icons.tsx'
 import { CeteSelect } from './ui.tsx'
@@ -16,6 +16,7 @@ import { TaskQuestion } from './TaskQuestion.tsx'
 import { PageHeader } from './workbench/PageFrame.tsx'
 import { ApprovalCard } from './attention/ApprovalCard.tsx'
 import { failureText } from './attention/failure.ts'
+import { TaskIssueRow } from './attention/TaskIssueRow.tsx'
 
 export type TaskView = { tab: 'inbox' | 'tasks' | 'schedules'; filter: TaskFilter; scroll: number; expanded?: string }
 
@@ -33,8 +34,11 @@ export function TasksInboxPanel({
   inboxRequest,
   approvals,
   failures,
+  issues,
   decide,
   openAttention,
+  openIssue,
+  refreshAttention,
   onJump,
   onSelectBot,
   schedules,
@@ -44,8 +48,11 @@ export function TasksInboxPanel({
   inboxRequest?: { id?: string }
   approvals: readonly PendingApproval[]
   failures: readonly FailedConversation[]
+  issues: readonly TaskIssue[]
   decide: (id: string, decision: ApprovalDecision) => Promise<void>
   openAttention: (targetId: string, sessionId?: string) => void
+  openIssue: (issue: TaskIssue) => void
+  refreshAttention: () => void
   onJump: (item: InboxItemRecord) => void
   bots: readonly PublicBotRecord[]
   onSelectBot: (id: string) => void
@@ -85,7 +92,7 @@ export function TasksInboxPanel({
   }, [inboxRequest])
   useEffect(() => {
     if (!pendingInbox.current || pendingInbox.current !== expanded || loading || tab !== 'inbox' || !list.current) return
-    const index = inbox.findIndex(item => item.id === pendingInbox.current)
+    const index = notices.findIndex(item => item.id === pendingInbox.current)
     list.current.children[index]?.scrollIntoView({ block: 'nearest' })
     pendingInbox.current = undefined
   }, [inboxRequest, inbox, tab, loading, expanded])
@@ -160,14 +167,18 @@ export function TasksInboxPanel({
     }
   }
 
-  const needs = approvals.length + failures.length
+  const needs = approvals.length + failures.length + issues.length
+  // A task that waits at the top does not repeat its notices below.
+  const raised = new Set(issues.map(issue => issue.taskId))
+  const notices = inbox.filter(item => !item.taskId || !raised.has(item.taskId))
+  const repeated = inbox.filter(item => !item.read && item.taskId && raised.has(item.taskId)).length
   const filtered = tasks.filter(task => {
     if (statusFilter === 'review') return !!task.acceptance?.reviewer
     if (statusFilter === 'completed') return task.status === 'completed'
     return statusFilter === 'all' || isActiveTask(task)
   })
   const tabs = [
-    ['inbox', 'mail', t("收件箱"), unreadCount + needs, false],
+    ['inbox', 'mail', t("收件箱"), unreadCount - repeated + needs, false],
     ['tasks', 'check', t("任务中心"), activeCount, true],
     ['schedules', 'clock', t("定时任务"), 0, false],
   ] as const
@@ -222,14 +233,17 @@ export function TasksInboxPanel({
             <button type="button" className="cete_btn cete_btn_sm" onClick={() => openAttention(item.targetId, item.sessionId)}>{t("去处理")}</button>
           </div>
         })}
+        {issues.map(item => <TaskIssueRow key={item.taskId} item={item} room={botById.get(item.conversationId)!} owner={botById.get(item.ownerId)}
+          task={taskMap.get(item.taskId)} onOpen={() => openIssue(item)} onSelectBot={onSelectBot}
+          refresh={() => { refreshAttention(); void loadAll(true) }} />)}
       </section>}
 
       {tab === 'inbox' ? (
         <div {...listProps} role="tabpanel" aria-label={t("收件箱")}>
-          {!inbox.length && (loading || !needs) && <div className="cete_tasks_empty"><CeteLogo size={40} />
+          {!notices.length && (loading || !needs) && <div className="cete_tasks_empty"><CeteLogo size={40} />
             {loading ? t("加载收件箱…") : t("收件箱为空。后台任务完成或出错时会显示在这里。")}
           </div>}
-          {inbox.map(item => (
+          {notices.map(item => (
             <InboxCard key={item.id} item={item} time={formatTimeAgo(item.createdAtMs)}
               refresh={() => void loadAll(true)}
               from={item.fromBotId ? botById.get(item.fromBotId) : undefined}

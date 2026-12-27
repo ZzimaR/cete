@@ -1,6 +1,7 @@
 import { t } from './i18n.ts'
 import { Icon } from './icons.tsx'
 import { withKeys } from './shortcuts.ts'
+import { updatePreferences, useWorkbenchPreferences } from './workbenchPreferences.ts'
 
 export type MainView = 'guide' | 'chat' | 'memory' | 'skills' | 'tasks' | 'usage' | 'settings' | 'agent'
 
@@ -17,7 +18,10 @@ type Props = {
   activeTasksCount?: number
 }
 
+const more = [['memory', 'brain', '记忆'], ['skills', 'layers', '技能']] as const
+
 export function WorkspaceNav({ canStart, onStart, onFind, onMarket, mainView, setMainView, needCount = 0, unreadInboxCount = 0, activeTasksCount = 0 }: Props) {
+  const { navExpanded } = useWorkbenchPreferences()
   const page = (view: MainView) => ({
     type: 'button' as const,
     'data-active': mainView === view,
@@ -47,11 +51,16 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, mainView, se
           <span className="cete_nav_badge cete_nav_badge_run">{activeTasksCount}</span>
         ) : null}
       </button>
-      <button {...page('memory')} data-memory=""><Icon name="brain" size={16} />{t("记忆")}</button>
-      <button {...page('skills')}><Icon name="layers" size={16} />{t("技能")}</button>
       <button type="button" className="cete_dock_btn" aria-haspopup="dialog" onClick={onMarket}>
         <Icon name="fish" size={18} />{t("鱼才码头")}<small>{t("智能体与招募")}</small>
       </button>
+      <button type="button" className="cete_nav_more" aria-expanded={navExpanded}
+        onClick={() => updatePreferences({ navExpanded: !navExpanded })}>
+        <Icon name="more" size={16} />{t("更多")}<Icon name={navExpanded ? 'chevronDown' : 'chevronRight'} size={13} />
+      </button>
+      {/* The page on screen keeps its row while the rest is folded away. */}
+      {more.map(([view, icon, label]) => (navExpanded || mainView === view) &&
+        <button key={view} {...page(view)} data-page={view}><Icon name={icon} size={16} />{t(label)}</button>)}
     </nav>
   )
 }

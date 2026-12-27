@@ -119,41 +119,6 @@ export const queueStyles = `
   font-weight: 600;
   color: var(--cete-fg-3);
 }
-.cete_butler_grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  width: 100%;
-  max-width: 640px;
-  margin-top: 8px;
-}
-.cete_butler_card {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  border: 1px solid var(--cete-line);
-  background: var(--cete-surface);
-  color: var(--cete-fg);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
-}
-.cete_butler_card:hover:not(:disabled) {
-  border-color: var(--cete-accent-ring);
-  background: var(--cete-hover);
-  transform: translateY(-1px);
-}
-.cete_butler_card_title {
-  font-size: 13px;
-  font-weight: 600;
-}
-.cete_butler_card_desc {
-  font-size: 12px;
-  color: var(--cete-fg-3);
-  line-height: 1.45;
-}
 .cete_compact_bar {
   margin: 12px 0;
   border-radius: 10px;

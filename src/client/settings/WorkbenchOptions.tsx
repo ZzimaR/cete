@@ -77,6 +77,8 @@ export function InputOptions() {
     <SettingGroup title={t("开始工作")}>
       <Choice label={t("打开工作台时")} value={Number(prefs.startNewSession)}
         options={[[0, t("恢复上次会话")], [1, t("新建会话")]]} onChange={value => set({ startNewSession: Boolean(value) })} />
+      <Toggle label={t("起始提示")} hint={t("空白会话里列出几条可以直接试的任务。")} value={prefs.showStarters}
+        onChange={showStarters => set({ showStarters })} />
       <Choice<WorkbenchPreferences['defaultContextMode']> label={t("新会话默认上下文")} value={prefs.defaultContextMode}
         hint={t("新会话不会继承旧消息。全新上下文还会关闭长期记忆读写，共用的工作目录仍然相同。")}
         options={[['standard', t("标准")], ['clean', t("全新上下文")]]} onChange={defaultContextMode => set({ defaultContextMode })} />

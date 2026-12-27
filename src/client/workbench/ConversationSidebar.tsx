@@ -340,7 +340,7 @@ export function ConversationSidebar({
           onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectItem(bot.id) } }}
         >
           {bot.kind === 'room' ? <span className="cete_channel_prefix" aria-hidden="true">#</span>
-            : avatarFor(bot, 26, live.state, live.state !== 'idle' && bot.id !== selectedId)}
+            : avatarFor(bot, 28, live.state, live.state !== 'idle' && bot.id !== selectedId)}
           <div className="cete_item_meta">
             <div className="cete_item_name">
               <span>{displayBotName(bot.id, bot.name)}</span>

@@ -11,14 +11,14 @@ page.on('pageerror', e => errors.push(e.message))
 page.setDefaultTimeout(10000)
 const shell = page.locator('.cete_shell')
 const drawer = shell.locator('.cete_proj_drawer')
-const patrol = shell.locator('.cete_patrol')
+const needs = shell.locator('.cete_needs')
 const receipt = shell.locator('.cete_review_receipt')
 const turn = shell.locator('.cete_turn').filter({ has: page.locator('.cete_review_receipt') })
 async function checkLayout(root) {
   const overflow = await root.evaluate(el => [el, ...el.querySelectorAll(
     '.cete_turn_head, .cete_turn_body, .cete_reviews, .cete_findings, .cete_review_entry, .cete_receipt_bar, .cete_delivery_files, ' +
     '.cete_work, .cete_product, .cete_product_head, .cete_product_meta, .cete_work_actions, .cete_flow_count, .cete_flow_scroll, ' +
-    '.cete_flow_node, .cete_flow_people, .cete_question, .cete_question_options, .cete_question_reply, .cete_patrol button, .cete_patrol_team, .cete_patrol_reason'
+    '.cete_flow_node, .cete_flow_people, .cete_question, .cete_question_options, .cete_question_reply, .cete_need_task, .cete_need_team'
   )].filter(n => n.clientWidth && n.scrollWidth > n.clientWidth + 1).map(n => [n.className, n.scrollWidth, n.clientWidth]))
   assert.deepEqual(overflow, [])
 }
@@ -152,40 +152,46 @@ try {
       report.reviewQueuedAtMs = now
       return send({})
     }
-    if (q.has('patrol')) return send({ issues: stats.question ? [
-      { taskId: stats.id, conversationId: room.id, ownerId: data.id, ownerName: '原数据员',
-        objective: stats.objective, reason: 'answer', minutes: 1, blocked: 1, reworks: 0 },
-      { taskId: 'task-summary', conversationId: bots.find(bot => bot.name === '鲸群议会').id, ownerId: template.id, ownerName: 'Moby',
-        objective: '核对本周用户反馈与改进清单', reason: 'verification', minutes: 12, blocked: 0, reworks: 1 },
-      ...(includeMissing ? [{ taskId: 'task-missing', conversationId: room.id, ownerId: 'removed', ownerName: data.name,
-        objective: '已离群成员的任务', reason: 'missing', minutes: 1, blocked: 0, reworks: 0 }] : []),
-    ] : [] })
     if (q.has('reviewTask')) return send(q.has('file') ? { text: report.result } : { task: report, requestText: messages[0].text })
     if (q.has('results')) return send({ tasks: tasks.filter(t => t.status === 'completed'), more: false })
     const rows = q.get('conversationId') === room.id || (!q.has('conversationId') && !q.has('ownerId')) ? tasks : []
     return send({ tasks: rows, activeCount: rows.filter(t => t.status !== 'completed').length })
   })
+  await page.route('**/api/cete/attention', r => r.fulfill({ json: { approvals: [], failures: [], running: [], tasks: stats.question ? [
+    { taskId: stats.id, conversationId: room.id, ownerId: data.id, ownerName: '原数据员',
+      objective: stats.objective, reason: 'answer', minutes: 1, blocked: 1 },
+    { taskId: 'task-summary', conversationId: bots.find(bot => bot.name === '鲸群议会').id, ownerId: template.id, ownerName: 'Moby',
+      objective: '核对本周用户反馈与改进清单', reason: 'verification', minutes: 12, blocked: 0 },
+    ...(includeMissing ? [{ taskId: 'task-missing', conversationId: room.id, ownerId: 'removed', ownerName: data.name,
+      objective: '已离群成员的任务', reason: 'missing', minutes: 1, blocked: 0 }] : []),
+  ] : [] } }))
   await button(page, 'Cete').first().click()
-  const togglePatrol = patrol.locator(':scope > button')
-  await togglePatrol.click()
-  const missing = patrol.locator('.cete_patrol_item').filter({ hasText: '已离群成员的任务' })
+  const openInbox = async () => {
+    await shell.locator('.cete_nav_inbox_btn').click()
+    await needs.waitFor()
+  }
+  const openIssue = async objective => {
+    await openInbox()
+    await needs.locator('.cete_need_task').filter({ hasText: objective }).getByRole('button', { name: '查看任务' }).click()
+  }
+  await openInbox()
+  const missing = needs.locator('.cete_need_task').filter({ hasText: '已离群成员的任务' })
   await missing.getByText(data.name, { exact: true }).waitFor()
-  assert.equal(await missing.locator('.cete_patrol_team button').count(), 1)
+  assert.equal(await missing.locator('.cete_need_team button').count(), 1)
   includeMissing = false
-  await togglePatrol.click()
-  await togglePatrol.click()
-  await patrol.getByText('2 项待关注').waitFor()
-  assert.equal(await patrol.locator('button button').count(), 0)
-  assert.equal(await patrol.locator('.cete_patrol_team button .cete_md_bot_avatar').count(), 4)
-  await checkLayout(patrol)
-  await checkVisible(patrol.locator('div button').last(), patrol)
-  await capture('cete-patrol', patrol)
-  const links = patrol.locator('.cete_patrol_team').first()
+  await missing.waitFor({ state: 'detached' })
+  assert.equal(await shell.locator('.cete_nav_badge_need').innerText(), '2')
+  assert.equal(await needs.locator('button button').count(), 0)
+  assert.equal(await needs.locator('.cete_need_team button .cete_md_bot_avatar').count(), 4)
+  await checkLayout(needs)
+  await capture('cete-needs', needs)
+  const links = needs.locator('.cete_need_team').first()
   const roomLink = button(links, '打开 ' + room.name + ' 的对话')
   const memberLink = button(links, '打开 ' + data.name + ' 的对话')
   const title = shell.locator('.cete_header_title')
   await checkHover(roomLink)
-  await togglePatrol.press('Tab')
+  await needs.getByRole('button', { name: '查看任务' }).first().focus()
+  await page.keyboard.press('Tab')
   assert.equal(await hasArrow(roomLink), true)
   await page.keyboard.press('Tab')
   assert.equal(await hasArrow(roomLink), false)
@@ -194,7 +200,6 @@ try {
   await memberLink.hover()
   assert.equal(await hasArrow(roomLink), false)
   assert.equal(await hasArrow(memberLink), true)
-  if (process.env.CETE_SHOTS) await patrol.screenshot({ path: process.env.CETE_SHOTS + '/cete-patrol-hover.png', animations: 'disabled' })
   await roomLink.locator('.cete_md_bot_avatar').click()
   const retired = shell.locator('.cete_turn').filter({ hasText: '已附上访谈记录编号' })
   await retired.getByText('历史回复 · 共享结论已失效或待确认', { exact: true }).waitFor()
@@ -202,10 +207,11 @@ try {
   await capture('cete-retired', retired)
   await title.filter({ hasText: room.name }).waitFor()
   assert.equal(await drawer.isVisible(), false)
+  await openInbox()
   await memberLink.getByText(data.name).click()
   await title.filter({ hasText: data.name }).waitFor()
   assert.equal(await drawer.isVisible(), false)
-  await patrol.getByText(stats.objective).click()
+  await openIssue(stats.objective)
   await drawer.locator('.cete_flow_map [aria-pressed=true]').getByText(stats.objective).waitFor()
   const graph = drawer.locator('.cete_flow_map')
   await checkChips(graph, [data.name, study.name, lead.name, qa.name])
@@ -214,11 +220,12 @@ try {
   await graph.locator('[aria-pressed=true]').getByText(notes.objective).waitFor()
   await chatLink(graph, qa).click()
   await title.filter({ hasText: qa.name }).waitFor()
-  await patrol.getByText(stats.objective).click()
+  await openIssue(stats.objective)
   await drawer.locator('.cete_question').waitFor()
+  await openInbox()
   await roomLink.click()
   await drawer.waitFor({ state: 'hidden' })
-  await patrol.getByText('等你答复').click()
+  await openIssue('等你答复')
   await drawer.locator('.cete_flow_map [aria-pressed=true]').getByText(stats.objective).waitFor()
   assert.equal(await drawer.locator('.cete_flow_map > svg path').count(), 2)
   await drawer.locator('.cete_question').waitFor()
@@ -235,7 +242,6 @@ try {
   for (const zoom of [1.25, 1.5, 1]) {
     await page.evaluate(value => { document.body.style.zoom = value === 1 ? '' : String(value) }, zoom)
     await checkLayout(drawer)
-    await checkLayout(patrol)
   }
   await page.setViewportSize({ width: 320, height: 760 })
   await checkLayout(drawer)
@@ -262,7 +268,7 @@ try {
   await page.setViewportSize(desktop)
   await chatLink(summary, room).click()
   await title.filter({ hasText: room.name }).waitFor()
-  await patrol.getByText(stats.objective).click()
+  await openIssue(stats.objective)
   const quiet = drawer.getByRole('checkbox', { name:/下次同样任务/ })
   assert.equal(await quiet.isChecked(),false)
   await quiet.check()
@@ -551,8 +557,7 @@ try {
   tasks.splice(0, 6)
   await page.reload()
   await button(page, 'Cete').first().click()
-  await togglePatrol.click()
-  await patrol.getByText(stats.objective).click()
+  await openIssue(stats.objective)
   await page.setViewportSize({ width: 320, height: 844 })
   await graph.locator('.cete_flow_node').first().waitFor()
   await checkLayout(drawer)
@@ -650,7 +655,7 @@ try {
     await capture('limited-review-' + width, turn)
   }
   assert.deepEqual(errors, [])
-  console.log('Room patrol, flow, results and checklist passed')
+  console.log('Room issues, flow, results and checklist passed')
 } catch (error) {
   if (process.env.CETE_SHOTS) await page.screenshot({ path: process.env.CETE_SHOTS + '/room-debug.png' })
   throw error

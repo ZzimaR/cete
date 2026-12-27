@@ -6,7 +6,6 @@ import type { BotSavePayload } from './api.ts'
 import { ceteApi } from './api.ts'
 import { namedCreaturePreset } from '../shared/avatars.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
-import { getPreset, presetTileColor } from './avatars/presets.ts'
 import { useDiscardGuard } from './useDiscardGuard.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { ReasoningWaves } from './ReasoningWaves.tsx'
@@ -319,13 +318,6 @@ export function BotEditorModal({
   const avatarSeed = initial?.id ?? 'new'
   const originalColor = initial?.avatarColor?.toLowerCase()
   const colors = originalColor && !SWATCHES.includes(originalColor) ? [...SWATCHES, originalColor] : SWATCHES
-  const selectedPreset = getPreset(avatarPreset)
-  // A starter swatch and the preset default can render identically. Keep the selected value.
-  const swatches = new Map<string, string>()
-  for (const hex of colors) {
-    const background = presetTileColor(selectedPreset, avatarSeed, hex) ?? hex
-    if (!swatches.has(background) || hex === avatarColor.toLowerCase()) swatches.set(background, hex)
-  }
   const [avatarEmoji, setAvatarEmoji] = useState(initial?.avatarEmoji ?? '')
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
   const [templateId, setTemplateId] = useState('')
@@ -662,16 +654,16 @@ export function BotEditorModal({
                 </div>
               </div>
 
-              <div className={avatarPreset === LETTER_PRESET ? 'cete_field_grid' : undefined}>
+              {avatarPreset === LETTER_PRESET && <div className="cete_field_grid">
                 <div className="cete_field">
                   <span className="cete_label">{t("底色")}</span>
                   <div className="cete_swatch_row">
-                    {Array.from(swatches, ([background, hex]) => (
+                    {colors.map(hex => (
                       <button
                         key={hex}
                         type="button"
                         className="cete_swatch"
-                        style={{ backgroundColor: background }}
+                        style={{ backgroundColor: hex }}
                         data-active={avatarColor.toLowerCase() === hex.toLowerCase()}
                         aria-pressed={avatarColor.toLowerCase() === hex.toLowerCase()}
                         onClick={() => { setAvatarColor(hex); setPresetTouched(true) }}
@@ -680,19 +672,17 @@ export function BotEditorModal({
                     ))}
                   </div>
                 </div>
-                {avatarPreset === LETTER_PRESET ? (
-                  <label className="cete_field">
-                    <span className="cete_label">{t("徽章字符")}</span>
-                    <input
-                      className="cete_input"
-                      value={avatarEmoji}
-                      onChange={e => setAvatarEmoji(e.target.value)}
-                      placeholder={t("默认取名称首字")}
-                      maxLength={4}
-                    />
-                  </label>
-                ) : null}
-              </div>
+                <label className="cete_field">
+                  <span className="cete_label">{t("徽章字符")}</span>
+                  <input
+                    className="cete_input"
+                    value={avatarEmoji}
+                    onChange={e => setAvatarEmoji(e.target.value)}
+                    placeholder={t("默认取名称首字")}
+                    maxLength={4}
+                  />
+                </label>
+              </div>}
     </>
   )
   const promptFields = (

@@ -661,7 +661,7 @@ const SCHOOLS: Record<string, SchoolRig> = {
 }
 
 export function rigFor(id: string): Rig {
-  const swim = SWIMMERS[id]
+  const swim = SWIMMERS[id === 'orca-butler' ? 'orca' : id]
   if (swim) return swimmer(swim)
   const pod = SCHOOLS[id]
   if (pod) return school(pod)

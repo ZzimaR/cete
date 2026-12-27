@@ -31,7 +31,7 @@ export function FlowGraph({ tasks, selected, onSelect }: {
   }
   const viewport = useRef<HTMLDivElement>(null)
   const position = positions.get(selected.id)
-  // A patrol link may point into a wide or deep graph. Pan only the map,
+  // A link from the inbox may point into a wide or deep graph. Pan only the map,
   // leaving the surrounding drawer and chat at their own scroll positions.
   useLayoutEffect(() => {
     const view = viewport.current

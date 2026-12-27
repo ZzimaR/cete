@@ -63,10 +63,12 @@ try {
   await row('Moby').click()
   await shell.locator('.cete_hero').waitFor()
   await theme('light')
-  const tile = name => row(name).locator('.cete_av').first().evaluate(el => getComputedStyle(el).backgroundColor)
-  // Check the rendered tile, including any CSS overrides on the selected row.
-  assert.equal(await tile('Moby'), 'rgb(148, 218, 250)')
-  assert.notEqual(await tile('Cete 管家'), await tile('Orca'))
+  // Every creature sits on the same faint disc, so the colours that paint it carry the identity.
+  const paint = name => row(name).locator('.cete_av').first().evaluate(el => [getComputedStyle(el).backgroundColor,
+    [...new Set([...el.querySelectorAll('path')].map(path => getComputedStyle(path).fill))].sort().join()])
+  assert.equal((await paint('Moby'))[0], (await paint('Orca'))[0])
+  const orcaLight = (await paint('Orca'))[1]
+  assert.notEqual((await paint('Cete 管家'))[1], orcaLight)
   await responsive('direct-empty')
   await shell.locator('.cete_header_more summary').click()
   await responsive('direct-options')
@@ -78,8 +80,8 @@ try {
   await row('鲸群议会').click()
   await shell.locator('.cete_hero').waitFor()
   await theme('dark')
-  assert.equal(await tile('Moby'), 'rgb(35, 90, 136)')
-  assert.notEqual(await tile('Cete 管家'), await tile('Orca'))
+  assert.equal((await paint('Moby'))[0], (await paint('Orca'))[0])
+  assert.notEqual((await paint('Orca'))[1], orcaLight, 'a dark creature needs a lighter body on a dark page')
   await responsive('room-empty')
   await shell.getByTitle('切换协作模式').click()
   await responsive('collaboration-menu')
@@ -111,8 +113,8 @@ try {
   await row('Moby').locator('.cete_item_edit').click()
   const agent = shell.locator('.cete_agent_page')
   await agent.locator('[data-tab=instructions]').click()
-  const selectedSwatch = agent.locator('.cete_swatch[aria-pressed=true]')
-  assert.equal(await selectedSwatch.evaluate(el => getComputedStyle(el).backgroundColor), await tile('Moby'))
+  // Only the letter badge has a background to choose.
+  assert.equal(await agent.locator('.cete_swatch').count(), 0)
   for (const name of ['overview', 'memory', 'schedule', 'instructions', 'files']) {
     await agent.locator(`[data-tab=${name}]`).click()
     await responsive('agent-' + name)

@@ -132,7 +132,7 @@ export function CrewDock({ onButler, bots, openStarter, single, disabled, catego
     const members = team.ids.map(id => t(ROLE_TEMPLATES.find(item => item.id === id)!.title)).join(' · ')
     return <button key={team.id} type="button" disabled={disabled} title={ROOM_MODE_META[team.mode].label + ' · ' + members} onClick={() => preview(makeTeam(team))}>
       <span className="cete_dock_pair" aria-hidden="true">
-        {team.ids.slice(0, 2).map(id => <BotAvatar key={id} seed={id} preset={specialties[id].avatar} color={getPreset(specialties[id].avatar)?.color ?? '#545352'} letter="" size={27} />)}
+        {team.ids.slice(0, 2).map(id => <BotAvatar key={id} seed={id} preset={specialties[id].avatar} color={getPreset(specialties[id].avatar)?.color ?? '#545352'} letter="" size={23} />)}
       </span>
       <span className="cete_dock_copy"><strong>{t(team.title)}</strong><span>{t(team.goal)}</span></span>
       <small>{t('{count} 个智能体', { count: team.ids.length })}</small>

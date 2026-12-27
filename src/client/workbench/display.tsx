@@ -2,6 +2,7 @@ import { getLocale, localize, t } from '../i18n.ts'
 import type { useRunStream } from '../useRunStream.ts'
 import type { PublicBotRecord, RoomMode } from '../../shared/types.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
+import type { Need } from '../attention/NeedMark.tsx'
 
 export function modelLabel(id: string): string {
   switch (id.toLowerCase()) {
@@ -19,7 +20,7 @@ export type BotStateFor = (id: string) => {
   state: AvatarState
   label?: string
   /** The user has to act, or should know that a reply failed. */
-  need?: 'approval' | 'failed'
+  need?: Need
   /** Already seen, shown in place of the message preview. */
   note?: string
 }

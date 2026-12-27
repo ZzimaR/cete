@@ -498,6 +498,7 @@ export interface FailedConversation {
 export interface AttentionSnapshot {
   approvals: PendingApproval[]
   failures: FailedConversation[]
+  tasks: TaskIssue[]
   /** Agents and rooms at work on this host, including runs that no open page started. */
   running: string[]
 }
@@ -703,15 +704,16 @@ export interface TaskTextPage {
   nextOffset?: number
 }
 
-export interface PatrolIssue {
+/** A room's background task that cannot go on without the user. */
+export interface TaskIssue {
   taskId: string
   conversationId: string
+  sessionId?: string
   ownerId: string
   ownerName: string
   objective: string
-  reason: 'answer' | 'missing' | 'review' | 'plan' | 'rework' | 'verification' | 'file_conflict' | 'interrupted' | 'review_interrupted'
+  reason: 'answer' | 'missing' | 'review' | 'plan' | 'verification' | 'file_conflict' | 'interrupted' | 'review_interrupted'
   minutes: number
-  reworks: number
   blocked: number
 }
 

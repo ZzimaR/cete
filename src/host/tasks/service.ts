@@ -7,11 +7,11 @@ import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import type {
   TaskAcceptance, TaskTextField, TaskTextPage, ReviewEntry, TaskQuestion, MessageRecord,
   CollabTaskRecord,
-  PatrolIssue,
   CollabTaskStatus,
   CollabTaskTerminationReason,
   InboxItemKind,
   InboxItemRecord,
+  TaskIssue,
 } from '../../shared/types.ts'
 import { prepareDelivery, resultHeading } from './acceptance.ts'
 import { CeteError } from '../errors.ts'
@@ -576,33 +576,31 @@ export class CeteTaskInboxService {
   }
 
   // Scan only active task metadata. Never read private submissions or invoke an agent.
-  patrol(rooms: ReadonlyMap<string, ReadonlySet<string>>, now = Date.now()): PatrolIssue[] {
+  issues(rooms: ReadonlyMap<string, ReadonlySet<string>>, now = Date.now()): TaskIssue[] {
     const rows = this.ensureDb().prepare(`
-      SELECT id, conversation_id, owner_id, owner_name, substr(objective,1,120) AS objective,
+      SELECT id, conversation_id, session_id, owner_id, owner_name, substr(objective,1,120) AS objective,
         status, pause_reason, review_phase, review_at_ms, updated_at_ms, depends_on_json,
-        question_json IS NOT NULL AS question, json_extract(acceptance_json,'$.reviewer.id') AS reviewer,
-        coalesce(json_array_length(acceptance_json,'$.reworks'),0) AS reworks
+        question_json IS NOT NULL AS question, json_extract(acceptance_json,'$.reviewer.id') AS reviewer
       FROM collab_tasks WHERE mode='async' AND status IN ('pending','running','waiting','paused')
       ORDER BY updated_at_ms, id`).all() as unknown as (Pick<TaskRow,
-        'id' | 'conversation_id' | 'owner_id' | 'owner_name' | 'objective' | 'status' | 'pause_reason' |
+        'id' | 'conversation_id' | 'session_id' | 'owner_id' | 'owner_name' | 'objective' | 'status' | 'pause_reason' |
         'review_phase' | 'review_at_ms' | 'updated_at_ms' | 'depends_on_json'> &
-        { question: number; reviewer: string | null; reworks: number })[]
-    const issues = new Map<string, PatrolIssue>()
+        { question: number; reviewer: string | null })[]
+    const issues = new Map<string, TaskIssue>()
     for (const row of rows) {
       const members = rooms.get(row.conversation_id)
       if (!members) continue
       const minutes = Math.max(0, Math.floor((now - (row.review_at_ms ?? row.updated_at_ms)) / 60000))
-      let reason: PatrolIssue['reason'] | undefined
+      let reason: TaskIssue['reason'] | undefined
       if (!members.has(row.owner_id) || (row.reviewer && !members.has(row.reviewer))) reason = 'missing'
       else if (row.question) reason = 'answer'
       else if (row.status === 'paused') {
         if (row.pause_reason === 'verification' && row.review_phase === 'review') reason = 'review_interrupted'
         else if (row.pause_reason === 'verification' || row.pause_reason === 'file_conflict' || row.pause_reason === 'interrupted') reason = row.pause_reason
       } else if (row.status === 'pending' && row.review_phase && minutes >= 30) reason = row.review_phase
-      else if (row.reworks >= 2) reason = 'rework'
       if (reason) issues.set(row.id, {
-        taskId: row.id, conversationId: row.conversation_id, ownerId: row.owner_id, ownerName: row.owner_name,
-        objective: row.objective.split('\n')[0]!, reason, minutes, reworks: row.reworks, blocked: 0,
+        taskId: row.id, conversationId: row.conversation_id, ...(row.session_id && { sessionId: row.session_id }), ownerId: row.owner_id, ownerName: row.owner_name,
+        objective: row.objective.split('\n')[0]!, reason, minutes, blocked: 0,
       })
     }
     for (const row of rows) {

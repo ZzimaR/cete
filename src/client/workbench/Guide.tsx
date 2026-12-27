@@ -12,20 +12,19 @@ const examples = [
   ['sequence', 'relay', '接力完成', '前一位完成后再交接', '第一位整理用户访谈提纲，第二位根据提纲写一封访谈邀请。'],
 ] as const
 
-export function RoomExamples({ members, fill, full = false }: {
+function RoomExamples({ members, fill }: {
   members: PublicBotRecord[]
   fill?: (text: string, mode: DispatchMode) => void
-  full?: boolean
 }) {
   const [first, second] = members
-  if (!first || !second || (!full && !fill)) return null
+  if (!first || !second) return null
   const draft = (mode: DispatchMode, text: string) => {
     if (mode === 'chat') return t(text)
     const task = mode === 'review' && first.mode === 'chat' ? '写一份周报，列出进展、风险和下周计划。' : text
     return '@' + first.name + ' @' + second.name + ' ' + t(task)
   }
   return <div className="cete_starters" aria-label={t("协作示例")}>
-    {examples.slice(0, full ? 4 : 3).map(([mode, icon, label, hint, text]) =>
+    {examples.map(([mode, icon, label, hint, text]) =>
       <button type="button" className="cete_starter" data-mode={mode} key={mode} disabled={!fill}
         onClick={() => fill?.(draft(mode, text), mode)}>
         <span className="cete_guide_icon"><Icon name={icon} size={17} /></span>
@@ -58,7 +57,7 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
     <div className="cete_scroll"><div className="cete_guide">
       {members.length >= 2 && bot && <>
         <h3>{avatarFor(bot, 22)}{bot.name}</h3>
-        <RoomExamples members={members} fill={fill} full />
+        <RoomExamples members={members} fill={fill} />
       </>}
       {members.length < 2 && room && <button type="button" className="cete_starter cete_guide_room" onClick={() => selectRoom(room.id)}>
         {avatarFor(room, 33)}

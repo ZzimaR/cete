@@ -1,5 +1,5 @@
 import { prepareCouncil } from './starter-fixture.mjs'
-import { openUtility } from './navigation.mjs'
+import { openMore, openUtility } from './navigation.mjs'
 // Run against a disposable DSH Web profile with the candidate installed.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -158,7 +158,7 @@ async function checkGuide(browser, room, bots) {
     await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
     await openWorkbench(page, shell)
     await shell.locator('.cete_item').filter({ hasText: room.name }).click()
-    await shell.locator('.cete_starters').waitFor()
+    await shell.locator('.cete_try').waitFor()
     const worker = bots.find(bot => room.memberIds[0] === bot.id)
     const draft = '@' + worker.name + ' 帮我改进登录页的错误提示，保留原有逻辑。'
     await input.fill(draft)
@@ -171,8 +171,10 @@ async function checkGuide(browser, room, bots) {
     await openUtility(shell, '使用指南')
     assert.equal(await shell.locator('.cete_starter:disabled').count(), 4)
     await shell.locator('.cete_item').filter({ hasText: worker.name }).first().click()
-    await shell.locator('.cete_suggest_item').first().click()
+    await shell.locator('.cete_try_rows button').first().click()
     assert.ok(await input.inputValue())
+    // The list steps aside while there is a draft to protect.
+    await shell.locator('.cete_try').waitFor({ state: 'hidden' })
     assert.equal(await shell.locator('.cete_dispatch_tag').count(), 0)
     await shell.locator('.cete_item').filter({ hasText: room.name }).click()
     assert.equal(await input.inputValue(), withReviewer)
@@ -846,7 +848,7 @@ try {
   await shell.getByRole('switch', { name: '默认展开执行过程和用量' }).check()
   await page.keyboard.press('Escape')
   await shell.locator('.cete_cfg_shell').waitFor({ state: 'detached' })
-  await shell.locator('[data-memory]').click()
+  await openMore(shell, 'memory')
   await shell.locator('.cete_foot_settings_btn').click()
   await shell.getByRole('button', { name: '返回', exact: true }).click()
   assert.equal(await shell.getAttribute('data-page'), 'memory')

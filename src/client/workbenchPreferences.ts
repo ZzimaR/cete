@@ -14,6 +14,9 @@ export interface WorkbenchPreferences {
   sessionPreview: boolean
   showUnread: boolean
   startNewSession: boolean
+  showStarters: boolean
+  /** Memory and Skills stay listed under More in the sidebar. */
+  navExpanded: boolean
   defaultContextMode: 'standard' | 'clean'
   sendShortcut: 'enter' | 'modifier'
 }
@@ -21,7 +24,7 @@ export interface WorkbenchPreferences {
 export const defaults: WorkbenchPreferences = {
   theme: 'system', fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
   previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', sessionPreview: false,
-  startNewSession: false, defaultContextMode: 'standard', sendShortcut: 'enter',
+  startNewSession: false, showStarters: true, navExpanded: false, defaultContextMode: 'standard', sendShortcut: 'enter',
 }
 
 const storageKey = 'cete.workbench.preferences.v1'
@@ -31,7 +34,7 @@ function read(): WorkbenchPreferences {
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey) || '{}')
     const values = { ...defaults }
-    for (const key of ['compact', 'reduceMotion', 'previewDraftTitle', 'showUnread', 'startNewSession', 'sessionPreview'] as const) {
+    for (const key of ['compact', 'reduceMotion', 'previewDraftTitle', 'showUnread', 'startNewSession', 'showStarters', 'navExpanded', 'sessionPreview'] as const) {
       if (typeof stored[key] === 'boolean') values[key] = stored[key]
     }
     if (['light', 'dark'].includes(stored.theme)) values.theme = stored.theme

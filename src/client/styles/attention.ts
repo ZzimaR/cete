@@ -1,13 +1,13 @@
 export const attentionStyles = `
 /* ── Requests and failures that need the user ── */
 .cete_need { display: grid; place-items: center; width: 20px; height: 20px; flex: none; }
-.cete_need[data-need=approval] { color: var(--cete-amber); }
+.cete_need:is([data-need=approval],[data-need=task]) { color: var(--cete-amber); }
 .cete_need[data-need=failed] { color: var(--cete-err); }
 .cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_item_tail .cete_need { opacity: 0; }
-.cete_item_sub[data-need=approval] { color: var(--cete-amber); font-weight: 500; }
+.cete_item_sub:is([data-need=approval],[data-need=task]) { color: var(--cete-amber); font-weight: 500; }
 .cete_item_sub[data-need=failed] { color: var(--cete-err); font-weight: 500; }
 .cete_workspace_nav .cete_nav_badge_need { background: var(--cete-amber); color: light-dark(#fff, #1c1300); }
-/* One-pixel eyes barely show the slumped pose, so the whole tile loses its color too. */
+/* One-pixel eyes barely show the slumped pose, so the creature loses its color too. */
 .cete_av[data-state=failed] { filter: saturate(0.3); }
 .cete_av[data-state=failed] .cete_av_status { color: #ffd2cc; background: #5a1616; }
 
@@ -67,6 +67,17 @@ export const attentionStyles = `
 .cete_need_row > svg { flex: none; color: var(--cete-err); }
 .cete_need_row > span:not([class]) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_need_row > small { flex: none; color: var(--cete-fg-3); }
+.cete_need_task {
+  display: grid; gap: 4px; padding: 6px 8px 10px 12px; margin-bottom: 8px;
+  border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface); font-size: 13px;
+}
+.cete_need_task > header { display: flex; align-items: center; gap: 8px; }
+.cete_need_task > header > svg { flex: none; color: var(--cete-amber); }
+.cete_need_task > header > strong { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cete_need_team { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-left: 23px; color: var(--cete-fg-3); font-size: 12px; }
+.cete_need_team em { font-style: normal; color: var(--cete-amber); }
+.cete_need_task:is([data-reason=verification],[data-reason=interrupted],[data-reason=file_conflict],[data-reason=missing]) :is(header > svg, em) { color: var(--cete-err); }
+.cete_need_task > .cete_question { margin: 6px 4px 0 23px; }
 
 @media (max-width: 767px) {
   .cete_ending { grid-template-columns: auto minmax(0, 1fr); }

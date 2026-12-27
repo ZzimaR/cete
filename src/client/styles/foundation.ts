@@ -132,7 +132,7 @@ export const foundationStyles = `
 .cete_item:focus-visible,
 .cete_btn:focus-visible,
 .cete_send:focus-visible,
-.cete_suggest_item:focus-visible {
+.cete_try button:focus-visible {
   outline: 2px solid var(--cete-accent-ring);
   outline-offset: 1px;
 }
@@ -204,36 +204,23 @@ export const foundationStyles = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  background: var(--cete-av-bg, #334155);
   isolation: isolate;
-}
-.cete_av:not([data-plain])::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px light-dark(#2222200a, #ffffff12);
-  pointer-events: none;
-}
-.cete_av[data-contrast='lift'] {
-  background: color-mix(in srgb, var(--cete-av-bg, #334155) 65%, white);
-}
-.cete_av[data-plain='true'] { background: transparent; }
-.cete_av[data-contrast='light'] .cete_av_letter { color: #111; text-shadow: none; }
-.cete_av[data-plain='true'] .cete_av_letter { color: var(--cete-fg); text-shadow: none; }
-.cete_av[data-preset='true'], .cete_av[data-plain='true'] {
+  /* Creatures have no colour behind them, so their effects and dark bodies follow the theme. */
   --cete-spout: light-dark(#5679a6, #b1bfff);
   --cete-foam: light-dark(#7292b4, #f2efff);
   --cete-spark: light-dark(#b06d18, #ffe680);
   --cete-tentacle: light-dark(#a26ccd, #e9b8ff);
+  --cete-tusk: light-dark(#d49a3a, #ffe7ad);
+  --cete-orca: light-dark(#1e2638, #52648f);
+  --cete-orca-fin: light-dark(#3f65a4, #7f9ad0);
 }
-.cete_av[data-contrast='light'] {
-  --cete-spout: #5679a6;
-  --cete-foam: #7292b4;
-  --cete-spark: #b06d18;
-  --cete-tentacle: #a26ccd;
+.cete_av[data-disc] { corner-shape: round; background: light-dark(#0000000d, #ffffff14); }
+.cete_av[data-letter] {
+  overflow: hidden;
+  background: var(--cete-av-bg, #334155);
+  box-shadow: inset 0 0 0 1px light-dark(#2222200a, #ffffff12);
 }
+.cete_av[data-contrast='light'] .cete_av_letter { color: #111; text-shadow: none; }
 .cete_logo_svg {
   display: block;
   flex: none;

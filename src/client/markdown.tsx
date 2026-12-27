@@ -81,9 +81,6 @@ export function BotInlineChip({
   const desc = bot.description ? ` · ${bot.description}` : ''
   const name = displayBotName(bot.id, bot.name)
   const title = `${name}（${kindLabel}${desc}）${onSelect ? t(" — 点击前往对话") : ''}`
-  const chipStyle = bot.avatarColor
-    ? ({ '--cete-chip-c': bot.avatarColor } as React.CSSProperties)
-    : undefined
   const content = (
     <>
       <BotAvatar
@@ -103,7 +100,6 @@ export function BotInlineChip({
       <button
         type="button"
         className={`cete_md_bot_chip cete_md_bot_chip_btn${compact ? ' cete_md_bot_chip_compact' : ''}`}
-        style={chipStyle}
         aria-label={t("打开 {name} 的对话", { name })}
         title={title}
         onClick={(e) => {
@@ -118,7 +114,6 @@ export function BotInlineChip({
   return (
     <span
       className={`cete_md_bot_chip${compact ? ' cete_md_bot_chip_compact' : ''}`}
-      style={chipStyle}
       title={title}
     >
       {content}

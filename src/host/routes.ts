@@ -300,12 +300,6 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           const params = new URL(req.url).searchParams
           const sessionId = store.resolveSessionId(params.get('conversationId') ?? '', params.get('sessionId') ?? undefined)
           const reviewId = params.get('reviewTask')
-          if (params.get('patrol') === '1') {
-            const rooms = new Map(store.listBots().filter(bot => bot.kind === 'room').map(room => [room.id, new Set(room.memberIds)]))
-            const response = jsonResponse({ issues: runtime.tasks.patrol(rooms) })
-            response.headers.set('Cache-Control', 'no-store')
-            return response
-          }
           if (params.get('results') === '1') {
             const room = store.getBot(params.get('conversationId') ?? '')
             if (!room || room.kind !== 'room' || room.id !== params.get('conversationId')) {
