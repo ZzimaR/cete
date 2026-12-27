@@ -7,10 +7,12 @@
 ### 简体中文
 
 - **更干净的左下角。** 只留头像和名字，整行都能点。设置和深浅色切换移进头像菜单，设置仍可用 `Ctrl+,` 打开。不再显示默认模型，未连接模型时才提示。
+- **新的默认配色「海雾」。** 冷白背景配深海蓝按钮，浅色和深色都换了。喜欢原来的样子，可以在「设置 → 外观 → 配色」里选「暖白」。两套配色里最浅的那档灰字都调深了一些，更容易看清。
 
 ### English
 
 - **A tidier corner.** The bottom left shows just your avatar and name, and the whole row is clickable. Settings and the light and dark switch moved into the profile menu, and `Ctrl+,` still opens Settings. The default model is no longer shown there. A note appears only when no model is connected.
+- **Sea mist, a new default palette.** Cool white backgrounds and deep-sea blue buttons, in both the light and dark themes. To keep the earlier look, choose **Warm white** under **Settings → Appearance → Colors**. The lightest grey text is darker in both palettes, so it is easier to read.
 
 ## v0.3.2 · 图表、公式、引用与更简单的记忆界面 / Diagrams, formulas, quotes and simpler memory screens
 

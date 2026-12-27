@@ -14,6 +14,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const en = appearance.language === 'en'
     document.documentElement.lang = appearance.language
     document.documentElement.style.colorScheme = appearance.theme === 'system' ? 'light dark' : appearance.theme
+    document.documentElement.dataset.palette = appearance.palette
     document.title = en ? 'Cete · Overview' : 'Cete · 概览'
     el('today').textContent = en ? 'Today’s usage · UTC' : '今日用量 · UTC'
     el('running').textContent = en ? 'Running' : '运行中'

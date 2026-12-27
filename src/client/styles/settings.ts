@@ -87,7 +87,7 @@ code.cete_set_value { font-family: var(--cete-mono); font-size: 12px; }
 .cete_set_toggle { cursor: pointer; }
 .cete_set_toggle input {
   flex: none; appearance: none; width: 40px; height: 23px; margin: 0; border-radius: 999px; cursor: pointer;
-  background: light-dark(#c3c1ba, #5a5955); transition: background var(--cete-fast);
+  background: color-mix(in srgb, var(--cete-fg) 26%, var(--cete-surface)); transition: background var(--cete-fast);
 }
 .cete_set_toggle input::before {
   content: ''; display: block; width: 17px; height: 17px; margin: 3px; border-radius: 50%; background: #fff;

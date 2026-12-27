@@ -1,5 +1,6 @@
 import { localize, t, useLocaleRefresh } from './i18n.ts'
 import { ensureCeteStyles } from './styles.ts'
+import { useWorkbenchPreferences } from './workbenchPreferences.ts'
 
 interface ToolViewProps {
   toolName: string
@@ -38,6 +39,7 @@ function safeParseJson(raw?: string): Record<string, unknown> {
 export function CeteToolCard({ toolName, phase, block, useDisclosure }: ToolViewProps) {
   useLocaleRefresh()
   ensureCeteStyles()
+  const { palette } = useWorkbenchPreferences()
   const [open, toggle] = useDisclosure(false)
   const title = TOOL_LABELS[toolName] || toolName
   const argsRaw = phase === 'result' ? block.call?.argsRaw : block.argsRaw
@@ -73,7 +75,7 @@ export function CeteToolCard({ toolName, phase, block, useDisclosure }: ToolView
     : ''
 
   return (
-    <div className="cete_tool_card">
+    <div className="cete_tool_card" data-cete-palette={palette}>
       <button type="button" className="cete_tool_head" onClick={toggle}>
         {isRunning ? <span className="cete_dot_pulse" /> : (
           <span

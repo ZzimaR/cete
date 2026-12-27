@@ -153,7 +153,7 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
     agents: { label: t("智能体默认值"), icon: 'users',
       keywords: '智能体 默认 工具 步数 工作目录 记忆 语义 召回 原话 atlas 提醒 超时 上下文 附件 执行 agents defaults tools steps workspace folder memory recall timeout context attachments' },
     appearance: { label: t("外观"), icon: 'sun',
-      keywords: '外观 导航 字号 主题 深色 浅色 语言 侧栏 动画 动效 未读 展开 执行过程 appearance theme dark light font text size language sidebar animation motion unread' },
+      keywords: '外观 导航 字号 主题 配色 颜色 海雾 暖白 深色 浅色 语言 侧栏 动画 动效 未读 展开 执行过程 appearance theme color colour palette mist warm dark light font text size language sidebar animation motion unread' },
     input: { label: t("输入与通知"), icon: 'edit',
       keywords: '输入 发送 快捷键 启动 草稿 上下文 起始提示 通知 托盘 开机 窗口 input send shortcuts enter draft starters startup tray notifications login context' },
     data: { label: t("数据"), icon: 'archive',

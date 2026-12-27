@@ -561,6 +561,11 @@ try {
       if (await tab.innerText() === '外观') {
         const pick = (group, option) => page.getByRole('radiogroup', { name: group, exact: true }).getByRole('radio', { name: option, exact: true }).check()
         await pick('主题', '深色')
+        for (const [colors, expected] of [['暖白', '#1F1F1E'], ['海雾', '#171C22']]) {
+          await pick('配色', colors)
+          await page.waitForTimeout(150)
+          assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor()), expected)
+        }
         await pick('消息字号', '较大')
         await pick('界面语言', 'English')
         await page.waitForFunction(() => /[a-z]{5}/i.test(document.querySelector('.cete_set_tabs').innerText))

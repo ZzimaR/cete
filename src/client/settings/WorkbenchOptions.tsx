@@ -32,7 +32,7 @@ export function AppearanceOptions() {
   const expanded = useExpandedReplies()
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
   return <>
-    <SettingGroup title={t("显示")} action={<Reset label={t("恢复默认")} keys={['theme', 'fontSize', 'reduceMotion']} />}>
+    <SettingGroup title={t("显示")} action={<Reset label={t("恢复默认")} keys={['theme', 'palette', 'fontSize', 'reduceMotion']} />}>
       <div className="cete_look_preview">
         <BotAvatar preset="sperm-whale" seed="bot-architect" color="#3b5bdb" letter="M" size={42} animate />
         <div><strong>Moby</strong><div>{t("我会在这里汇报评审结果。")}</div></div>
@@ -40,6 +40,8 @@ export function AppearanceOptions() {
       <Choice<WorkbenchPreferences['theme']> label={t("主题")} value={prefs.theme}
         options={[['system', window.ceteDesktop ? t("跟随系统") : t("跟随宿主")], ['light', t("浅色")], ['dark', t("深色")]]}
         onChange={theme => set({ theme })} />
+      <Choice<WorkbenchPreferences['palette']> label={t("配色")} hint={t("浅色和深色主题都适用。")} value={prefs.palette}
+        options={[['mist', t("海雾")], ['warm', t("暖白")]]} onChange={palette => set({ palette })} />
       {window.ceteDesktop && <Choice<'zh' | 'en'> label={t("界面语言")} value={getLocale()}
         options={[['zh', '简体中文'], ['en', 'English']]} onChange={language => report(setDesktopLocale(language) ?? false)} />}
       <Choice<WorkbenchPreferences['fontSize']> label={t("消息字号")} value={prefs.fontSize}
