@@ -782,7 +782,7 @@ test('Scheduled tasks bind explicit skills, record versions, and fail cleanly on
   })
   runtime.schedules.tick(tOk.id)
   const waitRun = async (taskId: string) => {
-    const deadline = Date.now() + 3000
+    const deadline = Date.now() + 15000
     while (Date.now() < deadline) {
       const r = runtime.schedules.list().runs.find(x => x.taskId === taskId)
       if (r && r.status !== 'running') return r

@@ -24,3 +24,11 @@ export async function connectModel(page) {
     await route.fulfill({ response, json: status })
   })
 }
+
+/** Drops route handlers first, so a request still in flight cannot fail a finished test. */
+export async function closeBrowser(browser) {
+  for (const context of browser.contexts()) {
+    for (const page of context.pages()) await page.unrouteAll({ behavior: 'ignoreErrors' })
+  }
+  await browser.close()
+}

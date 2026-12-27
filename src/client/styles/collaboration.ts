@@ -298,10 +298,6 @@ export const collaborationStyles = `
 }
 
 /* Inline handoff badges & mention pills */
-.cete_turn[data-relay='true'] {
-  padding-left: 12px;
-  border-left: 2px solid color-mix(in srgb, var(--cete-accent) 28%, transparent);
-}
 .cete_handoff_pill {
   display: inline-flex;
   align-items: center;

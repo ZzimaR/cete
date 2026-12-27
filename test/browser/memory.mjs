@@ -1,4 +1,5 @@
 // Run only on a disposable DSH Web profile.
+import { closeBrowser } from './starter-fixture.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { openUtility } from './navigation.mjs'
@@ -539,7 +540,7 @@ try {
   assert.deepEqual(errors, [])
   console.log('Memory editor passed')
 } finally {
-  await browser.close()
+  await closeBrowser(browser)
 }
 
 
