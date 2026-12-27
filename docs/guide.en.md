@@ -41,7 +41,7 @@ A fresh Desktop or DSH profile starts with **Cete Butler**. Type your goal or ch
 - **Organize notes** opens a fresh session with Lumi. Paste your material or attach a file.
 - **Try working together** opens the review room with a draft for Lumi to write and Moby to review. Edit the request before sending.
 
-Browse agents and team templates in **Crew Dock**. Choose **Add and open** to create them. Existing agents retain their settings. Upgrades keep the current roster and history. On a new profile, scripts targeting sample names or IDs must first add the relevant template. Adding the council template also creates any missing members among Moby, Orca and Lumi.
+**Crew Dock** opens on the agents you have, with their state and last work. Select one to open its page. Find new ones under **Hire** and **Team templates**. Every entry previews first: what it does, what it can touch and which agents it adds. Nothing is created until you select **Add**. Existing agents retain their settings. Upgrades keep the current roster and history. On a new profile, scripts targeting sample names or IDs must first add the relevant template. Adding the council template also creates any missing members among Moby, Orca and Lumi.
 
 1. Ask **Cete Butler** to set up a room or start from blank in **Crew Dock**.
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
@@ -51,7 +51,17 @@ Select your profile at the bottom left and open **Guide** to try parallel work, 
 
 ### Create agents and rooms with Butler
 
-Open **Cete Butler → Creation wizard**. Describe what you need to generate a draft with the DSH model, or use a built-in template offline. For a team template, add or remove members, choose the lead and edit each role before saving everything together. Cete opens the new conversation. For an existing agent, preview a template in the system prompt editor and undo a replacement before saving.
+Open **Crew Dock** and choose **Hire** or **Team templates**. Describe what you need to generate a draft with the DSH model, or use a built-in template offline. For a team template, add or remove members, choose the lead and edit each role before saving everything together. Cete opens the new conversation. For an existing agent, preview a role template under **Instructions** on its page. You can undo a replacement before saving.
+
+Every agent has its own page. Hover over it in the sidebar and select edit, or select it in Crew Dock. The page has five tabs:
+
+- **Overview**: what it is doing, what needs you and its recent work.
+- **Memory**: standing notes and the lessons it has gathered.
+- **Files and access**: run mode, permissions, folders and blocked tools.
+- **Schedule**: its own scheduled tasks.
+- **Instructions**: name, system prompt, model, skills, avatar and reply limits.
+
+A save bar appears at the bottom after a change. Leaving with unsaved changes asks first.
 
 For example, give an analyst ongoing responsibility for checking denominators and preserving raw data. Put quarterly aggregation in the project guidelines. Specify the files, evidence and recipient in each assignment. Select **Read-only review** for background reviews that must prevent edits. This also disables shell commands and further delegation.
 
@@ -114,7 +124,7 @@ Save a preference in **Memory** for videos that viewers watch on mute. Ask for a
 - **Agent memory** holds experience tied to one specialist.
 - **Room memory** holds decisions scoped to a room. For instructions every member should see on each turn, use **Room Notes** in the room panel.
 
-Open **Agent memory** when editing an agent. The switch controls the standing instructions you write. You can save the text while the switch is off. Agent experience is retrieved separately when relevant. Under **Room memory**, edit shared notes and choose whether members can use their own agent memory. Turning this off preserves room notes and shared records. DM-only records stay out of rooms.
+Open **Memory** on the agent page. The switch controls the standing instructions you write. You can save the text while the switch is off. Agent experience is retrieved separately when relevant. Under **Room memory**, edit shared notes and choose whether members can use their own agent memory. Turning this off preserves room notes and shared records. DM-only records stay out of rooms.
 
 After a member lists numbered options in a room, you can reply to the same member with “就用第二种吧” (use the second option). With background extraction enabled, Cete can capture a lasting decision for that room. Suggest mode asks for confirmation, auto mode can save new entries, and manual mode skips extraction. Content changes and proposed archives put the old record on hold. Confirming applies the change and dismissing restores the original. These actions take effect immediately. Use **Save** for notes and switches.
 
@@ -184,7 +194,7 @@ Open **Memory → All → All scopes → Lessons** to see rules learned from cor
 
 ### Reuse a skill
 
-Invoke the storyboard skill with `/` to turn rough actions into a timed table with shots and narration. Create a skill, install a template, or import a `SKILL.md` in **Skills**. Bind a skill in **Models and Skills** for recurring use.
+Invoke the storyboard skill with `/` to turn rough actions into a timed table with shots and narration. Create a skill, install a template, or import a `SKILL.md` in **Skills**. Bind a skill under **Instructions** on the agent page for recurring use.
 
 <details>
 <summary>Demo: Reuse a skill</summary>
@@ -296,10 +306,10 @@ The host saves submissions and continues when the tab disconnects. Reopen the co
 | Setting | Where to find it | Scope |
 | --- | --- | --- |
 | Shared working directory | Room panel or room editor | Agents in the current room |
-| Agent working directory | Agent editor → Advanced | Direct messages with that agent |
+| Agent working directory | Agent page → Files and access | Direct messages with that agent |
 | Room notes | Room panel or room editor | All members in the current room |
-| Standing agent memory | Agent editor → Advanced | The selected agent, subject to room memory settings |
-| Skill bindings | Agent editor → Models and Skills | Always enabled, matched to the request, or manually invoked |
+| Standing agent memory | Agent page → Memory | The selected agent, subject to room memory settings |
+| Skill bindings | Agent page → Instructions | Always enabled, matched to the request, or manually invoked |
 
 **Use one agent across projects**
 
@@ -322,12 +332,12 @@ Click a file link such as `reports/result.csv` in a reply to preview the current
 If your frontend and backend live in separate repositories, open **Room panel → Shared workspace** and select **Link directory** or **Change directory**. Set `~/work/frontend` as the primary directory and add `~/work/backend` as an additional directory. Save, then switch tabs to browse files. The agent still starts in the primary directory regardless of which tab you view. Leave the primary directory blank to have Cete create a managed workspace on the first Agent run.
 
 - Add up to 10 directories, one absolute path or `~/` path per line. Use physical paths without symbolic links. If a saved directory becomes unavailable, the panel shows why. Correct the path before starting a new task that needs it.
-- Rooms use their own primary and additional directories. They do not inherit members’ DM directories. Configure those separately under **Agent editor → Advanced**.
+- Rooms use their own primary and additional directories. They do not inherit members’ DM directories. Configure those separately under **Agent page → Files and access**.
 - In workspace-write mode, Cete requests write access to additional directories for the current session on supported DSH hosts. On Windows, these additional grants apply only to file tools. Shell commands remain subject to DSH process sandbox and approval rules.
 
 **Execution permissions**
 
-In the agent editor, open **Advanced → Execution permissions** to select a DSH preset for each native Agent. Existing agents follow DSH by default. The editor lists supported read-only, workspace-write and full-access presets. Auto review appears only when its integration is active. Full access allows changes outside the workspace without DSH approval. Auto review uses a full-access sandbox with plugin-mediated approvals. Tool restrictions still apply.
+On the agent page, open **Files and access** to select a DSH preset for each native Agent. Existing agents follow DSH by default. The page lists supported read-only, workspace-write and full-access presets. Auto review appears only when its integration is active. Full access allows changes outside the workspace without DSH approval. Auto review uses a full-access sandbox with plugin-mediated approvals. Tool restrictions still apply.
 
 Changes affect new sessions for that agent, including DMs, room turns, consultations and background tasks. Members share the room directory but retain individual permissions. If a selected preset becomes unavailable, Cete blocks execution until the integration returns or you select another option.
 
@@ -425,7 +435,7 @@ The workbench calls the host-side Cete Runtime through `/api/cete/*` and receive
 
 Cete stores conversations, agents, skills, room notes, attachments, and managed workspaces on the host under `$DSH_HOME/cete` by default. Back up this directory and any separately bound local directories. Chat sends requests to the selected OpenAI-compatible endpoint when one is configured. Agent uses the host's model and tools.
 
-When changing a custom endpoint, enter the API key for the new service. Host administrators can set `CETE_MODEL_ENV_BINDINGS` to map permitted environment variable names to service URLs, for example `{"MY_PROVIDER_API_KEY":"https://provider.example/v1"}`. Enter the variable name in the agent editor. Cete reads it only when the configured URL matches. Use the final endpoint URL because custom requests reject redirects.
+When changing a custom endpoint, enter the API key for the new service. Host administrators can set `CETE_MODEL_ENV_BINDINGS` to map permitted environment variable names to service URLs, for example `{"MY_PROVIDER_API_KEY":"https://provider.example/v1"}`. Enter the variable name under **Instructions** on the agent page. Cete reads it only when the configured URL matches. Use the final endpoint URL because custom requests reject redirects.
 
 Development requires Node.js 22+ and pnpm. Use a disposable DSH Web environment for development and browser tests.
 
