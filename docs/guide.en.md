@@ -38,8 +38,10 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 A fresh Desktop or DSH profile starts with **Cete Butler**. Type your goal or choose a task. Examples fill in a draft and wait for you to send it. On Desktop, you can explore without a key. If a key is missing when you send, the setup prompt keeps your draft.
 
 - **Open a project** starts a read-only session with Orca. Choose a folder on Desktop or enter an absolute host path in DSH. This action requires host support for read-only permissions. Canceling the picker leaves the roster unchanged.
-- **Organize notes** opens a fresh session with Lumi. Paste your material or attach a file.
-- **Try working together** opens the review room with a draft for Lumi to write and Moby to review. Edit the request before sending.
+- **Turn notes into key points and action items** opens a fresh session with Lumi. Paste your material or attach a file.
+- **Watch two agents write a notice together** opens the review room with a draft for Lumi to write and Moby to review. Edit the request before sending.
+
+Every empty session offers a few starter prompts like these, chosen for the agent or room. Select **Show others** for more or **Hide these** to put them away. Bring them back under **Settings → Input & notifications**.
 
 **Crew Dock** opens on the agents you have, with their state and last work. Select one to open its page. Find new ones under **Hire** and **Team templates**. Every entry previews first: what it does, what it can touch and which agents it adds. Nothing is created until you select **Add**. Existing agents retain their settings. Upgrades keep the current roster and history. On a new profile, scripts targeting sample names or IDs must first add the relevant template. Adding the council template also creates any missing members among Moby, Orca and Lumi.
 
@@ -109,7 +111,7 @@ Conversion is up 20%. Would you ship tonight? The coordinator asks two specialis
 
 ### Save and recall memory
 
-Save a preference in **Memory** for videos that viewers watch on mute. Ask for an ending in a later turn and the reviewer supplies a shot and an on-screen caption. Expand the reply’s context details to see the recalled preference. You can also save a memory from a message.
+Save a preference in **Memory**, under **More** in the sidebar, for videos that viewers watch on mute. Ask for an ending in a later turn and the reviewer supplies a shot and an on-screen caption. Expand the reply’s context details to see the recalled preference. You can also save a memory from a message.
 
 <details>
 <summary>Demo: Save and recall memory</summary>
@@ -194,7 +196,7 @@ Open **Memory → All → All scopes → Lessons** to see rules learned from cor
 
 ### Reuse a skill
 
-Invoke the storyboard skill with `/` to turn rough actions into a timed table with shots and narration. Create a skill, install a template, or import a `SKILL.md` in **Skills**. Bind a skill under **Instructions** on the agent page for recurring use.
+Invoke the storyboard skill with `/` to turn rough actions into a timed table with shots and narration. Create a skill, install a template, or import a `SKILL.md` in **Skills**, also under **More**. Bind a skill under **Instructions** on the agent page for recurring use.
 
 <details>
 <summary>Demo: Reuse a skill</summary>
@@ -248,11 +250,11 @@ Review item: Include numerators, denominators and recalculated rates
 
 Use up to 12 distinct items, 256 characters per item and 3,000 in total. The task keeps the checklist. The reviewer supplies evidence and a verdict of met, unmet or unverified for each item. Missing items, duplicate IDs or conflicting decisions trigger one read-only retry and then pause. Valid returns use the existing revision budget. If you omit the checklist, pre-work planning in an existing project can propose one. Tasks without items keep the overall review. Check model judgments against the separate file and command records.
 
-**Room panel and Room watch**
+**Room panel and tasks that need you**
 
 - **Overview** keeps room tasks, notes, workspace and members together. **Flow** groups recent background tasks by assignment. Solid lines show prerequisites and dashed lines show delegation. Select a node to see its history, answer questions, add instructions, pause or resume.
 - **Results** lists submissions awaiting review and completed background work. Expand an entry to see each review and the final text, download the text, locate the room message or inspect the workflow. A file preview still requires the reviewed fingerprint. Unpublished submissions cannot be downloaded. Earlier results load in batches of 30.
-- While the workbench is visible, **Room watch** checks unfinished room tasks locally. The sidebar flags questions, missing members, exceptional pauses, planning or review queues of 30 minutes or more and tasks with at least two revisions. Click a notice to open the corresponding node. The blocked count covers direct dependents only. Checks run every 30 seconds or every 10 seconds when expanded. They make no model calls or automatic task changes.
+- When a background task in a room waits for you, it appears under **Needs you** at the top of the **Inbox**, and the room shows the reason in the sidebar. This covers questions, members who left, unexpected pauses and planning or review queues of 30 minutes or more. Answer a question right there, or select **View task** to open its node in the room. The blocked count covers direct dependents only. The entry disappears once it is resolved. The check runs locally, makes no model calls and never changes a task.
 
 **Track a delivery**
 

@@ -21,7 +21,8 @@
   | 操作 | 原来 | 现在 |
   | --- | --- | --- |
   | 新建智能体、群聊 | 侧栏「更多」、分区「+」 | 鱼才码头 |
-  | 技能 | 侧栏「更多」、设置 → 技能中心 | 侧栏「技能」 |
+  | 技能 | 侧栏「更多」、设置 → 技能中心 | 侧栏「更多」 |
+  | 记忆 | 侧栏「记忆」 | 侧栏「更多」 |
   | 定时任务 | 侧栏「更多」 | 收件箱页的标签 |
   | 用量与预算、使用指南 | 侧栏「更多」 | 左下角头像菜单 |
   | 宿主工具 | 侧栏「更多」 | 使用指南 |
@@ -33,14 +34,18 @@
 
 - 每个智能体有了自己的主页，取代弹出的编辑窗口，分为概览、记忆、文件与权限、日程、设定五个标签。概览列出它正在做什么、有什么要你处理和最近的工作。修改后底部出现保存栏，未保存就离开会先确认。新建智能体和编辑群聊仍用窗口。
 - 鱼才码头打开后先显示你已有的智能体，以及状态和最近的工作。「招募」和「团队模板」里的每一项点开都是同一种预览：做什么、能接触什么、会添加哪些智能体。确认后点「添加」才会创建，以前内置智能体和看板开发会直接添加。团队里已有的智能体直接加入，不会重复创建。新建的群聊统一放在「已有群聊」，不再单独出现「鲸群议会」分组。
+- 侧栏顶部只留新会话、搜索、收件箱和鱼才码头，记忆和技能收进「更多」。展开后会一直保持，直到你收起。
 - 侧栏的智能体旁不再显示会话数量，只留展开箭头。总数写在展开列表末尾的「查看全部」里。
 - 字号、圆角和对话框统一为一套规格，码头各行等高。
+- 小鱼头像不再带彩色底块，列表里统一用很淡的灰色圆底，智能体多了也不杂乱。以前手动选的底色只用于字母徽章。深色模式下虎鲸会提亮，Cete 管家换成自己的暖橙色，不会和 Orca 混淆。
+- 「管家巡群」并入收件箱。群里的后台任务等你答复、异常暂停、成员离群，或方案和验收排队满 30 分钟时，会列在收件箱顶部的「需要你处理」，侧栏的群聊也会标出原因。问题可以直接在收件箱回答。侧栏不再有单独的卡片，返工次数不再提醒，仍可在任务详情里查看。
+- 空白会话的起始提示改成一列简短的任务，可以「换一批」或「不再显示」，之后可在「设置 → 输入与通知」里重新打开。管家、智能体和群聊各有自己的提示。
 - 群聊接力写成「最后由 Lumi 汇总」这样漏写 @ 时，最后一步不再丢失。
 - 验收有专人复核时，执行人只交付成品，不再附上自评。Windows 上的验收方案会避开沙箱拒绝的多进程测试方式，做对的任务不再因此暂停。
 
 - 用词统一为「智能体」「群聊」「会话」。「团队」只指模板，「成员」只指群聊里的智能体。没有用过的「原有会话」不再显示，权限菜单合并了重复的选项并标出默认值。
 
-- 新装桌面版和 DSH 插件只创建 Cete 管家。首屏可只读打开项目、整理材料或体验多人协作。鱼才码头按需添加智能体和团队模板。升级后沿用已有智能体、群聊和历史。在全新配置上，按名称或 ID 调用示例智能体的脚本需要先创建对应智能体。
+- 新装桌面版和 DSH 插件只创建 Cete 管家。首屏可只读打开项目、整理材料或看两位智能体协作。鱼才码头按需添加智能体和团队模板。升级后沿用已有智能体、群聊和历史。在全新配置上，按名称或 ID 调用示例智能体的脚本需要先创建对应智能体。
 
 - 输入框可切换项目、打开文件夹或回到托管目录。同一角色或群聊可按项目保留会话和手写约定。权限菜单只调整当前会话，选项取决于宿主。
 - 点击交付文件可在侧栏查看文本、Markdown、CSV 和图片。回复下方列出已记录的文件改动和行数。逐文件核对差异并确认后可撤销或重新应用。仅支持主目录内完整记录的受支持文本，不涵盖终端、二进制文件或已有其他改动的版本。
@@ -68,7 +73,8 @@
   | Action | Before | Now |
   | --- | --- | --- |
   | Create an agent or room | Sidebar **More**, section **+** | Crew Dock |
-  | Skills | Sidebar **More**, Settings → Skill center | **Skills** in the sidebar |
+  | Skills | Sidebar **More**, Settings → Skill center | Sidebar **More** |
+  | Memory | **Memory** in the sidebar | Sidebar **More** |
   | Scheduled tasks | Sidebar **More** | A tab on the Inbox page |
   | Usage and budgets, Guide | Sidebar **More** | Profile menu at the bottom left |
   | Host tools | Sidebar **More** | Guide |
@@ -80,14 +86,18 @@
 
 - Every agent has its own page in place of the pop-up editor, with five tabs: Overview, Memory, Files and access, Schedule and Instructions. Overview shows what it is doing, what needs you and its recent work. A save bar appears after a change, and leaving with unsaved changes asks first. New agents and rooms still use a window.
 - Crew Dock opens on the agents you have, with their state and last work. Every entry under **Hire** and **Team templates** opens the same preview: what it does, what it can touch and which agents it adds. Nothing is created until you select **Add**. Built-in agents and Board development used to be added at once. Agents you already have join a team as they are, without copies. New rooms go under **Existing rooms**, and the separate council group is gone.
+- The top of the sidebar keeps New session, Search, Inbox and Crew Dock. Memory and Skills are under **More**, which stays open until you fold it.
 - The sidebar no longer shows a session count next to an agent, only the arrow that expands the list. The total is in **View all** at the end of the list.
 - Text sizes, corners and dialogs follow one scale, and all rows in the dock have the same height.
+- Creature avatars no longer sit on a colored tile. Lists use one faint grey circle for all of them, so a long list of agents stays calm. A background you picked earlier now applies to the letter badge only. Orca gets a lighter body in dark mode, and Cete Butler has its own warm orange so the two are easy to tell apart.
+- Room watch is now part of the Inbox. When a room's background task waits for your answer, pauses unexpectedly, loses a member or has a plan or review queued for 30 minutes, it appears under **Needs you** at the top of the Inbox, and the room shows the reason in the sidebar. You can answer questions right in the Inbox. The separate sidebar card is gone, and repeated revisions no longer raise a reminder. They remain in the task details.
+- Starter prompts in an empty session are now a short list of tasks. Select **Show others** or **Hide these**, and bring them back under **Settings → Input & notifications**. The butler, agents and rooms each have their own.
 - A relay written without the last @, such as "finally have Lumi sum up", no longer loses that step.
 - When someone else reviews a delivery, the worker hands in the result alone, without its own review. On Windows, review plans avoid the multi-process test mode that the sandbox refuses, so correct work is no longer paused for it.
 
 - Wording is now consistent: agent, room and session. "Team" only means a template, and "member" only means an agent in a room. An original session you never used stays hidden, and the permission menu merges duplicate choices and marks the default.
 
-- New Desktop and DSH installations start with Cete Butler alone. Open a project read-only, organize notes or try working together from the welcome screen. Add agents and team templates on demand from Crew Dock. Upgrades preserve existing agents, rooms and history. Scripts targeting sample agents by name or ID must create those agents first on a fresh profile.
+- New Desktop and DSH installations start with Cete Butler alone. Open a project read-only, organize notes or watch two agents work together from the welcome screen. Add agents and team templates on demand from Crew Dock. Upgrades preserve existing agents, rooms and history. Scripts targeting sample agents by name or ID must create those agents first on a fresh profile.
 
 - Switch projects, open a folder or return to the managed workspace from the composer. Each agent or room can keep separate project conversations and user-written notes. The permission menu affects the current session only and reflects host capabilities.
 - Open text, Markdown, CSV and image deliveries in the side panel. Recorded changes and line counts appear below replies. Review a diff and confirm undo or reapply per file. Only fully captured, supported text files in the primary folder qualify. Shell commands, binary files and diverged versions are excluded.
