@@ -26,6 +26,8 @@ try {
   await welcome.waitFor()
   assert.deepEqual(await shell.locator('.cete_item_name > span:first-child').allTextContents(), ['Cete 管家'])
   const rows = welcome.locator('.cete_try_rows button')
+  const [list, box] = await Promise.all([welcome, shell.locator('.cete_composer')].map(item => item.boundingBox()))
+  assert.ok(Math.abs(list.x - box.x) < 2 && list.y + list.height <= box.y && box.y - list.y - list.height < 24, 'Starters sit on the message box')
   assert.equal(await rows.count(), 4)
   const first = await rows.allInnerTexts()
   await welcome.getByRole('button', { name: '换一批' }).click()

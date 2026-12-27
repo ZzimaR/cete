@@ -39,7 +39,7 @@
 - 字号、圆角和对话框统一为一套规格，码头各行等高。
 - 小鱼头像不再带彩色底块，列表里统一用很淡的灰色圆底，智能体多了也不杂乱。以前手动选的底色只用于字母徽章。深色模式下虎鲸会提亮，Cete 管家换成自己的暖橙色，不会和 Orca 混淆。
 - 「管家巡群」并入收件箱。群里的后台任务等你答复、异常暂停、成员离群，或方案和验收排队满 30 分钟时，会列在收件箱顶部的「需要你处理」，侧栏的群聊也会标出原因。问题可以直接在收件箱回答。侧栏不再有单独的卡片，返工次数不再提醒，仍可在任务详情里查看。
-- 空白会话的起始提示改成一列简短的任务，可以「换一批」或「不再显示」，之后可在「设置 → 输入与通知」里重新打开。管家、智能体和群聊各有自己的提示。
+- 空白会话的起始提示改成输入框上方的一列简短任务，可以「换一批」或「不再显示」，之后可在「设置 → 输入与通知」里重新打开。管家、智能体和群聊各有自己的提示。
 - 群聊接力写成「最后由 Lumi 汇总」这样漏写 @ 时，最后一步不再丢失。
 - 验收有专人复核时，执行人只交付成品，不再附上自评。Windows 上的验收方案会避开沙箱拒绝的多进程测试方式，做对的任务不再因此暂停。
 
@@ -91,7 +91,7 @@
 - Text sizes, corners and dialogs follow one scale, and all rows in the dock have the same height.
 - Creature avatars no longer sit on a colored tile. Lists use one faint grey circle for all of them, so a long list of agents stays calm. A background you picked earlier now applies to the letter badge only. Orca gets a lighter body in dark mode, and Cete Butler has its own warm orange so the two are easy to tell apart.
 - Room watch is now part of the Inbox. When a room's background task waits for your answer, pauses unexpectedly, loses a member or has a plan or review queued for 30 minutes, it appears under **Needs you** at the top of the Inbox, and the room shows the reason in the sidebar. You can answer questions right in the Inbox. The separate sidebar card is gone, and repeated revisions no longer raise a reminder. They remain in the task details.
-- Starter prompts in an empty session are now a short list of tasks. Select **Show others** or **Hide these**, and bring them back under **Settings → Input & notifications**. The butler, agents and rooms each have their own.
+- Starter prompts in an empty session are now a short list of tasks above the message box. Select **Show others** or **Hide these**, and bring them back under **Settings → Input & notifications**. The butler, agents and rooms each have their own.
 - A relay written without the last @, such as "finally have Lumi sum up", no longer loses that step.
 - When someone else reviews a delivery, the worker hands in the result alone, without its own review. On Windows, review plans avoid the multi-process test mode that the sandbox refuses, so correct work is no longer paused for it.
 
