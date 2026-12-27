@@ -84,11 +84,14 @@ test('Privacy, restricted history and insufficient evidence do not fall through 
   const q = '树莓书店的取书编号是多少？'
   await runtime.ask({ botIdOrName: bot.id, text: q })
   assert.doesNotMatch(JSON.stringify(calls[0]), /7723/)
-  for (const query of ['仅根据这条信息回答，树莓书店编号？', '帮我写一条发到群里的树莓书店公告']) {
-    const result = await read(query)
-    assert.equal(result.trace.atlas, 'closed')
-    assert.deepEqual(result.atlasHistory, [])
-  }
+  const only = await read('仅根据这条信息回答，树莓书店编号？')
+  assert.equal(only.trace.atlas, 'closed')
+  assert.deepEqual(only.atlasHistory, [])
+  // Writing for other people keeps the conversation, without the confidential turn.
+  const shared = await read('帮我写一条发到群里的树莓书店公告')
+  assert.equal(shared.trace.atlas, 'closed')
+  assert.equal(shared.atlasHistory[0].text, q)
+  assert.doesNotMatch(JSON.stringify([shared.systemPrompt, shared.atlasHistory]), /7723/)
   cfg.memoryWritePolicy = 'manual'
   assert.equal((await read(q)).trace.atlas, 'closed')
   cfg.memoryWritePolicy = 'learn'

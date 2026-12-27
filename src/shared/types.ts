@@ -65,6 +65,12 @@ export interface MemoryRecord {
   judgmentHealth?: Partial<Record<JudgmentHealth, number>>
   judgmentCounts?: Partial<Record<JudgmentSignal, number>>
   recallPaused?: boolean
+  /** Recalled only in the session it was said in while Atlas is on. */
+  sessionOnly?: boolean
+  /** The conversation it was saved from, when that message can still be opened. */
+  sourceSession?: { title: string; legacy: boolean }
+  /** A later quote in the same session replaced all or part of this one. */
+  correctedBy?: { id: string; content: string; partial: boolean }
   hasHistory?: boolean
   supportCount?: number
   lastSupportedAtMs?: number
@@ -171,6 +177,8 @@ export interface ContextTraceSkillItem {
 
 export interface ContextTrace {
   atlas?: 'closed' | 'background' | 'requested' | 'connected' | 'due' | 'unavailable'
+  /** Why saved memories were left out of this turn. Recent conversation is not affected unless noted. */
+  atlasReason?: 'current_only' | 'asked' | 'sharing' | 'sensitive' | 'long' | 'changed'
   judgmentSource?: 'cache' | JudgmentDecision
   memoryGap?: MemoryGap
   loadedMemories: ContextTraceMemoryItem[]
