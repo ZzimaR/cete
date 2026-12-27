@@ -38,7 +38,7 @@ import type {
 } from '../shared/types.ts'
 import { CeteError } from './errors.ts'
 import { normalizeSkillBindings } from './skills/resolver.ts'
-import { GROUP_AVATAR_PRESETS, SEA_CREATURE_PRESETS, namedCreaturePreset } from '../shared/avatars.ts'
+import { FRESH_GROUP_PRESETS, ORIGINAL_GROUP_PRESETS, SEA_CREATURE_PRESETS, namedCreaturePreset } from '../shared/avatars.ts'
 import { BUTLER_DESCRIPTION, BUTLER_NAME, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_DESCRIPTION, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
 
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
@@ -93,7 +93,6 @@ const AVATAR_PALETTE = [
 ]
 
 const BOT_AVATAR_PRESETS = Object.keys(SEA_CREATURE_PRESETS)
-const ROOM_AVATAR_PRESETS = Object.keys(GROUP_AVATAR_PRESETS)
 
 function hashAvatarSeed(seed: string): number {
   let h = 2166136261
@@ -104,12 +103,12 @@ function hashAvatarSeed(seed: string): number {
 function effectiveBotPreset(bot: BotRecord): string {
   if (bot.avatarPreset === 'letter') return ''
   if (bot.avatarPreset) return bot.avatarPreset
-  const pool = bot.kind === 'room' ? ROOM_AVATAR_PRESETS : BOT_AVATAR_PRESETS
+  const pool = bot.kind === 'room' ? ORIGINAL_GROUP_PRESETS : BOT_AVATAR_PRESETS
   return pool[hashAvatarSeed(bot.id) % pool.length]!
 }
 
 function pickFreshAvatarPreset(kind: BotKind, bots: BotRecord[]): string {
-  const pool = kind === 'room' ? ROOM_AVATAR_PRESETS : BOT_AVATAR_PRESETS
+  const pool = kind === 'room' ? FRESH_GROUP_PRESETS : BOT_AVATAR_PRESETS
   const counts = new Map<string, number>(pool.map(id => [id, 0]))
   for (const b of bots) {
     if (b.kind !== kind) continue

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AVATAR_CLIP_NAMES } from '../src/client/avatars/motion.ts'
-import { AVATAR_PRESETS, LETTER_PRESET, resolvePresetId, spriteFor } from '../src/client/avatars/presets.ts'
+import { AVATAR_PRESETS, avatarPresetsFor, LETTER_PRESET, resolvePresetId, spriteFor } from '../src/client/avatars/presets.ts'
+import { FRESH_GROUP_PRESETS, GROUP_AVATAR_PRESETS, ORIGINAL_GROUP_PRESETS } from '../src/shared/avatars.ts'
 import { avatarClip, type SpriteFrame } from '../src/client/avatars/renderer.ts'
 
 test('The butler has its own colours, and no other agent takes them', () => {
@@ -16,6 +17,15 @@ test('The butler has its own colours, and no other agent takes them', () => {
   assert.ok(!AVATAR_PRESETS.some(preset => preset.id === butler))
   assert.equal(spriteFor('octopus', 'bot-assistant'), 'octopus')
   assert.equal(spriteFor(LETTER_PRESET, 'bot-assistant'), null)
+})
+
+test('New room avatars come first and leave rooms without a stored one unchanged', () => {
+  const rooms = avatarPresetsFor('room').map(preset => preset.id)
+  assert.deepEqual(rooms.slice(-4), ['pod', 'pod-reef', 'pod-circle', 'pod-tide'])
+  assert.deepEqual(rooms.slice(0, -4), FRESH_GROUP_PRESETS)
+  assert.deepEqual(rooms, Object.keys(GROUP_AVATAR_PRESETS))
+  for (let i = 0; i < 40; i++) assert.ok((ORIGINAL_GROUP_PRESETS as readonly string[]).includes(resolvePresetId(undefined, 'room-' + i)!))
+  assert.equal(resolvePresetId('pod-reef', 'room-1'), 'pod-reef')
 })
 
 function pixels(frame: SpriteFrame) {

@@ -559,21 +559,26 @@ interface SchoolRig extends MoodOpts {
   sparkles: readonly A2[]
   spout?: A2
   wake?: A2
+  /** Idle move of each member. The default is one pixel up. */
+  nudge?: readonly Off[]
+  /** Members that share an outline celebrate as one, this high. */
+  leap?: number
 }
 
 function school(r: SchoolRig): Rig {
   const n = r.members.length
   const offs = (fn: (i: number) => Off): Off[] => Array.from({ length: n }, (_, i) => fn(i))
   const rest = offs(() => [0, 0])
-  const ripple = (j: number) => offs(i => (i === j ? [0, -1] : [0, 0]))
+  const ripple = (j: number) => offs(i => (i === j ? r.nudge?.[i] ?? [0, -1] : [0, 0]))
   const jump = [0, -1, -2, -2, -1, 0]
+  const leap = (t: number, i: number) => r.leap === undefined ? jump[t - i] ?? 0 : Math.max(jump[t] ?? 0, -r.leap)
   const jumpFrames = jump.length + n - 1
   const spoutFx = r.spout ? spout(r.spout) : []
   const lead = (d: Off) => offs(i => (i === 0 ? d : [0, 0]))
   const m: MoodOpts = {
     ...r,
     sleepy: 'blink',
-    thinkParts: i => (i % 6 === 3 || i % 6 === 4 ? lead([0, 1]) : undefined),
+    thinkParts: i => (i % 6 === 3 || i % 6 === 4 ? lead(r.nudge?.[0] ?? [0, 1]) : undefined),
     errorParts: r.scatter,
   }
   const half = r.scatter.map(([x]) => [Math.sign(x), 0] as const)
@@ -602,7 +607,7 @@ function school(r: SchoolRig): Rig {
       done: {
         enter: [
           ...Array.from({ length: jumpFrames }, (_, t) => f(100, happy({
-            parts: offs(i => [0, jump[t - i] ?? 0]),
+            parts: offs(i => [0, leap(t, i)]),
             fx: cat(spoutFx[t], sparkles(r.sparkles, t - 1)),
           }))),
           ...(spoutFx.length > jumpFrames ? spoutFx.slice(jumpFrames).map(fx => f(140, happy({ fx }))) : []),
@@ -626,6 +631,46 @@ const wave8 = [0, 1, 1, 0, 0, -1, -1, 0] as const
 const at8 = (t: number) => wave8[((t % 8) + 8) % 8]!
 
 const SCHOOLS: Record<string, SchoolRig> = {
+  'pod-crew': {
+    members: [[0, 0, 15, 8], [0, 9, 7, 15], [8, 9, 15, 15]],
+    nudge: [[0, 1], [-1, 0], [1, 0]], leap: 2,
+    swim: (t, i) => [[0, Math.max(0, at8(t))], [Math.min(0, at8(t + 3)), 0], [Math.max(0, at8(t + 6)), 0]][i] as unknown as Off,
+    scatter: [[0, 1], [-1, 0], [1, 0]],
+    bubble: [13, 6, 1], z: [13, 2], sweat: [13, 3], spout: [7, 1],
+    sparkles: [[1, 4], [14, 5]],
+  },
+  'pod-calf': {
+    members: [[0, 0, 15, 9], [0, 10, 15, 15]],
+    nudge: [[0, 1], [-1, 0]], leap: 1,
+    swim: (t, i) => i === 0 ? [0, Math.max(0, at8(t))] : [at8(t + 3), 0],
+    scatter: [[0, 1], [1, 0]],
+    bubble: [14, 2, 1], z: [13, 0], sweat: [15, 3], spout: [10, 1], wake: [3, 13],
+    sparkles: [[2, 1], [2, 12]],
+  },
+  'pod-boat': {
+    members: [[0, 0, 15, 14], [0, 15, 15, 15, true]],
+    nudge: [[0, -1], [1, 0]], leap: 1,
+    swim: (t, i) => i === 0 ? [0, Math.min(0, at8(t))] : [t % 8, 0],
+    scatter: [[1, 0], [-1, 0]],
+    bubble: [13, 4, 1], z: [13, 0], sweat: [14, 3],
+    sparkles: [[2, 3], [14, 4]],
+  },
+  'pod-submarine': {
+    members: [[8, 1, 11, 3], [0, 4, 15, 15]],
+    nudge: [[0, 1], [0, -1]], leap: 1,
+    swim: t => [0, Math.max(0, at8(t))],
+    scatter: [[0, 2], [0, 1]],
+    bubble: [3, 4, 1], z: [13, 0], sweat: [14, 3], wake: [4, 15],
+    sparkles: [[2, 3], [14, 3]],
+  },
+  'pod-lighthouse': {
+    members: [[0, 3, 3, 6], [12, 3, 15, 6], [0, 0, 15, 15]],
+    nudge: [[1, 0], [-1, 0], [0, 0]], leap: 0,
+    swim: (t, i) => i === 2 ? [0, 0] : [(i === 0 ? 1 : -1) * Math.max(0, at8(t + i * 4)), 0],
+    scatter: [[1, 0], [-1, 0], [0, 0]],
+    bubble: [13, 11, 1], z: [12, 8], sweat: [11, 0],
+    sparkles: [[2, 1], [13, 9]],
+  },
   pod: {
     members: [[0, 0, 15, 8], [0, 9, 15, 15]],
     swim: (t, i) => [0, -at8(t + i * 2)],

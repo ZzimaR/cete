@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentPermissionPreset, WorkspaceHost, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
 import { ceteApi } from './api.ts'
-import { namedCreaturePreset } from '../shared/avatars.ts'
+import { FRESH_GROUP_PRESETS, namedCreaturePreset } from '../shared/avatars.ts'
 import { effortNames } from '../shared/reasoning.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, photoSource, resolvePresetId } from './avatars.tsx'
 import { PhotoEditor, PhotoInput } from './avatars/PhotoEditor.tsx'
@@ -285,7 +285,7 @@ function tabLabel(full: string, short: string) {
 }
 
 function pickFreshPreset(kind: 'bot' | 'room', allBots: PublicBotRecord[]): string {
-  const pool = avatarPresetsFor(kind)
+  const pool = avatarPresetsFor(kind).filter(p => kind === 'bot' || FRESH_GROUP_PRESETS.includes(p.id))
   const counts = new Map<string, number>(pool.map(p => [p.id, 0]))
   for (const b of allBots) {
     if (b.kind !== kind) continue

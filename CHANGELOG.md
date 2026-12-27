@@ -11,6 +11,7 @@
 - **推理强度跟着会话走。** 输入框右下角调整的推理强度只用于当前会话，新会话从智能体设置里的「默认推理强度」开始。以前在输入框里选过的强度保留为该智能体的默认值。模型仍属于智能体，对它的所有会话生效。
 - **工作时的动画。** 智能体思考时，状态文字前冒出像素气泡，调用工具时有一条小鱼游动，每换一步文字会轻轻浮上来。开启减少动效后保持静止。
 - **用照片当头像。** 智能体、群聊和你自己都可以上传照片。上传后拖动、缩放选好范围，原图不会保存。
+- **新的群聊头像。** 新增三个伙伴、鲸鱼母子、扬帆同行、潜水小队和灯塔，排在选择列表最前面，新建的群聊默认轮流使用。原来的四个仍可选择，已有群聊的头像不变。
 - **推理强度统一用英文名。** 中文界面也显示 Off、Low、Medium、High、XHigh、Max，和服务商的叫法一致。
 - **按钮细节。** 所有按钮按下时都有反馈，只有图标的按钮悬停时都会显示名称，折叠项的箭头样式一致。
 - **上下文估算更接近实际。** 服务商没有返回用量时，带「≈」的数字对英文、JSON 和表格更准。有实际用量时仍显示实际值。
@@ -29,6 +30,7 @@
 - **Reasoning effort per session.** The effort set at the bottom right of the message box now applies to the open session only. New sessions start from **Default reasoning effort** in the agent's settings. A level you chose in the message box before stays as that agent's default. The model still belongs to the agent and applies to all of its sessions.
 - **Working animations.** Pixel bubbles rise next to the status line while an agent thinks, a small fish swims while it uses tools, and each new step floats into place. They stay still when motion is reduced.
 - **Photos as avatars.** Upload a photo for an agent, a room or yourself. Drag and zoom to choose the area. The original photo is not kept.
+- **New room avatars.** Three friends, Whale and calf, Sailing together, Submarine crew and Lighthouse come first in the picker, and new rooms take turns with them. The original four can still be chosen, and existing rooms keep their avatar.
 - **English names for reasoning effort.** The Chinese interface now also shows Off, Low, Medium, High, XHigh and Max, matching what providers call them.
 - **Button details.** Every button responds when pressed, every icon-only button shows its name when you point at it, and expandable sections share one arrow style.
 - **Closer context estimates.** When a provider reports no usage, the figure marked "≈" is more accurate for English, JSON and tables. Reported usage is still shown as is.
