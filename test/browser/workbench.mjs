@@ -1,4 +1,4 @@
-import { connectModel, prepareCouncil } from './starter-fixture.mjs'
+import { closeBrowser, connectModel, prepareCouncil } from './starter-fixture.mjs'
 import { openMore, openUtility } from './navigation.mjs'
 // Run against a disposable DSH Web profile with the candidate installed.
 import assert from 'node:assert/strict'
@@ -953,5 +953,5 @@ try {
   assert.deepEqual(errors, [])
   console.log('DSH Web browser regressions passed')
 } finally {
-  await browser.close()
+  await closeBrowser(browser)
 }

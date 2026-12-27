@@ -1,4 +1,4 @@
-import { connectModel, prepareCouncil } from './starter-fixture.mjs'
+import { closeBrowser, connectModel, prepareCouncil } from './starter-fixture.mjs'
 import { assertCentered } from './navigation.mjs'
 // Session UI smoke test. Use a disposable DSH host. All model sends are intercepted.
 import { chromium } from 'playwright'
@@ -242,5 +242,5 @@ try {
   console.error(errors)
   throw error
 } finally {
-  await browser.close()
+  await closeBrowser(browser)
 }

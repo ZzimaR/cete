@@ -1,7 +1,7 @@
 // Run before other suites, on an empty disposable profile.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { connectModel } from './starter-fixture.mjs'
+import { closeBrowser, connectModel } from './starter-fixture.mjs'
 
 const browser = await chromium.launch(process.env.CETE_BROWSER_CHANNEL ? { channel: process.env.CETE_BROWSER_CHANNEL } : {})
 try {
@@ -63,4 +63,4 @@ try {
   assert.equal(await shell.locator('.cete_item[data-channel=true]').count(), 0)
   assert.deepEqual(sent, [])
   console.log('Task-first onboarding and on-demand roster OK')
-} finally { await browser.close() }
+} finally { await closeBrowser(browser) }
