@@ -162,10 +162,11 @@ const activityLabels: Record<Activity, [string, string]> = localize({
 })
 
 export function processSummary(steps: ToolStep[], live = false): string {
-  const { done, active, failed } = activityCounts(steps)
+  const { done, active, failed, declined } = activityCounts(steps)
   const highlights = Array.from(done, ([kind, count]) => t(activityLabels[kind][1], { count }))
   if (active.length && !live) highlights.push(t("{count} 项没有返回结果", { count: active.length }))
   if (failed.length) highlights.push(t("{count} 项失败", { count: failed.length }))
+  if (declined.length) highlights.push(t("{count} 项被你拒绝", { count: declined.length }))
   return highlights.join(' · ')
 }
 
@@ -225,13 +226,15 @@ function StepDetail({ step, live, workspace }: { step: ToolStep; live: boolean; 
         </details>}
       <footer>
         {step.status === 'done' && <Icon name="check" size={13} />}
-        {step.status === 'done' ? t("成功") : step.status === 'error' ? t("失败") : live ? t("执行中") : t("未返回")}
+        {step.status === 'done' ? t("成功") : step.declined ? t("你已拒绝") : step.status === 'error' ? t("失败") : live ? t("执行中") : t("未返回")}
       </footer>
     </div>
   </div>
 }
 
-export function ToolSteps({ steps, live, defaultExpanded = true, senderId, senderName, workspace }: {
+export function ToolSteps({ steps, live, defaultExpanded = true, senderId, senderName, workspace, waitingCalls }: {
+  /** Calls that wait for the user's approval. */
+  waitingCalls?: ReadonlySet<string>
   workspace?: WorkspaceLinks
   steps: ToolStep[]
   live: boolean
@@ -246,7 +249,8 @@ export function ToolSteps({ steps, live, defaultExpanded = true, senderId, sende
   const prevOpenRef = useRef(listOpen)
   const mention = useBotMention()
   const { active, failed } = activityCounts(steps)
-  const now = useTicker(live && active.length > 0, 500)
+  const isWaiting = (step: ToolStep) => step.status === 'running' && Boolean(waitingCalls?.has(step.callId))
+  const now = useTicker(live && active.some(step => !isWaiting(step)), 500)
 
   useEffect(() => {
     setListOpen(defaultExpanded)
@@ -292,9 +296,10 @@ export function ToolSteps({ steps, live, defaultExpanded = true, senderId, sende
       >
       {visibleSteps.map(step => {
         const isOpen = expanded === step.callId
-        const running = live && step.status === 'running'
+        const waiting = live && isWaiting(step)
+        const running = live && step.status === 'running' && !waiting
         const dur = (step.endedAtMs ?? (running ? now : step.startedAtMs)) - step.startedAtMs
-        const duration = step.status === 'error' ? t("失败") : !live && step.status === 'running' ? t("未返回") : formatDuration(dur)
+        const duration = waiting ? t("等你批准") : step.declined ? t("你已拒绝") : step.status === 'error' ? t("失败") : !live && step.status === 'running' ? t("未返回") : formatDuration(dur)
         const kind = toolActivity(step.name)
         const isDm = step.name === 'cete_dm'
         const dmArgs = isDm ? parseArgs(step.argsPreview) : undefined
@@ -372,10 +377,10 @@ export function ToolSteps({ steps, live, defaultExpanded = true, senderId, sende
         }
 
         return (
-          <div key={step.callId} className="cete_step" data-status={step.status}>
+          <div key={step.callId} className="cete_step" data-status={step.declined ? 'declined' : step.status} data-waiting={waiting || undefined}>
             <button type="button" className="cete_step_head" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : step.callId)}>
               <span className="cete_step_icon">
-                {step.status === 'error' ? <Icon name="x" size={13} /> : <Icon name={activityIcon(step.name)} size={14} />}
+                {waiting ? <Icon name="ask" size={14} /> : step.status === 'error' ? <Icon name="x" size={13} /> : <Icon name={activityIcon(step.name)} size={14} />}
               </span>
               <span className={running ? 'cete_step_name cete_shimmer' : 'cete_step_name'} title={step.name}>
                 {stepActionLabel(step.name, kind, running)}

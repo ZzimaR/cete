@@ -1,7 +1,7 @@
 import { TaskText } from './TaskText.tsx'
 import { displayBotName, getLocale, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import type { CollabTaskRecord, InboxItemRecord, PublicBotRecord } from '../shared/types.ts'
+import type { ApprovalDecision, CollabTaskRecord, FailedConversation, InboxItemRecord, PendingApproval, PublicBotRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { Icon } from './icons.tsx'
 import { CeteSelect } from './ui.tsx'
@@ -13,6 +13,8 @@ import { resumeLabel, TaskTimeline, taskStatus, stepSummary, taskGroup, reviewSu
 import { isActiveTask, useTaskCenter, type TaskFilter } from './useTaskCenter.ts'
 import { InboxCard } from './InboxCard.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
+import { ApprovalCard } from './attention/ApprovalCard.tsx'
+import { failureText } from './attention/failure.ts'
 
 export type TaskView = { tab: 'inbox' | 'tasks'; filter: TaskFilter; scroll: number; expanded?: string }
 
@@ -28,6 +30,10 @@ export function TasksInboxPanel({
   bots,
   view,
   inboxRequest,
+  approvals,
+  failures,
+  decide,
+  openAttention,
   onJump,
   onSelectBot,
   onClose,
@@ -35,6 +41,10 @@ export function TasksInboxPanel({
 }: {
   view: React.MutableRefObject<TaskView>
   inboxRequest?: { id?: string }
+  approvals: readonly PendingApproval[]
+  failures: readonly FailedConversation[]
+  decide: (id: string, decision: ApprovalDecision) => Promise<void>
+  openAttention: (targetId: string, sessionId?: string) => void
   onJump: (item: InboxItemRecord) => void
   bots: readonly PublicBotRecord[]
   onSelectBot: (id: string) => void
@@ -148,6 +158,7 @@ export function TasksInboxPanel({
     }
   }
 
+  const needs = approvals.length + failures.length
   const filtered = tasks.filter(task => {
     if (statusFilter === 'review') return !!task.acceptance?.reviewer
     if (statusFilter === 'completed') return task.status === 'completed'
@@ -182,7 +193,7 @@ export function TasksInboxPanel({
           >
             <Icon name="mail" size={13} />
             <span>{t("收件箱")}</span>
-            {unreadCount > 0 ? <span className="cete_tasks_badge">{unreadCount}</span> : null}
+            {unreadCount + needs > 0 ? <span className="cete_tasks_badge">{unreadCount + needs}</span> : null}
           </button>
           <button
             type="button"
@@ -219,9 +230,25 @@ export function TasksInboxPanel({
 
       {(error || syncError) && <div className="cete_tasks_err" role="alert">{error || syncError}</div>}
 
+      {tab === 'inbox' && needs > 0 && <section className="cete_needs" aria-label={t("需要你处理")}>
+        <h3>{t("需要你处理")} <span>{needs}</span></h3>
+        {approvals.map(item => <ApprovalCard key={item.id} item={item} bot={botById.get(item.botId)} here={false} decide={decide}
+          onOpen={() => openAttention(item.targetId, item.sessionId)} />)}
+        {failures.map(item => {
+          const bot = botById.get(item.targetId)
+          return bot && <div key={item.sessionId} className="cete_need_row">
+            <Icon name="alert" size={15} />
+            <BotInlineChip bot={bot} compact onSelect={() => openAttention(item.targetId, item.sessionId)} />
+            <span title={item.error}>{failureText(item.error)}</span>
+            <small>{formatTimeAgo(item.atMs)}</small>
+            <button type="button" className="cete_btn cete_btn_sm" onClick={() => openAttention(item.targetId, item.sessionId)}>{t("去处理")}</button>
+          </div>
+        })}
+      </section>}
+
       {tab === 'inbox' ? (
         <div {...listProps} role="tabpanel" aria-label={t("收件箱")}>
-          {!inbox.length && <div className="cete_tasks_empty"><CeteLogo size={40} />
+          {!inbox.length && (loading || !needs) && <div className="cete_tasks_empty"><CeteLogo size={40} />
             {loading ? t("加载收件箱…") : t("收件箱为空。派发后台异步任务后，同事完成或异常时会在这里持久通知你。")}
           </div>}
           {inbox.map(item => (

@@ -1,8 +1,11 @@
 import { updateThinking, type ThinkingTime } from '../shared/thinking.ts'
 import { t } from './i18n.ts'
+import { failureText } from './attention/failure.ts'
 import { useEffect, useRef, type RefObject } from 'react'
-import type { DispatchMode, CeteStreamEvent, MessageQuote, MessageRecord, PublicBotRecord, ToolStep } from '../shared/types.ts'
-import { playAvatarCue, type AvatarState } from './avatars.tsx'
+import type { ReplyOrder } from '../shared/speaker-plan.ts'
+import type { DispatchMode, CeteStreamEvent, MessageQuote, MessageRecord, PublicBotRecord, ReplyGroup, ToolStep } from '../shared/types.ts'
+import { playAvatarCue } from './avatars.tsx'
+import { toolLabel, withoutSpeaker, withSpeaker, type RunState, type SpeakerState } from './speakers.ts'
 import { useOutbox, type Submission } from './useOutbox.ts'
 import { ceteApi } from './api.ts'
 import { useConversationState, useConversationDraft, useConversationHistory } from './conversation.ts'
@@ -15,29 +18,21 @@ export interface StreamingDraft extends ThinkingTime {
   mode: 'chat' | 'agent'
   modelUsed: string
   replyToBotName?: string
+  together?: ReplyGroup
   reasoning: string
   text: string
   steps: ToolStep[]
   startedAt: number
 }
 
+const NO_DRAFTS: StreamingDraft[] = []
+
 interface RelayQueueState {
   currentBotId: string
+  activeBotIds?: string[]
   queuedBotIds: string[]
   turnIndex: number
   maxTurns: number
-}
-
-interface RunState {
-  /** Room/bot the run was sent to. */
-  targetId: string
-  /** Bot currently speaking. */
-  speakerId: string
-  phase: AvatarState
-  label: string
-  waiting?: boolean
-  recovering?: boolean
-  consultations?: Map<string, string>
 }
 
 function appendUniqueMessage(prev: MessageRecord[], next: MessageRecord): MessageRecord[] {
@@ -64,7 +59,7 @@ export function useRunStream(
   const activeRequests = useRef(new Map<string, { controller: AbortController; watchId?: string; runId?: string }>())
   const [run, , runs, setRunForId] = useConversationState<RunState | null>(sessionKey, null)
   const [relayQueue, , , setRelayQueueForId] = useConversationState<RelayQueueState | null>(sessionKey, null)
-  const [draft, , , setDraftForId] = useConversationState<StreamingDraft | null>(sessionKey, null)
+  const [drafts, , , setDraftsForId] = useConversationState(sessionKey, NO_DRAFTS)
   const [replyTo, setReplyTo, , setReplyToForId] = useConversationState<MessageQuote | null>(sessionKey, null)
   const [bannerError, setBannerError, , setBannerErrorForId] = useConversationState(sessionKey, '')
   const { messages, setMessages, compaction, setCompaction, historyReady, historyError, hasEarlier, earlierUsage, loadingEarlier, scrollAnchor,
@@ -96,7 +91,7 @@ export function useRunStream(
     const targetId = target.id
     setSendingForId(sessionKey, true)
     setBannerErrorForId(sessionKey, '')
-    setDraftForId(sessionKey, null)
+    setDraftsForId(sessionKey, NO_DRAFTS)
     setRelayQueueForId(sessionKey, null)
     setAtBottom(true)
     setRunForId(sessionKey, { targetId, speakerId: targetId, phase: 'thinking', label: resumeFromMessageId ? t("断点续跑中…") : t("准备中…") })
@@ -104,8 +99,26 @@ export function useRunStream(
     const request: { controller: AbortController; runId?: string; watchId?: string } = {
       controller: new AbortController(), watchId,
     }
-    const pendingTools = new Map<string, string>()
+    const pendingTools = new Map<string, Map<string, string>>()
+    // Several members can reply at once. An event only touches its own member.
+    const updateDraft = (botId: string, change: (draft: StreamingDraft) => Partial<StreamingDraft>) =>
+      setDraftsForId(sessionKey, prev => prev.map(draft => draft.botId === botId ? { ...draft, ...change(draft) } : draft))
+    const updateSpeaker = (botId: string, state: SpeakerState) => setRunForId(sessionKey, prev => {
+      const current = prev?.speakers?.get(botId)
+      return current && current.label === state.label && current.phase === state.phase && !current.waiting
+        ? prev : withSpeaker(prev, targetId, botId, state)
+    })
+    const finishSpeaker = (botId: string) => {
+      pendingTools.delete(botId)
+      setDraftsForId(sessionKey, prev => {
+        const left = prev.filter(draft => draft.botId !== botId)
+        return left.length ? left : NO_DRAFTS
+      })
+      setRunForId(sessionKey, prev => withoutSpeaker(prev, botId))
+    }
     let targetErrorSeen = false
+    // A failed reply explains itself in the conversation. Repeat it in the banner only without one.
+    let failureShown = false
     let lastEvent = -1
     activeRequests.current.set(sessionKey, request)
     try {
@@ -122,17 +135,19 @@ export function useRunStream(
             request.runId = ev.runId
             setMessages(prev => appendUniqueMessage(prev, ev.userMessage))
           } else if (ev.type === 'agent-waiting') {
-            setRunForId(sessionKey, { targetId, speakerId: ev.botId, phase: 'thinking', waiting: true, label: t("@{name} 正在忙，已排队，空闲后继续", { name: ev.botName }) })
+            setRunForId(sessionKey, prev => withSpeaker(prev, targetId, ev.botId,
+              { phase: 'thinking', waiting: true, label: t("@{name} 正在忙，已排队，空闲后继续", { name: ev.botName }) }))
           } else if (ev.type === 'queue-update') {
             setRelayQueueForId(sessionKey, {
               currentBotId: ev.currentBotId,
+              ...(ev.activeBotIds ? { activeBotIds: ev.activeBotIds } : {}),
               queuedBotIds: ev.queuedBotIds,
               turnIndex: ev.turnIndex,
               maxTurns: ev.maxTurns,
             })
           } else if (ev.type === 'bot-start') {
-            pendingTools.clear()
-            setDraftForId(sessionKey, {
+            pendingTools.set(ev.botId, new Map())
+            setDraftsForId(sessionKey, prev => [...prev.filter(draft => draft.botId !== ev.botId), {
               botId: ev.botId,
               botName: ev.botName,
               botColor: ev.botColor,
@@ -140,18 +155,19 @@ export function useRunStream(
               mode: ev.mode,
               modelUsed: ev.modelUsed,
               ...(ev.replyToBotName ? { replyToBotName: ev.replyToBotName } : {}),
+              ...(ev.together ? { together: ev.together } : {}),
               reasoning: '',
               text: '',
               steps: [],
               startedAt: Date.now(),
-            })
-            setRunForId(sessionKey, { targetId, speakerId: ev.botId, phase: 'thinking', label: ev.replyToBotName ? t("回应 @{name}…", { name: ev.replyToBotName }) : t("正在思考") })
+            }])
+            updateSpeaker(ev.botId, { phase: 'thinking', label: ev.replyToBotName ? t("回应 @{name}…", { name: ev.replyToBotName }) : t("正在思考") })
           } else if (ev.type === 'reasoning-delta') {
-            setDraftForId(sessionKey, prev => prev ? { ...prev, reasoning: prev.reasoning + ev.delta, ...updateThinking(prev, true) } : prev)
-            setRunForId(sessionKey, prev => prev && prev.label !== t("正在思考") ? { ...prev, phase: 'thinking', label: t("正在思考") } : prev)
+            updateDraft(ev.botId, draft => ({ reasoning: draft.reasoning + ev.delta, ...updateThinking(draft, true) }))
+            updateSpeaker(ev.botId, { phase: 'thinking', label: t("正在思考") })
           } else if (ev.type === 'text-delta') {
-            setDraftForId(sessionKey, prev => prev ? { ...prev, text: prev.text + ev.delta, ...updateThinking(prev, false) } : prev)
-            setRunForId(sessionKey, prev => prev && prev.label !== t("正在回复…") ? { ...prev, phase: 'working', label: t("正在回复…") } : prev)
+            updateDraft(ev.botId, draft => ({ text: draft.text + ev.delta, ...updateThinking(draft, false) }))
+            updateSpeaker(ev.botId, { phase: 'working', label: t("正在回复…") })
           } else if (ev.type === 'dm-activity') {
             setRunForId(sessionKey, prev => {
               if (!prev) return prev
@@ -161,32 +177,28 @@ export function useRunStream(
               return { ...prev, consultations }
             })
           } else if (ev.type === 'tool-call') {
-            setDraftForId(sessionKey, prev => prev ? { ...prev, ...updateThinking(prev, false), steps: [...prev.steps, ev.step] } : prev)
-            const known: Record<string, string> = {
-              cete_dm: t("私信同事中…"),
-              cete_handoff: t("移交发言"),
-              cete_delegate_async: t("派发后台任务"),
-              cete_task_status: t("查询任务状态"),
-              subagent: t("启动子代理"),
-              subagent_fork: t("启动子代理"),
-            }
-            const label = known[ev.step.name] ?? t("调用 {name}", { name: ev.step.name })
-            if (ev.step.status === 'running') pendingTools.set(ev.step.callId, label)
-            setRunForId(sessionKey, prev => prev ? { ...prev, phase: 'working', label } : prev)
+            updateDraft(ev.botId, draft => ({ ...updateThinking(draft, false), steps: [...draft.steps, ev.step] }))
+            const label = toolLabel(ev.step.name)
+            if (ev.step.status === 'running') pendingTools.get(ev.botId)?.set(ev.step.callId, label)
+            updateSpeaker(ev.botId, { phase: 'working', label })
           } else if (ev.type === 'tool-result') {
-            setDraftForId(sessionKey, prev => prev ? { ...prev, steps: prev.steps.map(s => s.callId === ev.step.callId ? ev.step : s) } : prev)
-            pendingTools.delete(ev.step.callId)
-            const next = pendingTools.values().next().value
-            setRunForId(sessionKey, prev => prev ? { ...prev, phase: next ? 'working' : 'thinking', label: next ?? t("整理结果…") } : prev)
+            updateDraft(ev.botId, draft => ({ steps: draft.steps.map(s => s.callId === ev.step.callId ? ev.step : s) }))
+            const pending = pendingTools.get(ev.botId)
+            pending?.delete(ev.step.callId)
+            const next = pending?.values().next().value
+            updateSpeaker(ev.botId, { phase: next ? 'working' : 'thinking', label: next ?? t("整理结果…") })
           } else if (ev.type === 'bot-pass') {
             if (ev.replacesMessageId) setMessages(prev => prev.filter(m => m.id !== ev.replacesMessageId))
-            setDraftForId(sessionKey, null)
-            setRunForId(sessionKey, prev => prev ? { ...prev, phase: 'thinking', label: t("{name} 无补充，跳过…", { name: ev.botName }) } : prev)
+            finishSpeaker(ev.botId)
+            // Others may still be writing. Only the last one leaves a note until the next turn.
+            setRunForId(sessionKey, prev => prev && !prev.speakers?.size
+              ? { ...prev, phase: 'thinking', label: t("{name} 无补充，跳过…", { name: ev.botName }) } : prev)
           } else if (ev.type === 'bot-done' || ev.type === 'bot-error') {
-            setDraftForId(sessionKey, null)
+            finishSpeaker(ev.botId)
             const message = ev.message
             if (ev.type === 'bot-error') {
               if (ev.botId === targetId) targetErrorSeen = true
+              if (message) failureShown = true
               if (message?.status !== 'aborted') playAvatarCue(ev.botId, 'error')
             } else if (message?.status === 'done') {
               playAvatarCue(ev.botId, 'done')
@@ -198,12 +210,12 @@ export function useRunStream(
               ))
             }
           } else if (ev.type === 'run-error') {
-            setDraftForId(sessionKey, null)
+            setDraftsForId(sessionKey, NO_DRAFTS)
             setRelayQueueForId(sessionKey, null)
-            setBannerErrorForId(sessionKey, ev.error)
+            if (!failureShown) setBannerErrorForId(sessionKey, failureText(ev.error))
             if (!targetErrorSeen && !request.controller.signal.aborted) playAvatarCue(targetId, 'error')
           } else if (ev.type === 'run-done') {
-            setDraftForId(sessionKey, null)
+            setDraftsForId(sessionKey, NO_DRAFTS)
             setRelayQueueForId(sessionKey, null)
             if (target.kind === 'room') {
               playAvatarCue(targetId, ev.replies.some(reply => reply.status === 'error') ? 'error' : 'done')
@@ -213,19 +225,19 @@ export function useRunStream(
         request.controller.signal,
       )
     } catch (err) {
-      if (!request.controller.signal.aborted && !watchId) setBannerErrorForId(sessionKey, String(err))
+      if (!request.controller.signal.aborted && !watchId) setBannerErrorForId(sessionKey, failureText(err instanceof Error ? err.message : String(err)))
     } finally {
       activeRequests.current.delete(sessionKey)
       setStopIdForId(sessionKey, '')
       setSendingForId(sessionKey, false)
-      setDraftForId(sessionKey, null)
+      setDraftsForId(sessionKey, NO_DRAFTS)
       setRelayQueueForId(sessionKey, null)
       setRunForId(sessionKey, null)
       await onFinish(target)
     }
   }
 
-  const { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow }
+  const { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue }
     = useOutbox(sessionKey, selectedBot, visible && !sendDraft, sessionId, setBannerError, (target, next, previous, submitted) => {
       const id = sessionKey
       if (previous?.revision !== next.revision || previous?.active?.id !== next.active?.id
@@ -267,6 +279,7 @@ export function useRunStream(
     reviewReworks?: number,
     overrideAttachmentIds?: string[],
     overrideReplyTo?: MessageQuote | null,
+    replyOrder?: ReplyOrder,
   ) => {
     if (!selectedBot || uploadTargets.current.has(sessionKey)) return
     const submitted = overrideText ?? composerText
@@ -279,6 +292,7 @@ export function useRunStream(
     const outgoing: Submission = {
       text, attachmentIds, explicitSkillIds, dispatchMode, reviewReworks,
       ...(activeReply ? { replyTo: activeReply } : {}),
+      ...(replyOrder ? { replyOrder } : {}),
     }
     if (sendDraft) {
       try {
@@ -309,9 +323,9 @@ export function useRunStream(
     sessionId, draftTexts, setTextForId, attachmentsById, uploadTargets,
     messages, compaction, setCompaction, historyReady, historyError, hasEarlier, earlierUsage, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh, composerText, setComposerText, pendingAtts,
-    setPendingAtts, replyTo, setReplyTo, uploading, uploadFiles, sending, run, runs, relayQueue, draft, bannerError,
+    setPendingAtts, replyTo, setReplyTo, uploading, uploadFiles, sending, run, runs, relayQueue, drafts, bannerError,
     setBannerError, queuedMessages,
-    removeQueuedMessage, updateQueuedMessage, sendQueuedNow,
+    removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue,
     handleSend, handleResumeFromMessage, handleStop, stopping: Boolean(stopId),
   }
 }

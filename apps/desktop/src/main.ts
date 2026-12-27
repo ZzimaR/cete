@@ -54,6 +54,14 @@ const streams = new Map<number, {
 }>()
 const post = (message: Command) => worker?.postMessage(message)
 const configure = () => post({ kind: 'configure', settings: preferences.publicSettings(), key: preferences.credential() })
+/** Native surfaces follow the workbench language. */
+const text = (zh: string, en: string) => appearance.language === 'en' ? en : zh
+function notify(title: string, body?: string) {
+  if (!Notification.isSupported()) return
+  const notification = new Notification({ title, body, icon })
+  notification.on('click', show)
+  notification.show()
+}
 function show() {
   peek?.hide()
   if (window?.isMinimized()) window.restore()
@@ -65,7 +73,7 @@ function fail(id: number) {
   const stream = streams.get(id)
   if (!stream) return
   if (stream.controller) stream.controller.error(new Error('Cete runtime unavailable'))
-  else stream.resolve(Response.json({ error: '工作进程不可用，请重新打开应用。' }, { status: 503 }))
+  else stream.resolve(Response.json({ error: text('工作进程不可用，请重新打开应用。', 'Cete stopped working. Reopen the app.') }, { status: 503 }))
   streams.delete(id)
 }
 
@@ -85,7 +93,8 @@ async function checkActivity(busy: boolean) {
   if (busy && window) {
     show()
     const choice = await dialog.showMessageBox(window, {
-      message: '仍有任务正在运行，退出会中断它们。', buttons: ['继续运行', '退出 Cete'],
+      message: text('仍有任务正在运行，退出会中断它们。', 'Agents are still working. Quitting will interrupt them.'),
+      buttons: [text('继续运行', 'Keep running'), text('退出 Cete', 'Quit Cete')],
       type: 'question', cancelId: 0, defaultId: 0, noLink: true,
     }).catch(() => ({ response: 0 }))
     if (choice.response !== 1) { exitPending = false; return }
@@ -103,21 +112,16 @@ function receive(message: Reply) {
     return
   }
   if (message.kind === 'notify') {
-    if (preferences.publicSettings().notifications && !window?.isFocused() && Notification.isSupported()) {
-      const notification = new Notification({ title: 'Cete', body: message.text, icon })
-      notification.on('click', show)
-      notification.show()
-    }
+    if (preferences.publicSettings().notifications && !window?.isFocused()) notify('Cete', text('本轮回复已结束', 'The reply is ready'))
     return
   }
-  if (message.kind === 'approve') {
-    if (!window || quitting) return post({ kind: 'approval', id: message.id, accept: false })
-    show()
-    void dialog.showMessageBox(window, {
-      type: 'question', title: 'Cete', message: message.summary, detail: message.detail,
-      buttons: ['拒绝', '仅允许这一次'], defaultId: 0, cancelId: 0, noLink: true,
-    }).then(({ response }) => post({ kind: 'approval', id: message.id, accept: response === 1 && !quitting }))
-      .catch(() => post({ kind: 'approval', id: message.id, accept: false }))
+  if (message.kind === 'attention') {
+    // The workbench shows the request. Only call the user back when they cannot see it.
+    if (!window || quitting || window.isFocused()) return
+    window.flashFrame(true)
+    window.once('focus', () => window?.flashFrame(false))
+    const file = message.path?.split(/[\\/]/).pop()
+    notify(text(`${message.name} 在等你批准`, `${message.name} needs your approval`), file)
     return
   }
   const id = message.id
@@ -325,8 +329,8 @@ async function start() {
   window.webContents.on('will-navigate', event => event.preventDefault())
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url) && window) {
-      void dialog.showMessageBox(window, { message: '在浏览器中打开外部链接？', detail: url,
-        buttons: ['取消', '打开'], defaultId: 0, cancelId: 0 }).then(({ response }) => {
+      void dialog.showMessageBox(window, { message: text('在浏览器中打开外部链接？', 'Open this link in your browser?'), detail: url,
+        buttons: [text('取消', 'Cancel'), text('打开', 'Open')], defaultId: 0, cancelId: 0 }).then(({ response }) => {
           if (response === 1) void shell.openExternal(url)
         })
     }

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { branchableMessageIds } from './branch.ts'
 import { summarizeUsage } from './telemetry.ts'
 import type { CompactionSummary, MessageRecord } from '../types.ts'
+import { latestReplies } from './reply-group.ts'
 
 /** Flatten markdown into a single readable line for roster subtitles. */
 export function markdownPreview(text: string, max = 90): string {
@@ -46,6 +47,8 @@ export interface HistorySummary {
   count: number
   preview?: string
   atMs?: number
+  /** Set when the latest reply failed. A reply the user stopped is not a failure. */
+  failure?: string
 }
 
 export type MessageInput = Omit<MessageRecord, 'seq' | 'id' | 'timestampMs'> & { id?: string; timestampMs?: number }
@@ -100,6 +103,8 @@ export class SessionHistory {
 
   private persistHistorySummary(revision: string, messages: MessageRecord[]): HistorySummary {
     const last = messages.at(-1)
+    // Members who answered together finish in any order, so a failure may not be the last line.
+    const failed = latestReplies(messages).find(message => message.status === 'error' || message.abortedReason === 'timeout')
     const summary = {
       revision,
       prefix: historyPrefix(messages, this.io.cursorScope),
@@ -107,6 +112,7 @@ export class SessionHistory {
       count: messages.length,
       preview: last ? markdownPreview(last.text) : undefined,
       atMs: last?.timestampMs,
+      ...(failed ? { failure: (failed.error || 'error').slice(0, 300) } : {}),
     }
     this.cached = summary
     try { this.io.writeSummary(summary) } catch {
@@ -145,7 +151,7 @@ export class SessionHistory {
     const preceding = checkpoint
       ? history.slice(0, targetIdx).filter(message => message.seq < checkpoint.beforeSeq ||
         (message.role === 'bot' && checkpoint.replyIds?.includes(message.id)))
-      : history.slice(0, targetIdx)
+      : history.slice(0, targetIdx).filter(message => !failedMsg.together || message.together?.id !== failedMsg.together.id)
     const prevUser = preceding.findLast(message =>
       message.role === 'user' && (!checkpoint || message.id === checkpoint.userMessageId),
     )
@@ -265,6 +271,7 @@ export class SessionHistory {
       ...(msg.replyToBotName ? { replyToBotName: msg.replyToBotName } : {}),
       ...(msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? { mentionedBotNames: msg.mentionedBotNames } : {}),
       ...(typeof msg.round === 'number' && msg.round > 0 ? { round: msg.round } : {}),
+      ...(msg.together ? { together: { id: msg.together.id, index: msg.together.index } } : {}),
       ...(msg.resumeContext ? { resumeContext: msg.resumeContext } : {}),
       ...(msg.handoffObjective ? { handoffObjective: msg.handoffObjective } : {}),
       ...(msg.dmFromBotId ? { dmFromBotId: msg.dmFromBotId } : {}),

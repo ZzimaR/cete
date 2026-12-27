@@ -87,7 +87,6 @@ export function workspaceScope(cwd: string, profile?: string, access?: FolderGra
     description: [primary!, ...others].map((r, index) =>
       (index ? 'Additional' : 'Primary') + (r.write ? ' (writes require approval): ' : ' (read-only): ') + JSON.stringify(r.path)
     ).join('\n'),
-    actor: [access?.room, access?.role].filter(Boolean).join(' / ').replace(/[\p{Cc}\p{Cf}]/gu, ' ').slice(0, 120),
   }
 }
 

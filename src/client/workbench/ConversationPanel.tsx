@@ -1,3 +1,4 @@
+import { fileSize } from '../fileSize.ts'
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { imageName, isPreviewName } from '../../shared/workspacePreview.ts'
 import type { WorkspaceFileEntry, WorkspaceFilesSnapshot } from '../../shared/types.ts'
@@ -6,13 +7,6 @@ import { RightPanelResize } from './SidebarResize.tsx'
 import { ceteApi } from '../api.ts'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
-
-function formatTreeSize(bytes?: number): string {
-  if (bytes === undefined) return ''
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
 
 export function WorkspaceTree({ botId, sessionId, files, canPreview, showSize }: {
   botId: string
@@ -73,7 +67,7 @@ export function WorkspaceTree({ botId, sessionId, files, canPreview, showSize }:
       {previewable ? <button type="button" className="cete_proj_file_name" title={relPath}
         onClick={e => openFile({ room: botId, file: relPath, trigger: e.currentTarget })}>{label}</button>
         : <span className="cete_proj_file_name" title={relPath}>{label}</span>}
-      {showSize && f.size !== undefined ? <span className="cete_proj_file_size">{formatTreeSize(f.size)}</span> : null}
+      {showSize && f.size !== undefined ? <span className="cete_proj_file_size">{fileSize(f.size)}</span> : null}
     </div>
   })
   return <div className="cete_proj_file_list">{renderEntries(files, '', 0)}</div>

@@ -21,6 +21,7 @@ import {
   CETE_ASK_USER_TOOL_SCHEMA, questionParameters,
   CETE_DELEGATE_ASYNC_TOOL_SCHEMA, CETE_HANDOFF_TOOL_SCHEMA, CETE_TASK_STATUS_TOOL_SCHEMA, DM_MESSAGE_DESCRIPTION, OBJECTIVE_DESCRIPTION, CONSULT_DESCRIPTION, delegationParameters, taskStatusParameters,
 } from '../collaboration/tool-schemas.ts'
+import type { ApprovalDesk, ApprovalOutcome } from '../approvals.ts'
 import { MAX_DM_DEPTH, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { buildWorkspaceHint, desktopFolderGrants, resolveWorkingDirectory } from '../context/workspace.ts'
@@ -37,6 +38,7 @@ import type { TurnOutput, TurnStreamCallbacks } from './types.ts'
 
 interface DshAgentDependencies {
   ctx: Context
+  approvals: ApprovalDesk
   store: CeteStore
   memory: CeteMemoryService
   images: DshTurnImages
@@ -59,6 +61,30 @@ function toolResultText(message: unknown): string {
     .join('\n')
 }
 
+const MAX_APPROVAL_DETAIL = 16_000
+
+/** Show a command as typed and other tools as readable JSON. Say so when something is cut. */
+export function describeArguments(raw: string | undefined): { path?: string; detail?: string; truncated?: boolean } {
+  if (!raw) return { truncated: true }
+  let detail = raw
+  let path: string | undefined
+  try {
+    const args = JSON.parse(raw) as Record<string, unknown>
+    if (args && typeof args === 'object') {
+      const file = args.file_path ?? args.path
+      if (typeof file === 'string') path = file
+      const { command, ...rest } = args
+      detail = typeof command !== 'string' ? JSON.stringify(args, null, 2)
+        : [command, ...Object.entries(rest).map(([key, value]) => `# ${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`)].join('\n')
+    }
+  } catch { /* Incomplete JSON is still worth reading. */ }
+  return {
+    ...(path ? { path } : {}),
+    detail: detail.slice(0, MAX_APPROVAL_DETAIL),
+    ...(detail.length > MAX_APPROVAL_DETAIL ? { truncated: true } : {}),
+  }
+}
+
 export class DshAgentRunner {
   private readonly historyScopes = new Map<string, { targetId: string; sessionId?: string }>()
 
@@ -72,6 +98,32 @@ export class DshAgentRunner {
   }
 
   constructor(private readonly deps: DshAgentDependencies) {}
+
+  private answerApprovals(agentCtx: Context, sessionId: string, signal: AbortSignal, callArguments: ReadonlyMap<string, string>) {
+    type Request = {
+      toolName?: string; callId?: string; reason?: string; signal?: AbortSignal
+      displayReason?: Record<string, string>
+    }
+    const on = agentCtx.on as unknown as (
+      event: 'approval/request',
+      listener: (request: Request, next: () => Promise<ApprovalOutcome>) => Promise<ApprovalOutcome>,
+      options: { prepend: boolean },
+    ) => unknown
+    if (typeof on !== 'function') return
+    on.call(agentCtx, 'approval/request', (request, next) => {
+      const args = request.callId ? callArguments.get(request.callId) : undefined
+      const english = request.displayReason?.en ?? request.reason
+      const chinese = request.displayReason?.zh ?? request.displayReason?.['zh-CN'] ?? request.reason
+      return this.deps.approvals.request({
+        hostSessionId: sessionId,
+        kind: 'tool',
+        tool: request.toolName || 'tool',
+        ...(request.callId ? { callId: request.callId } : {}),
+        ...describeArguments(args),
+        ...(english || chinese ? { reason: { ...(chinese ? { zh: clip(chinese, 600) } : {}), ...(english ? { en: clip(english, 600) } : {}) } } : {}),
+      }, request.signal ?? signal, next)
+    }, { prepend: true })
+  }
 
   async run(
     bot: BotRecord,
@@ -133,6 +185,15 @@ export class DshAgentRunner {
     let streamedText = ''
     let streamedReasoning = ''
     let textStepBreak = false
+    // Full arguments of running calls. An approval must not hide the end of a command.
+    const callArguments = new Map<string, string>()
+    const leaveApprovals = this.deps.approvals.enter(sessionId, {
+      botId: bot.id, botName: bot.name, targetId,
+      targetName: collabContext?.room?.name ?? collabContext?.conversationName ?? bot.name,
+      ...(collabContext?.sessionId ? { sessionId: collabContext.sessionId } : {}),
+      ...(collabContext?.parentTaskId ? { taskId: collabContext.parentTaskId } : {}),
+      keepAlive: () => callbacks?.onWaiting?.(),
+    })
 
     const onAbort = (): void => {
       try { handle?.agent.cancel({ kind: 'user' }) } catch {}
@@ -187,6 +248,8 @@ export class DshAgentRunner {
         signal,
         setup: async (agentCtx: Context, agentScope?: object) => {
           if (agentPreset && presets?.mount) await presets.mount(agentCtx, agentPreset)
+          // DSH keeps its own answerers. Cete shows the same request next to the conversation it blocks.
+          if (!desktop) this.answerApprovals(agentCtx, sessionId, signal, callArguments)
           const audit = liveState?.inspectOnly ? undefined : liveState?.audit
           if (audit?.commands.length) jobs = trackShellChecks(agentCtx, sessionId, audit)
           const allowed = liveState?.inspectOnly
@@ -575,6 +638,7 @@ export class DshAgentRunner {
             status: 'running',
             startedAtMs: Date.now(),
           }
+          callArguments.set(step.callId, redactSecrets(typeof anyEv.data.arguments === 'string' ? anyEv.data.arguments : JSON.stringify(anyEv.data.arguments ?? {})))
           steps.push(step)
           callbacks?.onToolCall?.({ ...step })
           return
@@ -585,7 +649,9 @@ export class DshAgentRunner {
           const callId = String(message?.toolCallId ?? '')
           const step = steps.find(st => st.callId === callId) ?? steps.findLast(st => st.status === 'running')
           if (step) {
+            callArguments.delete(step.callId)
             step.status = message?.isError || errDetail ? 'error' : 'done'
+            if (step.status === 'error' && this.deps.approvals.wasDeclined(sessionId, step.callId)) step.declined = true
             const rawResult = toolResultText(message)
             const fallbackErr = errDetail
               ? [errDetail.code, errDetail.reason || errDetail.message].filter(Boolean).join(': ')
@@ -685,6 +751,7 @@ export class DshAgentRunner {
       throw error
     } finally {
       this.historyScopes.delete(sessionId)
+      leaveApprovals()
       signal.removeEventListener('abort', onAbort)
       try { writableRoots?.dispose() } catch {}
       if (handle) {

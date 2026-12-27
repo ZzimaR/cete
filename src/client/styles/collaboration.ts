@@ -291,23 +291,6 @@ export const collaborationStyles = `
   border-radius: 999px;
   background: var(--cete-subtle);
 }
-.cete_relay_stop {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  padding: 0 8px;
-  border-radius: var(--cete-r-sm);
-  border: 1px solid color-mix(in srgb, var(--cete-err) 30%, transparent);
-  background: color-mix(in srgb, var(--cete-err) 10%, transparent);
-  color: var(--cete-err);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.cete_relay_stop:disabled { cursor: wait; opacity: 0.7; }
 @container conversation (max-width: 640px) {
   .cete_relay_ribbon { flex-wrap: wrap; gap: 4px; padding: 6px 12px; }
   .cete_relay_meta { margin-left: auto; }

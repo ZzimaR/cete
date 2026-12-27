@@ -1,3 +1,4 @@
+import type { ReplyOrder } from './speaker-plan.ts'
 import type { MemoryGap, MemoryUse } from './memory-use.ts'
 export type BotKind = 'bot' | 'room'
 
@@ -278,6 +279,8 @@ export interface ToolStep {
   /** Short, truncated preview of the tool result text. */
   resultPreview?: string
   permissionIssue?: import('./permissionIssues.ts').PermissionIssue
+  /** The user declined this call. It is a decision, not a malfunction. */
+  declined?: boolean
   /** For transparent cete_dm delegation: target teammate identity, reasoning, and nested tool steps. */
   dmTargetId?: string
   dmTargetName?: string
@@ -338,6 +341,8 @@ export interface MessageRecord {
   mentionedBotNames?: string[]
   /** Discussion round index (1-based) in room relay/roundtable runs. */
   round?: number
+  /** Set when several members answered at the same time. */
+  together?: ReplyGroup
   /** Original prompt, history boundary and same-run replies after that boundary. */
   resumeContext?: { userMessageId: string; beforeSeq: number; replyIds?: string[] }
   handoffObjective?: string
@@ -454,6 +459,55 @@ export interface CeteStatusSnapshot {
   models: AvailableModelInfo[]
 }
 
+/** A tool call that cannot continue until the user answers. */
+export interface PendingApproval {
+  id: string
+  botId: string
+  botName: string
+  /** Room or agent whose conversation is waiting. */
+  targetId: string
+  targetName: string
+  sessionId?: string
+  taskId?: string
+  callId?: string
+  tool: string
+  /** What the user is deciding, so each client can word it in its own language. */
+  kind: 'create' | 'edit' | 'roster' | 'tool'
+  path?: string
+  /** Redacted diff, command or arguments. */
+  detail?: string
+  /** The host could not show everything. Never offer a silent approval of hidden content. */
+  truncated?: boolean
+  reason?: { zh?: string; en?: string }
+  /** The host can remember this kind of edit for the current session. */
+  canRemember: boolean
+  createdAtMs: number
+}
+
+export type ApprovalDecision = 'allow' | 'allow-session' | 'deny'
+
+/** The latest reply in a conversation failed. Reading it is tracked by each client. */
+export interface FailedConversation {
+  targetId: string
+  sessionId: string
+  legacy: boolean
+  atMs: number
+  error?: string
+}
+
+export interface AttentionSnapshot {
+  approvals: PendingApproval[]
+  failures: FailedConversation[]
+  /** Agents and rooms at work on this host, including runs that no open page started. */
+  running: string[]
+}
+
+/** Members who answer at the same time. `index` is the order the user addressed them in. */
+export interface ReplyGroup {
+  id: string
+  index: number
+}
+
 export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?: number } & (
   | { type: 'agent-waiting'; runId: string; botId: string; botName: string }
   | { type: 'run-start'; runId: string; botId: string; userMessage: MessageRecord }
@@ -467,6 +521,7 @@ export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?
       mode: BotMode
       modelUsed: string
       replyToBotName?: string
+      together?: ReplyGroup
       turnIndex?: number
       maxTurns?: number
     }
@@ -474,6 +529,8 @@ export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?
       type: 'queue-update'
       runId: string
       currentBotId: string
+      /** Everyone replying right now, when several members answer at the same time. */
+      activeBotIds?: string[]
       queuedBotIds: string[]
       turnIndex: number
       maxTurns: number
@@ -741,7 +798,11 @@ export interface OutgoingMessage {
   replyTo?: MessageQuote
   dispatchMode?: DispatchMode
   reviewReworks?: number
+  /** Overrides the order read from the message when several members are mentioned. */
+  replyOrder?: ReplyOrder
   error?: string
+  /** Waiting for the user after they stopped the reply ahead of it. */
+  held?: boolean
 }
 
 export interface DeliverySnapshot {

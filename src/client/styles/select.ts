@@ -4,7 +4,8 @@ export const selectStyles = `
   display: inline-flex;
   max-width: calc(100% - 4px);
   min-width: 0;
-  align-items: center;
+  /* The name decides the baseline, so it sits on the line of text around it. */
+  align-items: baseline;
   padding: 1px 8px;
   margin: 0 2px;
   border-radius: 999px;
@@ -14,7 +15,7 @@ export const selectStyles = `
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.5;
-  vertical-align: -2px;
+  vertical-align: baseline;
   font-family: inherit;
   text-decoration: none;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
@@ -23,7 +24,6 @@ export const selectStyles = `
   padding: 2px 8px;
   font-size: 12px;
   line-height: 1.45;
-  vertical-align: -1px;
 }
 .cete_md_bot_chip_btn {
   --chip-tone: var(--cete-chip-c, var(--cete-accent));
@@ -37,7 +37,8 @@ export const selectStyles = `
 }
 /* Shrink the two gutters equally before truncating the name. */
 .cete_md_bot_chip_btn::before, .cete_md_bot_chip_btn::after {
-  content: '';
+  /* A zero-width character gives the gutter a baseline. An empty box would align by its bottom edge. */
+  content: '\\200b';
   width: 6px;
   flex: 0 1000000 auto;
   min-width: 0;
@@ -66,6 +67,7 @@ export const selectStyles = `
   .cete_md_bot_chip_btn, .cete_md_bot_chip_btn .cete_md_bot_avatar::before { transition: none; }
 }
 .cete_md_bot_avatar {
+  align-self: center;
   flex-shrink: 0;
   margin-inline-end: 5px;
   border-radius: 50% !important;

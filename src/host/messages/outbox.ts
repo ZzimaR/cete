@@ -7,6 +7,7 @@ import type { BotRecord, CeteStreamEvent, DeliverySnapshot, OutgoingMessage } fr
 import type { AskOptions } from '../engine.ts'
 import { withStoreLock } from '../persistence.ts'
 import type { CeteStore } from '../store.ts'
+import { unfinishedEvents } from './replay.ts'
 import { CeteError, errorMessage } from '../errors.ts'
 
 interface Subscription {
@@ -40,6 +41,7 @@ function submissionHash(item: OutgoingMessage): string {
     ...(item.sessionId ? [item.sessionId] : []), item.text.trim(), item.attachmentIds, item.explicitSkillIds ?? [], item.dispatchMode ?? 'chat',
     ...(item.dispatchMode === 'review' ? [item.reviewReworks ?? 1] : []),
     ...(item.replyTo ? [item.replyTo.messageId] : []),
+    ...(item.replyOrder ? [{ replyOrder: item.replyOrder }] : []),
   ])).digest('hex')
 }
 
@@ -212,7 +214,8 @@ export class MessageOutbox {
           ? { id: row.id, local, recoveryRemainingMs: Math.max(0, (row.expires ?? 0) - now) }
           : { id: row.id, local, waitingFor: row.waiting }
       } else if (row.status !== 'dispatching') {
-        snapshot.queued.push({ ...JSON.parse(row.payload), error: row.error })
+        snapshot.queued.push({ ...JSON.parse(row.payload), error: row.error,
+          ...(row.status === 'interrupted' && !row.error ? { held: true } : {}) })
       }
     }
     return snapshot
@@ -229,7 +232,19 @@ export class MessageOutbox {
         payload=CASE WHEN status='queued' THEN NULL ELSE payload END
         WHERE target=? AND session_id IS ? AND id=? AND (status='running' OR (status='queued' AND token IS NOT NULL))`)
         .run(now, target, sessionId ?? null, id).changes
-      if (changed) this.live.get(id)?.controller.abort()
+      if (changed) {
+        // Stop means stop. Hold later messages until the user sends or resumes them.
+        // Reuse 'interrupted' without an error so an older version can still edit, send or remove them.
+        this.db.prepare(`UPDATE outbox SET status='interrupted',error=NULL,updated=?
+          WHERE target=? AND session_id IS ? AND id!=? AND status='queued' AND cancelled=0`)
+          .run(now, target, sessionId ?? null, id)
+        this.live.get(id)?.controller.abort()
+      }
+    } else if (action === 'resume') {
+      changed = !!this.db.prepare(`UPDATE outbox SET status='queued',updated=?
+        WHERE target=? AND session_id IS ? AND status='interrupted' AND error IS NULL AND cancelled=0`)
+        .run(now, target, sessionId ?? null).changes
+      if (changed) this.drain(target, sessionId)
     } else if (action === 'remove') {
       changed = !!this.db.prepare("UPDATE outbox SET status='done',payload=NULL,updated=? WHERE target=? AND session_id IS ? AND id=? AND status IN ('queued','interrupted')").run(now, target, sessionId ?? null, id).changes
     } else if (action === 'edit' && typeof text === 'string') {
@@ -289,12 +304,15 @@ export class MessageOutbox {
     const onEvent = (event: CeteStreamEvent) => {
       if (this.disposed || delivery.controller.signal.aborted && event.type === 'run-error') return
       if (event.type === 'run-start') started = true
-      if (event.type === 'agent-waiting' || event.type === 'bot-start') {
-        this.db.prepare('UPDATE outbox SET waiting=? WHERE id=? AND token=?').run(event.type === 'agent-waiting' ? event.botName : null, row.id, row.token)
+      if (event.type === 'agent-waiting') {
+        this.db.prepare('UPDATE outbox SET waiting=? WHERE id=? AND token=?').run(event.botName, row.id, row.token)
+      } else if (event.type === 'bot-start') {
+        // Another member may still be waiting while this one starts.
+        this.db.prepare('UPDATE outbox SET waiting=NULL WHERE id=? AND token=? AND waiting=?').run(row.id, row.token, event.botName)
       }
       if (event.type === 'bot-done' || event.type === 'bot-pass' || event.type === 'bot-error') {
         replied = true
-        delivery.events.length = 1
+        delivery.events = unfinishedEvents(delivery.events, event.botId)
       }
       delivery.events.push(event)
       for (const subscriber of delivery.subscribers) subscriber.emit(event)
@@ -303,6 +321,7 @@ export class MessageOutbox {
       await this.ask({
         botIdOrName: target, sessionId: item.sessionId, text: item.text, attachmentIds: item.attachmentIds,
         explicitSkillIds: item.explicitSkillIds, replyTo: item.replyTo, dispatchMode: item.dispatchMode, reviewReworks: item.reviewReworks,
+        replyOrder: item.replyOrder,
         signal: delivery.controller.signal, onEvent,
       })
     } catch (error) {

@@ -60,6 +60,9 @@ async function checkWorkspaceFolders(page, shell, room) {
   assert.equal(await editor.getByRole('radio', { name: /自动审批/ }).getAttribute('aria-checked'), 'true')
   assert.equal(await editor.locator('.cete_folder_help[open]').count(), 0)
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
+  // Edited forms ask before they close.
+  await shell.getByRole('alertdialog').getByRole('button', { name: '放弃内容' }).click()
+  await editor.waitFor({ state: 'detached' })
 }
 
 async function openWorkbench(page, shell) {
@@ -340,7 +343,7 @@ try {
     return body && body.scrollWidth <= body.clientWidth + 1
   })
   await page.setViewportSize({ width: 1360, height: 850 })
-  await shell.locator('.cete_settings_modal').getByRole('button', { name: '关闭设置' }).click()
+  await shell.locator('.cete_settings_modal').getByRole('button', { name: '返回工作台', exact: true }).click()
 
   const select = name => shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) }).click()
   const input = shell.locator('.cete_composer_input')
@@ -467,7 +470,7 @@ try {
   await page.waitForFunction(() => Boolean(window.emitCete))
   await page.evaluate(dm => {
     window.emitCete({ type: 'bot-start', botId: dm.id, botName: dm.name, mode: 'agent' })
-    window.emitCete({ type: 'reasoning-delta', delta: 'first thought' })
+    window.emitCete({ type: 'reasoning-delta', botId: dm.id, delta: 'first thought' })
   }, dm)
   const thinking = shell.locator('.cete_think[data-live="true"]')
   const expandThought = async () => {
@@ -478,9 +481,9 @@ try {
   }
   await expandThought()
   await thinking.waitFor()
-  await page.evaluate(() => window.emitCete({ type: 'text-delta', delta: 'intermediate output' }))
+  await page.evaluate(botId => window.emitCete({ type: 'text-delta', botId, delta: 'intermediate output' }), dm.id)
   await thinking.waitFor({ state: 'detached' })
-  await page.evaluate(() => window.emitCete({ type: 'reasoning-delta', delta: 'second thought' }))
+  await page.evaluate(botId => window.emitCete({ type: 'reasoning-delta', botId, delta: 'second thought' }), dm.id)
   await expandThought()
   await thinking.getByText(/second thought/).waitFor()
   // Remount the chat as Windows Desktop, where native wheel scrolling can
@@ -492,10 +495,10 @@ try {
   await shell.locator('.cete_scroll').waitFor({ state: 'detached' })
   await select(dm.name)
   await thinking.waitFor()
-  await page.evaluate(() => {
+  await page.evaluate(botId => {
     delete navigator.userAgent
-    window.emitCete({ type: 'text-delta', delta: '\n\nLong reply paragraph.\n\n'.repeat(140) })
-  })
+    window.emitCete({ type: 'text-delta', botId, delta: '\n\nLong reply paragraph.\n\n'.repeat(140) })
+  }, dm.id)
   const scroll = shell.locator('.cete_scroll')
   const jump = shell.locator('.cete_jump')
   const gap = () => scroll.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)
@@ -514,7 +517,7 @@ try {
   await jump.waitFor()
   assert.ok(Math.abs(await gap() - 120) <= 2)
   const before = await scroll.evaluate(el => el.scrollTop)
-  await page.evaluate(() => window.emitCete({ type: 'text-delta', delta: '\n\nMore content' }))
+  await page.evaluate(botId => window.emitCete({ type: 'text-delta', botId, delta: '\n\nMore content' }), dm.id)
   await shell.getByText('More content', { exact: true }).waitFor()
   assert.equal(await scroll.evaluate(el => el.scrollTop), before)
   // A synthetic wheel has no browser default. Only the desktop handler moves it.
@@ -523,7 +526,7 @@ try {
   }))), false)
   assert.equal(await scroll.evaluate(el => el.scrollTop), before + 80)
   await jump.click()
-  await page.evaluate(() => window.emitCete({ type: 'reasoning-delta', delta: 'thinking\n'.repeat(50) }))
+  await page.evaluate(botId => window.emitCete({ type: 'reasoning-delta', botId, delta: 'thinking\n'.repeat(50) }), dm.id)
   await expandThought()
   const body = thinking.locator('.cete_think_body')
   await body.waitFor()

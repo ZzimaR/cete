@@ -6,6 +6,13 @@
 
 ### 简体中文
 
+- 智能体等你批准、正在工作或回复失败时，侧栏会用文字和图标标明，失败的头像会保持垂头的样子。批准请求显示在对应会话的输入框上方和收件箱，可查看完整命令或改动，再选择拒绝或允许。DSH 自己的审批窗口仍然可用，谁先答复以谁为准。桌面版不再弹出系统对话框，窗口在后台时改发系统通知，写文件可选「本会话都允许」。
+- 停止回复后，后面排队的消息会暂停，点「继续发送」再发出。你主动停止或拒绝的操作不再显示为失败。群聊的停止按钮与单聊一样放在输入框内。
+- 在群里同时 @ 多位成员（空格、逗号、`、`、「和」或 and 连接都可以），他们会同时开始回复，各自独立作答，按你点名的顺序显示。写明先后时依次进行，例如 `@A 写方案，然后 @B 复核`，后一位会读到前一位的结果。发送前，输入框上方会显示谁来回复、是否同时，可一键切换。点名后不再额外调用模型判断由谁发言。只是提到某位成员的作品或请人私信对方时，对方不会回复。
+- 多轮圆桌的第一轮改为各自独立、同时发表看法，之后再轮流讨论。同时回复的成员在同一目录执行命令时仍会依次进行。一位失败不影响其他人，可单独重试。
+- 出错时统一说明原因和可做的操作，原始报错收在「错误详情」里。没有内容的失败回复不再提供保存为记忆或技能。
+- 编辑智能体、群聊或团队草稿时，按 Esc、点空白处或取消会先确认，不再直接丢掉改动。清理托管目录前会列出文件数量、大小和位置。消息中的成员名称重新与文字对齐。设置页统一从左上角返回。
+
 - 新装桌面版和 DSH 插件只创建 Cete 管家。首屏可只读打开项目、整理材料或体验团队协作。鱼才码头按需添加助手和团队。升级后沿用已有角色、群聊和历史。在全新配置上，按名称或 ID 调用示例角色的脚本需要先创建对应角色。
 
 - 输入框可切换项目、打开文件夹或回到托管目录。同一角色或群聊可按项目保留会话和手写约定。权限菜单只调整当前会话，选项取决于宿主。
@@ -18,6 +25,13 @@
 - 语义召回默认关闭，开启后相关性和时效判断可能产生额外调用。建议或自动写入下，任务经验提取与整理也可能使用后台模型。要停用这些后台分析，可选择手动写入或关闭后台模型。此次不启用研究采集。
 
 ### English
+
+- The sidebar now says in words and with an icon when an agent needs your approval, is working or failed to reply, and a failed agent's avatar stays slumped. Approval requests appear above the message box of the conversation and in the inbox, with the full command or change to review before you allow or deny. DSH's own approval prompt still works, and the first answer counts. Desktop no longer opens a system dialog. It sends a system notification when the window is in the background, and file writes can be allowed for the session.
+- Stopping a reply pauses the messages queued behind it until you select **Resume sending**. Replies you stop and requests you deny no longer look like failures. The stop button in rooms now sits in the message box, as in direct chats.
+- Mention several members in a room, joined by spaces, commas, `、`, 和 or "and", and they start replying at the same time. Each answers independently, and replies appear in the order you mentioned them. State an order to make them take turns, for example `@A draft it, then @B review it`. The later member reads the earlier result. Before you send, a line above the message box shows who will reply and whether they reply together, with one click to switch. Mentions no longer need an extra model call to pick speakers. A member whose work you only refer to, or whom you ask someone to message privately, does not reply.
+- Roundtables now open with independent views given at the same time, followed by discussion in turn. Members who reply together still take turns running commands in a shared folder. One failure does not affect the others and can be retried by itself.
+- Errors share one layout that states the cause and what you can do. The original message is under **Error details**. Failed replies without content no longer offer to be saved as a memory or skill.
+- Editing an agent, room or team draft asks before Escape, a click outside or Cancel discards your changes. Clearing managed folders first shows the number, size and location of the files. Member names in messages line up with the text again. Settings now has one way back, at the top left.
 
 - New Desktop and DSH installations start with Cete Butler alone. Open a project read-only, organize notes or try teamwork from the welcome screen. Add assistants and teams on demand from Crew Dock. Upgrades preserve existing roles, rooms and history. Scripts targeting sample roles by name or ID must create those roles first on a fresh profile.
 

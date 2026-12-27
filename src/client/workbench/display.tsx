@@ -15,7 +15,14 @@ export function modelLabel(id: string): string {
 }
 
 export type EditorMode = { open: boolean; openModel?: boolean; permissions?: boolean; workspace?: boolean; memory?: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }
-export type BotStateFor = (id: string) => { state: AvatarState; label?: string }
+export type BotStateFor = (id: string) => {
+  state: AvatarState
+  label?: string
+  /** The user has to act, or should know that a reply failed. */
+  need?: 'approval' | 'failed'
+  /** Already seen, shown in place of the message preview. */
+  note?: string
+}
 export type Conversation = ReturnType<typeof useRunStream>
 
 export const ROOM_MODE_META: Record<RoomMode, { label: string; short: string; desc: string; icon: 'relay' | 'repeat' | 'users' | 'sparkle' }> = localize({
@@ -38,6 +45,7 @@ export function formatTime(ts: number): string {
   }
 }
 
+/** Reactions stay legible from 24px, which includes the sidebar and header. Smaller chips keep still. */
 export const avatarFor = (b: PublicBotRecord, size: number, state: AvatarState = 'idle', animate = false) => (
-  <BotAvatar preset={b.avatarPreset} seed={b.id} color={b.avatarColor} letter={b.avatarEmoji} size={size} state={state} animate={animate} reactive={size >= 30} />
+  <BotAvatar preset={b.avatarPreset} seed={b.id} color={b.avatarColor} letter={b.avatarEmoji} size={size} state={state} animate={animate} reactive={size >= 24} />
 )

@@ -4,6 +4,8 @@ export interface TurnStreamCallbacks {
   onChanges?: (changes: NonNullable<TurnOutput['changes']>) => void
   onReasoningDelta?: (delta: string) => void
   onTextDelta?: (delta: string) => void
+  /** Keep the turn alive while it waits for the user. */
+  onWaiting?: () => void
   onToolCall?: (step: ToolStep) => void
   onToolResult?: (step: ToolStep, errorCode?: string) => void
 }

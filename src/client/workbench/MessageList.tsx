@@ -8,10 +8,13 @@ import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
 import React, { useEffect, useMemo, useState } from 'react'
 import type { ToolStep, MemoryRecord, MessageQuote, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { buildQuotePreview } from '../../shared/quote.ts'
+import { inAddressedOrder } from '../../shared/sessions/reply-group.ts'
 import { ceteApi } from '../api.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
 import { ContextTraceBar, DivingIndicator, formatDuration, processSummary, MessageActions, ThinkingBlock, ToolSteps } from '../chatParts.tsx'
 import { Icon } from '../icons.tsx'
+import { failureCause, failureText } from '../attention/failure.ts'
+import { ReplyEnding } from '../attention/ReplyEnding.tsx'
 import { ChangeCard } from '../FileChanges.tsx'
 import { isPreviewName, imageName } from '../../shared/workspacePreview.ts'
 import { BotInlineChip, SafeMarkdown, type WorkspaceLinks } from '../markdown.tsx'
@@ -24,6 +27,10 @@ interface Props {
   clean: boolean
   expandedReplies: boolean
   compactionExpanded: boolean
+  waitingCalls: ReadonlySet<string>
+  waitingHere: (botId?: string) => boolean
+  /** Opens the provider settings where this app owns them. */
+  onConfigure?: () => void
   setProjectDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
   setCompactionExpanded: React.Dispatch<React.SetStateAction<boolean>>
   selectedId: string
@@ -44,16 +51,16 @@ interface Props {
   setMainView: (view: MainView) => void
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>
   conversation: Pick<Conversation,
-    'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'draft' | 'setBannerError' | 'setReplyTo' | 'handleSend' | 'handleResumeFromMessage'>
+    'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'drafts' | 'setBannerError' | 'setReplyTo' | 'handleSend' | 'handleResumeFromMessage'>
 }
 
 export function MessageList({
   archived, clean, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
-  setMainView, textareaRef, conversation, onMention,
+  setMainView, textareaRef, conversation, onMention, waitingCalls, waitingHere, onConfigure,
 }: Props) {
-  const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, draft, setBannerError, setReplyTo, handleSend, handleResumeFromMessage } = conversation
+  const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, setReplyTo, handleSend, handleResumeFromMessage } = conversation
   const [profileId, setProfileId] = useState('')
   const profile = botById.get(profileId)
   useEffect(() => setProfileId(''), [selectedId])
@@ -188,15 +195,17 @@ export function MessageList({
   const renderBotMessage = (msg: MessageRecord) => {
     const sender = (msg.senderId && botById.get(msg.senderId)) || selectedBot
     const senderName = displayBotName(msg.senderId ?? sender?.id, msg.senderName || sender?.name || 'Bot')
+    const failed = msg.status === 'error' || msg.status === 'aborted'
+    const timedOut = msg.abortedReason === 'timeout' || (msg.status === 'error' && failureCause(msg.error) === 'timeout')
+    const stopped = msg.status === 'aborted' && !timedOut
     const portrait = <BotAvatar
       preset={msg.senderAvatar ?? sender.avatarPreset}
       seed={msg.senderId || sender.id || senderName}
       color={msg.senderColor || sender.avatarColor || '#334155'}
       letter={senderName.slice(0, 1).toUpperCase()}
       size={30}
-      animate={false}
+      state={failed && !stopped ? 'failed' : 'idle'}
     />
-    const failed = msg.status === 'error' || msg.status === 'aborted'
     // Keep the persisted marker intact for task jumps, search and copying.
     const marker = `**[后台任务已完成 · ${msg.reviewTaskId}]**\n\n`
     const review = msg.reviewTaskId && !failed && msg.text?.startsWith(marker)
@@ -222,7 +231,7 @@ export function MessageList({
     const hasProcess = Boolean(msg.reasoning || msg.steps?.length)
     const above = hasProcess
     const processDetails = usage || hasProcess ? (
-      <details key={String(expandedReplies)} className="cete_process" open={expandedReplies || failed || msg.steps?.some(step => step.status === 'error') || undefined}>
+      <details key={String(expandedReplies)} className="cete_process" open={expandedReplies || (failed && !stopped) || msg.steps?.some(step => step.status === 'error' && !step.declined) || undefined}>
         <summary>
           <Icon name={msg.steps?.length ? 'layers' : msg.reasoning ? 'brain' : 'clock'} size={14} />
           <span>{msg.steps?.length ? processSummary(msg.steps) : !msg.reasoning ? t("回复详情")
@@ -273,37 +282,17 @@ export function MessageList({
           {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId} sessionId={conversation.sessionId}
             reviewer={review?.[1]} reviewerId={msg.reviewerBotId} revisions={review?.[2]} />}
           {failed ? (
-            <div className="cete_err_line">
-              <Icon name="x" size={14} strokeWidth={2.2} />
-              <span>
-                {msg.abortedReason === 'timeout' || msg.error?.includes("超时")
-                  ? (msg.error || t("单轮思考/执行超时，可在群组设置中调高单轮超时时间。"))
-                  : msg.status === 'aborted'
-                    ? t("已中止")
-                    : msg.error || t("执行失败")}
-              </span>
-              <span className="cete_err_actions">
-                <button
-                  type="button"
-                  className="cete_err_action_btn"
-                  disabled={sending || archived}
-                  onClick={() => void handleResumeFromMessage(msg.id)}
-                >
-                  <Icon name="refresh" size={11} />
-                  <span>{selectedBot?.kind === 'room' ? t("从此处继续") : t("重试")}</span>
-                </button>
-                {(msg.abortedReason === 'timeout' || msg.error?.includes("超时")) && selectedBot ? (
-                  <button
-                    type="button"
-                    className="cete_err_action_btn"
-                    onClick={() => setEditorMode({ open: true, target: selectedBot })}
-                  >
-                    <Icon name="clock" size={11} />
-                    <span>{t("调高超时")}</span>
-                  </button>
-                ) : null}
-              </span>
-            </div>
+            <ReplyEnding tone={stopped ? 'neutral' : 'error'} raw={stopped ? undefined : msg.error}
+              text={stopped ? (msg.abortedReason === 'user' ? t("你停止了这条回复。") : t("这条回复已中止。"))
+                : failureText(timedOut ? '超时' : msg.error)}>
+              {!stopped && failureCause(msg.error) === 'key' && (sender.kind === 'bot' && sender.modelConfig?.source === 'custom' ? (
+                <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, openModel: true, target: sender })}>{t("检查密钥")}</button>
+              ) : onConfigure && <button type="button" className="cete_btn cete_btn_sm" onClick={onConfigure}>{t("检查密钥")}</button>)}
+              {timedOut && <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, target: selectedBot })}>{t("调高超时")}</button>}
+              <button type="button" className="cete_btn cete_btn_sm" disabled={sending || archived} onClick={() => void handleResumeFromMessage(msg.id)}>
+                <Icon name="refresh" size={12} />{selectedBot.kind === 'room' ? t("从此处继续") : t("重试")}
+              </button>
+            </ReplyEnding>
           ) : null}
           {!failed && msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? (
             <div className="cete_mentions_bar">
@@ -346,8 +335,8 @@ export function MessageList({
               })
             }}
             onRegenerate={() => void handleRegenerateMessage(msg)}
-            onSaveMemory={clean ? undefined : () => setSaveMemoryTarget({ messageId: msg.id, text: body })}
-            onSaveSkill={() => setSaveSkillTarget({ messageId: msg.id, text: msg.text })}
+            onSaveMemory={clean || (failed && !stopped) || !body ? undefined : () => setSaveMemoryTarget({ messageId: msg.id, text: body })}
+            onSaveSkill={(failed && !stopped) || !body ? undefined : () => setSaveSkillTarget({ messageId: msg.id, text: msg.text })}
             onDelete={() => void handleDeleteMessage(msg.id)}
           />
         </div>
@@ -357,11 +346,12 @@ export function MessageList({
 
   const renderDraft = (d: StreamingDraft) => {
     const speaker = botById.get(d.botId)
-    const phase: AvatarState = run?.speakerId === d.botId
-      ? run.waiting ? 'waiting' : run.phase
+    const state = run?.speakers?.get(d.botId)
+    const phase: AvatarState = waitingHere(d.botId) ? 'waiting' : state
+      ? state.waiting ? 'waiting' : state.phase
       : d.text ? 'working' : 'thinking'
     return (
-      <div className="cete_turn" data-role="bot" data-room={selectedBot.kind === 'room' || undefined} data-live="true" data-relay={Boolean(d.replyToBotName)}>
+      <div key={'live-' + d.botId} className="cete_turn" data-role="bot" data-room={selectedBot.kind === 'room' || undefined} data-live="true" data-relay={Boolean(d.replyToBotName)}>
         <div className="cete_turn_head">
           <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor || speaker?.avatarColor || '#334155'} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
           <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>
@@ -378,7 +368,7 @@ export function MessageList({
           {d.reasoning ? (
             <ThinkingBlock text={d.reasoning} live={d.reasoningStartedAt !== undefined} startedAt={d.reasoningStartedAt} thinkingMs={d.thinkingMs} defaultExpanded={expandedReplies} />
           ) : null}
-          {d.steps.length > 0 ? <ToolSteps workspace={workspace} steps={d.steps} senderId={d.botId} senderName={d.botName} live defaultExpanded={expandedReplies} /> : null}
+          {d.steps.length > 0 ? <ToolSteps workspace={workspace} steps={d.steps} senderId={d.botId} senderName={d.botName} waitingCalls={waitingCalls} live defaultExpanded={expandedReplies} /> : null}
           {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (
             <div className="cete_streaming"><SafeMarkdown workspace={workspace} text={d.text} />{d.reasoningStartedAt === undefined && <span className="cete_caret" />}</div>
@@ -414,7 +404,14 @@ export function MessageList({
   )
   let inserted = false
   const rendered: React.ReactNode[] = []
-  for (const msg of messages) {
+  const live = run?.targetId === selectedBot.id ? drafts : []
+  // Finished and live replies of one group share the order the user addressed them in.
+  for (const item of inAddressedOrder<MessageRecord | StreamingDraft>([...messages, ...live])) {
+    if ('startedAt' in item) {
+      rendered.push(renderDraft(item))
+      continue
+    }
+    const msg = item
     if (compaction && msg.seq > compaction.upToSeq && !inserted) {
       rendered.push(dividerBar)
       inserted = true
@@ -460,7 +457,6 @@ export function MessageList({
         onEdit={memory => { setProfileId(''); setEditorMode({ open: true, target: profile, memory }) }}
       />}
       {unanchored.length > 0 && <MemorySuggestionList suggestions={unanchored} bots={bots} onResolved={onResolved} />}
-      {run?.targetId === selectedBot.id && draft ? renderDraft(draft) : null}
     </>
   )
 }

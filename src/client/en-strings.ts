@@ -1,6 +1,7 @@
 import { enSessionList } from './en-session-list.ts'
 import { sessionFilterStrings } from './en-session-filter.ts'
 import { enPermissions } from './en-permissions.ts'
+import { enAttention } from './en-attention.ts'
 import { enTelemetry } from './en-telemetry.ts'
 import { navStrings } from './en-nav.ts'
 
@@ -96,6 +97,7 @@ export const en: Record<string, string> = {
   ...enSessionList,
   ...enTelemetry,
   ...enPermissions,
+  ...enAttention,
   "频道权限": "Channel access",
   "按 Enter 确认，Esc 取消": "Enter to apply, Esc to cancel",
   "不推理": "Off",
@@ -1242,9 +1244,7 @@ export const en: Record<string, string> = {
   "共享工作区": "Shared workspace",
   "固定角色说明与频道备忘（兼容旧版配置）": "Pinned role notes and channel notes (for older configs)",
   "关闭": "Close",
-  "关闭（Esc）": "Close (Esc)",
   "关闭群聊面板": "Close channel panel",
-  "关闭设置": "Close settings",
   "打开{name}的记忆设置": "Open memory settings for {name}",
   "管理记忆": "Manage memory",
   "管理技能": "Manage skills",
@@ -1300,7 +1300,6 @@ export const en: Record<string, string> = {
   "检查状态": "Check status",
   "简介": "Description",
   "建议归档过时记忆": "Archive this outdated memory",
-  "将清空 Cete 托管的 workspaces 目录下的全部文件（不会影响你手动指定的外部项目目录）。此操作无法撤销。": "This deletes every file in Cete-managed workspaces. Directories you chose yourself are left alone. This cannot be undone.",
   "将清空所有智能体与团队房间的历史对话记录（不会删除角色本身）。此操作无法撤销。": "This clears conversation history for every agent and team channel. The agents themselves are kept. This cannot be undone.",
   "将删除所有已上传的图片与文件附件缓存。历史消息中的附件将无法再预览。": "This deletes every cached image and file. Attachments in past messages can no longer be previewed.",
   "角色": "Agent",
@@ -1428,7 +1427,6 @@ export const en: Record<string, string> = {
   "轻量流式对话，不调用工具。": "Lightweight streaming chat, with no tool calls.",
   "轻量思考，响应更快": "Lighter reasoning, faster replies",
   "清除已保存的本地 API Key": "Clear the saved local API key",
-  "清空 Cete 托管的 workspaces 临时产物": "Clear temporary files in Cete-managed workspaces",
   "清空对话记录": "Clear conversation",
   "清空记录": "Clear history",
   "清空全部角色与团队的历史消息记录": "Clear message history for every agent and team",

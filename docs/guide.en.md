@@ -373,6 +373,17 @@ flowchart TD
 | **Roundtable** | Ask members to discuss an issue over several rounds. They can use `[PASS]` when they have nothing to add. |
 | **Single round** | Get one reply from each selected member in order. |
 
+### Mention several members
+
+| What you write | Who replies |
+| --- | --- |
+| `@A and @B compare both options` | A and B reply at the same time, without seeing each other's answer. |
+| `@A fix login, @B write the docs` | A and B reply at the same time, each with their own part. |
+| `@A draft it, then @B review it` | A replies first. B reads the result, then replies. |
+| `@A review what @B wrote` | Only A replies. |
+
+Before you send, a line above the message box shows who will reply and whether they reply together. Use the button next to it to switch. This works the same way in all four modes. A roundtable first collects independent views at the same time, then discusses them in turn. Members who reply together cannot message or hand off to each other, and take turns running commands in a shared folder.
+
 Teammates can consult each other with `cete_dm`. The current task can use the result. Write `@name` in a message to link to a teammate’s chat. Matching words in prose, filenames and code examples stay as written.
 
 The workbench supports text and image attachments, queue and handoff status, expandable reasoning and tool steps, cancellation, long-context compaction, and per-turn timeouts from 10 to 1800 seconds. A failed or interrupted speaker can resume without restarting completed speakers. Image input requires a compatible model.

@@ -1,6 +1,8 @@
 import { t } from '../i18n.ts'
 import React from 'react'
 import type { BotTeamActivityItem, PublicBotRecord } from '../../shared/types.ts'
+import { failureText } from '../attention/failure.ts'
+import { ReplyEnding } from '../attention/ReplyEnding.tsx'
 import { BotAvatar } from '../avatars.tsx'
 import { DivingIndicator, formatDuration } from '../chatParts.tsx'
 import { Icon } from '../icons.tsx'
@@ -104,10 +106,8 @@ export function TeamActivity({
                 <div className="cete_activity_body">
                   {item.text ? <SafeMarkdown text={item.text} /> : null}
                   {failed ? (
-                    <div className="cete_err_line">
-                      <Icon name="x" size={14} strokeWidth={2.2} />
-                      <span>{item.status === 'aborted' ? t("已中止") : item.error || t("执行失败")}</span>
-                    </div>
+                    item.status === 'aborted' ? <ReplyEnding tone="neutral" text={t("这条回复已中止。")} />
+                      : <ReplyEnding tone="error" text={failureText(item.error)} raw={item.error} />
                   ) : null}
                 </div>
                 {meta ? <div className="cete_activity_meta">{meta}</div> : null}

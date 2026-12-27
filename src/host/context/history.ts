@@ -78,18 +78,18 @@ export function checkpointTranscript(store: CeteStore, messages: readonly Messag
 
 interface TurnHistory {
   userMessage: MessageRecord
-  replies: MessageRecord[]
   resumeHistory?: MessageRecord[]
-  attemptedCompaction?: boolean
+  /** One attempt per run. Members who answer at the same time wait for the same summary. */
+  compaction?: Promise<unknown>
   readHistoryAttachment?: ReturnType<typeof attachmentReader>
 }
 
 export async function prepareHistory(
   store: CeteStore, maintenance: ConversationMaintenance,
   targetId: string, run: TurnHistory, limit: number, signal: AbortSignal,
-  includeReplies = true, sessionId?: string,
+  replies: readonly MessageRecord[], sessionId?: string,
 ) {
-  const { userMessage, replies, resumeHistory } = run
+  const { userMessage, resumeHistory } = run
   const ref = historyTarget(targetId, sessionId)
   // Use the same cutoff for the raw window and the checkpoint. Background
   // deliveries and sibling replies may already have been appended to disk.
@@ -103,12 +103,12 @@ export async function prepareHistory(
     return { compaction, messages }
   }
   let history = snapshot()
-  if (!resumeHistory && !run.attemptedCompaction && history.messages.length > limit) {
-    run.attemptedCompaction = true
+  if (!resumeHistory && history.messages.length > limit) {
     try {
-      await maintenance.compactHistory(targetId, {
+      run.compaction ??= maintenance.compactHistory(targetId, {
         beforeSeq, sessionId, keepRecent: Math.floor(limit * 0.75), signal,
       })
+      await run.compaction
     } catch {
       // A failed summarizer must not block the actual reply or overwrite history.
       signal.throwIfAborted()
@@ -116,7 +116,7 @@ export async function prepareHistory(
     history = snapshot()
   }
 
-  const all = maintenance.forPrompt(targetId, includeReplies ? [...history.messages, ...replies] : history.messages)
+  const all = maintenance.forPrompt(targetId, [...history.messages, ...replies])
   const messages = all.slice(-limit)
   const overflow = all.slice(0, -limit)
   // Even a long roundtable must keep the original request and its attachments.

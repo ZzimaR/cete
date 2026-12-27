@@ -37,7 +37,7 @@ async function shot(name) {
   await page.mouse.move(1, 1)
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const issues = await main.evaluate(node => [...node.querySelectorAll(
-    '.cete_thread, .cete_turn, .cete_edit_inline, .cete_user_bubble, .cete_process_body, .cete_steps, .cete_step_head, .cete_think_body, .cete_reply_footer, .cete_err_line, .cete_composer'
+    '.cete_thread, .cete_turn, .cete_edit_inline, .cete_user_bubble, .cete_process_body, .cete_steps, .cete_step_head, .cete_think_body, .cete_reply_footer, .cete_ending, .cete_composer'
   )].filter(el => el.checkVisibility() && !el.closest('[inert]') && el.clientWidth && el.scrollWidth > el.clientWidth + 1).map(el => [el.className, el.clientWidth, el.scrollWidth]))
   if (issues.length) layoutIssues.push([name, issues])
   if (CETE_SHOTS) await main.screenshot({ path: CETE_SHOTS + '/' + name + '.png', animations: 'disabled' })
@@ -106,12 +106,12 @@ try {
     steps: [{ ...steps[0], status: 'error', resultPreview: 'Timeout after 30s' }] }]
   await appearance('dark', desktop)
   await open()
-  await main.locator('.cete_err_line').waitFor()
+  await main.locator('.cete_ending').waitFor()
   await details.locator('.cete_step_head').first().click()
   await shot('desktop-05-error')
   await appearance('light', phone)
   await shot('phone-05-error')
-  assert.ok(await main.locator('.cete_err_action_btn').evaluateAll(nodes => nodes.length === 2 &&
+  assert.ok(await main.locator('.cete_ending_actions .cete_btn').evaluateAll(nodes => nodes.length === 2 &&
     nodes.every(node => node.scrollHeight <= node.clientHeight + 1)))
   const dm = { ...steps[0], name: 'cete_dm', dmTargetId: 'bot-researcher', dmTargetName: 'Orca',
     argsPreview: JSON.stringify({ bot: 'Orca', message: '能帮我复核接口吗？' }),
@@ -181,7 +181,7 @@ try {
   await emit({ type: 'bot-start', botId: 'bot-architect', botName: 'Moby', mode: 'agent' })
   await main.locator('.cete_diving').waitFor()
   await shot('desktop-07-sent')
-  await emit({ type: 'reasoning-delta', delta: reasoning })
+  await emit({ type: 'reasoning-delta', botId: 'bot-architect', delta: reasoning })
   await main.locator('.cete_think[data-live=true][data-open=false]').waitFor()
   await shot('desktop-08-compact')
   await main.locator('.cete_think_head').click()
@@ -191,8 +191,8 @@ try {
   assert.equal(await thought.locator('.cete_think_body').evaluate(el => getComputedStyle(el).maskImage), 'none')
   await appearance('light', phone)
   await shot('phone-08-thinking')
-  await emit({ type: 'tool-call', step: steps[0] })
-  await emit({ type: 'tool-call', step: { ...steps[1], status: 'running', endedAtMs: undefined, startedAtMs: Date.now() } })
+  await emit({ type: 'tool-call', botId: 'bot-architect', step: steps[0] })
+  await emit({ type: 'tool-call', botId: 'bot-architect', step: { ...steps[1], status: 'running', endedAtMs: undefined, startedAtMs: Date.now() } })
   await main.locator('.cete_steps_toggle').waitFor()
   await shot('phone-09-running')
   await appearance('dark', desktop)
@@ -207,18 +207,18 @@ try {
   await shot('phone-10-running-open')
   await appearance('dark', desktop)
   await shot('desktop-10-running-open')
-  await emit({ type: 'tool-result', step: steps[1] })
-  await emit({ type: 'text-delta', delta: text })
+  await emit({ type: 'tool-result', botId: 'bot-architect', step: steps[1] })
+  await emit({ type: 'text-delta', botId: 'bot-architect', delta: text })
   await main.locator('.cete_streaming').waitFor()
   await shot('desktop-11-reply')
   assert.equal(await main.locator('.cete_caret').isVisible(), false)
   assert.equal(await main.locator('.cete_streaming li').last().evaluate(el => getComputedStyle(el, '::after').display), 'inline-block')
-  await emit({ type: 'reasoning-delta', delta: '\n检查响应时序。'.repeat(40) })
+  await emit({ type: 'reasoning-delta', botId: 'bot-architect', delta: '\n检查响应时序。'.repeat(40) })
   await main.locator('.cete_think[data-live=true][data-open=false] .cete_think_head').click()
   const liveText = thought.locator('.cete_think_body')
   await liveText.waitFor()
   await liveText.evaluate(el => { el.scrollTop = 20; el.dispatchEvent(new Event('scroll')) })
-  await emit({ type: 'reasoning-delta', delta: '\n确认最终结果。' })
+  await emit({ type: 'reasoning-delta', botId: 'bot-architect', delta: '\n确认最终结果。' })
   await liveText.filter({ hasText: /确认最终结果/ }).waitFor()
   assert.equal(await liveText.evaluate(el => el.scrollTop), 20)
   await shot('desktop-12-reread')

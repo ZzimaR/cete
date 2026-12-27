@@ -52,6 +52,7 @@ export function taskActivity(
   }
   return {
     onReasoningDelta: activity,
+    onWaiting: activity,
     onTextDelta(delta) {
       activity()
       if (!live || live.suppressPreview) return

@@ -226,7 +226,7 @@ export const taskStyles = `
 }
 .cete_receipt_bar > span { min-width: 0; overflow-wrap: anywhere; }
 .cete_receipt_bar .cete_text_action { margin: 0; flex: none; max-width: 100%; padding-inline: 4px; font-weight: 500; }
-.cete_receipt_bar .cete_md_bot_chip { vertical-align: middle; margin-left: 0; }
+.cete_receipt_bar .cete_md_bot_chip { margin-left: 0; }
 .cete_review_receipt .cete_timeline { margin-top: 8px; }
 .cete_review_request { margin-top: 8px; font-size: 13px; }
 .cete_review_request summary { cursor: pointer; }

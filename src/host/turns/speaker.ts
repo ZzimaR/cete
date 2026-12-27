@@ -68,20 +68,36 @@ interface SpeakerRun {
   hostToolNames: ReadonlySet<string>
   replies: MessageRecord[]
   resumeHistory?: MessageRecord[]
-  attemptedCompaction?: boolean
+  compaction?: Promise<unknown>
   resumeContext: NonNullable<MessageRecord['resumeContext']>
   removePassedReply: (messageId: string) => void
 }
 
+function ownPart(speaker: BotRecord, item: QueuedTurn, roomMode: RoomMode, hasEarlierReplies: boolean): string {
+  const who = `Reply only as ${speaker.name} (${speaker.description || 'team member'}).`
+  if (item.together && roomMode === 'roundtable') {
+    return `${who} Every member is giving an independent first view right now, so you cannot see theirs yet. Discussion follows in the next round.`
+  }
+  return [
+    who,
+    item.together ? 'Other members are answering separately at the same time.' : 'Other members answer their own parts in their own turns.',
+    "Identify the part assigned to your role, check it against the user's inputs, and return just that part in the requested format.",
+    hasEarlierReplies ? 'Earlier members have already replied to this message. Build on their results where your part depends on them.' : '',
+    item.together && speaker.mode === 'agent' ? 'Teammates may be changing files in the same folder. Edit only what your part needs, and read a file again right before you change it.' : '',
+  ].filter(Boolean).join(' ')
+}
+
 async function runModel(
-  services: SpeakerServices, run: SpeakerRun, item: QueuedTurn, turnsExecuted: number,
+  services: SpeakerServices, run: SpeakerRun, collabContext: CollaborationContext, earlierReplies: readonly MessageRecord[],
+  item: QueuedTurn, turnsExecuted: number,
   route: ResolvedRoute, signal: AbortSignal, callbacks: TurnStreamCallbacks,
 ) {
-  const { target, roomMode, maxTurns, coordinatorBot, collabContext, hostToolNames, options,
+  const { target, roomMode, maxTurns, coordinatorBot, hostToolNames, options,
     userMessage, originalTaskContent, cfg } = run
   const speaker = item.bot
   const turnsRemaining = maxTurns - turnsExecuted + 1
-  const separateReplies = roomMode === 'relay' && item.round === 1 && run.initialSpeakers.length > 1
+  // Teammates who answer at the same time are busy, so asking one would wait for a reply that is still running.
+  const separateReplies = Boolean(item.together) || (Boolean(item.shared) && (roomMode === 'relay' || roomMode === 'coordinator'))
   const personalLookup = speaker.mode === 'chat' && target.kind === 'room' && roomMode === 'relay'
     && !item.replyTo && isPersonalLookup(userMessage.text, speaker, collabContext.peers)
   collabContext.allowHandoff = !separateReplies && !personalLookup && target.kind === 'room'
@@ -138,15 +154,13 @@ async function runModel(
   let conversationTokens: number
   const activeWindow = speaker.mode === 'agent' ? Math.min(cfg.maxHistoryMessages, 16) : cfg.maxHistoryMessages
   const { messages, compaction, earlier } = await prepareHistory(
-    services.store, services.maintenance, target.id, run, activeWindow, signal, !separateReplies, collabContext.sessionId,
+    services.store, services.maintenance, target.id, run, activeWindow, signal, earlierReplies, collabContext.sessionId,
   )
   const isRoom = target.kind === 'room'
   const entries = buildConversationEntries(services.store, messages, {
     speaker, isRoom, currentUserMessageId: userMessage.id,
   })
-  const assignment = separateReplies
-    ? `Reply only as ${speaker.name} (${speaker.description || 'team member'}). Other members are answering separately. Identify the part assigned to your role, check it against the user's inputs, and return just that part in the requested format.`
-    : item.objective
+  const assignment = item.objective ?? (separateReplies ? ownPart(speaker, item, roomMode, earlierReplies.length > 0) : undefined)
   const promptInput = fitConversation({
     entries, speaker, isRoom, originalTaskContent, assignment, replyToBotName: item.replyTo?.name, compaction, earlier,
   }, route, effectiveSystem)
@@ -211,7 +225,10 @@ export async function executeSpeakerTurn(
   services: SpeakerServices, run: SpeakerRun, item: QueuedTurn, turnsExecuted: number,
   queue: readonly QueuedTurn[], replacesMessageId?: string,
 ): Promise<RoomTurnOutcome> {
-  const { runId, target, cfg, signal, emit, turnTimeoutSec, maxTurns, roomMode, collabContext, replies, resumeContext } = run
+  const { runId, target, cfg, signal, emit, turnTimeoutSec, maxTurns, roomMode, replies, resumeContext } = run
+  // Turns can overlap, so each one keeps its own handoffs, evidence and task. The consultation budget stays shared.
+  const collabContext = { ...run.collabContext }
+  const earlierReplies = [...replies]
   const speaker = item.bot
   const slotScope = `${target.id}::${collabContext.sessionId ?? '__legacy__'}`
   const releaseAgent = await services.scheduler.acquire(speaker, signal, () => {
@@ -242,6 +259,7 @@ export async function executeSpeakerTurn(
     ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
     ...(item.replyTo ? { replyToBotId: item.replyTo.id, replyToBotName: item.replyTo.name } : {}),
     ...(target.kind === 'room' ? { round: item.round } : {}),
+    ...(item.together ? { together: item.together } : {}),
     thinkingMs: updateThinking(thinking, false).thinkingMs,
     durationMs: Date.now() - turnStartedAt,
     modeUsed: speaker.mode,
@@ -275,6 +293,7 @@ export async function executeSpeakerTurn(
       mode: speaker.mode,
       modelUsed: modelLabel,
       ...(item.replyTo ? { replyToBotName: item.replyTo.name } : {}),
+      ...(item.together ? { together: item.together } : {}),
       ...(target.kind === 'room' ? { turnIndex: turnsExecuted, maxTurns } : {}),
     })
 
@@ -294,6 +313,7 @@ export async function executeSpeakerTurn(
         partialText += delta
         emit({ type: 'text-delta', runId, botId: speaker.id, delta })
       },
+      onWaiting: () => { if (!turnController.signal.aborted) turnWatchdog.touch() },
       onToolCall: (step) => {
         if (turnController.signal.aborted) return
         turnWatchdog.touch()
@@ -311,11 +331,11 @@ export async function executeSpeakerTurn(
       },
     }
 
-    const { output, trace } = await runModel(services, run, item, turnsExecuted, route, turnController.signal, callbacks)
+    const { output, trace } = await runModel(services, run, collabContext, earlierReplies, item, turnsExecuted, route, turnController.signal, callbacks)
 
     partialChanges = output.changes
     if (turnController.signal.aborted) throw new CeteError('Turn cancelled.', 'CETE_ABORTED')
-    if (!output.changes?.length && roomMode === 'roundtable' && isRoundtablePass(item, output, replies)) {
+    if (!output.changes?.length && roomMode === 'roundtable' && isRoundtablePass(item, output, earlierReplies)) {
       if (replacesMessageId) run.removePassedReply(replacesMessageId)
       replyCommitted = true
       if (publicTask) services.tasks.markCompleted(publicTask.id, output.text)
@@ -398,7 +418,7 @@ export async function executeSpeakerTurn(
       ...replyMetadata(),
       resumeContext: {
         ...resumeContext,
-        replyIds: [...(resumeContext.replyIds ?? []), ...replies.map(reply => reply.id)],
+        replyIds: [...(resumeContext.replyIds ?? []), ...earlierReplies.map(reply => reply.id)],
       },
       changes: partialChanges,
       text: partialText.trim(),

@@ -27,13 +27,16 @@ export function activityCounts(steps: readonly ToolStep[]) {
   const done = new Map<Activity, number>()
   const active: ToolStep[] = []
   const failed: ToolStep[] = []
+  // The user's own refusal is an answer, not a malfunction.
+  const declined: ToolStep[] = []
   for (const step of steps) {
     if (step.status === 'running') active.push(step)
+    else if (step.declined) declined.push(step)
     else if (step.status === 'error') failed.push(step)
     else {
       const key = toolActivity(step.name)
       done.set(key, (done.get(key) ?? 0) + 1)
     }
   }
-  return { done, active, failed }
+  return { done, active, failed, declined }
 }

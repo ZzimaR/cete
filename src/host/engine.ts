@@ -1,4 +1,6 @@
 import { historyTarget } from '../shared/sessions/catalog.ts'
+import { inAddressedOrder } from '../shared/sessions/reply-group.ts'
+import { planSpeakers, type ReplyOrder } from '../shared/speaker-plan.ts'
 import { formatQuotedContext, sanitizeMessageQuote } from '../shared/quote.ts'
 import type { MemorySource } from '../shared/consolidation.ts'
 import { ASSIGNMENT_GUIDANCE, DELIVERY_GUIDANCE, ROLE_DESIGN } from '../shared/roles.ts'
@@ -32,6 +34,7 @@ import type {
   RoomMode,
   ToolStep,
   TeamDraft,
+  AttentionSnapshot,
 } from '../shared/types.ts'
 import { type RawCeteConfig, readCeteConfig, type ResolvedCeteConfig } from './config.ts'
 import { CeteError, errorMessage, isAbortError } from './errors.ts'
@@ -40,9 +43,9 @@ import { CeteMemoryService } from './memory/service.ts'
 import { buildDeliveryStageSummary, cascadeFailDependents, deliverTaskNotice, reportTaskError } from './tasks/lifecycle.ts'
 import {
   buildRoutingPrompt, speakerCapabilityHint, extractExplicitRoomMentions,
-  directRoomSpeakers, parseSpeakers, reviewAssignment, validateSequence,
+  parseSpeakers, reviewAssignment, validateSequence,
 } from './collaboration/router.ts'
-import { planRoomContinuation, type QueuedTurn } from './collaboration/room-queue.ts'
+import { openingTurns, planRoomContinuation, takeTurns, type QueuedTurn } from './collaboration/room-queue.ts'
 import { combineSignals, combineSignalsWithWatchdog } from './watchdog.ts'
 import {
   TaskExecutor, type TaskVerifier, MAX_ASYNC_HOPS, MAX_DM_CALLS_PER_RUN, TASK_LEASE_HEARTBEAT_MS,
@@ -68,6 +71,7 @@ import { runCustomOpenAiTurn } from './turns/custom-openai.ts'
 import { DshAgentRunner } from './turns/dsh-agent.ts'
 import { DshChatRunner } from './turns/dsh-chat.ts'
 import { DshTurnImages } from './turns/dsh-images.ts'
+import { ApprovalDesk } from './approvals.ts'
 import { describeProgress, taskActivity, type TaskProgress } from './tasks/progress.ts'
 import type { TurnOutput } from './turns/types.ts'
 
@@ -96,6 +100,8 @@ export interface AskOptions {
   asyncDispatch?: boolean
   dispatchMode?: DispatchMode
   reviewReworks?: number
+  /** Overrides the order read from the message when several members are mentioned. */
+  replyOrder?: ReplyOrder
   signal?: AbortSignal
   onEvent?: (event: CeteStreamEvent) => void
   /** Optional parent DSH session id for native approval routing when invoked from a DSH agent tool. */
@@ -149,6 +155,7 @@ export class CeteRuntime {
   readonly memory: CeteMemoryService
   readonly outbox: MessageOutbox
   readonly tasks: CeteTaskInboxService
+  readonly approvals = new ApprovalDesk()
 
   constructor(
     private readonly ctx: Context,
@@ -202,6 +209,7 @@ export class CeteRuntime {
       ctx,
       store,
       memory: this.memory,
+      approvals: this.approvals,
       images,
       collaboration,
       getConfig: () => this.getConfig(),
@@ -494,6 +502,7 @@ export class CeteRuntime {
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
+    this.approvals.dispose()
     this.schedules.dispose()
     clearInterval(this.recoveryTimer)
     this.executor.dispose()
@@ -888,8 +897,16 @@ export class CeteRuntime {
     }
   }
 
+  /** Everything that needs the user, across conversations. Polling also proves someone can answer. */
+  attention(): AttentionSnapshot {
+    this.approvals.markSeen()
+    const running = new Set(this.executor.busyOwners())
+    for (const run of this.activeRuns.values()) running.add(run.botId)
+    return { approvals: this.approvals.list(), failures: this.store.listFailures(), running: [...running] }
+  }
+
   /**
-   * Semantic routing for unaddressed messages and ambiguous member references.
+   * Semantic routing for messages that address nobody, or only talk about a member.
    * Uses a tiny structured LLM call to choose which member(s) should respond, falling back
    * to one active owner or the first member on unparseable output or error.
    */
@@ -900,13 +917,12 @@ export class CeteRuntime {
     hostToolNames: ReadonlySet<string>,
     cfg: ResolvedCeteConfig,
     signal: AbortSignal,
-    leading: BotRecord | undefined,
+    mentioned: BotRecord[],
     sessionId?: string,
   ): Promise<BotRecord[]> {
     if (!allMembers.length) return []
-    const addressed = leading && userText.trimStart().toLowerCase().startsWith('@' + leading.name.toLowerCase()) ? leading : undefined
     const fallback = () => {
-      if (addressed) return [addressed]
+      if (mentioned.length) return mentioned
       const active = this.tasks.listTasks({ preview: true, conversationId: room.id, sessionId, status: 'active', limit: 20 })
         .find(task => task.mode !== 'sync' && allMembers.some(member => member.id === task.ownerId))
       return [allMembers.find(m => m.id === active?.ownerId) ?? allMembers[0]!]
@@ -1629,6 +1645,7 @@ export class CeteRuntime {
             ? { replyTo: { id: failedMsg.replyToBotId, name: failedMsg.replyToBotName } }
             : {}),
           round: failedMsg.round ?? 1,
+          ...(failedMsg.together ? { together: failedMsg.together } : {}),
         }]
         if (target.kind === 'room' && roomMode === 'coordinator' && coordinatorBot && resumeSpeaker.id !== coordinatorBot.id) {
           pendingCoordinatorSynthesis = true
@@ -1657,17 +1674,20 @@ export class CeteRuntime {
 
         const hostToolNamesForRoute = new Set((await this.catalog.effective()).map(t => t.name))
         controller.signal.throwIfAborted()
+        let stages: BotRecord[][]
         const explicitUserMentions = target.kind === 'room'
           ? extractExplicitRoomMentions(text, allMembers)
           : []
         if (target.kind === 'room') {
-          const direct = explicitUserMentions.length ? directRoomSpeakers(text, explicitUserMentions, background) : []
+          // The user's own choice of speakers. A router could return fewer and drop someone silently.
+          stages = planSpeakers(text, allMembers, options.replyOrder)
+          const addressed = [...new Set(stages.flat())]
           if (review) {
             initialSpeakers = [review.owner]
           } else if (dispatch === 'coordinator') {
             initialSpeakers = [allMembers[0]!]
-          } else if (direct.length) {
-            initialSpeakers = direct
+          } else if (addressed.length) {
+            initialSpeakers = addressed
           } else if (roomMode === 'coordinator' && !explicitUserMentions.length) {
             initialSpeakers = [allMembers[0]!]
           } else if (roomMode === 'relay' || explicitUserMentions.length) {
@@ -1678,13 +1698,18 @@ export class CeteRuntime {
               hostToolNamesForRoute,
               cfg,
               controller.signal,
-              explicitUserMentions[0], sessionId,
+              explicitUserMentions, sessionId,
             )
+            stages = [initialSpeakers]
           } else {
             initialSpeakers = allMembers
+            // Independent first views, then a discussion. Single-round members answer in turn.
+            stages = roomMode === 'roundtable' ? [allMembers] : allMembers.map(member => [member])
           }
+          if (dispatch === 'coordinator' || !stages.length) stages = [initialSpeakers]
         } else {
           initialSpeakers = [target]
+          stages = [initialSpeakers]
         }
 
         if (controller.signal.aborted) throw new CeteError('Run cancelled.', 'CETE_ABORTED')
@@ -1715,7 +1740,7 @@ export class CeteRuntime {
           return { runId, ...(sessionId ? { sessionId } : {}), target, userMessage, replies: [ack] }
         }
 
-        queue = initialSpeakers.map(bot => ({ bot, round: 1 }))
+        queue = openingTurns(stages)
       }
 
       const hostToolNames = new Set(this.listHostTools().map(t => t.name))
@@ -1756,44 +1781,65 @@ export class CeteRuntime {
         if (controller.signal.aborted) {
           throw new CeteError('Run cancelled.', 'CETE_ABORTED')
         }
-        const item = queue.shift()!
-        const speaker = item.bot
-        turnsExecuted += 1
+        // Usually one member. Several when the user addressed them together.
+        const turns = takeTurns(queue, maxTurns - turnsExecuted)
+        const firstTurn = turnsExecuted + 1
+        turnsExecuted += turns.length
 
-        const replacesMessageId = turnsExecuted === 1 ? resumeMessageId || undefined : undefined
+        const replacesMessageId = firstTurn === 1 ? resumeMessageId || undefined : undefined
+        const active = new Set(turns.map(turn => turn.bot.id))
         const emitQueueUpdate = (): void => {
+          if (target.kind !== 'room') return
           emit({
             type: 'queue-update',
             runId,
-            currentBotId: speaker.id,
+            currentBotId: [...active][0] ?? turns[0]!.bot.id,
+            ...(turns.length > 1 ? { activeBotIds: [...active] } : {}),
             queuedBotIds: queue.map(q => q.bot.id),
             turnIndex: turnsExecuted,
             maxTurns,
           })
         }
-        if (target.kind === 'room') emitQueueUpdate()
-
-        const outcome = await executeSpeakerTurn(services, run, item, turnsExecuted, queue, replacesMessageId)
-        if (target.kind !== 'room') continue
-        if (outcome.kind === 'pass') {
-          if (++consecutivePasses >= initialSpeakers.length) break
-        } else if (outcome.kind === 'reply') {
-          consecutivePasses = 0
-        }
-        const next = planRoomContinuation({
-          mode: roomMode,
-          current: item,
-          queue,
-          initialSpeakers,
-          turnsRemaining: maxTurns - turnsExecuted,
-          coordinator: coordinatorBot,
-          pendingSynthesis: pendingCoordinatorSynthesis,
-          outcome,
-        })
-        pendingCoordinatorSynthesis = next.pendingSynthesis
-        if (!next.added.length) continue
-        queue.push(...next.added)
         emitQueueUpdate()
+
+        const repliesBefore = replies.length
+        // Wait for everyone. One failure must not discard what the others are writing.
+        const results = await Promise.allSettled(turns.map(async (item, index) => {
+          try {
+            return await executeSpeakerTurn(services, run, item, firstTurn + index, queue, replacesMessageId)
+          } finally {
+            active.delete(item.bot.id)
+            if (active.size) emitQueueUpdate()
+          }
+        }))
+        if (turns.length > 1) replies.push(...inAddressedOrder(replies.splice(repliesBefore)))
+        const outcomes = results.map(result => {
+          if (result.status === 'rejected') throw result.reason
+          return result.value
+        })
+        if (target.kind !== 'room') continue
+
+        for (const outcome of outcomes) {
+          if (outcome.kind === 'pass') consecutivePasses += 1
+          else if (outcome.kind === 'reply') consecutivePasses = 0
+        }
+        if (consecutivePasses >= initialSpeakers.length) break
+        for (const [index, item] of turns.entries()) {
+          const next = planRoomContinuation({
+            mode: roomMode,
+            current: item,
+            queue,
+            initialSpeakers,
+            turnsRemaining: maxTurns - turnsExecuted,
+            coordinator: coordinatorBot,
+            pendingSynthesis: pendingCoordinatorSynthesis,
+            outcome: outcomes[index]!,
+          })
+          pendingCoordinatorSynthesis = next.pendingSynthesis
+          if (!next.added.length) continue
+          queue.push(...next.added)
+          emitQueueUpdate()
+        }
       }
 
       emitRunErrorOnThrow = false

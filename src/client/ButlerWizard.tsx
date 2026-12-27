@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PublicBotRecord, TeamDraft } from '../shared/types.ts'
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
+import { useDiscardGuard } from './useDiscardGuard.tsx'
 import { useShellDialog } from './workbench/useShellDialog.ts'
 import { BotAvatar, getPreset } from './avatars.tsx'
 import { ceteApi } from './api.ts'
@@ -24,6 +25,9 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
   const [category, setCategory] = useState<Specialty>('all')
   const [prompt, setPrompt] = useState('')
   const [draft, setDraft] = useState<TeamDraft>()
+  // An untouched template can be picked again. Generated or edited text cannot.
+  const [pristine, setPristine] = useState<string>()
+  const guard = useDiscardGuard(draft ? JSON.stringify(draft) !== pristine : Boolean(prompt.trim()))
   const [index, setIndex] = useState(-1)
   const expanded = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -55,7 +59,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
   const sources = !draft && !single ? bots.filter(b => b.kind === 'room' && b.memberIds.length >= 2 &&
     b.memberIds.length <= 8 && b.memberIds.every(id => bots.some(m => m.kind === 'bot' && m.id === id))) : []
 
-  function preview(next: TeamDraft, reuse = false) {
+  function preview(next: TeamDraft, reuse = false, generated = false) {
     setReused(reuse)
     const used = new Set(taken)
     const name = suggest(next.name, used)
@@ -63,7 +67,9 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
     setRenamed(name !== next.name || roles.some((r, i) => r.name !== next.roles[i]?.name))
     setError('')
     setIndex(single ? 0 : -1)
-    setDraft({ ...next, name, roles })
+    const shown = { ...next, name, roles }
+    setPristine(generated ? undefined : JSON.stringify(shown))
+    setDraft(shown)
   }
 
   async function generate() {
@@ -72,7 +78,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
     const controller = new AbortController()
     request.current = controller
     try {
-      preview(await ceteApi.draftTeam(prompt.trim(), single, controller.signal))
+      preview(await ceteApi.draftTeam(prompt.trim(), single, controller.signal), false, true)
     } catch (e) {
       if (!controller.signal.aborted) setError(t('未能生成草稿，请重试或选用模板。') + ' ' + (e as Error).message)
     } finally {
@@ -126,10 +132,15 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
   </>
 
   return (
-    <dialog ref={dialog} closedby="any" className="cete_modal cete_wizard" data-browse={!draft} aria-labelledby="cete-wizard-title"
-      onCancel={e => { e.preventDefault(); if (!(draft && busy)) onClose() }}>
+    <dialog ref={dialog} closedby="any" onKeyDown={e => {
+        // Browsers may refuse to cancel a second close request, so handle Escape before it becomes one.
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+        e.preventDefault()
+        if (!(draft && busy) && !guard.asking) guard.leave(onClose)
+      }} className="cete_modal cete_wizard" data-browse={!draft} aria-labelledby="cete-wizard-title"
+      onCancel={e => { e.preventDefault(); if (!(draft && busy) && !guard.asking) guard.leave(onClose) }}>
       {!draft ? <>
-        <button className="cete_dock_close" aria-label={t('取消')} title={t('取消')} onClick={onClose}>
+        <button className="cete_dock_close" aria-label={t('取消')} title={t('取消')} onClick={() => guard.leave(onClose)}>
           <Icon name="close" size={18} />
         </button>
         <div className="cete_dock_tabs">
@@ -144,7 +155,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
             value={query} onChange={e => setQuery(e.target.value)} />
         </div>
         <CrewDock bots={bots} openStarter={openStarter} single={single} disabled={busy} category={category} select={setCategory}
-          query={query} clear={() => { setQuery(''); setCategory('all') }} preview={preview} />
+          query={query} clear={() => { setQuery(''); setCategory('all') }} preview={next => preview(next)} />
         <div className="cete_dock_footer">
           {sources.length > 0 && <select className="cete_dock_reuse" value="" aria-label={t('沿用已有团队分工')} disabled={busy}
               onChange={e => {
@@ -187,7 +198,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
           <div className="cete_modal_title_wrap">
             <div className="cete_modal_title" id="cete-wizard-title">{single ? t('确认助手') : t('确认分工')}</div>
           </div>
-          <button className="cete_dock_close" disabled={busy} aria-label={t('取消')} title={t('取消')} onClick={onClose}>
+          <button className="cete_dock_close" disabled={busy} aria-label={t('取消')} title={t('取消')} onClick={() => guard.leave(onClose)}>
             <Icon name="close" size={18} />
           </button>
         </div>
@@ -273,9 +284,10 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
       </>}
       {draft && (issue || error) && <div role="alert" className="cete_modal_error">{issue || error}</div>}
       {draft && <div className="cete_modal_foot">
-        <button className="cete_btn" disabled={busy} onClick={() => { setDraft(undefined); setError('') }}>{t('重新选择')}</button>
+        <button className="cete_btn" disabled={busy} onClick={() => guard.leave(() => { setDraft(undefined); setError('') })}>{t('重新选择')}</button>
         <button className="cete_btn cete_btn_primary" disabled={busy || !!issue} onClick={save}>{busy ? t('创建中…') : t('确认创建')}</button>
       </div>}
+      {guard.prompt}
     </dialog>
   )
 }

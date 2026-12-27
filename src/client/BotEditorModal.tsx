@@ -7,6 +7,7 @@ import { ceteApi } from './api.ts'
 import { namedCreaturePreset } from '../shared/avatars.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
 import { getPreset, presetTileColor } from './avatars/presets.ts'
+import { useDiscardGuard } from './useDiscardGuard.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { ReasoningWaves } from './ReasoningWaves.tsx'
 import { Icon } from './icons.tsx'
@@ -374,6 +375,16 @@ export function BotEditorModal({
   const [error, setError] = useState('')
   const nameRef = useRef<HTMLInputElement | null>(null)
 
+  // Compare values instead of tracking edits, so undoing a change leaves nothing to confirm.
+  const fingerprint = JSON.stringify([
+    name, description, mode, permission, presetTouched || isEdit ? [avatarPreset, avatarColor] : '', avatarEmoji, systemPrompt,
+    channelMemory, cwd, extraCwds, writeCwds, timeoutSecText, modelSource, dshRouteKey, reasoningEffort, customBaseUrl, customModel,
+    customApiKeyEnv, customApiKey, clearApiKey, temperature, maxTokens, memberIds, skillBindings, deniedTools, roleMemoryEnabled,
+    roleMemoryContent, useRoleMemory, roomMode, maxTurns,
+  ])
+  const opened = useRef(fingerprint)
+  const guard = useDiscardGuard(fingerprint !== opened.current && !saving)
+  const requestClose = () => { if (!saving) guard.leave(onClose) }
   const soloBots = allBots.filter(b => b.kind === 'bot' && b.id !== initial?.id)
   const joinedRooms = useMemo(
     () => (kind === 'bot' && initial?.id ? allBots.filter(b => b.kind === 'room' && b.memberIds.includes(initial.id)) : []),
@@ -411,15 +422,15 @@ export function BotEditorModal({
   useEffect(() => { nameRef.current?.focus() }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || saving || deleteDialogOpen ||
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || saving || deleteDialogOpen || guard.asking ||
         (e.target instanceof Element && e.target.closest('.cete_folders_add_row input'))) return
       e.preventDefault()
       e.stopPropagation()
-      onClose()
+      requestClose()
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
-  }, [onClose, saving, deleteDialogOpen])
+  })
 
   const switchKind = (next: 'bot' | 'room') => {
     if (next === kind) return
@@ -556,7 +567,7 @@ export function BotEditorModal({
 
   return (
     <>
-    <div className="cete_backdrop cete_editor_backdrop" data-project={initial?.kind === 'room'} onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) onClose() }}>
+    <div className="cete_backdrop cete_editor_backdrop" data-project={initial?.kind === 'room'} onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) requestClose() }}>
       <form className="cete_modal cete_editor_modal" role="dialog" aria-modal="true" aria-labelledby="cete-editor-title" onMouseDown={e => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="cete_modal_head">
           <BotAvatar
@@ -574,7 +585,7 @@ export function BotEditorModal({
             </div>
             <div className="cete_modal_sub">{previewSub}</div>
           </div>
-          <button type="button" className="cete_icon_btn" onClick={onClose} aria-label={t("关闭")}>
+          <button type="button" className="cete_icon_btn" onClick={requestClose} aria-label={t("关闭")}>
             <Icon name="close" size={16} />
           </button>
         </div>
@@ -1229,7 +1240,7 @@ export function BotEditorModal({
             ) : null}
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="cete_btn" onClick={onClose} disabled={saving}>{t("取消")}</button>
+            <button type="button" className="cete_btn" onClick={requestClose} disabled={saving}>{t("取消")}</button>
             <button type="submit" className="cete_btn cete_btn_primary" disabled={saving}>
               {saving ? t("保存中…") : isEdit ? t("保存") : t(room ? "创建群聊" : "创建智能体")}
             </button>
@@ -1237,6 +1248,7 @@ export function BotEditorModal({
         </div>
       </form>
     </div>
+      {guard.prompt}
       {deleteDialogOpen && initial ? (
         <ConfirmDialog
           title={t(room ? "删除群聊" : "删除智能体")}

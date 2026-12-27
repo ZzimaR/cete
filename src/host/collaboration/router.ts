@@ -6,7 +6,8 @@ import { shellTools } from '../../shared/permissionIssues.ts'
 import type { BotRecord, MessageRecord } from '../../shared/types.ts'
 import { clip } from '../text.ts'
 
-import { extractExplicitRoomMentions, isDirectAssignment } from '../../shared/mentions.ts'
+import { afterName, extractExplicitRoomMentions, isDirectAssignment } from '../../shared/mentions.ts'
+import { maskQuotedText } from '../../shared/speaker-plan.ts'
 export { extractExplicitRoomMentions, isDirectAssignment }
 
 /**
@@ -66,29 +67,9 @@ export function communicationProfile(bot: BotRecord): string {
     : '未启用代问工具'
 }
 
-function maskQuotedText(text: string): string {
-  return text.replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"|`[^`\n]*`/gu, '…')
-}
-
 // Limit this to standalone prohibitions. Quoted examples do not set policy.
 export function forbidsPublicHandoff(text: string): boolean {
   return /(?:^|[。！；，,.!;\n]|^@[^\s]+\s+)\s*(?:请)?(?:不要|禁止|别)(?:公开)?接力(?=\s*(?:$|[。！；，,.!;\n]))/u.test(maskQuotedText(text))
-}
-
-// Keep the original message for the speaker. Only mask quoted examples when deciding
-// whether a leading assignment is unambiguous enough to skip the router.
-export function directRoomSpeakers(text: string, mentioned: BotRecord[], batch: boolean): BotRecord[] {
-  if (!text.trimStart().startsWith('@')) return []
-  const unquoted = maskQuotedText(text)
-  const mentions = unquoted === text ? mentioned : extractExplicitRoomMentions(unquoted, mentioned)
-  if (isDirectAssignment(unquoted, mentions, batch)) return mentions
-  if (!batch && mentions.length > 1) {
-    const first = mentions[0]!
-    const body = unquoted.trimStart().slice(first.name.length + 1).trimStart()
-    if (isDirectAssignment(unquoted, [first]) && /^(?:请)?(?:私信|代问|私下咨询)\s*@/u.test(body)
-      && /(?:只由你|仅由你|你独自)(?:公开)?(?:答复|回复)[。！!]?$/u.test(body)) return [first]
-  }
-  return []
 }
 
 // Distinguish "let X look up ..." from "let X ask Y ...". Only restrict
@@ -110,7 +91,7 @@ export function reviewAssignment(text: string, members: BotRecord[], limit = 1) 
     throw new CeteError('请在开头依次 @ 执行人和验收人，选择两位不同的群成员。', 'CETE_INVALID_ARGS')
   }
   let objective = text.trimStart()
-  for (const member of mentions) objective = objective.slice(member.name.length + 1).replace(/^[\s,，:：]+/, '')
+  for (const member of mentions) objective = afterName(objective.slice(member.name.length + 1)).replace(/^[\s,，:：]+/, '')
   if (!objective || objective.startsWith('@') || !Number.isInteger(limit) || limit < 0 || limit > 3) {
     throw new CeteError('请在两位成员后写明任务要求，自动返工可选 0 到 3 次。', 'CETE_INVALID_ARGS')
   }
