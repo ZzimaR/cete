@@ -428,77 +428,62 @@ export function ContextTraceBar({ trace, onSource, conversationId, sessionId, me
   onOpenSkillCenter?: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const memCount = trace.loadedMemories.length
-  const skillCount = trace.loadedSkills.length
+  const quotes = trace.loadedMemories.filter(m => m.atlas)
+  const notes = trace.loadedMemories.filter(m => !m.atlas)
+  const skills = trace.loadedSkills
   const gap = trace.memoryGap
   const skipped = trace.atlas === 'unavailable' ? t("暂时无法核对记忆，这次没有引用。") : trace.atlasReason && SKIPPED_LABEL[trace.atlasReason]
   const notice = skipped && <span className="cete_hint cete_trace_skipped">{skipped}</span>
-  if (!gap && memCount === 0 && skillCount === 0) return notice || null
+  const remembered = quotes.length > 0 || notes.length > 0
+  if (!gap && !remembered && !skills.length) return notice || null
+  const summary = [
+    quotes.length > 0 && t("参考了你说过的 {count} 句话", { count: quotes.length }),
+    notes.length > 0 && t("参考了 {count} 条记忆", { count: notes.length }),
+    skills.length === 1 ? t("用了技能「{name}」", { name: skills[0]!.name }) : skills.length > 1 && t("用了 {count} 个技能", { count: skills.length }),
+  ].filter(Boolean)
   return (<>
     {notice}
     <div className="cete_trace_wrap" data-open={open}>
       <button type="button" className="cete_trace_toggle" aria-expanded={open} onClick={() => setOpen(v => !v)}>
         {gap && <MemoryUseHint advice={gap} brief />}
-        {memCount > 0 ? <span className="cete_trace_pill"><Icon name="brain" size={12} /> {t("已加载 {count} 条记忆", { count: memCount })}</span> : null}
-        {skillCount > 0 ? (
-          <span className="cete_trace_pill">
-            <Icon name="sparkle" size={12} />
-            {skillCount === 1 ? trace.loadedSkills[0]!.name : t("已加载 {count} 个技能", { count: skillCount })}
-          </span>
-        ) : null}
+        {summary.length > 0 && <Icon name={quotes.length ? 'quote' : notes.length ? 'brain' : 'sparkle'} size={13} />}
+        {summary.map(text => <span key={String(text)}>{text}</span>)}
         <Icon name="chevronDown" size={13} className="cete_trace_chev" />
       </button>
-      {open ? (
-        <div className="cete_trace_panel">
-          {memCount > 0 || gap ? (
-            <div className="cete_trace_section">
-              <div className="cete_trace_sec_head">
-                <strong>{t("这次参考的记忆")}</strong>
-                {onOpenMemoryCenter ? (
-                  <button type="button" className="cete_link_btn" onClick={onOpenMemoryCenter}>{t("管理记忆")}</button>
-                ) : null}
-              </div>
-              {trace.judgmentSource && <JudgmentNote source={trace.judgmentSource} />}
-              {gap && <div className="cete_use_gap"><MemoryUseHint advice={gap} /></div>}
-              {trace.loadedMemories.map(m => (
-                <div className="cete_use_record" key={m.id}>
-                  <div className="cete_use_head">
-                    {m.atlas ? <span>{m.atlas.spans.some(s => s.use === 'schedule') ? t("当日安排")
-                      : m.atlas.spans.some(s => s.use === 'support') ? t("关联证据") : t("用户原话")}</span>
-                      : m.use && <MemoryUseHint advice={m.use} />}
-                    <span>{m.atlas ? t("来自本会话") : m.scope === 'room' && m.type === 'decision' ? t("本群决定") : TRACE_SCOPE_LABEL[m.scope]}{m.semantic && ' · ' + t("语义匹配")}</span>
-                  </div>
-                  <div className="cete_judgment_body">
-                    <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>
-                    {m.atlas?.spans[0] && <span className="cete_judgment_note">
-                      {t("原话 · {date}", { date: new Date(m.atlas.spans[0].at).toLocaleDateString(getLocale()) })}
-                      {onSource && <button type="button" className="cete_link_btn"
-                        onClick={() => onSource(m.atlas!.messageId, m.atlas!.spans[0]!.at)}>{t("查看原话")}</button>}
-                    </span>}
-                    {m.judgmentRef && <ReportMisuse id={m.id} sessionId={sessionId} conversationId={conversationId} messageId={messageId} />}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          {skillCount > 0 ? (
-            <div className="cete_trace_section">
-              <div className="cete_trace_sec_head">
-                <strong>{t("本轮已加载技能")}</strong>
-                {onOpenSkillCenter ? (
-                  <button type="button" className="cete_link_btn" onClick={onOpenSkillCenter}>{t("管理技能")}</button>
-                ) : null}
-              </div>
-              {trace.loadedSkills.map(s => (
-                <div className="cete_trace_item" key={s.id}>
-                  <span className="cete_chip">{TRACE_REASON_LABEL[s.reason]}</span>
-                  <span>{s.name}{s.truncated ? t("（指令超长，已按预算截断）") : ''}</span>
-                </div>
-              ))}
-            </div>
-          ) : null}
+      {open && <div className="cete_trace_panel">
+        {trace.judgmentSource && <JudgmentNote source={trace.judgmentSource} />}
+        {gap && <div className="cete_use_gap"><MemoryUseHint advice={gap} /></div>}
+        {quotes.map(m => {
+          const [said] = m.atlas!.spans
+          return <div className="cete_use_record" key={m.id}>
+            <span>“{m.preview}”{m.truncated ? t("（已按预算截断）") : ''}</span>
+            <span className="cete_use_from">
+              {m.atlas!.spans.some(s => s.use === 'schedule') && <span>{t("今天的安排")}</span>}
+              {said && <time title={new Date(said.at).toLocaleString(getLocale())}>
+                {new Date(said.at).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })}</time>}
+              {said && onSource && <button type="button" className="cete_icon_btn" title={t("查看原话")} aria-label={t("查看原话")}
+                onClick={() => onSource(m.atlas!.messageId, said.at)}><Icon name="external" size={14} /></button>}
+              {m.judgmentRef && <ReportMisuse id={m.id} sessionId={sessionId} conversationId={conversationId} messageId={messageId} />}
+            </span>
+          </div>
+        })}
+        {notes.map(m => <div className="cete_use_record" key={m.id}>
+          <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>
+          <span className="cete_use_from">
+            {m.use && <MemoryUseHint advice={m.use} />}
+            <span>{m.scope === 'room' && m.type === 'decision' ? t("本群决定") : TRACE_SCOPE_LABEL[m.scope]}{m.semantic && ' · ' + t("语义匹配")}</span>
+            {m.judgmentRef && <ReportMisuse id={m.id} sessionId={sessionId} conversationId={conversationId} messageId={messageId} />}
+          </span>
+        </div>)}
+        {skills.map(s => <div className="cete_use_record" key={s.id}>
+          <span>{t("技能「{name}」", { name: s.name })}{s.truncated ? t("（指令超长，已按预算截断）") : ''}</span>
+          <span className="cete_use_from"><span>{TRACE_REASON_LABEL[s.reason]}</span></span>
+        </div>)}
+        <div className="cete_trace_manage">
+          {(remembered || gap) && onOpenMemoryCenter && <button type="button" className="cete_link_btn" onClick={onOpenMemoryCenter}>{t("管理记忆")}</button>}
+          {skills.length > 0 && onOpenSkillCenter && <button type="button" className="cete_link_btn" onClick={onOpenSkillCenter}>{t("管理技能")}</button>}
         </div>
-      ) : null}
+      </div>}
     </div>
   </>)
 }

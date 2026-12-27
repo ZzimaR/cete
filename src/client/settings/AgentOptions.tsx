@@ -1,27 +1,42 @@
 import { useState } from 'react'
-import { ConfirmDialog } from '../ConfirmDialog.tsx'
 import type { ConfigPageForm } from '../ConfigPage.tsx'
 import { t } from '../i18n.ts'
+import { Icon } from '../icons.tsx'
 import { DesktopWorkspace } from './DesktopOptions.tsx'
-import { Choice, SettingGroup, TextSetting, Toggle } from './rows.tsx'
+import { RadioList, SettingGroup, TextSetting, Toggle } from './rows.tsx'
 import { useConfigForm } from './useConfigForm.ts'
 import type { DesktopState } from './useDesktopSettings.ts'
 
 export function AgentOptions({ form, desktop }: { form?: ConfigPageForm; desktop?: DesktopState }) {
-  const { read, save, saveAll, saving, readOnly, missing } = useConfigForm(form)
-  if (missing) return <div className="cete_hint">{t("当前视图未挂载可写配置表单，请在 DSH 插件设置页中调整默认参数。")}</div>
+  if (!form) return <div className="cete_hint">{t("当前视图未挂载可写配置表单，请在 DSH 插件设置页中调整默认参数。")}</div>
+  // Until the host answers, the defaults would look like the reader's own choices.
+  if (!form.state.value && !form.state.writable) return <div className="cete_hint" role="status">{t("加载中...")}</div>
+  return <Options form={form} desktop={desktop} />
+}
+
+function Options({ form, desktop }: { form: ConfigPageForm; desktop?: DesktopState }) {
+  const { read, save, saveAll, saving, readOnly } = useConfigForm(form)
   const policy = read<string>('memoryWritePolicy', 'suggest')
   const background = read<string>('backgroundModelMode', 'follow_bot')
-  const ready = policy === 'learn' && background !== 'off'
+  const stopped = background === 'off'
   const locked = readOnly || saving
   const atlas = read<boolean>('memoryAtlas', false)
-  const [confirming, setConfirming] = useState(false)
-  // Atlas depends on both settings above it. Say so when changing one turns it off, and offer the way back.
-  const [undo, setUndo] = useState<Record<string, unknown>>()
-  const change = async (values: Record<string, unknown>, stopsAtlas: boolean) => {
-    const previous = { memoryWritePolicy: policy, backgroundModelMode: background, memoryAtlas: true }
-    setUndo(undefined)
-    if (await saveAll({ ...values, ...(stopsAtlas && { memoryAtlas: false }) }) && stopsAtlas) setUndo(previous)
+  // With the background model off, quoting would leave Chinese DMs without any recall, so both stop and resume together.
+  const [held, setHeld] = useState(false)
+  const quoting = policy === 'learn' && (atlas || (stopped && held))
+  const setBackground = async (on: boolean) => {
+    const values = { backgroundModelMode: on ? 'follow_bot' : 'off', ...(on ? held && { memoryAtlas: true } : atlas && { memoryAtlas: false }) }
+    if (await saveAll(values)) setHeld(!on && atlas)
+  }
+  // Settings outside the three common choices keep their own wording and stay visible.
+  const [more, setMore] = useState(policy === 'auto' || (policy === 'learn' && !atlas) || stopped)
+  const choose = (next: string) => {
+    setHeld(false)
+    void saveAll({
+      memoryWritePolicy: next,
+      // Quoting needs automatic saving and the background model. Another choice returns to ordinary recall.
+      ...(next === 'learn' ? { memoryAtlas: true, ...(stopped && { backgroundModelMode: 'follow_bot' }) } : atlas && { memoryAtlas: false }),
+    })
   }
   const number = (key: string, fallback: number, label: string, hint: string, unit: string, min: number, max: number) =>
     <TextSetting label={label} hint={hint} unit={unit} number={{ min, max }} disabled={readOnly}
@@ -33,47 +48,48 @@ export function AgentOptions({ form, desktop }: { form?: ConfigPageForm; desktop
         onChange={value => void save('enableAgentMode', value)} />
       {desktop && <DesktopWorkspace desktop={desktop} />}
     </SettingGroup>
-    <SettingGroup title={t("记忆")}>
-      <Choice label={t("保存记忆")} value={policy} disabled={locked} menu
-        hint={policy === 'manual' ? t("只保存你主动添加的内容。可在消息下选择「保存为记忆」。")
-          : policy === 'suggest' ? t("从对话中发现值得保留的内容时，先让你确认。")
-          : policy === 'learn' ? t("后台模型会检查短消息，按原话保存到当前会话。群内约定对成员可见。存疑时先询问，会增加用量。")
-          : t("允许自动新增记忆。建议定期在记忆页检查内容和使用范围。")}
-        options={[['manual', t("仅手动保存")], ['suggest', t("先询问我")], ['learn', t("自动记住明确约定（试用）")], ['auto', t("自动保存新增记忆")]]}
-        onChange={value => void change({ memoryWritePolicy: value }, atlas && value !== 'learn')} />
-      {policy === 'learn' && (background === 'off' || background === 'follow_bot') &&
-        <Toggle label={t("后台学习模型")} disabled={locked} value={background !== 'off'}
-          hint={t("跟随智能体的模型，会额外使用模型额度。关闭后暂停自动学习和 Atlas。")}
-          onChange={value => void change({ backgroundModelMode: value ? 'follow_bot' : 'off' }, atlas && !value)} />}
-      {undo && !atlas && <div className="cete_set_row cete_set_undo" role="status">
-        <span>{t("已同时关闭「按原话回忆」，它需要自动记住约定和后台学习模型。")}</span>
+    <SettingGroup title={t("怎么记住你说的话")}>
+      <RadioList label={t("怎么记住你说的话")} value={policy} disabled={locked} onChange={choose} options={[
+        { value: 'manual', label: t("我自己保存"), hint: t("不会自动记录。想留下什么，在消息下点「保存为记忆」。") },
+        { value: 'suggest', label: t("先问我"), hint: t("发现值得记的内容时，让你确认。") },
+        policy === 'learn' && !quoting
+          ? { value: 'learn', label: t("自动记住（试用）"), hint: t("按原话记下短消息里的明确约定，拿不准时先问你。会增加模型用量。没有开启引用原话，可在高级选项里打开。") }
+          : { value: 'learn', label: t("自动记住，并在中文私聊里引用原话（试用）"),
+            hint: t("按原话记下短消息里的明确约定，拿不准时先问你。会增加模型用量。群里的约定，成员都能看到。") },
+        ...(policy === 'auto' ? [{ value: 'auto', label: t("自动保存整理后的内容"), hint: t("由模型整理后直接新增，不会先问你。建议定期到记忆页检查。") }] : []),
+      ]} />
+      {stopped && policy !== 'manual' && <div className="cete_set_row cete_set_paused" role="status">
+        <span>{policy === 'suggest' ? t("后台学习模型已关闭，现在不会提出建议。") : t("后台学习模型已关闭，现在不会自动记住，也不会引用原话。")}</span>
         <button type="button" className="cete_btn cete_btn_sm" disabled={locked}
-          onClick={() => { setUndo(undefined); void saveAll(undo) }}>{t("恢复刚才的设置")}</button>
+          onClick={() => void setBackground(true)}>{t("打开")}</button>
       </div>}
-      <Toggle label={t("按原话回忆（Atlas 试用）")} disabled={locked} value={atlas}
-        hint={!ready ? t("在中文私聊中引用你说过的原话，并给出出处。开启时会一并打开所需的自动记忆。")
-          : t("在中文私聊中核对本会话已保存的原话。点开回复下的记忆可查看出处。英文和群聊沿用原有方式。")}
-        onChange={value => {
-          setUndo(undefined)
-          if (value && !ready) setConfirming(true)
-          else void save('memoryAtlas', value)
-        }} />
-      {atlas && ready && <Toggle label={t("聊天时顺带提醒")} disabled={locked} value={read('memoryAtlasProactive', false)}
-        hint={t("在聊天间隙提起今天的安排。关闭后仍可主动询问。准时通知请使用定时任务。")}
+      {atlas && policy !== 'learn' && <div className="cete_set_row cete_set_paused" role="status">
+        <span>{t("引用原话已打开，但它需要「自动记住」。现在中文私聊不会用到记忆。")}</span>
+        <button type="button" className="cete_btn cete_btn_sm" disabled={locked}
+          onClick={() => void save('memoryAtlas', false)}>{t("关闭引用原话")}</button>
+      </div>}
+      {quoting && !stopped && <Toggle label={t("聊天时顺带提醒今天的安排")} disabled={locked} value={read('memoryAtlasProactive', false)}
+        hint={t("在聊天间隙提起。需要准时通知时，请用定时任务。")}
         onChange={value => void save('memoryAtlasProactive', value)} />}
-      <Toggle label={t("语义召回")} value={read('semanticRecall', false)} disabled={locked}
-        hint={atlas && ready ? t("中文私聊已由「按原话回忆」处理，这项只影响英文和群聊。会增加模型用量。")
-          : policy === 'suggest'
-          ? t("后台模型会筛选记忆并核对时效。在建议模式下，还会检查当前短消息中的长期约定，需确认后生效。会增加模型用量，关闭后仍可按关键词查找。")
-          : t("让后台模型筛选相关记忆并核对时效，会增加模型用量。关闭后仍可按关键词查找。")}
-        onChange={value => void save('semanticRecall', value)} />
+      <details className="cete_set_more" open={more} onToggle={event => setMore(event.currentTarget.open)}>
+        <summary><Icon name="chevronRight" size={14} />{t("高级选项")}</summary>
+        {policy === 'learn' && !stopped && <Toggle label={t("在中文私聊里引用原话")} disabled={locked} value={atlas}
+          hint={t("核对本会话里你说过的话，再回答。关闭后仍会自动记住，查找沿用原有方式。英文和群聊不受影响。")}
+          onChange={value => void save('memoryAtlas', value)} />}
+        <Toggle label={t("自动保存整理后的内容")} disabled={locked} value={policy === 'auto'}
+          hint={t("由模型整理后直接新增，不会先问你。打开后会替换上面的选择，关闭后改为「先问我」。")}
+          onChange={value => choose(value ? 'auto' : 'suggest')} />
+        <Toggle label={t("语义召回")} value={read('semanticRecall', false)} disabled={locked}
+          hint={quoting && !stopped ? t("中文私聊已经会引用原话，这项只影响英文和群聊。会增加模型用量。")
+            : policy === 'suggest'
+            ? t("后台模型会筛选记忆并核对时效。在建议模式下，还会检查当前短消息中的长期约定，需确认后生效。会增加模型用量，关闭后仍可按关键词查找。")
+            : t("让后台模型筛选相关记忆并核对时效，会增加模型用量。关闭后仍可按关键词查找。")}
+          onChange={value => void save('semanticRecall', value)} />
+        {(stopped || background === 'follow_bot') && <Toggle label={t("后台学习模型")} disabled={locked} value={!stopped}
+          hint={t("跟随智能体的模型，会额外使用模型额度。关闭后，自动记住、整理和语义召回都会暂停。")}
+          onChange={value => void setBackground(value)} />}
+      </details>
     </SettingGroup>
-    {confirming && <ConfirmDialog danger={false} title={t("开启按原话回忆？")} confirmLabel={t("一起开启")}
-      message={t("「保存记忆」会改为「自动记住明确约定」。后台模型会检查你的短消息，按原话自动保存，存疑时仍先问你。这会增加模型用量。")}
-      onCancel={() => setConfirming(false)} onConfirm={() => {
-        setConfirming(false)
-        void saveAll({ memoryWritePolicy: 'learn', memoryAtlas: true, ...(background === 'off' && { backgroundModelMode: 'follow_bot' }) })
-      }} />}
     <SettingGroup title={t("限制")}>
       {number('defaultTimeoutSec', 300, t("单轮超时"), t("一次回复最长等待时间，10 到 1800 秒。"), t("秒"), 10, 1800)}
       {number('maxHistoryMessages', 40, t("上下文条数上限"), t("每次请求最多携带的历史消息，4 到 200 条。"), t("条"), 4, 200)}

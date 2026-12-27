@@ -1,5 +1,5 @@
 import { FindingCard, GroupChecks } from './Organization.tsx'
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { collectExceptions, consolidationScope, MAX_SOURCES, MAX_SUMMARY, type Consolidation, type Finding } from '../../shared/consolidation.ts'
 import { formatRule } from '../../shared/lesson-rules.ts'
 import type { MemoryRecord, PublicBotRecord } from '../../shared/types.ts'
@@ -8,6 +8,8 @@ import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 import { MemoryEntity } from './LessonOrigin.tsx'
 import { RuleText } from './LessonRule.tsx'
+import { PlaceHeading } from './PlaceHeading.tsx'
+import { groupByPlace } from './places.ts'
 
 interface ListProps {
   records: MemoryRecord[]
@@ -16,6 +18,9 @@ interface ListProps {
   bots: PublicBotRecord[]
   onOpen: (bot: PublicBotRecord) => void
   onChange: () => void
+  /** Choosing notes to consolidate. */
+  organizing: boolean
+  onOrganized: () => void
   children: (record: MemoryRecord) => ReactNode
 }
 
@@ -30,26 +35,43 @@ function Audience({ item, bots, onOpen }: { item: MemoryRecord; bots: PublicBotR
   </span>
 }
 
-function Composer({ records, bots, onChange }: Pick<ListProps, 'records' | 'bots' | 'onChange'>) {
-  const [ids, select] = useState<string[] | null>(null)
-  const [summary, setSummary] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const choose = (next: string[] | null) => {
-    select(next)
-    setSummary('')
-    setError('')
-  }
+/** Notes whose place has at least one other note to combine with. */
+function combinable(records: MemoryRecord[]) {
   const counts = new Map<string, number>()
   for (const record of records) {
     const key = consolidationScope(record)
     if (key) counts.set(key, (counts.get(key) ?? 0) + 1)
   }
-  const available = records.filter(r => (counts.get(consolidationScope(r) ?? '') ?? 0) > 1)
+  return records.filter(r => (counts.get(consolidationScope(r) ?? '') ?? 0) > 1)
+}
+
+/** Links consolidated notes to their group and leaves out notes a suggestion already shows. */
+function arrange({ records, groups, findings }: Pick<ListProps, 'records' | 'groups' | 'findings'>) {
+  const byId = new Map(records.map(m => [m.id, m]))
+  const current = (sources: { id: string; updatedAtMs: number }[]) => sources.every(s => byId.get(s.id)?.updatedAtMs === s.updatedAtMs)
+  const linked = new Map<string, Consolidation>()
+  for (const group of groups) if (current(group.sources)) for (const s of group.sources) linked.set(s.id, group)
+  const open = findings.filter(f => current(f.sources))
+  const covered = new Set(open.flatMap(f => f.sources.map(s => s.id)))
+  return { byId, linked, open, covered, free: records.filter(m => !linked.has(m.id) && !covered.has(m.id)) }
+}
+
+export function canOrganize(list: Pick<ListProps, 'records' | 'groups' | 'findings'>) {
+  return combinable(arrange(list).free).length > 0
+}
+
+function Composer({ records, bots, onChange, onClose }: Pick<ListProps, 'records' | 'bots' | 'onChange'> & { onClose: () => void }) {
+  const [ids, select] = useState<string[]>([])
+  const [summary, setSummary] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const choose = (next: string[]) => {
+    select(next)
+    setSummary('')
+    setError('')
+  }
+  const available = combinable(records)
   if (!available.length) return null
-  if (!ids) return <button type="button" className="cete_memory_link cete_organize" onClick={() => choose([])}>
-    <Icon name="book" size={15} />{t("归纳记忆")}
-  </button>
   const selected = available.filter(m => ids.includes(m.id))
   const scope = selected.length ? consolidationScope(selected[0]!) : undefined
   const exceptions = collectExceptions(selected)
@@ -64,7 +86,7 @@ function Composer({ records, bots, onChange }: Pick<ListProps, 'records' | 'bots
         setSummary(res.summary ?? '')
       } else {
         await ceteApi.consolidateMemory({ action, sources, summary })
-        choose(null)
+        onClose()
         onChange()
       }
     } catch (err) {
@@ -74,7 +96,7 @@ function Composer({ records, bots, onChange }: Pick<ListProps, 'records' | 'bots
   return <section className="cete_cfg_card cete_consolidation">
     <div className="cete_memory_card_head">
       <strong>{t("归纳记忆")} · {ids.length}/{MAX_SOURCES}</strong>
-      <button className="cete_memory_link" type="button" disabled={busy} onClick={() => choose(null)}>{t("取消")}</button>
+      <button className="cete_memory_link" type="button" disabled={busy} onClick={onClose}>{t("取消")}</button>
     </div>
     <span className="cete_hint">{t("选取同一范围的 2–6 条原文。确认后共同召回，原文和例外都会保留。")}</span>
     <div className="cete_source_choices">
@@ -103,15 +125,10 @@ function Composer({ records, bots, onChange }: Pick<ListProps, 'records' | 'bots
   </section>
 }
 
-export function ConsolidatedList({ records, groups, findings, bots, onOpen, onChange, children }: ListProps) {
+export function ConsolidatedList({ records, groups, findings, bots, onOpen, onChange, organizing, onOrganized, children }: ListProps) {
+  const headings = useId()
   const [error, setError] = useState('')
-  const byId = new Map(records.map(m => [m.id, m]))
-  const linked = new Map<string, Consolidation>()
-  for (const group of groups) {
-    if (group.sources.every(s => byId.get(s.id)?.updatedAtMs === s.updatedAtMs)) {
-      for (const s of group.sources) linked.set(s.id, group)
-    }
-  }
+  const { byId, linked, open, covered, free } = arrange({ records, groups, findings })
   const release = async (id: string) => {
     try {
       setError('')
@@ -119,46 +136,49 @@ export function ConsolidatedList({ records, groups, findings, bots, onOpen, onCh
       onChange()
     } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
   }
-  const covered = new Set<string>()
-  const suggestions = findings.map(f => {
-    if (!f.sources.every(s => byId.get(s.id)?.updatedAtMs === s.updatedAtMs)) return null
+  const suggestions = open.map(f => {
     const members = f.sources.map(s => byId.get(s.id)!)
-    for (const m of members) covered.add(m.id)
     return <FindingCard key={f.id} finding={f} members={members} onChange={onChange}
       audience={<Audience item={members[0]!} bots={bots} onOpen={onOpen} />}>
       {members.map(children)}
     </FindingCard>
   })
-  const free = records.filter(m => !linked.has(m.id) && !covered.has(m.id))
-  const shown = new Set<string>()
-  return <>
-    {suggestions.some(Boolean) && <div className="cete_organization">{suggestions}</div>}
-    <Composer key={JSON.stringify(free.map(m => [m.id, m.updatedAtMs]))} records={free} bots={bots} onChange={onChange} />
-    {error && <span role="alert" className="cete_modal_error">{error}</span>}
-    {records.map(m => {
-      if (covered.has(m.id)) return null
-      const group = linked.get(m.id)
-      if (!group) return children(m)
-      if (shown.has(group.id)) return null
-      shown.add(group.id)
-      const members = group.sources.map(s => byId.get(s.id)!)
-      const content = formatRule({ base: group.summary, exceptions: collectExceptions(members) ?? [] })
-      return <section key={group.id} className="cete_cfg_card cete_consolidation">
-        <div className="cete_memory_card_head">
-          <div className="cete_memory_badges">
-            <span className="cete_lesson_source"><Icon name="book" size={15} />{t("知识归纳")}</span>
-            <Audience item={m} bots={bots} onOpen={onOpen} />
-          </div>
-          <button type="button" className="cete_memory_link" onClick={() => void release(group.id)}>{t("解除归纳")}</button>
+  const consolidated = (m: MemoryRecord, group: Consolidation) => {
+    const members = group.sources.map(s => byId.get(s.id)!)
+    const content = formatRule({ base: group.summary, exceptions: collectExceptions(members) ?? [] })
+    return <section key={group.id} className="cete_cfg_card cete_consolidation">
+      <div className="cete_memory_card_head">
+        <div className="cete_memory_badges">
+          <span className="cete_lesson_source"><Icon name="book" size={15} />{t("知识归纳")}</span>
         </div>
-        <div className="cete_memory_content"><RuleText content={content} /></div>
-        <GroupChecks checks={group.checks} roomId={m.scope === 'room' ? m.scopeId : m.sourceConversationId} />
-        <details>
-          <summary>{t("查看 {n} 条原文", { n: members.length })}</summary>
-          <span className="cete_hint">{t("编辑、置顶或归档原文会解除归纳。")}</span>
-          {members.map(children)}
-        </details>
-      </section>
-    })}
+        <button type="button" className="cete_memory_link" onClick={() => void release(group.id)}>{t("解除归纳")}</button>
+      </div>
+      <div className="cete_memory_content"><RuleText content={content} /></div>
+      <GroupChecks checks={group.checks} roomId={m.scope === 'room' ? m.scopeId : m.sourceConversationId} />
+      <details>
+        <summary>{t("查看 {n} 条原文", { n: members.length })}</summary>
+        <span className="cete_hint">{t("编辑、置顶或归档原文会解除归纳。")}</span>
+        {members.map(children)}
+      </details>
+    </section>
+  }
+  const shown = new Set<string>()
+  const entries: { item: MemoryRecord; value: ReactNode }[] = []
+  for (const m of records) {
+    if (covered.has(m.id)) continue
+    const group = linked.get(m.id)
+    if (group && shown.has(group.id)) continue
+    if (group) shown.add(group.id)
+    entries.push({ item: m, value: group ? consolidated(m, group) : children(m) })
+  }
+  return <>
+    {suggestions.length > 0 && <div className="cete_organization">{suggestions}</div>}
+    {organizing && <Composer key={JSON.stringify(free.map(m => [m.id, m.updatedAtMs]))} records={free} bots={bots}
+      onChange={onChange} onClose={onOrganized} />}
+    {error && <span role="alert" className="cete_modal_error">{error}</span>}
+    {groupByPlace(entries).map(({ place, values }) => <section key={place.key} className="cete_memory_place" aria-labelledby={headings + place.key}>
+      <PlaceHeading id={headings + place.key} place={place} bots={bots} onOpen={onOpen} />
+      {values}
+    </section>)}
   </>
 }

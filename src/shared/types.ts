@@ -69,8 +69,8 @@ export interface MemoryRecord {
   sessionOnly?: boolean
   /** The conversation it was saved from, when that message can still be opened. */
   sourceSession?: { title: string; legacy: boolean }
-  /** A later quote in the same session replaced all or part of this one. */
-  correctedBy?: { id: string; content: string; partial: boolean }
+  /** A later quote in the same session replaced these sentences, given as [start, end) offsets into `content`. */
+  correctedBy?: { id: string; content: string; spans: [number, number][] }
   hasHistory?: boolean
   supportCount?: number
   lastSupportedAtMs?: number

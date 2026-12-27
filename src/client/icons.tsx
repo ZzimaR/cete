@@ -5,7 +5,7 @@ export type IconName =
   | 'paperclip' | 'arrowUp' | 'stop' | 'chevronDown' | 'chevronRight' | 'sidebar' | 'close'
   | 'wrench' | 'x' | 'sparkle' | 'user' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'folder' | 'brain' | 'clock' | 'terminal' | 'layers'
   | 'relay' | 'shuffle' | 'repeat' | 'mail' | 'cornerDownRight' | 'arrowRight' | 'settings' | 'arrowLeft' | 'book' | 'history' | 'pin' | 'archive'
-  | 'atSign' | 'sun' | 'moon' | 'cpu' | 'sort' | 'chevronUp' | 'gitBranch' | 'reply' | 'quote'
+  | 'atSign' | 'sun' | 'moon' | 'cpu' | 'filter' | 'sort' | 'chevronUp' | 'gitBranch' | 'reply' | 'quote'
   | 'alert' | 'ask' | 'key'
   | 'dshQueue' | 'dshEdit' | 'dshTrash' | 'dshSend'
 
@@ -105,6 +105,7 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></>,
   moon: <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />,
   cpu: <><rect x="6" y="6" width="12" height="12" rx="2" /><rect x="9.5" y="9.5" width="5" height="5" rx="0.8" /><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5" /></>,
+  filter: <path d="M4 7h16M7 12h10M10 17h4" />,
   sort: <><path d="M4 6h11M4 12h8M4 18h5M17 7v11m0 0-3-3m3 3 3-3" /></>,
   chevronUp: <path d="m18 15-6-6-6 6" />,
   gitBranch: <><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><path d="M6 8.5v7M18 8.5c0 4-3 5.5-12 5.5" /></>,

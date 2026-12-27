@@ -125,7 +125,10 @@ test('The memory page can tell a replaced quote from a current one', async t => 
   for (const text of [old, correction, '我对花生过敏。']) { await say(text); save(text) }
   const marks = correctedQuotes(db, db.list())
   assert.deepEqual([...marks.keys()], [db.list().find(m => m.content === old).id])
-  assert.deepEqual([...marks.values()].map(m => [m.content, m.partial]), [[correction, true]])
+  const [mark] = marks.values()
+  assert.equal(mark.content, '我买的海岛套票实付230元。')
+  // Only the outdated sentence is struck through.
+  assert.deepEqual(mark.spans.map(([start, end]) => old.slice(start, end)), ['我买的海岛套票实付320元。'])
 })
 
 test('A reply that quoted a confidential memory before Atlas was on leaves with its source', async t => {
