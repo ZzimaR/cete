@@ -67,6 +67,21 @@ export function Choice<T extends string | number>({ label, hint, value, options,
   </div>
 }
 
+/** Choices that need a sentence each, one per line. */
+export function RadioList<T extends string>({ label, value, options, onChange, disabled }: {
+  label: string; value: T; options: ReadonlyArray<{ value: T; label: string; hint: ReactNode }>
+  onChange: (value: T) => void; disabled?: boolean
+}) {
+  const id = useId()
+  return <div className="cete_set_radios" role="radiogroup" aria-label={label}>
+    {options.map(option => <label key={option.value} className="cete_set_radio">
+      <input type="radio" name={id} aria-label={option.label} aria-describedby={id + option.value}
+        checked={value === option.value} disabled={disabled} onChange={() => onChange(option.value)} />
+      <span className="cete_set_copy"><strong>{option.label}</strong><span id={id + option.value}>{option.hint}</span></span>
+    </label>)}
+  </div>
+}
+
 /** Typed values are saved on Enter or when leaving the field. Escape restores the saved value. */
 export function TextSetting({ label, hint, value, onSave, disabled, placeholder, number, unit, stacked, children }: {
   label: string; hint?: ReactNode; value: string; onSave: (value: string) => Promise<boolean>

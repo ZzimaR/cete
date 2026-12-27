@@ -2,6 +2,24 @@
 
 [简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/cete/releases)
 
+## 未发布 · 更简单的记忆界面 / Unreleased · Simpler memory screens
+
+### 简体中文
+
+- **记忆页。** 记忆按用在哪里分组，每条基本一行，左边内容、右边日期。查看原消息、置顶和编辑在指向时出现，其余操作收进菜单，手机上点「⋯」即可。待确认、已归档、已过期、经验学习和类型都在「筛选」里，有待确认的记忆时列表上方会提示。
+- **更正。** 只划掉过时的那句，仍然有效的部分保持原样，下面写明新说法。
+- **回复下方的来源。** 改为一行「参考了你说过的 N 句话」，展开后直接列出原话和日期，点箭头跳回原消息。
+- **记忆设置。** 合并为「我自己保存」「先问我」「自动记住，并在中文私聊里引用原话（试用）」三个选择。少用的选项移到「高级选项」。原有设置保持不变，少见的组合也会照实显示。
+- **后台模型关闭时给出说明。** 自动记住或建议因此停用时，设置页会写明，并可一键打开。
+
+### English
+
+- **Memory page.** Memories are grouped by where they are used, mostly one line each with the text on the left and the date on the right. Viewing the original message, pinning and editing appear when you point at a memory, and other actions are in a menu. On a phone, tap "⋯". Pending, archived and expired memories, lessons and types are under Filter. A notice above the list appears when something needs your review.
+- **Corrections.** Only the outdated sentence is struck through. The part that still holds stays as it was, with the newer wording below.
+- **Sources below a reply.** One line now says how many things you said were used. Open it to see each quote with its date, and select the arrow to jump to the original message.
+- **Memory settings.** Three choices replace the separate options: I save things myself, Ask me first, and Remember automatically and quote me in Chinese direct chats (trial). Less common options moved to Advanced. Existing settings are unchanged, and unusual combinations are shown as they are.
+- **Notice when the background model is off.** If that stops automatic memory or suggestions, the settings page says so and can turn it back on.
+
 ## v0.3.1 · 找回上文与当前日期 / Restored context and today's date
 
 ### 简体中文

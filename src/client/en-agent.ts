@@ -54,7 +54,6 @@ export const agentStrings: Record<string, string> = {
   "没有需要你处理的事": "Nothing needs you",
   "查看": "View",
   "任务已暂停：{name}": "Task paused: {name}",
-  "有 {count} 条记忆等你确认": "{count} memories to review",
   "最近的工作": "Recent work",
   "还没有工作记录。发一条消息就能开始。": "No work yet. Send a message to start.",
   "所在群聊": "Rooms",

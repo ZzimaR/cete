@@ -6,7 +6,7 @@ import type { MemoryRecord, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { t } from '../i18n.ts'
 import { lessonLabel } from './LessonOrigin.tsx'
-import { TYPE_LABELS } from './MemoryCenter.tsx'
+import { TYPE_LABELS } from './labels.ts'
 import { MemorySuggestionList } from './MemorySuggestion.tsx'
 
 interface Props {

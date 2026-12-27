@@ -129,7 +129,7 @@ Check the collaboration mode next to the room title. The coordinator can ask the
 
 ### 4. Check which memories reached a reply
 
-Expand the memories below a reply to inspect a saved travel budget preference. Open **More → Memory** to check its scope. This English example uses standard recall. The separate Atlas trial applies to Chinese DMs.
+Open the sources line below a reply to inspect a saved travel budget preference. Open **More → Memory** to check its scope. This English example uses standard recall. The separate Atlas trial applies to Chinese DMs.
 
 <details>
 <summary>Inspect the travel preference and open Memory</summary>
@@ -155,29 +155,29 @@ Room review details show the count of common room memories when available. Match
 
 #### Trying Atlas quote recall
 
-Open **More → Memory → Memory preferences → Agent defaults**. Enable **Recall exact quotes (Atlas preview)**. If **Save memory** is not yet set to **Remember clear agreements (preview)**, or the background model is off, Cete asks before turning them on together. If a later change to either setting also turns Atlas off, the page says so and offers to restore the previous settings. Both preview switches default to off. Checking short messages with the background model consumes model quota. Atlas selects evidence locally. Your chosen model still generates the reply.
+Open **More → Memory**, then **⋯ → Memory settings** at the top right. Under **How to remember what you say**, choose **Remember automatically and quote me in Chinese direct chats (trial)**. The background model it needs turns on with it. Choose **Ask me first** or **I save things myself** to stop. The default is **Ask me first**. To remember automatically without quoting, turn off **Quote me in Chinese direct chats** under **Advanced**. Checking short messages with the background model consumes model quota. Atlas selects evidence locally. Your chosen model still generates the reply.
 
-In a Chinese DM, try “我买的海岛套票实付320元。入场要走西门。” followed by “更正，我买的海岛套票实付230元。” Once both quotes are saved, ask “我的海岛套票实付多少，走哪个门？” Expand the memories below the reply to check the excerpts and original dates. **View original** jumps to the message and loads earlier chat as needed. You will see a notice if the message was deleted. In **More → Memory**, quotes you later corrected show the newer wording, and **From “session name”** opens the source session. A loaded quote cannot establish that the answer is correct. Use **Manage memory** to edit, archive or delete an incorrect entry.
+In a Chinese DM, try “我买的海岛套票实付320元。入场要走西门。” followed by “更正，我买的海岛套票实付230元。” Once both quotes are saved, ask “我的海岛套票实付多少，走哪个门？” Open **Used things you said** below the reply to check the excerpts and dates. The arrow after a quote (**View original**) jumps to the message and loads earlier chat as needed. You will see a notice if the message was deleted. In **More → Memory**, quotes are grouped by session. After a correction, only the outdated sentence is struck through, with the newer wording below it. A loaded quote cannot establish that the answer is correct. Use **Manage memory** to edit, archive or delete an incorrect entry.
 
 - **Mention plans during chat** allows the agent to mention today's plans during a suitable pause. You can still ask about plans when it is off. Dates use the host's local day. Similar events may be confused or missed. Use **Scheduled tasks** for timed delivery.
 - Quote memories are left out of content meant for other people, messages with credentials, messages over 1,600 characters, and turns where you ask not to bring up the past. Recent chat is kept. If you ask to use only the current message, both are left out. A note below the reply gives the reason.
 - Atlas draws evidence from authorized quotes in this session. The live conversation still has short-term context. This path skips older compressed summaries. Standing notes, pinned preferences and independent notes retain their own scopes. Clean sessions omit long-term memory.
 - Mixed input containing Han characters also takes this path. English-only requests, rooms, teammate consultations and background tasks keep their existing retrieval. Room sharing follows room settings.
-- Turn off **Recall exact quotes** to restore the previous retrieval path and keep saved data. To stop learning too, change the write policy to **Manual only**. Existing conversations and reply details remain available.
+- Turn off **Quote me in Chinese direct chats** to restore the previous retrieval path and keep saved data. To stop automatic saving, choose **I save things myself**. Existing conversations and the sources below replies remain available.
 
-![Quote recall enabled with proactive reminders off](screenshots/en/atlas-settings.png)
+![Remembering and quoting selected, with mentions of today's plans off](screenshots/en/atlas-settings.png)
 
 #### Semantic recall and retention
 
-**Settings → Agent defaults** includes a **Semantic recall** switch, disabled by default. When keyword results are weak, the background model can select relevant excerpts visible to the current agent. This can add one model request per context, increasing latency and usage. Disabling the background model also disables semantic recall. Workers and reviewers retrieve independently. The submission itself is excluded from review queries. Expand a reply’s context details to see semantic matches.
+**Settings → Agent defaults → Advanced** includes a **Semantic recall** switch, disabled by default. When keyword results are weak, the background model can select relevant excerpts visible to the current agent. This can add one model request per context, increasing latency and usage. Disabling the background model also disables semantic recall. Workers and reviewers retrieve independently. The submission itself is excluded from review queries. Open the sources line below a reply to see semantic matches.
 
 - Memories are kept indefinitely by default. Choose a fixed end date or an inactivity period when creating or editing one. Loading an entry into context or finding it through the agent search tool renews an inactivity period. Browsing the list does not. Pinned records also respect expiry.
-- In **Memory → All → All scopes → Expired**, review the content and retention settings before saving to reactivate a memory. Expiry and archiving stop recall. Existing chats, tasks and reviews remain intact.
-- Open **Details → Revision history** on an updated memory to inspect up to five previous versions. **Edit from this version** fills the editor for review before saving. Historical text does not participate in automatic recall. Changing visibility or permanently deleting the memory clears its versions.
+- In **Memory → Filter → Expired**, review the content and retention settings before saving to reactivate a memory. Expiry and archiving stop recall. Existing chats, tasks and reviews remain intact.
+- Open **⋯ → Details → Revision history** on an updated memory to inspect up to five previous versions. **Edit from this version** fills the editor for review before saving. Historical text does not participate in automatic recall. Changing visibility or permanently deleting the memory clears its versions.
 
 #### Review lessons in the Memory page
 
-In **All**, filter by scope, type or keyword. Review suggestions under **Pending** and restore memories under **Archived**. Cards show paused recall and conflicting judgments immediately. Open **Details** for default guidance, last use and any review evidence, feedback or revisions.
+Memories are grouped by where they are used, such as “Used in every conversation”, or a session marked “Only in this session”. Point at a memory to view its original message, pin it or edit it. Other actions are under **⋯**. On a phone, tap **⋯**. Search by keyword, or pick one agent or room. **Filter** covers memories that need review, archived and expired ones, lessons, and types. A notice above the list appears when something needs your review. Paused recall and conflicting judgments are noted under the entry. **⋯ → Details** shows default guidance, last use and any review evidence, feedback or revisions.
 
 **Automatic organization** checks recent memories in one audience after group conversations, DMs and background tasks. With the suggest or auto write policy and an enabled background model, changes to the selected versions can trigger model calls and consume quota. Manual mode or disabling the background model stops new scans. Review results in the Memory page.
 
@@ -187,7 +187,7 @@ In **All**, filter by scope, type or keyword. Review suggestions under **Pending
 
 **Judgment feedback** helps a member learn when a memory was misapplied. Enable semantic recall and background inference, with memory writes set to suggestions or automatic.
 
-- Choose **Report misuse** in reply details. **Undo report** immediately retracts that report alone. A single report or return excludes the record on matching requests for 24 hours, then prompts verification. A different phrasing only prompts verification. DMs, room chat, background work and independent review use separate judgments.
+- Open the sources line below a reply and choose **Report misuse**. **Undo report** immediately retracts that report alone. A single report or return excludes the record on matching requests for 24 hours, then prompts verification. A different phrasing only prompts verification. DMs, room chat, background work and independent review use separate judgments.
 - **Judgment feedback** groups outcomes by member and request. Repeated identical verdicts by one reviewer count once for the same version and request. Reuse based on feedback requires support from at least two distinct reviewers and no contradictory evidence. Legacy votes without reviewer attribution remain visible but cannot establish independent support.
 - **Conflicting judgments** indicate support and opposing feedback for the same request. Cete withholds the disputed record and looks to current material, referenced tasks, dependencies or a fresh answer. Two distinct returns also keep the record withheld until evidence expires, the record changes or feedback is reset. Feedback alone cannot rewrite the original.
 - A review counts when the independent reviewer clearly supports or challenges a delivery and the evidence points to one record. Reviewers do not inherit worker feedback. Global preferences, portable agent memories and consolidated summaries are excluded from this learning.
@@ -195,7 +195,7 @@ In **All**, filter by scope, type or keyword. Review suggestions under **Pending
 - **Judgment feedback** in the Memory page aggregates up to 32 recent events over 30 days for the current version. **Reset feedback** clears the feedback of all members for that version while preserving the original and review history. Editing, archiving or deleting invalidates prior feedback.
 - The running process can reuse valid classifications and nonempty semantic matches for identical inputs and visible candidates for up to ten minutes. The cache stores fingerprints, candidate indices and labels only. Resetting feedback leaves chat and task history intact.
 
-**Memories used for this reply** is available in the reply details. The Memory page shows the default guidance. Each turn also considers whether the question concerns the past or present and what new evidence is available.
+The sources line below a reply lists the memories it used. **Details** on the Memory page shows the default guidance. Each turn also considers whether the question concerns the past or present and what new evidence is available.
 
 - **Can use directly** covers applicable agreements, corroborated practices and historical records for a retrospective query. Current instructions and answers take precedence.
 - **Verify first** applies to exceptions, excerpts and observations that cannot establish current conditions. Read-only inspections use visible originals for summaries without independent support. Reviewers always check originals within their own scope.
@@ -203,7 +203,7 @@ In **All**, filter by scope, type or keyword. Review suggestions under **Pending
 
 With semantic recall and background models enabled, a turn with facts or summaries may use one additional metered model call to judge applicability. Timeouts, disabled models and invalid output leave verification guidance in place. Excluded records have no preview and automatic recall does not renew them. Judgments are fallible. Check sources before important decisions.
 
-**Consolidate memories** appears in the Memory page when at least two eligible notes share an audience. Select 2–6 shared notes in one room, private notes for one agent, or lessons for one member in one room. Use active, unpinned notes without pending changes. Global preferences and portable agent memories stay separate.
+**Consolidate memories** appears under **⋯** at the top of the Memory page when at least two eligible notes share an audience. Select 2–6 shared notes in one room, private notes for one agent, or lessons for one member in one room. Use active, unpinned notes without pending changes. Global preferences and portable agent memories stay separate.
 
 - Write one line or select **Generate draft** to send the selected text to the configured background model. Check applicability, quantities, restrictions and negations before selecting **Confirm summary**. Resolve conflicting actions for the same condition first. Cete attaches structured exceptions verbatim.
 - When all sources are visible retrieval candidates, the summary and exceptions share one slot. A partial match uses the original notes. If the complete rule exceeds the remaining budget, it is skipped. Summaries neither add review credit nor renew the originals.
@@ -218,7 +218,7 @@ When a correction or review specifies a lasting exception, Cete can propose a ch
 
 Support raises the priority of relevant lessons within their existing scope. Each observation loses half its weight every 60 days. Turning off agent memory leaves shared room rules available. Editing the text, archiving or reactivating an expired lesson clears old support. Opening an earlier version for editing only changes the record when you save it.
 
-Open **Memory → All → All scopes → Lessons** to see rules learned from corrections, returned work and accepted revisions. **Details → View source** expands the task and review timeline. If the original task is deleted, you can still edit, archive or delete its lessons. Check the room, agent and visibility before approving a suggestion.
+Open **Memory → Filter → Lessons** to see rules learned from corrections, returned work and accepted revisions. **⋯ → Details → View source** expands the task and review timeline. If the original task is deleted, you can still edit, archive or delete its lessons. Check the room, agent and visibility before approving a suggestion.
 
 - Corrections to shared rules in a room stay in that room. Corrections in DMs stay in the agent’s DMs. Manual mode and disabled background extraction prevent automatic learning.
 - Corrections to a room task, reviewer feedback and lessons from revisions apply only to the original worker in that room. Disabling agent memory for the room prevents these task lessons from being extracted or recalled.

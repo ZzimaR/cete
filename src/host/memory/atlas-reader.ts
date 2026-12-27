@@ -324,8 +324,9 @@ export function correctedQuotes(service: CeteMemoryService, records: readonly Me
     for (const [seq, claims] of retired) {
       const latest = index['live'].get(claims.at(-1)!.binding!)
       const by = latest && quotes[latest.seq]
-      if (by) result.set(quotes[seq]!.id, { id: by.id, content: by.content,
-        partial: claims.length < index['rows'].get(seq)!.length })
+      // The page already says it is a correction, so leave out the word that opened it.
+      if (by) result.set(quotes[seq]!.id, { id: by.id, content: latest.text.trim().replace(/^(?:更正|纠正|说错|记错|改正|更新)(?:一下|了)?[，,：:\s]*/u, ''),
+        spans: claims.map(claim => [claim.start, claim.end]) })
     }
   }
   return result
