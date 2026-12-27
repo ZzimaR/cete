@@ -12,6 +12,7 @@ import type { ResolvedCeteConfig } from '../config.ts'
 import { buildAgentPrompt, buildChatHistory, buildConversationEntries, fitConversation } from '../context/conversation.ts'
 import { prepareHistory } from '../context/history.ts'
 import { estimateTokens } from '../context/budget.ts'
+import { currentDateHint } from '../context/date.ts'
 import type { ConversationMaintenance } from '../context/maintenance.ts'
 import type { AskOptions } from '../engine.ts'
 import { CeteError, errorMessage, isAbortError } from '../errors.ts'
@@ -147,7 +148,9 @@ async function runModel(
     roomContextHint: roomHint || undefined,
   }, signal)
   collabContext.decisionRefs = builtContext.decisionRefs
-  const effectiveSystem = builtContext.systemPrompt.trim() + (personalLookup
+  // DSH presets already give Agent turns the time in the user's zone.
+  const nativeAgent = speaker.mode === 'agent' && route.source === 'dsh'
+  const effectiveSystem = builtContext.systemPrompt.trim() + (nativeAgent ? '' : currentDateHint()) + (personalLookup
     ? '\nThis lookup was assigned directly to you. Explain your tool permissions and recommend an eligible teammate if you cannot perform it. Wait for the user to authorize contact.'
     : '')
 
@@ -169,7 +172,7 @@ async function runModel(
   const promptInput = fitConversation({
     entries, speaker, isRoom, originalTaskContent, assignment, replyToBotName: item.replyTo?.name, compaction, earlier,
   }, route, effectiveSystem)
-  if (speaker.mode === 'agent' && route.source === 'dsh') {
+  if (nativeAgent) {
     const promptWithHistory = buildAgentPrompt(promptInput)
     conversationTokens = estimateTokens(promptWithHistory)
     const turnImages = (userMessage.attachments ?? []).filter(a => a.isImage)
