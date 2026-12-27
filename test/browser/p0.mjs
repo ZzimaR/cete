@@ -67,9 +67,20 @@ try {
   // 1. Every page and action has one labelled row.
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })
   await nav.waitFor()
-  for (const name of ['新会话', '搜索', '任务与收件箱', '记忆', '技能', /^鱼才码头/]) {
-    assert.equal(await nav.getByRole('button', { name, exact: true }).count(), 1)
+  const rows = async names => {
+    for (const name of names) assert.equal(await nav.getByRole('button', { name, exact: true }).count(), 1)
+    assert.equal(await nav.getByRole('button').count(), names.length)
   }
+  const usual = ['新会话', '搜索', '任务与收件箱', /^鱼才码头/, '更多']
+  await rows(usual)
+  await nav.getByRole('button', { name: '更多', exact: true }).click()
+  await rows([...usual, '记忆', '技能'])
+  // Folding the list keeps the row of the page on screen.
+  await nav.getByRole('button', { name: '技能', exact: true }).click()
+  await nav.getByRole('button', { name: '更多', exact: true }).click()
+  await rows([...usual, '技能'])
+  await nav.getByRole('button', { name: '技能', exact: true }).click()
+  await rows(usual)
   await nav.getByRole('button', { name: '搜索', exact: true }).click()
   await shell.getByRole('dialog').getByRole('button', { name: '历史搜索', exact: true }).click()
   const toolDialog = shell.getByRole('dialog')

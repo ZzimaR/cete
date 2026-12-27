@@ -23,6 +23,9 @@ const histories = {
       ...(i === 4 ? { abortedReason: 'timeout' } : {}) })),
   message('stopped', { seq: 9, role: 'bot', senderId: 'bot-failed', senderName: 'Failed', status: 'aborted', abortedReason: 'user', text: 'Half a reply' })],
 }
+const taskQuestion = { id: 'question-one', question: 'Count orders or payments?', options: ['Payments', 'Orders'], askedAtMs: now }
+const issue = { taskId: 'task-one', conversationId: 'room-crew', ownerId: 'bot-idle', ownerName: 'Idle', objective: 'Compare two months',
+  reason: 'answer', minutes: 1, blocked: 1 }
 const approval = {
   id: 'approval-one', botId: 'bot-waiting', botName: 'Waiting', targetId: 'bot-waiting', targetName: 'Waiting', callId: 'call-one',
   tool: 'write', kind: 'edit', path: '/work/app/index.ts', detail: '@@ L1 · -1 +1\n- before\n+ after', canRemember: true, createdAtMs: now,
@@ -42,6 +45,8 @@ try {
       await page.screenshot({ path: join(process.env.CETE_VISUAL_DIR, `${zh ? 'zh' : 'en'}-${name}.png`) })
     }
     let approvals = [approval]
+    let issues = [issue]
+    const answers = []
     const decisions = []
     const failure = { targetId: 'bot-failed', sessionId: 'legacy:bot-failed', legacy: true, atMs: now, error: failures[0] }
     await page.route('**/api/cete/bots', route => route.fulfill({ json: { ok: true, bots } }))
@@ -50,7 +55,20 @@ try {
         decisions.push(route.request().postDataJSON())
         approvals = []
       }
-      return route.fulfill({ json: { approvals, failures: [failure], running: ['bot-working'] } })
+      return route.fulfill({ json: { approvals, failures: [failure], tasks: issues, running: ['bot-working'] } })
+    })
+    const notice = { id: 'question-one', kind: 'task_question', taskId: 'task-one', conversationId: 'room-crew', fromBotId: 'bot-idle',
+      fromBotName: 'Idle', title: 'Question', body: taskQuestion.question, read: false, createdAtMs: now }
+    await page.route('**/api/cete/inbox*', route => route.fulfill({ json: { items: [notice], unreadCount: 1 } }))
+    await page.route('**/api/cete/tasks*', route => {
+      if (route.request().method() === 'POST') {
+        answers.push(route.request().postDataJSON())
+        issues = []
+        return route.fulfill({ json: {} })
+      }
+      return route.fulfill({ json: { activeCount: 1, tasks: [{ id: 'task-one', mode: 'async', status: 'paused', objective: issue.objective,
+        conversationId: 'room-crew', ownerId: 'bot-idle', ownerName: 'Idle', createdAtMs: now, updatedAtMs: now,
+        ...(issues.length && { question: taskQuestion }) }] } })
     })
     await page.route('**/api/cete/messages?*', route => {
       const messages = histories[new URL(route.request().url()).searchParams.get('botId')] ?? []
@@ -76,7 +94,9 @@ try {
     assert.equal(await row('Waiting').locator('.cete_need[data-need=approval]').count(), 1)
     assert.equal(await row('Failed').locator('.cete_need[data-need=failed]').count(), 1)
     assert.equal(await row('Failed').locator('.cete_av').getAttribute('data-state'), 'failed')
-    assert.equal(await shell.locator('.cete_nav_badge_need').innerText(), '2')
+    assert.equal(await shell.locator('.cete_nav_badge_need').innerText(), '3')
+    await row('Crew').getByText(zh ? '等你答复' : 'Awaiting your answer', { exact: true }).waitFor()
+    assert.equal(await row('Crew').locator('.cete_need[data-need=task]').count(), 1)
 
     // A mention sits on the baseline of the text around it.
     const offsets = await shell.locator('.cete_md_bot_name').evaluateAll(names => names.map(name => {
@@ -117,7 +137,17 @@ try {
     await shot('approval')
     await shell.locator('.cete_nav_inbox_btn').click()
     await shell.locator('.cete_needs .cete_approval').waitFor()
+    // A room task waits in the same place, once, and can be answered there.
+    const waiting = shell.locator('.cete_need_task')
+    await waiting.getByText(taskQuestion.question).waitFor()
+    assert.equal(await shell.locator('.cete_inbox_card').count(), 0)
+    if (!zh) assert.doesNotMatch(await waiting.innerText(), /\p{Script=Han}/u)
     await shot('inbox')
+    await waiting.getByRole('button', { name: 'Payments', exact: true }).click()
+    await waiting.waitFor({ state: 'detached' })
+    assert.equal(answers[0].message, 'Payments')
+    await shell.locator('.cete_inbox_card').waitFor()
+    assert.equal(await row('Crew').locator('.cete_need').count(), 0)
     await row('Waiting').click()
     await card.getByRole('button', { name: zh ? '允许这一次' : 'Allow once' }).click()
     await card.waitFor({ state: 'detached' })

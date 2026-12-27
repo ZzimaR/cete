@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { CeteStore } from '../../lib/index.js'
-import { openUtility } from './navigation.mjs'
+import { openMore, openUtility } from './navigation.mjs'
 
 const { CETE_WEB_URL, CETE_MEMORY_FIXTURE_DIR, CETE_SHOTS } = process.env
 assert.ok(CETE_WEB_URL && CETE_MEMORY_FIXTURE_DIR)
@@ -71,10 +71,10 @@ try {
   await theme('light')
   await shot('chat-light')
   await theme('dark')
-  const tiles = shell.locator('.cete_sidebar .cete_av[data-preset=true]')
+  const tiles = shell.locator('.cete_sidebar .cete_av:not([data-letter])')
   assert.ok(await tiles.count())
   assert.ok(await tiles.evaluateAll(nodes => nodes.every(node =>
-    getComputedStyle(node).backgroundColor !== 'rgba(0, 0, 0, 0)')))
+    getComputedStyle(node).backgroundColor === 'rgba(255, 255, 255, 0.08)')))
   await shot('chat-dark')
   const group = shell.locator('.cete_section_toggle').filter({ hasText: '我的智能体' })
   await group.click()
@@ -113,7 +113,7 @@ try {
   const draft = '仅在私聊中整理周报时，先问我本周的重点。'
   await note.fill(draft)
   page.once('dialog', dialog => dialog.dismiss())
-  await shell.locator('[data-memory]').click()
+  await openMore(shell, 'memory')
   assert.equal(await note.inputValue(), draft)
   const changeAudience = async name => {
     await button(center, '记忆作用域').click()
@@ -174,7 +174,7 @@ try {
   await button(page, 'Cete').first().click()
   await shell.locator('.cete_item').filter({ hasText: room.name }).first().click()
   await footer.getByText('小禾').waitFor()
-  await button(shell.getByRole('navigation', { name: 'Cete workbench' }), 'Memory').click()
+  await openMore(shell, 'memory')
   await button(center, 'Try an example').click()
   await center.getByText('Who should remember this next time?').waitFor()
   const actions = shell.locator('.cete_workspace_nav > button')

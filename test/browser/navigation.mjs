@@ -2,10 +2,17 @@ import assert from 'node:assert/strict'
 
 const nav = shell => shell.locator('.cete_workspace_nav')
 
+/** Memory and Skills are folded under More until the user opens it. */
+export async function openMore(shell, page) {
+  const more = nav(shell).locator('.cete_nav_more')
+  if (await more.getAttribute('aria-expanded') === 'false') await more.click()
+  await nav(shell).locator(`[data-page=${page}]`).click()
+}
+
 /** Each page has one entry: the sidebar, the profile menu, or a tab inside a page. */
 export async function openUtility(shell, name) {
-  if (name === '技能中心') return nav(shell).getByRole('button', { name: '技能', exact: true }).click()
-  if (name === '记忆中心') return nav(shell).locator('[data-memory]').click()
+  if (name === '技能中心') return openMore(shell, 'skills')
+  if (name === '记忆中心') return openMore(shell, 'memory')
   if (name === '定时任务') {
     const tab = shell.getByRole('tab', { name, exact: true })
     if (!await tab.isVisible()) await nav(shell).locator('.cete_nav_inbox_btn').click()

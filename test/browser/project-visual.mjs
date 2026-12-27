@@ -62,8 +62,8 @@ try {
   await page.route('**/api/cete/bots', route => route.fulfill({ json: { bots: [...members, room] } }))
   await page.route('**/api/cete/messages?*', route => route.fulfill({ json: { messages: [], hasMore: false } }))
   await page.route('**/api/cete/inbox*', route => route.fulfill({ json: { items: notices, unreadCount: 1 } }))
-  await page.route('**/api/cete/tasks*', route => route.fulfill({ json: route.request().url().includes('patrol')
-    ? { issues: [] } : { tasks: route.request().url().includes('results') ? [tasks[1]] : tasks, activeCount: 2 } }))
+  await page.route('**/api/cete/tasks*', route => route.fulfill({ json: {
+    tasks: route.request().url().includes('results') ? [tasks[1]] : tasks, activeCount: 2 } }))
   await page.route('**/api/cete/workspace-files*', route => route.fulfill({ json: {
     workspaceDir: '/work/docs', exists: true, isCustomCwd: true,
     files: [{ name: 'reports', kind: 'dir' }, { name: '2026-12-release.md', size: 2048, kind: 'file' }],

@@ -174,8 +174,8 @@ test('Results pages are scoped, stable for timestamp ties, bounded, and exclude 
   assert.equal((await read({ ...params, conversationId: owner.id })).status, 404)
 })
 
-test('Patrol observes room issues, queue age and downstream impact without exposing pre-review text', async t => {
-  const { runtime, room, owner, reviewer, create, read } = setup(t)
+test('Attention lists room issues, queue age and downstream impact without exposing pre-review text', t => {
+  const { runtime, room, owner, reviewer, create } = setup(t)
   const tasks = runtime.tasks
   const acceptance = { reviewer: { id: reviewer.id, name: reviewer.name }, criteria: ['inspect'], maxReworks: 2, reworks: [] }
   const claim = extra => tasks.claimAsync(create(extra).id, 'test', Date.now() + 60000).task
@@ -190,22 +190,23 @@ test('Patrol observes room issues, queue age and downstream impact without expos
   tasks.pauseAsync(paused.id, 'test')
   const broken = claim({})
   tasks.pauseAsync(broken.id, 'test', '', 'verification')
-  create({ acceptance: { ...acceptance, reworks: [{}, {}] } })
+  const reworked = create({ acceptance: { ...acceptance, reworks: [{}, {}] } })
   create({ ownerId: 'lost' })
   create({ ownerId: 'lost', conversationId: owner.id })
   const rooms = new Map([[room.id, new Set(room.memberIds)]])
   const start = tasks.getTask(queued.id).reviewQueuedAtMs
-  assert.equal(tasks.patrol(rooms, start + 1799999).some(item => item.taskId === queued.id), false)
-  assert.equal(tasks.patrol(rooms, start + 1800000).find(item => item.taskId === queued.id).reason, 'review')
-  assert.ok(tasks.patrol(rooms, start + 1810000).some(item => item.reason === 'plan'))
-  const { issues } = await (await read({ patrol: '1' })).json()
-  assert.deepEqual(issues.map(item => item.reason).sort(), ['answer', 'missing', 'rework', 'verification'])
+  assert.equal(tasks.issues(rooms, start + 1799999).some(item => item.taskId === queued.id), false)
+  assert.equal(tasks.issues(rooms, start + 1800000).find(item => item.taskId === queued.id).reason, 'review')
+  assert.ok(tasks.issues(rooms, start + 1810000).some(item => item.reason === 'plan'))
+  const issues = runtime.attention().tasks
+  assert.deepEqual(issues.map(item => item.reason).sort(), ['answer', 'missing', 'verification'])
+  assert.ok(!issues.some(item => item.taskId === reworked.id), 'repeated revisions are normal work')
   assert.equal(issues[0].blocked, 1)
   assert.equal(issues[0].ownerId, owner.id)
   assert.equal(issues.find(item => item.reason === 'missing').ownerId, 'lost')
   assert.doesNotMatch(JSON.stringify(issues), /private question|unpublished memo/)
   tasks.markCancelled(asking.id)
-  assert.equal(tasks.patrol(rooms).some(item => item.taskId === asking.id), false)
+  assert.equal(tasks.issues(rooms).some(item => item.taskId === asking.id), false)
 })
 
 test('Flow layout merges related chains only within a room and handles forks, missing links and cycles', () => {
