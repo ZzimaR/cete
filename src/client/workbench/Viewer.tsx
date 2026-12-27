@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { PORTRAITS, portraitFor, type Portrait } from '../avatars/portraits.ts'
 import { menuHighlight } from '../menuHighlight.ts'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
+import { updatePreferences, useWorkbenchPreferences } from '../workbenchPreferences.ts'
 
 /** The workbench only consumes display data. Each host owns its account lifecycle. */
 export interface ViewerIdentity {
@@ -16,13 +18,36 @@ function localName() {
   try { return localStorage.getItem(nicknameKey)?.trim().slice(0, 32) ?? '' } catch { return '' }
 }
 
-function Portrait({ name, url }: { name: string; url?: string }) {
+/** One pixel of air on each side and two above keep the face inside the circle. */
+function PortraitArt({ portrait }: { portrait: Portrait }) {
+  return <svg viewBox="-1 -2 18 18" shapeRendering="crispEdges" style={{ background: portrait.background }}>
+    {portrait.sprite.flatMap((row, y) => Array.from(row.matchAll(/([^.])\1*/g), run =>
+      <path key={`${run.index}-${y}`} fill={portrait.palette[run[1]!]} d={`M${run.index} ${y}h${run[0].length}v1h-${run[0].length}z`} />))}
+  </svg>
+}
+
+/** The account's picture, or one of the portraits when there is none or it does not load. */
+function ViewerAvatar({ portrait, url }: { portrait: string; url?: string }) {
   const [failed, setFailed] = useState(false)
   return <span className="cete_viewer_avatar" aria-hidden="true">
     {url && !failed
       ? <img src={url} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-      : Array.from(name)[0]?.toUpperCase() || <Icon name="user" size={18} />}
+      : <PortraitArt portrait={portraitFor(portrait)} />}
   </span>
+}
+
+function PortraitPicker({ picked, url }: { picked: string; url?: string }) {
+  const options = [
+    ...(url ? [{ id: '', name: "账号头像" }] : []),
+    ...PORTRAITS,
+  ]
+  const current = url && !picked ? '' : portraitFor(picked).id
+  return <div className="cete_viewer_portraits" role="group" aria-label={t("我的头像")}>
+    {options.map(option => <button key={option.id} type="button" title={t(option.name)} aria-label={t(option.name)}
+      aria-pressed={option.id === current} onClick={() => updatePreferences({ portrait: option.id })}>
+      <ViewerAvatar portrait={option.id} url={option.id ? undefined : url} />
+    </button>)}
+  </div>
 }
 
 export function Viewer({ identity, subtitle, statusTone, onUsage, onGuide }: {
@@ -36,6 +61,8 @@ export function Viewer({ identity, subtitle, statusTone, onUsage, onGuide }: {
   const [draft, setDraft] = useState<string>()
   const [open, setOpen] = useState(false)
   const [temporary, setTemporary] = useState(false)
+  const preferences = useWorkbenchPreferences()
+  const url = identity?.avatarUrl
   const trigger = useRef<HTMLButtonElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const panel = useId()
@@ -71,14 +98,15 @@ export function Viewer({ identity, subtitle, statusTone, onUsage, onGuide }: {
   }}>
     <button className="cete_viewer" type="button" ref={trigger} aria-expanded={open} aria-controls={open ? panel : undefined}
       title={subtitle ? `${name} · ${subtitle}` : name} onClick={() => open ? close() : setOpen(true)}>
-      <Portrait key={identity?.avatarUrl} name={identity ? identity.name ?? '' : nickname} url={identity?.avatarUrl} />
+      <ViewerAvatar key={url} portrait={preferences.portrait} url={preferences.portrait ? undefined : url} />
       <span className="cete_viewer_copy">
         <span className="cete_viewer_row"><bdi>{name}</bdi><Icon name="chevronDown" size={12} /></span>
         {subtitle && <span className="cete_viewer_sub" data-tone={statusTone}><i aria-hidden="true" />{subtitle}</span>}
       </span>
     </button>
     {open && <div id={panel} className="cete_viewer_options cete_tracking" {...menuHighlight}>
-      <small>{identity?.source ?? (temporary ? t("仅本次有效") : t("本机资料"))}</small>
+      <small>{identity?.source ?? (temporary || preferences.temporary ? t("仅本次有效") : t("本机资料"))}</small>
+      <PortraitPicker picked={preferences.portrait} url={url} />
       {!identity && (draft === undefined ? <button type="button" onClick={() => setDraft(nickname)}>
         <Icon name="edit" size={15} />{t("编辑本机昵称")}
       </button> : <form onSubmit={event => {

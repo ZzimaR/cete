@@ -235,7 +235,7 @@ export const sidebarStyles = `
   color: var(--cete-fg);
   background: none;
   border: none;
-  padding: 4px 6px;
+  padding: 2px 6px;
   border-radius: 10px;
   font: inherit;
   text-align: start;
@@ -243,21 +243,17 @@ export const sidebarStyles = `
 }
 button.cete_viewer { cursor: pointer; width: 100%; }
 button.cete_viewer:hover { background: var(--cete-hover); }
+/* A portrait is 18 pixels wide, so 36px draws every one of them at the same size. */
 .cete_viewer_avatar {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
+  display: block;
+  width: 36px;
+  height: 36px;
   flex: none;
-  border-radius: 10px;
+  border-radius: 50%;
+  corner-shape: round;
   overflow: hidden;
-  background: var(--cete-brand-soft, var(--cete-active));
-  color: var(--cete-brand, var(--cete-accent));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 18%, transparent);
-  font-size: 13px;
-  font-weight: 650;
 }
-.cete_viewer_avatar img { width: 100%; height: 100%; object-fit: cover; }
+.cete_viewer_avatar > * { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cete_viewer_copy {
   display: flex;
   flex-direction: column;
@@ -322,6 +318,9 @@ button.cete_viewer:hover { background: var(--cete-hover); }
 }
 .cete_viewer_options > button { width: 100%; }
 .cete_viewer_options button:hover { background: var(--cete-hover); }
+.cete_viewer_portraits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px 6px 8px; }
+.cete_viewer_options .cete_viewer_portraits button { justify-content: center; padding: 6px 0; border-radius: 10px; }
+.cete_viewer_portraits button[aria-pressed=true] .cete_viewer_avatar { box-shadow: 0 0 0 2px var(--cete-surface), 0 0 0 4px var(--cete-accent); }
 .cete_viewer_options input { min-width: 0; }
 .cete_viewer_options form { gap: 4px; }
 .cete_foot_actions {

@@ -19,12 +19,14 @@ export interface WorkbenchPreferences {
   navExpanded: boolean
   defaultContextMode: 'standard' | 'clean'
   sendShortcut: 'enter' | 'modifier'
+  /** The user's own avatar. Empty means the account picture, or the first portrait without one. */
+  portrait: string
 }
 
 export const defaults: WorkbenchPreferences = {
   theme: 'system', fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
   previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', sessionPreview: false,
-  startNewSession: false, showStarters: true, navExpanded: false, defaultContextMode: 'standard', sendShortcut: 'enter',
+  startNewSession: false, showStarters: true, navExpanded: false, defaultContextMode: 'standard', sendShortcut: 'enter', portrait: '',
 }
 
 const storageKey = 'cete.workbench.preferences.v1'
@@ -45,6 +47,7 @@ function read(): WorkbenchPreferences {
     if (['created', 'title'].includes(stored.sessionSort)) values.sessionSort = stored.sessionSort
     if (['activity', 'name'].includes(stored.rosterSort)) values.rosterSort = stored.rosterSort
     if (stored.defaultContextMode === 'clean') values.defaultContextMode = 'clean'
+    if (typeof stored.portrait === 'string') values.portrait = stored.portrait
     if (stored.sendShortcut === 'modifier') values.sendShortcut = 'modifier'
     return values
   } catch { return defaults }

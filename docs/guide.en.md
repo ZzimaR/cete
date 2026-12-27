@@ -49,7 +49,7 @@ Every empty session offers a few starter prompts like these, chosen for the agen
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
 3. Open a direct message from **Agents** or a shared workspace from **Rooms** in the sidebar. In rooms, use `@name` to choose the first teammate or let Cete route the request.
 
-Select your profile at the bottom left and open **Guide** to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your room’s teammates and fill in a draft. You choose when to send it.
+Select your profile at the bottom left and open **Guide** to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your room’s teammates and fill in a draft. You choose when to send it. Your own avatar and nickname are in the same menu and stay on this device.
 
 ### Create agents and rooms with Butler
 

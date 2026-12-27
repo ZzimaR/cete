@@ -18,6 +18,7 @@
 - 输入框下方的「上下文」小窗先说结论（空间充足、占用较高、接近上限），各项相加等于总量。对话较长时可以在这里点「整理较早的内容」。
 - 收起或展开侧栏时，聊天停在原来的位置。以前可能从底部往上滚到中间。
 - 空白会话的插画改为一条水面线，智能体浮在上面。鱼才码头左下角换成一座小栈桥，下面游的是你自己的智能体。各处动画统一为三档速度。
+- 你自己也有头像了，不再是灰色图标。点左下角的头像，从八个海边角色里选：潜水员、船长、海獭、企鹅、海豹、海龟、螃蟹和海鸥。DSH 账号有头像时默认用账号的，也可以换成这些。选择保存在本机。
 - 智能体主页的概览不再重复其他标签，改为显示下次定时任务、最近的工作、最近改动的文件和所在群聊。
 - 英文界面里，宿主返回的常见提示和错误也会显示为英文。
 - 没有自定义分组时，群聊直接列在「我的群聊」下，不再套一层「已有群聊」。技能模板和代码块的按钮改为图标，代码和表格的底色与页面一致。鼠标移到消息上才显示操作按钮，触屏上始终显示。
@@ -79,6 +80,7 @@
 - The **Context** card below the message box states the conclusion first (plenty of room, filling up or almost full), and its rows add up to the total. In a longer conversation you can select **Summarize earlier messages** right there.
 - The chat keeps its place when you fold or unfold the sidebar. It could scroll from the end to the middle before.
 - An empty session now shows a single waterline with the agent floating on it. The corner of Crew Dock has a small pier with your own agents swimming below. Animations share three speeds.
+- You have an avatar of your own in place of the grey icon. Select it at the bottom left and choose one of eight characters from the shore: a diver, captain, sea otter, penguin, seal, turtle, crab or gull. If your DSH account has a picture, it is used first and you can still switch. The choice is saved on this device.
 - The overview of an agent no longer repeats the other tabs. It shows the next scheduled run, recent work, the files changed lately and the rooms it is in.
 - In the English interface, common messages and errors from the host now appear in English.
 - Without custom groups, rooms are listed directly under **Rooms**, not inside **Existing rooms**. Skill templates and code blocks use icon buttons, and code and tables match the page. Message actions appear when you point at a message, and always on touch screens.

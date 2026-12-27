@@ -181,6 +181,8 @@ try {
   await emit({ type: 'bot-start', botId: 'bot-architect', botName: 'Moby', mode: 'agent' })
   const status = main.locator('.cete_process[data-live]')
   await status.getByRole('status').getByText('正在思考').waitFor()
+  // A new message slides in by a few pixels. Measure once it has settled.
+  await main.locator('.cete_turn').last().evaluate(el => Promise.all(el.getAnimations().map(item => item.finished)))
   const place = (await status.boundingBox()).y
   await shot('desktop-07-sent')
   await emit({ type: 'reasoning-delta', botId: 'bot-architect', delta: reasoning })
