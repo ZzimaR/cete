@@ -13,6 +13,15 @@
 - 出错时统一说明原因和可做的操作，原始报错收在「错误详情」里。没有内容的失败回复不再提供保存为记忆或技能。
 - 编辑智能体、群聊或团队草稿时，按 Esc、点空白处或取消会先确认，不再直接丢掉改动。清理托管目录前会列出文件数量、大小和位置。消息中的成员名称重新与文字对齐。
 
+- 回复的思考和工具步骤收成一行，工作中和完成后在同一个位置，不再跳动。工作中显示正在做什么、第几步和用时，完成后显示总用时和做了哪些事。点开可看每一步，工作中点开的步骤会一直保持展开。
+- 点输入框里的模型名，可以直接给当前智能体换模型和思考强度，不用离开对话。状态里显示的默认模型改为 Cete 实际使用的那个，以前会显示成 DSH 的默认模型。DSH 插件的默认模型改为一个下拉菜单。
+- 输入框下方的「上下文」小窗先说结论（空间充足、占用较高、接近上限），各项相加等于总量。对话较长时可以在这里点「整理较早的内容」。
+- 收起或展开侧栏时，聊天停在原来的位置。以前可能从底部往上滚到中间。
+- 空白会话的插画改为一条水面线，智能体浮在上面。鱼才码头左下角换成一座小栈桥，下面游的是你自己的智能体。各处动画统一为三档速度。
+- 智能体主页的概览不再重复其他标签，改为显示下次定时任务、最近的工作、最近改动的文件和所在群聊。
+- 英文界面里，宿主返回的常见提示和错误也会显示为英文。
+- 没有自定义分组时，群聊直接列在「我的群聊」下，不再套一层「已有群聊」。技能模板和代码块的按钮改为图标，代码和表格的底色与页面一致。鼠标移到消息上才显示操作按钮，触屏上始终显示。
+
 - 首次使用时，首屏先请你连接模型。桌面版直接在卡片里选服务商、粘贴密钥并测试，密钥格式不对会当场说明。没有连接就发送时，填好密钥后草稿会自动发出。DSH 插件会说明去哪里填写。
 - 设置改为单独的一整页，左侧是「返回」和五个分类（模型、智能体默认值、外观、输入与通知、数据），右侧内容居中。所有修改自动保存。
 - 新增快捷键：搜索、新会话、设置，以及切换到前九个智能体或群聊。搜索窗口也能直接跳到智能体和群聊。完整列表见使用指南。鼠标停在侧栏列表上时，新消息不会让条目换位置。
@@ -32,7 +41,7 @@
   | 托盘、开机启动、桌面通知 | 设置 → 桌面与工具 | 设置 → 输入与通知 |
   | 备份、存储与诊断 | 设置 → 存储与诊断 | 设置 → 数据 |
 
-- 每个智能体有了自己的主页，取代弹出的编辑窗口，分为概览、记忆、文件与权限、日程、设定五个标签。概览列出它正在做什么、有什么要你处理和最近的工作。修改后底部出现保存栏，未保存就离开会先确认。新建智能体和编辑群聊仍用窗口。
+- 每个智能体有了自己的主页，取代弹出的编辑窗口，分为概览、记忆、文件与权限、日程、设定五个标签。概览列出它正在做什么和有什么要你处理。修改后底部出现保存栏，未保存就离开会先确认。新建智能体和编辑群聊仍用窗口。
 - 鱼才码头打开后先显示你已有的智能体，以及状态和最近的工作。「招募」和「团队模板」里的每一项点开都是同一种预览：做什么、能接触什么、会添加哪些智能体。确认后点「添加」才会创建，以前内置智能体和看板开发会直接添加。团队里已有的智能体直接加入，不会重复创建。新建的群聊统一放在「已有群聊」，不再单独出现「鲸群议会」分组。
 - 侧栏顶部只留新会话、搜索、收件箱和鱼才码头，记忆和技能收进「更多」。展开后会一直保持，直到你收起。
 - 侧栏的智能体旁不再显示会话数量，只留展开箭头。总数写在展开列表末尾的「查看全部」里。
@@ -65,6 +74,15 @@
 - Errors share one layout that states the cause and what you can do. The original message is under **Error details**. Failed replies without content no longer offer to be saved as a memory or skill.
 - Editing an agent, room or team draft asks before Escape, a click outside or Cancel discards your changes. Clearing managed folders first shows the number, size and location of the files. Member names in messages line up with the text again.
 
+- The thinking and tool steps of a reply are now one line that stays in the same place while the agent works and after it finishes. While working it shows the current action, the step and the time. Afterwards it shows the total time and what was done. Open it to see each step. Steps you open during a reply stay open.
+- Select the model name in the message box to change the current agent's model and thinking level without leaving the conversation. The status now shows the default model Cete really uses. It used to show DSH's default. The DSH plugin has a single menu for the default model.
+- The **Context** card below the message box states the conclusion first (plenty of room, filling up or almost full), and its rows add up to the total. In a longer conversation you can select **Summarize earlier messages** right there.
+- The chat keeps its place when you fold or unfold the sidebar. It could scroll from the end to the middle before.
+- An empty session now shows a single waterline with the agent floating on it. The corner of Crew Dock has a small pier with your own agents swimming below. Animations share three speeds.
+- The overview of an agent no longer repeats the other tabs. It shows the next scheduled run, recent work, the files changed lately and the rooms it is in.
+- In the English interface, common messages and errors from the host now appear in English.
+- Without custom groups, rooms are listed directly under **Rooms**, not inside **Existing rooms**. Skill templates and code blocks use icon buttons, and code and tables match the page. Message actions appear when you point at a message, and always on touch screens.
+
 - The first screen now starts by connecting a model. On Desktop, choose a provider, paste the key and test it right in the card. A key in the wrong format is explained on the spot. If you send before connecting, the waiting draft goes out as soon as the key works. The DSH plugin tells you where to enter it.
 - Settings is now a page of its own, with **Back** and five sections (Model, Agent defaults, Appearance, Input & notifications, Data) on the left and centered content on the right. Every change saves automatically.
 - New keyboard shortcuts open search, a new session and settings, and switch to the first nine agents or rooms. Search also jumps straight to agents and rooms. See the Guide for the full list. New messages no longer reorder the sidebar while the pointer is over it.
@@ -84,7 +102,7 @@
   | Tray, start at login, desktop notifications | Settings → Desktop and tools | Settings → Input & notifications |
   | Backup, storage and diagnostics | Settings → Storage and diagnostics | Settings → Data |
 
-- Every agent has its own page in place of the pop-up editor, with five tabs: Overview, Memory, Files and access, Schedule and Instructions. Overview shows what it is doing, what needs you and its recent work. A save bar appears after a change, and leaving with unsaved changes asks first. New agents and rooms still use a window.
+- Every agent has its own page in place of the pop-up editor, with five tabs: Overview, Memory, Files and access, Schedule and Instructions. Overview shows what it is doing and what needs you. A save bar appears after a change, and leaving with unsaved changes asks first. New agents and rooms still use a window.
 - Crew Dock opens on the agents you have, with their state and last work. Every entry under **Hire** and **Team templates** opens the same preview: what it does, what it can touch and which agents it adds. Nothing is created until you select **Add**. Built-in agents and Board development used to be added at once. Agents you already have join a team as they are, without copies. New rooms go under **Existing rooms**, and the separate council group is gone.
 - The top of the sidebar keeps New session, Search, Inbox and Crew Dock. Memory and Skills are under **More**, which stays open until you fold it.
 - The sidebar no longer shows a session count next to an agent, only the arrow that expands the list. The total is in **View all** at the end of the list.

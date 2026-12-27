@@ -25,7 +25,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { BotTeamActivityItem, CeteStatusSnapshot, FailedConversation, PublicBotRecord, SkillRecord } from '../shared/types.ts'
 import { ceteApi, type BotSavePayload } from './api.ts'
 import { BotAvatar } from './avatars.tsx'
-import { accessLabel, BotEditorModal } from './BotEditorModal.tsx'
+import { BotEditorModal } from './BotEditorModal.tsx'
 import { AgentOverview, type AgentTab } from './workbench/AgentPage.tsx'
 import { DivingIndicator } from './chatParts.tsx'
 import { ConfigPage, type ConfigPageForm, type SettingsSection } from './ConfigPage.tsx'
@@ -842,8 +842,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 failures={unseenFailures.filter(item => item.targetId === agent.id)}
                 sessions={sessions.sorted.filter(row => row.targetId === agent.id && !row.draft && row.archivedAtMs === undefined)}
                 titleFor={titleFor} openSession={openSession} openConversation={openAttention}
-                setTab={tab => setAgentPage({ ...agentPage, tab })}
-                access={accessLabel(agent)} model={agent.modelConfig.model ? modelLabel(agent.modelConfig.model) : t("默认模型")} />,
+                setTab={tab => setAgentPage({ ...agentPage, tab })} />,
               schedule: <ScheduleEditor bots={bots} skills={skills} only={agent.id} onSelect={openAttention} />,
             }}
             workspaceHost={status?.workspaceHost} permissionPresets={status?.permissionPresets}

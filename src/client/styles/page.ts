@@ -56,9 +56,9 @@ export const pageStyles = `
 .cete_agent_row time { flex: none; font-size: 12px; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
 .cete_agent_empty { margin: 0; padding: 18px 0; color: var(--cete-fg-3); font-size: 13px; }
 .cete_agent_rooms { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 9px 0; font-size: 14px; }
-.cete_agent_rooms > svg { flex: none; color: var(--cete-fg-3); }
-.cete_agent_rooms > strong { flex: none; font-weight: 500; }
-.cete_agent_rooms > span { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: 1; min-width: 0; }
+.cete_agent_delta ins { color: var(--cete-ok); text-decoration: none; }
+.cete_agent_delta del { color: var(--cete-err); text-decoration: none; }
+.cete_agent_rooms > span { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .cete_agent_rooms button {
   display: inline-flex; align-items: center; gap: 6px; max-width: 200px; padding: 4px 10px 4px 5px; border: 0; border-radius: 999px;
   background: var(--cete-subtle); color: var(--cete-fg-2); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
