@@ -1,12 +1,12 @@
 import { supportedEfforts } from '../../../src/shared/reasoning.ts'
-import { resolveProviderInfo } from '../../../src/shared/providers.ts'
+import { official, resolveProviderInfo } from '../../../src/shared/providers.ts'
 import { CeteStore } from '../../../src/host/store.ts'
 import { CeteRuntime } from '../../../src/host/engine.ts'
 import { createCeteFetchRoutes } from '../../../src/host/routes.ts'
 import { readCeteConfig } from '../../../src/host/config.ts'
 import type { DesktopSettings } from '../../../src/shared/desktop.ts'
 import { localAgents, permissions } from './agent.ts'
-import { DeepSeek, provider } from './deepseek.ts'
+import { DeepSeek } from './deepseek.ts'
 import type { Command, Reply } from './transport.ts'
 import { workspaceTools, type Approve, type Tool } from './files.ts'
 import { registerCeteTools } from '../../../src/host/tools.ts'
@@ -20,11 +20,11 @@ const approve: Approve = async (request, signal) =>
   await runtime!.approvals.request(request, signal) === 'allowed-once'
 
 let settings: DesktopSettings
-let apiKey = ''
+let keys: Record<string, string> = {}
 let runtime: CeteRuntime | undefined
 let routes: ReturnType<typeof createCeteFetchRoutes>
 const config = readCeteConfig()
-const llm = new DeepSeek(() => settings, () => apiKey)
+const llm = new DeepSeek(() => settings, id => keys[id] ?? '')
 const sharedTools: Tool[] = []
 function register(tool: Tool) {
   if (tool.name === 'cete_bot_list' || tool.name === 'cete_history') sharedTools.push(tool)
@@ -51,7 +51,7 @@ const services: Record<string, unknown> = {
   llm,
   agentDefaultModel: { currentSelection: () => ({ provider: settings.provider, model: settings.model,
     ...(supportedEfforts(settings.provider, settings.model).length ? { reasoningEffort: settings.reasoningEffort } : {}) }) },
-  credentials: { resolve: (name: string) => name === 'DEEPSEEK_API_KEY' && settings.provider === provider && apiKey ? { value: apiKey } : undefined },
+  credentials: { resolve: (name: string) => name === 'DEEPSEEK_API_KEY' && keys[official] ? { value: keys[official] } : undefined },
   agents: localAgents(llm, approve, () => settings.maxToolSteps,
     { tools: sharedTools, profile: () => realpathSync.native(dirname(settings.dataDir)) }),
   approval: { approve }, permissionPresets: permissions,
@@ -64,7 +64,7 @@ const services: Record<string, unknown> = {
 
 function configure(data: Extract<Command, { kind: 'configure' }>) {
   settings = data.settings
-  apiKey = data.key
+  keys = data.keys
   Object.assign(config, readCeteConfig(settings.config), { dataDir: settings.dataDir, defaultProvider: settings.provider })
   if (runtime) return
   const store = new CeteStore(settings.dataDir, { desktop: true })

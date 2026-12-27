@@ -1,3 +1,4 @@
+import { quotesOf } from '../../shared/quote.ts'
 import { containsSecretPattern } from '../../shared/secret-patterns.ts'
 import type { ContextTraceMemoryItem, MemoryRecord, MessageRecord } from '../../shared/types.ts'
 import { Atlas, type Passage } from './atlas.ts'
@@ -118,11 +119,11 @@ function snapshot(service: CeteMemoryService, audience: Audience) {
     // The conversation stays readable after a message is saved or cited. The decision
     // core still sees only unmanaged turns, so its choices do not depend on this window.
     if (m.seq > floor && !withheldTurn && !m.dmFromBotId &&
-        !(m.replyTo && states.get(m.replyTo.messageId)?.withheld) &&
+        !quotesOf(m).some(quote => states.get(quote.messageId)?.withheld) &&
         !m.reviewTaskId && !m.handoffObjective && !m.outdatedBasis && m.status === 'done' &&
         (m.role === 'user' || m.senderId === bot && !skippedTurn)) {
       recent.push({ message: m, recorded: protectedTurn || !!loaded.length ||
-        !!m.replyTo && protectedIds.has(m.replyTo.messageId) })
+        quotesOf(m).some(quote => protectedIds.has(quote.messageId)) })
     }
     const group = sources.get(m.id)
     if (!group && m.seq <= floor) continue

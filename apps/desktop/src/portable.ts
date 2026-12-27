@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SessionCatalog, type SessionRecord } from '../../../src/shared/sessions/catalog.ts'
+import { AvatarPhotos } from '../../../src/host/avatars.ts'
+import { isPhoto } from '../../../src/shared/avatars.ts'
 import type { BotRecord, MessageRecord, ScheduledTask, SkillRecord } from '../../../src/shared/types.ts'
 import { redactSecrets } from '../../../src/host/memory/extraction.ts'
 import { withoutSharedResult } from '../../../src/host/context/history.ts'
@@ -14,6 +16,8 @@ export interface Snapshot {
   skills: SkillRecord[]
   memories: Note[]
   schedules: ScheduledTask[]
+  /** Uploaded avatar photos as base64, by id. Missing in backups from before photos. */
+  photos?: Record<string, string>
 }
 
 const limit = 128 * 1024 * 1024
@@ -116,7 +120,11 @@ function sanitize(value: Snapshot): Snapshot {
     }
   }))
   const memories = unique(value.memories.map(m => sanitizeMemory(m, targets)))
-  return { version: 1, bots, sessions, skills, schedules, memories }
+  const photos = Object.fromEntries(bots.flatMap(b => {
+    const photo = b.avatarPreset && isPhoto(b.avatarPreset) && value.photos && Object.hasOwn(value.photos, b.avatarPreset) ? value.photos[b.avatarPreset] : undefined
+    return typeof photo === 'string' ? [[b.avatarPreset!, photo]] : []
+  }))
+  return { version: 1, bots, sessions, skills, schedules, memories, ...(Object.keys(photos).length ? { photos } : {}) }
 }
 
 function sessionDir(dir: string, targetId: string) {
@@ -155,7 +163,13 @@ export function readProfile(dir: string, importing: boolean): Snapshot {
   const skills = json(join(dir, 'skills.json'), [])
   // Never open SQLite from a user-selected directory.
   const tables = importing ? { memories: [], schedules: [] } : readTables(dir, new Set(bots.map(b => b.id)))
-  return sanitize({ version: 1, bots, sessions, skills, ...tables })
+  folder(join(dir, 'avatars'))
+  const store = new AvatarPhotos(dir)
+  const photos = Object.fromEntries(bots.flatMap(b => {
+    const photo = b.avatarPreset && store.read(b.avatarPreset)
+    return photo ? [[b.avatarPreset!, photo.bytes.toString('base64')]] : []
+  }))
+  return sanitize({ version: 1, bots, sessions, skills, ...tables, photos })
 }
 
 export function readSnapshot(path: string) {
@@ -171,6 +185,8 @@ export function writeProfile(dir: string, value: Snapshot) {
   saveSnapshot(join(dir, 'bots.json'), value.bots)
   saveSnapshot(join(dir, 'skills.json'), value.skills)
   saveSnapshot(join(dir, 'seed-state.json'), { assistantSeeded: true })
+  // The id is made from the content again, so a changed picture cannot take a known id.
+  for (const photo of Object.values(value.photos ?? {})) new AvatarPhotos(dir).save(Buffer.from(photo, 'base64'))
   mkdirSync(join(dir, 'history'))
   for (const b of value.bots) {
     const root = sessionDir(dir, b.id)

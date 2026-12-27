@@ -4,6 +4,7 @@ import type { HistoryPageOptions, MessageInput, SessionHistory } from '../shared
 import { starters } from '../shared/starters.ts'
 import { imageName, isPreviewName } from '../shared/workspacePreview.ts'
 import { inspectPhysicalDirectory } from './workspace-paths.ts'
+import { AvatarPhotos } from './avatars.ts'
 import { atomicWriteJson, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
@@ -37,7 +38,7 @@ import type {
 } from '../shared/types.ts'
 import { CeteError } from './errors.ts'
 import { normalizeSkillBindings } from './skills/resolver.ts'
-import { GROUP_AVATAR_PRESETS, SEA_CREATURE_PRESETS, namedCreaturePreset } from '../shared/avatars.ts'
+import { FRESH_GROUP_PRESETS, ORIGINAL_GROUP_PRESETS, SEA_CREATURE_PRESETS, namedCreaturePreset } from '../shared/avatars.ts'
 import { BUTLER_DESCRIPTION, BUTLER_NAME, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_DESCRIPTION, LEGACY_BUTLER_PROMPT } from '../shared/butler.ts'
 
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
@@ -92,7 +93,6 @@ const AVATAR_PALETTE = [
 ]
 
 const BOT_AVATAR_PRESETS = Object.keys(SEA_CREATURE_PRESETS)
-const ROOM_AVATAR_PRESETS = Object.keys(GROUP_AVATAR_PRESETS)
 
 function hashAvatarSeed(seed: string): number {
   let h = 2166136261
@@ -103,12 +103,12 @@ function hashAvatarSeed(seed: string): number {
 function effectiveBotPreset(bot: BotRecord): string {
   if (bot.avatarPreset === 'letter') return ''
   if (bot.avatarPreset) return bot.avatarPreset
-  const pool = bot.kind === 'room' ? ROOM_AVATAR_PRESETS : BOT_AVATAR_PRESETS
+  const pool = bot.kind === 'room' ? ORIGINAL_GROUP_PRESETS : BOT_AVATAR_PRESETS
   return pool[hashAvatarSeed(bot.id) % pool.length]!
 }
 
 function pickFreshAvatarPreset(kind: BotKind, bots: BotRecord[]): string {
-  const pool = kind === 'room' ? ROOM_AVATAR_PRESETS : BOT_AVATAR_PRESETS
+  const pool = kind === 'room' ? FRESH_GROUP_PRESETS : BOT_AVATAR_PRESETS
   const counts = new Map<string, number>(pool.map(id => [id, 0]))
   for (const b of bots) {
     if (b.kind !== kind) continue
@@ -452,6 +452,8 @@ export interface SaveBotInput {
   avatarColor?: string
   avatarEmoji?: string
   avatarPreset?: string
+  /** A new photo as base64. It takes the place of `avatarPreset`. */
+  avatarPhoto?: string
   modelConfig?: Partial<BotModelConfig> & { clearApiKey?: boolean }
   memberIds?: string[]
   skillIds?: string[]
@@ -487,6 +489,7 @@ function normalizeRoleMemory(raw?: Partial<RoleMemoryConfig>, prev?: RoleMemoryC
 export class CeteStore {
   private readonly dir: string
   private readonly botsFile: string
+  readonly photos: AvatarPhotos
   private readonly skillsFile: string
   private readonly historyDir: string
   private readonly histories = new Map<string, SessionHistory>()
@@ -502,6 +505,7 @@ export class CeteStore {
     this.desktop = options?.desktop === true
     this.dir = resolve(dataDir)
     this.botsFile = join(this.dir, 'bots.json')
+    this.photos = new AvatarPhotos(this.dir)
     this.skillsFile = join(this.dir, 'skills.json')
     this.historyDir = join(this.dir, 'history')
     this.attachmentsDir = join(this.dir, 'attachments')
@@ -863,6 +867,7 @@ export class CeteStore {
       const bots = this.listBots()
       const saved = this.applyBotInput(bots, input)
       atomicWriteJson(this.botsFile, bots)
+      if (input.avatarPhoto !== undefined || input.avatarPreset !== undefined) this.photos.prune(new Set(bots.map(b => b.avatarPreset)))
       return saved
     })
   }
@@ -1099,6 +1104,12 @@ export class CeteStore {
       ? Math.min(Math.max(Math.round(rawTimeoutSec), 10), 1800)
       : undefined
 
+    if (input.avatarPhoto !== undefined) {
+      const photo = typeof input.avatarPhoto === 'string' ? this.photos.save(Buffer.from(input.avatarPhoto, 'base64')) : undefined
+      if (!photo) throw new CeteError('头像图片无法使用，请换一张 JPG、PNG 或 WebP。', 'CETE_INVALID_ARGS')
+      avatarPreset = photo
+    }
+
     const saved: BotRecord = {
       id,
       name,
@@ -1147,6 +1158,7 @@ export class CeteStore {
             ? { ...b, memberIds: b.memberIds.filter(mid => mid !== target.id) }
             : b)
         atomicWriteJson(this.botsFile, remaining)
+        this.photos.prune(new Set(remaining.map(b => b.avatarPreset)))
         this.histories.delete(target.id)
         removeHistory(this.historyDir, target.id)
         try {
@@ -1408,6 +1420,13 @@ export class CeteStore {
         if (initialized) removeHistory(sessionDirectory(this.dir, targetId), initialized)
         throw error
       }
+    })
+  }
+
+  setSessionEffort(targetId: string, sessionId: string, effort: string): SessionRecord {
+    return withStoreLock(this.dir, () => {
+      this.resolveSessionId(targetId, sessionId, true)
+      return this.catalog(targetId).setEffort(sessionId, effort)
     })
   }
 

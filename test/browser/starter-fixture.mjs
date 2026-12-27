@@ -11,3 +11,16 @@ export async function prepareCouncil(page) {
   })
   if (changed) await page.reload()
 }
+
+/** Starters only appear once a model can answer. The disposable host has no key, so report its models as available. */
+export async function connectModel(page) {
+  await page.route('**/api/cete/status', async route => {
+    const response = await route.fetch()
+    const status = await response.json()
+    for (const model of status.models) {
+      model.available = true
+      delete model.unavailableReason
+    }
+    await route.fulfill({ response, json: status })
+  })
+}

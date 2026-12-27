@@ -53,7 +53,7 @@ const streams = new Map<number, {
   controller?: ReadableStreamDefaultController<Uint8Array>
 }>()
 const post = (message: Command) => worker?.postMessage(message)
-const configure = () => post({ kind: 'configure', settings: preferences.publicSettings(), key: preferences.credential() })
+const configure = () => post({ kind: 'configure', settings: preferences.publicSettings(), keys: preferences.credentials() })
 /** Native surfaces follow the workbench language. */
 const text = (zh: string, en: string) => appearance.language === 'en' ? en : zh
 function notify(title: string, body?: string) {
@@ -153,6 +153,7 @@ async function handle(request: Request) {
     '/': ['index.html', 'text/html; charset=utf-8'],
     '/icon.png': ['icon.png', 'image/png'],
     '/renderer.js': ['renderer.js', 'application/javascript'],
+    '/diagram.js': ['diagram.js', 'application/javascript'],
   }
   const asset = assets[url.pathname]
   if (asset) return new Response(readFileSync(join(__dirname, asset[0])), { headers: { 'content-type': asset[1] } })
@@ -235,6 +236,11 @@ function registerSettings(backups: BackupManager) {
     window?.webContents.send('settings:changed', result)
     return result
   })
+  ipcMain.handle('data:open', async event => {
+    trusted(event)
+    const problem = await shell.openPath(join(app.getPath('userData'), 'data'))
+    if (problem) throw Error('Folder unavailable')
+  })
   ipcMain.handle('workspace:choose', async event => {
     trusted(event)
     const result = await dialog.showOpenDialog(window!, { properties: ['openDirectory', 'createDirectory'] })
@@ -273,10 +279,11 @@ function registerSettings(backups: BackupManager) {
           ? input.model.trim()
           : (existing ? preferences.modelFor(existing.id) : '')
         const testId = existing?.id ?? ('custom:preview' as const)
-        return await checkConnection(key, model, testId, customUrl)
+        const protocol = input.protocol ?? existing?.protocol
+        return await checkConnection(key, model, testId, customUrl, protocol === 'anthropic' ? 'anthropic' : 'openai')
       }
       const info = resolveProviderInfo(current.provider, current.customProviders)
-      return await checkConnection(preferences.credential(), current.model, current.provider, info?.isCustom ? info.url : undefined)
+      return await checkConnection(preferences.credential(), current.model, current.provider, info?.isCustom ? info.url : undefined, info?.protocol)
     } catch (error) {
       return { status: error instanceof Error && error.cause === 'rejected' ? 'rejected' as const : 'failed' as const }
     }

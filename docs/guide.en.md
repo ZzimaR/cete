@@ -41,7 +41,7 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 
 ![Butler and model setup on a fresh profile](screenshots/en/butler-home.png)
 
-A fresh Desktop or DSH profile starts with **Cete Butler**. Type your goal or choose a task. Examples fill in a draft and wait for you to send it. On Desktop, you can explore without a key. If a key is missing when you send, the setup prompt keeps your draft.
+A fresh Desktop or DSH profile starts with **Cete Butler**. Connect a model when asked, then type your goal or choose a task. Examples fill in a draft and wait for you to send it. On Desktop, you can explore without a key. If a key is missing when you send, the setup prompt keeps your draft.
 
 - **Open a project** starts a read-only session with Orca. Choose a folder on Desktop or enter an absolute host path in DSH. This action requires host support for read-only permissions. Canceling the picker leaves the roster unchanged.
 - **Turn notes into key points and action items** opens a fresh session with Lumi. Paste your material or attach a file.
@@ -55,7 +55,7 @@ Every empty session offers a few starter prompts like these, chosen for the agen
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
 3. Open a direct message from **Agents** or a shared workspace from **Rooms** in the sidebar. In rooms, use `@name` to choose the first teammate or let Cete route the request.
 
-Select your profile at the bottom left and open **Guide** to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your room’s teammates and fill in a draft. You choose when to send it. Your own avatar and nickname are in the same menu and stay on this device.
+Select your profile at the bottom left and open **Guide** to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your room’s teammates and fill in a draft. You choose when to send it. Your own avatar, which can be an uploaded photo, and nickname are in the same menu and stay on this device.
 
 ### Choose agents and teams
 
@@ -69,7 +69,7 @@ Every agent has its own page. Hover over it in the sidebar and select edit, or s
 - **Memory**: standing notes and the lessons it has gathered.
 - **Files and access**: run mode, permissions, folders and blocked tools.
 - **Schedule**: its own scheduled tasks.
-- **Instructions**: name, system prompt, model, skills, avatar and reply limits.
+- **Instructions**: name, system prompt, model, skills, avatar and reply limits. The avatar can be a pixel creature, a letter or an uploaded photo. Choose **Upload photo**, then drag and zoom to pick the area. Room settings offer the same for rooms.
 
 A save bar appears at the bottom after a change. Leaving with unsaved changes asks first.
 
@@ -445,7 +445,11 @@ Under **Settings → Appearance**, turn on **Expand execution details and usage 
 
 A line above each reply says what it did. While the agent works, it shows the current action, the step and the time. Afterwards it shows the total time. Select the line to see the thinking and every step, then select a step for its arguments and result. Scrolling up in the list pauses automatic scrolling, and scrolling back to the end resumes it.
 
-Select the model name in the message box to change the model of the current agent. The wave icon next to it sets the thinking level.
+Select the model name in the message box to change the model of the current agent. All of its sessions use the new model, and other agents are not affected. Models are grouped by provider, with search when the list is long. The wave icon next to it sets the reasoning effort for the current session only. New sessions start from **Default reasoning effort** in the agent's settings, and **Use the default** returns to it.
+
+Mermaid diagrams in replies are drawn in place. Select one to enlarge it, or point at it and use the button in its corner to view the source. Math works with `$…$`, `$$…$$`, `\(…\)` and `\[…\]`. If a diagram or formula is invalid, you see the original text.
+
+Select a passage in a reply, choose **Quote and ask**, and write your question. Each quote holds up to 1,000 characters, and one message can carry up to 5 quotes. To quote the whole message, use **Reply / Quote** below it.
 
 **Context** below the message box shows how much room the last model input took. In a longer conversation, select **Summarize earlier messages** in its card. The original messages remain available.
 

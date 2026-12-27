@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { generationRate, summarizeUsage } from '../../shared/sessions/telemetry.ts'
-import { estimateTokens } from '../../shared/token-estimate.ts'
+import { countTokens } from '../../shared/token-count.ts'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 import type { Conversation } from './display.tsx'
@@ -34,7 +34,7 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
   const trigger = useRef<HTMLButtonElement>(null)
   const totals = useMemo(() => summarizeUsage(messages, earlierUsage), [messages, earlierUsage])
   const latest = useMemo(() => messages.findLast(message => message.role === 'bot' && message.status === 'done'), [messages])
-  const draft = useMemo(() => estimateTokens(composerText), [composerText])
+  const draft = useMemo(() => countTokens(composerText), [composerText])
   const usage = latest?.usage
   const estimate = usage?.promptEstimate
   const setup = estimate?.system ?? 0
@@ -102,7 +102,7 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
         {context === undefined ? <p>{t("模型回复后，这里会显示用了多少上下文。")}</p> : <>
           <header data-pressure={fraction !== undefined && fraction >= .8}>
             <strong>{verdict}</strong>
-            <span>{fraction === undefined ? '≈ ' + compact(context) : t("已用 {percent}", { percent: percentage(fraction) })}</span>
+            <span>{fraction === undefined ? measured : t("已用 {percent}", { percent: percentage(fraction) })}</span>
           </header>
           {windowSize && <div className="cete_meter_bar" aria-hidden="true">{(parts.length ? parts : [['', context] as const]).map(([label, value], i) =>
             value > 0 && <i key={label} data-band={i} style={{ width: Math.min(100, 100 * value / windowSize) + '%' }} />)}</div>}

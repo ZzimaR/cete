@@ -56,6 +56,13 @@ await Promise.all([
     alias: { react: join(process.cwd(), 'node_modules/react') },
     platform: 'browser', jsx: 'automatic', minify: true, target: 'chrome135', define: prod,
   }),
+  build({
+    entryPoints: { diagram: '../../src/client/diagram/asset.ts' }, outdir: 'dist', bundle: true,
+    // Same optional parts are left out as in the plugin. See tsdown.config.ts.
+    alias: { katex: join(process.cwd(), '../../src/client/diagram/omitted.ts'),
+      'elkjs/lib/elk.bundled.js': join(process.cwd(), '../../src/client/diagram/omitted.ts') },
+    platform: 'browser', format: 'iife', minify: true, target: 'chrome135', define: prod, legalComments: 'eof',
+  }),
   copyFile('src/tray.html', 'dist/tray.html'),
   copyFile('src/index.html', 'dist/index.html'),
   buildIcons(),

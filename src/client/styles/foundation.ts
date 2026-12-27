@@ -130,7 +130,7 @@ export const foundationStyles = `
   justify-content: center;
   cursor: pointer;
   font: inherit;
-  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, opacity var(--cete-fast) ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, opacity var(--cete-fast) ease, scale var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_icon_btn:hover:not(:disabled) { background: var(--cete-hover); color: var(--cete-fg); }
@@ -232,6 +232,8 @@ export const foundationStyles = `
   background: var(--cete-av-bg, #334155);
   box-shadow: inset 0 0 0 1px light-dark(#2222200a, #ffffff12);
 }
+.cete_av[data-photo] { corner-shape: round; background: var(--cete-subtle); }
+.cete_av[data-photo] > img { width: 100%; height: 100%; border-radius: 50%; corner-shape: round; object-fit: cover; box-shadow: 0 0 0 1px light-dark(#2222200f, #ffffff1a); }
 .cete_av[data-contrast='light'] .cete_av_letter { color: #111; text-shadow: none; }
 .cete_logo_svg {
   display: block;

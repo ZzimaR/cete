@@ -2,10 +2,21 @@
 
 [简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/cete/releases)
 
-## 未发布 · 更简单的记忆界面 / Unreleased · Simpler memory screens
+## 未发布 · 更简单的记忆界面，图表、公式与引用 / Unreleased · Simpler memory screens, diagrams, formulas and quotes
 
 ### 简体中文
 
+- **流程图和公式。** 回复里的 Mermaid 图直接画出来，可放大、可看源码，颜色跟随浅色或深色主题。数学公式按排版显示，写错的公式保持原文。金额和 `$HOME` 这类写法不会被当成公式。
+- **选中就能引用。** 在回复里选中一段话，点「引用追问」，这段话会随下一条消息一起发给模型。一条消息最多引用 5 段，可以来自不同的回复。
+- **推理强度跟着会话走。** 输入框右下角调整的推理强度只用于当前会话，新会话从智能体设置里的「默认推理强度」开始。以前在输入框里选过的强度保留为该智能体的默认值。模型仍属于智能体，对它的所有会话生效。
+- **工作时的动画。** 智能体思考时，状态文字前冒出像素气泡，调用工具时有一条小鱼游动，每换一步文字会轻轻浮上来。开启减少动效后保持静止。
+- **用照片当头像。** 智能体、群聊和你自己都可以上传照片。上传后拖动、缩放选好范围，原图不会保存。
+- **新的群聊头像。** 新增三个伙伴、鲸鱼母子、扬帆同行、潜水小队和灯塔，排在选择列表最前面，新建的群聊默认轮流使用。原来的四个仍可选择，已有群聊的头像不变。
+- **推理强度统一用英文名。** 中文界面也显示 Off、Low、Medium、High、XHigh、Max，和服务商的叫法一致。
+- **按钮细节。** 所有按钮按下时都有反馈，只有图标的按钮悬停时都会显示名称，折叠项的箭头样式一致。
+- **上下文估算更接近实际。** 服务商没有返回用量时，带「≈」的数字对英文、JSON 和表格更准。有实际用量时仍显示实际值。
+- **模型菜单。** 按服务商分组，模型较多时可以搜索。
+- **首页。** 还没有连接模型时，只提示连接模型，不再同时列出起步建议。
 - **记忆页。** 记忆按用在哪里分组，每条基本一行，左边内容、右边日期。查看原消息、置顶和编辑在指向时出现，其余操作收进菜单，手机上点「⋯」即可。待确认、已归档、已过期、经验学习和类型都在「筛选」里，有待确认的记忆时列表上方会提示。
 - **更正。** 只划掉过时的那句，仍然有效的部分保持原样，下面写明新说法。
 - **回复下方的来源。** 改为一行「参考了你说过的 N 句话」，展开后直接列出原话和日期，点箭头跳回原消息。
@@ -14,6 +25,17 @@
 
 ### English
 
+- **Diagrams and formulas.** Mermaid diagrams in replies are drawn in place. Enlarge them or view the source, and their colors follow the light or dark theme. Math is typeset, and invalid formulas stay as written. Prices and text such as `$HOME` are not treated as formulas.
+- **Quote a selection.** Select a passage in a reply and choose **Quote and ask** to send it along with your next message. One message can quote up to 5 passages, from different replies if you like.
+- **Reasoning effort per session.** The effort set at the bottom right of the message box now applies to the open session only. New sessions start from **Default reasoning effort** in the agent's settings. A level you chose in the message box before stays as that agent's default. The model still belongs to the agent and applies to all of its sessions.
+- **Working animations.** Pixel bubbles rise next to the status line while an agent thinks, a small fish swims while it uses tools, and each new step floats into place. They stay still when motion is reduced.
+- **Photos as avatars.** Upload a photo for an agent, a room or yourself. Drag and zoom to choose the area. The original photo is not kept.
+- **New room avatars.** Three friends, Whale and calf, Sailing together, Submarine crew and Lighthouse come first in the picker, and new rooms take turns with them. The original four can still be chosen, and existing rooms keep their avatar.
+- **English names for reasoning effort.** The Chinese interface now also shows Off, Low, Medium, High, XHigh and Max, matching what providers call them.
+- **Button details.** Every button responds when pressed, every icon-only button shows its name when you point at it, and expandable sections share one arrow style.
+- **Closer context estimates.** When a provider reports no usage, the figure marked "≈" is more accurate for English, JSON and tables. Reported usage is still shown as is.
+- **Model menu.** Models are grouped by provider, with search when the list is long.
+- **Home screen.** Until a model is connected, it only asks you to connect one and no longer lists starter prompts.
 - **Memory page.** Memories are grouped by where they are used, mostly one line each with the text on the left and the date on the right. Viewing the original message, pinning and editing appear when you point at a memory, and other actions are in a menu. On a phone, tap "⋯". Pending, archived and expired memories, lessons and types are under Filter. A notice above the list appears when something needs your review.
 - **Corrections.** Only the outdated sentence is struck through. The part that still holds stays as it was, with the newer wording below.
 - **Sources below a reply.** One line now says how many things you said were used. Open it to see each quote with its date, and select the arrow to jump to the original message.

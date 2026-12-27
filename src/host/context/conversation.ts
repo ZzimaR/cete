@@ -38,7 +38,7 @@ export function buildConversationEntries(
   for (const msg of messages) {
     if ((msg.status === 'error' || msg.status === 'aborted') && !msg.text) continue
     const attContext = msg.attachments?.length ? buildAttachmentContext(store, msg.attachments) : ''
-    const quoteContext = msg.role === 'user' ? formatQuotedContext(msg.replyTo) : ''
+    const quoteContext = msg.role === 'user' ? formatQuotedContext(msg) : ''
     const combined = [quoteContext, msg.text, attContext].filter(Boolean).join('\n\n')
     if (!combined) continue
 

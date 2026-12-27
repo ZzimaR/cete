@@ -6,6 +6,21 @@ import { Icon } from '../icons.tsx'
 import type { WorkspaceLinks } from '../markdown.tsx'
 import { activityCounts } from './toolActivity.ts'
 
+/** Pixel bubbles rise while the agent thinks. They stop when motion is reduced. */
+function Bubbles() {
+  return <svg className="cete_bubbles" width="14" height="14" viewBox="0 0 14 14" shapeRendering="crispEdges" aria-hidden="true">
+    <path d="M0 8h4v4H0z" /><path d="M6 6h3v3H6z" /><path d="M11 9h3v3h-3z" />
+  </svg>
+}
+
+/** A small pixel fish swims while tools run. The tail has two positions. */
+function Swimmer() {
+  return <svg className="cete_swimmer" width="20" height="12" viewBox="0 0 10 6" shapeRendering="crispEdges" aria-hidden="true">
+    <path d="M3 0h4v1h1v1h1v2H8v1H7v1H3V5H2V4H1V2h1V1h1zM6 2v1h1V2z" fillRule="evenodd" />
+    <path d="M0 1h1v1H0zM0 4h1v1H0z" /><path d="M0 2h1v2H0z" />
+  </svg>
+}
+
 /**
  * One line that says how a reply came about, with the steps behind it.
  * A reply keeps this line in the same place while it is being written and after it is done.
@@ -36,11 +51,12 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps, durationMs, li
   const errors = failed.length > 0 && <span className="cete_process_failed">{t("{count} 项失败", { count: failed.length })}</span>
 
   const line = working ? <>
+    {waiting ? null : current ? <Swimmer /> : <Bubbles />}
     {current ? <>
-      <strong data-waiting={waiting ? true : undefined}>{waiting ? t("等你批准") : stepSummary(current, workspace?.root).label}</strong>
-      <span className="cete_process_target">{stepSummary(current, workspace?.root).target}</span>
+      <strong key={current.callId} data-waiting={waiting ? true : undefined}>{waiting ? t("等你批准") : stepSummary(current, workspace?.root).label}</strong>
+      <span key={current.callId + 'target'} className="cete_process_target">{stepSummary(current, workspace?.root).target}</span>
       {active.length > 1 && <span>{t("等 {count} 项", { count: active.length })}</span>}
-    </> : <strong>{t("正在思考")}</strong>}
+    </> : <strong key="thinking">{t("正在思考")}</strong>}
     {errors}
     <span className="cete_process_clock">{[steps.length ? t("第 {count} 步", { count: steps.length }) : '', time].filter(Boolean).join(' · ')}</span>
   </> : <>

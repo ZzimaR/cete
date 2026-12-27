@@ -1,10 +1,9 @@
 import { useId, useRef, useState } from 'react'
 import type { CeteStatusSnapshot } from '../../shared/types.ts'
-import type { TestConnectionResult } from '../../shared/desktop.ts'
 import { isBuiltInProvider, official, providers, type BuiltInProviderId } from '../../shared/providers.ts'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
-import { keyProblem, providerName, testNote } from '../settings/connection.ts'
+import { connectProvider, providerName } from '../settings/connection.ts'
 import { useDesktopSettings } from '../settings/useDesktopSettings.ts'
 
 interface Props {
@@ -16,7 +15,7 @@ interface Props {
 
 /** Provider and key in one step: check the shape, test it, then save it. */
 function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
-  const { settings, save } = useDesktopSettings()
+  const { settings } = useDesktopSettings()
   const [choice, setChoice] = useState<BuiltInProviderId>()
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
@@ -32,27 +31,15 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
     input.current?.focus()
   }
 
-  const store = async (apiKey: string, models: string[] = []) => {
-    // The key belongs to one provider, so the provider is selected before its key is stored.
-    const saved = (provider === current || await save({ provider })) &&
-      await save({ apiKey, expectedProvider: provider, ...(models.length ? { models } : {}) })
-    if (saved) onConnected()
-    else fail(t("未能保存密钥，请重试。"))
-  }
   const connect = async (force = false) => {
-    const apiKey = key.trim()
-    const wrong = apiKey ? keyProblem(provider, apiKey) : t("请先填写 API 密钥。")
-    if (wrong || busy || !settings || !window.ceteDesktop) return wrong && fail(wrong)
+    if (busy || !settings) return
     setBusy(true)
     reset()
-    try {
-      if (force) return await store(apiKey)
-      const result: TestConnectionResult = await window.ceteDesktop.testConnection({ provider, apiKey }).catch(() => ({ status: 'failed' }))
-      if (result.status === 'rejected' || result.status === 'failed') {
-        fail(testNote(result))
-        setUntested(result.status === 'failed')
-      } else await store(apiKey, result.models)
-    } finally { setBusy(false) }
+    const result = await connectProvider(provider, key, force, true)
+    setBusy(false)
+    if (!result.problem) return onConnected()
+    fail(result.problem)
+    setUntested(Boolean(result.untested))
   }
 
   return <form className="cete_connect_form" onSubmit={event => { event.preventDefault(); void connect() }}>

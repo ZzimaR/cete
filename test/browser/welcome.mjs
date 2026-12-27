@@ -1,6 +1,7 @@
 // Run before other suites, on an empty disposable profile.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+import { connectModel } from './starter-fixture.mjs'
 
 const browser = await chromium.launch(process.env.CETE_BROWSER_CHANNEL ? { channel: process.env.CETE_BROWSER_CHANNEL } : {})
 try {
@@ -23,6 +24,11 @@ try {
   }, { noWaitAfter: true })
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   const welcome = shell.locator('.cete_try')
+  // Without a model the first screen only asks for one.
+  await shell.locator('.cete_hero .cete_connect').waitFor()
+  assert.equal(await shell.locator('.cete_starters').count(), 0)
+  await connectModel(page)
+  await shell.getByRole('button', { name: '重新检查' }).click()
   await welcome.waitFor()
   assert.deepEqual(await shell.locator('.cete_item_name > span:first-child').allTextContents(), ['Cete 管家'])
   const rows = welcome.locator('.cete_try_rows button')

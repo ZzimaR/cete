@@ -7,7 +7,6 @@ import { ProjectPicker } from './ProjectPicker.tsx'
 import { AgentModelPicker } from './AgentModelPicker.tsx'
 import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { Icon } from '../icons.tsx'
-import { DesktopModelPicker } from '../settings/DesktopOptions.tsx'
 import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
 import { chosenOrder, ReplyOrderLine, type ChosenOrder } from './ReplyOrderLine.tsx'
 import { SessionTelemetry } from './SessionTelemetry.tsx'
@@ -95,7 +94,7 @@ interface Props {
   selectedIdRef: React.RefObject<string>
   conversation: Pick<Conversation,
     'messages' | 'earlierUsage' | 'compaction' |
-    'composerText' | 'setComposerText' | 'pendingAtts' | 'setPendingAtts' | 'replyTo' | 'setReplyTo' | 'uploading' | 'uploadFiles' | 'sending' | 'handleSend' | 'handleStop' | 'stopping'>
+    'composerText' | 'setComposerText' | 'pendingAtts' | 'setPendingAtts' | 'quotes' | 'setQuotes' | 'uploading' | 'uploadFiles' | 'sending' | 'handleSend' | 'handleStop' | 'stopping'>
 }
 
 export function MessageComposer({
@@ -103,7 +102,7 @@ export function MessageComposer({
   setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onCompact, compacting, onUsage, onConfigure, onMissingKey, resume, onResumed, onEditAccess, onBotSaved, needsCredential, modelStatus,
 }: Props) {
   const modifier = useWorkbenchPreferences().sendShortcut === 'modifier'
-  const { composerText, setComposerText, pendingAtts, setPendingAtts, replyTo, setReplyTo, uploading, uploadFiles, sending, handleSend } = conversation
+  const { composerText, setComposerText, pendingAtts, setPendingAtts, quotes, setQuotes, uploading, uploadFiles, sending, handleSend } = conversation
   const [dragging, setDragging] = useState(false)
   const [mentionIdx, setMentionIdx] = useState(0)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -212,9 +211,6 @@ export function MessageComposer({
 
   const showMention = mentionOptions.length > 0
   const showSlash = !showMention && slashOptions.length > 0
-  const config = selectedBot.modelConfig
-  const desktopDefaults = !!window.ceteDesktop && selectedBot.kind === 'bot' &&
-    config.source !== 'custom' && !config.model && !config.reasoningEffort
 
   return (
     <>
@@ -267,23 +263,29 @@ export function MessageComposer({
         </div>
       ) : null}
 
-      {replyTo ? (
-        <div className="cete_reply_bar" role="status" aria-label={t("正在引用回复")} title={`${replyTo.senderName}: ${replyTo.preview}`}>
-          <span className="cete_reply_bar_icon" aria-hidden="true"><Icon name="quote" size={14} /></span>
-          <span className="cete_reply_bar_who">{replyTo.senderName}</span>
-          <span className="cete_reply_bar_sep" aria-hidden="true">·</span>
-          <span className="cete_reply_bar_text">{replyTo.preview}</span>
-          <button
-            type="button"
-            className="cete_reply_bar_close"
-            title={t("取消引用")}
-            aria-label={t("取消引用")}
-            onClick={() => setReplyTo(null)}
-          >
-            <Icon name="close" size={12} />
-          </button>
+      {quotes.length > 0 && (
+        <div className="cete_quote_row" role="group" aria-label={t("引用的内容")}>
+          {quotes.map(quote => (
+            <span key={quote.messageId + quote.preview} className="cete_reply_bar" title={`${quote.senderName}: ${quote.preview}`}>
+              <span className="cete_reply_bar_icon" aria-hidden="true"><Icon name="quote" size={14} /></span>
+              <span className="cete_reply_bar_who">{quote.senderName}</span>
+              <span className="cete_reply_bar_text">{quote.preview}</span>
+              <button
+                type="button"
+                className="cete_reply_bar_close"
+                title={t("取消引用")}
+                aria-label={t("取消引用") + ' · ' + quote.senderName + ' · ' + quote.preview.slice(0, 40)}
+                onClick={() => {
+                  setQuotes(previous => previous.filter(item => item !== quote))
+                  textareaRef.current?.focus()
+                }}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            </span>
+          ))}
         </div>
-      ) : null}
+      )}
 
       {selectedSkillIds.length > 0 ? (
         <div className="cete_att_list">
@@ -413,9 +415,9 @@ export function MessageComposer({
               return
             }
           }
-          if (e.key === 'Escape' && !showMention && !showSlash && replyTo && !composerText) {
+          if (e.key === 'Escape' && !showMention && !showSlash && quotes.length && !composerText) {
             e.preventDefault()
-            setReplyTo(null)
+            setQuotes(previous => previous.slice(0, -1))
             return
           }
           if (e.key === 'Enter' && !e.shiftKey && (!modifier || e.ctrlKey || e.metaKey)) {
@@ -524,8 +526,8 @@ export function MessageComposer({
           <span className="cete_composer_hint">{modifier ? t("Ctrl / ⌘ + Enter 发送")
             : sending && !parallel ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
         </div>
-        {desktopDefaults ? <DesktopModelPicker onConfigure={onConfigure} /> :
-          selectedBot.kind === 'bot' && onEditModel && <AgentModelPicker bot={selectedBot} status={modelStatus} onSaved={onBotSaved} onMore={onEditModel} />}
+        {selectedBot.kind === 'bot' && onEditModel && <AgentModelPicker bot={selectedBot} session={sessions.active} setSessionEffort={sessions.setEffort} status={modelStatus} onSaved={onBotSaved} onMore={onEditModel}
+          onProviders={window.ceteDesktop ? onConfigure : undefined} />}
         <div className="cete_composer_right">
           {sending && direct && dispatchMode === 'chat' && !selectedSkillIds.length && (
             <button type="button" className="cete_btn" disabled={uploading}

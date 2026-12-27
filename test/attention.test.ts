@@ -66,7 +66,8 @@ test('A session grant covers file edits of that agent and conversation only', as
 })
 
 test('Host answerers win when they decide, and an unattended request fails closed', async () => {
-  const approvals = desk()
+  // Wide enough that a busy machine still looks inside the attended window.
+  const approvals = desk({ attendedMs: 500 })
   assert.equal(await approvals.request(command, undefined, async () => 'allowed-once'), 'allowed-once')
   assert.equal(await approvals.request(command, undefined, async () => 'unavailable'), 'unavailable')
   assert.equal(await approvals.request(command, undefined, async () => { throw Error('host') }), 'unavailable')

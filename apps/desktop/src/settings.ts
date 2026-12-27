@@ -2,14 +2,16 @@ import { safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync, existsSync, realpathSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { CustomProviderUpsert, DesktopSettings, SettingsPatch } from '../../../src/shared/desktop.ts'
+import type { CredentialStorage, CustomProviderUpsert, DesktopSettings, SettingsPatch } from '../../../src/shared/desktop.ts'
 
 import {
   isBuiltInProvider,
+  isChatModel,
   isCustomProviderId,
   isProvider,
   normalizeProviderBaseUrl,
   official,
+  officialModels,
   providers,
   resolveProviderInfo,
   validKey,
@@ -18,9 +20,9 @@ import {
   type CustomProviderId,
   type ProviderId,
 } from '../../../src/shared/providers.ts'
-import { supportedEfforts, type Effort } from '../../../src/shared/reasoning.ts'
+import { defaultEffort, supportedEfforts, type Effort } from '../../../src/shared/reasoning.ts'
 
-type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort; models?: string[] }
+type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort; models?: string[]; enabled?: string[] }
 interface Stored {
   provider: ProviderId
   profiles: Partial<Record<ProviderId, Profile>>
@@ -36,7 +38,7 @@ interface Stored {
 }
 
 const MAX_CUSTOM_PROVIDERS = 24
-const MAX_CACHED_MODELS = 200
+const MAX_CACHED_MODELS = 1000
 
 const configKeys = new Set(['defaultTimeoutSec', 'maxHistoryMessages', 'maxAttachmentMb', 'enableAgentMode',
   'memoryAtlas', 'memoryAtlasProactive', 'semanticRecall', 'memoryWritePolicy', 'backgroundModelMode', 'backgroundProvider', 'backgroundModel'])
@@ -53,7 +55,22 @@ function sanitizeModelList(id: ProviderId, raw: unknown): string[] | undefined {
   return unique.size > 0 ? [...unique] : []
 }
 
-function encryptKey(key: string): { encryptedKey?: string; storage: DesktopSettings['credentialStorage'] } {
+/** Models offered to agents. Profiles from before the choice existed offer everything that can chat. */
+function offeredModels(id: ProviderId, profile: Profile | undefined, fallback: string): string[] {
+  if (profile?.enabled?.length) return profile.enabled
+  if (id === official) return officialModels.map(item => item.id)
+  return [...new Set([profile?.model ?? fallback, ...(profile?.models ?? []).filter(isChatModel)])]
+}
+
+/** Keep the list of offered models and the provider's own default in step. */
+function setOffered(id: ProviderId, profile: Profile, raw: unknown) {
+  const enabled = sanitizeModelList(id, raw)
+  if (!enabled?.length) throw Error('Choose at least one model')
+  profile.enabled = enabled
+  if (!enabled.includes(profile.model)) profile.model = enabled[0]!
+}
+
+function encryptKey(key: string): { encryptedKey?: string; storage: CredentialStorage } {
   if (!key) return { storage: 'none' }
   if (safeStorage.isEncryptionAvailable() &&
     (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text')) {
@@ -70,7 +87,7 @@ function sanitizeCustomProvider(input: CustomProviderUpsert, existingId?: Custom
   const id: CustomProviderId = existingId ?? (isCustomProviderId(input.id) ? input.id : `custom:${randomUUID().slice(0, 12)}` as CustomProviderId)
   const model = typeof input.model === 'string' ? input.model.trim() : ''
   if (!validModel(id, model)) throw Error('Invalid model')
-  return { id, name, baseUrl, model }
+  return { id, name, baseUrl, model, ...(input.protocol === 'anthropic' ? { protocol: 'anthropic' as const } : {}) }
 }
 
 function apply(stored: Stored, patch: SettingsPatch) {
@@ -87,12 +104,13 @@ function apply(stored: Stored, patch: SettingsPatch) {
   const previous = stored.profiles[stored.provider]
   const allowed = supportedEfforts(stored.provider, stored.model)
   const requested = patch.reasoningEffort ?? previous?.reasoningEffort
-  stored.reasoningEffort = requested && allowed.includes(requested) ? requested : 'off'
+  stored.reasoningEffort = requested && allowed.includes(requested) ? requested : defaultEffort(allowed)
   const cachedModels = patch.models !== undefined ? sanitizeModelList(stored.provider, patch.models) : previous?.models
   stored.profiles[stored.provider] = {
     ...previous,
     model: stored.model,
     reasoningEffort: stored.reasoningEffort,
+    ...(previous?.enabled && !previous.enabled.includes(stored.model) ? { enabled: [...previous.enabled, stored.model] } : {}),
     ...(cachedModels !== undefined ? { models: cachedModels } : {}),
   }
   if (typeof patch.maxToolSteps === 'number' && Number.isFinite(patch.maxToolSteps)) {
@@ -116,7 +134,7 @@ export class Preferences {
     notifications: false, closeToTray: false, startAtLogin: false, maxToolSteps: 8,
     config: { memoryWritePolicy: 'suggest', backgroundModelMode: 'off' },
   }
-  private keys = new Map<ProviderId, { key: string; storage: DesktopSettings['credentialStorage'] }>()
+  private keys = new Map<ProviderId, { key: string; storage: CredentialStorage }>()
 
   constructor(dir: string, environmentKey?: string) {
     this.file = join(dir, 'settings.json')
@@ -132,7 +150,8 @@ export class Preferences {
           const model = typeof raw.model === 'string' ? raw.model.trim() : ''
           if (!baseUrl || !name || name.length > 60 || !validModel(raw.id, model)) continue
           seen.add(raw.id)
-          this.stored.customProviders.push({ id: raw.id, name, baseUrl, model })
+          this.stored.customProviders.push({ id: raw.id, name, baseUrl, model,
+            ...(raw.protocol === 'anthropic' ? { protocol: 'anthropic' as const } : {}) })
           if (this.stored.customProviders.length >= MAX_CUSTOM_PROVIDERS) break
         }
       }
@@ -145,7 +164,9 @@ export class Preferences {
         if (!profile || !validModel(id, profile.model)) continue
         const { model, encryptedKey, reasoningEffort } = profile
         const models = sanitizeModelList(id, profile.models)
-        this.stored.profiles[id] = { model, encryptedKey, reasoningEffort, ...(models ? { models } : {}) }
+        const enabled = sanitizeModelList(id, profile.enabled)
+        this.stored.profiles[id] = { model, encryptedKey, reasoningEffort, ...(models ? { models } : {}),
+          ...(enabled?.length ? { enabled } : {}) }
         if (encryptedKey) {
           try {
             this.keys.set(id, { key: safeStorage.decryptString(Buffer.from(encryptedKey, 'base64')), storage: 'system' })
@@ -168,19 +189,21 @@ export class Preferences {
     const { profiles, ...values } = this.stored
     const configuredProviders: Record<string, boolean> = {}
     const providerModels: Record<string, string[]> = {}
-    for (const id of Object.keys(providers) as ProviderId[]) {
+    const enabledModels: Record<string, string[]> = {}
+    const keyStorage: Record<string, CredentialStorage> = {}
+    for (const id of [...Object.keys(providers) as ProviderId[], ...values.customProviders.map(item => item.id)]) {
       configuredProviders[id] = Boolean(this.keys.get(id)?.key)
+      keyStorage[id] = this.keys.get(id)?.storage ?? 'none'
       if (profiles[id]?.models?.length) providerModels[id] = [...profiles[id]!.models!]
-    }
-    for (const custom of this.stored.customProviders) {
-      configuredProviders[custom.id] = Boolean(this.keys.get(custom.id)?.key)
-      if (profiles[custom.id]?.models?.length) providerModels[custom.id] = [...profiles[custom.id]!.models!]
+      enabledModels[id] = [...offeredModels(id, profiles[id], this.modelFor(id))]
     }
     return {
       ...values,
       customProviders: this.stored.customProviders.map(item => ({ ...item })),
       configuredProviders,
+      keyStorage,
       providerModels,
+      enabledModels,
       dataDir: this.dataDir,
       credentialStorage: this.keys.get(values.provider)?.storage ?? 'none',
       hasKey: Boolean(this.credential()),
@@ -189,6 +212,11 @@ export class Preferences {
 
   credential(id?: ProviderId) {
     return this.keys.get(id ?? this.stored.provider)?.key ?? ''
+  }
+
+  /** Every usable key, for the process that sends the requests. */
+  credentials(): Record<string, string> {
+    return Object.fromEntries([...this.keys].map(([id, entry]) => [id, entry.key]))
   }
 
   modelFor(id: ProviderId) {
@@ -201,7 +229,25 @@ export class Preferences {
       throw Error('Provider changed')
     }
     const next = structuredClone(this.stored)
-    const keyUpdates = new Map<ProviderId, { key: string; storage: DesktopSettings['credentialStorage'] } | null>()
+    const keyUpdates = new Map<ProviderId, { key: string; storage: CredentialStorage } | null>()
+    const connected = (id: ProviderId) => isCustomProviderId(id)
+      ? next.customProviders.some(item => item.id === id)
+      : Boolean((keyUpdates.has(id) ? keyUpdates.get(id) : this.keys.get(id))?.key)
+    /** Seal a key into its profile. The plain key is only kept in memory. */
+    const setKey = (id: ProviderId, profile: Profile, raw: string) => {
+      const key = raw.trim()
+      if (!validKey(id, key)) throw Error('Invalid API key')
+      delete profile.encryptedKey
+      const sealed = encryptKey(key)
+      if (sealed.encryptedKey) profile.encryptedKey = sealed.encryptedKey
+      keyUpdates.set(id, { key, storage: sealed.storage })
+    }
+    /** The first provider that works becomes the default. A working default never changes by itself. */
+    const adopt = (id: ProviderId) => {
+      if (patch.provider !== undefined || connected(next.provider) || !connected(id)) return
+      next.provider = id
+      next.model = next.profiles[id]!.model
+    }
 
     if (patch.deleteCustomProvider !== undefined) {
       const targetId = patch.deleteCustomProvider
@@ -240,13 +286,9 @@ export class Preferences {
         model: record.model,
         ...(models !== undefined ? { models } : {}),
       }
+      if (input.enabled !== undefined) setOffered(record.id, nextProfile, input.enabled)
       if (typeof input.apiKey === 'string') {
-        const key = input.apiKey.trim()
-        if (!validKey(record.id, key)) throw Error('Invalid API key')
-        delete nextProfile.encryptedKey
-        const sealed = encryptKey(key)
-        if (sealed.encryptedKey) nextProfile.encryptedKey = sealed.encryptedKey
-        keyUpdates.set(record.id, { key, storage: sealed.storage })
+        setKey(record.id, nextProfile, input.apiKey)
       } else if (baseUrlChanged) {
         // Never silently reuse a saved key against a modified endpoint URL.
         delete nextProfile.encryptedKey
@@ -255,9 +297,22 @@ export class Preferences {
       next.profiles[record.id] = nextProfile
       if (patch.activateCustomProvider || next.provider === record.id) {
         next.provider = record.id
-        next.model = record.model
+        next.model = nextProfile.model
         next.reasoningEffort = 'off'
       }
+      adopt(record.id)
+    }
+
+    if (patch.updateProvider !== undefined) {
+      const { id, apiKey, models, enabled } = patch.updateProvider
+      if (!isProvider(id, next.customProviders)) throw Error('Invalid provider')
+      const profile: Profile = { ...next.profiles[id], model: this.modelFor(id) }
+      next.profiles[id] = profile
+      if (models !== undefined) profile.models = sanitizeModelList(id, models)
+      if (enabled !== undefined) setOffered(id, profile, enabled)
+      if (typeof apiKey === 'string') setKey(id, profile, apiKey)
+      if (next.provider === id) next.model = profile.model
+      adopt(id)
     }
 
     apply(next, patch)
@@ -276,12 +331,7 @@ export class Preferences {
     }
 
     if (typeof patch.apiKey === 'string') {
-      const key = patch.apiKey.trim()
-      if (!validKey(next.provider, key)) throw Error('Invalid API key')
-      delete next.profiles[next.provider]!.encryptedKey
-      const sealed = encryptKey(key)
-      if (sealed.encryptedKey) next.profiles[next.provider]!.encryptedKey = sealed.encryptedKey
-      keyUpdates.set(next.provider, { key, storage: sealed.storage })
+      setKey(next.provider, next.profiles[next.provider]!, patch.apiKey)
     }
 
     // Ensure active provider is always valid (and never points to a deleted built-in/custom entry).

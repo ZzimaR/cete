@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { testCustomModelEndpoint } from '../src/host/custom-model.ts'
 import { buildConversationEntries } from '../src/host/context/conversation.ts'
 import { CeteRuntime, CeteStore } from '../lib/index.js'
-import { buildQuotePreview, formatQuotedContext, sanitizeMessageQuote } from '../src/shared/quote.ts'
+import { addQuote, buildQuotePreview, formatQuotedContext, MAX_QUOTES, quotesOf, sanitizeMessageQuote, sanitizeQuotes } from '../src/shared/quote.ts'
+import { countTokens } from '../src/shared/token-count.ts'
 import type { MessageRecord } from '../src/shared/types.ts'
 
 test('testCustomModelEndpoint scopes saved keys to exact URL and filters invalid/leaked IDs', async t => {
@@ -60,7 +61,7 @@ test('quote helpers sanitize, preview, and format safely', () => {
     senderName: 'Moby',
     preview: '第一行 第二行',
   })
-  assert.equal(formatQuotedContext(clean), '[引用 Moby 的消息]: "第一行 第二行"')
+  assert.equal(formatQuotedContext({ replyTo: clean }), '[引用 Moby 的消息]: "第一行 第二行"')
   assert.equal(sanitizeMessageQuote({ messageId: '', role: 'bot', senderName: 'Moby', preview: 'x' }), undefined)
   assert.equal(sanitizeMessageQuote({ messageId: 'm1', role: 'system', senderName: 'Moby', preview: 'x' }), undefined)
 })
@@ -144,4 +145,71 @@ test('quoted messages persist cleanly and inject quoted context into LLM convers
   })
   assert.equal(entries.length, 1)
   assert.equal(entries[0]!.content, '[引用 Moby 的消息]: "收到引用，已按要求调整。"\n\n把这里改成两步走')
+})
+
+test('One message can quote several passages without repeats, up to a limit', () => {
+  const passage = (preview: string, messageId = 'm1') => ({ messageId, role: 'bot' as const, senderName: 'Moby', preview })
+  const checked = sanitizeQuotes({
+    replyTo: passage('First'),
+    moreQuotes: [passage('Second'), passage('First'), { messageId: 'm2' }, passage('First', 'm3')],
+  })
+  assert.deepEqual(quotesOf(checked).map(quote => [quote.messageId, quote.preview]), [['m1', 'First'], ['m1', 'Second'], ['m3', 'First']])
+  assert.equal(formatQuotedContext(checked), '[引用 Moby 的消息]: "First"\n[引用 Moby 的消息]: "Second"\n[引用 Moby 的消息]: "First"')
+  assert.deepEqual(sanitizeQuotes({ replyTo: passage('Only') }), { replyTo: passage('Only') })
+  assert.deepEqual(sanitizeQuotes({ moreQuotes: 'x' }), {})
+  const many = Array.from({ length: 9 }, (_, i) => passage('P' + i))
+  assert.equal(quotesOf(sanitizeQuotes({ replyTo: many[0], moreQuotes: many.slice(1) })).length, MAX_QUOTES)
+  const full = many.slice(0, MAX_QUOTES)
+  assert.equal(addQuote(full, passage('New')), full)
+})
+
+test('A session strength reaches the model only where the model has it, and never a teammate', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cete-effort-test-'))
+  const store = new CeteStore(dir)
+  const bot = store.saveBot({
+    name: 'Moby', kind: 'bot', mode: 'chat', description: '', systemPrompt: '', modelConfig: { source: 'dsh', reasoningEffort: 'low' },
+  })
+  const used: unknown[] = []
+  const llm = {
+    listProviders: () => [{ id: 'mock', name: 'Mock' }],
+    listModels: () => [{ id: 'mock-1', name: 'Mock 1', provider: 'mock', inputModalities: ['text'] }],
+    resolveModelInfo: () => ({ reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }] } }),
+    async *stream(input: { reasoningEffort?: string }) {
+      used.push(input.reasoningEffort)
+      yield { type: 'text-delta', text: 'OK' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    },
+  }
+  const runtime = new CeteRuntime({
+    get: (name: string) => name === 'llm' ? llm
+      : name === 'agentDefaultModel' ? { currentSelection: () => ({ provider: 'mock', model: 'mock-1' }) } : undefined,
+    effect: () => {},
+  } as never, store)
+  t.after(() => {
+    runtime.dispose()
+    try { rmSync(dir, { recursive: true, force: true }) } catch {}
+  })
+  const deep = store.createSession(bot.id, { title: 'Deep', reasoningEffort: 'high' })
+  const plain = store.createSession(bot.id, { title: 'Plain' })
+  const dmFrom = { id: 'other', name: 'Other', color: '#123456' }
+  const ask = (sessionId: string, extra = {}) => runtime.ask({ botIdOrName: bot.id, sessionId, text: 'Hi', ...extra })
+  await ask(deep.id)
+  await ask(plain.id)
+  await ask(deep.id, { dmFrom })
+  store.setSessionEffort(bot.id, deep.id, 'ultra')
+  await ask(deep.id)
+  store.setSessionEffort(bot.id, deep.id, '')
+  await ask(deep.id)
+  assert.deepEqual(used, ['high', 'low', 'low', 'low', 'low'])
+})
+
+test('The shown token count stays close to real tokenizer counts', () => {
+  // Counts DeepSeek reported for these exact texts.
+  for (const [real, text] of [
+    [18, '{"id":"ord_1037","amount":"17.35","status":"paid"}'],
+    [16, 'Send me a rough outline and I will tell you what to change before Friday.'],
+    [15, '酒店要离海近一点，有早餐，预算每人两千五。'],
+  ] as const) assert.ok(Math.abs(countTokens(text) - real) <= 6, `${countTokens(text)} for ${real}: ${text}`)
+  assert.equal(countTokens(''), 0)
+  assert.ok(countTokens('中'.repeat(100)) < 80)
 })

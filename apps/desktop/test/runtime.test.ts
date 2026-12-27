@@ -1,9 +1,10 @@
+import { claudeWindow } from '../../../src/shared/reasoning.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { linkSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { normalizeProviderBaseUrl, providers, validModel, type CustomProvider } from '../../../src/shared/providers.ts'
+import { isChatModel, normalizeProviderBaseUrl, providers, suggestedModels, validModel, type CustomProvider } from '../../../src/shared/providers.ts'
 import { checkConnection, DeepSeek, parseStream, type Input } from '../src/deepseek.ts'
 import { workspaceTools, checkedPath, guardProfile } from '../src/files.ts'
 import { localAgents, permissions } from '../src/agent.ts'
@@ -243,4 +244,123 @@ test('custom providers normalize URLs, support optional keys, and never override
   assert.equal(seenAuth.at(-1), null)
   assert.equal(chunks.find(c => c.type === 'text-delta')?.text, 'hello from custom')
   await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: custom.id, model: 'not-cached' })), /未知的模型/)
+})
+
+test('agents use models of several connected providers at once', async t => {
+  const seen: { url: string; auth: string | null; model: string }[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    seen.push({ url, auth: new Headers(options.headers).get('Authorization'), model: JSON.parse(String(options.body)).model })
+    return new Response(stream(choice({ content: 'ok' }, 'stop')))
+  })
+  const keys: Record<string, string> = { 'deepseek-official': 'key-a', moonshot: 'key-b' }
+  const client = new DeepSeek(() => ({
+    provider: 'deepseek-official', model, reasoningEffort: 'high', maxToolSteps: 3,
+    enabledModels: { moonshot: ['kimi-k3.1-pro'], openai: ['gpt-5.4'] },
+    providerModels: { moonshot: ['kimi-k3.1-pro', 'kimi-unticked'] },
+  }), id => keys[id] ?? '')
+  assert.deepEqual(client.listProviders().map(p => p.id), ['deepseek-official', 'moonshot'])
+  assert.deepEqual(client.listModels('moonshot').map(m => m.id), ['kimi-k3.1-pro'])
+  assert.deepEqual(client.listModels('unknown'), [])
+  assert.equal(client.resolveModelInfo('deepseek-official', model).reasoning?.defaultEffort, 'high')
+  assert.deepEqual(client.resolveModelInfo('moonshot', 'kimi-k3.1-pro'), {})
+  // The strength chosen for the default provider does not leak to another one.
+  assert.equal(client.resolveModelInfo('openai', 'gpt-5.4').reasoning?.defaultEffort, 'off')
+  await Array.fromAsync(client.stream({ messages: [], provider: 'moonshot', model: 'kimi-k3.1-pro' }))
+  await Array.fromAsync(client.stream({ messages: [], model }))
+  // A model that was unticked later keeps working for the agent that uses it.
+  await Array.fromAsync(client.stream({ messages: [], provider: 'moonshot', model: 'kimi-unticked' }))
+  assert.deepEqual(seen, [
+    { url: 'https://api.moonshot.cn/v1/chat/completions', auth: 'Bearer key-b', model: 'kimi-k3.1-pro' },
+    { url: 'https://api.deepseek.com/chat/completions', auth: 'Bearer key-a', model },
+    { url: 'https://api.moonshot.cn/v1/chat/completions', auth: 'Bearer key-b', model: 'kimi-unticked' },
+  ])
+  await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: 'openai', model: 'gpt-5.4' })), /OpenAI 的 API Key/)
+  await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: 'custom:gone', model: 'x' })), /已被移除/)
+  assert.equal(seen.length, 3)
+})
+
+test('Anthropic requests keep signed thinking only while the conversation before it is unchanged', async t => {
+  const bodies: Record<string, any>[] = []
+  const events = [
+    { type: 'message_start', message: { usage: { input_tokens: 12, cache_read_input_tokens: 5, output_tokens: 1 } } },
+    { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: '想一下' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'signed' } },
+    { type: 'content_block_stop', index: 0 },
+    { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: '先看文件' } },
+    { type: 'content_block_start', index: 2, content_block: { type: 'tool_use', id: 'call-1', name: 'list', input: {} } },
+    { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '{"path":' } },
+    { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '"."}' } },
+    { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 9 } },
+    { type: 'message_stop' },
+  ]
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    assert.equal(url, 'https://api.anthropic.com/v1/messages')
+    const headers = new Headers(options.headers)
+    assert.equal(headers.get('x-api-key'), 'test-anthropic-key')
+    assert.equal(headers.get('Authorization'), null)
+    assert.ok(headers.get('anthropic-version'))
+    bodies.push(JSON.parse(String(options.body)))
+    return new Response(stream(...events))
+  })
+  const name = 'claude-opus-5-6'
+  const client = new DeepSeek(() => ({ provider: 'anthropic', model: name, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-anthropic-key')
+  const tools = [{ name: 'list', description: 'List', parameters: { type: 'object' } }]
+  const user = { role: 'user' as const, content: [
+    { type: 'text' as const, text: '看图' }, { type: 'image' as const, attachment: { url: 'data:image/png;base64,QUJD' } }] }
+  const chunks = await Array.fromAsync(client.stream({ model: name, system: 'S', tools, messages: [user], temperature: 0 }))
+  assert.deepEqual(chunks.map(c => c.type), ['reasoning-delta', 'text-delta', 'usage', 'block-end', 'finish'])
+  assert.deepEqual(chunks.find(c => c.type === 'usage')!.usage, { inputTokens: 12, cacheReadTokens: 5, outputTokens: 9 })
+  const call = chunks.find(c => c.type === 'block-end')!.block
+  assert.equal(call.arguments, '{"path":"."}')
+  assert.equal(bodies[0]!.temperature, undefined)
+  assert.equal(bodies[0]!.system, 'S')
+  assert.deepEqual(bodies[0]!.output_config, { effort: 'medium' })
+  assert.deepEqual(bodies[0]!.messages[0].content[1], { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'QUJD' } })
+
+  const history = [user, { role: 'assistant' as const, content: [{ type: 'reasoning' as const, text: '想一下' }, { type: 'text' as const, text: '先看文件' }, call] },
+    { role: 'tool' as const, toolCallId: call.id, isError: true, content: [{ type: 'text' as const, text: 'failed' }] },
+    { role: 'user' as const, content: [{ type: 'text' as const, text: '继续' }] }]
+  await Array.fromAsync(client.stream({ model: name, system: 'S', tools, messages: history }))
+  const [, answer, reply] = bodies[1]!.messages
+  assert.deepEqual(answer.content.map((b: { type: string }) => b.type), ['thinking', 'text', 'tool_use'])
+  assert.deepEqual(answer.content[0], { type: 'thinking', thinking: '想一下', signature: 'signed' })
+  assert.deepEqual(reply.content.map((b: { type: string }) => b.type), ['tool_result', 'text'])
+  assert.equal(reply.content[0].is_error, true)
+
+  // Another system prompt, or no tools left, breaks the signature. The history still has its tool definitions.
+  await Array.fromAsync(client.stream({ model: name, system: 'changed', tools, messages: history }))
+  await Array.fromAsync(client.stream({ model: name, system: 'S', tools: [], messages: history }))
+  for (const body of bodies.slice(2)) assert.ok(body.messages[1].content.every((b: { type: string }) => b.type !== 'thinking'))
+  assert.deepEqual(bodies[3]!.tool_choice, { type: 'none' })
+  assert.equal(bodies[3]!.tools[0].name, 'list')
+
+  events.splice(1, events.length, { type: 'message_delta', delta: { stop_reason: 'refusal' } } as never)
+  await assert.rejects(Array.fromAsync(client.stream({ model: name, messages: [user] })), /拒绝/)
+})
+
+test('custom Anthropic endpoints accept addresses with and without a version', async t => {
+  const urls: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    urls.push(url)
+    return Response.json({ data: [{ id: 'claude-x' }] })
+  })
+  assert.equal(normalizeProviderBaseUrl('https://gateway.example/v1/messages'), 'https://gateway.example/v1')
+  await checkConnection('k', 'claude-x', 'custom:a', 'https://gateway.example/anthropic', 'anthropic')
+  await checkConnection('k', 'claude-x', 'custom:a', 'https://gateway.example/v1', 'anthropic')
+  assert.deepEqual(urls, ['https://gateway.example/anthropic/v1/models?limit=1000', 'https://gateway.example/v1/models?limit=1000'])
+})
+
+test('model lists tick what can chat', () => {
+  assert.deepEqual(suggestedModels(['qwen-plus', 'text-embedding-v4', 'bge-reranker', 'whisper-1', 'gpt-image-1']), ['qwen-plus'])
+  const many = Array.from({ length: 30 }, (_, i) => 'model-' + i)
+  assert.deepEqual(suggestedModels(many, 'model-7'), ['model-7'])
+  assert.deepEqual(suggestedModels(many, 'missing'), ['model-0'])
+  assert.ok(['glm-5.3-flash', 'kimi-k3.1-pro', 'gemini-helium', 'openai/gpt-oss-20b', 'Qwen/Qwen3-32B'].every(isChatModel))
+})
+
+test('Claude context sizes follow the model', () => {
+  for (const id of ['claude-opus-5-6', 'claude-haiku-5-5', 'claude-sonnet-4-6']) assert.equal(claudeWindow(id), 1_000_000, id)
+  for (const id of ['claude-haiku-4-5', 'claude-sonnet-4-5-20250929']) assert.equal(claudeWindow(id), 200_000, id)
 })

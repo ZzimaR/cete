@@ -7,12 +7,13 @@ import { type StreamingDraft } from '../useRunStream.ts'
 import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { ToolStep, MemoryRecord, MessageQuote, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
-import { buildQuotePreview } from '../../shared/quote.ts'
+import { addQuote, buildQuotePreview, MAX_QUOTES, quotesOf } from '../../shared/quote.ts'
 import { inAddressedOrder } from '../../shared/sessions/reply-group.ts'
 import { ceteApi } from '../api.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
 import { ContextTraceBar, formatDuration, MessageActions } from '../chatParts.tsx'
 import { ReplyProcess } from './ReplyProcess.tsx'
+import { SelectionQuote } from './SelectionQuote.tsx'
 import { Icon } from '../icons.tsx'
 import { failureCause, failureText } from '../attention/failure.ts'
 import { ReplyEnding } from '../attention/ReplyEnding.tsx'
@@ -54,7 +55,7 @@ interface Props {
   setMainView: (view: MainView) => void
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>
   conversation: Pick<Conversation,
-    'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'drafts' | 'setBannerError' | 'setReplyTo' | 'handleSend' | 'handleResumeFromMessage'>
+    'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'drafts' | 'setBannerError' | 'quotes' | 'setQuotes' | 'handleSend' | 'handleResumeFromMessage'>
 }
 
 export function MessageList({
@@ -63,7 +64,7 @@ export function MessageList({
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
   setMainView, textareaRef, conversation, onMention, waitingCalls, waitingHere, onConfigure, onOpenMessage,
 }: Props) {
-  const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, setReplyTo, handleSend, handleResumeFromMessage } = conversation
+  const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, quotes, setQuotes, handleSend, handleResumeFromMessage } = conversation
   const [profileId, setProfileId] = useState('')
   const profile = botById.get(profileId)
   useEffect(() => setProfileId(''), [selectedId])
@@ -101,7 +102,8 @@ export function MessageList({
 
   const quoteMessage = (quote: MessageQuote) => {
     if (archived) return
-    setReplyTo(quote)
+    if (quotes.length >= MAX_QUOTES) setBannerError(t("一条消息最多引用 {count} 段。", { count: MAX_QUOTES }))
+    setQuotes(previous => addQuote(previous, quote))
     requestAnimationFrame(() => textareaRef?.current?.focus())
   }
 
@@ -155,7 +157,7 @@ export function MessageList({
       await ceteApi.deleteMessage(selectedBot.id, userMsg.id, true, conversation.sessionId)
       resetHistory()
       await loadMessages(selectedBot.id)
-      await handleSend(userMsg.text, userMsg.explicitSkillIds, 'chat', undefined, origAttachmentIds, userMsg.replyTo ?? null)
+      await handleSend(userMsg.text, userMsg.explicitSkillIds, 'chat', undefined, origAttachmentIds, quotesOf(userMsg))
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }
@@ -176,7 +178,7 @@ export function MessageList({
       await ceteApi.deleteMessage(selectedBot.id, targetId, true, conversation.sessionId)
       resetHistory()
       await loadMessages(selectedBot.id)
-      await handleSend(nextText, nextSkills, 'chat', undefined, origAttachmentIds, origMsg?.replyTo ?? null)
+      await handleSend(nextText, nextSkills, 'chat', undefined, origAttachmentIds, origMsg ? quotesOf(origMsg) : [])
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }
@@ -208,14 +210,16 @@ export function MessageList({
 
   const renderBotMessage = (msg: MessageRecord) => {
     const sender = (msg.senderId && botById.get(msg.senderId)) || selectedBot
+    // A new avatar also shows on earlier replies. Agents that are gone keep the one they had.
+    const known = msg.senderId ? botById.get(msg.senderId) : sender
     const senderName = displayBotName(msg.senderId ?? sender?.id, msg.senderName || sender?.name || 'Bot')
     const failed = msg.status === 'error' || msg.status === 'aborted'
     const timedOut = msg.abortedReason === 'timeout' || (msg.status === 'error' && failureCause(msg.error) === 'timeout')
     const stopped = msg.status === 'aborted' && !timedOut
     const portrait = <BotAvatar
-      preset={msg.senderAvatar ?? sender.avatarPreset}
+      preset={known ? known.avatarPreset : msg.senderAvatar}
       seed={msg.senderId || sender.id || senderName}
-      color={msg.senderColor || sender.avatarColor || '#334155'}
+      color={known?.avatarColor || msg.senderColor || '#334155'}
       letter={senderName.slice(0, 1).toUpperCase()}
       size={30}
       state={failed && !stopped ? 'failed' : 'idle'}
@@ -354,7 +358,7 @@ export function MessageList({
     return (
       <div key={'live-' + d.botId} className="cete_turn" data-role="bot" data-room={selectedBot.kind === 'room' || undefined} data-live="true" data-relay={Boolean(d.replyToBotName)}>
         <div className="cete_turn_head">
-          <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor || speaker?.avatarColor || '#334155'} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
+          <BotAvatar preset={speaker ? speaker.avatarPreset : d.botAvatar} seed={d.botId} color={speaker?.avatarColor || d.botColor || '#334155'} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
           <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>
           {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {d.replyToBotName ? (
@@ -452,6 +456,13 @@ export function MessageList({
       ) : null}
       {historyError ? <div role="alert" className="cete_hint">{historyError}</div> : null}
       {rendered}
+      {!archived && <SelectionQuote onQuote={(messageId, preview) => {
+        const msg = messages.find(item => item.id === messageId)
+        if (!msg) return
+        const senderId = msg.senderId ?? selectedBot.id
+        const senderName = displayBotName(senderId, msg.senderName || botById.get(senderId)?.name || selectedBot.name)
+        quoteMessage({ messageId, role: 'bot', senderId, senderName, preview })
+      }} />}
       {profile?.kind === 'bot' && <MemberProfile bot={profile} inRoom={selectedBot.kind === 'room'}
         onClose={() => setProfileId('')}
         onDM={() => { setProfileId(''); selectItem(profile.id) }}

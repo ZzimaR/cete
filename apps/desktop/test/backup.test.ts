@@ -17,6 +17,8 @@ test('desktop portable backup restores isolated session text and reviewed data w
   const targetId = 'bot-architect'
   const project = join(realpathSync.native(root), 'local-workspace')
   mkdirSync(project)
+  const picture = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(24, 1)])
+  const photo = store.saveBot({ id: targetId, name: store.getBot(targetId)!.name, avatarPhoto: picture.toString('base64') }).avatarPreset!
   const session = store.createSession(targetId, {
     title: 'Changes', contextMode: 'clean', project: { cwd: project }, permission: 'workspace-write',
   })
@@ -65,6 +67,8 @@ test('desktop portable backup restores isolated session text and reviewed data w
   assert.ok(result.previous)
   assert.equal(new CeteStore(result.previous).getMessages(targetId)[1]?.text, 'keep original profile')
   const restored = new CeteStore(data)
+  assert.equal(restored.getBot(targetId)?.avatarPreset, photo)
+  assert.deepEqual(restored.photos.read(photo)?.bytes, picture)
   assert.equal(restored.getMessages(targetId).length, 1)
   assert.equal(restored.getMessages(ref)[0]?.text, 'test [REDACTED_API_KEY]')
   assert.equal(restored.getSession(targetId, session.id).project, undefined)

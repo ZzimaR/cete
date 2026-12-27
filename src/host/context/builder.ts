@@ -7,6 +7,7 @@ import { dueLine, recallMemories, type SemanticSelection, type RecallMemoriesOpt
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
 import { estimateTokens, truncateToTokenBudget } from './budget.ts'
+import { countTokens } from '../../shared/token-count.ts'
 
 export interface BuildTurnContextInput {
   speaker: BotRecord
@@ -331,8 +332,8 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
   return {
     systemPrompt,
     sectionTokens: {
-      memory: estimateTokens(parts.slice(1, skillsStart).join('')),
-      skills: estimateTokens(parts.slice(skillsStart, skillsEnd).join('')),
+      memory: countTokens(parts.slice(1, skillsStart).join('')),
+      skills: countTokens(parts.slice(skillsStart, skillsEnd).join('')),
     },
     excludedMemoryKeys: excluded,
     trace,

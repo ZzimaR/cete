@@ -1,11 +1,14 @@
+import { LONG_MODEL_LIST, matchesModel } from './workbench/display.tsx'
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { displayBotDescription, displayBotName, localize, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentPermissionPreset, WorkspaceHost, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
 import { ceteApi } from './api.ts'
-import { namedCreaturePreset } from '../shared/avatars.ts'
-import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, resolvePresetId } from './avatars.tsx'
+import { FRESH_GROUP_PRESETS, namedCreaturePreset } from '../shared/avatars.ts'
+import { effortNames } from '../shared/reasoning.ts'
+import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, photoSource, resolvePresetId } from './avatars.tsx'
+import { PhotoEditor, PhotoInput } from './avatars/PhotoEditor.tsx'
 import { useDiscardGuard } from './useDiscardGuard.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { ReasoningWaves } from './ReasoningWaves.tsx'
@@ -20,9 +23,9 @@ import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from '.
 const SWATCHES = Array.from(new Set(['#4d6bfe', ...AVATAR_PRESETS.map(p => p.color)]))
 
 const CUSTOM_EFFORTS = localize([
-  { id: 'low', name: t("低"), description: t("轻量思考，响应更快") },
-  { id: 'medium', name: '中', description: '平衡思考深度与速度' },
-  { id: 'high', name: '高', description: '深度推理，适合复杂问题' },
+  { id: 'low', name: effortNames.low, description: t("轻量思考，响应更快") },
+  { id: 'medium', name: effortNames.medium, description: '平衡思考深度与速度' },
+  { id: 'high', name: effortNames.high, description: '深度推理，适合复杂问题' },
 ] as const)
 
 interface ModelSelectProps {
@@ -35,12 +38,20 @@ interface ModelSelectProps {
 function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectProps) {
   const [open, setOpen] = useState(false)
   const [focusIdx, setFocusIdx] = useState(-1)
+  const [query, setQuery] = useState('')
   const wrapRef = useRef<HTMLDivElement | null>(null)
 
-  const options = useMemo(() => [
-    { key: '', model: null as AvailableModelInfo | null },
-    ...models.map(m => ({ key: `${m.provider}::${m.id}`, model: m })),
-  ], [models])
+  const needle = query.trim()
+  const options = useMemo(() => {
+    const shown = needle ? models.filter(m => matchesModel(m, needle)) : models
+    // Keep each provider together, in the order the host lists them.
+    const grouped = [...new Set(shown.map(m => m.provider))].flatMap(id => shown.filter(m => m.provider === id))
+    return [
+      ...(needle ? [] : [{ key: '', model: null as AvailableModelInfo | null }]),
+      ...grouped.map(m => ({ key: `${m.provider}::${m.id}`, model: m as AvailableModelInfo | null })),
+    ]
+  }, [models, needle])
+  const several = new Set(models.map(m => m.provider)).size > 1
 
   const selectedModel = value ? models.find(m => `${m.provider}::${m.id}` === value) ?? null : null
 
@@ -66,6 +77,7 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
   const toggle = () => {
     setOpen(prev => {
       const next = !prev
+      setQuery('')
       if (next) {
         const idx = options.findIndex(o => o.key === value)
         setFocusIdx(idx >= 0 ? idx : 0)
@@ -79,6 +91,11 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
     setOpen(false)
   }
 
+  const move = (next: (index: number) => number) => {
+    setFocusIdx(next)
+    requestAnimationFrame(() => wrapRef.current?.querySelector('[data-focused=true]')?.scrollIntoView({ block: 'nearest' }))
+  }
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!open) {
       if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
@@ -89,10 +106,10 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
     }
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setFocusIdx(i => (i + 1) % options.length)
+      move(i => (i + 1) % Math.max(1, options.length))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setFocusIdx(i => (i - 1 + options.length) % options.length)
+      move(i => (i - 1 + options.length) % Math.max(1, options.length))
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const opt = options[focusIdx]
@@ -133,6 +150,13 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
 
       {open ? (
         <div className="cete_select_menu" role="listbox">
+          {models.length > LONG_MODEL_LIST && <label className="cete_model_search">
+            <Icon name="search" size={15} />
+            <input type="search" autoFocus value={query} aria-label={t("搜索模型")} placeholder={t("搜索模型")} spellCheck={false}
+              onChange={e => { setQuery(e.target.value); setFocusIdx(0) }}
+              onKeyDown={e => { if (!e.nativeEvent.isComposing) handleKeyDown(e) }} />
+          </label>}
+          {!options.length && <p className="cete_model_empty">{t("没有匹配的模型")}</p>}
           {options.map((opt, idx) => {
             const active = opt.key === value
             const focused = idx === focusIdx
@@ -166,9 +190,10 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
               )
             }
             const m = opt.model
-            return (
+            const heading = several && options[idx - 1]?.model?.provider !== m.provider
+            return <React.Fragment key={opt.key}>
+              {heading && <div className="cete_model_heading">{t(m.providerName)}</div>}
               <button
-                key={opt.key}
                 type="button"
                 role="option"
                 aria-selected={active}
@@ -189,12 +214,12 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
                     {!m.available ? <span className="cete_select_warn">{t("未配置凭据")}</span> : null}
                   </div>
                   <span className="cete_select_opt_sub">
-                    {t(m.providerName)}{m.description ? ` · ${m.description}` : ''}
+                    {several ? m.description ?? m.id : t(m.providerName) + (m.description ? ` · ${m.description}` : '')}
                   </span>
                 </div>
                 {active ? <span className="cete_select_check"><Icon name="check" size={14} strokeWidth={2.2} /></span> : null}
               </button>
-            )
+            </React.Fragment>
           })}
         </div>
       ) : null}
@@ -260,7 +285,7 @@ function tabLabel(full: string, short: string) {
 }
 
 function pickFreshPreset(kind: 'bot' | 'room', allBots: PublicBotRecord[]): string {
-  const pool = avatarPresetsFor(kind)
+  const pool = avatarPresetsFor(kind).filter(p => kind === 'bot' || FRESH_GROUP_PRESETS.includes(p.id))
   const counts = new Map<string, number>(pool.map(p => [p.id, 0]))
   for (const b of allBots) {
     if (b.kind !== kind) continue
@@ -304,10 +329,14 @@ export function BotEditorModal({
   const missingPermission = Boolean(permission && !permissionPresets.includes(permission))
 
   const initialPreset = initial
-    ? (resolvePresetId(initial.avatarPreset, initial.id) ?? LETTER_PRESET)
+    ? (photoSource(initial.avatarPreset) ? initial.avatarPreset! : resolvePresetId(initial.avatarPreset, initial.id) ?? LETTER_PRESET)
     : pickFreshPreset(kind, allBots)
   const [avatarPreset, setAvatarPreset] = useState(initialPreset)
   const [presetTouched, setPresetTouched] = useState(isEdit)
+  // Stays on offer while another avatar is being tried.
+  const [photo, setPhoto] = useState(photoSource(initialPreset) ? initialPreset : '')
+  const [photoFile, setPhotoFile] = useState<File>()
+  const photoInput = useRef<HTMLInputElement>(null)
   const [avatarColor, setAvatarColor] = useState(initial?.avatarColor ?? presetColor(initialPreset))
   const avatarSeed = initial?.id ?? 'new'
   const originalColor = initial?.avatarColor?.toLowerCase()
@@ -444,7 +473,7 @@ export function BotEditorModal({
   const switchKind = (next: 'bot' | 'room') => {
     if (next === kind) return
     setKind(next)
-    if (avatarPreset === LETTER_PRESET) return
+    if (avatarPreset === LETTER_PRESET || photoSource(avatarPreset)) return
     const preset = (next === 'bot' ? namedCreaturePreset(name) : undefined) ?? pickFreshPreset(next, allBots)
     setAvatarPreset(preset)
     setAvatarColor(presetColor(preset))
@@ -455,7 +484,7 @@ export function BotEditorModal({
     setPresetTouched(true)
     if (id === avatarPreset) return
     setAvatarPreset(id)
-    if (id !== LETTER_PRESET) setAvatarColor(presetColor(id))
+    if (id !== LETTER_PRESET && !photoSource(id)) setAvatarColor(presetColor(id))
   }
 
   const toggleMember = (id: string) => {
@@ -502,7 +531,7 @@ export function BotEditorModal({
         systemPrompt: kind === 'room' ? '' : systemPrompt.trim(),
         avatarColor,
         avatarEmoji: letter,
-        avatarPreset,
+        ...(avatarPreset.startsWith('data:') ? { avatarPhoto: avatarPreset.slice(avatarPreset.indexOf(',') + 1) } : { avatarPreset }),
         ...(kind === 'bot' ? {
           modelConfig: {
             source: modelSource,
@@ -645,7 +674,20 @@ export function BotEditorModal({
                     {avatarPreset === LETTER_PRESET && <Icon name="check" size={13} />}
                     <span>{t("字母")}</span>
                   </button>
+                  {photo && <button type="button" className="cete_av_pick" data-active={avatarPreset === photo} aria-pressed={avatarPreset === photo}
+                    title={t("使用这张照片")} onClick={() => choosePreset(photo)}>
+                    <BotAvatar preset={photo} seed={avatarSeed} color={avatarColor} letter={letter} size={38} />
+                    {avatarPreset === photo && <Icon name="check" size={13} />}
+                    <span>{t("照片")}</span>
+                  </button>}
+                  <button type="button" className="cete_av_pick" title={t("从电脑里选一张照片当头像")} onClick={() => photoInput.current?.click()}>
+                    <span className="cete_av_upload" aria-hidden="true"><Icon name="plus" size={17} /></span>
+                    <span>{photo ? t("换照片") : t("上传照片")}</span>
+                  </button>
                 </div>
+                <PhotoInput inputRef={photoInput} onPick={setPhotoFile} />
+                {photoFile && <PhotoEditor file={photoFile} size={256} onAnother={() => photoInput.current?.click()} onClose={() => setPhotoFile(undefined)}
+                  onDone={next => { setPhoto(next); choosePreset(next); setPhotoFile(undefined) }} />}
               </div>
 
               {avatarPreset === LETTER_PRESET && <div className="cete_field_grid">
@@ -852,9 +894,9 @@ export function BotEditorModal({
               {effortOptions.length > 0 ? (
                 <div className="cete_field">
                   <span className="cete_label cete_label_icon">
-                    <Icon name="brain" size={12} /> {t("思考程度")}
+                    <Icon name="brain" size={12} /> {t("默认推理强度")}
                   </span>
-                  <div className="cete_segment cete_segment_wrap" role="radiogroup" aria-label={t("思考程度")}>
+                  <div className="cete_segment cete_segment_wrap" role="radiogroup" aria-label={t("默认推理强度")}>
                     <button
                       type="button"
                       className="cete_segment_opt"
@@ -873,7 +915,7 @@ export function BotEditorModal({
                         title={opt.description}
                       >
                         <ReasoningWaves level={opt.id} levels={effortLevels} />
-                        {t(opt.name)}
+                        {opt.name}
                       </button>
                     ))}
                   </div>
@@ -883,7 +925,7 @@ export function BotEditorModal({
                       if (picked?.description) return picked.description
                       if (modelSource === 'dsh' && activeDshModel?.reasoning?.defaultEffort) {
                         const defName = effortOptions.find(e => e.id === activeDshModel.reasoning?.defaultEffort)?.name ?? activeDshModel.reasoning.defaultEffort
-                        return t("留空跟随模型默认（当前默认：{name}）。", { name: t(defName) })
+                        return t("留空跟随模型默认（当前默认：{name}）。", { name: defName })
                       }
                       return modelSource === 'custom'
                         ? t("通过 OpenAI 兼容参数 reasoning_effort 传递，默认不传。")
@@ -892,7 +934,7 @@ export function BotEditorModal({
                   </span>
                 </div>
               ) : modelSource === 'dsh' && models.length > 0 ? (
-                <div className="cete_hint">{t("当前所选模型未提供可调节的思考程度。")}</div>
+                <div className="cete_hint">{t("当前所选模型没有可调节的推理强度。")}</div>
               ) : null}
     </>
   )

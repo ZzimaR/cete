@@ -1,4 +1,4 @@
-import { prepareCouncil } from './starter-fixture.mjs'
+import { connectModel, prepareCouncil } from './starter-fixture.mjs'
 import { assertCentered } from './navigation.mjs'
 // Session UI smoke test. Use a disposable DSH host. All model sends are intercepted.
 import { chromium } from 'playwright'
@@ -36,6 +36,7 @@ try {
         response.request().postDataJSON().action === 'create') created.push((await response.json()).session)
   })
   await page.addInitScript(() => localStorage.setItem('cete.workbench.preferences.v1', JSON.stringify({ sessionScope: 'target' })))
+  await connectModel(page)
   await page.goto(CETE_WEB_URL)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
   await prepareCouncil(page)

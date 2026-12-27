@@ -1,10 +1,10 @@
 import React from 'react'
 import { prefersLessMotion, subscribeWorkbenchPreferences } from './workbenchPreferences.ts'
-import { AVATAR_PRESETS, avatarPresetsFor, getPreset, hashSeed, LETTER_PRESET, resolvePresetId, spriteFor } from './avatars/presets.ts'
+import { AVATAR_PRESETS, avatarPresetsFor, getPreset, hashSeed, LETTER_PRESET, photoSource, resolvePresetId, spriteFor } from './avatars/presets.ts'
 import { avatarClip, type SpriteFrame } from './avatars/renderer.ts'
 import type { AvatarCue, AvatarState } from './avatars/motion.ts'
 
-export { AVATAR_PRESETS, avatarPresetsFor, getPreset, LETTER_PRESET, resolvePresetId }
+export { AVATAR_PRESETS, avatarPresetsFor, getPreset, LETTER_PRESET, photoSource, resolvePresetId }
 export type { AvatarPreset } from './avatars/presets.ts'
 export type { AvatarCue, AvatarState }
 
@@ -181,9 +181,13 @@ function StatusGlyph({ state }: { state: AvatarState }) {
 // Small creatures inside text and the large ones on empty pages stand by themselves.
 const DISC_SIZES = [22, 56] as const
 
-/** The bot's sea creature on a faint grey disc, or a coloured letter badge. */
+/** The bot's sea creature on a faint grey disc, a photo, or a coloured letter badge. */
 export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, state = 'idle', animate = false, reactive = false, className }: BotAvatarProps) {
   const presetId = spriteFor(preset, seed)
+  const source = photoSource(preset)
+  // A photo that is gone falls back to the letter.
+  const [missing, setMissing] = React.useState<string>()
+  const photo = source !== missing ? source : undefined
   const tile = React.useRef<HTMLSpanElement>(null)
   const [visible, setVisible] = React.useState(true)
   React.useEffect(() => {
@@ -198,20 +202,22 @@ export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, 
     <span
       ref={tile}
       className={`cete_av${className ? ` ${className}` : ''}`}
-      data-letter={frame ? undefined : 'true'}
+      data-photo={photo ? true : undefined}
+      data-letter={frame || photo ? undefined : 'true'}
       data-disc={disc || undefined}
       data-state={state}
-      data-contrast={!frame && tileLuminance(color) > 0.18 ? 'light' : undefined}
+      data-contrast={!frame && !photo && tileLuminance(color) > 0.18 ? 'light' : undefined}
       style={{
-        width: size, height: size, borderRadius: disc ? '50%' : Math.max(4, Math.round(size * 0.26)),
-        ...(!frame && { ['--cete-av-bg' as string]: color }),
+        width: size, height: size, borderRadius: disc || photo ? '50%' : Math.max(4, Math.round(size * 0.26)),
+        ...(!frame && !photo && { ['--cete-av-bg' as string]: color }),
       }}
     >
       {frame ? (
         <SpriteSvg frame={frame} size={disc ? Math.round(size * 0.76) : size} />
       ) : (
         <>
-          <span className="cete_av_letter" style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }}>{letter}</span>
+          {photo ? <img src={photo} alt="" draggable={false} onError={() => setMissing(photo)} />
+            : <span className="cete_av_letter" style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }}>{letter}</span>}
           {state === 'thinking' || state === 'working' || state === 'failed' ? <StatusGlyph state={state} /> : null}
         </>
       )}

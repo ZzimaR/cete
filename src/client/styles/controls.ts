@@ -16,7 +16,7 @@ export const controlsStyles = `
   gap: 6px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease, opacity var(--cete-fast) ease;
+  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease, opacity var(--cete-fast) ease, scale var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_btn:hover:not(:disabled, .cete_btn_primary) { background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06)); }

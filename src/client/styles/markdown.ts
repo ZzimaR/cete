@@ -105,4 +105,29 @@ button.cete_md_ref:hover { text-decoration-style: solid; }
 .cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-title.class_, .hljs-built_in) { color: light-dark(#923968, #efabc9); }
 .cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-title, .hljs-function, .hljs-section) { color: color-mix(in srgb, #bd7802 68%, var(--cete-fg)); }
 .cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-comment, .hljs-quote) { color: var(--cete-fg-3); }
+
+/* Formulas are native MathML in the reader's own math font. */
+.cete_md math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Noto Sans Math", math; font-size: 1.08em; line-height: normal; text-indent: 0; }
+.cete_md math * { border-color: currentColor; }
+.cete_formula { display: block; margin: 12px 0; padding: 2px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.cete_formula math { display: block math; width: 100%; font-size: 1.15em; }
+.cete_md :is(.tml-right) { text-align: right; }
+.cete_md :is(.tml-left) { text-align: left; }
+.cete_md menclose { position: relative; padding: .5ex 0; }
+
+.cete_diagram { position: relative; margin: 10px 0; border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface); overflow: hidden; }
+.cete_diagram_tools { position: absolute; top: 6px; right: 6px; z-index: 1; display: flex; gap: 2px; border-radius: 10px; background: var(--cete-surface); }
+.cete_diagram:has(.cete_diagram_image) .cete_diagram_tools { opacity: 0; transition: opacity var(--cete-fast); }
+.cete_diagram:is(:hover, :focus-within) .cete_diagram_tools { opacity: 1; }
+@media (hover: none) { .cete_diagram .cete_diagram_tools { opacity: 1; } }
+.cete_diagram_image { display: flex; width: 100%; overflow-x: auto; scrollbar-width: thin; padding: 20px 16px; border: 0; background: none; cursor: zoom-in; }
+.cete_diagram_image img { display: block; max-width: 100%; max-height: 520px; width: auto; height: auto; margin: auto; object-fit: contain; }
+.cete_diagram_image:focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: -3px; border-radius: 10px; }
+.cete_diagram_wait { display: grid; place-items: center; min-height: 160px; font-size: 13px; color: var(--cete-fg-3); }
+.cete_diagram_note { margin: -2px 0 10px; font-size: 12px; color: var(--cete-fg-3); }
+.cete_diagram_large { width: fit-content; min-width: min(560px, 100%); height: fit-content; margin: auto; padding: 0; }
+.cete_diagram_large:not([open]) { display: none; }
+.cete_diagram_large > div { overflow: auto; padding: 44px 28px 28px; }
+.cete_diagram_large img { display: block; height: auto; margin: auto; }
+.cete_diagram_large > .cete_icon_btn { position: absolute; top: 10px; right: 10px; }
 `

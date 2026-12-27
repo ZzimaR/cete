@@ -1,4 +1,4 @@
-import { prepareCouncil } from './starter-fixture.mjs'
+import { connectModel, prepareCouncil } from './starter-fixture.mjs'
 import { openMore, openUtility } from './navigation.mjs'
 // Run against a disposable DSH Web profile with the candidate installed.
 import assert from 'node:assert/strict'
@@ -154,6 +154,7 @@ async function checkGuide(browser, room, bots) {
     if (req.method() === 'POST' && /api\/cete\/(outbox|ask|runs)/.test(req.url())) sends.push(req.url())
   })
   try {
+    await connectModel(page)
     await page.goto(url)
     await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
     await openWorkbench(page, shell)
@@ -237,6 +238,7 @@ try {
     const response = await route.fetch()
     const status = await response.json()
     status.workspaceHost = { platform: 'win32', systemDrive: 'C:' }
+    for (const model of status.models) { model.available = true; delete model.unavailableReason }
     status.permissionPresets = ['read-only', 'workspace-write', 'auto']
     await route.fulfill({ response, json: status })
   })
@@ -358,7 +360,7 @@ try {
   await shell.getByText('private suggestion', { exact: true }).waitFor()
   await input.fill('draft for Moby')
   const uploaded = page.waitForResponse(response => response.url().endsWith('/attachment-upload'))
-  await shell.locator('input[type=file]').setInputFiles({
+  await shell.locator('.cete_composer input[type=file]').setInputFiles({
     name: 'private.txt', mimeType: 'text/plain', buffer: Buffer.from('sample attachment'),
   })
   await uploadStarted.promise

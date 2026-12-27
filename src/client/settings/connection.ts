@@ -1,12 +1,11 @@
-import type { TestConnectionResult } from '../../shared/desktop.ts'
-import { isBuiltInProvider, official, providers, validKey, type CustomProvider, type ProviderId } from '../../shared/providers.ts'
+import type { DesktopSettings, TestConnectionResult } from '../../shared/desktop.ts'
+import {
+  isBuiltInProvider, official, providers, suggestedModels, validKey, type BuiltInProviderId, type CustomProvider, type ProviderId,
+} from '../../shared/providers.ts'
 import { t } from '../i18n.ts'
 
 export function providerName(id: ProviderId, customProviders?: readonly CustomProvider[]) {
-  if (id === 'qwen') return t("阿里云百炼（北京）")
-  if (id === 'zhipu') return t("智谱 AI")
-  if (id === 'siliconflow') return t("硅基流动")
-  if (isBuiltInProvider(id)) return providers[id].name
+  if (isBuiltInProvider(id)) return t(providers[id].name)
   return customProviders?.find(item => item.id === id)?.name ?? id
 }
 
@@ -26,5 +25,46 @@ export function testNote(result: TestConnectionResult) {
     case 'unsupported': return t("此接口未提供模型列表，无法验证连接。可手动填写模型 ID。")
     case 'rejected': return t("服务商拒绝了这个密钥。请确认密钥有效，并且属于所选服务商。")
     default: return t("连接失败，请检查接口地址、密钥和网络。")
+  }
+}
+
+/** Where each provider hands out keys. */
+export const keyPages: Record<BuiltInProviderId, string> = {
+  'deepseek-official': 'https://platform.deepseek.com/api_keys',
+  moonshot: 'https://platform.moonshot.cn/console/api-keys',
+  qwen: 'https://bailian.console.aliyun.com/?tab=model#/api-key',
+  zhipu: 'https://open.bigmodel.cn/usercenter/apikeys',
+  siliconflow: 'https://cloud.siliconflow.cn/account/ak',
+  anthropic: 'https://platform.claude.com/settings/keys',
+  openai: 'https://platform.openai.com/api-keys',
+  gemini: 'https://aistudio.google.com/apikey',
+  groq: 'https://console.groq.com/keys',
+  openrouter: 'https://openrouter.ai/settings/keys',
+}
+
+/** Providers that can answer now. Custom ones may work without a key. */
+export function connectedProviders(settings: DesktopSettings): ProviderId[] {
+  return [...(Object.keys(providers) as BuiltInProviderId[]).filter(id => settings.configuredProviders[id]),
+    ...settings.customProviders.map(item => item.id)]
+}
+
+/** Check the shape of a key, test it, then save it. `force` keeps a key that could not be tested. */
+export async function connectProvider(id: BuiltInProviderId, raw: string, force: boolean, choose: boolean):
+  Promise<{ problem?: string; untested?: boolean }> {
+  const apiKey = raw.trim()
+  const wrong = apiKey ? keyProblem(id, apiKey) : t("请先填写 API 密钥。")
+  if (wrong || !window.ceteDesktop) return { problem: wrong || t("未能保存密钥，请重试。") }
+  let models: string[] = []
+  if (!force) {
+    const result: TestConnectionResult = await window.ceteDesktop.testConnection({ provider: id, apiKey }).catch(() => ({ status: 'failed' }))
+    if (result.status === 'rejected' || result.status === 'failed') return { problem: testNote(result), untested: result.status === 'failed' }
+    models = result.models ?? []
+  }
+  const enabled = choose ? suggestedModels(models, providers[id].model) : []
+  try {
+    await window.ceteDesktop.saveSettings({ updateProvider: { id, apiKey, ...(models.length ? { models } : {}), ...(enabled.length ? { enabled } : {}) } })
+    return {}
+  } catch {
+    return { problem: t("未能保存密钥，请重试。") }
   }
 }
