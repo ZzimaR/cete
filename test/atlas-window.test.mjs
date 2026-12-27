@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { CeteRuntime, CeteStore } from '../lib/index.js'
 import { correctedQuotes } from '../src/host/memory/atlas-reader.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
+import { wireText } from './fixtures/wire.ts'
 
 const plans = '方案一西湖骑行。方案二灵隐徒步。方案三良渚看展。'
 
@@ -29,7 +30,7 @@ function fixture(t) {
     const from = calls.length
     const { replies } = await runtime.ask({ botIdOrName: bot.id, text })
     const request = calls.slice(from).find(c => !JSON.stringify(c.messages).includes('prior'))
-    return { trace: replies[0].contextTrace, wire: JSON.stringify(request.messages), system: JSON.stringify(request.system) }
+    return { trace: replies[0].contextTrace, wire: wireText(request.messages), system: wireText(request.system) }
   }
   const save = text => {
     const source = store.getMessages(bot.id, { limit: 50 }).filter(m => m.role === 'user' && m.text === text).at(-1)

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { CeteRuntime, CeteStore, CeteMemoryService } from '../lib/index.js'
 import { LocalRecall } from '../src/host/memory/hybrid.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
+import { wireText } from './fixtures/wire.ts'
 
 function fixture(t) {
   const dir = testTempDir(t, 'cete-value-')
@@ -83,7 +84,7 @@ test('Privacy, restricted history and insufficient evidence do not fall through 
   source('树莓书店的取书编号是7723。记得保密。')
   const q = '树莓书店的取书编号是多少？'
   await runtime.ask({ botIdOrName: bot.id, text: q })
-  assert.doesNotMatch(JSON.stringify(calls[0]), /7723/)
+  assert.doesNotMatch(wireText(calls[0]), /7723/)
   const only = await read('仅根据这条信息回答，树莓书店编号？')
   assert.equal(only.trace.atlas, 'closed')
   assert.deepEqual(only.atlasHistory, [])
@@ -91,7 +92,7 @@ test('Privacy, restricted history and insufficient evidence do not fall through 
   const shared = await read('帮我写一条发到群里的树莓书店公告')
   assert.equal(shared.trace.atlas, 'closed')
   assert.equal(shared.atlasHistory[0].text, q)
-  assert.doesNotMatch(JSON.stringify([shared.systemPrompt, shared.atlasHistory]), /7723/)
+  assert.doesNotMatch(wireText([shared.systemPrompt, shared.atlasHistory]), /7723/)
   cfg.memoryWritePolicy = 'manual'
   assert.equal((await read(q)).trace.atlas, 'closed')
   cfg.memoryWritePolicy = 'learn'
@@ -121,7 +122,7 @@ test('Withdrawals, holds, expiry, source deletion and reopening cannot restore c
   runtime.dispose()
   const next = open()
   const result = await read(question, {}, next)
-  assert.doesNotMatch(JSON.stringify([result.systemPrompt, result.atlasHistory]), /320/)
+  assert.doesNotMatch(wireText([result.systemPrompt, result.atlasHistory]), /320/)
   const msg = store.appendMessage(id, { role: 'user', status: 'done', text: correction })
   next.memory.recordAgreement('bot', id, msg.id, correction, false)
   assert.match((await read(question, {}, next)).systemPrompt, /230/)
