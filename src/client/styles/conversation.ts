@@ -124,11 +124,8 @@ export const conversationStyles = `
 }
 .cete_guide_link:hover { background: var(--cete-hover); color: var(--cete-accent); }
 .cete_guide { max-width: 660px; margin: 22px auto; }
-.cete_guide header, .cete_guide h3, .cete_guide header button { display: flex; align-items: center; gap: 7px; }
-.cete_guide header { justify-content: space-between; }
-.cete_guide header button { margin: 0; }
+.cete_guide h3 { display: flex; align-items: center; gap: 7px; }
 .cete_guide_room { margin: 18px 0 0; width: 100%; overflow-wrap: anywhere; }
-.cete_guide h2 { font-size: 20px; margin: 0; }
 .cete_guide h3 { font-size: 14px; margin: 24px 0 10px; overflow-wrap: anywhere; }
 .cete_guide_grid, .cete_guide .cete_starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 8px; margin: 0; }
 .cete_starters { margin-top: 12px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 7px; }

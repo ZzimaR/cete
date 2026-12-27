@@ -56,7 +56,7 @@ function encodeMessage(m: Message, id: ProviderId) {
 }
 
 function checkError(status: number): never {
-  if (status === 401 || status === 403) throw Error('API Key 无效或无权访问，请在设置中检查。')
+  if (status === 401 || status === 403) throw Error('API Key 无效或无权访问，请在设置中检查。', { cause: 'rejected' })
   if (status === 402) throw Error('API 账户余额不足。')
   if (status === 429) throw Error('已达到 API 速率限制，请稍后重试。')
   throw Error('模型请求失败，HTTP ' + status)

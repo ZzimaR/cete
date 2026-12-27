@@ -41,7 +41,7 @@ export interface TestConnectionInput {
 }
 
 export interface TestConnectionResult {
-  status: 'listed' | 'unlisted' | 'unsupported' | 'failed'
+  status: 'listed' | 'unlisted' | 'unsupported' | 'rejected' | 'failed'
   models?: string[]
   error?: string
 }

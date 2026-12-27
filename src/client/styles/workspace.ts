@@ -1,68 +1,37 @@
 export const workspaceStyles = `
 /* Workspace navigation and shared panels */
 .cete_workspace_nav {
-  position: relative; flex: none; margin: 0 10px 10px;
-  display: grid; grid-template-columns: minmax(0, 1fr) 34px; gap: 2px 4px;
+  position: relative; flex: none; margin: 0 10px 12px; display: grid; gap: 1px;
 }
-.cete_workspace_nav :is(button, summary) {
+.cete_workspace_nav button {
   display: flex; align-items: center; gap: 10px; padding: 0 10px; width: 100%; height: 33px;
   border-radius: 8px; border: 0; background: transparent; justify-content: flex-start; cursor: pointer;
-  color: var(--cete-fg); font: inherit; font-size: 13.5px; font-weight: 450;
+  color: var(--cete-fg); font: inherit; font-size: 13.5px; font-weight: 450; text-align: start;
   transition: color .15s, background .15s;
 }
+.cete_workspace_nav button svg { flex: none; width: 17px; height: 17px; color: var(--cete-fg-2); }
+.cete_workspace_nav button small { margin-left: auto; color: var(--cete-fg-4); font-size: 11.5px; white-space: nowrap; }
 .cete_workspace_nav .cete_nav_badge {
-  margin-left: auto;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--cete-brand, var(--cete-accent));
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-variant-numeric: tabular-nums;
+  position: static; margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--cete-brand, var(--cete-accent)); color: #fff; font-size: 11px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; box-shadow: none;
 }
-.cete_workspace_nav .cete_nav_badge_run {
-  background: var(--cete-ok);
+.cete_workspace_nav .cete_nav_badge_run { background: var(--cete-ok); }
+.cete_workspace_nav button:hover { background: var(--cete-hover); }
+.cete_workspace_nav button[data-active=true] {
+  background: var(--cete-session-selected); font-weight: 600; box-shadow: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 .5px var(--cete-line);
 }
-.cete_workspace_nav :is(button, summary):hover, .cete_workspace_more[open] summary { background: var(--cete-hover); }
-.cete_workspace_nav button[data-active=true] { background: var(--cete-active); color: var(--cete-accent); }
-.cete_workspace_nav :is(button, summary):focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: 1px; }
-.cete_workspace_nav :is(button, summary) svg { flex: none; width: 17px; height: 17px; color: var(--cete-fg-2); }
-.cete_workspace_nav .cete_nav_label { display: inline; }
-.cete_workspace_nav .cete_nav_search, .cete_workspace_more summary {
-  position: relative; list-style: none; justify-content: center; padding: 0;
-}
-.cete_workspace_more summary::-webkit-details-marker { display: none; }
-.cete_workspace_more > .cete_pop_menu {
-  left: 0; right: 0; width: auto; max-height: min(420px, var(--cete-menu-height, 50vh));
-  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; z-index: 40;
-  animation: none; border-color: var(--cete-line); gap: 1px;
-  box-shadow: 0 2px 5px #00000008, 0 8px 25px #00000012;
-}
-.cete_workspace_more hr { flex: none; border: 0; border-top: 1px solid var(--cete-line); margin: 5px 9px; }
-.cete_workspace_nav .cete_pop_menu button svg { width: 16px; height: 16px; color: var(--cete-fg-3); }
-.cete_workspace_nav :is(button, summary):is(:hover, :focus-visible, [data-active=true]) svg { color: var(--cete-accent); }
-.cete_workspace_nav .cete_pop_menu button { flex: none; height: 33px; font-size: 13px; font-weight: 450; }
-.cete_workspace_more .cete_more_count {
-  position: absolute; inset: -1px -1px auto auto; min-width: 14px; padding: 0 3px;
-  background: var(--cete-accent); color: var(--cete-on-accent); border-radius: 8px;
-  font-size: 10px; line-height: 14px; text-align: center;
-}
+.cete_workspace_nav button:focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: 1px; }
+.cete_workspace_nav button:is(:hover, :focus-visible, [data-active=true]) svg { color: var(--cete-accent); }
 .cete_workspace_nav .cete_session_launch { font-weight: 550; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .cete_workspace_nav :is(button, summary) svg { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.15s ease; }
+  .cete_workspace_nav button svg { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.15s ease; }
   .cete_workspace_nav .cete_session_launch:hover:not(:disabled) svg { animation: cete-nav-write 0.42s ease-out; }
-  .cete_workspace_nav .cete_nav_search:not([data-memory]):hover:not(:disabled) svg { transform: scale(1.12) rotate(-10deg); }
+  .cete_workspace_nav .cete_nav_search:hover:not(:disabled) svg { transform: scale(1.12) rotate(-10deg); }
   .cete_workspace_nav [data-memory]:hover:not(:disabled) svg { animation: cete-nav-brain 0.48s ease-out; }
   .cete_workspace_nav .cete_nav_inbox_btn:hover:not(:disabled) svg { animation: cete-nav-mail 0.42s ease-out; }
-  .cete_workspace_more summary:hover svg { transform: scale(1.14); }
   .cete_sidebar_collapse_btn:hover svg { transform: translateX(-1.5px); }
   .cete_foot_theme_btn:hover svg { transform: rotate(-22deg) scale(1.08); }
-  .cete_brand_trigger:hover .cete_logo_svg { transform: translateY(-1px) rotate(-6deg); }
 }
 @keyframes cete-nav-write {
   0%, 100% { transform: none; }
@@ -80,17 +49,8 @@ export const workspaceStyles = `
 }
 @media (max-height: 520px) and (hover:hover) {
   .cete_workspace_nav { margin-bottom: 4px; }
-  .cete_workspace_nav :is(button, summary) { height: 30px; }
+  .cete_workspace_nav button { height: 28px; }
 }
-.cete_cfg_card.cete_utilities { gap: 2px; padding: 6px; }
-.cete_utilities > button {
-  display: flex; width: 100%; align-items: center; gap: 14px; padding: 14px; color: var(--cete-fg-3);
-  border: 0; border-radius: 9px; background: transparent; font: inherit; text-align: start; cursor: pointer;
-}
-.cete_utilities > button:hover { background: var(--cete-hover); color: var(--cete-accent); }
-.cete_utilities > button span { display: grid; gap: 5px; flex: 1; min-width: 0; }
-.cete_utilities > button strong { font-size: 14px; font-weight: 550; color: var(--cete-fg); }
-.cete_utilities > button small { font-size: 12px; color: var(--cete-fg-3); overflow-wrap: anywhere; }
 .cete_workspace_modal .cete_modal_head { padding-bottom: 18px; }
 .cete_workspace_modal .cete_modal_body { padding-top: 10px; scrollbar-gutter: stable; }
 .cete_workspace_result {

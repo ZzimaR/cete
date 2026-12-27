@@ -6,6 +6,7 @@ import { BotAvatar, getPreset } from './avatars.tsx'
 import { Icon } from './icons.tsx'
 import { ROOM_MODE_META } from './workbench/display.tsx'
 import { t } from './i18n.ts'
+import { BUTLER_DESCRIPTION, BUTLER_NAME } from '../shared/butler.ts'
 import { categories, makeRole, makeTeam, specialties, teams, type CategoryId, type RoleId } from './role-library.ts'
 
 // Show a mix of specialties before the full catalog, preserving order within filters.
@@ -41,6 +42,7 @@ function roleIndex(id: RoleId) {
 }
 
 type Props = {
+  onButler?: () => void
   bots: PublicBotRecord[]
   openStarter: (id: StarterId) => void
   single: boolean
@@ -52,7 +54,7 @@ type Props = {
   preview: (draft: TeamDraft) => void
 }
 
-export function CrewDock({ bots, openStarter, single, disabled, category, select, query, clear, preview }: Props) {
+export function CrewDock({ onButler, bots, openStarter, single, disabled, category, select, query, clear, preview }: Props) {
   const list = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { list.current?.scrollTo(0, 0) }, [category, query, single])
   const words = query.trim().toLowerCase().split(/\s+/)
@@ -98,6 +100,13 @@ export function CrewDock({ bots, openStarter, single, disabled, category, select
       <Icon name="chevronRight" size={15} />
     </button>
   })
+  const butler = onButler && single && category === 'all' && [BUTLER_NAME, t(BUTLER_NAME), t(BUTLER_DESCRIPTION)].join(' ').toLowerCase().includes(query.trim().toLowerCase()) &&
+    <button type="button" data-starter="bot-assistant" disabled={disabled} onClick={onButler}>
+      <BotAvatar seed="bot-assistant" preset="orca" color="#4d6bfe" letter="C" size={40} />
+      <span className="cete_dock_copy"><strong>{t(BUTLER_NAME)}</strong><span>{t(BUTLER_DESCRIPTION)}</span></span>
+      <small>{t('添加并打开')}</small>
+      <Icon name="chevronRight" size={15} />
+    </button>
   return <>
     <aside className="cete_dock_rail">
       <div id="cete-wizard-title"><Icon name="fish" size={24} />{t('鱼才码头')}</div>
@@ -113,8 +122,8 @@ export function CrewDock({ bots, openStarter, single, disabled, category, select
       </select>
     </div>
     <div className="cete_dock_list" ref={list}>
-      <div className="cete_wizard_cards">{presets}{results}</div>
-      {!presets.length && results.length === 0 && <div className="cete_dock_empty" role="status">
+      <div className="cete_wizard_cards">{butler}{presets}{results}</div>
+      {!butler && !presets.length && results.length === 0 && <div className="cete_dock_empty" role="status">
         <Icon name="search" size={23} />
         {single ? t('没有符合条件的助手') : t('没有符合条件的团队')}
         <button type="button" className="cete_btn" onClick={clear}>{t('清除筛选')}</button>

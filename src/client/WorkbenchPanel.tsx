@@ -9,7 +9,7 @@ import { displayBotDescription, displayBotName, localize, t, useLocaleRefresh } 
 import { WorkspaceNav, type MainView } from './WorkspaceNav.tsx'
 import { useExpandedReplies } from './replyPreferences.ts'
 import { useRunStream } from './useRunStream.ts'
-import { HostTools, ScheduleEditor, WorkspaceTools, type WorkspaceTool } from './WorkspaceTools.tsx'
+import { HostToolsDialog, ScheduleEditor } from './WorkspaceTools.tsx'
 import { TooltipLayer } from './TooltipLayer.tsx'
 import { MemoryCenter } from './memory/MemoryCenter.tsx'
 import { SaveMemoryModal } from './memory/SaveMemoryModal.tsx'
@@ -23,7 +23,7 @@ import { ceteApi, type BotSavePayload } from './api.ts'
 import { BotAvatar } from './avatars.tsx'
 import { BotEditorModal } from './BotEditorModal.tsx'
 import { DivingIndicator } from './chatParts.tsx'
-import { ConfigPage, type ConfigPageForm } from './ConfigPage.tsx'
+import { ConfigPage, type ConfigPageForm, type SettingsSection } from './ConfigPage.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { BotInlineChip, BotMentionProvider, MemberLabel } from './markdown.tsx'
@@ -47,6 +47,7 @@ import { TeamActivity } from './workbench/TeamActivity.tsx'
 import { SidebarResize } from './workbench/SidebarResize.tsx'
 import { ConversationSidebar } from './workbench/ConversationSidebar.tsx'
 import { ButlerWizard } from './ButlerWizard.tsx'
+import { PageChrome } from './workbench/PageFrame.tsx'
 import { TaskWelcome } from './workbench/TaskWelcome.tsx'
 import { WelcomeTide } from './workbench/WelcomeTide.tsx'
 import { ConversationHeader } from './workbench/ConversationHeader.tsx'
@@ -122,7 +123,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     changeView(next)
     return true
   }, [])
-  const [workspaceTool, setWorkspaceTool] = useState<WorkspaceTool | null>(null)
+  const [hostTools, setHostTools] = useState(false)
   const [selectedSkillIds, setSelectedSkillIds] = useConversationState(sessions.key, EMPTY_SKILLS)
   const [saveMemoryTarget, setSaveMemoryTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const [saveSkillTarget, setSaveSkillTarget] = useState<{ messageId?: string; text: string } | null>(null)
@@ -146,7 +147,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const [wizard, setWizard] = useState<'single' | 'team' | null>(null)
   const [editorMode, setEditorMode] = useState<EditorMode>({ open: false })
   const [memoryNotice, setMemoryNotice] = useState('')
-  const [memorySettings, setMemorySettings] = useState(false)
   useEffect(() => {
     if (!memoryNotice) return
     const timeout = setTimeout(() => setMemoryNotice(''), 6000)
@@ -155,8 +155,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   useEffect(() => { setMemoryNotice('') }, [selectedId])
   const [memoryRevision, setMemoryRevision] = useState(0)
   const [keyPrompt, setKeyPrompt] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [initialSettingsTool, setInitialSettingsTool] = useState<'usage' | 'schedule' | 'host' | 'guide' | null>(null)
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>()
   const [clearConfirmBot, setClearConfirmBot] = useState<PublicBotRecord | null>(null)
   const [clearingMessages, setClearingMessages] = useState(false)
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
@@ -201,9 +200,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const refreshAllSeqRef = useRef<number>(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-  const settingsCloseGuard = useRef<(() => boolean) | undefined>(undefined)
-  const settingsTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const settingsCloseBtnRef = useRef<HTMLButtonElement | null>(null)
 
   selectedIdRef.current = selectedId
   botTabRef.current = botTab
@@ -295,16 +291,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
   const [openingAssistant, setOpeningAssistant] = useState(false)
   const assistant = bots.find(bot => bot.kind === 'bot' && (bot.id === 'bot-assistant' || bot.canManageBots))
-  const openAssistantChat = async () => {
-    if (!loaded || openingAssistant) return
-    if (assistant) {
-      setWorkspaceTool(null)
-      selectItem(assistant.id)
-      requestAnimationFrame(() => textareaRef.current?.focus())
-      return
-    }
-    if (!setMainView('chat')) return
-    setWorkspaceTool(null)
+  const restoreButler = async () => {
+    if (openingAssistant || !setMainView('chat')) return
     setBotTab('messages')
     setOpeningAssistant(true)
     try {
@@ -345,26 +333,29 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     }
   }, [])
 
-  const openSettings = useCallback(() => {
+  // Every full page opens the same way. Leaving is the sidebar's job, or Escape.
+  const openPage = useCallback((view: MainView): boolean => {
+    if (!setMainView(view)) return false
     setProjectDrawerOpen(false)
     setModeMenuOpen(false)
     if (narrow) setSidebarOpen(false)
-    setSettingsOpen(true)
-  }, [narrow])
-
-  useEffect(() => window.ceteDesktop?.onOpenSettings(openSettings), [openSettings])
-
-  const closeSettings = useCallback(() => {
-    if (settingsCloseGuard.current && !settingsCloseGuard.current()) return false
-    setSettingsOpen(false)
-    setMemorySettings(false)
-    void refreshStatusAndSkills()
-    requestAnimationFrame(() => {
-      // Do not steal focus if the reader already moved to another control.
-      if (document.activeElement === document.body) settingsTriggerRef.current?.focus()
-    })
     return true
-  }, [refreshStatusAndSkills])
+  }, [narrow, setMainView, setProjectDrawerOpen, setSidebarOpen])
+  const openSettings = useCallback((section?: SettingsSection) => {
+    setSettingsSection(section)
+    openPage('settings')
+  }, [openPage])
+  const openTasks = (view: Partial<TaskView> = {}) => {
+    taskView.current = { tab: 'inbox', filter: 'all', scroll: 0, ...view }
+    return openPage('tasks')
+  }
+
+  useEffect(() => window.ceteDesktop?.onOpenSettings(() => openSettings()), [openSettings])
+  const wasSettings = useRef(false)
+  useEffect(() => {
+    if (wasSettings.current && mainView !== 'settings') void refreshStatusAndSkills()
+    wasSettings.current = mainView === 'settings'
+  }, [mainView, refreshStatusAndSkills])
 
   const loadTeamActivity = useCallback(async (botId: string) => {
     const seq = ++activitySeqRef.current
@@ -396,35 +387,30 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   }, [])
 
   useEffect(() => { void refreshAll() }, [refreshAll])
+  // There is no refresh button. Catch up whenever the reader comes back to the window.
+  const loadLatest = useRef(loadMessages)
+  loadLatest.current = loadMessages
+  useEffect(() => {
+    let last = Date.now()
+    const resume = () => {
+      if (document.hidden || Date.now() - last < 3000) return
+      last = Date.now()
+      void refreshAll()
+      if (selectedIdRef.current) void loadLatest.current(selectedIdRef.current)
+    }
+    window.addEventListener('focus', resume)
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      window.removeEventListener('focus', resume)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }, [refreshAll])
 
   useEffect(() => {
     if (botTab === 'activity' && selectedBot?.kind === 'bot') {
       void loadTeamActivity(selectedBot.id)
     }
   }, [botTab, selectedBot?.id, selectedBot?.kind, loadTeamActivity])
-
-  useEffect(() => {
-    if (!settingsOpen) return
-    const close = settingsCloseBtnRef.current
-    close?.focus()
-    const dialog = close?.closest<HTMLElement>('[role="dialog"]')
-    if (!dialog) return
-    const trap = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab' || dialog.querySelector('[role="alertdialog"]')) return
-      const buttons = Array.from(dialog.querySelectorAll<HTMLElement>(
-        'button:enabled, input:enabled, textarea:enabled, select:enabled, a[href], summary',
-      )).filter(el => el.tabIndex >= 0 && el.getClientRects().length)
-      const first = buttons[0]
-      const last = buttons.at(-1)
-      if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
-        event.preventDefault()
-        const destination = event.shiftKey ? last : first
-        destination?.focus()
-      }
-    }
-    dialog.addEventListener('keydown', trap)
-    return () => dialog.removeEventListener('keydown', trap)
-  }, [settingsOpen])
 
   useLayoutEffect(() => () => {
     if (followFrame.current !== null) {
@@ -459,9 +445,13 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           setLightboxUrl(null)
           return
         }
-        if (settingsOpen) {
+        if (mainView !== 'chat') {
+          // Dialogs, open menus and half-typed fields use Escape first.
+          const field = e.target instanceof HTMLElement && e.target.closest('input:not([type=checkbox], [type=radio]), textarea, select')
+          if (e.defaultPrevented || field || shell.current?.querySelector('[role=dialog], [role=alertdialog], dialog[open], :popover-open')) return
           e.preventDefault()
-          closeSettings()
+          setMainView('chat')
+          requestAnimationFrame(() => textareaRef.current?.focus())
           return
         }
         setProjectDrawerOpen(false)
@@ -471,7 +461,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lightboxUrl, settingsOpen, closeSettings])
+  }, [lightboxUrl, mainView, setMainView])
 
   useEffect(() => {
     setProjectDrawerOpen(false)
@@ -640,7 +630,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const queuesBehindDm = (receivingDm || consultations.length > 0)
     && selectedBot?.mode === 'agent' && selectedBot.modelConfig?.source !== 'custom'
   const canRead = !covered && mainView === 'chat' && !(isBotActivityTab && narrow) && atBottom && historyReady && !historyError &&
-    !settingsOpen && !editorMode.open && !wizard && !workspaceTool && !saveMemoryTarget && !saveSkillTarget &&
+    !editorMode.open && !wizard && !hostTools && !saveMemoryTarget && !saveSkillTarget &&
     !keyPrompt && !clearConfirmBot && !lightboxUrl && !(narrow && (sidebarOpen || projectDrawerOpen))
   const unread = useReadReceipts(sessionId ?? selectedId, messages.at(-1)?.timestampMs ?? 0,
     canRead && !sessions.unavailable && !sessions.active?.draft && !sessions.browser && !handoff, scrollRef)
@@ -649,6 +639,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const unseenFailures = attention.failures.filter(failure => botById.has(failure.targetId) && failureUnread(failure))
   const unreadTargets = new Set(sessions.sorted.filter(isSessionUnread).map(row => row.targetId))
   const isUnread = (bot: PublicBotRecord) => prefs.showUnread && (unread(bot) || unreadTargets.has(bot.id))
+  const hiddenUnread = !sidebarOpen && bots.some(bot => isUnread(bot) || botStateFor(bot.id).need)
   const activeTeamActivity = teamActivity && selectedBot && teamActivity.botId === selectedBot.id ? teamActivity : null
 
   return (
@@ -660,42 +651,20 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       }}>
       {narrow && sidebarOpen ? <div className="cete_scrim" onClick={() => setSidebarOpen(false)} /> : null}
       {/* ── Sidebar ── */}
-      <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={startSession} settingsOpen={settingsOpen} selectedId={selectedId} bots={bots}
-        isUnread={isUnread} isSessionUnread={isSessionUnread} settingsTriggerRef={settingsTriggerRef} viewer={viewer}
+      <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={startSession} settingsOpen={mainView === 'settings'} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
+        isUnread={isUnread} isSessionUnread={isSessionUnread} viewer={viewer}
         statusSummary={needsCredential ? t("未配置密钥") : status?.defaultSelection ? modelLabel(status.defaultSelection.model) : undefined}
         statusTone={needsCredential ? 'warn' : 'ok'}
         onCollapseSidebar={() => setSidebarOpen(false)}
-        onBrandAction={action => {
-          if (action === 'agent') setEditorMode({ open: true, target: null, defaultKind: 'bot' })
-          else if (action === 'team') setWizard('team')
-          else if (action === 'market') setWizard('single')
-          else if (action === 'skills') { if (setMainView('skills')) { setWorkspaceTool(null); if (narrow) setSidebarOpen(false) } }
-          else if (action === 'usage' || action === 'schedule' || action === 'guide') {
-            setInitialSettingsTool(action)
-            setSettingsOpen(true)
-          }
-        }}
+        onUsage={() => openPage('usage')} onGuide={() => openPage('guide')}
         botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
-        openSettings={() => { setInitialSettingsTool(null); openSettings() }} unreadInboxCount={status?.unreadInboxCount ?? 0}
-        openInbox={id => {
-          if (!setMainView('tasks')) return
-          setWorkspaceTool(null)
-          if (narrow) setSidebarOpen(false)
-          taskView.current = { tab: 'inbox', filter: 'all', scroll: 0, expanded: id }
-          setInboxRequest({ id })
-        }}
-        onRefresh={() => { void refreshAll(); if (selectedId) { void sessions.refresh(selectedId); void loadMessages(selectedId) } }}
+        openSettings={() => mainView === 'settings' ? setMainView('chat') : openSettings()} unreadInboxCount={status?.unreadInboxCount ?? 0}
+        openInbox={id => { if (openTasks({ expanded: id })) setInboxRequest({ id }) }}
         conversation={conversation}>
         <WorkspaceNav
           canStart={Boolean(selectedBot)} onStart={() => startSession(selectedId)} onFind={() => sessions.setBrowser(true)}
-          onMarket={() => setWizard('single')} onAgent={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })} onTeam={() => setWizard('team')}
-          assistantActive={Boolean(selectedBot?.canManageBots)}
-          assistantMissing={loaded && !assistant}
-          openingAssistant={!loaded || openingAssistant}
-          openAssistantChat={openAssistantChat}
-          mainView={mainView}
-          setMainView={v => { if (!setMainView(v)) return; setWorkspaceTool(null); if (narrow) setSidebarOpen(false) }}
-          workspaceTool={workspaceTool}
+          onMarket={() => setWizard('single')}
+          mainView={mainView} setMainView={openPage}
           needCount={attention.approvals.length + unseenFailures.length}
           unreadInboxCount={status?.unreadInboxCount ?? 0}
           activeTasksCount={status?.activeTasksCount ?? 0}
@@ -714,13 +683,14 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {/* ── Main ── */}
       <DeliveryPreview sessionId={sessions.active?.projectSource ?? sessionId} view={mainView + sessions.key} onPreview={onPreview} onLayout={setPreview}>
       <section className="cete_main" data-drawer-suspended={drawer === 'suspended'}>
-        <ConversationHeader archived={archived} hasUnread={!sidebarOpen && bots.some(bot => isUnread(bot) || botStateFor(bot.id).need)} onCreateWithButler={() => setWizard('single')} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
+        <PageChrome value={{ sidebarOpen, hasUnread: hiddenUnread, openSidebar: () => setSidebarOpen(true) }}>
+        {mainView === 'chat' && <ConversationHeader archived={archived} hasUnread={hiddenUnread} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
           isBotActivityTab={isBotActivityTab} modeMenuOpen={modeMenuOpen}
           setSidebarOpen={setSidebarOpen} setModeMenuOpen={setModeMenuOpen}
           setProjectDrawerOpen={setProjectDrawerOpen}
           setCompactionExpanded={setCompactionExpanded} selectedName={selectedName}
           roomMembers={roomMembers} selectedBot={selectedBot}
-          sessions={mainView === 'chat' ? sessions : undefined}
+          sessions={sessions}
           sessionTitle={sessions.active ? titleFor(sessions.active) : ''}
           onNewSession={() => startSession(selectedId)}
           onHandoff={() => setHandoff(true)}
@@ -734,32 +704,32 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           }}
           botStateFor={botStateFor} setEditorMode={setEditorMode}
           handleClearMessages={handleClearMessages} refreshAll={refreshAll}
-          conversation={conversation} />
+          conversation={conversation} />}
 
         {mainView === 'guide' ? (
           <Guide bot={selectedBot} members={roomMembers} fill={fillExample}
             room={bots.find(bot => bot.kind === 'room' && bot.memberIds.length >= 2)} selectRoom={selectItem} actions={{
-            chat: () => setMainView('chat'),
             team: () => setWizard('team'),
             workspace: () => setEditorMode({ open: true, target: selectedBot, workspace: true }),
-            tasks: () => setMainView('tasks'),
-            memory: () => setMainView('memory'),
-            skills: () => setMainView('skills'),
-            schedule: () => setWorkspaceTool('schedule'),
-            host: () => setWorkspaceTool('host'),
+            tasks: () => openTasks({ tab: 'tasks' }),
+            memory: () => openPage('memory'),
+            skills: () => openPage('skills'),
+            schedule: () => openTasks({ tab: 'schedules' }),
+            host: () => setHostTools(true),
           }} />
         ) : mainView === 'usage' ? (
-          <UsageCenter bots={bots} onClose={() => setMainView('chat')} />
+          <UsageCenter bots={bots} />
+        ) : mainView === 'settings' ? (
+          <ConfigPage key={settingsSection ?? 'default'} view="page" form={configForm} section={settingsSection} />
         ) : mainView === 'memory' ? (
           <MemoryCenter
             closeGuard={memoryCloseGuard}
             onOpenConversation={selectItem}
             bots={bots}
             conversation={selectedBot}
-            onSettings={() => { setMemorySettings(true); openSettings() }}
+            onSettings={() => openSettings('agents')}
             revision={memoryRevision}
             onEditBot={bot => setEditorMode({ open: true, target: bot, memory: true })}
-            onClose={() => setMainView('chat')}
             onChanged={() => {
               void refreshStatusAndSkills()
               void refreshPendingSuggestions(selectedIdRef.current)
@@ -770,7 +740,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             skills={skills}
             bots={bots}
             onChanged={() => void refreshStatusAndSkills()}
-            onClose={() => setMainView('chat')}
           />
         ) : mainView === 'tasks' ? (
           <TasksInboxPanel
@@ -787,7 +756,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               selectItem(id)
               setMainView('chat')
             }}
-            onClose={() => setMainView('chat')}
+            schedules={<ScheduleEditor bots={bots} skills={skills} onSelect={(id, sid) => {
+              if (!selectItem(id)) return
+              sessions.choose(id, sid ?? legacySessionId(id))
+              setHistoryRefresh(value => value + 1)
+            }} />}
             onUnreadChange={updateInboxCounts}
           />
         ) : (
@@ -849,11 +822,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               <div className="cete_hero">
                 <WelcomeTide><BotAvatar preset="pod" seed="pod" color="#1e3a8a" letter="C" size={72} animate /></WelcomeTide>
                 <div className="cete_hero_title">{t("欢迎来到 Cete")} </div>
-                <div className="cete_hero_desc">{t("先创建一位助手，或请管家帮你组建团队。")}</div>
-                <button type="button" className="cete_btn cete_btn_primary" onClick={() => setEditorMode({ open: true, target: null, defaultKind: 'bot' })}>
-                  <Icon name="plus" size={14} /> {t("创建智能体")}
+                <div className="cete_hero_desc">{t("在鱼才码头挑选智能体，或添加一组团队模板。")}</div>
+                <button type="button" className="cete_btn cete_btn_primary" onClick={() => setWizard('single')}>
+                  <Icon name="fish" size={16} /> {t("打开鱼才码头")}
                 </button>
-                <button type="button" className="cete_text_action" onClick={() => setWizard('team')}>{t("组建团队")}</button>
               </div>
             ) : sessions.unavailable ? (
               <div className="cete_hero">
@@ -904,7 +876,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 ) : null}
                 {showWelcome ? (
                   <TaskWelcome canRead={!!status?.permissionPresets?.includes('read-only')} sessions={sessions}
-                    browse={() => setWizard('single')} begin={async (id, text, review, projectSession) => {
+                    begin={async (id, text, review, projectSession) => {
                     await refreshAll()
                     if (selectedIdRef.current !== selectedId || !selectItem(id)) return
                     if (projectSession) sessions.choose(id, projectSession)
@@ -946,7 +918,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               </div>
             ) : (
               <MessageList key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
-                waitingCalls={waitingCalls} waitingHere={waitingHere} onConfigure={window.ceteDesktop ? openSettings : undefined}
+                waitingCalls={waitingCalls} waitingHere={waitingHere} onConfigure={window.ceteDesktop ? () => openSettings('models') : undefined}
                 setProjectDrawerOpen={setProjectDrawerOpen}
                 setCompactionExpanded={setCompactionExpanded} selectedId={selectedId} bots={bots}
                 selectedBot={selectedBot} skills={skills} botById={botById} selectItem={selectItem}
@@ -978,7 +950,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               <Icon name="check" size={14} />{memoryNotice}
               <button type="button" className="cete_memory_link" onClick={() => {
                 setMemoryNotice('')
-                setMainView('memory')
+                openPage('memory')
               }}>{t("管理记忆")}</button>
             </div>}
             {hereApprovals.length > 0 && <ApprovalCard key={hereApprovals[0]!.id} item={hereApprovals[0]!} bot={botById.get(hereApprovals[0]!.botId)}
@@ -998,13 +970,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               state={conversationTasks}
               onError={setBannerError}
               onOpen={() => {
-                taskView.current = { tab: 'tasks', filter: 'active', scroll: 0 }
-                setMainView('tasks')
+                openTasks({ tab: 'tasks', filter: 'active' })
               }}
             />
             <DeliveryQueue conversation={conversation} />
             <fieldset className="cete_compose_scope" disabled={sessions.pending}>
-            <MessageComposer sessions={sessions} key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={openSettings} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
+            <MessageComposer sessions={sessions} key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={() => openSettings('models')} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
               onBotSaved={updated => setBots(prev => prev.map(b => b.id === updated.id ? updated : b))}
               onMissingKey={() => setKeyPrompt(true)}
               onEditAccess={() => setEditorMode({ open: true, target: selectedBot, ...(!window.ceteDesktop && selectedBot.kind === 'bot' && selectedBot.mode === 'chat'
@@ -1050,6 +1021,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         ) : null}
         </div>
         )}
+        </PageChrome>
       </section>
       </DeliveryPreview>
 
@@ -1085,28 +1057,15 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         />
       ) : null}
 
-      {workspaceTool ? (
-        <WorkspaceTools
-          key={workspaceTool}
-          tool={workspaceTool}
-          current={selectedBot}
-          hostReady={Boolean(status?.hasAgents && status?.hasLlm)}
-          showSubagents={mainView === 'guide'}
-          onFillExample={fillExample && (mainView === 'guide' || mainView === 'chat') ? text => {
-            setWorkspaceTool(null)
-            setBotTab('messages')
-            if (narrow) setSidebarOpen(false)
-            fillExample(text)
-          } : undefined}
-          bots={bots}
-          skills={skills}
-          onClose={() => setWorkspaceTool(null)}
-          onEditBot={bot => { setWorkspaceTool(null); setEditorMode({ open: true, target: bot }) }}
-          onSelect={(id: string, sourceSession?: string) => { setWorkspaceTool(null); selectItem(id); sessions.choose(id, sourceSession ?? legacySessionId(id)); setHistoryRefresh(value => value + 1) }}
-        />
-      ) : null}
+      {hostTools && <HostToolsDialog current={selectedBot} hostReady={Boolean(status?.hasAgents && status?.hasLlm)}
+        showSubagents onClose={() => setHostTools(false)}
+        onFillExample={fillExample ? text => { setHostTools(false); fillExample(text) } : undefined}
+        onEditBot={bot => { setHostTools(false); setEditorMode({ open: true, target: bot }) }} />}
 
-      {wizard && <ButlerWizard initialMode={wizard} bots={bots} onClose={() => setWizard(null)} onCreated={async id => {
+      {wizard && <ButlerWizard initialMode={wizard} bots={bots} onClose={() => setWizard(null)}
+        onBlank={kind => { setWizard(null); setEditorMode({ open: true, target: null, defaultKind: kind }) }}
+        onButler={loaded && !assistant ? () => { setWizard(null); void restoreButler() } : undefined}
+        onCreated={async id => {
         setWizard(null)
         await refreshAll(id)
         selectItem(id)
@@ -1134,84 +1093,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         />
       ) : null}
 
-      {settingsOpen ? (
-        <div
-          className="cete_settings_backdrop"
-          onClick={(e) => { if (e.target === e.currentTarget) { setInitialSettingsTool(null); closeSettings() } }}
-        >
-          <div
-            className="cete_modal cete_settings_modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cete-settings-title"
-          >
-            <ConfigPage
-              key={initialSettingsTool ?? 'default'}
-              view="page"
-              form={configForm}
-              initialInlineTool={initialSettingsTool}
-              onClose={() => { setInitialSettingsTool(null); closeSettings() }}
-              onOpenTool={tool => {
-                if (tool === 'skills') {
-                  if (!closeSettings()) return
-                  setInitialSettingsTool(null)
-                  setMainView('skills')
-                  return
-                }
-                setInitialSettingsTool(tool)
-              }}
-              renderInlineTool={(tool, back) => {
-                if (tool === 'usage') return <UsageCenter bots={bots} onClose={back} />
-                if (tool === 'schedule') return <ScheduleEditor bots={bots} skills={skills} onSelect={(id, sid) => {
-                  if (!closeSettings()) return
-                  setInitialSettingsTool(null)
-                  selectItem(id)
-                  sessions.choose(id, sid ?? legacySessionId(id))
-                  setHistoryRefresh(value => value + 1)
-                }} />
-                if (tool === 'host') return <HostTools
-                  key={selectedBot?.id}
-                  current={selectedBot}
-                  hostReady={Boolean(status?.hasAgents && status?.hasLlm)}
-                  showSubagents={false}
-                  onFillExample={fillExample ? text => {
-                    if (!closeSettings()) return
-                    setInitialSettingsTool(null)
-                    setBotTab('messages')
-                    fillExample(text)
-                  } : undefined}
-                  onEditBot={bot => {
-                    if (!closeSettings()) return
-                    setInitialSettingsTool(null)
-                    setEditorMode({ open: true, target: bot })
-                  }}
-                />
-                return <Guide bot={selectedBot} members={roomMembers} fill={fillExample ? (text, mode) => {
-                  if (!closeSettings()) return
-                  setInitialSettingsTool(null)
-                  fillExample(text, mode)
-                } : undefined}
-                  room={bots.find(bot => bot.kind === 'room' && bot.memberIds.length >= 2)}
-                  selectRoom={id => { if (closeSettings()) { setInitialSettingsTool(null); selectItem(id) } }}
-                  actions={{
-                    chat: () => { setInitialSettingsTool(null); closeSettings() },
-                    team: () => { if (closeSettings()) { setInitialSettingsTool(null); setWizard('team') } },
-                    workspace: () => { if (closeSettings()) { setInitialSettingsTool(null); setEditorMode({ open: true, target: selectedBot, workspace: true }) } },
-                    tasks: () => { if (closeSettings()) { setInitialSettingsTool(null); setMainView('tasks') } },
-                    memory: () => { if (closeSettings()) { setInitialSettingsTool(null); setMainView('memory') } },
-                    skills: () => { if (closeSettings()) { setInitialSettingsTool(null); setMainView('skills') } },
-                    schedule: () => setInitialSettingsTool('schedule'),
-                    host: () => setInitialSettingsTool('host'),
-                  }} />
-              }}
-              focusMemory={memorySettings}
-              closeGuard={settingsCloseGuard}
-              closeBtnRef={settingsCloseBtnRef}
-            />
-          </div>
-        </div>
-      ) : null}
-
       <TooltipLayer containerRef={shell} />
 
       {keyPrompt && needsCredential && (
@@ -1219,7 +1100,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           title={t("发送前需要 API 密钥")}
           message={t("当前服务商还没有密钥。草稿会保留，设置完成后请再次发送。")}
           confirmLabel={t("去设置")}
-          onConfirm={() => { setKeyPrompt(false); openSettings() }}
+          onConfirm={() => { setKeyPrompt(false); openSettings('models') }}
           onCancel={() => { setKeyPrompt(false); textareaRef.current?.focus() }}
         />
       )}

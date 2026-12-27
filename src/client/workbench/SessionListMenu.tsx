@@ -5,11 +5,10 @@ import { Options } from '../settings/WorkbenchOptions.tsx'
 import { updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../workbenchPreferences.ts'
 import type { SessionFilter } from './sessionList.ts'
 
-export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOnly, setUnreadOnly, openSettings }: {
+export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOnly, setUnreadOnly }: {
   inbox: boolean; switchList: (value: boolean) => void
   filter: SessionFilter; setFilter: (value: SessionFilter) => void
   unreadOnly: boolean; setUnreadOnly: (value: boolean) => void
-  openSettings: () => void
 }) {
   const prefs = useWorkbenchPreferences()
   const id = useId()
@@ -100,10 +99,6 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
         <Options label={t("显示数量")} value={prefs.recentLimit} options={[1, 3, 5, 8].map(value => [value, String(value)])}
           onChange={recentLimit => updatePreferences({ recentLimit })} />
       </div>
-      <hr />
-      <button type="button" onClick={() => { panel.current?.hidePopover(); openSettings() }}>
-        <Icon name="settings" size={15} />{t("设置")}<Icon name="chevronRight" size={14} />
-      </button>
     </div>
   </>
 }

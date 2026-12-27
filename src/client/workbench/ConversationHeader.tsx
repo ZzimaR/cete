@@ -11,7 +11,6 @@ import type { WorkSessions } from './useWorkSessions.ts'
 
 interface Props {
   archived: boolean
-  onCreateWithButler: () => void
   sidebarOpen: boolean
   hasUnread: boolean
   projectDrawerOpen: boolean
@@ -39,7 +38,7 @@ interface Props {
 }
 
 export function ConversationHeader({
-  archived, onCreateWithButler, hasUnread, sidebarOpen, projectDrawerOpen, isBotActivityTab, modeMenuOpen, setSidebarOpen,
+  archived, hasUnread, sidebarOpen, projectDrawerOpen, isBotActivityTab, modeMenuOpen, setSidebarOpen,
   setModeMenuOpen, setProjectDrawerOpen, setCompactionExpanded, selectedName, roomMembers,
   sessions, sessionTitle, onNewSession, onHandoff, activityCount, onToggleActivity,
   selectedBot, botStateFor, setEditorMode, handleClearMessages, refreshAll,
@@ -208,11 +207,6 @@ export function ConversationHeader({
               aria-expanded={isBotActivityTab} onClick={onToggleActivity}>
               <Icon name="sidebar" size={17} />
               {activityCount > 0 && !isBotActivityTab && <span className="cete_tab_count">{activityCount}</span>}
-            </button>
-          )}
-          {selectedBot?.canManageBots && (
-            <button className="cete_btn cete_btn_sm cete_header_wizard" aria-label={t("创建向导")} title={t("创建向导")} type="button" onClick={onCreateWithButler}>
-              <Icon name="sparkle" size={14} /><span>{t("创建向导")}</span>
             </button>
           )}
           {selectedBot.kind === 'room' ? (

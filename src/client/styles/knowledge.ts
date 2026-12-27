@@ -174,30 +174,10 @@ export const knowledgeStyles = `
   flex-direction: column;
   gap: 14px;
   container: knowledge / inline-size;
-  max-width: 980px;
+  max-width: var(--cete-page-width);
   width: 100%;
   margin: 0 auto;
   box-sizing: border-box;
-}
-.cete_center_head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-.cete_center_title {
-  margin: 0 0 4px;
-  font-size: 18px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.cete_center_actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 .cete_center_toolbar {
   display: flex;
@@ -572,7 +552,6 @@ export const knowledgeStyles = `
   flex-wrap: wrap;
 }
 .cete_center_toolbar .cete_segment_opt { height: auto; min-height: 28px; justify-content: center; }
-.cete_center_actions { flex-wrap: wrap; }
 .cete_center_view .cete_hint { margin: 0; }
 .cete_templates { margin-top: 4px; }
 .cete_templates .cete_skill_card { padding: 16px; }
@@ -663,8 +642,7 @@ export const knowledgeStyles = `
   .cete_memory_shortcuts { gap: 8px; }
 }
 
-.cete_memory_center[data-editing=true] > :is(.cete_center_toolbar, .cete_memory_shortcuts, .cete_center_list, .cete_lesson_help),
-.cete_memory_center[data-editing=true] .cete_center_actions > .cete_btn_primary {
+.cete_memory_center[data-editing=true] > :is(.cete_center_toolbar, .cete_memory_shortcuts, .cete_center_list, .cete_lesson_help) {
   display: none;
 }
 

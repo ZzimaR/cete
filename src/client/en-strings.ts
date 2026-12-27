@@ -4,9 +4,11 @@ import { enPermissions } from './en-permissions.ts'
 import { enAttention } from './en-attention.ts'
 import { enTelemetry } from './en-telemetry.ts'
 import { navStrings } from './en-nav.ts'
+import { enSettings } from './en-settings.ts'
 
 export const en: Record<string, string> = {
   ...navStrings,
+  ...enSettings,
   "今天想完成什么？": "What would you like to do today?",
   "排序：默认顺序": "Sort: default order",
   "排序：最近活跃": "Sort: recent activity",

@@ -10,10 +10,9 @@ const actions = [
   ['room-acceptance', 'users', '体验团队协作', 'Lumi 起草，Moby 复核', 'review'],
 ] as const
 
-export function TaskWelcome({ sessions, browse, begin, canRead }: {
+export function TaskWelcome({ sessions, begin, canRead }: {
   canRead: boolean
   sessions: WorkSessions
-  browse: () => void
   begin: (id: string, text: string, review: boolean, projectSession?: string) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
@@ -76,7 +75,6 @@ export function TaskWelcome({ sessions, browse, begin, canRead }: {
           <Icon name="arrowRight" size={14} />
         </button>)}
     </div>
-    <button type="button" className="cete_text_action" onClick={browse} disabled={busy}>{t("浏览更多角色")}</button>
     {error && <div role="alert" className="cete_modal_error">{error}</div>}
   </>
 }

@@ -1,3 +1,4 @@
+import { PageHeader } from '../workbench/PageFrame.tsx'
 import { audienceText, MemoryStart } from './MemoryStart.tsx'
 import { ConfirmDialog } from '../ConfirmDialog.tsx'
 import { ConsolidatedList } from './ConsolidatedList.tsx'
@@ -23,7 +24,6 @@ export interface MemoryCenterProps {
   revision?: number
   bots: PublicBotRecord[]
   onEditBot: (bot: PublicBotRecord) => void
-  onClose?: () => void
   onChanged?: () => void
 }
 
@@ -43,7 +43,7 @@ export const TYPE_LABELS: Record<MemoryType, string> = localize({
   summary: '摘要',
 })
 
-export function MemoryCenter({ closeGuard, onOpenConversation, conversation, onSettings, bots, onEditBot, onClose, onChanged, revision }: MemoryCenterProps) {
+export function MemoryCenter({ closeGuard, onOpenConversation, conversation, onSettings, bots, onEditBot, onChanged, revision }: MemoryCenterProps) {
   const [tab, setTab] = useState<TabKey>('all')
   const [currentOnly, setCurrentOnly] = useState(false)
   const [notice, setNotice] = useState<{ text: string; targetId?: string }>()
@@ -253,21 +253,13 @@ export function MemoryCenter({ closeGuard, onOpenConversation, conversation, onS
   const firstVisit = hasLoaded && !error && tab === 'all' && !query && !typeFilter &&
     !counts.active && !counts.archived && !counts.pending && !counts.expired
   return (
+    <section className="cete_page" aria-label={t("记忆")}>
+      <PageHeader icon="brain" title={t("记忆")}>
+        {!editing && <button type="button" className="cete_btn cete_btn_primary" onClick={() => openNew()}>
+          <Icon name="plus" size={14} /> {t("新增记忆")}
+        </button>}
+      </PageHeader>
     <div className="cete_center_view cete_memory_center" data-editing={!!editing} data-empty={firstVisit}>
-      <div className="cete_center_head">
-        <div>
-          <h2 className="cete_center_title"><Icon name="brain" size={18} /> {t("记忆中心")}</h2>
-        </div>
-        <div className="cete_center_actions">
-          <button type="button" className="cete_btn cete_btn_primary" disabled={!!editing} onClick={() => openNew()}>
-            <Icon name="plus" size={14} /> {t("新增记忆")}
-          </button>
-          {onClose ? (
-            <button type="button" className="cete_btn" onClick={onClose}>{t("返回对话")}</button>
-          ) : null}
-        </div>
-      </div>
-
       <div className="cete_memory_shortcuts">
         {conversation && <button type="button" className="cete_scope_shortcut" aria-pressed={!!localTarget}
           onClick={() => switchTab(localTarget ? 'all' : conversation.kind, !localTarget)}>
@@ -615,5 +607,6 @@ export function MemoryCenter({ closeGuard, onOpenConversation, conversation, onS
         />
       )}
     </div>
+    </section>
   )
 }

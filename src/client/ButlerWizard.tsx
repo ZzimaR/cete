@@ -15,10 +15,14 @@ interface Props {
   initialMode: 'single' | 'team'
   bots: PublicBotRecord[]
   onClose: () => void
+  /** Start from an empty editor instead of a template. */
+  onBlank: (kind: 'bot' | 'room') => void
+  /** Offered only while the built-in butler is missing. */
+  onButler?: () => void
   onCreated: (id: string) => void
 }
 
-export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
+export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, onCreated }: Props) {
   const [single, setSingle] = useState(initialMode === 'single')
   const dialog = useShellDialog()
   const [query, setQuery] = useState('')
@@ -146,7 +150,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
         <div className="cete_dock_tabs">
           {[true, false].map(value => <button key={String(value)} type="button"
             aria-pressed={single === value} disabled={busy} onClick={() => { setSingle(value); setError('') }}>
-            {value ? t('单个助手') : t('协作团队')}
+            {value ? t('智能体') : t('团队模板')}
           </button>)}
         </div>
         <div className="cete_dock_search">
@@ -154,9 +158,14 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
           <input type="search" aria-label={t('搜索鱼才码头')} placeholder={t('搜索职责')}
             value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-        <CrewDock bots={bots} openStarter={openStarter} single={single} disabled={busy} category={category} select={setCategory}
+        <CrewDock onButler={onButler} bots={bots} openStarter={openStarter} single={single} disabled={busy} category={category} select={setCategory}
           query={query} clear={() => { setQuery(''); setCategory('all') }} preview={next => preview(next)} />
         <div className="cete_dock_footer">
+          <div className="cete_dock_origin">
+          <button type="button" className="cete_text_action" disabled={busy}
+            onClick={() => guard.leave(() => onBlank(single ? 'bot' : 'room'))}>
+            <Icon name="plus" size={14} />{single ? t('从空白创建智能体') : t('从空白创建群聊')}
+          </button>
           {sources.length > 0 && <select className="cete_dock_reuse" value="" aria-label={t('沿用已有团队分工')} disabled={busy}
               onChange={e => {
                 const source = sources.find(b => b.id === e.target.value)
@@ -172,6 +181,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
               <option value="">{t('沿用已有团队分工')}</option>
               {sources.map(room => <option key={room.id} value={room.id}>{displayBotName(room.id, room.name)}</option>)}
             </select>}
+          </div>
           {error && <div role="alert" className="cete_modal_error">{error}</div>}
           <div className="cete_dock_generate">
             <Icon name="edit" size={17} />

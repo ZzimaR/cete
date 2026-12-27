@@ -1,3 +1,4 @@
+import { PageHeader } from '../workbench/PageFrame.tsx'
 import { localize, t } from '../i18n.ts'
 import React, { useMemo, useState } from 'react'
 import type { PublicBotRecord, SkillRecord, SkillSource } from '../../shared/types.ts'
@@ -12,7 +13,6 @@ export interface SkillCenterProps {
   skills: SkillRecord[]
   bots: PublicBotRecord[]
   onChanged: () => Promise<void> | void
-  onClose?: () => void
 }
 
 type SourceFilter = 'all' | SkillSource
@@ -24,7 +24,7 @@ const SOURCE_LABELS: Record<SkillSource, string> = localize({
   imported: t("导入"),
 })
 
-export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterProps) {
+export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
   const [filter, setFilter] = useState<SourceFilter>('all')
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<SkillSavePayload | null>(null)
@@ -187,25 +187,17 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
   const existingNames = useMemo(() => new Set(skills.map(s => s.name.toLowerCase())), [skills])
 
   return (
+    <section className="cete_page" aria-label={t("技能")}>
+      <PageHeader icon="layers" title={t("技能")}>
+        <button type="button" className="cete_btn" onClick={() => { setImportOpen(v => !v); setEditing(null) }}>
+          {t("导入 SKILL.md")}
+        </button>
+        <button type="button" className="cete_btn cete_btn_primary" onClick={() => { setImportOpen(false); openNew() }}>
+          <Icon name="plus" size={14} /> {t("创建技能")}
+        </button>
+      </PageHeader>
     <div className="cete_center_view">
-      <div className="cete_center_head">
-        <div>
-          <h2 className="cete_center_title"><Icon name="sparkle" size={18} /> {t("技能中心")}</h2>
-          <p className="cete_hint">{t("沉淀可复用的工作方法。技能支持「始终启用 / 智能匹配 / 手动调用」，也可以在输入框输入")} <code>/</code> {t("直接调用。")}</p>
-        </div>
-        <div className="cete_center_actions">
-          <button type="button" className="cete_btn" onClick={() => { setImportOpen(v => !v); setEditing(null) }}>
-            {t("导入 SKILL.md")}
-          </button>
-          <button type="button" className="cete_btn cete_btn_primary" onClick={() => { setImportOpen(false); openNew() }}>
-            <Icon name="plus" size={14} /> {t("创建技能")}
-          </button>
-          {onClose ? (
-            <button type="button" className="cete_btn" onClick={onClose}>{t("返回对话")}</button>
-          ) : null}
-        </div>
-      </div>
-
+      <p className="cete_hint">{t("沉淀可复用的工作方法。技能支持「始终启用 / 智能匹配 / 手动调用」，也可以在输入框输入")} <code>/</code> {t("直接调用。")}</p>
       <div className="cete_center_toolbar">
         <div className="cete_segment" role="tablist" aria-label={t("技能来源筛选")}>
           {([
@@ -499,5 +491,6 @@ export function SkillCenter({ skills, bots, onChanged, onClose }: SkillCenterPro
         />
       ) : null}
     </div>
+    </section>
   )
 }
