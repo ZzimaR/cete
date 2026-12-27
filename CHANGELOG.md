@@ -2,7 +2,7 @@
 
 [简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/cete/releases)
 
-## 未发布 · 更简单的记忆界面，图表、公式与引用 / Unreleased · Simpler memory screens, diagrams, formulas and quotes
+## v0.3.2 · 图表、公式、引用与更简单的记忆界面 / Diagrams, formulas, quotes and simpler memory screens
 
 ### 简体中文
 
@@ -23,6 +23,10 @@
 - **记忆设置。** 合并为「我自己保存」「先问我」「自动记住，并在中文私聊里引用原话（试用）」三个选择。少用的选项移到「高级选项」。原有设置保持不变，少见的组合也会照实显示。
 - **后台模型关闭时给出说明。** 自动记住或建议因此停用时，设置页会写明，并可一键打开。
 
+兼容范围与 v0.3.1 相同，无需手动迁移数据。在 DSH 插件页更新 `dsh-cete`，然后重启。
+
+已知问题：Atlas 只引用当前会话的原话。按日期询问时，它只能找到今天到期、且在今天之前说过的安排，询问其他日期会遗漏，或误取今天的安排。直接问具体事项不受影响。准时提醒请使用定时任务。
+
 ### English
 
 - **Diagrams and formulas.** Mermaid diagrams in replies are drawn in place. Enlarge them or view the source, and their colors follow the light or dark theme. Math is typeset, and invalid formulas stay as written. Prices and text such as `$HOME` are not treated as formulas.
@@ -41,6 +45,10 @@
 - **Sources below a reply.** One line now says how many things you said were used. Open it to see each quote with its date, and select the arrow to jump to the original message.
 - **Memory settings.** Three choices replace the separate options: I save things myself, Ask me first, and Remember automatically and quote me in Chinese direct chats (trial). Less common options moved to Advanced. Existing settings are unchanged, and unusual combinations are shown as they are.
 - **Notice when the background model is off.** If that stops automatic memory or suggestions, the settings page says so and can turn it back on.
+
+Compatibility matches v0.3.1 and no manual data migration is needed. Update `dsh-cete` in DSH Plugins, then restart.
+
+Known issues: Atlas only cites quotes from the current session. When asked by date, it only finds plans that are due today and were mentioned before today. Questions about another date can miss a plan or return today's instead. Asking about a specific item still works. Use a schedule for reminders that must arrive on time.
 
 ## v0.3.1 · 找回上文与当前日期 / Restored context and today's date
 

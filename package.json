@@ -1,6 +1,6 @@
 {
   "name": "dsh-cete",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "A native multi-agent workbench with rooms for DeepSeek Harness.",
   "repository": {
     "type": "git",

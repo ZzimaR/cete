@@ -15,9 +15,27 @@
 
 ![Orca and Lumi reply in order, then the reader switches between invitation code and test notes beside the conversation](docs/screenshots/en/software-feature.gif)
 
-**From a duplicate invite to a verified fix.** Recorded in DSH Web at 25 fps with local simulated replies and sample files. [Play GIF](docs/screenshots/en/software-feature.gif) · [View still](docs/screenshots/en/software-feature.png) · [More demos](docs/guide.en.md#demos)
+**From a duplicate invite to a verified fix.** Recorded in DSH Web at 50 fps with local simulated replies and sample files. [Play GIF](docs/screenshots/en/software-feature.gif) · [View still](docs/screenshots/en/software-feature.png) · [More demos](docs/guide.en.md#demos)
 
-## What’s new in v0.3.0
+## What’s new
+
+### v0.3.2
+
+- **Diagrams and formulas.** Flowcharts in replies are drawn in place, and math is typeset.
+- **Quote a selection.** Select a passage in a reply and ask about it. One message can quote up to 5 passages.
+- **Simpler memory screens.** The memory page, the sources below a reply and the memory settings are reorganized, and one click takes you back to the original message.
+- **Avatars.** Use a photo as an avatar, or pick one of five new room pictures.
+- **Reasoning effort per session.** Each session keeps its own effort level.
+- **Clearer feedback.** Pixel animations show thinking and tool use, buttons respond when pressed, and icons show their names when you point at them.
+
+### v0.3.1
+
+- **Lost context fixed.** Recent chat no longer drops out of the context when Atlas is on.
+- **Knows today’s date.** Chat mode requests now include the current date, so the model no longer guesses.
+- **Easier to trace memories.** A note explains why memory was not used, and viewing an original message pages back to find it.
+- **Atlas in one step.** Cete asks first if other options must be turned on too.
+
+### v0.3.0
 
 Since v0.2.3, you can keep separate project sessions in a room, ask members for independent opinions or hand off work in order, and return to the original session to review the result.
 

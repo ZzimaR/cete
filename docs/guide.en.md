@@ -79,7 +79,7 @@ The agent page distinguishes changes to identically named files in different pro
 
 ## Demos
 
-These recordings show v0.3.0 in DSH Web with sample conversations, files, approvals and tasks in an isolated profile. The opening demo streams scripted replies from a local model fixture. Its test results illustrate the workflow.
+These recordings show v0.3.2 in DSH Web with sample conversations, files, approvals and tasks in an isolated profile. The opening demo streams scripted replies from a local model fixture. Its test results illustrate the workflow.
 
 ### 1. Diagnose a problem in a DM
 
