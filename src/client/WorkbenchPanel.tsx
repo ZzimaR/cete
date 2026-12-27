@@ -698,6 +698,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     }
   }
   const disconnected = needsCredential || modelsUnavailable(status)
+  const roomEmpty = selectedBot?.kind === 'room' && roomMembers.length < 2
   const connected = () => {
     setBannerError('')
     void refreshAll()
@@ -984,23 +985,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                   </div>
                 ) : null}
                 {disconnected && <ConnectModel status={status} onCheck={() => void refreshAll()} onConnected={connected} onMore={() => openSettings('models')} />}
-                {showWelcome ? (
-                  <TaskWelcome more={starters} canRead={!!status?.permissionPresets?.includes('read-only')} sessions={sessions}
-                    begin={async (id, text, review, projectSession) => {
-                    await refreshAll()
-                    if (selectedIdRef.current !== selectedId || !selectItem(id)) return
-                    if (projectSession) sessions.choose(id, projectSession)
-                    const key = projectSession ?? sessions.start(id)
-                    conversation.setTextForId(key, text)
-                    if (review) arrangeFor(key, { mode: 'review', limit: 1 })
-                    requestAnimationFrame(() => textareaRef.current?.focus())
-                  }} />
-                ) : selectedBot.kind === 'room' && roomMembers.length < 2 ? (
+                {roomEmpty && (
                   <button type="button" className="cete_btn" onClick={() => setEditorMode({ open: true, target: selectedBot })}>
                     <Icon name="plus" size={14} />{t("邀请成员一起协作")}
                   </button>
-                ) : (
-                  <StarterList key={selectedBot.id} items={starters} />
                 )}
               </div>
             ) : (
@@ -1033,6 +1021,18 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           </div>
         ) : selectedBot && !sessions.unavailable ? (
           <div className="cete_composer_wrap">
+            {loaded && historyReady && messages.length === 0 && !sending && !roomEmpty && <div className="cete_starters">
+              {showWelcome ? <TaskWelcome more={starters} canRead={!!status?.permissionPresets?.includes('read-only')} sessions={sessions}
+                begin={async (id, text, review, projectSession) => {
+                  await refreshAll()
+                  if (selectedIdRef.current !== selectedId || !selectItem(id)) return
+                  if (projectSession) sessions.choose(id, projectSession)
+                  const key = projectSession ?? sessions.start(id)
+                  conversation.setTextForId(key, text)
+                  if (review) arrangeFor(key, { mode: 'review', limit: 1 })
+                  requestAnimationFrame(() => textareaRef.current?.focus())
+                }} /> : <StarterList key={selectedBot.id} items={starters} />}
+            </div>}
             {memoryNotice && <div className="cete_saved_note" role="status">
               <Icon name="check" size={14} />{memoryNotice}
               <button type="button" className="cete_memory_link" onClick={() => {

@@ -26,11 +26,11 @@ export function StarterList({ items, busy }: { items: readonly Starter[]; busy?:
         </button>)}
       </div>
       <footer>
-        {items.length > ROWS && <button type="button" onClick={() => setFrom((from + ROWS) % items.length)}>
-          <Icon name="shuffle" size={14} />{t("换一批")}
+        {items.length > ROWS && <button type="button" aria-label={t("换一批")} title={t("换一批")} onClick={() => setFrom((from + ROWS) % items.length)}>
+          <Icon name="shuffle" size={14} /><span>{t("换一批")}</span>
         </button>}
-        <button type="button" title={t("可在设置的「输入与通知」中重新打开")} onClick={() => updatePreferences({ showStarters: false })}>
-          <Icon name="close" size={14} />{t("不再显示")}
+        <button type="button" aria-label={t("不再显示")} title={t("可在设置的「输入与通知」中重新打开")} onClick={() => updatePreferences({ showStarters: false })}>
+          <Icon name="close" size={14} /><span>{t("不再显示")}</span>
         </button>
       </footer>
     </div>
