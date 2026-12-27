@@ -10,6 +10,9 @@
 
 </div>
 
+> [!NOTE]
+> **Cete 仍在积极开发中。** 记忆系统和多智能体协作将在后续版本中迎来较大更新，相关功能、界面和设置都可能调整。重要变更会记在[更新日志](CHANGELOG.md)里。遇到问题或有建议，欢迎在 [Issues](https://github.com/ZzimaR/cete/issues) 里告诉我们。
+
 ![Orca 排查重复邀请，Lumi 复核修复结果，随后在聊天旁查看实现和测试记录](docs/screenshots/software-feature.gif)
 
 **一条群消息，从排查到复核。** DSH Web 界面录制，25 帧/秒，使用本地模拟回复和示例文件。[查看动图](docs/screenshots/software-feature.gif) · [查看静态图](docs/screenshots/software-feature.png) · [更多演示](docs/guide.md#功能演示)
@@ -26,8 +29,6 @@
 ## 发布计划
 
 **目前正式发布的只有 DSH 插件。** 独立的 Cete 桌面版计划支持 **Windows 和 macOS**，尚未发布，具体时间待定。下面的安装方法适用于插件。
-
-记忆系统和多智能体协作系统仍在开发中，后续会有较多更新。我们会继续改进记忆的准确性、来源核对、成员分工与交付验收。试用功能的行为和设置可能调整，重要变更会写入[更新日志](CHANGELOG.md)。
 
 ## 安装
 

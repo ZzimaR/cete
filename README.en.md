@@ -10,6 +10,9 @@
 
 </div>
 
+> [!NOTE]
+> **Cete is under active development.** Expect major updates to memory and multi-agent collaboration in upcoming releases. Features, interfaces and settings may change. We’ll document important changes in the [changelog](CHANGELOG.md). We welcome bug reports and suggestions in [Issues](https://github.com/ZzimaR/cete/issues).
+
 ![Orca and Lumi reply in order, then the reader switches between invitation code and test notes beside the conversation](docs/screenshots/en/software-feature.gif)
 
 **From a duplicate invite to a verified fix.** Recorded in DSH Web at 25 fps with local simulated replies and sample files. [Play GIF](docs/screenshots/en/software-feature.gif) · [View still](docs/screenshots/en/software-feature.png) · [More demos](docs/guide.en.md#demos)
@@ -26,8 +29,6 @@ Since v0.2.3, you can keep separate project sessions in a room, ask members for 
 ## Release plans
 
 **The DSH plugin is the only officially released edition.** A standalone Cete desktop app is planned for **Windows and macOS**. It has no public release or confirmed date yet. The instructions below install the plugin.
-
-Memory and multi-agent collaboration are both under active development. Expect substantial updates to recall accuracy, source checks, coordination and delivery review. Trial features and settings may change. We document important changes in the [changelog](CHANGELOG.md).
 
 ## Install
 
