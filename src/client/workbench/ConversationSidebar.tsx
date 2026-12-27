@@ -10,7 +10,6 @@ import { SessionListMenu } from './SessionListMenu.tsx'
 import { SidebarInbox } from './SidebarInbox.tsx'
 import { useSteadyOrder } from './useSteadyOrder.ts'
 import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
-import { withKeys } from '../shortcuts.ts'
 import { CeteLogo } from '../avatars.tsx'
 import { Icon } from '../icons.tsx'
 import { avatarFor, type EditorMode, type BotStateFor, type Conversation, relativeTime } from './display.tsx'
@@ -112,8 +111,7 @@ interface Props {
   isUnread: (bot: PublicBotRecord) => boolean
   isSessionUnread: (row: WorkSession) => boolean
   viewer?: ViewerIdentity
-  statusSummary?: string
-  statusTone?: 'ok' | 'warn'
+  statusWarning?: string
   onCollapseSidebar?: () => void
   onUsage: () => void
   onGuide: () => void
@@ -129,7 +127,7 @@ interface Props {
 }
 
 export function ConversationSidebar({
-  sessions, titleFor, openSession, startSession, chatting, selectedId, bots, isUnread, isSessionUnread, viewer, statusSummary, statusTone, onCollapseSidebar, onUsage, onGuide, botStateFor,
+  sessions, titleFor, openSession, startSession, chatting, selectedId, bots, isUnread, isSessionUnread, viewer, statusWarning, onCollapseSidebar, onUsage, onGuide, botStateFor,
   selectItem, setEditorMode, openSettings, openInbox, unreadInboxCount, children, conversation,
 }: Props) {
   const { run } = conversation
@@ -617,26 +615,8 @@ export function ConversationSidebar({
         </form>
       </div>}
       <div className="cete_sidebar_foot">
-        <Viewer identity={viewer} subtitle={statusSummary} statusTone={statusTone} onUsage={onUsage} onGuide={onGuide} />
-        <div className="cete_foot_actions">
-          <button
-            type="button"
-            className="cete_foot_theme_btn"
-            aria-label={isDarkUi ? t("切换浅色主题") : t("切换深色主题")}
-            title={isDarkUi ? t("切换浅色主题") : t("切换深色主题")}
-            onClick={toggleTheme}
-          >
-            <Icon name={isDarkUi ? 'sun' : 'moon'} size={16} />
-          </button>
-          <button
-            type="button"
-            className="cete_foot_settings_btn"
-            aria-label={t("设置")} title={withKeys(t("设置"), 'settings')}
-            onClick={openSettings}
-          >
-            <Icon name="settings" size={16} />
-          </button>
-        </div>
+        <Viewer identity={viewer} warning={statusWarning} dark={isDarkUi} onSettings={openSettings} onToggleTheme={toggleTheme}
+          onUsage={onUsage} onGuide={onGuide} />
       </div>
     </aside>
   )

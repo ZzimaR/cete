@@ -2,6 +2,16 @@
 
 [简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/cete/releases)
 
+## 未发布 / Unreleased
+
+### 简体中文
+
+- **更干净的左下角。** 只留头像和名字，整行都能点。设置和深浅色切换移进头像菜单，设置仍可用 `Ctrl+,` 打开。不再显示默认模型，未连接模型时才提示。
+
+### English
+
+- **A tidier corner.** The bottom left shows just your avatar and name, and the whole row is clickable. Settings and the light and dark switch moved into the profile menu, and `Ctrl+,` still opens Settings. The default model is no longer shown there. A note appears only when no model is connected.
+
 ## v0.3.2 · 图表、公式、引用与更简单的记忆界面 / Diagrams, formulas, quotes and simpler memory screens
 
 ### 简体中文

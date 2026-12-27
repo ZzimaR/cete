@@ -4,6 +4,7 @@ import { PORTRAITS, portraitFor, type Portrait } from '../avatars/portraits.ts'
 import { menuHighlight } from '../menuHighlight.ts'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
+import { shortcutKeys } from '../shortcuts.ts'
 import { updatePreferences, useWorkbenchPreferences } from '../workbenchPreferences.ts'
 
 /** The workbench only consumes display data. Each host owns its account lifecycle. */
@@ -60,10 +61,13 @@ function PortraitPicker({ picked, url, onUpload }: { picked: string; url?: strin
   </div>
 }
 
-export function Viewer({ identity, subtitle, statusTone, onUsage, onGuide }: {
+export function Viewer({ identity, warning, dark, onSettings, onToggleTheme, onUsage, onGuide }: {
   identity?: ViewerIdentity
-  subtitle?: string
-  statusTone?: 'ok' | 'warn'
+  /** Shown under the name only while something needs attention, such as a missing model. */
+  warning?: string
+  dark: boolean
+  onSettings: () => void
+  onToggleTheme: () => void
   onUsage: () => void
   onGuide: () => void
 }) {
@@ -108,13 +112,13 @@ export function Viewer({ identity, subtitle, statusTone, onUsage, onGuide }: {
   }} onBlur={event => {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close()
   }}>
-    <button className="cete_viewer" type="button" ref={trigger} aria-expanded={open} aria-controls={open ? panel : undefined}
-      title={subtitle ? `${name} · ${subtitle}` : name} onClick={() => open ? close() : setOpen(true)}>
+    <button className="cete_viewer" type="button" ref={trigger} aria-expanded={open} aria-controls={open ? panel : undefined} onClick={() => open ? close() : setOpen(true)}>
       <ViewerAvatar key={url} portrait={preferences.portrait} url={preferences.portrait ? undefined : url} />
       <span className="cete_viewer_copy">
-        <span className="cete_viewer_row"><bdi>{name}</bdi><Icon name="chevronDown" size={12} /></span>
-        {subtitle && <span className="cete_viewer_sub" data-tone={statusTone}><i aria-hidden="true" />{subtitle}</span>}
+        <bdi>{name}</bdi>
+        {warning && <span className="cete_viewer_warning"><i aria-hidden="true" /><span>{warning}</span></span>}
       </span>
+      <Icon name="chevronDown" size={14} />
     </button>
     {open && <div id={panel} className="cete_viewer_options cete_tracking" {...menuHighlight}>
       <small>{identity?.source ?? (temporary || preferences.temporary ? t("仅本次有效") : t("本机资料"))}</small>
@@ -136,6 +140,12 @@ export function Viewer({ identity, subtitle, statusTone, onUsage, onGuide }: {
           placeholder={t("本机昵称")} value={draft} onChange={event => setDraft(event.target.value)} />
         <button type="submit" aria-label={t("保存昵称")}><Icon name="check" size={16} /></button>
       </form>)}
+      <button type="button" onClick={() => { close(); onSettings() }}>
+        <Icon name="settings" size={15} />{t("设置")}<kbd aria-hidden="true">{shortcutKeys('settings')}</kbd>
+      </button>
+      <button type="button" onClick={onToggleTheme}>
+        <Icon name={dark ? 'sun' : 'moon'} size={15} />{dark ? t("切换浅色主题") : t("切换深色主题")}
+      </button>
       <button type="button" onClick={() => { close(); onUsage() }}>
         <Icon name="chart" size={15} />{t("用量与预算")}
       </button>

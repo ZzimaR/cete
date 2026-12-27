@@ -1,4 +1,5 @@
 // Run before other suites, on an empty disposable profile.
+import { openSettings } from './navigation.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { closeBrowser, connectModel } from './starter-fixture.mjs'
@@ -47,7 +48,7 @@ try {
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   await shell.locator('.cete_hero_title').waitFor()
   assert.equal(await welcome.count(), 0)
-  await shell.locator('.cete_sidebar').getByRole('button', { name: '设置', exact: true }).click()
+  await openSettings(shell)
   await shell.getByRole('tab', { name: '输入与通知' }).click()
   await shell.getByRole('switch', { name: '起始提示' }).click()
   await page.keyboard.press('Escape')
@@ -61,6 +62,11 @@ try {
   await page.waitForFunction(() => document.querySelector('.cete_composer_input')?.value.includes('截止日期'))
   assert.equal(await shell.locator('.cete_item').count(), 2)
   assert.equal(await shell.locator('.cete_item[data-channel=true]').count(), 0)
+  await shell.locator('.cete_viewer').click()
+  const menu = shell.locator('.cete_viewer_options')
+  await menu.getByRole('button', { name: '切换深色主题' }).click()
+  await menu.getByRole('button', { name: '切换浅色主题' }).click()
+  await menu.getByRole('button', { name: '切换深色主题' }).waitFor()
   assert.deepEqual(sent, [])
   console.log('Task-first onboarding and on-demand roster OK')
 } finally { await closeBrowser(browser) }

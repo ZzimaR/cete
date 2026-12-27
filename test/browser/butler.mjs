@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
-import { newTarget } from './navigation.mjs'
+import { newTarget, openSettings } from './navigation.mjs'
 
 const url = process.env.CETE_WEB_URL
 assert.ok(url, 'Set CETE_WEB_URL to a disposable, model-enabled DSH Web profile.')
@@ -140,7 +140,7 @@ try {
   assert.deepEqual(await bounds(editor), projectSize)
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
 
-  await shell.getByRole('button', { name: '设置', exact: true }).click()
+  await openSettings(shell)
   const desktopSize = await bounds(settings)
   for (const name of ['智能体默认值', '外观', '输入与通知', '数据']) await selectSettings(name)
   assert.deepEqual(await bounds(settings), desktopSize)

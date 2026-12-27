@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
-import { newTarget } from './navigation.mjs'
+import { newTarget, openSettings } from './navigation.mjs'
 
 const url = process.env.CETE_WEB_URL
 assert.ok(url, 'Set CETE_WEB_URL to a disposable, model-enabled DSH Web profile.')
@@ -130,7 +130,7 @@ try {
   await shell.locator('.cete_header_title').getByText(botName, { exact: true }).waitFor()
 
   // 6. Verify ConfigPage SmoothCollapse and removal of RD/QA max returns/stages fields
-  await shell.getByRole('button', { name: '设置' }).click()
+  await openSettings(shell)
   const settingsModal = shell.locator('.cete_cfg_shell')
   await settingsModal.waitFor({ state: 'visible' })
   await settingsModal.getByRole('tab', { name: '智能体默认值' }).click()
