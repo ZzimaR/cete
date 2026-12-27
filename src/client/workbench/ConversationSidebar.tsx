@@ -3,6 +3,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Viewer, type ViewerIdentity } from './Viewer.tsx'
 import type { PublicBotRecord } from '../../shared/types.ts'
 import { updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../workbenchPreferences.ts'
+import { NeedMark } from '../attention/NeedMark.tsx'
 import { channelGroupName, readChannelGroups } from './channelGroups.ts'
 import { sessionList, type SessionFilter } from './sessionList.ts'
 import { SessionListMenu } from './SessionListMenu.tsx'
@@ -12,7 +13,7 @@ import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
 import { withKeys } from '../shortcuts.ts'
 import { CeteLogo } from '../avatars.tsx'
 import { Icon } from '../icons.tsx'
-import { avatarFor, type EditorMode, type BotStateFor, type Conversation } from './display.tsx'
+import { avatarFor, type EditorMode, type BotStateFor, type Conversation, relativeTime } from './display.tsx'
 
 const PINNED_TARGETS_KEY = 'cete.pinnedTargets'
 const TREE_EXPANDED_KEY = 'cete.treeExpanded.v1'
@@ -70,15 +71,6 @@ export const sidebarTargets = (shell: HTMLElement | null) =>
 
 const ROSTER_SORT_ORDER: readonly WorkbenchPreferences['rosterSort'][] = ['default', 'activity', 'name']
 
-function relativeTime(ts?: number): string {
-  if (!ts) return ''
-  const diff = Date.now() - ts
-  if (diff < 60_000) return t("刚刚")
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m`
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h`
-  return `${Math.floor(diff / 86_400_000)}d`
-}
-
 // Remember only the number of detail lines, never another target's text or pixel heights.
 // An uncached target can be superseded by another one before either request finishes.
 function RecentPlaceholders({ rows, loading, preview }: {
@@ -98,11 +90,6 @@ function RecentPlaceholders({ rows, loading, preview }: {
 }
 
 /** An icon as well as a color, because the state must survive color blindness and grayscale. */
-function NeedMark({ need }: { need: 'approval' | 'failed' }) {
-  const label = need === 'approval' ? t("等你批准") : t("回复失败")
-  return <span className="cete_need" data-need={need} role="img" aria-label={label} title={label}><Icon name={need === 'approval' ? 'ask' : 'alert'} size={15} strokeWidth={2} /></span>
-}
-
 /** A collapsed group must not hide a request. */
 function GroupMark({ items, botStateFor, isUnread }: {
   items: PublicBotRecord[]; botStateFor: BotStateFor; isUnread: (bot: PublicBotRecord) => boolean
@@ -364,10 +351,10 @@ export function ConversationSidebar({
                   className="cete_tree_toggle"
                   aria-expanded={expanded}
                   title={expanded ? t("收起会话列表") : t("展开会话列表")}
+                  aria-label={expanded ? t("收起会话列表") : t("展开会话列表")}
                   onClick={event => { event.stopPropagation(); toggleTreeExpanded(bot.id, expanded) }}
                 >
-                  <span>{allTargetSessions.length}</span>
-                  <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={10} />
+                  <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={12} />
                 </button>
               )}
               {bot.mode === 'agent' && bot.kind === 'bot' ? <span className="cete_agent_mark" title={t("Agent 模式 · 可调用工具")}><Icon name="terminal" size={12} strokeWidth={1.9} /></span> : null}

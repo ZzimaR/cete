@@ -8,7 +8,7 @@ export const backgroundTasksStyles = `
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 10px;
-  border-radius: var(--cete-r-sm);
+  border-radius: 10px;
   background: var(--cete-surface);
   border: 1px solid var(--cete-line);
   font-size: 13px;
@@ -29,7 +29,7 @@ export const backgroundTasksStyles = `
 .cete_question_policy small { display: block; font-size: 12px; color: var(--cete-fg-3); }
 .cete_question_reply input {
   flex: 1; min-width: 0; font: inherit; color: inherit;
-  background: transparent; padding: 7px; border: 1px solid var(--cete-line); border-radius: var(--cete-r-sm);
+  background: transparent; padding: 7px; border: 1px solid var(--cete-line); border-radius: 10px;
 }
 .cete_question [role=alert] { color: var(--cete-err); }
 .cete_bg_tasks_bar {
@@ -75,7 +75,7 @@ export const backgroundTasksStyles = `
   align-items: center;
   gap: 6px;
   padding: 5px 8px;
-  border-radius: var(--cete-r-sm);
+  border-radius: 10px;
   font-size: 12px;
   background: var(--cete-surface);
   color: var(--cete-fg);
@@ -91,7 +91,7 @@ export const backgroundTasksStyles = `
 
 .cete_bg_task_next {
   color: var(--cete-fg-3);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .cete_bg_task_steer {
   border: none;
@@ -99,7 +99,7 @@ export const backgroundTasksStyles = `
   color: var(--cete-accent, #2563eb);
   cursor: pointer;
   padding: 0 3px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 .cete_bg_task_steer:hover {
@@ -120,7 +120,7 @@ export const backgroundTasksStyles = `
   padding: 12px;
   background: var(--cete-surface);
   border: 1px solid var(--cete-accent-ring);
-  border-radius: 12px;
+  border-radius: 10px;
   align-items: center;
   gap: 6px;
 }
@@ -132,7 +132,7 @@ export const backgroundTasksStyles = `
   background: transparent;
   color: var(--cete-fg);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
 }
 .cete_bg_steer_input:focus { outline: none; }
 .cete_bg_steer_form:focus-within { box-shadow: 0 0 0 3px var(--cete-accent-soft); }

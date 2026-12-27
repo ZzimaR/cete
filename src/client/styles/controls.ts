@@ -3,7 +3,7 @@ export const controlsStyles = `
 .cete_btn {
   height: 34px;
   padding: 0 12px;
-  border-radius: 7px;
+  border-radius: 6px;
   border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
   background: var(--dsw-alias-button-elevated-fill, transparent);
   color: var(--dsw-alias-label-primary, inherit);
@@ -79,7 +79,7 @@ export const controlsStyles = `
 .cete_textarea {
   width: 100%;
   box-sizing: border-box;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid var(--cete-line-strong);
   background: var(--cete-surface);
   color: var(--dsw-alias-label-primary, inherit);
@@ -107,7 +107,7 @@ select.cete_input { padding-right: 28px; }
 .cete_field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .cete_label { font-size: 12px; font-weight: 500; color: var(--dsw-alias-label-secondary, #4b5563); }
 .cete_label_icon { display: inline-flex; align-items: center; gap: 5px; }
-.cete_hint { font-size: 12.5px; color: var(--cete-fg-3, var(--dsw-alias-label-secondary, #616b7b)); line-height: 1.6; }
+.cete_hint { font-size: 13px; color: var(--cete-fg-3, var(--dsw-alias-label-secondary, #616b7b)); line-height: 1.6; }
 .cete_field_grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .cete_member_row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 
@@ -130,7 +130,7 @@ select.cete_input { padding-right: 28px; }
   flex: none;
   font-size: 11px;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: 6px;
   background: color-mix(in srgb, var(--dsw-alias-label-primary, #000) 5.5%, transparent);
   color: var(--dsw-alias-label-tertiary, #6b7280);
   white-space: nowrap;
@@ -167,7 +167,7 @@ select.cete_input { padding-right: 28px; }
   gap: 10px;
   padding: 8px 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
   color: var(--dsw-alias-label-primary, inherit);
   font: inherit;
@@ -207,7 +207,7 @@ select.cete_input { padding-right: 28px; }
   font-weight: 600;
 }
 .cete_select_opt_sub {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--dsw-alias-label-tertiary, #6b7280);
   white-space: nowrap;
   overflow: hidden;
@@ -218,18 +218,18 @@ select.cete_input { padding-right: 28px; }
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: 6px;
   background: color-mix(in srgb, var(--cete-accent) 11%, transparent);
   color: var(--cete-accent);
 }
 .cete_select_warn {
   flex: none;
-  font-size: 10.5px;
+  font-size: 11px;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: 6px;
   background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 10%, transparent);
   color: var(--dsw-alias-state-error-primary, #dc2626);
 }

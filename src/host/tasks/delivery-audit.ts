@@ -49,6 +49,10 @@ export const reviewPlanPrompt = [
   '无可靠回归入口时返回 {"scope":"limited","files":["相对路径"],"summary":"缺失原因和可核对范围"}，不要编造测试或将开发任务降为纯文本。',
 ].join('\n')
 
+// The DSH sandbox on Windows refuses piped child processes, and `node --test` starts one for every file.
+// Without this a correct delivery is paused, because its check can never run.
+export const windowsPlanHint = '当前是 Windows 沙箱，会拒绝测试运行器创建子进程。Node 测试不要用默认的 node --test：单个文件直接运行 node 文件路径，多个文件使用 node --test --test-isolation=none 加文件路径。其他语言也选择同进程运行的方式。'
+
 export function parseReviewPlan(reply: string, fixed = false): Pick<TaskAcceptance, 'plan' | 'checks'> & Partial<Pick<TaskAcceptance, 'itemized' | 'criteria'>> | undefined {
   try {
     const { scope, summary, files, command, projectCommand, criteria } = JSON.parse(reply.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'))

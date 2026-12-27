@@ -12,7 +12,7 @@ export const selectStyles = `
   border: 1px solid transparent;
   background: var(--cete-subtle);
   color: var(--cete-fg);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.5;
   vertical-align: baseline;
@@ -113,7 +113,7 @@ export const selectStyles = `
   gap: 8px;
   min-height: 36px;
   padding: 7px 10px;
-  border-radius: var(--cete-r-sm, 9px);
+  border-radius: 10px;
   border: 1px solid var(--cete-line-strong);
   background: var(--cete-surface-2);
   color: var(--cete-fg);
@@ -171,7 +171,7 @@ export const selectStyles = `
   max-height: 240px;
   overflow-y: auto;
   padding: 4px;
-  border-radius: var(--cete-r-md, 12px);
+  border-radius: 10px;
   border: 1px solid var(--cete-line-strong);
   background: var(--cete-surface);
   box-shadow: var(--cete-picker-shadow);
@@ -193,7 +193,7 @@ export const selectStyles = `
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select {
     align-items: center; cursor: pointer; min-width: 0; gap: 8px; text-overflow: ellipsis;
   }
-  :is(.cete_shell, .cete_cfg_shell) select.cete_input { padding-inline: 10px 12px; border-radius: 9px; }
+  :is(.cete_shell, .cete_cfg_shell) select.cete_input { padding-inline: 10px 12px; border-radius: 10px; }
   :is(.cete_shell, .cete_cfg_shell) select:disabled { cursor: not-allowed; opacity: .55; }
   :is(.cete_shell, .cete_cfg_shell) select:focus { box-shadow: none; }
   :is(.cete_shell, .cete_cfg_shell) select:open {
@@ -209,14 +209,14 @@ export const selectStyles = `
     min-width: max(anchor-size(width), 144px); max-width: min(420px, 94vw); max-height: min(330px, 46dvh);
     overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--cete-line-strong) transparent;
     color: var(--cete-fg); background: var(--cete-surface); border: 1px solid var(--cete-line);
-    border-radius: 12px; box-shadow: var(--cete-picker-shadow); font: inherit;
+    border-radius: 10px; box-shadow: var(--cete-picker-shadow); font: inherit;
   }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select optgroup {
     padding: 6px 0 0; border-top: 1px solid var(--cete-line); margin-top: 4px;
-    font-size: 11.5px; font-weight: 500; color: var(--cete-fg-3);
+    font-size: 12px; font-weight: 500; color: var(--cete-fg-3);
   }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select option {
-    display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px;
+    display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px;
     background: transparent; color: var(--cete-fg); cursor: pointer; font-size: 13px; font-weight: 400;
     line-height: 1.45; white-space: normal; overflow-wrap: anywhere;
   }
@@ -249,7 +249,7 @@ export const selectStyles = `
   gap: 8px;
   padding: 7px 9px;
   border: none;
-  border-radius: var(--cete-r-sm, 8px);
+  border-radius: 10px;
   background: transparent;
   color: var(--cete-fg);
   font-size: 13px;
@@ -306,7 +306,7 @@ export const selectStyles = `
   font-size: 11px;
   color: var(--cete-fg-3);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--cete-surface-2);
   flex-shrink: 0;
 }
@@ -370,7 +370,7 @@ export const selectStyles = `
 .cete_tag_input {
   min-height: 36px;
   padding: 4px 8px;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
   background: var(--dsw-alias-bg-base, transparent);
   display: flex;
@@ -414,7 +414,7 @@ export const selectStyles = `
   height: 16px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   opacity: 0.72;
@@ -433,7 +433,7 @@ export const selectStyles = `
   background: transparent;
   color: var(--cete-fg);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   outline: none;
   padding: 0 2px;
 }

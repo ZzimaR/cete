@@ -30,7 +30,7 @@ export const taskStyles = `
   border-radius: 999px;
   background: var(--cete-accent);
   color: var(--cete-on-accent);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 16px;
 }
@@ -39,10 +39,10 @@ export const taskStyles = `
 }
 .cete_tasks_err {
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--cete-err) 12%, transparent);
   color: color-mix(in srgb, var(--cete-err) 60%, var(--cete-fg));
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .cete_tasks_body {
   flex: 1;
@@ -61,12 +61,12 @@ export const taskStyles = `
 .cete_task_select {
   height: 32px;
   padding: 0 10px;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
   background: var(--cete-surface-2);
   color: var(--cete-fg);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   max-width: 100%;
 }
 .cete_task_input {
@@ -74,12 +74,12 @@ export const taskStyles = `
   min-width: 0;
   height: 32px;
   padding: 0 12px;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
   background: var(--cete-surface);
   color: var(--cete-fg);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   outline: none;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
@@ -95,7 +95,7 @@ export const taskStyles = `
 }
 .cete_task_filters .cete_filter_pill {
   border-color: transparent;
-  border-radius: 7px;
+  border-radius: 6px;
   min-height: 30px;
   font: inherit;
   font-size: 12px;
@@ -160,7 +160,7 @@ export const taskStyles = `
 .cete_task_dependencies { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .cete_inbox_card_actions { padding-top: 3px; }
 .cete_inbox_dot { animation: cete_notice_in 260ms ease-out; width: 7px; height: 7px; border-radius: 50%; background: var(--cete-accent); }
-.cete_task_obj,.cete_inbox_title { font-size: 15px; font-weight: 600; line-height: 1.5; }
+.cete_task_obj,.cete_inbox_title { font-size: 14px; font-weight: 600; line-height: 1.5; }
 .cete_inbox_card[data-unread=false] .cete_inbox_title { font-weight: 500; color: var(--cete-fg-2); }
 .cete_inbox_time { margin-left: auto; }
 .cete_inbox_time,.cete_task_note,.cete_timeline_meta { font-size: 12px; color: var(--cete-fg-3); }
@@ -173,7 +173,7 @@ export const taskStyles = `
   line-height: 1.65;
   color: var(--cete-fg-2);
 }
-.cete_task_result,.cete_inbox_body { min-width: 0; font-size: 15px; line-height: 1.65; }
+.cete_task_result,.cete_inbox_body { min-width: 0; font-size: 14px; line-height: 1.65; }
 .cete_text_action {
   font: inherit;
   font-size: 13px;
@@ -199,7 +199,7 @@ export const taskStyles = `
 .cete_task_group h3 { margin: 6px 0 0; color: var(--cete-fg-2); font-size: 13px; font-weight: 600; }
 .cete_task_group h3 span { margin-left: 4px; font-weight: 500; color: var(--cete-fg-3); }
 .cete_task_status { font-size: 12px; display: inline-flex; gap: 6px; align-items: center;
-  padding: 2px 8px; border-radius: 8px; background: var(--cete-subtle); color: var(--cete-fg-2); }
+  padding: 2px 8px; border-radius: 10px; background: var(--cete-subtle); color: var(--cete-fg-2); }
 .cete_task_status[data-status=running] { color: var(--cete-accent); background: var(--cete-accent-soft); }
 .cete_task_status[data-status=completed] { color: color-mix(in srgb, var(--cete-ok) 72%, var(--cete-fg)); background: color-mix(in srgb, var(--cete-ok) 10%, transparent); }
 .cete_task_status[data-status=failed] { color: color-mix(in srgb, var(--cete-err) 60%, var(--cete-fg)); background: color-mix(in srgb, var(--cete-err) 10%, transparent); }
@@ -216,7 +216,7 @@ export const taskStyles = `
 .cete_timeline li > :first-child { display: inline-block; min-width: 98px; margin-right: 8px; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
 .cete_review_passed {
   display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 550; line-height: 1.5;
-  padding: 2px 8px; border-radius: 7px; background: color-mix(in srgb,var(--cete-ok) 10%,var(--cete-surface));
+  padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb,var(--cete-ok) 10%,var(--cete-surface));
   color: color-mix(in srgb,var(--cete-ok) 66%,var(--cete-fg));
 }
 .cete_review_receipt { min-width: 0; scroll-margin-block: 12px 32px; }
@@ -281,11 +281,11 @@ export const taskStyles = `
    changes line breaks or shifts the scroll anchor when it disappears. */
 .cete_scroll:has(.cete_turn:last-child .cete_review_receipt) { padding-bottom: 36px; }
 .cete_turn[data-role=bot] { scroll-margin-block: 12px 36px; }
-.cete_shell .cete_turn[data-role=bot]:focus-visible { outline-offset: 7px; border-radius: 7px; }
+.cete_shell .cete_turn[data-role=bot]:focus-visible { outline-offset: 7px; border-radius: 6px; }
 .cete_turn.cete_result_focus { position: relative; isolation: isolate; }
 .cete_shell .cete_turn[data-role=bot].cete_result_focus:focus-visible { outline: none; }
 .cete_turn.cete_result_focus::before {
-  content: ''; position: absolute; inset: -10px -14px; border-radius: 14px;
+  content: ''; position: absolute; inset: -10px -14px; border-radius: 16px;
   background: color-mix(in srgb,var(--cete-accent) 6%,transparent);
   border: 1px solid var(--cete-accent-ring); pointer-events: none; z-index: -1;
 }

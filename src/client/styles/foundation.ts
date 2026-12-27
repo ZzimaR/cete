@@ -52,7 +52,6 @@ export const foundationStyles = `
   --cete-sidebar-w: 258px;
   --cete-content-width: 760px;
   --cete-page-width: 920px;
-  --cete-r-sm: 8px;
   accent-color: var(--cete-accent);
 }
 
@@ -98,7 +97,7 @@ export const foundationStyles = `
 .cete_shell ::-webkit-scrollbar { width: 8px; height: 8px; }
 .cete_shell ::-webkit-scrollbar-thumb {
   background: var(--dsw-alias-scrollbar-bg-l2, rgba(128, 128, 128, 0.25));
-  border-radius: 8px;
+  border-radius: 10px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
@@ -112,7 +111,7 @@ export const foundationStyles = `
   flex: none;
   padding: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
   color: var(--cete-fg-3);
   display: inline-flex;
@@ -128,7 +127,7 @@ export const foundationStyles = `
 .cete_icon_btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .cete_icon_btn[data-active='true'],
 .cete_icon_btn[data-active='true']:hover:not(:disabled) { color: var(--cete-accent); }
-.cete_icon_btn_xs { width: 18px; height: 18px; border-radius: 5px; }
+.cete_icon_btn_xs { width: 18px; height: 18px; border-radius: 6px; }
 .cete_icon_btn:focus-visible,
 .cete_item:focus-visible,
 .cete_btn:focus-visible,
@@ -162,7 +161,7 @@ export const foundationStyles = `
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--cete-mono);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .cete_spinner {
@@ -238,7 +237,7 @@ export const foundationStyles = `
 .cete_logo_svg {
   display: block;
   flex: none;
-  border-radius: 7px;
+  border-radius: 6px;
   transition: filter 0.2s ease, transform 0.2s ease;
 }
 .cete_logo_svg[data-active='true'] {
@@ -264,7 +263,7 @@ export const foundationStyles = `
   display: block;
   width: clamp(8px, 31%, 14px);
   aspect-ratio: 1;
-  border-radius: 2px;
+  border-radius: 999px;
   color: #d4f6ff;
   background: #142440;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.46);

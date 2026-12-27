@@ -15,8 +15,8 @@ function appendFolder(cwd: string, extraCwds: string[], raw: string) {
 }
 
 // Include an uncommitted path only while its input is present in the submitted form.
-export function readWorkspaceFolders(form: HTMLFormElement, cwd: string, extraCwds: string[]) {
-  const input = form.elements.namedItem(pendingPath)
+export function readWorkspaceFolders(root: ParentNode, cwd: string, extraCwds: string[]) {
+  const input = root.querySelector(`input[name="${pendingPath}"]`)
   return appendFolder(cwd, extraCwds, input instanceof HTMLInputElement ? input.value : '')
 }
 

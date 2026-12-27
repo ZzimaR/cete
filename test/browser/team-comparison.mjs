@@ -45,7 +45,7 @@ try {
     return route.abort()
   })
   await button('团队模板').click()
-  const cards = wizard.locator('.cete_wizard_cards button')
+  const cards = wizard.locator('.cete_wizard_cards button:not([data-starter])')
   const titles = await cards.locator('strong').allTextContents()
   const direct = titles.includes('修复搭档')
   const widths = []
@@ -65,7 +65,7 @@ try {
     await cards.getByText(title, { exact: true }).click()
     presets.push({ title, mode: await wizard.getByLabel('协作模式').inputValue(),
       agreement: !!(await wizard.getByLabel('项目约定').inputValue()).trim() })
-    await button('重新选择').click()
+    await button('返回').click()
   }
   assert.equal((await getBots()).length, initial.length)
   const created = []
@@ -91,7 +91,7 @@ try {
       await field.fill('独立核对，记录结果。')
     }
     const agreement = await field.inputValue()
-    await button('确认创建').click()
+    await button('添加').click()
     await wizard.waitFor({ state: 'hidden' })
     await shell.locator('.cete_header_title').getByText(name, { exact: true }).waitFor()
     const all = await getBots()
@@ -116,7 +116,7 @@ try {
     await button('团队模板').click()
     await cards.getByText('回归排查组', { exact: true }).click()
     const name = await wizard.getByLabel('群聊名称').inputValue()
-    await button('确认创建').click()
+    await button('添加').click()
     await wizard.waitFor({ state: 'hidden' })
     await shell.locator('.cete_header_title').getByText(name, { exact: true }).waitFor()
     const all = await getBots()
@@ -163,7 +163,7 @@ try {
     assert.equal(await wizard.getByLabel('长期职责').inputValue(), members[0].systemPrompt)
     const copyName = await wizard.getByLabel('群聊名称').inputValue()
     assert.notEqual(copyName, name)
-    await button('确认创建').click()
+    await button('添加').click()
     await wizard.waitFor({ state: 'hidden' })
     const after = await getBots()
     const copy = after.find(b => b.name === copyName)

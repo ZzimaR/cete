@@ -33,12 +33,12 @@ export const usageStyles = `
 }
 .cete_usage_seg_btn {
   border: none;
-  border-radius: 7px;
+  border-radius: 6px;
   padding: 5px 12px;
   background: transparent;
   color: var(--cete-fg-3);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
@@ -79,7 +79,7 @@ export const usageStyles = `
   flex-direction: column;
   gap: 4px;
   padding: 14px 15px;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
   min-width: 0;
@@ -100,14 +100,14 @@ export const usageStyles = `
 }
 .cete_usage_kpi_val {
   display: block;
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 650;
   letter-spacing: -0.03em;
   line-height: 1.25;
   margin-top: 2px;
 }
 .cete_usage_kpi_sub {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--cete-fg-4);
   margin-top: 2px;
 }
@@ -115,7 +115,7 @@ export const usageStyles = `
 /* ── Cards & token color legend ────────────────────────────────────────────── */
 .cete_usage_box {
   border: 1px solid var(--cete-line);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 16px;
   background: var(--cete-surface);
   overflow-wrap: anywhere;
@@ -153,7 +153,7 @@ export const usageStyles = `
 .cete_usage_mix i {
   height: 100%;
   min-width: 3px;
-  border-radius: 2px;
+  border-radius: 999px;
 }
 
 .cete_usage_legend {
@@ -173,7 +173,7 @@ export const usageStyles = `
   display: inline-block;
   width: 8px;
   height: 8px;
-  border-radius: 3px;
+  border-radius: 999px;
   flex: none;
 }
 .cete_usage_legend_name { color: var(--cete-fg-3); }
@@ -211,7 +211,7 @@ export const usageStyles = `
   max-width: 24px;
   display: flex;
   flex-direction: column-reverse;
-  border-radius: 5px 5px 1px 1px;
+  border-radius: 6px 6px 0 0;
   overflow: hidden;
   transform-origin: bottom;
   transition: filter 0.14s ease;
@@ -228,14 +228,14 @@ export const usageStyles = `
 }
 .cete_usage_notice {
   padding: 8px 11px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--cete-subtle);
   border: 1px solid var(--cete-line);
   font-size: 12px;
   color: var(--cete-fg-3);
   line-height: 1.5;
 }
-.cete_usage_empty_text { font-size: 12.5px; }
+.cete_usage_empty_text { font-size: 13px; }
 
 /* ── Breakdown tabs & rich table ───────────────────────────────────────────── */
 .cete_usage_breakdown { padding: 14px 16px 10px; }
@@ -260,7 +260,7 @@ export const usageStyles = `
   }
 }
 .cete_usage_tab_count {
-  font-size: 10.5px;
+  font-size: 11px;
   padding: 0 5px;
   border-radius: 999px;
   background: var(--cete-subtle);
@@ -289,7 +289,7 @@ export const usageStyles = `
   z-index: 1;
   background: var(--cete-surface);
   color: var(--cete-fg-3);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   padding: 8px 10px;
   border-bottom: 1px solid var(--cete-line);
@@ -303,8 +303,8 @@ export const usageStyles = `
 .cete_usage tbody tr:last-child td { border-bottom: none; }
 @media (hover: hover) {
   .cete_usage tbody tr:hover td { background: var(--cete-hover); }
-  .cete_usage tbody tr:hover td:first-child { border-radius: 9px 0 0 9px; }
-  .cete_usage tbody tr:hover td:last-child { border-radius: 0 9px 9px 0; }
+  .cete_usage tbody tr:hover td:first-child { border-radius: 10px 0 0 10px; }
+  .cete_usage tbody tr:hover td:last-child { border-radius: 0 10px 10px 0; }
 }
 .cete_usage :is(td, th):first-child {
   text-align: left;
@@ -340,7 +340,7 @@ export const usageStyles = `
 .cete_usage_badge_icon {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: 10px;
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -421,7 +421,7 @@ export const usageStyles = `
   padding: 26px 12px;
   text-align: center;
   color: var(--cete-fg-3);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 /* ── Collapsible cards (Budgets & Model prices) ────────────────────────────── */
@@ -434,13 +434,13 @@ export const usageStyles = `
   justify-content: space-between;
   gap: 10px;
   padding: 13px 16px;
-  border-radius: 13px;
+  border-radius: 16px;
   font-weight: 600;
   font-size: 13px;
   user-select: none;
   transition: background 0.12s ease;
 }
-.cete_usage_details[open] .cete_usage_summary { border-radius: 13px 13px 0 0; }
+.cete_usage_details[open] .cete_usage_summary { border-radius: 16px 16px 0 0; }
 .cete_usage_summary::-webkit-details-marker { display: none; }
 @media (hover: hover) {
   .cete_usage_summary:hover { background: var(--cete-hover); }
@@ -499,7 +499,7 @@ export const usageStyles = `
   font: inherit;
   font-weight: 500;
   padding: 2px 4px;
-  border-radius: 7px;
+  border-radius: 6px;
   cursor: pointer;
   min-width: 0;
 }
@@ -538,7 +538,7 @@ export const usageStyles = `
 }
 .cete_usage_progress[data-warn='true'] { accent-color: var(--cete-err); }
 .cete_usage_limit_amount {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 550;
   color: var(--cete-fg);
 }
@@ -550,7 +550,7 @@ export const usageStyles = `
 }
 .cete_usage_model_pick {
   font-family: var(--cete-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   max-width: 100%;
   overflow-wrap: anywhere;
   text-align: left;
@@ -580,7 +580,7 @@ export const usageStyles = `
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--cete-fg-2);
   cursor: pointer;
 }
@@ -589,7 +589,7 @@ export const usageStyles = `
 
 @container tasks (max-width: 620px) {
   .cete_usage_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cete_usage_kpi_val { font-size: 17px; }
+  .cete_usage_kpi_val { font-size: 16px; }
   .cete_usage_form { grid-template-columns: minmax(0, 1fr); }
   .cete_usage_scroll { padding-inline: 0; font-size: 12px; }
   .cete_usage_box { padding: 12px; }

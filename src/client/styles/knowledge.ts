@@ -28,7 +28,7 @@ export const knowledgeStyles = `
 .cete_group_checks[data-challenged=true] strong { color: light-dark(#a05a09, #ffbe6a); }
 .cete_conflicting_notes { display: grid; gap: 6px; min-width: 0; }
 .cete_conflicting_notes > div {
-  padding: 9px 12px; border-radius: 8px; font-size: 14px; color: var(--cete-fg-2);
+  padding: 9px 12px; border-radius: 10px; font-size: 14px; color: var(--cete-fg-2);
   background: var(--cete-hover); white-space: pre-wrap; line-height: 1.55;
 }
 .cete_finding_footer, .cete_group_checks {
@@ -54,7 +54,7 @@ export const knowledgeStyles = `
 .cete_source_choices { display: grid; gap: 6px; max-height: min(40vh, 350px); overflow: auto; }
 .cete_source_choices label {
   display: flex; align-items: start; gap: 10px; padding: 10px; cursor: pointer;
-  border-radius: 9px; background: var(--cete-hover); font-size: 14px; line-height: 1.5;
+  border-radius: 10px; background: var(--cete-hover); font-size: 14px; line-height: 1.5;
 }
 .cete_source_choices input { margin: 5px 0 0; accent-color: var(--cete-accent); flex: none; }
 .cete_source_choices label > span { display: grid; min-width: 0; gap: 8px; }
@@ -247,7 +247,7 @@ export const knowledgeStyles = `
   flex-wrap: wrap;
 }
 .cete_memory_content {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -274,11 +274,11 @@ export const knowledgeStyles = `
   gap: 5px;
   height: 22px;
   padding: 0 8px 0 3px;
-  border-radius: 7px;
+  border-radius: 6px;
   border: 1px solid var(--cete-line);
   background: var(--cete-subtle);
   color: var(--cete-fg);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -319,7 +319,7 @@ export const knowledgeStyles = `
 .cete_skill_mode_select {
   height: 30px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.14));
   background: var(--dsw-alias-bg-base, transparent);
   color: inherit;
@@ -411,7 +411,7 @@ export const knowledgeStyles = `
   align-items: center;
   gap: 8px;
   padding: 3px 9px;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.1));
   background: transparent;
   color: var(--dsw-alias-label-secondary, #6b7280);
@@ -441,7 +441,7 @@ export const knowledgeStyles = `
   display: flex;
   flex-direction: column;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .cete_trace_section {
   display: flex;
@@ -484,7 +484,7 @@ export const knowledgeStyles = `
 .cete_mem_suggest {
   overflow-wrap: anywhere;
   min-width: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.22));
   background: var(--dsw-alias-bg-secondary, rgba(128, 128, 128, 0.06));
   padding: 10px 14px;
@@ -505,7 +505,7 @@ export const knowledgeStyles = `
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--dsw-alias-label-secondary, #9ca3af);
 }
 .cete_mem_suggest_title strong {
@@ -588,7 +588,7 @@ export const knowledgeStyles = `
   gap: 7px;
   border: 0;
   padding: 5px 8px;
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--cete-subtle);
   color: var(--cete-fg-2);
   font: inherit;
@@ -599,7 +599,7 @@ export const knowledgeStyles = `
 .cete_saved_note { max-width: var(--cete-content-width); color: var(--cete-accent); overflow-wrap: anywhere; }
 .cete_composer_wrap .cete_saved_note { margin: 0 auto 10px; }
 .cete_memory_start { width: min(100%, 630px); margin: 22px auto; overflow-wrap: anywhere; }
-.cete_memory_start > strong { font-size: 17px; font-weight: 600; }
+.cete_memory_start > strong { font-size: 16px; font-weight: 600; }
 .cete_memory_start > .cete_hint { margin: 6px 0 16px; line-height: 1.65; }
 .cete_example_list button {
   display: grid;

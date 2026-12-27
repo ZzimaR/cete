@@ -126,16 +126,21 @@ try {
     // Unsaved edits survive Escape and a click outside. An untouched form closes at once.
     await row('Idle').hover()
     await row('Idle').locator('.cete_item_edit').click()
-    const editor = shell.locator('.cete_editor_modal')
+    const editor = shell.locator('.cete_agent_page')
     await editor.waitFor()
-    await page.keyboard.press('Escape')
+    await row('Waiting').click()
     await editor.waitFor({ state: 'detached' })
     await row('Idle').hover()
     await row('Idle').locator('.cete_item_edit').click()
+    await editor.locator('[data-tab=instructions]').click()
     const name = editor.locator('input').first()
     await name.fill('Renamed')
+    // Changes stay while the user looks at another tab of the same page.
+    await editor.locator('[data-tab=files]').click()
+    await editor.locator('.cete_agent_save').waitFor()
+    await editor.locator('[data-tab=instructions]').click()
     const ask = shell.getByRole('alertdialog')
-    for (const leave of [() => page.keyboard.press('Escape'), () => page.locator('.cete_editor_backdrop').click({ position: { x: 5, y: 5 } })]) {
+    for (const leave of [() => row('Waiting').click(), () => shell.locator('.cete_nav_inbox_btn').click(), () => editor.locator('.cete_page_head .cete_icon_btn').first().click()]) {
       await leave()
       await ask.waitFor()
       await shot('unsaved')
@@ -144,7 +149,7 @@ try {
       assert.equal(await name.inputValue(), 'Renamed')
     }
     await name.fill('Idle')
-    await page.keyboard.press('Escape')
+    await row('Waiting').click()
     await editor.waitFor({ state: 'detached' })
     await page.close()
   }

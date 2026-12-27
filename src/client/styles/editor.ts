@@ -19,14 +19,14 @@ export const editorStyles = `
 .cete_memory_line label, .cete_editor_memory strong { font-size: 14px; font-weight: 600; }
 .cete_memory_control {
   padding: 11px 14px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--cete-subtle);
 }
 .cete_memory_control .cete_hint, .cete_memory_records > .cete_hint { margin-top: 3px; }
 .cete_memory_switch {
   flex: none;
   border: 0;
-  border-radius: 20px;
+  border-radius: 16px;
   width: 38px;
   height: 22px;
   padding: 3px;
@@ -92,7 +92,7 @@ export const editorStyles = `
 .cete_prompt_panel .cete_prompt_input {
   resize: none;
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.65;
 }
 .cete_prompt_preview {
@@ -144,7 +144,7 @@ export const editorStyles = `
   right: 6px;
   bottom: 0;
   height: 2px;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--cete-accent);
 }
 .cete_editor_modal .cete_field > .cete_btn {
@@ -187,7 +187,7 @@ export const editorStyles = `
 /* ── Unified workspace folder list ── */
 .cete_folders_box {
   border: 1px solid var(--cete-line-strong);
-  border-radius: 12px;
+  border-radius: 10px;
   overflow: hidden;
   background: var(--cete-surface);
 }
@@ -222,7 +222,7 @@ export const editorStyles = `
   flex: 1;
   min-width: 0;
   font-family: var(--cete-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--cete-fg);
   overflow-wrap: anywhere;
 }
@@ -240,7 +240,7 @@ export const editorStyles = `
   background: var(--cete-surface);
   color: var(--cete-fg-2);
   border: 1px solid var(--cete-line-strong);
-  border-radius: 7px;
+  border-radius: 6px;
   font: inherit;
   font-size: 12px;
   min-height: 28px;
@@ -269,7 +269,7 @@ export const editorStyles = `
   gap: 5px;
   height: 22px;
   padding: 0 7px 0 3px;
-  border-radius: 7px;
+  border-radius: 6px;
   font-size: 11px;
   font-weight: 500;
   background: var(--cete-subtle);
@@ -288,7 +288,7 @@ export const editorStyles = `
   font-size: 12px;
   padding: 8px 10px;
   border-inline-start: 3px solid var(--cete-accent);
-  border-radius: 8px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--cete-accent) 6%, transparent);
 }
 .cete_folder_help[open] summary { color: var(--cete-fg); font-weight: 600; margin-bottom: 4px; }
@@ -298,7 +298,7 @@ export const editorStyles = `
   background: transparent;
   color: var(--cete-fg-3);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   padding: 2px 7px;
   border-radius: 6px;
   cursor: pointer;
@@ -346,12 +346,12 @@ export const editorStyles = `
 .cete_folders_add_row .cete_input {
   height: 30px;
   font-family: var(--cete-mono);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .cete_folders_add_row .cete_btn {
   height: 30px;
   padding: 0 11px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 /* ── Permission cards & tool toggle chips ── */
@@ -363,7 +363,7 @@ export const editorStyles = `
   flex-wrap: wrap;
 }
 .cete_perm_default_btn {
-  font-size: 11.5px;
+  font-size: 12px;
   padding: 2px 9px;
 }
 .cete_perm_grid {
@@ -417,7 +417,7 @@ export const editorStyles = `
   color: var(--cete-fg);
 }
 .cete_perm_card_desc {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.45;
   color: var(--cete-fg-3);
 }
@@ -514,7 +514,7 @@ export const editorStyles = `
 .cete_member_list .cete_member_pick {
   border-color: transparent;
   text-align: start;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 .cete_member_list .cete_member_pick:hover { background: var(--cete-hover); }
 .cete_member_list .cete_member_pick small {

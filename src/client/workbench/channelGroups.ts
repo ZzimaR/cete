@@ -8,6 +8,5 @@ export function readChannelGroups(): Map<string, string> {
 }
 
 export function channelGroupName(groups: ReadonlyMap<string, string>, roomId: string) {
-  return (groups.get(roomId) ??
-    (['room-board', 'room-acceptance', 'room-discussion'].includes(roomId) ? t("鲸群议会") : '')) || t("已有群聊")
+  return groups.get(roomId) || t("已有群聊")
 }

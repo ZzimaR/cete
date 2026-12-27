@@ -12,11 +12,11 @@ export const deliveryStyles = `
 .cete_project_choice { display: flex; align-items: center; }
 .cete_project_choice > button + button { width: 34px; }
 .cete_project_choices textarea { resize: vertical; width: 100%; }
-.cete_changes { border: 1px solid var(--cete-line); border-radius: 14px; padding: 4px; margin-block: 14px 6px; font-size: 13px; }
+.cete_changes { border: 1px solid var(--cete-line); border-radius: 16px; padding: 4px; margin-block: 14px 6px; font-size: 13px; }
 .cete_changes header, .cete_change_entry { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
 .cete_changes header { border-bottom: 1px solid var(--cete-line); flex-wrap: wrap; }
 .cete_changes header button { margin-left: auto; }
-.cete_change_entry { background: transparent; color: inherit; width: 100%; border: 0; border-radius: 8px; font: inherit; cursor: pointer; text-align: left; }
+.cete_change_entry { background: transparent; color: inherit; width: 100%; border: 0; border-radius: 10px; font: inherit; cursor: pointer; text-align: left; }
 .cete_change_entry:hover { background: var(--cete-hover); }
 .cete_change_entry > span:first-of-type { overflow-wrap: anywhere; flex: 1; }
 .cete_counts { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -37,7 +37,7 @@ export const deliveryStyles = `
 .cete_diff_no {
   padding-right: 8px;
   text-align: right;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--cete-fg-4);
   user-select: none;
   font-variant-numeric: tabular-nums;

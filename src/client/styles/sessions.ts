@@ -5,7 +5,7 @@ export const sessionStyles = `
 .cete_group_rail button {
   width: 45px; display: grid; justify-items: center; align-items: center;
   gap: 4px; padding: 6px 2px; background: transparent; border: 0; cursor: pointer;
-  font: inherit; color: var(--cete-fg-3); font-size: 11px; border-radius: 9px;
+  font: inherit; color: var(--cete-fg-3); font-size: 11px; border-radius: 10px;
 }
 .cete_group_rail button:hover { background: var(--cete-hover); }
 .cete_group_rail button[aria-pressed=true] { background: var(--cete-active); color: var(--cete-accent); }
@@ -30,7 +30,7 @@ export const sessionStyles = `
   .cete_sidebar .cete_sidebar_scroll { scrollbar-width: thin; }
 }
 .cete_sidebar .cete_brand { gap: 9px; padding-left: max(16px, var(--dsh-frame-leading-clearance, 16px)); }
-.cete_sidebar .cete_brand_name { font-size: 18px; font-weight: 650; }
+.cete_sidebar .cete_brand_name { font-size: 16px; font-weight: 650; }
 .cete_recent_bar { display: flex; align-items: center; padding-right: 4px; gap: 3px; }
 .cete_sidebar .cete_section + .cete_section { margin-top: 14px; }
 .cete_recent_bar, .cete_sidebar .cete_section_head { height: 32px; }
@@ -38,7 +38,7 @@ export const sessionStyles = `
 .cete_sidebar .cete_section_toggle { font-size: 12px; font-weight: 450; }
 .cete_sidebar .cete_item {
   --cete-item-bg: var(--cete-rail);
-  border-radius: 8px;
+  border-radius: 10px;
 }
 .cete_sidebar .cete_item[data-channel=false] { min-height: 38px; padding: 6px 9px; }
 @media (min-width: 768px) {
@@ -67,7 +67,7 @@ export const sessionStyles = `
   left: 6px;
   right: 6px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--cete-brand, var(--cete-accent));
   pointer-events: none;
   z-index: 3;
@@ -90,7 +90,7 @@ export const sessionStyles = `
 }
 .cete_recent_head, .cete_session_row, .cete_session_placeholder, .cete_channels_head, .cete_session_select, .cete_session_hit, .cete_session_excerpt button {
   border: 0; display: flex; gap: 7px; align-items: center; font: inherit; font-size: 13px;
-  text-align: left; background: transparent; color: var(--cete-fg); border-radius: 8px;
+  text-align: left; background: transparent; color: var(--cete-fg); border-radius: 10px;
   width: 100%; padding: 7px 9px; min-width: 0; cursor: pointer;
 }
 .cete_recent_head span, .cete_session_row small, .cete_session_select svg, .cete_sessions_browser svg { flex: none; }
@@ -102,7 +102,7 @@ export const sessionStyles = `
 .cete_session_hit > *, .cete_session_excerpt span, .cete_session_filters .cete_segment_opt {
   min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
-.cete_session_row, .cete_session_placeholder { min-height: 34px; line-height: 1.4; gap: 11px; padding-inline: 11px; font-size: 13.5px; }
+.cete_session_row, .cete_session_placeholder { min-height: 34px; line-height: 1.4; gap: 11px; padding-inline: 11px; font-size: 14px; }
 .cete_session_row[data-global=true] {
   height: 46px;
   min-height: 46px;
@@ -145,7 +145,7 @@ export const sessionStyles = `
 .cete_session_row_top small {
   margin-left: auto;
   flex: none;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 450;
   color: var(--cete-fg-4);
   font-variant-numeric: tabular-nums;
@@ -174,10 +174,10 @@ export const sessionStyles = `
 .cete_session_result button[aria-pressed=true] { color: var(--cete-accent); }
 .cete_session_row:not([aria-current=true]):hover, .cete_session_select:hover, .cete_channels_head:hover,
 .cete_session_result:hover, .cete_session_excerpt button:hover { background: var(--cete-hover); }
-.cete_channels_head { gap: 10px; font-size: 13.5px; font-weight: 550; padding: 6px 10px; }
+.cete_channels_head { gap: 10px; font-size: 14px; font-weight: 550; padding: 6px 10px; }
 .cete_channels_head > span:nth-child(2) { flex: 1; }
 .cete_channels_head > svg { color: var(--cete-fg-3); }
-.cete_item[data-channel=true] { margin-left: 18px; min-height: 33px; padding: 4px 8px; border-radius: 8px; gap: 8px; }
+.cete_item[data-channel=true] { margin-left: 18px; min-height: 33px; padding: 4px 8px; border-radius: 10px; gap: 8px; }
 .cete_item[data-channel=true]::before {
   content: ''; position: absolute; top: 0; bottom: 0; left: -6px; width: 1px;
   background: color-mix(in srgb, var(--cete-fg-3) 19%, transparent);
@@ -189,26 +189,15 @@ export const sessionStyles = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  width: 18px;
   height: 18px;
-  padding: 0 3px 0 5px;
+  padding: 0;
   border: none;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--cete-fg) 5.5%, transparent);
+  border-radius: 6px;
+  background: transparent;
   color: var(--cete-fg-3);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  font-size: 11px;
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease;
-}
-.cete_tree_toggle > span {
-  display: inline-flex;
-  align-items: center;
-  line-height: 1;
-  transform: translateY(-0.5px);
 }
 .cete_tree_toggle > svg {
   display: block;
@@ -242,8 +231,8 @@ export const sessionStyles = `
   min-height: 28px;
   padding: 4px 8px;
   gap: 7px;
-  font-size: 12.5px;
-  border-radius: 7px;
+  font-size: 13px;
+  border-radius: 6px;
 }
 .cete_shell[data-cete-compact=true] .cete_tree_session {
   min-height: 25px;
@@ -272,7 +261,7 @@ export const sessionStyles = `
   background: transparent;
   color: var(--cete-fg-3);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   text-align: left;
   padding: 3px 8px;
   border-radius: 6px;
@@ -288,15 +277,15 @@ export const sessionStyles = `
   justify-content: space-between;
   padding: 4px 10px 6px;
   margin-bottom: 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--cete-fg-3);
   border-bottom: 1px solid var(--cete-line);
 }
 .cete_tree_filter_bar .cete_text_action {
   padding: 2px 6px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
-.cete_channel_prefix { font-size: 17px; width: 15px; text-align: center; color: var(--cete-fg-3); }
+.cete_channel_prefix { font-size: 16px; width: 15px; text-align: center; color: var(--cete-fg-3); }
 .cete_item[data-channel=true][data-selected=true] :is(.cete_channel_prefix, .cete_item_name) { color: var(--cete-accent); }
 .cete_item .cete_item_tail {
   position: relative;
@@ -364,7 +353,7 @@ export const sessionStyles = `
 .cete_session_filters .cete_segment { min-width: 0; max-width: 100%; }
 .cete_sessions_browser form { width: 100%; }
 .cete_sessions_browser form input { flex: 1; min-width: 0; }
-.cete_session_result { border-radius: 9px; gap: 1px; padding: 3px 4px; }
+.cete_session_result { border-radius: 10px; gap: 1px; padding: 3px 4px; }
 .cete_session_result[data-current=true] { background: var(--cete-active); }
 .cete_session_hit { flex-direction: column; align-items: flex-start; flex: 1; gap: 3px; }
 .cete_session_hit > * { max-width: 100%; }
@@ -390,11 +379,11 @@ export const sessionStyles = `
   position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: min(290px, 100vw - 16px);
   max-height: calc(100dvh - 16px); padding: 8px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
   background: var(--cete-surface); color: var(--cete-fg); border: 1px solid var(--cete-line);
-  border-radius: 14px; box-shadow: var(--cete-picker-shadow); font-size: 13px;
+  border-radius: 16px; box-shadow: var(--cete-picker-shadow); font-size: 13px;
 }
 .cete_list_menu hr { border: 0; border-top: 1px solid var(--cete-line); margin: 5px 0; }
 .cete_list_menu button, .cete_list_menu > div {
-  display: flex; align-items: center; gap: 8px; padding: 0 7px; border-radius: 8px; min-height: 34px;
+  display: flex; align-items: center; gap: 8px; padding: 0 7px; border-radius: 10px; min-height: 34px;
 }
 .cete_list_menu button { background: transparent; color: inherit; font: inherit; border: none; cursor: pointer; }
 .cete_list_menu > button { width: 100%; }
@@ -410,12 +399,12 @@ export const sessionStyles = `
 }
 .cete_list_menu .cete_setting_choice option { text-align: left; text-align-last: auto; }
 .cete_list_menu .cete_list_tabs { margin-bottom: 8px; padding: 3px; gap: 2px; border-radius: 16px; background: var(--cete-subtle); }
-.cete_list_tabs button { flex: 1; gap: 5px; min-height: 27px; border-radius: 14px; justify-content: center; color: var(--cete-fg-3); }
+.cete_list_tabs button { flex: 1; gap: 5px; min-height: 27px; border-radius: 16px; justify-content: center; color: var(--cete-fg-3); }
 .cete_list_tabs button:hover { color: var(--cete-fg); }
 .cete_list_tabs { position: relative; isolation: isolate; }
 .cete_list_tabs::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
-  inset: 3px auto 3px 3px; width: calc(50% - 4px); border-radius: 14px;
+  inset: 3px auto 3px 3px; width: calc(50% - 4px); border-radius: 16px;
   background: var(--cete-session-selected); box-shadow: 0 1px 4px #0002;
 }
 .cete_list_tabs:has(button:last-child[aria-pressed=true])::before { transform: translateX(calc(100% + 2px)); }

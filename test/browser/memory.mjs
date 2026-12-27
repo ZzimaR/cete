@@ -12,7 +12,7 @@ const errors = []
 page.on('pageerror', e => errors.push(e.message))
 page.setDefaultTimeout(10000)
 const shell = page.locator('.cete_shell')
-const editor = shell.locator('.cete_editor_modal')
+const editor = shell.locator('.cete_agent_page, .cete_editor_modal')
 async function checkLayout() {
   assert.deepEqual(await editor.evaluate(root => [root, ...root.querySelectorAll(
     '.cete_modal_body, .cete_editor_memory, .cete_memory_line, .cete_memory_entry, .cete_memory_control, .cete_mem_suggest, .cete_modal_tabs'
@@ -38,7 +38,7 @@ async function edit(name, tab) {
   const item = shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) })
   await item.hover()
   await item.locator('.cete_item_edit').click()
-  await editor.getByRole('tab', { name: tab }).click()
+  await editor.getByRole('tab', { name: tab, exact: true }).click()
   await editor.locator('.cete_memory_entry').first().waitFor()
 }
 try {
@@ -75,7 +75,7 @@ try {
   })
   await page.reload()
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
-  await edit(bot.name, '智能体记忆')
+  await edit(bot.name, '记忆')
   assert.doesNotMatch(await editor.innerText(), /UNRELATED|当月下单/)
   await shot('memory-agent')
   const toggle = editor.getByRole('switch')
@@ -85,11 +85,11 @@ try {
   await shot('memory-agent-mobile')
   await page.setViewportSize(desktop)
   await editor.getByRole('button', { name: '保存', exact: true }).click()
-  await editor.waitFor({ state: 'hidden' })
-  await edit(bot.name, '智能体记忆')
+  await editor.locator('.cete_agent_save').waitFor({ state: 'detached' })
+  await edit(bot.name, '记忆')
   assert.equal(await toggle.getAttribute('aria-checked'), 'false')
   assert.equal(await editor.getByLabel('长期说明', { exact: true }).inputValue(), bot.roleMemory.content)
-  await editor.getByRole('button', { name: '关闭', exact: true }).click()
+  await editor.getByRole('button', { name: '返回', exact: true }).click()
   await edit(room.name, '群聊记忆')
   assert.doesNotMatch(await editor.innerText(), /UNRELATED|单独讨论|周报图表/)
   await shot('memory-room')
@@ -108,9 +108,9 @@ try {
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
   await openUtility(shell, '记忆中心')
   await shell.locator('button.cete_memory_scope_chip').filter({ hasText: bot.name }).first().click()
-  await editor.getByRole('tab', { name: '智能体记忆', selected: true }).waitFor()
+  await editor.getByRole('tab', { name: '记忆', selected: true }).waitFor()
   assert.equal(await toggle.getAttribute('aria-checked'), 'false')
-  await editor.getByRole('button', { name: '关闭', exact: true }).click()
+  await editor.getByRole('button', { name: '返回', exact: true }).click()
   await page.evaluate(async ({ room, bot }) => {
     async function post(path, body) {
       const response = await fetch('/api/cete/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })

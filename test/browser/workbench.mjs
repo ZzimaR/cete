@@ -52,17 +52,19 @@ async function checkWorkspaceFolders(page, shell, room) {
   await pending.waitFor({ state: 'detached' })
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
   await drawer.locator('.cete_perm_pill').first().click()
-  await editor.getByRole('radio', { name: /工作区内修改/ }).click()
-  await editor.getByText('添加工作目录', { exact: true }).click()
-  await pending.fill('D:/project')
-  await pending.press('Enter')
-  await editor.getByText('切换为自动审批', { exact: true }).click()
-  assert.equal(await editor.getByRole('radio', { name: /自动审批/ }).getAttribute('aria-checked'), 'true')
-  assert.equal(await editor.locator('.cete_folder_help[open]').count(), 0)
-  await editor.getByRole('button', { name: '关闭', exact: true }).click()
-  // Edited forms ask before they close.
+  const agent = shell.locator('.cete_agent_page')
+  await agent.getByRole('radio', { name: /工作区内修改/ }).click()
+  await agent.getByText('添加工作目录', { exact: true }).click()
+  const folder = agent.locator('.cete_folders_add_row input')
+  await folder.fill('D:/project')
+  await folder.press('Enter')
+  await agent.getByText('切换为自动审批', { exact: true }).click()
+  assert.equal(await agent.getByRole('radio', { name: /自动审批/ }).getAttribute('aria-checked'), 'true')
+  assert.equal(await agent.locator('.cete_folder_help[open]').count(), 0)
+  await agent.getByRole('button', { name: '返回', exact: true }).click()
+  // Edited pages ask before the user leaves them.
   await shell.getByRole('alertdialog').getByRole('button', { name: '放弃内容' }).click()
-  await editor.waitFor({ state: 'detached' })
+  await agent.waitFor({ state: 'detached' })
 }
 
 async function openWorkbench(page, shell) {
@@ -763,7 +765,7 @@ try {
   await project.locator('.cete_room_people').getByText('后台执行中').waitFor()
   const path = shell.locator('.cete_proj_drawer_path')
   await path.waitFor()
-  assert.equal(await path.evaluate(el => getComputedStyle(el).borderRadius), '8px')
+  assert.equal(await path.evaluate(el => getComputedStyle(el).borderRadius), '10px')
   assert.equal(await shell.locator('.cete_member_stack_btn').count(), 0)
   assert.ok(await shell.locator('.cete_proj_member_list button').count() > 0)
   await checkWorkspaceFolders(page, shell, room)

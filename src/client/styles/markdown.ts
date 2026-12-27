@@ -33,7 +33,7 @@ button.cete_md_ref:hover { text-decoration-style: solid; }
 .cete_md_table {
   margin: 8px 0;
   overflow-x: auto;
-  border-radius: var(--dsw-radius-md, 10px);
+  border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.12));
 }
 .cete_md_table table { border-collapse: collapse; width: 100%; font-size: 0.94em; }
@@ -61,12 +61,12 @@ button.cete_md_ref:hover { text-decoration-style: solid; }
   font-family: var(--cete-mono);
   font-size: 0.9em;
   padding: 1px 5px;
-  border-radius: var(--dsw-radius-xs, 4px);
+  border-radius: 6px;
   background: var(--dsw-alias-markdown-inline-code, rgba(128, 128, 128, 0.12));
 }
 .cete_code_block {
   margin: 8px 0;
-  border-radius: var(--dsw-radius-md, 10px);
+  border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08));
   background: var(--dsw-alias-markdown-code-block, rgba(128, 128, 128, 0.06));
   overflow: hidden;
@@ -86,7 +86,7 @@ button.cete_md_ref:hover { text-decoration-style: solid; }
   height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: var(--dsw-radius-xs, 4px);
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   font: inherit;

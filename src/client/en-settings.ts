@@ -4,7 +4,6 @@ export const enSettings: Record<string, string> = {
   "从空白创建群聊": "Start a blank room",
   "在鱼才码头挑选智能体，或添加一组团队模板。": "Pick an agent in Crew Dock, or add a team template.",
   "打开鱼才码头": "Open Crew Dock",
-  "添加智能体": "Add agents",
   "DSH 原生多智能体工作台，支持 Chat、Agent、技能和群聊。": "A native DSH workbench for agents, rooms, skills and memory.",
   "外观": "Appearance",
   "输入与通知": "Input & notifications",

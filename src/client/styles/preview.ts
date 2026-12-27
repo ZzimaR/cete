@@ -24,7 +24,7 @@ export const previewStyles = `
 }
 .cete_preview_tabs > div {
   display: flex; align-items: center; flex: 0 0 auto; min-width: 0; max-width: min(224px, 100%);
-  padding: 0 4px; color: var(--cete-fg-3); border-radius: 8px;
+  padding: 0 4px; color: var(--cete-fg-3); border-radius: 10px;
 }
 .cete_preview_tabs > div:hover { background: var(--cete-hover); }
 .cete_preview_tabs > div[data-selected=true] { background: var(--cete-subtle); color: var(--cete-fg); }
@@ -38,7 +38,7 @@ export const previewStyles = `
 .cete_shell .cete_preview_tabs button:focus-visible { outline-offset: -2px; border-radius: 6px; }
 .cete_file_kind { flex: none; color: var(--cete-fg-3); font: 650 11px/1 var(--cete-mono); }
 .cete_tab_diff_tag {
-  flex: none; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 600;
+  flex: none; padding: 1px 5px; border-radius: 6px; font-size: 11px; font-weight: 600;
   background: var(--cete-brand-soft, var(--cete-accent-soft)); color: var(--cete-brand, var(--cete-accent));
 }
 .cete_file_kind:is([data-lang=ts],[data-lang=tsx]) { color: light-dark(#2861ae,#8cbfff); }

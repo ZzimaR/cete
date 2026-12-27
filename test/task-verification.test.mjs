@@ -329,6 +329,10 @@ test('Both tool carriers share delegation fields and the plain-task path needs n
   }
   assert.equal(acceptanceContext(undefined, true, false), '')
   assert.equal(acceptanceContext(undefined, false, true), '')
+  // An assigned reviewer checks the work, so the worker must not append its own review.
+  const reviewed = { reviewer: { botId: 'r' }, criteria: [], reviews: [], reworks: [] }
+  assert.match(acceptanceContext(reviewed), /另一位成员会独立复核/)
+  assert.doesNotMatch(acceptanceContext(reviewed, false, true), /另一位成员会独立复核/)
   assert.equal(delegationOptions({ firstLineChoices: [] }).firstLineChoices, undefined)
   assert.equal(delegationOptions({ inspectOnly: true }).inspectOnly, true)
   assert.throws(() => delegationOptions({ inspectOnly: 'true' }), /boolean/)

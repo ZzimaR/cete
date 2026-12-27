@@ -116,18 +116,20 @@ try {
   await shell.locator('.cete_item').filter({ has: page.getByText('Orca', { exact: true }) }).click()
   await shell.getByLabel('更多会话操作').click()
   await shell.locator('.cete_header_more').getByRole('button', { name: '编辑', exact: true }).click()
-  await shell.getByRole('tab', { name: /高级设置/ }).click()
+  await shell.getByRole('tab', { name: '文件与权限' }).click()
   const restrictions = [/\(bash\)/, /\(write\)/].map(name => shell.getByRole('button', { name }))
   for (const chip of restrictions) {
     if (await chip.getAttribute('aria-pressed') !== 'true') await chip.click()
   }
   await shell.getByRole('button', { name: '保存', exact: true }).click()
-  // Re-open the editor and verify the saved tool restrictions.
+  await shell.locator('.cete_agent_save').waitFor({ state: 'detached' })
+  await shell.getByRole('button', { name: '返回', exact: true }).click()
+  // Re-open the page and verify the saved tool restrictions.
   await shell.getByLabel('更多会话操作').click()
   await shell.locator('.cete_header_more').getByRole('button', { name: '编辑', exact: true }).click()
-  await shell.getByRole('tab', { name: /高级设置/ }).click()
+  await shell.getByRole('tab', { name: '文件与权限' }).click()
   for (const chip of restrictions) assert.equal(await chip.getAttribute('aria-pressed'), 'true')
-  await shell.getByRole('button', { name: '取消', exact: true }).click()
+  await shell.getByRole('button', { name: '返回', exact: true }).click()
 
   // 4. Cron Schedule creation & removal via built-in ConfirmDialog
   const nav = shell.getByRole('navigation', { name: 'Cete 工作台' })

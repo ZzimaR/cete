@@ -19,14 +19,14 @@ export async function openUtility(shell, name) {
   await shell.locator('.cete_viewer_options').getByRole('button', { name, exact: true }).click()
 }
 
-export async function openDock(shell, tab = '智能体') {
+export async function openDock(shell, tab = '招募') {
   await nav(shell).locator('.cete_dock_btn').click()
   await shell.locator('.cete_dock_tabs').getByRole('button', { name: tab, exact: true }).click()
 }
 
 /** The blank editors open from Crew Dock. */
 export async function newTarget(shell, kind) {
-  await openDock(shell, kind === 'room' ? '团队模板' : '智能体')
+  await openDock(shell, kind === 'room' ? '团队模板' : '招募')
   await shell.getByRole('button', { name: kind === 'room' ? '从空白创建群聊' : '从空白创建智能体' }).click()
 }
 
