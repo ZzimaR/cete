@@ -446,6 +446,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   }, [])
 
   useEffect(() => { void refreshAll() }, [refreshAll])
+  // Another provider or model in the desktop settings changes what every agent can use.
+  useEffect(() => window.ceteDesktop?.onSettings(() => void refreshAll()), [refreshAll])
   // There is no refresh button. Catch up whenever the reader comes back to the window.
   const loadLatest = useRef(loadMessages)
   loadLatest.current = loadMessages
@@ -984,8 +986,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             ) : messages.length === 0 && !sending ? (
               <div className="cete_hero">
                 <WelcomeTide>{avatarFor(selectedBot, 72, botStateFor(selectedBot.id).state, true)}</WelcomeTide>
-                <div className="cete_hero_title">{showWelcome ? t("今天想完成什么？") : selectedName}</div>
-                {sessions.active?.draft && <div className="cete_session_modes">
+                <div className="cete_hero_title">{!showWelcome ? selectedName : disconnected ? t("欢迎来到 Cete") : t("今天想完成什么？")}</div>
+                {!disconnected && sessions.active?.draft && <div className="cete_session_modes">
                   <div className="cete_segment">
                     {(['standard', 'clean'] as const).map(mode => <button type="button" key={mode} disabled={sessions.pending || Boolean(sessions.active?.confirmedId)}
                       className="cete_segment_opt" data-active={sessions.active?.contextMode === mode}
@@ -996,12 +998,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                   <small>{sessions.active.contextMode === 'clean'
                     ? t("不带旧消息，关闭长期记忆读写。工作目录仍然共用。") : t("不带旧消息，可使用有权读取的长期记忆。")}</small>
                 </div>}
-                <div className="cete_hero_desc">
+                {!disconnected && <div className="cete_hero_desc">
                   {showWelcome ? t("直接告诉我目标，或从一件小事开始。") : selectedDescription || (selectedBot.kind === 'room'
                     ? t("直接发给大家，或点头像邀请成员发言。")
                     : (selectedBot.mode === 'agent' ? t("Agent 按执行权限使用文件和宿主工具。可在智能体主页的「文件与权限」中调整。") : t("Chat 可以分析材料并给出建议。需要修改文件时，请选择 Agent。")))}
-                </div>
-                {selectedBot.kind === 'room' && roomMembers.length > 0 ? (
+                </div>}
+                {!disconnected && selectedBot.kind === 'room' && roomMembers.length > 0 ? (
                   <div className="cete_hero_members">
                     {roomMembers.map(m => (
                       <div key={m.id} className="cete_hero_member_card">
@@ -1055,7 +1057,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           </div>
         ) : selectedBot && !sessions.unavailable ? (
           <div className="cete_composer_wrap">
-            {loaded && historyReady && messages.length === 0 && !sending && !roomEmpty && <div className="cete_starters">
+            {loaded && historyReady && messages.length === 0 && !sending && !roomEmpty && !disconnected && <div className="cete_starters">
               {showWelcome ? <TaskWelcome more={starters} canRead={!!status?.permissionPresets?.includes('read-only')} sessions={sessions}
                 begin={async (id, text, review, projectSession) => {
                   await refreshAll()

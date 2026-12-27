@@ -1,3 +1,4 @@
+import { LONG_MODEL_LIST, matchesModel } from './workbench/display.tsx'
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { displayBotDescription, displayBotName, localize, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
@@ -35,12 +36,20 @@ interface ModelSelectProps {
 function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectProps) {
   const [open, setOpen] = useState(false)
   const [focusIdx, setFocusIdx] = useState(-1)
+  const [query, setQuery] = useState('')
   const wrapRef = useRef<HTMLDivElement | null>(null)
 
-  const options = useMemo(() => [
-    { key: '', model: null as AvailableModelInfo | null },
-    ...models.map(m => ({ key: `${m.provider}::${m.id}`, model: m })),
-  ], [models])
+  const needle = query.trim()
+  const options = useMemo(() => {
+    const shown = needle ? models.filter(m => matchesModel(m, needle)) : models
+    // Keep each provider together, in the order the host lists them.
+    const grouped = [...new Set(shown.map(m => m.provider))].flatMap(id => shown.filter(m => m.provider === id))
+    return [
+      ...(needle ? [] : [{ key: '', model: null as AvailableModelInfo | null }]),
+      ...grouped.map(m => ({ key: `${m.provider}::${m.id}`, model: m as AvailableModelInfo | null })),
+    ]
+  }, [models, needle])
+  const several = new Set(models.map(m => m.provider)).size > 1
 
   const selectedModel = value ? models.find(m => `${m.provider}::${m.id}` === value) ?? null : null
 
@@ -66,6 +75,7 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
   const toggle = () => {
     setOpen(prev => {
       const next = !prev
+      setQuery('')
       if (next) {
         const idx = options.findIndex(o => o.key === value)
         setFocusIdx(idx >= 0 ? idx : 0)
@@ -79,6 +89,11 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
     setOpen(false)
   }
 
+  const move = (next: (index: number) => number) => {
+    setFocusIdx(next)
+    requestAnimationFrame(() => wrapRef.current?.querySelector('[data-focused=true]')?.scrollIntoView({ block: 'nearest' }))
+  }
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!open) {
       if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
@@ -89,10 +104,10 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
     }
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setFocusIdx(i => (i + 1) % options.length)
+      move(i => (i + 1) % Math.max(1, options.length))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setFocusIdx(i => (i - 1 + options.length) % options.length)
+      move(i => (i - 1 + options.length) % Math.max(1, options.length))
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const opt = options[focusIdx]
@@ -133,6 +148,13 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
 
       {open ? (
         <div className="cete_select_menu" role="listbox">
+          {models.length > LONG_MODEL_LIST && <label className="cete_model_search">
+            <Icon name="search" size={15} />
+            <input type="search" autoFocus value={query} aria-label={t("搜索模型")} placeholder={t("搜索模型")} spellCheck={false}
+              onChange={e => { setQuery(e.target.value); setFocusIdx(0) }}
+              onKeyDown={e => { if (!e.nativeEvent.isComposing) handleKeyDown(e) }} />
+          </label>}
+          {!options.length && <p className="cete_model_empty">{t("没有匹配的模型")}</p>}
           {options.map((opt, idx) => {
             const active = opt.key === value
             const focused = idx === focusIdx
@@ -166,9 +188,10 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
               )
             }
             const m = opt.model
-            return (
+            const heading = several && options[idx - 1]?.model?.provider !== m.provider
+            return <React.Fragment key={opt.key}>
+              {heading && <div className="cete_model_heading">{t(m.providerName)}</div>}
               <button
-                key={opt.key}
                 type="button"
                 role="option"
                 aria-selected={active}
@@ -189,12 +212,12 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
                     {!m.available ? <span className="cete_select_warn">{t("未配置凭据")}</span> : null}
                   </div>
                   <span className="cete_select_opt_sub">
-                    {t(m.providerName)}{m.description ? ` · ${m.description}` : ''}
+                    {several ? m.description ?? m.id : t(m.providerName) + (m.description ? ` · ${m.description}` : '')}
                   </span>
                 </div>
                 {active ? <span className="cete_select_check"><Icon name="check" size={14} strokeWidth={2.2} /></span> : null}
               </button>
-            )
+            </React.Fragment>
           })}
         </div>
       ) : null}

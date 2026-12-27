@@ -2,10 +2,14 @@
 
 [简体中文](#简体中文) · [English](#english) · [GitHub Releases](https://github.com/ZzimaR/cete/releases)
 
-## 未发布 · 更简单的记忆界面 / Unreleased · Simpler memory screens
+## 未发布 · 更简单的记忆界面，图表、公式与引用 / Unreleased · Simpler memory screens, diagrams, formulas and quotes
 
 ### 简体中文
 
+- **流程图和公式。** 回复里的 Mermaid 图直接画出来，可放大、可看源码，颜色跟随浅色或深色主题。数学公式按排版显示，写错的公式保持原文。金额和 `$HOME` 这类写法不会被当成公式。
+- **选中就能引用。** 在回复里选中一段话，点「引用追问」，这段话会随下一条消息一起发给模型。
+- **模型菜单。** 按服务商分组，模型较多时可以搜索。
+- **首页。** 还没有连接模型时，只提示连接模型，不再同时列出起步建议。
 - **记忆页。** 记忆按用在哪里分组，每条基本一行，左边内容、右边日期。查看原消息、置顶和编辑在指向时出现，其余操作收进菜单，手机上点「⋯」即可。待确认、已归档、已过期、经验学习和类型都在「筛选」里，有待确认的记忆时列表上方会提示。
 - **更正。** 只划掉过时的那句，仍然有效的部分保持原样，下面写明新说法。
 - **回复下方的来源。** 改为一行「参考了你说过的 N 句话」，展开后直接列出原话和日期，点箭头跳回原消息。
@@ -14,6 +18,10 @@
 
 ### English
 
+- **Diagrams and formulas.** Mermaid diagrams in replies are drawn in place. Enlarge them or view the source, and their colors follow the light or dark theme. Math is typeset, and invalid formulas stay as written. Prices and text such as `$HOME` are not treated as formulas.
+- **Quote a selection.** Select a passage in a reply and choose **Quote and ask** to send it along with your next message.
+- **Model menu.** Models are grouped by provider, with search when the list is long.
+- **Home screen.** Until a model is connected, it only asks you to connect one and no longer lists starter prompts.
 - **Memory page.** Memories are grouped by where they are used, mostly one line each with the text on the left and the date on the right. Viewing the original message, pinning and editing appear when you point at a memory, and other actions are in a menu. On a phone, tap "⋯". Pending, archived and expired memories, lessons and types are under Filter. A notice above the list appears when something needs your review.
 - **Corrections.** Only the outdated sentence is struck through. The part that still holds stays as it was, with the newer wording below.
 - **Sources below a reply.** One line now says how many things you said were used. Open it to see each quote with its date, and select the arrow to jump to the original message.

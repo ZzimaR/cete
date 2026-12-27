@@ -71,7 +71,9 @@ export function PickerMenu({ id, label, children, onDismiss, anchor }: {
       if (shown) placeNow()
       setOpen(shown)
       if (!shown) return onDismiss?.()
-      const focus = panel.querySelector<HTMLElement>('input[type=range], [aria-pressed=true]') ?? panel.querySelector('button')
+      const focus = panel.querySelector<HTMLElement>('input[type=range], input[type=search]')
+        ?? panel.querySelector<HTMLElement>('[aria-pressed=true]') ?? panel.querySelector('button')
+      panel.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
       focus?.focus({ preventScroll: true })
     }}>
     <div className="cete_model_heading">{label}</div>
@@ -193,7 +195,7 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
     {!busy && preview !== undefined && pointer.current === null &&
       <div className="cete_effort_hint">{t("按 Enter 确认，Esc 取消")}</div>}
     {reset && <button type="button" className="cete_effort_reset" disabled={busy} onClick={reset}>
-      <span>{t("跟随宿主")}</span>{inherited && <Icon name="check" size={15} />}
+      <span>{window.ceteDesktop ? t("跟随默认") : t("跟随宿主")}</span>{inherited && <Icon name="check" size={15} />}
     </button>}
     {error && <div role="alert">{t("设置未保存")}</div>}
   </PickerMenu>

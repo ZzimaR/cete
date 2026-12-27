@@ -1,17 +1,23 @@
 import type { Effort } from './reasoning.ts'
-import type { CustomProvider, CustomProviderId, ProviderId } from './providers.ts'
+import type { CustomProvider, CustomProviderId, Protocol, ProviderId } from './providers.ts'
+
+export type CredentialStorage = 'system' | 'session' | 'environment' | 'none'
 
 export interface DesktopSettings {
   provider: ProviderId
   model: string
   reasoningEffort: Effort
   hasKey: boolean
-  credentialStorage: 'system' | 'session' | 'environment' | 'none'
+  credentialStorage: CredentialStorage
+  /** Where the key of each provider is kept. */
+  keyStorage: Record<string, CredentialStorage>
   /** Per-provider boolean map indicating whether a credential is saved (never exposes keys). */
   configuredProviders: Record<string, boolean>
   /** Cached model IDs per provider (from connection test / model fetch). */
   providerModels: Record<string, string[]>
-  /** User-defined OpenAI-compatible custom providers. */
+  /** Models offered to agents, per provider. */
+  enabledModels: Record<string, string[]>
+  /** Endpoints the user added, including local servers. */
   customProviders: CustomProvider[]
   defaultWorkspace: string
   dataDir: string
@@ -27,7 +33,9 @@ export interface CustomProviderUpsert {
   name: string
   baseUrl: string
   model: string
+  protocol?: Protocol
   models?: string[]
+  enabled?: string[]
   /** Empty string clears saved key; undefined preserves existing key when baseUrl is unchanged. */
   apiKey?: string
 }
@@ -36,6 +44,7 @@ export interface TestConnectionInput {
   provider?: ProviderId
   /** Only honored for custom providers; built-in providers always use their fixed origin. */
   baseUrl?: string
+  protocol?: Protocol
   apiKey?: string
   model?: string
 }
@@ -46,13 +55,23 @@ export interface TestConnectionResult {
   error?: string
 }
 
-export type SettingsPatch = Partial<Omit<DesktopSettings, 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'providerModels' | 'customProviders'>> & {
+/** Change one provider without making it the default. */
+export interface ProviderUpdate {
+  id: ProviderId
+  /** Empty string clears the saved key. */
+  apiKey?: string
+  models?: string[]
+  enabled?: string[]
+}
+
+export type SettingsPatch = Partial<Omit<DesktopSettings, 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'keyStorage' | 'providerModels' | 'enabledModels' | 'customProviders'>> & {
   /** Empty string clears the saved key. Never returned to the renderer. */
   apiKey?: string
   expectedProvider?: ProviderId
   /** Save fetched model IDs for the active provider. */
   models?: string[]
-  /** Create or update a custom OpenAI-compatible provider. */
+  updateProvider?: ProviderUpdate
+  /** Create or update a custom provider. */
   upsertCustomProvider?: CustomProviderUpsert
   /** When upserting a custom provider, immediately switch to it. */
   activateCustomProvider?: boolean

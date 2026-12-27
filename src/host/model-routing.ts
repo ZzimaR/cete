@@ -119,6 +119,7 @@ export async function listDshModels(ctx: Context): Promise<{
     return {}
   }
 
+  const desktop = safeGetService(ctx, 'ceteDesktop') === true
   const providers = llm.listProviders()
   const models: AvailableModelInfo[] = []
   for (const p of providers) {
@@ -129,7 +130,7 @@ export async function listDshModels(ctx: Context): Promise<{
       for (const m of list) {
         models.push({
           provider: m.provider,
-          providerName: friendlyProviderName(p.id, p.name),
+          providerName: desktop ? p.name || p.id : friendlyProviderName(p.id, p.name),
           id: m.id,
           name: m.name,
           ...(m.description ? { description: m.description } : {}),
@@ -147,7 +148,7 @@ export async function listDshModels(ctx: Context): Promise<{
       for (const fb of DEEPSEEK_FALLBACK_CATALOG) {
         models.push({
           provider: p.id,
-          providerName: friendlyProviderName(p.id, p.name),
+          providerName: desktop ? p.name || p.id : friendlyProviderName(p.id, p.name),
           id: fb.id,
           name: fb.name,
           description: fb.description,

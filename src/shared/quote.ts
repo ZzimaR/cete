@@ -1,6 +1,7 @@
 import type { MessageQuote } from './types.ts'
 
-const MAX_QUOTE_PREVIEW = 240
+/** Long enough for a passage the user selected in a reply. */
+const MAX_QUOTE_PREVIEW = 1000
 const MAX_QUOTE_SENDER = 80
 const MAX_QUOTE_ID = 128
 

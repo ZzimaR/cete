@@ -282,6 +282,15 @@ export const conversationStyles = `
   line-height: 1.6;
 }
 .cete_user_text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cete_selection_quote {
+  position: fixed; inset: auto; margin: 0; padding: 7px 12px; gap: 6px; align-items: center;
+  border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface); box-shadow: 0 2px 5px #19181508, 0 10px 30px -10px #19181530;
+  color: var(--cete-fg); font: inherit; font-size: 13px; line-height: 1.3; cursor: pointer;
+}
+.cete_selection_quote:popover-open { display: inline-flex; animation: cete_in var(--cete-fast) ease-out; }
+.cete_selection_quote svg { color: var(--cete-fg-3); }
+.cete_selection_quote:hover { background: var(--cete-subtle); }
+.cete_selection_quote:focus-visible { outline: 2px solid var(--cete-accent-ring); }
 .cete_quote_card {
   display: inline-flex;
   align-items: center;

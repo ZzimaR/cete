@@ -133,8 +133,6 @@ code.cete_set_value { font-family: var(--cete-mono); font-size: 12px; }
 .cete_set_paused > button { flex: none; }
 .cete_set_status[data-state=true] { color: var(--cete-ok); }
 .cete_set_status[data-state=false] { color: var(--cete-err); }
-.cete_key_setup { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.cete_key_setup .cete_input { width: 220px; min-width: 0; height: 36px; }
 .cete_setting_choice { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 
 @media (forced-colors: active) {

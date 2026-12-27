@@ -38,6 +38,7 @@
     "lib/index.js",
     "lib/index.d.ts",
     "lib/client.js",
+    "lib/diagram.js",
     "icon.svg",
     "cordis.patch.yml",
     "docs/screenshots/butler-home.png",
@@ -149,8 +150,10 @@
     "diff": "8.0.4",
     "highlight.js": "^11.11.2",
     "lowlight": "^3.3.0",
+    "mermaid": "12.4.1",
     "playwright": "1.62.1",
     "react": "^19.1.0",
+    "temml": "0.14.1",
     "tsdown": "^0.12.9",
     "typescript": "^5.8.3"
   }

@@ -7,7 +7,6 @@ import { ProjectPicker } from './ProjectPicker.tsx'
 import { AgentModelPicker } from './AgentModelPicker.tsx'
 import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { Icon } from '../icons.tsx'
-import { DesktopModelPicker } from '../settings/DesktopOptions.tsx'
 import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
 import { chosenOrder, ReplyOrderLine, type ChosenOrder } from './ReplyOrderLine.tsx'
 import { SessionTelemetry } from './SessionTelemetry.tsx'
@@ -212,9 +211,6 @@ export function MessageComposer({
 
   const showMention = mentionOptions.length > 0
   const showSlash = !showMention && slashOptions.length > 0
-  const config = selectedBot.modelConfig
-  const desktopDefaults = !!window.ceteDesktop && selectedBot.kind === 'bot' &&
-    config.source !== 'custom' && !config.model && !config.reasoningEffort
 
   return (
     <>
@@ -524,8 +520,8 @@ export function MessageComposer({
           <span className="cete_composer_hint">{modifier ? t("Ctrl / ⌘ + Enter 发送")
             : sending && !parallel ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
         </div>
-        {desktopDefaults ? <DesktopModelPicker onConfigure={onConfigure} /> :
-          selectedBot.kind === 'bot' && onEditModel && <AgentModelPicker bot={selectedBot} status={modelStatus} onSaved={onBotSaved} onMore={onEditModel} />}
+        {selectedBot.kind === 'bot' && onEditModel && <AgentModelPicker bot={selectedBot} status={modelStatus} onSaved={onBotSaved} onMore={onEditModel}
+          onProviders={window.ceteDesktop ? onConfigure : undefined} />}
         <div className="cete_composer_right">
           {sending && direct && dispatchMode === 'chat' && !selectedSkillIds.length && (
             <button type="button" className="cete_btn" disabled={uploading}

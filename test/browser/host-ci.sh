@@ -18,6 +18,7 @@ cp evals/*.mjs "$root/cete/evals/"
 cp -R evals/roles evals/long "$root/cete/evals/"
 mkdir -p "$root/cete/node_modules"
 ln -s "$PWD/node_modules/react" "$root/cete/node_modules/react"
+ln -s "$PWD/node_modules/temml" "$root/cete/node_modules/temml"
 ln -s "$root/cete" "$profile/node_modules/dsh-cete"
 node - "$profile/package.json" <<'JS'
 const file = process.argv[2]

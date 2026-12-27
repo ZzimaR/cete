@@ -1,6 +1,9 @@
 import { isPreviewPath } from '../shared/workspacePreview.ts'
 import { WebLink, WorkspaceLink } from './WorkspaceLink.tsx'
 import { SourceLines } from './SourceLines.tsx'
+import { Diagram } from './diagram/Diagram.tsx'
+import { Formula } from './math.tsx'
+import { DISPLAY_MATH, INLINE_MATH, isFormula } from './mathRules.ts'
 import { createMentionIndex } from '../shared/mentions.ts'
 import { displayBotName, t } from './i18n.ts'
 import React, { createContext, useContext, useMemo, useState } from 'react'
@@ -122,7 +125,7 @@ export function BotInlineChip({
   )
 }
 
-function CodeBlock({ lang, code }: { lang: string; code: string }) {
+function CodeBlock({ lang, code, action }: { lang: string; code: string; action?: React.ReactNode }) {
   const [wrap, setWrap] = useState(true)
   const [copied, setCopied] = useState(false)
   const onCopy = () => {
@@ -136,6 +139,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
     <div className="cete_code_block">
       <div className="cete_code_head">
         <span>{lang || 'text'}</span>
+        {action}
         <button type="button" className="cete_icon_btn" aria-pressed={wrap} aria-label={t("自动换行")} title={t("自动换行")} onClick={() => setWrap(!wrap)}>
           <Icon name="wrap" size={14} />
         </button>
@@ -151,7 +155,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
 }
 
 // Order matters: code spans first so markup inside them stays literal.
-const INLINE_RE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\((<[^>]*>|[^)\s]+)\)|(https?:\/\/[^\s<>()\u3000-\u303f\uff00-\uffef]+[^\s<>().,;:!?'"\u3000-\u303f\uff00-\uffef])|(?<![A-Za-z0-9_-])((?:bot|room)-[a-z0-9]{6,20})(?![A-Za-z0-9_-])/
+const INLINE_RE = new RegExp(/(`+)([\s\S]*?[^`])\1(?!`)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\((<[^>]*>|[^)\s]+)\)|(https?:\/\/[^\s<>()\u3000-\u303f\uff00-\uffef]+[^\s<>().,;:!?'"\u3000-\u303f\uff00-\uffef])|(?<![A-Za-z0-9_-])((?:bot|room)-[a-z0-9]{6,20})(?![A-Za-z0-9_-])/.source + '|' + INLINE_MATH)
 
 // Structured references keep their identity after a rename. Never rebind a deleted member by name.
 export function MemberChip({ id, name }: { id?: string; name: string }) {
@@ -264,6 +268,15 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
       } else {
         nodes.push(m[10])
       }
+    } else {
+      const tex = m[11] ?? m[12]!
+      if (m[11] !== undefined && !isFormula(tex)) {
+        // Keep the first dollar as text and look for markup after it.
+        nodes.push(m[0][0]!)
+        rest = rest.slice(m.index + 1)
+        continue
+      }
+      nodes.push(<Formula key={k} tex={tex} raw={m[0]} />)
     }
     rest = rest.slice(m.index + m[0].length)
   }
@@ -317,9 +330,25 @@ function parseList(lines: string[], start: number): { node: ListNode; next: numb
   return { node, next: i }
 }
 
+/** A formula on its own lines can sit inside a paragraph or a list item. */
 function renderMultiline(text: string, key: string, mention: BotMentionCtxValue): React.ReactNode[] {
+  const out: React.ReactNode[] = []
+  let offset = 0
+  // A code span may show the delimiters themselves.
+  for (const match of text.includes('`') ? [] : text.matchAll(DISPLAY_MATH)) {
+    const before = text.slice(offset, match.index).replace(/\n$/, '')
+    if (before) out.push(...renderLines(before, key + '-' + offset, mention))
+    out.push(<Formula key={key + '-math-' + match.index} display tex={match[1] ?? match[2]!} raw={match[0]} />)
+    offset = match.index + match[0].length
+  }
+  const rest = offset ? text.slice(offset).replace(/^\n/, '') : text
+  if (rest || !offset) out.push(...renderLines(rest, key + '-' + offset, mention))
+  return out
+}
+
+function renderLines(text: string, key: string, mention: BotMentionCtxValue): React.ReactNode[] {
   return text.split('\n').map((ln, idx) => (
-    <React.Fragment key={idx}>
+    <React.Fragment key={`${key}-${idx}`}>
       {idx > 0 ? <br /> : null}
       {renderInline(ln, `${key}-${idx}`, mention)}
     </React.Fragment>
@@ -354,6 +383,7 @@ function renderList(node: ListNode, key: string, mention: BotMentionCtxValue): R
 function isBlockStart(line: string, nextLine: string | undefined): boolean {
   const t = line.trim()
   return /^```/.test(t)
+    || /^(?:\$\$|\\\[)/.test(t)
     || /^#{1,6}\s+/.test(line)
     || /^>\s?/.test(line)
     || LIST_RE.test(line)
@@ -386,9 +416,31 @@ function Markdown({ text, botMentions = true, workspace }: { text: string; botMe
           codeLines.push(lines[i] ?? '')
           i += 1
         }
-        if (i < lines.length) i += 1
-        out.push(<CodeBlock key={`b-${key++}`} lang={fence[2] || ''} code={codeLines.join('\n')} />)
+        const closed = i < lines.length
+        if (closed) i += 1
+        const lang = fence[2] || '', code = codeLines.join('\n')
+        const block = <CodeBlock key={`b-${key}`} lang={lang} code={code} />
+        // An unfinished block is still being written, so it stays code until its last line arrives.
+        if (closed && /^mermaid$/i.test(lang) && code.trim()) out.push(<Diagram key={`b-${key}`} code={code} source={action => <CodeBlock lang={lang} code={code} action={action} />} />)
+        else if (closed && /^math$/i.test(lang)) out.push(<Formula key={`b-${key}`} display tex={code} raw={code} />)
+        else out.push(block)
+        key += 1
         continue
+      }
+
+      const formula = /^(?:\$\$|\\\[)/.exec(trimmed)?.[0]
+      if (formula) {
+        const end = formula === '$$' ? '$$' : '\\]'
+        let last = i
+        let inner = trimmed.slice(2)
+        while (!inner.includes(end) && last + 1 < lines.length) inner += '\n' + lines[++last]
+        const at = inner.indexOf(end)
+        // Text after the formula makes it part of a paragraph.
+        if (at > 0 && !inner.slice(at + 2).trim()) {
+          out.push(<Formula key={`b-${key++}`} display tex={inner.slice(0, at)} raw={formula + inner.slice(0, at) + end} />)
+          i = last + 1
+          continue
+        }
       }
 
       if (trimmed === '') {

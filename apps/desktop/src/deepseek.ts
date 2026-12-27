@@ -1,33 +1,35 @@
-import { effortNames, supportedEfforts } from '../../../src/shared/reasoning.ts'
+import { claudeWindow, defaultEffort, effortNames, supportedEfforts, type Effort } from '../../../src/shared/reasoning.ts'
 import { providerUsage } from '../../../src/host/turns/telemetry.ts'
 import type { DesktopSettings } from '../../../src/shared/desktop.ts'
+import { anthropicHeaders, anthropicRequest, anthropicUrl, readAnthropic, ThinkingStore } from './anthropic.ts'
 
 import {
   isBuiltInProvider,
   isCustomProviderId,
   normalizeProviderBaseUrl,
+  isProvider,
   official,
+  officialModels,
   providers,
   resolveProviderInfo,
+  supportsImages,
   validModel,
+  type BuiltInProviderId,
   type CustomProvider,
+  type Protocol,
   type ProviderId,
 } from '../../../src/shared/providers.ts'
 
-export const catalog = [
-  { id: 'deepseek-flash', name: 'DeepSeek Flash', inputModalities: ['text', 'image'] },
-  { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', inputModalities: ['text'] },
-]
-export const provider = official
 export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps'> & {
   provider?: ProviderId
   customProviders?: CustomProvider[]
   providerModels?: Record<string, string[]>
+  enabledModels?: Record<string, string[]>
 }
 export type ToolSchema = { name: string; description: string; parameters: unknown }
 export interface Call { type: 'tool-call'; name: string; id: string; arguments: string }
 export type Block = Call | { type: 'text' | 'reasoning'; text: string } | { type: 'image'; attachment: { url: string } }
-export type Message = { role: 'user' | 'assistant' | 'tool' | 'system'; content: Block[]; toolCallId?: string }
+export type Message = { role: 'user' | 'assistant' | 'tool' | 'system'; content: Block[]; toolCallId?: string; isError?: boolean }
 export interface Input {
   model: string
   provider?: string
@@ -55,21 +57,24 @@ function encodeMessage(m: Message, id: ProviderId) {
     ...(reasoning && !['openai', 'gemini', 'groq'].includes(id) && !isCustomProviderId(id) ? { reasoning_content: reasoning } : {}) }
 }
 
-function checkError(status: number): never {
+function checkError(status: number, images = false): never {
   if (status === 401 || status === 403) throw Error('API Key 无效或无权访问，请在设置中检查。', { cause: 'rejected' })
   if (status === 402) throw Error('API 账户余额不足。')
   if (status === 429) throw Error('已达到 API 速率限制，请稍后重试。')
+  if (images && [400, 404, 415, 422].includes(status)) throw Error('这个模型可能不支持图片，请换一个模型或移除图片。HTTP ' + status)
   throw Error('模型请求失败，HTTP ' + status)
 }
 
-export async function checkConnection(key: string, model: string, id: ProviderId = official, customUrl?: string) {
+export async function checkConnection(key: string, model: string, id: ProviderId = official, customUrl?: string,
+  customProtocol: Protocol = 'openai') {
   const builtIn = isBuiltInProvider(id)
   const baseUrl = builtIn ? providers[id].url : normalizeProviderBaseUrl(customUrl)
   if (!baseUrl) throw Error('请检查自定义服务商地址。')
   if (builtIn && !key) throw Error('请先在设置中添加 API Key。')
-  const headers: Record<string, string> = {}
-  if (key) headers.Authorization = 'Bearer ' + key
-  const response = await fetch(baseUrl + '/models', {
+  const protocol = id === 'anthropic' ? 'anthropic' : builtIn ? 'openai' : customProtocol
+  const headers: Record<string, string> = protocol === 'anthropic' ? anthropicHeaders(key, !builtIn)
+    : key ? { Authorization: 'Bearer ' + key } : {}
+  const response = await fetch(protocol === 'anthropic' ? anthropicUrl(baseUrl, 'models') + '?limit=1000' : baseUrl + '/models', {
     headers, redirect: 'error', signal: AbortSignal.timeout(15000),
   })
   if (response.status === 404 || response.status === 405) return { status: 'unsupported' as const }
@@ -85,6 +90,8 @@ export async function checkConnection(key: string, model: string, id: ProviderId
 interface Delta {
   content?: string
   reasoning_content?: string
+  /** The name used by OpenRouter, Ollama and LM Studio. */
+  reasoning?: string
   tool_calls?: { index: number; id?: string; function?: { name?: string; arguments?: string } }[]
 }
 interface Frame {
@@ -119,67 +126,89 @@ export async function* parseStream(body: ReadableStream<Uint8Array>) {
   }
 }
 
+/** Talks to every connected provider. The settings decide which one an agent without its own model uses. */
 export class DeepSeek {
   private settings: () => ModelSettings
-  private key: () => string
-  constructor(settings: () => ModelSettings, key: () => string) {
+  private key: (id: ProviderId) => string
+  private thinking = new ThinkingStore()
+  constructor(settings: () => ModelSettings, key: (id: ProviderId) => string) {
     this.settings = settings
     this.key = key
   }
 
-  private resolveActive(settings: ModelSettings) {
-    const id = settings.provider ?? official
-    const info = resolveProviderInfo(id, settings.customProviders)
-    if (!info) throw Error('当前服务商配置无效，请在设置中检查。')
-    return info
+  /** The default provider comes first and is listed even before it has a key. */
+  listProviders() {
+    const settings = this.settings()
+    const active = settings.provider ?? official
+    const connected = [...(Object.keys(providers) as BuiltInProviderId[]).filter(id => this.key(id)),
+      ...(settings.customProviders ?? []).map(item => item.id)]
+    return [...new Set<ProviderId>([active, ...connected])].flatMap(id => {
+      const info = resolveProviderInfo(id, settings.customProviders)
+      return info ? [{ id, name: info.name }] : []
+    })
   }
 
-  listProviders() {
-    const active = this.resolveActive(this.settings())
-    return [{ id: active.id, name: active.name }]
-  }
-  listModels() {
+  listModels(id: string = this.settings().provider ?? official) {
     const settings = this.settings()
-    const id = settings.provider ?? official
-    if (id === official) return catalog.map(m => ({ ...m, provider }))
-    const seen = new Set<string>([settings.model, ...(settings.providerModels?.[id] ?? [])])
-    return [...seen].filter(m => validModel(id, m)).map(m => ({
-      id: m, name: m, provider: id, inputModalities: ['text'],
-    }))
+    if (!isProvider(id, settings.customProviders)) return []
+    const offered = settings.enabledModels?.[id] ?? (id === official ? officialModels.map(item => item.id)
+      : [...(id === settings.provider ? [settings.model] : []), ...(settings.providerModels?.[id] ?? [])])
+    return [...new Set(offered)].filter(m => validModel(id, m)).map(model => {
+      const known = id === official ? officialModels.find(item => item.id === model) : undefined
+      const images = supportsImages(model)
+      return { id: model, name: known?.name ?? model, provider: id,
+        inputModalities: known?.inputModalities ?? (images ? ['text', 'image'] : undefined) }
+    })
   }
-  resolveModelInfo() {
-    const { provider: id = official, model, reasoningEffort } = this.settings()
+
+  private effortFor(id: ProviderId, model: string, wanted?: string): { levels: Effort[]; effort: Effort } {
+    const settings = this.settings()
     const levels = supportedEfforts(id, model)
+    const inherited = id === (settings.provider ?? official) ? settings.reasoningEffort : undefined
+    return { levels, effort: levels.find(level => level === wanted) ?? levels.find(level => level === inherited) ?? defaultEffort(levels) }
+  }
+
+  resolveModelInfo(provider?: string, model = this.settings().model) {
+    const settings = this.settings()
+    const id = provider ?? settings.provider ?? official
+    if (!isProvider(id, settings.customProviders)) return {}
+    const { levels, effort } = this.effortFor(id, model)
     if (!levels.length) return {}
     return {
-      ...(id === official ? { context: { contextWindow: 1_000_000 } } : {}),
-      reasoning: { defaultEffort: reasoningEffort,
-        efforts: levels.map(level => ({ id: level, name: effortNames[level] })) },
+      ...(id === official ? { context: { contextWindow: 1_000_000 } } : id === 'anthropic' ? { context: { contextWindow: claudeWindow(model) } } : {}),
+      reasoning: { defaultEffort: effort, efforts: levels.map(level => ({ id: level, name: effortNames[level] })) },
     }
   }
 
   async *stream(input: Input) {
     const settings = this.settings()
-    const active = this.resolveActive(settings)
-    const id = active.id
-    if (input.provider && input.provider !== id) throw Error('请先在设置中切换到该模型的服务商。')
-    const model = input.model || settings.model
-    const knownModels = settings.providerModels?.[id] ?? []
-    const allowedModel = id === official || model === settings.model || knownModels.includes(model)
+    const id = input.provider || settings.provider || official
+    const target = isProvider(id, settings.customProviders) ? resolveProviderInfo(id, settings.customProviders) : undefined
+    if (!target || !isProvider(id, settings.customProviders)) throw Error('这个模型的服务商已被移除，请重新选择模型。')
+    const model = input.model || (id === settings.provider ? settings.model : target.model)
+    const allowedModel = id === official || (id === settings.provider && model === settings.model) ||
+      settings.enabledModels?.[id]?.includes(model) || settings.providerModels?.[id]?.includes(model)
     if (!validModel(id, model) || !allowedModel) throw Error('未知的模型。')
-    if ((id !== official || model !== 'deepseek-flash') && input.messages.some(m => m.content.some(b => b.type === 'image'))) {
-      throw Error('图片消息请选择 DeepSeek Flash。')
+    const images = input.messages.some(m => m.content.some(b => b.type === 'image'))
+    if (images && id === official && model !== 'deepseek-flash') throw Error('图片消息请选择 DeepSeek Flash。')
+    const key = this.key(id)
+    if (!target.isCustom && !key) throw Error('请在设置中添加 ' + target.name + ' 的 API Key。')
+    const { levels, effort } = this.effortFor(id, model, input.reasoningEffort)
+    if (target.protocol === 'anthropic') {
+      const { body, prefix } = anthropicRequest(input, { model, effort, isCustom: target.isCustom, thinking: this.thinking })
+      const response = await fetch(anthropicUrl(target.url, 'messages'), {
+        method: 'POST', redirect: 'error', signal: input.signal, body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json', ...anthropicHeaders(key, target.isCustom) },
+      })
+      if (!response.ok || !response.body) checkError(response.status, images)
+      yield* readAnthropic(parseStream(response.body), (call, blocks) => this.thinking.remember(call, blocks, prefix))
+      return
     }
-    const key = this.key()
-    if (!active.isCustom && !key) throw Error('请在设置中添加 API Key。')
-    const levels = supportedEfforts(id, model)
-    const selected = input.reasoningEffort || settings.reasoningEffort
-    const effort = levels.find(level => level === selected) ?? (levels.includes(settings.reasoningEffort) ? settings.reasoningEffort : 'off')
     const messages = input.messages.map(message => encodeMessage(message, id))
     if (input.system) messages.unshift({ role: 'system', content: input.system })
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
     if (key) headers.Authorization = 'Bearer ' + key
-    const response = await fetch(active.url + '/chat/completions', {
+    const response = await fetch(target.url + '/chat/completions', {
       method: 'POST', redirect: 'error', signal: input.signal,
       headers,
       body: JSON.stringify({
@@ -196,13 +225,14 @@ export class DeepSeek {
           : { max_tokens: input.maxTokens }),
       }),
     })
-    if (!response.ok || !response.body) checkError(response.status)
+    if (!response.ok || !response.body) checkError(response.status, images)
     const calls = new Map<number, Call>()
     let finish: string | undefined
     for await (const frame of parseStream(response.body)) {
       const choice = frame.choices?.[0]
       const delta = choice?.delta
-      if (delta?.reasoning_content) yield { type: 'reasoning-delta' as const, index: 0, text: delta.reasoning_content }
+      const thought = delta?.reasoning_content || delta?.reasoning
+      if (typeof thought === 'string' && thought) yield { type: 'reasoning-delta' as const, index: 0, text: thought }
       if (delta?.content) yield { type: 'text-delta' as const, index: 1, text: delta.content }
       for (const tc of delta?.tool_calls ?? []) {
         let call = calls.get(tc.index)

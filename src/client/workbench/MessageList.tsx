@@ -13,6 +13,7 @@ import { ceteApi } from '../api.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
 import { ContextTraceBar, formatDuration, MessageActions } from '../chatParts.tsx'
 import { ReplyProcess } from './ReplyProcess.tsx'
+import { SelectionQuote } from './SelectionQuote.tsx'
 import { Icon } from '../icons.tsx'
 import { failureCause, failureText } from '../attention/failure.ts'
 import { ReplyEnding } from '../attention/ReplyEnding.tsx'
@@ -452,6 +453,13 @@ export function MessageList({
       ) : null}
       {historyError ? <div role="alert" className="cete_hint">{historyError}</div> : null}
       {rendered}
+      {!archived && <SelectionQuote onQuote={(messageId, preview) => {
+        const msg = messages.find(item => item.id === messageId)
+        if (!msg) return
+        const senderId = msg.senderId ?? selectedBot.id
+        const senderName = displayBotName(senderId, msg.senderName || botById.get(senderId)?.name || selectedBot.name)
+        quoteMessage({ messageId, role: 'bot', senderId, senderName, preview })
+      }} />}
       {profile?.kind === 'bot' && <MemberProfile bot={profile} inRoom={selectedBot.kind === 'room'}
         onClose={() => setProfileId('')}
         onDM={() => { setProfileId(''); selectItem(profile.id) }}

@@ -21,6 +21,15 @@ export function modelName(model: { id: string; name: string }): string {
   return label === model.id ? model.name : label
 }
 
+/** Menus with more models than this get a search box. */
+export const LONG_MODEL_LIST = 8
+
+/** Every typed word has to appear in the model or its provider. */
+export function matchesModel(model: { id: string; name: string; providerName: string }, query: string) {
+  const text = [model.id, modelName(model), model.providerName, t(model.providerName)].join(' ').toLowerCase()
+  return query.toLowerCase().split(/\s+/).every(word => text.includes(word))
+}
+
 export type EditorMode = { open: boolean; openModel?: boolean; permissions?: boolean; workspace?: boolean; memory?: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }
 export type BotStateFor = (id: string) => {
   state: AvatarState

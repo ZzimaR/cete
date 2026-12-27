@@ -6,7 +6,8 @@ import { Icon } from './icons.tsx'
 import { ensureCeteStyles } from './styles.ts'
 import { AgentOptions } from './settings/AgentOptions.tsx'
 import { BackupOptions } from './settings/BackupOptions.tsx'
-import { DesktopModels, DesktopWindow } from './settings/DesktopOptions.tsx'
+import { DesktopWindow } from './settings/DesktopOptions.tsx'
+import { DesktopModels } from './settings/ModelProviders.tsx'
 import { HostModels } from './settings/HostModels.tsx'
 import { SaveReport, SaveStatus } from './settings/rows.tsx'
 import { StorageOptions } from './settings/StorageOptions.tsx'
@@ -148,7 +149,7 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
 
   const sections: Record<SettingsSection, { label: string; icon: React.ComponentProps<typeof Icon>['name']; keywords: string }> = {
     models: { label: t("模型"), icon: 'cpu',
-      keywords: '模型 连接 密钥 服务商 推理 model provider deepseek moonshot kimi qwen 阿里云 百炼 千问 zhipu 智谱 glm siliconflow 硅基流动 openai gpt google gemini groq openrouter api key reasoning effort' },
+      keywords: '模型 连接 密钥 服务商 推理 model provider deepseek moonshot kimi qwen 阿里云 百炼 千问 zhipu 智谱 glm siliconflow 硅基流动 anthropic claude ollama lm studio 本地 openai gpt google gemini groq openrouter api key reasoning effort' },
     agents: { label: t("智能体默认值"), icon: 'users',
       keywords: '智能体 默认 工具 步数 工作目录 记忆 语义 召回 原话 atlas 提醒 超时 上下文 附件 执行 agents defaults tools steps workspace folder memory recall timeout context attachments' },
     appearance: { label: t("外观"), icon: 'sun',

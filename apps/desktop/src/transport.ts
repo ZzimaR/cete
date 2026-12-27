@@ -6,7 +6,7 @@ export type TraySummary = {
 
 export type Command =
   | { kind: 'overview' }
-  | { kind: 'configure'; settings: DesktopSettings; key: string }
+  | { kind: 'configure'; settings: DesktopSettings; keys: Record<string, string> }
   | { kind: 'request'; id: number; url: string; contentType: string; method: string; body?: Uint8Array }
   | { kind: 'cancel'; id: number }
   | { kind: 'check-exit' }

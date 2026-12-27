@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Options } from 'tsdown'
 
 const CLIENT_PACKAGE_ID = 'dsh-cete'
@@ -33,6 +34,12 @@ function dshClientLoaderWrapper(id: string) {
       return { code: wrapped, map: null }
     },
   }
+}
+
+/** Diagrams ship without the ELK layout engine and KaTeX, which would double the size of the file. */
+const omitOptionalMermaid = {
+  name: 'omit-optional-mermaid',
+  resolveId: (id: string) => id === 'katex' || id.startsWith('elkjs') ? fileURLToPath(new URL('./src/client/diagram/omitted.ts', import.meta.url)) : null,
 }
 
 export default defineConfig([
@@ -78,5 +85,20 @@ export default defineConfig([
       '@deepseek-ai/dsh-client-ui-dockkit',
     ],
     plugins: [dshClientLoaderWrapper(CLIENT_PACKAGE_ID)],
+  },
+  {
+    entry: { diagram: 'src/client/diagram/asset.ts' },
+    inputOptions,
+    outputOptions: { codeSplitting: false, entryFileNames: '[name].js' },
+    outDir: 'lib',
+    format: ['iife'],
+    platform: 'browser',
+    target: 'es2022',
+    dts: false,
+    clean: false,
+    sourcemap: false,
+    minify: true,
+    noExternal: /.*/,
+    plugins: [omitOptionalMermaid],
   },
 ])

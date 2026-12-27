@@ -189,6 +189,14 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
+      path: '/api/cete/diagram',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: wrap(async () => new Response(new Uint8Array(await readFile(new URL('./diagram.js', import.meta.url))), {
+        headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' },
+      })),
+    },
+    {
       path: '/api/cete/status',
       methods: ['GET'],
       requestBody: 'buffered',
