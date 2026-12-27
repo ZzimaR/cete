@@ -46,7 +46,6 @@ export const enSettings: Record<string, string> = {
   "服务商、密钥和账号由 DSH 统一管理，请前往 DSH 的「设置 → 模型」修改。": "DSH manages providers, keys and accounts. Change them in DSH under Settings → Models.",
   "当前模型": "Current model",
   "还没有可用的模型。": "No model is available yet.",
-  "默认服务商": "Default provider",
   "跟随 DSH": "Follow DSH",
   "请输入 {min} 到 {max} 之间的整数。": "Enter a whole number from {min} to {max}.",
   "未能保存，请检查后重试。": "Could not save. Check the value and try again.",

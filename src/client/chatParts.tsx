@@ -18,6 +18,13 @@ export function formatDuration(ms: number): string {
   return t("{minutes} 分 {seconds} 秒", { minutes: Math.floor(total / 60), seconds: total % 60 })
 }
 
+/** Whole seconds, for a running clock and the time a reply took. */
+export function formatSeconds(ms: number): string {
+  const total = Math.max(1, Math.floor(ms / 1000))
+  return total < 60 ? t("{seconds} 秒", { seconds: total })
+    : t("{minutes} 分 {seconds} 秒", { minutes: Math.floor(total / 60), seconds: total % 60 })
+}
+
 /** Re-renders every `intervalMs` while `active` so live timers tick. */
 export function useTicker(active: boolean, intervalMs = 100): number {
   const [now, setNow] = useState(() => Date.now())
@@ -30,31 +37,24 @@ export function useTicker(active: boolean, intervalMs = 100): number {
 }
 
 /**
- * Collapsible reasoning block.
- * - live: shimmering thinking label + ticking timer, body follows new text until the reader scrolls up.
- * - done: completed thinking label with elapsed duration, collapsed by default.
+ * The reasoning behind a reply. It follows new text until the reader scrolls up.
+ * With no steps beside it, the text needs no heading of its own.
  */
-export function ThinkingBlock({ text, live, startedAt, thinkingMs, defaultExpanded = false }: {
+export function ThinkingBlock({ text, live, startedAt, thinkingMs, only = false }: {
   text: string
   live: boolean
   startedAt?: number
   thinkingMs?: number
-  defaultExpanded?: boolean
+  only?: boolean
 }) {
-  const [open, setOpen] = useState(live && defaultExpanded)
+  // Text that was already on screen stays there when the first step arrives.
+  const [opened, setOpen] = useState(only)
+  const open = only || opened
   const bodyRef = useRef<HTMLDivElement | null>(null)
-  const now = useTicker(live)
-  const prevLive = useRef(live)
+  const now = useTicker(live && !only)
   const followText = useRef(true)
 
-  useEffect(() => {
-    if (prevLive.current !== live) {
-      followText.current = true
-      setOpen(live && defaultExpanded)
-    }
-    prevLive.current = live
-  }, [live, defaultExpanded])
-
+  useEffect(() => { if (live) followText.current = true }, [live])
   useEffect(() => {
     if (live && open && followText.current && bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight
   }, [text, live, open])
@@ -62,16 +62,13 @@ export function ThinkingBlock({ text, live, startedAt, thinkingMs, defaultExpand
   const elapsed = (thinkingMs ?? 0) + (live && startedAt ? Math.max(0, now - startedAt) : 0)
   return (
     <div className="cete_think" data-live={live} data-open={open}>
-      <button type="button" className="cete_think_head" aria-expanded={open} onClick={() => setOpen(v => !v)}>
-        <Icon name="brain" size={14} />
-        {live ? (
-          <span className="cete_shimmer">{t("正在思考")}</span>
-        ) : (
-          <span>{elapsed > 0 ? t("思考了 {duration}", { duration: formatDuration(elapsed) }) : t("思考过程")}</span>
-        )}
-        {live && elapsed > 0 ? <span className="cete_think_timer">{formatDuration(elapsed)}</span> : null}
-        <Icon name="chevronDown" size={14} className="cete_think_chev" />
-      </button>
+      {!only && <button type="button" className="cete_step_head cete_think_head" aria-expanded={open} onClick={() => setOpen(v => !v)}>
+        <span className="cete_step_icon" />
+        <span className="cete_step_name">{live ? t("正在思考") : thinkingMs ? t("思考了 {duration}", { duration: formatDuration(elapsed) }) : t("思考过程")}</span>
+        <span className="cete_step_args" />
+        {live && elapsed >= 1000 && <span className="cete_step_dur">{formatSeconds(elapsed)}</span>}
+        <Icon name="chevronRight" size={13} />
+      </button>}
       <div className="cete_collapse" data-open={open} inert={!open}>
         <div className="cete_collapse_inner">
           <div ref={bodyRef} className="cete_think_body" data-live={live} onScroll={event => {
@@ -161,31 +158,27 @@ const activityLabels: Record<Activity, [string, string]> = localize({
   other: ["调用工具", "调用工具 {count} 次"],
 })
 
+/** What the finished steps did. Failures are shown next to it in their own colour. */
 export function processSummary(steps: ToolStep[], live = false): string {
-  const { done, active, failed, declined } = activityCounts(steps)
+  const { done, active, declined } = activityCounts(steps)
   const highlights = Array.from(done, ([kind, count]) => t(activityLabels[kind][1], { count }))
   if (active.length && !live) highlights.push(t("{count} 项没有返回结果", { count: active.length }))
-  if (failed.length) highlights.push(t("{count} 项失败", { count: failed.length }))
   if (declined.length) highlights.push(t("{count} 项被你拒绝", { count: declined.length }))
   return highlights.join(' · ')
-}
-
-function activityIcon(name: string) {
-  switch (toolActivity(name)) {
-    case 'command': return 'terminal'
-    case 'read': return 'file'
-    case 'edit': return 'edit'
-    case 'image': return 'image'
-    case 'search': case 'web': return 'search'
-    case 'delegate': case 'handoff': case 'consult': case 'child': return 'users'
-    default: return 'wrench'
-  }
 }
 
 const actionNames: Partial<Record<Activity, string>> = localize({
   command: "执行命令", read: "读取", edit: "编辑", web: "查询网页", search: "检索", image: "查看图片",
   child: "启动子代理", delegate: "派发后台任务", handoff: "移交发言",
 })
+
+/** The running step in a few words, and what it works on. */
+export function stepSummary(step: ToolStep, root?: string): { label: string; target: string } {
+  return {
+    label: stepActionLabel(step.name, toolActivity(step.name), true),
+    target: step.name === 'cete_dm' ? step.dmTargetName ?? '' : shortenPathArg(summarizeArgs(step.argsPreview), root),
+  }
+}
 
 function StepDetail({ step, live, workspace }: { step: ToolStep; live: boolean; workspace?: WorkspaceLinks }) {
   const [copied, setCopied] = useState<boolean>()
@@ -232,74 +225,45 @@ function StepDetail({ step, live, workspace }: { step: ToolStep; live: boolean; 
   </div>
 }
 
-export function ToolSteps({ steps, live, defaultExpanded = true, senderId, senderName, workspace, waitingCalls }: {
+export function ToolSteps({ steps, live, senderId, senderName, workspace, waitingCalls }: {
   /** Calls that wait for the user's approval. */
   waitingCalls?: ReadonlySet<string>
   workspace?: WorkspaceLinks
   steps: ToolStep[]
   live: boolean
-  defaultExpanded?: boolean
   senderId?: string
   senderName?: string
 }) {
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [listOpen, setListOpen] = useState(defaultExpanded)
   const listRef = useRef<HTMLDivElement | null>(null)
   const stickToBottomRef = useRef(true)
-  const prevOpenRef = useRef(listOpen)
   const mention = useBotMention()
-  const { active, failed } = activityCounts(steps)
+  const { active } = activityCounts(steps)
   const isWaiting = (step: ToolStep) => step.status === 'running' && Boolean(waitingCalls?.has(step.callId))
-  const now = useTicker(live && active.some(step => !isWaiting(step)), 500)
+  const now = useTicker(live && active.some(step => !isWaiting(step)), 1000)
 
   useEffect(() => {
-    setListOpen(defaultExpanded)
-  }, [defaultExpanded])
-
-  useEffect(() => {
-    const justOpened = !prevOpenRef.current && listOpen
-    prevOpenRef.current = listOpen
-    if (justOpened) stickToBottomRef.current = true
-    if (live && listOpen && listRef.current && (justOpened || stickToBottomRef.current)) {
-      listRef.current.scrollTop = listRef.current.scrollHeight
-    }
-  }, [live, listOpen, steps.length])
-
-  const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget
-    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 24
-  }
+    if (live && listRef.current && stickToBottomRef.current) listRef.current.scrollTop = listRef.current.scrollHeight
+  }, [live, steps.length])
 
   if (steps.length === 0) return null
 
-  const collapsible = live && steps.length > 1
-  const collapsed = collapsible && !listOpen
-  const visibleSteps = collapsed ? [...failed, ...active.slice(-1)] : steps
-  const summary = processSummary(steps, live)
-
   return (
-    <div className="cete_steps" data-collapsed={collapsed ? 'true' : undefined}>
-      {collapsible && (
-        <button type="button" className="cete_steps_toggle" aria-expanded={listOpen} onClick={() => setListOpen(v => !v)}>
-          <Icon name="layers" size={14} />
-          <span className="cete_steps_toggle_label">
-            {summary}{summary && active.length ? ' · ' : ''}
-            {active.length > 0 && t("{count} 项进行中", { count: active.length })}
-          </span>
-          <Icon name={listOpen ? 'chevronDown' : 'chevronRight'} size={13} />
-        </button>
-      )}
-      <div
-        ref={listRef}
-        className={live && listOpen && steps.length > 1 ? 'cete_steps_scroll' : undefined}
-        onScroll={live && listOpen && steps.length > 1 ? handleListScroll : undefined}
-      >
-      {visibleSteps.map(step => {
+    <div className="cete_steps">
+      <div ref={listRef} onScroll={live ? event => {
+        const el = event.currentTarget
+        stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 24
+      } : undefined}>
+      {steps.map(step => {
         const isOpen = expanded === step.callId
         const waiting = live && isWaiting(step)
         const running = live && step.status === 'running' && !waiting
         const dur = (step.endedAtMs ?? (running ? now : step.startedAtMs)) - step.startedAtMs
-        const duration = waiting ? t("等你批准") : step.declined ? t("你已拒绝") : step.status === 'error' ? t("失败") : !live && step.status === 'running' ? t("未返回") : formatDuration(dur)
+        // Most steps take no time worth reading.
+        const time = dur >= 1000 ? formatSeconds(dur) : ''
+        const duration = waiting ? t("等你批准") : step.declined ? t("你已拒绝")
+          : step.status === 'error' ? [t("失败"), time].filter(Boolean).join(' · ')
+          : !live && step.status === 'running' ? t("未返回") : time
         const kind = toolActivity(step.name)
         const isDm = step.name === 'cete_dm'
         const dmArgs = isDm ? parseArgs(step.argsPreview) : undefined
@@ -320,11 +284,9 @@ export function ToolSteps({ steps, live, defaultExpanded = true, senderId, sende
           const target = dmBot ? <BotInlineChip bot={dmBot} onSelect={mention.onSelect} compact />
             : <span>{recipientName}</span>
           return (
-            <div key={step.callId} className="cete_step cete_dm_step" data-status={step.status}>
+            <div key={step.callId} className="cete_step cete_dm_step" data-status={!live && step.status === 'running' ? 'unknown' : step.status}>
               <div className="cete_step_head">
-                <span className="cete_dm_icon">
-                  {running ? <span className="cete_spinner" /> : <Icon name="mail" size={15} strokeWidth={2} />}
-                </span>
+                <span className="cete_step_icon" />
                 <span className="cete_dm_title">
                   <button type="button" className="cete_dm_toggle" aria-expanded={isOpen}
                     onClick={() => setExpanded(isOpen ? null : step.callId)}>{t("协作私信")}</button>
@@ -333,7 +295,7 @@ export function ToolSteps({ steps, live, defaultExpanded = true, senderId, sende
                 </span>
                 <span className="cete_step_args" title={dmMsg}>{!isOpen && dmMsg}</span>
                 <span className="cete_step_dur">{duration}</span>
-                <Icon name={isOpen ? "chevronDown" : "chevronRight"} size={14} />
+                <Icon name="chevronRight" size={13} />
               </div>
               <div className="cete_collapse" data-open={isOpen} inert={!isOpen}>
                 <div className="cete_collapse_inner">
@@ -377,17 +339,15 @@ export function ToolSteps({ steps, live, defaultExpanded = true, senderId, sende
         }
 
         return (
-          <div key={step.callId} className="cete_step" data-status={step.declined ? 'declined' : step.status} data-waiting={waiting || undefined}>
+          <div key={step.callId} className="cete_step" data-status={step.declined ? 'declined' : !live && step.status === 'running' ? 'unknown' : step.status} data-waiting={waiting || undefined}>
             <button type="button" className="cete_step_head" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : step.callId)}>
-              <span className="cete_step_icon">
-                {waiting ? <Icon name="ask" size={14} /> : step.status === 'error' ? <Icon name="x" size={13} /> : <Icon name={activityIcon(step.name)} size={14} />}
-              </span>
-              <span className={running ? 'cete_step_name cete_shimmer' : 'cete_step_name'} title={step.name}>
+              <span className="cete_step_icon" />
+              <span className="cete_step_name" title={step.name}>
                 {stepActionLabel(step.name, kind, running)}
               </span>
               <span className="cete_step_args" title={step.argsPreview}>{shortenPathArg(summarizeArgs(step.argsPreview), workspace?.root)}</span>
               <span className="cete_step_dur">{duration}</span>
-              <Icon name={isOpen ? "chevronDown" : "chevronRight"} size={13} />
+              <Icon name="chevronRight" size={13} />
             </button>
             <div className="cete_collapse" data-open={isOpen} inert={!isOpen}>
               <div className="cete_collapse_inner">
@@ -402,7 +362,7 @@ export function ToolSteps({ steps, live, defaultExpanded = true, senderId, sende
   )
 }
 
-/** Animated "diving" placeholder shown before the first token arrives. */
+/** Shown while a conversation or list is loading. */
 export function DivingIndicator({ label }: { label: string }) {
   return (
     <div className="cete_diving" role="status">
@@ -571,7 +531,7 @@ export function MessageActions({
       ) : null}
       {onSaveMemory ? (
         <button type="button" className="cete_icon_btn cete_remember_btn" title={t("保存为记忆")} aria-label={t("保存为记忆")} disabled={disabled} onClick={onSaveMemory}>
-          <Icon name="brain" size={14} /><span>{t("记忆")}</span>
+          <Icon name="brain" size={15} />
         </button>
       ) : null}
       {onSaveSkill ? (

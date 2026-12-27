@@ -8,17 +8,18 @@ export function useConfigForm(form: ConfigPageForm | undefined) {
   const [pending, setPending] = useState<Record<string, unknown>>({})
   const read = <T,>(key: string, fallback: T): T =>
     (Object.hasOwn(pending, key) ? pending[key] : form?.state.value?.[key] ?? fallback) as T
-  const save = async (key: string, value: unknown) => {
+  const saveAll = async (values: Record<string, unknown>) => {
     if (!form?.state.writable) return false
-    setPending(prev => ({ ...prev, [key]: value }))
-    // Each save touches one key the reader just chose, so it does not depend on an earlier revision.
-    const saved = await report(form.mutate([{ op: 'set', path: [key], value }]))
+    setPending(prev => ({ ...prev, ...values }))
+    // Each save touches only what the reader just chose, so it does not depend on an earlier revision.
+    const saved = await report(form.mutate(Object.entries(values).map(([key, value]) => ({ op: 'set', path: [key], value }))))
     setPending(prev => {
       const next = { ...prev }
-      if (next[key] === value) delete next[key]
+      for (const [key, value] of Object.entries(values)) if (next[key] === value) delete next[key]
       return next
     })
     return saved
   }
-  return { read, save, readOnly: !form?.state.writable, missing: !form }
+  const save = (key: string, value: unknown) => saveAll({ [key]: value })
+  return { read, save, saveAll, readOnly: !form?.state.writable, missing: !form }
 }

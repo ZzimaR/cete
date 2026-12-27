@@ -5,7 +5,12 @@ import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 import type { Conversation } from './display.tsx'
 
-type Props = Pick<Conversation, 'messages' | 'earlierUsage' | 'compaction' | 'composerText' | 'sending'>
+type Props = Pick<Conversation, 'messages' | 'earlierUsage' | 'compaction' | 'composerText'> & {
+  /** Summarize older messages. Missing when there is nothing to summarize. */
+  onCompact?: () => void
+  compacting: boolean
+  onUsage: () => void
+}
 const numberFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
 const number = (n: number) => numberFormat.format(n)
 const percentage = (value: number) => value > 0 && value < .001 ? '<0.1%' : number(value * 100) + '%'
@@ -21,7 +26,7 @@ function ContextRing({ fraction }: { fraction?: number }) {
 }
 
 /** Model input concerns the last call only. Session totals include earlier pages. */
-export function SessionTelemetry({ messages, earlierUsage, compaction, composerText, sending }: Props) {
+export function SessionTelemetry({ messages, earlierUsage, compaction, composerText, onCompact, compacting, onUsage }: Props) {
   const [open, setOpen] = useState(false)
   const [pinned, setPinned] = useState(false)
   const id = useId()
@@ -32,20 +37,23 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
   const draft = useMemo(() => estimateTokens(composerText), [composerText])
   const usage = latest?.usage
   const estimate = usage?.promptEstimate
-  const parts = estimate ? [
-    [t("系统与智能体设定"), estimate.system],
-    [t("记忆与备忘"), estimate.memory],
-    [t("技能与目录"), estimate.skills],
-    [t("对话与任务"), estimate.conversation],
-  ] as const : []
-  const estimated = parts.reduce((sum, [, value]) => sum + value, 0)
+  const setup = estimate?.system ?? 0
+  const recall = estimate ? estimate.memory + estimate.skills : 0
   const input = usage?.contextTokens
-  const context = input ?? (estimated || undefined)
+  const context = input ?? (estimate ? setup + recall + estimate.conversation : undefined)
+  // Only the total is reported. Whatever the known parts leave over is the conversation, so the rows add up.
+  const parts = estimate && context !== undefined ? [
+    [t("对话与工具结果"), Math.max(0, context - setup - recall)],
+    [t("系统与智能体设定"), Math.min(setup, context)],
+    [t("记忆与技能"), Math.min(recall, Math.max(0, context - setup))],
+  ] as const : []
   const windowSize = usage?.contextWindow
   const fraction = context !== undefined && windowSize ? context / windowSize : undefined
   const hits = totals.cacheInput > 0 ? percentage(totals.cached / totals.cacheInput) : undefined
   const rate = generationRate(usage)
   const total = totals.inputReported || totals.outputReported ? totals.input + totals.output : undefined
+  const verdict = fraction === undefined ? t("最近一次模型输入")
+    : fraction >= .8 ? t("接近上限") : fraction >= .5 ? t("占用较高") : t("空间充足")
   const measured = context !== undefined ? (input === undefined ? '≈ ' : '') + (fraction === undefined ? compact(context) : percentage(fraction)) : ''
   const timer = useRef<number | undefined>(undefined)
   const cancel = () => window.clearTimeout(timer.current)
@@ -91,41 +99,27 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
         </span>
       </button>
       {open && <div onPointerEnter={cancel} onPointerLeave={leave} id={id} role="region" aria-label={t("上下文与用量")} tabIndex={0} className="cete_meter_card">
-        <strong>{t("上下文与用量")}{latest?.senderName && <small>{latest.senderName}</small>}</strong>
-        {!latest && <p>{t("输入文本后显示草稿估算，模型回复后显示实际用量。")}</p>}
-        {draft > 0 && <div><span>{t("当前草稿")}</span><b>{t("约 {count} tokens", { count: number(draft) })}</b></div>}
-        {context !== undefined && <>
-          <div><span>{input === undefined ? t("首次输入估算") : t("最近一次模型输入")}</span>
-            <b>{number(context)}{windowSize ? ' / ' + number(windowSize) : ''}</b></div>
-          {fraction !== undefined && <div className="cete_meter_line" aria-hidden="true">
-            <i style={{ width: Math.min(100, 100 * fraction) + '%' }} />
-          </div>}
+        {context === undefined ? <p>{t("模型回复后，这里会显示用了多少上下文。")}</p> : <>
+          <header data-pressure={fraction !== undefined && fraction >= .8}>
+            <strong>{verdict}</strong>
+            <span>{fraction === undefined ? '≈ ' + compact(context) : t("已用 {percent}", { percent: percentage(fraction) })}</span>
+          </header>
+          {windowSize && <div className="cete_meter_bar" aria-hidden="true">{(parts.length ? parts : [['', context] as const]).map(([label, value], i) =>
+            value > 0 && <i key={label} data-band={i} style={{ width: Math.min(100, 100 * value / windowSize) + '%' }} />)}</div>}
+          {parts.length > 0 && <ul>
+            {parts.map(([label, value], i) => <li key={label}><i data-band={i} />{label}<b>{compact(value)}</b></li>)}
+            {windowSize && <li><i />{t("剩余")}<b>{compact(Math.max(0, windowSize - context))}</b></li>}
+          </ul>}
         </>}
-        {!!estimated && <>
-          <h4>{t("初始文本构成（估算）")}</h4>
-          <div className="cete_meter_bands" aria-hidden="true">{parts.map(([label, value], i) => value > 0 &&
-            <i key={label} data-band={i} style={{ flex: value }} />)}</div>
-          <div className="cete_meter_parts">{parts.map(([label, value], i) => <div key={label}>
-            <span><i data-band={i} />{label}</span><b>{number(value)}</b>
-          </div>)}</div>
-          <p>{t("未计入图片、宿主附加指令和后续工具调用。")}</p>
-        </>}
-        {compaction && <p>{t("已压缩 {count} 条消息", { count: number(compaction.summarizedCount) })}</p>}
-        {!!totals.replies && <>
-          <h4>{t("会话累计")} {total !== undefined && <b>{number(total)} tokens</b>}</h4>
-          <div><span>{t("已上报输入")}</span><b>{totals.inputReported ? number(totals.input) : t("未上报")}</b></div>
-          <div><span>{t("已上报输出")}</span><b>{totals.outputReported ? number(totals.output) : t("未上报")}</b></div>
-          <div><span>{t("缓存命中")}</span><b>{hits ? number(totals.cached) + ' · ' + hits : t("未上报")}</b></div>
-          <p>{t("统计会话中保留的回复，按模型上报值计算。")}{totals.unreported > 0 && ' ' + t("部分回复未上报完整用量。")}
-            {hits && ' ' + t("缓存命中率仅统计上报缓存的调用。")}</p>
-        </>}
-        {rate !== undefined && <>
-          <div><span>{t("生成速度")}</span><b>≈ {number(rate)} t/s</b></div>
-          <p>{t("流速按最近回复中首尾输出片段之间的时间估算，含推理，不含工具等待。")}</p>
-        </>}
+        {compaction && <p>{t("较早的 {count} 条消息已整理成摘要。", { count: number(compaction.summarizedCount) })}</p>}
+        {(onCompact || compacting) && <button type="button" className="cete_btn" disabled={compacting} title={t("把较早的消息整理成摘要，近期消息保持原样。")}
+          onClick={() => { close(); onCompact?.() }}>{compacting ? t("正在整理…") : t("整理较早的内容")}</button>}
+        {total !== undefined && <footer>
+          <span>{t("本会话共 {count} tokens", { count: compact(total) })}</span>
+          <button type="button" className="cete_link_btn" onClick={() => { close(); onUsage() }}>{t("用量明细")}<Icon name="chevronRight" size={12} /></button>
+        </footer>}
       </div>}
     </div>
-    {sending && <span className="cete_meter_live" aria-label={t("等待模型回复")}><i /><i /><i /></span>}
     {draft > 0 && <span className="cete_meter_draft">{t("草稿约 {count} tokens", { count: compact(draft) })}</span>}
     <span className="cete_meter_space" />
     {total !== undefined && <span><Icon name="layers" size={12} />{compact(total)} tokens</span>}

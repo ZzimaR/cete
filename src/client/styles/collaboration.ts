@@ -20,7 +20,7 @@ export const collaborationStyles = `
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease;
+  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 .cete_mode_pill[data-mode='roundtable'] {
   border-color: color-mix(in srgb, var(--cete-done) 30%, var(--cete-line));
@@ -48,7 +48,7 @@ export const collaborationStyles = `
   border-radius: 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
   padding: 6px;
-  animation: cete_fade 0.12s ease both;
+  animation: cete_fade var(--cete-fast) ease both;
 }
 .cete_pop_menu {
   left: 0;
@@ -70,7 +70,7 @@ export const collaborationStyles = `
   cursor: pointer;
   text-align: left;
   font: inherit;
-  transition: background 0.12s ease;
+  transition: background var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_pop_opt:hover { background: var(--cete-hover); }
@@ -104,7 +104,7 @@ export const collaborationStyles = `
   gap: 9px;
   padding: 6px 8px;
   border-radius: 10px;
-  transition: background 0.12s ease;
+  transition: background var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_roster_pop_row:hover { background: var(--cete-hover); }
@@ -148,7 +148,7 @@ export const collaborationStyles = `
   font: inherit;
   font-size: 12px;
   font-weight: 600;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 .cete_proj_btn {
   height: 26px;
@@ -166,7 +166,7 @@ export const collaborationStyles = `
   font: inherit;
   font-size: 12px;
   font-weight: 500;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_proj_btn:hover:not(:disabled) {
@@ -205,7 +205,7 @@ export const collaborationStyles = `
   background: color-mix(in srgb, var(--cete-accent) 5%, var(--cete-surface));
   border-bottom: 1px solid color-mix(in srgb, var(--cete-accent) 18%, var(--cete-line));
   font-size: 12px;
-  animation: cete_fade 0.16s ease both;
+  animation: cete_fade var(--cete-fast) ease both;
   flex: none;
 }
 .cete_relay_ribbon[data-waiting=true] .cete_relay_pulse {
@@ -351,29 +351,20 @@ export const collaborationStyles = `
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: transform 0.1s ease, filter 0.12s ease;
+  transition: transform var(--cete-fast) ease, filter var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_mention_pill:hover { filter: brightness(0.92); transform: translateY(-0.5px); }
 }
 
 /* Dedicated DM Tool Step & Incoming Teammate DM Card */
-.cete_steps:has(> :only-child > .cete_dm_step:only-child) {
-  border: 0;
-  background: transparent;
-}
 .cete_dm_step > .cete_step_head {
   position: relative;
   isolation: isolate;
   height: auto;
-  min-height: 38px;
-  padding: 5px 10px;
-  gap: 8px;
-  border-radius: 10px;
+  min-height: 30px;
 }
 .cete_dm_toggle { flex: none; font: inherit; color: inherit; padding: 0; border: none; background: none; cursor: pointer; }
-.cete_dm_icon { display: inline-flex; color: var(--cete-fg-3); flex: none; }
-.cete_dm_step[data-status='error'] .cete_dm_icon { color: var(--cete-err); }
 .cete_dm_title {
   min-width: 0;
   font-weight: 500;
@@ -383,7 +374,7 @@ export const collaborationStyles = `
 }
 .cete_dm_title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cete_step_body.cete_dm_body {
-  padding: 6px 10px 10px;
+  padding: 6px 4px 10px 20px;
   gap: 16px;
 }
 .cete_dm_turn {
@@ -416,8 +407,7 @@ export const collaborationStyles = `
 .cete_dm_reply > .cete_md > :last-child { margin-bottom: 0; }
 .cete_dm_body > .cete_dm_sub { margin-top: 0; }
 @media (max-width: 600px) {
-  .cete_dm_step > .cete_step_head { padding-inline: 2px; gap: 6px; }
-  .cete_step_body.cete_dm_body { padding: 6px 2px 4px; }
+  .cete_step_body.cete_dm_body { padding: 6px 0 4px; }
   .cete_dm_speaker:has(.cete_md_bot_avatar) + * { padding-inline-start: 0; }
   .cete_dm_speaker { margin-bottom: 6px; }
 }
@@ -483,7 +473,7 @@ export const collaborationStyles = `
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
   overflow: hidden;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+  transition: border-color var(--cete-fast) ease, box-shadow var(--cete-fast) ease, transform var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_hero_member_card:hover {
@@ -526,7 +516,7 @@ export const collaborationStyles = `
   background: transparent;
   color: var(--cete-fg-3);
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_hero_dm_btn:hover {

@@ -81,7 +81,7 @@ export const taskStyles = `
   font: inherit;
   font-size: 13px;
   outline: none;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
 .cete_task_input::placeholder { color: var(--cete-fg-3); }
 .cete_task_input:focus {
@@ -145,7 +145,7 @@ export const taskStyles = `
   gap: 7px;
   overflow-wrap: anywhere;
   flex: none;
-  transition: border-color 160ms;
+  transition: border-color var(--cete-fast);
 }
 .cete_tasks_panel :is(article:hover,article:focus-within) { border-color: var(--cete-line-strong); }
 .cete_inbox_card_head,.cete_task_card_head,.cete_inbox_card_meta,.cete_task_card_meta,
@@ -159,7 +159,7 @@ export const taskStyles = `
 .cete_inbox_card_meta,.cete_task_card_meta { flex: 1; }
 .cete_task_dependencies { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .cete_inbox_card_actions { padding-top: 3px; }
-.cete_inbox_dot { animation: cete_notice_in 260ms ease-out; width: 7px; height: 7px; border-radius: 50%; background: var(--cete-accent); }
+.cete_inbox_dot { animation: cete_notice_in var(--cete-move) ease-out; width: 7px; height: 7px; border-radius: 50%; background: var(--cete-accent); }
 .cete_task_obj,.cete_inbox_title { font-size: 14px; font-weight: 600; line-height: 1.5; }
 .cete_inbox_card[data-unread=false] .cete_inbox_title { font-weight: 500; color: var(--cete-fg-2); }
 .cete_inbox_time { margin-left: auto; }
@@ -189,7 +189,7 @@ export const taskStyles = `
   color: var(--cete-accent);
 }
 .cete_text_action:hover { text-decoration: underline; }
-.cete_text_action svg { transition: transform 160ms ease; }
+.cete_text_action svg { transition: transform var(--cete-fast) ease; }
 .cete_text_action[aria-expanded=true] svg { transform: rotate(180deg); }
 @keyframes cete_notice_in {
   from { transform: scale(0.65); box-shadow: 0 0 0 5px var(--cete-accent-soft); }
@@ -204,7 +204,7 @@ export const taskStyles = `
 .cete_task_status[data-status=completed] { color: color-mix(in srgb, var(--cete-ok) 72%, var(--cete-fg)); background: color-mix(in srgb, var(--cete-ok) 10%, transparent); }
 .cete_task_status[data-status=failed] { color: color-mix(in srgb, var(--cete-err) 60%, var(--cete-fg)); background: color-mix(in srgb, var(--cete-err) 10%, transparent); }
 .cete_task_status[data-status=paused] { color: var(--cete-done); background: color-mix(in srgb, var(--cete-done) 9%, transparent); }
-.cete_timeline,.cete_inbox_body { animation: cete_in 180ms ease-out; }
+.cete_timeline,.cete_inbox_body { animation: cete_in var(--cete-move) ease-out; }
 .cete_timeline { background: var(--cete-subtle); padding: 12px 16px; border-radius: 10px; font-size: 13px; }
 .cete_timeline ol { list-style: none; padding: 0; margin: 0; }
 .cete_timeline li { position: relative; padding: 0 0 12px 18px; line-height: 20px; }

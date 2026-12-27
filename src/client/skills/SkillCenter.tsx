@@ -2,7 +2,7 @@ import { PageHeader } from '../workbench/PageFrame.tsx'
 import { localize, t } from '../i18n.ts'
 import React, { useMemo, useState } from 'react'
 import type { PublicBotRecord, SkillRecord, SkillSource } from '../../shared/types.ts'
-import { SKILL_TEMPLATES } from '../../shared/templates.ts'
+import { SKILL_TEMPLATES, type SkillTemplate } from '../../shared/templates.ts'
 import { ceteApi, type SkillSavePayload } from '../api.ts'
 import { ConfirmDialog } from '../ConfirmDialog.tsx'
 import { Icon } from '../icons.tsx'
@@ -63,7 +63,12 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
     })
   }, [skills, filter, query])
 
-  const templates = SKILL_TEMPLATES.filter(item =>
+  const existingNames = useMemo(() => new Set(skills.map(s => s.name.toLowerCase())), [skills])
+  const templates = SKILL_TEMPLATES.map(item => ({
+    // A template added in the other language is still the same template.
+    installed: [item.name, t(item.name)].some(name => existingNames.has(name.toLowerCase())),
+    id: item.id, name: t(item.name), category: t(item.category), description: t(item.description), instructions: t(item.instructions),
+  })).filter(item =>
     [item.name, item.description, item.category].some(value => value.toLowerCase().includes(query.trim().toLowerCase())))
   const showTemplates = (filter === 'all' || filter === 'builtin') && !!templates.length && !editing && !importOpen
 
@@ -81,7 +86,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
     })
   }
 
-  const installTemplate = async (tpl: typeof SKILL_TEMPLATES[number]) => {
+  const installTemplate = async (tpl: SkillTemplate) => {
     setSaving(true)
     setError('')
     try {
@@ -184,7 +189,6 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
     }
   }
 
-  const existingNames = useMemo(() => new Set(skills.map(s => s.name.toLowerCase())), [skills])
 
   return (
     <section className="cete_page" aria-label={t("技能")}>
@@ -197,7 +201,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
         </button>
       </PageHeader>
     <div className="cete_center_view">
-      <p className="cete_hint">{t("沉淀可复用的工作方法。技能支持「始终启用 / 智能匹配 / 手动调用」，也可以在输入框输入")} <code>/</code> {t("直接调用。")}</p>
+      <p className="cete_hint">{t("沉淀可复用的工作方法。技能支持「始终启用 / 智能匹配 / 手动调用」，也可以在输入框输入 / 直接调用。")}</p>
       <div className="cete_center_toolbar">
         <div className="cete_segment" role="tablist" aria-label={t("技能来源筛选")}>
           {([
@@ -455,25 +459,20 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
       </div>
 
       {showTemplates && <details className="cete_templates" open={filter === 'builtin' || skills.length === 0 || !!query.trim()}>
-        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t("内置技能模板（一键添加到技能库）")}</summary>
-        <div className="cete_skill_grid" style={{ marginTop: 10 }}>
-          {templates.map(tpl => {
-            const installed = existingNames.has(tpl.name.toLowerCase())
+        <summary><Icon name="chevronRight" size={14} />{t("内置技能模板")}</summary>
+        <div className="cete_skill_grid">
+          {templates.map(({ installed, ...tpl }) => {
             return (
               <div className="cete_skill_card" key={tpl.id}>
                 <div className="cete_cfg_head">
-                  <strong>{tpl.name}</strong>
-                  <span className="cete_chip">{tpl.category}</span>
+                  <strong>{tpl.name}<small>{tpl.category}</small></strong>
+                  <button type="button" className="cete_icon_btn" disabled={saving || installed}
+                    title={installed ? t("已添加") : t("添加到技能库")} aria-label={installed ? t("已添加") : t("添加到技能库")}
+                    onClick={() => void installTemplate(tpl)}>
+                    <Icon name={installed ? 'check' : 'plus'} size={16} />
+                  </button>
                 </div>
                 <p className="cete_skill_card_desc">{tpl.description}</p>
-                <button
-                  type="button"
-                  className="cete_btn cete_btn_sm"
-                  disabled={saving || installed}
-                  onClick={() => void installTemplate(tpl)}
-                >
-                  {installed ? t("已添加") : t("添加到技能库")}
-                </button>
               </div>
             )
           })}

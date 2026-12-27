@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { LlmRuntime } from '@deepseek-ai/dsh-llm'
-import type { AvailableModelInfo, BotRecord } from '../shared/types.ts'
+import type { AvailableModelInfo, BotRecord, CeteStatusSnapshot } from '../shared/types.ts'
 import type { ResolvedCeteConfig } from './config.ts'
 import { customModelEndpoint, customModelEnvironmentKey } from './custom-model.ts'
 import { CeteError } from './errors.ts'
@@ -183,6 +183,18 @@ export async function listDshModels(ctx: Context): Promise<{
   }
 
   return { models, defaultSelection }
+}
+
+/** What an agent without its own model really uses: Cete's setting first, then the DSH default. */
+export function effectiveSelection(cfg: Pick<ResolvedCeteConfig, 'defaultProvider' | 'defaultModel'>, models: readonly AvailableModelInfo[],
+  host: CeteStatusSnapshot['defaultSelection']): CeteStatusSnapshot['defaultSelection'] {
+  if (!cfg.defaultProvider && !cfg.defaultModel) return host
+  const provider = cfg.defaultProvider || host?.provider || ''
+  const offered = models.filter(item => item.provider === provider)
+  const model = cfg.defaultModel || (host?.provider === provider ? host.model : '')
+    || (offered.find(item => item.available) ?? offered[0])?.id || ''
+  if (!provider || !model) return host
+  return host?.provider === provider && host.model === model ? host : { provider, model }
 }
 
 export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'modelConfig'> & { name?: string }, cfg: ResolvedCeteConfig, purpose?: 'routing'): Promise<ResolvedRoute> {

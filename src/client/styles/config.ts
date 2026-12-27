@@ -9,11 +9,11 @@ export const configStyles = `
   .cete_shell[data-cete-compact=true] .cete_item { padding-block: 3px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cete_set_body { animation: cete-settings-open .16s ease-out; }
+  .cete_set_body { animation: cete-settings-open var(--cete-fast) ease-out; }
   .cete_set_tabs button:is(:hover, :focus-visible) > svg,
   .cete_item:is(:hover, :focus-visible) .cete_px,
-  .cete_av_pick:is(:hover, :focus-visible) .cete_px { animation: cete-fin .34s ease-out; }
-  .cete_tools_toggle > svg { transition: transform .18s ease-out; }
+  .cete_av_pick:is(:hover, :focus-visible) .cete_px { animation: cete-fin var(--cete-slow) ease-out; }
+  .cete_tools_toggle > svg { transition: transform var(--cete-move) ease-out; }
   .cete_tools_toggle[aria-expanded=true] > svg { transform: rotate(45deg); }
 }
 @keyframes cete-settings-open { from { transform: translateY(3px); } }
@@ -100,7 +100,7 @@ export const configStyles = `
   font-weight: 450;
   text-align: left;
   cursor: pointer;
-  transition: background .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease;
+  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease, color var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
 .cete_provider_chip:hover:not(:disabled) {
   background: var(--cete-hover);
@@ -195,7 +195,7 @@ export const configStyles = `
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   cursor: pointer;
-  transition: background .14s ease, border-color .14s ease, color .14s ease;
+  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 .cete_model_chip:hover:not(:disabled) {
   background: var(--cete-hover);

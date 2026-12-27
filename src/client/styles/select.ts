@@ -18,7 +18,7 @@ export const selectStyles = `
   vertical-align: baseline;
   font-family: inherit;
   text-decoration: none;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background-color var(--cete-fast) ease, border-color var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 .cete_md_bot_chip_compact {
   padding: 2px 8px;
@@ -53,7 +53,7 @@ export const selectStyles = `
   font: 600 12px/1 sans-serif;
   pointer-events: none;
   opacity: var(--chip-jump-opacity, 0);
-  transition: opacity 120ms ease;
+  transition: opacity var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_md_bot_chip_btn:hover {
@@ -121,7 +121,7 @@ export const selectStyles = `
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--cete-fast) ease, background var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
 .cete_select_trigger:hover:not(:disabled) {
   border-color: var(--cete-fg-3);
@@ -155,7 +155,7 @@ export const selectStyles = `
 .cete_select_chevron {
   display: inline-flex;
   color: var(--cete-fg-3);
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform var(--cete-move) var(--cete-ease);
   flex-shrink: 0;
 }
 .cete_select[data-open="true"] .cete_select_chevron {
@@ -230,12 +230,12 @@ export const selectStyles = `
     outline: 0; background: var(--cete-accent-soft);
   }
   @media (prefers-reduced-motion: no-preference) {
-    :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) select::picker-icon { transition: transform .16s; }
-    :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) select:open::picker(select) { animation: cete_select_in .13s ease-out; }
+    :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) select::picker-icon { transition: transform var(--cete-fast); }
+    :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) select:open::picker(select) { animation: cete_select_in var(--cete-fast) ease-out; }
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cete_select_menu { animation: cete_select_in .14s ease-out; }
+  .cete_select_menu { animation: cete_select_in var(--cete-fast) ease-out; }
 }
 @keyframes cete_select_in {
   from { opacity: 0; transform: translateY(-4px) scale(0.99); }
@@ -256,7 +256,7 @@ export const selectStyles = `
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 .cete_select_option:hover:not(:disabled) {
   background: var(--cete-hover);
@@ -334,7 +334,7 @@ export const selectStyles = `
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: color 0.14s ease;
+  transition: color var(--cete-fast) ease;
 }
 .cete_collapse_trigger:hover {
   color: var(--cete-fg);
@@ -342,7 +342,7 @@ export const selectStyles = `
 .cete_collapse_chevron {
   display: inline-flex;
   color: var(--cete-fg-3);
-  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.14s ease;
+  transition: transform var(--cete-move) var(--cete-ease), color var(--cete-fast) ease;
   flex-shrink: 0;
 }
 .cete_disclosure[data-open="true"] .cete_collapse_chevron {
@@ -353,7 +353,7 @@ export const selectStyles = `
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
+  transition: grid-template-rows var(--cete-move) var(--cete-ease), opacity var(--cete-move) ease;
 }
 .cete_disclosure[data-open="true"] .cete_collapse_region {
   grid-template-rows: 1fr;
@@ -378,7 +378,7 @@ export const selectStyles = `
   align-items: center;
   gap: 5px;
   cursor: text;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
 .cete_tag_input:focus-within {
   border-color: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 60%, transparent);
@@ -445,7 +445,7 @@ export const selectStyles = `
   gap: 2px;
 }
 .cete_av_stack > * {
-  transition: transform 0.14s ease;
+  transition: transform var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_av_stack > *:hover {

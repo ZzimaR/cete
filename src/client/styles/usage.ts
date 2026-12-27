@@ -41,7 +41,7 @@ export const usageStyles = `
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_usage_seg_btn:hover:not(:disabled):not([data-active='true']) {
@@ -84,7 +84,7 @@ export const usageStyles = `
   background: var(--cete-surface);
   min-width: 0;
   overflow-wrap: anywhere;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--cete-fast) ease;
 }
 .cete_usage_kpi:hover { border-color: var(--cete-line-strong); }
 .cete_usage_kpi_accent {
@@ -200,7 +200,7 @@ export const usageStyles = `
   padding: 0 2px;
   border-radius: 6px 6px 0 0;
   cursor: pointer;
-  transition: background 0.12s ease;
+  transition: background var(--cete-fast) ease;
 }
 .cete_usage_bar_col:is(:hover, :focus, [data-active='true']) {
   background: var(--cete-hover);
@@ -214,7 +214,7 @@ export const usageStyles = `
   border-radius: 6px 6px 0 0;
   overflow: hidden;
   transform-origin: bottom;
-  transition: filter 0.14s ease;
+  transition: filter var(--cete-fast) ease;
 }
 .cete_usage_bar_col:is(:hover, :focus, [data-active='true']) .cete_usage_bar_stack {
   filter: brightness(1.12);
@@ -251,7 +251,7 @@ export const usageStyles = `
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_usage_tab:hover:not([data-active='true']) {
@@ -438,7 +438,7 @@ export const usageStyles = `
   font-weight: 600;
   font-size: 13px;
   user-select: none;
-  transition: background 0.12s ease;
+  transition: background var(--cete-fast) ease;
 }
 .cete_usage_details[open] .cete_usage_summary { border-radius: 16px 16px 0 0; }
 .cete_usage_summary::-webkit-details-marker { display: none; }
@@ -455,7 +455,7 @@ export const usageStyles = `
 .cete_usage_chev {
   flex: none;
   color: var(--cete-fg-3);
-  transition: transform 0.16s ease;
+  transition: transform var(--cete-fast) ease;
 }
 .cete_usage_details[open] .cete_usage_chev { transform: rotate(180deg); }
 .cete_usage_details_body {
@@ -601,7 +601,7 @@ export const usageStyles = `
   .cete_usage_row_track { max-width: 96px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cete_usage_bar_stack { animation: cete_usage_rise 0.24s ease-out; }
+  .cete_usage_bar_stack { animation: cete_usage_rise var(--cete-move) ease-out; }
   @keyframes cete_usage_rise { from { transform: scaleY(0.12); opacity: 0.3; } }
 }
 @container tasks (max-width: 620px) {

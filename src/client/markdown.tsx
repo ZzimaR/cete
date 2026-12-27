@@ -6,6 +6,7 @@ import { displayBotName, t } from './i18n.ts'
 import React, { createContext, useContext, useMemo, useState } from 'react'
 import type { PublicBotRecord } from '../shared/types.ts'
 import { BotAvatar } from './avatars.tsx'
+import { Icon } from './icons.tsx'
 
 export async function copyCodeText(text: string): Promise<boolean> {
   try {
@@ -135,11 +136,11 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
     <div className="cete_code_block">
       <div className="cete_code_head">
         <span>{lang || 'text'}</span>
-        <button type="button" className="cete_code_wrap" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>
-          {t("自动换行")}
+        <button type="button" className="cete_icon_btn" aria-pressed={wrap} aria-label={t("自动换行")} title={t("自动换行")} onClick={() => setWrap(!wrap)}>
+          <Icon name="wrap" size={14} />
         </button>
-        <button type="button" className="cete_code_copy" onClick={onCopy}>
-          {copied ? t("已复制") : t("复制")}
+        <button type="button" className="cete_icon_btn" aria-label={copied ? t("已复制") : t("复制")} title={copied ? t("已复制") : t("复制")} onClick={onCopy}>
+          <Icon name={copied ? 'check' : 'copy'} size={14} />
         </button>
       </div>
       <pre className="cete_code_pre" data-wrap={wrap}>

@@ -229,7 +229,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
           <input type="search" aria-label={t('搜索鱼才码头')} placeholder={tab === 'mine' ? t('搜索') : t('搜索职责')}
             value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-        <CrewDock onButler={onButler && (() => setStarter('butler'))} bots={bots} openStarter={setStarter} single={single} disabled={busy}
+        <CrewDock onButler={onButler && (() => setStarter('butler'))} bots={bots} stateFor={botStateFor} openStarter={setStarter} single={single} disabled={busy}
           category={category} select={next => { setCategory(next); if (tab === 'mine') setTab('single') }}
           query={query} clear={() => { setQuery(''); setCategory('all') }} preview={(next, result) => preview(next, false, false, result)}
           mine={tab === 'mine' && <MyCrew bots={bots} query={query} stateFor={botStateFor} open={onOpenAgent} hire={() => setTab('single')} />} />

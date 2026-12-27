@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
-import type { ApprovalDecision, CollabTaskRecord, FailedConversation, PendingApproval, PublicBotRecord, ScheduledTask } from '../../shared/types.ts'
+import { legacySessionId } from '../../shared/sessions/catalog.ts'
+import type { ApprovalDecision, CollabTaskRecord, FailedConversation, FileChange, PendingApproval, PublicBotRecord, ScheduledTask } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { ApprovalCard } from '../attention/ApprovalCard.tsx'
 import { displayBotName, t } from '../i18n.ts'
@@ -90,8 +91,21 @@ const taskNote = (task: CollabTaskRecord) => ({
   completed: t("已完成"), failed: t("失败"), cancelled: t("已取消"),
 })[task.status]
 
-/** What the agent is doing, what waits for the user, and one line for each other section. */
-export function AgentOverview({ bot, bots, live, approvals, failures, decide, sessions, titleFor, openSession, openConversation, setTab, access, model }: {
+type Changed = FileChange & { at: number; targetId: string; sessionId?: string; place: string }
+
+/** The files this agent changed lately, newest first. Replies carry them, so only a few recent conversations are read. */
+async function recentFiles(botId: string, places: Omit<Changed, keyof FileChange | 'at'>[]) {
+  const pages = await Promise.all(places.map(place => ceteApi.getMessages(place.targetId, 40, undefined, undefined, undefined, place.sessionId)
+    .then(page => page.messages.filter(message => message.role === 'bot' && (message.senderId ?? place.targetId) === botId)
+      .flatMap(message => (message.changes ?? []).map(change => ({ ...change, ...place, at: message.timestampMs }))))
+    // One unreadable conversation leaves the others.
+    .catch(() => [])))
+  const seen = new Set<string>()
+  return pages.flat().sort((a, b) => b.at - a.at).filter(change => !seen.has(change.file) && seen.add(change.file)).slice(0, 5)
+}
+
+/** What the agent is doing, what waits for the user, and what came out of its work. */
+export function AgentOverview({ bot, bots, live, approvals, failures, decide, sessions, titleFor, openSession, openConversation, setTab }: {
   bot: PublicBotRecord
   bots: PublicBotRecord[]
   live: ReturnType<BotStateFor>
@@ -103,26 +117,32 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
   openSession: (row: WorkSession) => void
   openConversation: (target: string, session?: string) => void
   setTab: (tab: AgentTab) => void
-  access: string
-  model: string
 }) {
   const [tasks, setTasks] = useState<CollabTaskRecord[]>([])
-  const [memory, setMemory] = useState<{ active: number; pending: number }>()
-  const [schedules, setSchedules] = useState<ScheduledTask[]>()
-  const [failed, setFailed] = useState(false)
+  const [pending, setPending] = useState(0)
+  const [schedules, setSchedules] = useState<ScheduledTask[]>([])
+  const [files, setFiles] = useState<Changed[]>([])
   const working = live.state !== 'idle' && live.state !== 'failed'
+  const latest = useRef({ sessions, titleFor })
+  latest.current = { sessions, titleFor }
   useEffect(() => {
     let current = true
-    const count = (status: 'active' | 'pending') => ceteApi.listMemories({ scope: 'bot', scopeId: bot.id, status }).then(result => result.memories.length)
-    void Promise.all([
-      ceteApi.listTasks({ ownerId: bot.id, limit: 8 }), count('active'), count('pending'), ceteApi.schedules(),
-    ]).then(([work, active, pending, plans]) => {
+    // Each part stands on its own, so a failed request only leaves its part out.
+    const show = <T,>(request: Promise<T>, apply: (value: T) => void) => request.then(value => { if (current) apply(value) }).catch(() => {})
+    void show(ceteApi.listMemories({ scope: 'bot', scopeId: bot.id, status: 'pending' }), result => setPending(result.memories.length))
+    void show(ceteApi.schedules(), plans => setSchedules(plans.tasks.filter(task => task.botId === bot.id && task.enabled)))
+    void (async () => {
+      const done = await ceteApi.listTasks({ ownerId: bot.id, limit: 8 }).then(work => work.tasks).catch(() => [])
       if (!current) return
-      setTasks(work.tasks)
-      setMemory({ active, pending })
-      setSchedules(plans.tasks.filter(task => task.botId === bot.id))
-      setFailed(false)
-    }).catch(() => { if (current) setFailed(true) })
+      setTasks(done)
+      const { sessions, titleFor } = latest.current
+      const own = sessions.filter(row => row.messageCount > 0).slice(0, 3).map(row => ({
+        targetId: bot.id, sessionId: row.id === legacySessionId(bot.id) ? undefined : row.id, place: titleFor(row) }))
+      const shared = done.filter(task => task.conversationId !== bot.id).map(task => ({
+        targetId: task.conversationId, sessionId: task.sessionId, place: task.conversationName ?? '' }))
+      const places = new Map([...own, ...shared].map(place => [JSON.stringify([place.targetId, place.sessionId]), place]))
+      void show(recentFiles(bot.id, [...places.values()].slice(0, 6)), setFiles)
+    })()
     return () => { current = false }
   }, [bot.id, working])
 
@@ -139,17 +159,8 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
     })),
   ].sort((a, b) => b.at - a.at).slice(0, 6)
   const rooms = bots.filter(item => item.kind === 'room' && item.memberIds.includes(bot.id))
-  const enabled = schedules?.filter(task => task.enabled) ?? []
-  const next = Math.min(...enabled.map(task => task.nextAtMs))
-  const loading = failed ? t("暂时无法读取") : t("正在读取…")
-  const needs = approvals.length + failures.length + paused.length + (memory?.pending ? 1 : 0)
-  const facts: { tab: AgentTab; icon: React.ComponentProps<typeof Icon>['name']; label: string; value: string }[] = [
-    { tab: 'memory', icon: 'brain', label: t("记忆"), value: !memory ? loading : memory.active ? t("{count} 条经验", { count: memory.active }) : t("还没有记忆") },
-    { tab: 'files', icon: 'folder', label: t("文件与权限"), value: access },
-    { tab: 'schedule', icon: 'clock', label: t("日程"), value: !schedules ? loading : !enabled.length ? t("没有定时任务")
-      : t("{count} 项，下次 {time}", { count: enabled.length, time: formatTime(next) }) },
-    { tab: 'instructions', icon: 'sparkle', label: t("设定"), value: [model, bot.skillIds?.length ? t("{count} 项技能", { count: bot.skillIds.length }) : ''].filter(Boolean).join(' · ') },
-  ]
+  const next = schedules.toSorted((a, b) => a.nextAtMs - b.nextAtMs)[0]
+  const needs = approvals.length + failures.length + paused.length + (pending ? 1 : 0)
   const problem = (key: string, text: string, action: string, open: () => void) => <div className="cete_agent_need" key={key}>
     <Icon name="alert" size={16} /><span>{text}</span>
     <button type="button" className="cete_btn cete_btn_sm" onClick={open}>{action}</button>
@@ -165,7 +176,11 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
       </div>)}
       {failures.map(item => problem('failed' + item.sessionId, t("上次回复失败"), t("查看"), () => openConversation(item.targetId, item.legacy ? undefined : item.sessionId)))}
       {paused.map(task => problem(task.id, t("任务已暂停：{name}", { name: task.objective }), t("查看"), () => openConversation(task.conversationId, task.sessionId)))}
-      {memory?.pending ? problem('memory', t("有 {count} 条记忆等你确认", { count: memory.pending }), t("查看"), () => setTab('memory')) : null}
+      {pending ? problem('memory', t("有 {count} 条记忆等你确认", { count: pending }), t("查看"), () => setTab('memory')) : null}
+      {next && <button type="button" className="cete_agent_row" onClick={() => setTab('schedule')}>
+        <Icon name="clock" size={16} /><span><strong>{t("下次运行：{name}", { name: next.name })}</strong></span>
+        <time>{formatTime(next.nextAtMs)}</time>
+      </button>}
     </SettingGroup>
     <SettingGroup title={t("最近的工作")}>
       {work.map(item => <button type="button" className="cete_agent_row" key={item.icon + item.id} onClick={item.open}>
@@ -175,19 +190,21 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
       </button>)}
       {!work.length && <p className="cete_agent_empty">{t("还没有工作记录。发一条消息就能开始。")}</p>}
     </SettingGroup>
-    <SettingGroup title={t("它知道什么，能做什么")}>
-      {facts.map(fact => <button type="button" className="cete_agent_row" key={fact.tab} onClick={() => setTab(fact.tab)}>
-        <Icon name={fact.icon} size={16} />
-        <span><strong>{fact.label}</strong></span>
-        <em title={fact.value}>{fact.value}</em>
-        <Icon name="chevronRight" size={14} />
+    {files.length > 0 && <SettingGroup title={t("最近改动的文件")}>
+      {files.map(file => <button type="button" className="cete_agent_row" key={file.id} title={file.file}
+        onClick={() => openConversation(file.targetId, file.sessionId)}>
+        <Icon name="file" size={16} />
+        <span><strong>{file.file.split(/[\\/]/).at(-1)}</strong><small>{file.place}</small></span>
+        <em className="cete_agent_delta">{file.kind === 'delete' ? t("已删除") : <>{file.added > 0 && <ins>+{file.added}</ins>} {file.removed > 0 && <del>−{file.removed}</del>}</>}</em>
+        <time>{formatTime(file.at)}</time>
       </button>)}
-      {rooms.length > 0 && <div className="cete_agent_rooms">
-        <Icon name="users" size={16} /><strong>{t("所在群聊")}</strong>
+    </SettingGroup>}
+    {rooms.length > 0 && <SettingGroup title={t("所在群聊")}>
+      <div className="cete_agent_rooms">
         <span>{rooms.map(room => <button type="button" key={room.id} onClick={() => openConversation(room.id)}>
           {avatarFor(room, 18)}{displayBotName(room.id, room.name)}
         </button>)}</span>
-      </div>}
-    </SettingGroup>
+      </div>
+    </SettingGroup>}
   </>
 }

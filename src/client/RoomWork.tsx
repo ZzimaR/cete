@@ -64,7 +64,7 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
   return <div ref={panel} className="cete_inspect_task">
     {task.question && <TaskQuestion key={task.question.id} task={task} refresh={state.refresh} reply={state.reply(task.question.id)} />}
     {error && <span role="alert">{error}</span>}
-    {task.error && <div role="alert">{task.error}</div>}
+    {task.error && <div role="alert">{t(task.error)}</div>}
     <div className="cete_work_actions">
       {onFlow && <button className="cete_text_action" type="button" onClick={() => onFlow(task)}><Icon name="relay" size={13} />{t("查看流程")}</button>}
       {task.status === 'completed' && task.result && !task.resultMore && <a className="cete_text_action" href={'/api/cete/task-text?' + download}

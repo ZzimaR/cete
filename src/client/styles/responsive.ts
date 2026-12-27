@@ -32,7 +32,7 @@ export const responsiveStyles = `
   inset: 0;
   z-index: 39;
   background: rgba(0, 0, 0, 0.36);
-  animation: cete_fade 0.16s ease both;
+  animation: cete_fade var(--cete-fast) ease both;
 }
 @media (max-width: 767px) {
   .cete_shell .cete_msg_actions .cete_icon_btn,

@@ -49,7 +49,7 @@ Every empty session offers a few starter prompts like these, chosen for the agen
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
 3. Open a direct message from **Agents** or a shared workspace from **Rooms** in the sidebar. In rooms, use `@name` to choose the first teammate or let Cete route the request.
 
-Select your profile at the bottom left and open **Guide** to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your room’s teammates and fill in a draft. You choose when to send it.
+Select your profile at the bottom left and open **Guide** to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your room’s teammates and fill in a draft. You choose when to send it. Your own avatar and nickname are in the same menu and stay on this device.
 
 ### Create agents and rooms with Butler
 
@@ -57,7 +57,7 @@ Open **Crew Dock** and choose **Hire** or **Team templates**. Describe what you 
 
 Every agent has its own page. Hover over it in the sidebar and select edit, or select it in Crew Dock. The page has five tabs:
 
-- **Overview**: what it is doing, what needs you and its recent work.
+- **Overview**: what it is doing, what needs you, the next scheduled run, recent work and changed files, and its rooms.
 - **Memory**: standing notes and the lessons it has gathered.
 - **Files and access**: run mode, permissions, folders and blocked tools.
 - **Schedule**: its own scheduled tasks.
@@ -406,7 +406,11 @@ An agent's **Messages** and **Room activity** tabs show its direct messages and 
 
 Under **Settings → Appearance**, turn on **Expand execution details and usage by default** to see tools above replies and the model, duration and available token counts below them. This browser remembers your preference for chats and rooms. You can still toggle individual replies.
 
-When a turn includes multiple tool calls, select **Expand all** to inspect individual arguments and results. Scroll up to pause automatic scrolling while you read earlier calls. Scroll back to the bottom to follow new calls again.
+A line above each reply says what it did. While the agent works, it shows the current action, the step and the time. Afterwards it shows the total time. Select the line to see the thinking and every step, then select a step for its arguments and result. Scrolling up in the list pauses automatic scrolling, and scrolling back to the end resumes it.
+
+Select the model name in the message box to change the model of the current agent. The wave icon next to it sets the thinking level.
+
+**Context** below the message box shows how much room the last model input took. In a longer conversation, select **Summarize earlier messages** in its card. The original messages remain available.
 
 - **History search.** Search saved direct messages and room messages, preview matches in context, and jump to a conversation.
 - **Scheduled tasks.** Send a prompt to an agent or room on a minute interval or standard five-field cron expression such as `0 9 * * *`. Cete runs up to four tasks concurrently. Missed runs coalesce into one when the host comes back online. Run records identify partial completion and failed speakers.

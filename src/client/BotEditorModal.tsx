@@ -1,5 +1,5 @@
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
-import { displayBotName, localize, t } from './i18n.ts'
+import { displayBotDescription, displayBotName, localize, t } from './i18n.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentPermissionPreset, WorkspaceHost, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
@@ -116,7 +116,7 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
             <>
               <span className="cete_select_dot" data-ok={selectedModel.available} />
               <span className="cete_select_name">{selectedModel.name}</span>
-              <span className="cete_select_tag">{selectedModel.providerName}</span>
+              <span className="cete_select_tag">{t(selectedModel.providerName)}</span>
               {!selectedModel.available ? <span className="cete_select_warn">{t("未配置凭据")}</span> : null}
             </>
           ) : (
@@ -189,7 +189,7 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
                     {!m.available ? <span className="cete_select_warn">{t("未配置凭据")}</span> : null}
                   </div>
                   <span className="cete_select_opt_sub">
-                    {m.providerName}{m.description ? ` · ${m.description}` : ''}
+                    {t(m.providerName)}{m.description ? ` · ${m.description}` : ''}
                   </span>
                 </div>
                 {active ? <span className="cete_select_check"><Icon name="check" size={14} strokeWidth={2.2} /></span> : null}
@@ -572,7 +572,7 @@ export function BotEditorModal({
 
   const room = kind === 'room'
   const title = isEdit ? t(room ? "编辑群聊" : "编辑智能体") : t(room ? "新建群聊" : "新建智能体")
-  const previewSub = description.trim()
+  const previewSub = displayBotDescription({ id: initial?.id ?? '', description: description.trim() })
     || (room ? t("{count} 名成员", { count: memberIds.length }) : mode === 'agent'
       ? desktop ? t("Agent · 可调用工作区工具") : t("Agent · 可调用 DSH 工具") : t("Chat · 轻量流式对话"))
   const advancedCount = [

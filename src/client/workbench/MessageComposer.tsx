@@ -2,16 +2,16 @@ import { extractExplicitRoomMentions, isDirectAssignment, suggestReview } from '
 import { MemberChip } from '../markdown.tsx'
 import { ceteApi } from '../api.ts'
 import { localize, t } from '../i18n.ts'
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ProjectPicker } from './ProjectPicker.tsx'
-import { ModelControl } from './ComposerControls.tsx'
+import { AgentModelPicker } from './AgentModelPicker.tsx'
 import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { Icon } from '../icons.tsx'
 import { DesktopModelPicker } from '../settings/DesktopOptions.tsx'
 import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
 import { chosenOrder, ReplyOrderLine, type ChosenOrder } from './ReplyOrderLine.tsx'
 import { SessionTelemetry } from './SessionTelemetry.tsx'
-import { avatarFor, modelLabel, type Conversation } from './display.tsx'
+import { avatarFor, type Conversation } from './display.tsx'
 
 const DISPATCH_OPTIONS = localize([
   { mode: 'parallel', icon: 'layers', label: '后台并行', hint: '@ 多位成员，同时开工' },
@@ -69,6 +69,9 @@ interface Props {
   sessionId?: string
   onComposingChange?: (composing: boolean, text: string) => void
   onEditModel?: () => void
+  onCompact?: () => void
+  compacting: boolean
+  onUsage: () => void
   onConfigure: () => void
   onMissingKey: () => void
   /** A send that was held back for a missing key may go now. */
@@ -97,7 +100,7 @@ interface Props {
 
 export function MessageComposer({
   sessions, inlineStop, arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
-  setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onConfigure, onMissingKey, resume, onResumed, onEditAccess, onBotSaved, needsCredential, modelStatus,
+  setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onCompact, compacting, onUsage, onConfigure, onMissingKey, resume, onResumed, onEditAccess, onBotSaved, needsCredential, modelStatus,
 }: Props) {
   const modifier = useWorkbenchPreferences().sendShortcut === 'modifier'
   const { composerText, setComposerText, pendingAtts, setPendingAtts, replyTo, setReplyTo, uploading, uploadFiles, sending, handleSend } = conversation
@@ -210,31 +213,6 @@ export function MessageComposer({
   const showMention = mentionOptions.length > 0
   const showSlash = !showMention && slashOptions.length > 0
   const config = selectedBot.modelConfig
-  const inheritedModel = modelStatus?.defaultSelection
-  const reasoning = config.source === 'custom' ? undefined : modelStatus?.models.find(model =>
-    model.id === (config.model || inheritedModel?.model) &&
-    model.provider === (config.provider || inheritedModel?.provider))?.reasoning
-  const level = config.reasoningEffort || (!config.model && inheritedModel?.reasoningEffort) || reasoning?.defaultEffort
-  const currentEffort = reasoning?.efforts.find(e => e.id === level)
-  const effortId = useId()
-  const [savingEffort, setSavingEffort] = useState(false)
-  const [effortError, setEffortError] = useState(false)
-  const saveEffort = async (reasoningEffort: string) => {
-    if (savingEffort) return
-    setSavingEffort(true)
-    setEffortError(false)
-    try {
-      const saved = await ceteApi.saveBot({
-        id: selectedBot.id, name: selectedBot.name, modelConfig: { reasoningEffort },
-      })
-      onBotSaved(saved)
-      document.getElementById(effortId)?.hidePopover()
-    } catch {
-      setEffortError(true)
-    } finally {
-      setSavingEffort(false)
-    }
-  }
   const desktopDefaults = !!window.ceteDesktop && selectedBot.kind === 'bot' &&
     config.source !== 'custom' && !config.model && !config.reasoningEffort
 
@@ -547,13 +525,7 @@ export function MessageComposer({
             : sending && !parallel ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
         </div>
         {desktopDefaults ? <DesktopModelPicker onConfigure={onConfigure} /> :
-          selectedBot.kind === 'bot' && onEditModel && <ModelControl onEdit={onEditModel}
-            scope={t("编辑智能体的模型与推理设置")} model={modelLabel(config.model || t("默认模型"))}
-            reasoning={currentEffort && reasoning ? {
-              id: effortId, selected: currentEffort.id, inherited: !config.reasoningEffort,
-              options: reasoning.efforts.map(e => ({ id: e.id, name: t(e.name) })),
-              busy: savingEffort, error: effortError, select: saveEffort, reset: () => void saveEffort(''),
-            } : undefined} />}
+          selectedBot.kind === 'bot' && onEditModel && <AgentModelPicker bot={selectedBot} status={modelStatus} onSaved={onBotSaved} onMore={onEditModel} />}
         <div className="cete_composer_right">
           {sending && direct && dispatchMode === 'chat' && !selectedSkillIds.length && (
             <button type="button" className="cete_btn" disabled={uploading}
@@ -583,7 +555,7 @@ export function MessageComposer({
       </div>
     </div>
     <SessionTelemetry messages={conversation.messages} earlierUsage={conversation.earlierUsage}
-      compaction={conversation.compaction} composerText={composerText} sending={sending} />
+      compaction={conversation.compaction} composerText={composerText} onCompact={onCompact} compacting={compacting} onUsage={onUsage} />
     </>
   )
 }

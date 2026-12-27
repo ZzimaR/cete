@@ -275,6 +275,8 @@ export function ConversationSidebar({
   const minimal = bots.length === 1 && selected?.id === 'bot-assistant' &&
     !sessions.error && !unreadInboxCount && !sessions.sorted.some(row => row.messageCount || !row.legacy)
   const rail = sidebarLayout === 'rail'
+  // Without a named group there is nothing to fold, so the rooms are listed directly.
+  const plainRooms = channels.size === 1 && channels.has(t("已有群聊"))
   const selectedGroup = selected?.kind === 'room' ? groupFor(selected) : undefined
   const toggle = (key: string) => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
   const renderRosterItem = (bot: PublicBotRecord) => {
@@ -453,6 +455,7 @@ export function ConversationSidebar({
             [...channels].map(([name, members]) => {
               if (rail && selectedGroup !== name) return null
               const group = 'group:' + name
+              if (plainRooms) return <div key={group} className="cete_channels" data-plain="true">{members.map(renderRosterItem)}</div>
               return <div key={group} className="cete_channels">
                 <button type="button" className="cete_channels_head" aria-expanded={!collapsed[group]} onClick={() => toggle(group)}>
                   {avatarFor(members[0]!, 23, 'idle', false)}

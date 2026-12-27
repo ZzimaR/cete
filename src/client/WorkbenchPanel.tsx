@@ -25,7 +25,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { BotTeamActivityItem, CeteStatusSnapshot, FailedConversation, PublicBotRecord, SkillRecord } from '../shared/types.ts'
 import { ceteApi, type BotSavePayload } from './api.ts'
 import { BotAvatar } from './avatars.tsx'
-import { accessLabel, BotEditorModal } from './BotEditorModal.tsx'
+import { BotEditorModal } from './BotEditorModal.tsx'
 import { AgentOverview, type AgentTab } from './workbench/AgentPage.tsx'
 import { DivingIndicator } from './chatParts.tsx'
 import { ConfigPage, type ConfigPageForm, type SettingsSection } from './ConfigPage.tsx'
@@ -61,6 +61,7 @@ import { ConversationHeader } from './workbench/ConversationHeader.tsx'
 import { MessageList } from './workbench/MessageList.tsx'
 
 import { useTaskJump } from './workbench/useTaskJump.ts'
+import { useSteadyScroll } from './workbench/useSteadyScroll.ts'
 import { usePendingSuggestions } from './workbench/usePendingSuggestions.ts'
 // Keep in sync with the `@media (max-width: 767px)` block in styles/responsive.ts.
 // Prefer chat + preview over keeping the 258px navigation column pinned.
@@ -208,6 +209,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const statusRefreshSeqRef = useRef<number>(0)
   const refreshAllSeqRef = useRef<number>(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  // The view mounts after the first load and again after other pages, so effects follow the node itself.
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
+  const attachScroller = useCallback((node: HTMLDivElement | null) => {
+    scrollRef.current = node
+    setScroller(node)
+  }, [])
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   selectedIdRef.current = selectedId
@@ -261,6 +268,22 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     selectedId, sessions.key, mainView === 'chat', scrollRef, setAtBottom, conversation,
   )
   const [compactionExpanded, setCompactionExpanded] = useState(false)
+  const [compactingKey, setCompactingKey] = useState('')
+  const canCompact = !archived && !sending && !compactingKey && !loadingEarlier && messages.length > 4
+  const compactEarlier = async () => {
+    if (!selectedBot || compactingKey) return
+    setCompactingKey(sessions.key)
+    try {
+      const { compaction } = await ceteApi.compactHistory(selectedBot.id, Math.min(6, Math.max(2, Math.floor(messages.length / 2))), sessionId)
+      if (!compaction) return
+      conversation.setCompaction(compaction)
+      setCompactionExpanded(true)
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setCompactingKey('')
+    }
+  }
   const updateInboxCounts = useCallback((unread: number, active: number) => {
     setStatus(prev => prev && (prev.unreadInboxCount !== unread || prev.activeTasksCount !== active)
       ? { ...prev, unreadInboxCount: unread, activeTasksCount: active } : prev)
@@ -546,9 +569,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     textareaRef.current?.focus()
   }
 
+  const resizing = useSteadyScroll(scroller, followLatest, lastScrollTop)
   const handleScroll = () => {
     const el = scrollRef.current
-    if (!el) return
+    if (!el || resizing()) return
     const top = el.scrollTop
     const movedUp = top < lastScrollTop.current
     lastScrollTop.current = top
@@ -570,7 +594,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   }
 
   useLayoutEffect(() => {
-    const el = scrollRef.current
+    const el = scroller
     if (!el) return
     const desktop = /Windows.*Electron\//.test(navigator.userAgent)
 
@@ -595,7 +619,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     }
     el.addEventListener('wheel', wheel, { passive: !desktop })
     return () => el.removeEventListener('wheel', wheel)
-  }, [mainView, setAtBottom])
+  }, [scroller, setAtBottom])
 
   const handleSaveBot = async (payload: BotSavePayload) => {
     const saved = await ceteApi.saveBot(payload)
@@ -774,7 +798,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           isBotActivityTab={isBotActivityTab} modeMenuOpen={modeMenuOpen}
           setSidebarOpen={setSidebarOpen} setModeMenuOpen={setModeMenuOpen}
           setProjectDrawerOpen={setProjectDrawerOpen}
-          setCompactionExpanded={setCompactionExpanded} selectedName={selectedName}
+          onCompact={canCompact ? () => void compactEarlier() : undefined} compacting={compactingKey === sessions.key} selectedName={selectedName}
           roomMembers={roomMembers} selectedBot={selectedBot}
           sessions={sessions}
           sessionTitle={sessions.active ? titleFor(sessions.active) : ''}
@@ -818,8 +842,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 failures={unseenFailures.filter(item => item.targetId === agent.id)}
                 sessions={sessions.sorted.filter(row => row.targetId === agent.id && !row.draft && row.archivedAtMs === undefined)}
                 titleFor={titleFor} openSession={openSession} openConversation={openAttention}
-                setTab={tab => setAgentPage({ ...agentPage, tab })}
-                access={accessLabel(agent)} model={agent.modelConfig.model ? modelLabel(agent.modelConfig.model) : t("默认模型")} />,
+                setTab={tab => setAgentPage({ ...agentPage, tab })} />,
               schedule: <ScheduleEditor bots={bots} skills={skills} only={agent.id} onSelect={openAttention} />,
             }}
             workspaceHost={status?.workspaceHost} permissionPresets={status?.permissionPresets}
@@ -922,7 +945,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         {true ? (
         <div
           className="cete_scroll"
-          ref={scrollRef}
+          ref={attachScroller}
           onScroll={handleScroll}
         >
           <div className="cete_thread">
@@ -1069,6 +1092,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               onEditAccess={() => setEditorMode({ open: true, target: selectedBot, ...(!window.ceteDesktop && selectedBot.kind === 'bot' && selectedBot.mode === 'chat'
                 ? { openModel: true } : { workspace: true }) })}
               onEditModel={() => setEditorMode({ open: true, openModel: true, target: selectedBot })} inlineStop={inlineStop} arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
+              onCompact={canCompact ? () => void compactEarlier() : undefined} compacting={compactingKey === sessions.key} onUsage={() => openPage('usage')}
               roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
               selectedSkillIds={selectedSkillIds} setSelectedSkillIds={setSelectedSkillIds}
               textareaRef={textareaRef} selectedIdRef={selectedIdRef} conversation={conversation} />

@@ -23,7 +23,7 @@ export const queueStyles = `
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
   font-size: 13px;
-  animation: cete_in 0.18s ease-out both;
+  animation: cete_in var(--cete-move) ease-out both;
 }
 .cete_queue_lead {
   display: grid;
@@ -70,7 +70,7 @@ export const queueStyles = `
   background: transparent;
   color: var(--cete-fg-3);
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 .cete_queue_action_btn[data-tooltip]::after {
   content: attr(data-tooltip);
@@ -90,7 +90,7 @@ export const queueStyles = `
   pointer-events: none;
   opacity: 0;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
-  transition: opacity 0.14s ease 0.12s, transform 0.14s ease 0.12s;
+  transition: opacity var(--cete-fast) ease var(--cete-fast), transform var(--cete-fast) ease var(--cete-fast);
   z-index: 30;
 }
 .cete_queue_action_btn[data-tooltip]:hover:not(:disabled)::after,
@@ -166,7 +166,7 @@ export const queueStyles = `
 .cete_workspace_actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cete_workspace_actions .cete_input { flex: 1; min-width: 120px; }
 .cete_history_excerpt { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
-.cete_relay_handoff { animation: cete_handoff 240ms ease-out both; }
+.cete_relay_handoff { animation: cete_handoff var(--cete-move) ease-out both; }
 @keyframes cete_handoff {
   from { opacity: 0.35; transform: translateX(8px); }
   to { opacity: 1; transform: translateX(0); }

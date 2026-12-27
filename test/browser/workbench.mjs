@@ -479,17 +479,16 @@ try {
   }, dm)
   const thinking = shell.locator('.cete_think[data-live="true"]')
   const expandThought = async () => {
-    const toggle = thinking.locator('.cete_think_head')
-    await toggle.waitFor()
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
-    await toggle.click()
+    const line = shell.locator('.cete_process[data-live]')
+    await thinking.waitFor({ state: 'attached' })
+    assert.equal(await line.evaluate(el => el.open), false)
+    await line.locator(':scope > summary').click()
+    await thinking.waitFor()
   }
   await expandThought()
-  await thinking.waitFor()
   await page.evaluate(botId => window.emitCete({ type: 'text-delta', botId, delta: 'intermediate output' }), dm.id)
   await thinking.waitFor({ state: 'detached' })
   await page.evaluate(botId => window.emitCete({ type: 'reasoning-delta', botId, delta: 'second thought' }), dm.id)
-  await expandThought()
   await thinking.getByText(/second thought/).waitFor()
   // Remount the chat as Windows Desktop, where native wheel scrolling can
   // return to an old offset after jumping to the end of a long thread.
@@ -499,7 +498,7 @@ try {
   await openUtility(shell, '技能中心')
   await shell.locator('.cete_scroll').waitFor({ state: 'detached' })
   await select(dm.name)
-  await thinking.waitFor()
+  await thinking.waitFor({ state: 'attached' })
   await page.evaluate(botId => {
     delete navigator.userAgent
     window.emitCete({ type: 'text-delta', botId, delta: '\n\nLong reply paragraph.\n\n'.repeat(140) })
@@ -531,6 +530,12 @@ try {
   }))), false)
   assert.equal(await scroll.evaluate(el => el.scrollTop), before + 80)
   await jump.click()
+  // Folding the sidebar rewraps the conversation. The newest text stays in view.
+  for (const name of ['收起侧栏', '展开侧栏']) {
+    await shell.getByRole('button', { name, exact: true }).first().click()
+    await page.waitForTimeout(400)
+    assert.ok(await gap() <= 2, name + ' keeps the end of the conversation in view')
+  }
   await page.evaluate(botId => window.emitCete({ type: 'reasoning-delta', botId, delta: 'thinking\n'.repeat(50) }), dm.id)
   await expandThought()
   const body = thinking.locator('.cete_think_body')
@@ -854,7 +859,7 @@ try {
   assert.equal(await shell.getAttribute('data-page'), 'memory')
   await shell.locator('.cete_sidebar').waitFor()
   await page.keyboard.press('Escape')
-  await shell.locator('.cete_process[open] .cete_step_head').waitFor()
+  await shell.locator('.cete_process[open] .cete_dm_step').waitFor()
   const dmStep = shell.locator('.cete_process[open] .cete_dm_step')
   assert.equal(await dmStep.locator('button button').count(), 0)
   await dmStep.locator('.cete_dm_toggle').click()

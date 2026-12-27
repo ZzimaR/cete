@@ -5,13 +5,14 @@ import { lastBlockedOperation, permissionAdvice } from '../../shared/permissionI
 import { type MainView } from '../WorkspaceNav.tsx'
 import { type StreamingDraft } from '../useRunStream.ts'
 import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { ToolStep, MemoryRecord, MessageQuote, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { buildQuotePreview } from '../../shared/quote.ts'
 import { inAddressedOrder } from '../../shared/sessions/reply-group.ts'
 import { ceteApi } from '../api.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
-import { ContextTraceBar, DivingIndicator, formatDuration, processSummary, MessageActions, ThinkingBlock, ToolSteps } from '../chatParts.tsx'
+import { ContextTraceBar, formatDuration, MessageActions } from '../chatParts.tsx'
+import { ReplyProcess } from './ReplyProcess.tsx'
 import { Icon } from '../icons.tsx'
 import { failureCause, failureText } from '../attention/failure.ts'
 import { ReplyEnding } from '../attention/ReplyEnding.tsx'
@@ -65,6 +66,17 @@ export function MessageList({
   const profile = botById.get(profileId)
   useEffect(() => setProfileId(''), [selectedId])
   const [editingMsg, setEditingMsg] = useState<MessageEdit | null>(null)
+  // Steps opened while a reply was being written stay open once it is done.
+  const watched = useRef(new Map<string, { startedAt: number; known: Set<string> }>())
+  const keptOpen = useRef(new Set<string>())
+  const wasWatched = (msg: MessageRecord) => {
+    const speaker = msg.senderId ?? selectedId
+    if (watched.current.get(speaker)?.known.has(msg.id) === false) {
+      watched.current.delete(speaker)
+      keptOpen.current.add(msg.id)
+    }
+    return keptOpen.current.has(msg.id)
+  }
 
   const [links, setLinks] = useState<WorkspaceLinks>()
   const lastMessage = messages.at(-1)?.id
@@ -228,25 +240,11 @@ export function MessageList({
       {model && <span>{model}</span>}
       {tokens && <span>{tokens}</span>}
     </span> : null
-    const hasProcess = Boolean(msg.reasoning || msg.steps?.length)
-    const above = hasProcess
-    const processDetails = usage || hasProcess ? (
-      <details key={String(expandedReplies)} className="cete_process" open={expandedReplies || (failed && !stopped) || msg.steps?.some(step => step.status === 'error' && !step.declined) || undefined}>
-        <summary>
-          <Icon name={msg.steps?.length ? 'layers' : msg.reasoning ? 'brain' : 'clock'} size={14} />
-          <span>{msg.steps?.length ? processSummary(msg.steps) : !msg.reasoning ? t("回复详情")
-            : msg.thinkingMs ? t("思考了 {duration}", { duration: formatDuration(msg.thinkingMs) }) : t("思考过程")}</span>
-          <Icon name="chevronDown" size={13} />
-        </summary>
-        <div className="cete_process_body">
-          {!above && usage}
-          {msg.reasoning && (msg.steps?.length
-            ? <ThinkingBlock text={msg.reasoning} live={false} thinkingMs={msg.thinkingMs} />
-            : <div className="cete_think_body">{msg.reasoning}</div>)}
-          {!!msg.steps?.length && <ToolSteps workspace={workspace} steps={msg.steps} live={false}
-            senderId={msg.senderId ?? (sender?.kind === 'bot' ? sender.id : undefined)} senderName={msg.senderName} />}
-        </div>
-      </details>
+    const above = Boolean(msg.reasoning || msg.steps?.length)
+    const processDetails = usage || above ? (
+      <ReplyProcess key={String(expandedReplies)} reasoning={msg.reasoning} thinkingMs={msg.thinkingMs} steps={msg.steps ?? []} durationMs={msg.durationMs}
+        open={expandedReplies || (failed && !stopped) || wasWatched(msg)} usage={above ? undefined : usage} workspace={workspace}
+        senderId={msg.senderId ?? (sender?.kind === 'bot' ? sender.id : undefined)} senderName={msg.senderName} />
     ) : null
     return (
       <div key={selectedId + ":" + msg.id} data-cete-message={msg.id} className="cete_turn" data-role="bot" data-room={selectedBot.kind === 'room' || undefined} data-relay={Boolean(msg.replyToBotName)}>
@@ -364,16 +362,18 @@ export function MessageList({
           ) : null}
           <span className="cete_turn_time">{formatTime(d.startedAt)}</span>
         </div>
+        <ReplyProcess key={String(expandedReplies)} reasoning={d.reasoning} thinkingMs={d.thinkingMs} steps={d.steps}
+          live={{ startedAt: d.startedAt, reasoningStartedAt: d.reasoningStartedAt, writing: Boolean(d.text) }}
+          open={expandedReplies || watched.current.get(d.botId)?.startedAt === d.startedAt}
+          onToggle={open => {
+            if (open) watched.current.set(d.botId, { startedAt: d.startedAt, known: new Set(messages.map(m => m.id)) })
+            else watched.current.delete(d.botId)
+          }}
+          workspace={workspace} waitingCalls={waitingCalls} senderId={d.botId} senderName={d.botName} />
         <div className="cete_turn_body">
-          {d.reasoning ? (
-            <ThinkingBlock text={d.reasoning} live={d.reasoningStartedAt !== undefined} startedAt={d.reasoningStartedAt} thinkingMs={d.thinkingMs} defaultExpanded={expandedReplies} />
-          ) : null}
-          {d.steps.length > 0 ? <ToolSteps workspace={workspace} steps={d.steps} senderId={d.botId} senderName={d.botName} waitingCalls={waitingCalls} live defaultExpanded={expandedReplies} /> : null}
           {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (
             <div className="cete_streaming"><SafeMarkdown workspace={workspace} text={d.text} />{d.reasoningStartedAt === undefined && <span className="cete_caret" />}</div>
-          ) : !d.reasoning && d.steps.length === 0 ? (
-            <DivingIndicator label={t("正在思考")} />
           ) : null}
         </div>
       </div>
@@ -388,7 +388,7 @@ export function MessageList({
         onClick={() => setCompactionExpanded(v => !v)}
       >
         <Icon name="history" size={13} />
-        <span>{t("已压缩早期 {count} 条对话（截至 #{seq}）", { count: compaction.summarizedCount, seq: compaction.upToSeq })}</span>
+        <span>{t("较早的 {count} 条消息已整理成摘要。", { count: compaction.summarizedCount })}</span>
         <span className="cete_compact_toggle">{compactionExpanded ? t("收起摘要") : t("查看摘要")}</span>
       </button>
       {compactionExpanded ? (

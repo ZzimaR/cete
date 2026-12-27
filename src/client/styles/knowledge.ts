@@ -258,11 +258,7 @@ export const knowledgeStyles = `
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 12px;
 }
-.cete_skill_card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
+.cete_skill_card { display: flex; flex-direction: column; justify-content: space-between; }
 .cete_memory_scope_chip > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .cete_memory_scope_chip:is(:hover, :focus-visible) > span:last-child { text-decoration: underline; text-underline-offset: 2px; }
 .cete_memory_scope_chip {
@@ -428,7 +424,7 @@ export const knowledgeStyles = `
   gap: 4px;
 }
 .cete_trace_chev {
-  transition: transform 0.15s ease;
+  transition: transform var(--cete-fast) ease;
 }
 .cete_trace_wrap[data-open='true'] .cete_trace_chev {
   transform: rotate(180deg);
@@ -556,7 +552,16 @@ export const knowledgeStyles = `
 .cete_templates { margin-top: 4px; }
 .cete_templates .cete_skill_card { padding: 16px; }
 .cete_templates .cete_skill_card_desc { margin: 0; }
-.cete_templates .cete_btn { align-self: flex-end; }
+.cete_templates > summary {
+  display: flex; align-items: center; gap: 6px; min-height: 32px; margin-bottom: 8px;
+  font-size: 14px; font-weight: 600; list-style: none; cursor: pointer;
+}
+.cete_templates > summary::-webkit-details-marker { display: none; }
+.cete_templates > summary svg { color: var(--cete-fg-3); transition: transform var(--cete-fast) ease; }
+.cete_templates[open] > summary svg { transform: rotate(90deg); }
+.cete_templates strong small { margin-inline-start: 8px; color: var(--cete-fg-3); font-size: 12px; font-weight: 450; }
+.cete_templates .cete_icon_btn { border: 1px solid var(--cete-line-strong); }
+.cete_templates .cete_icon_btn:disabled { border-color: transparent; color: var(--cete-ok); opacity: 1; }
 @media (max-width: 767px) {
   .cete_center_view { padding: 14px; }
   .cete_center_toolbar .cete_segment_opt { min-height: 36px; }
@@ -615,7 +620,7 @@ export const knowledgeStyles = `
   border: none;
   border-top: 1px solid var(--cete-line);
   cursor: pointer;
-  transition: background .14s;
+  transition: background var(--cete-fast);
 }
 .cete_example_list button:hover { background: var(--cete-hover); }
 .cete_example_list b { display: block; font-weight: 600; margin-bottom: 4px; color: var(--cete-fg); }

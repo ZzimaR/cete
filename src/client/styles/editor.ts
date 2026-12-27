@@ -41,7 +41,7 @@ export const editorStyles = `
   height: 16px;
   border-radius: 50%;
   background: white;
-  transition: transform .16s ease, background .16s ease;
+  transition: transform var(--cete-fast) ease, background var(--cete-fast) ease;
 }
 .cete_memory_switch[aria-checked=true] { background: var(--cete-accent); }
 .cete_memory_switch[aria-checked=true]::after { transform: translateX(16px); background: var(--cete-on-accent); }
@@ -128,7 +128,7 @@ export const editorStyles = `
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color var(--cete-fast) ease;
 }
 .cete_modal_tab:hover {
   color: var(--cete-fg);
@@ -202,7 +202,7 @@ export const editorStyles = `
   min-height: 42px;
   padding: 8px 10px 8px 12px;
   border-bottom: 1px solid var(--cete-line);
-  transition: background 0.12s ease;
+  transition: background var(--cete-fast) ease;
 }
 .cete_folder_row:last-child { border-bottom: none; }
 @media (hover: hover) {
@@ -303,7 +303,7 @@ export const editorStyles = `
   border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_folder_promote:hover {
@@ -329,7 +329,7 @@ export const editorStyles = `
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_folders_add_btn:hover {
@@ -383,7 +383,7 @@ export const editorStyles = `
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color var(--cete-fast) ease, background var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_perm_card:hover:not(:disabled) {
@@ -438,7 +438,7 @@ export const editorStyles = `
   font: inherit;
   font-size: 12px;
   cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_tool_chip:hover {

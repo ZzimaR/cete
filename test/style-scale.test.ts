@@ -27,6 +27,17 @@ test('Text and corners use one short scale', () => {
   assert.deepEqual(off, [])
 })
 
+test('Transitions and one-off animations share the motion tokens', () => {
+  const off: string[] = []
+  for (const file of files.filter(file => file.startsWith('styles'))) {
+    // Loops keep their own rhythm. The flash that marks a found message has to last long enough to be seen.
+    for (const [rule] of read(file).matchAll(/(?<![\w-])(?:transition|animation)\s*:[^;}]*/g)) {
+      if (!/infinite|cete-msg-flash/.test(rule) && /[\d.]+m?s\b/.test(rule)) off.push(`${file} ${rule}`)
+    }
+  }
+  assert.deepEqual(off, [])
+})
+
 test('Every dialog dims the workbench the same way', () => {
   for (const file of files) assert.doesNotMatch(read(file), /::backdrop[^}]*blur/, file)
 })
