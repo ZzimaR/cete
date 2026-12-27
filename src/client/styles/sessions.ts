@@ -288,8 +288,7 @@ export const sessionStyles = `
   padding: 2px 6px;
   font-size: 12px;
 }
-.cete_channel_prefix { font-size: 16px; width: 15px; text-align: center; color: var(--cete-fg-3); }
-.cete_item[data-channel=true][data-selected=true] :is(.cete_channel_prefix, .cete_item_name) { color: var(--cete-accent); }
+.cete_item[data-channel=true][data-selected=true] .cete_item_name { color: var(--cete-accent); }
 .cete_item .cete_item_tail {
   position: relative;
   display: inline-flex;

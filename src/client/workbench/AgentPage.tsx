@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
-import { legacySessionId } from '../../shared/sessions/catalog.ts'
-import type { ApprovalDecision, CollabTaskRecord, FailedConversation, FileChange, PendingApproval, PublicBotRecord, ScheduledTask } from '../../shared/types.ts'
+import { fileLocations, recentFiles, type RecentChange } from './recentFiles.ts'
+import type { ApprovalDecision, CollabTaskRecord, FailedConversation, PendingApproval, PublicBotRecord, ScheduledTask } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
 import { ApprovalCard } from '../attention/ApprovalCard.tsx'
 import { displayBotName, t } from '../i18n.ts'
@@ -91,18 +91,7 @@ const taskNote = (task: CollabTaskRecord) => ({
   completed: t("已完成"), failed: t("失败"), cancelled: t("已取消"),
 })[task.status]
 
-type Changed = FileChange & { at: number; targetId: string; sessionId?: string; place: string }
-
-/** The files this agent changed lately, newest first. Replies carry them, so only a few recent conversations are read. */
-async function recentFiles(botId: string, places: Omit<Changed, keyof FileChange | 'at'>[]) {
-  const pages = await Promise.all(places.map(place => ceteApi.getMessages(place.targetId, 40, undefined, undefined, undefined, place.sessionId)
-    .then(page => page.messages.filter(message => message.role === 'bot' && (message.senderId ?? place.targetId) === botId)
-      .flatMap(message => (message.changes ?? []).map(change => ({ ...change, ...place, at: message.timestampMs }))))
-    // One unreadable conversation leaves the others.
-    .catch(() => [])))
-  const seen = new Set<string>()
-  return pages.flat().sort((a, b) => b.at - a.at).filter(change => !seen.has(change.file) && seen.add(change.file)).slice(0, 5)
-}
+type LoadState = 'loading' | 'ready' | 'error'
 
 /** What the agent is doing, what waits for the user, and what came out of its work. */
 export function AgentOverview({ bot, bots, live, approvals, failures, decide, sessions, titleFor, openSession, openConversation, setTab }: {
@@ -121,34 +110,57 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
   const [tasks, setTasks] = useState<CollabTaskRecord[]>([])
   const [pending, setPending] = useState(0)
   const [schedules, setSchedules] = useState<ScheduledTask[]>([])
-  const [files, setFiles] = useState<Changed[]>([])
+  const [files, setFiles] = useState<RecentChange[]>([])
+  const [revision, setRevision] = useState(0)
+  const [state, setState] = useState<Record<'tasks' | 'memory' | 'schedules', LoadState>>({
+    tasks: 'loading', memory: 'loading', schedules: 'loading',
+  })
+  const [filesIncomplete, setFilesIncomplete] = useState(false)
   const working = live.state !== 'idle' && live.state !== 'failed'
-  const latest = useRef({ sessions, titleFor })
-  latest.current = { sessions, titleFor }
   useEffect(() => {
     let current = true
-    // Each part stands on its own, so a failed request only leaves its part out.
-    const show = <T,>(request: Promise<T>, apply: (value: T) => void) => request.then(value => { if (current) apply(value) }).catch(() => {})
-    void show(ceteApi.listMemories({ scope: 'bot', scopeId: bot.id, status: 'pending' }), result => setPending(result.memories.length))
-    void show(ceteApi.schedules(), plans => setSchedules(plans.tasks.filter(task => task.botId === bot.id && task.enabled)))
-    void (async () => {
-      const done = await ceteApi.listTasks({ ownerId: bot.id, limit: 8 }).then(work => work.tasks).catch(() => [])
-      if (!current) return
-      setTasks(done)
-      const { sessions, titleFor } = latest.current
-      const own = sessions.filter(row => row.messageCount > 0).slice(0, 3).map(row => ({
-        targetId: bot.id, sessionId: row.id === legacySessionId(bot.id) ? undefined : row.id, place: titleFor(row) }))
-      const shared = done.filter(task => task.conversationId !== bot.id).map(task => ({
-        targetId: task.conversationId, sessionId: task.sessionId, place: task.conversationName ?? '' }))
-      const places = new Map([...own, ...shared].map(place => [JSON.stringify([place.targetId, place.sessionId]), place]))
-      void show(recentFiles(bot.id, [...places.values()].slice(0, 6)), setFiles)
-    })()
+    setState({ tasks: 'loading', memory: 'loading', schedules: 'loading' })
+    const load = async <T,>(part: keyof typeof state, request: Promise<T>, apply: (value: T) => void) => {
+      try {
+        const value = await request
+        if (!current) return
+        apply(value)
+        setState(prev => ({ ...prev, [part]: 'ready' }))
+      } catch {
+        if (current) setState(prev => ({ ...prev, [part]: 'error' }))
+      }
+    }
+    void load('memory', ceteApi.listMemories({ scope: 'bot', scopeId: bot.id, status: 'pending' }), result => setPending(result.memories.length))
+    void load('schedules', ceteApi.schedules(), plans => setSchedules(plans.tasks.filter(task => task.botId === bot.id && task.enabled)))
+    void load('tasks', ceteApi.listTasks({ ownerId: bot.id, limit: 8 }), work => setTasks(work.tasks))
     return () => { current = false }
-  }, [bot.id, working])
+  }, [bot.id, working, revision])
 
+  // Session lists can arrive after tasks. Only refresh files when their actual inputs change.
+  const places = fileLocations(bot.id, sessions, tasks, titleFor)
+  const locations = useRef(places)
+  locations.current = places
+  const placesKey = JSON.stringify(places)
+  useEffect(() => {
+    if (state.tasks === 'loading') return
+    let current = true
+    void recentFiles(bot.id, locations.current, async place =>
+      (await ceteApi.getMessages(place.targetId, 40, undefined, undefined, undefined, place.sessionId)).messages)
+      .then(result => {
+        if (!current) return
+        setFiles(result.files)
+        setFilesIncomplete(result.incomplete)
+      })
+    return () => { current = false }
+  }, [bot.id, placesKey, state.tasks, tasks])
+
+  const retry = (text: string) => <div className="cete_agent_need" role="status">
+    <Icon name="alert" size={16} /><span>{text}</span>
+    <button type="button" className="cete_btn cete_btn_sm" onClick={() => setRevision(n => n + 1)}>{t("重试")}</button>
+  </div>
   const paused = tasks.filter(task => task.status === 'paused')
   const work: Work[] = [
-    ...sessions.filter(row => row.messageCount > 0).map(row => ({
+    ...sessions.filter(row => row.targetId === bot.id && row.messageCount > 0).map(row => ({
       id: row.id, at: row.lastAtMs ?? row.createdAtMs, title: titleFor(row), note: row.lastPreview, icon: 'dshQueue' as const, open: () => openSession(row),
     })),
     ...tasks.map(task => ({
@@ -169,8 +181,10 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
     <SettingGroup title={t("现在")}>
       <div className="cete_agent_now" data-busy={working}>
         <i aria-hidden="true" /><strong>{working ? live.label ?? t("正在工作") : t("空闲")}</strong>
-        {!needs && <span>{t("没有需要你处理的事")}</span>}
+        {!needs && Object.values(state).every(value => value === 'ready') && <span>{t("没有需要你处理的事")}</span>}
       </div>
+      {state.memory === 'error' && retry(t("暂时无法读取待确认的记忆。"))}
+      {state.schedules === 'error' && retry(t("暂时无法读取日程。"))}
       {approvals.map(item => <div className="cete_agent_approval" key={item.id}>
         <ApprovalCard item={item} bot={bot} here={false} decide={decide} onOpen={() => openConversation(item.targetId, item.sessionId)} />
       </div>)}
@@ -188,10 +202,13 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
         <span><strong>{item.title}</strong>{item.note && <small data-tone={item.tone}>{item.note}</small>}</span>
         <time>{formatTime(item.at)}</time>
       </button>)}
-      {!work.length && <p className="cete_agent_empty">{t("还没有工作记录。发一条消息就能开始。")}</p>}
+      {state.tasks === 'error' && retry(t("暂时无法读取任务记录。"))}
+      {!work.length && state.tasks === 'loading' && <p className="cete_agent_empty" role="status">{t("加载中…")}</p>}
+      {!work.length && state.tasks === 'ready' && <p className="cete_agent_empty">{t("还没有工作记录。发一条消息就能开始。")}</p>}
     </SettingGroup>
-    {files.length > 0 && <SettingGroup title={t("最近改动的文件")}>
-      {files.map(file => <button type="button" className="cete_agent_row" key={file.id} title={file.file}
+    {(files.length > 0 || filesIncomplete) && <SettingGroup title={t("最近改动的文件")}>
+      {filesIncomplete && retry(t("部分会话暂时无法读取，文件列表可能不完整。"))}
+      {files.map(file => <button type="button" className="cete_agent_row" key={file.key} title={[file.project, file.file].filter(Boolean).join(' · ')}
         onClick={() => openConversation(file.targetId, file.sessionId)}>
         <Icon name="file" size={16} />
         <span><strong>{file.file.split(/[\\/]/).at(-1)}</strong><small>{file.place}</small></span>

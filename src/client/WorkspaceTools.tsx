@@ -344,7 +344,7 @@ export function HostTools({ current, hostReady, showSubagents, onFillExample, on
           <p>{t("请检查 DSH 的 Agent 预设。部分工具只在会话运行时加载，运行后可重新打开这里查看。")}</p>}
         {agent && (needsSetup || (delegation.length > 0 && !permitted.length)) &&
           <button type="button" className="cete_btn" onClick={() => onEditBot(agent)}>{t("编辑智能体")}</button>}
-        <p>{t("要让 Cete 群成员协作，请在群聊输入框的「＋」菜单选「后台并行」。")}</p>
+        <p>{t("要让 Cete 群成员协作，请在群聊输入框的「本条安排」里选「后台并行」。")}</p>
       </details>}
       <p>{window.ceteDesktop ? t("在智能体主页的「文件与权限」里调整工具权限。每次修改文件前都需要确认。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
       {error ? <p role="alert" className="cete_modal_error">{error}</p> : null}

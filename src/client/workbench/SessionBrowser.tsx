@@ -162,7 +162,7 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
               {avatarFor(roster.get(row.targetId)!, 28, 'idle', false)}
               <strong>{titleFor(row)}</strong>
               <small title={new Date(row.lastAtMs ?? row.updatedAtMs).toLocaleString(getLocale())}>
-                {targets.get(row.targetId)}{row.project && ' · ' + (row.project.cwd || t("托管工作区"))} · {row.draft ? t("草稿") : t("{count} 条消息", { count: row.messageCount })} · {timestamp.format(row.lastAtMs ?? row.updatedAtMs)}
+                {targets.get(row.targetId)}{row.project && ' · ' + (row.project.cwd || t("托管工作区"))} · {row.draft || row.hasDraft ? t("草稿") : t("{count} 条消息", { count: row.messageCount })} · {timestamp.format(row.lastAtMs ?? row.updatedAtMs)}
               </small>
             </button>
             {!row.draft && <button className="cete_icon_btn" title={sessions.pins.has(row.id) ? t("取消置顶") : t("置顶")} aria-pressed={sessions.pins.has(row.id)} onClick={() => sessions.pin(row.id)}><Icon name="pin" size={15} /></button>}

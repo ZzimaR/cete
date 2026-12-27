@@ -1,3 +1,4 @@
+import { visibleSessions } from './workbench/sessionList.ts'
 import { legacySessionId } from '../shared/sessions/catalog.ts'
 import { useWorkbenchPreferences } from './workbenchPreferences.ts'
 import { usePersistedDrafts } from './workbench/usePersistedDrafts.ts'
@@ -110,14 +111,14 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     if (selectedId) try { localStorage.setItem('cete.lastTarget', selectedId) } catch { /* In-memory only. */ }
   }, [selectedId])
   const prefs = useWorkbenchPreferences()
-  const sessions = useWorkSessions(selectedId, prefs)
-  const sessionId = sessions.scope.sessionId
-  const archived = sessions.active?.archivedAtMs !== undefined
+  const sessionState = useWorkSessions(selectedId, prefs)
+  const sessionId = sessionState.scope.sessionId
+  const archived = sessionState.active?.archivedAtMs !== undefined
   const [handoff, setHandoff] = useState(false)
   const expandedReplies = useExpandedReplies()
   const taskView = useRef<TaskView>({ tab: 'inbox', filter: 'all', scroll: 0 })
   const [inboxRequest, setInboxRequest] = useState<{ id?: string }>()
-  const [arrangement, setArrangement, , arrangeFor] = useConversationState<Arrangement>(sessions.key, DEFAULT_ARRANGEMENT)
+  const [arrangement, setArrangement, , arrangeFor] = useConversationState<Arrangement>(sessionState.key, DEFAULT_ARRANGEMENT)
   const [mainView, changeView] = useState<MainView>('chat')
   useEffect(() => { if (mainView !== 'tasks') setInboxRequest(undefined) }, [mainView])
   const memoryCloseGuard = useRef<(() => boolean) | undefined>(undefined)
@@ -130,7 +131,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     return true
   }, [])
   const [hostTools, setHostTools] = useState(false)
-  const [selectedSkillIds, setSelectedSkillIds] = useConversationState(sessions.key, EMPTY_SKILLS)
+  const [selectedSkillIds, setSelectedSkillIds] = useConversationState(sessionState.key, EMPTY_SKILLS)
   const [saveMemoryTarget, setSaveMemoryTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const [saveSkillTarget, setSaveSkillTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const shell = useRef<HTMLDivElement>(null)
@@ -222,16 +223,16 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const selectedBot = bots.find(b => b.id === selectedId) ?? null
   const selectedName = displayBotName(selectedBot?.id, selectedBot?.name ?? '')
   const showWelcome = Boolean(selectedBot?.id === 'bot-assistant' &&
-    selectedBot.canManageBots && !sessions.active?.project && !sessions.active?.draft && !sessions.active?.archivedAtMs)
+    selectedBot.canManageBots && !sessionState.active?.project && !sessionState.active?.draft && !sessionState.active?.archivedAtMs)
   const selectedDescription = displayBotDescription(selectedBot ?? undefined)
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
-  const { pendingSuggestions, refreshPendingSuggestions } = usePendingSuggestions(mainView === 'chat' && !sessions.unavailable && sessions.active?.contextMode !== 'clean' && !sessions.active?.draft ? selectedId : '', sessionId)
+  const { pendingSuggestions, refreshPendingSuggestions } = usePendingSuggestions(mainView === 'chat' && !sessionState.unavailable && sessionState.active?.contextMode !== 'clean' && !sessionState.active?.draft ? selectedId : '', sessionId)
 
-  const conversation = useRunStream(selectedId, sessions.scope, selectedBot, scrollRef,
-    setAtBottom, !sessions.unavailable, async target => {
+  const conversation = useRunStream(selectedId, sessionState.scope, selectedBot, scrollRef,
+    setAtBottom, !sessionState.unavailable, async target => {
       await refreshAll()
-      void sessions.refresh(target.id)
+      void sessionState.refresh(target.id)
       void refreshPendingSuggestions(target.id)
       if (target.kind === 'room' && botTabRef.current === 'activity' && selectedIdRef.current !== target.id) {
         await loadTeamActivity(selectedIdRef.current)
@@ -240,6 +241,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const { messages, historyReady, historyError, loadingEarlier, scrollAnchor, loadMessages,
     resetHistory, setHistoryRefresh, setComposerText, sending, run, runs, relayQueue, drafts, bannerError,
     setBannerError, stopping } = conversation
+  const sessions = { ...sessionState, sorted: visibleSessions(sessionState, id =>
+    Boolean(conversation.draftTexts.get(id)?.trim() || conversation.attachmentsById.get(id)?.length ||
+      conversation.uploadTargets.current.has(id))) }
   usePersistedDrafts(bots, sessions, conversation)
   const priorDraft = useRef<WorkSession | undefined>(undefined)
   useEffect(() => {
@@ -837,10 +841,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               tab: agentPage.tab, setTab: tab => setAgentPage({ ...agentPage, tab }), closeGuard: agentCloseGuard,
               onReset: () => setAgentPage(previous => previous && { ...previous, revision: previous.revision + 1 }),
               onBack: () => setMainView(agentPage.from), onMessage: () => selectItem(agent.id),
-              overview: <AgentOverview bot={agent} bots={bots} live={botStateFor(agent.id)} decide={attention.decide}
+              overview: <AgentOverview key={agent.id} bot={agent} bots={bots} live={botStateFor(agent.id)} decide={attention.decide}
                 approvals={attention.approvals.filter(item => item.botId === agent.id)}
                 failures={unseenFailures.filter(item => item.targetId === agent.id)}
-                sessions={sessions.sorted.filter(row => row.targetId === agent.id && !row.draft && row.archivedAtMs === undefined)}
+                sessions={sessions.sorted.filter(row => !row.draft && row.archivedAtMs === undefined)}
                 titleFor={titleFor} openSession={openSession} openConversation={openAttention}
                 setTab={tab => setAgentPage({ ...agentPage, tab })} />,
               schedule: <ScheduleEditor bots={bots} skills={skills} only={agent.id} onSelect={openAttention} />,
