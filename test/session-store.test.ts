@@ -126,6 +126,29 @@ test('Claims serialize named and legacy operations, cleanup includes archives an
   assert.equal(store.getMessages(room)[0]?.text, 'to keep')
 })
 
+test('An explicit original session excludes both legacy callers and whole-target maintenance', t => {
+  const dir = testTempDir(t, 'cete-session-legacy-')
+  const store = sessionFixture(dir)
+  const other = new CeteStore(dir)
+  const targetId = 'bot-architect'
+  const original = { targetId, sessionId: store.getSession(targetId).id }
+  const claim = store.claimRun(original)
+  try {
+    assert.equal(other.isConversationBusy(targetId), true)
+    assert.throws(() => other.claimRun(targetId), { code: 'CETE_RUN_ACTIVE' })
+    assert.throws(() => other.claimConversation(targetId), { code: 'CETE_RUN_ACTIVE' })
+  } finally {
+    claim.release()
+  }
+  const legacy = other.claimRun(targetId)
+  try {
+    assert.throws(() => store.claimRun(original), { code: 'CETE_RUN_ACTIVE' })
+  } finally {
+    legacy.release()
+  }
+  assert.equal(store.isConversationBusy(original), false)
+})
+
 test('Cursor prefixes and an in-flight claim stay bound to the original session even with reused message ids', t => {
   const store = sessionFixture(testTempDir(t, 'cete-session-cursor-'))
   const targetId = 'bot-architect'
