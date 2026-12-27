@@ -39,7 +39,7 @@ const MAX_CUSTOM_PROVIDERS = 24
 const MAX_CACHED_MODELS = 200
 
 const configKeys = new Set(['defaultTimeoutSec', 'maxHistoryMessages', 'maxAttachmentMb', 'enableAgentMode',
-  'semanticRecall', 'memoryWritePolicy', 'backgroundModelMode', 'backgroundProvider', 'backgroundModel'])
+  'memoryAtlas', 'memoryAtlasProactive', 'semanticRecall', 'memoryWritePolicy', 'backgroundModelMode', 'backgroundProvider', 'backgroundModel'])
 
 function sanitizeModelList(id: ProviderId, raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined

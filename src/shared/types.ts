@@ -141,7 +141,14 @@ export interface SkillRecord {
   updatedAtMs: number
 }
 
+export interface AtlasSource {
+  messageId: string
+  version: number
+  spans: Array<{ seq: number; at: number; role: 'user' | 'assistant'; start: number; end: number; use: string }>
+}
+
 export interface ContextTraceMemoryItem {
+  atlas?: AtlasSource
   judgmentRef?: JudgmentRef
   use?: MemoryUse
   sourceIds?: string[]
@@ -163,6 +170,7 @@ export interface ContextTraceSkillItem {
 }
 
 export interface ContextTrace {
+  atlas?: 'closed' | 'background' | 'requested' | 'connected' | 'due' | 'unavailable'
   judgmentSource?: 'cache' | JudgmentDecision
   memoryGap?: MemoryGap
   loadedMemories: ContextTraceMemoryItem[]

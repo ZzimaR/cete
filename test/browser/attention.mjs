@@ -154,10 +154,21 @@ try {
     assert.deepEqual(decisions, [{ id: approval.id, decision: 'allow' }])
 
     // Unsaved edits survive Escape and a click outside. An untouched form closes at once.
+    let unavailable = true
+    await page.route('**/api/cete/tasks?*ownerId=bot-idle*', route => unavailable
+      ? route.fulfill({ status: 503, json: { error: 'Unavailable' } })
+      : route.fulfill({ json: { tasks: [], activeCount: 0 } }))
     await row('Idle').hover()
     await row('Idle').locator('.cete_item_edit').click()
     const editor = shell.locator('.cete_agent_page')
     await editor.waitFor()
+    const warning = editor.getByText(zh ? '暂时无法读取任务记录。' : 'Task history is temporarily unavailable.')
+    await warning.waitFor()
+    assert.equal(await editor.locator('.cete_agent_empty').count(), 0)
+    unavailable = false
+    await editor.getByRole('button', { name: zh ? '重试' : 'Retry', exact: true }).first().click()
+    await warning.waitFor({ state: 'detached' })
+    await editor.getByText(zh ? '还没有工作记录。发一条消息就能开始。' : 'No work yet. Send a message to start.').waitFor()
     await row('Waiting').click()
     await editor.waitFor({ state: 'detached' })
     await row('Idle').hover()

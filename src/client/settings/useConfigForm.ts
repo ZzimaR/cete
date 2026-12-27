@@ -21,5 +21,5 @@ export function useConfigForm(form: ConfigPageForm | undefined) {
     return saved
   }
   const save = (key: string, value: unknown) => saveAll({ [key]: value })
-  return { read, save, saveAll, readOnly: !form?.state.writable, missing: !form }
+  return { read, save, saveAll, saving: Object.keys(pending).length > 0, readOnly: !form?.state.writable, missing: !form }
 }

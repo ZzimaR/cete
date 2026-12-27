@@ -1,4 +1,4 @@
-import { historyTarget, type SessionAccess, type SessionProject, type CreateSessionInput, type HistoryTarget, type SessionListItem, type SessionRecord } from '../shared/sessions/catalog.ts'
+import { historyTarget, legacySessionId, type SessionAccess, type SessionProject, type CreateSessionInput, type HistoryTarget, type SessionListItem, type SessionRecord } from '../shared/sessions/catalog.ts'
 import { openCatalog, openHistory, rejectLinks, removeHistory, sessionDirectory } from './session-files.ts'
 import type { HistoryPageOptions, MessageInput, SessionHistory } from '../shared/sessions/history.ts'
 import { starters } from '../shared/starters.ts'
@@ -1549,9 +1549,11 @@ export class CeteStore {
   }
 
   private sessionLockKey(target: HistoryTarget): string {
-    return typeof target === 'string'
-      ? `${target}::__legacy__`
-      : `${target.targetId}::${target.sessionId}`
+    // Both forms address the same history and must contend for the same claim.
+    const id = typeof target === 'string' ? target : target.targetId
+    const session = typeof target === 'string' || target.sessionId === legacySessionId(id)
+      ? '__legacy__' : target.sessionId
+    return `${id}::${session}`
   }
 
   /** Whole-target exclusive claim (used by bot deletion, bulk cleanup, and exclusive target locks). */
@@ -1567,7 +1569,7 @@ export class CeteStore {
     }
     releases.push(targetRelease)
     try {
-      const keys = new Set<string>([`${botId}::__legacy__`])
+      const keys = new Set<string>([this.sessionLockKey(botId)])
       const bot = this.getBot(botId)
       if (bot) {
         for (const session of openCatalog(this.dir, bot).list()) {

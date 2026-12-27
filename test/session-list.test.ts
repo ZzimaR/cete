@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isUnusedOriginal, sessionList, type SessionFilter } from '../src/client/workbench/sessionList.ts'
+import { visibleSessions, isUnusedOriginal, sessionList, type SessionFilter } from '../src/client/workbench/sessionList.ts'
 import type { WorkSession } from '../src/client/workbench/useWorkSessions.ts'
 
 function row(id: string, createdAtMs: number, changes: Partial<WorkSession> = {}): WorkSession {
@@ -77,4 +77,16 @@ test('an unused original session is hidden only when another one can be shown', 
   assert.equal(hidden([empty, other], empty.id), false)
   assert.equal(hidden([empty, other], '', [empty.id]), false)
   for (const used of [{ messageCount: 2 }, { draft: true }, { title: 'Plan' }]) assert.equal(hidden([{ ...empty, ...used }, other]), false)
+})
+
+test('Saved sessions with local drafts stay visible without becoming provisional sends', () => {
+  const first = row('old', 1, { legacy: true, title: '', messageCount: 0 })
+  const state = { sorted: [row('new', 2), first], key: 'new', pins: new Set<string>() }
+  const visible = visibleSessions(state, id => id === 'old')
+  assert.equal(visible.length, 2)
+  assert.equal(visible[1]?.hasDraft, true)
+  assert.equal(visible[1]?.draft, undefined)
+  assert.deepEqual(sessionList(visible, '*', 'new', state.pins, 'drafts', { sessionSort: 'activity', recentLimit: 3 }, r => r.title), [visible[1]])
+  assert.deepEqual(visibleSessions(state, () => false), [state.sorted[0]])
+  assert.equal(first.hasDraft, undefined)
 })

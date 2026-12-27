@@ -1,7 +1,7 @@
 // Run on a disposable Web host with CETE_MEMORY_FIXTURE_DIR set to its Cete data directory.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { CeteStore } from '../../lib/index.js'
+import { CeteRuntime, CeteStore } from '../../lib/index.js'
 import { openMore, openUtility } from './navigation.mjs'
 
 const { CETE_WEB_URL, CETE_MEMORY_FIXTURE_DIR, CETE_SHOTS } = process.env
@@ -171,16 +171,64 @@ try {
   await theme('light')
   await shot('settings-light')
   const policy = settings.getByLabel('保存记忆', { exact: true })
+  const atlas = settings.getByRole('switch', { name: /Atlas/ })
+  assert.equal(await atlas.isDisabled(), true)
+  await policy.selectOption('learn')
+  await settings.getByText('已保存', { exact: true }).waitFor()
+  await atlas.check()
+  const proactive = settings.getByRole('switch', { name: '聊天时顺带提醒' })
+  await proactive.waitFor()
+  assert.equal(await proactive.isChecked(), false)
+  await proactive.check()
+  await shot('settings-atlas')
+  await page.setViewportSize({ width: 360, height: 760 })
+  assert.ok(await settings.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await proactive.scrollIntoViewIfNeeded()
+  await shot('settings-atlas-mobile')
+  await page.setViewportSize(desktop)
+  await proactive.uncheck()
   await policy.selectOption('manual')
+  await proactive.waitFor({ state: 'hidden' })
+  await settings.locator('select[aria-label="保存记忆"]:enabled').waitFor()
+  assert.equal(await atlas.isChecked(), false)
   await settings.getByText('已保存', { exact: true }).waitFor()
   assert.equal(await policy.inputValue(), 'manual')
   await page.locator('body').press('Escape')
   await settings.waitFor({ state: 'detached' })
+  // A pending optimistic update must not be mistaken for a durable policy change.
+  await page.reload()
+  await button(page, 'Cete').first().click()
+  await openMore(shell, 'memory')
+  await button(center, '记忆偏好').click()
+  await policy.waitFor()
+  assert.equal(await policy.inputValue(), 'manual')
+  assert.equal(await atlas.isChecked(), false)
+  await page.locator('body').press('Escape')
+  await settings.waitFor({ state: 'detached' })
+  // Exercise a real projection through the persisted reply footer.
+  const agent = members[0]
+  const preview = new CeteRuntime({ get: () => undefined }, store, { memoryAtlas: true, memoryWritePolicy: 'learn' })
+  try {
+    const text = '我买的海岛套票实付230元。'
+    const original = store.appendMessage(agent.id, { role: 'user', status: 'done', text })
+    preview.memory.recordAgreement('bot', agent.id, original.id, text, false, undefined, undefined, undefined, 'fact')
+    const query = '我的海岛套票实付多少？'
+    const { trace } = await preview.maintenance.buildContext({ speaker: agent, baseSystemPrompt: '',
+      userText: query, personalTurn: true, memoryService: preview.memory, allSkills: [] }, new AbortController().signal)
+    store.appendMessage(agent.id, { role: 'user', status: 'done', text: query })
+    store.appendMessage(agent.id, { role: 'bot', senderId: agent.id, status: 'done', text: '230 元。', contextTrace: trace })
+  } finally { preview.dispose() }
   await page.evaluate(() => localStorage.setItem('cete.locale', 'en'))
   await page.reload()
   await button(page, 'Cete').first().click()
   await shell.locator('.cete_item').filter({ hasText: room.name }).first().click()
   await footer.getByText('小禾').waitFor()
+  await shell.locator('.cete_item').filter({ hasText: agent.name }).first().click()
+  await shell.locator('.cete_trace_toggle').last().click()
+  await button(shell, 'View original').last().click()
+  await shell.locator('.cete_turn_flash').filter({ hasText: '230元' }).first().waitFor()
+  await shot('atlas-source-en')
+  await shell.locator('.cete_item').filter({ hasText: room.name }).first().click()
   await openMore(shell, 'memory')
   await button(center, 'Try an example').click()
   await center.getByText('Who should remember this next time?').waitFor()

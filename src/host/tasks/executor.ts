@@ -94,6 +94,7 @@ export interface CollaborationContext {
   answeredRefs?: JudgmentRef[]
   /** Separate business inputs from instructions, submissions and other agents' evidence. */
   memoryQueries?: string[]
+  atlasMode?: import('../../shared/types.ts').ContextTrace['atlas']
   excludedMemoryKeys?: ReadonlySet<string>
 }
 

@@ -312,6 +312,7 @@ export function MessageList({
         <div className="cete_reply_footer">
           {msg.contextTrace && (
             <ContextTraceBar sessionId={conversation.sessionId} trace={msg.contextTrace} conversationId={selectedId} messageId={msg.id}
+              onSource={id => messages.some(m => m.id === id && m.role === 'user') ? () => jumpToMessage(id) : undefined}
               onOpenMemoryCenter={() => setMainView('memory')}
               onOpenSkillCenter={() => setMainView('skills')} />
           )}

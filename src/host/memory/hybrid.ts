@@ -72,27 +72,49 @@ export class LocalRecall {
     const records = service.queryScopedRecent(scope, capacity + 1)
     if (!records.length || records.length > capacity) return []
     const held = service.pendingChangeIds(records)
+    const paths = await this.paths(records.filter(m => !held.has(m.id)), query, signal, false,
+      [scope.botId, scope.roomId, scope.conversationId, scope.privateSession])
+    return paths?.dense.slice(0, 8) ?? []
+  }
+
+  async paths(records: MemoryRecord[], query: string, signal: AbortSignal, expand = true, audience: unknown[] = []) {
+    if (this.stopped || signal.aborted || !records.length || records.length > capacity ||
+        !/\p{Script=Han}/u.test(query) || containsSecretPattern(query)) return
     const until = performance.now() + 350
     const q = await this.encode('为这个句子生成表示以用于检索相关文章：' + query)
-    const results: Array<{ record: MemoryRecord; score: number }> = []
+    const results: Array<{ record: MemoryRecord; score: number; vector: Float32Array }> = []
     for (const record of records) {
       // Bound cold indexing across turns. A partial index must never vote.
-      if (signal.aborted || this.stopped || performance.now() > until) return []
-      if (held.has(record.id) || containsSecretPattern(record.content)) continue
-      const key = fingerprint([record.id, record.content])
+      if (signal.aborted || this.stopped || performance.now() > until) return
+      if (containsSecretPattern(record.content)) continue
+      const key = fingerprint([audience, record.id, record.updatedAtMs, record.content])
       let vector = this.vectors.get(key)
       if (!vector) {
         vector = await this.encode(record.content)
-        if (this.stopped || signal.aborted) return []
+        if (this.stopped || signal.aborted) return
         if (this.vectors.size >= capacity) this.vectors.delete(this.vectors.keys().next().value!)
         this.vectors.set(key, vector)
       }
-      if (!q.length || vector.length !== q.length) return []
+      if (!q.length || vector.length !== q.length) return
       let score = 0
       for (let i = 0; i < q.length; i++) score += q[i]! * vector[i]!
-      if (Number.isFinite(score)) results.push({ record, score })
+      if (Number.isFinite(score)) results.push({ record, score, vector })
     }
-    return results.sort((a, b) => b.score - a.score).slice(0, 8).map(r => r.record)
+    if (!results.length || signal.aborted || this.stopped) return
+    results.sort((a, b) => b.score - a.score)
+    const dense = results.slice(0, 16).map(r => r.record)
+    const top = results[0]!.score
+    const bridge: MemoryRecord[] = []
+    if (expand) {
+      const anchor = results[0]!.vector
+      for (const row of results) {
+        let neighbor = 0
+        for (let j = 0; j < anchor.length; j++) neighbor += anchor[j]! * row.vector[j]!
+        row.score = 0.6 * row.score + 0.4 * neighbor
+      }
+      bridge.push(...results.sort((a, b) => b.score - a.score).slice(0, 12).map(r => r.record))
+    }
+    return { dense, top, bridge }
   }
 }
 

@@ -341,8 +341,7 @@ export function ConversationSidebar({
           onClick={() => selectItem(bot.id)}
           onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectItem(bot.id) } }}
         >
-          {bot.kind === 'room' ? <span className="cete_channel_prefix" aria-hidden="true">#</span>
-            : avatarFor(bot, 28, live.state, live.state !== 'idle' && bot.id !== selectedId)}
+          {avatarFor(bot, 28, live.state, live.state !== 'idle' && bot.id !== selectedId)}
           <div className="cete_item_meta">
             <div className="cete_item_name">
               <span>{displayBotName(bot.id, bot.name)}</span>
@@ -405,14 +404,14 @@ export function ConversationSidebar({
                   title={[titleFor(row), row.project?.cwd].filter(Boolean).join('\n')}
                   onClick={() => openSession(row)}
                 >
-                  <Icon name={row.archivedAtMs !== undefined ? 'archive' : sessions.pins.has(row.id) ? 'pin' : row.draft ? 'edit' : 'dshQueue'} size={12} />
+                  <Icon name={row.archivedAtMs !== undefined ? 'archive' : sessions.pins.has(row.id) ? 'pin' : row.draft || row.hasDraft ? 'edit' : 'dshQueue'} size={12} />
                   <span className="cete_tree_session_text">
                     <span>{titleFor(row)}</span>
                     {cwdBase && <em>{cwdBase}</em>}
                     {prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}
                   </span>
                   {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
-                  <small>{row.draft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
+                  <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
                 </button>
               )
             })}
@@ -550,10 +549,10 @@ export function ConversationSidebar({
                   {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="dshQueue" size={14} />}
                   <span className="cete_session_row_body">
                     <span className="cete_session_row_top">
-                      {row.archivedAtMs !== undefined ? <Icon name="archive" size={11} /> : sessions.pins.has(row.id) ? <Icon name="pin" size={11} /> : row.draft ? <Icon name="edit" size={11} /> : null}
+                      {row.archivedAtMs !== undefined ? <Icon name="archive" size={11} /> : sessions.pins.has(row.id) ? <Icon name="pin" size={11} /> : row.draft || row.hasDraft ? <Icon name="edit" size={11} /> : null}
                       <span className="cete_session_row_title">{titleFor(row)}</span>
                       {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
-                      <small>{row.draft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
+                      <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
                     </span>
                     <em className="cete_session_row_sub">{subParts.join(' · ') || '\u00a0'}</em>
                   </span>
@@ -563,10 +562,10 @@ export function ConversationSidebar({
             return (
               <button type="button" key={row.id} className="cete_session_row" aria-current={chatting && row.id === sessions.key}
                 title={[titleFor(row), row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
-                <Icon name={row.archivedAtMs !== undefined ? 'archive' : sessions.pins.has(row.id) ? 'pin' : row.draft ? 'edit' : 'dshQueue'} size={14} />
+                <Icon name={row.archivedAtMs !== undefined ? 'archive' : sessions.pins.has(row.id) ? 'pin' : row.draft || row.hasDraft ? 'edit' : 'dshQueue'} size={14} />
                 <span>{titleFor(row)}{row.project && <em>{row.project.cwd || t("托管工作区")}</em>}{prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}</span>
                 {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
-                <small>{row.draft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
+                <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
               </button>
             )
           })}

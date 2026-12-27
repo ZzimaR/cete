@@ -24,10 +24,10 @@ The reusable catalog and history live in `src/shared/sessions`. Use the catalog 
 
 Existing files under `history/` stay in place. Listing an old installation can rebuild derived preview indexes, but does not rewrite messages, compactions or create a session catalog. The first metadata mutation writes `sessions/<sha256(targetId)>/index.json`. Each named UUID has its own messages, derived preview and compaction in this directory. A damaged catalog is an error. Do not regenerate it from a guessed target. Back up the whole data directory together before downgrading. Old builds cannot see the named histories or maintain their lifecycle.
 
-Preserve the target-wide execution claim across sessions until execution and workspace writes can be isolated. Take the target claim before the synchronous store lock when both are needed. Do not nest store locks. The actor that owns a run must propagate the bound reference to history writes, retries and compaction. Release the claim in a finally block.
+The foreground run owns a session claim through `store.claimRun(ref)`. The original conversation and its explicit legacy ID share a lock. A competing run in the same session returns 409. Other sessions of the same target can run concurrently. Target-wide maintenance must also exclude active sessions. Release claims in a finally block and keep the synchronous store lock short. See `test/session-concurrency.test.ts`.
 
-## Rollout boundary
+## Dispatch and recovery
 
-The current HTTP routes and agent execution path only operate on original conversations. The routes reject explicit session selectors to avoid silently routing a future client to the original conversation. This change does not enable a new client feature.
+The HTTP API and workbench support named sessions. Pass the bound reference through event streams, queued sends, retries, attachment access, background tasks, inbox navigation and memory attribution. Omitting the session ID selects the original conversation. Callers must handle a missing or archived session explicitly. Never redirect a failed named-session request to the original history.
 
-Before enabling named-session sends, carry the reference through run events, the outbox, tool history access, tasks, inbox callbacks, attachment checks and memory attribution. Verify isolation on actual model inputs with deterministic providers. Different histories do not isolate a shared working directory or automatically disable long-term memory.
+A session may select a project directory or inherit the target's directory. Separate histories do not guarantee separate files. The workspace write coordinator serializes conflicting controlled writes and shell commands. Project grants and clean context are independent. Clean sessions disable long-term memory reads and writes. In the Atlas trial, verified private quotes also require matching session provenance. See [the integration report](atlas-value.md) and the session runtime and project tests.

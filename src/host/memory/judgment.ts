@@ -30,7 +30,7 @@ type Judgment = { updated: number; content: string; label: Label; learned?: Judg
 export type Judgments = ReadonlyMap<string, Judgment>
 
 export function canJudge(item: RecalledMemoryItem) {
-  return !item.truncated && !item.sourceIds && !item.conditional && item.record.lessonKind !== 'rework' &&
+  return !item.atlas && !item.truncated && !item.sourceIds && !item.conditional && item.record.lessonKind !== 'rework' &&
     (item.record.type === 'fact' || item.record.type === 'summary')
 }
 
@@ -94,6 +94,12 @@ export function selectForTurn(items: RecalledMemoryItem[], judgments?: Judgments
   let source: JudgmentDecision | 'cache' | undefined
   for (const item of items) {
     const { record } = item
+    if (item.atlas) {
+      // A verified quote is historical evidence. It must not become a
+      // standing instruction or undergo a second freshness classification.
+      selected.push({ ...item, use: { action: 'use', reason: 'historical' } })
+      continue
+    }
     const judgment = judgments?.get(record.id)
     const current = !item.sourceIds && history?.versions.get(record.id) === record.updatedAtMs
     if (!item.sourceIds && answered?.some(ref => ref.id === record.id && ref.updatedAtMs === record.updatedAtMs)) {

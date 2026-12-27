@@ -2,6 +2,10 @@
 
 [Home](../README.en.md) · [简体中文](guide.md) · [Changelog](../CHANGELOG.md#english)
 
+> The DSH plugin is the only officially released edition. DSH Desktop is a plugin host. The standalone Cete desktop app is planned for Windows and macOS and has no public release yet. Standalone desktop instructions below apply to development builds.
+
+[Get started](#get-started) · [Demos](#demos) · [Atlas trial](#trying-atlas-quote-recall) · [Review](#assignment-and-review) · [Usage](#usage-and-budgets)
+
 ## Install
 
 Cete supports DSH Web and Desktop with DeepSeek Harness `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`.
@@ -12,7 +16,7 @@ Cete supports DSH Web and Desktop with DeepSeek Harness `>=0.2.2-rc.5 <0.3.0 || 
 
 Use the links at the top of this page to switch the documentation language. The workbench follows the language in DSH Settings → General: Simplified Chinese or English.
 
-**Upgrading from v0.1.5** — Let tasks finish writing files before restarting the host. Update Cete in **Plugins** and restart if prompted. No manual migration is required. If a task was interrupted, check the workspace and Inbox before resuming it.
+**Upgrading from v0.2.3** — Wait for file writes to finish. Stop every host sharing the profile and back up `$DSH_HOME/cete` and external project folders. Start DSH, update Cete in Plugins and restart. SQLite upgrades on first use. Your messages stay in their original sessions. Check rooms, folders and Inbox before resuming interrupted work. To downgrade, keep a separate copy of the new data and restore the old package with its pre-upgrade backup.
 
 <details>
 <summary>Install from a GitHub release or a local build</summary>
@@ -35,6 +39,8 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 
 ## Get started
 
+![Butler and model setup on a fresh profile](screenshots/en/butler-home.png)
+
 A fresh Desktop or DSH profile starts with **Cete Butler**. Type your goal or choose a task. Examples fill in a draft and wait for you to send it. On Desktop, you can explore without a key. If a key is missing when you send, the setup prompt keeps your draft.
 
 - **Open a project** starts a read-only session with Orca. Choose a folder on Desktop or enter an absolute host path in DSH. This action requires host support for read-only permissions. Canceling the picker leaves the roster unchanged.
@@ -51,7 +57,9 @@ Every empty session offers a few starter prompts like these, chosen for the agen
 
 Select your profile at the bottom left and open **Guide** to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your room’s teammates and fill in a draft. You choose when to send it. Your own avatar and nickname are in the same menu and stay on this device.
 
-### Create agents and rooms with Butler
+### Choose agents and teams
+
+![Team templates in Crew Dock](screenshots/en/templates.png)
 
 Open **Crew Dock** and choose **Hire** or **Team templates**. Describe what you need to generate a draft with the DSH model, or use a built-in template offline. For a team template, add or remove members, choose the lead and edit each role before saving everything together. Cete opens the new conversation. For an existing agent, preview a role template under **Instructions** on its page. You can undo a replacement before saving.
 
@@ -67,60 +75,69 @@ A save bar appears at the bottom after a change. Leaving with unsaved changes as
 
 For example, give an analyst ongoing responsibility for checking denominators and preserving raw data. Put quarterly aggregation in the project guidelines. Specify the files, evidence and recipient in each assignment. Select **Read-only review** for background reviews that must prevent edits. This also disables shell commands and further delegation.
 
+The agent page distinguishes changes to identically named files in different projects. It samples recent replies and lists up to five files. If a source is unavailable, you can still inspect the rest and retry.
+
 ## Demos
 
-All demos were recorded in DSH Web using deepseek-flash. Agents were configured for each task. The recordings show actual replies and tool calls with some waiting time removed.
+These recordings show v0.3.0 in DSH Web with sample conversations, files, approvals and tasks in an isolated profile. The opening demo streams scripted replies from a local model fixture. Its test results illustrate the workflow.
 
-### Set up a team and message a specialist
+### 1. Diagnose a problem in a DM
 
-Ask Cete Butler to set up a video production room, then message the writer for two opening lines built around the same idea.
-
-<details>
-<summary>Demo: Set up a team and message a specialist</summary>
-<p align="center">
-  <img src="screenshots/en/dm.gif" alt="Cete Butler creates a video production room and four specialists, then the user messages the writer" width="860"><br>
-  <a href="screenshots/en/dm.png">View still image</a>
-</p>
-</details>
-
-
-### Hand off work in a shared workspace
-
-The writer saves a draft to a shared workspace. The reviewer spots a shot that requires a second camera angle, suggests a change, and hands the script back for revision. Open the room panel to see the updated file.
+Two invitations arrived. Ask Orca to compare request IDs and timestamps. Click the name at the top to browse sessions, or the avatar in a reply to inspect the member.
 
 <details>
-<summary>Demo: Hand off work in a shared workspace</summary>
-<p align="center">
-  <img src="screenshots/en/team-relay.gif" alt="A writer saves the script, a reviewer reads and critiques it, and the writer revises the same file" width="860"><br>
-  <a href="screenshots/en/team-relay.png">View still image</a>
-</p>
+<summary>Open the session list and inspect Orca’s profile</summary>
+
+<img src="screenshots/en/dm.gif" alt="Open the session list and inspect Orca’s profile" width="940">
+
+[View still](screenshots/en/dm.png)
 </details>
 
+### 2. Choose independent replies or a handoff
 
-### Coordinate an A/B test review
-
-Conversion is up 20%. Would you ship tonight? The coordinator asks two specialists to check the same data. Conversion fell on both mobile and desktop. The room notes use sample data.
+Type `@Orca and @Lumi assess launch risks independently.` Switch the order above the composer if you want the second member to read the first reply before answering.
 
 <details>
-<summary>Demo: Coordinate an A/B test review</summary>
-<p align="center">
-  <img src="screenshots/en/team-coordinator.gif" alt="The product lead hands off an A/B test to an analyst and an experiment reviewer, then recommends holding the rollout." width="860"><br>
-  <a href="screenshots/en/team-coordinator.png">View still image</a>
-</p>
+<summary>Switch between simultaneous and sequential replies</summary>
+
+<img src="screenshots/en/team-relay.gif" alt="Switch between simultaneous and sequential replies" width="940">
+
+[View still](screenshots/en/team-relay.png)
 </details>
 
-### Save and recall memory
-
-Save a preference in **Memory**, under **More** in the sidebar, for videos that viewers watch on mute. Ask for an ending in a later turn and the reviewer supplies a shot and an on-screen caption. Expand the reply’s context details to see the recalled preference. You can also save a memory from a message.
+You can also write `@Orca fix the duplicate invites, then @Lumi verify the change.` When an Agent has produced workspace files, click their names in the reply to inspect the implementation and test notes alongside the conversation.
 
 <details>
-<summary>Demo: Save and recall memory</summary>
-<p align="center">
-  <img src="screenshots/en/memory.gif" alt="The user saves a silent-viewing preference and checks it under the suggested ending" width="860"><br>
-  <a href="screenshots/en/memory.png">View still image</a>
-</p>
+<summary>Follow a room handoff and open file previews</summary>
+
+<img src="screenshots/en/software-feature.gif" alt="Follow a room handoff and open file previews" width="940">
+
+[View still](screenshots/en/software-feature.png)
 </details>
 
+### 3. Ask a coordinator for a launch recommendation
+
+Check the collaboration mode next to the room title. The coordinator can ask the developer to confirm the scope and the reviewer to verify retries before recommending a rollout plan.
+
+<details>
+<summary>Inspect the coordinator mode and team feedback</summary>
+
+<img src="screenshots/en/team-coordinator.gif" alt="Inspect the coordinator mode and team feedback" width="940">
+
+[View still](screenshots/en/team-coordinator.png)
+</details>
+
+### 4. Check which memories reached a reply
+
+Expand the memories below a reply to inspect a saved travel budget preference. Open **More → Memory** to check its scope. This English example uses standard recall. The separate Atlas trial applies to Chinese DMs.
+
+<details>
+<summary>Inspect the travel preference and open Memory</summary>
+
+<img src="screenshots/en/memory.gif" alt="Inspect the travel preference and open Memory" width="940">
+
+[View still](screenshots/en/memory.png)
+</details>
 
 - **User memory** holds preferences across conversations, such as putting essential information in on-screen captions.
 - **Agent memory** holds experience tied to one specialist.
@@ -135,6 +152,19 @@ Background workers and reviewers independently retrieve memories using the task 
 Choose **Save as memory** on a room message. Keep the room scope and decision type to add an optional rationale and conditions for reconsideration. For example, pause a study because all samples passed and revisit if new independent failures appear. These notes are saved and edited with the decision. Current instructions take precedence. Old decisions cannot grant permissions or schedule reminders.
 
 Room review details show the count of common room memories when available. Matching uses record IDs, not versions. Private agent records are excluded. No notice does not imply independence, and loading a record does not prove use.
+
+#### Trying Atlas quote recall
+
+Open **More → Memory → Memory preferences → Agent defaults**. Set **Save memory** to **Remember clear agreements (preview)**, check that the background model is enabled, then enable **Recall exact quotes (Atlas preview)**. Both preview switches default to off. Checking short messages with the background model consumes model quota. Atlas selects evidence locally. Your chosen model still generates the reply.
+
+In a Chinese DM, try “我买的海岛套票实付320元。入场要走西门。” followed by “更正，我买的海岛套票实付230元。” Once both quotes are saved, ask “我的海岛套票实付多少，走哪个门？” Expand the memories below the reply to check the excerpts and original dates. **View original** jumps to a message still loaded in the chat. A loaded quote cannot establish that the answer is correct. Use **Manage memory** to edit, archive or delete an incorrect entry.
+
+- **Mention plans during chat** allows the agent to mention today's plans during a suitable pause. You can still ask about plans when it is off. Dates use the host's local day. Similar events may be confused or missed. Use **Scheduled tasks** for timed delivery.
+- Atlas draws evidence from authorized quotes in this session. The live conversation still has short-term context. This path skips older compressed summaries. Standing notes, pinned preferences and independent notes retain their own scopes. Clean sessions omit long-term memory.
+- Mixed input containing Han characters also takes this path. English-only requests, rooms, teammate consultations and background tasks keep their existing retrieval. Room sharing follows room settings.
+- Turn off **Recall exact quotes** to restore the previous retrieval path and keep saved data. To stop learning too, change the write policy to **Manual only**. Existing conversations and reply details remain available.
+
+![Quote recall enabled with proactive reminders off](screenshots/en/atlas-settings.png)
 
 #### Semantic recall and retention
 
@@ -194,30 +224,45 @@ Open **Memory → All → All scopes → Lessons** to see rules learned from cor
 - Lessons from user corrections, failed reviews and accepted revisions require approval even in auto mode. The agent memory save tool also proposes suggestions on correction turns and in background tasks. Check the source and confirm or dismiss. Manual mode is unchanged. Extraction runs in the background, so an immediate follow-up may start before a lesson is ready.
 - Lessons remind agents what to check. Current user requests take priority and reviewers still need evidence from this delivery. Review suggestions for lasting relevance before accepting.
 
-### Reuse a skill
+### 5. Turn a release check into a skill
 
-Invoke the storyboard skill with `/` to turn rough actions into a timed table with shots and narration. Create a skill, install a template, or import a `SKILL.md` in **Skills**, also under **More**. Bind a skill under **Instructions** on the agent page for recurring use.
+Create a skill or import a `SKILL.md` file under **More → Skills**. Describe acceptance criteria, risks and rollback steps. Bind it in the agent’s settings and type `/` in chat to select it. Return to Skills to edit the workflow.
 
 <details>
-<summary>Demo: Reuse a skill</summary>
-<p align="center">
-  <img src="screenshots/en/skills.gif" alt="The user inspects the storyboard skill, invokes it from the composer, and checks the skill loaded for that reply" width="860"><br>
-  <a href="screenshots/en/skills.png">View still image</a>
-</p>
+<summary>Inspect the slash menu and the release check skill</summary>
+
+<img src="screenshots/en/skills.gif" alt="Inspect the slash menu and the release check skill" width="940">
+
+[View still](screenshots/en/skills.png)
 </details>
 
+### 6. Resolve blockers in Inbox
 
-### Send work to the background
+Open **Inbox** to inspect a proposed file change before granting permission. For a waiting task, choose a suggested response or write your own.
 
-Ask the reviewer in **Task Center** to compare two possible video titles, then switch back to the conversation. **Inbox** shows the recommended title and why someone can understand it in two seconds.
+<details>
+<summary>Review a file request and a question about retries in Inbox</summary>
 
-**Room default** at the top of the room controls who replies and how members collaborate. Send normally to use that setting. For a single message, open **＋** in the composer. Choose **Parallel** to start mentioned members together or **Sequence** to start each member after the preceding member succeeds. For sequential work, put the mentions first, e.g. `@Dev @QA Fix and verify the login flow`. **Coordinator for this message** asks the first member to coordinate and summarize. Click the tag to cancel the override. It also clears after submission.
+<img src="screenshots/en/task-inbox.gif" alt="Review a file request and a question about retries in Inbox" width="940">
+
+[View still](screenshots/en/task-inbox.png)
+</details>
+
+The **collaboration mode** at the top of the room controls who replies and how members collaborate. Send normally to use that setting. For a single message, open **This message** in the composer. Choose **Parallel** to start mentioned members together or **Sequence** to start each member after the preceding member succeeds. For sequential work, put the mentions first, e.g. `@Dev @QA Fix and verify the login flow`. **Coordinator for this message** asks the first member to coordinate and summarize. Click the tag to cancel the override. It also clears after submission.
 
 ### Assignment and review
 
+<details>
+<summary>Assign the worker, reviewer and retry limit</summary>
+
+<img src="screenshots/en/delivery-review.gif" alt="Assign the worker, reviewer and retry limit" width="940">
+
+[View still](screenshots/en/delivery-review.png)
+</details>
+
 Type `@name` and a task, then select **Add reviewer**. Cancel the arrangement to restore an unedited draft. After approval, click a filename for a read-only preview of UTF-8 text up to 256 KiB or PNG, JPEG, GIF and WebP images up to 4 MiB. Only files matching the reviewed fingerprint are shown. Suspected credentials are masked. Press Esc to close.
 
-For independent review, choose **＋ → Review delivery** in a room and type `@Writer @Editor List three launch milestones with dates and owners`. Check the agents above your draft. Click the retry tag to cycle between 0 and 3 revisions. The default is one. This applies to just this message.
+For independent review, choose **This message → Review delivery** in a room and type `@Writer @Editor List three launch milestones with dates and owners`. Check the agents above your draft. Click the retry tag to cycle between 0 and 3 revisions. The default is one. This applies to just this message.
 
 - Both members share one background task. The reviewer cannot run commands, write files or delegate. Choose a DSH Agent with read access to check workspace files. Chat and custom models can only check the supplied content. Reviews and revisions use additional model calls.
 - The room receives the approved result. Open **Inbox → Tasks → View result** for submission previews, feedback, evidence and the approved text download. The archive excludes workspace files. Model judgments can be wrong. The worker runs the tests and the reviewer checks the evidence read-only.
@@ -292,15 +337,6 @@ The host saves submissions and continues when the tab disconnects. Reopen the co
 - Background tasks checkpoint the last five tool names and statuses plus a redacted output excerpt after tool results and once per second when output changes. An expired host lease or a reported file version conflict pauses the task and triggers an Inbox notice. Check workspace changes and external actions before resuming. Checkpoints cannot roll back files or guarantee exactly-once effects.
 - Use `@Dev pause` and `@Dev resume`. Resuming starts a new turn with the original task, additional instructions and existing workspace files. Dependent tasks keep waiting during a pause.
 - Use `@Dev cancel` to stop the task and its waiting dependents. If a member has several tasks, specify the task ID shown in chat or use the controls on the task card.
-
-<details>
-<summary>Demo: Send work to the background</summary>
-<p align="center">
-  <img src="screenshots/en/task-inbox.gif" alt="A video-title comparison runs in the background and its recommendation appears in Inbox" width="860"><br>
-  <a href="screenshots/en/task-inbox.png">View still image</a>
-</p>
-</details>
-
 
 <details>
 <summary>Workspace, memory, and skill settings</summary>
@@ -436,6 +472,8 @@ Select your profile at the bottom left and open **Usage and budgets**. New calls
 When creating or updating an agent or room with `cete_bot_manage`, set `cwd` to the primary directory and pass an array of paths such as `["~/work/backend", "~/work/docs"]` in `extraCwds`. On update, omit `extraCwds` to keep the current list or pass `[]` to clear it.
 
 ## Data and development
+
+In the trial, Atlas selects verified and authorized quotes for Chinese DMs in the current session. Conventional recall excludes those quotes. [Architecture and trial limits (Chinese)](atlas-value.md) · [Offline replay](../evals/atlas.md)
 
 The workbench calls the host-side Cete Runtime through `/api/cete/*` and receives run events over SSE. A shared context builder loads memory and skills for direct messages, rooms, and scheduled runs. SQLite FTS5 supports scoped memory retrieval. The task service manages background delegation, and the scheduler manages recurring runs.
 

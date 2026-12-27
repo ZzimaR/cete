@@ -35,11 +35,15 @@ try {
     if (response.url().endsWith('/api/cete/sessions') && response.request().method() === 'POST' &&
         response.request().postDataJSON().action === 'create') created.push((await response.json()).session)
   })
+  await page.addInitScript(() => localStorage.setItem('cete.workbench.preferences.v1', JSON.stringify({ sessionScope: 'target' })))
   await page.goto(CETE_WEB_URL)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
   await prepareCouncil(page)
-  // Keep the channel uncached even when the host sorts rooms first.
+  // Exercise the per-target recent list. Tree mode keeps other sessions visible by design.
   await page.evaluate(() => localStorage.setItem('cete.lastTarget', 'bot-architect'))
+  // Keep the room uncached until the held per-target response arrives.
+  const all = '**/api/cete/sessions?scope=all'
+  await page.route(all, route => route.fulfill({ json: { sessions: [] } }))
   await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async mask => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 1000 }).catch(() => {})
@@ -87,6 +91,7 @@ try {
     await page.setViewportSize(smaller)
     assert.equal(await rosterTop(), resized)
   } finally {
+    await page.unroute(all)
     gate.resolve()
     await page.setViewportSize(wide)
   }

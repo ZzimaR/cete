@@ -1,6 +1,5 @@
 /** The agent page and Crew Dock. */
 export const agentStrings: Record<string, string> = {
-  "仅对话，不读写文件": "Chat only, no file access",
   "长期说明和经验": "Notes and lessons",
   "工具与权限": "Tools and access",
   "文件夹": "Folders",

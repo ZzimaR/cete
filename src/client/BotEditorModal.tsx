@@ -221,12 +221,6 @@ export const permissionCards: readonly {
   { id: 'danger-full-access', title: '完全访问', desc: '跳过沙箱与审批，仅用于高度可信任务', danger: true },
 ] as const)
 
-/** One line that says what an agent may touch. */
-export function accessLabel(bot: { mode: string; permissionPreset?: AgentPermissionPreset }) {
-  if (bot.mode !== 'agent') return t("仅对话，不读写文件")
-  return permissionCards.find(card => card.id === bot.permissionPreset)?.title ?? (window.ceteDesktop ? t("跟随桌面默认设置") : t("跟随 DSH 默认设置"))
-}
-
 const COMMON_DENIABLE_TOOLS: readonly { id: string; label: string }[] = localize([
   { id: 'pwsh', label: '终端 (pwsh)' },
   { id: 'bash', label: '终端 (bash)' },

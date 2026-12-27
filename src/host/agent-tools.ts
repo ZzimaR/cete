@@ -15,6 +15,7 @@ export interface RegisterAgentExperienceToolsOptions {
   deniedTools: Set<string>
   disableMemory?: boolean
   sessionId?: string
+  privateSession?: string
   currentRoom?: () => BotRecord | undefined
   excludedMemoryKeys?: ReadonlySet<string>
   memoryService: CeteMemoryService
@@ -54,6 +55,9 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
     }
     return room.useRoleMemory !== false && current.useRoleMemory !== false
   }
+  const accessible = (m: MemoryRecord) => isMemoryAccessible(m, bot, room, allowsRole()) &&
+    (!m.dmOnly || conversationId === bot.id && (options.privateSession === undefined ||
+      m.sourceConversationId !== bot.id || (m.sourceSessionId ?? '') === options.privateSession))
   const writePolicy: MemoryWritePolicy = options.memoryWritePolicy ?? 'suggest'
 
   const registerIfAllowed = (name: string, toolDef: unknown) => {
@@ -100,6 +104,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       const query = String(args.query ?? '').trim()
       const limit = Math.min(Math.max(Number(args.limit) || 8, 1), 20)
       const candidates = searchMemories(memoryService, {
+        privateSession: options.privateSession,
         botId: bot.id,
         roomId: room?.id,
         conversationId,
@@ -147,7 +152,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         items.push(...memoryService.list({ scope: 'user', status: 'active', availability: 'current', limit }))
       }
       if ((!reqScope || reqScope === 'bot') && allowBotMemory) {
-        const audience = { botId: bot.id, roomId: room?.id, conversationId, includeBotMemory: allowBotMemory }
+        const audience = { privateSession: options.privateSession, botId: bot.id, roomId: room?.id, conversationId, includeBotMemory: allowBotMemory }
         items.push(...memoryService.list({ scope: 'bot', scopeId: bot.id, audience, limit }))
       }
       if ((!reqScope || reqScope === 'room') && room) {
@@ -254,7 +259,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           throw new CeteError('Refused to store potential credentials or secrets in memory.', 'CETE_INVALID_ARGS')
         }
         const existing = memoryService.require(id)
-        if (!isMemoryAccessible(existing, bot, room, allowsRole())) {
+        if (!accessible(existing)) {
           throw new CeteError(`Memory "${id}" is outside the current allowed scope.`, 'CETE_INVALID_ARGS')
         }
         const sug = memoryService.create({
@@ -299,7 +304,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       execute: async (args) => {
         const id = String(args.id ?? '').trim()
         const existing = memoryService.require(id)
-        if (!isMemoryAccessible(existing, bot, room, allowsRole())) {
+        if (!accessible(existing)) {
           throw new CeteError(`Memory "${id}" is outside the current allowed scope.`, 'CETE_INVALID_ARGS')
         }
         const sug = memoryService.create({
