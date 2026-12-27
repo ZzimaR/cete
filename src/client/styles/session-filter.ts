@@ -22,10 +22,10 @@ export const sessionFilterStyles = `
 .cete_switch kbd { grid-column: 3; grid-row: 1 / span 2; }
 .cete_switch kbd, .cete_guide_keys kbd {
   padding: 2px 7px; border-radius: 6px; background: var(--cete-subtle); color: var(--cete-fg-2);
-  font-family: inherit; font-size: 11.5px; font-variant-numeric: tabular-nums;
+  font-family: inherit; font-size: 12px; font-variant-numeric: tabular-nums;
 }
 .cete_guide_keys { margin: 0; }
-.cete_guide_keys > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 2px; font-size: 13.5px; }
+.cete_guide_keys > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 2px; font-size: 14px; }
 .cete_guide_keys > div + div { border-top: 1px solid var(--cete-line); }
 .cete_guide_keys dd { margin: 0; color: var(--cete-fg-3); }
 .cete_session_hit > .cete_av { grid-row: span 2; }

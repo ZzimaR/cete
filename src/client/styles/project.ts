@@ -20,7 +20,7 @@ export const projectStyles = `
   gap: 5px;
   height: 28px;
   padding: 0 9px;
-  border-radius: 7px;
+  border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--cete-fg-2);
@@ -46,12 +46,12 @@ export const projectStyles = `
   height: 24px;
   max-width: 190px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: 6px;
   border: 1px solid var(--cete-line-strong);
   background: var(--cete-surface-2);
   color: var(--cete-fg-2);
   font-family: var(--cete-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
@@ -77,7 +77,7 @@ export const projectStyles = `
   color: var(--cete-accent);
 }
 .cete_header_cwd_extra {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--cete-fg-3);
   flex: none;
 }
@@ -203,7 +203,7 @@ export const projectStyles = `
 .cete_product_toggle > svg:first-child { color: var(--cete-accent); }
 /* The primary action covers the card. Conversation links stay above it as separate tab stops. */
 .cete_product_toggle, .cete_flow_action { padding: 0; min-width: 0; }
-:is(.cete_product_toggle, .cete_flow_action, .cete_dm_toggle)::after { content: ''; position: absolute; inset: 0; border-radius: 9px; }
+:is(.cete_product_toggle, .cete_flow_action, .cete_dm_toggle)::after { content: ''; position: absolute; inset: 0; border-radius: 10px; }
 .cete_shell :is(.cete_product_toggle, .cete_flow_action, .cete_dm_toggle):focus-visible { outline: none; }
 :is(.cete_product_toggle, .cete_flow_action, .cete_dm_toggle):focus-visible::after { outline: 2px solid var(--cete-accent); outline-offset: -2px; }
 :is(.cete_product_head, .cete_flow_node, .cete_dm_title) .cete_md_bot_chip { position: relative; z-index: 1; }
@@ -216,20 +216,20 @@ export const projectStyles = `
 .cete_product_body { display: grid; grid-template-columns: minmax(0,1fr); padding: 10px 12px 12px; gap: 9px; border-top: 1px solid var(--cete-line); }
 .cete_work_actions .cete_text_action {
   margin: 0; font-size: 12px; flex: 1 0 auto; max-width: 100%; justify-content: center; padding: 4px;
-  border-radius: 7px; background: var(--cete-subtle); color: var(--cete-fg-2); font-weight: 500;
+  border-radius: 6px; background: var(--cete-subtle); color: var(--cete-fg-2); font-weight: 500;
 }
 .cete_work_actions .cete_text_action:hover { color: var(--cete-accent); background: var(--cete-accent-soft); text-decoration: none; }
 .cete_product_body .cete_reviews { padding: 0; border: 0; }
 .cete_product_body .cete_review_team { margin: 3px 0 10px; }
-.cete_flow_select { font: inherit; color: inherit; background: var(--cete-surface); border: 1px solid var(--cete-line-strong); padding: 7px; border-radius: 8px; width: 100%; }
+.cete_flow_select { font: inherit; color: inherit; background: var(--cete-surface); border: 1px solid var(--cete-line-strong); padding: 7px; border-radius: 10px; width: 100%; }
 .cete_flow_count { font-size: 12px; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
 .cete_flow_count div { display: flex; gap: 3px; flex: 1; }
-.cete_flow_count i { height: 4px; flex: 1; border-radius: 4px; background: var(--tone,var(--cete-line-strong)); }
+.cete_flow_count i { height: 4px; flex: 1; border-radius: 6px; background: var(--tone,var(--cete-line-strong)); }
 .cete_work :is(i,.cete_flow_node)[data-status=completed] { --tone: var(--cete-ok); }
 .cete_work :is(i,.cete_flow_node)[data-status=running] { --tone: var(--cete-accent); }
 .cete_work :is(i,.cete_flow_node)[data-status=paused] { --tone: var(--cete-done); }
 .cete_work :is(i,.cete_flow_node)[data-status=failed] { --tone: var(--cete-err); }
-.cete_flow_scroll { position: relative; overflow: auto; padding: 14px 0; max-height: 48vh; border: 1px solid var(--cete-line); border-radius: 12px;
+.cete_flow_scroll { position: relative; overflow: auto; padding: 14px 0; max-height: 48vh; border: 1px solid var(--cete-line); border-radius: 10px;
   background: radial-gradient(var(--cete-line) .85px,transparent 1px) center/14px 14px var(--cete-subtle); }
 .cete_flow_map { position: relative; }
 .cete_flow_map > svg { position: absolute; inset: 0; width: 100%; height: 100%; color: color-mix(in srgb,var(--cete-accent) 45%,var(--cete-fg-4)); }
@@ -268,7 +268,7 @@ export const projectStyles = `
 }
 .cete_room_tasks { flex: none; min-width: 0; }
 .cete_room_filters,.cete_room_people,.cete_room_subject { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
-.cete_room_filters { background: var(--cete-subtle); padding: 3px; gap: 2px; border-radius: 9px; }
+.cete_room_filters { background: var(--cete-subtle); padding: 3px; gap: 2px; border-radius: 10px; }
 .cete_room_filters .cete_filter_pill { flex: 1; justify-content: center; padding: 5px 2px; font: inherit; font-size: 12px; border: 0; border-radius: 6px; color: var(--cete-fg-2); background: transparent; }
 .cete_room_filters .cete_filter_pill[data-active=true] { color: var(--cete-accent); background: var(--cete-surface); box-shadow: 0 1px 4px #0001; font-weight: 600; }
 .cete_room_filters button:disabled { opacity: .6; cursor: default; }
@@ -372,15 +372,15 @@ export const projectStyles = `
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
-  border-radius: var(--cete-r-sm);
+  border-radius: 10px;
   background: var(--cete-surface-2);
   border: 1px solid var(--cete-line);
-  font-size: 11.5px;
+  font-size: 12px;
   min-width: 0;
 }
 .cete_proj_drawer_path code {
   font-family: var(--cete-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
   user-select: text;
@@ -399,7 +399,7 @@ export const projectStyles = `
 .cete_tree_node { display: flex; flex-direction: column; }
 .cete_tree_dir_btn { width: 100%; text-align: left; }
 .cete_tree_chev { color: var(--cete-fg-4); flex: none; margin-right: -2px; }
-.cete_tree_status { font-size: 11.5px; color: var(--cete-fg-4); padding: 3px 6px; }
+.cete_tree_status { font-size: 12px; color: var(--cete-fg-4); padding: 3px 6px; }
 .cete_proj_file_item {
   display: flex;
   align-items: center;
@@ -466,7 +466,7 @@ button.cete_proj_file_name:hover { color: var(--cete-accent); text-decoration: u
   border-radius: 6px;
   border: 1px solid transparent;
   font: inherit;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1;
   cursor: pointer;

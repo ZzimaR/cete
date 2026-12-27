@@ -45,7 +45,7 @@ export const collaborationStyles = `
   z-index: 60;
   background: var(--cete-surface);
   border: 1px solid var(--cete-line-strong);
-  border-radius: 12px;
+  border-radius: 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
   padding: 6px;
   animation: cete_fade 0.12s ease both;
@@ -64,7 +64,7 @@ export const collaborationStyles = `
   gap: 2px;
   padding: 8px 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
   color: var(--cete-fg);
   cursor: pointer;
@@ -83,7 +83,7 @@ export const collaborationStyles = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 .cete_pop_opt_desc {
@@ -103,7 +103,7 @@ export const collaborationStyles = `
   align-items: center;
   gap: 9px;
   padding: 6px 8px;
-  border-radius: 8px;
+  border-radius: 10px;
   transition: background 0.12s ease;
 }
 @media (hover: hover) {
@@ -117,7 +117,7 @@ export const collaborationStyles = `
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--cete-fg);
 }
@@ -137,7 +137,7 @@ export const collaborationStyles = `
 .cete_mini_btn {
   width: 24px;
   height: 24px;
-  border-radius: 7px;
+  border-radius: 6px;
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
   color: var(--cete-fg-2);
@@ -153,7 +153,7 @@ export const collaborationStyles = `
 .cete_proj_btn {
   height: 26px;
   padding: 0 9px;
-  border-radius: 7px;
+  border-radius: 6px;
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
   color: var(--cete-fg-2);
@@ -312,7 +312,7 @@ export const collaborationStyles = `
   border-radius: 999px;
   background: color-mix(in srgb, var(--cete-accent) 10%, transparent);
   color: var(--cete-accent);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -369,7 +369,7 @@ export const collaborationStyles = `
   min-height: 38px;
   padding: 5px 10px;
   gap: 8px;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 .cete_dm_toggle { flex: none; font: inherit; color: inherit; padding: 0; border: none; background: none; cursor: pointer; }
 .cete_dm_icon { display: inline-flex; color: var(--cete-fg-3); flex: none; }
@@ -401,7 +401,7 @@ export const collaborationStyles = `
 }
 .cete_dm_speaker > .cete_md_bot_chip {
   border: none;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   padding: 0;
   margin: 0;
@@ -429,7 +429,7 @@ export const collaborationStyles = `
 .cete_dm_in_card {
   width: 100%;
   max-width: 640px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--cete-done) 24%, var(--cete-line));
   background: color-mix(in srgb, var(--cete-done) 5%, var(--cete-surface));
   padding: 10px 13px;
@@ -438,7 +438,7 @@ export const collaborationStyles = `
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--cete-done);
   margin-bottom: 6px;
 }
@@ -460,14 +460,14 @@ export const collaborationStyles = `
   background: var(--cete-surface);
   color: var(--cete-fg-2);
   font: inherit;
-  font-size: 10.5px;
+  font-size: 11px;
   cursor: pointer;
 }
 @media (hover: hover) {
   .cete_dm_jump:hover { border-color: var(--cete-done); color: var(--cete-done); }
 }
 .cete_dm_in_text {
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.55;
   color: var(--cete-fg);
   white-space: pre-wrap;

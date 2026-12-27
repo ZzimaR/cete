@@ -24,7 +24,7 @@ export const sidebarStyles = `
 .cete_shell[data-sidebar='false'] .cete_sidebar_resize { display: none; }
 .cete_shell .cete_sidebar_resize:focus-visible { outline: none; }
 .cete_sidebar_resize::after {
-  content: ''; position: absolute; inset: 4px auto 4px 1px; width: 2px; border-radius: 2px;
+  content: ''; position: absolute; inset: 4px auto 4px 1px; width: 2px; border-radius: 999px;
   background: var(--cete-fg-3); opacity: 0; transition: opacity .15s;
 }
 .cete_sidebar_resize:is(:hover,:active,:focus-visible)::after { opacity: .6; }
@@ -47,14 +47,14 @@ export const sidebarStyles = `
 .cete_brand_logo { display: inline-flex; }
 .cete_brand_name {
   font-weight: 720;
-  font-size: 19px;
+  font-size: 16px;
   letter-spacing: -0.01em;
 }
 .cete_search {
   margin: 0 12px 8px;
   height: 34px;
   padding: 0 4px 0 9px;
-  border-radius: 9px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -75,7 +75,7 @@ export const sidebarStyles = `
   background: transparent !important;
   color: var(--cete-fg);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .cete_search input::placeholder { color: var(--cete-fg-4); }
 
@@ -117,7 +117,7 @@ export const sidebarStyles = `
   gap: 5px;
   color: var(--cete-fg-3);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 550;
   cursor: pointer;
 }
@@ -159,7 +159,7 @@ export const sidebarStyles = `
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--cete-fg);
   min-width: 0;
@@ -173,7 +173,7 @@ export const sidebarStyles = `
 }
 .cete_item[data-selected='true'] .cete_agent_mark { color: var(--cete-fg-3); }
 .cete_item_sub {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--cete-fg-3);
   white-space: nowrap;
   overflow: hidden;
@@ -250,7 +250,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   width: 30px;
   height: 30px;
   flex: none;
-  border-radius: 9px;
+  border-radius: 10px;
   overflow: hidden;
   background: var(--cete-brand-soft, var(--cete-active));
   color: var(--cete-brand, var(--cete-accent));
@@ -300,7 +300,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   inset: auto 12px calc(100% - 4px);
   z-index: 12;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
   box-shadow: var(--cete-picker-shadow);
@@ -317,7 +317,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   color: var(--cete-fg);
   background: none;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   cursor: pointer;
   font-size: 13px;
 }
@@ -336,7 +336,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   width: 32px;
   height: 32px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   border: none;
   background: transparent;
   color: var(--cete-fg-2);
@@ -358,7 +358,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   .cete_tracking::before {
     content: ""; position: absolute; pointer-events: none; z-index: -1;
     inset: 0 6px auto; height: var(--row-height, 0px); transform: translateY(var(--row-top, 0px));
-    background: var(--cete-accent-soft); border-radius: 8px; opacity: 0;
+    background: var(--cete-accent-soft); border-radius: 10px; opacity: 0;
     transition: opacity .12s;
   }
   .cete_tracking:has(> button:enabled:is(:hover,:focus-visible))::before {

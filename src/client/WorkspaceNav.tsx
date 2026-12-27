@@ -2,7 +2,7 @@ import { t } from './i18n.ts'
 import { Icon } from './icons.tsx'
 import { withKeys } from './shortcuts.ts'
 
-export type MainView = 'guide' | 'chat' | 'memory' | 'skills' | 'tasks' | 'usage' | 'settings'
+export type MainView = 'guide' | 'chat' | 'memory' | 'skills' | 'tasks' | 'usage' | 'settings' | 'agent'
 
 type Props = {
   canStart: boolean
@@ -50,7 +50,7 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, mainView, se
       <button {...page('memory')} data-memory=""><Icon name="brain" size={16} />{t("记忆")}</button>
       <button {...page('skills')}><Icon name="layers" size={16} />{t("技能")}</button>
       <button type="button" className="cete_dock_btn" aria-haspopup="dialog" onClick={onMarket}>
-        <Icon name="fish" size={18} />{t("鱼才码头")}<small>{t("添加智能体")}</small>
+        <Icon name="fish" size={18} />{t("鱼才码头")}<small>{t("智能体与招募")}</small>
       </button>
     </nav>
   )

@@ -7,7 +7,7 @@ export const activityStyles = `
   pointer-events: none;
   max-width: 260px;
   padding: 5px 10px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: light-dark(#20201f, #353532);
   color: #f6f5f0;
   border: 1px solid light-dark(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.14));
@@ -41,7 +41,7 @@ export const activityStyles = `
   border-radius: 999px;
   background: var(--cete-subtle);
   color: var(--cete-fg-3);
-  font-size: 10.5px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -66,7 +66,7 @@ export const activityStyles = `
   position: absolute;
   inset: 4px auto 4px 3px;
   width: 2px;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--cete-brand, var(--cete-fg-3));
   opacity: 0;
   transition: opacity .15s;
@@ -79,7 +79,7 @@ export const activityStyles = `
 }
 .cete_side_head button[aria-pressed=true] { color: var(--cete-fg); font-weight: 620; }
 .cete_side_head button[aria-pressed=true]::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--cete-accent);
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 999px; background: var(--cete-accent);
 }
 .cete_side_head button:last-child { margin-left: auto; }
 .cete_side_body { min-height: 0; flex: 1; padding: 6px 18px 20px; overflow: auto; overflow-wrap: anywhere; }
@@ -111,7 +111,7 @@ export const activityStyles = `
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 0.5px solid var(--cete-line);
   background: var(--cete-subtle);
 }
@@ -134,7 +134,7 @@ export const activityStyles = `
   flex-direction: column;
   gap: 10px;
   padding: 13px 15px;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 0.5px solid var(--cete-line);
   background: var(--cete-surface);
   transition: border-color 0.14s ease;
@@ -174,7 +174,7 @@ export const activityStyles = `
   background: transparent;
   color: var(--cete-fg-2);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;

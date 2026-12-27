@@ -5,6 +5,7 @@ import { ceteApi } from './api.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Icon } from './icons.tsx'
 import { CeteSelect } from './ui.tsx'
+import { formatTime } from './workbench/display.tsx'
 import { legacySessionId, type SessionListItem } from '../shared/sessions/catalog.ts'
 
 type Props = {
@@ -124,11 +125,14 @@ export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange
   )
 }
 
-export function ScheduleEditor({ bots, skills, onSelect }: Targets & { skills: SkillRecord[] }) {
+export function ScheduleEditor({ bots, skills, onSelect, only }: Targets & {
+  skills: SkillRecord[]
+  /** Show and create schedules for this agent alone. */
+  only?: string
+}) {
+  const blank = { name: '', botId: only ?? '', prompt: '', skillIds: [], intervalMinutes: 60, cron: '', enabled: true }
   const [state, setState] = useState<Awaited<ReturnType<typeof ceteApi.schedules>>>({ tasks: [], runs: [] })
-  const [draft, setDraft] = useState<Omit<ScheduledTask, 'id' | 'nextAtMs'> & { id?: string }>({
-    name: '', botId: '', prompt: '', skillIds: [], intervalMinutes: 60, cron: '', enabled: true,
-  })
+  const [draft, setDraft] = useState<Omit<ScheduledTask, 'id' | 'nextAtMs'> & { id?: string }>(blank)
   const toggleDraftSkill = (sid: string) => {
     const prev = draft.skillIds ?? []
     setDraft({ ...draft, skillIds: prev.includes(sid) ? prev.filter(x => x !== sid) : [...prev, sid] })
@@ -176,18 +180,19 @@ export function ScheduleEditor({ bots, skills, onSelect }: Targets & { skills: S
     const timer = window.setInterval(refresh, 6000)
     return () => { live = false; window.clearInterval(timer) }
   }, [])
-  return (
-    <>
-      <p className="cete_hint">{window.ceteDesktop ? t("应用运行期间按间隔或 Cron 执行定时任务，多次错过的执行会合并。")
-        : t("宿主运行期间按分钟间隔或 Cron 表达式定时执行（支持最多 4 路并发），错过的多次执行会合并。")}</p>
+  const tasks = only ? state.tasks.filter(task => task.botId === only) : state.tasks
+  const runs = only ? state.runs.filter(entry => entry.botId === only) : state.runs
+  const [adding, setAdding] = useState(false)
+  const edit = (task: typeof draft) => { setDraft(task); setAdding(true) }
+  const form = (
       <form className="cete_cfg_card" onSubmit={async event => {
         event.preventDefault()
         if (!draft.botId || unavailable) return
         const ok = await run({ action: 'save', task: { ...draft, sessionId: destination, cron: draft.cron?.trim() || undefined } })
-        if (ok) setDraft({ name: '', botId: '', prompt: '', skillIds: [], enabled: true, intervalMinutes: 60, cron: '' })
+        if (ok) { setDraft(blank); setAdding(false) }
       }}>
         <label className="cete_field">{t("任务名称")}<input className="cete_input" required maxLength={80} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
-        <div className="cete_field">
+        {!only && <div className="cete_field">
           <span className="cete_label">{t("目标会话")}</span>
           <CeteSelect
             ariaLabel={t("目标会话")}
@@ -196,7 +201,7 @@ export function ScheduleEditor({ bots, skills, onSelect }: Targets & { skills: S
             onChange={val => setDraft({ ...draft, botId: val, sessionId: undefined })}
             options={bots.map(bot => ({ value: bot.id, label: bot.name, hint: bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? 'Agent' : 'Chat' }))}
           />
-        </div>
+        </div>}
         {draft.botId && <label className="cete_field">{t("每次运行所在的会话")}
           <select className="cete_input" value={destination} onChange={event => setDraft({ ...draft, sessionId: event.target.value })}>
             {unavailable && <option value={destination} disabled>{sessionChoices.length ? t("原会话不可用，请重新选择") : t("正在读取…")}</option>}
@@ -233,33 +238,47 @@ export function ScheduleEditor({ bots, skills, onSelect }: Targets & { skills: S
         <label className="cete_member_row"><input type="checkbox" checked={draft.enabled} onChange={event => setDraft({ ...draft, enabled: event.target.checked })} />{t("启用定时执行")}</label>
         <div className="cete_workspace_actions">
           <button className="cete_btn cete_btn_primary" disabled={pending || !draft.botId || unavailable}>{draft.id ? t("保存更改") : t("创建定时任务")}</button>
-          {draft.id ? <button type="button" className="cete_btn" onClick={() => setDraft({ name: '', botId: '', prompt: '', skillIds: [], enabled: true, intervalMinutes: 60, cron: '' })}>{t("新建")}</button> : null}
+          {draft.id || only ? <button type="button" className="cete_btn" onClick={() => { setDraft(blank); setAdding(false) }}>{only ? t("取消") : t("新建")}</button> : null}
         </div>
       </form>
-      {error ? <div className="cete_modal_error" role="alert">{error}</div> : null}
-      {state.tasks.map(task => (
+  )
+  const list = <>
+      {tasks.map(task => (
         <div className="cete_cfg_card" key={task.id}>
           <strong>{task.name}{task.cron ? ` · Cron ${task.cron}` : ''}</strong>
           {task.skillIds && task.skillIds.length > 0 ? (
             <div className="cete_memory_badges">
               {task.skillIds.map(sid => {
                 const sk = skills.find(s => s.id === sid)
-                return <span className="cete_chip" key={sid}>✨ {sk ? `${sk.name} (v${sk.version ?? 1})` : `已删除技能(${sid})`}</span>
+                return <span className="cete_chip" key={sid}>✨ {sk ? `${sk.name} (v${sk.version ?? 1})` : t("已删除的技能")}</span>
               })}
             </div>
           ) : null}
-          <span className="cete_hint">{task.enabled ? `下次执行 ${new Date(task.nextAtMs).toLocaleString()}` : t("已停用")}</span>
+          <span className="cete_hint">{task.enabled ? t("下次执行 {time}", { time: formatTime(task.nextAtMs) }) : t("已停用")}</span>
           <div className="cete_workspace_actions">
-            <button type="button" className="cete_btn" disabled={pending} onClick={() => setDraft({ ...task, skillIds: task.skillIds ?? [], cron: task.cron ?? '' })}>{t("编辑")}</button>
+            <button type="button" className="cete_btn" disabled={pending} onClick={() => edit({ ...task, skillIds: task.skillIds ?? [], cron: task.cron ?? '' })}>{t("编辑")}</button>
             <button className="cete_btn" disabled={pending} onClick={() => void run({ action: 'run', id: task.id })}>{t("现在运行")}</button>
             <button type="button" className="cete_btn" disabled={pending} onClick={() => setRemoveTarget(task)}>{t("移除")}</button>
           </div>
         </div>
       ))}
+  </>
+  const content = <>
+      <p className="cete_hint">{window.ceteDesktop ? t("应用运行期间按间隔或 Cron 执行定时任务，多次错过的执行会合并。")
+        : t("宿主运行期间按分钟间隔或 Cron 表达式定时执行（支持最多 4 路并发），错过的多次执行会合并。")}</p>
+      {only ? <>
+        {list}
+        {!tasks.length && <p className="cete_hint">{t("还没有定时任务。")}</p>}
+        {adding || draft.id ? form : <button type="button" className="cete_btn cete_schedule_add" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={14} />{t("新建定时任务")}
+        </button>}
+      </> : form}
+      {error ? <div className="cete_modal_error" role="alert">{error}</div> : null}
+      {!only && list}
       {removeTarget ? (
         <ConfirmDialog
           title={t("移除定时任务")}
-          message={`移除「${removeTarget.name}」的定时配置？已保存的运行记录会保留。`}
+          message={t("移除「{name}」的定时配置？已保存的运行记录会保留。", { name: removeTarget.name })}
           confirmLabel={t("确认移除")}
           busy={pending}
           onConfirm={() => {
@@ -271,17 +290,17 @@ export function ScheduleEditor({ bots, skills, onSelect }: Targets & { skills: S
         />
       ) : null}
       <h3>{t("最近运行")}</h3>
-      {state.runs.length === 0 ? <p className="cete_hint">{t("暂时没有运行记录。")}</p> : null}
-      {state.runs.map(entry => (
+      {runs.length === 0 ? <p className="cete_hint">{t("暂时没有运行记录。")}</p> : null}
+      {runs.map(entry => (
         <div className="cete_cfg_card" key={entry.id}>
           <strong>{entry.taskName} · {{ running: t("运行中"), completed: t("已完成"), partial: t("部分完成"), failed: t("失败"), interrupted: t("已中断") }[entry.status]}</strong>
-          <span className="cete_hint">{new Date(entry.startedAtMs).toLocaleString()}</span>
+          <span className="cete_hint">{formatTime(entry.startedAtMs)}</span>
           {entry.detail ? <span>{entry.detail}</span> : null}
           {entry.conversationRunId && bots.some(bot => bot.id === entry.botId) ? <button className="cete_btn" onClick={() => onSelect(entry.botId, entry.sessionId)}>{t("查看会话")}</button> : null}
         </div>
       ))}
-    </>
-  )
+  </>
+  return only ? <div className="cete_agent_schedule">{content}</div> : content
 }
 
 export function HostTools({ current, hostReady, showSubagents, onFillExample, onEditBot }: Pick<Props, 'current' | 'hostReady' | 'showSubagents' | 'onFillExample' | 'onEditBot'>) {
@@ -327,7 +346,7 @@ export function HostTools({ current, hostReady, showSubagents, onFillExample, on
           <button type="button" className="cete_btn" onClick={() => onEditBot(agent)}>{t("编辑智能体")}</button>}
         <p>{t("要让 Cete 群成员协作，请在群聊输入框的「＋」菜单选「后台并行」。")}</p>
       </details>}
-      <p>{window.ceteDesktop ? t("在智能体的高级设置里调整工具权限。每次修改文件前都需要确认。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
+      <p>{window.ceteDesktop ? t("在智能体主页的「文件与权限」里调整工具权限。每次修改文件前都需要确认。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
       {error ? <p role="alert" className="cete_modal_error">{error}</p> : null}
       {tools?.length === 0 ? <p className="cete_hint">{window.ceteDesktop ? t("当前没有可用工具。") : t("宿主当前没有全局注册的外部工具。Agent 专属工具会在它的执行会话中加载。")}</p> : null}
       {tools?.length ? <>

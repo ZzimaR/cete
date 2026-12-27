@@ -21,7 +21,7 @@ export const modalStyles = `
 .cete_lightbox_img {
   max-width: 92vw;
   max-height: 88vh;
-  border-radius: 12px;
+  border-radius: 10px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
 }
 
@@ -29,15 +29,19 @@ export const modalStyles = `
   width: min(640px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 48px);
-  border-radius: 14px;
-  border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1));
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
-  box-shadow: 0 16px 48px -14px rgba(0, 0, 0, 0.32);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   animation: cete_pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
+/* Every dialog has the same surface and the same dimmed page behind it. */
+.cete_modal, dialog.cete_profile {
+  border-radius: 16px;
+  border: 1px solid var(--cete-line);
+  background: var(--cete-surface);
+  box-shadow: 0 24px 64px -18px #0000005c;
+}
+.cete_shell dialog::backdrop { background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.36)); }
 @keyframes cete_pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
 .cete_modal_head {
   padding: 18px 18px 14px 22px;
@@ -71,7 +75,7 @@ export const modalStyles = `
 .cete_modal_error {
   padding: 8px 12px;
   border-radius: 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--dsw-alias-state-error-primary, #dc2626);
   background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 9%, transparent);
 }
@@ -90,11 +94,11 @@ export const modalStyles = `
   height: 28px;
   padding: 0 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
   color: var(--dsw-alias-label-tertiary, #6b7280);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -125,7 +129,7 @@ export const modalStyles = `
   gap: 4px;
   padding: 6px 2px 5px;
   border: none;
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
   color: var(--dsw-alias-label-tertiary, #6b7280);
   font: inherit;
@@ -158,7 +162,7 @@ export const modalStyles = `
   width: 24px;
   height: 24px;
   padding: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   border: none;
   cursor: pointer;
   box-shadow: inset 0 0 0 1px var(--cete-line-strong);
@@ -180,7 +184,7 @@ export const modalStyles = `
   align-items: center;
   gap: 9px;
   padding: 7px 9px;
-  border-radius: 11px;
+  border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1));
   background: transparent;
   color: var(--dsw-alias-label-primary, inherit);
@@ -199,13 +203,13 @@ export const modalStyles = `
 .cete_check {
   width: 16px;
   height: 16px;
-  border-radius: 5px;
+  border-radius: 6px;
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: #fff;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -222,7 +226,7 @@ export const modalStyles = `
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.1));
   background: color-mix(in srgb, var(--dsw-alias-label-primary, #fff) 2%, transparent);
   color: var(--dsw-alias-label-primary, inherit);
@@ -250,7 +254,7 @@ export const modalStyles = `
   line-height: 1.3;
 }
 .cete_role_card_desc {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--dsw-alias-label-tertiary, #8b95a5);
   line-height: 1.35;
 }

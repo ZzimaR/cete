@@ -19,7 +19,7 @@ export const queueStyles = `
   gap: 10px;
   min-height: 36px;
   padding: 4px 5px 4px 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
   font-size: 13px;
@@ -83,7 +83,7 @@ export const queueStyles = `
   background: var(--dsw-alias-bg-layer-3, #1f2430);
   border: 0.5px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.12));
   color: var(--dsw-alias-label-primary, #f3f4f6);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
@@ -132,7 +132,7 @@ export const queueStyles = `
   flex-direction: column;
   gap: 5px;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
   color: var(--cete-fg);
@@ -156,7 +156,7 @@ export const queueStyles = `
 }
 .cete_compact_bar {
   margin: 12px 0;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px dashed var(--cete-line-strong);
   background: color-mix(in srgb, var(--cete-surface) 75%, transparent);
   overflow: hidden;
@@ -180,13 +180,13 @@ export const queueStyles = `
 }
 .cete_compact_toggle {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--cete-accent);
 }
 .cete_compact_body {
   padding: 0 14px 12px;
   border-top: 0.5px solid var(--cete-line);
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--cete-fg-2);
 }
 .cete_segment_4 {

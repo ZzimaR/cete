@@ -49,7 +49,7 @@ export function TaskWelcome({ sessions, begin, canRead }: {
         const writer = target.members.find(m => m.id === 'bot-scribe')?.name
         const reviewer = target.members.find(m => m.id === 'bot-architect')?.name
         const text = writer && reviewer ? '@' + writer + ' @' + reviewer + ' ' +
-          t("请起草一封简短的上线通知，说明周五晚 8 点更新、预计停机 10 分钟，并复核时间和影响是否清楚。") : ''
+          t("请起草一封简短的上线通知，说明周五晚 8 点更新、预计停机 10 分钟，写清楚对用户的影响。") : ''
         await begin(id, text, Boolean(text))
       }
     } catch (e) {

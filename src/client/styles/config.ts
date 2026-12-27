@@ -35,7 +35,7 @@ export const configStyles = `
   width: 100%;
   height: auto;
   margin: 0 auto;
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow: 0 0 0 1px var(--dsw-alias-border-l2, #8884);
 }
 
@@ -133,7 +133,7 @@ export const configStyles = `
 }
 .cete_provider_badge {
   flex: none;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1;
   padding: 3px 6px;
   border-radius: 999px;
@@ -156,12 +156,12 @@ export const configStyles = `
   flex-direction: column;
   gap: 12px;
   padding: 14px 16px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--cete-rail);
   border: 1px solid var(--cete-line);
 }
 .cete_custom_provider_title {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--cete-fg);
 }
@@ -193,7 +193,7 @@ export const configStyles = `
   background: var(--cete-surface);
   color: var(--cete-fg-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
   transition: background .14s ease, border-color .14s ease, color .14s ease;
 }
@@ -212,7 +212,7 @@ export const configStyles = `
 /* ── Chat Tool Card (tool.call.toolview) ────────────────────────────────────── */
 .cete_tool_card {
   border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1));
-  border-radius: var(--dsw-radius-md, 12px);
+  border-radius: 10px;
   background: var(--cete-rail);
   margin: 4px 0;
   overflow: hidden;
@@ -251,7 +251,7 @@ export const configStyles = `
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .cete_tool_body {
@@ -260,7 +260,7 @@ export const configStyles = `
   background: var(--dsw-alias-bg-base, transparent);
   max-height: 300px;
   overflow-y: auto;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

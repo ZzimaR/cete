@@ -79,7 +79,7 @@ export function CeteToolCard({ toolName, phase, block, useDisclosure }: ToolView
           <span
             className="cete_badge"
             data-tone={isError ? 'error' : 'model'}
-            style={{ padding: '0 6px', fontSize: 10.5 }}
+            style={{ padding: '0 6px', fontSize: 11 }}
           >
             {isError ? t("失败") : t("完成")}
           </span>

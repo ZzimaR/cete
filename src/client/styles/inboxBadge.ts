@@ -3,14 +3,14 @@ export const inboxBadgeStyles = `
 .cete_btn_sm {
   height: 27px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 500;
 }
 .cete_icon_btn_sm {
   width: 27px;
   height: 27px;
-  border-radius: 7px;
+  border-radius: 6px;
 }
 .cete_nav_inbox_btn {
   position: relative;
@@ -25,7 +25,7 @@ export const inboxBadgeStyles = `
   border-radius: 999px;
   background: var(--cete-accent);
   color: var(--cete-on-accent);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 14px;
   text-align: center;

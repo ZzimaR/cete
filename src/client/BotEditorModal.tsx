@@ -12,6 +12,7 @@ import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { ReasoningWaves } from './ReasoningWaves.tsx'
 import { Icon } from './icons.tsx'
 import { EditorMemory } from './memory/EditorMemory.tsx'
+import { AgentPageFrame, Card, type AgentPage } from './workbench/AgentPage.tsx'
 import { SafeMarkdown } from './markdown.tsx'
 import { CeteSelect, TagChipsInput } from './ui.tsx'
 import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
@@ -221,6 +222,12 @@ export const permissionCards: readonly {
   { id: 'danger-full-access', title: '完全访问', desc: '跳过沙箱与审批，仅用于高度可信任务', danger: true },
 ] as const)
 
+/** One line that says what an agent may touch. */
+export function accessLabel(bot: { mode: string; permissionPreset?: AgentPermissionPreset }) {
+  if (bot.mode !== 'agent') return t("仅对话，不读写文件")
+  return permissionCards.find(card => card.id === bot.permissionPreset)?.title ?? (window.ceteDesktop ? t("跟随桌面默认设置") : t("跟随 DSH 默认设置"))
+}
+
 const COMMON_DENIABLE_TOOLS: readonly { id: string; label: string }[] = localize([
   { id: 'pwsh', label: '终端 (pwsh)' },
   { id: 'bash', label: '终端 (bash)' },
@@ -235,6 +242,8 @@ const COMMON_DENIABLE_TOOLS: readonly { id: string; label: string }[] = localize
 const COMMON_TOOL_IDS = new Set(COMMON_DENIABLE_TOOLS.map(item => item.id))
 
 interface BotEditorModalProps {
+  /** Show an existing agent as a full page instead of a dialog. */
+  page?: AgentPage
   openModel?: boolean
   workspaceHost?: WorkspaceHost
   openWorkspace?: boolean
@@ -273,6 +282,7 @@ function presetColor(id: string): string {
 }
 
 export function BotEditorModal({
+  page,
   openModel = false,
   workspaceHost,
   openWorkspace = false,
@@ -383,7 +393,19 @@ export function BotEditorModal({
     roleMemoryContent, useRoleMemory, roomMode, maxTurns,
   ])
   const opened = useRef(fingerprint)
-  const guard = useDiscardGuard(fingerprint !== opened.current && !saving)
+  const changed = fingerprint !== opened.current
+  const guard = useDiscardGuard(changed && !saving)
+  const discarding = useRef(false)
+  useEffect(() => {
+    if (!page) return
+    page.closeGuard.current = retry => {
+      if (saving) return false
+      if (!changed || discarding.current) return true
+      guard.leave(() => { discarding.current = true; retry() })
+      return false
+    }
+    return () => { page.closeGuard.current = undefined }
+  })
   const requestClose = () => { if (!saving) guard.leave(onClose) }
   const soloBots = allBots.filter(b => b.kind === 'bot' && b.id !== initial?.id)
   const joinedRooms = useMemo(
@@ -419,8 +441,9 @@ export function BotEditorModal({
     }
   }
 
-  useEffect(() => { nameRef.current?.focus() }, [])
+  useEffect(() => { if (!page) nameRef.current?.focus() }, [])
   useEffect(() => {
+    if (page) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || saving || deleteDialogOpen || guard.asking ||
         (e.target instanceof Element && e.target.closest('.cete_folders_add_row input'))) return
@@ -453,8 +476,8 @@ export function BotEditorModal({
     setMemberIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
   }
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  const submit = async (root: ParentNode) => {
+    if (saving) return
     if (!name.trim()) {
       setError(t("请输入名称。"))
       nameRef.current?.focus()
@@ -482,7 +505,7 @@ export function BotEditorModal({
       const tempNum = temperature.trim() !== '' ? Number(temperature) : undefined
       const maxTokNum = maxTokens.trim() !== '' ? Number(maxTokens) : undefined
 
-      const mergedFolders = readWorkspaceFolders(e.currentTarget, cwd, extraCwds)
+      const mergedFolders = readWorkspaceFolders(root, cwd, extraCwds)
       await onSave({
         ...(initial ? { id: initial.id } : {}),
         ...(desktop && (kind === 'room' || mode === 'agent') ? { workspaceWriteCwds: writeCwds } : {}),
@@ -530,7 +553,8 @@ export function BotEditorModal({
         }),
         timeoutSec: timeoutSecText.trim() ? Math.min(Math.max(Number(timeoutSecText) || 300, 10), 1800) : null,
       })
-      onClose()
+      if (page) page.onReset()
+      else onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -565,109 +589,9 @@ export function BotEditorModal({
     temperature.trim() || maxTokens.trim(),
   ].filter(Boolean).length
 
-  return (
+  // Field groups. The dialog and the full page lay out the same controls.
+  const identityFields = (
     <>
-    <div className="cete_backdrop cete_editor_backdrop" data-project={initial?.kind === 'room'} onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) requestClose() }}>
-      <form className="cete_modal cete_editor_modal" role="dialog" aria-modal="true" aria-labelledby="cete-editor-title" onMouseDown={e => e.stopPropagation()} onSubmit={handleSubmit}>
-        <div className="cete_modal_head">
-          <BotAvatar
-            preset={avatarPreset}
-            seed={avatarSeed}
-            color={avatarColor}
-            letter={letter}
-            size={48}
-            state={saving ? 'thinking' : 'idle'}
-            animate
-          />
-          <div className="cete_modal_title_wrap">
-            <div id="cete-editor-title" className="cete_modal_title">
-              {name.trim() || title}
-            </div>
-            <div className="cete_modal_sub">{previewSub}</div>
-          </div>
-          <button type="button" className="cete_icon_btn" onClick={requestClose} aria-label={t("关闭")}>
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-
-        <div className="cete_modal_tabs" role="tablist" aria-label={t("编辑分区")}>
-          <button
-            type="button"
-            role="tab"
-            className="cete_modal_tab"
-            aria-selected={activeTab === 'basic'}
-            data-active={activeTab === 'basic'}
-            onClick={() => setActiveTab('basic')}
-          >
-            {kind === 'room' ? t("基础信息") : tabLabel(t("基础与人设"), t("人设"))}
-          </button>
-          {kind === 'bot' ? (
-            <button
-              id="cete-prompt-tab"
-              type="button"
-              role="tab"
-              className="cete_modal_tab"
-              aria-selected={activeTab === 'prompt'}
-              aria-controls="cete-prompt-panel"
-              data-active={activeTab === 'prompt'}
-              onClick={() => setActiveTab('prompt')}
-            >
-              {tabLabel(t("系统提示词"), t("提示词"))}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            role="tab"
-            className="cete_modal_tab"
-            aria-selected={activeTab === 'model'}
-            data-active={activeTab === 'model'}
-            onClick={() => setActiveTab('model')}
-          >
-            {kind === 'room' ? t("成员与协作（{count}）", { count: memberIds.length }) : tabLabel(t("模型与权限"), t("模型"))}
-          </button>
-          <button type="button" role="tab" id="cete-memory-tab" className="cete_modal_tab"
-            aria-selected={activeTab === 'memory'} data-active={activeTab === 'memory'}
-            aria-controls="cete-memory-panel" onClick={() => setActiveTab('memory')}>
-            <Icon name="brain" size={15} />
-            {kind === 'room' ? t("群聊记忆") : tabLabel(t("智能体记忆"), t("记忆"))}
-          </button>
-          {kind === 'bot' ? (
-            <button
-              type="button"
-              role="tab"
-              className="cete_modal_tab"
-              aria-selected={activeTab === 'advanced'}
-              data-active={activeTab === 'advanced'}
-              onClick={() => setActiveTab('advanced')}
-            >
-              <span>{tabLabel(t("高级设置"), t("高级"))}</span>
-              {advancedCount > 0 ? <span className="cete_modal_tab_badge">{advancedCount}</span> : null}
-            </button>
-          ) : null}
-        </div>
-
-        <div key={activeTab} className="cete_modal_body">
-          {activeTab === 'memory' ? (
-            <EditorMemory key={initial?.id ?? kind} kind={kind} targetId={initial?.id} bots={allBots}
-              enabled={kind === 'room' ? useRoleMemory : roleMemoryEnabled}
-              setEnabled={kind === 'room' ? setUseRoleMemory : setRoleMemoryEnabled}
-              note={kind === 'room' ? channelMemory : roleMemoryContent}
-              setNote={kind === 'room' ? setChannelMemory : setRoleMemoryContent}
-              onResolved={onMemoryResolved} />
-          ) : null}
-          {activeTab === 'basic' ? (
-            <>
-              {!isEdit ? (
-                <div className="cete_segment" role="tablist">
-                  <button type="button" className="cete_segment_opt" data-active={kind === 'bot'} onClick={() => { switchKind('bot'); setActiveTab('basic') }}>
-                    <Icon name="sparkle" size={13} /> {t("智能体")}
-                  </button>
-                  <button type="button" className="cete_segment_opt" data-active={kind === 'room'} onClick={() => { switchKind('room'); setActiveTab('basic') }}>
-                    <Icon name="users" size={13} /> {t("群聊")}
-                  </button>
-                </div>
-              ) : null}
-
               <label className="cete_field">
                 <span className="cete_label">{t("名称")}</span>
                 <input
@@ -701,7 +625,10 @@ export function BotEditorModal({
                   maxLength={200}
                 />
               </label>
-
+    </>
+  )
+  const avatarFields = (
+    <>
               <div className="cete_field">
                 <span className="cete_label">{kind === 'room' ? t("群聊头像") : t("智能体头像")}</span>
                 <div className="cete_av_grid">
@@ -766,11 +693,10 @@ export function BotEditorModal({
                   </label>
                 ) : null}
               </div>
-
-            </>
-          ) : null}
-
-          {activeTab === 'prompt' && kind === 'bot' ? (
+    </>
+  )
+  const promptFields = (
+    <>
             <section id="cete-prompt-panel" role="tabpanel" aria-labelledby="cete-prompt-tab" className="cete_prompt_panel">
               <div className="cete_template_picker">
                 <select className="cete_input" aria-label={t("职责模板")} value={templateId} onChange={e => setTemplateId(e.target.value)}>
@@ -810,104 +736,10 @@ export function BotEditorModal({
                 />
               )}
             </section>
-          ) : null}
-
-          {activeTab === 'model' && kind === 'room' ? (
-            <>
-              <div className="cete_field">
-                <span className="cete_label">{t("成员 · 已选 {count}", { count: memberIds.length })}</span>
-                {soloBots.length === 0 ? (
-                  <div className="cete_hint">{t("请先创建至少一个智能体，再把它们加入群聊。")}</div>
-                ) : (
-                  <div className="cete_member_list">
-                    {soloBots.map(bot => {
-                      const order = memberIds.indexOf(bot.id)
-                      const on = order >= 0
-                      return (
-                        <button key={bot.id} type="button" className="cete_member_pick" aria-pressed={on} data-active={on} onClick={() => toggleMember(bot.id)} title={on ? t("第 {order} 位发言", { order: order + 1 }) : undefined}>
-                          <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} />
-                          <span>{displayBotName(bot.id, bot.name)}
-                            {bot.description && <small title={bot.description}>{bot.description}</small>}
-                          </span>
-                          <span className="cete_check">{on ? order + 1 : null}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-                <div className="cete_hint">{t("成员之间彼此可见且知晓各自专长；勾选顺序即首轮发言顺序。")}</div>
-              </div>
-
-              <div className="cete_field">
-                <span className="cete_label">{t("协作模式")}</span>
-                <div className="cete_segment cete_segment_4">
-                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'relay'} onClick={() => setRoomMode('relay')}>
-                    <Icon name="relay" size={12} /> {t("智能协作")}
-                  </button>
-                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'coordinator'} onClick={() => setRoomMode('coordinator')}>
-                    <Icon name="sparkle" size={12} /> {t("总管")}
-                  </button>
-                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'roundtable'} onClick={() => setRoomMode('roundtable')}>
-                    <Icon name="repeat" size={12} /> {t("圆桌")}
-                  </button>
-                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'once'} onClick={() => setRoomMode('once')}>
-                    <Icon name="users" size={12} /> {t("单轮")}
-                  </button>
-                </div>
-                <span className="cete_hint">
-                  {roomMode === 'coordinator'
-                    ? t("首位成员派工，成员各答一轮后由总管汇总。需要来回质疑时可选圆桌。")
-                    : roomMode === 'relay'
-                      ? t("直接说目标，由系统选人。想听不同意见，可以说「请从数据和文案两个角度分别回答」。需要独立验收时，在「本条安排」中选「交付验收」。")
-                      : roomMode === 'roundtable'
-                        ? t("全员连续多轮碰撞，无补充的成员自动跳过并结束。")
-                        : t("仅首轮依次发言一次，不触发后续接力。")}
-                </span>
-              </div>
-
-              <div className="cete_field_grid">
-                {roomMode !== 'once' ? (
-                  <label className="cete_field">
-                    <span className="cete_label">{t("单次最大发言数（1 – 16）")}</span>
-                    <input
-                      className="cete_input"
-                      type="number"
-                      min={1}
-                      max={16}
-                      value={maxTurns}
-                      onChange={e => setMaxTurns(Math.min(Math.max(Number(e.target.value) || 1, 1), 16))}
-                    />
-                  </label>
-                ) : null}
-                <label className="cete_field">
-                  <span className="cete_label">{t("单轮思考超时（秒，10 – 1800）")}</span>
-                  <input
-                    className="cete_input"
-                    type="number"
-                    min={10}
-                    max={1800}
-                    value={timeoutSecText}
-                    onChange={e => setTimeoutSecText(e.target.value)}
-                    placeholder={t("留空默认 300 秒（5 分钟）")}
-                  />
-                </label>
-              </div>
-
-              <WorkspaceFoldersField
-                host={workspaceHost}
-                label={t("共享工作目录")}
-                hint={desktop ? t("群聊中的智能体共用这个工作区。") : t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群内所有 Agent 成员共享此目录列表。")}
-                cwd={cwd}
-                extraCwds={extraCwds}
-                writeCwds={writeCwds}
-                onChange={changeFolders}
-              />
-            </>
-          ) : null}
-
-          {activeTab === 'model' && kind === 'bot' ? (
-            <>
-              <div className="cete_field_grid">
+    </>
+  )
+  const modeField = (
+    <>
                 <div className="cete_field">
                   <span className="cete_label">{t("执行模式")}</span>
                   <div className="cete_segment">
@@ -916,6 +748,10 @@ export function BotEditorModal({
                   </div>
                   <span className="cete_hint">{mode === 'agent' ? desktop ? t("使用工作区工具，每次修改文件前都需要确认。") : t("使用 DSH 原生 Agent，执行权限可在下方选择。") : t("轻量流式对话，不调用工具。")}</span>
                 </div>
+    </>
+  )
+  const sourceField = (
+    <>
                 {!desktop && <div className="cete_field">
                   <span className="cete_label">{t("模型来源")}</span>
                   <div className="cete_segment">
@@ -924,8 +760,10 @@ export function BotEditorModal({
                   </div>
                   <span className="cete_hint">{mode === 'agent' ? t("Agent 模式仅支持 DSH 已配置的模型。") : t("可使用任意 OpenAI 兼容接口。")}</span>
                 </div>}
-              </div>
-
+    </>
+  )
+  const modelFields = (
+    <>
               {modelSource === 'dsh' ? (
                 <div className="cete_field">
                   <span className="cete_label">{t("模型")}</span>
@@ -1072,9 +910,9 @@ export function BotEditorModal({
               ) : modelSource === 'dsh' && models.length > 0 ? (
                 <div className="cete_hint">{t("当前所选模型未提供可调节的思考程度。")}</div>
               ) : null}
-
-              {mode === 'agent' ? (
-                <>
+    </>
+  )
+  const permissionField = mode !== 'agent' ? null : (
                   <div className="cete_field">
                     <div className="cete_field_head_row">
                       <span className="cete_label">{t("执行权限")}</span>
@@ -1125,6 +963,8 @@ export function BotEditorModal({
                     </span>
                     <span className="cete_hint">{t("保存后适用于该智能体的新会话，包括群聊和后台任务。不会自动重试失败的操作。")}</span>
                   </div>
+  )
+  const folderFields = mode === 'agent' ? (
                   <WorkspaceFoldersField
                     label={t("工作目录")}
                     hint={desktop ? t("私聊使用此目录，群聊中使用群聊的工作区。") : t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群聊目录在对应群内自动生效，自定义目录用于 1:1 私聊。")}
@@ -1137,8 +977,7 @@ export function BotEditorModal({
                     permission={permission}
                     onSelectAuto={permissionPresets.includes('auto') ? () => setPermission('auto') : undefined}
                   />
-                </>
-              ) : desktop ? (
+  ) : desktop ? (
                 <div className="cete_field">
                   <span className="cete_label">{t("项目目录与权限")}</span>
                   <span className="cete_hint">{t("Chat 无法访问文件。切换为 Agent 后，可以添加多个项目并分别设置权限。")}</span>
@@ -1146,14 +985,10 @@ export function BotEditorModal({
                     {t("切换为 Agent 并配置目录")}
                   </button>
                 </div>
-              ) : null}
-
-              <SkillBindings skills={skills} skillBindings={skillBindings} setSkillBindings={setSkillBindings} />
-            </>
-          ) : null}
-
-          {activeTab === 'advanced' && kind === 'bot' ? (
-            <>
+  ) : null
+  const skillFields = <SkillBindings skills={skills} skillBindings={skillBindings} setSkillBindings={setSkillBindings} />
+  const toolFields = (
+    <>
               {mode === 'agent' ? (
                 <div className="cete_field">
                   <div className="cete_field_head_row">
@@ -1196,7 +1031,10 @@ export function BotEditorModal({
                   />
                 </div>
               ) : null}
-
+    </>
+  )
+  const limitFields = (
+    <>
               <label className="cete_field">
                 <span className="cete_label">{t("单轮思考超时（秒，可选，10 – 1800）")}</span>
                 <input
@@ -1220,6 +1058,286 @@ export function BotEditorModal({
                   <input className="cete_input" type="number" min="64" step="64" value={maxTokens} onChange={e => setMaxTokens(e.target.value)} placeholder={t("模型默认")} />
                 </label>
               </div>
+    </>
+  )
+  const deleteDialog = deleteDialogOpen && initial ? (
+        <ConfirmDialog
+          title={t(room ? "删除群聊" : "删除智能体")}
+          message={initial.canManageBots
+            ? t("确定删除「{name}」及其聊天记录吗？删除后可从侧栏创建新的管家，原配置和聊天记录无法恢复。", { name: initial.name })
+            : t("确定删除「{name}」及其聊天记录吗？此操作无法撤销。", { name: initial.name })}
+          confirmLabel={t("确认删除")}
+          busy={saving}
+          checkboxLabel={t("同时清理 Cete 托管工作目录（workspace，不影响外部自定义路径）")}
+          checkboxChecked={deleteWorkspace}
+          onCheckboxChange={setDeleteWorkspace}
+          onConfirm={() => void handleDelete()}
+          onCancel={() => setDeleteDialogOpen(false)}
+        />
+      ) : null
+  const memoryFields = <EditorMemory key={initial?.id ?? kind} kind={kind} targetId={initial?.id} bots={allBots}
+    enabled={kind === 'room' ? useRoleMemory : roleMemoryEnabled}
+    setEnabled={kind === 'room' ? setUseRoleMemory : setRoleMemoryEnabled}
+    note={kind === 'room' ? channelMemory : roleMemoryContent}
+    setNote={kind === 'room' ? setChannelMemory : setRoleMemoryContent}
+    onResolved={onMemoryResolved} />
+
+  if (page) return (
+    <AgentPageFrame page={page} title={name.trim() || title} sub={previewSub} changed={changed} saving={saving} error={error}
+      avatar={<BotAvatar preset={avatarPreset} seed={avatarSeed} color={avatarColor} letter={letter} size={30} state={saving ? 'thinking' : 'idle'} animate />}
+      onSave={root => void submit(root)} onDiscard={page.onReset}
+      sections={{
+        overview: page.overview,
+        memory: <Card title={t("长期说明和经验")}>{memoryFields}</Card>,
+        files: <>
+          <Card title={t("工具与权限")}>{modeField}{permissionField}</Card>
+          {folderFields && <Card title={t("文件夹")}>{folderFields}</Card>}
+          {mode === 'agent' && <Card title={t("不允许使用的工具")}>{toolFields}</Card>}
+        </>,
+        schedule: page.schedule,
+        instructions: <>
+          <Card title={t("名称和简介")}>{identityFields}</Card>
+          <Card title={t("系统提示词")}>{promptFields}</Card>
+          <Card title={t("模型和技能")}>{sourceField}{modelFields}{skillFields}</Card>
+          <Card title={t("头像")}>{avatarFields}</Card>
+          <Card title={t("回复限制")}>{limitFields}</Card>
+          {onDelete && <Card title={t("删除")}>
+            <div className="cete_agent_delete">
+              <span className="cete_hint">{t("删除智能体和它的聊天记录。此操作无法撤销。")}</span>
+              <button type="button" className="cete_btn cete_btn_danger" disabled={saving}
+                onClick={() => { setDeleteWorkspace(false); setDeleteDialogOpen(true) }}>
+                <Icon name="trash" size={14} /> {t("删除智能体")}
+              </button>
+            </div>
+          </Card>}
+        </>,
+      }}>
+      {guard.prompt}
+      {deleteDialog}
+    </AgentPageFrame>
+  )
+
+  return (
+    <>
+    <div className="cete_backdrop cete_editor_backdrop" data-project={initial?.kind === 'room'} onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) requestClose() }}>
+      <form className="cete_modal cete_editor_modal" role="dialog" aria-modal="true" aria-labelledby="cete-editor-title" onMouseDown={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); void submit(e.currentTarget) }}>
+        <div className="cete_modal_head">
+          <BotAvatar
+            preset={avatarPreset}
+            seed={avatarSeed}
+            color={avatarColor}
+            letter={letter}
+            size={48}
+            state={saving ? 'thinking' : 'idle'}
+            animate
+          />
+          <div className="cete_modal_title_wrap">
+            <div id="cete-editor-title" className="cete_modal_title">
+              {name.trim() || title}
+            </div>
+            <div className="cete_modal_sub">{previewSub}</div>
+          </div>
+          <button type="button" className="cete_icon_btn" onClick={requestClose} aria-label={t("关闭")}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+
+        <div className="cete_modal_tabs" role="tablist" aria-label={t("编辑分区")}>
+          <button
+            type="button"
+            role="tab"
+            className="cete_modal_tab"
+            aria-selected={activeTab === 'basic'}
+            data-active={activeTab === 'basic'}
+            onClick={() => setActiveTab('basic')}
+          >
+            {kind === 'room' ? t("基础信息") : tabLabel(t("基础与人设"), t("人设"))}
+          </button>
+          {kind === 'bot' ? (
+            <button
+              id="cete-prompt-tab"
+              type="button"
+              role="tab"
+              className="cete_modal_tab"
+              aria-selected={activeTab === 'prompt'}
+              aria-controls="cete-prompt-panel"
+              data-active={activeTab === 'prompt'}
+              onClick={() => setActiveTab('prompt')}
+            >
+              {tabLabel(t("系统提示词"), t("提示词"))}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            role="tab"
+            className="cete_modal_tab"
+            aria-selected={activeTab === 'model'}
+            data-active={activeTab === 'model'}
+            onClick={() => setActiveTab('model')}
+          >
+            {kind === 'room' ? t("成员与协作（{count}）", { count: memberIds.length }) : tabLabel(t("模型与权限"), t("模型"))}
+          </button>
+          <button type="button" role="tab" id="cete-memory-tab" className="cete_modal_tab"
+            aria-selected={activeTab === 'memory'} data-active={activeTab === 'memory'}
+            aria-controls="cete-memory-panel" onClick={() => setActiveTab('memory')}>
+            <Icon name="brain" size={15} />
+            {kind === 'room' ? t("群聊记忆") : tabLabel(t("智能体记忆"), t("记忆"))}
+          </button>
+          {kind === 'bot' ? (
+            <button
+              type="button"
+              role="tab"
+              className="cete_modal_tab"
+              aria-selected={activeTab === 'advanced'}
+              data-active={activeTab === 'advanced'}
+              onClick={() => setActiveTab('advanced')}
+            >
+              <span>{tabLabel(t("高级设置"), t("高级"))}</span>
+              {advancedCount > 0 ? <span className="cete_modal_tab_badge">{advancedCount}</span> : null}
+            </button>
+          ) : null}
+        </div>
+
+        <div key={activeTab} className="cete_modal_body">
+          {activeTab === 'memory' ? (
+            memoryFields
+          ) : null}
+          {activeTab === 'basic' ? (
+            <>
+              {!isEdit ? (
+                <div className="cete_segment" role="tablist">
+                  <button type="button" className="cete_segment_opt" data-active={kind === 'bot'} onClick={() => { switchKind('bot'); setActiveTab('basic') }}>
+                    <Icon name="sparkle" size={13} /> {t("智能体")}
+                  </button>
+                  <button type="button" className="cete_segment_opt" data-active={kind === 'room'} onClick={() => { switchKind('room'); setActiveTab('basic') }}>
+                    <Icon name="users" size={13} /> {t("群聊")}
+                  </button>
+                </div>
+              ) : null}
+
+              {identityFields}
+
+              {avatarFields}
+
+            </>
+          ) : null}
+
+          {activeTab === 'prompt' && kind === 'bot' ? (
+            promptFields
+          ) : null}
+
+          {activeTab === 'model' && kind === 'room' ? (
+            <>
+              <div className="cete_field">
+                <span className="cete_label">{t("成员 · 已选 {count}", { count: memberIds.length })}</span>
+                {soloBots.length === 0 ? (
+                  <div className="cete_hint">{t("请先创建至少一个智能体，再把它们加入群聊。")}</div>
+                ) : (
+                  <div className="cete_member_list">
+                    {soloBots.map(bot => {
+                      const order = memberIds.indexOf(bot.id)
+                      const on = order >= 0
+                      return (
+                        <button key={bot.id} type="button" className="cete_member_pick" aria-pressed={on} data-active={on} onClick={() => toggleMember(bot.id)} title={on ? t("第 {order} 位发言", { order: order + 1 }) : undefined}>
+                          <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} />
+                          <span>{displayBotName(bot.id, bot.name)}
+                            {bot.description && <small title={bot.description}>{bot.description}</small>}
+                          </span>
+                          <span className="cete_check">{on ? order + 1 : null}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+                <div className="cete_hint">{t("成员之间彼此可见且知晓各自专长；勾选顺序即首轮发言顺序。")}</div>
+              </div>
+
+              <div className="cete_field">
+                <span className="cete_label">{t("协作模式")}</span>
+                <div className="cete_segment cete_segment_4">
+                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'relay'} onClick={() => setRoomMode('relay')}>
+                    <Icon name="relay" size={12} /> {t("智能协作")}
+                  </button>
+                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'coordinator'} onClick={() => setRoomMode('coordinator')}>
+                    <Icon name="sparkle" size={12} /> {t("总管")}
+                  </button>
+                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'roundtable'} onClick={() => setRoomMode('roundtable')}>
+                    <Icon name="repeat" size={12} /> {t("圆桌")}
+                  </button>
+                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'once'} onClick={() => setRoomMode('once')}>
+                    <Icon name="users" size={12} /> {t("单轮")}
+                  </button>
+                </div>
+                <span className="cete_hint">
+                  {roomMode === 'coordinator'
+                    ? t("首位成员派工，成员各答一轮后由总管汇总。需要来回质疑时可选圆桌。")
+                    : roomMode === 'relay'
+                      ? t("直接说目标，由系统选人。想听不同意见，可以说「请从数据和文案两个角度分别回答」。需要独立验收时，在「本条安排」中选「交付验收」。")
+                      : roomMode === 'roundtable'
+                        ? t("全员连续多轮碰撞，无补充的成员自动跳过并结束。")
+                        : t("仅首轮依次发言一次，不触发后续接力。")}
+                </span>
+              </div>
+
+              <div className="cete_field_grid">
+                {roomMode !== 'once' ? (
+                  <label className="cete_field">
+                    <span className="cete_label">{t("单次最大发言数（1 – 16）")}</span>
+                    <input
+                      className="cete_input"
+                      type="number"
+                      min={1}
+                      max={16}
+                      value={maxTurns}
+                      onChange={e => setMaxTurns(Math.min(Math.max(Number(e.target.value) || 1, 1), 16))}
+                    />
+                  </label>
+                ) : null}
+                <label className="cete_field">
+                  <span className="cete_label">{t("单轮思考超时（秒，10 – 1800）")}</span>
+                  <input
+                    className="cete_input"
+                    type="number"
+                    min={10}
+                    max={1800}
+                    value={timeoutSecText}
+                    onChange={e => setTimeoutSecText(e.target.value)}
+                    placeholder={t("留空默认 300 秒（5 分钟）")}
+                  />
+                </label>
+              </div>
+
+              <WorkspaceFoldersField
+                host={workspaceHost}
+                label={t("共享工作目录")}
+                hint={desktop ? t("群聊中的智能体共用这个工作区。") : t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群内所有 Agent 成员共享此目录列表。")}
+                cwd={cwd}
+                extraCwds={extraCwds}
+                writeCwds={writeCwds}
+                onChange={changeFolders}
+              />
+            </>
+          ) : null}
+
+          {activeTab === 'model' && kind === 'bot' ? (
+            <>
+              <div className="cete_field_grid">
+                {modeField}{sourceField}
+              </div>
+
+              {modelFields}
+
+              {permissionField}{folderFields}
+
+              {skillFields}
+            </>
+          ) : null}
+
+          {activeTab === 'advanced' && kind === 'bot' ? (
+            <>
+              {toolFields}
+
+              {limitFields}
             </>
           ) : null}
 
@@ -1249,21 +1367,7 @@ export function BotEditorModal({
       </form>
     </div>
       {guard.prompt}
-      {deleteDialogOpen && initial ? (
-        <ConfirmDialog
-          title={t(room ? "删除群聊" : "删除智能体")}
-          message={initial.canManageBots
-            ? t("确定删除「{name}」及其聊天记录吗？删除后可从侧栏创建新的管家，原配置和聊天记录无法恢复。", { name: initial.name })
-            : t("确定删除「{name}」及其聊天记录吗？此操作无法撤销。", { name: initial.name })}
-          confirmLabel={t("确认删除")}
-          busy={saving}
-          checkboxLabel={t("同时清理 Cete 托管工作目录（workspace，不影响外部自定义路径）")}
-          checkboxChecked={deleteWorkspace}
-          onCheckboxChange={setDeleteWorkspace}
-          onConfirm={() => void handleDelete()}
-          onCancel={() => setDeleteDialogOpen(false)}
-        />
-      ) : null}
+      {deleteDialog}
     </>
   )
 }

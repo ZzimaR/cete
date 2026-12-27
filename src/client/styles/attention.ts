@@ -15,7 +15,7 @@ export const attentionStyles = `
   display: flex; flex-direction: column; gap: 8px;
   box-sizing: border-box; width: 100%; max-width: var(--cete-content-width); margin: 0 auto 8px; padding: 12px;
   border: 1px solid color-mix(in srgb, var(--cete-amber) 55%, var(--cete-line));
-  border-radius: 12px; background: var(--cete-surface);
+  border-radius: 10px; background: var(--cete-surface);
   font-size: 13px; line-height: 1.5;
   animation: cete_in 0.18s ease-out both;
 }
@@ -26,7 +26,7 @@ export const attentionStyles = `
 .cete_approval_path { color: var(--cete-fg-2); font-size: 12px; overflow-wrap: anywhere; }
 .cete_approval > pre {
   margin: 0; padding: 8px 10px; max-height: min(32vh, 260px); overflow: auto;
-  border-radius: 8px; background: var(--cete-subtle);
+  border-radius: 10px; background: var(--cete-subtle);
   font: 12px/1.55 var(--cete-mono, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .cete_approval > pre > [data-kind=add] { color: var(--cete-ok); }

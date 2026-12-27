@@ -43,7 +43,7 @@ export const consultationsStyles = `
   min-height: 28px;
   padding: 0 10px;
   border: 1px solid var(--cete-line-strong);
-  border-radius: 9px;
+  border-radius: 10px;
   color: var(--cete-fg);
   background: var(--cete-surface-2);
   box-shadow: 0 1px 2px rgba(0,0,0,.035);
@@ -88,7 +88,7 @@ export const consultationsStyles = `
   font: 11px var(--cete-mono);
   color: var(--cete-fg-3);
   background: var(--cete-subtle);
-  border-radius: 5px;
+  border-radius: 6px;
   padding: 2px 6px;
   max-width: 100%;
 }
@@ -103,7 +103,7 @@ export const consultationsStyles = `
   margin-top: 12px;
   background: var(--cete-surface-2);
   border: 1px solid var(--cete-line-strong);
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 9px 10px 8px;
 }
 .cete_consult form:focus-within { border-color: var(--cete-accent-ring); }

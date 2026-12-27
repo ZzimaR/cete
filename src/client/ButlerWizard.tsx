@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { PublicBotRecord, TeamDraft } from '../shared/types.ts'
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { useDiscardGuard } from './useDiscardGuard.tsx'
@@ -7,12 +7,18 @@ import { BotAvatar, getPreset } from './avatars.tsx'
 import { ceteApi } from './api.ts'
 import { Icon } from './icons.tsx'
 import { displayBotName, t } from './i18n.ts'
-import { ROOM_MODE_META } from './workbench/display.tsx'
+import { ROOM_MODE_META, type BotStateFor } from './workbench/display.tsx'
 import { makeRole, type Role } from './role-library.ts'
-import { CrewDock, type Specialty } from './CrewDock.tsx'
+import { CrewDock, MyCrew, type Specialty } from './CrewDock.tsx'
+import { BUTLER_DESCRIPTION, BUTLER_NAME } from '../shared/butler.ts'
+import { starters, type StarterId } from '../shared/starters.ts'
+
+type DockTab = 'mine' | 'single' | 'team'
 
 interface Props {
-  initialMode: 'single' | 'team'
+  initialMode: DockTab
+  botStateFor: BotStateFor
+  onOpenAgent: (id: string) => void
   bots: PublicBotRecord[]
   onClose: () => void
   /** Start from an empty editor instead of a template. */
@@ -22,8 +28,43 @@ interface Props {
   onCreated: (id: string) => void
 }
 
-export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, onCreated }: Props) {
-  const [single, setSingle] = useState(initialMode === 'single')
+interface Member { id: string; name: string; note?: string; avatar?: string; mode: 'chat' | 'agent'; existing?: boolean }
+
+const accessText = (agent: boolean) => !agent ? t('只能读你发来的内容，不碰你的文件')
+  : window.ceteDesktop ? t('可以读取工作文件夹。每次修改文件前都会先问你') : t('可以读写工作文件夹、运行命令，受执行权限限制')
+
+/** The same three answers before anything is added: what it does, what it can touch, what will appear. */
+function HirePreview({ does, output, members, room, children }: {
+  does: string; output?: string; members: Member[]; room?: string
+  /** Editable member rows, shown in place of the plain list. */
+  children?: ReactNode
+}) {
+  const tools = members.filter(member => member.mode === 'agent')
+  const added = members.filter(member => !member.existing).length
+  return <div className="cete_hire">
+    <dl>
+      <dt>{t('做什么')}</dt>
+      <dd>{does}{output && <small>{t('会交给你：{output}', { output })}</small>}</dd>
+      <dt>{t('能接触什么')}</dt>
+      <dd>{accessText(tools.length > 0)}{tools.length > 0 && tools.length < members.length &&
+        <small>{t('只有 {names} 可以使用工具，其他成员仅对话', { names: tools.map(member => member.name).join(t('、')) })}</small>}</dd>
+      <dt>{t('会添加')}</dt>
+      <dd>{!room && members.length === 1 ? t('智能体「{name}」', { name: members[0]!.name }) : [added === 1 ? t('1 个智能体') : added ? t('{count} 个智能体', { count: added }) : '', room ? t('群聊「{name}」', { name: room }) : ''].filter(Boolean).join(t('和'))}
+        {members.length > added && <small>{t('已有的智能体会直接加入，不会重复创建')}</small>}</dd>
+    </dl>
+    {children ?? ((room || members.length > 1) && <ul>{members.map(member => <li key={member.id}>
+      <BotAvatar seed={member.id} preset={member.avatar} color={getPreset(member.avatar)?.color ?? '#545352'} size={32} letter={member.name[0] ?? ''} />
+      <span><strong>{member.name}</strong>{member.note && <small>{member.note}</small>}</span>
+      <em>{member.existing ? t('已添加') : member.mode === 'agent' ? t('可用工具') : t('仅对话')}</em>
+    </li>)}</ul>)}
+  </div>
+}
+
+export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onClose, onBlank, onButler, onCreated }: Props) {
+  const [tab, setTab] = useState<DockTab>(initialMode === 'mine' && !bots.some(bot => bot.kind === 'bot') ? 'single' : initialMode)
+  const single = tab !== 'team'
+  // Built-in agents keep fixed identities, so they are previewed as they are.
+  const [starter, setStarter] = useState<StarterId | 'butler'>()
   const dialog = useShellDialog()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<Specialty>('all')
@@ -39,6 +80,9 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
   }, [index])
   const [renamed, setRenamed] = useState(false)
   const [reused, setReused] = useState(false)
+  // Details stay folded for a template. Generated text and names that clash need a look first.
+  const [adjust, setAdjust] = useState(false)
+  const [output, setOutput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
@@ -63,7 +107,8 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
   const sources = !draft && !single ? bots.filter(b => b.kind === 'room' && b.memberIds.length >= 2 &&
     b.memberIds.length <= 8 && b.memberIds.every(id => bots.some(m => m.kind === 'bot' && m.id === id))) : []
 
-  function preview(next: TeamDraft, reuse = false, generated = false) {
+  function preview(next: TeamDraft, reuse = false, generated = false, result = '') {
+    setOutput(result)
     setReused(reuse)
     const used = new Set(taken)
     const name = suggest(next.name, used)
@@ -72,6 +117,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
     setError('')
     setIndex(single ? 0 : -1)
     const shown = { ...next, name, roles }
+    setAdjust(generated || reuse)
     setPristine(generated ? undefined : JSON.stringify(shown))
     setDraft(shown)
   }
@@ -90,12 +136,13 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
     }
   }
 
-  async function openStarter(id: import('../shared/starters.ts').StarterId) {
-    if (busy) return
+  async function addStarter() {
+    if (busy || !starter) return
+    if (starter === 'butler') return onButler?.()
     setBusy(true)
     setError('')
     try {
-      const bot = await ceteApi.openStarter(id)
+      const bot = await ceteApi.openStarter(starter)
       onCreated(bot.id)
     } catch (e) {
       setError((e as Error).message)
@@ -123,6 +170,16 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
     setError('')
   }
 
+  const preset = starters.find(item => item.id === starter)
+  const presetMembers: Member[] = starter === 'butler'
+    ? [{ id: 'bot-assistant', name: t(BUTLER_NAME), note: t(BUTLER_DESCRIPTION), avatar: 'orca', mode: 'agent' }]
+    : !preset ? [] : ('members' in preset ? preset.members : [preset.id]).map(id => {
+      const item = starters.find(entry => entry.id === id)!
+      const existing = bots.find(bot => bot.id === id)
+      return { id, name: existing?.name ?? t(item.name), note: t(item.description), avatar: existing?.avatarPreset ?? item.avatar,
+        mode: existing?.mode ?? ('mode' in item ? item.mode : 'chat'), existing: Boolean(existing) }
+    })
+  const presetTitle = starter === 'butler' ? t(BUTLER_NAME) : preset ? t(preset.name) : ''
   const fields = role && <>
     <div className="cete_wizard_row">
       <label>{t('智能体名称')}<input autoFocus={single} className="cete_input" maxLength={80} value={role.name} onChange={e => update({ name: e.target.value })} /></label>
@@ -141,26 +198,42 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
         if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
         e.preventDefault()
         if (!(draft && busy) && !guard.asking) guard.leave(onClose)
-      }} className="cete_modal cete_wizard" data-browse={!draft} aria-labelledby="cete-wizard-title"
+      }} className="cete_modal cete_wizard" data-browse={!draft && !starter} aria-labelledby="cete-wizard-title"
       onCancel={e => { e.preventDefault(); if (!(draft && busy) && !guard.asking) guard.leave(onClose) }}>
-      {!draft ? <>
+      {starter ? <>
+        <div className="cete_modal_head">
+          {preset && 'members' in preset ? <Icon name="users" size={22} />
+            : <BotAvatar seed={starter} preset={presetMembers[0]?.avatar} color={getPreset(presetMembers[0]?.avatar)?.color ?? '#545352'} size={34} letter={presetTitle[0] ?? ''} />}
+          <div className="cete_modal_title_wrap"><div className="cete_modal_title" id="cete-wizard-title">{presetTitle}</div></div>
+          <button type="button" className="cete_dock_close" disabled={busy} aria-label={t('取消')} title={t('取消')} onClick={onClose}><Icon name="close" size={18} /></button>
+        </div>
+        <div className="cete_modal_body">
+          <HirePreview does={t(preset ? preset.description : BUTLER_DESCRIPTION)} members={presetMembers}
+            room={preset && 'members' in preset ? t(preset.name) : undefined} />
+        </div>
+        {error && <div role="alert" className="cete_modal_error">{error}</div>}
+        <div className="cete_modal_foot">
+          <button type="button" className="cete_btn" disabled={busy} onClick={() => { setStarter(undefined); setError('') }}>{t('返回')}</button>
+          <button type="button" className="cete_btn cete_btn_primary" autoFocus disabled={busy} onClick={() => void addStarter()}>{busy ? t('正在添加…') : t('添加')}</button>
+        </div>
+      </> : !draft ? <>
         <button className="cete_dock_close" aria-label={t('取消')} title={t('取消')} onClick={() => guard.leave(onClose)}>
           <Icon name="close" size={18} />
         </button>
         <div className="cete_dock_tabs">
-          {[true, false].map(value => <button key={String(value)} type="button"
-            aria-pressed={single === value} disabled={busy} onClick={() => { setSingle(value); setError('') }}>
-            {value ? t('智能体') : t('团队模板')}
-          </button>)}
+          {([['mine', t('我的智能体')], ['single', t('招募')], ['team', t('团队模板')]] as const).map(([value, label]) => <button key={value} type="button"
+            aria-pressed={tab === value} disabled={busy} onClick={() => { setTab(value); setError('') }}>{label}</button>)}
         </div>
         <div className="cete_dock_search">
           <Icon name="search" size={16} />
-          <input type="search" aria-label={t('搜索鱼才码头')} placeholder={t('搜索职责')}
+          <input type="search" aria-label={t('搜索鱼才码头')} placeholder={tab === 'mine' ? t('搜索') : t('搜索职责')}
             value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-        <CrewDock onButler={onButler} bots={bots} openStarter={openStarter} single={single} disabled={busy} category={category} select={setCategory}
-          query={query} clear={() => { setQuery(''); setCategory('all') }} preview={next => preview(next)} />
-        <div className="cete_dock_footer">
+        <CrewDock onButler={onButler && (() => setStarter('butler'))} bots={bots} openStarter={setStarter} single={single} disabled={busy}
+          category={category} select={next => { setCategory(next); if (tab === 'mine') setTab('single') }}
+          query={query} clear={() => { setQuery(''); setCategory('all') }} preview={(next, result) => preview(next, false, false, result)}
+          mine={tab === 'mine' && <MyCrew bots={bots} query={query} stateFor={botStateFor} open={onOpenAgent} hire={() => setTab('single')} />} />
+        {tab !== 'mine' && <div className="cete_dock_footer">
           <div className="cete_dock_origin">
           <button type="button" className="cete_text_action" disabled={busy}
             onClick={() => guard.leave(() => onBlank(single ? 'bot' : 'room'))}>
@@ -200,13 +273,13 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
               <Icon name={busy ? 'clock' : 'arrowUp'} size={16} strokeWidth={2} />
             </button>
           </div>
-        </div>
+        </div>}
       </> : <>
         <div className="cete_modal_head">
           {single && role ? <BotAvatar seed={role.name} preset={role.avatarPreset} color={getPreset(role.avatarPreset)?.color ?? '#545352'} size={34} letter={role.name[0] ?? ''} />
             : <Icon name="users" size={22} />}
           <div className="cete_modal_title_wrap">
-            <div className="cete_modal_title" id="cete-wizard-title">{single ? t('确认智能体') : t('确认分工')}</div>
+            <div className="cete_modal_title" id="cete-wizard-title">{single ? role?.name.trim() || t('未命名') : draft.name.trim() || t('未命名')}</div>
           </div>
           <button className="cete_dock_close" disabled={busy} aria-label={t('取消')} title={t('取消')} onClick={() => guard.leave(onClose)}>
             <Icon name="close" size={18} />
@@ -215,8 +288,68 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
         <div className="cete_modal_body">
           {reused ? <div className="cete_hint">{t('新智能体默认只对话。请核对复制的简介和职责。不会复制聊天、记忆、权限或工作目录。')}</div>
             : renamed && <div className="cete_hint">{t('重名的成员或群聊已自动加上编号。')}</div>}
-          {single ? fields : <>
-            {draft.channelMemory && <p className="cete_dock_plan">{draft.channelMemory}</p>}
+          {single && role ? <>
+            <HirePreview does={role.description || t('按你写的职责工作')} output={output} members={[{ ...role, id: role.name, avatar: role.avatarPreset, note: role.description }]} />
+            <details className="cete_agreement" open={adjust} onToggle={e => setAdjust(e.currentTarget.open)}>
+              <summary><Icon name="edit" size={16} />{t('调整名称和职责')}<span /><Icon name="chevronRight" size={15} /></summary>
+              <div className="cete_role_fields">{fields}</div>
+            </details>
+          </> : <>
+            <HirePreview does={draft.description || t('一起完成你交给群聊的工作')} room={draft.name}
+              members={draft.roles.map((r, i) => ({ ...r, id: String(i), avatar: r.avatarPreset }))}>
+              <div className="cete_wizard_section">
+                {t('成员分工')}
+                {draft.roles.length < 8 && <select className="cete_input" value="" aria-label={t('添加成员')} onChange={e => {
+                  const member = makeRole(e.target.value as typeof ROLE_TEMPLATES[number]['id'])
+                  member.name = suggest(member.name, new Set([...taken, ...names]))
+                  setIndex(draft.roles.length)
+                  setDraft({ ...draft, roles: [...draft.roles, member] })
+                }}>
+                  <option value="" disabled>{t('添加成员')}</option>
+                  {ROLE_TEMPLATES.map(item => <option key={item.id} value={item.id}>{t(item.title)}</option>)}
+                </select>}
+              </div>
+              <div className="cete_wizard_members" role="group" aria-label={t('成员分工')}>
+                {draft.roles.map((r, i) => (
+                  <div key={i} ref={i === index ? expanded : undefined}>
+                    <button className="cete_role_toggle" aria-expanded={i === index}
+                      onClick={() => setIndex(i === index ? -1 : i)}>
+                      <span className="cete_role_initial" aria-hidden="true">
+                        <BotAvatar seed={r.name} preset={r.avatarPreset} color={getPreset(r.avatarPreset)?.color ?? '#545352'} size={32} letter={r.name.trim()[0] || String(i + 1)} />
+                      </span>
+                      <strong>{r.name.trim() || t('未命名')}</strong>
+                      {r.description && <small>{r.description}</small>}
+                      <span className="cete_role_mode">{r.mode === 'agent' ? t('可用工具') : t('仅对话')}</span>
+                      <Icon name={i === index ? 'chevronDown' : 'chevronRight'} size={15} />
+                    </button>
+                    {i === index && <div className="cete_role_fields">
+                      {fields}
+                      <div className="cete_template_picker">
+                        {draft.roles.length > 2 && <button className="cete_btn" onClick={() => {
+                          setDraft({ ...draft, roles: draft.roles.filter((_, i) => i !== index) })
+                          setIndex(-1)
+                        }}>{t('移除此成员')}</button>}
+                        {index > 0 && draft.roomMode === 'coordinator' && <button className="cete_btn" onClick={() => {
+                          setDraft({ ...draft, roles: [r, ...draft.roles.filter((_, i) => i !== index)] })
+                          setIndex(0)
+                        }}>{t('设为总管')}</button>}
+                      </div>
+                    </div>}
+                  </div>
+                ))}
+              </div>
+            </HirePreview>
+            <details className="cete_agreement" open={adjust} onToggle={e => {
+              setAdjust(e.currentTarget.open)
+              if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'nearest' })
+            }}>
+              <summary>
+                <Icon name="edit" size={16} />
+                {t('调整群聊')}
+                <span>{draft.channelMemory}</span>
+                <Icon name="chevronRight" size={15} />
+              </summary>
+              <div className="cete_role_fields">
             <div className="cete_wizard_row">
               <label>{t('群聊名称')}<input className="cete_input" maxLength={80} value={draft.name}
                 onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
@@ -231,57 +364,6 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
                 ? t('由 {name} 分工并汇总一轮回复。', { name: draft.roles[0]?.name.trim() || t('总管') })
                 : ROOM_MODE_META[draft.roomMode ?? 'relay'].desc}
             </div>
-            <div className="cete_wizard_section">
-              {t('成员分工')}
-              {draft.roles.length < 8 && <select className="cete_input" value="" aria-label={t('添加成员')} onChange={e => {
-                const member = makeRole(e.target.value as typeof ROLE_TEMPLATES[number]['id'])
-                member.name = suggest(member.name, new Set([...taken, ...names]))
-                setIndex(draft.roles.length)
-                setDraft({ ...draft, roles: [...draft.roles, member] })
-              }}>
-                <option value="" disabled>{t('添加成员')}</option>
-                {ROLE_TEMPLATES.map(item => <option key={item.id} value={item.id}>{t(item.title)}</option>)}
-              </select>}
-            </div>
-            <div className="cete_wizard_members" role="group" aria-label={t('成员分工')}>
-              {draft.roles.map((r, i) => (
-                <div key={i} ref={i === index ? expanded : undefined}>
-                  <button className="cete_role_toggle" aria-expanded={i === index}
-                    onClick={() => setIndex(i === index ? -1 : i)}>
-                    <span className="cete_role_initial" aria-hidden="true">
-                      <BotAvatar seed={r.name} preset={r.avatarPreset} color={getPreset(r.avatarPreset)?.color ?? '#545352'} size={32} letter={r.name.trim()[0] || String(i + 1)} />
-                    </span>
-                    <strong>{r.name.trim() || t('未命名')}</strong>
-                    {r.description && <small>{r.description}</small>}
-                    <span className="cete_role_mode">{r.mode === 'agent' ? t('可用工具') : t('仅对话')}</span>
-                    <Icon name={i === index ? 'chevronDown' : 'chevronRight'} size={15} />
-                  </button>
-                  {i === index && <div className="cete_role_fields">
-                    {fields}
-                    <div className="cete_template_picker">
-                      {draft.roles.length > 2 && <button className="cete_btn" onClick={() => {
-                        setDraft({ ...draft, roles: draft.roles.filter((_, i) => i !== index) })
-                        setIndex(-1)
-                      }}>{t('移除此成员')}</button>}
-                      {index > 0 && draft.roomMode === 'coordinator' && <button className="cete_btn" onClick={() => {
-                        setDraft({ ...draft, roles: [r, ...draft.roles.filter((_, i) => i !== index)] })
-                        setIndex(0)
-                      }}>{t('设为总管')}</button>}
-                    </div>
-                  </div>}
-                </div>
-              ))}
-            </div>
-            <details className="cete_agreement" onToggle={e => {
-              if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'nearest' })
-            }}>
-              <summary>
-                <Icon name="edit" size={16} />
-                {t('简介和约定')}
-                <span>{draft.channelMemory || draft.description}</span>
-                <Icon name="chevronRight" size={15} />
-              </summary>
-              <div className="cete_role_fields">
                 <label>{t('群聊简介')}<input className="cete_input" maxLength={200} value={draft.description}
                   onChange={e => setDraft({ ...draft, description: e.target.value })} /></label>
                 <label>{t('项目约定')}<textarea className="cete_textarea" rows={2} maxLength={8000} value={draft.channelMemory ?? ''}
@@ -294,8 +376,8 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
       </>}
       {draft && (issue || error) && <div role="alert" className="cete_modal_error">{issue || error}</div>}
       {draft && <div className="cete_modal_foot">
-        <button className="cete_btn" disabled={busy} onClick={() => guard.leave(() => { setDraft(undefined); setError('') })}>{t('重新选择')}</button>
-        <button className="cete_btn cete_btn_primary" disabled={busy || !!issue} onClick={save}>{busy ? t('创建中…') : t('确认创建')}</button>
+        <button className="cete_btn" disabled={busy} onClick={() => guard.leave(() => { setDraft(undefined); setError('') })}>{t('返回')}</button>
+        <button className="cete_btn cete_btn_primary" disabled={busy || !!issue} onClick={save}>{busy ? t('正在添加…') : t('添加')}</button>
       </div>}
       {guard.prompt}
     </dialog>
