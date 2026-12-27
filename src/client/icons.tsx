@@ -6,7 +6,7 @@ type IconName =
   | 'wrench' | 'x' | 'sparkle' | 'user' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'folder' | 'brain' | 'clock' | 'terminal' | 'layers'
   | 'relay' | 'repeat' | 'mail' | 'cornerDownRight' | 'arrowRight' | 'settings' | 'arrowLeft' | 'book' | 'history' | 'pin' | 'archive'
   | 'atSign' | 'sun' | 'moon' | 'cpu' | 'sort' | 'chevronUp' | 'gitBranch' | 'reply' | 'quote'
-  | 'alert' | 'ask'
+  | 'alert' | 'ask' | 'key'
   | 'dshQueue' | 'dshEdit' | 'dshTrash' | 'dshSend'
 
 const DSH_ICONS_16: Partial<Record<IconName, React.ReactNode>> = {
@@ -73,6 +73,7 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   chevronRight: <path d="m9 6 6 6-6 6" />,
   sidebar: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><path d="M9.5 4.5v15" /></>,
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  key: <><circle cx="8" cy="15.5" r="4" /><path d="M10.9 12.6 19.5 4M15.5 8l3 3M13 10.5l2 2" /></>,
   ask: <><circle cx="12" cy="12" r="8.2" /><path d="M9.8 9.8a2.3 2.3 0 1 1 3.3 2.1c-.8.4-1.1.8-1.1 1.6M12 16.4v.1" /></>,
   alert: <><path d="M12 4.5 20.5 19h-17Z" /><path d="M12 10v4.2M12 16.6v.1" /></>,
   x: <path d="M7 7l10 10M17 7 7 17" />,

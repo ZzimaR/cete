@@ -145,8 +145,8 @@ export const sidebarStyles = `
   .cete_item:hover { background: var(--cete-hover); }
 }
 .cete_item[data-selected='true'] {
-  background: var(--cete-active);
-
+  background: var(--cete-session-selected);
+  box-shadow: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 .5px var(--cete-line);
 }
 .cete_item[data-live='true'] .cete_av { box-shadow: 0 0 0 2px var(--cete-accent-soft); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {

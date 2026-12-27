@@ -2,7 +2,8 @@ export const activityStyles = `
 /* ── Unified Styled Floating Tooltip ── */
 .cete_tooltip {
   position: fixed;
-  z-index: 12000;
+  inset: auto;
+  margin: 0;
   pointer-events: none;
   max-width: 260px;
   padding: 5px 10px;

@@ -4,7 +4,7 @@ import { ceteApi } from '../api.ts'
 import { permissionCards } from '../BotEditorModal.tsx'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
-import { permissionSummary, PickerMenu, ProjectAccess } from './ComposerControls.tsx'
+import { defaultPermission, permissionSummary, PickerMenu, ProjectAccess } from './ComposerControls.tsx'
 import type { WorkSessions } from './useWorkSessions.ts'
 
 function basename(path: string) {
@@ -37,6 +37,11 @@ export function ProjectPicker({ bot, sessions, presets, edit }: {
   const label = chat ? t("仅对话") : !preset ? desktop && project ? t("只读") : permissionSummary(bot)
     : desktop && preset === 'workspace-write' ? t("修改前确认")
     : permissionCards.find(card => card.id === preset)?.title
+  const cards = permissionCards.filter(card => presets.includes(card.id) && (!room || card.id === 'read-only' ||
+    desktop && project && card.id === 'workspace-write'))
+  // A desktop project session starts read-only, so it has no agent default to follow.
+  const follows = !desktop || !project
+  const inherited = follows ? cards.find(card => card.id === defaultPermission(bot))?.id : undefined
   const close = (key = id) => document.getElementById(key)?.hidePopover()
   const run = async (fn: () => Promise<void>) => {
     if (busy) return
@@ -114,7 +119,7 @@ export function ProjectPicker({ bot, sessions, presets, edit }: {
           {!project && <small>{t("选择文件夹后，将打开独立的项目会话。")}</small>}
           {settings}
         </> : <>
-          <small>{panel === 'notes' ? t("同一角色或群聊在此项目的普通会话共享，不影响权限。")
+          <small>{panel === 'notes' ? t("同一智能体或群聊在此项目的普通会话共享，不影响权限。")
             : panel === 'extra' ? (desktop ? t("每行一个绝对路径。附加目录只读。") : t("每行一个绝对路径。附加目录受当前 DSH 权限约束。"))
             : t("输入 DSH 宿主上的文件夹绝对路径")}</small>
           <textarea rows={panel === 'open' ? 2 : 6} className="cete_input" value={value} maxLength={panel === 'notes' ? 2400 : 4096}
@@ -129,16 +134,17 @@ export function ProjectPicker({ bot, sessions, presets, edit }: {
     <ProjectAccess bot={bot} id={accessId + '-button'} summary={label} menu={accessId} />
     <PickerMenu id={accessId} anchor={accessId + '-button'} label={t("权限 · 仅当前会话")} onDismiss={back}>
       <div className="cete_project_choices">
-        {chat ? <small>{t("仅对话，不调用文件工具。需要修改文件时请切换到 Agent。")}</small> : locked ? <small>{t("角色已设为只读，请在高级设置中调整。")}</small> : <>
-          {(!desktop || !project) && <button type="button" disabled={busy} aria-pressed={!preset} onClick={() => apply()}>
-            <span>{room ? t("沿用成员权限") : t("沿用角色权限")}<small>{permissionSummary(bot)}</small></span>
+        {chat ? <small>{t("仅对话，不调用文件工具。需要修改文件时请切换到 Agent。")}</small> : locked ? <small>{t("智能体已设为只读，请在高级设置中调整。")}</small> : <>
+          {follows && !inherited && <button type="button" disabled={busy} aria-pressed={!preset} onClick={() => apply()}>
+            <span>{room ? t("按成员各自的权限") : permissionSummary(bot)} <em className="cete_default_mark">{t("默认")}</em>
+              <small>{room ? t("每位成员使用自己的权限设置。") : t("使用智能体自己的权限设置。")}</small></span>
             {!preset && <Icon name="check" size={15} />}</button>}
-          {permissionCards.filter(c => presets.includes(c.id) && (!room || c.id === 'read-only' ||
-            desktop && project && c.id === 'workspace-write')).map(c => {
+          {cards.map(c => {
             const ask = desktop && c.id === 'workspace-write'
-            const current = (preset ?? (desktop && project ? 'read-only' : undefined)) === c.id
-            return <button type="button" key={c.id} disabled={busy} aria-pressed={current} onClick={() => apply(c.id)}>
+            const current = (preset ?? (follows ? inherited : 'read-only')) === c.id
+            return <button type="button" key={c.id} disabled={busy} aria-pressed={current} onClick={() => apply(c.id === inherited ? undefined : c.id)}>
               <span>{warning === c.id ? t("确认启用高权限") : ask ? t("修改前确认") : c.title}
+                {c.id === inherited && <> <em className="cete_default_mark">{t("默认")}</em></>}
                 <small>{ask ? t("每次写入主目录前询问，成员只读限制仍生效。") : c.desc}</small></span>
               {current && <Icon name="check" size={15} />}</button>
           })}

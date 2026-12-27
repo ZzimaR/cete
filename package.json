@@ -1,7 +1,7 @@
 {
   "name": "dsh-cete",
   "version": "0.3.0",
-  "description": "A native multi-agent workbench and team rooms for DeepSeek Harness.",
+  "description": "A native multi-agent workbench with rooms for DeepSeek Harness.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ZzimaR/cete.git"

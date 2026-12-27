@@ -72,7 +72,7 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
       </div> : <>
         <div><Icon name="users" size={15} />
           <Options<WorkbenchPreferences['sessionScope']> label={t("会话视图")} value={prefs.sessionScope}
-            options={[['tree', t("角色下展开")], ['all', t("顶部全局")], ['target', t("顶部当前对象")]]}
+            options={[['tree', t("智能体下展开")], ['all', t("顶部全局")], ['target', t("顶部，仅当前智能体或群聊")]]}
             onChange={sessionScope => updatePreferences({ sessionScope })} />
         </div>
         <div><Icon name="arrowDown" size={15} />
@@ -88,7 +88,7 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
       <hr />
       <div><Icon name="sidebar" size={15} />
         <Options<WorkbenchPreferences['sidebarLayout']> label={t("侧栏布局")} value={prefs.sidebarLayout}
-          options={[['sections', t("分区列表")], ['rail', t("群组分栏")], ['project', t("项目筛选")]]}
+          options={[['sections', t("分区列表")], ['rail', t("群聊分栏")], ['project', t("项目筛选")]]}
           onChange={sidebarLayout => updatePreferences({ sidebarLayout })} />
       </div>
       <div><Icon name="layers" size={15} />

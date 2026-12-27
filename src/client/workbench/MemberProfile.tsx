@@ -23,7 +23,7 @@ export function MemberProfile({ bot, inRoom, onClose, onDM, onMention, onEdit }:
       <div className="cete_workspace_actions">
         {inRoom && <button type="button" className="cete_btn cete_btn_primary" onClick={onDM}>{t("私信")}</button>}
         {onMention && <button type="button" className="cete_btn" onClick={onMention}>{t("在群里点名")}</button>}
-        <button type="button" className="cete_btn" onClick={() => onEdit(true)}><Icon name="brain" size={15} />{t("角色记忆")}</button>
+        <button type="button" className="cete_btn" onClick={() => onEdit(true)}><Icon name="brain" size={15} />{t("智能体记忆")}</button>
         <button type="button" className="cete_btn" onClick={() => onEdit(false)}>{t("编辑")}</button>
       </div>
     </div>

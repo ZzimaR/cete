@@ -33,7 +33,7 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
   const usage = latest?.usage
   const estimate = usage?.promptEstimate
   const parts = estimate ? [
-    [t("系统与角色"), estimate.system],
+    [t("系统与智能体设定"), estimate.system],
     [t("记忆与备忘"), estimate.memory],
     [t("技能与目录"), estimate.skills],
     [t("对话与任务"), estimate.conversation],

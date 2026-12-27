@@ -20,7 +20,7 @@ test('switching languages updates persisted Butler labels, prompts and completed
     assert.equal(displayBotName('bot-assistant', 'Cete 管家'), 'Cete Butler')
     assert.equal(displayBotName('bot-assistant', '自定义'), '自定义')
     assert.equal(displayBotName('other', 'Cete 管家'), 'Cete 管家')
-    assert.equal(t('已深度思考（{duration}）', { duration: '7.1 s' }), 'Thought for 7.1 s')
+    assert.equal(t('{count} 位成员', { count: 3 }), '3 members')
     assert.equal(displayTaskMessage('**[后台任务已完成 · task-1]**\n正文'), '**[Background task completed · task-1]**\n正文')
     assert.equal(displayTaskMessage('**[已后台派发 · 并行执行]** @小明'), '**[Dispatched in background · In parallel]** @小明')
     assert.doesNotMatch(displayTaskMessage('**[交付验收]** @A 执行，@B 只读验收，最多返工 2 次。任务 task-2'), /\p{Script=Han}/u)

@@ -7,7 +7,7 @@ import type { WorkSessions } from './useWorkSessions.ts'
 const actions = [
   ['bot-researcher', 'folder', '打开项目', 'Orca 只读查看文件夹', 'chat'],
   ['bot-scribe', 'file', '整理一份材料', 'Lumi 提炼要点和待办', 'parallel'],
-  ['room-acceptance', 'users', '体验团队协作', 'Lumi 起草，Moby 复核', 'review'],
+  ['room-acceptance', 'users', '体验多人协作', 'Lumi 起草，Moby 复核', 'review'],
 ] as const
 
 export function TaskWelcome({ sessions, begin, canRead }: {
@@ -25,7 +25,7 @@ export function TaskWelcome({ sessions, begin, canRead }: {
     try {
       // Cancelling the native dialog should leave the roster untouched.
       if (id === 'bot-researcher' && !canRead) {
-        setError(t("当前宿主未提供只读权限，请通过角色设置选择工作目录。"))
+        setError(t("当前宿主未提供只读权限，请在智能体设置中选择工作目录。"))
         return
       }
       if (id === 'bot-researcher' && !window.ceteDesktop && path === undefined) {

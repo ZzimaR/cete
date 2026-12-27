@@ -67,9 +67,11 @@ export function useTaskCenter(
     const resume = () => { if (!document.hidden) void loadAll(true) }
     void loadAll()
     document.addEventListener('visibilitychange', resume)
+    window.addEventListener('focus', resume)
     return () => {
       generation.current++
       document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('focus', resume)
     }
   }, [loadAll])
 

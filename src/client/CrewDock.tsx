@@ -96,7 +96,7 @@ export function CrewDock({ onButler, bots, openStarter, single, disabled, catego
         {team.ids.slice(0, 2).map(id => <BotAvatar key={id} seed={id} preset={specialties[id].avatar} color={getPreset(specialties[id].avatar)?.color ?? '#545352'} letter="" size={27} />)}
       </span>
       <span className="cete_dock_copy"><strong>{t(team.title)}</strong><span>{t(team.goal)}</span></span>
-      <small>{t('新增 {count} 位助手', { count: team.ids.length })}</small>
+      <small>{t('新增 {count} 个智能体', { count: team.ids.length })}</small>
       <Icon name="chevronRight" size={15} />
     </button>
   })
@@ -125,7 +125,7 @@ export function CrewDock({ onButler, bots, openStarter, single, disabled, catego
       <div className="cete_wizard_cards">{butler}{presets}{results}</div>
       {!butler && !presets.length && results.length === 0 && <div className="cete_dock_empty" role="status">
         <Icon name="search" size={23} />
-        {single ? t('没有符合条件的助手') : t('没有符合条件的团队')}
+        {single ? t('没有符合条件的智能体') : t('没有符合条件的团队')}
         <button type="button" className="cete_btn" onClick={clear}>{t('清除筛选')}</button>
       </div>}
     </div>

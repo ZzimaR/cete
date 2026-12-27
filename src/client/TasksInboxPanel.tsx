@@ -227,7 +227,7 @@ export function TasksInboxPanel({
       {tab === 'inbox' ? (
         <div {...listProps} role="tabpanel" aria-label={t("收件箱")}>
           {!inbox.length && (loading || !needs) && <div className="cete_tasks_empty"><CeteLogo size={40} />
-            {loading ? t("加载收件箱…") : t("收件箱为空。派发后台异步任务后，同事完成或异常时会在这里持久通知你。")}
+            {loading ? t("加载收件箱…") : t("收件箱为空。后台任务完成或出错时会显示在这里。")}
           </div>}
           {inbox.map(item => (
             <InboxCard key={item.id} item={item} time={formatTimeAgo(item.createdAtMs)}

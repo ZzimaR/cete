@@ -1,4 +1,4 @@
 export const sessionFilterStrings: Record<string, string> = {
   "搜索范围": "Search scope",
-  "对象已移除": "Target removed",
+  "智能体或群聊已移除": "Agent or room removed",
 }

@@ -77,7 +77,7 @@ export function BotInlineChip({
   compact?: boolean
   avatarSize?: number
 }) {
-  const kindLabel = bot.kind === 'room' ? t("团队") : bot.mode === 'agent' ? 'Agent' : 'Chat'
+  const kindLabel = bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? 'Agent' : 'Chat'
   const desc = bot.description ? ` · ${bot.description}` : ''
   const name = displayBotName(bot.id, bot.name)
   const title = `${name}（${kindLabel}${desc}）${onSelect ? t(" — 点击前往对话") : ''}`

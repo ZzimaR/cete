@@ -191,10 +191,10 @@ export function ScheduleEditor({ bots, skills, onSelect }: Targets & { skills: S
           <span className="cete_label">{t("目标会话")}</span>
           <CeteSelect
             ariaLabel={t("目标会话")}
-            placeholder={t("选择角色或团队")}
+            placeholder={t("选择智能体或群聊")}
             value={draft.botId}
             onChange={val => setDraft({ ...draft, botId: val, sessionId: undefined })}
-            options={bots.map(bot => ({ value: bot.id, label: bot.name, hint: bot.kind === 'room' ? t("团队") : bot.mode === 'agent' ? 'Agent' : 'Chat' }))}
+            options={bots.map(bot => ({ value: bot.id, label: bot.name, hint: bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? 'Agent' : 'Chat' }))}
           />
         </div>
         {draft.botId && <label className="cete_field">{t("每次运行所在的会话")}
@@ -304,7 +304,7 @@ export function HostTools({ current, hostReady, showSubagents, onFillExample, on
     : error ? t("工具列表加载失败")
     : !tools ? t("加载中…")
     : !delegation.length ? t("未发现子代理工具")
-    : !permitted.length ? t("当前角色已禁用") : ''
+    : !permitted.length ? t("当前智能体已禁用") : ''
   return (
     <>
       {!window.ceteDesktop && <details className="cete_subagent_guide" open={showSubagents}>
@@ -327,7 +327,7 @@ export function HostTools({ current, hostReady, showSubagents, onFillExample, on
           <button type="button" className="cete_btn" onClick={() => onEditBot(agent)}>{t("编辑智能体")}</button>}
         <p>{t("要让 Cete 群成员协作，请在群聊输入框的「＋」菜单选「后台并行」。")}</p>
       </details>}
-      <p>{window.ceteDesktop ? t("在角色的高级设置里调整工具权限。每次修改文件前都需要确认。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
+      <p>{window.ceteDesktop ? t("在智能体的高级设置里调整工具权限。每次修改文件前都需要确认。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
       {error ? <p role="alert" className="cete_modal_error">{error}</p> : null}
       {tools?.length === 0 ? <p className="cete_hint">{window.ceteDesktop ? t("当前没有可用工具。") : t("宿主当前没有全局注册的外部工具。Agent 专属工具会在它的执行会话中加载。")}</p> : null}
       {tools?.length ? <>
@@ -335,7 +335,7 @@ export function HostTools({ current, hostReady, showSubagents, onFillExample, on
           placeholder={t("搜索工具名称或说明")} aria-label={t("搜索工具名称或说明")} />
         <div className="cete_host_tools">
           {tools.filter(tool => (tool.name + ' ' + tool.description).toLowerCase().includes(search.trim().toLowerCase()))
-            .map(tool => <div key={tool.name}><strong>{tool.name}{tool.denied ? ' · ' + t("当前角色已禁用") : ''}</strong><span>{tool.description}</span></div>)}
+            .map(tool => <div key={tool.name}><strong>{tool.name}{tool.denied ? ' · ' + t("当前智能体已禁用") : ''}</strong><span>{tool.description}</span></div>)}
           <p className="cete_hint">{t("没有匹配的工具。")}</p>
         </div>
       </> : null}

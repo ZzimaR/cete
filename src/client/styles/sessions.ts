@@ -51,14 +51,13 @@ export const sessionStyles = `
   }
 }
 .cete_sidebar .cete_item[data-selected=true] {
-  --cete-item-bg: color-mix(in srgb, var(--cete-fg) 6%, var(--cete-rail));
+  --cete-item-bg: var(--cete-session-selected);
   background: var(--cete-item-bg);
 }
-@media (hover: hover) {
-  .cete_sidebar .cete_item[data-selected=true]:hover {
-    --cete-item-bg: color-mix(in srgb, var(--cete-fg) 8%, var(--cete-rail));
-    background: var(--cete-item-bg);
-  }
+/* When its open session is listed below, only that session is highlighted. */
+.cete_sidebar .cete_tree_node:has(.cete_tree_session[aria-current=true]) > .cete_item[data-selected=true]:not(:hover) {
+  --cete-item-bg: var(--cete-rail);
+  background: transparent; box-shadow: none;
 }
 .cete_sidebar .cete_item[data-dragging=true] { opacity: 0.42; }
 .cete_sidebar .cete_item[data-drop=before]::after,

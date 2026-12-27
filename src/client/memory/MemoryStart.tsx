@@ -5,11 +5,11 @@ import type { MemoryScope, PublicBotRecord } from '../../shared/types.ts'
 
 export function audienceText(scope: MemoryScope, target?: PublicBotRecord, dmOnly = true) {
   if (scope === 'user') return t("所有智能体都可以参考，包括群聊中的成员。")
-  if (!target) return t("先选择一个保存对象。")
+  if (!target) return t("先选择保存到哪个智能体或群聊。")
   const name = target.name
   if (scope === 'room') return t("仅「{name}」的成员在这个群里可以参考。", { name })
   return dmOnly ? t("只在你和「{name}」的单聊中使用。", { name })
-    : t("「{name}」在单聊、群聊和回答同事时都可以参考。", { name })
+    : t("「{name}」在单聊、群聊和回答其他智能体时都可以参考。", { name })
 }
 
 export function MemoryStart({ bot, room, onUse }: {
@@ -20,7 +20,7 @@ export function MemoryStart({ bot, room, onUse }: {
   const examples = [
     { scope: 'user', title: t("回复偏好"), example: t("回复先给结论，再列出需要我决定的事项。"), target: undefined },
     { scope: 'bot', title: t("单聊习惯"), example: t("帮我写周报时，先问这周最重要的进展。"), target: bot },
-    { scope: 'room', title: t("团队约定"), example: t("交付前附上测试结果和仍未解决的问题。"), target: room },
+    { scope: 'room', title: t("群聊约定"), example: t("交付前附上测试结果和仍未解决的问题。"), target: room },
   ] as const
   return <section className="cete_memory_start">
     <strong>{t("下次聊到这件事，想让谁记得？")}</strong>

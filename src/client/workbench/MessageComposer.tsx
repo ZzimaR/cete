@@ -71,6 +71,9 @@ interface Props {
   onEditModel?: () => void
   onConfigure: () => void
   onMissingKey: () => void
+  /** A send that was held back for a missing key may go now. */
+  resume?: boolean
+  onResumed: () => void
   onEditAccess: () => void
   onBotSaved: (updated: PublicBotRecord) => void
   modelStatus?: Pick<CeteStatusSnapshot, 'models' | 'defaultSelection' | 'permissionPresets'> | null
@@ -94,7 +97,7 @@ interface Props {
 
 export function MessageComposer({
   sessions, inlineStop, arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
-  setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onConfigure, onMissingKey, onEditAccess, onBotSaved, needsCredential, modelStatus,
+  setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onConfigure, onMissingKey, resume, onResumed, onEditAccess, onBotSaved, needsCredential, modelStatus,
 }: Props) {
   const modifier = useWorkbenchPreferences().sendShortcut === 'modifier'
   const { composerText, setComposerText, pendingAtts, setPendingAtts, replyTo, setReplyTo, uploading, uploadFiles, sending, handleSend } = conversation
@@ -197,6 +200,12 @@ export function MessageComposer({
       if (skillsToSend && selectedIdRef.current === selectedId) setSelectedSkillIds([])
     }
   }
+
+  useEffect(() => {
+    if (!resume || needsCredential) return
+    onResumed()
+    void sendComposer()
+  }, [resume, needsCredential])
 
   const showMention = mentionOptions.length > 0
   const showSlash = !showMention && slashOptions.length > 0
@@ -372,9 +381,9 @@ export function MessageComposer({
           </> : !first || !second ? t("再邀请一位成员，就能互相验收了。")
             : direct && mentions.length === 1 ? <>
               <MemberChip id={mentions[0]!.id} name={mentions[0]!.name} />
-              {t("来执行，再 @ 一位同事帮忙检查。")}
+              {t("来执行，再 @ 另一位成员检查。")}
             </> : <>
-              {composerText.trim() ? t("先 @ 执行人，再 @ 复核人") : t("一位同事动手，另一位帮你把关。")}
+              {composerText.trim() ? t("先 @ 执行人，再 @ 复核人") : t("一位成员执行，另一位验收。")}
               {!composerText.trim() && <button type="button" className="cete_text_action" onClick={() => {
                 setComposerText('@' + first.name + ' @' + second.name + ' ' + t("写一份周报，列出进展、风险和下周计划。") + '\n' +
                   t("验收项：每项进展附上数据来源") + '\n' + t("验收项：下周计划写明负责人和日期"))
@@ -539,7 +548,7 @@ export function MessageComposer({
         </div>
         {desktopDefaults ? <DesktopModelPicker onConfigure={onConfigure} /> :
           selectedBot.kind === 'bot' && onEditModel && <ModelControl onEdit={onEditModel}
-            scope={t("编辑角色的模型与推理设置")} model={modelLabel(config.model || t("默认模型"))}
+            scope={t("编辑智能体的模型与推理设置")} model={modelLabel(config.model || t("默认模型"))}
             reasoning={currentEffort && reasoning ? {
               id: effortId, selected: currentEffort.id, inherited: !config.reasoningEffort,
               options: reasoning.efforts.map(e => ({ id: e.id, name: t(e.name) })),

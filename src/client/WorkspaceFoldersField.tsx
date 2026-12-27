@@ -264,7 +264,7 @@ export function WorkspaceFoldersField({
       </div>
       {pickerFailed && <span className="cete_modal_error" role="alert">{t("无法选择工作目录。")}</span>}
       {window.ceteDesktop && <span className="cete_hint">
-        {permission === 'read-only' ? t("角色为只读，所有目录都禁止修改。")
+        {permission === 'read-only' ? t("智能体为只读，所有目录都禁止修改。")
           : t("新添加的目录默认只读。设为主目录不会改变权限，子目录遵循各自的设置。")}
       </span>}
       {hint ? <span className="cete_hint">{hint}</span> : null}

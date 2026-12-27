@@ -35,14 +35,14 @@ export function BackupOptions() {
   const hints = {
     export: t("保存一份可带走的明文副本，聊天内容可能含敏感信息。"),
     restore: t("用备份替换当前数据。仅从信任的来源恢复。"),
-    import: t("导入前请退出 DSH，选择含 bots.json 的 Cete 目录。仅导入角色、群聊、会话和技能。"),
+    import: t("导入前请退出 DSH，选择含 bots.json 的 Cete 目录。仅导入智能体、群聊、会话和技能。"),
   }
   return <SettingGroup title={t("备份与迁移")}
     note={t("包含智能体、群聊、会话文本、技能、普通记忆和定时任务。不含密钥、工作目录、附件和工具记录。")}>
     {preview ? <div className="cete_set_block"><div className="cete_backup_review" role="status">
       <strong>{choices[preview.mode]}</strong>
       <span dir="auto">{preview.path}</span>
-      <div>{t("{targets} 个角色与群聊 · {sessions} 个会话 · {messages} 条消息", {
+      <div>{t("{targets} 个智能体与群聊 · {sessions} 个会话 · {messages} 条消息", {
         targets: preview.targets, sessions: preview.sessions, messages: preview.messages,
       })}</div>
       <div>{t("{skills} 个技能 · {memories} 条记忆 · {schedules} 个定时任务", {
@@ -50,7 +50,7 @@ export function BackupOptions() {
       })}</div>
       {preview.mode === 'export' ? <span>{t("数量为当前预览。下次启动时将导出退出前的最新数据。")}</span> : <>
         <strong>{t("下次启动时将替换当前数据。原目录会单独保留，不会合并。")}</strong>
-        <span>{t("角色恢复为只读并使用默认模型，记忆需要复核，定时任务保持停用。")}</span>
+        <span>{t("智能体恢复为只读并使用默认模型，记忆需要复核，定时任务保持停用。")}</span>
       </>}
       <div className="cete_workspace_actions">
         <button className="cete_btn" type="button" disabled={busy} onClick={cancel}>{t("取消")}</button>

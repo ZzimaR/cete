@@ -103,7 +103,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceSessionId,
                 options={[
                   ...bots.map(b => ({
                     value: b.id,
-                    label: b.kind === 'room' ? t("群聊 · {name}", { name: b.name }) : t("角色 · {name}", { name: b.name }),
+                    label: b.kind === 'room' ? t("群聊 · {name}", { name: b.name }) : t("智能体 · {name}", { name: b.name }),
                     leading: avatarFor(b, 20),
                   })),
                   { value: '', label: t("全局偏好（所有智能体）") },
@@ -129,11 +129,11 @@ export function SaveMemoryModal({ initialContent, conversation, sourceSessionId,
           {scope === 'bot' && (
             <label className="cete_member_row">
               <input type="checkbox" checked={dmOnly} onChange={e => resetAudience(scopeId, e.target.checked)} />
-              {t("仅用于你和该角色的单聊")}
+              {t("仅用于你和该智能体的单聊")}
             </label>
           )}
           <div className="cete_audience">{scope === 'bot' && !dmOnly
-            ? t("该角色在群聊或回答同事时也能使用这条记忆。") : audienceText(scope, target, dmOnly)}</div>
+            ? t("该智能体在群聊或回答其他智能体时也能使用这条记忆。") : audienceText(scope, target, dmOnly)}</div>
           <label className="cete_field">
             <span className="cete_label">{sharing ? t("可共享的结论") : t("记忆内容")}</span>
             {sharing && <span className="cete_hint">{t("只写允许对方使用的内容。原消息不会附带，修改原文也不会同步。")}</span>}

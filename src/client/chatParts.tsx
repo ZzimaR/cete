@@ -438,7 +438,7 @@ export async function copyText(text: string): Promise<boolean> {
 
 const TRACE_SCOPE_LABEL: Record<'user' | 'bot' | 'room', string> = localize({
   user: '全局',
-  bot: '角色',
+  bot: '智能体',
   room: '群聊',
 })
 

@@ -42,7 +42,7 @@ export function UserMessage({
               animate={false}
             />
             <Icon name="mail" size={12} />
-            <span className="cete_dm_in_from">{t("来自同事")} <strong>{msg.dmFromBotName}</strong> {t("的私信")}</span>
+            <span className="cete_dm_in_from">{t("来自智能体")} <strong>{msg.dmFromBotName}</strong> {t("的私信")}</span>
             <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
             {fromBot ? (
               <button

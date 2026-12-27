@@ -16,8 +16,8 @@ export const responsiveStyles = `
 }
 @container conversation (max-width: 500px) {
   .cete_header .cete_session_select[data-named=true] :is(.cete_crumb, .cete_header_title) { display: none; }
-  .cete_header .cete_header_actions { gap: 0; }
-  .cete_header .cete_header_actions :is(.cete_btn, .cete_icon_btn, .cete_proj_drawer_toggle) { width: 29px; min-width: 29px; padding-inline: 0; justify-content: center; }
+  .cete_header .cete_header_actions:not(.cete_page_actions) { gap: 0; }
+  .cete_header .cete_header_actions:not(.cete_page_actions) :is(.cete_btn, .cete_icon_btn, .cete_proj_drawer_toggle) { width: 29px; min-width: 29px; padding-inline: 0; justify-content: center; }
 }
 .cete_shell[data-narrow=true] .cete_sidebar {
   position: absolute;
@@ -43,8 +43,8 @@ export const responsiveStyles = `
   .cete_shell .cete_msg_actions { max-width: 100%; flex-wrap: wrap; }
   .cete_shell .cete_task_input { font-size: 16px; }
   .cete_shell .cete_composer_input { font-size: 16px; }
-  .cete_scroll { padding: 8px 14px 20px; }
-  .cete_composer_wrap { padding: 4px 12px 12px; }
+  .cete_scroll { padding: 8px 6px 20px; }
+  .cete_composer_wrap { padding: 4px 14px 12px; }
   .cete_activity_bar { flex-direction: column; align-items: flex-start; }
   .cete_field_grid,
   .cete_role_cards,

@@ -44,16 +44,16 @@ export function AppearanceOptions() {
         options={[['zh', '简体中文'], ['en', 'English']]} onChange={language => report(setDesktopLocale(language) ?? false)} />}
       <Choice<WorkbenchPreferences['fontSize']> label={t("消息字号")} value={prefs.fontSize}
         options={[['small', t("较小")], ['default', t("默认")], ['large', t("较大")]]} onChange={fontSize => set({ fontSize })} />
-      <Toggle label={t("减少动效")} hint={t("系统已开启减少动效时，角色和界面将保持静止。")} value={prefs.reduceMotion} onChange={reduceMotion => set({ reduceMotion })} />
+      <Toggle label={t("减少动效")} hint={t("系统已开启减少动效时，头像和界面将保持静止。")} value={prefs.reduceMotion} onChange={reduceMotion => set({ reduceMotion })} />
       <Toggle label={t("默认展开执行过程和用量")} hint={t("在正文上方显示思考和工具记录，下方显示模型、耗时与 Token 用量。单条消息仍可独立切换。")}
         value={expanded} onChange={value => report(setExpandedReplies(value))} />
     </SettingGroup>
     <SettingGroup title={t("侧栏")} action={<Reset label={t("恢复默认")}
       keys={['sidebarLayout', 'sessionScope', 'recentLimit', 'compact', 'showUnread', 'sessionSort', 'sessionPreview']} />}>
       <Choice<WorkbenchPreferences['sidebarLayout']> label={t("侧栏布局")} value={prefs.sidebarLayout}
-        options={[['sections', t("分区列表")], ['rail', t("群组分栏")], ['project', t("项目筛选")]]} onChange={sidebarLayout => set({ sidebarLayout })} />
+        options={[['sections', t("分区列表")], ['rail', t("群聊分栏")], ['project', t("项目筛选")]]} onChange={sidebarLayout => set({ sidebarLayout })} />
       <Choice<WorkbenchPreferences['sessionScope']> label={t("会话视图")} hint={t("会话放在各智能体下方，或集中在侧栏顶部。")} value={prefs.sessionScope} menu
-        options={[['tree', t("角色下展开")], ['all', t("顶部全局")], ['target', t("顶部当前对象")]]} onChange={sessionScope => set({ sessionScope })} />
+        options={[['tree', t("智能体下展开")], ['all', t("顶部全局")], ['target', t("顶部，仅当前智能体或群聊")]]} onChange={sessionScope => set({ sessionScope })} />
       <Choice label={t("最近会话数量")} value={prefs.recentLimit} options={[1, 3, 5, 8].map(value => [value, String(value)] as const)}
         onChange={recentLimit => set({ recentLimit })} />
       <Toggle label={t("紧凑列表")} value={prefs.compact} onChange={compact => set({ compact })} />

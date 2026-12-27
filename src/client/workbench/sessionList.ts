@@ -7,6 +7,12 @@ function isSubstantive(row: WorkSession, pins: ReadonlySet<string>) {
   return row.messageCount > 0 || Boolean(row.draft) || Boolean(row.title) || Boolean(row.project) || pins.has(row.id)
 }
 
+/** Every agent and room has an original session. It stays out of sight until used, once there is another one to show. */
+export function isUnusedOriginal(row: WorkSession, all: readonly WorkSession[], selected: string, pins: ReadonlySet<string>) {
+  return Boolean(row.legacy) && row.id !== selected && !isSubstantive(row, pins) &&
+    all.some(other => other.targetId === row.targetId && other.id !== row.id && other.archivedAtMs === undefined)
+}
+
 /** Filter the full catalog before taking the sidebar limit. Never mutate the shared search order. */
 export function sessionList(rows: readonly WorkSession[], target: string, selected: string, pins: ReadonlySet<string>,
   filter: SessionFilter, prefs: Pick<WorkbenchPreferences, 'sessionSort' | 'recentLimit'>, title: (row: WorkSession) => string) {

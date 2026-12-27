@@ -1,4 +1,4 @@
-import { displayBotDescription, displayBotName, displayTaskMessage, t } from '../i18n.ts'
+import { displayBotName, displayTaskMessage, t } from '../i18n.ts'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Viewer, type ViewerIdentity } from './Viewer.tsx'
 import type { PublicBotRecord } from '../../shared/types.ts'
@@ -7,7 +7,9 @@ import { channelGroupName, readChannelGroups } from './channelGroups.ts'
 import { sessionList, type SessionFilter } from './sessionList.ts'
 import { SessionListMenu } from './SessionListMenu.tsx'
 import { SidebarInbox } from './SidebarInbox.tsx'
+import { useSteadyOrder } from './useSteadyOrder.ts'
 import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
+import { withKeys } from '../shortcuts.ts'
 import { CeteLogo } from '../avatars.tsx'
 import { Icon } from '../icons.tsx'
 import { avatarFor, type EditorMode, type BotStateFor, type Conversation } from './display.tsx'
@@ -62,6 +64,10 @@ function sortRoster(
   })
 }
 
+/** Agents and rooms in the order the sidebar shows them. Collapsed groups are skipped, like for a reader. */
+export const sidebarTargets = (shell: HTMLElement | null) =>
+  Array.from(shell?.querySelectorAll<HTMLElement>('.cete_channel_sections .cete_item[data-target]') ?? [], row => row.dataset.target!)
+
 const ROSTER_SORT_ORDER: readonly WorkbenchPreferences['rosterSort'][] = ['default', 'activity', 'name']
 
 function relativeTime(ts?: number): string {
@@ -112,7 +118,6 @@ interface Props {
   titleFor: (row: WorkSession) => string
   openSession: (row: WorkSession) => void
   startSession: (target: string) => void
-  settingsOpen: boolean
   /** Whether a conversation is on screen. On other pages no agent or session is highlighted. */
   chatting: boolean
   selectedId: string
@@ -137,7 +142,7 @@ interface Props {
 }
 
 export function ConversationSidebar({
-  sessions, titleFor, openSession, startSession, settingsOpen, chatting, selectedId, bots, isUnread, isSessionUnread, viewer, statusSummary, statusTone, onCollapseSidebar, onUsage, onGuide, botStateFor,
+  sessions, titleFor, openSession, startSession, chatting, selectedId, bots, isUnread, isSessionUnread, viewer, statusSummary, statusTone, onCollapseSidebar, onUsage, onGuide, botStateFor,
   selectItem, setEditorMode, openSettings, openInbox, unreadInboxCount, children, conversation,
 }: Props) {
   const { run } = conversation
@@ -211,8 +216,11 @@ export function ConversationSidebar({
     resize.observe(list)
     return () => resize.disconnect()
   }, [selectedId, collapsed, chatting])
-  const soloBots = sortRoster(bots.filter(b => b.kind === 'bot'), pinnedTargets, rosterSort, rosterOrder)
-  const allRooms = sortRoster(bots.filter(b => b.kind === 'room'), pinnedTargets, rosterSort, rosterOrder)
+  const [pointing, setPointing] = useState(false)
+  const intent = [rosterSort, ...rosterOrder, '|', ...pinnedTargets].join('\n')
+  const soloBots = useSteadyOrder(sortRoster(bots.filter(b => b.kind === 'bot'), pinnedTargets, rosterSort, rosterOrder), pointing, intent)
+  const allRooms = useSteadyOrder(sortRoster(bots.filter(b => b.kind === 'room'), pinnedTargets, rosterSort, rosterOrder), pointing, intent)
+  const sorted = useSteadyOrder(sessions.sorted, pointing, [prefs.sessionSort, ...sessions.pins].join('\n'))
   const botMap = new Map(bots.map(b => [b.id, b]))
   const groupFor = (room: PublicBotRecord) => channelGroupName(groups, room.id)
   const reorderRoster = (dragId: string, targetId: string, pos: 'before' | 'after', kind: 'bot' | 'room') => {
@@ -262,7 +270,7 @@ export function ConversationSidebar({
   const filter = sidebarLayout === 'project' && projects.includes(project) ? project : '*'
   const treeMode = prefs.sessionScope === 'tree'
   const globalRecent = prefs.sessionScope === 'all'
-  const visible = sessions.sorted.filter(row => botMap.has(row.targetId) && (filter === '*' || projectOf(row) === filter))
+  const visible = sorted.filter(row => botMap.has(row.targetId) && (filter === '*' || projectOf(row) === filter))
   const recent = treeMode ? [] : sessionList(visible, globalRecent ? '*' : selectedId, sessions.key, sessions.pins, status, prefs, titleFor)
   const loadingRecent = treeMode
     ? false
@@ -284,7 +292,6 @@ export function ConversationSidebar({
   const toggle = (key: string) => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
   const renderRosterItem = (bot: PublicBotRecord) => {
     const live = botStateFor(bot.id)
-    const description = displayBotDescription(bot)
     const preview = live.label ?? live.note ?? (displayTaskMessage(bot.lastMessagePreview ?? ''))
     const unread = isUnread(bot)
     const pinned = pinnedTargets.has(bot.id)
@@ -310,7 +317,7 @@ export function ConversationSidebar({
           data-pinned={pinned || undefined}
           data-dragging={isDragging || undefined}
           data-drop={dropPos}
-          title={description || undefined}
+          data-target={bot.id}
           data-selected={chatting && bot.id === selectedId}
           data-live={live.label !== undefined && !live.need}
           data-need={live.need}
@@ -492,7 +499,7 @@ export function ConversationSidebar({
       </div>
       {children}
 
-      <div ref={roster} className="cete_sidebar_scroll">
+      <div ref={roster} className="cete_sidebar_scroll" onPointerEnter={() => setPointing(true)} onPointerLeave={() => setPointing(false)}>
         {treeMode && selected && !minimal && inbox && (
           <div className="cete_sessions_recent">
             <div className="cete_recent_bar">
@@ -581,7 +588,7 @@ export function ConversationSidebar({
           {projects.map(dir => <option key={dir} value={dir}>{dir || t("未绑定项目")}</option>)}
         </select>}
         <div className="cete_channel_navigation">
-          {rail && <nav className="cete_group_rail" aria-label={t("群组与频道")}>
+          {rail && <nav className="cete_group_rail" aria-label={t("群聊")}>
             <button type="button" title={t("私聊")} aria-pressed={chatting && !selectedGroup} disabled={!soloBots.length} onClick={() => selectItem(soloBots[0]!.id)}>
               <Icon name="mail" size={21} /><span>{t("私聊")}</span>
             </button>
@@ -591,8 +598,8 @@ export function ConversationSidebar({
             </button>)}
           </nav>}
           <div className="cete_channel_sections">
-            {!minimal && (!rail || selectedGroup || !soloBots.length) && renderSection('rooms', t("群组与频道"), rooms, 'room')}
-            {(!rail || !selectedGroup) && renderSection('bots', minimal ? t("我的助手") : t("私聊"), soloBots, 'bot')}
+            {!minimal && (!rail || selectedGroup || !soloBots.length) && renderSection('rooms', t("我的群聊"), rooms, 'room')}
+            {(!rail || !selectedGroup) && renderSection('bots', t("我的智能体"), soloBots, 'bot')}
           </div>
         </div>
       </div>
@@ -615,7 +622,7 @@ export function ConversationSidebar({
             <option disabled value="">{t("选择已有分组")}</option>
             {[...new Set(allRooms.map(groupFor))].map(value => <option key={value} value={value}>{value}</option>)}
           </select>
-          <small>{t("输入新分组或选择已有分组。仅更改本机侧栏，不改变频道成员和权限。")}</small>
+          <small>{t("输入新分组或选择已有分组。仅更改本机侧栏，不改变群聊成员和权限。")}</small>
           <div><button className="cete_btn cete_btn_primary">{t("保存")}</button>
             <button type="button" className="cete_btn" onClick={() => setGrouping(undefined)}>{t("取消")}</button></div>
         </form>
@@ -635,9 +642,7 @@ export function ConversationSidebar({
           <button
             type="button"
             className="cete_foot_settings_btn"
-            aria-label={t("设置")} title={t("设置")}
-            data-active={settingsOpen}
-            aria-current={settingsOpen ? 'page' : undefined}
+            aria-label={t("设置")} title={withKeys(t("设置"), 'settings')}
             onClick={openSettings}
           >
             <Icon name="settings" size={16} />

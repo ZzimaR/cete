@@ -1,5 +1,6 @@
 import { t } from './i18n.ts'
 import { Icon } from './icons.tsx'
+import { withKeys } from './shortcuts.ts'
 
 export type MainView = 'guide' | 'chat' | 'memory' | 'skills' | 'tasks' | 'usage' | 'settings'
 
@@ -28,11 +29,12 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, mainView, se
     : activeTasksCount > 0 ? t("任务与收件箱（{count} 个后台任务运行中）", { count: activeTasksCount }) : t("任务与收件箱")
   return (
     <nav className="cete_workspace_nav" aria-label={t("Cete 工作台")}>
-      <button type="button" className="cete_session_launch" disabled={!canStart} onClick={onStart}>
+      <button type="button" className="cete_session_launch" disabled={!canStart} onClick={onStart}
+        title={withKeys(t("新会话"), 'new')}>
         <Icon name="dshEdit" size={16} />{t("新会话")}
       </button>
       <button type="button" className="cete_nav_search" disabled={!canStart} onClick={onFind}
-        aria-label={t("搜索")} title={t("查找会话和历史消息")}>
+        aria-label={t("搜索")} title={withKeys(t("查找智能体、会话和历史消息"), 'find')}>
         <Icon name="search" size={16} />{t("搜索")}
       </button>
       <button {...page('tasks')} className="cete_nav_inbox_btn" aria-label={t("任务与收件箱")} title={inbox}>

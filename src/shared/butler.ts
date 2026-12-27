@@ -30,13 +30,13 @@ export interface ButlerQuickPrompt {
 export const BUTLER_QUICK_PROMPTS: readonly ButlerQuickPrompt[] = [
   {
     id: 'build-project',
-    title: '组建多角色群聊',
-    desc: '按目标配齐角色分工、总管模式与共享工作区',
+    title: '组建群聊',
+    desc: '按目标配齐成员分工、总管模式与共享工作区',
     prompt: '请直接创建三人软件交付组。总管负责派工和验收，开发负责实现和测试，独立复核只报告问题，由开发修复。',
   },
   {
     id: 'create-bot',
-    title: '创建专属单角色助手',
+    title: '创建智能体',
     desc: '按需配置 Chat / Agent 模式、技能与工作目录',
     prompt: '帮我创建一个专门负责代码审查与架构重构建议的 Agent 助手，说明推荐配置并帮我创建。',
   },

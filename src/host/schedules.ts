@@ -405,7 +405,7 @@ export class CeteSchedules {
       result.detail = reply.replies.length
         ? `成功 ${completed} 条，失败 ${failed.length} 条，中断 ${aborted} 条` +
           (skillVersionSummary ? `。使用技能：${skillVersionSummary}` : '') +
-          (names.length ? `。失败角色：${names.join('、')}` : '') +
+          (names.length ? `。失败的智能体：${names.join('、')}` : '') +
           (failed[0]?.error ? `。原因：${failed[0].error.slice(0, 300)}` : '')
         : '未收到任何回复'
     } catch (error) {

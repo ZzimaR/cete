@@ -16,7 +16,7 @@ export function failureCause(error = ''): FailureCause {
 
 export function failureText(error = ''): string {
   switch (failureCause(error)) {
-    case 'key': return t("模型服务拒绝了密钥。请检查密钥是否有效。")
+    case 'key': return t("模型服务的密钥缺失或无效，请检查模型设置。")
     case 'balance': return t("模型服务余额不足。充值后可重试。")
     case 'limit': return t("请求太频繁，模型服务暂时限流。稍等片刻再重试。")
     case 'connection': return t("与模型服务的连接中断，回复不完整。")

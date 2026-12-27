@@ -3,6 +3,10 @@ import { useWorkbenchPreferences } from './workbenchPreferences.ts'
 import { usePersistedDrafts } from './workbench/usePersistedDrafts.ts'
 import { useWorkSessions, type WorkSession } from './workbench/useWorkSessions.ts'
 import { SessionBrowser, SessionHandoff } from './workbench/SessionBrowser.tsx'
+import { sidebarTargets } from './workbench/ConversationSidebar.tsx'
+import { shortcutFor, type Shortcut } from './shortcuts.ts'
+import { ConnectDialog, ConnectModel } from './workbench/ConnectModel.tsx'
+import { modelsUnavailable } from './settings/HostModels.tsx'
 import { useReadReceipts } from './workbench/useReadReceipts.ts'
 import { UsageCenter } from './UsageCenter.tsx'
 import { displayBotDescription, displayBotName, localize, t, useLocaleRefresh } from './i18n.ts'
@@ -154,7 +158,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   }, [memoryNotice])
   useEffect(() => { setMemoryNotice('') }, [selectedId])
   const [memoryRevision, setMemoryRevision] = useState(0)
-  const [keyPrompt, setKeyPrompt] = useState(false)
+  // The session whose send is waiting for a model, then the one to send as soon as the key is in place.
+  const [keyPrompt, setKeyPrompt] = useState('')
+  const [resumeSend, setResumeSend] = useState('')
   const [settingsSection, setSettingsSection] = useState<SettingsSection>()
   const [clearConfirmBot, setClearConfirmBot] = useState<PublicBotRecord | null>(null)
   const [clearingMessages, setClearingMessages] = useState(false)
@@ -341,10 +347,18 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     if (narrow) setSidebarOpen(false)
     return true
   }, [narrow, setMainView, setProjectDrawerOpen, setSidebarOpen])
+  // Settings replace the whole workbench. Going back returns to the page they were opened from.
+  const beforeSettings = useRef<MainView>('chat')
   const openSettings = useCallback((section?: SettingsSection) => {
+    const from = mainView
+    if (!openPage('settings')) return
+    if (from !== 'settings') beforeSettings.current = from
     setSettingsSection(section)
-    openPage('settings')
-  }, [openPage])
+  }, [mainView, openPage])
+  const closeSettings = useCallback(() => {
+    if (!setMainView(beforeSettings.current)) return
+    requestAnimationFrame(() => shell.current?.querySelector<HTMLElement>('.cete_foot_settings_btn')?.focus({ preventScroll: true }))
+  }, [setMainView])
   const openTasks = (view: Partial<TaskView> = {}) => {
     taskView.current = { tab: 'inbox', filter: 'all', scroll: 0, ...view }
     return openPage('tasks')
@@ -438,6 +452,32 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     }
   }, [sessions.key, messages.length, drafts, atBottom, botTab, expandedReplies, mainView])
 
+  // The handler reads current state without being registered again on every render.
+  const runShortcut = useRef<(shortcut: Shortcut) => void>(() => {})
+  runShortcut.current = shortcut => {
+    if (shortcut === 'find') return sessions.setBrowser(!sessions.browser)
+    if (shortcut === 'settings') return mainView === 'settings' ? closeSettings() : openSettings()
+    if (shortcut === 'new') return selectedBot ? startSession(selectedId) : undefined
+    const id = sidebarTargets(shell.current)[shortcut - 1]
+    if (id) {
+      selectItem(id)
+      requestAnimationFrame(() => textareaRef.current?.focus())
+    }
+  }
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const shortcut = !event.defaultPrevented && !event.isComposing && shortcutFor(event)
+      // DSH keeps the panel mounted behind its other pages.
+      if (!shortcut || !shell.current?.checkVisibility()) return
+      const dialog = shell.current.querySelector('[role=dialog]:not([popover]), [role=alertdialog], dialog[open]')
+      if (dialog && !(shortcut === 'find' && dialog.matches('.cete_session_search'))) return
+      event.preventDefault()
+      if (!event.repeat) runShortcut.current(shortcut)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -448,8 +488,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         if (mainView !== 'chat') {
           // Dialogs, open menus and half-typed fields use Escape first.
           const field = e.target instanceof HTMLElement && e.target.closest('input:not([type=checkbox], [type=radio]), textarea, select')
-          if (e.defaultPrevented || field || shell.current?.querySelector('[role=dialog], [role=alertdialog], dialog[open], :popover-open')) return
+          if (e.defaultPrevented || field || shell.current?.querySelector('[role=dialog]:not([popover]), [role=alertdialog], dialog[open], [popover=auto]:popover-open')) return
           e.preventDefault()
+          if (mainView === 'settings') return closeSettings()
           setMainView('chat')
           requestAnimationFrame(() => textareaRef.current?.focus())
           return
@@ -461,7 +502,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lightboxUrl, mainView, setMainView])
+  }, [lightboxUrl, mainView, setMainView, closeSettings])
 
   useEffect(() => {
     setProjectDrawerOpen(false)
@@ -614,6 +655,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       setComposerText(text)
       requestAnimationFrame(() => textareaRef.current?.focus())
     }
+  const disconnected = needsCredential || modelsUnavailable(status)
+  const connected = () => {
+    setBannerError('')
+    void refreshAll()
+  }
   // Relay and recovery states need a separate banner. In a DM, progress lives in the turn itself.
   const showRibbon = Boolean(sending && run && (selectedBot?.kind !== 'bot' || relayQueue || run.waiting || run.recovering))
   // One place to stop, for agents and rooms alike.
@@ -644,27 +690,31 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
   return (
     <BotMentionProvider bots={bots} onSelectBot={selectItem}>
-    <div className="cete_shell" {...prefs.attributes} ref={shell} data-sidebar={sidebarOpen} data-narrow={narrow}
+    <div className="cete_shell" {...prefs.attributes} ref={shell} data-page={mainView} data-sidebar={sidebarOpen} data-narrow={narrow}
       onKeyDownCapture={event => {
         if (event.key === 'Escape' && CSS.supports('selector(select:open)') && event.target instanceof Element &&
           event.target.closest('select:open')) event.stopPropagation()
       }}>
       {narrow && sidebarOpen ? <div className="cete_scrim" onClick={() => setSidebarOpen(false)} /> : null}
       {/* ── Sidebar ── */}
-      <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={startSession} settingsOpen={mainView === 'settings'} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
+      <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={startSession} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
         isUnread={isUnread} isSessionUnread={isSessionUnread} viewer={viewer}
-        statusSummary={needsCredential ? t("未配置密钥") : status?.defaultSelection ? modelLabel(status.defaultSelection.model) : undefined}
-        statusTone={needsCredential ? 'warn' : 'ok'}
+        statusSummary={disconnected ? window.ceteDesktop ? t("未配置密钥") : t("未连接模型") : status?.defaultSelection ? modelLabel(status.defaultSelection.model) : undefined}
+        statusTone={disconnected ? 'warn' : 'ok'}
         onCollapseSidebar={() => setSidebarOpen(false)}
         onUsage={() => openPage('usage')} onGuide={() => openPage('guide')}
         botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
-        openSettings={() => mainView === 'settings' ? setMainView('chat') : openSettings()} unreadInboxCount={status?.unreadInboxCount ?? 0}
+        openSettings={() => openSettings()} unreadInboxCount={status?.unreadInboxCount ?? 0}
         openInbox={id => { if (openTasks({ expanded: id })) setInboxRequest({ id }) }}
         conversation={conversation}>
         <WorkspaceNav
           canStart={Boolean(selectedBot)} onStart={() => startSession(selectedId)} onFind={() => sessions.setBrowser(true)}
           onMarket={() => setWizard('single')}
-          mainView={mainView} setMainView={openPage}
+          mainView={mainView} setMainView={view => {
+            // The sidebar row is named after the inbox, so it always opens on that tab.
+            if (view === 'tasks') taskView.current.tab = 'inbox'
+            openPage(view)
+          }}
           needCount={attention.approvals.length + unseenFailures.length}
           unreadInboxCount={status?.unreadInboxCount ?? 0}
           activeTasksCount={status?.activeTasksCount ?? 0}
@@ -720,7 +770,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         ) : mainView === 'usage' ? (
           <UsageCenter bots={bots} />
         ) : mainView === 'settings' ? (
-          <ConfigPage key={settingsSection ?? 'default'} view="page" form={configForm} section={settingsSection} />
+          <ConfigPage key={settingsSection ?? 'default'} view="page" form={configForm} section={settingsSection} onBack={closeSettings} />
         ) : mainView === 'memory' ? (
           <MemoryCenter
             closeGuard={memoryCloseGuard}
@@ -851,7 +901,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                     </button>)}
                   </div>
                   <small>{sessions.active.contextMode === 'clean'
-                    ? t("不带旧消息，关闭长期记忆读写。工作目录仍然共用。") : t("不带旧消息，可使用当前对象有权读取的长期记忆。")}</small>
+                    ? t("不带旧消息，关闭长期记忆读写。工作目录仍然共用。") : t("不带旧消息，可使用有权读取的长期记忆。")}</small>
                 </div>}
                 <div className="cete_hero_desc">
                   {showWelcome ? t("直接告诉我目标，或从一件小事开始。") : selectedDescription || (selectedBot.kind === 'room'
@@ -874,6 +924,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                     ))}
                   </div>
                 ) : null}
+                {disconnected && <ConnectModel status={status} onCheck={() => void refreshAll()} onConnected={connected} onMore={() => openSettings('models')} />}
                 {showWelcome ? (
                   <TaskWelcome canRead={!!status?.permissionPresets?.includes('read-only')} sessions={sessions}
                     begin={async (id, text, review, projectSession) => {
@@ -960,7 +1011,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               onOpen={() => openAttention(hereApprovals[0]!.targetId, hereApprovals[0]!.sessionId)} />}
             {!sending && queuesBehindDm ? (
               <div className="cete_waiting" role="status">
-                <MemberLabel template={t("{name} 正在执行团队任务，此处私信可独立并行回复。")}>
+                <MemberLabel template={t("{name} 正在执行群聊任务，此处私信可独立并行回复。")}>
                   <BotInlineChip bot={selectedBot} compact onSelect={selectItem} />
                 </MemberLabel>
               </div>
@@ -977,7 +1028,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             <fieldset className="cete_compose_scope" disabled={sessions.pending}>
             <MessageComposer sessions={sessions} key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={() => openSettings('models')} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
               onBotSaved={updated => setBots(prev => prev.map(b => b.id === updated.id ? updated : b))}
-              onMissingKey={() => setKeyPrompt(true)}
+              onMissingKey={() => setKeyPrompt(sessions.key)}
+              resume={resumeSend === sessions.key} onResumed={() => setResumeSend('')}
               onEditAccess={() => setEditorMode({ open: true, target: selectedBot, ...(!window.ceteDesktop && selectedBot.kind === 'bot' && selectedBot.mode === 'chat'
                 ? { openModel: true } : { workspace: true }) })}
               onEditModel={() => setEditorMode({ open: true, openModel: true, target: selectedBot })} inlineStop={inlineStop} arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
@@ -1026,6 +1078,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       </DeliveryPreview>
 
       {sessions.browser && <SessionBrowser sessions={sessions} titleFor={titleFor} bots={bots} targetId={selectedId} initialScope={sessions.browserScope} choose={openSession}
+        order={sidebarTargets(shell.current)} open={id => { sessions.setBrowser(false); selectItem(id) }}
         onHistorySelect={(id, sourceSession) => {
           if (!selectItem(id)) return
           sessions.choose(id, sourceSession ?? legacySessionId(id))
@@ -1095,15 +1148,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
       <TooltipLayer containerRef={shell} />
 
-      {keyPrompt && needsCredential && (
-        <ConfirmDialog danger={false}
-          title={t("发送前需要 API 密钥")}
-          message={t("当前服务商还没有密钥。草稿会保留，设置完成后请再次发送。")}
-          confirmLabel={t("去设置")}
-          onConfirm={() => { setKeyPrompt(false); openSettings('models') }}
-          onCancel={() => { setKeyPrompt(false); textareaRef.current?.focus() }}
-        />
-      )}
+      {keyPrompt && needsCredential && <ConnectDialog
+        onConnected={() => { connected(); setResumeSend(keyPrompt); setKeyPrompt('') }}
+        onMore={() => { setKeyPrompt(''); openSettings('models') }}
+        onClose={() => { setKeyPrompt(''); textareaRef.current?.focus() }} />}
 
       {clearConfirmBot ? (
         <ConfirmDialog

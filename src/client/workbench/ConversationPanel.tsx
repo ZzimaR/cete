@@ -106,7 +106,7 @@ export function ConversationPanel({ children, id, edit, close, sessionId }: {
   return <aside className="cete_conversation_panel" aria-label={t("会话侧栏")}>
     <RightPanelResize />
     <div className="cete_side_head">
-      <button type="button" aria-pressed={!files} onClick={() => setFiles(false)}>{t("团队动态")}</button>
+      <button type="button" aria-pressed={!files} onClick={() => setFiles(false)}>{t("群聊动态")}</button>
       <button type="button" aria-pressed={files} onClick={() => setFiles(true)}>{t("工作区文件")}</button>
       <button type="button" className="cete_icon_btn" title={t("关闭")} onClick={close}><Icon name="close" size={16} /></button>
     </div>

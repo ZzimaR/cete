@@ -125,12 +125,12 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
 
   const fields = role && <>
     <div className="cete_wizard_row">
-      <label>{t('助手名称')}<input autoFocus={single} className="cete_input" maxLength={80} value={role.name} onChange={e => update({ name: e.target.value })} /></label>
+      <label>{t('智能体名称')}<input autoFocus={single} className="cete_input" maxLength={80} value={role.name} onChange={e => update({ name: e.target.value })} /></label>
       <label>{t('工作模式')}<select className="cete_input" value={role.mode} onChange={e => update({ mode: e.target.value as Role['mode'] })}>
         <option value="chat">{t('仅对话')}</option><option value="agent">{t('按权限使用工具')}</option>
       </select></label>
     </div>
-    <label>{t('助手简介')}<input className="cete_input" value={role.description} maxLength={200} onChange={e => update({ description: e.target.value })} /></label>
+    <label>{t('智能体简介')}<input className="cete_input" value={role.description} maxLength={200} onChange={e => update({ description: e.target.value })} /></label>
     <label>{t('长期职责')}<textarea className="cete_textarea" rows={4} maxLength={4000} value={role.systemPrompt} onChange={e => update({ systemPrompt: e.target.value })} /></label>
     {role.mode === 'agent' && <div className="cete_hint">{t('职责说明不会限制工具权限。只读检查请选「交付验收」。')}</div>}
   </>
@@ -193,7 +193,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
                   void generate()
                 }
               }}
-              placeholder={single ? t('描述你需要的助手…') : t('描述你想组建的团队…')} />
+              placeholder={single ? t('描述你需要的智能体…') : t('描述你想组建的团队…')} />
             <button type="button" aria-label={busy ? t('正在生成…') : t('生成草稿')}
               title={t('让模型起草，确认后创建')} disabled={busy || !prompt.trim()} onClick={generate}>
               <span>{busy ? t('正在生成…') : t('生成草稿')}</span>
@@ -206,14 +206,14 @@ export function ButlerWizard({ initialMode, bots, onClose, onBlank, onButler, on
           {single && role ? <BotAvatar seed={role.name} preset={role.avatarPreset} color={getPreset(role.avatarPreset)?.color ?? '#545352'} size={34} letter={role.name[0] ?? ''} />
             : <Icon name="users" size={22} />}
           <div className="cete_modal_title_wrap">
-            <div className="cete_modal_title" id="cete-wizard-title">{single ? t('确认助手') : t('确认分工')}</div>
+            <div className="cete_modal_title" id="cete-wizard-title">{single ? t('确认智能体') : t('确认分工')}</div>
           </div>
           <button className="cete_dock_close" disabled={busy} aria-label={t('取消')} title={t('取消')} onClick={() => guard.leave(onClose)}>
             <Icon name="close" size={18} />
           </button>
         </div>
         <div className="cete_modal_body">
-          {reused ? <div className="cete_hint">{t('新助手默认只对话。请核对复制的简介和职责。不会复制聊天、记忆、权限或工作目录。')}</div>
+          {reused ? <div className="cete_hint">{t('新智能体默认只对话。请核对复制的简介和职责。不会复制聊天、记忆、权限或工作目录。')}</div>
             : renamed && <div className="cete_hint">{t('重名的成员或群聊已自动加上编号。')}</div>}
           {single ? fields : <>
             {draft.channelMemory && <p className="cete_dock_plan">{draft.channelMemory}</p>}

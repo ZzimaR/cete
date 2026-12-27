@@ -4,6 +4,7 @@ import { OpenPage } from '../WorkspaceLink.tsx'
 import React, { useContext, useState } from 'react'
 import type { PublicBotRecord, RoomMode } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
+import { withKeys } from '../shortcuts.ts'
 import { Icon } from '../icons.tsx'
 import { avatarFor, ROOM_MODE_META, type EditorMode, type BotStateFor, type Conversation } from './display.tsx'
 
@@ -68,7 +69,7 @@ export function ConversationHeader({
   const active = sessions?.active
   const title = sessions?.unavailable ? t("会话不可用")
     : active?.legacy && !active.title ? '' : sessionTitle
-  const activityLabel = isBotActivityTab ? t("收起会话侧栏") : t("团队动态")
+  const activityLabel = isBotActivityTab ? t("收起会话侧栏") : t("群聊动态")
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
   React.useEffect(() => setEditing(false), [active?.id, selectedBot?.id])
@@ -157,7 +158,7 @@ export function ConversationHeader({
                       aria-expanded={modeMenuOpen}
                       data-mode={activeMode}
                       disabled={sending}
-                      title={t("切换团队协作模式")}
+                      title={t("切换协作模式")}
                       onClick={() => { setModeMenuOpen(v => !v) }}
                     >
                       <Icon name={meta.icon} size={12} />
@@ -200,7 +201,7 @@ export function ConversationHeader({
             {messages.length > 0 && <button type="button" className="cete_icon_btn" title={t("带交接内容新建")} onClick={onHandoff}>
               <Icon name="relay" size={16} />
             </button>}
-            <button type="button" className="cete_icon_btn cete_quick_new" title={t("新会话")} onClick={onNewSession}><Icon name="plus" size={17} /></button>
+            <button type="button" className="cete_icon_btn cete_quick_new" title={withKeys(t("新会话"), 'new')} aria-label={t("新会话")} onClick={onNewSession}><Icon name="plus" size={17} /></button>
           </>}
           {sessions && selectedBot.kind === 'bot' && (
             <button type="button" className="cete_icon_btn cete_activity_toggle" aria-label={activityLabel} title={activityLabel}

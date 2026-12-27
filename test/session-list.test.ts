@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sessionList, type SessionFilter } from '../src/client/workbench/sessionList.ts'
+import { isUnusedOriginal, sessionList, type SessionFilter } from '../src/client/workbench/sessionList.ts'
 import type { WorkSession } from '../src/client/workbench/useWorkSessions.ts'
 
 function row(id: string, createdAtMs: number, changes: Partial<WorkSession> = {}): WorkSession {
@@ -64,4 +64,17 @@ test('global recent sessions suppress untouched empty legacy rows and keep row c
     sessionList(emptyRows, '*', 'legacy:moby', new Set(), 'active', { sessionSort: 'activity', recentLimit: 3 }, r => r.title || '原有会话').map(r => r.id),
     ['legacy:moby'],
   )
+})
+
+test('an unused original session is hidden only when another one can be shown', () => {
+  const empty = row('legacy:moby', 1, { legacy: true, title: '', messageCount: 0 })
+  const other = row('second', 2)
+  const hidden = (all: WorkSession[], selected = '', pinned: string[] = []) => isUnusedOriginal(all[0]!, all, selected, new Set(pinned))
+  assert.equal(hidden([empty, other]), true)
+  assert.equal(hidden([empty]), false)
+  assert.equal(hidden([empty, { ...other, archivedAtMs: 8 }]), false)
+  assert.equal(hidden([empty, { ...other, targetId: 'orca' }]), false)
+  assert.equal(hidden([empty, other], empty.id), false)
+  assert.equal(hidden([empty, other], '', [empty.id]), false)
+  for (const used of [{ messageCount: 2 }, { draft: true }, { title: 'Plan' }]) assert.equal(hidden([{ ...empty, ...used }, other]), false)
 })
