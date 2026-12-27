@@ -12,8 +12,12 @@ export const markdownStyles = `
 .cete_md li > ul, .cete_md li > ol { margin: 3px 0 0; }
 .cete_md li + li { margin-top: 3px; }
 .cete_md li::marker { color: var(--dsw-alias-label-tertiary, #6b7280); }
-.cete_md a { color: var(--cete-accent); text-decoration: underline; text-decoration-color: var(--cete-accent-ring); text-underline-offset: .18em; }
-.cete_md a:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
+.cete_md a, button.cete_md_ref {
+  color: var(--cete-brand);
+  text-decoration: underline 1px color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: .2em;
+}
+:is(.cete_md a, button.cete_md_ref):is(:hover, :focus-visible) { text-decoration-color: currentColor; }
 .cete_md del { color: var(--dsw-alias-label-tertiary, #6b7280); }
 .cete_md hr { border: 0; border-top: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.12)); margin: 14px 0; }
 button.cete_md_ref {
@@ -22,16 +26,15 @@ button.cete_md_ref {
   padding: 0;
   font: inherit;
   overflow-wrap: anywhere;
-  color: var(--cete-accent);
   max-width: 100%;
   margin-inline-end: 0.15em;
-  text-decoration: underline dashed 1px;
-  text-underline-offset: 4px;
   cursor: pointer;
 }
-button.cete_md_ref:hover { text-decoration-style: solid; }
 .cete_md_table {
-  margin: 8px 0;
+  width: fit-content;
+  min-width: min(260px, 100%);
+  max-width: 100%;
+  margin: 12px 0;
   overflow-x: auto;
   border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.12));
