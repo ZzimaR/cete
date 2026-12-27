@@ -50,7 +50,7 @@ export const consultationsStyles = `
   font: inherit;
   font-weight: 500;
   cursor: pointer;
-  transition: background .15s, transform .12s;
+  transition: background var(--cete-fast), transform var(--cete-fast);
 }
 .cete_consult button:where([type='button']):focus-visible { outline: 2px solid var(--cete-accent); outline-offset: 2px; }
 .cete_consult button:where([type='button']):hover:not(:disabled) { background: color-mix(in srgb, var(--cete-fg) 9%, var(--cete-surface)); }

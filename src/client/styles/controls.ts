@@ -16,7 +16,7 @@ export const controlsStyles = `
   gap: 6px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease, opacity var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_btn:hover:not(:disabled, .cete_btn_primary) { background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06)); }
@@ -86,7 +86,7 @@ export const controlsStyles = `
   font: inherit;
   font-size: 13px;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
 .cete_input { height: 34px; padding: 0 10px; }
 .cete_textarea { min-height: 96px; padding: 9px 10px; line-height: 1.55; resize: vertical; }
@@ -150,7 +150,7 @@ select.cete_input { padding-right: 28px; }
   flex: none;
   display: inline-flex;
   color: var(--dsw-alias-label-tertiary, #6b7280);
-  transition: transform 0.16s ease;
+  transition: transform var(--cete-fast) ease;
 }
 .cete_select[data-open='true'] .cete_select_chev { transform: rotate(180deg); color: var(--dsw-alias-label-primary, inherit); }
 .cete_select_sep {
@@ -173,7 +173,7 @@ select.cete_input { padding-right: 28px; }
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 0.1s ease;
+  transition: background var(--cete-fast) ease;
 }
 .cete_select_opt[data-focused='true'] {
   background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05));

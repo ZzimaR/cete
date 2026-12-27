@@ -17,7 +17,7 @@ export const activityStyles = `
   line-height: 1.45;
   white-space: pre-line;
   overflow-wrap: anywhere;
-  animation: cete-tip-in 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: cete-tip-in var(--cete-fast) var(--cete-ease) both;
 }
 .cete_tooltip[data-side='bottom'] {
   animation-name: cete-tip-in-down;
@@ -48,7 +48,7 @@ export const activityStyles = `
 .cete_conversation_panel {
   position: relative; width: min(var(--cete-right-panel-w, clamp(302px, 36cqw, 460px)), 100%); display: flex; flex-direction: column;
   flex-shrink: 0; min-height: 0; background: var(--cete-canvas); border-left: 1px solid var(--cete-line);
-  animation: cete_panel_in .18s ease-out both;
+  animation: cete_panel_in var(--cete-move) ease-out both;
 }
 .cete_right_resize {
   position: absolute;
@@ -69,7 +69,7 @@ export const activityStyles = `
   border-radius: 999px;
   background: var(--cete-brand, var(--cete-fg-3));
   opacity: 0;
-  transition: opacity .15s;
+  transition: opacity var(--cete-fast);
 }
 .cete_right_resize:is(:hover, :active, :focus-visible)::after { opacity: .65; }
 .cete_shell:has(.cete_right_resize:active) { cursor: col-resize; user-select: none; }
@@ -137,7 +137,7 @@ export const activityStyles = `
   border-radius: 16px;
   border: 0.5px solid var(--cete-line);
   background: var(--cete-surface);
-  transition: border-color 0.14s ease;
+  transition: border-color var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_activity_card:hover {
@@ -179,7 +179,7 @@ export const activityStyles = `
   cursor: pointer;
   white-space: nowrap;
   flex: none;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_activity_open_btn:hover {

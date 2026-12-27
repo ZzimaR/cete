@@ -79,7 +79,7 @@ export const sessionStyles = `
 .cete_sidebar .cete_item[data-channel=true] .cete_item_name { font-size: 13px; }
 @media (hover:hover) {
   .cete_sidebar :is(.cete_recent_bar, .cete_section_head) .cete_icon_btn,
-  .cete_sidebar .cete_item .cete_agent_mark { opacity: 0; transition: opacity .14s ease; }
+  .cete_sidebar .cete_item .cete_agent_mark { opacity: 0; transition: opacity var(--cete-fast) ease; }
   .cete_sidebar :is(.cete_sessions_recent,.cete_section):is(:hover,:focus-visible,:has(:focus-visible)) :is(.cete_section_head,.cete_recent_bar) .cete_icon_btn,
   .cete_sidebar .cete_section_head .cete_icon_btn[aria-pressed=true],
   .cete_sidebar .cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_agent_mark { opacity: 1; }
@@ -200,7 +200,7 @@ export const sessionStyles = `
   background: transparent;
   color: var(--cete-fg-3);
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 .cete_tree_toggle > svg {
   display: block;
@@ -307,7 +307,7 @@ export const sessionStyles = `
   opacity: 0;
   pointer-events: none;
   background: transparent;
-  transition: opacity .12s ease;
+  transition: opacity var(--cete-fast) ease;
 }
 .cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_item_meta {
   -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 58px), transparent calc(100% - 36px));
@@ -413,8 +413,8 @@ export const sessionStyles = `
 .cete_list_tabs:has(button:last-child[aria-pressed=true])::before { transform: translateX(calc(100% + 2px)); }
 .cete_list_tabs button[aria-pressed=true] { color: var(--cete-fg); font-weight: 550; }
 @media (prefers-reduced-motion: no-preference) {
-  .cete_list_tabs::before { transition: transform .21s cubic-bezier(.2,.78,.22,1); }
-  .cete_list_menu:popover-open { animation: cete_select_in .14s ease-out; }
+  .cete_list_tabs::before { transition: transform var(--cete-move) var(--cete-ease); }
+  .cete_list_menu:popover-open { animation: cete_select_in var(--cete-fast) ease-out; }
 }
 @media (hover:none) {
   .cete_item .cete_item_tail :is(.cete_item_new,.cete_item_group,.cete_item_edit) { opacity: 1; }

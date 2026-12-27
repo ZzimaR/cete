@@ -29,7 +29,18 @@ dialog.cete_wizard[data-browse=true] {
 .cete_wizard .cete_dock_filters button:hover { background: var(--cete-hover); }
 .cete_wizard .cete_dock_filters button[aria-pressed=true] { background: var(--cete-session-selected); color: var(--cete-fg); font-weight: 600; box-shadow: 0 1px 3px #0000000c; }
 .cete_dock_filters svg { flex: none; }
-.cete_pier { margin-top: auto; margin-bottom: 11px; width: 100%; flex: 0 1 auto; min-height: 0; color: var(--cete-fg-3); opacity: .62; }
+.cete_pier { position: relative; margin-top: auto; width: 100%; flex: 0 0 auto; aspect-ratio: 96 / 72; color: var(--cete-fg); }
+.cete_pier > svg { display: block; width: 100%; height: 100%; }
+.cete_pier_water { opacity: .05; }
+.cete_pier_posts { opacity: .3; }
+.cete_pier_deck { opacity: .5; }
+.cete_pier_lamp { color: light-dark(#eda63a, #f5bd5c); }
+.cete_pier_ripple { opacity: .18; }
+.cete_pier > span { position: absolute; display: grid; }
+.cete_pier > span:nth-of-type(1) { left: 60%; top: 52%; }
+.cete_pier > span:nth-of-type(2) { left: 30%; top: 64%; }
+.cete_pier > span:nth-of-type(3) { left: 76%; top: 73%; }
+.cete_pier > span:nth-of-type(4) { left: 7%; top: 77%; }
 .cete_workspace_nav button.cete_dock_btn svg { width: 19px; height: 19px; margin-inline: -1px; }
 .cete_dock_mobile_filter { display: none; }
 .cete_dock_tabs, .cete_dock_search, .cete_dock_close { grid-area: 1/2; }
@@ -102,17 +113,16 @@ dialog.cete_wizard[data-browse=true] {
 .cete_hire li small { font-size: 12px; line-height: 1.5; color: var(--cete-fg-3); }
 .cete_hire li em { flex: none; font-style: normal; font-size: 12px; color: var(--cete-fg-3); }
 @media (prefers-reduced-motion:no-preference) {
-  .cete_dock_btn:is(:hover,:focus-visible) .cete_spout, .cete_dock_rail:hover .cete_spout { transform-origin: 10px 6px; animation: cete-spout .7s ease-out; }
-  .cete_dock_btn:is(:hover,:focus-visible) > svg, .cete_wizard_cards button:hover > .cete_av { animation: cete-swim .52s ease-in-out; }
-  .cete_skiff { animation: cete-bob 5s ease-in-out infinite; transform-origin: 140px 92px; }
-  .cete_gulls { animation: cete-drift 8s ease-in-out infinite alternate; }
-  .cete_wizard_cards button > svg { transition: transform .16s; }
+  .cete_dock_btn:is(:hover,:focus-visible) .cete_spout, .cete_dock_rail:hover .cete_spout { transform-origin: 10px 6px; animation: cete-spout var(--cete-slow) ease-out; }
+  .cete_dock_btn:is(:hover,:focus-visible) > svg, .cete_wizard_cards button:hover > .cete_av { animation: cete-swim var(--cete-slow) ease-in-out; }
+  .cete_pier > span { animation: cete-pier-swim 6s ease-in-out infinite alternate; }
+  .cete_pier > span:nth-of-type(2n) { animation-duration: 8s; animation-direction: alternate-reverse; }
+  .cete_wizard_cards button > svg { transition: transform var(--cete-fast); }
   .cete_wizard_cards button:hover > svg { transform: translateX(3px); }
 }
 @keyframes cete-spout { 0% { transform: scale(.3); opacity: 0; } 40% { transform: translateY(-1px) scale(1.12); } }
 @keyframes cete-swim { 35% { transform: translate(-2px,-2px) rotate(7deg); } 70% { transform: translateX(1px) rotate(-4deg); } }
-@keyframes cete-bob { 50% { transform: rotate(3deg) translateY(-1px); } }
-@keyframes cete-drift { to { transform: translate(-12px,3px); } }
+@keyframes cete-pier-swim { from { transform: translate(-5px, 1px); } to { transform: translate(6px, -2px); } }
 @container (max-width: 682px) {
   .cete_dock_rail { grid-area: 1/1/2/3; background: transparent; border: none; }
   .cete_dock_rail #cete-wizard-title { min-height: 68px; padding-left: 16px; font-size: 16px; }

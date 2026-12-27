@@ -28,7 +28,7 @@ export const projectStyles = `
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 .cete_proj_drawer_toggle:hover {
   background: var(--cete-hover);
@@ -53,7 +53,7 @@ export const projectStyles = `
   font-family: var(--cete-mono);
   font-size: 12px;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 .cete_header_cwd_pill > span:nth-child(2) {
   overflow: hidden;
@@ -90,7 +90,7 @@ export const projectStyles = `
   display: flex;
   flex-direction: column;
   min-height: 0;
-  animation: cete_panel_in 0.18s ease-out both;
+  animation: cete_panel_in var(--cete-move) ease-out both;
 }
 .cete_proj_drawer_head {
   display: flex;
@@ -266,7 +266,7 @@ export const projectStyles = `
 .cete_room_subject span { flex: 1; min-width: 0; white-space: pre-line; }
 .cete_room_subject[aria-expanded=false] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) {
-  .cete_room_subject svg { transition: transform .15s ease; }
+  .cete_room_subject svg { transition: transform var(--cete-fast) ease; }
 }
 .cete_room_subject[aria-expanded=true] svg { transform: rotate(180deg); }
 .cete_room_row .cete_timeline { padding: 10px; }
@@ -446,7 +446,7 @@ button.cete_proj_file_name:hover { color: var(--cete-accent); text-decoration: u
   flex: none;
   background: var(--cete-subtle);
   color: var(--cete-fg-3);
-  transition: filter 0.12s ease, border-color 0.12s ease;
+  transition: filter var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 .cete_perm_pill[data-tone='ok'] {
   background: color-mix(in srgb, var(--cete-ok) 14%, transparent);

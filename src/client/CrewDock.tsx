@@ -3,7 +3,8 @@ import { starters, type StarterId } from '../shared/starters.ts'
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import type { CollabTaskRecord, PublicBotRecord, TeamDraft } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
-import { BotAvatar, getPreset } from './avatars.tsx'
+import { BotAvatar, getPreset, PixelSprite } from './avatars.tsx'
+import { spriteFor } from './avatars/presets.ts'
 import { Icon } from './icons.tsx'
 import { avatarFor, relativeTime, ROOM_MODE_META, type BotStateFor } from './workbench/display.tsx'
 import { NeedMark } from './attention/NeedMark.tsx'
@@ -23,18 +24,23 @@ const symbols = {
 const filters = [{ id: 'all', label: '全部' }, ...categories] as const
 export type Specialty = CategoryId | 'all'
 
-function Lighthouse() {
-  return <svg className="cete_pier" aria-hidden="true" viewBox="0 0 190 136" fill="none"
-    stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round">
-    <path stroke="none" fill="currentColor" opacity=".07" d="m58 45 129-31v38L58 48z" />
-    <path opacity=".38" d="M0 95h26m50 0h114M0 100h47m13 0h65m34 0h31M21 109h43m11 0h9m43 0h45m-75 10h35" />
-    <path d="m9 100 10-6 6-1 7-6 10 1m23 0 10-2 9 9m-43-4 5-38h14l5 38M43 53h20v-4H43zM47 49v-7h12v7m-15-7 9-7 9 7zm9-7v-4" />
-    <path fill="currentColor" stroke="none" d="m46 60 15-5 1 8-17 6zm-2 17 19-6 1 8-21 7zM51 91v-4a2 2 0 0 1 4 0v4z"/>
-    <g className="cete_gulls"><path d="M94 34q5 0 7 4 1-5 6-6M119 25q4-1 6 3 1-4 5-5" /></g>
-    <g className="cete_skiff">
-      <path d="M124 94h32l-5 5h-22zM140 92V63l-14 28h14m4-22 9 21h-9z" />
-    </g>
-  </svg>
+/** The user's own agents swim below the pier. The ones at work come first. */
+function Pier({ bots, stateFor }: { bots: PublicBotRecord[]; stateFor: BotStateFor }) {
+  const working = (bot: PublicBotRecord) => stateFor(bot.id).state !== 'idle'
+  const crew = bots.filter(bot => bot.kind === 'bot' && getPreset(spriteFor(bot.avatarPreset, bot.id)))
+    .sort((a, b) => Number(working(b)) - Number(working(a))).slice(0, 4)
+  return <div className="cete_pier" aria-hidden="true">
+    <svg viewBox="0 0 96 72" fill="currentColor" shapeRendering="crispEdges">
+      <path className="cete_pier_water" d="M0 26h96v46H0z" />
+      <path className="cete_pier_posts" d="M7 23h3v17H7zM27 23h3v17h-3zM47 23h3v17h-3zM52 11h2v9h-2z" />
+      <path className="cete_pier_deck" d="M0 20h57v3H0z" />
+      <path className="cete_pier_lamp" d="M50 7h6v4h-6z" />
+      <path className="cete_pier_ripple" d="M62 26h9v1h-9zM78 26h12v1H78zM58 32h6v1h-6z" />
+    </svg>
+    {crew.map(bot => <span key={bot.id}>
+      <PixelSprite presetId={spriteFor(bot.avatarPreset, bot.id)!} size={24} state={stateFor(bot.id).state} animate={working(bot)} />
+    </span>)}
+  </div>
 }
 
 function roleIndex(id: RoleId) {
@@ -46,6 +52,7 @@ function roleIndex(id: RoleId) {
 type Props = {
   onButler?: () => void
   bots: PublicBotRecord[]
+  stateFor: BotStateFor
   openStarter: (id: StarterId) => void
   single: boolean
   disabled: boolean
@@ -94,7 +101,7 @@ export function MyCrew({ bots, query, stateFor, open, hire }: {
   </>
 }
 
-export function CrewDock({ onButler, bots, openStarter, single, disabled, category, select, query, clear, preview, mine }: Props) {
+export function CrewDock({ onButler, bots, stateFor, openStarter, single, disabled, category, select, query, clear, preview, mine }: Props) {
   const list = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { list.current?.scrollTo(0, 0) }, [category, query, single, Boolean(mine)])
   const words = query.trim().toLowerCase().split(/\s+/)
@@ -153,7 +160,7 @@ export function CrewDock({ onButler, bots, openStarter, single, disabled, catego
         {filters.map(({ id, label }) => <button type="button" key={id} aria-pressed={!mine && category === id}
           onClick={() => select(id)}><Icon name={symbols[id]} size={17} />{t(label)}</button>)}
       </div>
-      <Lighthouse />
+      <Pier bots={bots} stateFor={stateFor} />
     </aside>
     <div className="cete_dock_mobile_filter">
       <select aria-label={t('按职责筛选')} value={mine ? '' : category} onChange={e => select(e.currentTarget.value as Specialty)}>

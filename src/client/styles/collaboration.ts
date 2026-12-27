@@ -20,7 +20,7 @@ export const collaborationStyles = `
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease;
+  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 .cete_mode_pill[data-mode='roundtable'] {
   border-color: color-mix(in srgb, var(--cete-done) 30%, var(--cete-line));
@@ -48,7 +48,7 @@ export const collaborationStyles = `
   border-radius: 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
   padding: 6px;
-  animation: cete_fade 0.12s ease both;
+  animation: cete_fade var(--cete-fast) ease both;
 }
 .cete_pop_menu {
   left: 0;
@@ -70,7 +70,7 @@ export const collaborationStyles = `
   cursor: pointer;
   text-align: left;
   font: inherit;
-  transition: background 0.12s ease;
+  transition: background var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_pop_opt:hover { background: var(--cete-hover); }
@@ -104,7 +104,7 @@ export const collaborationStyles = `
   gap: 9px;
   padding: 6px 8px;
   border-radius: 10px;
-  transition: background 0.12s ease;
+  transition: background var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_roster_pop_row:hover { background: var(--cete-hover); }
@@ -148,7 +148,7 @@ export const collaborationStyles = `
   font: inherit;
   font-size: 12px;
   font-weight: 600;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 .cete_proj_btn {
   height: 26px;
@@ -166,7 +166,7 @@ export const collaborationStyles = `
   font: inherit;
   font-size: 12px;
   font-weight: 500;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_proj_btn:hover:not(:disabled) {
@@ -205,7 +205,7 @@ export const collaborationStyles = `
   background: color-mix(in srgb, var(--cete-accent) 5%, var(--cete-surface));
   border-bottom: 1px solid color-mix(in srgb, var(--cete-accent) 18%, var(--cete-line));
   font-size: 12px;
-  animation: cete_fade 0.16s ease both;
+  animation: cete_fade var(--cete-fast) ease both;
   flex: none;
 }
 .cete_relay_ribbon[data-waiting=true] .cete_relay_pulse {
@@ -351,7 +351,7 @@ export const collaborationStyles = `
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: transform 0.1s ease, filter 0.12s ease;
+  transition: transform var(--cete-fast) ease, filter var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_mention_pill:hover { filter: brightness(0.92); transform: translateY(-0.5px); }
@@ -473,7 +473,7 @@ export const collaborationStyles = `
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
   overflow: hidden;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+  transition: border-color var(--cete-fast) ease, box-shadow var(--cete-fast) ease, transform var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_hero_member_card:hover {
@@ -516,7 +516,7 @@ export const collaborationStyles = `
   background: transparent;
   color: var(--cete-fg-3);
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_hero_dm_btn:hover {

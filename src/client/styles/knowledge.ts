@@ -424,7 +424,7 @@ export const knowledgeStyles = `
   gap: 4px;
 }
 .cete_trace_chev {
-  transition: transform 0.15s ease;
+  transition: transform var(--cete-fast) ease;
 }
 .cete_trace_wrap[data-open='true'] .cete_trace_chev {
   transform: rotate(180deg);
@@ -557,7 +557,7 @@ export const knowledgeStyles = `
   font-size: 14px; font-weight: 600; list-style: none; cursor: pointer;
 }
 .cete_templates > summary::-webkit-details-marker { display: none; }
-.cete_templates > summary svg { color: var(--cete-fg-3); transition: transform .16s ease; }
+.cete_templates > summary svg { color: var(--cete-fg-3); transition: transform var(--cete-fast) ease; }
 .cete_templates[open] > summary svg { transform: rotate(90deg); }
 .cete_templates strong small { margin-inline-start: 8px; color: var(--cete-fg-3); font-size: 12px; font-weight: 450; }
 .cete_templates .cete_icon_btn { border: 1px solid var(--cete-line-strong); }
@@ -620,7 +620,7 @@ export const knowledgeStyles = `
   border: none;
   border-top: 1px solid var(--cete-line);
   cursor: pointer;
-  transition: background .14s;
+  transition: background var(--cete-fast);
 }
 .cete_example_list button:hover { background: var(--cete-hover); }
 .cete_example_list b { display: block; font-weight: 600; margin-bottom: 4px; color: var(--cete-fg); }

@@ -17,7 +17,7 @@ export const attentionStyles = `
   border: 1px solid color-mix(in srgb, var(--cete-amber) 55%, var(--cete-line));
   border-radius: 10px; background: var(--cete-surface);
   font-size: 13px; line-height: 1.5;
-  animation: cete_in 0.18s ease-out both;
+  animation: cete_in var(--cete-move) ease-out both;
 }
 .cete_approval > header { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cete_approval > header > strong { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }

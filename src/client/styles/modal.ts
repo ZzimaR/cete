@@ -13,7 +13,7 @@ export const modalStyles = `
   align-items: center;
   justify-content: center;
   padding: 24px;
-  animation: cete_fade 0.15s ease-out both;
+  animation: cete_fade var(--cete-fast) ease-out both;
   color: var(--dsw-alias-label-primary, #0f1115);
   font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
 }
@@ -32,7 +32,7 @@ export const modalStyles = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: cete_pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation: cete_pop var(--cete-move) cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 /* Every dialog has the same surface and the same dimmed page behind it. */
 .cete_modal, dialog.cete_profile {
@@ -104,7 +104,7 @@ export const modalStyles = `
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 .cete_segment_opt[data-active='true'] {
   background: var(--dsw-alias-bg-base, #fff);
@@ -135,7 +135,7 @@ export const modalStyles = `
   font: inherit;
   font-size: 11px;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_av_pick:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05)); color: var(--dsw-alias-label-primary, inherit); }
@@ -166,7 +166,7 @@ export const modalStyles = `
   border: none;
   cursor: pointer;
   box-shadow: inset 0 0 0 1px var(--cete-line-strong);
-  transition: box-shadow 0.12s ease;
+  transition: box-shadow var(--cete-fast) ease;
 }
 .cete_swatch[data-active='true'] {
   box-shadow: 0 0 0 2px var(--cete-surface), 0 0 0 4px var(--cete-accent);
@@ -193,7 +193,7 @@ export const modalStyles = `
   text-align: left;
   cursor: pointer;
   min-width: 0;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 .cete_member_pick > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_member_pick[data-active='true'] {
@@ -232,7 +232,7 @@ export const modalStyles = `
   color: var(--dsw-alias-label-primary, inherit);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+  transition: border-color var(--cete-fast) ease, background var(--cete-fast) ease, transform var(--cete-fast) ease;
 }
 .cete_role_card:hover {
   border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.2));
@@ -270,7 +270,7 @@ export const modalStyles = `
   font-weight: 700;
   color: var(--cete-on-accent, #fff);
   border: 1.5px solid var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.24));
-  transition: background 0.14s ease, border-color 0.14s ease;
+  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 .cete_role_card[data-active='true'] .cete_role_card_check {
   background: var(--dsw-alias-state-business-primary, #4d6bfe);
@@ -290,7 +290,7 @@ export const modalStyles = `
   user-select: none;
 }
 .cete_details > summary::-webkit-details-marker { display: none; }
-.cete_details > summary svg { transition: transform 0.15s ease; }
+.cete_details > summary svg { transition: transform var(--cete-fast) ease; }
 .cete_details[open] > summary svg { transform: rotate(90deg); }
 .cete_details_body { margin-top: 12px; display: flex; flex-direction: column; gap: 14px; }
 `

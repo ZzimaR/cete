@@ -11,7 +11,7 @@ export const previewStyles = `
   cursor: col-resize; touch-action: none;
 }
 .cete_preview_grip::after {
-  content: ''; position: absolute; left: 3px; width: 2px; height: 100%; transition: background .14s;
+  content: ''; position: absolute; left: 3px; width: 2px; height: 100%; transition: background var(--cete-fast);
 }
 .cete_preview_grip:is(:hover, :active, :focus-visible)::after { background: var(--cete-accent-ring); }
 .cete_preview_bar {
@@ -66,7 +66,7 @@ export const previewStyles = `
   .cete_preview_tabs .cete_icon_btn { width: 28px; height: 28px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cete_file_preview { animation: cete_preview_in .16s ease-out; }
+  .cete_file_preview { animation: cete_preview_in var(--cete-fast) ease-out; }
   @keyframes cete_preview_in { from { opacity: 0; transform: translateX(5px); } }
 }
 .cete_file_notice { padding: 24px 16px; line-height: 1.65; color: var(--cete-fg-2); }

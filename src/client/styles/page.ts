@@ -41,7 +41,7 @@ export const pageStyles = `
 .cete_agent_approval .cete_approval { max-width: none; margin: 0; }
 .cete_agent_row {
   display: flex; align-items: center; gap: 14px; width: calc(100% + 40px); min-height: 56px; margin-inline: -20px; padding: 9px 20px;
-  border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: start; cursor: pointer; transition: background .14s;
+  border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: start; cursor: pointer; transition: background var(--cete-fast);
 }
 .cete_agent_row:hover { background: var(--cete-hover); }
 .cete_agent_page .cete_set_card { overflow: hidden; }
