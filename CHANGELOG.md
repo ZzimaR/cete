@@ -8,6 +8,7 @@
 
 - **流程图和公式。** 回复里的 Mermaid 图直接画出来，可放大、可看源码，颜色跟随浅色或深色主题。数学公式按排版显示，写错的公式保持原文。金额和 `$HOME` 这类写法不会被当成公式。
 - **选中就能引用。** 在回复里选中一段话，点「引用追问」，这段话会随下一条消息一起发给模型。一条消息最多引用 5 段，可以来自不同的回复。
+- **群聊回复去掉外框。** 每条回复只留头像、名字和时间，排法和单聊一致，同一屏能看到更多内容。
 - **链接和表格更好认。** 回复里的链接和可打开的文件名改为蓝色，下划线变淡。表格按内容决定宽度，小表格不再撑满整行。
 - **推理强度跟着会话走。** 输入框右下角调整的推理强度只用于当前会话，新会话从智能体设置里的「默认推理强度」开始。以前在输入框里选过的强度保留为该智能体的默认值。模型仍属于智能体，对它的所有会话生效。
 - **工作时的动画。** 智能体思考时，状态文字前冒出像素气泡，调用工具时有一条小鱼游动，每换一步文字会轻轻浮上来。开启减少动效后保持静止。
@@ -32,6 +33,7 @@
 
 - **Diagrams and formulas.** Mermaid diagrams in replies are drawn in place. Enlarge them or view the source, and their colors follow the light or dark theme. Math is typeset, and invalid formulas stay as written. Prices and text such as `$HOME` are not treated as formulas.
 - **Quote a selection.** Select a passage in a reply and choose **Quote and ask** to send it along with your next message. One message can quote up to 5 passages, from different replies if you like.
+- **Room replies without boxes.** Each reply shows just the avatar, name and time, laid out like a direct chat, so more fits on the screen.
 - **Clearer links and tables.** Links and files you can open are now blue with a light underline. Tables size to their content, so small ones no longer stretch across the reply.
 - **Reasoning effort per session.** The effort set at the bottom right of the message box now applies to the open session only. New sessions start from **Default reasoning effort** in the agent's settings. A level you chose in the message box before stays as that agent's default. The model still belongs to the agent and applies to all of its sessions.
 - **Working animations.** Pixel bubbles rise next to the status line while an agent thinks, a small fish swims while it uses tools, and each new step floats into place. They stay still when motion is reduced.

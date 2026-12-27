@@ -25,6 +25,7 @@
 - **Quote a selection.** Select a passage in a reply and ask about it. One message can quote up to 5 passages.
 - **Simpler memory screens.** The memory page, the sources below a reply and the memory settings are reorganized, and one click takes you back to the original message.
 - **Avatars.** Use a photo as an avatar, or pick one of five new room pictures.
+- **Cleaner rooms.** Room replies no longer sit in boxes, links are blue, and small tables no longer stretch across the reply.
 - **Reasoning effort per session.** Each session keeps its own effort level.
 - **Clearer feedback.** Pixel animations show thinking and tool use, buttons respond when pressed, and icons show their names when you point at them.
 

@@ -387,28 +387,6 @@ export const conversationStyles = `
   margin-bottom: 6px;
   min-width: 0;
 }
-.cete_turn[data-role='bot'][data-room='true'] {
-  background: var(--cete-surface);
-  border: 1px solid var(--cete-line);
-  border-radius: 16px;
-  padding: 14px 18px 12px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.025);
-  transition: border-color var(--cete-fast) ease;
-}
-.cete_turn[data-role='bot'][data-room='true']:hover {
-  border-color: var(--cete-line-strong);
-}
-.cete_turn[data-role='bot'][data-room='true'][data-live='true'] {
-  border-color: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 36%, var(--cete-line));
-}
-.cete_turn[data-role='bot'][data-room='true'] .cete_turn_head {
-  padding-bottom: 8px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid color-mix(in srgb, var(--cete-line) 70%, transparent);
-}
-.cete_turn[data-role='bot'][data-room='true'] .cete_turn_time {
-  margin-left: auto;
-}
 .cete_turn_body, .cete_user_text { font-size: max(14px, 1em); }
 .cete_turn_body .cete_md { line-height: 1.72; }
 .cete_turn_body .cete_md .cete_md_bot_chip { margin-inline: 6px; max-width: calc(100% - 12px); }
@@ -720,8 +698,8 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 .cete_profile .cete_workspace_actions { justify-content: flex-start; margin-top: 16px; gap: 7px; flex-wrap: wrap; }
 .cete_profile .cete_btn { padding-inline: 9px; }
 @container conversation (min-width: 460px) {
-  .cete_turn[data-role=bot]:not([data-room=true]):has(> .cete_turn_head > :is(.cete_profile_trigger, .cete_av)) { padding-inline-start: 40px; }
-  .cete_turn[data-role=bot]:not([data-room=true]) > .cete_turn_head > :is(.cete_profile_trigger, .cete_av) { position: absolute; inset-inline-start: -40px; top: 0; }
+  .cete_turn[data-role=bot]:has(> .cete_turn_head > :is(.cete_profile_trigger, .cete_av)) { padding-inline-start: 40px; }
+  .cete_turn[data-role=bot] > .cete_turn_head > :is(.cete_profile_trigger, .cete_av) { position: absolute; inset-inline-start: -40px; top: 0; }
 }
 @container conversation (max-width: 440px) {
   .cete_shell .cete_edit_inline textarea.cete_textarea { font-size: 16px; }
