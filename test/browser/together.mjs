@@ -61,15 +61,16 @@ try {
       if (!response.ok) throw Error('Create failed: ' + response.status)
       return (await response.json()).bot.id
     }, body)
-    const suffix = zh ? '' : '2'
-    const names = ['Moby' + suffix, 'Lumi' + suffix]
+    // Suites share one host in CI, so these names must not belong to a starter agent or another suite.
+    const suffix = zh ? '-zh' : '-en'
+    const names = ['Pair-one' + suffix, 'Pair-two' + suffix]
     const [first, second] = names
     const ids = []
     for (const name of names) {
       ids.push(await add({ name, kind: 'bot', mode: 'chat', memoryWritePolicy: 'manual',
         modelConfig: { source: 'custom', model: name, baseUrl: `http://127.0.0.1:${server.address().port}/v1` } }))
     }
-    const room = 'Crew' + suffix
+    const room = 'Pair-room' + suffix
     await add({ name: room, kind: 'room', memberIds: ids, roomMode: 'relay', memoryWritePolicy: 'manual' })
     const enter = async () => {
       await page.reload()
@@ -117,7 +118,7 @@ try {
     await live.getByText(`${first} is writing.`).waitFor()
     assert.deepEqual(await turns.allTextContents(), names)
     a.finish('First is done.')
-    await shell.getByText('First is done.').waitFor()
+    await shell.locator('.cete_turn').getByText('First is done.').waitFor()
     await live.waitFor({ state: 'detached' })
     assert.deepEqual(await turns.allTextContents(), names)
 
@@ -133,7 +134,7 @@ try {
     const review = await call(second, 2)
     assert.ok(review.input.includes('The draft.'))
     review.finish('Reviewed.')
-    await shell.getByText('Reviewed.').waitFor()
+    await shell.locator('.cete_turn').getByText('Reviewed.').waitFor()
 
     // One stop ends every live reply and keeps what each had written.
     await input.fill(`@${first} @${second} again`)
