@@ -20,7 +20,6 @@ interface Props {
   setSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>
   setModeMenuOpen: React.Dispatch<React.SetStateAction<boolean>>
   setProjectDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
-  setCompactionExpanded: React.Dispatch<React.SetStateAction<boolean>>
   selectedName: string
   roomMembers: PublicBotRecord[]
   selectedBot: PublicBotRecord | null
@@ -30,24 +29,25 @@ interface Props {
   onHandoff: () => void
   activityCount: number
   onToggleActivity: () => void
+  onCompact?: () => void
+  compacting: boolean
   botStateFor: BotStateFor
   setEditorMode: (value: EditorMode) => void
   handleClearMessages: () => void
   refreshAll: (id?: string) => Promise<void>
   conversation: Pick<Conversation,
-    'sessionId' | 'messages' | 'setCompaction' | 'loadingEarlier' | 'sending' | 'setBannerError'>
+    'sessionId' | 'messages' | 'loadingEarlier' | 'sending' | 'setBannerError'>
 }
 
 export function ConversationHeader({
   archived, hasUnread, sidebarOpen, projectDrawerOpen, isBotActivityTab, modeMenuOpen, setSidebarOpen,
-  setModeMenuOpen, setProjectDrawerOpen, setCompactionExpanded, selectedName, roomMembers,
-  sessions, sessionTitle, onNewSession, onHandoff, activityCount, onToggleActivity,
+  setModeMenuOpen, setProjectDrawerOpen, selectedName, roomMembers,
+  sessions, sessionTitle, onNewSession, onHandoff, activityCount, onToggleActivity, onCompact, compacting,
   selectedBot, botStateFor, setEditorMode, handleClearMessages, refreshAll,
   conversation,
 }: Props) {
-  const { messages, setCompaction, loadingEarlier, sending, setBannerError } = conversation
+  const { messages, loadingEarlier, sending, setBannerError } = conversation
   const openPage = useContext(OpenPage)
-  const [compacting, setCompacting] = useState(false)
   const handleQuickRoomMode = async (nextMode: RoomMode) => {
     if (!selectedBot || selectedBot.kind !== 'room' || sending) return
     setModeMenuOpen(false)
@@ -269,20 +269,10 @@ export function ConversationHeader({
                 menu.open = false
                 openPage(undefined, menu.querySelector('summary') ?? event.currentTarget)
               }}><Icon name="globe" size={15} />{t("打开网页")}</button>}
-              <button type="button" className="cete_pop_opt" disabled={archived || sending || compacting || loadingEarlier || messages.length <= 4} onClick={event => {
+              <button type="button" className="cete_pop_opt" disabled={!onCompact} onClick={event => {
                 event.currentTarget.closest('details')?.removeAttribute('open')
-                if (!selectedBot) return
-                setCompacting(true)
-                void ceteApi.compactHistory(selectedBot.id, Math.min(6, Math.max(2, Math.floor(messages.length / 2))), conversation.sessionId)
-                  .then(res => {
-                    if (res.compaction) {
-                      setCompaction(res.compaction)
-                      setCompactionExpanded(true)
-                    }
-                  })
-                  .catch(err => setBannerError(err instanceof Error ? err.message : String(err)))
-                  .finally(() => setCompacting(false))
-              }}><Icon name="layers" size={15} />{compacting ? t("正在压缩…") : t("压缩上下文")}</button>
+                onCompact?.()
+              }}><Icon name="layers" size={15} />{compacting ? t("正在整理…") : t("整理较早的内容")}</button>
               <button type="button" className="cete_pop_opt" disabled={archived || sending || loadingEarlier || messages.length === 0} onClick={event => {
                 event.currentTarget.closest('details')?.removeAttribute('open')
                 void handleClearMessages()

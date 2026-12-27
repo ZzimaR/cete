@@ -75,24 +75,15 @@ button.cete_md_ref:hover { text-decoration-style: solid; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 5px 10px;
+  gap: 2px;
+  padding: 4px 6px 4px 14px;
   font-size: 12px;
   color: var(--cete-fg-3);
   border-bottom: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.05));
 }
 .cete_code_head > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cete_code_wrap[aria-pressed=true] { color: var(--cete-accent); background: var(--cete-accent-soft); }
-.cete_code_copy, .cete_code_wrap {
-  height: 28px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.cete_code_wrap:hover, .cete_code_copy:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.12)); color: var(--dsw-alias-label-primary, #111); }
+.cete_code_head .cete_icon_btn { width: 26px; height: 26px; border-radius: 6px; }
+.cete_code_head .cete_icon_btn[aria-pressed=false] { opacity: .55; }
 .cete_code_pre {
   margin: 0;
   padding: 14px 16px;

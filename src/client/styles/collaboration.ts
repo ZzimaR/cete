@@ -358,22 +358,13 @@ export const collaborationStyles = `
 }
 
 /* Dedicated DM Tool Step & Incoming Teammate DM Card */
-.cete_steps:has(> :only-child > .cete_dm_step:only-child) {
-  border: 0;
-  background: transparent;
-}
 .cete_dm_step > .cete_step_head {
   position: relative;
   isolation: isolate;
   height: auto;
-  min-height: 38px;
-  padding: 5px 10px;
-  gap: 8px;
-  border-radius: 10px;
+  min-height: 30px;
 }
 .cete_dm_toggle { flex: none; font: inherit; color: inherit; padding: 0; border: none; background: none; cursor: pointer; }
-.cete_dm_icon { display: inline-flex; color: var(--cete-fg-3); flex: none; }
-.cete_dm_step[data-status='error'] .cete_dm_icon { color: var(--cete-err); }
 .cete_dm_title {
   min-width: 0;
   font-weight: 500;
@@ -383,7 +374,7 @@ export const collaborationStyles = `
 }
 .cete_dm_title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cete_step_body.cete_dm_body {
-  padding: 6px 10px 10px;
+  padding: 6px 4px 10px 20px;
   gap: 16px;
 }
 .cete_dm_turn {
@@ -416,8 +407,7 @@ export const collaborationStyles = `
 .cete_dm_reply > .cete_md > :last-child { margin-bottom: 0; }
 .cete_dm_body > .cete_dm_sub { margin-top: 0; }
 @media (max-width: 600px) {
-  .cete_dm_step > .cete_step_head { padding-inline: 2px; gap: 6px; }
-  .cete_step_body.cete_dm_body { padding: 6px 2px 4px; }
+  .cete_step_body.cete_dm_body { padding: 6px 0 4px; }
   .cete_dm_speaker:has(.cete_md_bot_avatar) + * { padding-inline-start: 0; }
   .cete_dm_speaker { margin-bottom: 6px; }
 }

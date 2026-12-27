@@ -2,6 +2,7 @@ import { starters } from '../shared/starters.ts'
 import { useSyncExternalStore } from 'react'
 import { BUTLER_DESCRIPTION, BUTLER_NAME } from '../shared/butler.ts'
 import { en } from './en-strings.ts'
+import { enHost } from './en-host.ts'
 
 export type CeteLocale = 'zh' | 'en'
 
@@ -98,8 +99,24 @@ export function installLocaleBridge(bridge?: {
   return () => off?.()
 }
 
+// Host messages arrive with their values already filled in, so match them by shape.
+const hostShapes = Object.entries(enHost).filter(([zh]) => zh.includes('{a}')).map(([zh, english]) => ({
+  english,
+  names: [...zh.matchAll(/\{([a-c])\}/g)].map(match => match[1]!),
+  shape: new RegExp('^' + zh.split(/\{[a-c]\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([\\s\\S]+?)') + '$'),
+}))
+
+function hostMessage(zh: string): string | undefined {
+  if (!/\p{Script=Han}/u.test(zh)) return
+  if (Object.hasOwn(enHost, zh)) return enHost[zh]
+  for (const { shape, names, english } of hostShapes) {
+    const match = shape.exec(zh)
+    if (match) return english.replace(/\{([a-c])\}/g, (_, name: string) => t(match[names.indexOf(name) + 1]!))
+  }
+}
+
 export function t(zh: string, params?: Record<string, string | number>): string {
-  const template = locale === 'en' && Object.hasOwn(en, zh) ? en[zh]! : zh
+  const template = locale !== 'en' ? zh : Object.hasOwn(en, zh) ? en[zh]! : hostMessage(zh) ?? zh
   if (!params) return template
   return template.replace(/\{(\w+)\}/g, (match, name: string) => {
     const value = params[name]

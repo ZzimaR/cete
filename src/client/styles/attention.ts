@@ -48,7 +48,6 @@ export const attentionStyles = `
 .cete_ending summary { width: fit-content; cursor: pointer; font-size: 12px; color: var(--cete-fg-3); }
 .cete_ending code { display: block; padding: 4px 0; font-size: 12px; color: var(--cete-fg-2); white-space: pre-wrap; }
 .cete_ending_actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.cete_step[data-waiting] :is(.cete_step_icon, .cete_step_dur) { color: var(--cete-amber); }
 
 .cete_queue_held {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;

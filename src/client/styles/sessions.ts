@@ -182,6 +182,9 @@ export const sessionStyles = `
   content: ''; position: absolute; top: 0; bottom: 0; left: -6px; width: 1px;
   background: color-mix(in srgb, var(--cete-fg-3) 19%, transparent);
 }
+.cete_channels[data-plain=true] .cete_item[data-channel=true] { margin-left: 0; padding: 6px 9px; }
+.cete_channels[data-plain=true] .cete_item[data-channel=true]::before { content: none; }
+.cete_channels[data-plain=true] .cete_tree_sessions[data-channel=true] { margin-left: 20px; }
 .cete_tree_node { display: flex; flex-direction: column; }
 .cete_tree_toggle {
   flex: none;

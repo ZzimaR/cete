@@ -517,42 +517,36 @@ export const conversationStyles = `
 .cete_reply_preference input { accent-color: var(--cete-accent); width: 17px; height: 17px; }
 .cete_pref_hint { font-size: 13px; color: var(--cete-fg-3); line-height: 1.6; }
 .cete_process { min-width: 0; max-width: 100%; }
-.cete_process[open] { width: 100%; }
-.cete_process > summary {
-  display: inline-flex;
-  max-width: 100%;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+/* Working and finished replies share this line, so nothing moves when a reply ends. */
+.cete_process_line {
+  display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   min-height: 28px;
-  cursor: pointer;
+  min-width: 0;
   color: var(--cete-fg-3);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.5;
   list-style: none;
 }
-.cete_process > summary > svg { flex: none; }
-.cete_process > summary > span, .cete_steps_toggle_label { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
-.cete_process > summary::-webkit-details-marker { display: none; }
-.cete_process > summary:hover, .cete_process[open] > summary { color: var(--cete-fg-2); }
-.cete_process:not([open]) summary > svg:last-child { transform: rotate(-90deg); }
-.cete_process_body {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-  margin: 4px 0 6px 6px;
-  padding: 1px 0 1px 15px;
-  border-inline-start: 1px solid var(--cete-line);
+summary.cete_process_line { cursor: pointer; border-radius: 6px; }
+.cete_process_line::-webkit-details-marker { display: none; }
+.cete_process_line > * { flex: none; }
+.cete_process_line > strong { color: var(--cete-fg-2); font-weight: 550; font-variant-numeric: tabular-nums; }
+.cete_process_line > strong[data-waiting] { color: var(--cete-amber); }
+.cete_process_line > span:not([class]) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cete_process_target {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--cete-mono); font-size: 12px;
 }
-.cete_process_body .cete_think_body { border: 0; padding: 0 0 4px 19px; }
-.cete_process_body > .cete_think_body { padding-left: 0; }
-.cete_process_body .cete_step_head { padding-inline: 0 4px; gap: 6px; }
-.cete_process_body .cete_step_icon { width: 14px; }
-.cete_process_body .cete_steps { min-height: 0; }
+.cete_process_failed { color: var(--cete-err); }
+.cete_process_clock { margin-inline-start: auto; color: var(--cete-fg-4); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cete_process_line > svg { color: var(--cete-fg-4); transition: transform .16s ease; }
+.cete_process:not([open]) > .cete_process_line > svg { transform: rotate(-90deg); }
+.cete_process[open] > .cete_process_line, summary.cete_process_line:hover { color: var(--cete-fg-2); }
+.cete_process_body { display: flex; flex-direction: column; min-width: 0; padding: 2px 0 6px; }
 .cete_process_body .cete_steps > div { max-height: min(48vh, 480px); overflow-y: auto; }
-.cete_msg_actions,
-.cete_msg_actions:focus-within { opacity: 1; }
+.cete_msg_actions { transition: opacity .16s ease; }
 .cete_msg_actions .cete_icon_btn { width: 26px; height: 26px; }
 .cete_msg_meta {
   display: flex;
@@ -566,36 +560,12 @@ export const conversationStyles = `
   overflow-wrap: anywhere;
 }
 
-/* Thinking block */
+/* Thinking and tool steps read as one list. */
 .cete_think { align-self: stretch; min-width: 0; }
-.cete_think_head {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 8px 0 6px;
-  margin-left: -6px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--cete-fg-3);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  max-width: 100%;
-}
-@media (hover: hover) {
-  .cete_think_head:hover { background: var(--cete-hover); color: var(--cete-fg-2); }
-}
-.cete_diving > svg, .cete_think_head > svg:first-child { color: var(--cete-fg-3); }
-.cete_think_timer { font-size: 12px; color: var(--cete-fg-4); font-variant-numeric: tabular-nums; }
-.cete_think_chev { transition: transform 0.15s ease; transform: rotate(-90deg); opacity: 0.7; }
-.cete_think[data-open='true'] .cete_think_chev { transform: none; }
 .cete_think_body {
   overflow-wrap: anywhere;
-  margin: 6px 0 2px 1px;
-  padding: 2px 0 2px 14px;
-  border-left: 2px solid var(--cete-line-strong);
+  margin: 2px 0 8px;
+  padding: 0 8px 0 20px;
   font-size: 13px;
   line-height: 1.65;
   color: var(--cete-fg-3);
@@ -603,53 +573,20 @@ export const conversationStyles = `
   max-height: 260px;
   overflow-y: auto;
 }
-.cete_think_body[data-live='true'] {
-  max-height: 150px;
-}
+.cete_think_head + .cete_collapse .cete_think_body { margin-top: 0; }
+.cete_process_body > .cete_think:only-child .cete_think_body { padding-left: 0; }
+.cete_think_body[data-live='true'] { max-height: 150px; }
 
-/* Tool steps */
-.cete_steps {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  max-width: 100%;
-}
-.cete_steps_toggle {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 5px 12px 5px 10px;
-  flex-wrap: wrap;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--cete-fg-3);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .cete_steps_toggle:hover { background: var(--cete-hover); color: var(--cete-fg-2); }
-}
-.cete_steps_toggle_label { color: var(--cete-fg-3); flex: 0 1 auto; min-width: 0; line-height: 1.45; }
-.cete_steps_toggle > svg { flex: none; }
-.cete_steps_toggle { flex-wrap: nowrap; }
-.cete_steps_scroll {
-  max-height: 280px;
-  overflow-y: auto;
-}
-.cete_step_head { border-radius: 6px; }
+.cete_steps { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
 .cete_step_head {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 9px;
-  height: 34px;
-  padding: 0 12px 0 10px;
+  gap: 8px;
+  height: 30px;
+  padding: 0 4px 0 0;
   border: none;
+  border-radius: 6px;
   background: transparent;
   color: var(--cete-fg-2);
   font: inherit;
@@ -657,45 +594,46 @@ export const conversationStyles = `
   text-align: left;
   cursor: pointer;
 }
-@media (hover: hover) {
-  .cete_step_head:hover { background: var(--cete-hover); }
+/* A dot for each step. A failed one is a red square, so it also differs in shape. */
+.cete_step_icon { width: 12px; height: 12px; flex: none; display: grid; place-items: center; }
+.cete_step_icon::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--cete-fg-4); }
+.cete_step[data-status='running'] .cete_step_icon::before, .cete_think[data-live='true'] .cete_step_icon::before {
+  background: none; box-shadow: 0 0 0 1.5px var(--cete-fg-3);
 }
-.cete_step_icon {
-  width: 18px;
-  height: 18px;
-  border-radius: 6px;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--cete-fg-3);
+.cete_step[data-waiting] .cete_step_icon::before { background: var(--cete-amber); box-shadow: none; }
+.cete_step[data-status='error'] .cete_step_icon::before { border-radius: 0; background: var(--cete-err); }
+.cete_step[data-status='error'] .cete_step_name { color: var(--cete-err); }
+.cete_step[data-waiting] .cete_step_dur { color: var(--cete-amber); }
+.cete_step_head > svg { transition: transform .16s ease, opacity .16s ease; }
+.cete_step_head[aria-expanded=true] > svg, .cete_step_head:has([aria-expanded=true]) > svg { transform: rotate(90deg); }
+@media (hover: hover) {
+  .cete_step_head:is(:hover, [aria-expanded=true]) .cete_step_name { color: var(--cete-fg); }
+  .cete_step_head:not(:hover, :focus-visible, [aria-expanded=true], :has([aria-expanded=true])) > svg { opacity: 0; }
 }
 .cete_step[data-status='error'] .cete_step_dur { color: var(--cete-err); }
-.cete_step .cete_step_name.cete_shimmer { color: transparent; font-family: inherit; }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .cete_shell .cete_shimmer, .cete_step .cete_step_name.cete_shimmer {
+  .cete_shell .cete_shimmer {
     animation: none;
     color: var(--cete-fg-2);
     -webkit-text-fill-color: currentColor;
     background: none;
   }
 }
-.cete_step[data-status='error'] .cete_step_icon { color: var(--cete-err); background: color-mix(in srgb, var(--cete-err) 12%, transparent); }
 .cete_step_head > svg { flex: none; color: var(--cete-fg-3); }
-.cete_step_name { font-size: 13px; color: var(--cete-fg-3); flex: none; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cete_step_name { font-size: 13px; color: var(--cete-fg-2); flex: none; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_step_args {
+  flex: 1;
   min-width: 0;
-  font-size: 13px;
-  color: var(--cete-fg-2);
+  font: 12px var(--cete-mono);
+  color: var(--cete-fg-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .cete_step_dur { font-size: 12px; color: var(--cete-fg-4); font-variant-numeric: tabular-nums; flex: none; }
-.cete_step[data-status=done] button.cete_step_head[aria-expanded=false]:not(:hover):not(:focus-visible) .cete_step_dur { display: none; }
 .cete_step_body {
   min-width: 0;
-  padding: 2px 6px 10px 20px;
+  padding: 2px 4px 10px 20px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -813,11 +751,9 @@ export const conversationStyles = `
 }
 @container conversation (max-width: 440px) {
   .cete_shell .cete_edit_inline textarea.cete_textarea { font-size: 16px; }
-  .cete_think_head { min-height: 36px; }
-  .cete_process_body { padding-left: 10px; margin-left: 4px; }
-  .cete_steps_toggle { min-height: 38px; gap: 4px 6px; }
-  .cete_step > button.cete_step_head { gap: 6px; padding-inline: 8px; min-height: 40px; }
-  .cete_step > button.cete_step_head[aria-expanded=true] { height: auto; padding-block: 6px; }
+  .cete_process_line { min-height: 36px; }
+  .cete_step_head { gap: 6px; min-height: 40px; }
+  .cete_step_head[aria-expanded=true] { height: auto; padding-block: 6px; }
   .cete_step_head[aria-expanded=true] .cete_step_args { display: none; }
   .cete_step_head[aria-expanded=true] .cete_step_name { white-space: normal; overflow-wrap: anywhere; max-width: none; flex: 1; }
   .cete_step_body { padding: 2px 0 8px; }
@@ -827,17 +763,9 @@ export const conversationStyles = `
   .cete_header_left > .cete_icon_btn { flex: none; }
 }
 
-.cete_msg_actions .cete_remember_btn {
-  width: auto;
-  gap: 4px;
-  padding: 0 6px;
-  font-size: 12px;
-}
+/* With a mouse, the actions wait for the pointer. Touch screens always show them. */
 @media (hover: hover) and (pointer: fine) {
-  .cete_turn:not(:last-child):not(:hover):not(:focus-within) .cete_msg_actions { opacity: 0; }
-}
-@media (max-width: 767px) {
-  .cete_remember_btn span { display: none; }
+  .cete_turn:not(:hover, :focus-within) .cete_msg_actions { opacity: 0; }
 }
 
 .cete_jump:has(span) { width: auto; gap: 5px; padding: 0 12px; border-radius: 16px; color: var(--cete-accent); }

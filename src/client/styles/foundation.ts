@@ -39,8 +39,14 @@ export const foundationStyles = `
   --dsw-alias-label-secondary: var(--cete-fg-2);
   --dsw-alias-label-tertiary: var(--cete-fg-3);
   --dsw-alias-label-caption: var(--cete-fg-4);
+  /* Code and tables sit on the same warm paper as the text around them. */
+  --dsw-alias-markdown-code-block: color-mix(in srgb, var(--cete-fg) 3%, transparent);
+  --dsw-alias-markdown-inline-code: color-mix(in srgb, var(--cete-fg) 7%, transparent);
+  --dsw-alias-markdown-tag: color-mix(in srgb, var(--cete-fg) 7%, transparent);
+  --dsw-alias-border-l1: var(--cete-line);
   --dsw-alias-border-l2: var(--cete-line);
   --dsw-alias-border-l3: var(--cete-line-strong);
+  --dsw-alias-border-l4: var(--cete-line-strong);
   --dsw-alias-state-business-primary: var(--cete-accent);
   --dsw-alias-state-success-primary: light-dark(#157a49, #52d191);
   --dsw-alias-state-error-primary: light-dark(#c8233c, #ff8f9f);

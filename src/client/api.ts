@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import type { ApprovalDecision, AttentionSnapshot, ChangeDetail } from '../shared/types.ts'
 import type { SessionAccess, SessionListItem, SessionRecord } from '../shared/sessions/catalog.ts'
 import type { Consolidation, Finding, MemorySource } from '../shared/consolidation.ts'
@@ -128,7 +129,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     const errObj = parsed as { error?: string; code?: string } | null
-    throw new Error(errObj?.error || `Request failed (HTTP ${res.status})`, { cause: errObj?.code })
+    throw new Error((errObj?.error && t(errObj.error)) || `Request failed (HTTP ${res.status})`, { cause: errObj?.code })
   }
   return parsed as T
 }
@@ -651,7 +652,7 @@ export const ceteApi = {
           // Non-JSON error body; fall through to raw text / HTTP status
         }
       }
-      throw new Error(parsedError || txt || `HTTP ${res.status}`)
+      throw new Error((parsedError && t(parsedError)) || txt || `HTTP ${res.status}`)
     }
 
     if (!res.body) return

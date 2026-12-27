@@ -24,38 +24,35 @@ export const composerStyles = `
 .cete_meter span[data-pressure=true] { color: var(--cete-amber); }
 .cete_meter:is(:hover,[aria-expanded=true]) { color: var(--cete-accent); background: var(--cete-hover); }
 .cete_meter_card {
-  position: absolute; z-index: 18; left: 0; bottom: calc(100% + 2px); width: min(100%, 320px); white-space: normal;
-  padding: 14px 16px; box-sizing: border-box; max-height: min(580px, 75dvh); overflow-y: auto; overscroll-behavior: contain;
+  position: absolute; z-index: 18; left: 0; bottom: calc(100% + 2px); width: min(100%, 300px); white-space: normal;
+  padding: 16px; box-sizing: border-box; max-height: min(580px, 75dvh); overflow-y: auto; overscroll-behavior: contain;
   background: var(--cete-surface); border: 1px solid var(--cete-line); border-radius: 16px;
   box-shadow: 0 2px 5px #19181508, 0 10px 30px -10px #19181530;
-  display: grid; gap: 6px; color: var(--cete-fg-2); font-size: 12px; line-height: 1.5;
+  display: grid; gap: 12px; color: var(--cete-fg-2); font-size: 13px; line-height: 1.5;
 }
-.cete_meter_card strong { color: var(--cete-fg); font-size: 14px; margin-bottom: 2px; white-space: nowrap; }
-.cete_meter_card strong small { color: var(--cete-fg-3); font-weight: 450; overflow: hidden; text-overflow: ellipsis; }
-.cete_meter_card :is(h4,strong), .cete_meter_card > div, .cete_meter_parts > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.cete_meter_card > .cete_meter_parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(137px, 100%), 1fr)); gap: 4px 16px; }
-.cete_meter_card h4 { border-top: 1px solid var(--cete-line); padding-top: 10px; margin: 5px 0 0; font: inherit; font-weight: 600; }
-.cete_meter_card b { color: var(--cete-fg); font-weight: 550; font-variant-numeric: tabular-nums; }
+.cete_meter_card :is(header,footer,li) { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.cete_meter_card strong { color: var(--cete-fg); font-size: 14px; font-weight: 600; }
+.cete_meter_card header > span { color: var(--cete-fg-3); font-size: 12px; }
+.cete_meter_card header[data-pressure=true] :is(strong,span) { color: var(--cete-amber); }
 .cete_meter_card p { color: var(--cete-fg-3); font-size: 12px; line-height: 1.55; margin: 0; }
-.cete_meter_card > .cete_meter_bands, .cete_meter_card > .cete_meter_line {
-  height: 6px; gap: 2px; overflow: hidden; border-radius: 6px; background: var(--cete-subtle);
-}
-.cete_meter_card > div > i { height: 100%; background: var(--cete-accent); }
-.cete_meter_card span > i { display: inline-block; height: 7px; width: 7px; border-radius: 50%; margin-right: 7px; }
-.cete_meter_card i[data-band="0"] { background: light-dark(#2e5be8, #709bff); }
-.cete_meter_card i[data-band="1"] { background: light-dark(#157a49, #52d191); }
-.cete_meter_card i[data-band="2"] { background: light-dark(#d97706, #f5bd5c); }
-.cete_meter_card i[data-band="3"] { background: light-dark(#6366f1, #a5b4fc); }
-.cete_meter_live i { width: 4px; height: 4px; background: var(--cete-accent); border-radius: 50%; }
+.cete_meter_bar { display: flex; height: 6px; gap: 2px; overflow: hidden; border-radius: 6px; background: var(--cete-line); }
+.cete_meter_bar i { min-width: 2px; }
+.cete_meter_card ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.cete_meter_card li { justify-content: flex-start; }
+.cete_meter_card li > i { width: 8px; height: 8px; border-radius: 50%; background: var(--cete-line-strong); }
+.cete_meter_card li > b { margin-inline-start: auto; color: var(--cete-fg-2); font-weight: 450; font-variant-numeric: tabular-nums; }
+/* One ink in three strengths. The labels carry the meaning. */
+.cete_meter_card i[data-band="0"] { background: var(--cete-fg); }
+.cete_meter_card i[data-band="1"] { background: color-mix(in srgb, var(--cete-fg) 60%, var(--cete-surface)); }
+.cete_meter_card i[data-band="2"] { background: color-mix(in srgb, var(--cete-fg) 34%, var(--cete-surface)); }
+.cete_meter_card > .cete_btn { justify-content: center; width: 100%; }
+.cete_meter_card footer { color: var(--cete-fg-3); font-size: 12px; }
+.cete_meter_card footer button { display: inline-flex; align-items: center; gap: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   .cete_meter_card { animation: cete-meter-open .16s ease-out; }
   .cete_meter { transition: color .16s, background .16s; }
-  .cete_meter_live i { animation: cete-pulse-dot 1.2s ease-in-out infinite alternate; }
-  .cete_meter_live i:nth-child(2) { animation-delay: .18s; }
-  .cete_meter_live i:last-child { animation-delay: .36s; }
 }
 @keyframes cete-meter-open { from { opacity: .2; transform: translateY(4px); } }
-@keyframes cete-pulse-dot { 0%, 30% { opacity: .45; } 75%, 100% { transform: translateY(-2px); } }
 @container (max-width: 570px) {
   .cete_telemetry:has(.cete_meter_cache) .cete_meter_draft { display: none; }
 }
@@ -236,6 +233,10 @@ export const composerStyles = `
   background: transparent; color: inherit; font: inherit; border: 0; border-radius: 10px; cursor: pointer;
 }
 .cete_model_menu > button span { text-align: left; flex: 1; }
+/* Long lists scroll. The link to all settings stays in view. */
+.cete_model_list { max-height: min(320px, 50dvh); overflow-y: auto; overscroll-behavior: contain; }
+.cete_model_list button > span { flex: 1; text-align: left; }
+.cete_model_list small { margin-inline-start: 8px; color: var(--cete-fg-3); font-size: 12px; font-weight: 450; }
 .cete_model_menu button:is(:hover,:focus-visible) { background: var(--cete-hover); }
 .cete_model_menu button[aria-pressed=true] { font-weight: 600; }
 .cete_model_menu .cete_model_settings { margin-top: 6px; position: relative; }

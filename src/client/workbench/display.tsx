@@ -15,6 +15,12 @@ export function modelLabel(id: string): string {
   }
 }
 
+/** Prefer the short name used across the app. Fall back to the one the provider gives. */
+export function modelName(model: { id: string; name: string }): string {
+  const label = modelLabel(model.id)
+  return label === model.id ? model.name : label
+}
+
 export type EditorMode = { open: boolean; openModel?: boolean; permissions?: boolean; workspace?: boolean; memory?: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }
 export type BotStateFor = (id: string) => {
   state: AvatarState

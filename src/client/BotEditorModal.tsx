@@ -116,7 +116,7 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
             <>
               <span className="cete_select_dot" data-ok={selectedModel.available} />
               <span className="cete_select_name">{selectedModel.name}</span>
-              <span className="cete_select_tag">{selectedModel.providerName}</span>
+              <span className="cete_select_tag">{t(selectedModel.providerName)}</span>
               {!selectedModel.available ? <span className="cete_select_warn">{t("未配置凭据")}</span> : null}
             </>
           ) : (
@@ -189,7 +189,7 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
                     {!m.available ? <span className="cete_select_warn">{t("未配置凭据")}</span> : null}
                   </div>
                   <span className="cete_select_opt_sub">
-                    {m.providerName}{m.description ? ` · ${m.description}` : ''}
+                    {t(m.providerName)}{m.description ? ` · ${m.description}` : ''}
                   </span>
                 </div>
                 {active ? <span className="cete_select_check"><Icon name="check" size={14} strokeWidth={2.2} /></span> : null}

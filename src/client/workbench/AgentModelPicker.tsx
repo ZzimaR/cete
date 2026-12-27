@@ -1,0 +1,84 @@
+import { useId, useState } from 'react'
+import type { AvailableModelInfo, CeteStatusSnapshot, PublicBotRecord } from '../../shared/types.ts'
+import { ceteApi } from '../api.ts'
+import { t } from '../i18n.ts'
+import { Icon } from '../icons.tsx'
+import { ModelControl, PickerMenu } from './ComposerControls.tsx'
+import { modelLabel, modelName } from './display.tsx'
+
+/** Choose the model and thinking level of one agent without leaving the conversation. */
+export function AgentModelPicker({ bot, status, onSaved, onMore }: {
+  bot: PublicBotRecord
+  status?: Pick<CeteStatusSnapshot, 'models' | 'defaultSelection'> | null
+  onSaved: (bot: PublicBotRecord) => void
+  /** Open the full model settings of this agent. */
+  onMore: () => void
+}) {
+  const config = bot.modelConfig
+  const inherited = status?.defaultSelection
+  const models = config.source === 'custom' ? [] : status?.models ?? []
+  const find = (provider?: string, model?: string) => models.find(item => item.id === model && item.provider === provider)
+  const reasoning = find(config.provider || inherited?.provider, config.model || inherited?.model)?.reasoning
+  const level = config.reasoningEffort || (!config.model && inherited?.reasoningEffort) || reasoning?.defaultEffort
+  const effort = reasoning?.efforts.find(item => item.id === level)
+  const modelId = useId()
+  const effortId = useId()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<'model' | 'effort'>()
+  const save = async (kind: 'model' | 'effort', modelConfig: { provider?: string; model?: string; reasoningEffort?: string }) => {
+    if (busy) return
+    setBusy(true)
+    setFailed(undefined)
+    try {
+      onSaved(await ceteApi.saveBot({ id: bot.id, name: bot.name, modelConfig }))
+      document.getElementById(kind === 'model' ? modelId : effortId)?.hidePopover()
+    } catch {
+      setFailed(kind)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const choose = (next?: AvailableModelInfo) => {
+    const levels = (next ?? find(inherited?.provider, inherited?.model))?.reasoning?.efforts ?? []
+    void save('model', {
+      provider: next?.provider ?? '', model: next?.id ?? '',
+      // Another model may not have the level chosen for this one.
+      ...(config.reasoningEffort && !levels.some(item => item.id === config.reasoningEffort) ? { reasoningEffort: '' } : {}),
+    })
+  }
+  // Models without a key cannot answer. Keep the current one visible so the choice is never blank.
+  const offered = models.filter(item => item.available || (item.id === config.model && item.provider === config.provider))
+  const providers = [...new Set(offered.map(item => item.provider))]
+  const option = (key: string, name: string, note: string, selected: boolean, pick: () => void) =>
+    <button type="button" key={key} aria-pressed={selected} disabled={busy} onClick={pick}>
+      <span>{name}{note && <small>{note}</small>}</span>{selected && <Icon name="check" size={15} />}
+    </button>
+  const hasMenu = offered.length > 0
+  return <>
+    <ModelControl model={modelLabel(config.model || inherited?.model || t("默认模型"))} scope={t("只用于「{name}」", { name: bot.name })}
+      modelTarget={hasMenu ? modelId : undefined} onEdit={hasMenu ? undefined : onMore}
+      reasoning={effort && reasoning ? {
+        id: effortId, selected: effort.id, inherited: !config.reasoningEffort, busy, error: failed === 'effort',
+        options: reasoning.efforts.map(item => ({ id: item.id, name: t(item.name) })),
+        select: value => save('effort', { reasoningEffort: value }), reset: () => void save('effort', { reasoningEffort: '' }),
+      } : undefined} />
+    {hasMenu && <PickerMenu id={modelId} label={t("「{name}」使用的模型", { name: bot.name })}>
+      <div className="cete_model_list">
+        {option('', t("跟随默认"), inherited ? modelLabel(inherited.model) : '', !config.model, () => choose())}
+        {providers.map(provider => {
+          const group = offered.filter(item => item.provider === provider)
+          return <div key={provider} role="group" aria-label={t(group[0]!.providerName)}>
+            {providers.length > 1 && <div className="cete_model_heading">{t(group[0]!.providerName)}</div>}
+            {group.map(item => option(provider + item.id, modelName(item), item.available ? '' : t("未配置凭据"),
+              item.id === config.model && provider === config.provider, () => choose(item)))}
+          </div>
+        })}
+      </div>
+      <button type="button" className="cete_model_settings" disabled={busy} onClick={() => {
+        document.getElementById(modelId)?.hidePopover()
+        onMore()
+      }}><Icon name="settings" size={15} /><span>{t("更多模型设置")}</span><Icon name="chevronRight" size={13} /></button>
+      {failed === 'model' && <div role="alert">{t("设置未保存")}</div>}
+    </PickerMenu>}
+  </>
+}

@@ -154,7 +154,7 @@ try {
   await shell.getByRole('tab', { name: '内置模板' }).click()
   // One-click install the deep-research skill template
   const researchCard = shell.locator('.cete_skill_card').filter({ hasText: '深度调研' })
-  const installed = researchCard.getByText('已添加', { exact: true })
+  const installed = researchCard.getByRole('button', { name: '已添加', exact: true })
   const install = researchCard.getByRole('button', { name: '添加到技能库', exact: true })
   await installed.or(install).first().waitFor()
   if (!await installed.isVisible()) await install.click()

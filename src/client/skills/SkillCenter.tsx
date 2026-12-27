@@ -455,25 +455,21 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
       </div>
 
       {showTemplates && <details className="cete_templates" open={filter === 'builtin' || skills.length === 0 || !!query.trim()}>
-        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t("内置技能模板（一键添加到技能库）")}</summary>
-        <div className="cete_skill_grid" style={{ marginTop: 10 }}>
+        <summary><Icon name="chevronRight" size={14} />{t("内置技能模板")}</summary>
+        <div className="cete_skill_grid">
           {templates.map(tpl => {
             const installed = existingNames.has(tpl.name.toLowerCase())
             return (
               <div className="cete_skill_card" key={tpl.id}>
                 <div className="cete_cfg_head">
-                  <strong>{tpl.name}</strong>
-                  <span className="cete_chip">{tpl.category}</span>
+                  <strong>{tpl.name}<small>{tpl.category}</small></strong>
+                  <button type="button" className="cete_icon_btn" disabled={saving || installed}
+                    title={installed ? t("已添加") : t("添加到技能库")} aria-label={installed ? t("已添加") : t("添加到技能库")}
+                    onClick={() => void installTemplate(tpl)}>
+                    <Icon name={installed ? 'check' : 'plus'} size={16} />
+                  </button>
                 </div>
                 <p className="cete_skill_card_desc">{tpl.description}</p>
-                <button
-                  type="button"
-                  className="cete_btn cete_btn_sm"
-                  disabled={saving || installed}
-                  onClick={() => void installTemplate(tpl)}
-                >
-                  {installed ? t("已添加") : t("添加到技能库")}
-                </button>
               </div>
             )
           })}

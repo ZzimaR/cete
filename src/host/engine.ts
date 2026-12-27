@@ -64,7 +64,7 @@ import type { CeteStore } from './store.ts'
 
 import { buildDmRosterHint } from './collaboration/prompts.ts'
 import { MAX_DM_DEPTH, validateTaskConstraints, type CollaborationTurnTools, type DelegationOptions } from './collaboration/turn-tools.ts'
-import { listDshModels, resolveModelRoute } from './model-routing.ts'
+import { effectiveSelection, listDshModels, resolveModelRoute } from './model-routing.ts'
 import { safeGetService } from './services.ts'
 import { ToolCatalog } from './turns/tool-catalog.ts'
 import { runCustomOpenAiTurn } from './turns/custom-openai.ts'
@@ -892,7 +892,7 @@ export class CeteRuntime {
       hasJobs: Boolean(safeGetService(this.ctx, 'jobs')),
       hasApproval: Boolean(safeGetService(this.ctx, 'approval')),
       permissionPresets: this.getPermissionPresets(),
-      defaultSelection,
+      defaultSelection: effectiveSelection(this.getConfig(), models, defaultSelection),
       models,
     }
   }

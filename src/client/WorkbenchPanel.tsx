@@ -268,6 +268,22 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     selectedId, sessions.key, mainView === 'chat', scrollRef, setAtBottom, conversation,
   )
   const [compactionExpanded, setCompactionExpanded] = useState(false)
+  const [compactingKey, setCompactingKey] = useState('')
+  const canCompact = !archived && !sending && !compactingKey && !loadingEarlier && messages.length > 4
+  const compactEarlier = async () => {
+    if (!selectedBot || compactingKey) return
+    setCompactingKey(sessions.key)
+    try {
+      const { compaction } = await ceteApi.compactHistory(selectedBot.id, Math.min(6, Math.max(2, Math.floor(messages.length / 2))), sessionId)
+      if (!compaction) return
+      conversation.setCompaction(compaction)
+      setCompactionExpanded(true)
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setCompactingKey('')
+    }
+  }
   const updateInboxCounts = useCallback((unread: number, active: number) => {
     setStatus(prev => prev && (prev.unreadInboxCount !== unread || prev.activeTasksCount !== active)
       ? { ...prev, unreadInboxCount: unread, activeTasksCount: active } : prev)
@@ -782,7 +798,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           isBotActivityTab={isBotActivityTab} modeMenuOpen={modeMenuOpen}
           setSidebarOpen={setSidebarOpen} setModeMenuOpen={setModeMenuOpen}
           setProjectDrawerOpen={setProjectDrawerOpen}
-          setCompactionExpanded={setCompactionExpanded} selectedName={selectedName}
+          onCompact={canCompact ? () => void compactEarlier() : undefined} compacting={compactingKey === sessions.key} selectedName={selectedName}
           roomMembers={roomMembers} selectedBot={selectedBot}
           sessions={sessions}
           sessionTitle={sessions.active ? titleFor(sessions.active) : ''}
@@ -1077,6 +1093,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               onEditAccess={() => setEditorMode({ open: true, target: selectedBot, ...(!window.ceteDesktop && selectedBot.kind === 'bot' && selectedBot.mode === 'chat'
                 ? { openModel: true } : { workspace: true }) })}
               onEditModel={() => setEditorMode({ open: true, openModel: true, target: selectedBot })} inlineStop={inlineStop} arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
+              onCompact={canCompact ? () => void compactEarlier() : undefined} compacting={compactingKey === sessions.key} onUsage={() => openPage('usage')}
               roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
               selectedSkillIds={selectedSkillIds} setSelectedSkillIds={setSelectedSkillIds}
               textareaRef={textareaRef} selectedIdRef={selectedIdRef} conversation={conversation} />
