@@ -2,7 +2,8 @@ import { feedbackEligible, type FeedbackHistory } from '../memory/feedback.ts'
 import { canJudge, selectForTurn, type Judgments, type SelectedMemory } from '../memory/judgment.ts'
 import type { LessonRef } from '../memory/evidence.ts'
 import type { BotRecord, ContextTrace, JudgmentRef, MemoryScope, MessageRecord, SkillRecord } from '../../shared/types.ts'
-import { atlasLine, dueLine, recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/retrieval.ts'
+import { atlasLine } from '../memory/atlas-assembly.ts'
+import { dueLine, recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
 import { estimateTokens, truncateToTokenBudget } from './budget.ts'
@@ -112,7 +113,7 @@ function formatStructuredMemories(items: SelectedMemory[], input: BuildTurnConte
       return `[${guidance}] ${record.pinned ? '[置顶] ' : ''}[${label}] ${content}`
     }
     const timeline = agreementTimeline(list, input)
-    const lines = list.filter(i => !timeline.has(i)).map(item => `- ${item.atlas ? atlasLine(item) : format(item)}`)
+    const lines = list.filter(i => !timeline.has(i)).map(item => `- ${item.atlas ? atlasLine(item.content, item.atlas) : format(item)}`)
     for (const item of list) if (item.reviewCue) lines.push(item.reviewCue)
     if (timeline.size) {
       lines.push('以下按本会话用户消息从早到晚排列。根据所问的时间和条件，依次应用变更。新约定只替换相同范围的旧约定，例外只在对应条件下生效。',

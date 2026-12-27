@@ -2,6 +2,7 @@ import { diversify, rankCompanions, duplicateKey } from './diversity.ts'
 import { collectExceptions, type Consolidation } from '../../shared/consolidation.ts'
 import { formatRule, readRule } from '../../shared/lesson-rules.ts'
 import { supportBonus } from './evidence.ts'
+import { assembleAtlas } from './atlas-assembly.ts'
 import type { AtlasRead } from './atlas-reader.ts'
 import type { AtlasSource, MemoryRecord, MessageRecord } from '../../shared/types.ts'
 import { estimateTokens } from '../context/budget.ts'
@@ -46,13 +47,6 @@ export interface RecalledMemoryItem {
   due?: boolean
   sourceIds?: string[]
   consolidationId?: string
-}
-
-export function atlasLine(item: RecalledMemoryItem) {
-  const span = item.atlas!.spans[0]!
-  const d = new Date(span.at)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `【${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}】用户：${item.content}`
 }
 
 export function dueLine(content: string) {
@@ -592,36 +586,10 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     remaining--
   }
   if (focus) {
-    // A reminder chain and each attested projection are indivisible.
-    const chosen: RecalledMemoryItem[] = []
-    const add = (records: MemoryRecord[], agenda: boolean) => {
-      if (!records.length || records.length > remaining) return
-      const batch: RecalledMemoryItem[] = []
-      for (const record of records) {
-        const content = focus.presentation.get(record.id)
-        const spans = focus.spans(record)
-        if (!content || !spans.length || !record.sourceMessageId) return
-        if (!agenda && chosen.some(i => i.content === content)) return
-        batch.push({ record, content, atlas: { messageId: record.sourceMessageId, version: record.updatedAtMs, spans } })
-      }
-      const all = [...chosen, ...batch]
-      const hint = agenda ? focus.hint : focus.check(all.map(i => i.record))
-      const cost = all.reduce((n, i) => n + estimateTokens(atlasLine(i)) + OVERHEAD_TOKENS, 0)
-        + estimateTokens(hint || (focus.agenda.length && chosen.length ? focus.hint : ''))
-      if (usedTokens + cost > tokenBudget) return
-      chosen.push(...batch)
-      remaining -= batch.length
-      if (hint) {
-        for (const i of chosen) delete i.reviewCue
-        chosen.at(-1)!.reviewCue = hint
-      }
-    }
-    add(focus.agenda, true)
-    for (const record of focus.evidence) add([record], false)
-    for (const item of chosen) {
-      usedTokens += estimateTokens(atlasLine(item)) + OVERHEAD_TOKENS + estimateTokens(item.reviewCue ?? '')
-      items.push(item)
-    }
+    const quotes = assembleAtlas(focus, remaining, tokenBudget - usedTokens, OVERHEAD_TOKENS)
+    items.push(...quotes.items)
+    usedTokens += quotes.tokens
+    remaining -= quotes.items.length
   }
   // Reserve a usable excerpt per source, then finish higher ranked records
   // before spending any spare space on fragments that still won't fit.
