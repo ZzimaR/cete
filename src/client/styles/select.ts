@@ -132,10 +132,17 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select) {
     box-sizing: border-box; margin-block: 6px; padding: 6px;
     min-width: max(anchor-size(width), 144px); max-width: min(320px, 94vw); max-height: min(330px, 46dvh);
-    overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--cete-line-strong) transparent;
+    overflow: auto; overscroll-behavior: contain;
     color: var(--cete-fg); background: var(--cete-surface); border: 1px solid var(--cete-line);
     border-radius: 16px; box-shadow: var(--cete-picker-shadow); font: inherit;
   }
+  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select)::-webkit-scrollbar { width: 8px; }
+  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select)::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--cete-fg) 18%, transparent); background-clip: padding-box; border: 2px solid transparent; border-radius: 10px;
+  }
+  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select)::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--cete-fg) 34%, transparent); }
+  /* The ends stay clear of the round corners. */
+  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select)::-webkit-scrollbar-track { background: transparent; margin-block: 10px; }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select optgroup {
     padding: 6px 0 0; border-top: 1px solid var(--cete-line); margin-top: 4px;
     font-size: 12px; font-weight: 500; color: var(--cete-fg-3);

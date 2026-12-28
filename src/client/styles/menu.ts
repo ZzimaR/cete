@@ -2,9 +2,10 @@ export const menuStyles = `
 /* ── Menus: one surface and one row ── */
 .cete_popover {
   position: fixed; inset: auto; margin: 0; box-sizing: border-box; min-width: 168px; max-width: calc(100vw - 16px);
-  max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
-  scrollbar-color: var(--cete-line-strong) transparent; font-size: 13px;
+  max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain;
+  font-size: 13px;
 }
+.cete_shell .cete_popover::-webkit-scrollbar-track { margin-block: 10px; }
 .cete_popover[data-ready=false] { opacity: 0; }
 :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) {
   --cete-picker-shadow: 0 1px 2px light-dark(#1018200d, #00000066), 0 6px 16px -4px light-dark(#1018201a, #00000066),

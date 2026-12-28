@@ -20,7 +20,7 @@ export const previewStyles = `
 }
 .cete_preview_tabs {
   display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0;
-  overflow-x: auto; scrollbar-width: thin; padding-block: 4px;
+  overflow-x: auto; padding-block: 4px;
 }
 .cete_preview_tabs > div {
   display: flex; align-items: center; flex: 0 0 auto; min-width: 0; max-width: min(224px, 100%);

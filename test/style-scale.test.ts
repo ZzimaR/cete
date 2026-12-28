@@ -48,3 +48,10 @@ test('Every style sheet closes what it opens', () => {
     assert.equal(css.split('{').length, css.split('}').length, file)
   }
 })
+
+test('Scrollbars share one look', () => {
+  // The system draws arrows and a wider bar as soon as either property is set. `none` hides the bar of a tab row.
+  const own = files.filter(file => /scrollbar-color|scrollbar-width: thin/.test(read(file).replace(/\/\*[\s\S]*?\*\//g, ''))).map(file => file.replaceAll('\\', '/'))
+  // Touch screens and high contrast keep the system's bar in the sidebar.
+  assert.deepEqual(own, ['styles/sessions.ts'])
+})

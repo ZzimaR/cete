@@ -112,7 +112,7 @@ button.cete_md_ref {
 /* Formulas are native MathML in the reader's own math font. */
 .cete_md math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Noto Sans Math", math; font-size: 1.08em; line-height: normal; text-indent: 0; }
 .cete_md math * { border-color: currentColor; }
-.cete_formula { display: block; margin: 12px 0; padding: 2px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.cete_formula { display: block; margin: 12px 0; padding: 2px 0; overflow-x: auto; overflow-y: hidden; }
 .cete_formula math { display: block math; width: 100%; font-size: 1.15em; }
 .cete_md :is(.tml-right) { text-align: right; }
 .cete_md :is(.tml-left) { text-align: left; }
@@ -123,7 +123,7 @@ button.cete_md_ref {
 .cete_diagram:has(.cete_diagram_image) .cete_diagram_tools { opacity: 0; transition: opacity var(--cete-fast); }
 .cete_diagram:is(:hover, :focus-within) .cete_diagram_tools { opacity: 1; }
 @media (hover: none) { .cete_diagram .cete_diagram_tools { opacity: 1; } }
-.cete_diagram_image { display: flex; width: 100%; overflow-x: auto; scrollbar-width: thin; padding: 20px 16px; border: 0; background: none; cursor: zoom-in; }
+.cete_diagram_image { display: flex; width: 100%; overflow-x: auto; padding: 20px 16px; border: 0; background: none; cursor: zoom-in; }
 .cete_diagram_image img { display: block; max-width: 100%; max-height: 520px; width: auto; height: auto; margin: auto; object-fit: contain; }
 .cete_diagram_image:focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: -3px; border-radius: 10px; }
 .cete_diagram_wait { display: grid; place-items: center; min-height: 160px; font-size: 13px; color: var(--cete-fg-3); }

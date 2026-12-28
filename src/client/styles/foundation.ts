@@ -100,15 +100,16 @@ ${otherThemes}
   -webkit-box-shadow: 0 0 0 1000px var(--cete-surface) inset;
   -webkit-text-fill-color: var(--cete-fg);
 }
-.cete_shell ::-webkit-scrollbar { width: 8px; height: 8px; }
-.cete_shell ::-webkit-scrollbar-thumb {
-  background: var(--dsw-alias-scrollbar-bg-l2, rgba(128, 128, 128, 0.25));
+/* One scrollbar everywhere: thin, round and without arrows. Setting scrollbar-width or scrollbar-color brings the system's back. */
+:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar { width: 8px; height: 8px; }
+:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--cete-fg) 18%, transparent);
   border-radius: 10px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-.cete_shell ::-webkit-scrollbar-thumb:hover { background-color: var(--dsw-alias-scrollbar-hover-l2, rgba(128, 128, 128, 0.4)); }
-.cete_shell ::-webkit-scrollbar-track { background: transparent; }
+:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--cete-fg) 34%, transparent); }
+:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar-track { background: transparent; }
 
 /* ── Generic controls ───────────────────────────────────────────────────────── */
 .cete_icon_btn {
