@@ -278,12 +278,6 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   position: absolute;
   inset: auto 12px calc(100% - 4px);
   z-index: 12;
-  padding: 6px;
-  border-radius: 10px;
-  border: 1px solid var(--cete-line);
-  background: var(--cete-surface);
-  box-shadow: var(--cete-picker-shadow);
-  animation: cete_fade var(--cete-fast) ease;
 }
 .cete_viewer_options small { display: block; padding: 6px 10px; color: var(--cete-fg-3); }
 .cete_viewer_options button, .cete_viewer_options form {
@@ -296,7 +290,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   color: var(--cete-fg);
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: 10px;
   cursor: pointer;
   font-size: 13px;
 }

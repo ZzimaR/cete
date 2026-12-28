@@ -144,7 +144,7 @@ export function Viewer({ identity, warning, dark, onSettings, onToggleTheme, onU
         <Icon name="settings" size={15} />{t("设置")}<kbd aria-hidden="true">{shortcutKeys('settings')}</kbd>
       </button>
       <button type="button" onClick={onToggleTheme}>
-        <Icon name={dark ? 'sun' : 'moon'} size={15} />{dark ? t("切换浅色主题") : t("切换深色主题")}
+        <Icon name={dark ? 'sun' : 'moon'} size={15} />{dark ? t("切换到浅色") : t("切换到深色")}
       </button>
       <button type="button" onClick={() => { close(); onUsage() }}>
         <Icon name="chart" size={15} />{t("用量与预算")}

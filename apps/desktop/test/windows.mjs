@@ -560,9 +560,9 @@ try {
       await shot('settings-' + i)
       if (await tab.innerText() === '外观') {
         const pick = (group, option) => page.getByRole('radiogroup', { name: group, exact: true }).getByRole('radio', { name: option, exact: true }).check()
-        await pick('主题', '深色')
-        for (const [colors, expected] of [['暖白', '#1F1F1E'], ['海雾', '#171C22']]) {
-          await pick('配色', colors)
+        await pick('显示模式', '深色')
+        for (const [colors, expected] of [['warm', '#1F1F1E'], ['mist', '#171C22']]) {
+          await page.getByLabel('主题', { exact: true }).selectOption(colors)
           await page.waitForTimeout(150)
           assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor()), expected)
         }
@@ -619,7 +619,7 @@ try {
         await page.getByLabel('减少动效').check()
         await page.waitForFunction(() => document.getAnimations().every(a => a.animationName !== 'cete-fin'))
         await page.getByLabel('减少动效').uncheck()
-        await pick('主题', '跟随系统')
+        await pick('显示模式', '跟随系统')
         await pick('消息字号', '默认')
       }
       if (await tab.innerText() === '输入与通知') {

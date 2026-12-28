@@ -86,11 +86,11 @@ code.cete_set_value { font-family: var(--cete-mono); font-size: 12px; }
 
 .cete_set_toggle { cursor: pointer; }
 .cete_set_toggle input {
-  flex: none; appearance: none; width: 40px; height: 23px; margin: 0; border-radius: 999px; cursor: pointer;
+  flex: none; appearance: none; width: 40px; height: 23px; margin: 0; border-radius: 999px; corner-shape: round; cursor: pointer;
   background: color-mix(in srgb, var(--cete-fg) 26%, var(--cete-surface)); transition: background var(--cete-fast);
 }
 .cete_set_toggle input::before {
-  content: ''; display: block; width: 17px; height: 17px; margin: 3px; border-radius: 50%; background: #fff;
+  content: ''; display: block; width: 17px; height: 17px; margin: 3px; border-radius: 50%; corner-shape: round; background: #fff;
   box-shadow: 0 1px 2px #0003; transition: transform var(--cete-fast);
 }
 .cete_set_toggle input:checked { background: var(--cete-brand); }
@@ -108,7 +108,7 @@ code.cete_set_value { font-family: var(--cete-mono); font-size: 12px; }
 }
 .cete_set_segments label:hover span { color: var(--cete-fg); }
 .cete_set_segments input:checked + span {
-  background: var(--cete-session-selected); color: var(--cete-fg); font-weight: 550; box-shadow: 0 1px 3px #0000001c;
+  background: light-dark(var(--cete-surface), color-mix(in srgb, var(--cete-fg) 17%, var(--cete-surface))); color: var(--cete-fg); font-weight: 550; box-shadow: 0 1px 3px #0000001c;
 }
 .cete_set_segments input:focus-visible + span { outline: 2px solid var(--cete-accent); outline-offset: 1px; }
 
