@@ -23,7 +23,7 @@ export const composerStyles = `
   position: absolute; z-index: 18; left: 0; bottom: calc(100% + 2px); width: min(100%, 300px); white-space: normal;
   padding: 16px; box-sizing: border-box; max-height: min(580px, 75dvh); overflow-y: auto; overscroll-behavior: contain;
   background: var(--cete-surface); border: 1px solid var(--cete-line); border-radius: 16px;
-  box-shadow: 0 2px 5px #19181508, 0 10px 30px -10px #19181530;
+  box-shadow: var(--cete-shadow-card);
   display: grid; gap: 12px; color: var(--cete-fg-2); font-size: 13px; line-height: 1.5;
 }
 .cete_meter_card :is(header,footer,li) { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
@@ -68,7 +68,7 @@ export const composerStyles = `
   right: 0;
   top: -24px;
   height: 24px;
-  background: linear-gradient(180deg, transparent, var(--dsw-alias-bg-base, #fff));
+  background: linear-gradient(180deg, transparent, var(--dsw-alias-bg-base));
   pointer-events: none;
 }
 .cete_composer {
@@ -243,11 +243,11 @@ export const composerStyles = `
 }
 .cete_effort_water {
   position: absolute; inset: 0 auto 0 -10px; overflow: hidden; padding-left: 10px;
-  box-sizing: content-box; border-radius: 10px 0 0 10px; background: light-dark(#9ec4ed, #42639b);
+  box-sizing: content-box; border-radius: 10px 0 0 10px; background: var(--cete-wave-pale);
 }
 .cete_effort_water svg { position: absolute; left: 0; top: 0; max-width: none; }
-.cete_effort_water path:first-child { fill: light-dark(#477fc7, #699eec); }
-.cete_effort_water path:last-child { fill: light-dark(#285aa4, #93bbff); }
+.cete_effort_water path:first-child { fill: var(--cete-wave); }
+.cete_effort_water path:last-child { fill: var(--cete-wave-deep); }
 .cete_effort_rail i, .cete_effort_rail span {
   position: absolute; top: 50%; transform: translate(-50%, -50%); border-radius: 50%;
 }

@@ -642,7 +642,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               <div className="cete_hero"><DivingIndicator label={t("加载中…")} /></div>
             ) : !selectedBot ? (
               <div className="cete_hero">
-                <WelcomeTide><BotAvatar preset="pod" seed="pod" color="#1e3a8a" letter="C" size={72} animate /></WelcomeTide>
+                <WelcomeTide><BotAvatar preset="pod" seed="pod" letter="C" size={72} animate /></WelcomeTide>
                 <div className="cete_hero_title">{t("欢迎来到 Cete")} </div>
                 <div className="cete_hero_desc">{t("在鱼才码头挑选智能体，或添加一组团队模板。")}</div>
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => setWizard('single')}>

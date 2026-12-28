@@ -19,7 +19,7 @@ export const deliveryStyles = `
 .cete_change_entry > span:first-of-type { overflow-wrap: anywhere; flex: 1; }
 .cete_counts { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cete_changes > .cete_text_action { margin-left: 10px; }
-:is(.cete_counts,.cete_diff) [data-kind=add] { color: light-dark(#157647,#77d9a0); }
+:is(.cete_counts,.cete_diff) [data-kind=add] { color: var(--cete-ok); }
 :is(.cete_counts,.cete_diff) [data-kind=delete] { color: var(--cete-err); }
 .cete_file_source.cete_diff { padding: 8px 0 20px; }
 .cete_diff_row {

@@ -1,5 +1,5 @@
 import mermaid from 'mermaid'
-import { themes, type ThemeColor, type ThemeName } from '../../themes/index.ts'
+import { diagramColors, themes, type ThemeColor, type ThemeName } from '../../themes/index.ts'
 
 /**
  * Built as its own file (lib/diagram.js) and loaded when the first diagram appears.
@@ -22,22 +22,16 @@ function mix(from: string, to: string, share: number) {
 function baseColors(theme: ThemeName, dark: boolean) {
   const color = (name: ThemeColor) => themes[theme].colors[name][dark ? 1 : 0]
   const surface = color('surface'), raised = color('surface-2'), line = color('fg-4'), text = color('fg')
+  const hue = diagramColors[dark ? 'dark' : 'light']
   return {
     background: surface, edgeLabelBackground: surface, primaryTextColor: text, textColor: text, lineColor: line,
     secondaryColor: raised, secondaryBorderColor: mix(raised, line, .4), tertiaryColor: mix(surface, raised, .5), tertiaryBorderColor: mix(raised, line, .22),
-    ...(dark ? { primaryColor: '#2f3a57', primaryBorderColor: '#5f7bc4', noteBkgColor: '#453f2c', noteBorderColor: '#7a6d42' }
-      : { primaryColor: '#eef2fd', primaryBorderColor: '#9db3f0', noteBkgColor: '#fdf6e3', noteBorderColor: '#e0cf9c' }),
+    primaryColor: hue.box, primaryBorderColor: hue.boxLine, noteBkgColor: hue.note, noteBorderColor: hue.noteLine,
   }
 }
 
-/** Slices, branches and timelines need colours that can be told apart. */
-const series = {
-  light: ['#b3c4f5', '#f5caa6', '#b2dcbc', '#e6bcd9', '#eed993', '#aed5e2'],
-  dark: ['#4a62a8', '#96633f', '#47795a', '#85547a', '#80713c', '#437488'],
-}
-
 function variables(base: ReturnType<typeof baseColors>, dark: boolean) {
-  const colors = series[dark ? 'dark' : 'light']
+  const colors = diagramColors[dark ? 'dark' : 'light'].series
   const text = base.textColor, values: Record<string, string | boolean> = {
     ...base, darkMode: dark, fontSize: '14px', titleColor: text, signalColor: base.lineColor, signalTextColor: text,
     pieStrokeColor: base.background, pieOuterStrokeWidth: '0px', pieStrokeWidth: '2px', pieOpacity: '1', pieTitleTextSize: '16px',

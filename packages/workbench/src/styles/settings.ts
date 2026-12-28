@@ -8,7 +8,7 @@ export const settingsStyles = `
 .cete_set_layout { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(220px, 24cqi, 268px) minmax(0, 1fr); }
 .cete_set_nav {
   display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; overflow-y: auto; padding: 0 12px 16px;
-  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1, #f7f8fa)); border-right: .5px solid var(--cete-line);
+  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1)); border-right: .5px solid var(--cete-line);
 }
 .cete_set_top { flex: none; display: flex; align-items: center; min-height: 52px; padding-left: max(0px, var(--dsh-frame-leading-clearance, 0px) - 12px); }
 .cete_set_back {
@@ -45,7 +45,7 @@ export const settingsStyles = `
 .cete_set_tabs button:hover { background: var(--cete-hover); color: var(--cete-fg); }
 .cete_set_tabs button[aria-selected=true] {
   background: var(--cete-session-selected); color: var(--cete-fg); font-weight: 600;
-  box-shadow: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 .5px var(--cete-line);
+  box-shadow: var(--cete-shadow-selected);
 }
 .cete_set_tabs button[aria-selected=true] svg { color: var(--cete-fg); }
 

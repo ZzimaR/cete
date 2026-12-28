@@ -34,7 +34,7 @@ dialog.cete_wizard[data-browse=true] {
 .cete_pier_water { opacity: .05; }
 .cete_pier_posts { opacity: .3; }
 .cete_pier_deck { opacity: .5; }
-.cete_pier_lamp { color: light-dark(#eda63a, #f5bd5c); }
+.cete_pier_lamp { color: color-mix(in srgb, var(--cete-amber) 72%, var(--cete-surface)); }
 .cete_pier_ripple { opacity: .18; }
 .cete_pier > span { position: absolute; display: grid; }
 .cete_pier > span:nth-of-type(1) { left: 60%; top: 52%; }

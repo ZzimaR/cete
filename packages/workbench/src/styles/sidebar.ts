@@ -6,7 +6,7 @@ export const sidebarStyles = `
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1, #f7f8fa));
+  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1));
   border-right: 0.5px solid var(--cete-line);
   transition: margin-left var(--cete-move) ease, opacity var(--cete-move) ease, visibility var(--cete-move);
 }
@@ -44,7 +44,7 @@ export const sidebarStyles = `
   align-items: center;
   gap: 2px;
 }
-.cete_brand_logo { display: inline-flex; }
+.cete_brand_logo { display: inline-flex; }
 
 .cete_sidebar_scroll {
   flex: 1;
@@ -114,7 +114,7 @@ export const sidebarStyles = `
 }
 .cete_item[data-selected='true'] {
   background: var(--cete-session-selected);
-  box-shadow: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 .5px var(--cete-line);
+  box-shadow: var(--cete-shadow-selected);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cete_brand_logo:hover .cete_logo_svg { transform: translateY(-1px) rotate(-5deg); }

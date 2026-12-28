@@ -30,7 +30,7 @@ export const responsiveStyles = `
   position: absolute;
   inset: 0;
   z-index: 39;
-  background: rgba(0, 0, 0, 0.36);
+  background: var(--cete-scrim);
   animation: cete_fade var(--cete-fast) ease both;
 }
 @media (max-width: 767px) {

@@ -36,7 +36,7 @@ export const configStyles = `
   height: auto;
   margin: 0 auto;
   border-radius: 16px;
-  box-shadow: 0 0 0 1px var(--dsw-alias-border-l2, #8884);
+  box-shadow: 0 0 0 1px var(--dsw-alias-border-l2);
 }
 
 .cete_cfg_wrap {
@@ -76,7 +76,7 @@ export const configStyles = `
 
 /* ── Chat Tool Card (tool.call.toolview) ────────────────────────────────────── */
 .cete_tool_card {
-  border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1));
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 10px;
   background: var(--cete-rail);
   margin: 4px 0;
@@ -88,7 +88,7 @@ export const configStyles = `
   width: 100%;
   border: none;
   background: transparent;
-  color: var(--dsw-alias-label-primary, inherit);
+  color: var(--dsw-alias-label-primary);
   padding: 8px 12px;
   display: flex;
   align-items: center;
@@ -100,7 +100,7 @@ export const configStyles = `
 
 @media (hover: hover) {
   .cete_tool_head:hover {
-    background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.04));
+    background: var(--dsw-alias-interactive-bg-hover);
   }
 }
 
@@ -112,7 +112,7 @@ export const configStyles = `
 .cete_tool_summary {
   flex: 1;
   min-width: 0;
-  color: var(--dsw-alias-label-tertiary, #6b7280);
+  color: var(--dsw-alias-label-tertiary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -121,7 +121,7 @@ export const configStyles = `
 
 .cete_tool_body {
   padding: 10px 12px;
-  border-top: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-base, transparent);
   max-height: 300px;
   overflow-y: auto;

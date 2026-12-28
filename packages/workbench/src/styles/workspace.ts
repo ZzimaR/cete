@@ -14,13 +14,13 @@ export const workspaceStyles = `
 .cete_workspace_nav .cete_nav_more svg:last-child { width: 13px; height: 13px; margin-left: auto; color: var(--cete-fg-4); }
 .cete_workspace_nav .cete_nav_badge {
   position: static; margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-  background: var(--cete-brand, var(--cete-accent)); color: #fff; font-size: 11px; font-weight: 600;
+  background: var(--cete-brand); color: var(--cete-canvas); font-size: 11px; font-weight: 600;
   display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; box-shadow: none;
 }
 .cete_workspace_nav .cete_nav_badge_run { background: var(--cete-ok); }
 .cete_workspace_nav button:hover { background: var(--cete-hover); }
 .cete_workspace_nav button[data-active=true] {
-  background: var(--cete-session-selected); font-weight: 600; box-shadow: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 .5px var(--cete-line);
+  background: var(--cete-session-selected); font-weight: 600; box-shadow: var(--cete-shadow-selected);
 }
 .cete_workspace_nav button:focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: 1px; }
 .cete_workspace_nav button:is(:hover, :focus-visible, [data-active=true]) svg { color: var(--cete-accent); }
@@ -119,7 +119,7 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
 .cete_edit_inline { display: flex; flex-direction: column; gap: 8px; min-width: 240px; }
 .cete_edit_inline_acts { display: flex; justify-content: flex-end; gap: 6px; }
 .cete_md_task { list-style: none; display: flex; align-items: flex-start; gap: 6px; margin-left: -16px; }
-.cete_md_task > input[type='checkbox'] { margin-top: 4px; accent-color: var(--cete-accent); pointer-events: none; }
+.cete_md_task > input[type='checkbox'] { margin-top: 4px; accent-color: var(--cete-accent); pointer-events: none; }
 .cete_skill_card {
   display: flex;
   flex-direction: column;
@@ -130,8 +130,8 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   background: var(--cete-surface);
   transition: border-color var(--cete-fast) ease, transform var(--cete-fast) ease;
 }
-.cete_skill_card:hover { border-color: var(--cete-line-strong); }
-.cete_skill_card_desc { font-size: 13px; line-height: 1.6; color: var(--cete-fg-3); flex: 1; }
+.cete_skill_card:hover { border-color: var(--cete-line-strong); }
+.cete_skill_card_desc { font-size: 13px; line-height: 1.6; color: var(--cete-fg-3); flex: 1; }
 .cete_confirm_check { margin-top: 10px; font-size: 13px; color: var(--cete-fg-2); }
 .cete_composer_right { display: inline-flex; align-items: center; gap: 6px; }
 .cete_composer_wrap > :is(.cete_queue_bar, .cete_bg_tasks_bar, .cete_compose_scope, .cete_composer, .cete_waiting) {

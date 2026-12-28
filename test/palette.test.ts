@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import test from 'node:test'
 import { foundationStyles } from '../packages/workbench/src/styles/foundation.ts'
 import { selectStyles } from '../packages/workbench/src/styles/select.ts'
-import { defaultTheme, isThemeName, themeNames, themes, themeVariables, type ThemeColor } from '../packages/workbench/src/themes/index.ts'
+import { defaultTheme, isThemeName, themeNames, themeColors, themes, themeVariables, type SharedColor, type ThemeColor } from '../packages/workbench/src/themes/index.ts'
 
 function luminance(hex: string) {
   const [r, g, b] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
@@ -24,15 +26,27 @@ test('every theme reaches the page and the settings list', () => {
 })
 
 test('text stays readable on every background in every theme', () => {
-  const brand = /--cete-brand: light-dark\((#\w+), (#\w+)\)/.exec(foundationStyles)!.slice(1)
   for (const name of themeNames) for (const mode of [0, 1] as const) {
-    const color = (key: ThemeColor) => themes[name].colors[key][mode]
+    const color = (key: ThemeColor | SharedColor) => themeColors(name)[key][mode]
     for (const background of ['canvas', 'rail', 'surface', 'surface-2', 'session-selected'] as const) {
-      for (const [text, value] of [...(['fg', 'fg-2', 'fg-3', 'fg-4'] as const).map(key => [key, color(key)] as const), ['brand', brand[mode]!] as const]) {
-        const ratio = contrast(value, color(background))
+      for (const text of ['fg', 'fg-2', 'fg-3', 'fg-4', 'brand', 'ok', 'err', 'amber', 'done', 'sky'] as const) {
+        const ratio = contrast(color(text), color(background))
         assert.ok(ratio >= 4.5, `${name} ${mode ? 'dark' : 'light'} ${text} on ${background}: ${ratio.toFixed(2)}`)
       }
     }
     assert.ok(contrast(color('on-accent'), color('accent')) >= 7)
   }
+})
+
+test('colors with a hue live in the themes, not in the style sheets', () => {
+  // Avatars are pictures with their own colors. They sit in foundation.ts.
+  const directory = join(import.meta.dirname, '../packages/workbench/src/styles')
+  const off: string[] = []
+  for (const file of readdirSync(directory).filter(file => file !== 'foundation.ts')) {
+    for (const [color, hex] of readFileSync(join(directory, file), 'utf8').matchAll(/#([0-9a-f]{3,8})\b/gi)) {
+      const translucent = hex!.length === 4 || hex!.length === 8
+      if (!translucent && !/^(?:fff|000)$/i.test(hex!)) off.push(`${file} ${color}`)
+    }
+  }
+  assert.deepEqual(off, [])
 })

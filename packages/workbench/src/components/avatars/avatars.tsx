@@ -148,7 +148,8 @@ export function PixelSprite({ presetId, size = 32, state = 'idle', animate = fal
 export interface BotAvatarProps {
   preset?: string
   seed: string
-  color: string
+  /** Behind a letter. Pictures do not use it. */
+  color?: string
   letter: string
   size?: number
   state?: AvatarState

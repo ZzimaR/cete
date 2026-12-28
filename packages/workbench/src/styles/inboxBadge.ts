@@ -28,6 +28,6 @@ export const inboxBadgeStyles = `
   box-shadow: 0 0 0 1.5px var(--cete-subtle);
 }
 .cete_nav_badge_run {
-  background: var(--cete-done, #2b8a3e);
+  background: var(--cete-done);
 }
 `

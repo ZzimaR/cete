@@ -25,7 +25,7 @@ export const knowledgeStyles = `
 }
 .cete_organization { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .cete_finding[data-kind=conflict] .cete_lesson_source,
-.cete_group_checks[data-challenged=true] strong { color: light-dark(#a05a09, #ffbe6a); }
+.cete_group_checks[data-challenged=true] strong { color: var(--cete-amber); }
 .cete_conflicting_notes { display: grid; gap: 6px; min-width: 0; }
 .cete_conflicting_notes > div {
   padding: 9px 12px; border-radius: 10px; font-size: 14px; color: var(--cete-fg-2);
@@ -78,7 +78,7 @@ export const knowledgeStyles = `
   .cete_rule_row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
 .cete_lifetime { font-size: 12px; color: var(--cete-fg-2); }
-.cete_lifetime[data-expired=true] { color: light-dark(#97580a, #ffbe6a); }
+.cete_lifetime[data-expired=true] { color: var(--cete-amber); }
 .cete_memory_meta, .cete_memory_links, .cete_version_head, .cete_support {
   display: flex;
   align-items: center;
@@ -90,7 +90,7 @@ export const knowledgeStyles = `
 }
 .cete_support { display: inline-flex; gap: 4px; color: var(--cete-done); font-weight: 500; }
 .cete_memory_entry .cete_support, .cete_memory_entry .cete_lifetime { margin-inline-start: 8px; }
-.cete_memory_conflict { color: light-dark(#97580a, #ffbe6a); }
+.cete_memory_conflict { color: var(--cete-amber); }
 .cete_memory_links { gap: 4px 10px; margin-inline-start: -6px; }
 .cete_memory_close { margin-inline-start: auto; }
 .cete_memory_link {
@@ -228,7 +228,7 @@ export const knowledgeStyles = `
   color: var(--cete-accent);
 }
 .cete_lesson_source[data-kind="rework"] { color: var(--cete-done); }
-.cete_lesson_source[data-kind="review"] { color: light-dark(#a05a09, #ffbe6a); }
+.cete_lesson_source[data-kind="review"] { color: var(--cete-amber); }
 .cete_lesson_bound { color: var(--cete-fg-2); font-size: 12px; }
 .cete_memory_entry span .cete_chip { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 .cete_mem_suggest_title .cete_memory_scope_chip { cursor: default; }
@@ -377,7 +377,6 @@ export const knowledgeStyles = `
 .cete_skill_bind_row .cete_member_pick {
   flex: 1;
 }
-
 /* ─── Composer /skill Tag Chip ─── */
 .cete_skill_tag {
   display: inline-flex;
@@ -387,8 +386,8 @@ export const knowledgeStyles = `
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 14%, transparent);
-  color: var(--dsw-alias-state-business-primary, #4d6bfe);
+  background: color-mix(in srgb, var(--cete-accent) 14%, transparent);
+  color: var(--cete-accent);
 }
 
 .cete_use_hint, .cete_use_label {
@@ -409,7 +408,7 @@ export const knowledgeStyles = `
   color: var(--cete-done);
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
-.cete_use_label[data-action=verify] { color: light-dark(#895009, #ffd084); }
+.cete_use_label[data-action=verify] { color: var(--cete-amber); }
 .cete_use_label[data-action=ask] { color: var(--cete-sky); }
 .cete_feedback_health {
   display: flex; flex-wrap: wrap; gap: 4px 12px; margin-block: 4px 8px;
@@ -465,7 +464,7 @@ export const knowledgeStyles = `
   border: none;
   background: none;
   padding: 0;
-  color: var(--dsw-alias-state-business-primary, #4d6bfe);
+  color: var(--cete-accent);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -486,8 +485,8 @@ export const knowledgeStyles = `
   overflow-wrap: anywhere;
   min-width: 0;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.22));
-  background: var(--dsw-alias-bg-secondary, rgba(128, 128, 128, 0.06));
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-secondary);
   padding: 10px 14px;
   display: flex;
   flex-direction: column;
@@ -507,16 +506,16 @@ export const knowledgeStyles = `
   gap: 6px;
   flex-wrap: wrap;
   font-size: 13px;
-  color: var(--dsw-alias-label-secondary, #9ca3af);
+  color: var(--dsw-alias-label-secondary);
 }
 .cete_mem_suggest_title strong {
-  color: var(--dsw-alias-label-primary, inherit);
+  color: var(--dsw-alias-label-primary);
   font-weight: 600;
 }
 .cete_mem_suggest_body {
   line-height: 1.5;
   white-space: pre-wrap;
-  color: var(--dsw-alias-label-primary, inherit);
+  color: var(--dsw-alias-label-primary);
 }
 .cete_mem_suggest_diff {
   container-type: inline-size;

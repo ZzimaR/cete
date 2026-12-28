@@ -5,7 +5,7 @@ import { DEFAULT_ROOM_MODE, isRoomMode, type PublicBotRecord, type TeamDraft } f
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
 import { useDiscardGuard } from '../../components/ui/useDiscardGuard.tsx'
 import { useShellDialog } from '../../components/ui/useShellDialog.ts'
-import { BotAvatar, getPreset } from '../../components/avatars/avatars.tsx'
+import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { ceteApi } from '../../api/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { displayBotName, t } from '../../i18n/index.ts'
@@ -56,7 +56,7 @@ function HirePreview({ does, output, members, room, children }: {
         {members.length > added && <small>{t('已有的智能体会直接加入，不会重复创建')}</small>}</dd>
     </dl>
     {children ?? ((room || members.length > 1) && <ul>{members.map(member => <li key={member.id}>
-      <BotAvatar seed={member.id} preset={member.avatar} color={getPreset(member.avatar)?.color ?? '#545352'} size={32} letter={member.name[0] ?? ''} />
+      <BotAvatar seed={member.id} preset={member.avatar} size={32} letter={member.name[0] ?? ''} />
       <span><strong>{member.name}</strong>{member.note && <small>{member.note}</small>}</span>
       <em>{member.existing ? t('已添加') : member.mode === 'agent' ? t('可用工具') : t('仅对话')}</em>
     </li>)}</ul>)}
@@ -210,7 +210,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
       {starter ? <>
         <div className="cete_modal_head">
           {preset && 'members' in preset ? <Icon name="users" size={22} />
-            : <BotAvatar seed={starter} preset={presetMembers[0]?.avatar} color={getPreset(presetMembers[0]?.avatar)?.color ?? '#545352'} size={34} letter={presetTitle[0] ?? ''} />}
+            : <BotAvatar seed={starter} preset={presetMembers[0]?.avatar} size={34} letter={presetTitle[0] ?? ''} />}
           <div className="cete_modal_title_wrap"><div className="cete_modal_title" id="cete-wizard-title">{presetTitle}</div></div>
           <button type="button" className="cete_dock_close" disabled={busy} aria-label={t('取消')} title={t('取消')} onClick={onClose}><Icon name="close" size={18} /></button>
         </div>
@@ -283,7 +283,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
         </div>}
       </> : <>
         <div className="cete_modal_head">
-          {single && role ? <BotAvatar seed={role.name} preset={role.avatarPreset} color={getPreset(role.avatarPreset)?.color ?? '#545352'} size={34} letter={role.name[0] ?? ''} />
+          {single && role ? <BotAvatar seed={role.name} preset={role.avatarPreset} size={34} letter={role.name[0] ?? ''} />
             : <Icon name="users" size={22} />}
           <div className="cete_modal_title_wrap">
             <div className="cete_modal_title" id="cete-wizard-title">{single ? role?.name.trim() || t('未命名') : draft.name.trim() || t('未命名')}</div>
@@ -322,7 +322,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
                     <button className="cete_role_toggle" aria-expanded={i === index}
                       onClick={() => setIndex(i === index ? -1 : i)}>
                       <span className="cete_role_initial" aria-hidden="true">
-                        <BotAvatar seed={r.name} preset={r.avatarPreset} color={getPreset(r.avatarPreset)?.color ?? '#545352'} size={32} letter={r.name.trim()[0] || String(i + 1)} />
+                        <BotAvatar seed={r.name} preset={r.avatarPreset} size={32} letter={r.name.trim()[0] || String(i + 1)} />
                       </span>
                       <strong>{r.name.trim() || t('未命名')}</strong>
                       {r.description && <small>{r.description}</small>}

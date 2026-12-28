@@ -6,10 +6,9 @@ export const attentionStyles = `
 .cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_item_tail .cete_need { opacity: 0; }
 .cete_item_sub:is([data-need=approval],[data-need=task]) { color: var(--cete-amber); font-weight: 500; }
 .cete_item_sub[data-need=failed] { color: var(--cete-err); font-weight: 500; }
-.cete_workspace_nav .cete_nav_badge_need { background: var(--cete-amber); color: light-dark(#fff, #1c1300); }
+.cete_workspace_nav .cete_nav_badge_need { background: var(--cete-amber); color: var(--cete-canvas); }
 /* One-pixel eyes barely show the slumped pose, so the creature loses its color too. */
 .cete_av[data-state=failed] { filter: saturate(0.3); }
-.cete_av[data-state=failed] .cete_av_status { color: #ffd2cc; background: #5a1616; }
 
 .cete_approval {
   display: flex; flex-direction: column; gap: 8px;
