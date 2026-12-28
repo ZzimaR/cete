@@ -6,6 +6,7 @@ import {
 } from '@cete/contracts/sessions/catalog.ts'
 import { openCatalog, openHistory, rejectLinks, removeHistory, sessionDirectory } from './session-files.ts'
 import type { HistoryPageOptions, HistorySummary, MessageInput, SessionHistory } from './sessions/history.ts'
+import { roomTurns } from '@cete/contracts/settings.ts'
 import { starters } from '@cete/contracts/starters.ts'
 import { imageName, isPreviewName } from '@cete/contracts/workspacePreview.ts'
 import { inspectPhysicalDirectory } from './workspace-paths.ts'
@@ -284,7 +285,7 @@ export class CeteStore {
           id: item.id, name, description: item.description, avatarPreset: item.avatar,
           modelConfig: { source: 'dsh' }, memberIds, createdAtMs: now, updatedAtMs: now,
           ...('members' in item ? {
-            kind: 'room' as const, mode: 'chat' as const, roomMode: DEFAULT_ROOM_MODE, maxTurns: 8,
+            kind: 'room' as const, mode: 'chat' as const, roomMode: DEFAULT_ROOM_MODE, maxTurns: roomTurns.default,
             systemPrompt: '', avatarColor: '#7c3aed', avatarEmoji: 'P',
           } : {
             kind: 'bot' as const, mode: item.mode, avatarColor: item.color, avatarEmoji: item.name[0]!,

@@ -2,9 +2,10 @@ import { Notice } from '../../components/ui/Notice.tsx'
 import { LONG_MODEL_LIST, matchesModel } from '../models/modelLabels.ts'
 import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
+import { roomTurns, settings, withinLimits } from '@cete/contracts/settings.ts'
 import { displayBotDescription, displayBotName, t } from '../../i18n/index.ts'
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { DEFAULT_ROOM_MODE, type AgentPermissionPreset, type WorkspaceHost, type AvailableModelInfo, type PublicBotRecord,
+import { DEFAULT_ROOM_MODE, type AgentPermissionPreset, type WorkspaceHost, type AvailableModelInfo, type ModelSelection, type PublicBotRecord,
   type RoomMode, type SkillBinding, type SkillLoadMode, type SkillRecord } from '@cete/contracts/types.ts'
 import type { BotSavePayload } from '../../api/index.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
@@ -26,7 +27,7 @@ import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from '.
 interface ModelSelectProps {
   value: string
   models: AvailableModelInfo[]
-  defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
+  defaultSelection: ModelSelection | null
   onChange: (next: string) => void
 }
 
@@ -91,7 +92,7 @@ interface BotEditorModalProps {
   allBots: PublicBotRecord[]
   skills: SkillRecord[]
   models: AvailableModelInfo[]
-  defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
+  defaultSelection: ModelSelection | null
   onSave: (payload: BotSavePayload) => Promise<void>
   onDelete?: (id: string, deleteWorkspace?: boolean) => Promise<void>
   onClose: () => void
@@ -160,7 +161,7 @@ export function BotEditorModal({
   const [roleMemoryContent, setRoleMemoryContent] = useState<string>(initial?.roleMemory?.content ?? '')
   const [useRoleMemory, setUseRoleMemory] = useState<boolean>(initial?.useRoleMemory !== false)
   const [roomMode, setRoomMode] = useState<RoomMode>(initial?.roomMode ?? DEFAULT_ROOM_MODE)
-  const [maxTurns, setMaxTurns] = useState<number>(initial?.maxTurns ?? 8)
+  const [maxTurns, setMaxTurns] = useState<number>(initial?.maxTurns ?? roomTurns.default)
   const [saving, setSaving] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleteWorkspace, setDeleteWorkspace] = useState(false)
@@ -246,13 +247,13 @@ export function BotEditorModal({
         } : {
           memberIds,
           roomMode,
-          maxTurns: Math.min(Math.max(Math.round(maxTurns) || 8, 1), 16),
+          maxTurns: withinLimits(maxTurns, roomTurns),
           cwd: mergedFolders.cwd,
           extraCwds: mergedFolders.extraCwds,
           channelMemory: channelMemory.trim(),
           useRoleMemory,
         }),
-        timeoutSec: timeoutSecText.trim() ? Math.min(Math.max(Number(timeoutSecText) || 300, 10), 1800) : null,
+        timeoutSec: timeoutSecText.trim() ? withinLimits(timeoutSecText, settings.defaultTimeoutSec) : null,
       })
       if (page) page.onReset()
       else onClose()
@@ -425,8 +426,8 @@ export function BotEditorModal({
                 <input
                   className="cete_input"
                   type="number"
-                  min={10}
-                  max={1800}
+                  min={settings.defaultTimeoutSec.min}
+                  max={settings.defaultTimeoutSec.max}
                   value={timeoutSecText}
                   onChange={e => setTimeoutSecText(e.target.value)}
                   placeholder={t("留空跟随群聊或全局默认（300 秒）")}
@@ -597,10 +598,10 @@ export function BotEditorModal({
                     <input
                       className="cete_input"
                       type="number"
-                      min={1}
-                      max={16}
+                      min={roomTurns.min}
+                      max={roomTurns.max}
                       value={maxTurns}
-                      onChange={e => setMaxTurns(Math.min(Math.max(Number(e.target.value) || 1, 1), 16))}
+                      onChange={e => setMaxTurns(withinLimits(e.target.value, { ...roomTurns, default: roomTurns.min }))}
                     />
                   </label>
                 ) : null}
@@ -609,8 +610,8 @@ export function BotEditorModal({
                   <input
                     className="cete_input"
                     type="number"
-                    min={10}
-                    max={1800}
+                    min={settings.defaultTimeoutSec.min}
+                    max={settings.defaultTimeoutSec.max}
                     value={timeoutSecText}
                     onChange={e => setTimeoutSecText(e.target.value)}
                     placeholder={t("留空默认 300 秒（5 分钟）")}

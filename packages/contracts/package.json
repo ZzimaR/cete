@@ -23,6 +23,7 @@
     "./sessions/catalog.ts": "./src/sessions/catalog.ts",
     "./sessions/reply-group.ts": "./src/sessions/reply-group.ts",
     "./sessions/telemetry.ts": "./src/sessions/telemetry.ts",
+    "./settings.ts": "./src/settings.ts",
     "./speaker-plan.ts": "./src/speaker-plan.ts",
     "./starters.ts": "./src/starters.ts",
     "./studios.ts": "./src/studios.ts",

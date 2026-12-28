@@ -1,4 +1,4 @@
-import type { AvailableModelInfo, BotRecord, CeteStatusSnapshot } from '@cete/contracts/types.ts'
+import type { AvailableModelInfo, BotRecord, CeteStatusSnapshot, ModelSelection } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from './config.ts'
 import { customModelEndpoint, customModelEnvironmentKey } from './custom-model.ts'
 import { CeteError } from './errors.ts'
@@ -73,11 +73,11 @@ async function checkProviderAvailability(ctx: Context, providerId: string): Prom
  */
 export async function listHostModels(ctx: Context): Promise<{
   models: AvailableModelInfo[]
-  defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
+  defaultSelection: ModelSelection | null
 }> {
   const llm = safeGetService<LlmRuntime>(ctx, 'llm')
-  const defaultMod = safeGetService<{ currentSelection?: () => { provider: string; model: string; reasoningEffort?: string } }>(ctx, 'agentDefaultModel')
-  let defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null = null
+  const defaultMod = safeGetService<{ currentSelection?: () => ModelSelection }>(ctx, 'agentDefaultModel')
+  let defaultSelection: ModelSelection | null = null
   try {
     const sel = defaultMod?.currentSelection?.()
     if (sel?.provider && sel?.model) {

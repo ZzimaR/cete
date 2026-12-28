@@ -22,6 +22,7 @@ import {
   type ProviderId,
 } from '@cete/contracts/providers.ts'
 import { defaultEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
+import { settings } from '@cete/contracts/settings.ts'
 
 type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort; models?: string[]; enabled?: string[] }
 interface Stored {
@@ -41,8 +42,8 @@ interface Stored {
 const MAX_CUSTOM_PROVIDERS = 24
 const MAX_CACHED_MODELS = 1000
 
-const configKeys = new Set(['defaultTimeoutSec', 'maxHistoryMessages', 'maxAttachmentMb', 'enableAgentMode',
-  'memoryAtlas', 'memoryAtlasProactive', 'semanticRecall', 'memoryWritePolicy', 'backgroundModelMode', 'backgroundProvider', 'backgroundModel'])
+// Desktop chooses the provider, model and data directory itself.
+const configKeys = new Set(Object.keys(settings).filter(key => !['defaultProvider', 'defaultModel', 'dataDir'].includes(key)))
 
 function sanitizeModelList(id: ProviderId, raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined

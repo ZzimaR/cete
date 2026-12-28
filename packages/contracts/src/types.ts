@@ -476,6 +476,13 @@ export interface DamagedFile {
   atMs: number
 }
 
+/** A model from a configured provider, with its effort when the model offers levels. */
+export interface ModelSelection {
+  provider: string
+  model: string
+  reasoningEffort?: string
+}
+
 export interface CeteStatusSnapshot {
   damaged?: DamagedFile[]
   workspaceHost?: WorkspaceHost
@@ -495,7 +502,7 @@ export interface CeteStatusSnapshot {
   hasAgents: boolean
   hasJobs: boolean
   hasApproval: boolean
-  defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
+  defaultSelection: ModelSelection | null
   models: AvailableModelInfo[]
 }
 

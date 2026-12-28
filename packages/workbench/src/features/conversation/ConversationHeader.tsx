@@ -1,3 +1,4 @@
+import { roomTurns } from '@cete/contracts/settings.ts'
 import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
 import { t } from '../../i18n/index.ts'
 import { OpenPage } from '../../components/markdown/WorkspaceLink.tsx'
@@ -59,7 +60,7 @@ export function ConversationHeader({
         name: selectedBot.name,
         kind: 'room',
         roomMode: nextMode,
-        maxTurns: selectedBot.maxTurns ?? 8,
+        maxTurns: selectedBot.maxTurns ?? roomTurns.default,
       })
       await refreshAll(selectedBot.id)
     } catch (err) {

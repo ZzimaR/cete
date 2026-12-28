@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { formatQuotedContext, sanitizeQuotes } from '@cete/contracts/quote.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import { inAddressedOrder } from '@cete/contracts/sessions/reply-group.ts'
+import { roomTurns, settings, withinLimits } from '@cete/contracts/settings.ts'
 import { planSpeakers, type ReplyOrder } from '@cete/contracts/speaker-plan.ts'
 import {
   DEFAULT_ROOM_MODE, type BotRecord, type CeteStreamEvent, type DispatchMode,
@@ -439,13 +440,11 @@ export class ConversationRuns {
     const { runId, target, roomMode, coordinator, options, cfg, signal, emit } = request
     const { userMessage, speakers, queue, resume } = opening
     const room = target.kind === 'room'
-    const maxTurns = room
-      ? Math.min(Math.max(Math.round(Number(options.maxTurns ?? target.maxTurns ?? 8) || 8), 1), 16)
-      : 1
+    const maxTurns = room ? withinLimits(options.maxTurns ?? target.maxTurns, roomTurns) : 1
     const replies: MessageRecord[] = []
     const run: SpeakerRun = {
       runId, target, userMessage, originalTaskContent: opening.taskContent, options, cfg, signal, emit,
-      turnTimeoutSec: Math.min(Math.max(Number(options.timeoutSec || target.timeoutSec || cfg.defaultTimeoutSec), 10), 1800),
+      turnTimeoutSec: withinLimits(options.timeoutSec || target.timeoutSec || cfg.defaultTimeoutSec, settings.defaultTimeoutSec),
       roomMode, initialSpeakers: speakers, maxTurns, coordinatorBot: coordinator,
       collabContext: this.collaborationContext(request, cleanContext),
       hostToolNames: new Set(this.host.catalog.list().map(t => t.name)), replies,

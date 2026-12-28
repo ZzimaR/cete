@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { SessionCatalog, type SessionRecord } from '@cete/contracts/sessions/catalog.ts'
 import { AvatarPhotos } from '@cete/core/avatars.ts'
 import { isPhoto } from '@cete/contracts/avatars.ts'
+import { roomTurns, withinLimits } from '@cete/contracts/settings.ts'
 import { isRoomMode, type BotRecord, type MessageRecord, type ScheduledTask, type SkillRecord } from '@cete/contracts/types.ts'
 import { redactSecrets } from '@cete/core/memory/extraction.ts'
 import { withoutSharedResult } from '@cete/core/context/history.ts'
@@ -61,7 +62,7 @@ function bot(b: BotRecord): BotRecord {
     roleMemory: b.roleMemory && { enabled: b.roleMemory.enabled === true, content: string(b.roleMemory.content) },
     channelMemory: b.channelMemory ? string(b.channelMemory) : undefined, useRoleMemory: b.useRoleMemory !== false,
     roomMode: isRoomMode(b.roomMode) ? b.roomMode : undefined,
-    maxTurns: b.maxTurns && Number.isInteger(b.maxTurns) ? Math.max(1, Math.min(16, b.maxTurns)) : undefined,
+    maxTurns: b.maxTurns && Number.isInteger(b.maxTurns) ? withinLimits(b.maxTurns, roomTurns) : undefined,
     createdAtMs: time(b.createdAtMs), updatedAtMs: time(b.updatedAtMs),
   }
 }
