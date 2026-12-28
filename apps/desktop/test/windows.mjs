@@ -520,7 +520,7 @@ try {
     await page.locator('.cete_provider_empty').waitFor({ state: 'hidden' })
     assert.equal(await editor.inputValue(), '检查权限与上下文')
     await shot('draft')
-    await page.locator('.cete_header_more summary').click()
+    await page.locator('.cete_header_more').click()
     await page.waitForTimeout(220)
     await shot('session-menu')
     await page.keyboard.press('Escape')

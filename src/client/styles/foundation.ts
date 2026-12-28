@@ -269,6 +269,8 @@ export const foundationStyles = `
   0%, 100% { filter: brightness(1); }
   50% { filter: brightness(1.12); }
 }
+/* The letter is a picture, not part of the name next to it. */
+.cete_av_letter::before { content: attr(data-text); }
 .cete_av_letter {
   color: #fff;
   font-weight: 700;

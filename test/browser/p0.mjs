@@ -91,7 +91,7 @@ try {
   // 2. Verify Clear Messages uses built-in alertdialog instead of native window.confirm
   await shell.locator('.cete_item').filter({ has: page.getByText('Moby', { exact: true }) }).click()
   await shell.getByText('hello p0', { exact: true }).waitFor()
-  await shell.getByLabel('更多会话操作').click()
+  await shell.locator('.cete_header_more').click()
   await shell.getByRole('button', { name: '清空记录', exact: true }).click()
 
   const confirmDialog = shell.getByRole('alertdialog')

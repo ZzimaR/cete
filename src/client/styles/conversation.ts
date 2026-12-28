@@ -53,15 +53,12 @@ export const conversationStyles = `
 .cete_header_meta { flex: none; }
 .cete_header_meta:empty { display: none; }
 .cete_header_left > .cete_icon_btn { flex: none; }
-.cete_header_more .cete_pop_menu hr { border: none; border-top: 1px solid var(--cete-line); margin: 4px; }
-.cete_header_more .cete_pop_menu .cete_pop_opt { padding: 9px 11px; font-size: 13px; flex-direction: row; align-items: center; gap: 10px; }
-.cete_header_more .cete_pop_menu .cete_pop_opt svg { color: var(--cete-fg-3); }
-.cete_header_more .cete_pop_menu { width: max-content; max-height: min(440px, 72vh); overflow: auto; }
-.cete_header .cete_mode_pill[data-mode] {
-  min-height: 28px; background: transparent; color: var(--cete-fg-2); border: 0;
-  white-space: nowrap; font-size: 12px; gap: 5px; padding: 0 7px;
+.cete_mode_pill {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 7px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--cete-fg-2); font: inherit; font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer;
 }
-.cete_header .cete_mode_pill[data-mode]:hover { background: var(--cete-hover); }
+.cete_mode_pill:is(:hover, [aria-expanded=true]):enabled { background: var(--cete-hover); }
+.cete_mode_pill:disabled { opacity: .85; cursor: not-allowed; }
 .cete_header_actions .cete_activity_toggle { position: relative; }
 .cete_activity_toggle > svg { transform: scaleX(-1); }
 .cete_archived_notice { display:flex; align-items:center; justify-content:center; gap:14px; padding:14px; }
@@ -71,10 +68,6 @@ export const conversationStyles = `
 .cete_title_form input { width: min(36cqw, 360px); border-radius: 10px; background: var(--cete-surface);
   border: 1px solid var(--cete-accent); color: var(--cete-fg); font: inherit; padding: 6px 9px; }
 .cete_panel_glyph { display: none; }
-.cete_header_more { position: relative; }
-.cete_header_more > summary { list-style: none; cursor: pointer; font-size: 16px; }
-.cete_header_more > summary::-webkit-details-marker { display: none; }
-.cete_header_more > .cete_pop_menu { left: auto; right: 0; min-width: 174px; }
 .cete_header_actions { display: flex; align-items: center; gap: 2px; flex: none; }
 .cete_member_stack { display: flex; align-items: center; margin-right: 6px; }
 .cete_member_stack_item {

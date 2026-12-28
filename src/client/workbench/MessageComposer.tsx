@@ -7,6 +7,7 @@ import { ProjectPicker } from './ProjectPicker.tsx'
 import { AgentModelPicker } from './AgentModelPicker.tsx'
 import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { Icon } from '../icons.tsx'
+import { MenuButton, MenuItem } from '../Menu.tsx'
 import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
 import { chosenOrder, ReplyOrderLine, type ChosenOrder } from './ReplyOrderLine.tsx'
 import { SessionTelemetry } from './SessionTelemetry.tsx'
@@ -106,9 +107,7 @@ export function MessageComposer({
   const [dragging, setDragging] = useState(false)
   const [mentionIdx, setMentionIdx] = useState(0)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const [toolsOpen, setToolsOpen] = useState<'tools' | 'dispatch' | null>(null)
   const { mode: dispatchMode, limit: reviewReworks = 1 } = arrangement
-  useEffect(() => { setToolsOpen(null) }, [selectedId])
   // Autosize composer.
   useLayoutEffect(() => {
     const ta = textareaRef.current
@@ -158,6 +157,11 @@ export function MessageComposer({
   const suggestion = selectedBot.kind === 'room' && dispatchMode === 'chat' && composerText.trimStart().startsWith('@')
     ? suggestReview(composerText, roomMembers) : undefined
   const dispatchOption = DISPATCH_OPTIONS.find(option => option.mode === dispatchMode)
+  const arrangements = selectedBot?.kind === 'room' && <div role="group" aria-label={t("本条安排")}>
+    <span className="cete_menu_title">{t("仅本条消息 · 发送后恢复群聊默认")}</span>
+    {DISPATCH_OPTIONS.map(option => <MenuItem key={option.mode} icon={option.icon} checked={dispatchMode === option.mode} hint={option.hint}
+      onClick={() => { setArrangement({ mode: option.mode }); textareaRef.current?.focus() }}>{option.label}</MenuItem>)}
+  </div>
   const insertShortcut = (shortcut: string) => {
     setComposerText(text => text.trimEnd() ? text.trimEnd() + ' ' + shortcut : shortcut)
     setMentionIdx(0)
@@ -448,65 +452,29 @@ export function MessageComposer({
               e.target.value = ''
             }}
           />
-          <div className="cete_pop_anchor" onBlur={e => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setToolsOpen(null)
-          }} onKeyDown={e => { if (e.key === 'Escape') { setToolsOpen(null); textareaRef.current?.focus() } }}>
-            <button type="button" className="cete_icon_btn cete_tools_toggle" aria-expanded={toolsOpen === 'tools'}
-              title={t("消息工具")} aria-label={t("消息工具")} onClick={() => setToolsOpen(open => open === 'tools' ? null : 'tools')}>
-              {uploading ? <span className="cete_spinner" /> : <Icon name="plus" size={17} />}
+          <MenuButton label={t("消息工具")} className="cete_icon_btn cete_tools_toggle" side="above" align="start"
+            face={uploading ? <span className="cete_spinner" /> : <Icon name="plus" size={17} />}>{() => <>
+            <div role="group">
+              <MenuItem icon="paperclip" disabled={uploading} onClick={() => fileInputRef.current?.click()}>{t("添加附件")}</MenuItem>
+              {selectedBot.kind === 'room' && <MenuItem icon="users" onClick={() => insertShortcut('@')}>{t("点名成员 @")}</MenuItem>}
+              {skills.length > 0 && <MenuItem icon="book" onClick={() => insertShortcut('/')}>{t("调用技能 /")}</MenuItem>}
+            </div>
+            {arrangements}
+          </>}</MenuButton>
+          {selectedBot.kind === 'room' && (
+            <button type="button" className="cete_shortcut cete_quick_tool" title={t("点名")} aria-label={t("点名")} onClick={() => insertShortcut('@')}>
+              <Icon name="atSign" size={15} />
             </button>
-            {selectedBot.kind === 'room' && (
-              <button type="button" className="cete_shortcut cete_quick_tool" title={t("点名")} aria-label={t("点名")}
-                onClick={() => { setToolsOpen(null); insertShortcut('@') }}>
-                <Icon name="atSign" size={15} />
-              </button>
-            )}
-            {skills.length > 0 && (
-              <button type="button" className="cete_shortcut cete_quick_tool" title={t("调用技能")} aria-label={t("调用技能")}
-                onClick={() => { setToolsOpen(null); insertShortcut('/') }}>
-                <Icon name="book" size={16} />
-              </button>
-            )}
-            {selectedBot.kind === 'room' && !dispatchOption && (
-              <button type="button" className="cete_shortcut" aria-expanded={toolsOpen === 'dispatch'}
-                onClick={() => setToolsOpen(open => open === 'dispatch' ? null : 'dispatch')}>
-                <Icon name="layers" size={14} />{t("本条安排")}<Icon name="chevronDown" size={12} />
-              </button>
-            )}
-            {toolsOpen ? (
-              <div className="cete_pop_menu cete_tools_menu" onClick={() => setToolsOpen(null)}>
-                {toolsOpen === 'tools' && (
-                  <>
-                    <button type="button" className="cete_pop_opt" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
-                      <span className="cete_pop_opt_title"><Icon name="paperclip" size={14} />{t("添加附件")}</span>
-                    </button>
-                    {selectedBot.kind === 'room' ? (
-                      <button type="button" className="cete_pop_opt" onClick={() => insertShortcut('@')}>
-                        <span className="cete_pop_opt_title"><Icon name="users" size={14} />{t("点名成员 @")}</span>
-                      </button>
-                    ) : null}
-                    {skills.length ? (
-                      <button type="button" className="cete_pop_opt" onClick={() => insertShortcut('/')}>
-                        <span className="cete_pop_opt_title"><Icon name="book" size={14} />{t("调用技能 /")}</span>
-                      </button>
-                    ) : null}
-                  </>
-                )}
-                {selectedBot.kind === 'room' ? (
-                  <>
-                    <div className="cete_tools_heading">{t("仅本条消息 · 发送后恢复群聊默认")}</div>
-                    {DISPATCH_OPTIONS.map(option => (
-                      <button key={option.mode} type="button" className="cete_pop_opt" data-active={dispatchMode === option.mode}
-                        onClick={() => { setArrangement({ mode: option.mode }); textareaRef.current?.focus() }}>
-                        <span className="cete_pop_opt_title"><Icon name={option.icon} size={14} />{option.label}</span>
-                        <span className="cete_pop_opt_desc">{option.hint}</span>
-                      </button>
-                    ))}
-                  </>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+          )}
+          {skills.length > 0 && (
+            <button type="button" className="cete_shortcut cete_quick_tool" title={t("调用技能")} aria-label={t("调用技能")} onClick={() => insertShortcut('/')}>
+              <Icon name="book" size={16} />
+            </button>
+          )}
+          {selectedBot.kind === 'room' && !dispatchOption && <MenuButton label={t("本条安排")} text={t("本条安排")} className="cete_shortcut"
+            side="above" align="start" face={<><Icon name="layers" size={14} />{t("本条安排")}<Icon name="chevronDown" size={12} /></>}>
+            {() => arrangements}
+          </MenuButton>}
           <ProjectPicker bot={selectedBot} sessions={sessions} edit={onEditAccess} presets={modelStatus?.permissionPresets ?? []} />
           {selectedBot.kind === 'room' && dispatchOption ? (
             <button type="button" className="cete_dispatch_tag" title={t("取消本次安排，恢复群聊默认")} onClick={() => {

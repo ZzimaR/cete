@@ -61,8 +61,6 @@ export const providerStyles = `
 }
 .cete_model_search:focus-within { box-shadow: inset 0 0 0 1px var(--cete-accent-ring); }
 .cete_model_menu .cete_model_search { margin-bottom: 4px; }
-.cete_select_menu .cete_model_search { position: sticky; top: 0; z-index: 1; flex: none; background: var(--cete-surface-2); }
-.cete_select_menu .cete_model_heading { padding-top: 8px; }
 .cete_model_empty { margin: 0; padding: 14px 10px; font-size: 13px; text-align: center; color: var(--cete-fg-3); }
 .cete_provider_list { max-height: min(320px, 42dvh); margin-inline: -8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--cete-line-strong) transparent; }
 .cete_provider_list :is(label, button) {

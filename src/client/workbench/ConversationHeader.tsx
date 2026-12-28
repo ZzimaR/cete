@@ -1,4 +1,4 @@
-import { menuHighlight } from '../menuHighlight.ts'
+import { MenuButton, MenuItem } from '../Menu.tsx'
 import { t } from '../i18n.ts'
 import { OpenPage } from '../WorkspaceLink.tsx'
 import React, { useContext, useState } from 'react'
@@ -16,9 +16,10 @@ interface Props {
   hasUnread: boolean
   projectDrawerOpen: boolean
   isBotActivityTab: boolean
-  modeMenuOpen: boolean
   setSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>
-  setModeMenuOpen: React.Dispatch<React.SetStateAction<boolean>>
+  /** Left over from WorkbenchPanel, which still passes them. The menu now keeps its own state. */
+  modeMenuOpen?: boolean
+  setModeMenuOpen?: unknown
   setProjectDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
   selectedName: string
   roomMembers: PublicBotRecord[]
@@ -40,8 +41,8 @@ interface Props {
 }
 
 export function ConversationHeader({
-  archived, hasUnread, sidebarOpen, projectDrawerOpen, isBotActivityTab, modeMenuOpen, setSidebarOpen,
-  setModeMenuOpen, setProjectDrawerOpen, selectedName, roomMembers,
+  archived, hasUnread, sidebarOpen, projectDrawerOpen, isBotActivityTab, setSidebarOpen,
+  setProjectDrawerOpen, selectedName, roomMembers,
   sessions, sessionTitle, onNewSession, onHandoff, activityCount, onToggleActivity, onCompact, compacting,
   selectedBot, botStateFor, setEditorMode, handleClearMessages, refreshAll,
   conversation,
@@ -50,7 +51,6 @@ export function ConversationHeader({
   const openPage = useContext(OpenPage)
   const handleQuickRoomMode = async (nextMode: RoomMode) => {
     if (!selectedBot || selectedBot.kind !== 'room' || sending) return
-    setModeMenuOpen(false)
     if ((selectedBot.roomMode ?? 'relay') === nextMode) return
     try {
       await ceteApi.saveBot({
@@ -127,7 +127,6 @@ export function ConversationHeader({
                     onClick={() => {
                       if (selectedBot.kind === 'room') {
                         setProjectDrawerOpen(v => !v)
-                        setModeMenuOpen(false)
                       } else {
                         onToggleActivity()
                       }
@@ -144,50 +143,12 @@ export function ConversationHeader({
                 return (
                   <>
                   {cwdPill}
-                  <div className="cete_pop_anchor" onBlur={event => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) setModeMenuOpen(false)
-                  }} onKeyDown={event => {
-                    if (event.key !== 'Escape' || !modeMenuOpen) return
-                    event.stopPropagation()
-                    setModeMenuOpen(false)
-                    event.currentTarget.querySelector('button')?.focus()
-                  }}>
-                    <button
-                      type="button"
-                      className="cete_mode_pill"
-                      aria-expanded={modeMenuOpen}
-                      data-mode={activeMode}
-                      disabled={sending}
-                      title={t("切换协作模式")}
-                      onClick={() => { setModeMenuOpen(v => !v) }}
-                    >
-                      <Icon name={meta.icon} size={12} />
-                      <span>{meta.short}</span>
-                      <Icon name="chevronDown" size={11} />
-                    </button>
-                    {modeMenuOpen ? (
-                      <div className="cete_pop_menu cete_tracking" {...menuHighlight}>
-                        {(['relay', 'coordinator', 'roundtable', 'once'] as RoomMode[]).map((m) => {
-                          const info = ROOM_MODE_META[m]
-                          return (
-                            <button
-                              key={m}
-                              type="button"
-                              className="cete_pop_opt"
-                              data-active={activeMode === m}
-                              onClick={() => void handleQuickRoomMode(m)}
-                            >
-                              <span className="cete_pop_opt_title">
-                                <Icon name={info.icon} size={13} />
-                                <span>{info.label}</span>
-                              </span>
-                              <span className="cete_pop_opt_desc">{info.desc}</span>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    ) : null}
-                  </div>
+                  <MenuButton label={t("切换协作模式")} className="cete_mode_pill" align="start" disabled={sending}
+                    face={<><Icon name={meta.icon} size={12} /><span>{meta.short}</span><Icon name="chevronDown" size={11} /></>}>
+                    {() => (['relay', 'coordinator', 'roundtable', 'once'] as RoomMode[]).map(mode =>
+                      <MenuItem key={mode} icon={ROOM_MODE_META[mode].icon} checked={mode === activeMode} hint={ROOM_MODE_META[mode].desc}
+                        onClick={() => void handleQuickRoomMode(mode)}>{ROOM_MODE_META[mode].label}</MenuItem>)}
+                  </MenuButton>
                   </>
                 )
               })()}
@@ -217,7 +178,7 @@ export function ConversationHeader({
               aria-expanded={projectDrawerOpen}
               data-active={projectDrawerOpen}
               title={t("群聊面板（备忘、共享目录与成员）")}
-              onClick={() => { setProjectDrawerOpen(v => !v); setModeMenuOpen(false) }}
+              onClick={() => { setProjectDrawerOpen(v => !v) }}
             >
               <span className="cete_member_stack" aria-hidden="true">
                 {roomMembers.slice(0, 4).map(m => (
@@ -230,55 +191,33 @@ export function ConversationHeader({
           ) : null}
           {selectedBot.kind === 'room' && <button type="button" className="cete_icon_btn"
             title={t("项目设置")} aria-label={t("项目设置")}
-            onClick={() => { setModeMenuOpen(false); setEditorMode({ open: true, target: selectedBot, workspace: true }) }}>
+            onClick={() => { setEditorMode({ open: true, target: selectedBot, workspace: true }) }}>
             <Icon name="settings" size={16} />
           </button>}
-          <details key={selectedBot.id} className="cete_header_more" onBlur={event => {
-            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-          }} onKeyDown={event => {
-            if (event.key !== 'Escape' || !event.currentTarget.open) return
-            event.stopPropagation()
-            event.currentTarget.open = false
-            event.currentTarget.querySelector('summary')?.focus()
-          }}>
-            <summary className="cete_icon_btn" aria-label={t("更多会话操作")}><Icon name="more" size={18} /></summary>
-            <div className="cete_pop_menu cete_tracking" {...menuHighlight}>
-              {sessions && active && <>
-                {!active.draft && <button type="button" className="cete_pop_opt" onClick={event => {
-                  event.currentTarget.closest('details')?.removeAttribute('open')
-                  sessions.pin(active.id)
-                }}><Icon name="pin" size={15} />{sessions.pins.has(active.id) ? t("取消置顶") : t("置顶")}</button>}
-                <button type="button" className="cete_pop_opt" disabled={sessions.pending} onClick={event => {
-                  event.currentTarget.closest('details')?.removeAttribute('open')
-                  setName(sessionTitle)
-                  setEditing(true)
-                }}><Icon name="edit" size={15} />{t("重命名会话")}</button>
-                {!active.legacy && !active.draft && <button type="button" className="cete_pop_opt" disabled={sending} onClick={event => {
-                  event.currentTarget.closest('details')?.removeAttribute('open')
-                  void sessions.save(active, archived ? 'restore' : 'archive').catch(error => setBannerError(String(error)))
-                }}><Icon name="archive" size={15} />{archived ? t("恢复会话") : t("归档会话")}</button>}
-                <hr />
-              </>}
-              <button type="button" className="cete_pop_opt" onClick={event => {
-                event.currentTarget.closest('details')?.removeAttribute('open')
-                setEditorMode({ open: true, target: selectedBot })
-              }}><Icon name="settings" size={15} />{t("编辑")}</button>
-              {openPage && !window.ceteDesktop && <button type="button" className="cete_pop_opt" onClick={event => {
-                const menu = event.currentTarget.closest('details')
-                if (!menu) return
-                menu.open = false
-                openPage(undefined, menu.querySelector('summary') ?? event.currentTarget)
-              }}><Icon name="globe" size={15} />{t("打开网页")}</button>}
-              <button type="button" className="cete_pop_opt" disabled={!onCompact} onClick={event => {
-                event.currentTarget.closest('details')?.removeAttribute('open')
-                onCompact?.()
-              }}><Icon name="layers" size={15} />{compacting ? t("正在整理…") : t("整理较早的内容")}</button>
-              <button type="button" className="cete_pop_opt" disabled={archived || sending || loadingEarlier || messages.length === 0} onClick={event => {
-                event.currentTarget.closest('details')?.removeAttribute('open')
-                void handleClearMessages()
-              }}><Icon name="trash" size={15} />{t("清空记录")}</button>
+          <MenuButton key={selectedBot.id} label={t("更多会话操作")} className="cete_icon_btn cete_header_more">{() => <>
+            {sessions && active && <div role="group">
+              {!active.draft && <MenuItem icon="pin" onClick={() => sessions.pin(active.id)}>
+                {sessions.pins.has(active.id) ? t("取消置顶") : t("置顶")}</MenuItem>}
+              <MenuItem icon="edit" disabled={sessions.pending} onClick={() => {
+                setName(sessionTitle)
+                setEditing(true)
+              }}>{t("重命名会话")}</MenuItem>
+              {!active.legacy && !active.draft && <MenuItem icon="archive" disabled={sending} onClick={() => {
+                void sessions.save(active, archived ? 'restore' : 'archive').catch(error => setBannerError(String(error)))
+              }}>{archived ? t("恢复会话") : t("归档会话")}</MenuItem>}
+            </div>}
+            <div role="group">
+              <MenuItem icon="settings" onClick={() => setEditorMode({ open: true, target: selectedBot })}>{t("编辑")}</MenuItem>
+              {openPage && !window.ceteDesktop && <MenuItem icon="globe" onClick={() => {
+                const button = document.querySelector<HTMLElement>('.cete_header_more')
+                if (button) openPage(undefined, button)
+              }}>{t("打开网页")}</MenuItem>}
+              <MenuItem icon="layers" disabled={!onCompact} onClick={() => onCompact?.()}>
+                {compacting ? t("正在整理…") : t("整理较早的内容")}</MenuItem>
+              <MenuItem icon="trash" disabled={archived || sending || loadingEarlier || messages.length === 0}
+                onClick={() => void handleClearMessages()}>{t("清空记录")}</MenuItem>
             </div>
-          </details>
+          </>}</MenuButton>
         </div>
       ) : null}
     </header>

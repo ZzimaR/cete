@@ -1,6 +1,7 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
+import { Popover } from '../Popover.tsx'
 import { Options } from '../settings/WorkbenchOptions.tsx'
 import { updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../workbenchPreferences.ts'
 import type { SessionFilter } from './sessionList.ts'
@@ -12,39 +13,16 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
 }) {
   const prefs = useWorkbenchPreferences()
   const id = useId()
-  const trigger = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const title = t("排序与显示")
-  useLayoutEffect(() => {
-    if (!open) return
-    const button = trigger.current!
-    const menu = panel.current!
-    const place = () => {
-      const rect = button.getBoundingClientRect()
-      menu.style.left = Math.max(8, Math.min(rect.left, innerWidth - menu.offsetWidth - 8)) + 'px'
-      menu.style.top = Math.max(8, Math.min(rect.bottom + 5, innerHeight - menu.offsetHeight - 8)) + 'px'
-    }
-    place()
-    const resize = new ResizeObserver(place)
-    resize.observe(menu)
-    window.addEventListener('resize', place)
-    const rail = button.closest('.cete_sidebar_scroll')
-    rail?.addEventListener('scroll', place)
-    return () => {
-      resize.disconnect()
-      window.removeEventListener('resize', place)
-      rail?.removeEventListener('scroll', place)
-    }
-  }, [open])
   return <>
-    <button type="button" ref={trigger} title={title} aria-label={title} className="cete_icon_btn cete_list_trigger"
+    <button type="button" title={title} aria-label={title} className="cete_icon_btn cete_list_trigger"
       popoverTarget={id} aria-expanded={open} aria-haspopup="dialog" data-filtered={inbox ? unreadOnly : filter !== 'active'}>
       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
         <path d="M2 4h4m3 0h9M2 10h10m3 0h3M2 16h3m3 0h10M8 2v4m6 2v4m-8 2v4" />
       </svg>
     </button>
-    <div ref={panel} popover="auto" id={id} role="dialog" aria-label={title} className="cete_list_menu"
+    <Popover id={id} label={title} className="cete_list_menu" onChange={setOpen}
       onClick={event => {
         const element = event.target as HTMLElement
         const row = element.closest('.cete_list_menu > div')
@@ -54,12 +32,6 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
         field.focus({ preventScroll: true })
         // Some embedded hosts only permit the built-in trigger to open the picker.
         try { field.showPicker() } catch { /* Keep keyboard focus on the select. */ }
-      }}
-      onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}
-      onToggle={event => {
-        const shown = event.currentTarget.matches(':popover-open')
-        setOpen(shown)
-        if (shown) event.currentTarget.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({ preventScroll: true })
       }}>
       <div className="cete_list_tabs">
         <button type="button" aria-pressed={!inbox} onClick={() => switchList(false)}><Icon name="dshQueue" size={15} />{t("会话列表")}</button>
@@ -99,6 +71,6 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
         <Options label={t("显示数量")} value={prefs.recentLimit} options={[1, 3, 5, 8].map(value => [value, String(value)])}
           onChange={recentLimit => updatePreferences({ recentLimit })} />
       </div>
-    </div>
+    </Popover>
   </>
 }

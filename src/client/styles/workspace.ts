@@ -76,9 +76,9 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
 :where(.cete_shell, .cete_cfg_shell, .cete_tool_card) :where(button, summary, [role=button]) { user-select: none; transition: scale var(--cete-fast) ease; }
 :where(.cete_shell, .cete_cfg_shell, .cete_tool_card) :is(button, summary, [role=button]):active:not(:disabled, [aria-disabled=true], .cete_product_toggle, .cete_flow_action, .cete_dm_toggle, :has(:is(button, [role=button]):active)) { scale: .96; }
 :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) :is(
-  .cete_item, .cete_workspace_nav button, .cete_menu button, .cete_model_menu button, .cete_viewer_options > button, .cete_pop_opt,
+  .cete_item, .cete_workspace_nav button, .cete_menu_row,
   .cete_session_row, .cete_session_hit, .cete_recent_head, .cete_provider_row, .cete_provider_add, .cete_process_line, .cete_step_head,
-  .cete_wizard_cards button, .cete_set_nav button, .cete_select_trigger, .cete_diagram_image, .cete_starter, .cete_usage_summary, .cete_agent_row
+  .cete_wizard_cards button, .cete_set_nav button, .cete_model_select, .cete_diagram_image, .cete_starter, .cete_usage_summary, .cete_agent_row
 ):active:not(:disabled, :has(:is(button, [role=button]):active)) { scale: .99; }
 /* A disclosure without its own icon gets the same chevron as the others, not the browser's triangle. */
 :where(.cete_shell, .cete_cfg_shell, .cete_tool_card) summary:not(:has(svg)) { list-style: none; cursor: pointer; }
@@ -182,7 +182,7 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   box-sizing: border-box;
 }
 @media (pointer: coarse) {
-  .cete_workspace_nav :is(button, summary), .cete_workspace_nav .cete_pop_menu button { height: 44px; }
+  .cete_workspace_nav :is(button, summary) { height: 44px; }
 }
 .cete_subagent_guide { border-bottom: 1px solid var(--cete-line); padding-bottom: 10px; font-size: 13px; }
 .cete_subagent_guide > summary {

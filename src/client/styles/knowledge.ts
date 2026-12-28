@@ -152,8 +152,6 @@ export const knowledgeStyles = `
   flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: var(--cete-fg); font: inherit; font-size: 13px;
 }
 .cete_memory_bar > .cete_select { flex: none; width: 176px; }
-.cete_memory_bar > .cete_select .cete_select_menu { max-height: min(60dvh, 420px); }
-.cete_memory_bar .cete_select_trigger { height: 36px; background: var(--cete-surface); }
 .cete_memory_filter { height: 36px; }
 .cete_memory_filter { flex: none; gap: 6px; white-space: nowrap; }
 .cete_memory_filter[data-filtered] { color: var(--cete-accent); }
@@ -216,21 +214,6 @@ export const knowledgeStyles = `
   .cete_memory_card { gap: 0 8px; }
   .cete_memory_side { flex-wrap: nowrap; gap: 2px; }
 }
-.cete_menu {
-  position: fixed; inset: auto; margin: 0; box-sizing: border-box; min-width: 168px; max-width: calc(100vw - 16px);
-  max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; font-size: 13px;
-}
-.cete_menu button {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 10px;
-  background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
-}
-.cete_menu button:is(:hover, :focus-visible) { background: var(--cete-hover); outline: none; }
-.cete_menu button > svg { flex: none; color: var(--cete-fg-3); }
-.cete_menu button > span { flex: 1; min-width: 0; }
-.cete_menu button small { margin-inline-start: 8px; font-size: 12px; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
-.cete_menu button[aria-checked=true] { font-weight: 550; }
-.cete_menu [role=group] + [role=group] { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--cete-line); }
-.cete_menu_title { display: block; padding: 6px 10px 3px; font-size: 12px; color: var(--cete-fg-3); }
 .cete_memory_fixed { margin-top: 14px; border-top: 1px solid var(--cete-line); font-size: 13px; color: var(--cete-fg-2); }
 .cete_memory_fixed > summary { padding-block: 12px; cursor: pointer; }
 .cete_memory_fixed > div { display: grid; gap: 6px; }

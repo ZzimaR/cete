@@ -378,10 +378,7 @@ export const sessionStyles = `
 .cete_sidebar .cete_brand_actions .cete_list_trigger:is([aria-expanded=true],[data-filtered=true]) {
   background: var(--cete-active); color: var(--cete-fg);
 }
-.cete_list_menu {
-  position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: min(290px, 100vw - 16px);
-  max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; font-size: 13px;
-}
+.cete_list_menu { width: min(290px, 100vw - 16px); }
 .cete_list_menu hr { border: 0; border-top: 1px solid var(--cete-line); margin: 5px 0; }
 .cete_list_menu button, .cete_list_menu > div {
   display: flex; align-items: center; gap: 8px; padding: 0 7px; border-radius: 10px; min-height: 34px;

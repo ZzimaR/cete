@@ -34,8 +34,7 @@ try {
   const taskName = `回归试跑-${suffix}`
   const marker = `CETE-SEARCH-${suffix}`
   await schedules.getByLabel('任务名称').fill(taskName)
-  await schedules.getByRole('button', { name: '目标会话' }).click()
-  await schedules.getByRole('option', { name: new RegExp(roleName) }).click()
+  await schedules.getByRole('combobox', { name: '目标会话' }).selectOption({ label: roleName })
   await schedules.getByLabel('任务内容').fill(`请原样输出测试标记 ${marker}。`)
   await schedules.getByLabel('启用定时执行').uncheck()
   await schedules.getByRole('button', { name: '创建定时任务' }).click()

@@ -1,7 +1,7 @@
 import { LONG_MODEL_LIST, matchesModel } from './workbench/display.tsx'
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
 import { displayBotDescription, displayBotName, localize, t } from './i18n.ts'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { AgentPermissionPreset, WorkspaceHost, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
 import type { BotSavePayload } from './api.ts'
 import { ceteApi } from './api.ts'
@@ -12,6 +12,7 @@ import { PhotoEditor, PhotoInput } from './avatars/PhotoEditor.tsx'
 import { useDiscardGuard } from './useDiscardGuard.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Dialog } from './Dialog.tsx'
+import { closePopover, Popover } from './Popover.tsx'
 import { ReasoningWaves } from './ReasoningWaves.tsx'
 import { Icon } from './icons.tsx'
 import { EditorMemory } from './memory/EditorMemory.tsx'
@@ -36,196 +37,50 @@ interface ModelSelectProps {
   onChange: (next: string) => void
 }
 
+/** The model list can be long, so it has a search field and a heading for each provider. */
 function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectProps) {
-  const [open, setOpen] = useState(false)
-  const [focusIdx, setFocusIdx] = useState(-1)
+  const id = useId()
   const [query, setQuery] = useState('')
-  const wrapRef = useRef<HTMLDivElement | null>(null)
-
   const needle = query.trim()
-  const options = useMemo(() => {
-    const shown = needle ? models.filter(m => matchesModel(m, needle)) : models
-    // Keep each provider together, in the order the host lists them.
-    const grouped = [...new Set(shown.map(m => m.provider))].flatMap(id => shown.filter(m => m.provider === id))
-    return [
-      ...(needle ? [] : [{ key: '', model: null as AvailableModelInfo | null }]),
-      ...grouped.map(m => ({ key: `${m.provider}::${m.id}`, model: m as AvailableModelInfo | null })),
-    ]
-  }, [models, needle])
-  const several = new Set(models.map(m => m.provider)).size > 1
-
-  const selectedModel = value ? models.find(m => `${m.provider}::${m.id}` === value) ?? null : null
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey, true)
-    }
-  }, [open])
-
-  const toggle = () => {
-    setOpen(prev => {
-      const next = !prev
-      setQuery('')
-      if (next) {
-        const idx = options.findIndex(o => o.key === value)
-        setFocusIdx(idx >= 0 ? idx : 0)
-      }
-      return next
-    })
-  }
-
-  const pick = (key: string) => {
-    onChange(key)
-    setOpen(false)
-  }
-
-  const move = (next: (index: number) => number) => {
-    setFocusIdx(next)
-    requestAnimationFrame(() => wrapRef.current?.querySelector('[data-focused=true]')?.scrollIntoView({ block: 'nearest' }))
-  }
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!open) {
-      if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        toggle()
-      }
-      return
-    }
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      move(i => (i + 1) % Math.max(1, options.length))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      move(i => (i - 1 + options.length) % Math.max(1, options.length))
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      const opt = options[focusIdx]
-      if (opt) pick(opt.key)
-    }
-  }
-
-  return (
-    <div className="cete_select" ref={wrapRef} data-open={open}>
-      <button
-        type="button"
-        className="cete_select_trigger"
-        role="combobox"
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        onClick={toggle}
-        onKeyDown={handleKeyDown}
-      >
-        <span className="cete_select_val">
-          {selectedModel ? (
-            <>
-              <span className="cete_select_dot" data-ok={selectedModel.available} />
-              <span className="cete_select_name">{selectedModel.name}</span>
-              <span className="cete_select_tag">{t(selectedModel.providerName)}</span>
-              {!selectedModel.available ? <span className="cete_select_warn">{t("未配置凭据")}</span> : null}
-            </>
-          ) : (
-            <>
-              <span className="cete_select_name">{t("跟随默认模型")}</span>
-              {defaultSelection ? (
-                <span className="cete_select_tag">{defaultSelection.model}</span>
-              ) : null}
-            </>
-          )}
-        </span>
-        <span className="cete_select_chev"><Icon name="chevronDown" size={14} /></span>
-      </button>
-
-      {open ? (
-        <div className="cete_select_menu" role="listbox">
-          {models.length > LONG_MODEL_LIST && <label className="cete_model_search">
-            <Icon name="search" size={15} />
-            <input type="search" autoFocus value={query} aria-label={t("搜索模型")} placeholder={t("搜索模型")} spellCheck={false}
-              onChange={e => { setQuery(e.target.value); setFocusIdx(0) }}
-              onKeyDown={e => { if (!e.nativeEvent.isComposing) handleKeyDown(e) }} />
-          </label>}
-          {!options.length && <p className="cete_model_empty">{t("没有匹配的模型")}</p>}
-          {options.map((opt, idx) => {
-            const active = opt.key === value
-            const focused = idx === focusIdx
-            if (!opt.model) {
-              return (
-                <React.Fragment key="__default__">
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    className="cete_select_opt"
-                    data-active={active}
-                    data-focused={focused}
-                    onMouseEnter={() => setFocusIdx(idx)}
-                    onClick={() => pick('')}
-                  >
-                    <div className="cete_select_opt_main">
-                      <span className="cete_select_opt_title">{t("跟随默认模型")}</span>
-                      {defaultSelection ? (
-                        <span className="cete_select_opt_sub">
-                          {defaultSelection.provider} / {defaultSelection.model}
-                        </span>
-                      ) : (
-                        <span className="cete_select_opt_sub">{window.ceteDesktop ? t("桌面默认模型") : t("自动使用 DSH 当前默认模型")}</span>
-                      )}
-                    </div>
-                    {active ? <span className="cete_select_check"><Icon name="check" size={14} strokeWidth={2.2} /></span> : null}
-                  </button>
-                  {models.length > 0 ? <div className="cete_select_sep" /> : null}
-                </React.Fragment>
-              )
-            }
-            const m = opt.model
-            const heading = several && options[idx - 1]?.model?.provider !== m.provider
-            return <React.Fragment key={opt.key}>
-              {heading && <div className="cete_model_heading">{t(m.providerName)}</div>}
-              <button
-                type="button"
-                role="option"
-                aria-selected={active}
-                className="cete_select_opt"
-                data-active={active}
-                data-focused={focused}
-                data-unavailable={!m.available}
-                onMouseEnter={() => setFocusIdx(idx)}
-                onClick={() => pick(opt.key)}
-              >
-                <div className="cete_select_opt_main">
-                  <div className="cete_select_opt_row">
-                    <span className="cete_select_dot" data-ok={m.available} />
-                    <span className="cete_select_opt_title">{m.name}</span>
-                    {m.reasoning?.efforts.length ? (
-                      <span className="cete_select_pill"><Icon name="brain" size={10} /> {t("可调思考")}</span>
-                    ) : null}
-                    {!m.available ? <span className="cete_select_warn">{t("未配置凭据")}</span> : null}
-                  </div>
-                  <span className="cete_select_opt_sub">
-                    {several ? m.description ?? m.id : t(m.providerName) + (m.description ? ` · ${m.description}` : '')}
-                  </span>
-                </div>
-                {active ? <span className="cete_select_check"><Icon name="check" size={14} strokeWidth={2.2} /></span> : null}
-              </button>
-            </React.Fragment>
-          })}
+  const shown = needle ? models.filter(model => matchesModel(model, needle)) : models
+  // Keep each provider together, in the order the host lists them.
+  const providers = [...new Set(shown.map(model => model.provider))]
+  const keyOf = (model: AvailableModelInfo) => `${model.provider}::${model.id}`
+  const selected = models.find(model => keyOf(model) === value)
+  const inherited = defaultSelection?.model ?? (window.ceteDesktop ? t("桌面默认模型") : t("自动使用 DSH 当前默认模型"))
+  const pick = (key: string) => { onChange(key); closePopover(id) }
+  const row = (key: string, name: string, note?: string) =>
+    <button type="button" key={key} role="option" aria-selected={key === value} className="cete_menu_row" onClick={() => pick(key)}>
+      <span>{name}{note && <em>{note}</em>}</span>{key === value && <Icon name="check" size={14} />}
+    </button>
+  return <>
+    <button type="button" className="cete_input cete_model_select" popoverTarget={id} aria-haspopup="listbox" aria-label={t("模型")}>
+      <span>{selected?.name ?? t("跟随默认模型")}</span>
+      <small>{!selected ? defaultSelection?.model : selected.available ? t(selected.providerName) : t("未配置凭据")}</small>
+      <Icon name="chevronDown" size={14} />
+    </button>
+    <Popover id={id} label={t("模型")} role="listbox" className="cete_model_options" fit onChange={open => { if (!open) setQuery('') }}>{() => <>
+      {models.length > LONG_MODEL_LIST && <label className="cete_model_search">
+        <Icon name="search" size={15} />
+        <input type="search" value={query} aria-label={t("搜索模型")} placeholder={t("搜索模型")} spellCheck={false}
+          onChange={event => setQuery(event.target.value)}
+          onKeyDown={event => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+            event.preventDefault()
+            if (needle && shown[0]) pick(keyOf(shown[0]))
+          }} />
+      </label>}
+      {!needle && row('', t("跟随默认模型"), inherited)}
+      {providers.map(provider => {
+        const group = shown.filter(model => model.provider === provider)
+        return <div key={provider} role="group" aria-label={t(group[0]!.providerName)}>
+          <div className="cete_menu_title">{t(group[0]!.providerName)}</div>
+          {group.map(model => row(keyOf(model), model.name, model.available ? model.description : t("未配置凭据")))}
         </div>
-      ) : null}
-    </div>
-  )
+      })}
+      {!shown.length && <p className="cete_model_empty">{t("没有匹配的模型")}</p>}
+    </>}</Popover>
+  </>
 }
 
 const permissionHints: Record<AgentPermissionPreset, string> = localize({

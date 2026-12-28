@@ -2,12 +2,10 @@ export const deliveryStyles = `
 
 .cete_folder_switch > span { overflow: hidden; text-overflow: ellipsis; max-width: 15ch; }
 .cete_model_menu:has(.cete_project_choices) { width: min(320px, 100vw - 16px); max-height: min(70dvh, 440px); }
-.cete_project_choices button { text-align: left; min-width: 0; padding: 9px 10px; }
-.cete_project_choices button > span { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .cete_project_choices small, .cete_changes small {
   display: block; font-size: 12px; line-height: 1.55; color: var(--cete-fg-3); font-weight: 400;
 }
-.cete_project_choices small { margin-top: 2px; }
+.cete_project_choices small { margin: 2px 0 0; }
 .cete_project_choices > small, .cete_changes > small { padding: 6px 10px; }
 .cete_project_choice { display: flex; align-items: center; }
 .cete_project_choice > button + button { width: 34px; }

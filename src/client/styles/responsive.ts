@@ -12,7 +12,6 @@ export const responsiveStyles = `
   .cete_header_actions .cete_panel_glyph { display: flex; }
   .cete_header .cete_mode_pill > span, .cete_header .cete_mode_pill > svg:last-child { display: none; }
   .cete_header .cete_mode_pill > svg { width: 16px; height: 16px; }
-  .cete_header .cete_header_meta .cete_pop_menu { left: auto; right: -70px; max-width: min(250px, 72cqw); }
 }
 @container conversation (max-width: 500px) {
   .cete_header .cete_session_select[data-named=true] :is(.cete_crumb, .cete_header_title) { display: none; }

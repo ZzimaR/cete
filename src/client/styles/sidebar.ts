@@ -274,49 +274,18 @@ button.cete_viewer:hover { background: var(--cete-hover); }
 }
 .cete_viewer_warning > i { width: 6px; height: 6px; border-radius: 50%; flex: none; background: currentColor; }
 .cete_viewer_warning > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cete_viewer_options {
-  position: absolute;
-  inset: auto 12px calc(100% - 4px);
-  z-index: 12;
-}
-.cete_viewer_options small { display: block; padding: 6px 10px; color: var(--cete-fg-3); }
-.cete_viewer_options button, .cete_viewer_options form {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.cete_viewer_options button {
-  padding: 9px 10px;
-  color: var(--cete-fg);
-  background: none;
-  border: 0;
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: 13px;
-}
-.cete_viewer_options > button { width: 100%; }
+.cete_viewer_options > small { display: block; padding: 6px 10px; font-size: 12px; color: var(--cete-fg-3); }
+.cete_viewer_options form { display: flex; align-items: center; gap: 4px; }
+.cete_viewer_options :is(form, .cete_viewer_portraits) button { display: flex; justify-content: center; padding: 6px; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
+.cete_viewer_options :is(form, .cete_viewer_portraits) button:hover { background: var(--cete-hover); }
 .cete_viewer_options kbd { margin-inline-start: auto; font: inherit; font-size: 12px; color: var(--cete-fg-3); }
-.cete_viewer_options button:hover { background: var(--cete-hover); }
 .cete_viewer_portraits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px 6px 8px; }
-.cete_viewer_options .cete_viewer_portraits button { justify-content: center; padding: 6px 0; border-radius: 10px; }
 .cete_viewer_portraits button[aria-pressed=true] .cete_viewer_avatar { box-shadow: 0 0 0 2px var(--cete-surface), 0 0 0 4px var(--cete-accent); }
 .cete_viewer_upload { display: grid; place-items: center; width: 36px; height: 36px; border: 1px dashed var(--cete-line-strong); border-radius: 50%; corner-shape: round; color: var(--cete-fg-3); }
 .cete_viewer_options input { min-width: 0; }
-.cete_viewer_options form { gap: 4px; }
 @media (prefers-reduced-motion: no-preference) {
   .cete_viewer > svg, .cete_viewer_avatar { transition: transform var(--cete-move) ease; }
   .cete_viewer:is(:hover,:focus-visible) .cete_viewer_avatar { transform: translateY(-1px) scale(1.04); }
-  .cete_tracking::before {
-    content: ""; position: absolute; pointer-events: none; z-index: -1;
-    inset: 0 6px auto; height: var(--row-height, 0px); transform: translateY(var(--row-top, 0px));
-    background: var(--cete-accent-soft); border-radius: 10px; opacity: 0;
-    transition: opacity var(--cete-fast);
-  }
-  .cete_tracking:has(> button:enabled:is(:hover,:focus-visible))::before {
-    opacity: 1;
-    transition: opacity var(--cete-fast), transform var(--cete-move) var(--cete-ease), height var(--cete-move) ease;
-  }
-  .cete_shell .cete_tracking > button:enabled:is(:hover,:focus-visible) { background: transparent; }
 }
 .cete_viewer:focus-visible,
 .cete_activity_open_btn:focus-visible,

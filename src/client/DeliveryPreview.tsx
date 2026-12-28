@@ -105,7 +105,7 @@ export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout
     setWide(false)
     requestAnimationFrame(() => {
       if (trigger?.isConnected) trigger.focus()
-      else host.current?.querySelector<HTMLElement>('.cete_composer_input, .cete_header_more summary')?.focus()
+      else host.current?.querySelector<HTMLElement>('.cete_composer_input, .cete_header_more')?.focus()
     })
   }
   const resize = (n: number) => setWidth(Math.max(32, Math.min(68, Math.round(n))))

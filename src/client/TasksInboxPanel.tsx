@@ -274,7 +274,6 @@ export function TasksInboxPanel({
               options={selectableBots.map(b => ({
                 value: b.id,
                 label: displayBotName(b.id, b.name),
-                hint: b.mode === 'agent' ? 'Agent' : 'Chat',
                 sub: b.description || undefined,
                 leading: avatarFor(b, 20),
               }))}

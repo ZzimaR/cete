@@ -1,6 +1,7 @@
 import { roleStrings } from './en-roles.ts'
 
 export const navStrings: Record<string, string> = {
+  "我的菜单": "My menu",
   ...roleStrings,
   "鱼才码头": "Crew Dock",
   "搜索鱼才码头": "Search Crew Dock",

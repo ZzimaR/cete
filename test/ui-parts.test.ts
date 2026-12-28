@@ -17,3 +17,12 @@ test('Windows over the workbench all use Dialog', () => {
   // The enlarged picture in a conversation.
   assert.deepEqual(using(/cete_backdrop/), ['WorkbenchPanel.tsx'])
 })
+
+test('Dropdowns are native selects and panels beside a button use Popover', () => {
+  // The rest are a tooltip, a button that follows the selected text, and completion while typing.
+  assert.deepEqual(using(/ popover="/), ['Popover.tsx', 'TooltipLayer.tsx', 'workbench/SelectionQuote.tsx'])
+  assert.deepEqual(using(/aria-haspopup="listbox"/), ['BotEditorModal.tsx'])
+  assert.deepEqual(using(/<details[^>]*onBlur/), [])
+  // Only the hover card for usage and the selection button still watch for a press outside.
+  assert.deepEqual(using(/addEventListener\('(?:mousedown|pointerdown)'/), ['TooltipLayer.tsx', 'workbench/SelectionQuote.tsx', 'workbench/SessionTelemetry.tsx'])
+})

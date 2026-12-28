@@ -187,7 +187,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: Targets & {
             placeholder={t("选择智能体或群聊")}
             value={draft.botId}
             onChange={val => setDraft({ ...draft, botId: val, sessionId: undefined })}
-            options={bots.map(bot => ({ value: bot.id, label: bot.name, hint: bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? 'Agent' : 'Chat' }))}
+            options={bots.map(bot => ({ value: bot.id, label: bot.name }))}
           />
         </div>}
         {draft.botId && <label className="cete_field">{t("每次运行所在的会话")}
