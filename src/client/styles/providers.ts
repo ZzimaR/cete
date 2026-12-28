@@ -18,8 +18,7 @@ export const providerStyles = `
 .cete_provider_empty { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding: 18px 0; }
 .cete_provider_empty > span { flex: 1 1 260px; font-size: 13px; line-height: 1.6; color: var(--cete-fg-3); }
 
-.cete_provider_dialog { width: min(520px, 100%); height: fit-content; margin: auto; padding: 0; color: var(--cete-fg); }
-.cete_provider_dialog:not([open]) { display: none; }
+.cete_provider_dialog { width: min(520px, 100%); }
 .cete_provider_dialog .cete_modal_head { gap: 8px; }
 .cete_provider_dialog .cete_modal_title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_provider_group h4 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--cete-fg-3); }

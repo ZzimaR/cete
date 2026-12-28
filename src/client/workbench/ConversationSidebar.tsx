@@ -11,6 +11,7 @@ import { SidebarInbox } from './SidebarInbox.tsx'
 import { useSteadyOrder } from './useSteadyOrder.ts'
 import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
 import { CeteLogo } from '../avatars.tsx'
+import { Dialog, DialogHead } from '../Dialog.tsx'
 import { Icon } from '../icons.tsx'
 import { avatarFor, type EditorMode, type BotStateFor, type Conversation, relativeTime } from './display.tsx'
 
@@ -591,10 +592,8 @@ export function ConversationSidebar({
         </div>
       </div>
 
-      {grouping && <div className="cete_backdrop" onClick={e => { if (e.target === e.currentTarget) setGrouping(undefined) }}>
-        <form className="cete_modal cete_group_form" role="dialog" aria-label={t("移动到分组")}
-          onKeyDown={e => { if (e.key === 'Escape') setGrouping(undefined) }}
-          onSubmit={event => {
+      {grouping && <Dialog className="cete_group_dialog" label={t("移动到分组")} onClose={() => setGrouping(undefined)}>
+        <form onSubmit={event => {
             event.preventDefault()
             const next = new Map(groups)
             const name = groupName.trim()
@@ -603,17 +602,21 @@ export function ConversationSidebar({
             try { localStorage.setItem('cete.channelGroups', JSON.stringify([...next])) } catch { /* In-memory only. */ }
             setGrouping(undefined)
           }}>
-          <strong>{t("移动到分组")} · {grouping.name}</strong>
-          <input className="cete_input" autoFocus maxLength={48} aria-label={t("分组名称")} value={groupName} onChange={e => setGroupName(e.target.value)} placeholder={t("已有群聊")} />
+          <DialogHead title={t("移动到分组") + ' · ' + grouping.name} onClose={() => setGrouping(undefined)} />
+          <div className="cete_modal_body cete_group_form">
+          <input className="cete_input" data-autofocus maxLength={48} aria-label={t("分组名称")} value={groupName} onChange={e => setGroupName(e.target.value)} placeholder={t("已有群聊")} />
           <select className="cete_input" aria-label={t("选择已有分组")} value="" onChange={event => setGroupName(event.target.value)}>
             <option disabled value="">{t("选择已有分组")}</option>
             {[...new Set(allRooms.map(groupFor))].map(value => <option key={value} value={value}>{value}</option>)}
           </select>
           <small>{t("输入新分组或选择已有分组。仅更改本机侧栏，不改变群聊成员和权限。")}</small>
-          <div><button className="cete_btn cete_btn_primary">{t("保存")}</button>
-            <button type="button" className="cete_btn" onClick={() => setGrouping(undefined)}>{t("取消")}</button></div>
+          </div>
+          <div className="cete_modal_foot">
+            <button type="button" className="cete_btn" onClick={() => setGrouping(undefined)}>{t("取消")}</button>
+            <button className="cete_btn cete_btn_primary">{t("保存")}</button>
+          </div>
         </form>
-      </div>}
+      </Dialog>}
       <div className="cete_sidebar_foot">
         <Viewer identity={viewer} warning={statusWarning} dark={isDarkUi} onSettings={openSettings} onToggleTheme={toggleTheme}
           onUsage={onUsage} onGuide={onGuide} />

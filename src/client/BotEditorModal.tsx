@@ -11,6 +11,7 @@ import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, photoSource
 import { PhotoEditor, PhotoInput } from './avatars/PhotoEditor.tsx'
 import { useDiscardGuard } from './useDiscardGuard.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
+import { Dialog } from './Dialog.tsx'
 import { ReasoningWaves } from './ReasoningWaves.tsx'
 import { Icon } from './icons.tsx'
 import { EditorMemory } from './memory/EditorMemory.tsx'
@@ -457,18 +458,6 @@ export function BotEditorModal({
   }
 
   useEffect(() => { if (!page) nameRef.current?.focus() }, [])
-  useEffect(() => {
-    if (page) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || saving || deleteDialogOpen || guard.asking ||
-        (e.target instanceof Element && e.target.closest('.cete_folders_add_row input'))) return
-      e.preventDefault()
-      e.stopPropagation()
-      requestClose()
-    }
-    document.addEventListener('keydown', onKey, true)
-    return () => document.removeEventListener('keydown', onKey, true)
-  })
 
   const switchKind = (next: 'bot' | 'room') => {
     if (next === kind) return
@@ -1145,8 +1134,8 @@ export function BotEditorModal({
 
   return (
     <>
-    <div className="cete_backdrop cete_editor_backdrop" data-project={initial?.kind === 'room'} onMouseDown={(e) => { if (e.target === e.currentTarget && !deleteDialogOpen) requestClose() }}>
-      <form className="cete_modal cete_editor_modal" role="dialog" aria-modal="true" aria-labelledby="cete-editor-title" onMouseDown={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); void submit(e.currentTarget) }}>
+    <Dialog className="cete_editor_modal" labelledBy="cete-editor-title" busy={saving} onClose={requestClose}>
+      <form onSubmit={e => { e.preventDefault(); void submit(e.currentTarget) }}>
         <div className="cete_modal_head">
           <BotAvatar
             preset={avatarPreset}
@@ -1391,7 +1380,7 @@ export function BotEditorModal({
           </div>
         </div>
       </form>
-    </div>
+    </Dialog>
       {guard.prompt}
       {deleteDialog}
     </>

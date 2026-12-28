@@ -3,7 +3,8 @@ export const modalStyles = `
 /* DSH can reserve another panel beside Cete. Fixed overlays belong to our shell. */
 .cete_shell { contain: layout; }
 .cete_shell .cete_backdrop { padding: clamp(8px, 2vw, 24px); }
-.cete_shell .cete_backdrop > :is(.cete_modal, .cete_lightbox_img) { max-width: 100%; max-height: 100%; }
+/* The backdrop now holds only the enlarged picture. Windows use the dialog element, see Dialog.tsx. */
+.cete_shell .cete_backdrop > .cete_lightbox_img { max-width: 100%; max-height: 100%; }
 .cete_backdrop {
   position: fixed;
   inset: 0;
@@ -32,16 +33,23 @@ export const modalStyles = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  margin: auto;
+  padding: 0;
+  height: fit-content;
+  color: var(--cete-fg);
   animation: cete_pop var(--cete-move) cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
+.cete_modal:not([open]) { display: none; }
+/* A form fills its window like the parts it holds. */
+.cete_modal > form:not(.cete_modal_body) { display: contents; }
 /* Every dialog has the same surface and the same dimmed page behind it. */
-.cete_modal, dialog.cete_profile {
+.cete_modal {
   border-radius: 16px;
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
   box-shadow: 0 24px 64px -18px #0000005c;
 }
-.cete_shell dialog::backdrop { background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.36)); }
+.cete_modal::backdrop { background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.36)); animation: cete_fade var(--cete-fast) ease-out both; }
 @keyframes cete_pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
 .cete_modal_head {
   padding: 18px 18px 14px 22px;
@@ -159,8 +167,7 @@ export const modalStyles = `
 }
 
 .cete_av_upload { display: grid; place-items: center; width: 38px; height: 38px; border: 1px dashed var(--cete-line-strong); border-radius: 50%; corner-shape: round; }
-.cete_photo_dialog { width: min(340px, 100%); height: fit-content; margin: auto; padding: 0; color: var(--cete-fg); }
-.cete_photo_dialog:not([open]) { display: none; }
+.cete_photo_dialog { width: min(340px, 100%); }
 .cete_photo_dialog .cete_modal_body { align-items: center; }
 .cete_photo_stage {
   position: relative; width: 240px; height: 240px; overflow: hidden; border-radius: 10px; background: var(--cete-subtle);

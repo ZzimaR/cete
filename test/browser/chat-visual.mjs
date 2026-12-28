@@ -66,7 +66,7 @@ try {
   await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async backdrop => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
-    else if (!await shell.locator('.cete_backdrop').isVisible()) await backdrop.click({ position: { x: 4, y: 4 } })
+    else if (!await shell.locator('dialog:modal').isVisible()) await backdrop.click({ position: { x: 4, y: 4 } })
   }, { noWaitAfter: true })
   await page.route('**/api/cete/messages?*', route => route.fulfill({ json: { messages, hasMore: false } }))
   await page.route('**/api/cete/send', route => route.abort())

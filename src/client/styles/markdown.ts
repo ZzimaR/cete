@@ -128,8 +128,7 @@ button.cete_md_ref {
 .cete_diagram_image:focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: -3px; border-radius: 10px; }
 .cete_diagram_wait { display: grid; place-items: center; min-height: 160px; font-size: 13px; color: var(--cete-fg-3); }
 .cete_diagram_note { margin: -2px 0 10px; font-size: 12px; color: var(--cete-fg-3); }
-.cete_diagram_large { width: fit-content; min-width: min(560px, 100%); height: fit-content; margin: auto; padding: 0; }
-.cete_diagram_large:not([open]) { display: none; }
+.cete_diagram_large { width: fit-content; min-width: min(560px, 100%); }
 .cete_diagram_large > div { overflow: auto; padding: 44px 28px 28px; }
 .cete_diagram_large img { display: block; height: auto; margin: auto; }
 .cete_diagram_large > .cete_icon_btn { position: absolute; top: 10px; right: 10px; }

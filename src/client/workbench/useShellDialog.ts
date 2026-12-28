@@ -15,7 +15,10 @@ export function useShellDialog() {
       dialog.style.maxHeight = Math.max(0, height - 16) + 'px'
     }
     fit()
+    const opener = document.activeElement
     dialog.showModal()
+    // React focuses fields before the dialog is shown, when they cannot take the focus yet.
+    dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus()
     const observer = new ResizeObserver(fit)
     if (shell) observer.observe(shell)
     window.addEventListener('resize', fit)
@@ -23,6 +26,11 @@ export function useShellDialog() {
       observer.disconnect()
       window.removeEventListener('resize', fit)
       dialog.close()
+      // Leaving a question also closes the window that asked it. The browser then finds nothing to return to.
+      queueMicrotask(() => {
+        if (document.activeElement === document.body && opener instanceof HTMLElement && opener.isConnected &&
+          !document.querySelector('dialog:modal')) opener.focus()
+      })
     }
   }, [])
   return ref

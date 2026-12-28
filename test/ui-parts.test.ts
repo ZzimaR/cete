@@ -1,0 +1,19 @@
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import test from 'node:test'
+
+// Each part of the interface has one implementation. These checks name the file that owns it.
+const root = join(import.meta.dirname, '../src/client')
+const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
+  .filter(file => /\.tsx?$/.test(file) && !file.startsWith('styles')).map(file => file.replaceAll('\\', '/'))
+const using = (pattern: RegExp) => files.filter(file => pattern.test(readFileSync(join(root, file), 'utf8'))).sort()
+
+test('Windows over the workbench all use Dialog', () => {
+  // The setup wizard fills the whole shell, so it has its own frame around the same behavior.
+  assert.deepEqual(using(/<dialog\b/), ['ButlerWizard.tsx', 'Dialog.tsx'])
+  assert.deepEqual(using(/\.showModal\(/), ['Dialog.tsx', 'workbench/useShellDialog.ts'])
+  assert.deepEqual(using(/aria-modal/), [])
+  // The enlarged picture in a conversation.
+  assert.deepEqual(using(/cete_backdrop/), ['WorkbenchPanel.tsx'])
+})

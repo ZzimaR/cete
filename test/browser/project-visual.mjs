@@ -38,7 +38,7 @@ try {
   await page.addLocatorHandler(mask, async () => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
-    else if (!await shell.locator('.cete_backdrop').isVisible()) await mask.click({ position: { x: 4, y: 4 } })
+    else if (!await shell.locator('dialog:modal').isVisible()) await mask.click({ position: { x: 4, y: 4 } })
   }, { noWaitAfter: true })
   const seed = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
   const members = seed.filter(bot => bot.kind === 'bot').slice(0, 3)

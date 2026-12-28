@@ -365,8 +365,9 @@ export const sessionStyles = `
 .cete_sessions_browser .cete_modal_body > .cete_segment { margin-bottom: 12px; }
 .cete_session_excerpt svg { flex: none; }
 .cete_sessions_browser textarea.cete_input { display: block; margin: 8px 0; min-height: 110px; resize: vertical; }
-.cete_modal.cete_group_form { display: flex; flex-direction: column; gap: 12px; padding: 20px; width: min(360px, 100%); }
-.cete_group_form > div { display: flex; gap: 6px; }
+.cete_group_dialog { width: min(360px, 100%); }
+.cete_modal .cete_group_form { gap: 12px; }
+.cete_group_dialog .cete_modal_foot { justify-content: flex-end; }
 .cete_session_row em, .cete_session_placeholder em {
   display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 2px;
   font-size: 12px; font-style: normal; font-weight: 400; color: var(--cete-fg-3);

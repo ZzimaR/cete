@@ -165,7 +165,6 @@ export const editorStyles = `
 }
 
 @media (max-width: 767px) {
-  .cete_editor_backdrop { padding: 12px; }
   .cete_editor_modal {
     width: 100%;
     max-width: none;

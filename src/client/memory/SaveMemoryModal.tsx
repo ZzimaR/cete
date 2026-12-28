@@ -3,6 +3,7 @@ import { t } from '../i18n.ts'
 import React, { useState } from 'react'
 import type { MemoryScope, MemoryType, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
+import { Dialog, DialogHead } from '../Dialog.tsx'
 import { Icon } from '../icons.tsx'
 import { CeteSelect, TagChipsInput } from '../ui.tsx'
 import { avatarFor } from '../workbench/display.tsx'
@@ -80,18 +81,9 @@ export function SaveMemoryModal({ initialContent, conversation, sourceSessionId,
   }
 
   return (
-    <div className="cete_backdrop" onClick={e => { if (!saving && e.target === e.currentTarget) onClose() }}
-      onKeyDown={e => {
-        if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing ||
-          e.currentTarget.querySelector('.cete_select[data-open=true]')) return
-        e.stopPropagation()
-        if (!saving) onClose()
-      }}>
-      <form className="cete_modal cete_save_memory" role="dialog" aria-modal="true" aria-label={t("保存为记忆")} onSubmit={handleSubmit}>
-        <div className="cete_modal_head">
-          <div className="cete_modal_title"><Icon name="brain" size={18} />{t("保存为记忆")}</div>
-          <button type="button" className="cete_icon_btn" disabled={saving} onClick={onClose} title={t("关闭")} aria-label={t("关闭")}><Icon name="close" size={16} /></button>
-        </div>
+    <Dialog className="cete_save_memory" label={t("保存为记忆")} busy={saving} onClose={onClose}>
+      <form onSubmit={handleSubmit}>
+        <DialogHead title={<><Icon name="brain" size={18} />{t("保存为记忆")}</>} busy={saving} onClose={onClose} />
         <div className="cete_modal_body" inert={saving || undefined}>
           <div className="cete_field_grid">
             <div className="cete_field">
@@ -137,7 +129,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceSessionId,
           <label className="cete_field">
             <span className="cete_label">{sharing ? t("可共享的结论") : t("记忆内容")}</span>
             {sharing && <span className="cete_hint">{t("只写允许对方使用的内容。原消息不会附带，修改原文也不会同步。")}</span>}
-            <textarea className="cete_textarea" rows={4} autoFocus required value={content}
+            <textarea className="cete_textarea" rows={4} data-autofocus required value={content}
               placeholder={t("写下希望下次还记得的事")} onChange={e => edit({ content: e.target.value })} />
           </label>
           {roomDecision && <details>
@@ -190,6 +182,6 @@ export function SaveMemoryModal({ initialContent, conversation, sourceSessionId,
           </button>
         </div>
       </form>
-    </div>
+    </Dialog>
   )
 }

@@ -690,7 +690,7 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
   transition: box-shadow var(--cete-fast) ease, scale var(--cete-fast) ease;
 }
 .cete_profile_trigger:hover { box-shadow: 0 0 0 3px var(--cete-hover); }
-.cete_profile { width: min(360px, 92vw); padding: 0; color: var(--cete-fg); }
+.cete_profile { width: min(360px, 100%); }
 .cete_profile > div { padding: 18px; }
 .cete_profile header { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
 .cete_profile header strong { flex: 1; font-size: 16px; }
