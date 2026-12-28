@@ -157,7 +157,7 @@ process.parentPort.on('message', ({ data }: { data: Command }) => {
         const { input, cached, output } = runtime.usage.report('today').totals
         send({ kind: 'overview', summary: {
           provider: resolveProviderInfo(settings.provider, settings.customProviders)?.name ?? settings.provider, input, cached, output, active: runtime.getActiveRunsCount(),
-          tasks: runtime.tasks.countActiveTasks(), unread: runtime.tasks.getUnreadCount('user'),
+          tasks: runtime.tasks.countActiveTasks(), unread: runtime.tasks.inbox.unreadCount('user'),
         } })
       } catch { send({ kind: 'overview' }) }
       break

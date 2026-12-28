@@ -158,7 +158,7 @@ async function run(s, iteration) {
         result: t.result,
       }))
     trace.inbox = rt.tasks
-      .listInbox({ recipientId: 'user' })
+      .inbox.list({ recipientId: 'user' })
       .map((i) => ({ kind: i.kind, fromBotName: i.fromBotName, taskId: i.taskId, body: i.body }))
     if (
       trace.tasks.some((t) =>

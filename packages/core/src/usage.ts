@@ -104,7 +104,7 @@ export class UsageLedger {
           if (ratio < .8) continue
           const level = ratio >= 1 ? 100 : 80
           if (this.db.prepare('INSERT OR IGNORE INTO cete_alerts VALUES(?,?,?,?)').run(b.scope,b.period,window,level).changes) {
-            this.tasks.pushInbox({ kind: 'note', title: '费用预算已达 ' + level + '%',
+            this.tasks.inbox.push({ kind: 'note', title: '费用预算已达 ' + level + '%',
               body: [b.scope === '*' ? '全局' : b.scope, window, 'USD ' + b.limit].join(' · ') })
           }
         }

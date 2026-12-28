@@ -99,7 +99,7 @@ try {
   for (let i = 0; i < 6; i++) {
     const count = Math.min(i + 1, 4), days = i < 4 ? 7 : 14
     const name = files[i] ?? (i === 4 ? 'revision' : 'audit')
-    const baseline = previous ? runtime.tasks.getAcceptedArtifacts(previous) : undefined
+    const baseline = previous ? runtime.tasks.runs.artifacts(previous) : undefined
     if (previous && !baseline) throw new Error('Missing approved stage snapshot')
     const objective = [
       '随机实验分析。中间表无预建索引。全流程限三千万条 SQLite 虚拟机指令，需处理数千名用户，避免按用户反复全表扫描。时间单位秒，arm 是 C 或 T，config 恰好一行。表结构 ' + JSON.stringify(schema),
@@ -160,11 +160,11 @@ try {
     stage.result = task.result
     stage.pauseReason = task.pauseReason
     stage.acceptance = task.acceptance
-    const queries = task.status === 'completed' ? runtime.tasks.getAcceptedArtifacts(id) : snapshot(cwd, count)
+    const queries = task.status === 'completed' ? runtime.tasks.runs.artifacts(id) : snapshot(cwd, count)
     if (!queries) throw new Error('Completion without a durable snapshot')
     writeFileSync(join(out, 'stage-' + name + '.json'), JSON.stringify({ ...stage, queries }, null, 2))
     if (task.status !== 'completed') {
-      const feedback = runtime.tasks.listInbox().find(n => n.taskId === id)?.body
+      const feedback = runtime.tasks.inbox.list().find(n => n.taskId === id)?.body
       throw new Error(feedback || task.error || task.status)
     }
     if (i === 5) {

@@ -156,7 +156,7 @@ export class GoalService {
       if (g.status !== 'running' && g.pauseReason !== 'user' && g.status !== 'cancelled') {
         const taskId = g.accepted.at(-1)?.taskId
         const done = g.status === 'completed'
-        this.tasks.pushInbox({ conversationId: g.conversationId, sessionId: g.sessionId, taskId: done ? taskId : undefined,
+        this.tasks.inbox.push({ conversationId: g.conversationId, sessionId: g.sessionId, taskId: done ? taskId : undefined,
           kind: done ? 'task_completed' : 'note', title: (done ? '目标已完成 · ' : '目标已暂停 · ') + g.objective.slice(0, 60),
           body: (done && taskId ? this.tasks.getTask(taskId)?.result : g.detail) || g.objective })
       }
@@ -219,7 +219,7 @@ export class GoalService {
         task.sessionId !== g.sessionId || task.ownerId !== g.attempts.at(-1)?.ownerId) return pause('invalidated', '当前任务已失效。')
       if (task.status === 'running' || task.status === 'pending') return
       if (task.status === 'paused' && task.pauseReason === 'interrupted' && g.recoveries < 2 && !exhausted() &&
-        this.tasks.enqueueResume(task.id)) {
+        this.tasks.runs.resume(task.id)) {
         g.recoveries++
         const attempt = g.attempts.at(-1)!
         ;(attempt.recoveredAtMs ??= []).push(Date.now())

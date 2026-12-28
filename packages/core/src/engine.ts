@@ -149,7 +149,7 @@ export class CeteRuntime {
     this.scheduler = new AgentScheduler(store.dataDir, ownerId => {
       if (this.disposed) return
       try {
-        const next = this.tasks.nextPending(ownerId)
+        const next = this.tasks.runs.nextPending(ownerId)
         if (next) this.startReadyTask(next)
       } catch (error) { reportTaskError('pending task dispatch failed', error) }
     })
@@ -249,7 +249,7 @@ export class CeteRuntime {
       reportTaskError('recovery failed', error)
     }
     try {
-      this.tasks.retryNotices()
+      this.tasks.inbox.retryDeferred()
     } catch (error) {
       reportTaskError('inbox retry failed', error)
     }
@@ -287,7 +287,7 @@ export class CeteRuntime {
     const slotScope = `${task.conversationId}::${task.sessionId ?? '__legacy__'}`
     const releaseAgent = reviewer ? this.scheduler.tryExclusive(reviewer, slotScope) : this.scheduler.tryAcquire(owner, slotScope)
     if (!releaseAgent) {
-      this.tasks.markReady(task.id)
+      this.tasks.runs.markReady(task.id)
       return
     }
     void this.executor.execute(task, owner, task.postResultToConversation !== false)
@@ -339,7 +339,7 @@ export class CeteRuntime {
   answerTask(taskId: string, conversationId: string, questionId: string, value: unknown, quiet = false) {
     const task = this.tasks.getTask(taskId, true)
     if (!task?.question || task.conversationId !== conversationId || task.question.id !== questionId ||
-        !this.resolveTaskOwner(task) || !this.tasks.answerQuestion(taskId, conversationId, questionId, parseAnswer(value))) {
+        !this.resolveTaskOwner(task) || !this.tasks.runs.answer(taskId, conversationId, questionId, parseAnswer(value))) {
       throw new CeteError('问题已处理或任务已变化，请刷新后查看。', 'CETE_RUN_ACTIVE')
     }
     // A committed answer must resume even when saving optional feedback fails.
@@ -365,7 +365,7 @@ export class CeteRuntime {
     if (!task) {
       throw new CeteError(`Task "${taskId}" not found.`, 'CETE_NOT_FOUND')
     }
-    if (!this.tasks.enqueueGuidance(taskId, `\n\n[用户补充指令] ${guidance}`)) {
+    if (!this.tasks.runs.addGuidance(taskId, `\n\n[用户补充指令] ${guidance}`)) {
       throw new CeteError('任务已结束或补充指令超出长度限制，未发送。', 'CETE_INVALID_ARGS')
     }
     const delivered = this.executor.steer(taskId) ? 'live' : 'queued'
@@ -633,7 +633,7 @@ export class CeteRuntime {
       if (task.question) throw new CeteError('请先回答任务中的问题。', 'CETE_INVALID_ARGS')
       if (!owner || task.status !== 'paused') throw new CeteError('无法恢复该任务，请检查成员和任务状态。', 'CETE_INVALID_ARGS')
       const candidate = reviewAtMs ?? (task.reviewPhase === 'review' ? task.reviewQueuedAtMs : undefined)
-      if (this.tasks.enqueueResume(taskId, candidate)) this.launchAsyncTask(task, owner)
+      if (this.tasks.runs.resume(taskId, candidate)) this.launchAsyncTask(task, owner)
       else if (candidate != null) throw new CeteError('任务已变化，请刷新后再操作。', 'CETE_MESSAGE_CONFLICT')
     }
     return this.tasks.getTask(taskId)!
@@ -728,7 +728,7 @@ export class CeteRuntime {
       memoriesCount: memCounts.active,
       pendingMemoriesCount: memCounts.pending,
       activeTasksCount: this.tasks.countActiveTasks(),
-      unreadInboxCount: this.tasks.getUnreadCount('user'),
+      unreadInboxCount: this.tasks.inbox.unreadCount('user'),
       activeRunsCount: this.activeRuns.size,
       hasLlm: Boolean(safeGetService(this.ctx, 'llm')),
       hasAgents: Boolean(safeGetService(this.ctx, 'agents')),

@@ -164,7 +164,7 @@ test('Cross-process ledger import, overlapping patch, crash, guarded restart and
   assert.equal(exits.filter(([code]) => code === 0).length, 3)
   assert.equal(exits.filter(([, signal]) => signal === 'SIGKILL').length, 1)
   await expireAndRecover()
-  assert.equal(runtime.tasks.saveCheckpoint(id, previousRunner, 'stale'), false)
+  assert.equal(runtime.tasks.runs.saveCheckpoint(id, previousRunner, 'stale'), false)
   runtime.steerAsyncTask(id, 'publish net balance')
   peer.setTaskPaused(id, false)
   await until(() => {
@@ -173,10 +173,10 @@ test('Cross-process ledger import, overlapping patch, crash, guarded restart and
   }, 'audit and publish')
   for (const task of [id, independent, audit, publish]) {
     assert.equal(get(task).status, 'completed', get(task).error)
-    assert.equal(runtime.tasks.listInbox().filter(n => n.taskId === task && n.kind === 'task_completed').length, 1)
+    assert.equal(runtime.tasks.inbox.list().filter(n => n.taskId === task && n.kind === 'task_completed').length, 1)
     assert.equal(store.getMessages(room.id).filter(m => m.text.includes(task)).length, 1)
   }
-  assert.equal(runtime.tasks.listInbox().filter(n => n.taskId === id && n.kind === 'note').length, 2)
+  assert.equal(runtime.tasks.inbox.list().filter(n => n.taskId === id && n.kind === 'note').length, 2)
   assert.equal(get(patch).status, 'cancelled')
   assert.deepEqual(executions, ['patch', 'independent', 'import', 'audit', 'publish'])
   let expected = -123 + 77
@@ -235,7 +235,7 @@ test('Remote pause and cancellation fence stale native writes before the next he
   assert.deepEqual(admitted, [8])
   assert.equal(readFileSync(join(store.ensureManagedWorkspaceDir('bot', dev.id), 'release.log'), 'utf8'), '8\n')
   assert.equal(runtime.tasks.getTask(cancelled).status, 'cancelled')
-  assert.equal(peer.tasks.listInbox().filter(n => n.kind === 'task_completed').length, 1)
+  assert.equal(peer.tasks.inbox.list().filter(n => n.kind === 'task_completed').length, 1)
 })
 
 test('Live progress never publishes credentials split across deltas or raw tool arguments', async t => {
