@@ -434,7 +434,7 @@ test('Queued handoffs retain the full parent delivery until the child settles', 
   const release = runtime.scheduler.tryAcquire(qa)
   const child = () => runtime.tasks.listTasks({ ownerId: qa.id })[0]
   try {
-    runtime.advanceAfterAsyncTask(parent, dev, { text, handoffTargets: [qa] }, true)
+    runtime.background.advance(parent, dev, { text, handoffTargets: [qa] }, true)
     assert.equal(child().status, 'pending')
     assert.equal(child().parentTaskId, id)
     assert.ok(!child().objective.includes('END'))
