@@ -1,13 +1,14 @@
-import { Tabs } from './Tabs.tsx'
-import { PageHeader } from './workbench/PageFrame.tsx'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
+import { PageHeader } from '../../components/ui/PageFrame.tsx'
 import { useEffect, useRef, useState } from 'react'
-import type { PublicBotRecord } from '../shared/types.ts'
-import type { Breakdown, Budget, Range, Totals, UsageChange, UsageReport } from '../shared/usage.ts'
-import { ceteApi } from './api.ts'
-import { displayBotName, t } from './i18n.ts'
-import { Icon } from './icons.tsx'
-import { CeteSelect, Empty } from './ui.tsx'
-import { avatarFor } from './workbench/display.tsx'
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
+import type { Breakdown, Budget, Range, Totals, UsageChange, UsageReport } from '@cete/contracts/usage.ts'
+import { ceteApi } from '../../api/index.ts'
+import { displayBotName, t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { CeteSelect, Empty } from '../../components/ui/ui.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
 
 const money = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 })
 const total = (v: Totals) => v.input + v.cached + v.output
@@ -171,7 +172,7 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
           </div>
         </div>
 
-        {error && <div className="cete_tasks_err" role="alert">{error}</div>}
+        {error && <Notice tone="error">{error}</Notice>}
 
         {data && v && (
           <>
@@ -271,9 +272,7 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
               )}
 
               {!!v.unknown && (
-                <div className="cete_usage_notice" role="status">
-                  {t("{count} 次调用未计费，其中 {missing} 次未完整上报用量。", { count: v.unknown, missing: v.missing })}
-                </div>
+                <Notice>{t("{count} 次调用未计费，其中 {missing} 次未完整上报用量。", { count: v.unknown, missing: v.missing })}</Notice>
               )}
             </div>
 

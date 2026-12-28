@@ -1,19 +1,22 @@
+import { Notice } from '../../components/ui/Notice.tsx'
+import { BUTLER_ID, butlerProfile, BUTLER_NAME, BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { PublicBotRecord, TeamDraft } from '../shared/types.ts'
-import { ROLE_TEMPLATES } from '../shared/roles.ts'
-import { useDiscardGuard } from './useDiscardGuard.tsx'
-import { useShellDialog } from './workbench/useShellDialog.ts'
-import { BotAvatar, getPreset } from './avatars.tsx'
-import { ceteApi } from './api.ts'
-import { Icon } from './icons.tsx'
-import { displayBotName, t } from './i18n.ts'
-import { ROOM_MODE_META, type BotStateFor } from './workbench/display.tsx'
-import { makeRole, type Role } from './role-library.ts'
-import { CrewDock, MyCrew, type Specialty } from './CrewDock.tsx'
-import { BUTLER_DESCRIPTION, BUTLER_NAME } from '../shared/butler.ts'
-import { starters, type StarterId } from '../shared/starters.ts'
+import { DEFAULT_ROOM_MODE, isRoomMode, type PublicBotRecord, type TeamDraft } from '@cete/contracts/types.ts'
+import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
+import { useDiscardGuard } from '../../components/ui/useDiscardGuard.tsx'
+import { useShellDialog } from '../../components/ui/useShellDialog.ts'
+import { BotAvatar, getPreset } from '../../components/avatars/avatars.tsx'
+import { ceteApi } from '../../api/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { displayBotName, t } from '../../i18n/index.ts'
+import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
+import type { BotStateFor } from '../attention/NeedMark.tsx'
+import { makeRole, type Role } from '../teams/role-library.ts'
+import { CrewDock, MyCrew, type Specialty } from '../teams/CrewDock.tsx'
+import { starters, type StarterId } from '@cete/contracts/starters.ts'
 
 type DockTab = 'mine' | 'single' | 'team'
+const wizardRoomModes = ['coordinator', ...ROOM_MODE_ORDER.filter(mode => mode !== 'coordinator')] as const
 
 interface Props {
   initialMode: DockTab
@@ -25,7 +28,7 @@ interface Props {
   onBlank: (kind: 'bot' | 'room') => void
   /** Offered only while the built-in butler is missing. */
   onButler?: () => void
-  onCreated: (id: string) => void
+  onCreated: (id: string, example?: string) => void
 }
 
 interface Member { id: string; name: string; note?: string; avatar?: string; mode: 'chat' | 'agent'; existing?: boolean }
@@ -83,6 +86,8 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
   // Details stay folded for a template. Generated text and names that clash need a look first.
   const [adjust, setAdjust] = useState(false)
   const [output, setOutput] = useState('')
+  const [example, setExample] = useState('')
+  const [useExample, setUseExample] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
@@ -107,8 +112,10 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
   const sources = !draft && !single ? bots.filter(b => b.kind === 'room' && b.memberIds.length >= 2 &&
     b.memberIds.length <= 8 && b.memberIds.every(id => bots.some(m => m.kind === 'bot' && m.id === id))) : []
 
-  function preview(next: TeamDraft, reuse = false, generated = false, result = '') {
+  function preview(next: TeamDraft, reuse = false, generated = false, result = '', sample = '') {
     setOutput(result)
+    setExample(sample)
+    setUseExample(false)
     setReused(reuse)
     const used = new Set(taken)
     const name = suggest(next.name, used)
@@ -158,7 +165,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
       const created = await ceteApi.saveTeamDraft(draft)
       const target = created.at(-1)
       if (!target) throw new Error(t('未收到创建结果，请刷新后检查。'))
-      onCreated(target.id)
+      onCreated(target.id, useExample && example ? example : undefined)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -172,7 +179,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
 
   const preset = starters.find(item => item.id === starter)
   const presetMembers: Member[] = starter === 'butler'
-    ? [{ id: 'bot-assistant', name: t(BUTLER_NAME), note: t(BUTLER_DESCRIPTION), avatar: 'orca', mode: 'agent' }]
+    ? [{ id: BUTLER_ID, name: t(BUTLER_NAME), note: t(BUTLER_DESCRIPTION), avatar: butlerProfile.avatarPreset, mode: butlerProfile.mode }]
     : !preset ? [] : ('members' in preset ? preset.members : [preset.id]).map(id => {
       const item = starters.find(entry => entry.id === id)!
       const existing = bots.find(bot => bot.id === id)
@@ -211,7 +218,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
           <HirePreview does={t(preset ? preset.description : BUTLER_DESCRIPTION)} members={presetMembers}
             room={preset && 'members' in preset ? t(preset.name) : undefined} />
         </div>
-        {error && <div role="alert" className="cete_modal_error">{error}</div>}
+        {error && <Notice tone="error">{error}</Notice>}
         <div className="cete_modal_foot">
           <button type="button" className="cete_btn" disabled={busy} onClick={() => { setStarter(undefined); setError('') }}>{t('返回')}</button>
           <button type="button" className="cete_btn cete_btn_primary" autoFocus disabled={busy} onClick={() => void addStarter()}>{busy ? t('正在添加…') : t('添加')}</button>
@@ -231,7 +238,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
         </div>
         <CrewDock onButler={onButler && (() => setStarter('butler'))} bots={bots} stateFor={botStateFor} openStarter={setStarter} single={single} disabled={busy}
           category={category} select={next => { setCategory(next); if (tab === 'mine') setTab('single') }}
-          query={query} clear={() => { setQuery(''); setCategory('all') }} preview={(next, result) => preview(next, false, false, result)}
+          query={query} clear={() => { setQuery(''); setCategory('all') }} preview={(next, result, sample) => preview(next, false, false, result, sample)}
           mine={tab === 'mine' && <MyCrew bots={bots} query={query} stateFor={botStateFor} open={onOpenAgent} hire={() => setTab('single')} />} />
         {tab !== 'mine' && <div className="cete_dock_footer">
           <div className="cete_dock_origin">
@@ -244,7 +251,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
                 const source = sources.find(b => b.id === e.target.value)
                 if (!source) return
                 preview({
-                  name: source.name, description: '', roomMode: source.roomMode ?? 'relay',
+                  name: source.name, description: '', roomMode: source.roomMode ?? DEFAULT_ROOM_MODE,
                   roles: source.memberIds.map(id => {
                     const { name, description, systemPrompt, avatarPreset } = bots.find(b => b.id === id)!
                     return { name, avatarPreset, description, systemPrompt, mode: 'chat' }
@@ -255,7 +262,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
               {sources.map(room => <option key={room.id} value={room.id}>{displayBotName(room.id, room.name)}</option>)}
             </select>}
           </div>
-          {error && <div role="alert" className="cete_modal_error">{error}</div>}
+          {error && <Notice tone="error">{error}</Notice>}
           <div className="cete_dock_generate">
             <Icon name="edit" size={17} />
             <textarea rows={1} maxLength={4000} disabled={busy} value={prompt}
@@ -339,6 +346,12 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
                 ))}
               </div>
             </HirePreview>
+            {example && <div className="cete_team_example">
+              <label><input type="checkbox" checked={useExample} disabled={busy}
+                onChange={e => setUseExample(e.target.checked)} /> {t('添加后填入示例草稿')}</label>
+              <div className="cete_hint">{example}</div>
+              {useExample && <small>{t('可编辑，确认后再发送')}</small>}
+            </div>}
             <details className="cete_agreement" open={adjust} onToggle={e => {
               setAdjust(e.currentTarget.open)
               if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'nearest' })
@@ -353,16 +366,18 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
             <div className="cete_wizard_row">
               <label>{t('群聊名称')}<input className="cete_input" maxLength={80} value={draft.name}
                 onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
-              <label>{t('协作模式')}<select className="cete_input" aria-describedby="cete-creation-mode" value={draft.roomMode ?? 'relay'}
-                onChange={e => setDraft({ ...draft, roomMode: e.target.value as TeamDraft['roomMode'] })}>
-                <option value="coordinator">{t('总管统筹')}</option><option value="relay">{t('智能协作')}</option>
-                <option value="roundtable">{t('多轮圆桌')}</option><option value="once">{t('单轮发言')}</option>
+              <label>{t('协作模式')}<select className="cete_input" aria-describedby="cete-creation-mode" value={draft.roomMode ?? DEFAULT_ROOM_MODE}
+                onChange={event => {
+                  const roomMode = event.target.value
+                  if (isRoomMode(roomMode)) setDraft({ ...draft, roomMode })
+                }}>
+                {wizardRoomModes.map(mode => <option key={mode} value={mode}>{ROOM_MODE_META[mode].label}</option>)}
               </select></label>
             </div>
             <div className="cete_hint" id="cete-creation-mode">
               {draft.roomMode === 'coordinator'
                 ? t('由 {name} 分工并汇总一轮回复。', { name: draft.roles[0]?.name.trim() || t('总管') })
-                : ROOM_MODE_META[draft.roomMode ?? 'relay'].desc}
+                : ROOM_MODE_META[draft.roomMode ?? DEFAULT_ROOM_MODE].desc}
             </div>
                 <label>{t('群聊简介')}<input className="cete_input" maxLength={200} value={draft.description}
                   onChange={e => setDraft({ ...draft, description: e.target.value })} /></label>
@@ -374,7 +389,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
           </>}
         </div>
       </>}
-      {draft && (issue || error) && <div role="alert" className="cete_modal_error">{issue || error}</div>}
+      {draft && (issue || error) && <Notice tone="error">{issue || error}</Notice>}
       {draft && <div className="cete_modal_foot">
         <button className="cete_btn" disabled={busy} onClick={() => guard.leave(() => { setDraft(undefined); setError('') })}>{t('返回')}</button>
         <button className="cete_btn cete_btn_primary" disabled={busy || !!issue} onClick={save}>{busy ? t('正在添加…') : t('添加')}</button>

@@ -1,12 +1,13 @@
-import { Empty } from '../ui.tsx'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { Empty } from '../../components/ui/ui.tsx'
 import { useId, useState } from 'react'
-import type { AvailableModelInfo, CeteStatusSnapshot, PublicBotRecord } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { closePopover } from '../Popover.tsx'
-import { ModelControl, PickerMenu } from './ComposerControls.tsx'
-import { LONG_MODEL_LIST, matchesModel, modelLabel, modelName } from './display.tsx'
+import type { AvailableModelInfo, CeteStatusSnapshot, PublicBotRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { closePopover } from '../../components/ui/Popover.tsx'
+import { ModelControl, PickerMenu } from '../conversation/ComposerControls.tsx'
+import { LONG_MODEL_LIST, matchesModel, modelLabel, modelName } from './modelLabels.ts'
 
 /** Choose the model of one agent and the thinking level of the open session without leaving the conversation. */
 export function AgentModelPicker({ bot, session, setSessionEffort, status, onSaved, onMore, onProviders }: {
@@ -103,7 +104,7 @@ export function AgentModelPicker({ bot, session, setSessionEffort, status, onSav
         closePopover(modelId)
         ;(onProviders ?? onMore)()
       }}><Icon name="settings" size={15} /><span>{onProviders ? t("管理服务商与模型") : t("更多模型设置")}</span><Icon name="chevronRight" size={13} /></button>
-      {failed === 'model' && <div role="alert">{t("设置未保存")}</div>}
+      {failed === 'model' && <Notice tone="error">{t("设置未保存")}</Notice>}
     </PickerMenu>}
   </>
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { MemoryRecord } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
+import type { MemoryRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
 
 export function usePendingSuggestions(activeId: string, sessionId?: string) {
   const scope = sessionId ?? activeId

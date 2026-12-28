@@ -1,14 +1,18 @@
-import { MenuButton, MenuItem } from '../Menu.tsx'
-import { t } from '../i18n.ts'
-import { OpenPage } from '../WorkspaceLink.tsx'
+import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
+import { t } from '../../i18n/index.ts'
+import { OpenPage } from '../../components/markdown/WorkspaceLink.tsx'
 import React, { useContext, useState } from 'react'
-import type { PublicBotRecord, RoomMode } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
-import { withKeys } from '../shortcuts.ts'
-import { Icon } from '../icons.tsx'
-import { avatarFor, ROOM_MODE_META, type EditorMode, type BotStateFor, type Conversation } from './display.tsx'
+import { DEFAULT_ROOM_MODE, isRoomMode, type PublicBotRecord, type RoomMode } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { withKeys } from '../../components/ui/shortcuts.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
+import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
+import type { EditorMode } from '../agents/BotEditorModal.tsx'
+import type { BotStateFor } from '../attention/NeedMark.tsx'
+import type { Conversation } from './useRunStream.ts'
 
-import type { WorkSessions } from './useWorkSessions.ts'
+import type { WorkSessions } from '../sessions/useWorkSessions.ts'
 
 interface Props {
   archived: boolean
@@ -17,9 +21,6 @@ interface Props {
   projectDrawerOpen: boolean
   isBotActivityTab: boolean
   setSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>
-  /** Left over from WorkbenchPanel, which still passes them. The menu now keeps its own state. */
-  modeMenuOpen?: boolean
-  setModeMenuOpen?: unknown
   setProjectDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
   selectedName: string
   roomMembers: PublicBotRecord[]
@@ -51,7 +52,7 @@ export function ConversationHeader({
   const openPage = useContext(OpenPage)
   const handleQuickRoomMode = async (nextMode: RoomMode) => {
     if (!selectedBot || selectedBot.kind !== 'room' || sending) return
-    if ((selectedBot.roomMode ?? 'relay') === nextMode) return
+    if ((selectedBot.roomMode ?? DEFAULT_ROOM_MODE) === nextMode) return
     try {
       await ceteApi.saveBot({
         id: selectedBot.id,
@@ -138,14 +139,14 @@ export function ConversationHeader({
                   </button>
                 ) : null
                 if (selectedBot.kind !== 'room') return cwdPill
-                const activeMode: RoomMode = selectedBot.roomMode ?? 'relay'
+                const activeMode = isRoomMode(selectedBot.roomMode) ? selectedBot.roomMode : DEFAULT_ROOM_MODE
                 const meta = ROOM_MODE_META[activeMode]
                 return (
                   <>
                   {cwdPill}
                   <MenuButton label={t("切换协作模式")} className="cete_mode_pill" align="start" disabled={sending}
                     face={<><Icon name={meta.icon} size={12} /><span>{meta.short}</span><Icon name="chevronDown" size={11} /></>}>
-                    {() => (['relay', 'coordinator', 'roundtable', 'once'] as RoomMode[]).map(mode =>
+                    {() => ROOM_MODE_ORDER.map(mode =>
                       <MenuItem key={mode} icon={ROOM_MODE_META[mode].icon} checked={mode === activeMode} hint={ROOM_MODE_META[mode].desc}
                         onClick={() => void handleQuickRoomMode(mode)}>{ROOM_MODE_META[mode].label}</MenuItem>)}
                   </MenuButton>

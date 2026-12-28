@@ -1,7 +1,7 @@
-import type { PublicBotRecord } from '../../shared/types.ts'
-import { displayBotName, t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { avatarFor } from '../workbench/display.tsx'
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
+import { displayBotName, t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
 import type { Place } from './places.ts'
 
 export function PlaceHeading({ id, place, bots, onOpen }: {

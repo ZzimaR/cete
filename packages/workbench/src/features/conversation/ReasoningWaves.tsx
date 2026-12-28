@@ -1,4 +1,4 @@
-import { waveCount } from '../shared/reasoning.ts'
+import { waveCount } from '@cete/contracts/reasoning.ts'
 
 export function ReasoningWaves({ level, levels }: { level: string; levels: readonly string[] }) {
   const count = waveCount(level, levels)

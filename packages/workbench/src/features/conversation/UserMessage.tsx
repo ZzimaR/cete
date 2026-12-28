@@ -1,11 +1,11 @@
-import { t } from '../i18n.ts'
+import { t } from '../../i18n/index.ts'
 import React from 'react'
-import type { MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
-import { quotesOf } from '../../shared/quote.ts'
-import { MentionText } from '../markdown.tsx'
-import { BotAvatar } from '../avatars.tsx'
-import { Icon } from '../icons.tsx'
-import { formatTime } from './display.tsx'
+import type { MessageRecord, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
+import { quotesOf } from '@cete/contracts/quote.ts'
+import { MentionText } from '../../components/markdown/markdown.tsx'
+import { BotAvatar } from '../../components/avatars/avatars.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { formatTime } from '../../components/ui/time.ts'
 
 export type MessageEdit = { id: string; text: string; explicitSkillIds?: string[] }
 

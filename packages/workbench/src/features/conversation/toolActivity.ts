@@ -1,4 +1,23 @@
-import type { ToolStep } from '../../shared/types.ts'
+import type { ToolStep } from '@cete/contracts/types.ts'
+import { t } from '../../i18n/index.ts'
+
+const collaborationNames = {
+  cete_handoff: '移交发言',
+  cete_delegate_async: '派发后台任务',
+  cete_task_status: '查询任务状态',
+} as const
+
+const stepNames: Readonly<Record<string, string>> = {
+  ...collaborationNames,
+  cete_dm: '协作私信',
+  list: '列目录',
+  read: '读取',
+  write: '新建文件',
+  edit: '修改文件',
+  grep: '检索',
+  git_diff: '查看变更',
+  apply_patch: '应用补丁',
+}
 
 // Count observed invocations, never infer files changed or child results from truncated previews.
 const categories = {
@@ -21,6 +40,45 @@ for (const key of Object.keys(categories) as Array<keyof typeof categories>) {
 
 export function toolActivity(name: string): Activity {
   return names.get(name) ?? 'other'
+}
+
+const childLabel = '启动子代理'
+const activityLabels: Record<Activity, { running: string; count: string; finished?: string }> = {
+  command: { running: '运行命令', count: '执行命令 {count} 次', finished: '执行命令' },
+  read: { running: '读取文件', count: '读取 {count} 次', finished: stepNames.read },
+  edit: { running: stepNames.edit!, count: '编辑 {count} 次', finished: '编辑' },
+  search: { running: '查找文件与内容', count: '检索 {count} 次', finished: stepNames.grep },
+  web: { running: '查询网页', count: '查询网页 {count} 次' },
+  image: { running: '查看图片', count: '查看图片 {count} 次' },
+  delegate: { running: collaborationNames.cete_delegate_async, count: '派发任务 {count} 次' },
+  consult: { running: '请教队友', count: '请教队友 {count} 次' },
+  handoff: { running: collaborationNames.cete_handoff, count: '接力 {count} 次' },
+  child: { running: childLabel, count: '已派出子代理 {count} 次' },
+  other: { running: '调用工具', count: '调用工具 {count} 次' },
+}
+
+const speakerNames: Readonly<Record<string, string>> = {
+  ...collaborationNames,
+  cete_dm: '正在私信其他智能体…',
+  subagent: childLabel,
+  subagent_fork: childLabel,
+}
+
+export function speakerToolLabel(name: string): string {
+  return Object.hasOwn(speakerNames, name) ? t(speakerNames[name]!) : t('调用 {name}', { name })
+}
+
+export function stepActionLabel(name: string, running: boolean): string {
+  const kind = toolActivity(name)
+  const labels = activityLabels[kind]
+  if (running && kind !== 'other') return t(labels.running)
+  if (Object.hasOwn(stepNames, name)) return t(stepNames[name]!)
+  if (kind !== 'other' && kind !== 'consult') return t(labels.finished ?? labels.running)
+  return t(name.replace(/^mcp__/, '').replace(/__/g, ' · '))
+}
+
+export function activityCountLabel(kind: Activity, count: number): string {
+  return t(activityLabels[kind].count, { count })
 }
 
 export function activityCounts(steps: readonly ToolStep[]) {

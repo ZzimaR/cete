@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
-import { Dialog } from '../Dialog.tsx'
+import { cetePaths } from '@cete/contracts/route.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../ui/icons.tsx'
+import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { Dialog } from '../ui/Dialog.tsx'
 import type { DiagramImage, DrawDiagram } from './asset.ts'
 
 let loading: Promise<DrawDiagram> | undefined
@@ -11,7 +12,7 @@ let loading: Promise<DrawDiagram> | undefined
 function loadDrawing() {
   loading ??= new Promise<DrawDiagram>((resolve, reject) => {
     const script = document.createElement('script')
-    script.src = window.ceteDesktop ? '/diagram.js' : '/api/cete/diagram'
+    script.src = window.ceteDesktop ? '/diagram.js' : cetePaths.diagram
     script.onload = () => window.ceteDrawDiagram ? resolve(window.ceteDrawDiagram) : reject(new Error('Diagram code unavailable'))
     script.onerror = () => reject(new Error('Diagram code unavailable'))
     document.head.append(script)

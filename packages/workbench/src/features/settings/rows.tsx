@@ -1,7 +1,7 @@
-import { Tabs } from '../Tabs.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 
 /** Rows report each saved change here, so the page can confirm it in one place. */
 export const SaveReport = createContext<(saved: boolean | 'saving') => void>(() => {})

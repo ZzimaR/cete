@@ -1,9 +1,9 @@
-import type { DispatchMode, PublicBotRecord } from '../../shared/types.ts'
-import { Icon } from '../icons.tsx'
-import { t } from '../i18n.ts'
-import { shortcutKeys } from '../shortcuts.ts'
-import { avatarFor } from './display.tsx'
-import { PageHeader } from './PageFrame.tsx'
+import type { DispatchMode, PublicBotRecord } from '@cete/contracts/types.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { t } from '../../i18n/index.ts'
+import { shortcutKeys } from '../../components/ui/shortcuts.ts'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
+import { PageHeader } from '../../components/ui/PageFrame.tsx'
 
 const examples = [
   ['chat', 'users', '一起讨论', '听听不同看法', '我们想做一个让人愿意每天打开的工具。大家各提一个想法，再选出最值得试的那个。'],

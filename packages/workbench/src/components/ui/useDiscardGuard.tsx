@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type React from 'react'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
-import { t } from './i18n.ts'
+import { t } from '../../i18n/index.ts'
 
 /** Leave at once when nothing changed. Otherwise ask before dropping the user's work. */
 export function useDiscardGuard(dirty: boolean): {

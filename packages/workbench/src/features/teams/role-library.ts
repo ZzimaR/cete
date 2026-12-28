@@ -1,7 +1,7 @@
-import type { SEA_CREATURE_PRESETS } from '../shared/avatars.ts'
-import { ROLE_TEMPLATES } from '../shared/roles.ts'
-import type { RoomMode, TeamDraft } from '../shared/types.ts'
-import { t } from './i18n.ts'
+import type { SEA_CREATURE_PRESETS } from '@cete/contracts/avatars.ts'
+import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
+import type { RoomMode, TeamDraft } from '@cete/contracts/types.ts'
+import { t } from '../../i18n/index.ts'
 
 export type Role = TeamDraft['roles'][number]
 export type RoleId = typeof ROLE_TEMPLATES[number]['id']
@@ -40,6 +40,8 @@ export const specialties = {
   keywords: string
 }>
 
+type TeamBriefs = Partial<Record<RoleId, { description: string; prompt: string }>>
+
 export const teams = [
   {
     id: 'fix-pair', category: 'engineering',
@@ -55,6 +57,40 @@ export const teams = [
     id: 'software-delivery', category: 'engineering',
     title: '软件交付组', icon: 'layers', ids: ['coordinator', 'developer', 'reviewer'], mode: 'coordinator',
     goal: '拆分需求，汇总交付', agreement: '先明确验收条件，再实施和自测。复核时按原需求检查，单列未解决的问题。',
+  },
+  {
+    id: 'evidence-check', category: 'research',
+    briefs: {
+      researcher: {
+        description: '提取原始数字，标记同源报道和缺失证据。',
+        prompt: '你负责第一步，下一位会写终稿。只摘录用户原文中的来源编号、研究设计、测量指标和原始数字，标出重复来源和空缺。每条材料一行，不作结论、不写改稿，不调用工具或分派任务。',
+      },
+      editor: {
+        description: '复算并核对测量指标，交付带出处和局限的修订稿。',
+        prompt: '你负责终稿。回到用户原文复算各组及所需合计，核查同事的摘录。检查主张与实际测量的指标是否一致。只交一段可直接引用的修订稿，带编号、关键数字、反证和局限。未测的量明确写未测。遵守用户字数，省去标题、分工和重复清单。不调用工具。',
+      },
+    },
+    title: '科研证据核查', icon: 'search', ids: ['researcher', 'editor'], mode: 'once',
+    goal: '先核对文献摘录，再写可引用的结论',
+    agreement: '仅根据用户提供的材料工作。调研员先逐条列出来源编号、原始数字、重复来源和证据缺口。编辑再对照原文复算，交付独立可读的结论，保留出处、反例和局限。材料不足就说明缺什么，不编造引用。',
+    example: '请核查这句论文草稿“新界面能让所有人更快完成任务”。材料 A 为自选调查，新版 30/50 人完成，旧版 20/40 人完成。B 是 A 的新闻稿。C 为独立试点，新版 12/30 人完成，旧版 15/30 人完成。先列证据，再给带编号的修订稿。',
+  },
+  {
+    id: 'metric-check', category: 'research',
+    briefs: {
+      'data-quality': {
+        description: '列出重复、缺失和零值，说明哪些记录应计入。',
+        prompt: '你负责第一步，下一位会计算。只列原始记录的标识和处理规则。区分重复、排除、缺失、有效零值。保留分组和原始数字。最多四行，不计算最终指标，不调用工具或分派任务。',
+      },
+      researcher: {
+        description: '复算分子和分母，区分已知部分与整体结果。',
+        prompt: '你是最后的复算员。以用户给的原始记录和口径为准，核查上一条，不重复异常清单。合计比例用分子之和除以分母之和。分别写明已知部分与整体的公式和结论。若有缺失，用变量保留未知项，只指出真正缺少的值。最多三行，不调用工具或分派任务。',
+      },
+    },
+    title: '指标复算搭档', icon: 'search', ids: ['data-quality', 'researcher'], mode: 'once',
+    goal: '先查异常行，再复算分母和指标',
+    agreement: '核数员先按原始行列明重复、缺失、零值及纳入规则。调研员再独立检查原始数字，给出分子、分母、公式和结果。区分已知部分与全量，明确无法确定的量和所缺数据。只用提供的材料。',
+    example: '帮我查这份订单表的客单价。每行是订单号、状态、金额（元）。A 已付 120，B 已付 80，B 已付 80，C 退款 60，D 已付但金额缺失，E 已付 0。按唯一已付订单计算，缺失不补零。先查异常，再复算并说明能否给出全量结果。',
   },
   {
     id: 'research', category: 'research',
@@ -115,6 +151,8 @@ export const teams = [
   mode: RoomMode
   goal: string
   agreement: string
+  example?: string
+  briefs?: TeamBriefs
 }[]
 
 export type TeamPreset = typeof teams[number]
@@ -129,8 +167,14 @@ export function makeRole(id: RoleId): Role {
 }
 
 export function makeTeam(team: TeamPreset): TeamDraft {
+  const briefs: TeamBriefs = 'briefs' in team ? team.briefs : {}
   return {
     name: t(team.title), description: t(team.goal), channelMemory: t(team.agreement),
-    roles: team.ids.map(makeRole), roomMode: team.mode,
+    roles: team.ids.map(id => {
+      const role = makeRole(id)
+      const brief = briefs[id]
+      return brief ? { ...role, description: t(brief.description), systemPrompt: t(brief.prompt) } : role
+    }),
+    roomMode: team.mode,
   }
 }

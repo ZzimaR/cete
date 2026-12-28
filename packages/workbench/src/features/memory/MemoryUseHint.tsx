@@ -1,6 +1,6 @@
-import type { MemoryGap, MemoryUse } from '../../shared/memory-use.ts'
-import { Icon } from '../icons.tsx'
-import { t } from '../i18n.ts'
+import type { MemoryGap, MemoryUse } from '@cete/contracts/memory-use.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { t } from '../../i18n/index.ts'
 
 type Guidance = MemoryUse | MemoryGap
 

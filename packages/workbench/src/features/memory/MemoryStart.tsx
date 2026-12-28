@@ -1,7 +1,7 @@
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { avatarFor } from '../workbench/display.tsx'
-import type { MemoryScope, PublicBotRecord } from '../../shared/types.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
+import type { MemoryScope, PublicBotRecord } from '@cete/contracts/types.ts'
 
 export function audienceText(scope: MemoryScope, target?: PublicBotRecord, dmOnly = true) {
   if (scope === 'user') return t("所有智能体都可以参考，包括群聊中的成员。")

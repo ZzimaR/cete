@@ -1,4 +1,4 @@
-import type { CollabTaskRecord as Task } from '../shared/types.ts'
+import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
 
 export function links(task: Task) {
   return [...new Set([...(task.dependsOnTaskIds ?? []), ...(task.parentTaskId ? [task.parentTaskId] : [])])]

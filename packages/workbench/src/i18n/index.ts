@@ -1,6 +1,6 @@
-import { starters } from '../shared/starters.ts'
+import { BUTLER_ID, BUTLER_NAME, BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
+import { starters } from '@cete/contracts/starters.ts'
 import { useSyncExternalStore } from 'react'
-import { BUTLER_DESCRIPTION, BUTLER_NAME } from '../shared/butler.ts'
 import { en } from './en-strings.ts'
 import { enHost } from './en-host.ts'
 
@@ -28,7 +28,7 @@ export function getLocale(): CeteLocale {
 }
 
 const starterDescriptions: Record<string, string[]> = {
-  'bot-assistant': [BUTLER_DESCRIPTION],
+  [BUTLER_ID]: [BUTLER_DESCRIPTION],
   'bot-architect': ['抹香鲸 · 深潜代码评审与架构权衡'],
   'bot-researcher': ['虎鲸 · 能调用 DSH 工具的执行助手', '虎鲸 · 能调用本地工具的执行助手'],
   'bot-scribe': ['白鲸 · 文案润色与总结'],
@@ -43,10 +43,11 @@ export function displayBotDescription(bot?: { id: string; description?: string }
 
 export function displayBotName(id: string | undefined, name: string): string {
   if (starters.some(item => item.id === id && item.name === name)) return t(name)
-  return id === 'bot-assistant' && name === BUTLER_NAME ? t(BUTLER_NAME) : name
+  return id === BUTLER_ID && name === BUTLER_NAME ? t(BUTLER_NAME) : name
 }
 
 export function displayTaskMessage(text: string): string {
+  if (text === '⚠ 历史记录暂时无法读取') return t(text)
   if (locale !== 'en') return text
   return text
     .replace(/^\*\*\[等待用户答复 · (task-[\w-]+)\]\*\* ([\s\S]+)\n请在后台任务或收件箱中回答，答复后自动继续。$/, (_, id, question) =>

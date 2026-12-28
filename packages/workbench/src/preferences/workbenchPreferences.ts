@@ -1,5 +1,28 @@
 import { useSyncExternalStore } from 'react'
-import { defaultTheme, isThemeName, type ThemeName } from '../shared/themes/index.ts'
+import { t } from '../i18n/index.ts'
+import { defaultTheme, isThemeName, type ThemeName } from '../themes/index.ts'
+
+export const sidebarLayouts = [
+  ['sections', '分区列表'], ['rail', '群聊分栏'], ['project', '项目筛选'],
+] as const
+export const sessionScopes = [
+  ['tree', '智能体下展开'], ['all', '顶部全局'], ['target', '顶部，仅当前智能体或群聊'],
+] as const
+export const sessionSorts = [
+  ['activity', '最近活跃'], ['created', '最新创建'], ['title', '按标题'],
+] as const
+export const rosterSorts = [
+  ['default', '排序：手动顺序'], ['activity', '排序：最近活跃'], ['name', '排序：按名称'],
+] as const
+export const recentSessionLimits = [1, 3, 5, 8].map(value => [value, String(value)] as const)
+
+export function preferenceChoices<T extends string | number>(choices: readonly (readonly [T, string])[]) {
+  return choices.map(([value, label]) => [value, t(label)] as const)
+}
+
+function storedChoice<T extends string | number>(choices: readonly (readonly [T, string])[], value: unknown) {
+  return choices.find(([id]) => id === value)?.[0]
+}
 
 export interface WorkbenchPreferences {
   theme: 'system' | 'light' | 'dark'
@@ -7,13 +30,13 @@ export interface WorkbenchPreferences {
   palette: ThemeName
   fontSize: 'small' | 'default' | 'large'
   compact: boolean
-  sidebarLayout: 'sections' | 'rail' | 'project'
+  sidebarLayout: typeof sidebarLayouts[number][0]
   reduceMotion: boolean
   previewDraftTitle: boolean
   recentLimit: number
-  sessionScope: 'tree' | 'all' | 'target'
-  sessionSort: 'activity' | 'created' | 'title'
-  rosterSort: 'default' | 'activity' | 'name'
+  sessionScope: typeof sessionScopes[number][0]
+  sessionSort: typeof sessionSorts[number][0]
+  rosterSort: typeof rosterSorts[number][0]
   sessionPreview: boolean
   showUnread: boolean
   startNewSession: boolean
@@ -45,11 +68,11 @@ function read(): WorkbenchPreferences {
     if (['light', 'dark'].includes(stored.theme)) values.theme = stored.theme
     if (isThemeName(stored.palette)) values.palette = stored.palette
     if (['small', 'large'].includes(stored.fontSize)) values.fontSize = stored.fontSize
-    if (['rail', 'project'].includes(stored.sidebarLayout)) values.sidebarLayout = stored.sidebarLayout
-    if ([1, 3, 5, 8].includes(stored.recentLimit)) values.recentLimit = stored.recentLimit
-    if (stored.sessionScope === 'tree' || stored.sessionScope === 'target' || stored.sessionScope === 'all') values.sessionScope = stored.sessionScope
-    if (['created', 'title'].includes(stored.sessionSort)) values.sessionSort = stored.sessionSort
-    if (['activity', 'name'].includes(stored.rosterSort)) values.rosterSort = stored.rosterSort
+    values.sidebarLayout = storedChoice(sidebarLayouts, stored.sidebarLayout) ?? defaults.sidebarLayout
+    values.recentLimit = storedChoice(recentSessionLimits, stored.recentLimit) ?? defaults.recentLimit
+    values.sessionScope = storedChoice(sessionScopes, stored.sessionScope) ?? defaults.sessionScope
+    values.sessionSort = storedChoice(sessionSorts, stored.sessionSort) ?? defaults.sessionSort
+    values.rosterSort = storedChoice(rosterSorts, stored.rosterSort) ?? defaults.rosterSort
     if (stored.defaultContextMode === 'clean') values.defaultContextMode = 'clean'
     if (typeof stored.portrait === 'string') values.portrait = stored.portrait
     if (stored.sendShortcut === 'modifier') values.sendShortcut = 'modifier'

@@ -1,26 +1,27 @@
-import { MemberProfile } from './MemberProfile.tsx'
-import { ReviewReceipt } from '../ReviewReceipt.tsx'
-import { displayBotName, displayTaskMessage, t } from '../i18n.ts'
-import { lastBlockedOperation, permissionAdvice } from '../../shared/permissionIssues.ts'
-import { type MainView } from '../WorkspaceNav.tsx'
-import { type StreamingDraft } from '../useRunStream.ts'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { MemberProfile } from '../agents/MemberProfile.tsx'
+import { ReviewReceipt } from '../tasks/ReviewReceipt.tsx'
+import { displayBotName, displayTaskMessage, t } from '../../i18n/index.ts'
+import { lastBlockedOperation, permissionAdvice } from '@cete/contracts/permissionIssues.ts'
+import type { StreamingDraft, Conversation } from './useRunStream.ts'
 import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import type { ToolStep, MemoryRecord, MessageQuote, MessageRecord, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
-import { addQuote, buildQuotePreview, MAX_QUOTES, quotesOf } from '../../shared/quote.ts'
-import { inAddressedOrder } from '../../shared/sessions/reply-group.ts'
-import { ceteApi } from '../api.ts'
-import { BotAvatar, type AvatarState } from '../avatars.tsx'
-import { ContextTraceBar, formatDuration, MessageActions } from '../chatParts.tsx'
+import type { ToolStep, MemoryRecord, MessageQuote, MessageRecord, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
+import { addQuote, buildQuotePreview, MAX_QUOTES, quotesOf } from '@cete/contracts/quote.ts'
+import { inAddressedOrder } from '@cete/contracts/sessions/reply-group.ts'
+import { ceteApi } from '../../api/index.ts'
+import { BotAvatar, type AvatarState } from '../../components/avatars/avatars.tsx'
+import { ContextTraceBar, formatDuration, MessageActions } from './chatParts.tsx'
 import { ReplyProcess } from './ReplyProcess.tsx'
 import { SelectionQuote } from './SelectionQuote.tsx'
-import { Icon } from '../icons.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
 import { failureCause, failureText } from '../attention/failure.ts'
 import { ReplyEnding } from '../attention/ReplyEnding.tsx'
-import { ChangeCard } from '../FileChanges.tsx'
-import { isPreviewName, imageName } from '../../shared/workspacePreview.ts'
-import { BotInlineChip, SafeMarkdown, type WorkspaceLinks } from '../markdown.tsx'
-import { formatTime, type EditorMode, type Conversation } from './display.tsx'
+import { ChangeCard } from '../workspace/FileChanges.tsx'
+import { isPreviewName, imageName } from '@cete/contracts/workspacePreview.ts'
+import { BotInlineChip, SafeMarkdown, type WorkspaceLinks } from '../../components/markdown/markdown.tsx'
+import { formatTime } from '../../components/ui/time.ts'
+import type { EditorMode } from '../agents/BotEditorModal.tsx'
 import { UserMessage, type MessageEdit } from './UserMessage.tsx'
 import { groupSuggestions } from './groupSuggestions.ts'
 
@@ -52,7 +53,7 @@ interface Props {
   setSaveSkillTarget: (value: { messageId?: string; text: string }) => void
   setSaveMemoryTarget: (value: { messageId?: string; text: string }) => void
   setLightboxUrl: (url: string) => void
-  setMainView: (view: MainView) => void
+  setMainView: (view: 'memory' | 'skills') => void
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>
   conversation: Pick<Conversation,
     'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'drafts' | 'setBannerError' | 'quotes' | 'setQuotes' | 'handleSend' | 'handleResumeFromMessage'>
@@ -191,20 +192,18 @@ export function MessageList({
     const presetFailed = error?.includes('智能体的执行权限')
     if (!issue && !presetFailed) return null
     return (
-      <div className="cete_permission_notice" role="status">
-        <span>
-          <strong>{blocked ? t("{tool} 操作受限", { tool: blocked.tool }) : t("权限设置未生效")}</strong>
-          {issue ? t(permissionAdvice[issue]) : t("请检查 DSH 插件或重新选择执行权限。")}
-        </span>
+      <Notice tone="warning" title={blocked ? t("{tool} 操作受限", { tool: blocked.tool }) : t("权限设置未生效")} actions={<>
         {target?.kind === 'bot' && target.mode === 'agent' && target.modelConfig?.source !== 'custom' ? (
-          <button type="button" className="cete_btn" onClick={() => setEditorMode({ open: true, target, permissions: true })}>
+          <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, target, permissions: true })}>
             {blocked?.teammateId ? t("检查 {name} 的权限", { name: target.name }) : t("检查执行权限")}
           </button>
         ) : null}
         {selectedBot?.kind === 'room' && blocked?.teammateId === undefined && (issue === 'workspace' || issue === 'sandbox') ? (
-          <button type="button" className="cete_btn" onClick={() => setProjectDrawerOpen(true)}>{t("群工作目录")}</button>
+          <button type="button" className="cete_btn cete_btn_sm" onClick={() => setProjectDrawerOpen(true)}>{t("群工作目录")}</button>
         ) : null}
-      </div>
+      </>}>
+        {issue ? t(permissionAdvice[issue]) : t("请检查 DSH 插件或重新选择执行权限。")}
+      </Notice>
     )
   }
 
@@ -370,7 +369,7 @@ export function MessageList({
           <span className="cete_turn_time">{formatTime(d.startedAt)}</span>
         </div>
         <ReplyProcess key={String(expandedReplies)} reasoning={d.reasoning} thinkingMs={d.thinkingMs} steps={d.steps}
-          live={{ startedAt: d.startedAt, reasoningStartedAt: d.reasoningStartedAt, writing: Boolean(d.text) }}
+          live={{ startedAt: d.startedAt, reasoningStartedAt: d.reasoningStartedAt, writing: Boolean(d.text), reconnect: d.reconnect }}
           open={expandedReplies || watched.current.get(d.botId)?.startedAt === d.startedAt}
           onToggle={open => {
             if (open) watched.current.set(d.botId, { startedAt: d.startedAt, known: new Set(messages.map(m => m.id)) })
@@ -380,7 +379,7 @@ export function MessageList({
         <div className="cete_turn_body">
           {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (
-            <div className="cete_streaming"><SafeMarkdown workspace={workspace} text={d.text} />{d.reasoningStartedAt === undefined && <span className="cete_caret" />}</div>
+            <div className="cete_streaming"><SafeMarkdown workspace={workspace} text={d.text} />{d.reasoningStartedAt === undefined && !d.reconnect && <span className="cete_caret" />}</div>
           ) : null}
         </div>
       </div>
@@ -454,7 +453,7 @@ export function MessageList({
           {loadingEarlier ? t("正在加载…") : t("加载更早的消息")}
         </button>
       ) : null}
-      {historyError ? <div role="alert" className="cete_hint">{historyError}</div> : null}
+      {historyError ? <Notice tone="error">{historyError}</Notice> : null}
       {rendered}
       {!archived && <SelectionQuote onQuote={(messageId, preview) => {
         const msg = messages.find(item => item.id === messageId)

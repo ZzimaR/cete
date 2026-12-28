@@ -57,4 +57,10 @@ export const enAttention: Record<string, string> = {
   '改为依次回复': 'Reply in order instead',
   '改为同时回复': 'Reply at the same time instead',
   '让点名的成员都回复': 'Have everyone mentioned reply',
+  '有数据文件损坏': 'Some data files were damaged',
+  '记忆和技能文件无法读取，已换成新的空文件。': 'The memory and skills files could not be read and were replaced with empty ones.',
+  '记忆文件无法读取，已换成新的空文件。': 'The memory file could not be read and was replaced with an empty one.',
+  '技能文件无法读取，已换成新的空文件。': 'The skills file could not be read and was replaced with an empty one.',
+  '会话列表已根据聊天记录重建，这些会话改为只读，标题可能有变化。': 'The session list was rebuilt from the chat history. These sessions are now read-only and some titles may have changed.',
+  '原文件保留在数据目录的 damaged 文件夹。': 'The originals are kept in the "damaged" folder of the data directory.',
 }

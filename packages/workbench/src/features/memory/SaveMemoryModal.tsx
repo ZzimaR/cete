@@ -1,12 +1,13 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { audienceText } from './MemoryStart.tsx'
-import { t } from '../i18n.ts'
+import { t } from '../../i18n/index.ts'
 import React, { useState } from 'react'
-import type { MemoryScope, MemoryType, PublicBotRecord } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
-import { Dialog, DialogHead } from '../Dialog.tsx'
-import { Icon } from '../icons.tsx'
-import { CeteSelect, TagChipsInput } from '../ui.tsx'
-import { avatarFor } from '../workbench/display.tsx'
+import type { MemoryScope, MemoryType, PublicBotRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { CeteSelect, TagChipsInput } from '../../components/ui/ui.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
 
 export interface SaveMemoryModalProps {
   initialContent: string
@@ -174,7 +175,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceSessionId,
         </div>
         <div className="cete_modal_foot">
           {error || tooLong
-            ? <span role="alert" className="cete_modal_error">{tooLong ? t("记忆内容不能超过 4000 个字符。") : error}</span>
+            ? <Notice tone="error">{tooLong ? t("记忆内容不能超过 4000 个字符。") : error}</Notice>
             : <span className="cete_hint">{savedText.length} / 4000</span>}
           <button type="button" className="cete_btn" disabled={saving} onClick={onClose}>{t("取消")}</button>
           <button type="submit" className="cete_btn cete_btn_primary" disabled={!canSave}>

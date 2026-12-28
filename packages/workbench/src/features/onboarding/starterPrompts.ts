@@ -1,5 +1,5 @@
-import type { DispatchMode } from '../../shared/types.ts'
-import type { IconName } from '../icons.tsx'
+import type { DispatchMode } from '@cete/contracts/types.ts'
+import type { IconName } from '../../components/ui/icons.tsx'
 
 /** A task to try. Choosing one fills the message box and never sends. */
 export interface StarterPrompt {

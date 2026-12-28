@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { legacySessionId, type SessionAccess, type SessionContextMode, type SessionListItem } from '../../shared/sessions/catalog.ts'
-import { ceteApi } from '../api.ts'
-import { t } from '../i18n.ts'
-import type { Submission } from '../useOutbox.ts'
-import type { WorkbenchPreferences } from '../workbenchPreferences.ts'
+import { legacySessionId, type SessionAccess, type SessionContextMode, type SessionListItem } from '@cete/contracts/sessions/catalog.ts'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
+import type { Submission } from '../conversation/useOutbox.ts'
+import type { WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 
 export type WorkSession = SessionListItem & { draft?: boolean; hasDraft?: boolean; confirmedId?: string; projectSource?: string }
 export type WorkSessions = ReturnType<typeof useWorkSessions>

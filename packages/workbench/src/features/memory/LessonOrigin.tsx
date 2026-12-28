@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { ceteApi } from '../api.ts'
-import { TaskTimeline } from '../TaskProgress.tsx'
-import type { CollabTaskRecord, LessonKind, MemoryRecord, PublicBotRecord } from '../../shared/types.ts'
-import { displayBotName, t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { avatarFor } from '../workbench/display.tsx'
+import { ceteApi } from '../../api/index.ts'
+import { TaskTimeline } from '../tasks/TaskProgress.tsx'
+import type { CollabTaskRecord, LessonKind, MemoryRecord, PublicBotRecord } from '@cete/contracts/types.ts'
+import { displayBotName, t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
 
 export function lessonLabel(kind: LessonKind) {
   return kind === 'rework' ? t("返工通过") : kind === 'review' ? t("验收退回") : t("用户纠正")

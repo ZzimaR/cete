@@ -46,7 +46,6 @@ export const responsiveStyles = `
   .cete_composer_wrap { padding: 4px 14px 12px; }
   .cete_activity_bar { flex-direction: column; align-items: flex-start; }
   .cete_field_grid,
-  .cete_role_cards,
   .cete_member_list { grid-template-columns: 1fr; }
   .cete_user_bubble { max-width: 88%; }
 }

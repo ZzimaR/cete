@@ -1,17 +1,18 @@
-import { extractExplicitRoomMentions, isDirectAssignment, suggestReview } from '../../shared/mentions.ts'
-import { MemberChip } from '../markdown.tsx'
-import { ceteApi } from '../api.ts'
-import { localize, t } from '../i18n.ts'
+import { extractExplicitRoomMentions, isDirectAssignment, suggestReview } from '@cete/contracts/mentions.ts'
+import { MemberChip } from '../../components/markdown/markdown.tsx'
+import { ceteApi } from '../../api/index.ts'
+import { localize, t } from '../../i18n/index.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ProjectPicker } from './ProjectPicker.tsx'
-import { AgentModelPicker } from './AgentModelPicker.tsx'
-import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
-import { Icon } from '../icons.tsx'
-import { MenuButton, MenuItem } from '../Menu.tsx'
-import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
+import { ProjectPicker } from '../workspace/ProjectPicker.tsx'
+import { AgentModelPicker } from '../models/AgentModelPicker.tsx'
+import { DEFAULT_ROOM_MODE, type CeteStatusSnapshot, type DispatchMode, type PublicBotRecord, type SkillRecord } from '@cete/contracts/types.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
+import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { chosenOrder, ReplyOrderLine, type ChosenOrder } from './ReplyOrderLine.tsx'
-import { SessionTelemetry } from './SessionTelemetry.tsx'
-import { avatarFor, type Conversation } from './display.tsx'
+import { SessionTelemetry } from '../sessions/SessionTelemetry.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
+import type { Conversation } from './useRunStream.ts'
 
 const DISPATCH_OPTIONS = localize([
   { mode: 'parallel', icon: 'layers', label: '后台并行', hint: '@ 多位成员，同时开工' },
@@ -65,7 +66,7 @@ function ReviewPartner({ roomId, sessionId, members, onSelect }: {
 }
 
 interface Props {
-  sessions: import('./useWorkSessions.ts').WorkSessions
+  sessions: import('../sessions/useWorkSessions.ts').WorkSessions
   sessionId?: string
   onComposingChange?: (composing: boolean, text: string) => void
   onEditModel?: () => void
@@ -334,7 +335,7 @@ export function MessageComposer({
         <span>{t("只读复核")} · {t("返工 ≤ {count} 次", { count: suggestion.limit })}</span>
       </div>}
       {dispatchMode === 'chat' && selectedBot.kind === 'room' && (
-        <ReplyOrderLine text={composerText} members={roomMembers} roomMode={selectedBot.roomMode ?? 'relay'}
+        <ReplyOrderLine text={composerText} members={roomMembers} roomMode={selectedBot.roomMode ?? DEFAULT_ROOM_MODE}
           chosen={arrangement.order} onChoose={order => setArrangement({ ...arrangement, order })} />
       )}
       {dispatchMode === 'review' && (
@@ -431,7 +432,7 @@ export function MessageComposer({
         }}
         placeholder={dispatchMode === 'review' ? t("@执行人 @验收人 写明任务和验收要求…") : sending
           ? selectedBot.kind === 'room' ? t("开头 @ 成员可并行派发，普通消息将排队…") : t("输入下一条消息，本轮结束后发送…")
-          : selectedBot.kind === 'room' && (selectedBot.roomMode ?? 'relay') === 'relay' && dispatchMode === 'chat'
+          : selectedBot.kind === 'room' && (selectedBot.roomMode ?? DEFAULT_ROOM_MODE) === 'relay' && dispatchMode === 'chat'
           ? t("直接说目标，自动选人。也可 @ 指定成员…")
           : (selectedBot.kind === 'room' ? selectedBot.name : selectedName).length > 14
           ? t("发送消息…")

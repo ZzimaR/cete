@@ -1,6 +1,7 @@
 import { roleStrings } from './en-roles.ts'
 
 export const navStrings: Record<string, string> = {
+  "⚠ 历史记录暂时无法读取": "⚠ History unavailable",
   "我的菜单": "My menu",
   "任务状态": "Task status",
   "搜索方式": "Search in",

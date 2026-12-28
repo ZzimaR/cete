@@ -1,12 +1,13 @@
-import { formatRule, readRule } from '../../shared/lesson-rules.ts'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { formatRule, readRule } from '@cete/contracts/lesson-rules.ts'
 import { RuleEditor, ruleError, RuleText } from './LessonRule.tsx'
 import { MemoryDiff } from './MemoryDetails.tsx'
-import { localize, t } from '../i18n.ts'
+import { localize, t } from '../../i18n/index.ts'
 import { useState } from 'react'
-import type { MemoryRecord, MemoryScope, PublicBotRecord } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
+import type { MemoryRecord, MemoryScope, PublicBotRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
 import { LessonOrigin } from './LessonOrigin.tsx'
-import { Icon } from '../icons.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
 
 export interface MemorySuggestionListProps {
   suggestions: MemoryRecord[]
@@ -105,7 +106,7 @@ function SuggestionCard({ item, bots, onResolved }: {
         <div className="cete_mem_suggest_body">{rule ? <RuleText content={content} /> : content}</div>
       ) : null}
 
-      {error ? <div className="cete_modal_error">{error}</div> : null}
+      {error ? <Notice tone="error">{error}</Notice> : null}
 
       <div className="cete_mem_suggest_acts">
         {alternatives && <button type="button" className="cete_btn" disabled={busy || invalid}

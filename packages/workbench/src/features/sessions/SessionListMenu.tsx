@@ -1,11 +1,25 @@
-import { Tabs } from '../Tabs.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
 import { useId, useState } from 'react'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { Popover } from '../Popover.tsx'
-import { Options } from '../settings/WorkbenchOptions.tsx'
-import { updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../workbenchPreferences.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { Popover } from '../../components/ui/Popover.tsx'
+import { preferenceChoices, recentSessionLimits, sessionScopes, sessionSorts, sidebarLayouts,
+  updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import type { SessionFilter } from './sessionList.ts'
+
+function Options<T extends string | number>({ label, value, options, onChange }: {
+  label: string; value: T; options: ReadonlyArray<readonly [T, string]>; onChange: (value: T) => void
+}) {
+  return <label className="cete_setting_choice">
+    <span>{label}</span>
+    <select className="cete_input" value={value} onChange={event => {
+      const selected = options.find(([id]) => String(id) === event.target.value)
+      if (selected) onChange(selected[0])
+    }}>
+      {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+    </select>
+  </label>
+}
 
 export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOnly, setUnreadOnly }: {
   inbox: boolean; switchList: (value: boolean) => void
@@ -43,12 +57,12 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
       </div> : <>
         <div><Icon name="users" size={15} />
           <Options<WorkbenchPreferences['sessionScope']> label={t("会话视图")} value={prefs.sessionScope}
-            options={[['tree', t("智能体下展开")], ['all', t("顶部全局")], ['target', t("顶部，仅当前智能体或群聊")]]}
+            options={preferenceChoices(sessionScopes)}
             onChange={sessionScope => updatePreferences({ sessionScope })} />
         </div>
         <div><Icon name="arrowDown" size={15} />
           <Options<WorkbenchPreferences['sessionSort']> label={t("排序方式")} value={prefs.sessionSort}
-            options={[['activity', t("最近活跃")], ['created', t("最新创建")], ['title', t("按标题")]]}
+            options={preferenceChoices(sessionSorts)}
             onChange={sessionSort => updatePreferences({ sessionSort })} />
         </div>
         <div><Icon name="archive" size={15} />
@@ -59,7 +73,7 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
       <hr />
       <div><Icon name="sidebar" size={15} />
         <Options<WorkbenchPreferences['sidebarLayout']> label={t("侧栏布局")} value={prefs.sidebarLayout}
-          options={[['sections', t("分区列表")], ['rail', t("群聊分栏")], ['project', t("项目筛选")]]}
+          options={preferenceChoices(sidebarLayouts)}
           onChange={sidebarLayout => updatePreferences({ sidebarLayout })} />
       </div>
       <div><Icon name="layers" size={15} />
@@ -67,7 +81,7 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
           onChange={value => updatePreferences({ sessionPreview: Boolean(value) })} />
       </div>
       <div><Icon name="grid" size={15} />
-        <Options label={t("显示数量")} value={prefs.recentLimit} options={[1, 3, 5, 8].map(value => [value, String(value)])}
+        <Options label={t("显示数量")} value={prefs.recentLimit} options={recentSessionLimits}
           onChange={recentLimit => updatePreferences({ recentLimit })} />
       </div>
     </Popover>

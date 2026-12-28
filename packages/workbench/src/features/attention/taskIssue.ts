@@ -1,5 +1,5 @@
-import type { TaskIssue } from '../../shared/types.ts'
-import { t } from '../i18n.ts'
+import type { TaskIssue } from '@cete/contracts/types.ts'
+import { t } from '../../i18n/index.ts'
 
 export function issueText(item: TaskIssue): string {
   switch (item.reason) {

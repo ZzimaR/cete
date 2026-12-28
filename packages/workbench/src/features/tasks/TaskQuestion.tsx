@@ -1,8 +1,9 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useState } from 'react'
-import type { CollabTaskRecord } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
-import { t } from './i18n.ts'
-import { MemberChip, MentionText } from './markdown.tsx'
+import type { CollabTaskRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
+import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 
 export function TaskQuestion({ task, refresh, reply, showMeta = true }: {
   showMeta?: boolean
@@ -54,6 +55,6 @@ export function TaskQuestion({ task, refresh, reply, showMeta = true }: {
         value={draft} onChange={event => setDraft(event.target.value)} />
       <button type="submit" disabled={busy || !draft.trim()} className="cete_btn cete_btn_sm cete_btn_primary">{t("答复并继续")}</button>
     </div>
-    {error && <span role="alert">{error}</span>}
+    {error && <Notice tone="error">{error}</Notice>}
   </form>
 }

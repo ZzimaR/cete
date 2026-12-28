@@ -66,6 +66,10 @@ dialog.cete_wizard[data-browse=true] {
 .cete_shell .cete_wizard .cete_input:focus-visible, .cete_shell .cete_wizard .cete_textarea:focus-visible { outline: 1px solid var(--cete-accent-ring); outline-offset: 0; }
 .cete_wizard .cete_role_fields textarea, .cete_wizard .cete_modal_body > label textarea { min-height: 96px; max-height: 32dvh; field-sizing: content; }
 .cete_dock_search input { font-size: 13px; }
+.cete_team_example { display: grid; gap: 6px; padding: 12px; border-radius: 10px; background: var(--cete-subtle); }
+.cete_team_example label { display: flex; align-items: center; cursor: pointer; }
+.cete_team_example input { margin: 0; accent-color: var(--cete-accent); }
+.cete_team_example small { color: var(--cete-fg-3); }
 .cete_dock_search input::placeholder, .cete_dock_generate textarea::placeholder { color: var(--cete-fg-4); opacity: 1; }
 .cete_dock_list { grid-area: 2/2; border-top: 1px solid var(--cete-line); overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
 .cete_wizard_cards { padding: 6px 12px; }

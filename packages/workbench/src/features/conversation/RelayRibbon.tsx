@@ -1,7 +1,7 @@
-import { t } from './i18n.ts'
-import type { PublicBotRecord } from '../shared/types.ts'
-import { BotAvatar } from './avatars.tsx'
-import { Icon } from './icons.tsx'
+import { t } from '../../i18n/index.ts'
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
+import { BotAvatar } from '../../components/avatars/avatars.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
 import type { RunState } from './speakers.ts'
 
 type Queue = { currentBotId: string; activeBotIds?: string[]; queuedBotIds: string[]; turnIndex: number; maxTurns: number }

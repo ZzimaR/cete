@@ -1,8 +1,9 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useState } from 'react'
-import type { MemoryRecord, PublicBotRecord } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
-import { t } from '../i18n.ts'
-import { CeteSelect } from '../ui.tsx'
+import type { MemoryRecord, PublicBotRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
+import { CeteSelect } from '../../components/ui/ui.tsx'
 
 export function ShareDecision({ item, rooms, changed }: {
   item: MemoryRecord
@@ -53,6 +54,6 @@ export function ShareDecision({ item, rooms, changed }: {
           onClick={() => void commit()}>{t("保存为群决定")}</button>
       </>}
     </>}
-    {error && <div role="alert" className="cete_error">{error}</div>}
+    {error && <Notice tone="error">{error}</Notice>}
   </div>
 }

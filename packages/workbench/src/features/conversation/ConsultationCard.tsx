@@ -1,10 +1,10 @@
-import { t } from './i18n.ts'
+import { t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
-import type { CollabTaskRecord, PublicBotRecord } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
+import type { CollabTaskRecord, PublicBotRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
 import { formatDuration } from './chatParts.tsx'
-import { BotInlineChip, MemberLabel } from './markdown.tsx'
-import { Icon } from './icons.tsx'
+import { BotInlineChip, MemberLabel } from '../../components/markdown/markdown.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
 
 export function useConsultations(ownerId: string | undefined, receiving: boolean) {
   const [tasks, setTasks] = useState<CollabTaskRecord[]>([])

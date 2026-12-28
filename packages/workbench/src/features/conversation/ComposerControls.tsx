@@ -1,11 +1,13 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { AgentPermissionPreset, PublicBotRecord } from '../../shared/types.ts'
-import { initialWriteCwds } from '../WorkspaceFoldersField.tsx'
-import { ReasoningWaves } from '../ReasoningWaves.tsx'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { closePopover, Popover } from '../Popover.tsx'
-import { deepSeekIcon } from '../settings/deepseek-icon.ts'
+import { isAgentPermissionPreset, type AgentPermissionPreset, type PublicBotRecord } from '@cete/contracts/types.ts'
+import { initialWriteCwds } from '../workspace/WorkspaceFoldersField.tsx'
+import { ReasoningWaves } from './ReasoningWaves.tsx'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { closePopover, Popover } from '../../components/ui/Popover.tsx'
+import { deepSeekIcon } from '../models/deepseek-icon.ts'
+import { permissionOptions } from '../agents/permissionOptions.ts'
 
 /** The session choice that means the same as the agent's own setting, when there is one. */
 export function defaultPermission(bot: PublicBotRecord): AgentPermissionPreset | undefined {
@@ -29,12 +31,7 @@ export function permissionSummary(bot: PublicBotRecord) {
     const { writable, total } = folderAccess(bot)
     return writable === 0 ? t("只读") : writable === total ? t("修改前确认") : t("按目录授权")
   }
-  switch (bot.permissionPreset) {
-    case 'auto': return t("自动审批")
-    case 'danger-full-access': return t("完全访问")
-    case 'workspace-write': return t("工作区内修改")
-    default: return t("默认权限")
-  }
+  return isAgentPermissionPreset(bot.permissionPreset) ? permissionOptions[bot.permissionPreset].title : t("默认权限")
 }
 
 /** Opens above the message box, with its name on top. */
@@ -165,7 +162,7 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
     {reset && <button type="button" className="cete_menu_row cete_effort_reset" disabled={busy} onClick={reset}>
       <span>{t("跟随默认")}{standard && <small>{standard}</small>}</span>{inherited && <Icon name="check" size={15} />}
     </button>}
-    {error && <div role="alert">{t("设置未保存")}</div>}
+    {error && <Notice tone="error">{t("设置未保存")}</Notice>}
   </PickerMenu>
 }
 

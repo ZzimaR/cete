@@ -1,9 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { generationRate, summarizeUsage } from '../../shared/sessions/telemetry.ts'
-import { countTokens } from '../../shared/token-count.ts'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import type { Conversation } from './display.tsx'
+import { generationRate, summarizeUsage } from '@cete/contracts/sessions/telemetry.ts'
+import { countTokens } from '@cete/contracts/token-count.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import type { Conversation } from '../conversation/useRunStream.ts'
 
 type Props = Pick<Conversation, 'messages' | 'earlierUsage' | 'compaction' | 'composerText'> & {
   /** Summarize older messages. Missing when there is nothing to summarize. */

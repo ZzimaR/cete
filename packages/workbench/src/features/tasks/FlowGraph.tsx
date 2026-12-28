@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
-import type { CollabTaskRecord as Task } from '../shared/types.ts'
+import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
 import { layoutFlow, links } from './taskFlow.ts'
-import { MemberChip } from './markdown.tsx'
+import { MemberChip } from '../../components/markdown/markdown.tsx'
 import { taskStatus } from './TaskProgress.tsx'
-import { t } from './i18n.ts'
-import { Icon } from './icons.tsx'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 
 export function subject(task: Task) {
   return task.objective.trim().split('\n')[0] || task.id

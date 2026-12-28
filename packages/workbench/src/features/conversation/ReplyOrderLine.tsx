@@ -1,8 +1,8 @@
-import { extractExplicitRoomMentions } from '../../shared/mentions.ts'
-import { maskQuotedText, planSpeakers, type ReplyOrder } from '../../shared/speaker-plan.ts'
-import type { PublicBotRecord, RoomMode } from '../../shared/types.ts'
-import { displayBotName, getLocale, t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
+import { extractExplicitRoomMentions } from '@cete/contracts/mentions.ts'
+import { maskQuotedText, planSpeakers, type ReplyOrder } from '@cete/contracts/speaker-plan.ts'
+import type { PublicBotRecord, RoomMode } from '@cete/contracts/types.ts'
+import { displayBotName, getLocale, t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 
 export interface ChosenOrder {
   value: ReplyOrder

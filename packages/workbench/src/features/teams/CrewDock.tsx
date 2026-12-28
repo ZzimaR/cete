@@ -1,15 +1,16 @@
+import { BUTLER_ID, butlerProfile, BUTLER_NAME, BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { starters, type StarterId } from '../shared/starters.ts'
-import { ROLE_TEMPLATES } from '../shared/roles.ts'
-import type { CollabTaskRecord, PublicBotRecord, TeamDraft } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
-import { BotAvatar, getPreset, PixelSprite } from './avatars.tsx'
-import { spriteFor } from './avatars/presets.ts'
-import { Icon } from './icons.tsx'
-import { avatarFor, relativeTime, ROOM_MODE_META, type BotStateFor } from './workbench/display.tsx'
-import { NeedMark } from './attention/NeedMark.tsx'
-import { displayBotName, displayTaskMessage, t } from './i18n.ts'
-import { BUTLER_DESCRIPTION, BUTLER_NAME } from '../shared/butler.ts'
+import { starters, type StarterId } from '@cete/contracts/starters.ts'
+import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
+import type { CollabTaskRecord, PublicBotRecord, TeamDraft } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { BotAvatar, getPreset, PixelSprite, avatarFor } from '../../components/avatars/avatars.tsx'
+import { spriteFor } from '../../components/avatars/presets.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { relativeTime } from '../../components/ui/time.ts'
+import { ROOM_MODE_META } from './roomModes.ts'
+import { type BotStateFor, NeedMark } from '../attention/NeedMark.tsx'
+import { displayBotName, displayTaskMessage, t } from '../../i18n/index.ts'
 import { categories, makeRole, makeTeam, specialties, teams, type CategoryId, type RoleId } from './role-library.ts'
 
 // Show a mix of specialties before the full catalog, preserving order within filters.
@@ -60,7 +61,7 @@ type Props = {
   select: (id: Specialty) => void
   query: string
   clear: () => void
-  preview: (draft: TeamDraft, output?: string) => void
+  preview: (draft: TeamDraft, output?: string, example?: string) => void
   /** The user's own agents, shown instead of the catalog. */
   mine?: ReactNode
 }
@@ -137,7 +138,8 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, single, disabl
   }) : teams.filter(team => matches(team.category,
     [team.title, team.goal, team.agreement, ...team.ids.flatMap(roleIndex)])).map(team => {
     const members = team.ids.map(id => t(ROLE_TEMPLATES.find(item => item.id === id)!.title)).join(' · ')
-    return <button key={team.id} type="button" disabled={disabled} title={ROOM_MODE_META[team.mode].label + ' · ' + members} onClick={() => preview(makeTeam(team))}>
+    return <button key={team.id} type="button" disabled={disabled} title={ROOM_MODE_META[team.mode].label + ' · ' + members}
+      onClick={() => preview(makeTeam(team), undefined, 'example' in team ? t(team.example) : undefined)}>
       <span className="cete_dock_pair" aria-hidden="true">
         {team.ids.slice(0, 2).map(id => <BotAvatar key={id} seed={id} preset={specialties[id].avatar} color={getPreset(specialties[id].avatar)?.color ?? '#545352'} letter="" size={23} />)}
       </span>
@@ -147,8 +149,8 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, single, disabl
     </button>
   })
   const butler = onButler && single && category === 'all' && [BUTLER_NAME, t(BUTLER_NAME), t(BUTLER_DESCRIPTION)].join(' ').toLowerCase().includes(query.trim().toLowerCase()) &&
-    <button type="button" data-starter="bot-assistant" disabled={disabled} onClick={onButler}>
-      <BotAvatar seed="bot-assistant" preset="orca" color="#4d6bfe" letter="C" size={40} />
+    <button type="button" data-starter={BUTLER_ID} disabled={disabled} onClick={onButler}>
+      <BotAvatar seed={BUTLER_ID} preset={butlerProfile.avatarPreset} color={butlerProfile.avatarColor} letter="C" size={40} />
       <span className="cete_dock_copy"><strong>{t(BUTLER_NAME)}</strong><span>{t(BUTLER_DESCRIPTION)}</span></span>
       <small>{t('可用工具')}</small>
       <Icon name="chevronRight" size={15} />

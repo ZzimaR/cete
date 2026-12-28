@@ -1,5 +1,5 @@
-import { legacySessionId, type SessionListItem } from '../../shared/sessions/catalog.ts'
-import type { CollabTaskRecord, FileChange, MessageRecord } from '../../shared/types.ts'
+import { legacySessionId, type SessionListItem } from '@cete/contracts/sessions/catalog.ts'
+import type { CollabTaskRecord, FileChange, MessageRecord } from '@cete/contracts/types.ts'
 
 export interface FileLocation {
   targetId: string

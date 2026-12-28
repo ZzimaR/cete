@@ -1,15 +1,15 @@
-import { isPreviewPath } from '../shared/workspacePreview.ts'
+import { isPreviewPath } from '@cete/contracts/workspacePreview.ts'
 import { WebLink, WorkspaceLink } from './WorkspaceLink.tsx'
 import { SourceLines } from './SourceLines.tsx'
-import { Diagram } from './diagram/Diagram.tsx'
+import { Diagram } from '../diagram/Diagram.tsx'
 import { Formula } from './math.tsx'
 import { DISPLAY_MATH, INLINE_MATH, isFormula } from './mathRules.ts'
-import { createMentionIndex } from '../shared/mentions.ts'
-import { displayBotName, t } from './i18n.ts'
+import { createMentionIndex } from '@cete/contracts/mentions.ts'
+import { displayBotName, t } from '../../i18n/index.ts'
 import React, { createContext, useContext, useMemo, useState } from 'react'
-import type { PublicBotRecord } from '../shared/types.ts'
-import { BotAvatar } from './avatars.tsx'
-import { Icon } from './icons.tsx'
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
+import { BotAvatar } from '../avatars/avatars.tsx'
+import { Icon } from '../ui/icons.tsx'
 
 export async function copyCodeText(text: string): Promise<boolean> {
   try {

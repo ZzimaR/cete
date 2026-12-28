@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CollabTaskRecord, InboxItemRecord } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
+import type { CollabTaskRecord, InboxItemRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
 import { taskGroup } from './TaskProgress.tsx'
 
 export type TaskFilter = 'all' | 'active' | 'completed' | 'review'

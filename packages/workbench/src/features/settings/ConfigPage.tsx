@@ -1,20 +1,22 @@
-import { getLocale, t, useLocaleRefresh } from './i18n.ts'
+import { getLocale, t, useLocaleRefresh } from '../../i18n/index.ts'
 import React, { useEffect, useRef, useState } from 'react'
-import { themeNames, themes } from '../shared/themes/index.ts'
-import type { CeteStatusSnapshot } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
-import { Icon } from './icons.tsx'
-import { ensureCeteStyles } from './styles.ts'
-import { AgentOptions } from './settings/AgentOptions.tsx'
-import { BackupOptions } from './settings/BackupOptions.tsx'
-import { DesktopWindow } from './settings/DesktopOptions.tsx'
-import { DesktopModels } from './settings/ModelProviders.tsx'
-import { HostModels } from './settings/HostModels.tsx'
-import { SaveReport, SaveStatus } from './settings/rows.tsx'
-import { StorageOptions } from './settings/StorageOptions.tsx'
-import { useDesktopSettings } from './settings/useDesktopSettings.ts'
-import { AppearanceOptions, InputOptions } from './settings/WorkbenchOptions.tsx'
-import { useWorkbenchPreferences } from './workbenchPreferences.ts'
+import { themeNames, themes } from '../../themes/index.ts'
+import { localProviders, providers } from '@cete/contracts/providers.ts'
+import { cetePaths } from '@cete/contracts/route.ts'
+import type { CeteStatusSnapshot } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { ensureCeteStyles } from '../../styles/index.ts'
+import { AgentOptions } from './AgentOptions.tsx'
+import { BackupOptions } from './BackupOptions.tsx'
+import { DesktopWindow } from './DesktopOptions.tsx'
+import { DesktopModels } from '../models/ModelProviders.tsx'
+import { HostModels } from '../models/HostModels.tsx'
+import { SaveReport, SaveStatus } from './rows.tsx'
+import { StorageOptions } from './StorageOptions.tsx'
+import { useDesktopSettings } from './useDesktopSettings.ts'
+import { AppearanceOptions, InputOptions } from './WorkbenchOptions.tsx'
+import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 
 export interface ConfigPageForm {
   readonly state: {
@@ -28,8 +30,6 @@ export interface ConfigPageForm {
     expectedRevision?: number,
   ) => Promise<boolean>
 }
-
-export type SettingsSection = 'models' | 'agents' | 'appearance' | 'input' | 'data'
 
 export interface ConfigPageProps {
   showPreview?: boolean
@@ -51,7 +51,7 @@ function WorkbenchPreview({ openWorkbench, onSettings }: Pick<ConfigPageProps, '
     const controller = new AbortController()
     let url = ''
     // Desktop hosts can route fetch through the DSH connection instead of HTTP.
-    void fetch(`/api/cete/workbench-preview?lang=${locale}`, { signal: controller.signal })
+    void fetch(`${cetePaths.workbenchPreview}?lang=${locale}`, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error('Preview unavailable')
         return response.blob()
@@ -93,7 +93,65 @@ function WorkbenchPreview({ openWorkbench, onSettings }: Pick<ConfigPageProps, '
   )
 }
 
-const order: SettingsSection[] = ['models', 'agents', 'appearance', 'input', 'data']
+interface SettingsContext {
+  isDesktop: boolean
+  desktop: ReturnType<typeof useDesktopSettings>
+  form?: ConfigPageForm
+  status?: CeteStatusSnapshot
+  statusError: string
+  onStorageChanged: () => void
+}
+
+interface SectionDefinition {
+  label: string
+  icon: React.ComponentProps<typeof Icon>['name']
+  keywords: string | ((context: SettingsContext) => string)
+  desktopLoading?: boolean
+  render: (context: SettingsContext) => React.ReactNode
+}
+
+const builtInProviderTerms = [
+  ...Object.entries(providers).flatMap(([id, { name, model }]) => [id, name, model]),
+  ...localProviders.flatMap(({ id, name }) => [id, name]),
+]
+
+const settingsSections = {
+  models: {
+    label: '模型', icon: 'cpu', desktopLoading: true,
+    keywords: ({ desktop, status }) => [
+      '模型 连接 密钥 服务商 推理 本地 阿里云 百炼 千问 model provider api key reasoning effort',
+      ...builtInProviderTerms.flatMap(term => [term, t(term)]),
+      ...(desktop.settings?.customProviders ?? []).flatMap(({ id, name, model }) => [id, name, model]),
+      ...(status?.models ?? []).flatMap(({ provider, providerName, id, name }) => [provider, providerName, t(providerName), id, name]),
+    ].join(' '),
+    render: ({ isDesktop, desktop, form, status }) => isDesktop ? <DesktopModels desktop={desktop} /> : <HostModels form={form} status={status} />,
+  },
+  agents: {
+    label: '智能体默认值', icon: 'users', desktopLoading: true,
+    keywords: '智能体 默认 工具 步数 工作目录 记忆 语义 召回 原话 atlas 提醒 超时 上下文 附件 执行 agents defaults tools steps workspace folder memory recall timeout context attachments',
+    render: ({ isDesktop, desktop, form }) => <AgentOptions form={form} desktop={isDesktop ? desktop : undefined} />,
+  },
+  appearance: {
+    label: '外观', icon: 'sun',
+    keywords: () => themeNames.map(name => Object.values(themes[name].name).join(' ')).join(' ') +
+      ' 外观 导航 字号 主题 配色 颜色 显示模式 深色 浅色 语言 侧栏 动画 动效 未读 展开 执行过程 appearance theme mode color colour palette dark light font text size language sidebar animation motion unread',
+    render: () => <AppearanceOptions />,
+  },
+  input: {
+    label: '输入与通知', icon: 'edit', desktopLoading: true,
+    keywords: '输入 发送 快捷键 启动 草稿 上下文 起始提示 通知 托盘 开机 窗口 input send shortcuts enter draft starters startup tray notifications login context',
+    render: ({ isDesktop, desktop }) => <><InputOptions />{isDesktop && <DesktopWindow desktop={desktop} />}</>,
+  },
+  data: {
+    label: '数据', icon: 'archive',
+    keywords: '数据 清理 存储 历史 附件 目录 诊断 状态 备份 迁移 导入 恢复 data storage history diagnostics cleanup backup migration restore import export',
+    render: ({ isDesktop, status, statusError, onStorageChanged }) =>
+      <>{isDesktop && <BackupOptions />}<StorageOptions status={status} statusError={statusError} onChanged={onStorageChanged} /></>,
+  },
+} satisfies Record<string, SectionDefinition>
+
+export type SettingsSection = keyof typeof settingsSections
+const settingsSectionOrder = Object.keys(settingsSections) as SettingsSection[]
 
 export function ConfigPage({ section = 'models', showPreview, view = 'page', form, openWorkbench, onBack }: ConfigPageProps) {
   useLocaleRefresh()
@@ -148,21 +206,15 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
     return <WorkbenchPreview openWorkbench={openWorkbench} onSettings={() => setShowSettings(true)} />
   }
 
-  const sections: Record<SettingsSection, { label: string; icon: React.ComponentProps<typeof Icon>['name']; keywords: string }> = {
-    models: { label: t("模型"), icon: 'cpu',
-      keywords: '模型 连接 密钥 服务商 推理 model provider deepseek moonshot kimi qwen 阿里云 百炼 千问 zhipu 智谱 glm siliconflow 硅基流动 anthropic claude ollama lm studio 本地 openai gpt google gemini groq openrouter api key reasoning effort' },
-    agents: { label: t("智能体默认值"), icon: 'users',
-      keywords: '智能体 默认 工具 步数 工作目录 记忆 语义 召回 原话 atlas 提醒 超时 上下文 附件 执行 agents defaults tools steps workspace folder memory recall timeout context attachments' },
-    appearance: { label: t("外观"), icon: 'sun',
-      keywords: themeNames.map(name => Object.values(themes[name].name).join(' ')).join(' ') + ' 外观 导航 字号 主题 配色 颜色 显示模式 深色 浅色 语言 侧栏 动画 动效 未读 展开 执行过程 appearance theme mode color colour palette dark light font text size language sidebar animation motion unread' },
-    input: { label: t("输入与通知"), icon: 'edit',
-      keywords: '输入 发送 快捷键 启动 草稿 上下文 起始提示 通知 托盘 开机 窗口 input send shortcuts enter draft starters startup tray notifications login context' },
-    data: { label: t("数据"), icon: 'archive',
-      keywords: '数据 清理 存储 历史 附件 目录 诊断 状态 备份 迁移 导入 恢复 data storage history diagnostics cleanup backup migration restore import export' },
-  }
+  const context: SettingsContext = { isDesktop, desktop, form, status, statusError, onStorageChanged: () => void loadStatus() }
   const needle = query.trim().toLowerCase()
-  const filtered = order.filter(key => (sections[key].label + ' ' + sections[key].keywords).toLowerCase().includes(needle))
+  const filtered = !needle ? settingsSectionOrder : settingsSectionOrder.filter(key => {
+    const { label, keywords } = settingsSections[key]
+    const terms = typeof keywords === 'function' ? keywords(context) : keywords
+    return (t(label) + ' ' + terms).toLowerCase().includes(needle)
+  })
   const current = filtered.includes(tab) ? tab : filtered[0] ?? tab
+  const currentSection: SectionDefinition = settingsSections[current]
 
   return (
     <section className="cete_page cete_cfg_shell" aria-label={t("设置")} {...prefs.attributes}>
@@ -202,7 +254,7 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
             {filtered.map(key => <button key={key} type="button" role="tab" id={panelId + '-' + key}
               aria-selected={current === key} aria-controls={panelId} tabIndex={current === key ? 0 : -1}
               onClick={() => { setTab(key); setQuery('') }}>
-              <Icon name={sections[key].icon} size={17} /><span>{sections[key].label}</span>
+              <Icon name={settingsSections[key].icon} size={17} /><span>{t(settingsSections[key].label)}</span>
             </button>)}
           </div>
         </aside>
@@ -212,14 +264,10 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
           </div>
           <SaveReport value={report}>
             <div key={current} className="cete_set_body" role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + current}>
-              <div className="cete_set_head"><h2>{sections[current].label}</h2><SaveStatus state={saved} /></div>
-              {isDesktop && !desktop.settings && ['models', 'agents', 'input'].includes(current) &&
+              <div className="cete_set_head"><h2>{t(currentSection.label)}</h2><SaveStatus state={saved} /></div>
+              {isDesktop && !desktop.settings && currentSection.desktopLoading &&
                 <div className="cete_hint" role="status">{desktop.error ? t("无法读取桌面设置。") : t("正在读取…")}</div>}
-              {current === 'models' ? isDesktop ? <DesktopModels desktop={desktop} /> : <HostModels form={form} status={status} />
-                : current === 'agents' ? <AgentOptions form={form} desktop={isDesktop ? desktop : undefined} />
-                : current === 'appearance' ? <AppearanceOptions />
-                : current === 'input' ? <><InputOptions />{isDesktop && <DesktopWindow desktop={desktop} />}</>
-                : <>{isDesktop && <BackupOptions />}<StorageOptions status={status} statusError={statusError} onChanged={() => void loadStatus()} /></>}
+              {currentSection.render(context)}
             </div>
           </SaveReport>
         </div>

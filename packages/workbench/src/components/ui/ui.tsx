@@ -1,4 +1,4 @@
-import { t } from './i18n.ts'
+import { t } from '../../i18n/index.ts'
 import React, { useId, useRef, useState } from 'react'
 import { Icon } from './icons.tsx'
 

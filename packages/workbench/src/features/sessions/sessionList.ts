@@ -1,4 +1,4 @@
-import type { WorkbenchPreferences } from '../workbenchPreferences.ts'
+import type { WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import type { WorkSession } from './useWorkSessions.ts'
 
 export type SessionFilter = 'active' | 'archived' | 'all' | 'pinned' | 'drafts'

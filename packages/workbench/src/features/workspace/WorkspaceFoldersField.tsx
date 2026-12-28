@@ -1,9 +1,10 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { showWindowsGrantHint, workspaceAdvice } from '../shared/permissionIssues.ts'
-import type { AgentPermissionPreset, PublicBotRecord, WorkspaceHost } from '../shared/types.ts'
-import { BotAvatar } from './avatars.tsx'
-import { t } from './i18n.ts'
-import { Icon } from './icons.tsx'
+import { showWindowsGrantHint, workspaceAdvice } from '@cete/contracts/permissionIssues.ts'
+import type { AgentPermissionPreset, PublicBotRecord, WorkspaceHost } from '@cete/contracts/types.ts'
+import { BotAvatar } from '../../components/avatars/avatars.tsx'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 
 const pendingPath = 'workspaceFolder'
 
@@ -262,7 +263,7 @@ export function WorkspaceFoldersField({
           )}
         </div>
       </div>
-      {pickerFailed && <span className="cete_modal_error" role="alert">{t("无法选择工作目录。")}</span>}
+      {pickerFailed && <Notice tone="error">{t("无法选择工作目录。")}</Notice>}
       {window.ceteDesktop && <span className="cete_hint">
         {permission === 'read-only' ? t("智能体为只读，所有目录都禁止修改。")
           : t("新添加的目录默认只读。设为主目录不会改变权限，子目录遵循各自的设置。")}

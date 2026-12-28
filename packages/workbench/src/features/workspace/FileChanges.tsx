@@ -1,10 +1,11 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { ChangeDetail, FileChange } from '../shared/types.ts'
-import { OpenFile, type Selection } from './WorkspaceLink.tsx'
-import { ceteApi } from './api.ts'
-import { Icon } from './icons.tsx'
-import { t } from './i18n.ts'
-import { SafeMarkdown, copyCodeText } from './markdown.tsx'
+import type { ChangeDetail, FileChange } from '@cete/contracts/types.ts'
+import { OpenFile, type Selection } from '../../components/markdown/WorkspaceLink.tsx'
+import { ceteApi } from '../../api/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { t } from '../../i18n/index.ts'
+import { SafeMarkdown, copyCodeText } from '../../components/markdown/markdown.tsx'
 
 type DiffRow = { kind: 'context' | 'add' | 'delete'; oldNo?: number; newNo?: number; text: string }
 
@@ -156,7 +157,7 @@ export function ChangePreview({ selection }: { selection: Selection }) {
         <span>{copied === undefined ? t("复制") : copied ? t("已复制") : t("复制失败")}</span>
       </button>
     </div>
-    {error && <div role="alert" className="cete_change_warning">{error}</div>}
+    {error && <Notice tone="error">{error}</Notice>}
     {!version ? <div className="cete_file_notice">{!error && t("加载中…")}</div>
       : mode === 'diff' ? <div className="cete_file_source cete_diff" data-wrap={wrap} tabIndex={0}>
         {diffSegments.map((seg, sIdx) => seg.kind === 'fold' && !expandedFolds.has(seg.id) ? (

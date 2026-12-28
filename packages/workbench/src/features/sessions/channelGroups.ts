@@ -1,4 +1,4 @@
-import { t } from '../i18n.ts'
+import { t } from '../../i18n/index.ts'
 
 export function readChannelGroups(): Map<string, string> {
   try {

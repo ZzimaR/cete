@@ -1,9 +1,10 @@
-import { MemberChip, MentionText } from './markdown.tsx'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 import { resumeLabel, taskGroup, stepSummary } from './TaskProgress.tsx'
-import { t } from './i18n.ts'
+import { t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
-import type { CollabTaskRecord } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
+import type { CollabTaskRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
 import { TaskQuestion } from './TaskQuestion.tsx'
 import { isActiveTask, recentTasks } from './useTaskCenter.ts'
 
@@ -188,7 +189,7 @@ export function GuidanceForm({ recipient, active, busy, draft, setDraft, onDismi
         {t("补充给")} <MemberChip id={recipient.ownerId} name={recipient.ownerName} /> · <MentionText text={recipient.objective} />
       </strong>
       {active && recipient.reviewPhase === 'review' && <small>{t("补充要求会撤回原稿，交给执行人重新处理。")}</small>}
-      {!active && <span role="alert">{t("任务已不在执行列表中，请复制保留你的补充内容。")}</span>}
+      {!active && <Notice tone="error">{t("任务已不在执行列表中，请复制保留你的补充内容。")}</Notice>}
       <input type="text" className="cete_bg_steer_input" value={draft} autoFocus
         onKeyDown={event => { if (event.key === 'Escape' && !busy) onDismiss() }}
         aria-label={t("补充指令")} placeholder={t("输入补充指令…")}

@@ -1,15 +1,16 @@
-import { Tabs } from '../Tabs.tsx'
-import { branchableMessageIds } from '../../shared/sessions/branch.ts'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
+import { branchableMessageIds } from '@cete/contracts/sessions/branch.ts'
 import { useEffect, useRef, useState } from 'react'
-import type { MessageRecord, PublicBotRecord } from '../../shared/types.ts'
-import { displayBotDescription, displayBotName, getLocale, t } from '../i18n.ts'
-import { shortcutKeys } from '../shortcuts.ts'
+import type { MessageRecord, PublicBotRecord } from '@cete/contracts/types.ts'
+import { displayBotDescription, displayBotName, getLocale, t } from '../../i18n/index.ts'
+import { shortcutKeys } from '../../components/ui/shortcuts.ts'
 import { channelGroupName, readChannelGroups } from './channelGroups.ts'
-import { avatarFor } from './display.tsx'
-import { HistorySearch } from '../WorkspaceTools.tsx'
-import { Dialog, DialogHead } from '../Dialog.tsx'
-import { Icon } from '../icons.tsx'
-import { ceteApi } from '../api.ts'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
+import { HistorySearch } from './HistorySearch.tsx'
+import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { ceteApi } from '../../api/index.ts'
 import { sessionTitle, type WorkSession, type WorkSessions } from './useWorkSessions.ts'
 
 interface BrowserProps {
@@ -129,7 +130,7 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
           onClick={() => { resetSearch(); setArchived(!archived) }}><Icon name="archive" size={14} />{archived ? t("返回活跃会话") : t("已归档")}</button>
       </div>
       <div className="cete_modal_body">
-        {error && <div role="alert" className="cete_modal_error">{error}</div>}
+        {error && <Notice tone="error">{error}</Notice>}
         {people.length > 0 && <section className="cete_switch" aria-label={t("智能体与群聊")}>
           <h3>{t("智能体与群聊")}</h3>
           {people.map(bot => <button key={bot.id} type="button" className="cete_session_hit" onClick={() => open(bot.id)}>
@@ -213,7 +214,7 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
               <Icon name={m.id === selected ? 'check' : 'cornerDownRight'} size={14} /><span>{m.text}</span>
             </button>)}
           </div> : <p className="cete_hint">{t("此处没有可分支的完整消息。")}</p>}
-          {error && <div role="alert" className="cete_modal_error">{error}</div>}
+          {error && <Notice tone="error">{error}</Notice>}
           <button type="button" className="cete_btn cete_btn_primary" disabled={!selected || busy} onClick={() => void fork()}>{t("新建会话")}</button>
         </> : <>
         <label>{t("交接给")}<select data-autofocus className="cete_input" value={target} onChange={e => setTarget(e.target.value)}>

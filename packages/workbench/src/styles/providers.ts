@@ -45,7 +45,7 @@ export const providerStyles = `
 }
 .cete_provider_form .cete_label a:hover { text-decoration: underline; }
 .cete_provider_form .cete_input { height: 38px; }
-.cete_provider_form .cete_connect_problem { margin-top: -6px; }
+.cete_provider_form .cete_notice { margin-top: -6px; }
 .cete_provider_actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .cete_provider_actions small { font-size: 12px; color: var(--cete-fg-3); overflow-wrap: anywhere; }
 

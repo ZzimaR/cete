@@ -1,8 +1,8 @@
-import { Dialog } from '../Dialog.tsx'
-import type { PublicBotRecord } from '../../shared/types.ts'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { avatarFor } from './display.tsx'
+import { Dialog } from '../../components/ui/Dialog.tsx'
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
 
 export function MemberProfile({ bot, inRoom, onClose, onDM, onMention, onEdit }: {
   bot: PublicBotRecord

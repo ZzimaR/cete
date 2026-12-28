@@ -191,15 +191,6 @@ export const usageStyles = `
   gap: 8px;
   margin-top: 6px !important;
 }
-.cete_usage_notice {
-  padding: 8px 11px;
-  border-radius: 10px;
-  background: var(--cete-subtle);
-  border: 1px solid var(--cete-line);
-  font-size: 12px;
-  color: var(--cete-fg-3);
-  line-height: 1.5;
-}
 
 /* ── Breakdown tabs & rich table ───────────────────────────────────────────── */
 .cete_usage_breakdown { padding: 14px 16px 10px; }

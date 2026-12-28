@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import type { ToolStep } from '../../shared/types.ts'
-import { formatDuration, formatSeconds, processSummary, stepSummary, ThinkingBlock, ToolSteps, useTicker } from '../chatParts.tsx'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import type { WorkspaceLinks } from '../markdown.tsx'
+import type { ToolStep } from '@cete/contracts/types.ts'
+import { formatDuration, formatSeconds, processSummary, stepSummary, ThinkingBlock, ToolSteps, useTicker } from './chatParts.tsx'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import type { Reconnect } from './useRunStream.ts'
+import type { WorkspaceLinks } from '../../components/markdown/markdown.tsx'
 import { activityCounts } from './toolActivity.ts'
 
 /** Pixel bubbles rise while the agent thinks. They stop when motion is reduced. */
@@ -31,7 +32,7 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps, durationMs, li
   steps: ToolStep[]
   durationMs?: number
   /** Set while the reply is still being written. */
-  live?: { startedAt: number; reasoningStartedAt?: number; writing: boolean }
+  live?: { startedAt: number; reasoningStartedAt?: number; writing: boolean; reconnect?: Reconnect }
   open: boolean
   onToggle?: (open: boolean) => void
   usage?: ReactNode
@@ -45,7 +46,9 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps, durationMs, li
   const { active, failed } = activityCounts(steps)
   const waiting = live ? active.find(step => waitingCalls?.has(step.callId)) : undefined
   const current = waiting ?? active.at(-1)
-  const working = live && (active.length > 0 || live.reasoningStartedAt !== undefined || !live.writing)
+  const working = live && (active.length > 0 || live.reconnect || live.reasoningStartedAt !== undefined || !live.writing)
+  const reconnect = live?.reconnect
+  const retryIn = reconnect ? Math.ceil((reconnect.retryAt - now) / 1000) : 0
   const elapsed = live ? Math.max(0, now - live.startedAt) : durationMs
   const time = elapsed && elapsed >= 1000 ? formatSeconds(elapsed) : ''
   const errors = failed.length > 0 && <span className="cete_process_failed">{t("{count} 项失败", { count: failed.length })}</span>
@@ -56,6 +59,9 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps, durationMs, li
       <strong key={current.callId} data-waiting={waiting ? true : undefined}>{waiting ? t("等你批准") : stepSummary(current, workspace?.root).label}</strong>
       <span key={current.callId + 'target'} className="cete_process_target">{stepSummary(current, workspace?.root).target}</span>
       {active.length > 1 && <span>{t("等 {count} 项", { count: active.length })}</span>}
+    </> : reconnect ? <>
+      <strong key="reconnect">{t("正在重新连接 {attempt}/{max}", { attempt: reconnect.attempt, max: reconnect.maxAttempts })}</strong>
+      {retryIn > 0 && <span className="cete_process_target">{t("{seconds} 秒后重试", { seconds: retryIn })}</span>}
     </> : <strong key="thinking">{t("正在思考")}</strong>}
     {errors}
     <span className="cete_process_clock">{[steps.length ? t("第 {count} 步", { count: steps.length }) : '', time].filter(Boolean).join(' · ')}</span>

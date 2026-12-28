@@ -1,4 +1,4 @@
-import { defaultTheme, themeNames, themeVariables } from '../../shared/themes/index.ts'
+import { defaultTheme, themeNames, themeVariables } from '../themes/index.ts'
 
 /* A theme replaces only the neutrals. Everything derived from them follows. */
 const otherThemes = themeNames.filter(name => name !== defaultTheme).map(name =>

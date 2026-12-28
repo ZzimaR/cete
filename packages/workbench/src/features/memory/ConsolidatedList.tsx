@@ -1,11 +1,12 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { FindingCard, GroupChecks } from './Organization.tsx'
 import { useId, useState, type ReactNode } from 'react'
-import { collectExceptions, consolidationScope, MAX_SOURCES, MAX_SUMMARY, type Consolidation, type Finding } from '../../shared/consolidation.ts'
-import { formatRule } from '../../shared/lesson-rules.ts'
-import type { MemoryRecord, PublicBotRecord } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
+import { collectExceptions, consolidationScope, MAX_SOURCES, MAX_SUMMARY, type Consolidation, type Finding } from '@cete/contracts/consolidation.ts'
+import { formatRule } from '@cete/contracts/lesson-rules.ts'
+import type { MemoryRecord, PublicBotRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 import { MemoryEntity } from './LessonOrigin.tsx'
 import { RuleText } from './LessonRule.tsx'
 import { PlaceHeading } from './PlaceHeading.tsx'
@@ -114,9 +115,9 @@ function Composer({ records, bots, onChange, onClose }: Pick<ListProps, 'records
       <textarea rows={2} className="cete_textarea" value={summary} maxLength={MAX_SUMMARY} disabled={busy}
         placeholder={t("手动填写，或用后台模型起草后核对")} onChange={e => setSummary(e.target.value)} />
     </label>
-    {/[\r\n]/.test(summary.trim()) && <span role="alert" className="cete_modal_error">{t("请将共同做法写在一行内。")}</span>}
+    {/[\r\n]/.test(summary.trim()) && <Notice tone="error">{t("请将共同做法写在一行内。")}</Notice>}
     {exceptions?.length ? <span className="cete_hint">{t("将自动附上 {n} 条原文例外。", { n: exceptions.length })}</span> : null}
-    {(!exceptions || error) && <div role="alert" className="cete_modal_error">{!exceptions ? t("相同条件只能保留一种做法。") : error}</div>}
+    {(!exceptions || error) && <Notice tone="error">{!exceptions ? t("相同条件只能保留一种做法。") : error}</Notice>}
     <div className="cete_memory_actions">
       <button type="button" className="cete_btn" disabled={!ready} onClick={() => void submit('draft')}>{busy ? t("处理中…") : t("生成草稿")}</button>
       <button type="button" className="cete_btn cete_btn_primary" disabled={!ready || !summary.trim() || /[\r\n]/.test(summary.trim())}
@@ -175,7 +176,7 @@ export function ConsolidatedList({ records, groups, findings, bots, onOpen, onCh
     {suggestions.length > 0 && <div className="cete_organization">{suggestions}</div>}
     {organizing && <Composer key={JSON.stringify(free.map(m => [m.id, m.updatedAtMs]))} records={free} bots={bots}
       onChange={onChange} onClose={onOrganized} />}
-    {error && <span role="alert" className="cete_modal_error">{error}</span>}
+    {error && <Notice tone="error">{error}</Notice>}
     {groupByPlace(entries).map(({ place, values }) => <section key={place.key} className="cete_memory_place" aria-labelledby={headings + place.key}>
       <PlaceHeading id={headings + place.key} place={place} bots={bots} onOpen={onOpen} />
       {values}

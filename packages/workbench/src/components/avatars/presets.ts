@@ -1,5 +1,8 @@
-import { GROUP_AVATAR_PRESETS, isPhoto, ORIGINAL_GROUP_PRESETS } from '../../shared/avatars.ts'
-import { localize } from '../i18n.ts'
+import { BUTLER_ID } from '@cete/contracts/butler.ts'
+import { avatarPresetForDisplay, GROUP_AVATAR_PRESETS, isPhoto, LETTER_PRESET, SEA_CREATURE_PRESETS } from '@cete/contracts/avatars.ts'
+import { cetePaths } from '@cete/contracts/route.ts'
+export { LETTER_PRESET } from '@cete/contracts/avatars.ts'
+import { localize } from '../../i18n/index.ts'
 
 /**
  * Pixel-art sea-creature avatars (16×16 sprites) for Cete bots.
@@ -30,16 +33,16 @@ export const SPOUT = { S: 'var(--cete-spout, #b1bfff)', s: 'var(--cete-foam, #f2
 export const AVATAR_PRESETS = localize<AvatarPreset[]>([
   {
     id: 'blue-whale',
-    name: '蓝鲸',
+    name: SEA_CREATURE_PRESETS['blue-whale'],
     color: '#1e3a8a',
-    palette: { K: OUTLINE, B: '#3973ed', D: '#244ac4', L: '#d3e4fa', G: '#9bb8e1', W: '#ffffff', E: OUTLINE, ...SPOUT },
+    palette: { K: OUTLINE, B: '#3973ed', H: '#84a9ff', D: '#244ac4', L: '#d3e4fa', G: '#9bb8e1', W: '#ffffff', E: OUTLINE, ...SPOUT },
     sprite: [
       '................',
       '........s...s...',
       '.........S.S....',
       '..........S.....',
       '......KKKKKKKK..',
-      '....KKBBBBBBBBK.',
+      '....KKBHHHHHBBK.',
       'K..KBBBBBBBBBBBK',
       'KKKBBBBBBBBWEBBK',
       'KBBBBBBBBBBEEBBK',
@@ -54,22 +57,22 @@ export const AVATAR_PRESETS = localize<AvatarPreset[]>([
   },
   {
     id: 'sperm-whale',
-    name: '抹香鲸',
+    name: SEA_CREATURE_PRESETS['sperm-whale'],
     color: '#334155',
-    palette: { K: OUTLINE, B: '#337ce2', D: '#2563b6', L: '#c7eeff', G: '#1655a4', W: '#ffffff', E: OUTLINE, P: '#f7a8c4', ...SPOUT },
+    palette: { K: OUTLINE, B: '#337ce2', D: '#2563b6', H: '#7fb4ff', L: '#c7eeff', W: '#ffffff', E: OUTLINE, P: '#f7a8c4', ...SPOUT },
     sprite: [
       '................',
       '...........s.s..',
       '............S...',
       '...........SS...',
       '.....KKKKKKKKKK.',
-      'K...KBBBBBBBBBBK',
-      'KK.KBBGBGBGBBBBK',
-      'KBKBBBBBBBBWEBBK',
-      'KBBBBBBBBBBEEBBK',
+      'K...KBHHHHHHHBBK',
+      'KK.KBBBBBBBBBBBK',
+      'KBKBBBBBBWEBBBBK',
+      'KBBBBBBBBEEBBBBK',
       '.KBBBBBBBBBBBBBK',
-      '..KBBBBBBBBBBBBK',
-      '...KLLLLLLKKKKK.',
+      '..KBBBDDBBBBBBDK',
+      '...KLLLLLKKKKKKK',
       '....KLLLLKWKWK..',
       '.....KKKK.KKK...',
       '................',
@@ -78,7 +81,7 @@ export const AVATAR_PRESETS = localize<AvatarPreset[]>([
   },
   {
     id: 'orca',
-    name: '虎鲸',
+    name: SEA_CREATURE_PRESETS.orca,
     color: '#5146a6',
     palette: { K: OUTLINE, B: 'var(--cete-orca, #1e2638)', D: 'var(--cete-orca-fin, #3f65a4)', W: '#f8fafc', E: '#050810', P: '#ff9ec7', ...SPOUT },
     sprite: [
@@ -102,7 +105,7 @@ export const AVATAR_PRESETS = localize<AvatarPreset[]>([
   },
   {
     id: 'beluga',
-    name: '白鲸',
+    name: SEA_CREATURE_PRESETS.beluga,
     color: '#0369a1',
     palette: { K: OUTLINE, B: '#eef4fb', D: '#96c3ee', W: '#ffffff', E: OUTLINE, P: '#ffb3cf', ...SPOUT },
     sprite: [
@@ -126,16 +129,16 @@ export const AVATAR_PRESETS = localize<AvatarPreset[]>([
   },
   {
     id: 'narwhal',
-    name: '独角鲸',
+    name: SEA_CREATURE_PRESETS.narwhal,
     color: '#312e81',
-    palette: { K: OUTLINE, B: '#946ae1', D: '#7154b6', L: '#ecebfa', P: '#f5aec6', T: 'var(--cete-tusk, #ffe7ad)', W: '#ffffff', E: OUTLINE, ...SPOUT },
+    palette: { K: OUTLINE, B: '#946ae1', H: '#c3a4ff', D: '#7154b6', L: '#ecebfa', P: '#f5aec6', T: 'var(--cete-tusk, #ffe7ad)', W: '#ffffff', E: OUTLINE, ...SPOUT },
     sprite: [
       '................',
       '...............T',
       '..............T.',
       '.............TT.',
       '......KKKKKKTT..',
-      '....KKBBBBBBKK..',
+      '....KKBHHHBBKK..',
       'K..KBBBBBBBBBBK.',
       'KKKBBDBBDBWEBBK.',
       'KBBBBBBBBBEEBBK.',
@@ -150,16 +153,16 @@ export const AVATAR_PRESETS = localize<AvatarPreset[]>([
   },
   {
     id: 'dolphin',
-    name: '海豚',
+    name: SEA_CREATURE_PRESETS.dolphin,
     color: '#495485',
-    palette: { K: OUTLINE, B: '#269ab2', D: '#54859e', L: '#e0f1f7', W: '#ffffff', E: OUTLINE, ...SPOUT },
+    palette: { K: OUTLINE, B: '#269ab2', H: '#7fd3e2', D: '#54859e', L: '#e0f1f7', W: '#ffffff', E: OUTLINE, ...SPOUT },
     sprite: [
       '................',
       '...........s.s..',
       '....KKK.....S...',
       '.....KBK........',
       '.....KBBKKK.....',
-      '....KBBBBBBK....',
+      '....KBHHHBBK....',
       'K..KBBBBBBBBK...',
       'KKKBBBBBBWEBK...',
       'KBBBBBBBBEEBBKKK',
@@ -174,7 +177,7 @@ export const AVATAR_PRESETS = localize<AvatarPreset[]>([
   },
   {
     id: 'jellyfish',
-    name: '水母',
+    name: SEA_CREATURE_PRESETS.jellyfish,
     color: '#581c87',
     palette: { K: OUTLINE, B: '#c084fc', H: '#f1dcff', W: '#ffffff', E: OUTLINE, P: '#ff8fc0', T: 'var(--cete-tentacle, #e9b8ff)', ...SPOUT },
     sprite: [
@@ -198,31 +201,31 @@ export const AVATAR_PRESETS = localize<AvatarPreset[]>([
   },
   {
     id: 'octopus',
-    name: '章鱼',
+    name: SEA_CREATURE_PRESETS.octopus,
     color: '#7f1d1d',
-    palette: { K: OUTLINE, B: '#fb7a63', H: '#ffc2b5', W: '#ffffff', E: OUTLINE, P: '#ff4f8b', T: '#fb7a63', ...SPOUT },
+    palette: { K: OUTLINE, B: '#fb7a63', D: '#d9543f', H: '#ffc2b5', W: '#ffffff', E: OUTLINE, P: '#ff4f8b', ...SPOUT },
     sprite: [
       '................',
       '.s............s.',
-      'S....KKKKKK....S',
-      '....KBBBBBBK....',
+      'S...KKKKKKKK...S',
       '...KBHHBBBBBK...',
-      '...KBHBBBBBBK...',
-      '...KBWEBBWEBK...',
-      '...KBEEBBEEBK...',
-      '...KPBBBBBBPK...',
-      '..KBBBBKKBBBBK..',
-      '.KBBKBBBBBBKBBK.',
-      '.KBKKBKBBKBKKBK.',
-      '.KK.KBKKKKBK.KK.',
-      '....KK....KK....',
+      '..KBHBBBBBBBBK..',
+      '..KBBBBBBBBBBK..',
+      '..KBBWEBBWEBBK..',
+      '..KBBEEBBEEBBK..',
+      '..KPBBBKKBBBPK..',
+      '..KBBBBBBBBBBK..',
+      '.KBBDBBDDBBDBBK.',
+      'KBBKBBKBBKBBKBBK',
+      'KBK.KBKBBKBK.KBK',
+      '.K..KKKKKKKK..K.',
       '................',
       '................',
     ],
   },
   {
     id: 'pufferfish',
-    name: '河豚',
+    name: SEA_CREATURE_PRESETS.pufferfish,
     color: '#92400e',
     palette: { K: OUTLINE, B: '#fcd34d', D: '#d9a521', L: '#fff3c4', W: '#ffffff', E: OUTLINE, P: '#ff9a9a', ...SPOUT },
     sprite: [
@@ -246,16 +249,16 @@ export const AVATAR_PRESETS = localize<AvatarPreset[]>([
   },
   {
     id: 'humpback',
-    name: '座头鲸',
+    name: SEA_CREATURE_PRESETS.humpback,
     color: '#38315e',
-    palette: { K: OUTLINE, B: '#5262ce', D: '#313d96', L: '#c7e2f7', G: '#98aec8', W: '#ffffff', E: OUTLINE, ...SPOUT },
+    palette: { K: OUTLINE, B: '#5262ce', H: '#8e9bf2', D: '#313d96', L: '#c7e2f7', G: '#98aec8', W: '#ffffff', E: OUTLINE, ...SPOUT },
     sprite: [
       '................',
       '..........s..s..',
       '...........SS...',
       '................',
       '.......KKKKKK...',
-      '.....KKDDBBBBK..',
+      '.....KKDDHHHBK..',
       'K...KDDBBBBBBBK.',
       'KK.KDBBBBBBWEBBK',
       'KBBDBBBBBBBEEBBK',
@@ -392,23 +395,23 @@ export const AVATAR_PRESETS = localize<AvatarPreset[]>([
     id: 'pod',
     name: GROUP_AVATAR_PRESETS['pod'],
     color: '#273b78',
-    palette: { B: '#4269e1', L: '#dceaff', D: '#f6864e', G: '#ffead9', E: '#15264c', W: '#ffffff', ...SPOUT },
+    palette: { B: '#4a86f2', D: '#2f5fd0', H: '#8db8ff', L: '#d3e4fa', R: '#f58a5f', O: '#d9603c', A: '#ffc2a6', C: '#ffe6d6', P: '#f7a8c4', K: OUTLINE, E: OUTLINE, W: '#ffffff', ...SPOUT },
     sprite: [
-      '................',
-      '.........s......',
-      '........S.......',
-      '.......BBBBB....',
-      '..B...BBBBBBB...',
-      '..BB.BBBBBBEBB..',
-      '...BBBBBBBBBBB..',
-      '....BBLLLLLLL...',
-      '......LLLLL.....',
-      '.........DDDDD..',
-      '....D...DDDDDGD.',
-      '....DD.DDDDDEDD.',
-      '.....DDDDDDDDDD.',
-      '......DDGGGGGG..',
-      '........GGGG....',
+      '.........s.s....',
+      '..........S.....',
+      '.....KKKKKKK....',
+      'K..KKBHHHBBBKK..',
+      'KKKBBBBBBBBBBBK.',
+      'KBBBBBBBBBWEBBK.',
+      '.KBBBBBBBBEEBPK.',
+      '..KDDLLLLLLLLK..',
+      '...KKKKKKKKKK...',
+      '..KRRRAAARRKK..K',
+      '.KRRRRRRRRRRRKKK',
+      '.KRREWRRRRRRRRRK',
+      '.KPREERRRRRRRRK.',
+      '..KCCCCCCCCOOK..',
+      '...KKKKKKKKKK...',
       '................',
     ],
   },
@@ -416,72 +419,72 @@ export const AVATAR_PRESETS = localize<AvatarPreset[]>([
     id: 'pod-reef',
     name: GROUP_AVATAR_PRESETS['pod-reef'],
     color: '#633451',
-    palette: { B: '#f66c57', L: '#ffe3a9', D: '#7858d3', G: '#eee8ff', H: '#b4a1ff', E: '#43284c', W: '#ffffff' },
+    palette: { C: '#ff7f8f', D: '#d9566c', H: '#ffc0c6', Y: '#ffd257', Z: '#e0a22e', N: '#f3dcae', M: '#cfae74', K: OUTLINE, E: OUTLINE, W: '#ffffff' },
     sprite: [
-      '................',
-      '..............W.',
-      '.....BB.........',
-      '....BBBBB.......',
-      '..B.BBLEBB......',
-      '...BBBBBBB......',
-      '.....LLL........',
-      '............DD..',
-      '...........DDGD.',
-      '........D.DDEDGD',
-      '.........DDDDDD.',
-      '....HH.....GG...',
-      'H..HHHHH........',
-      '.HHHHHEHH.......',
-      '...HHHHH........',
-      '................',
+      '.....KKK........',
+      '....KHCCK.......',
+      '.KK.KHCDK..KKK..',
+      'KHCKKHCDK.KHCDK.',
+      'KHCKKHCDKKKHCDK.',
+      'KCCKKHCCCCCCCDK.',
+      'KDCCCCCDDDDDDK..',
+      '.KKDCCCDKKKKK...',
+      '...KKHCDKYYYYK.K',
+      '....KHCKYEYWYYKK',
+      '....KHCKYYYWYYYK',
+      '....KHCDKZZZZK.K',
+      '.KKKHCCDKKKKK...',
+      'KNNNNNNNNNNNNNK.',
+      'KNNNNMNNNNMNNNNK',
+      '.KKKKKKKKKKKKKK.',
     ],
   },
   {
     id: 'pod-circle',
     name: GROUP_AVATAR_PRESETS['pod-circle'],
     color: '#18456c',
-    palette: { B: '#eca673', L: '#ffecdb', D: '#7563e2', G: '#ece7ff', H: '#6897f1', E: '#153051', W: '#ffffff' },
+    palette: { R: '#ef6a5b', D: '#c9473e', H: '#ffa798', W: '#ffffff', V: '#cfd9ea', T: '#5fa8f5', K: OUTLINE },
     sprite: [
-      '................',
-      '.....BBBB.......',
-      '..BBBBBE.BB.....',
-      '...BLLLLLL......',
-      '............DD..',
-      '...........DDGD.',
-      '......W....DDED.',
-      '...........DDD..',
-      '..H........DD...',
-      '.HH......W.D....',
-      '.HEH............',
-      '.HHHH....DDDD...',
-      '..HH...DDDEDDD..',
-      '...H....GGGG.D..',
-      '.............D..',
-      '................',
+      '.....KKKKKK.....',
+      '...KKRWWWWRKK...',
+      '..KHRRWWWWRRRK..',
+      '.KHRRRWWWWRRRRK.',
+      '.KRRRKKKKKKRRRK.',
+      'KWWWKK....KKWWWK',
+      'KWWWK......KWWWK',
+      'KWWWK......KWWWK',
+      'KWWWK......KVVVK',
+      'KWWVKK....KKVVVK',
+      '.KRRRKKKKKKRRDK.',
+      '.KRRRRWWWVRRDDK.',
+      '..KRRRWWWVDDDK..',
+      '...KKRWWVVDKK...',
+      'TT...KKKKKK...TT',
+      '..TTTT.TTTT.TT..',
     ],
   },
   {
     id: 'pod-tide',
     name: GROUP_AVATAR_PRESETS['pod-tide'],
     color: '#55334f',
-    palette: { B: '#ffa9bf', L: '#fff0f6', D: '#3c6be6', G: '#d5e2ff', H: '#a271b0', E: '#3c2841', W: '#ffffff' },
+    palette: { B: '#4a86f2', D: '#2f5fd0', H: '#8db8ff', T: '#5fa8f5', U: '#3b7fd6', W: '#e8f3ff', K: OUTLINE },
     sprite: [
       '................',
-      '..BBBB...BBBB...',
-      '.BBBBBB.BBBBBB..',
-      '..BBBBBBBBBBB...',
-      '...LLBBBBBLL....',
-      '.....LBBL.......',
-      '......LL........',
-      '..........DD....',
-      '........DDDD....',
-      '.....DDDDDD.....',
-      '....DDDDDDD.....',
-      '....GG.DDD......',
-      '..H.....GG....H.',
-      'HH.HHHHH...HHH.H',
-      '........HHH.....',
-      '................',
+      '.KKK........KKK.',
+      'KHHBKK....KKBBBK',
+      'KBBBBBKKKKBBBBDK',
+      '.KBBBBBBBBBBBDK.',
+      '..KKBBBBBBBBKK..',
+      '....KKHBBDKK....',
+      '.....KHBBDK.....',
+      '.....KHBBDK.....',
+      '.....KHBBDK.....',
+      '....KHBBBBDK....',
+      '.WW.KHBBBBDK.WW.',
+      'WTTWWWBBBBWWWTTW',
+      'TTTTTTWWWWTTTTTT',
+      'UTTUUTTTTTTUUTTU',
+      '.UUUUUUUUUUUUUU.',
     ],
   },
 ])
@@ -502,33 +505,22 @@ export function avatarPresetsFor(kind: 'bot' | 'room'): AvatarPreset[] {
 
 const PRESET_MAP = new Map([...AVATAR_PRESETS, butler].map(p => [p.id, p]))
 
-/** Sentinel preset id meaning "show the letter badge instead of a sprite". */
-export const LETTER_PRESET = 'letter'
-
 /** Where to load an uploaded photo from. A photo that is not saved yet is a data URL. */
 export function photoSource(preset: string | undefined): string | undefined {
-  return isPhoto(preset) ? '/api/cete/avatar?id=' + preset : preset?.startsWith('data:image/') ? preset : undefined
-}
-
-export function hashSeed(seed: string): number {
-  let h = 0
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
-  return h
+  return isPhoto(preset) ? `${cetePaths.avatar}?id=${preset}` : preset?.startsWith('data:image/') ? preset : undefined
 }
 
 /** Bots created before avatars existed get a stable preset derived from their id. */
 export function resolvePresetId(preset: string | undefined, seed: string): string | null {
   if (preset === LETTER_PRESET || photoSource(preset)) return null
   if (preset && PRESET_MAP.has(preset)) return preset
-  // Newer room presets are left out, or rooms without a stored one would change their picture.
-  const pool = seed.startsWith('room-') ? ORIGINAL_GROUP_PRESETS : avatarPresetsFor('bot').map(p => p.id)
-  return pool[hashSeed(seed) % pool.length]!
+  return avatarPresetForDisplay(seed)
 }
 
 /** The sprite to draw. Editors keep the stored preset id. */
 export function spriteFor(preset: string | undefined, seed: string): string | null {
   const id = resolvePresetId(preset, seed)
-  return id === orca.id && seed === 'bot-assistant' ? BUTLER_PRESET : id
+  return id === orca.id && seed === BUTLER_ID ? BUTLER_PRESET : id
 }
 
 export function getPreset(id: string | null | undefined): AvatarPreset | undefined {

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import type { CompactionSummary, MessageRecord, PublicAttachment } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
-import type { SessionUsage } from '../shared/sessions/telemetry.ts'
+import type { CompactionSummary, MessageRecord, PublicAttachment } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import type { SessionUsage } from '@cete/contracts/sessions/telemetry.ts'
 
 export function useConversationState<T>(id: string, initial: T) {
   const [values, setValues] = useState(new Map<string, T>())

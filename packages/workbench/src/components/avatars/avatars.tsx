@@ -1,11 +1,13 @@
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import React from 'react'
-import { prefersLessMotion, subscribeWorkbenchPreferences } from './workbenchPreferences.ts'
-import { AVATAR_PRESETS, avatarPresetsFor, getPreset, hashSeed, LETTER_PRESET, photoSource, resolvePresetId, spriteFor } from './avatars/presets.ts'
-import { avatarClip, type SpriteFrame } from './avatars/renderer.ts'
-import type { AvatarCue, AvatarState } from './avatars/motion.ts'
+import { prefersLessMotion, subscribeWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { hashAvatarSeed } from '@cete/contracts/avatars.ts'
+import { AVATAR_PRESETS, avatarPresetsFor, getPreset, LETTER_PRESET, photoSource, resolvePresetId, spriteFor } from './presets.ts'
+import { avatarClip, type SpriteFrame } from './renderer.ts'
+import type { AvatarCue, AvatarState } from './motion.ts'
 
 export { AVATAR_PRESETS, avatarPresetsFor, getPreset, LETTER_PRESET, photoSource, resolvePresetId }
-export type { AvatarPreset } from './avatars/presets.ts'
+export type { AvatarPreset } from './presets.ts'
 export type { AvatarCue, AvatarState }
 
 // ── Cue bus: one-shot reactions (done / error) addressed by avatar seed ──────
@@ -89,7 +91,7 @@ function useSpriteFrame(presetId: string | null, state: AvatarState, animate: bo
     }
     const frames = [...clip.enter, ...clip.loop]
     const loopFrom = clip.loop.length ? clip.enter.length : -1
-    const offset = state === 'idle' && loopFrom >= 0 ? loopFrom + hashSeed(seed) % clip.loop.length : 0
+    const offset = state === 'idle' && loopFrom >= 0 ? loopFrom + hashAvatarSeed(seed) % clip.loop.length : 0
     return playFrames(frames, offset, loopFrom, frame => setBase(frame ? { clip, frame } : null))
   }, [clip, animate, reduced, seed, state])
 
@@ -390,3 +392,8 @@ export function CeteLogo({ size = 26, active = false }: { size?: number; active?
     </svg>
   )
 }
+
+/** Reactions stay legible from 24px, which includes the sidebar and header. Smaller chips keep still. */
+export const avatarFor = (b: PublicBotRecord, size: number, state: AvatarState = 'idle', animate = false) => (
+  <BotAvatar preset={b.avatarPreset} seed={b.id} color={b.avatarColor} letter={b.avatarEmoji} size={size} state={state} animate={animate} reactive={size >= 24} />
+)

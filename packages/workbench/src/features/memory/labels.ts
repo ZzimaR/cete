@@ -1,5 +1,5 @@
-import type { MemoryType } from '../../shared/types.ts'
-import { localize } from '../i18n.ts'
+import type { MemoryType } from '@cete/contracts/types.ts'
+import { localize } from '../../i18n/index.ts'
 
 export const TYPE_LABELS: Record<MemoryType, string> = localize({
   preference: '偏好',

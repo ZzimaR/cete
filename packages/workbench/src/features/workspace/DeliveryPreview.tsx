@@ -1,15 +1,15 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { CollabTaskRecord } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
-import { t } from './i18n.ts'
-import { Icon } from './icons.tsx'
+import type { CollabTaskRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 
 import { ChangePreview, CsvTable } from './FileChanges.tsx'
-import { imageName } from '../shared/workspacePreview.ts'
+import { imageName } from '@cete/contracts/workspacePreview.ts'
 import { WebPreview } from './WebPreview.tsx'
-import { OpenPage, OpenFile, type Selection } from './WorkspaceLink.tsx'
-import { SafeMarkdown, copyCodeText } from './markdown.tsx'
-import { SourceLines, canFormat, fileInfo } from './SourceLines.tsx'
+import { OpenPage, OpenFile, type Selection } from '../../components/markdown/WorkspaceLink.tsx'
+import { SafeMarkdown, copyCodeText } from '../../components/markdown/markdown.tsx'
+import { SourceLines, canFormat, fileInfo } from '../../components/markdown/SourceLines.tsx'
 
 export function DeliveryFiles({ task }: { task: CollabTaskRecord }) {
   const open = useContext(OpenFile)

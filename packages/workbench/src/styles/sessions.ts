@@ -29,8 +29,7 @@ export const sessionStyles = `
 @media (hover: none), (forced-colors: active) {
   .cete_sidebar .cete_sidebar_scroll { scrollbar-width: thin; }
 }
-.cete_sidebar .cete_brand { gap: 9px; padding-left: max(16px, var(--dsh-frame-leading-clearance, 16px)); }
-.cete_sidebar .cete_brand_name { font-size: 16px; font-weight: 650; }
+.cete_sidebar .cete_brand { gap: 9px; padding-left: max(16px, var(--dsh-frame-leading-clearance, 16px)); }
 .cete_recent_bar { display: flex; align-items: center; padding-right: 4px; gap: 3px; }
 .cete_sidebar .cete_section + .cete_section { margin-top: 14px; }
 .cete_recent_bar, .cete_sidebar .cete_section_head { height: 32px; }

@@ -1,7 +1,7 @@
-import type { MemoryRecord } from '../../shared/types.ts'
-import type { MemorySavePayload } from '../api.ts'
-import { getLocale, t } from '../i18n.ts'
-import { CeteSelect } from '../ui.tsx'
+import type { MemoryRecord } from '@cete/contracts/types.ts'
+import type { MemorySavePayload } from '../../api/index.ts'
+import { getLocale, t } from '../../i18n/index.ts'
+import { CeteSelect } from '../../components/ui/ui.tsx'
 
 type Lifetime = Pick<MemorySavePayload, 'idleDays' | 'expiresAtMs'>
 const day = 86_400_000

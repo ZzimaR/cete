@@ -119,30 +119,7 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
 .cete_edit_inline { display: flex; flex-direction: column; gap: 8px; min-width: 240px; }
 .cete_edit_inline_acts { display: flex; justify-content: flex-end; gap: 6px; }
 .cete_md_task { list-style: none; display: flex; align-items: flex-start; gap: 6px; margin-left: -16px; }
-.cete_md_task > input[type='checkbox'] { margin-top: 4px; accent-color: var(--cete-accent); pointer-events: none; }
-.cete_live_stage { border-color: var(--cete-accent-ring); }
-.cete_cfg_tabs_bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.cete_card_title { font-weight: 600; font-size: 14px; }
-.cete_skill_form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--cete-subtle);
-  border: 1px solid var(--cete-line);
-}
-.cete_storage_grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 10px;
-}
+.cete_md_task > input[type='checkbox'] { margin-top: 4px; accent-color: var(--cete-accent); pointer-events: none; }
 .cete_skill_card {
   display: flex;
   flex-direction: column;
@@ -153,27 +130,8 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
   background: var(--cete-surface);
   transition: border-color var(--cete-fast) ease, transform var(--cete-fast) ease;
 }
-.cete_skill_card:hover { border-color: var(--cete-line-strong); }
-.cete_skill_card_head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-.cete_skill_card_name { font-weight: 600; font-size: 13px; }
-.cete_skill_card_desc { font-size: 13px; line-height: 1.6; color: var(--cete-fg-3); flex: 1; }
-.cete_skill_card_foot { display: flex; justify-content: flex-end; align-items: center; margin-top: 2px; }
-.cete_skill_installed_list { display: flex; flex-direction: column; gap: 8px; }
-.cete_skill_row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--cete-line);
-}
-.cete_skill_row_info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.cete_skill_card:hover { border-color: var(--cete-line-strong); }
+.cete_skill_card_desc { font-size: 13px; line-height: 1.6; color: var(--cete-fg-3); flex: 1; }
 .cete_confirm_check { margin-top: 10px; font-size: 13px; color: var(--cete-fg-2); }
 .cete_composer_right { display: inline-flex; align-items: center; gap: 6px; }
 .cete_composer_wrap > :is(.cete_queue_bar, .cete_bg_tasks_bar, .cete_compose_scope, .cete_composer, .cete_waiting) {

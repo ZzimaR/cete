@@ -49,7 +49,6 @@ export const previewStyles = `
 .cete_web_tools label:focus-within { box-shadow: 0 0 0 1px var(--cete-accent-ring); }
 .cete_web_tools input { flex: 1; min-width: 0; height: 32px; font-size: 13px; color: var(--cete-fg); border: none; background: none; }
 .cete_shell .cete_web_tools input:focus-visible { outline: none; }
-.cete_web_error { color: var(--cete-err); padding: 8px 16px; font-size: 13px; }
 .cete_web_frame { flex: 1; min-height: 0; position: relative; }
 .cete_web_frame[aria-busy=true]::before { content: ''; position: absolute; inset-inline: 0; height: 2px; background: var(--cete-accent); }
 .cete_web_frame iframe { display: block; width: 100%; height: 100%; border: none; background: var(--cete-canvas); color-scheme: inherit; }

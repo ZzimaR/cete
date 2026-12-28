@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from 'react'
-import { containsSecretPattern } from '../../shared/secret-patterns.ts'
-import { legacySessionId } from '../../shared/sessions/catalog.ts'
-import type { PublicBotRecord } from '../../shared/types.ts'
-import type { Conversation } from './display.tsx'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
+import { legacySessionId } from '@cete/contracts/sessions/catalog.ts'
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
+import type { Conversation } from '../conversation/useRunStream.ts'
 import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
 
 type SavedDraft = {

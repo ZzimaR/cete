@@ -1,6 +1,6 @@
-import { formatRule, MAX_EXCEPTIONS, readRule, type LessonRule } from '../../shared/lesson-rules.ts'
-import { Icon } from '../icons.tsx'
-import { t } from '../i18n.ts'
+import { formatRule, MAX_EXCEPTIONS, readRule, type LessonRule } from '@cete/contracts/lesson-rules.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { t } from '../../i18n/index.ts'
 
 export function RuleText({ content }: { content: string }) {
   const { base, exceptions } = readRule(content)

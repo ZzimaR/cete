@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { t } from './i18n.ts'
+import { t } from '../../i18n/index.ts'
 import { Icon } from './icons.tsx'
-import { useShellDialog } from './workbench/useShellDialog.ts'
+import { useShellDialog } from './useShellDialog.ts'
 
 /**
  * The one way to open a window over the workbench. The browser keeps the focus inside,

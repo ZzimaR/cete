@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Icon, type IconName } from '../icons.tsx'
-import { t } from '../i18n.ts'
-import { updatePreferences, useWorkbenchPreferences } from '../workbenchPreferences.ts'
+import { Icon, type IconName } from '../../components/ui/icons.tsx'
+import { t } from '../../i18n/index.ts'
+import { updatePreferences, useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 
 const ROWS = 4
 

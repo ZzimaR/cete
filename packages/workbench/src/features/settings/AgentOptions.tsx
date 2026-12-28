@@ -1,7 +1,8 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useState } from 'react'
-import type { ConfigPageForm } from '../ConfigPage.tsx'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
+import type { ConfigPageForm } from './ConfigPage.tsx'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 import { DesktopWorkspace } from './DesktopOptions.tsx'
 import { RadioList, SettingGroup, TextSetting, Toggle } from './rows.tsx'
 import { useConfigForm } from './useConfigForm.ts'
@@ -58,16 +59,14 @@ function Options({ form, desktop }: { form: ConfigPageForm; desktop?: DesktopSta
             hint: t("按原话记下短消息里的明确约定，拿不准时先问你。会增加模型用量。群里的约定，成员都能看到。") },
         ...(policy === 'auto' ? [{ value: 'auto', label: t("自动保存整理后的内容"), hint: t("由模型整理后直接新增，不会先问你。建议定期到记忆页检查。") }] : []),
       ]} />
-      {stopped && policy !== 'manual' && <div className="cete_set_row cete_set_paused" role="status">
-        <span>{policy === 'suggest' ? t("后台学习模型已关闭，现在不会提出建议。") : t("后台学习模型已关闭，现在不会自动记住，也不会引用原话。")}</span>
-        <button type="button" className="cete_btn cete_btn_sm" disabled={locked}
-          onClick={() => void setBackground(true)}>{t("打开")}</button>
-      </div>}
-      {atlas && policy !== 'learn' && <div className="cete_set_row cete_set_paused" role="status">
-        <span>{t("引用原话已打开，但它需要「自动记住」。现在中文私聊不会用到记忆。")}</span>
-        <button type="button" className="cete_btn cete_btn_sm" disabled={locked}
-          onClick={() => void save('memoryAtlas', false)}>{t("关闭引用原话")}</button>
-      </div>}
+      {stopped && policy !== 'manual' && <div className="cete_set_block"><Notice tone="warning" actions={<button type="button" className="cete_btn cete_btn_sm" disabled={locked}
+        onClick={() => void setBackground(true)}>{t("打开")}</button>}>
+        {policy === 'suggest' ? t("后台学习模型已关闭，现在不会提出建议。") : t("后台学习模型已关闭，现在不会自动记住，也不会引用原话。")}
+      </Notice></div>}
+      {atlas && policy !== 'learn' && <div className="cete_set_block"><Notice tone="warning" actions={<button type="button" className="cete_btn cete_btn_sm" disabled={locked}
+        onClick={() => void save('memoryAtlas', false)}>{t("关闭引用原话")}</button>}>
+        {t("引用原话已打开，但它需要「自动记住」。现在中文私聊不会用到记忆。")}
+      </Notice></div>}
       {quoting && !stopped && <Toggle label={t("聊天时顺带提醒今天的安排")} disabled={locked} value={read('memoryAtlasProactive', false)}
         hint={t("在聊天间隙提起。需要准时通知时，请用定时任务。")}
         onChange={value => void save('memoryAtlasProactive', value)} />}

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CollabTaskRecord } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
-import { t } from './i18n.ts'
+import type { CollabTaskRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
 import { TaskTimeline } from './TaskProgress.tsx'
-import { Icon } from './icons.tsx'
-import { MemberChip, MentionText } from './markdown.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 
 export function ReviewReceipt({ id, conversationId, sessionId, reviewer, reviewerId, revisions }: {
   id: string; conversationId: string; sessionId?: string; reviewer?: string; reviewerId?: string; revisions?: string

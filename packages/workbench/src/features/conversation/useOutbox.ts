@@ -1,7 +1,8 @@
-import { t } from './i18n.ts'
+import { t } from '../../i18n/index.ts'
 import { useEffect, useRef } from 'react'
-import type { DeliverySnapshot, DispatchMode, OutgoingMessage, PublicBotRecord } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
+import type { OutboxPayload } from '@cete/contracts/requests.ts'
+import type { DeliverySnapshot, DispatchMode, OutgoingMessage, PublicBotRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
 import { useConversationState } from './conversation.ts'
 
 const EMPTY_QUEUE: OutgoingMessage[] = []
@@ -21,7 +22,7 @@ export function useOutbox(
   const versions = useRef(new Map<string, number>())
   const [queuedMessages, , , setQueuedForId] = useConversationState<OutgoingMessage[]>(sessionKey, EMPTY_QUEUE)
 
-  const sync = async (target: PublicBotRecord, body?: Record<string, unknown>) => {
+  const sync = async (target: PublicBotRecord, body?: OutboxPayload) => {
     if (target.id !== selectedBot?.id || sessionKey.startsWith('draft:')) return
     const id = sessionKey
     const version = (versions.current.get(id) ?? 0) + 1
@@ -56,7 +57,7 @@ export function useOutbox(
     }
   }, [sessionKey, visible, Boolean(selectedBot)])
 
-  const changeQueue = async (action: string, id: string, text?: string) => {
+  const changeQueue = async (action: OutboxPayload['action'], id: string, text?: string) => {
     if (!selectedBot) return
     try {
       await sync(selectedBot, { action, id, text })

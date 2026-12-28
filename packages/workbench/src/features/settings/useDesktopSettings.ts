@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { DesktopSettings, SettingsPatch } from '../../shared/desktop.ts'
+import type { DesktopSettings, SettingsPatch } from '@cete/contracts/desktop.ts'
 
 export function useDesktopSettings() {
   const [settings, setSettings] = useState<DesktopSettings>()

@@ -1,6 +1,7 @@
-import { Tabs } from '../Tabs.tsx'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { DesktopSettings, SettingsPatch, TestConnectionResult } from '../../shared/desktop.ts'
+import type { DesktopSettings, SettingsPatch, TestConnectionResult } from '@cete/contracts/desktop.ts'
 import {
   isBuiltInProvider,
   isChatModel,
@@ -16,16 +17,16 @@ import {
   type CustomProvider,
   type Protocol,
   type ProviderId,
-} from '../../shared/providers.ts'
-import { effortNames, supportedEfforts, type Effort } from '../../shared/reasoning.ts'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { Dialog, DialogHead } from '../Dialog.tsx'
-import { modelLabel } from '../workbench/display.tsx'
+} from '@cete/contracts/providers.ts'
+import { effortNames, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
+import { modelLabel } from './modelLabels.ts'
 import { connectedProviders, connectProvider, keyPages, keyProblem, providerName, testNote } from './connection.ts'
 import { deepSeekIcon } from './deepseek-icon.ts'
-import { Choice, SettingGroup, SettingRow, useReported } from './rows.tsx'
-import type { DesktopState } from './useDesktopSettings.ts'
+import { Choice, SettingGroup, SettingRow, useReported } from '../settings/rows.tsx'
+import type { DesktopState } from '../settings/useDesktopSettings.ts'
 
 const builtInIds = Object.keys(providers) as BuiltInProviderId[]
 const LONG_LIST = 8
@@ -172,8 +173,8 @@ function KeyForm({ id, replace, onDone }: { id: BuiltInProviderId; replace?: boo
         placeholder={id === official ? 'sk-…' : t("粘贴 API 密钥")} aria-invalid={Boolean(problem)} aria-describedby={problem ? problemId : undefined}
         value={key} disabled={busy} onChange={event => { setKey(event.target.value); setProblem(''); setUntested(false) }} />
     </label>
-    {problem && <div id={problemId} role="alert" className="cete_connect_problem"><span>{problem}</span>
-      {untested && <button type="button" className="cete_text_action" onClick={() => void connect(true)}>{t("仍然保存")}</button>}</div>}
+    {problem && <Notice id={problemId} tone="error"
+      actions={untested && <button type="button" className="cete_btn cete_btn_sm" onClick={() => void connect(true)}>{t("仍然保存")}</button>}>{problem}</Notice>}
     <div className="cete_provider_actions">
       <small>{t("只发送到 {host}", { host: new URL(providers[id].url).host })}</small>
       <button className="cete_btn cete_btn_primary" disabled={busy}>{busy ? t("正在测试…") : replace ? t("测试并更换") : t("测试并连接")}</button>
@@ -257,7 +258,7 @@ function CustomForm({ view, settings, onDone }: {
         onChange={change(setKey)} /></label>}
     {manual && <label className="cete_field"><span className="cete_label">{t("模型 ID")}</span>
       <input className="cete_input" spellCheck={false} maxLength={128} value={model} disabled={busy} onChange={change(setModel)} /></label>}
-    {problem && <div role="alert" className="cete_connect_problem"><span>{problem}</span></div>}
+    {problem && <Notice tone="error">{problem}</Notice>}
     <div className="cete_provider_actions">
       {manual && <button type="button" className="cete_text_action" disabled={busy} onClick={() => { setManual(false); setProblem('') }}>{t("改为自动获取")}</button>}
       <span />

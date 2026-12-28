@@ -1,35 +1,27 @@
-import { LONG_MODEL_LIST, matchesModel } from './workbench/display.tsx'
-import { ROLE_TEMPLATES } from '../shared/roles.ts'
-import { displayBotDescription, displayBotName, localize, t } from './i18n.ts'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { LONG_MODEL_LIST, matchesModel } from '../models/modelLabels.ts'
+import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
+import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
+import { displayBotDescription, displayBotName, t } from '../../i18n/index.ts'
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { AgentPermissionPreset, WorkspaceHost, AvailableModelInfo, PublicBotRecord, RoomMode, SkillBinding, SkillLoadMode, SkillRecord } from '../shared/types.ts'
-import type { BotSavePayload } from './api.ts'
-import { ceteApi } from './api.ts'
-import { FRESH_GROUP_PRESETS, namedCreaturePreset } from '../shared/avatars.ts'
-import { effortNames } from '../shared/reasoning.ts'
-import { AVATAR_PRESETS, avatarPresetsFor, BotAvatar, LETTER_PRESET, photoSource, resolvePresetId } from './avatars.tsx'
-import { PhotoEditor, PhotoInput } from './avatars/PhotoEditor.tsx'
-import { useDiscardGuard } from './useDiscardGuard.tsx'
-import { ConfirmDialog } from './ConfirmDialog.tsx'
-import { Dialog } from './Dialog.tsx'
-import { closePopover, Popover } from './Popover.tsx'
-import { ReasoningWaves } from './ReasoningWaves.tsx'
-import { Icon } from './icons.tsx'
-import { EditorMemory } from './memory/EditorMemory.tsx'
-import { AgentPageFrame, Card, type AgentPage } from './workbench/AgentPage.tsx'
-import { SafeMarkdown } from './markdown.tsx'
-import { Tabs } from './Tabs.tsx'
-import { CeteSelect, Empty, TagChipsInput } from './ui.tsx'
-import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
-
-/** Tile colours: every preset's own ocean tone plus DeepSeek blue. */
-const SWATCHES = Array.from(new Set(['#4d6bfe', ...AVATAR_PRESETS.map(p => p.color)]))
-
-const CUSTOM_EFFORTS = localize([
-  { id: 'low', name: effortNames.low, description: t("轻量思考，响应更快") },
-  { id: 'medium', name: effortNames.medium, description: '平衡思考深度与速度' },
-  { id: 'high', name: effortNames.high, description: '深度推理，适合复杂问题' },
-] as const)
+import { DEFAULT_ROOM_MODE, type AgentPermissionPreset, type WorkspaceHost, type AvailableModelInfo, type PublicBotRecord,
+  type RoomMode, type SkillBinding, type SkillLoadMode, type SkillRecord } from '@cete/contracts/types.ts'
+import type { BotSavePayload } from '../../api/index.ts'
+import { BotAvatar } from '../../components/avatars/avatars.tsx'
+import { AvatarFields, useAvatarDraft } from './AvatarFields.tsx'
+import { useDiscardGuard } from '../../components/ui/useDiscardGuard.tsx'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
+import { Dialog } from '../../components/ui/Dialog.tsx'
+import { closePopover, Popover } from '../../components/ui/Popover.tsx'
+import { ModelFields, useModelDraft } from './ModelFields.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { DeniedToolsField, PermissionField } from './AccessFields.tsx'
+import { EditorMemory } from '../memory/EditorMemory.tsx'
+import { AgentPageFrame, Card, type AgentPage } from './AgentPage.tsx'
+import { SafeMarkdown } from '../../components/markdown/markdown.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
+import { CeteSelect, Empty } from '../../components/ui/ui.tsx'
+import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from '../workspace/WorkspaceFoldersField.tsx'
 
 interface ModelSelectProps {
   value: string
@@ -84,38 +76,6 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
   </>
 }
 
-const permissionHints: Record<AgentPermissionPreset, string> = localize({
-  'read-only': 'DSH 沙箱默认禁止修改文件。仍可读取系统允许访问的文件。',
-  'workspace-write': '可在当前工作区和 DSH 允许的目录内修改文件。群聊使用群工作目录。',
-  'danger-full-access': '允许在系统权限范围内修改工作区外的文件，DSH 不再请求审批。仅用于可信任务。',
-  auto: '使用完全访问沙箱，由 DSH 自动审查插件处理审批。',
-})
-
-export const permissionCards: readonly {
-  id: AgentPermissionPreset
-  title: string
-  desc: string
-  danger?: boolean
-}[] = localize([
-  { id: 'read-only', title: '仅可查看', desc: '只读文件与检索，不可修改文件' },
-  { id: 'workspace-write', title: '工作区内修改', desc: '受系统沙箱保护，仅限工作目录内修改' },
-  { id: 'auto', title: '自动审批', desc: '使用完全访问沙箱，由 DSH 自动审查插件处理审批。' },
-  { id: 'danger-full-access', title: '完全访问', desc: '跳过沙箱与审批，仅用于高度可信任务', danger: true },
-] as const)
-
-const COMMON_DENIABLE_TOOLS: readonly { id: string; label: string }[] = localize([
-  { id: 'pwsh', label: '终端 (pwsh)' },
-  { id: 'bash', label: '终端 (bash)' },
-  { id: 'write', label: '新建文件 (write)' },
-  { id: 'edit', label: '编辑文件 (edit)' },
-  { id: 'apply_patch', label: '补丁修改 (patch)' },
-  { id: 'cete_dm', label: '私信队友 (cete_dm)' },
-  { id: 'cete_delegate_async', label: '派发后台任务' },
-  { id: 'cete_memory_write', label: '写入记忆' },
-] as const)
-
-const COMMON_TOOL_IDS = new Set(COMMON_DENIABLE_TOOLS.map(item => item.id))
-
 interface BotEditorModalProps {
   /** Show an existing agent as a full page instead of a dialog. */
   page?: AgentPage
@@ -139,21 +99,6 @@ interface BotEditorModalProps {
 
 function tabLabel(full: string, short: string) {
   return <><span className="cete_tab_full">{full}</span><span className="cete_tab_short" aria-hidden="true">{short}</span></>
-}
-
-function pickFreshPreset(kind: 'bot' | 'room', allBots: PublicBotRecord[]): string {
-  const pool = avatarPresetsFor(kind).filter(p => kind === 'bot' || FRESH_GROUP_PRESETS.includes(p.id))
-  const counts = new Map<string, number>(pool.map(p => [p.id, 0]))
-  for (const b of allBots) {
-    if (b.kind !== kind) continue
-    const pid = resolvePresetId(b.avatarPreset, b.id)
-    if (pid && counts.has(pid)) counts.set(pid, (counts.get(pid) ?? 0) + 1)
-  }
-  return pool.reduce((best, p) => ((counts.get(p.id) ?? 0) < (counts.get(best.id) ?? 0) ? p : best), pool[0]!).id
-}
-
-function presetColor(id: string): string {
-  return AVATAR_PRESETS.find(p => p.id === id)?.color ?? SWATCHES[0]!
 }
 
 export function BotEditorModal({
@@ -183,22 +128,9 @@ export function BotEditorModal({
   const [description, setDescription] = useState(initial?.description ?? '')
   const [mode, setMode] = useState<'chat' | 'agent'>(initial?.mode ?? 'chat')
   const [permission, setPermission] = useState<AgentPermissionPreset | ''>(initial?.permissionPreset ?? '')
-  const missingPermission = Boolean(permission && !permissionPresets.includes(permission))
 
-  const initialPreset = initial
-    ? (photoSource(initial.avatarPreset) ? initial.avatarPreset! : resolvePresetId(initial.avatarPreset, initial.id) ?? LETTER_PRESET)
-    : pickFreshPreset(kind, allBots)
-  const [avatarPreset, setAvatarPreset] = useState(initialPreset)
-  const [presetTouched, setPresetTouched] = useState(isEdit)
-  // Stays on offer while another avatar is being tried.
-  const [photo, setPhoto] = useState(photoSource(initialPreset) ? initialPreset : '')
-  const [photoFile, setPhotoFile] = useState<File>()
-  const photoInput = useRef<HTMLInputElement>(null)
-  const [avatarColor, setAvatarColor] = useState(initial?.avatarColor ?? presetColor(initialPreset))
-  const avatarSeed = initial?.id ?? 'new'
-  const originalColor = initial?.avatarColor?.toLowerCase()
-  const colors = originalColor && !SWATCHES.includes(originalColor) ? [...SWATCHES, originalColor] : SWATCHES
-  const [avatarEmoji, setAvatarEmoji] = useState(initial?.avatarEmoji ?? '')
+  const avatarDraft = useAvatarDraft(kind, name, allBots, initial)
+  const { avatarPreset, avatarColor, avatarSeed, avatarEmoji, letter } = avatarDraft
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
   const [templateId, setTemplateId] = useState('')
   const [previousPrompt, setPreviousPrompt] = useState<string | null>(null)
@@ -215,26 +147,8 @@ export function BotEditorModal({
   }
   const [timeoutSecText, setTimeoutSecText] = useState(initial?.timeoutSec ? String(initial.timeoutSec) : '')
 
-  const [modelSource, setModelSource] = useState<'dsh' | 'custom'>(desktop ? 'dsh' : initial?.modelConfig.source ?? 'dsh')
-  const initialRouteKey = initial?.modelConfig.provider && initial?.modelConfig.model
-    ? `${initial.modelConfig.provider}::${initial.modelConfig.model}`
-    : ''
-  const [dshRouteKey, setDshRouteKey] = useState(initialRouteKey)
-  const [reasoningEffort, setReasoningEffort] = useState(initial?.modelConfig.reasoningEffort ?? '')
-  const [customBaseUrl, setCustomBaseUrl] = useState(initial?.modelConfig.baseUrl ?? '')
-  const [customModel, setCustomModel] = useState(initial?.modelConfig.model ?? '')
-  const [customApiKeyEnv, setCustomApiKeyEnv] = useState(initial?.modelConfig.apiKeyEnv ?? '')
-  const [customApiKey, setCustomApiKey] = useState('')
-  const [clearApiKey, setClearApiKey] = useState(false)
-  const [customTesting, setCustomTesting] = useState(false)
-  const [customModels, setCustomModels] = useState<string[]>([])
-  const [customTestNotice, setCustomTestNotice] = useState('')
-  const [temperature, setTemperature] = useState(
-    initial?.modelConfig.temperature !== undefined ? String(initial.modelConfig.temperature) : '',
-  )
-  const [maxTokens, setMaxTokens] = useState(
-    initial?.modelConfig.maxTokens !== undefined ? String(initial.modelConfig.maxTokens) : '',
-  )
+  const modelDraft = useModelDraft({ desktop, initial, models, defaultSelection })
+  const { modelSource, setModelSource, temperature, setTemperature, maxTokens, setMaxTokens } = modelDraft
   const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? [])
   const [skillBindings, setSkillBindings] = useState<SkillBinding[]>(() =>
     initial?.skillBindings && initial.skillBindings.length > 0
@@ -242,14 +156,10 @@ export function BotEditorModal({
       : (initial?.skillIds ?? []).map(skillId => ({ skillId, mode: 'always' as const })),
   )
   const [deniedTools, setDeniedTools] = useState<string[]>(() => initial?.deniedTools ?? [])
-  const toggleDeniedTool = (toolId: string) => {
-    setDeniedTools(prev => (prev.includes(toolId) ? prev.filter(id => id !== toolId) : [...prev, toolId]))
-  }
-  const customDeniedTools = deniedTools.filter(id => !COMMON_TOOL_IDS.has(id))
   const [roleMemoryEnabled, setRoleMemoryEnabled] = useState<boolean>(Boolean(initial?.roleMemory?.enabled))
   const [roleMemoryContent, setRoleMemoryContent] = useState<string>(initial?.roleMemory?.content ?? '')
   const [useRoleMemory, setUseRoleMemory] = useState<boolean>(initial?.useRoleMemory !== false)
-  const [roomMode, setRoomMode] = useState<RoomMode>(initial?.roomMode ?? 'relay')
+  const [roomMode, setRoomMode] = useState<RoomMode>(initial?.roomMode ?? DEFAULT_ROOM_MODE)
   const [maxTurns, setMaxTurns] = useState<number>(initial?.maxTurns ?? 8)
   const [saving, setSaving] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -259,9 +169,8 @@ export function BotEditorModal({
 
   // Compare values instead of tracking edits, so undoing a change leaves nothing to confirm.
   const fingerprint = JSON.stringify([
-    name, description, mode, permission, presetTouched || isEdit ? [avatarPreset, avatarColor] : '', avatarEmoji, systemPrompt,
-    channelMemory, cwd, extraCwds, writeCwds, timeoutSecText, modelSource, dshRouteKey, reasoningEffort, customBaseUrl, customModel,
-    customApiKeyEnv, customApiKey, clearApiKey, temperature, maxTokens, memberIds, skillBindings, deniedTools, roleMemoryEnabled,
+    name, description, mode, permission, avatarDraft.editedPreset, avatarEmoji, systemPrompt,
+    channelMemory, cwd, extraCwds, writeCwds, timeoutSecText, modelDraft.editedValues, memberIds, skillBindings, deniedTools, roleMemoryEnabled,
     roleMemoryContent, useRoleMemory, roomMode, maxTurns,
   ])
   const opened = useRef(fingerprint)
@@ -284,52 +193,12 @@ export function BotEditorModal({
     () => (kind === 'bot' && initial?.id ? allBots.filter(b => b.kind === 'room' && b.memberIds.includes(initial.id)) : []),
     [allBots, kind, initial?.id],
   )
-  const letter = (avatarEmoji.trim() || name.trim().slice(0, 1) || 'A').toUpperCase()
-
-  const activeDshModel = useMemo(() => {
-    if (dshRouteKey) {
-      return models.find(m => `${m.provider}::${m.id}` === dshRouteKey) ?? null
-    }
-    if (defaultSelection) {
-      return models.find(m => m.provider === defaultSelection.provider && m.id === defaultSelection.model) ?? null
-    }
-    return null
-  }, [dshRouteKey, models, defaultSelection])
-
-  const effortOptions = modelSource === 'dsh'
-    ? (activeDshModel?.reasoning?.efforts ?? [])
-    : CUSTOM_EFFORTS
-
-  const effortLevels = effortOptions.map(opt => opt.id)
-  const handleSelectDshRoute = (nextKey: string) => {
-    setDshRouteKey(nextKey)
-    if (!reasoningEffort) return
-    const nextModel = nextKey
-      ? models.find(m => `${m.provider}::${m.id}` === nextKey)
-      : (defaultSelection ? models.find(m => m.provider === defaultSelection.provider && m.id === defaultSelection.model) : undefined)
-    const nextEfforts = nextModel?.reasoning?.efforts ?? []
-    if (!nextEfforts.some(e => e.id === reasoningEffort)) {
-      setReasoningEffort('')
-    }
-  }
-
   useEffect(() => { if (!page) nameRef.current?.focus() }, [])
 
   const switchKind = (next: 'bot' | 'room') => {
     if (next === kind) return
     setKind(next)
-    if (avatarPreset === LETTER_PRESET || photoSource(avatarPreset)) return
-    const preset = (next === 'bot' ? namedCreaturePreset(name) : undefined) ?? pickFreshPreset(next, allBots)
-    setAvatarPreset(preset)
-    setAvatarColor(presetColor(preset))
-    setPresetTouched(false)
-  }
-
-  const choosePreset = (id: string) => {
-    setPresetTouched(true)
-    if (id === avatarPreset) return
-    setAvatarPreset(id)
-    if (id !== LETTER_PRESET && !photoSource(id)) setAvatarColor(presetColor(id))
+    avatarDraft.switchKindPreset(next)
   }
 
   const toggleMember = (id: string) => {
@@ -343,28 +212,13 @@ export function BotEditorModal({
       nameRef.current?.focus()
       return
     }
-    if (kind === 'bot' && modelSource === 'custom' && (!customBaseUrl.trim() || !customModel.trim())) {
+    if (kind === 'bot' && modelDraft.customEndpointIncomplete) {
       setError(t("自定义端点需要填写 Base URL 和 Model ID。"))
       return
     }
     setSaving(true)
     setError('')
     try {
-      let provider = ''
-      let model = ''
-      if (modelSource === 'dsh' && dshRouteKey) {
-        const sep = dshRouteKey.indexOf('::')
-        if (sep > 0) {
-          provider = dshRouteKey.slice(0, sep)
-          model = dshRouteKey.slice(sep + 2)
-        }
-      } else if (modelSource === 'custom') {
-        model = customModel.trim()
-      }
-
-      const tempNum = temperature.trim() !== '' ? Number(temperature) : undefined
-      const maxTokNum = maxTokens.trim() !== '' ? Number(maxTokens) : undefined
-
       const mergedFolders = readWorkspaceFolders(root, cwd, extraCwds)
       await onSave({
         ...(initial ? { id: initial.id } : {}),
@@ -378,20 +232,7 @@ export function BotEditorModal({
         avatarEmoji: letter,
         ...(avatarPreset.startsWith('data:') ? { avatarPhoto: avatarPreset.slice(avatarPreset.indexOf(',') + 1) } : { avatarPreset }),
         ...(kind === 'bot' ? {
-          modelConfig: {
-            source: modelSource,
-            provider,
-            model,
-            ...(modelSource === 'custom' ? {
-              baseUrl: customBaseUrl.trim(),
-              apiKeyEnv: customApiKeyEnv.trim(),
-              ...(customApiKey.trim() ? { apiKey: customApiKey.trim() } : {}),
-              ...(clearApiKey ? { clearApiKey: true } : {}),
-            } : {}),
-            ...(tempNum !== undefined && Number.isFinite(tempNum) ? { temperature: tempNum } : {}),
-            ...(maxTokNum !== undefined && Number.isFinite(maxTokNum) && maxTokNum > 0 ? { maxTokens: maxTokNum } : {}),
-            reasoningEffort: effortOptions.some(e => e.id === reasoningEffort) ? reasoningEffort : '',
-          },
+          modelConfig: modelDraft.toModelConfig(),
           skillIds: skillBindings.map(b => b.skillId),
           skillBindings,
           permissionPreset: mode === 'agent' && permission ? permission : null,
@@ -461,13 +302,7 @@ export function BotEditorModal({
                   onChange={e => {
                     const nextName = e.target.value
                     setName(nextName)
-                    if (kind === 'bot' && !presetTouched) {
-                      const preset = namedCreaturePreset(nextName) ?? initialPreset
-                      if (preset !== avatarPreset) {
-                        setAvatarPreset(preset)
-                        setAvatarColor(presetColor(preset))
-                      }
-                    }
+                    avatarDraft.suggestForName(nextName)
                   }}
                   placeholder={kind === 'room' ? t("例如：架构评审室") : t("例如：Moby")}
                   maxLength={80}
@@ -487,85 +322,7 @@ export function BotEditorModal({
               </label>
     </>
   )
-  const avatarFields = (
-    <>
-              <div className="cete_field">
-                <span className="cete_label">{kind === 'room' ? t("群聊头像") : t("智能体头像")}</span>
-                <div className="cete_av_grid">
-                  {avatarPresetsFor(kind).map(p => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className="cete_av_pick"
-                      data-active={avatarPreset === p.id}
-                      aria-pressed={avatarPreset === p.id}
-                      onClick={() => choosePreset(p.id)}
-                      title={t(p.name)}
-                    >
-                      <BotAvatar preset={p.id} seed={avatarSeed} color={avatarPreset === p.id ? avatarColor : p.color} letter="" size={38} animate={avatarPreset === p.id} />
-                      {avatarPreset === p.id && <Icon name="check" size={13} />}
-                      <span>{t(p.name)}</span>
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="cete_av_pick"
-                    data-active={avatarPreset === LETTER_PRESET}
-                    aria-pressed={avatarPreset === LETTER_PRESET}
-                    onClick={() => choosePreset(LETTER_PRESET)}
-                    title={t("字母徽章")}
-                  >
-                    <BotAvatar preset={LETTER_PRESET} seed={avatarSeed} color={avatarColor} letter={letter} size={38} />
-                    {avatarPreset === LETTER_PRESET && <Icon name="check" size={13} />}
-                    <span>{t("字母")}</span>
-                  </button>
-                  {photo && <button type="button" className="cete_av_pick" data-active={avatarPreset === photo} aria-pressed={avatarPreset === photo}
-                    title={t("使用这张照片")} onClick={() => choosePreset(photo)}>
-                    <BotAvatar preset={photo} seed={avatarSeed} color={avatarColor} letter={letter} size={38} />
-                    {avatarPreset === photo && <Icon name="check" size={13} />}
-                    <span>{t("照片")}</span>
-                  </button>}
-                  <button type="button" className="cete_av_pick" title={t("从电脑里选一张照片当头像")} onClick={() => photoInput.current?.click()}>
-                    <span className="cete_av_upload" aria-hidden="true"><Icon name="plus" size={17} /></span>
-                    <span>{photo ? t("换照片") : t("上传照片")}</span>
-                  </button>
-                </div>
-                <PhotoInput inputRef={photoInput} onPick={setPhotoFile} />
-                {photoFile && <PhotoEditor file={photoFile} size={256} onAnother={() => photoInput.current?.click()} onClose={() => setPhotoFile(undefined)}
-                  onDone={next => { setPhoto(next); choosePreset(next); setPhotoFile(undefined) }} />}
-              </div>
-
-              {avatarPreset === LETTER_PRESET && <div className="cete_field_grid">
-                <div className="cete_field">
-                  <span className="cete_label">{t("底色")}</span>
-                  <div className="cete_swatch_row">
-                    {colors.map(hex => (
-                      <button
-                        key={hex}
-                        type="button"
-                        className="cete_swatch"
-                        style={{ backgroundColor: hex }}
-                        data-active={avatarColor.toLowerCase() === hex.toLowerCase()}
-                        aria-pressed={avatarColor.toLowerCase() === hex.toLowerCase()}
-                        onClick={() => { setAvatarColor(hex); setPresetTouched(true) }}
-                        aria-label={hex}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <label className="cete_field">
-                  <span className="cete_label">{t("徽章字符")}</span>
-                  <input
-                    className="cete_input"
-                    value={avatarEmoji}
-                    onChange={e => setAvatarEmoji(e.target.value)}
-                    placeholder={t("默认取名称首字")}
-                    maxLength={4}
-                  />
-                </label>
-              </div>}
-    </>
-  )
+  const avatarFields = <AvatarFields kind={kind} draft={avatarDraft} />
   const promptFields = (
     <>
             <section className="cete_prompt_panel">
@@ -627,190 +384,14 @@ export function BotEditorModal({
                 </div>}
     </>
   )
-  const modelFields = (
-    <>
-              {modelSource === 'dsh' ? (
-                <div className="cete_field">
-                  <span className="cete_label">{t("模型")}</span>
-                  <ModelSelect
-                    value={dshRouteKey}
-                    models={models}
-                    defaultSelection={defaultSelection}
-                    onChange={handleSelectDshRoute}
-                  />
-                </div>
-              ) : (
-                <>
-                  <div className="cete_field_grid">
-                    <label className="cete_field">
-                      <span className="cete_label">Base URL</span>
-                      <input className="cete_input" value={customBaseUrl} onChange={e => setCustomBaseUrl(e.target.value)} placeholder="https://api.openai.com/v1" />
-                    </label>
-                    <label className="cete_field">
-                      <span className="cete_label">Model ID</span>
-                      <input className="cete_input" value={customModel} onChange={e => setCustomModel(e.target.value)} placeholder="deepseek-chat" />
-                    </label>
-                  </div>
-                  <div className="cete_field_grid">
-                    <label className="cete_field">
-                      <span className="cete_label">{t("宿主授权的 API Key 环境变量")}</span>
-                      <input className="cete_input" value={customApiKeyEnv} onChange={e => setCustomApiKeyEnv(e.target.value)} placeholder="OPENAI_API_KEY" />
-                    </label>
-                    <label className="cete_field">
-                      <span className="cete_label">{t("或直接填写 Key")}{initial?.modelConfig.hasApiKey ? t("（服务地址不变时可留空）") : ''}</span>
-                      <input
-                        type="password"
-                        className="cete_input"
-                        value={customApiKey}
-                        onChange={e => { setCustomApiKey(e.target.value); setClearApiKey(false) }}
-                        placeholder="sk-..."
-                        autoComplete="new-password"
-                      />
-                    </label>
-                  </div>
-                  {initial?.modelConfig.hasApiKey ? (
-                    <label className="cete_member_row">
-                      <input type="checkbox" checked={clearApiKey} onChange={e => setClearApiKey(e.target.checked)} />
-                      <span>{t("清除已保存的本地 API Key")}</span>
-                    </label>
-                  ) : null}
-                  <div className="cete_workspace_actions">
-                    <button
-                      type="button"
-                      className="cete_btn"
-                      disabled={customTesting || !customBaseUrl.trim()}
-                      onClick={async () => {
-                        setCustomTesting(true)
-                        setCustomTestNotice('')
-                        try {
-                          const res = await ceteApi.testCustomModel({
-                            botId: initial?.id,
-                            baseUrl: customBaseUrl.trim(),
-                            apiKey: customApiKey.trim() || undefined,
-                            apiKeyEnv: customApiKeyEnv.trim() || undefined,
-                            model: customModel.trim() || undefined,
-                          })
-                          const list = res.models ?? []
-                          setCustomModels(list)
-                          if (!customModel.trim() && list[0]) setCustomModel(list[0])
-                          setCustomTestNotice(
-                            res.status === 'listed'
-                              ? t("连接成功，获取到 {count} 个模型", { count: list.length })
-                              : res.status === 'unlisted'
-                                ? t("已连接，获取到 {count} 个模型，可点击下方填入 Model ID。", { count: list.length })
-                                : t("此接口未提供 /models 列表，请手动填写模型 ID。"),
-                          )
-                        } catch (err) {
-                          setCustomModels([])
-                          setCustomTestNotice(err instanceof Error ? err.message : t("连接失败，请检查 Base URL、API Key 与网络。"))
-                        } finally {
-                          setCustomTesting(false)
-                        }
-                      }}
-                    >
-                      {customTesting ? t("正在测试…") : t("测试连接并获取模型")}
-                    </button>
-                  </div>
-                  {customTestNotice ? <div className="cete_hint" role="status">{customTestNotice}</div> : null}
-                  {customModels.length > 0 ? (
-                    <div className="cete_model_chips">
-                      {customModels.slice(0, 24).map(id => (
-                        <button
-                          key={id}
-                          type="button"
-                          className="cete_model_chip"
-                          data-active={customModel === id}
-                          onClick={() => setCustomModel(id)}
-                        >
-                          {id}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-                </>
-              )}
-
-              {effortOptions.length > 0 ? (
-                <div className="cete_field">
-                  <span className="cete_label cete_label_icon">
-                    <Icon name="brain" size={12} /> {t("默认推理强度")}
-                  </span>
-                  <Tabs kind="choice" label={t("默认推理强度")} value={reasoningEffort} onChange={setReasoningEffort} items={[
-                    { id: '', label: t("默认") },
-                    ...effortOptions.map(option => ({ id: option.id, label: option.name, title: option.description,
-                      lead: <ReasoningWaves level={option.id} levels={effortLevels} /> })),
-                  ]} />
-                  <span className="cete_hint">
-                    {(() => {
-                      const picked = effortOptions.find(e => e.id === reasoningEffort)
-                      if (picked?.description) return picked.description
-                      if (modelSource === 'dsh' && activeDshModel?.reasoning?.defaultEffort) {
-                        const defName = effortOptions.find(e => e.id === activeDshModel.reasoning?.defaultEffort)?.name ?? activeDshModel.reasoning.defaultEffort
-                        return t("留空跟随模型默认（当前默认：{name}）。", { name: defName })
-                      }
-                      return modelSource === 'custom'
-                        ? t("通过 OpenAI 兼容参数 reasoning_effort 传递，默认不传。")
-                        : t("控制模型的推理思考深度；更高程度通常更准确但耗时更长。")
-                    })()}
-                  </span>
-                </div>
-              ) : modelSource === 'dsh' && models.length > 0 ? (
-                <div className="cete_hint">{t("当前所选模型没有可调节的推理强度。")}</div>
-              ) : null}
-    </>
-  )
-  const permissionField = mode !== 'agent' ? null : (
-                  <div className="cete_field">
-                    <div className="cete_field_head_row">
-                      <span className="cete_label">{t("执行权限")}</span>
-                      <button
-                        type="button"
-                        className="cete_filter_pill cete_perm_default_btn"
-                        data-active={permission === ''}
-                        disabled={!permissionPresets.length && !permission}
-                        onClick={() => setPermission('')}
-                      >
-                        {desktop ? t("跟随桌面默认设置") : t("跟随 DSH 默认设置")}
-                      </button>
-                    </div>
-                    <div className="cete_perm_grid" role="radiogroup" aria-label={t("执行权限")}>
-                      {permissionCards.filter(card => !desktop || card.id === 'read-only' || card.id === 'workspace-write').map((card, idx) => {
-                        const available = permissionPresets.includes(card.id)
-                        const active = permission === card.id
-                        return (
-                          <button
-                            key={card.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            autoFocus={openPermissions && (active || (!permission && idx === 0))}
-                            disabled={!available}
-                            className="cete_perm_card"
-                            data-active={active}
-                            data-danger={card.danger || undefined}
-                            onClick={() => setPermission(card.id)}
-                          >
-                            <span className="cete_perm_card_head">
-                              <span className="cete_perm_card_title">{card.title}</span>
-                              {card.danger ? <span className="cete_chip" data-tone="error">{t("高权限")}</span> : null}
-                              {!available ? <span className="cete_chip">{t("不可用")}</span> : null}
-                            </span>
-                            <span className="cete_perm_card_desc">{desktop && card.id === 'workspace-write'
-                              ? t("仅限工作区内，每次修改前都需要确认。") : card.desc}</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                    <span className="cete_hint" role="status" style={missingPermission || permission === 'danger-full-access' ? { color: 'var(--cete-err)' } : undefined}>
-                      {desktop ? permission === 'read-only' ? t("只能查看和搜索工作区文件。") : t("仅限工作区内，每次修改前都需要确认。")
-                        : missingPermission ? t("所选预设已不可用，执行将暂停。请重新选择或恢复对应插件。")
-                        : permission ? permissionHints[permission]
-                        : permissionPresets.length ? t("沿用 DSH 的会话权限。")
-                        : t("当前宿主未提供可选权限，将沿用 DSH 的会话设置。")}
-                    </span>
-                    <span className="cete_hint">{t("保存后适用于该智能体的新会话，包括群聊和后台任务。不会自动重试失败的操作。")}</span>
-                  </div>
-  )
+  const modelFields = <ModelFields draft={modelDraft} dshPicker={
+    <ModelSelect value={modelDraft.dshRouteKey} models={models} defaultSelection={defaultSelection}
+      onChange={modelDraft.handleSelectDshRoute} />
+  } />
+  const permissionField = mode === 'agent'
+    ? <PermissionField desktop={desktop} permission={permission} permissionPresets={permissionPresets}
+        openPermissions={openPermissions} setPermission={setPermission} />
+    : null
   const folderFields = mode === 'agent' ? (
                   <WorkspaceFoldersField
                     label={t("工作目录")}
@@ -834,52 +415,9 @@ export function BotEditorModal({
                 </div>
   ) : null
   const skillFields = <SkillBindings skills={skills} skillBindings={skillBindings} setSkillBindings={setSkillBindings} />
-  const toolFields = (
-    <>
-              {mode === 'agent' ? (
-                <div className="cete_field">
-                  <div className="cete_field_head_row">
-                    <span className="cete_label">
-                      {desktop ? t("禁用工具（可选）") : t("禁用宿主工具（可选）")}
-                      {deniedTools.length > 0 ? ` · ${deniedTools.length}` : ''}
-                    </span>
-                    {deniedTools.length > 0 ? (
-                      <button type="button" className="cete_folder_promote" onClick={() => setDeniedTools([])}>
-                        {t("全部放行")}
-                      </button>
-                    ) : null}
-                  </div>
-                  <div className="cete_tool_chips">
-                    {COMMON_DENIABLE_TOOLS.filter(item => !desktop || !['pwsh', 'bash', 'apply_patch'].includes(item.id)).map(item => {
-                      const denied = deniedTools.includes(item.id)
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className="cete_tool_chip"
-                          data-denied={denied}
-                          aria-pressed={denied}
-                          onClick={() => toggleDeniedTool(item.id)}
-                        >
-                          {denied ? <Icon name="x" size={11} /> : null}
-                          <span>{item.label}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <TagChipsInput
-                    values={customDeniedTools}
-                    ariaLabel={t("自定义禁用工具名")}
-                    placeholder={t("其他工具名，输入后按回车禁用…")}
-                    onChange={nextCustom => {
-                      const presetDenied = deniedTools.filter(id => COMMON_TOOL_IDS.has(id))
-                      setDeniedTools([...presetDenied, ...nextCustom.filter(id => !COMMON_TOOL_IDS.has(id))])
-                    }}
-                  />
-                </div>
-              ) : null}
-    </>
-  )
+  const toolFields = mode === 'agent'
+    ? <DeniedToolsField desktop={desktop} deniedTools={deniedTools} setDeniedTools={setDeniedTools} />
+    : null
   const limitFields = (
     <>
               <label className="cete_field">
@@ -1047,19 +585,9 @@ export function BotEditorModal({
 
               <div className="cete_field">
                 <span className="cete_label">{t("协作模式")}</span>
-                <Tabs kind="choice" fill className="cete_segment_4" label={t("协作模式")} value={roomMode} onChange={setRoomMode} items={[
-                  { id: 'relay', icon: 'relay', label: t("智能协作") }, { id: 'coordinator', icon: 'sparkle', label: t("总管") },
-                  { id: 'roundtable', icon: 'repeat', label: t("圆桌") }, { id: 'once', icon: 'users', label: t("单轮") },
-                ]} />
-                <span className="cete_hint">
-                  {roomMode === 'coordinator'
-                    ? t("首位成员派工，成员各答一轮后由总管汇总。需要来回质疑时可选圆桌。")
-                    : roomMode === 'relay'
-                      ? t("直接说目标，由系统选人。想听不同意见，可以说「请从数据和文案两个角度分别回答」。需要独立验收时，在「本条安排」中选「交付验收」。")
-                      : roomMode === 'roundtable'
-                        ? t("全员连续多轮碰撞，无补充的成员自动跳过并结束。")
-                        : t("仅首轮依次发言一次，不触发后续接力。")}
-                </span>
+                <Tabs kind="choice" fill className="cete_segment_4" label={t("协作模式")} value={roomMode} onChange={setRoomMode}
+                  items={ROOM_MODE_ORDER.map(id => ({ id, icon: ROOM_MODE_META[id].icon, label: ROOM_MODE_META[id].short }))} />
+                <span className="cete_hint">{ROOM_MODE_META[roomMode]?.editorHint ?? ROOM_MODE_META.once.editorHint}</span>
               </div>
 
               <div className="cete_field_grid">
@@ -1124,7 +652,7 @@ export function BotEditorModal({
             </>
           ) : null}
 
-          {error ? <div className="cete_modal_error">{error}</div> : null}
+          {error ? <Notice tone="error">{error}</Notice> : null}
         </div>
 
         <div className="cete_modal_foot">
@@ -1214,3 +742,5 @@ function SkillBindings({ skills, skillBindings, setSkillBindings }: {
     </div>
   )
 }
+
+export type EditorMode = { open: boolean; openModel?: boolean; permissions?: boolean; workspace?: boolean; memory?: boolean; target?: PublicBotRecord | null; defaultKind?: 'bot' | 'room' }

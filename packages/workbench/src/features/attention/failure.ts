@@ -1,4 +1,4 @@
-import { t } from '../i18n.ts'
+import { t } from '../../i18n/index.ts'
 
 export type FailureCause = 'key' | 'balance' | 'limit' | 'connection' | 'service' | 'empty' | 'timeout' | 'other'
 

@@ -398,11 +398,7 @@ export const editorStyles = `
 }
 .cete_wizard_section {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-}
-.cete_dock_plan {
-  margin: 0; padding: 12px 14px; color: var(--cete-fg-2); background: var(--cete-subtle);
-  font-size: 13px; line-height: 1.65; border-radius: 10px; overflow-wrap: anywhere;
-}
+}
 .cete_wizard_section { font-size: 14px; font-weight: 650; margin-top: 8px; }
 .cete_wizard_section .cete_input { width: auto; max-width: 55%; font-size: 12px; font-weight: 500; height: 32px; }
 .cete_wizard .cete_modal_foot { background: var(--cete-canvas); }

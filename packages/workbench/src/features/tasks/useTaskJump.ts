@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { legacySessionId } from '../../shared/sessions/catalog.ts'
-import type { InboxItemRecord } from '../../shared/types.ts'
-import type { Conversation } from './display.tsx'
+import { legacySessionId } from '@cete/contracts/sessions/catalog.ts'
+import type { InboxItemRecord } from '@cete/contracts/types.ts'
+import type { Conversation } from '../conversation/useRunStream.ts'
 
 type Jump = Pick<InboxItemRecord, 'id' | 'taskId' | 'kind' | 'conversationId' | 'sessionId' | 'fromBotId' | 'createdAtMs'> & { fromResults?: boolean; messageId?: string }
 

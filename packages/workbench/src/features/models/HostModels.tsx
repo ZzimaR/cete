@@ -1,9 +1,9 @@
-import type { CeteStatusSnapshot } from '../../shared/types.ts'
-import type { ConfigPageForm } from '../ConfigPage.tsx'
-import { t } from '../i18n.ts'
-import { modelLabel, modelName } from '../workbench/display.tsx'
-import { Choice, SettingGroup, SettingRow } from './rows.tsx'
-import { useConfigForm } from './useConfigForm.ts'
+import type { CeteStatusSnapshot } from '@cete/contracts/types.ts'
+import type { ConfigPageForm } from '../settings/ConfigPage.tsx'
+import { t } from '../../i18n/index.ts'
+import { modelLabel, modelName } from './modelLabels.ts'
+import { Choice, SettingGroup, SettingRow } from '../settings/rows.tsx'
+import { useConfigForm } from '../settings/useConfigForm.ts'
 
 /** Whether DSH lists models but none of them can be used yet. */
 export function modelsUnavailable(status: CeteStatusSnapshot | null | undefined) {

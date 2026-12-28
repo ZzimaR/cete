@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { Dialog, DialogHead } from '../Dialog.tsx'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../ui/icons.tsx'
+import { Dialog, DialogHead } from '../ui/Dialog.tsx'
 import { clampOffset, cropArea, MAX_ZOOM, type Offset } from './crop.ts'
 
 const STAGE = 240

@@ -1,4 +1,4 @@
-import { t } from './i18n.ts'
+import { t } from '../../i18n/index.ts'
 import { Dialog, DialogHead } from './Dialog.tsx'
 
 export interface ConfirmDialogProps {

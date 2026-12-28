@@ -1,13 +1,14 @@
-import { t } from '../i18n.ts'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { t } from '../../i18n/index.ts'
 import React from 'react'
-import type { BotTeamActivityItem, PublicBotRecord } from '../../shared/types.ts'
+import type { BotTeamActivityItem, PublicBotRecord } from '@cete/contracts/types.ts'
 import { failureText } from '../attention/failure.ts'
 import { ReplyEnding } from '../attention/ReplyEnding.tsx'
-import { BotAvatar } from '../avatars.tsx'
-import { DivingIndicator, formatDuration } from '../chatParts.tsx'
-import { Icon } from '../icons.tsx'
-import { SafeMarkdown } from '../markdown.tsx'
-import { formatTime } from './display.tsx'
+import { BotAvatar } from '../../components/avatars/avatars.tsx'
+import { DivingIndicator, formatDuration } from '../conversation/chatParts.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { SafeMarkdown } from '../../components/markdown/markdown.tsx'
+import { formatTime } from '../../components/ui/time.ts'
 
 interface Props {
   activityLoading: boolean
@@ -42,10 +43,9 @@ export function TeamActivity({
       </div>
 
       {activityError ? (
-        <div className="cete_banner" style={{ width: '100%', margin: 0 }}>
-          <span>{activityError}</span>
-          <button type="button" className="cete_btn" onClick={() => void loadTeamActivity(bot.id)}>{t("重试")}</button>
-        </div>
+        <Notice tone="error" actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => void loadTeamActivity(bot.id)}>{t("重试")}</button>}>
+          {activityError}
+        </Notice>
       ) : activityLoading && !activeTeamActivity ? (
         <div className="cete_hero"><DivingIndicator label={t("正在读取群聊动态…")} /></div>
       ) : items.length === 0 ? (

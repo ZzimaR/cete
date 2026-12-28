@@ -1,7 +1,7 @@
-import { t } from './i18n.ts'
-import { Icon } from './icons.tsx'
-import { withKeys } from './shortcuts.ts'
-import { updatePreferences, useWorkbenchPreferences } from './workbenchPreferences.ts'
+import { t } from '../i18n/index.ts'
+import { Icon } from '../components/ui/icons.tsx'
+import { withKeys } from '../components/ui/shortcuts.ts'
+import { updatePreferences, useWorkbenchPreferences } from '../preferences/workbenchPreferences.ts'
 
 export type MainView = 'guide' | 'chat' | 'memory' | 'skills' | 'tasks' | 'usage' | 'settings' | 'agent'
 

@@ -44,40 +44,7 @@ export const sidebarStyles = `
   align-items: center;
   gap: 2px;
 }
-.cete_brand_logo { display: inline-flex; }
-.cete_brand_name {
-  font-weight: 720;
-  font-size: 16px;
-  letter-spacing: -0.01em;
-}
-.cete_search {
-  margin: 0 12px 8px;
-  height: 34px;
-  padding: 0 4px 0 9px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--cete-fg-4);
-  background: var(--cete-subtle);
-  flex: none;
-  transition: box-shadow var(--cete-fast) ease, background var(--cete-fast) ease;
-}
-.cete_search:focus-within {
-  background: var(--cete-surface);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 55%, var(--cete-line-strong));
-}
-.cete_search input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent !important;
-  color: var(--cete-fg);
-  font: inherit;
-  font-size: 13px;
-}
-.cete_search input::placeholder { color: var(--cete-fg-4); }
+.cete_brand_logo { display: inline-flex; }
 
 .cete_sidebar_scroll {
   flex: 1;

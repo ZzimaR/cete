@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
+import { t } from '../../i18n/index.ts'
+import { Icon } from './icons.tsx'
 
 /** Sidebar state for pages, so every page can offer the way back when the sidebar is hidden. */
 export const PageChrome = createContext<{ sidebarOpen: boolean; hasUnread: boolean; openSidebar: () => void } | undefined>(undefined)

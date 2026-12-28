@@ -1,8 +1,8 @@
-import type { CollabTaskRecord as Task } from '../shared/types.ts'
-import { MemberChip, MentionText } from './markdown.tsx'
-import { getLocale, localize, t } from './i18n.ts'
-import { DeliveryFiles } from './DeliveryPreview.tsx'
-import { Icon } from './icons.tsx'
+import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
+import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
+import { getLocale, localize, t } from '../../i18n/index.ts'
+import { DeliveryFiles } from '../workspace/DeliveryPreview.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
 
 const labels: Record<Task['status'], string> = localize({
   pending: '等待空闲', running: '后台执行中', waiting: '等待前置依赖',

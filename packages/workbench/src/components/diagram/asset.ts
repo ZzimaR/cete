@@ -1,5 +1,5 @@
 import mermaid from 'mermaid'
-import { themes, type ThemeColor, type ThemeName } from '../../shared/themes/index.ts'
+import { themes, type ThemeColor, type ThemeName } from '../../themes/index.ts'
 
 /**
  * Built as its own file (lib/diagram.js) and loaded when the first diagram appears.

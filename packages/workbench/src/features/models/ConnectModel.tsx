@@ -1,10 +1,11 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useId, useRef, useState } from 'react'
-import type { CeteStatusSnapshot } from '../../shared/types.ts'
-import { isBuiltInProvider, official, providers, type BuiltInProviderId } from '../../shared/providers.ts'
-import { t } from '../i18n.ts'
-import { Dialog, DialogHead } from '../Dialog.tsx'
-import { Icon } from '../icons.tsx'
-import { connectProvider, providerName } from '../settings/connection.ts'
+import type { CeteStatusSnapshot } from '@cete/contracts/types.ts'
+import { isBuiltInProvider, official, providers, type BuiltInProviderId } from '@cete/contracts/providers.ts'
+import { t } from '../../i18n/index.ts'
+import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { connectProvider, providerName } from './connection.ts'
 import { useDesktopSettings } from '../settings/useDesktopSettings.ts'
 
 interface Props {
@@ -55,10 +56,8 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
         value={key} disabled={busy} onChange={event => { setKey(event.target.value); reset() }} />
       <button className="cete_btn cete_btn_primary" disabled={busy || !settings}>{busy ? t("正在测试…") : t("测试并连接")}</button>
     </div>
-    {problem && <div id={problemId} role="alert" className="cete_connect_problem">
-      <span>{problem}</span>
-      {untested && <button type="button" className="cete_text_action" onClick={() => void connect(true)}>{t("仍然保存")}</button>}
-    </div>}
+    {problem && <Notice id={problemId} tone="error"
+      actions={untested && <button type="button" className="cete_btn cete_btn_sm" onClick={() => void connect(true)}>{t("仍然保存")}</button>}>{problem}</Notice>}
     <small>{t("密钥只保存在这台电脑上，模型调用可能产生费用。")}
       <button type="button" className="cete_text_action" onClick={onMore}>{t("使用自己的接口")}</button></small>
   </form>

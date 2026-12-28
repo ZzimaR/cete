@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import type { SettingsPatch } from '../../shared/desktop.ts'
-import { Icon } from '../icons.tsx'
-import { t } from '../i18n.ts'
+import type { SettingsPatch } from '@cete/contracts/desktop.ts'
+import { MAX_TOOL_STEPS } from '@cete/contracts/tools.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { t } from '../../i18n/index.ts'
 import { Choice, SettingGroup, TextSetting, Toggle, useReported } from './rows.tsx'
 import type { DesktopState } from './useDesktopSettings.ts'
 
@@ -27,7 +28,7 @@ export function DesktopWorkspace({ desktop }: { desktop: DesktopState }) {
         onClick={() => void report(desktop.save({ defaultWorkspace: '' }))}>{t("重置")}</button>}
     </TextSetting>
     <Choice label={t("每轮最大工具步数")} hint={t("一次回复中最多连续使用多少次工具。")} value={settings.maxToolSteps} disabled={disabled}
-      options={Array.from({ length: 32 }, (_, index) => [index + 1, String(index + 1)] as const)}
+      options={Array.from({ length: MAX_TOOL_STEPS }, (_, index) => [index + 1, String(index + 1)] as const)}
       onChange={maxToolSteps => void report(desktop.save({ maxToolSteps }))} />
   </>
 }

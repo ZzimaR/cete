@@ -21,7 +21,7 @@ export const knowledgeStyles = `
   .cete_save_memory details textarea { min-height: 58px; }
   .cete_save_memory .cete_modal_foot button { min-height: 38px; }
   .cete_save_memory .cete_modal_foot { flex-wrap: wrap; justify-content: flex-end; padding: 12px; }
-  .cete_save_memory .cete_modal_error { width: 100%; }
+  .cete_save_memory .cete_notice { width: 100%; }
 }
 .cete_organization { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .cete_finding[data-kind=conflict] .cete_lesson_source,
@@ -376,17 +376,7 @@ export const knowledgeStyles = `
 }
 .cete_skill_bind_row .cete_member_pick {
   flex: 1;
-}
-.cete_skill_mode_select {
-  height: 30px;
-  padding: 0 8px;
-  border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.14));
-  background: var(--dsw-alias-bg-base, transparent);
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
-}
+}
 
 /* ─── Composer /skill Tag Chip ─── */
 .cete_skill_tag {
@@ -587,17 +577,6 @@ export const knowledgeStyles = `
 }
 
 /* A first memory starts with an audience and a sentence. */
-.cete_saved_note {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  min-width: 0;
-  color: var(--cete-fg-3);
-  font-size: 13px;
-}
-.cete_saved_note { max-width: var(--cete-content-width); color: var(--cete-accent); overflow-wrap: anywhere; }
-.cete_composer_wrap .cete_saved_note { margin: 0 auto 10px; }
 .cete_memory_start { width: min(100%, 630px); margin: 22px auto; overflow-wrap: anywhere; }
 .cete_memory_start > strong { font-size: 16px; font-weight: 600; }
 .cete_memory_start > .cete_hint { margin: 6px 0 16px; line-height: 1.65; }

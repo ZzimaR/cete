@@ -1,4 +1,4 @@
-import type { MemoryRecord } from '../../shared/types.ts'
+import type { MemoryRecord } from '@cete/contracts/types.ts'
 
 /** Where a memory is used. The page shows one heading per place. */
 export interface Place {

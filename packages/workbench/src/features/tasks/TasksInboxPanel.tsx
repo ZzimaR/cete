@@ -1,23 +1,24 @@
-import { Tabs } from './Tabs.tsx'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
 import { TaskText } from './TaskText.tsx'
-import { displayBotName, t } from './i18n.ts'
+import { displayBotName, t } from '../../i18n/index.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import type { ApprovalDecision, CollabTaskRecord, FailedConversation, InboxItemRecord, PendingApproval, PublicBotRecord, TaskIssue } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
-import { Icon } from './icons.tsx'
-import { CeteSelect, Empty } from './ui.tsx'
-import { avatarFor, relativeTime } from './workbench/display.tsx'
-import { BotInlineChip, MemberChip, MemberLabel, MentionText } from './markdown.tsx'
-import { CeteLogo } from './avatars.tsx'
+import type { ApprovalDecision, CollabTaskRecord, FailedConversation, InboxItemRecord, PendingApproval, PublicBotRecord, TaskIssue } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { CeteSelect, Empty } from '../../components/ui/ui.tsx'
+import { avatarFor, CeteLogo } from '../../components/avatars/avatars.tsx'
+import { relativeTime } from '../../components/ui/time.ts'
+import { BotInlineChip, MemberChip, MemberLabel, MentionText } from '../../components/markdown/markdown.tsx'
 import { GuidanceForm } from './BackgroundTasks.tsx'
 import { resumeLabel, TaskTimeline, taskStatus, stepSummary, taskGroup, reviewSummary } from './TaskProgress.tsx'
 import { isActiveTask, useTaskCenter, type TaskFilter } from './useTaskCenter.ts'
 import { InboxCard } from './InboxCard.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
-import { PageHeader } from './workbench/PageFrame.tsx'
-import { ApprovalCard } from './attention/ApprovalCard.tsx'
-import { failureText } from './attention/failure.ts'
-import { TaskIssueRow } from './attention/TaskIssueRow.tsx'
+import { PageHeader } from '../../components/ui/PageFrame.tsx'
+import { ApprovalCard } from '../attention/ApprovalCard.tsx'
+import { failureText } from '../attention/failure.ts'
+import { TaskIssueRow } from '../attention/TaskIssueRow.tsx'
 
 export type TaskView = { tab: 'inbox' | 'tasks' | 'schedules'; filter: TaskFilter; scroll: number; expanded?: string }
 
@@ -194,7 +195,7 @@ export function TasksInboxPanel({
         <Tabs label={t("任务与收件箱")} value={tab} items={tabs} onChange={selectTab} />
       </div>
 
-      {(error || syncError) && <div className="cete_tasks_err" role="alert">{error || syncError}</div>}
+      {(error || syncError) && <Notice tone="error">{error || syncError}</Notice>}
 
       {tab === 'inbox' && needs > 0 && <section className="cete_needs" aria-label={t("需要你处理")}>
         <h3>{t("需要你处理")} <span>{needs}</span></h3>
@@ -326,7 +327,7 @@ export function TasksInboxPanel({
                           : task.pauseReason === 'file_conflict'
                           ? t("恢复前请核对文件的最新版本，保留他人的修改。")
                           : t("恢复前请核对工作区和已执行的操作，避免重复执行。")}</span>}
-                      {task.error && <div className="cete_tasks_err">{t(task.error)}</div>}
+                      {task.error && <Notice tone="error">{t(task.error)}</Notice>}
                       {task.question && <TaskQuestion showMeta={false} key={task.question.id} task={task} refresh={() => void loadAll(true)} />}
                       {task.status === 'waiting' && !!dependencies?.length &&
                         <span className="cete_task_note cete_task_dependencies">

@@ -1,8 +1,8 @@
-import type { CollabTaskRecord, PublicBotRecord, TaskIssue } from '../../shared/types.ts'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { BotInlineChip } from '../markdown.tsx'
-import { TaskQuestion } from '../TaskQuestion.tsx'
+import type { CollabTaskRecord, PublicBotRecord, TaskIssue } from '@cete/contracts/types.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { BotInlineChip } from '../../components/markdown/markdown.tsx'
+import { TaskQuestion } from '../tasks/TaskQuestion.tsx'
 import { issueText } from './taskIssue.ts'
 
 /** A room task that waits for the user. A question can be answered right here. */

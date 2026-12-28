@@ -1,8 +1,8 @@
-import type { DesktopSettings, TestConnectionResult } from '../../shared/desktop.ts'
+import type { DesktopSettings, TestConnectionResult } from '@cete/contracts/desktop.ts'
 import {
   isBuiltInProvider, official, providers, suggestedModels, validKey, type BuiltInProviderId, type CustomProvider, type ProviderId,
-} from '../../shared/providers.ts'
-import { t } from '../i18n.ts'
+} from '@cete/contracts/providers.ts'
+import { t } from '../../i18n/index.ts'
 
 export function providerName(id: ProviderId, customProviders?: readonly CustomProvider[]) {
   if (isBuiltInProvider(id)) return t(providers[id].name)

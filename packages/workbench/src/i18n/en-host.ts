@@ -140,6 +140,8 @@ export const enHost: Record<string, string> = {
   "未知的模型。": "Unknown model.",
   "图片消息请选择 DeepSeek Flash。": "Choose DeepSeek Flash for messages with images.",
   "模型回复中断，请重试。": "The reply was interrupted. Try again.",
+  "模型提前结束了回复，内容不完整。": "The model ended the reply early. It is incomplete.",
+  "服务商的内容审核拦截了这次回复。": "The provider's content filter blocked this reply.",
   "工具请求不完整。": "The tool request is incomplete.",
   "工具请求缺少标识。": "The tool request has no ID.",
   "仅支持 1 MB 以内的文本文件。": "Only text files up to 1 MB are supported.",

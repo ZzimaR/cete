@@ -1,8 +1,8 @@
 import { TaskText } from './TaskText.tsx'
-import { BotInlineChip, MemberChip, MemberLabel, MentionText } from './markdown.tsx'
-import { t } from './i18n.ts'
-import type { CollabTaskRecord, InboxItemRecord, PublicBotRecord } from '../shared/types.ts'
-import { Icon } from './icons.tsx'
+import { BotInlineChip, MemberChip, MemberLabel, MentionText } from '../../components/markdown/markdown.tsx'
+import { t } from '../../i18n/index.ts'
+import type { CollabTaskRecord, InboxItemRecord, PublicBotRecord } from '@cete/contracts/types.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 import { taskStatus } from './TaskProgress.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
 

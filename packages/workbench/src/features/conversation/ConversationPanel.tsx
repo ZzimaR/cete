@@ -1,12 +1,12 @@
-import { fileSize } from '../fileSize.ts'
+import { fileSize } from '../../components/ui/fileSize.ts'
 import { useContext, useEffect, useState, type ReactNode } from 'react'
-import { imageName, isPreviewName } from '../../shared/workspacePreview.ts'
-import type { WorkspaceFileEntry, WorkspaceFilesSnapshot } from '../../shared/types.ts'
-import { OpenFile, WorkspaceLink } from '../WorkspaceLink.tsx'
-import { RightPanelResize } from './SidebarResize.tsx'
-import { ceteApi } from '../api.ts'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
+import { imageName, isPreviewName } from '@cete/contracts/workspacePreview.ts'
+import type { WorkspaceFileEntry, WorkspaceFilesSnapshot } from '@cete/contracts/types.ts'
+import { OpenFile, WorkspaceLink } from '../../components/markdown/WorkspaceLink.tsx'
+import { RightPanelResize } from '../../components/ui/SidebarResize.tsx'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 
 export function WorkspaceTree({ botId, sessionId, files, canPreview, showSize }: {
   botId: string

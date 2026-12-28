@@ -1,9 +1,10 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CollabTaskRecord as Task } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
-import { getLocale, t } from './i18n.ts'
-import { Icon } from './icons.tsx'
-import { MemberChip } from './markdown.tsx'
+import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { getLocale, t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { MemberChip } from '../../components/markdown/markdown.tsx'
 import { GuidanceForm, type ConversationTasks } from './BackgroundTasks.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
 import { TaskText } from './TaskText.tsx'
@@ -51,7 +52,6 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
   const [error, setError] = useState('')
   const busy = state.pending.has(task.id)
   const active = isActiveTask(task) && !task.question
-  const download = new URLSearchParams({ id: task.id, conversationId: task.conversationId, field: 'result', download: '1' })
   async function change(action: 'toggle' | 'steer') {
     setError('')
     try {
@@ -63,11 +63,12 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
   }
   return <div ref={panel} className="cete_inspect_task">
     {task.question && <TaskQuestion key={task.question.id} task={task} refresh={state.refresh} reply={state.reply(task.question.id)} />}
-    {error && <span role="alert">{error}</span>}
-    {task.error && <div role="alert">{t(task.error)}</div>}
+    {error && <Notice tone="error">{error}</Notice>}
+    {task.error && <Notice tone="error">{t(task.error)}</Notice>}
     <div className="cete_work_actions">
       {onFlow && <button className="cete_text_action" type="button" onClick={() => onFlow(task)}><Icon name="relay" size={13} />{t("查看流程")}</button>}
-      {task.status === 'completed' && task.result && !task.resultMore && <a className="cete_text_action" href={'/api/cete/task-text?' + download}
+      {task.status === 'completed' && task.result && !task.resultMore && <a className="cete_text_action"
+        href={ceteApi.taskTextDownloadUrl({ id: task.id, conversationId: task.conversationId, field: 'result' })}
         download={task.id + '.txt'}><Icon name="arrowDown" size={13} />{t("下载正文")}</a>}
       {task.status === 'completed' && task.postResultToConversation !== false &&
         <button type="button" className="cete_text_action" onClick={() => onJump(task)}><Icon name="cornerDownRight" size={13} />{t("定位群消息")}</button>}
@@ -96,7 +97,7 @@ function Heading({ title, refresh, error }: { title: string; refresh: () => void
     <div className="cete_proj_drawer_sec_head"><span>{title}</span>
       <button type="button" className="cete_icon_btn" aria-label={t("刷新本群任务")} onClick={refresh}><Icon name="refresh" size={14} /></button>
     </div>
-    {error && <div role="alert">{error}</div>}
+    {error && <Notice tone="error">{error}</Notice>}
   </>
 }
 

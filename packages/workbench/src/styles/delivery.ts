@@ -69,7 +69,6 @@ export const deliveryStyles = `
 }
 .cete_diff_fold:hover { background: var(--cete-hover); color: var(--cete-fg); }
 .cete_change_footer { flex-wrap: wrap; }
-.cete_change_warning { color: var(--cete-err); padding: 10px; overflow-wrap: anywhere; }
 .cete_raster { display: block; max-width: 100%; margin: auto; }
 .cete_csv table { border-collapse: collapse; font-size: 13px; }
 .cete_csv td { padding: 5px 10px; border: 1px solid var(--cete-line); min-width: 64px; white-space: pre-wrap; }

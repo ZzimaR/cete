@@ -1,9 +1,10 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useState } from 'react'
-import type { ApprovalDecision, PendingApproval, PublicBotRecord } from '../../shared/types.ts'
-import { displayBotName, getLocale, t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { toolActivity } from '../workbench/toolActivity.ts'
-import { avatarFor } from '../workbench/display.tsx'
+import type { ApprovalDecision, PendingApproval, PublicBotRecord } from '@cete/contracts/types.ts'
+import { displayBotName, getLocale, t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { toolActivity } from '../conversation/toolActivity.ts'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
 
 export function approvalTitle(item: PendingApproval, name: string) {
   switch (item.kind) {
@@ -64,9 +65,8 @@ export function ApprovalCard({ item, bot, here, more = 0, onOpen, decide }: {
       {reason && <p>{reason}</p>}
       {item.detail && <pre tabIndex={0} aria-label={t("请求内容")}>{item.detail.split('\n').map((line, i) =>
         <span key={i} data-kind={lineKind(line, item)}>{line || ' '}{'\n'}</span>)}</pre>}
-      {item.truncated && <p className="cete_approval_warn"><Icon name="alert" size={13} />
-        {t("内容没有完整显示。拿不准时请拒绝，再让智能体分步说明。")}</p>}
-      {error && <p role="alert" className="cete_approval_error">{error}</p>}
+      {item.truncated && <Notice tone="warning">{t("内容没有完整显示。拿不准时请拒绝，再让智能体分步说明。")}</Notice>}
+      {error && <Notice tone="error">{error}</Notice>}
       <footer>
         {more > 0 && <small>{t("另有 {count} 项等你批准", { count: more })}</small>}
         <button type="button" className="cete_btn" disabled={busy} onClick={() => void answer('deny')}>{t("拒绝")}</button>

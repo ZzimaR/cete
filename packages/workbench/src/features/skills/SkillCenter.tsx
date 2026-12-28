@@ -1,14 +1,15 @@
-import { Tabs } from '../Tabs.tsx'
-import { PageHeader } from '../workbench/PageFrame.tsx'
-import { getLocale, localize, t } from '../i18n.ts'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
+import { PageHeader } from '../../components/ui/PageFrame.tsx'
+import { getLocale, localize, t } from '../../i18n/index.ts'
 import React, { useMemo, useState } from 'react'
-import type { PublicBotRecord, SkillRecord, SkillSource } from '../../shared/types.ts'
-import { SKILL_TEMPLATES, type SkillTemplate } from '../../shared/templates.ts'
-import { ceteApi, type SkillSavePayload } from '../api.ts'
-import { ConfirmDialog } from '../ConfirmDialog.tsx'
-import { Icon } from '../icons.tsx'
-import { TagChipsInput } from '../ui.tsx'
-import { avatarFor } from '../workbench/display.tsx'
+import type { PublicBotRecord, SkillRecord, SkillSource } from '@cete/contracts/types.ts'
+import { SKILL_TEMPLATES, type SkillTemplate } from './templates.ts'
+import { ceteApi, type SkillSavePayload } from '../../api/index.ts'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { TagChipsInput } from '../../components/ui/ui.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
 
 export interface SkillCenterProps {
   skills: SkillRecord[]
@@ -220,7 +221,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
         </div>
       </div>
 
-      {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}
+      {error ? <Notice tone="error">{error}</Notice> : null}
 
       {importOpen ? (
         <form className="cete_cfg_card cete_center_editor" onSubmit={handleImport}>

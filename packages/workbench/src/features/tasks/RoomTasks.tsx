@@ -1,13 +1,14 @@
-import { Tabs } from './Tabs.tsx'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
 import { useState } from 'react'
-import type { CollabTaskRecord } from '../shared/types.ts'
+import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import type { ConversationTasks } from './BackgroundTasks.tsx'
-import { t } from './i18n.ts'
-import { MemberChip, MentionText } from './markdown.tsx'
+import { t } from '../../i18n/index.ts'
+import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 import { resumeLabel, reviewSummary, stepSummary, taskGroup, taskStatus, TaskTimeline } from './TaskProgress.tsx'
 import { TaskText } from './TaskText.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
-import { Icon } from './icons.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
 
 const groups = ['attention', 'active', 'ended'] as const
 type Group = typeof groups[number]
@@ -63,7 +64,7 @@ export function RoomTasks({ id, state }: { id: string; state: ConversationTasks 
       <button type="button" className="cete_icon_btn" aria-label={t("刷新本群任务")}
         onClick={() => { setError(''); state.refresh() }}><Icon name="refresh" size={13} /></button>
     </div>
-    {(error || state.error) && <div role="alert" className="cete_hint">{error || state.error}</div>}
+    {(error || state.error) && <Notice tone="error">{error || state.error}</Notice>}
     {!tasks && !state.error && <span role="status" className="cete_hint">{t("加载任务列表…")}</span>}
     {tasks?.length ? <>
       <Tabs kind="choice" fill label={t("任务状态")} value={current!} onChange={next => { setOpen(undefined); setFilter(next) }}
@@ -93,7 +94,7 @@ export function RoomTasks({ id, state }: { id: string; state: ConversationTasks 
               <summary>{t("任务要求")}</summary>
               <TaskText id={task.id} field="objective" conversationId={id} text={task.objective} more={task.objectiveMore} />
             </details>
-            {task.error && <div role="alert">{task.error}</div>}
+            {task.error && <Notice tone="error">{task.error}</Notice>}
             {task.result && <details className="cete_room_result">
               <summary>{task.outdatedBasis ? t("历史交付 · 请核实最新群决定") : t("交付内容")}</summary>
               <TaskText id={task.id} field="result" outdated={task.outdatedBasis} conversationId={id} text={task.result} more={task.resultMore} />

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { InboxItemRecord } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
-import { displayTaskMessage, t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
+import type { InboxItemRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { displayTaskMessage, t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 
 export function SidebarInbox({ unreadCount, unreadOnly, limit, preview, openInbox }: {
   unreadCount: number; unreadOnly: boolean; limit: number; preview: boolean; openInbox: (id?: string) => void

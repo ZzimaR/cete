@@ -1,19 +1,22 @@
-import { displayBotName, displayTaskMessage, t } from '../i18n.ts'
+import { BUTLER_ID } from '@cete/contracts/butler.ts'
+import { displayBotName, displayTaskMessage, t } from '../../i18n/index.ts'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Viewer, type ViewerIdentity } from './Viewer.tsx'
-import type { PublicBotRecord } from '../../shared/types.ts'
-import { updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../workbenchPreferences.ts'
-import { NeedMark } from '../attention/NeedMark.tsx'
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
+import { rosterSorts, updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { NeedMark, type BotStateFor } from '../attention/NeedMark.tsx'
 import { channelGroupName, readChannelGroups } from './channelGroups.ts'
 import { sessionList, type SessionFilter } from './sessionList.ts'
 import { SessionListMenu } from './SessionListMenu.tsx'
 import { SidebarInbox } from './SidebarInbox.tsx'
-import { useSteadyOrder } from './useSteadyOrder.ts'
+import { useSteadyOrder } from '../../components/ui/useSteadyOrder.ts'
 import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
-import { CeteLogo } from '../avatars.tsx'
-import { Dialog, DialogHead } from '../Dialog.tsx'
-import { Icon } from '../icons.tsx'
-import { avatarFor, type EditorMode, type BotStateFor, type Conversation, relativeTime } from './display.tsx'
+import { CeteLogo, avatarFor } from '../../components/avatars/avatars.tsx'
+import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import type { EditorMode } from '../agents/BotEditorModal.tsx'
+import type { Conversation } from '../conversation/useRunStream.ts'
+import { relativeTime } from '../../components/ui/time.ts'
 
 const PINNED_TARGETS_KEY = 'cete.pinnedTargets'
 const TREE_EXPANDED_KEY = 'cete.treeExpanded.v1'
@@ -68,8 +71,6 @@ function sortRoster(
 /** Agents and rooms in the order the sidebar shows them. Collapsed groups are skipped, like for a reader. */
 export const sidebarTargets = (shell: HTMLElement | null) =>
   Array.from(shell?.querySelectorAll<HTMLElement>('.cete_channel_sections .cete_item[data-target]') ?? [], row => row.dataset.target!)
-
-const ROSTER_SORT_ORDER: readonly WorkbenchPreferences['rosterSort'][] = ['default', 'activity', 'name']
 
 // Remember only the number of detail lines, never another target's text or pixel heights.
 // An uncached target can be superseded by another one before either request finishes.
@@ -164,12 +165,9 @@ export function ConversationSidebar({
       return next
     })
   }
-  const cycleRosterSort = () => {
-    const idx = ROSTER_SORT_ORDER.indexOf(rosterSort)
-    const next = ROSTER_SORT_ORDER[(idx + 1) % ROSTER_SORT_ORDER.length]!
-    updatePreferences({ rosterSort: next })
-  }
-  const rosterSortLabel = rosterSort === 'activity' ? t("排序：最近活跃") : rosterSort === 'name' ? t("排序：按名称") : t("排序：手动顺序")
+  const rosterSortIndex = rosterSorts.findIndex(([id]) => id === rosterSort)
+  const cycleRosterSort = () => updatePreferences({ rosterSort: rosterSorts[(rosterSortIndex + 1) % rosterSorts.length]![0] })
+  const rosterSortLabel = t((rosterSorts[rosterSortIndex] ?? rosterSorts[0])[1])
   const isDarkUi = prefs.theme === 'dark' || (prefs.theme === 'system' && typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
   const toggleTheme = () => updatePreferences({ theme: isDarkUi ? 'light' : 'dark' })
   const [inbox, setInbox] = useState(false)
@@ -271,7 +269,7 @@ export function ConversationSidebar({
     channels.set(group, [...(channels.get(group) ?? []), room])
   }
   const selected = bots.find(bot => bot.id === selectedId)
-  const minimal = bots.length === 1 && selected?.id === 'bot-assistant' &&
+  const minimal = bots.length === 1 && selected?.id === BUTLER_ID &&
     !sessions.error && !unreadInboxCount && !sessions.sorted.some(row => row.messageCount || !row.legacy)
   const rail = sidebarLayout === 'rail'
   // Without a named group there is nothing to fold, so the rooms are listed directly.

@@ -1,8 +1,9 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useState } from 'react'
-import type { ContextTrace, MemoryRecord } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
+import type { ContextTrace, MemoryRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 
 export function JudgmentNote({ source }: { source: NonNullable<ContextTrace['judgmentSource']> }) {
   const label = {
@@ -31,7 +32,7 @@ export function ReportMisuse({ id, conversationId, sessionId, messageId }: { id:
   }
   return <>
     {saved && <span role="status">{t("已反馈，同样请求将重新核实")}</span>}
-    {error && <span role="alert">{t("操作失败，请刷新后重试。")}</span>}
+    {error && <Notice tone="error">{t("操作失败，请刷新后重试。")}</Notice>}
     <button type="button" className="cete_memory_link" disabled={busy}
       title={saved ? t("只撤回本次标记，保留其他反馈。") : t("此成员会在当前会话中重新核对这条记忆，原文不变。")}
       onClick={submit}>{saved ? t("撤回反馈") : t("这条用错了")}</button>
@@ -76,6 +77,6 @@ export function JudgmentHistory({ item, reload }: { item: MemoryRecord; reload: 
       {rows.map(([label,count]) => count ? <span key={label}>{label} <b>{count}</b></span> : null)}
       <span>{t("近 30 天 · 按成员和请求分别生效")}</span>
     </div>}
-    {error && <span role="alert">{t("操作失败，请刷新后重试。")}</span>}
+    {error && <Notice tone="error">{t("操作失败，请刷新后重试。")}</Notice>}
   </div>
 }

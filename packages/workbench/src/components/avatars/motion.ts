@@ -425,10 +425,10 @@ function octopus(): Rig {
   ]
   return {
     poses: {
-      waveA: { 12: '..KK.KBKKKKBK.KK', 13: '...KK....KK.....' },
-      waveB: { 12: 'KK.KBKKKKBK.KK..', 13: '.....KK....KK...' },
-      tuck: { 10: '..KBKBBBBBBKBK..', 11: '..KBKBKBBKBKBK..', 12: '...KK.KKKK.KK...', 13: '................' },
-      flare: { 10: 'KBBKKBBBBBBKKBBK', 11: 'KKK.KBKBBKBK.KKK', 12: '....KBKKKKBK....', 13: '....KK....KK....' },
+      waveA: { 12: '.KBKKBKBBKBKKBK.', 13: '..K.KKKKKKKK.K..' },
+      waveB: { 11: 'KBKKBBKBBKBBKKBK', 12: 'KK..KBKBBKBK..KK', 13: '....KKKKKKKK....' },
+      tuck: { 10: '..KBDBBDDBBDBK..', 11: '..KBKBKBBKBKBK..', 12: '..KKKKKKKKKKKK..', 13: '................' },
+      flare: { 10: 'KBBKDBBDDBBDKBBK', 11: 'KKKKBBKBBKBBKKKK', 12: '....KBKBBKBK....', 13: '....KKKKKKKK....' },
     },
     clips: {
       idle: {
@@ -673,35 +673,37 @@ const SCHOOLS: Record<string, SchoolRig> = {
   },
   pod: {
     members: [[0, 0, 15, 8], [0, 9, 15, 15]],
-    swim: (t, i) => [0, -at8(t + i * 2)],
-    scatter: [[-1, -1], [1, 1]],
-    bubble: [13, 3, 1], z: [12, 0], sweat: [14, 3], spout: [9, 2], wake: [6, 15],
-    sparkles: [[1, 1], [14, 8]],
+    nudge: [[1, 0], [-1, 0]], leap: 1,
+    swim: (t, i) => [i === 0 ? Math.max(0, at8(t)) : Math.min(0, at8(t + 4)), 0],
+    scatter: [[1, 0], [-1, 0]],
+    bubble: [14, 3, 1], z: [13, 0], sweat: [15, 4], spout: [10, 1],
+    sparkles: [[1, 1], [0, 13]],
   },
+  // The coral stays put and only the fish swims.
   'pod-reef': {
-    members: [[0, 0, 10, 6], [8, 7, 15, 11], [0, 11, 8, 15]],
-    swim: (t, i) => [Math.max(0, at8(t + i * 3)), i === 1 ? -Math.min(0, at8(t + 2)) : 0],
-    scatter: [[-1, -1], [1, 0], [-1, 1]],
-    bubble: [12, 3, 1], z: [11, 0], sweat: [10, 2],
-    sparkles: [[1, 8], [14, 13]],
+    members: [[8, 7, 15, 12]],
+    nudge: [[0, -1]], leap: 1,
+    swim: t => [0, Math.min(0, at8(t))],
+    scatter: [[0, -1]],
+    bubble: [14, 6, 1], z: [14, -1], sweat: [15, 5],
+    sparkles: [[2, 0], [2, 9]],
   },
   'pod-circle': {
-    members: [[0, 0, 10, 3], [11, 4, 15, 9], [0, 8, 4, 13], [5, 10, 15, 15]],
-    swim: (t, i) => {
-      const dir = ([[1, 0], [0, 1], [0, -1], [-1, 0]] as const)[i]!
-      const s = Math.max(0, at8(t + [0, 2, 6, 4][i]!))
-      return [dir[0] * s, dir[1] * s]
-    },
-    scatter: [[0, -1], [1, 0], [-1, 0], [0, 1]],
-    bubble: [14, 3, 1], z: [12, 0], sweat: [1, 0],
-    sparkles: [[8, 7], [1, 4]],
+    members: [[0, 0, 15, 14], [0, 15, 15, 15, true]],
+    nudge: [[0, -1], [1, 0]], leap: 1,
+    swim: (t, i) => i === 0 ? [0, Math.min(0, at8(t))] : [t % 8, 0],
+    scatter: [[1, 0], [-1, 0]],
+    bubble: [14, 3, 1], z: [14, -1], sweat: [14, 1],
+    sparkles: [[1, 1], [14, 12]],
   },
+  // The tail sinks behind the row of foam, which hides the seam.
   'pod-tide': {
-    members: [[0, 0, 15, 6], [4, 7, 11, 12], [0, 12, 15, 14, true]],
-    swim: (t, i) => (i === 0 ? [0, -Math.max(0, at8(t))] : i === 1 ? [at8(t + 2), 0] : [at8(t + 4), 0]),
-    scatter: [[0, -1], [1, 0], [0, 1]],
-    bubble: [14, 3, 1], z: [13, 7], sweat: [14, 7],
-    sparkles: [[1, 9], [14, 9]],
+    members: [[0, 0, 15, 10], [0, 14, 15, 14, true]],
+    nudge: [[0, 1], [1, 0]], leap: 0,
+    swim: (t, i) => i === 0 ? [0, Math.max(0, at8(t))] : [t % 8, 0],
+    scatter: [[0, 1], [-1, 0]],
+    bubble: [13, 9, 1], z: [13, 6], sweat: [14, 6], spout: [8, 1],
+    sparkles: [[2, 8], [13, 8]],
   },
 }
 

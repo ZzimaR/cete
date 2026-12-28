@@ -1,25 +1,27 @@
-import { Tabs } from './Tabs.tsx'
-import { t } from './i18n.ts'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
+import { t } from '../../i18n/index.ts'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import type { AgentPermissionPreset, WorkspaceHost, PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
-import { BotAvatar } from './avatars.tsx'
-import { copyText } from './chatParts.tsx'
-import { Icon } from './icons.tsx'
-import type { ConversationTasks } from './BackgroundTasks.tsx'
-import { RoomTasks } from './RoomTasks.tsx'
-import { RoomFlow, RoomResults } from './RoomWork.tsx'
-import type { TaskIssue, CollabTaskRecord } from '../shared/types.ts'
+import {
+  isAgentPermissionPreset, type AgentPermissionPreset, type WorkspaceHost, type PublicBotRecord,
+  type WorkspaceFilesSnapshot, type TaskIssue, type CollabTaskRecord,
+} from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { BotAvatar } from '../../components/avatars/avatars.tsx'
+import { copyText } from '../conversation/chatParts.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { permissionOptions } from '../agents/permissionOptions.ts'
+import type { ConversationTasks } from '../tasks/BackgroundTasks.tsx'
+import { RoomTasks } from '../tasks/RoomTasks.tsx'
+import { RoomFlow, RoomResults } from '../tasks/RoomWork.tsx'
 import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
-import { WorkspaceTree } from './workbench/ConversationPanel.tsx'
-import { RightPanelResize } from './workbench/SidebarResize.tsx'
+import { WorkspaceTree } from '../conversation/ConversationPanel.tsx'
+import { RightPanelResize } from '../../components/ui/SidebarResize.tsx'
 
 function memberPermMeta(preset?: AgentPermissionPreset): { label: string; tone: 'muted' | 'warn' | 'ok' | 'err' } {
-  if (preset === 'read-only') return { label: t("仅查看"), tone: 'muted' }
-  if (preset === 'workspace-write') return { label: t("工作区"), tone: 'warn' }
-  if (preset === 'auto') return { label: t("自动审批"), tone: 'ok' }
-  if (preset === 'danger-full-access') return { label: t("完全访问"), tone: 'err' }
-  return { label: t("默认权限"), tone: 'muted' }
+  if (!isAgentPermissionPreset(preset)) return { label: t("默认权限"), tone: 'muted' }
+  const option = permissionOptions[preset]
+  return { label: option.memberLabel ?? option.title, tone: option.tone }
 }
 
 export function ProjectDrawer({
@@ -277,7 +279,7 @@ export function ProjectDrawer({
                 {...folders}
                 onChange={(cwd, extraCwds, writeCwds) => setFolders({ cwd, extraCwds, writeCwds })}
               />
-              {cwdError ? <div className="cete_modal_error">{cwdError}</div> : null}
+              {cwdError ? <Notice tone="error">{cwdError}</Notice> : null}
               <div className="cete_proj_drawer_row">
                 <span className="cete_hint">{window.ceteDesktop ? t("群聊中的智能体共用这个工作区。") : t("附加目录会同步注册到 DSH 权限，终端与最终执行仍由 DSH 控制")}</span>
                 <div className="cete_workspace_actions">

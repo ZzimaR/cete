@@ -1,21 +1,22 @@
-import { PageHeader } from '../workbench/PageFrame.tsx'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { PageHeader } from '../../components/ui/PageFrame.tsx'
 import { audienceText, MemoryStart } from './MemoryStart.tsx'
-import { ConfirmDialog } from '../ConfirmDialog.tsx'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { canOrganize, ConsolidatedList } from './ConsolidatedList.tsx'
-import type { Consolidation, Finding } from '../../shared/consolidation.ts'
-import { formatRule, readRule, type LessonRule } from '../../shared/lesson-rules.ts'
+import type { Consolidation, Finding } from '@cete/contracts/consolidation.ts'
+import { formatRule, readRule, type LessonRule } from '@cete/contracts/lesson-rules.ts'
 import { RuleEditor, ruleError } from './LessonRule.tsx'
-import { displayBotName, t } from '../i18n.ts'
+import { displayBotName, t } from '../../i18n/index.ts'
 import React, { useEffect, useMemo, useState } from 'react'
-import type { MemoryRecord, MemoryScope, MemoryType, PublicBotRecord } from '../../shared/types.ts'
-import { ceteApi, type MemorySavePayload } from '../api.ts'
+import type { MemoryRecord, MemoryScope, MemoryType, PublicBotRecord } from '@cete/contracts/types.ts'
+import { ceteApi, type MemorySavePayload } from '../../api/index.ts'
 import { TYPE_LABELS } from './labels.ts'
 import { LifetimeEditor } from './MemoryLifetime.tsx'
 import { MemoryRow, type MemoryAction } from './MemoryRow.tsx'
-import { Icon } from '../icons.tsx'
-import { MenuButton, MenuItem } from '../Menu.tsx'
-import { CeteSelect, TagChipsInput } from '../ui.tsx'
-import { avatarFor } from '../workbench/display.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
+import { CeteSelect, TagChipsInput } from '../../components/ui/ui.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
 
 export interface MemoryCenterProps {
   conversation?: PublicBotRecord | null
@@ -302,16 +303,13 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
         <span>{t("有 {count} 条记忆等你确认", { count: counts.pending })}</span><Icon name="chevronRight" size={15} />
       </button>}
 
-      {notice && <div className="cete_saved_note" role="status">
-        <Icon name="check" size={15} />{notice.text}
-        {notice.targetId && botById.has(notice.targetId) && onOpenConversation &&
-          <button type="button" className="cete_memory_link" onClick={() => onOpenConversation(notice.targetId!)}>
-            {t("去对话里试试")}<Icon name="chevronRight" size={14} />
-          </button>}
-      </div>}
+      {notice && <Notice tone="success" actions={notice.targetId && botById.has(notice.targetId) && onOpenConversation &&
+        <button type="button" className="cete_btn cete_btn_sm" onClick={() => onOpenConversation(notice.targetId!)}>{t("去对话里试试")}</button>}>
+        {notice.text}
+      </Notice>}
       {hasLoaded && !editing && !error && (examples || (!counts.active && plain)) &&
         <MemoryStart bot={preferredBot} room={preferredRoom} onUse={openNew} />}
-      {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}
+      {error ? <Notice tone="error">{error}</Notice> : null}
 
       {editing ? (
         <form ref={editor} className="cete_cfg_card cete_center_editor" onSubmit={handleSave} aria-busy={saving}

@@ -1,5 +1,4 @@
-import { t } from './i18n.ts'
-import type { AvatarState } from './avatars.tsx'
+import type { AvatarState } from '../../components/avatars/avatars.tsx'
 
 export interface SpeakerState {
   phase: AvatarState
@@ -42,14 +41,3 @@ function summarize(run: RunState, speakers: ReadonlyMap<string, SpeakerState>): 
   return busy ? { ...rest, speakerId: busy[0], phase: busy[1].phase, label: busy[1].label } : rest
 }
 
-export function toolLabel(name: string): string {
-  const known: Record<string, string> = {
-    cete_dm: t("正在私信其他智能体…"),
-    cete_handoff: t("移交发言"),
-    cete_delegate_async: t("派发后台任务"),
-    cete_task_status: t("查询任务状态"),
-    subagent: t("启动子代理"),
-    subagent_fork: t("启动子代理"),
-  }
-  return known[name] ?? t("调用 {name}", { name })
-}

@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 
-import { previewUrl } from './workbench/previewUrl.ts'
+import { previewUrl } from './previewUrl.ts'
 
 export const OpenPage = createContext<((url: URL | undefined, trigger: HTMLElement) => void) | undefined>(undefined)
 

@@ -79,15 +79,7 @@ export const modalStyles = `
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-.cete_modal_error {
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 13px;
-  color: var(--dsw-alias-state-error-primary, #dc2626);
-  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 9%, transparent);
-}
-.cete_divider { height: 0.5px; background: var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08)); margin: 2px 0; }
+}
 
 .cete_av_grid {
   display: grid;
@@ -211,83 +203,7 @@ export const modalStyles = `
   font-variant-numeric: tabular-nums;
   line-height: 1;
   box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l4, rgba(0, 0, 0, 0.25));
-}
-.cete_role_cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.cete_role_card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.1));
-  background: color-mix(in srgb, var(--dsw-alias-label-primary, #fff) 2%, transparent);
-  color: var(--dsw-alias-label-primary, inherit);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--cete-fast) ease, background var(--cete-fast) ease, transform var(--cete-fast) ease;
-}
-.cete_role_card:hover {
-  border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.2));
-  background: color-mix(in srgb, var(--dsw-alias-label-primary, #fff) 4.5%, transparent);
-}
-.cete_role_card[data-active='true'] {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 65%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 11%, transparent);
-}
-.cete_role_card_text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.cete_role_card_title {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-.cete_role_card_desc {
-  font-size: 12px;
-  color: var(--dsw-alias-label-tertiary, #8b95a5);
-  line-height: 1.35;
-}
-.cete_role_card_check {
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--cete-on-accent, #fff);
-  border: 1.5px solid var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.24));
-  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease;
-}
-.cete_role_card[data-active='true'] .cete_role_card_check {
-  background: var(--dsw-alias-state-business-primary, #4d6bfe);
-  border-color: transparent;
-}
+}
 .cete_member_pick[data-active='true'] .cete_check { color: var(--cete-on-accent); background: var(--dsw-alias-state-business-primary, #4d6bfe); box-shadow: none; }
-
-.cete_details > summary {
-  list-style: none;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--dsw-alias-label-tertiary, #6b7280);
-  user-select: none;
-}
-.cete_details > summary::-webkit-details-marker { display: none; }
-.cete_details > summary svg { transition: transform var(--cete-fast) ease; }
-.cete_details[open] > summary svg { transform: rotate(90deg); }
-.cete_details_body { margin-top: 12px; display: flex; flex-direction: column; gap: 14px; }
+
 `

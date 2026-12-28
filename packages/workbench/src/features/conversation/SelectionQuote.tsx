@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 
 interface Picked { messageId: string; text: string; range: Range }
 

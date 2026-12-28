@@ -1,10 +1,11 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useState } from 'react'
-import type { CeteStatusSnapshot } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
-import { ConfirmDialog } from '../ConfirmDialog.tsx'
-import { fileSize } from '../fileSize.ts'
-import { t } from '../i18n.ts'
-import { modelLabel } from '../workbench/display.tsx'
+import type { CeteStatusSnapshot } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
+import { fileSize } from '../../components/ui/fileSize.ts'
+import { t } from '../../i18n/index.ts'
+import { modelLabel } from '../models/modelLabels.ts'
 import { SettingGroup, SettingRow } from './rows.tsx'
 
 type CleanupTarget = 'history' | 'attachments' | 'workspaces'
@@ -75,7 +76,7 @@ export function StorageOptions({ status, statusError, onChanged }: {
   const reading = statusError || t("正在读取…")
   return <>
     <SettingGroup title={t("清理")} note={t("仅清理 Cete 托管目录，不会影响外部自定义路径")}>
-      {cleanupNotice && <div className="cete_set_block"><div className="cete_hint" role="status">{cleanupNotice}</div></div>}
+      {cleanupNotice && <div className="cete_set_block"><Notice>{cleanupNotice}</Notice></div>}
       <SettingRow label={t("对话历史")} hint={t("清空全部智能体与群聊的历史消息")}>
         <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('history')}>{t("清理历史")}</button>
       </SettingRow>

@@ -1,10 +1,11 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useState, type ReactNode } from 'react'
-import { collectExceptions, MAX_SUMMARY, type ConsolidationCheck, type Finding } from '../../shared/consolidation.ts'
-import { formatRule } from '../../shared/lesson-rules.ts'
-import type { MemoryRecord } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
-import { getLocale, t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
+import { collectExceptions, MAX_SUMMARY, type ConsolidationCheck, type Finding } from '@cete/contracts/consolidation.ts'
+import { formatRule } from '@cete/contracts/lesson-rules.ts'
+import type { MemoryRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { getLocale, t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 import { ReviewHistory } from './LessonOrigin.tsx'
 import { RuleText } from './LessonRule.tsx'
 
@@ -62,7 +63,7 @@ export function FindingCard({ finding, members, audience, children, onChange }: 
         <RuleText content={formatRule({ base: summary, exceptions: exceptions ?? [] })} />
       </div>
     </>}
-    {error && <span role="alert" className="cete_modal_error">{error}</span>}
+    {error && <Notice tone="error">{error}</Notice>}
     <div className="cete_finding_footer">
       <details onToggle={e => setExpanded(e.currentTarget.open)}>
         <summary>{t("查看 {n} 条原文", { n: members.length })}</summary>

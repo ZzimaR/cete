@@ -6,12 +6,7 @@ export const inboxBadgeStyles = `
   border-radius: 6px;
   font-size: 12px;
   font-weight: 500;
-}
-.cete_icon_btn_sm {
-  width: 27px;
-  height: 27px;
-  border-radius: 6px;
-}
+}
 .cete_nav_inbox_btn {
   position: relative;
 }

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { t } from '../i18n.ts'
+import { t } from '../../i18n/index.ts'
 
 const key = 'cete.sidebarWidth'
 const minimum = 224

@@ -1,6 +1,6 @@
 import type React from 'react'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 
 /** One layout for every ending: icon, plain sentence, then actions. */
 export function ReplyEnding({ tone, text, raw, children }: {

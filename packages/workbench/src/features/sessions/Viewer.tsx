@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { PhotoEditor, PhotoInput } from '../avatars/PhotoEditor.tsx'
-import { PORTRAITS, portraitFor, type Portrait } from '../avatars/portraits.ts'
-import { closePopover, Popover } from '../Popover.tsx'
-import { t } from '../i18n.ts'
-import { Icon } from '../icons.tsx'
-import { shortcutKeys } from '../shortcuts.ts'
-import { updatePreferences, useWorkbenchPreferences } from '../workbenchPreferences.ts'
+import { PhotoEditor, PhotoInput } from '../../components/avatars/PhotoEditor.tsx'
+import { PORTRAITS, portraitFor, type Portrait } from '../../components/avatars/portraits.ts'
+import { closePopover, Popover } from '../../components/ui/Popover.tsx'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { shortcutKeys } from '../../components/ui/shortcuts.ts'
+import { updatePreferences, useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 
 /** The workbench only consumes display data. Each host owns its account lifecycle. */
 export interface ViewerIdentity {

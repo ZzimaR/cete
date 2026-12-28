@@ -1,24 +1,11 @@
 import { useContext } from 'react'
-import { themeNames, themes } from '../../shared/themes/index.ts'
-import { BotAvatar } from '../avatars.tsx'
-import { getLocale, setDesktopLocale, t } from '../i18n.ts'
-import { setExpandedReplies, useExpandedReplies } from '../replyPreferences.ts'
+import { themeNames, themes } from '../../themes/index.ts'
+import { BotAvatar } from '../../components/avatars/avatars.tsx'
+import { getLocale, setDesktopLocale, t } from '../../i18n/index.ts'
+import { setExpandedReplies, useExpandedReplies } from '../conversation/replyPreferences.ts'
 import { Choice, SaveReport, SettingGroup, Toggle } from './rows.tsx'
-import { defaults, updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../workbenchPreferences.ts'
-
-export function Options<T extends string | number>({ label, value, options, onChange, disabled }: {
-  label: string; value: T; options: Array<[T, string]>; onChange: (value: T) => void; disabled?: boolean
-}) {
-  return <label className="cete_setting_choice">
-    <span>{label}</span>
-    <select className="cete_input" value={value} disabled={disabled} onChange={event => {
-      const selected = options.find(([id]) => String(id) === event.target.value)
-      if (selected) onChange(selected[0])
-    }}>
-      {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-    </select>
-  </label>
-}
+import { defaults, preferenceChoices, recentSessionLimits, sessionScopes, sidebarLayouts,
+  updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 
 function Reset({ keys, label }: { keys: ReadonlyArray<keyof WorkbenchPreferences>; label: string }) {
   const prefs = useWorkbenchPreferences()
@@ -54,10 +41,10 @@ export function AppearanceOptions() {
     <SettingGroup title={t("侧栏")} action={<Reset label={t("恢复默认")}
       keys={['sidebarLayout', 'sessionScope', 'recentLimit', 'compact', 'showUnread', 'sessionSort', 'sessionPreview']} />}>
       <Choice<WorkbenchPreferences['sidebarLayout']> label={t("侧栏布局")} value={prefs.sidebarLayout}
-        options={[['sections', t("分区列表")], ['rail', t("群聊分栏")], ['project', t("项目筛选")]]} onChange={sidebarLayout => set({ sidebarLayout })} />
+        options={preferenceChoices(sidebarLayouts)} onChange={sidebarLayout => set({ sidebarLayout })} />
       <Choice<WorkbenchPreferences['sessionScope']> label={t("会话视图")} hint={t("会话放在各智能体下方，或集中在侧栏顶部。")} value={prefs.sessionScope} menu
-        options={[['tree', t("智能体下展开")], ['all', t("顶部全局")], ['target', t("顶部，仅当前智能体或群聊")]]} onChange={sessionScope => set({ sessionScope })} />
-      <Choice label={t("最近会话数量")} value={prefs.recentLimit} options={[1, 3, 5, 8].map(value => [value, String(value)] as const)}
+        options={preferenceChoices(sessionScopes)} onChange={sessionScope => set({ sessionScope })} />
+      <Choice label={t("最近会话数量")} value={prefs.recentLimit} options={recentSessionLimits}
         onChange={recentLimit => set({ recentLimit })} />
       <Toggle label={t("紧凑列表")} value={prefs.compact} onChange={compact => set({ compact })} />
       <Toggle label={t("显示未读提示")} value={prefs.showUnread} onChange={showUnread => set({ showUnread })} />

@@ -54,8 +54,7 @@ export const controlsStyles = `
   0%, 100% { opacity: 0.35; transform: scale(0.85); }
   50% { opacity: 1; transform: scale(1.1); }
 }
-
-.cete_topbar_sub { font-size: 12px; color: var(--dsw-alias-label-tertiary, #6b7280); }
+
 
 .cete_input,
 .cete_textarea {

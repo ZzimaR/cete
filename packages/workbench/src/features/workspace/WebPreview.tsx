@@ -1,8 +1,9 @@
-import { Empty } from './ui.tsx'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { Empty } from '../../components/ui/ui.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { t } from './i18n.ts'
-import { Icon } from './icons.tsx'
-import { previewUrl } from './workbench/previewUrl.ts'
+import { t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { previewUrl } from '../../components/markdown/previewUrl.ts'
 
 export function WebPreview({ url, onNavigate, active }: {
   url?: URL
@@ -46,7 +47,7 @@ export function WebPreview({ url, onNavigate, active }: {
       {url && <a className="cete_icon_btn" href={url.href} target="_blank" rel="noopener noreferrer"
         title={t("在外部浏览器打开")} aria-label={t("在外部浏览器打开")}><Icon name="external" size={16} /></a>}
     </form>
-    {invalid && <div role="alert" className="cete_web_error">{t("请输入外部 HTTP 或 HTTPS 地址，且不要包含账号或密码。")}</div>}
+    {invalid && <Notice tone="error">{t("请输入外部 HTTP 或 HTTPS 地址，且不要包含账号或密码。")}</Notice>}
     {url ? <>
       <div className="cete_web_frame" aria-busy={loading}>
         <iframe key={url.href + ':' + revision} src={url.href} title={url.hostname}

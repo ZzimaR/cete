@@ -1,8 +1,9 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useState } from 'react'
-import { t } from '../i18n.ts'
-import { ceteApi } from '../api.ts'
+import { t } from '../../i18n/index.ts'
+import { ceteApi } from '../../api/index.ts'
 import { StarterList, type Starter } from './StarterList.tsx'
-import type { WorkSessions } from './useWorkSessions.ts'
+import type { WorkSessions } from '../sessions/useWorkSessions.ts'
 
 const actions = [
   ['bot-researcher', 'folder', '打开一个项目，先看看它怎么跑起来'],
@@ -66,10 +67,10 @@ export function TaskWelcome({ sessions, begin, canRead, more }: {
       <button className="cete_btn" type="button" disabled={busy} onClick={() => { setPath(undefined); setError('') }}>{t("取消")}</button>
       <button className="cete_btn cete_btn_primary" disabled={busy || !path.trim()}>{t("只读打开")}</button>
     </form>
-    {error && <div role="alert" className="cete_modal_error">{error}</div>}
+    {error && <Notice tone="error">{error}</Notice>}
   </>
   return <>
     <StarterList busy={busy} items={[...actions.map(([id, icon, label]) => ({ icon, label, run: () => void start(id) })), ...more]} />
-    {error && <div role="alert" className="cete_modal_error">{error}</div>}
+    {error && <Notice tone="error">{error}</Notice>}
   </>
 }

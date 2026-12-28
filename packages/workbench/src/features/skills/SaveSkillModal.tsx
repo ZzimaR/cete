@@ -1,10 +1,11 @@
-import { Tabs } from '../Tabs.tsx'
-import { t } from '../i18n.ts'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
+import { t } from '../../i18n/index.ts'
 import React, { useEffect, useState } from 'react'
-import type { PublicBotRecord } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
-import { Dialog, DialogHead } from '../Dialog.tsx'
-import { TagChipsInput } from '../ui.tsx'
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
+import { TagChipsInput } from '../../components/ui/ui.tsx'
 
 export interface SaveSkillModalProps {
   conversation: PublicBotRecord
@@ -103,7 +104,7 @@ export function SaveSkillModal({ conversation, sessionId, messageId, fallbackTex
           {loading ? (
             <p className="cete_hint">{t("已本地脱敏潜在密钥，正在结合选定对话提炼可复用技能草稿…")}</p>
           ) : null}
-          {error ? <div role="alert" className="cete_modal_error">{error}</div> : null}
+          {error ? <Notice tone="error">{error}</Notice> : null}
           <div className="cete_field_grid">
             <label className="cete_field">
               {t("技能名称")}

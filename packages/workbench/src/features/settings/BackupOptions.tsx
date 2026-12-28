@@ -1,6 +1,7 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useEffect, useState } from 'react'
-import type { BackupMode, BackupPreview, BackupStatus } from '../../shared/desktop.ts'
-import { t } from '../i18n.ts'
+import type { BackupMode, BackupPreview, BackupStatus } from '@cete/contracts/desktop.ts'
+import { t } from '../../i18n/index.ts'
 import { SettingGroup, SettingRow } from './rows.tsx'
 
 export function BackupOptions() {
@@ -73,6 +74,6 @@ export function BackupOptions() {
         <button className="cete_btn" type="button" disabled={busy} aria-label={choices[mode]} onClick={() => review(mode)}>{mode === 'export' ? t("选择位置") : t("选择文件")}</button>
       </SettingRow>)}
     </>}
-    {error && <div className="cete_modal_error" role="alert">{t("操作未完成，请检查路径与文件。")}</div>}
+    {error && <Notice tone="error">{t("操作未完成，请检查路径与文件。")}</Notice>}
   </SettingGroup>
 }

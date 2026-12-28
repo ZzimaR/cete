@@ -1,13 +1,12 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { useEffect, useState } from 'react'
-import type { TaskTextField, TaskTextPage } from '../shared/types.ts'
-import { ceteApi } from './api.ts'
-import { t } from './i18n.ts'
-import { SafeMarkdown } from './markdown.tsx'
+import type { TaskTextTarget } from '@cete/contracts/requests.ts'
+import type { TaskTextPage } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
+import { SafeMarkdown } from '../../components/markdown/markdown.tsx'
 
-interface Props {
-  id: string
-  field: TaskTextField
-  conversationId?: string
+interface Props extends TaskTextTarget {
   text: string
   more?: boolean
   outdated?: boolean
@@ -31,8 +30,7 @@ function TextBody({ id, field, conversationId, text, more }: Props) {
     const controller = new AbortController()
     setPage(undefined)
     setError('')
-    const params = new URLSearchParams({ id, field, conversationId: conversationId ?? '', offset: String(offset) })
-    void ceteApi.taskText(params, controller.signal).then(value => {
+    void ceteApi.taskText({ id, field, conversationId, offset }, controller.signal).then(value => {
       if (!controller.signal.aborted) setPage(value)
     }).catch(err => {
       if (!controller.signal.aborted) setError(String(err))
@@ -41,7 +39,6 @@ function TextBody({ id, field, conversationId, text, more }: Props) {
   }, [id, field, conversationId, offset, more, retry])
 
   if (!more) return <SafeMarkdown text={text} />
-  const download = new URLSearchParams({ id, field, conversationId: conversationId ?? '', download: '1' })
   const next = page?.nextOffset
   return <div className="cete_task_text">
     {field === 'objective' && <strong>{t('任务原文')}</strong>}
@@ -51,9 +48,9 @@ function TextBody({ id, field, conversationId, text, more }: Props) {
       <span>{t('第 {page} 段', { page: offsets.length })}</span>
       <button type="button" className="cete_text_action" disabled={next === undefined}
         onClick={() => next !== undefined && setOffsets([...offsets, next])}>{t('下一段')}</button>
-      <a className="cete_text_action" href={'/api/cete/task-text?' + download} download={id + '-' + field + '.txt'}>{t('下载完整文本')}</a>
+      <a className="cete_text_action" href={ceteApi.taskTextDownloadUrl({ id, field, conversationId })} download={id + '-' + field + '.txt'}>{t('下载完整文本')}</a>
     </div>
-    {error ? <div role="alert">{error} <button type="button" className="cete_text_action" onClick={() => setRetry(retry + 1)}>{t('重试')}</button></div>
+    {error ? <Notice tone="error" actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => setRetry(retry + 1)}>{t('重试')}</button>}>{error}</Notice>
       : <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: '45vh', overflowY: 'auto' }} key={offset}>{page?.text ?? t('正在读取…')}</div>}
   </div>
 }

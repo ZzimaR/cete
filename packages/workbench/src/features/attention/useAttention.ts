@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ApprovalDecision, AttentionSnapshot } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
+import type { ApprovalDecision, AttentionSnapshot } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
 
 const EMPTY: AttentionSnapshot = { approvals: [], failures: [], tasks: [], running: [] }
 

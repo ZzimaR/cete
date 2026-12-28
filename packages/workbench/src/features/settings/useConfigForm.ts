@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ConfigPageForm } from '../ConfigPage.tsx'
+import type { ConfigPageForm } from './ConfigPage.tsx'
 import { useReported } from './rows.tsx'
 
 /** Read and write host configuration one key at a time. The pending choice shows until the host confirms it. */

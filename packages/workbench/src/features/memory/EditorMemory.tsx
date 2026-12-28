@@ -1,10 +1,11 @@
+import { Notice } from '../../components/ui/Notice.tsx'
 import { RuleText } from './LessonRule.tsx'
 import { SupportLabel } from './MemoryDetails.tsx'
 import { LifetimeBadge } from './MemoryLifetime.tsx'
 import { useEffect, useState } from 'react'
-import type { MemoryRecord, PublicBotRecord } from '../../shared/types.ts'
-import { ceteApi } from '../api.ts'
-import { t } from '../i18n.ts'
+import type { MemoryRecord, PublicBotRecord } from '@cete/contracts/types.ts'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
 import { lessonLabel } from './LessonOrigin.tsx'
 import { TYPE_LABELS } from './labels.ts'
 import { MemorySuggestionList } from './MemorySuggestion.tsx'
@@ -75,7 +76,7 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
       </div>
       {room && control}
       {targetId && <section className="cete_memory_records">
-        {error ? <div role="alert" className="cete_modal_error">{error}</div> : !records ? <div className="cete_hint">{t("加载中…")}</div> : <>
+        {error ? <Notice tone="error">{error}</Notice> : !records ? <div className="cete_hint">{t("加载中…")}</div> : <>
           {!!pending.length && <>
             <div className="cete_memory_line"><strong>{t("待确认")}</strong><span className="cete_hint">{t("确认或忽略后立即生效")}</span></div>
             <MemorySuggestionList suggestions={pending} bots={bots} onResolved={() => {

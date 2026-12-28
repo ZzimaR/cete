@@ -17,20 +17,7 @@ export const taskStyles = `
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-}
-.cete_tasks_head_actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.cete_tasks_err {
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--cete-err) 12%, transparent);
-  color: color-mix(in srgb, var(--cete-err) 60%, var(--cete-fg));
-  font-size: 13px;
-}
+}
 .cete_tasks_body {
   flex: 1;
   min-height: 0;
@@ -44,18 +31,7 @@ export const taskStyles = `
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-.cete_task_select {
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
-  background: var(--cete-surface-2);
-  color: var(--cete-fg);
-  font: inherit;
-  font-size: 13px;
-  max-width: 100%;
-}
+}
 .cete_task_input {
   flex: 1 1 200px;
   min-width: 0;
@@ -124,7 +100,7 @@ export const taskStyles = `
 }
 .cete_tasks_panel :is(article:hover,article:focus-within) { border-color: var(--cete-line-strong); }
 .cete_inbox_card_head,.cete_task_card_head,.cete_inbox_card_meta,.cete_task_card_meta,
-.cete_inbox_card_actions,.cete_result_missing,.cete_timeline_meta {
+.cete_inbox_card_actions,.cete_timeline_meta {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -272,12 +248,10 @@ export const taskStyles = `
   .cete_review_receipt .cete_findings { margin-block: 9px; gap: 8px; }
   .cete_receipt_bar .cete_text_action { min-height: 36px; }
 }
-.cete_result_missing { padding: 8px 16px; background: var(--cete-subtle); font-size: 13px; }
 @container tasks (max-width: 570px) {
   .cete_task_create { display: grid; grid-template-columns: minmax(0,1fr) auto; }
   .cete_task_create > input, .cete_task_create > button[type=submit] { grid-column: 1/-1; }
-  .cete_task_create > input { grid-row: 1; }
-  .cete_tasks_head_actions { margin-left: auto; }
+  .cete_task_create > input { grid-row: 1; }
   .cete_task_filters { flex-wrap: wrap; }
   .cete_inbox_card,.cete_task_card { padding: 10px 12px; }
   .cete_inbox_card_actions { gap: 5px; }
@@ -299,8 +273,7 @@ export const taskStyles = `
   .cete_task_card_meta { gap: 4px; }
   .cete_task_card_meta .cete_task_status { padding-inline: 5px; }
   .cete_tasks_head .cete_segment_opt { padding-inline: 7px; gap: 3px; }
-  .cete_tasks_head .cete_segment_opt svg { display: none; }
-  .cete_tasks_head_actions { gap: 2px; }
+  .cete_tasks_head .cete_segment_opt svg { display: none; }
 }
 .cete_reviews[data-compact=true] .cete_review_entry { margin: 0; padding: 0 0 8px; }
 .cete_reviews[data-compact=true] .cete_review_entry::before { display: none; }

@@ -1,12 +1,12 @@
-import { activityCounts, toolActivity, type Activity } from './workbench/toolActivity.ts'
-import { JudgmentNote, ReportMisuse } from './memory/JudgmentFeedback.tsx'
-import { MemoryUseHint } from './memory/MemoryUseHint.tsx'
-import { getLocale, localize, t } from './i18n.ts'
+import { activityCountLabel, activityCounts, stepActionLabel, toolActivity } from './toolActivity.ts'
+import { JudgmentNote, ReportMisuse } from '../memory/JudgmentFeedback.tsx'
+import { MemoryUseHint } from '../memory/MemoryUseHint.tsx'
+import { getLocale, localize, t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
-import type { ContextTrace, ToolStep } from '../shared/types.ts'
-import { Icon } from './icons.tsx'
-import { WorkspaceLink } from './WorkspaceLink.tsx'
-import { linkedFile, BotInlineChip, SafeMarkdown, useBotMention, type WorkspaceLinks } from './markdown.tsx'
+import type { ContextTrace, ToolStep } from '@cete/contracts/types.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { WorkspaceLink } from '../../components/markdown/WorkspaceLink.tsx'
+import { linkedFile, BotInlineChip, SafeMarkdown, useBotMention, type WorkspaceLinks } from '../../components/markdown/markdown.tsx'
 
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return t("0 秒")
@@ -83,30 +83,6 @@ export function ThinkingBlock({ text, live, startedAt, thinkingMs, only = false 
   )
 }
 
-const TOOL_DISPLAY_NAMES: Record<string, string> = localize({
-  cete_dm: "协作私信",
-  cete_handoff: "移交发言",
-  cete_delegate_async: "派发后台任务",
-  cete_task_status: "查询任务状态",
-  list: "列目录",
-  read: "读取",
-  write: "新建文件",
-  edit: "修改文件",
-  grep: "检索",
-  git_diff: "查看变更",
-  apply_patch: "应用补丁",
-})
-
-function prettyToolName(name: string): string {
-  return t(TOOL_DISPLAY_NAMES[name] ?? name.replace(/^mcp__/, '').replace(/__/g, ' · '))
-}
-
-function stepActionLabel(name: string, kind: Activity, running: boolean): string {
-  if (running && kind !== 'other') return activityLabels[kind][0]
-  if (Object.hasOwn(TOOL_DISPLAY_NAMES, name)) return t(TOOL_DISPLAY_NAMES[name]!)
-  return actionNames[kind] ?? prettyToolName(name)
-}
-
 function shortenPathArg(value: string, root?: string): string {
   if (!root) return value
   const normVal = value.replace(/\\/g, '/')
@@ -144,38 +120,19 @@ function prettyArgs(raw: string): string {
   return obj ? JSON.stringify(obj, null, 2) : raw
 }
 
-const activityLabels: Record<Activity, [string, string]> = localize({
-  command: ["运行命令", "执行命令 {count} 次"],
-  read: ["读取文件", "读取 {count} 次"],
-  edit: ["修改文件", "编辑 {count} 次"],
-  search: ["查找文件与内容", "检索 {count} 次"],
-  web: ["查询网页", "查询网页 {count} 次"],
-  image: ["查看图片", "查看图片 {count} 次"],
-  delegate: ["派发后台任务", "派发任务 {count} 次"],
-  consult: ["请教队友", "请教队友 {count} 次"],
-  handoff: ["移交发言", "接力 {count} 次"],
-  child: ["启动子代理", "已派出子代理 {count} 次"],
-  other: ["调用工具", "调用工具 {count} 次"],
-})
-
 /** What the finished steps did. Failures are shown next to it in their own colour. */
 export function processSummary(steps: ToolStep[], live = false): string {
   const { done, active, declined } = activityCounts(steps)
-  const highlights = Array.from(done, ([kind, count]) => t(activityLabels[kind][1], { count }))
+  const highlights = Array.from(done, ([kind, count]) => activityCountLabel(kind, count))
   if (active.length && !live) highlights.push(t("{count} 项没有返回结果", { count: active.length }))
   if (declined.length) highlights.push(t("{count} 项被你拒绝", { count: declined.length }))
   return highlights.join(' · ')
 }
 
-const actionNames: Partial<Record<Activity, string>> = localize({
-  command: "执行命令", read: "读取", edit: "编辑", web: "查询网页", search: "检索", image: "查看图片",
-  child: "启动子代理", delegate: "派发后台任务", handoff: "移交发言",
-})
-
 /** The running step in a few words, and what it works on. */
 export function stepSummary(step: ToolStep, root?: string): { label: string; target: string } {
   return {
-    label: stepActionLabel(step.name, toolActivity(step.name), true),
+    label: stepActionLabel(step.name, true),
     target: step.name === 'cete_dm' ? step.dmTargetName ?? '' : shortenPathArg(summarizeArgs(step.argsPreview), root),
   }
 }
@@ -264,7 +221,6 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
         const duration = waiting ? t("等你批准") : step.declined ? t("你已拒绝")
           : step.status === 'error' ? [t("失败"), time].filter(Boolean).join(' · ')
           : !live && step.status === 'running' ? t("未返回") : time
-        const kind = toolActivity(step.name)
         const isDm = step.name === 'cete_dm'
         const dmArgs = isDm ? parseArgs(step.argsPreview) : undefined
         const dmTarget = typeof dmArgs?.bot === 'string' ? dmArgs.bot.trim() : ''
@@ -289,7 +245,7 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
                 <span className="cete_step_icon" />
                 <span className="cete_dm_title">
                   <button type="button" className="cete_dm_toggle" aria-expanded={isOpen}
-                    onClick={() => setExpanded(isOpen ? null : step.callId)}>{t("协作私信")}</button>
+                    onClick={() => setExpanded(isOpen ? null : step.callId)}>{stepActionLabel(step.name, false)}</button>
                   {(!isOpen || step.resultPreview === undefined) && target}
                   {!isOpen && subStepCount > 0 ? <span className="cete_dm_subcount">· {t("{count} 步工具", { count: subStepCount })}</span> : null}
                 </span>
@@ -343,7 +299,7 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
             <button type="button" className="cete_step_head" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : step.callId)}>
               <span className="cete_step_icon" />
               <span className="cete_step_name" title={step.name}>
-                {stepActionLabel(step.name, kind, running)}
+                {stepActionLabel(step.name, running)}
               </span>
               <span className="cete_step_args" title={step.argsPreview}>{shortenPathArg(summarizeArgs(step.argsPreview), workspace?.root)}</span>
               <span className="cete_step_dur">{duration}</span>
