@@ -9,7 +9,9 @@ export function withStoreLock<T>(dir: string, write: () => T): T {
   if (!sqlite) throw new CeteError('Writing Cete data requires SQLite in the DSH runtime.', 'CETE_AGENT_UNAVAILABLE')
   const db = new sqlite.DatabaseSync(join(dir, 'store-lock.sqlite'))
   try {
-    db.exec('PRAGMA busy_timeout=5000; BEGIN IMMEDIATE')
+    // SQLite does not queue waiters, so several busy hosts can overtake one another for a while.
+    // Waiting longer keeps the write. The system frees the lock of a crashed host at once.
+    db.exec('PRAGMA busy_timeout=15000; BEGIN IMMEDIATE')
     return write()
   } finally {
     db.close()
