@@ -220,7 +220,7 @@ export const sidebarStyles = `
   display: flex;
   align-items: center;
   position: relative;
-  padding: 8px 10px;
+  padding: 6px 8px;
   border-top: 1px solid var(--cete-line);
   background: color-mix(in srgb, var(--cete-surface) 38%, transparent);
 }
@@ -234,7 +234,7 @@ export const sidebarStyles = `
   color: var(--cete-fg);
   background: none;
   border: none;
-  padding: 2px 6px;
+  padding: 5px 8px;
   border-radius: 10px;
   font: inherit;
   text-align: start;
@@ -284,8 +284,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
 .cete_viewer_upload { display: grid; place-items: center; width: 36px; height: 36px; border: 1px dashed var(--cete-line-strong); border-radius: 50%; corner-shape: round; color: var(--cete-fg-3); }
 .cete_viewer_options input { min-width: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .cete_viewer > svg, .cete_viewer_avatar { transition: transform var(--cete-move) ease; }
-  .cete_viewer:is(:hover,:focus-visible) .cete_viewer_avatar { transform: translateY(-1px) scale(1.04); }
+  .cete_viewer > svg { transition: transform var(--cete-move) ease; }
 }
 .cete_viewer:focus-visible,
 .cete_activity_open_btn:focus-visible,

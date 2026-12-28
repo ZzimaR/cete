@@ -131,7 +131,7 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select:open::picker-icon { transform: translateY(3px) rotate(225deg); }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select) {
     box-sizing: border-box; margin-block: 6px; padding: 6px;
-    min-width: max(anchor-size(width), 144px); max-width: min(420px, 94vw); max-height: min(330px, 46dvh);
+    min-width: max(anchor-size(width), 144px); max-width: min(320px, 94vw); max-height: min(330px, 46dvh);
     overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--cete-line-strong) transparent;
     color: var(--cete-fg); background: var(--cete-surface); border: 1px solid var(--cete-line);
     border-radius: 16px; box-shadow: var(--cete-picker-shadow); font: inherit;
@@ -152,9 +152,11 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select option:checked { font-weight: 550; }
   .cete_select option[hidden] { display: none; }
   /* Second line. It is not part of the option's text, so the closed field shows the name alone. */
+  .cete_select > select:has(option[data-sub])::picker(select) { min-width: max(anchor-size(width), 240px); }
   .cete_select option[data-sub] { flex-wrap: wrap; row-gap: 0; }
   .cete_select option[data-sub]::after {
-    content: attr(data-sub); order: 2; flex: 1 0 100%; box-sizing: border-box; padding-inline-start: 30px; font-size: 12px; font-weight: 400; color: var(--cete-fg-3);
+    /* As wide as the list, which follows the names and the field. A long line ends in an ellipsis. */
+    content: attr(data-sub); order: 2; flex: 1 0 100%; contain: inline-size; box-sizing: border-box; padding-inline-start: 30px; font-size: 12px; font-weight: 400; color: var(--cete-fg-3);
     overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select option:disabled { color: var(--cete-fg-4); cursor: default; }

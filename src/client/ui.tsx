@@ -27,7 +27,7 @@ export function CeteSelect({ value, options, onChange, placeholder = t("请选�
     <select className="cete_input" aria-label={ariaLabel} disabled={disabled} value={selected ? value : ''}
       onChange={event => onChange(event.target.value)}>
       {!selected && <option value="" disabled hidden>{placeholder}</option>}
-      {options.map(option => <option key={option.value} value={option.value} disabled={option.disabled} data-sub={option.sub}>
+      {options.map(option => <option key={option.value} value={option.value} disabled={option.disabled} data-sub={option.sub} title={option.sub}>
         {option.leading}<span>{option.label}</span>
       </option>)}
     </select>
