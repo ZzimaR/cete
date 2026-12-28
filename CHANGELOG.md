@@ -8,13 +8,17 @@
 
 - **更干净的左下角。** 只留头像和名字，整行都能点。设置和深浅色切换移进头像菜单，设置仍可用 `Ctrl+,` 打开。不再显示默认模型，未连接模型时才提示。
 - **新的默认主题「海雾」。** 冷白背景配深海蓝按钮。喜欢原来的样子，可以在「设置 → 外观 → 主题」里选「暖白」。每个主题都有浅色和深色，由下面的「显示模式」决定。两个主题里最浅的那档灰字都调深了一些，更容易看清。
-- **统一的弹出菜单。** 所有下拉和弹出菜单用同一套圆角、间距和阴影，深色下也能看清边缘。
+- **统一的弹出菜单。** 所有下拉和弹出菜单用同一套圆角、间距和阴影，深色下也能看清边缘。列表靠近窗口底部时向上展开，不再被截掉，较长的名称也能看全。智能体很多时列表最高 330 像素，超出后滚动，滚动条全软件统一为细圆条。
+- **弹窗都能用键盘操作。** 所有弹窗都能按 `Esc` 关闭，按 `Tab` 不会跑到后面的页面，关闭后回到原来的位置。有未保存的修改时仍会先问。
+- **标签页、数量标记、空白提示和时间统一写法。** 同样的控件在每个页面样子一致，方向键可以切换标签页。时间都写成「5 分钟前」，超过 7 天显示日期。
 
 ### English
 
 - **A tidier corner.** The bottom left shows just your avatar and name, and the whole row is clickable. Settings and the light and dark switch moved into the profile menu, and `Ctrl+,` still opens Settings. The default model is no longer shown there. A note appears only when no model is connected.
 - **Sea mist, a new default theme.** Cool white backgrounds and deep-sea blue buttons. To keep the earlier look, choose **Warm white** under **Settings → Appearance → Theme**. Each theme has a light and a dark version, set by **Mode** below it. The lightest grey text is easier to read in both themes.
-- **One style for menus.** Every dropdown and popup menu has the same corners, spacing and shadow, and its edge stays visible in dark mode.
+- **One style for menus.** Every dropdown and popup menu has the same corners, spacing and shadow, and its edge stays visible in dark mode. Lists near the bottom of the window open upward instead of being cut off, and longer names fit. With many agents a list stops at 330 pixels and scrolls, and every scrollbar is now the same thin bar.
+- **Every window works from the keyboard.** `Esc` closes every window, `Tab` no longer reaches the page behind it, and closing it returns you to where you were. Unsaved changes still ask first.
+- **Consistent tabs, counts, empty pages and times.** The same control looks the same on every page, and arrow keys move between tabs. Times read “5 min ago” everywhere, with a date after 7 days.
 
 ## v0.3.2 · 图表、公式、引用与更简单的记忆界面 / Diagrams, formulas, quotes and simpler memory screens
 

@@ -1,3 +1,4 @@
+import { Tabs } from '../Tabs.tsx'
 import { branchableMessageIds } from '../../shared/sessions/branch.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { MessageRecord, PublicBotRecord } from '../../shared/types.ts'
@@ -6,6 +7,7 @@ import { shortcutKeys } from '../shortcuts.ts'
 import { channelGroupName, readChannelGroups } from './channelGroups.ts'
 import { avatarFor } from './display.tsx'
 import { HistorySearch } from '../WorkspaceTools.tsx'
+import { Dialog, DialogHead } from '../Dialog.tsx'
 import { Icon } from '../icons.tsx'
 import { ceteApi } from '../api.ts'
 import { sessionTitle, type WorkSession, type WorkSessions } from './useWorkSessions.ts'
@@ -36,14 +38,6 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
   const [history, setHistory] = useState(false)
   const [numbered] = useState(order)
   const close = () => sessions.setBrowser(false)
-  useEffect(() => {
-    // The focused submit button can be disabled while searching, leaving focus on body.
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.isComposing && event.target === document.body) sessions.setBrowser(false)
-    }
-    window.addEventListener('keydown', onEscape)
-    return () => window.removeEventListener('keydown', onEscape)
-  }, [sessions.setBrowser])
   const targets = new Map(bots.map(bot => [bot.id, displayBotName(bot.id, bot.name)]))
   const needle = query.trim().toLocaleLowerCase()
   const direct = bots.filter(bot => bot.kind === 'bot')
@@ -92,11 +86,10 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
       setBusy(false)
     }
   }
-  return <div className="cete_backdrop" onClick={e => { if (e.target === e.currentTarget) close() }}>
-    <section className="cete_modal cete_sessions_browser cete_session_search" role="dialog" aria-modal="true" aria-label={t("查找会话")}
+  return <Dialog className="cete_sessions_browser cete_session_search" label={t("查找会话")}
+      onClose={() => { if (editing) setEditing(undefined); else close() }}
       onKeyDown={e => {
         if (e.nativeEvent.isComposing) return
-        if (e.key === 'Escape') { e.stopPropagation(); if (editing) setEditing(undefined); else close(); return }
         const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
         if (!step || history || !(e.target instanceof HTMLElement) || !e.target.matches('input[type=search], .cete_session_hit')) return
         e.preventDefault()
@@ -104,12 +97,8 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
         stops[Math.max(0, Math.min(stops.length - 1, stops.indexOf(e.target) + step))]?.focus()
       }}>
       <div className="cete_modal_head">
-        <div className="cete_segment">
-          <button type="button" className="cete_segment_opt" aria-pressed={!history} data-active={!history}
-            onClick={() => { resetSearch(); setHistory(false) }}>{t("查找会话")}</button>
-          <button type="button" className="cete_segment_opt" aria-pressed={history} data-active={history}
-            onClick={() => { resetSearch(); setHistory(true) }}>{t("历史搜索")}</button>
-        </div>
+        <Tabs label={t("搜索方式")} value={history ? 'history' : 'sessions'} onChange={view => { resetSearch(); setHistory(view === 'history') }}
+          items={[{ id: 'sessions', label: t("查找会话") }, { id: 'history', label: t("历史搜索") }]} />
         <select className="cete_input cete_session_scope" aria-label={t("搜索范围")} value={scope}
           onChange={event => { resetSearch(); setScope(event.target.value) }}>
           <option value="">{t("全部智能体与群聊")}</option>
@@ -128,7 +117,7 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
           initialQuery={query} onQueryChange={setQuery} onSelect={onHistorySelect} />
       </div> : <>
       <div className="cete_session_filters">
-        <input type="search" autoFocus className="cete_input" value={query} maxLength={200} aria-label={t("搜索智能体、群聊或会话")}
+        <input type="search" data-autofocus className="cete_input" value={query} maxLength={200} aria-label={t("搜索智能体、群聊或会话")}
           placeholder={t("搜索智能体、群聊或会话")} onChange={e => { resetSearch(); setQuery(e.target.value) }}
           onKeyDown={e => {
             if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
@@ -173,8 +162,7 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
         </div>)}
       </div>
       </>}
-    </section>
-  </div>
+  </Dialog>
 }
 
 export function SessionHandoff({ bots, targetId, messages, close, start, sessions }: {
@@ -212,16 +200,11 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
     }
   }
   const destination = bots.find(bot => bot.id === target)
-  return <div className="cete_backdrop" onClick={e => { if (e.target === e.currentTarget) close() }}>
-    <section className="cete_modal cete_sessions_browser" role="dialog" aria-modal="true" aria-label={t("带交接内容新建")}
-      onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.stopPropagation(); close() } }}>
-      <div className="cete_modal_head"><strong>{t("带交接内容新建")}</strong>
-        <button className="cete_icon_btn" aria-label={t("关闭")} onClick={close}><Icon name="close" /></button></div>
+  return <Dialog className="cete_sessions_browser" label={t("带交接内容新建")} onClose={close}>
+      <DialogHead title={t("带交接内容新建")} onClose={close} />
       <div className="cete_modal_body">
-        <div className="cete_segment">
-          <button type="button" className="cete_segment_opt" data-active={!branch} disabled={busy} onClick={() => setBranch(false)}>{t("交接草稿")}</button>
-          <button type="button" className="cete_segment_opt" data-active={branch} disabled={busy} onClick={() => setBranch(true)}>{t("从消息分支")}</button>
-        </div>
+        <Tabs label={t("新建方式")} value={branch ? 'branch' : 'draft'} disabled={busy} onChange={view => setBranch(view === 'branch')}
+          items={[{ id: 'draft', label: t("交接草稿") }, { id: 'branch', label: t("从消息分支") }]} />
         {branch ? <>
           <p className="cete_hint">{t("在同一智能体或群聊下新建会话，只保留截至所选消息的可用对话文字。")}</p>
           {eligible.size ? <div className="cete_session_excerpt" aria-label={t("选择分支起点")}>
@@ -233,7 +216,7 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
           {error && <div role="alert" className="cete_modal_error">{error}</div>}
           <button type="button" className="cete_btn cete_btn_primary" disabled={!selected || busy} onClick={() => void fork()}>{t("新建会话")}</button>
         </> : <>
-        <label>{t("交接给")}<select autoFocus className="cete_input" value={target} onChange={e => setTarget(e.target.value)}>
+        <label>{t("交接给")}<select data-autofocus className="cete_input" value={target} onChange={e => setTarget(e.target.value)}>
           {bots.map(bot => <option key={bot.id} value={bot.id}>{bot.kind === 'room' ? '# ' : '@ '}{displayBotName(bot.id, bot.name)}</option>)}
         </select></label>
         {destination?.kind === 'room' && <p className="cete_hint">{destination.memberIds.map(id => bots.find(b => b.id === id)?.name).filter(Boolean).join('、')}</p>}
@@ -249,6 +232,5 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
         </button>
         </>}
       </div>
-    </section>
-  </div>
+  </Dialog>
 }

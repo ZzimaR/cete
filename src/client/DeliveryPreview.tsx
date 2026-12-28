@@ -105,7 +105,7 @@ export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout
     setWide(false)
     requestAnimationFrame(() => {
       if (trigger?.isConnected) trigger.focus()
-      else host.current?.querySelector<HTMLElement>('.cete_composer_input, .cete_header_more summary')?.focus()
+      else host.current?.querySelector<HTMLElement>('.cete_composer_input, .cete_header_more')?.focus()
     })
   }
   const resize = (n: number) => setWidth(Math.max(32, Math.min(68, Math.round(n))))
@@ -159,7 +159,7 @@ export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout
                     {lang && lang.length <= 4 ? <span className="cete_file_kind" data-lang={lang} aria-hidden="true">{lang.toUpperCase()}</span>
                       : <Icon name={tab.file ? 'file' : 'globe'} size={15} />}
                     <bdi>{label(tab)}</bdi>
-                    {tab.file?.change && <span className="cete_tab_diff_tag">{t("差异")}</span>}
+                    {tab.file?.change && <span className="cete_chip">{t("差异")}</span>}
                   </button>
                   {tabs.length > 1 && <button className="cete_icon_btn" type="button"
                     aria-label={t("关闭标签页 {name}", { name: label(tab) })} onClick={() => close(tab)}><Icon name="close" size={13} /></button>}

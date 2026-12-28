@@ -16,7 +16,7 @@ const shell = page.locator('.cete_shell')
 const editor = shell.locator('.cete_agent_page, .cete_editor_modal')
 async function checkLayout() {
   assert.deepEqual(await editor.evaluate(root => [root, ...root.querySelectorAll(
-    '.cete_modal_body, .cete_editor_memory, .cete_memory_line, .cete_memory_entry, .cete_memory_control, .cete_mem_suggest, .cete_modal_tabs'
+    '.cete_modal_body, .cete_editor_memory, .cete_memory_line, .cete_memory_entry, .cete_memory_control, .cete_mem_suggest, .cete_line_tabs'
   )].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
 }
 async function shot(name) {
@@ -24,8 +24,7 @@ async function shot(name) {
   if (process.env.CETE_SHOTS) await editor.screenshot({ path: process.env.CETE_SHOTS + '/' + name + '.png', animations: 'disabled' })
 }
 async function selectPlace(center, name) {
-  await center.getByRole('button', { name: '记忆范围' }).click()
-  await center.getByRole('option', { name, exact: true }).click()
+  await center.getByRole('combobox', { name: '记忆范围' }).selectOption({ label: name })
 }
 async function selectStatus(center, name) {
   await center.getByRole('button', { name: '筛选', exact: true }).click()
@@ -209,8 +208,7 @@ try {
   await selectStatus(center, '使用中')
   // Only the approved conclusion crosses the boundary. The source remains private.
   await choose(legacy, '共享结论')
-  await legacy.getByRole('button', { name: '共享到群聊' }).click()
-  await page.getByRole('option', { name: room.name, exact: true }).click()
+  await legacy.getByRole('combobox', { name: '共享到群聊' }).selectOption({ label: room.name })
   const statement = legacy.getByRole('textbox', { name: '可共享的结论' })
   assert.equal(await statement.inputValue(), '')
   await statement.fill('每周五前核对月报数字。')
@@ -226,14 +224,12 @@ try {
   assert.equal(await pinInRoom.isChecked(), false)
   await pinInRoom.check()
   // Switching recipients must not carry the previous draft or priority.
-  await legacy.getByRole('button', { name: '共享到群聊' }).click()
-  await page.getByRole('option', { name: '复核讨论组', exact: true }).click()
+  await legacy.getByRole('combobox', { name: '共享到群聊' }).selectOption({ label: '复核讨论组' })
   assert.equal(await statement.inputValue(), '')
   assert.equal(await pinInRoom.isChecked(), false)
   assert.equal(await legacy.getByRole('button', { name: '保存为群决定' }).isDisabled(), true)
   await statement.fill('不应转给原群。')
-  await legacy.getByRole('button', { name: '共享到群聊' }).click()
-  await page.getByRole('option', { name: room.name, exact: true }).click()
+  await legacy.getByRole('combobox', { name: '共享到群聊' }).selectOption({ label: room.name })
   assert.equal(await statement.inputValue(), '')
   await statement.fill('每周五前核对月报数字。')
   await pinInRoom.check()
@@ -274,8 +270,7 @@ try {
   await selectStatus(center, '已过期 ?1')
   await center.getByRole('button', { name: '重新启用' }).click()
   const changeMode = async name => {
-    await form.getByRole('button', { name: '保留方式' }).click()
-    await form.getByRole('option', { name }).click()
+    await form.getByRole('combobox', { name: '保留方式' }).selectOption({ label: name })
   }
   await changeMode('到指定日期过期')
   assert.ok(await form.locator('input[type=date]').inputValue())
@@ -290,7 +285,7 @@ try {
     await page.setViewportSize({ width, height: width > 400 ? 900 : 820 })
     await page.mouse.move(0, 0)
     await center.evaluate(el => { el.scrollTop = 0 })
-    assert.deepEqual(await center.evaluate(el => [el, ...el.querySelectorAll('.cete_memory_bar,.cete_memory_card,.cete_place,.cete_select_value_text')]
+    assert.deepEqual(await center.evaluate(el => [el, ...el.querySelectorAll('.cete_memory_bar,.cete_memory_card,.cete_place')]
       .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
     if (process.env.CETE_SHOTS && width > 320) await center.screenshot({ path: process.env.CETE_SHOTS + '/simple-' + width + '.png', animations: 'disabled' })
   }

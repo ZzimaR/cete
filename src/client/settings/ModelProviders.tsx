@@ -1,3 +1,4 @@
+import { Tabs } from '../Tabs.tsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { DesktopSettings, SettingsPatch, TestConnectionResult } from '../../shared/desktop.ts'
 import {
@@ -19,7 +20,7 @@ import {
 import { effortNames, supportedEfforts, type Effort } from '../../shared/reasoning.ts'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
-import { useShellDialog } from '../workbench/useShellDialog.ts'
+import { Dialog, DialogHead } from '../Dialog.tsx'
 import { modelLabel } from '../workbench/display.tsx'
 import { connectedProviders, connectProvider, keyPages, keyProblem, providerName, testNote } from './connection.ts'
 import { deepSeekIcon } from './deepseek-icon.ts'
@@ -93,7 +94,6 @@ type DialogView =
 function ProviderDialog({ settings, view, setView, onClose }: {
   settings: DesktopSettings; view: DialogView; setView: (view: DialogView) => void; onClose: () => void
 }) {
-  const dialog = useShellDialog()
   const connected = connectedProviders(settings)
   const target = view.kind === 'choose' ? undefined : view.id
   const name = view.kind === 'choose' ? t("添加服务商")
@@ -103,21 +103,17 @@ function ProviderDialog({ settings, view, setView, onClose }: {
   const back = view.kind === 'key' && view.replace || view.kind === 'custom' && view.id
     ? () => setView({ kind: 'models', id: target! })
     : view.kind === 'key' || view.kind === 'custom' ? () => setView({ kind: 'choose' }) : undefined
-  return <dialog ref={dialog} className="cete_modal cete_provider_dialog" aria-label={name} onCancel={onClose}
-    onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}
-    onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
-    <div className="cete_modal_head">
+  return <Dialog className="cete_provider_dialog" label={name} onClose={onClose}>
+    <DialogHead title={name} onClose={onClose}>
       {back && <button type="button" className="cete_icon_btn" aria-label={t("返回")} onClick={back}><Icon name="arrowLeft" /></button>}
-      <strong className="cete_modal_title">{name}</strong>
-      <button type="button" className="cete_icon_btn" aria-label={t("关闭")} onClick={onClose}><Icon name="close" /></button>
-    </div>
+    </DialogHead>
     <div className="cete_modal_body" key={view.kind + (target ?? '')}>
       {view.kind === 'choose' && <ChooseProvider settings={settings} connected={connected} setView={setView} />}
       {view.kind === 'key' && <KeyForm id={view.id} replace={view.replace} onDone={fresh => setView({ kind: 'models', id: view.id, fresh })} />}
       {view.kind === 'custom' && <CustomForm view={view} settings={settings} onDone={(id, fresh) => setView({ kind: 'models', id, fresh })} />}
       {view.kind === 'models' && <ProviderModels id={view.id} fresh={view.fresh} settings={settings} setView={setView} onClose={onClose} />}
     </div>
-  </dialog>
+  </Dialog>
 }
 
 function ChooseProvider({ settings, connected, setView }: {
@@ -253,11 +249,8 @@ function CustomForm({ view, settings, onDone }: {
       <input className="cete_input" autoFocus={view.local} spellCheck={false} value={url} disabled={busy}
         placeholder={protocol === 'anthropic' ? 'https://api.example.com/anthropic' : 'https://api.example.com/v1'} onChange={change(setUrl)} /></label>
     {!view.local && <div className="cete_field"><span className="cete_label">{t("接口格式")}</span>
-      <div className="cete_segment" role="radiogroup" aria-label={t("接口格式")}>
-        {([['openai', t("OpenAI 兼容")], ['anthropic', 'Anthropic']] as const).map(([value, label]) =>
-          <button key={value} type="button" role="radio" aria-checked={protocol === value} className="cete_segment_opt" data-active={protocol === value}
-            disabled={busy} onClick={() => setProtocol(value)}>{label}</button>)}
-      </div></div>}
+      <Tabs kind="choice" label={t("接口格式")} value={protocol} onChange={setProtocol} disabled={busy}
+        items={[{ id: 'openai', label: t("OpenAI 兼容") }, { id: 'anthropic', label: 'Anthropic' }]} /></div>}
     {!view.local && <label className="cete_field"><span className="cete_label">{t("API 密钥（可留空）")}</span>
       <input type="password" className="cete_input" autoComplete="off" spellCheck={false} value={key} disabled={busy}
         placeholder={view.id && settings.configuredProviders[view.id] ? moved ? t("地址已改，请重新填写密钥") : t("已保存，留空则不变") : ''}

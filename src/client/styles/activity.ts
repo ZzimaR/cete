@@ -31,19 +31,6 @@ export const activityStyles = `
   to { opacity: 1; transform: none; }
 }
 
-.cete_tab_count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--cete-subtle);
-  color: var(--cete-fg-3);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
 
 .cete_conversation_panel {
   position: relative; width: min(var(--cete-right-panel-w, clamp(302px, 36cqw, 460px)), 100%); display: flex; flex-direction: column;

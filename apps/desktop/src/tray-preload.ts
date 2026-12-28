@@ -1,11 +1,20 @@
 import { ipcRenderer } from 'electron'
 import type { DesktopAppearance } from '../../../src/shared/desktop.ts'
+import { defaultTheme, themes, type ThemeColor, type ThemeName } from '../../../src/shared/themes/index.ts'
 import type { TraySummary } from './transport.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const number = (n: number) => n.toLocaleString('en-US')
 
+/** The panel is its own page, so it takes the few colors it needs from the workbench theme. */
+function paint(theme: ThemeName) {
+  for (const name of ['fg', 'fg-3', 'fg-4', 'canvas', 'line-strong', 'on-accent'] satisfies ThemeColor[]) {
+    document.documentElement.style.setProperty('--' + name, `light-dark(${themes[theme].colors[name].join(', ')})`)
+  }
+}
+
 window.addEventListener('DOMContentLoaded', () => {
+  paint(defaultTheme)
   for (const id of ['open', 'settings', 'refresh']) {
     el(id).addEventListener('click', () => ipcRenderer.send('tray:action', id))
   }
@@ -14,7 +23,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const en = appearance.language === 'en'
     document.documentElement.lang = appearance.language
     document.documentElement.style.colorScheme = appearance.theme === 'system' ? 'light dark' : appearance.theme
-    document.documentElement.dataset.palette = appearance.palette
+    paint(appearance.palette)
     document.title = en ? 'Cete · Overview' : 'Cete · 概览'
     el('today').textContent = en ? 'Today’s usage · UTC' : '今日用量 · UTC'
     el('running').textContent = en ? 'Running' : '运行中'

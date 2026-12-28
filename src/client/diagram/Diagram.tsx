@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
-import { useShellDialog } from '../workbench/useShellDialog.ts'
+import { Dialog } from '../Dialog.tsx'
 import type { DiagramImage, DrawDiagram } from './asset.ts'
 
 let loading: Promise<DrawDiagram> | undefined
@@ -83,11 +83,8 @@ export function Diagram({ code, source }: { code: string; source: (action?: Reac
 }
 
 function LargeDiagram({ image, onClose }: { image: DiagramImage; onClose: () => void }) {
-  const dialog = useShellDialog()
-  return <dialog ref={dialog} className="cete_modal cete_diagram_large" aria-label={t("图表")} onCancel={onClose}
-    onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}
-    onClick={event => { if (event.target === event.currentTarget) onClose() }}>
+  return <Dialog className="cete_diagram_large" label={t("图表")} onClose={onClose}>
     <button type="button" className="cete_icon_btn" aria-label={t("关闭")} onClick={onClose}><Icon name="close" /></button>
     <div><img src={image.url} alt={t("图表")} style={{ minWidth: Math.min(image.width, 1600) }} /></div>
-  </dialog>
+  </Dialog>
 }

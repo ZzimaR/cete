@@ -1,31 +1,23 @@
+import { defaultTheme, themeNames, themeVariables } from '../../shared/themes/index.ts'
+
+/* A theme replaces only the neutrals. Everything derived from them follows. */
+const otherThemes = themeNames.filter(name => name !== defaultTheme).map(name =>
+  `:is(.cete_shell, .cete_cfg_shell, .cete_tool_card)[data-cete-palette=${name}] { ${themeVariables(name)} }`).join('\n')
+
 export const foundationStyles = `
 /* ── Tokens ─────────────────────────────────────────────────────────────────── */
 .cete_shell, .cete_cfg_shell, .cete_tool_card {
   /* Inherit the host's active color scheme, including manual theme changes.
      Scope the compatibility colors to Cete and its nested controls. */
-  --cete-canvas: light-dark(#fafcfd, #171c22);
-  --cete-rail: light-dark(#edf2f6, #11161b);
-  --cete-surface: light-dark(#ffffff, #20272f);
-  --cete-surface-2: light-dark(#f0f4f8, #28313b);
-  --cete-session-selected: light-dark(#ffffff, #2c3641);
-  --cete-accent: light-dark(#17324f, #e6eef6);
-  --cete-on-accent: light-dark(#ffffff, #12181f);
+  ${themeVariables(defaultTheme)}
   --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 7%, transparent);
   --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 55%, transparent);
-  --cete-fg: light-dark(#16212c, #e8edf2);
-  --cete-fg-2: light-dark(#354453, #ccd5de);
-  --cete-fg-3: light-dark(#4d5c6b, #a1aebb);
-  --cete-fg-4: light-dark(#5e6c7a, #91a0ad);
-  --cete-line: light-dark(#17324f17, #dcebfa18);
-  --cete-line-strong: light-dark(#17324f2e, #dcebfa30);
-  --cete-hover: light-dark(#17324f0b, #dcebfa12);
   --cete-active: var(--cete-accent-soft);
   --cete-subtle: color-mix(in srgb, var(--cete-fg) 5%, transparent);
   --cete-peach: light-dark(#c25e1e, #f4a261);
   --cete-sky: light-dark(#2563eb, #60a5fa);
   --cete-amber: light-dark(#b45309, #f5bd5c);
   --cete-brand: light-dark(#2e5be8, #709bff);
-  --cete-tip: light-dark(#17222d, #303b47);
   --cete-brand-soft: color-mix(in srgb, var(--cete-brand) 11%, transparent);
   --dsw-alias-bg-base: var(--cete-canvas);
   --dsw-specific-sidebar-fill: var(--cete-rail);
@@ -67,24 +59,7 @@ export const foundationStyles = `
   accent-color: var(--cete-accent);
 }
 
-/* The warm palette replaces only the neutrals. Everything derived from them follows. */
-:is(.cete_shell, .cete_cfg_shell, .cete_tool_card)[data-cete-palette=warm] {
-  --cete-canvas: light-dark(#f9f8f5, #1f1f1e);
-  --cete-rail: light-dark(#f1f0ec, #191918);
-  --cete-surface: light-dark(#ffffff, #282826);
-  --cete-surface-2: light-dark(#f3f2ee, #30302e);
-  --cete-session-selected: light-dark(#ffffff, #343431);
-  --cete-accent: light-dark(#1d1d1c, #f5f4ef);
-  --cete-on-accent: light-dark(#ffffff, #1b1b1a);
-  --cete-fg: light-dark(#1d1d1c, #f0efe9);
-  --cete-fg-2: light-dark(#3d3d3a, #d4d3cd);
-  --cete-fg-3: light-dark(#575652, #a8a7a2);
-  --cete-fg-4: light-dark(#6c6b67, #9f9e98);
-  --cete-line: light-dark(#1d1d1a14, #f4f3ed18);
-  --cete-line-strong: light-dark(#1d1d1a29, #f4f3ed30);
-  --cete-hover: light-dark(#1d1d1a0a, #f4f3ed12);
-  --cete-tip: light-dark(#20201f, #353532);
-}
+${otherThemes}
 
 .cete_shell {
   width: 100%;
@@ -125,15 +100,16 @@ export const foundationStyles = `
   -webkit-box-shadow: 0 0 0 1000px var(--cete-surface) inset;
   -webkit-text-fill-color: var(--cete-fg);
 }
-.cete_shell ::-webkit-scrollbar { width: 8px; height: 8px; }
-.cete_shell ::-webkit-scrollbar-thumb {
-  background: var(--dsw-alias-scrollbar-bg-l2, rgba(128, 128, 128, 0.25));
+/* One scrollbar everywhere: thin, round and without arrows. Setting scrollbar-width or scrollbar-color brings the system's back. */
+:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar { width: 8px; height: 8px; }
+:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--cete-fg) 18%, transparent);
   border-radius: 10px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-.cete_shell ::-webkit-scrollbar-thumb:hover { background-color: var(--dsw-alias-scrollbar-hover-l2, rgba(128, 128, 128, 0.4)); }
-.cete_shell ::-webkit-scrollbar-track { background: transparent; }
+:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--cete-fg) 34%, transparent); }
+:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar-track { background: transparent; }
 
 /* ── Generic controls ───────────────────────────────────────────────────────── */
 .cete_icon_btn {
@@ -176,6 +152,7 @@ export const foundationStyles = `
   padding: 0 7px;
   border-radius: 6px;
   font-size: 11px;
+  font-style: normal;
   font-weight: 500;
   white-space: nowrap;
   flex: none;
@@ -184,6 +161,7 @@ export const foundationStyles = `
 }
 .cete_chip[data-tone='agent'] { background: color-mix(in srgb, var(--cete-ok) 13%, transparent); color: var(--cete-ok); }
 .cete_chip[data-tone='warn'] { background: color-mix(in srgb, var(--cete-amber) 14%, transparent); color: var(--cete-amber); }
+.cete_chip[data-tone='error'] { background: color-mix(in srgb, var(--cete-err) 12%, transparent); color: var(--cete-err); }
 .cete_chip[data-tone='room'] { background: color-mix(in srgb, var(--cete-done) 13%, transparent); color: var(--cete-done); }
 .cete_chip[data-tone='model'] {
   background: transparent;
@@ -269,6 +247,8 @@ export const foundationStyles = `
   0%, 100% { filter: brightness(1); }
   50% { filter: brightness(1.12); }
 }
+/* The letter is a picture, not part of the name next to it. */
+.cete_av_letter::before { content: attr(data-text); }
 .cete_av_letter {
   color: #fff;
   font-weight: 700;

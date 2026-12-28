@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
-import { useShellDialog } from '../workbench/useShellDialog.ts'
+import { Dialog, DialogHead } from '../Dialog.tsx'
 import { clampOffset, cropArea, MAX_ZOOM, type Offset } from './crop.ts'
 
 const STAGE = 240
@@ -27,7 +27,6 @@ export function PhotoEditor({ file, size, onDone, onAnother, onClose }: {
   onAnother: () => void
   onClose: () => void
 }) {
-  const dialog = useShellDialog()
   const image = useRef<HTMLImageElement>(null)
   const grab = useRef<{ x: number; y: number; from: Offset } | undefined>(undefined)
   const [url, setUrl] = useState('')
@@ -78,20 +77,15 @@ export function PhotoEditor({ file, size, onDone, onAnother, onClose }: {
     onDone(canvas.toDataURL('image/webp', 0.9))
   }
 
-  return <dialog ref={dialog} className="cete_modal cete_photo_dialog" aria-label={t("调整头像")} onCancel={event => { event.preventDefault(); onClose() }}
+  return <Dialog className="cete_photo_dialog" label={t("调整头像")} onClose={onClose}
     onKeyDown={event => {
-      if (event.key === 'Escape') event.stopPropagation()
       // Enter must not submit the form behind this dialog.
       if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault()
         if (natural && !failed) finish()
       }
-    }}
-    onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
-    <div className="cete_modal_head">
-      <strong className="cete_modal_title">{t("调整头像")}</strong>
-      <button type="button" className="cete_icon_btn" title={t("关闭")} aria-label={t("关闭")} onClick={onClose}><Icon name="close" /></button>
-    </div>
+    }}>
+    <DialogHead title={t("调整头像")} onClose={onClose} />
     <div className="cete_modal_body">
       {failed ? <p className="cete_photo_error" role="alert">{t("这张图片打不开，请换一张 JPG、PNG 或 WebP。")}</p> : <>
         <div className="cete_photo_stage" tabIndex={0} role="group" aria-label={t("拖动图片，或用方向键移动")} data-ready={!!natural || undefined}
@@ -121,5 +115,5 @@ export function PhotoEditor({ file, size, onDone, onAnother, onClose }: {
       <button type="button" className="cete_btn" onClick={onClose}>{t("取消")}</button>
       <button type="button" className="cete_btn cete_btn_primary" disabled={!natural || failed} onClick={finish}>{t("使用")}</button>
     </div>
-  </dialog>
+  </Dialog>
 }

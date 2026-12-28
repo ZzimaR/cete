@@ -217,7 +217,7 @@ export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, 
       ) : (
         <>
           {photo ? <img src={photo} alt="" draggable={false} onError={() => setMissing(photo)} />
-            : <span className="cete_av_letter" style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }}>{letter}</span>}
+            : <span className="cete_av_letter" data-text={letter} style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }} />}
           {state === 'thinking' || state === 'working' || state === 'failed' ? <StatusGlyph state={state} /> : null}
         </>
       )}

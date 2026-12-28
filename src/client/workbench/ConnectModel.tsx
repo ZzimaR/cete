@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import type { CeteStatusSnapshot } from '../../shared/types.ts'
 import { isBuiltInProvider, official, providers, type BuiltInProviderId } from '../../shared/providers.ts'
 import { t } from '../i18n.ts'
+import { Dialog, DialogHead } from '../Dialog.tsx'
 import { Icon } from '../icons.tsx'
 import { connectProvider, providerName } from '../settings/connection.ts'
 import { useDesktopSettings } from '../settings/useDesktopSettings.ts'
@@ -48,7 +49,7 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
         onChange={event => { setChoice(event.target.value as BuiltInProviderId); reset() }}>
         {(Object.keys(providers) as BuiltInProviderId[]).map(id => <option key={id} value={id}>{providerName(id)}</option>)}
       </select>
-      <input ref={input} type="password" className="cete_input" autoFocus={autoFocus} autoComplete="off" spellCheck={false}
+      <input ref={input} type="password" className="cete_input" data-autofocus={autoFocus} autoComplete="off" spellCheck={false}
         aria-label={t("API 密钥")} placeholder={provider === official ? 'sk-…' : t("粘贴 API 密钥")}
         aria-invalid={Boolean(problem)} aria-describedby={problem ? problemId : undefined}
         value={key} disabled={busy} onChange={event => { setKey(event.target.value); reset() }} />
@@ -79,15 +80,11 @@ export function ConnectModel({ status, onCheck, ...form }: Props & { status?: Ce
 
 /** Shown when a message was sent before any model was connected. */
 export function ConnectDialog({ onClose, ...form }: Props & { onClose: () => void }) {
-  return <div className="cete_backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}
-    onKeyDown={event => { if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.stopPropagation(); onClose() } }}>
-    <section className="cete_modal cete_connect_dialog" role="dialog" aria-modal="true" aria-label={t("先连接一个模型")}>
-      <div className="cete_modal_head"><strong>{t("先连接一个模型")}</strong>
-        <button type="button" className="cete_icon_btn" aria-label={t("关闭")} onClick={onClose}><Icon name="close" /></button></div>
-      <div className="cete_modal_body">
-        <p className="cete_hint">{t("草稿已保留，连接成功后会自动发送。")}</p>
-        <ConnectForm {...form} autoFocus />
-      </div>
-    </section>
-  </div>
+  return <Dialog className="cete_connect_dialog" label={t("先连接一个模型")} onClose={onClose}>
+    <DialogHead title={t("先连接一个模型")} onClose={onClose} />
+    <div className="cete_modal_body">
+      <p className="cete_hint">{t("草稿已保留，连接成功后会自动发送。")}</p>
+      <ConnectForm {...form} autoFocus />
+    </div>
+  </Dialog>
 }

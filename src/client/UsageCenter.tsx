@@ -1,3 +1,4 @@
+import { Tabs } from './Tabs.tsx'
 import { PageHeader } from './workbench/PageFrame.tsx'
 import { useEffect, useRef, useState } from 'react'
 import type { PublicBotRecord } from '../shared/types.ts'
@@ -5,7 +6,7 @@ import type { Breakdown, Budget, Range, Totals, UsageChange, UsageReport } from 
 import { ceteApi } from './api.ts'
 import { displayBotName, t } from './i18n.ts'
 import { Icon } from './icons.tsx'
-import { CeteSelect } from './ui.tsx'
+import { CeteSelect, Empty } from './ui.tsx'
 import { avatarFor } from './workbench/display.tsx'
 
 const money = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 })
@@ -162,21 +163,8 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
       <div className="cete_tasks_panel cete_usage">
       <div className="cete_usage_scroll">
         <div className="cete_usage_toolbar">
-          <div className="cete_usage_seg" role="group" aria-label={t("统计范围")}>
-            {(Object.keys(ranges) as Range[]).map(key => (
-              <button
-                key={key}
-                type="button"
-                className="cete_usage_seg_btn"
-                disabled={busy}
-                data-active={key === range}
-                aria-pressed={key === range}
-                onClick={() => setRange(key)}
-              >
-                {ranges[key]}
-              </button>
-            ))}
-          </div>
+          <Tabs kind="choice" label={t("统计范围")} value={range} onChange={setRange} disabled={busy}
+            items={(Object.keys(ranges) as Range[]).map(key => ({ id: key, label: ranges[key] }))} />
           <div className="cete_usage_toolbar_meta">
             {busy && <span className="cete_usage_loading" role="status"><span className="cete_spinner" />{t("正在加载…")}</span>}
             <span className="cete_chip">UTC</span>
@@ -279,7 +267,7 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
                   </div>
                 </>
               ) : (
-                <p className="cete_usage_empty_text">{t("所选时段暂无调用。升级后的新请求会在这里显示。")}</p>
+                <Empty>{t("所选时段暂无调用。升级后的新请求会在这里显示。")}</Empty>
               )}
 
               {!!v.unknown && (
@@ -290,24 +278,8 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
             </div>
 
             <div className="cete_usage_box cete_usage_breakdown">
-              <div className="cete_usage_tabs" role="group" aria-label={t("分组维度")}>
-                {(Object.keys(groups) as Group[]).map(key => {
-                  const count = data.groups[key].length
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      className="cete_filter_pill cete_usage_tab"
-                      data-active={key === group}
-                      aria-pressed={key === group}
-                      onClick={() => setGroup(key)}
-                    >
-                      <span>{groups[key]}</span>
-                      {count > 0 && <span className="cete_usage_tab_count">{count}</span>}
-                    </button>
-                  )
-                })}
-              </div>
+              <Tabs label={t("分组维度")} value={group} onChange={setGroup}
+                items={(Object.keys(groups) as Group[]).map(key => ({ id: key, label: groups[key], count: data.groups[key].length }))} />
 
               <div className="cete_usage_table">
                 {rows.length > 0 ? (
@@ -363,7 +335,7 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
                     </tbody>
                   </table>
                 ) : (
-                  <div className="cete_usage_empty">{t("暂无数据")}</div>
+                  <Empty>{t("暂无数据")}</Empty>
                 )}
               </div>
             </div>
@@ -404,7 +376,7 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
                             <span className="cete_usage_limit_amount">
                               {b.period !== 'task' ? `${money(b.spent)} / ` : ''}{money(b.limit)}
                             </span>
-                            <span className="cete_badge" data-tone={b.block ? 'error' : undefined}>
+                            <span className="cete_chip" data-tone={b.block ? 'error' : undefined}>
                               {b.block ? t("超额限制") : t("仅提醒")}
                             </span>
                           </div>

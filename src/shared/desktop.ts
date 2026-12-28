@@ -1,4 +1,4 @@
-import type { Palette } from './palette.ts'
+import type { ThemeName } from './themes/index.ts'
 import type { Effort } from './reasoning.ts'
 import type { CustomProvider, CustomProviderId, Protocol, ProviderId } from './providers.ts'
 
@@ -99,7 +99,7 @@ export interface BackupStatus {
   previous?: string
 }
 
-export type DesktopAppearance = { language: 'zh' | 'en'; theme: 'light' | 'dark' | 'system'; palette: Palette }
+export type DesktopAppearance = { language: 'zh' | 'en'; theme: 'light' | 'dark' | 'system'; palette: ThemeName }
 
 export interface DesktopBridge {
   setAppearance(appearance: DesktopAppearance): Promise<void>

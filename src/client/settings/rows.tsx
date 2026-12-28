@@ -1,3 +1,4 @@
+import { Tabs } from '../Tabs.tsx'
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
@@ -59,12 +60,8 @@ export function Choice<T extends string | number>({ label, hint, value, options,
           if (next) onChange(next[0])
         }}>
         {options.map(([option, name]) => <option key={option} value={option} data-swatch={swatches ? option : undefined}>{name}</option>)}
-      </select> : <div className="cete_set_segments" role="radiogroup" aria-label={label} aria-describedby={describedBy}>
-        {options.map(([option, name]) => <label key={option}>
-          <input type="radio" name={id} checked={value === option} disabled={disabled} onChange={() => onChange(option)} />
-          <span>{name}</span>
-        </label>)}
-      </div>}
+      </select> : <Tabs kind="choice" label={label} describedBy={describedBy} value={value} onChange={onChange} disabled={disabled}
+        items={options.map(([option, name]) => ({ id: option, label: name }))} />}
     </div>
   </div>
 }

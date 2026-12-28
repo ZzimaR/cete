@@ -4,29 +4,27 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Cete · 概览</title>
 <style>
-:root { color-scheme: light dark; --ink:light-dark(#16212c,#e8edf2); --muted:light-dark(#4d5c6b,#a1aebb);
-  --line:light-dark(#d5dde4,#3a4550); --paper:light-dark(#fafcfd,#171c22); --output:light-dark(#7d8b98,#a1aebb); background:var(--paper); color:var(--ink);
+/* The colors come from the theme, see tray-preload.ts. */
+:root { color-scheme: light dark; background:var(--canvas); color:var(--fg);
   font:13px 'Segoe UI','Microsoft YaHei',sans-serif; font-variant-numeric:tabular-nums }
-:root[data-palette=warm] { --ink:light-dark(#20201f,#f5f4ef); --muted:light-dark(#605f5c,#b6b5b0);
-  --line:light-dark(#dad9d4,#41413e); --paper:light-dark(#f9f8f5,#1f1f1e); --output:light-dark(#85847f,#aaa9a4) }
 body { margin:0; padding:17px 20px; user-select:none }
 header,footer,section,.row { display:flex; align-items:center; justify-content:space-between }
 header strong { font-size:17px; display:flex; align-items:center; gap:8px }
-svg { color:var(--ink) }
-small,.row,section { font-size:12px; color:var(--muted) }
+svg { color:var(--fg) }
+small,.row,section { font-size:12px; color:var(--fg-3) }
 main { margin:18px 0 14px }
 #tokens { font-size:32px; font-weight:600; letter-spacing:-1px; margin-right:6px }
-.bar { display:flex; height:6px; border-radius:6px; overflow:hidden; margin:12px 0 8px; background:var(--line) }
-.bar i { background:var(--ink) } .bar b { background:var(--output) }
-section { text-align:center; padding:12px 0; border-block:1px solid var(--line) }
-section div { flex:1 } section div+div { border-left:1px solid var(--line) }
-section b { color:var(--ink); display:block; font-size:18px; font-weight:600 }
+.bar { display:flex; height:6px; border-radius:6px; overflow:hidden; margin:12px 0 8px; background:var(--line-strong) }
+.bar i { background:var(--fg) } .bar b { background:var(--fg-4) }
+section { text-align:center; padding:12px 0; border-block:1px solid var(--line-strong) }
+section div { flex:1 } section div+div { border-left:1px solid var(--line-strong) }
+section b { color:var(--fg); display:block; font-size:18px; font-weight:600 }
 footer { margin-top:13px }
 button { cursor:pointer; background:transparent; color:inherit; border:0; border-radius:8px; padding:8px 13px; font:inherit }
-button:hover { background:var(--line) }
-button:focus-visible { outline:2px solid var(--ink); outline-offset:2px }
-#open { background:var(--ink); color:light-dark(white,#1b1b1a); font-weight:600; min-width:114px }
-#open:hover { background:light-dark(#3e3e3d,#d7d6d1) }
+button:hover { background:var(--line-strong) }
+button:focus-visible { outline:2px solid var(--fg); outline-offset:2px }
+#open { background:var(--fg); color:var(--on-accent); font-weight:600; min-width:114px }
+#open:hover { background:color-mix(in srgb,var(--fg) 86%,var(--canvas)) }
 @media(prefers-reduced-motion:no-preference){ .bar>* { transition:width .3s ease } }
 </style>
 <header><strong><svg width="25" height="22" viewBox="0 0 25 22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M2 8 Q7 3 12 8 T23 8 M2 14 Q7 9 12 14 T23 14"/></svg>Cete</strong><small id="provider"></small></header>

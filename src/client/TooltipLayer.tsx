@@ -116,6 +116,13 @@ export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<H
     const tipRect = node.getBoundingClientRect()
     const gap = 7
     const margin = 8
+    // Beside an open list, so the note never covers the next option.
+    if (tip.target instanceof HTMLOptionElement) {
+      const right = rect.right + 24
+      node.style.left = `${Math.round(right + tipRect.width + margin <= window.innerWidth ? right : Math.max(margin, rect.left - tipRect.width - 16))}px`
+      node.style.top = `${Math.round(Math.max(margin, Math.min(window.innerHeight - tipRect.height - margin, rect.top + (rect.height - tipRect.height) / 2)))}px`
+      return
+    }
     const preferBottom = rect.top < tipRect.height + gap + 12
     const top = preferBottom
       ? Math.min(window.innerHeight - tipRect.height - margin, rect.bottom + gap)

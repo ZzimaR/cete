@@ -81,7 +81,7 @@ try {
   await editorModal.getByLabel('名称').fill(projName)
   await editorModal.getByRole('tab', { name: /成员与协作/ }).click()
   await editorModal.locator('.cete_member_pick').filter({ hasText: botName }).click()
-  await editorModal.getByRole('button', { name: '单轮' }).click()
+  await editorModal.getByRole('radio', { name: '单轮' }).click()
   await editorModal.getByRole('tab', { name: '群聊记忆' }).click()
   await editorModal.getByLabel(/群备忘/).fill(`初始群备忘：${projSecret}`)
   await editorModal.getByRole('button', { name: '创建群聊' }).click()

@@ -1,5 +1,6 @@
+import { Tabs } from '../Tabs.tsx'
 import { PageHeader } from '../workbench/PageFrame.tsx'
-import { localize, t } from '../i18n.ts'
+import { getLocale, localize, t } from '../i18n.ts'
 import React, { useMemo, useState } from 'react'
 import type { PublicBotRecord, SkillRecord, SkillSource } from '../../shared/types.ts'
 import { SKILL_TEMPLATES, type SkillTemplate } from '../../shared/templates.ts'
@@ -203,26 +204,10 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
     <div className="cete_center_view">
       <p className="cete_hint">{t("沉淀可复用的工作方法。技能支持「始终启用 / 智能匹配 / 手动调用」，也可以在输入框输入 / 直接调用。")}</p>
       <div className="cete_center_toolbar">
-        <div className="cete_segment" role="tablist" aria-label={t("技能来源筛选")}>
-          {([
-            ['all', `${t("全部")} (${skills.length})`],
-            ['manual', t("手动创建")],
-            ['learned', t("对话沉淀")],
-            ['builtin', t("内置模板")],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              className="cete_segment_opt"
-              aria-selected={filter === key}
-              data-active={filter === key}
-              onClick={() => setFilter(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs label={t("技能来源筛选")} value={filter} onChange={setFilter} items={[
+          { id: 'all', label: `${t("全部")} (${skills.length})` }, { id: 'manual', label: t("手动创建") },
+          { id: 'learned', label: t("对话沉淀") }, { id: 'builtin', label: t("内置模板") },
+        ]} />
         <div className="cete_center_filters">
           <input
             className="cete_input"
@@ -439,7 +424,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
                   <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {skill.history.map(snap => (
                       <div key={snap.version} className="cete_trace_item" style={{ justifyContent: 'space-between' }}>
-                        <span className="cete_hint">v{snap.version} · {new Date(snap.savedAtMs).toLocaleString()}</span>
+                        <span className="cete_hint">v{snap.version} · {new Date(snap.savedAtMs).toLocaleString(getLocale())}</span>
                         <button
                           type="button"
                           className="cete_link_btn"

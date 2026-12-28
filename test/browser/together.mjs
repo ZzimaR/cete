@@ -82,7 +82,7 @@ try {
     for (const root of ['.cete_item[data-channel=true][data-selected=true]', '.cete_session_select']) {
       const tile = shell.locator(root).locator(avatar)
       await tile.waitFor({ state: 'visible' })
-      if (!zh) assert.equal(await tile.textContent(), 'P')
+      if (!zh) assert.equal(await tile.getAttribute('data-text'), 'P')
     }
 
     const input = shell.locator('.cete_composer_input')

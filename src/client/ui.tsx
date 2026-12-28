@@ -1,25 +1,18 @@
 import { t } from './i18n.ts'
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, { useId, useRef, useState } from 'react'
 import { Icon } from './icons.tsx'
 
 export interface SelectOption {
   value: string
   label: string
-  hint?: string
+  /** Shown under the name while the list is open. */
   sub?: string
   leading?: React.ReactNode
   disabled?: boolean
 }
 
-export function CeteSelect({
-  value,
-  options,
-  onChange,
-  placeholder = t("请选择…"),
-  disabled = false,
-  ariaLabel,
-  compact = false,
-}: {
+/** The browser's own select, so the keyboard, touch and long lists work. `styles/select.ts` draws it. */
+export function CeteSelect({ value, options, onChange, placeholder = t("请选择…"), disabled, ariaLabel, compact }: {
   value: string
   options: readonly SelectOption[]
   onChange: (value: string) => void
@@ -28,87 +21,17 @@ export function CeteSelect({
   ariaLabel?: string
   compact?: boolean
 }) {
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const listId = useId()
-  const selected = options.find(opt => opt.value === value)
-
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.isComposing) {
-        e.preventDefault()
-        e.stopPropagation()
-        setOpen(false)
-      }
-    }
-    window.addEventListener('mousedown', onPointerDown)
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      window.removeEventListener('mousedown', onPointerDown)
-      window.removeEventListener('keydown', onKeyDown, true)
-    }
-  }, [open])
-
-  return (
-    <div className={`cete_select${compact ? ' cete_select_compact' : ''}`} ref={rootRef} data-open={open}>
-      <button
-        type="button"
-        className="cete_select_trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-label={ariaLabel}
-        disabled={disabled}
-        onClick={() => setOpen(v => !v)}
-      >
-        <span className="cete_select_value">
-          {selected?.leading ? <span className="cete_select_leading">{selected.leading}</span> : null}
-          <span className="cete_select_value_text">{selected ? selected.label : placeholder}</span>
-        </span>
-        <span className="cete_select_chevron" aria-hidden="true">
-          <Icon name="chevronDown" size={14} />
-        </span>
-      </button>
-      {open ? (
-        <div id={listId} className="cete_select_menu" role="listbox" aria-label={ariaLabel}>
-          {options.map(opt => {
-            const isSelected = opt.value === value
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                disabled={opt.disabled}
-                className="cete_select_option"
-                data-selected={isSelected}
-                onClick={() => {
-                  onChange(opt.value)
-                  setOpen(false)
-                }}
-              >
-                <span className="cete_select_option_main">
-                  {opt.leading ? <span className="cete_select_leading">{opt.leading}</span> : null}
-                  <span className="cete_select_option_body">
-                    <span className="cete_select_option_row">
-                      <span className="cete_select_option_label">{opt.label}</span>
-                      {opt.hint ? <span className="cete_select_option_hint">{opt.hint}</span> : null}
-                    </span>
-                    {opt.sub ? <span className="cete_select_option_sub">{opt.sub}</span> : null}
-                  </span>
-                </span>
-                {isSelected ? <Icon name="check" size={13} /> : null}
-              </button>
-            )
-          })}
-        </div>
-      ) : null}
-    </div>
-  )
+  const selected = options.find(option => option.value === value)
+  return <span className={compact ? 'cete_select cete_select_compact' : 'cete_select'}>
+    {selected?.leading && <span className="cete_select_leading" aria-hidden="true">{selected.leading}</span>}
+    <select className="cete_input" aria-label={ariaLabel} disabled={disabled} value={selected ? value : ''}
+      onChange={event => onChange(event.target.value)}>
+      {!selected && <option value="" disabled hidden>{placeholder}</option>}
+      {options.map(option => <option key={option.value} value={option.value} disabled={option.disabled} data-sub={option.sub} title={option.sub}>
+        {option.leading}<span>{option.label}</span>
+      </option>)}
+    </select>
+  </span>
 }
 
 export function TagChipsInput({
@@ -224,4 +147,9 @@ export function SmoothCollapse({
       </div>
     </div>
   )
+}
+
+/** Said in place of a list that has nothing in it. */
+export function Empty({ lead, title, fill, children }: { lead?: React.ReactNode; title?: string; fill?: boolean; children: React.ReactNode }) {
+  return <div className="cete_empty" role="status" data-fill={fill || undefined}>{lead}{title && <strong>{title}</strong>}<span>{children}</span></div>
 }

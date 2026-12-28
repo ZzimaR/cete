@@ -18,8 +18,7 @@ export const providerStyles = `
 .cete_provider_empty { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding: 18px 0; }
 .cete_provider_empty > span { flex: 1 1 260px; font-size: 13px; line-height: 1.6; color: var(--cete-fg-3); }
 
-.cete_provider_dialog { width: min(520px, 100%); height: fit-content; margin: auto; padding: 0; color: var(--cete-fg); }
-.cete_provider_dialog:not([open]) { display: none; }
+.cete_provider_dialog { width: min(520px, 100%); }
 .cete_provider_dialog .cete_modal_head { gap: 8px; }
 .cete_provider_dialog .cete_modal_title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_provider_group h4 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--cete-fg-3); }
@@ -62,10 +61,7 @@ export const providerStyles = `
 }
 .cete_model_search:focus-within { box-shadow: inset 0 0 0 1px var(--cete-accent-ring); }
 .cete_model_menu .cete_model_search { margin-bottom: 4px; }
-.cete_select_menu .cete_model_search { position: sticky; top: 0; z-index: 1; flex: none; background: var(--cete-surface-2); }
-.cete_select_menu .cete_model_heading { padding-top: 8px; }
-.cete_model_empty { margin: 0; padding: 14px 10px; font-size: 13px; text-align: center; color: var(--cete-fg-3); }
-.cete_provider_list { max-height: min(320px, 42dvh); margin-inline: -8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--cete-line-strong) transparent; }
+.cete_provider_list { max-height: min(320px, 42dvh); margin-inline: -8px; overflow-y: auto; overscroll-behavior: contain; }
 .cete_provider_list :is(label, button) {
   display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 10px;
   background: none; color: var(--cete-fg); font: inherit; font-size: 13px; text-align: start; cursor: pointer;

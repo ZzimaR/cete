@@ -109,13 +109,13 @@ try {
   // 2. Switch Room Mode to Coordinator
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await shell.getByTitle('切换协作模式').click()
-  await shell.getByRole('button', { name: /总管统筹/ }).click()
-  await shell.locator('.cete_mode_pill[data-mode="coordinator"]').filter({ hasText: '总管' }).waitFor()
+  await shell.getByRole('menuitemradio', { name: /总管统筹/ }).click()
+  await shell.locator('.cete_mode_pill').filter({ hasText: '总管' }).waitFor()
 
   // 3. Configure per-role deniedTools on Agent bot Orca (inside folded Advanced section)
   await shell.locator('.cete_item').filter({ has: page.getByText('Orca', { exact: true }) }).click()
-  await shell.getByLabel('更多会话操作').click()
-  await shell.locator('.cete_header_more').getByRole('button', { name: '编辑', exact: true }).click()
+  await shell.locator('.cete_header_more').click()
+  await shell.getByRole('menuitem', { name: '编辑', exact: true }).click()
   await shell.getByRole('tab', { name: '文件与权限' }).click()
   const restrictions = [/\(bash\)/, /\(write\)/].map(name => shell.getByRole('button', { name }))
   for (const chip of restrictions) {
@@ -125,8 +125,8 @@ try {
   await shell.locator('.cete_agent_save').waitFor({ state: 'detached' })
   await shell.getByRole('button', { name: '返回', exact: true }).click()
   // Re-open the page and verify the saved tool restrictions.
-  await shell.getByLabel('更多会话操作').click()
-  await shell.locator('.cete_header_more').getByRole('button', { name: '编辑', exact: true }).click()
+  await shell.locator('.cete_header_more').click()
+  await shell.getByRole('menuitem', { name: '编辑', exact: true }).click()
   await shell.getByRole('tab', { name: '文件与权限' }).click()
   for (const chip of restrictions) assert.equal(await chip.getAttribute('aria-pressed'), 'true')
   await shell.getByRole('button', { name: '返回', exact: true }).click()
@@ -136,8 +136,7 @@ try {
   await openUtility(shell, '定时任务')
   const schedDialog = shell.locator('.cete_page')
   await schedDialog.getByLabel('任务名称').fill('早报定时')
-  await schedDialog.getByRole('button', { name: '目标会话' }).click()
-  await schedDialog.getByRole('option', { name: /^Moby/ }).click()
+  await schedDialog.getByRole('combobox', { name: '目标会话' }).selectOption({ label: 'Moby' })
   await schedDialog.getByLabel('任务内容').fill('生成每日简报')
   await schedDialog.getByLabel(/Cron 表达式/).fill('0 9 * * *')
   await schedDialog.getByLabel('启用定时执行').uncheck()
@@ -193,7 +192,7 @@ try {
   await shell.getByRole('listbox', { name: '快捷技能' }).getByText('/深度调研', { exact: true }).waitFor()
   await composer.press('Enter')
   await shell.getByRole('button', { name: '消息工具' }).click()
-  await shell.getByRole('button', { name: /后台并行/ }).click()
+  await shell.getByRole('menuitemradio', { name: /后台并行/ }).click()
   await composer.fill('Second queued message')
   await composer.press('Enter')
   await shell.locator('.cete_queue_bar').getByText('Second queued message', { exact: true }).waitFor()
@@ -205,8 +204,8 @@ try {
 
   // 8. Delete dialog inside BotEditorModal: toggling workspace cleanup checkbox must NOT close modal
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
-  await shell.getByLabel('更多会话操作').click()
-  await shell.locator('.cete_header_more').getByRole('button', { name: '编辑', exact: true }).click()
+  await shell.locator('.cete_header_more').click()
+  await shell.getByRole('menuitem', { name: '编辑', exact: true }).click()
   await shell.getByRole('button', { name: '删除', exact: true }).click()
   const delConfirm = shell.getByRole('alertdialog')
   await delConfirm.waitFor()

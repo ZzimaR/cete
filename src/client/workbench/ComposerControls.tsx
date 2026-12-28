@@ -4,6 +4,7 @@ import { initialWriteCwds } from '../WorkspaceFoldersField.tsx'
 import { ReasoningWaves } from '../ReasoningWaves.tsx'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
+import { closePopover, Popover } from '../Popover.tsx'
 import { deepSeekIcon } from '../settings/deepseek-icon.ts'
 
 /** The session choice that means the same as the agent's own setting, when there is one. */
@@ -36,49 +37,14 @@ export function permissionSummary(bot: PublicBotRecord) {
   }
 }
 
-export function PickerMenu({ id, label, children, onDismiss, anchor }: {
-  id: string; label: string; anchor?: string; children: React.ReactNode; onDismiss?: () => void
+/** Opens above the message box, with its name on top. */
+export function PickerMenu({ id, label, children, onDismiss, align = 'end' }: {
+  id: string; label: string; align?: 'start' | 'end'; children: React.ReactNode; onDismiss?: () => void
 }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
-  const placeNow = () => {
-    const panel = ref.current
-    const group = anchor ? document.getElementById(anchor) : panel?.parentElement?.querySelector('.cete_model_picker')
-    if (!panel || !group) return
-    const rect = group.getBoundingClientRect()
-    panel.style.left = Math.max(8, Math.min((anchor ? rect.left : rect.right - panel.offsetWidth), innerWidth - panel.offsetWidth - 8)) + 'px'
-    panel.style.top = Math.max(8, rect.top - panel.offsetHeight - 7) + 'px'
-  }
-  useLayoutEffect(() => {
-    const panel = ref.current
-    const group = anchor ? document.getElementById(anchor) : panel?.parentElement?.querySelector('.cete_model_picker')
-    if (!open || !panel || !group) return
-    placeNow()
-    const observer = new ResizeObserver(placeNow)
-    observer.observe(panel)
-    observer.observe(group)
-    window.addEventListener('resize', placeNow)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', placeNow)
-    }
-  }, [open, anchor])
-  return <div ref={ref} id={id} popover="auto" role="dialog" aria-label={label} className="cete_model_menu"
-    data-ready={open} onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}
-    onToggle={event => {
-      const panel = event.currentTarget
-      const shown = panel.matches(':popover-open')
-      if (shown) placeNow()
-      setOpen(shown)
-      if (!shown) return onDismiss?.()
-      const focus = panel.querySelector<HTMLElement>('input[type=range], input[type=search]')
-        ?? panel.querySelector<HTMLElement>('[aria-pressed=true]') ?? panel.querySelector('button')
-      panel.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
-      focus?.focus({ preventScroll: true })
-    }}>
-    <div className="cete_model_heading">{label}</div>
+  return <Popover id={id} label={label} side="above" align={align} className="cete_model_menu" onChange={open => { if (!open) onDismiss?.() }}>
+    <div className="cete_menu_title">{label}</div>
     {children}
-  </div>
+  </Popover>
 }
 
 /** Two overlapping swells. Change speed without jumping to a different phase mid-drag. */
@@ -144,7 +110,7 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
     const option = options[next]
     if (!option || busy) return cancel()
     if (!inherited && option.id === selected) {
-      document.getElementById(id)?.hidePopover()
+      closePopover(id)
       return cancel()
     }
     // Keep both labels on the chosen level while the host persists the setting.
@@ -196,17 +162,17 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
     </div>
     {!busy && preview !== undefined && pointer.current === null &&
       <div className="cete_effort_hint">{t("按 Enter 确认，Esc 取消")}</div>}
-    {reset && <button type="button" className="cete_effort_reset" disabled={busy} onClick={reset}>
+    {reset && <button type="button" className="cete_menu_row cete_effort_reset" disabled={busy} onClick={reset}>
       <span>{t("跟随默认")}{standard && <small>{standard}</small>}</span>{inherited && <Icon name="check" size={15} />}
     </button>}
     {error && <div role="alert">{t("设置未保存")}</div>}
   </PickerMenu>
 }
 
-export function ProjectAccess({ bot, id, menu, summary }: { bot: PublicBotRecord; id: string; menu: string; summary?: string }) {
+export function ProjectAccess({ bot, menu, summary }: { bot: PublicBotRecord; menu: string; summary?: string }) {
   const label = summary ?? permissionSummary(bot)
   const title = [bot.name, t("项目目录与权限"), label].join(' · ')
-  return <button type="button" className="cete_project_access" id={id} popoverTarget={menu} title={title} aria-label={title}
+  return <button type="button" className="cete_project_access" popoverTarget={menu} title={title} aria-label={title}
     aria-haspopup="dialog">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -231,7 +197,7 @@ export function ModelControl<T extends string>({ model, deepSeek, reasoning, sco
   const title = [model, scope].join(' · ')
   const effortTitle = [t("推理强度"), effort?.name, t("只用于当前会话")].join(' · ')
   return <>
-    <div className="cete_model_picker" role="group" aria-label={t("模型与推理")}>
+    <div className="cete_model_picker" data-popover-anchor="" role="group" aria-label={t("模型与推理")}>
       <button type="button" className="cete_model_edit" title={title} aria-label={title}
         popoverTarget={modelTarget} onClick={onEdit} aria-haspopup="dialog">
         {deepSeek ? <img width="18" height="14" src={deepSeekIcon} alt="" /> : <Icon name="layers" size={15} />}

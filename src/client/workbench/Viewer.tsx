@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { PhotoEditor, PhotoInput } from '../avatars/PhotoEditor.tsx'
 import { PORTRAITS, portraitFor, type Portrait } from '../avatars/portraits.ts'
-import { menuHighlight } from '../menuHighlight.ts'
+import { closePopover, Popover } from '../Popover.tsx'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 import { shortcutKeys } from '../shortcuts.ts'
@@ -79,15 +79,9 @@ export function Viewer({ identity, warning, dark, onSettings, onToggleTheme, onU
   const [temporary, setTemporary] = useState(false)
   const preferences = useWorkbenchPreferences()
   const url = identity?.avatarUrl
-  const trigger = useRef<HTMLButtonElement>(null)
-  const root = useRef<HTMLDivElement>(null)
   const panel = useId()
   const name = (identity ? identity.name : nickname) || t("我")
-  const close = (restore = false) => {
-    setOpen(false)
-    setDraft(undefined)
-    if (restore) trigger.current?.focus()
-  }
+  const close = () => closePopover(panel)
   useEffect(() => {
     const changed = (event: StorageEvent) => {
       if (event.key === nicknameKey || !event.key) setNickname(localName())
@@ -96,23 +90,8 @@ export function Viewer({ identity, warning, dark, onSettings, onToggleTheme, onU
     return () => window.removeEventListener('storage', changed)
   }, [])
   useEffect(() => { close() }, [identity])
-  useEffect(() => {
-    if (!open) return
-    const outside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) close()
-    }
-    document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
-  }, [open])
-  return <div ref={root} className="cete_viewer_wrap" onKeyDown={event => {
-    if (open && event.key === 'Escape' && !event.nativeEvent.isComposing) {
-      event.stopPropagation()
-      close(true)
-    }
-  }} onBlur={event => {
-    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close()
-  }}>
-    <button className="cete_viewer" type="button" ref={trigger} aria-expanded={open} aria-controls={open ? panel : undefined} onClick={() => open ? close() : setOpen(true)}>
+  return <div className="cete_viewer_wrap">
+    <button className="cete_viewer" type="button" aria-expanded={open} popoverTarget={panel}>
       <ViewerAvatar key={url} portrait={preferences.portrait} url={preferences.portrait ? undefined : url} />
       <span className="cete_viewer_copy">
         <bdi>{name}</bdi>
@@ -120,10 +99,13 @@ export function Viewer({ identity, warning, dark, onSettings, onToggleTheme, onU
       </span>
       <Icon name="chevronDown" size={14} />
     </button>
-    {open && <div id={panel} className="cete_viewer_options cete_tracking" {...menuHighlight}>
+    <Popover id={panel} label={t("我的菜单")} side="above" fit className="cete_viewer_options" onChange={shown => {
+      setOpen(shown)
+      if (!shown) setDraft(undefined)
+    }}>{() => <>
       <small>{identity?.source ?? (temporary || preferences.temporary ? t("仅本次有效") : t("本机资料"))}</small>
       <PortraitPicker picked={preferences.portrait} url={url} onUpload={() => input.current?.click()} />
-      {!identity && (draft === undefined ? <button type="button" onClick={() => setDraft(nickname)}>
+      {!identity && (draft === undefined ? <button type="button" className="cete_menu_row" onClick={() => setDraft(nickname)}>
         <Icon name="edit" size={15} />{t("编辑本机昵称")}
       </button> : <form onSubmit={event => {
         event.preventDefault()
@@ -134,25 +116,25 @@ export function Viewer({ identity, warning, dark, onSettings, onToggleTheme, onU
           else localStorage.removeItem(nicknameKey)
           setTemporary(false)
         } catch { setTemporary(true) }
-        close(true)
+        close()
       }}>
         <input className="cete_input" autoFocus maxLength={32} aria-label={t("本机昵称")}
           placeholder={t("本机昵称")} value={draft} onChange={event => setDraft(event.target.value)} />
         <button type="submit" aria-label={t("保存昵称")}><Icon name="check" size={16} /></button>
       </form>)}
-      <button type="button" onClick={() => { close(); onSettings() }}>
+      <button type="button" className="cete_menu_row" onClick={() => { close(); onSettings() }}>
         <Icon name="settings" size={15} />{t("设置")}<kbd aria-hidden="true">{shortcutKeys('settings')}</kbd>
       </button>
-      <button type="button" onClick={onToggleTheme}>
+      <button type="button" className="cete_menu_row" onClick={onToggleTheme}>
         <Icon name={dark ? 'sun' : 'moon'} size={15} />{dark ? t("切换到浅色") : t("切换到深色")}
       </button>
-      <button type="button" onClick={() => { close(); onUsage() }}>
+      <button type="button" className="cete_menu_row" onClick={() => { close(); onUsage() }}>
         <Icon name="chart" size={15} />{t("用量与预算")}
       </button>
-      <button type="button" onClick={() => { close(); onGuide() }}>
+      <button type="button" className="cete_menu_row" onClick={() => { close(); onGuide() }}>
         <Icon name="book" size={15} />{t("使用指南")}
       </button>
-    </div>}
+    </>}</Popover>
     <PhotoInput inputRef={input} onPick={setFile} />
     {file && <PhotoEditor file={file} size={128} onAnother={() => input.current?.click()} onClose={() => setFile(undefined)}
       onDone={portrait => { updatePreferences({ portrait }); setFile(undefined) }} />}

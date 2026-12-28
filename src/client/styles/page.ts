@@ -24,8 +24,7 @@ export const pageStyles = `
 .cete_agent_page { container: agent-page / inline-size; }
 .cete_agent_page .cete_agent_row:focus-visible { outline-offset: -2px; }
 .cete_agent_tabs { gap: 10px; margin: 0; padding-inline: max(28px, calc((100% - 780px) / 2)); scrollbar-width: none; }
-.cete_agent_tabs .cete_modal_tab { padding: 10px 6px 12px; font-size: 14px; }
-.cete_agent_tabs .cete_modal_tab[data-active=true] { color: var(--cete-fg); font-weight: 600; }
+.cete_agent_tabs .cete_line_tab { padding: 10px 6px 12px; font-size: 14px; }
 .cete_agent_scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; padding: 26px 28px 72px; }
 .cete_agent_page .cete_set_body { gap: 30px; }
 .cete_agent_about { margin: 0 0 -10px; color: var(--cete-fg-2); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
@@ -54,7 +53,6 @@ export const pageStyles = `
 .cete_agent_row small[data-tone=busy] { color: var(--cete-ok); }
 .cete_agent_row em { flex: 0 1 auto; min-width: 0; font-style: normal; font-size: 13px; color: var(--cete-fg-3); }
 .cete_agent_row time { flex: none; font-size: 12px; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
-.cete_agent_empty { margin: 0; padding: 18px 0; color: var(--cete-fg-3); font-size: 13px; }
 .cete_agent_rooms { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 9px 0; font-size: 14px; }
 .cete_agent_delta ins { color: var(--cete-ok); text-decoration: none; }
 .cete_agent_delta del { color: var(--cete-err); text-decoration: none; }
@@ -82,7 +80,7 @@ export const pageStyles = `
 @container agent-page (max-width: 560px) {
   .cete_agent_row { width: calc(100% + 32px); margin-inline: -16px; padding-inline: 16px; }
   .cete_agent_tabs { padding-inline: 12px; gap: 4px; }
-  .cete_agent_tabs .cete_modal_tab { font-size: 13px; }
+  .cete_agent_tabs .cete_line_tab { font-size: 13px; }
   .cete_agent_scroll { padding: 18px 12px 84px; }
   .cete_agent_row em { max-width: 48%; }
   .cete_agent_now { flex-wrap: wrap; padding-block: 12px; }

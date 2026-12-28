@@ -29,7 +29,7 @@ try {
   await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async backdrop => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
-    else if (!await shell.locator('.cete_backdrop').isVisible()) await backdrop.click({ position: { x: 4, y: 4 } })
+    else if (!await shell.locator('dialog:modal').isVisible()) await backdrop.click({ position: { x: 4, y: 4 } })
   }, { noWaitAfter: true })
   const store = new CeteStore(CETE_MEMORY_FIXTURE_DIR, { seedDefaults: false })
   const members = [
@@ -129,8 +129,7 @@ try {
   await openMore(shell, 'memory')
   assert.equal(await note.inputValue(), draft)
   const changeAudience = async name => {
-    await button(center, '记忆作用域').click()
-    await page.getByRole('option', { name, exact: true }).click()
+    await center.getByRole('combobox', { name: '记忆作用域' }).selectOption({ label: name })
   }
   await changeAudience('群聊记忆（单个群聊）')
   assert.equal(await note.inputValue(), '')
@@ -163,8 +162,7 @@ try {
   assert.ok(await button(center, '保存记忆').isEnabled())
   await center.locator('.cete_center_editor').getByText('取消', { exact: true }).click()
   assert.equal((await memories())[0].dmOnly, true)
-  await button(center, '记忆范围').click()
-  await center.getByRole('option', { name: '产品研发群', exact: true }).click()
+  await center.getByRole('combobox', { name: '记忆范围' }).selectOption({ label: '产品研发群' })
   await center.getByText(draft, { exact: true }).first().waitFor({ state: 'hidden' })
   await page.setViewportSize({ width: 375, height: 810 })
   await center.getByText(/还没有专属记忆/).waitFor()

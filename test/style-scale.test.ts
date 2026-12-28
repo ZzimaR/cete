@@ -41,3 +41,17 @@ test('Transitions and one-off animations share the motion tokens', () => {
 test('Every dialog dims the workbench the same way', () => {
   for (const file of files) assert.doesNotMatch(read(file), /::backdrop[^}]*blur/, file)
 })
+
+test('Every style sheet closes what it opens', () => {
+  for (const file of files.filter(file => file.startsWith('styles'))) {
+    const css = read(file)
+    assert.equal(css.split('{').length, css.split('}').length, file)
+  }
+})
+
+test('Scrollbars share one look', () => {
+  // The system draws arrows and a wider bar as soon as either property is set. `none` hides the bar of a tab row.
+  const own = files.filter(file => /scrollbar-color|scrollbar-width: thin/.test(read(file).replace(/\/\*[\s\S]*?\*\//g, ''))).map(file => file.replaceAll('\\', '/'))
+  // Touch screens and high contrast keep the system's bar in the sidebar.
+  assert.deepEqual(own, ['styles/sessions.ts'])
+})

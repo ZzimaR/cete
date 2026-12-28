@@ -1,3 +1,5 @@
+import { themeNames, themes } from '../../shared/themes/index.ts'
+
 export const selectStyles = `
 /* ── Inline Bot/Room Mention Chips in Markdown ── */
 .cete_md_bot_chip {
@@ -91,104 +93,15 @@ export const selectStyles = `
   font-weight: 400;
 }
 
-/* ── Custom Dropdown (CeteSelect) ── */
-.cete_select {
-  position: relative;
-  width: 100%;
-}
-.cete_select_compact {
-  width: auto;
-  min-width: 112px;
-}
-.cete_inline_select_field {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.cete_select_trigger {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 36px;
-  padding: 7px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--cete-line-strong);
-  background: var(--cete-surface-2);
-  color: var(--cete-fg);
-  font-size: 13px;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--cete-fast) ease, background var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
-}
-.cete_select_trigger:hover:not(:disabled) {
-  border-color: var(--cete-fg-3);
-  background: var(--cete-hover);
-}
-.cete_select[data-open="true"] .cete_select_trigger {
-  border-color: var(--cete-accent-ring);
-}
-.cete_select_trigger:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.cete_select_value {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  flex: 1;
-}
-.cete_select_value_text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cete_select_leading {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-.cete_select_chevron {
-  display: inline-flex;
-  color: var(--cete-fg-3);
-  transition: transform var(--cete-move) var(--cete-ease);
-  flex-shrink: 0;
-}
-.cete_select[data-open="true"] .cete_select_chevron {
-  transform: rotate(180deg);
-  color: var(--cete-accent);
-}
-.cete_select_menu {
-  position: absolute;
-  top: calc(100% + 5px);
-  left: 0;
-  right: 0;
-  min-width: 180px;
-  max-height: 240px;
-  overflow-y: auto;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-/* Keep native select semantics and top-layer placement, including inside dialogs. */
-:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) {
-  --cete-picker-shadow: 0 1px 2px light-dark(#1018200d, #00000066), 0 6px 16px -4px light-dark(#1018201a, #00000066),
-    0 20px 44px -12px light-dark(#10182033, #000000b3);
-}
-/* Every menu that opens over the page shares one surface. Its rows have a 10px radius, so the corners stay parallel. */
-:is(.cete_menu, .cete_model_menu, .cete_list_menu, .cete_pop_menu, .cete_viewer_options, .cete_select_menu, .cete_mention_pop) {
-  padding: 6px; border: 1px solid var(--cete-line); border-radius: 16px;
-  background: var(--cete-surface); color: var(--cete-fg); box-shadow: var(--cete-picker-shadow);
-}
-/* A theme's swatch pairs its background with its button color, a little stronger than on the page and the same in light and dark.
-   Each new theme needs one more line here. */
-[data-swatch=mist] { --swatch-page: #d3e2ef; --swatch-button: #1d4168; }
-[data-swatch=warm] { --swatch-page: #ece4d3; --swatch-button: #3b362f; }
+/* ── Dropdowns: one native select. The list keeps its semantics and opens above everything, also inside dialogs. ── */
+.cete_select { position: relative; display: flex; min-width: 0; width: 100%; }
+.cete_select > select.cete_input { flex: 1; width: 100%; height: 36px; }
+.cete_select_compact { width: auto; min-width: 112px; }
+.cete_select_leading { position: absolute; z-index: 1; left: 10px; top: 0; bottom: 0; display: flex; align-items: center; pointer-events: none; }
+:is(.cete_shell, .cete_cfg_shell) .cete_select:has(> .cete_select_leading) > select.cete_input { padding-inline-start: 38px; }
+.cete_inline_select_field { display: inline-flex; align-items: center; gap: 8px; }
+/* A theme's swatch pairs its background with its button color, a little stronger than on the page and the same in light and dark. */
+${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].swatch[0]}; --swatch-button: ${themes[name].swatch[1]}; }`).join('\n')}
 .cete_swatch_pick { position: relative; display: flex; min-width: 0; }
 .cete_swatch_pick::before, .cete_swatch_pick option::before {
   content: ""; box-sizing: border-box; flex: none; width: 18px; height: 18px; box-shadow: 0 0 0 1px var(--cete-line-strong);
@@ -196,7 +109,7 @@ export const selectStyles = `
 }
 .cete_swatch_pick::before { position: absolute; z-index: 1; left: 10px; top: calc(50% - 9px); pointer-events: none; }
 .cete_cfg_shell .cete_swatch_pick select.cete_input { padding-inline-start: 38px; }
-:is(.cete_shell, .cete_cfg_shell) :is(select, .cete_select_trigger):focus-visible {
+:is(.cete_shell, .cete_cfg_shell) :is(select, .cete_model_select):focus-visible {
   outline: 1px solid var(--cete-accent-ring); outline-offset: -1px; box-shadow: none;
 }
 @supports (appearance: base-select) and selector(::picker(select)) {
@@ -218,11 +131,18 @@ export const selectStyles = `
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select:open::picker-icon { transform: translateY(3px) rotate(225deg); }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select) {
     box-sizing: border-box; margin-block: 6px; padding: 6px;
-    min-width: max(anchor-size(width), 144px); max-width: min(420px, 94vw); max-height: min(330px, 46dvh);
-    overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--cete-line-strong) transparent;
+    min-width: max(anchor-size(width), 144px); max-width: min(320px, 94vw); max-height: min(330px, 46dvh);
+    overflow: auto; overscroll-behavior: contain;
     color: var(--cete-fg); background: var(--cete-surface); border: 1px solid var(--cete-line);
     border-radius: 16px; box-shadow: var(--cete-picker-shadow); font: inherit;
   }
+  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select)::-webkit-scrollbar { width: 8px; }
+  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select)::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--cete-fg) 18%, transparent); background-clip: padding-box; border: 2px solid transparent; border-radius: 10px;
+  }
+  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select)::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--cete-fg) 34%, transparent); }
+  /* The ends stay clear of the round corners. */
+  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select)::-webkit-scrollbar-track { background: transparent; margin-block: 10px; }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select optgroup {
     padding: 6px 0 0; border-top: 1px solid var(--cete-line); margin-top: 4px;
     font-size: 12px; font-weight: 500; color: var(--cete-fg-3);
@@ -237,6 +157,15 @@ export const selectStyles = `
     border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: translate(-2px,-1px) rotate(45deg);
   }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select option:checked { font-weight: 550; }
+  .cete_select option[hidden] { display: none; }
+  /* Second line. It is not part of the option's text, so the closed field shows the name alone. */
+  .cete_select > select:has(option[data-sub])::picker(select) { min-width: max(anchor-size(width), 240px); }
+  .cete_select option[data-sub] { flex-wrap: wrap; row-gap: 0; }
+  .cete_select option[data-sub]::after {
+    /* As wide as the list, which follows the names and the field. A long line ends in an ellipsis. */
+    content: attr(data-sub); order: 2; flex: 1 0 100%; contain: inline-size; box-sizing: border-box; padding-inline-start: 30px; font-size: 12px; font-weight: 400; color: var(--cete-fg-3);
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select option:disabled { color: var(--cete-fg-4); cursor: default; }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select option:is(:hover,:focus-visible):enabled {
     outline: 0; background: var(--cete-hover);
@@ -246,83 +175,9 @@ export const selectStyles = `
     :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) select:open::picker(select) { animation: cete_select_in var(--cete-fast) ease-out; }
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  /* The model menu holds a slider, so it must not move while it opens. Menus that open upward only fade. */
-  :is(.cete_menu, .cete_list_menu):popover-open, .cete_pop_menu, .cete_select_menu { animation: cete_select_in var(--cete-fast) ease-out; }
-  .cete_viewer_options, .cete_tools_menu, .cete_mention_pop { animation: cete_fade var(--cete-fast) ease-out; }
-}
 @keyframes cete_select_in {
   from { opacity: 0; transform: translateY(-4px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.cete_select_option {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 9px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--cete-fg);
-  font-size: 13px;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
-}
-.cete_select_option:hover:not(:disabled) {
-  background: var(--cete-hover);
-}
-.cete_select_option[data-selected="true"] {
-  background: var(--cete-accent-soft);
-  color: var(--cete-accent);
-  font-weight: 500;
-}
-.cete_select_option:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.cete_select_option_main {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
-}
-.cete_select_option_body {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  flex: 1;
-}
-.cete_select_option_row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.cete_select_option_label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cete_select_option_sub {
-  font-size: 11px;
-  color: var(--cete-fg-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cete_select_option_hint {
-  font-size: 11px;
-  color: var(--cete-fg-3);
-  padding: 1px 5px;
-  border-radius: 6px;
-  background: var(--cete-surface-2);
-  flex-shrink: 0;
 }
 
 /* ── Smooth Collapsible Section (SmoothCollapse) ── */

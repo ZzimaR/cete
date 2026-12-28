@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { HistorySearchHit, MessageRecord, PublicBotRecord, ScheduledTask, SkillRecord } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
+import { Dialog, DialogHead } from './Dialog.tsx'
 import { Icon } from './icons.tsx'
 import { CeteSelect } from './ui.tsx'
 import { formatTime } from './workbench/display.tsx'
@@ -24,24 +25,11 @@ function message(error: unknown): string {
 }
 
 export function HostToolsDialog(props: Props) {
-  const { onClose } = props
-  useEffect(() => {
-    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
-  }, [onClose])
-
-  return (
-    <div className="cete_backdrop" onClick={event => { if (event.target === event.currentTarget) onClose() }}>
-      <section className="cete_modal cete_workspace_modal" role="dialog" aria-modal="true" aria-labelledby="cete_workspace_tool_title">
-        <div className="cete_modal_head">
-          <div className="cete_modal_title" id="cete_workspace_tool_title">{window.ceteDesktop ? t("工作区工具") : t("宿主工具")}</div>
-          <button type="button" className="cete_icon_btn" autoFocus onClick={onClose} title={t("关闭")}><Icon name="close" size={16} /></button>
-        </div>
-        <div className="cete_modal_body"><HostTools key={props.current?.id} {...props} /></div>
-      </section>
-    </div>
-  )
+  const title = window.ceteDesktop ? t("工作区工具") : t("宿主工具")
+  return <Dialog className="cete_workspace_modal" label={title} onClose={props.onClose}>
+    <DialogHead title={title} onClose={props.onClose} />
+    <div className="cete_modal_body"><HostTools key={props.current?.id} {...props} /></div>
+  </Dialog>
 }
 
 type SearchResult = HistorySearchHit & { sessionTitle?: string }
@@ -199,7 +187,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: Targets & {
             placeholder={t("选择智能体或群聊")}
             value={draft.botId}
             onChange={val => setDraft({ ...draft, botId: val, sessionId: undefined })}
-            options={bots.map(bot => ({ value: bot.id, label: bot.name, hint: bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? 'Agent' : 'Chat' }))}
+            options={bots.map(bot => ({ value: bot.id, label: bot.name }))}
           />
         </div>}
         {draft.botId && <label className="cete_field">{t("每次运行所在的会话")}

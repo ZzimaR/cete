@@ -1,76 +1,52 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Icon } from './icons.tsx'
+import { Popover } from './Popover.tsx'
 
-const choices = (menu: HTMLElement) =>
-  Array.from(menu.querySelectorAll('button')).filter(item => !item.disabled && item.offsetParent)
+type IconName = React.ComponentProps<typeof Icon>['name']
 
-/** A button that opens a menu in the top layer, so scrolling panels never clip it. */
-export function MenuButton({ label, text, icon = 'more', className = 'cete_icon_btn', filtered, children }: {
+/** A button that opens a list of actions or choices. */
+export function MenuButton({ label, text, icon = 'more', className = 'cete_icon_btn', menuClass = '', side, align = 'end', filtered, disabled, face, children }: {
   label: string
   text?: string
-  icon?: React.ComponentProps<typeof Icon>['name']
+  icon?: IconName
   className?: string
+  menuClass?: string
+  side?: 'above' | 'below'
+  align?: 'start' | 'end'
   filtered?: boolean
+  disabled?: boolean
+  /** Replaces the icon and text on the button. */
+  face?: ReactNode
   children: () => ReactNode
 }) {
   const id = useId()
-  const trigger = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
-  useLayoutEffect(() => {
-    if (!open) return
-    const menu = panel.current!
-    const place = () => {
-      const rect = trigger.current!.getBoundingClientRect()
-      const below = rect.bottom + 5
-      const fits = below + menu.offsetHeight + 8 <= innerHeight
-      menu.style.left = Math.max(8, Math.min(rect.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px'
-      menu.style.top = Math.max(8, fits ? below : rect.top - menu.offsetHeight - 5) + 'px'
-    }
-    place()
-    const items = choices(menu)
-    ;(items.find(item => item.ariaChecked === 'true') ?? items[0])?.focus({ preventScroll: true })
-    // The list behind the menu can still scroll.
-    window.addEventListener('scroll', place, true)
-    window.addEventListener('resize', place)
-    return () => {
-      window.removeEventListener('scroll', place, true)
-      window.removeEventListener('resize', place)
-    }
-  }, [open])
   return <>
-    <button type="button" ref={trigger} className={className} popoverTarget={id} title={text ? undefined : label} aria-label={text ? undefined : label}
+    <button type="button" className={className} popoverTarget={id} disabled={disabled} title={text ? undefined : label} aria-label={text ? undefined : label}
       aria-haspopup="menu" aria-expanded={open} data-filtered={filtered || undefined}>
-      <Icon name={icon} size={16} />{text && <span>{text}</span>}
+      {face ?? <><Icon name={icon} size={16} />{text && <span>{text}</span>}</>}
     </button>
-    <div ref={panel} id={id} popover="auto" role="menu" aria-label={label} className="cete_menu"
-      onToggle={event => setOpen(event.currentTarget.matches(':popover-open'))}
-      onClick={event => { if ((event.target as HTMLElement).closest('button')) panel.current?.hidePopover() }}
-      onKeyDown={event => {
-        if (event.key === 'Escape') return event.stopPropagation()
-        const items = choices(event.currentTarget)
-        const at = items.indexOf(document.activeElement as HTMLButtonElement)
-        const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[event.key]
-        if (next === undefined) return
-        event.preventDefault()
-        items[(next + items.length) % items.length]?.focus()
-      }}>
-      {open && children()}
-    </div>
+    <Popover id={id} label={label} role="menu" className={'cete_menu ' + menuClass} side={side} align={align} onChange={setOpen}
+      onClick={event => { if ((event.target as HTMLElement).closest('button')) event.currentTarget.hidePopover() }}>
+      {children}
+    </Popover>
   </>
 }
 
-export function MenuItem({ icon, checked, touch, onClick, children }: {
-  icon?: React.ComponentProps<typeof Icon>['name']
+export function MenuItem({ icon, checked, touch, disabled, hint, onClick, children }: {
+  icon?: IconName
   /** Set for a choice in a group. */
   checked?: boolean
   /** Repeats an action that has its own button when a pointer can hover. */
   touch?: boolean
+  disabled?: boolean
+  /** One line that explains the choice. */
+  hint?: ReactNode
   onClick: () => void
   children: ReactNode
 }) {
-  return <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked}
-    className={touch ? 'cete_menu_touch' : undefined} onClick={onClick}>
-    {icon && <Icon name={icon} size={15} />}<span>{children}</span>{checked && <Icon name="check" size={14} />}
+  return <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} disabled={disabled}
+    className={touch ? 'cete_menu_row cete_menu_touch' : 'cete_menu_row'} onClick={onClick}>
+    {icon && <Icon name={icon} size={15} />}<span>{hint ? <b>{children}</b> : children}{hint && <em>{hint}</em>}</span>{checked && <Icon name="check" size={14} />}
   </button>
 }

@@ -1,8 +1,9 @@
+import { Tabs } from '../Tabs.tsx'
 import { t } from '../i18n.ts'
 import React, { useEffect, useState } from 'react'
 import type { PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
-import { Icon } from '../icons.tsx'
+import { Dialog, DialogHead } from '../Dialog.tsx'
 import { TagChipsInput } from '../ui.tsx'
 
 export interface SaveSkillModalProps {
@@ -91,23 +92,13 @@ export function SaveSkillModal({ conversation, sessionId, messageId, fallbackTex
   }
 
   return (
-    <div className="cete_backdrop" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <section className="cete_modal cete_workspace_modal" role="dialog" aria-modal="true" aria-label={t("从对话创建技能")}>
-        <div className="cete_modal_head">
-          <div className="cete_modal_title">{t("从对话创建技能")}</div>
-          <button type="button" className="cete_icon_btn" onClick={onClose} title={t("关闭")}><Icon name="close" size={16} /></button>
-        </div>
+    <Dialog className="cete_workspace_modal" label={t("从对话创建技能")} busy={saving} onClose={onClose}>
+        <DialogHead title={t("从对话创建技能")} busy={saving} onClose={onClose} />
         <form className="cete_modal_body" onSubmit={handleSubmit}>
           <div className="cete_field">
             <span className="cete_label">{t("提取范围")}</span>
-            <div className="cete_segment">
-              <button type="button" className="cete_segment_opt" data-active={scope === 'turn'} disabled={loading} onClick={() => setScope('turn')}>
-                {t("当前任务（推荐）")}
-              </button>
-              <button type="button" className="cete_segment_opt" data-active={scope === 'recent3'} disabled={loading} onClick={() => setScope('recent3')}>
-                {t("最近 3 轮对话")}
-              </button>
-            </div>
+            <Tabs kind="choice" label={t("提取范围")} value={scope} onChange={setScope} disabled={loading}
+              items={[{ id: 'turn', label: t("当前任务（推荐）") }, { id: 'recent3', label: t("最近 3 轮对话") }]} />
           </div>
           {loading ? (
             <p className="cete_hint">{t("已本地脱敏潜在密钥，正在结合选定对话提炼可复用技能草稿…")}</p>
@@ -170,7 +161,6 @@ export function SaveSkillModal({ conversation, sessionId, messageId, fallbackTex
             <button type="button" className="cete_btn" onClick={onClose}>{t("取消")}</button>
           </div>
         </form>
-      </section>
-    </div>
+    </Dialog>
   )
 }

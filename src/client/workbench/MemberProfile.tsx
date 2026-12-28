@@ -1,4 +1,4 @@
-import { useShellDialog } from './useShellDialog.ts'
+import { Dialog } from '../Dialog.tsx'
 import type { PublicBotRecord } from '../../shared/types.ts'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
@@ -12,9 +12,7 @@ export function MemberProfile({ bot, inRoom, onClose, onDM, onMention, onEdit }:
   onMention?: () => void
   onEdit: (memory: boolean) => void
 }) {
-  const dialog = useShellDialog()
-  return <dialog className="cete_profile" ref={dialog} aria-label={bot.name}
-    onCancel={onClose} onClick={event => { if (event.target === event.currentTarget) onClose() }}>
+  return <Dialog className="cete_profile" label={bot.name} onClose={onClose}>
     <div>
       <header>{avatarFor(bot, 46, 'idle', true)}<strong>{bot.name}</strong>
         <button type="button" className="cete_icon_btn" aria-label={t("关闭")} onClick={onClose}><Icon name="close" /></button>
@@ -27,5 +25,5 @@ export function MemberProfile({ bot, inRoom, onClose, onDM, onMention, onEdit }:
         <button type="button" className="cete_btn" onClick={() => onEdit(false)}>{t("编辑")}</button>
       </div>
     </div>
-  </dialog>
+  </Dialog>
 }

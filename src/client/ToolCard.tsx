@@ -79,9 +79,8 @@ export function CeteToolCard({ toolName, phase, block, useDisclosure }: ToolView
       <button type="button" className="cete_tool_head" onClick={toggle}>
         {isRunning ? <span className="cete_dot_pulse" /> : (
           <span
-            className="cete_badge"
+            className="cete_chip"
             data-tone={isError ? 'error' : 'model'}
-            style={{ padding: '0 6px', fontSize: 11 }}
           >
             {isError ? t("失败") : t("完成")}
           </span>

@@ -1,6 +1,15 @@
 import { roleStrings } from './en-roles.ts'
 
 export const navStrings: Record<string, string> = {
+  "我的菜单": "My menu",
+  "任务状态": "Task status",
+  "搜索方式": "Search in",
+  "新建方式": "Start from",
+  "侧栏内容": "Sidebar shows",
+  "{count} 分钟": "{count}m",
+  "{count} 小时": "{count}h",
+  "{count} 天": "{count}d",
+  "{count} 天前": "{count} days ago",
   ...roleStrings,
   "鱼才码头": "Crew Dock",
   "搜索鱼才码头": "Search Crew Dock",

@@ -72,7 +72,7 @@ async function openWorkbench(page, shell) {
   const hostMask = page.locator('[role=presentation] > [aria-hidden=true]').first()
   // The preview notice and sign-in sheet can appear back to back with identical masks.
   await page.addLocatorHandler(hostMask, async () => {
-    if (await shell.locator(".cete_backdrop").isVisible() &&
+    if (await shell.locator("dialog:modal").isVisible() &&
         !await hostMask.evaluate(mask => document.elementFromPoint(4, 4) === mask)) return
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
@@ -214,7 +214,7 @@ async function checkGuide(browser, room, bots) {
     await editor.getByRole('button', { name: 'Create room', exact: true }).waitFor()
     await editor.getByRole('tab', { name: /Members and collaboration/ }).click()
     const modes = editor.locator('.cete_segment_4')
-    await modes.getByRole('button', { name: 'Smart collaboration' }).waitFor()
+    await modes.getByRole('radio', { name: 'Smart collaboration' }).waitFor()
     await page.setViewportSize({ width: 360, height: 800 })
     await page.waitForFunction(() => {
       const group = document.querySelector('.cete_segment_4')
@@ -668,11 +668,11 @@ try {
   const project = shell.locator('.cete_room_tasks')
   waiting = { ...task, id: 'next', status: 'waiting', objective: 'Publish', dependsOnTaskIds: [task.id] }
   await project.getByRole('button', { name: '刷新本群任务' }).click()
-  await project.getByRole('button', { name: '进行中 2' }).waitFor()
+  await project.getByRole('radio', { name: '进行中 2' }).waitFor()
   assert.equal(await project.locator('.cete_room_subject').first().innerText(), task.objective)
   waiting = undefined
   await project.getByRole('button', { name: '刷新本群任务' }).click()
-  await project.getByRole('button', { name: '进行中 1' }).waitFor()
+  await project.getByRole('radio', { name: '进行中 1' }).waitFor()
   await project.locator('.cete_room_subject').click()
   await project.locator('.cete_timeline .cete_md_bot_avatar').first().waitFor()
   assert.equal(await project.locator('.cete_room_people .cete_md_bot_name').innerText(), 'Moby')
@@ -714,7 +714,7 @@ try {
   await refreshRoom.click()
   await project.locator('.cete_room_checks').getByText('exit 0', { exact: true }).waitFor()
   assert.equal(await project.locator('.cete_room_subject').getAttribute('aria-expanded'), 'true')
-  assert.match(await project.locator('[aria-pressed=true]').innerText(), /已结束/)
+  assert.match(await project.locator(':is([aria-checked=true], [aria-selected=true])').innerText(), /已结束/)
   const record = project.locator('.cete_review_entry')
   assert.equal(await record.locator('.cete_review_full').isVisible(), false)
   await page.route('**/api/cete/tasks?reviewTask=*', route => {
@@ -944,12 +944,12 @@ try {
     await deletion.promise
     await route.fulfill({ json: { ok: true } })
   })
-  const completed = shell.locator('.cete_filter_pill').last()
+  const completed = shell.locator('.cete_task_filters').getByRole('radio').last()
   await shell.getByRole('button', { name: '删除记录' }).click()
   assert.equal(await completed.isDisabled(), true)
   deletion.release()
   await completed.click()
-  assert.equal(await completed.getAttribute('aria-pressed'), 'true')
+  assert.equal(await completed.getAttribute('aria-checked'), 'true')
   assert.deepEqual(errors, [])
   console.log('DSH Web browser regressions passed')
 } finally {

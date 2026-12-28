@@ -55,11 +55,6 @@ export const configStyles = `
   gap: 12px;
 }
 
-.cete_cfg_card .cete_badge {
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 .cete_backup_review {
   background: var(--cete-accent-soft);
   border-radius: 10px;
