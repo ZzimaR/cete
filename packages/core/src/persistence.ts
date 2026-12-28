@@ -1,17 +1,36 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { CeteError } from './errors.ts'
 
-/** Serialize synchronous JSON read-modify-write operations across DSH hosts. */
+/** Retry often. SQLite's own wait backs off to 100 ms, which misses the short gap between two writes of a busy host. */
+function beginWrite(db: DatabaseSync, until: number) {
+  db.exec('PRAGMA busy_timeout=20')
+  for (;;) {
+    try { return db.exec('BEGIN IMMEDIATE') }
+    catch (error) {
+      if (((error as { errcode?: number }).errcode ?? 0) % 256 !== 5 || Date.now() > until) throw error
+    }
+  }
+}
+
+/**
+ * Serialize synchronous JSON read-modify-write operations across DSH hosts.
+ * SQLite does not queue waiters, so a host first takes the turn, then waits for the lock as the only one in line.
+ * A host that just wrote has to take a new turn. The system frees both locks when a host crashes.
+ */
 export function withStoreLock<T>(dir: string, write: () => T): T {
   const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
   if (!sqlite) throw new CeteError('Writing Cete data requires SQLite in the DSH runtime.', 'CETE_AGENT_UNAVAILABLE')
+  const until = Date.now() + 15_000
   const db = new sqlite.DatabaseSync(join(dir, 'store-lock.sqlite'))
   try {
-    // SQLite does not queue waiters, so several busy hosts can overtake one another for a while.
-    // Waiting longer keeps the write. The system frees the lock of a crashed host at once.
-    db.exec('PRAGMA busy_timeout=15000; BEGIN IMMEDIATE')
+    const turn = new sqlite.DatabaseSync(join(dir, 'store-turn.sqlite'))
+    try {
+      beginWrite(turn, until)
+      beginWrite(db, until)
+    } finally { turn.close() }
     return write()
   } finally {
     db.close()
