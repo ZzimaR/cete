@@ -253,7 +253,7 @@ try {
   try {
     const text = '我买的海岛套票实付230元。'
     const original = store.appendMessage(agent.id, { role: 'user', status: 'done', text })
-    preview.memory.recordAgreement('bot', agent.id, original.id, text, false, undefined, undefined, undefined, 'fact')
+    preview.memory.agreements.record('bot', agent.id, original.id, text, false, undefined, undefined, undefined, 'fact')
     const query = '我的海岛套票实付多少？'
     const { trace } = await preview.maintenance.buildContext({ speaker: agent, baseSystemPrompt: '',
       userText: query, personalTurn: true, memoryService: preview.memory, allSkills: [] }, new AbortController().signal)

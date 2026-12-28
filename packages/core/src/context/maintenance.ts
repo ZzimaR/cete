@@ -295,7 +295,7 @@ export class ConversationMaintenance {
         if (!current()) return 0
         // One pass both classifies the new turn and reconciles it with the
         // current audience. Never send an assistant turn or a pending edit.
-        const commitments = target.kind === 'bot' ? this.memory.commitments(target.id).map(c => c.record)
+        const commitments = target.kind === 'bot' ? this.memory.agreements.commitments(target.id).map(c => c.record)
           .filter(m => m.sourceSessionId === options?.sessionId) : []
         const related = recallCandidates(this.memory, {
           botId: target.id, roomId: target.kind === 'room' ? target.id : undefined,
@@ -304,12 +304,12 @@ export class ConversationMaintenance {
         }, extractSearchTerms(content), 8, true).records
         let messages: MessageRecord[] | undefined
         const history = () => messages ??= this.store.readAllMessages(ref)
-        const prior = this.memory.agreements(target.kind, target.id, history, userMessage.seq, commitments, related)
+        const prior = this.memory.agreements.recent(target.kind, target.id, history, userMessage.seq, commitments, related)
         const outstanding = new Set(commitments.map(m => m.id))
         const open = prior.flatMap((m, i) => outstanding.has(m.id) ? [i] : [])
         const text = redactSecrets(content)
         const details = open.flatMap(i => {
-          const quotes = this.memory.commitmentDetails(prior[i]!, history)
+          const quotes = this.memory.agreements.commitmentDetails(prior[i]!, history)
           return quotes.length ? [[i, quotes]] : []
         })
         const input = { text, prior: prior.map(m => m.content), open,
@@ -321,7 +321,7 @@ export class ConversationMaintenance {
           JSON.stringify(input), options?.signal, 8000), prior, content)
         if (!decision || !current()) return 0
         if (decision.fact) {
-          return this.memory.recordAgreement(target.kind, target.id, userMessage.id, content,
+          return this.memory.agreements.record(target.kind, target.id, userMessage.id, content,
             false, decision.related, decision.tags, undefined, 'fact', options?.sessionId)
         }
         const linked = decision.related && outstanding.has(decision.related.id) ? decision.related : undefined
@@ -329,11 +329,11 @@ export class ConversationMaintenance {
         if (linked && (decision.subject.length < 2 || calendarDates(decision.subject).length ||
             !linked.content.includes(decision.subject) || !content.includes(decision.subject) ||
             commitments.some(m => m.id !== linked.id && m.content.includes(decision.subject)))) return 0
-        if (decision.close) return linked ? this.memory.closeCommitment(linked) : 0
+        if (decision.close) return linked ? this.memory.agreements.closeCommitment(linked) : 0
         const window = decision.date === undefined ? undefined : commitmentWindow(content, decision.date, userMessage.timestampMs)
         if (decision.date !== undefined && (!window || target.kind !== 'bot')) return 0
         if (linked && !window) return 0
-        return this.memory.recordAgreement(target.kind, target.id, userMessage.id, content,
+        return this.memory.agreements.record(target.kind, target.id, userMessage.id, content,
           decision.review, decision.related, decision.tags, window && { ...window, retain: decision.retain }, 'decision', options?.sessionId)
       }
 

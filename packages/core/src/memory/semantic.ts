@@ -33,13 +33,13 @@ export async function selectSemanticMatches(
   const dense = local ? await local.encoder.search(service, scope, query, local.signal).catch(() => []) : []
   if (local && !local.current()) return
   const matched = recallCandidates(service, scope, { longTerms, shortTerms, allTerms }, 12, true).records
-  const pool = [...hybridCandidates(service, scope, matched, dense), ...service.queryScopedRecent(scope, 120)]
+  const pool = [...hybridCandidates(service, scope, matched, dense), ...service.scoped.recent(scope, 120)]
   if (!pool.length) return
   // Append only complete observations to an existing search. A pin alone must
   // never trigger ranking, displace a regular candidate or stop lexical search.
   const completeQuery = parts.length <= 6 && parts.every(p => p.trim().length <= 500)
   if (completeQuery) {
-    pool.push(...service.queryScopedPinned(scope, options.maxPinned ?? 6)
+    pool.push(...service.scoped.pinned(scope, options.maxPinned ?? 6)
       .filter(m => (m.type === 'fact' || m.type === 'summary') && !m.lessonKind))
   }
   const held = service.pendingChangeIds(pool)

@@ -49,7 +49,7 @@ test('A hidden room cannot reorder a capped shortlist, including when topics com
     for (let i = 0; i < n; i++) db.create({ scope: 'room', scopeId, content: topic + ' note ' + (100 + i) })
   }
   const scope = { roomId: 'studio', botId: 'artist', includeBotMemory: false }
-  const shortlist = () => db.queryScopedMatches(scope, {
+  const shortlist = () => db.scoped.matches(scope, {
     shortTerms: [], longTerms: ['porcelain', 'packaging'],
   }, 4).records.map(m => m.id)
   add('studio', 'porcelain', 6)

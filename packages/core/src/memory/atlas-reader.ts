@@ -39,7 +39,7 @@ export function personalSource(m: MessageRecord, bot: string, now: number) {
 }
 
 function version(service: CeteMemoryService, audience: Audience) {
-  return JSON.stringify([audience.revision?.(), service.evidenceVersion()])
+  return JSON.stringify([audience.revision?.(), service.sources.version()])
 }
 
 // Same wording the frozen decision module treats as confidential.
@@ -65,8 +65,8 @@ function snapshot(service: CeteMemoryService, audience: Audience) {
   const now = Date.now()
   const { bot, session } = audience
   const stamp = version(service, audience)
-  const records = service.evidenceRecords(bot, now, session)
-  const protectedIds = service.protectedSources(bot, session)
+  const records = service.sources.records(bot, now, session)
+  const protectedIds = service.sources.protectedIds(bot, session)
   const sources = new Map<string, MemoryRecord[]>()
   for (const record of records) {
     const id = record.sourceMessageId!
@@ -81,7 +81,7 @@ function snapshot(service: CeteMemoryService, audience: Audience) {
   const edited = new Set<string>()
   const excluded = new Set<string>()
   const history = audience.history()
-  const states = service.sourceStates(bot, session, now)
+  const states = service.sources.states(bot, session, now)
   const withheldText = new Set<string>()
   const withhold = (text: string) => {
     withheldText.add(text.trim())
@@ -134,7 +134,7 @@ function snapshot(service: CeteMemoryService, audience: Audience) {
     // approved summaries can also carry a source ID without being quotes.
     const text = m.text.trim()
     for (const r of group) {
-      if (r.content !== text && !service.isAgreement(r.id)) edited.add(r.id)
+      if (r.content !== text && !service.agreements.has(r.id)) edited.add(r.id)
     }
     const record = group.find(r => r.content === text)
     if (!record) continue
@@ -146,7 +146,7 @@ function snapshot(service: CeteMemoryService, audience: Audience) {
     for (const part of record.content.split(/(?<=[。！？!?；;\n])/u)) if (part.trim()) excluded.add(part.trim())
   }
   const messages = audience.window && audience.window > 1 ? recent.slice(1 - audience.window) : []
-  const cited = service.citedVersions([...new Set(messages.flatMap(({ message: m }) =>
+  const cited = service.sources.cited([...new Set(messages.flatMap(({ message: m }) =>
     (m.contextTrace?.loadedMemories ?? []).flatMap(ref => ref.sourceIds ?? [ref.id])))], now)
   const revisions = rows.filter(r => revision.test(r.user))
   // A reply may repeat what it was given. Drop it once that memory is gone, edited or corrected, or if it was told in confidence.
@@ -316,7 +316,7 @@ export function correctedQuotes(service: CeteMemoryService, records: readonly Me
     }
   }
   for (const [bot, session] of audiences.values()) {
-    const quotes = service.evidenceRecords(bot, Date.now(), session).reverse()
+    const quotes = service.sources.records(bot, Date.now(), session).reverse()
     if (!quotes.some(r => /更正|纠正|说错|记错|改正|更新/u.test(r.content))) continue
     const index = new DecisionIndex()
     quotes.forEach((r, seq) => index.add({ seq, at: r.createdAtMs, user: r.content }))

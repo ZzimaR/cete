@@ -55,8 +55,8 @@ function setup(t) {
     const seq=msgs.length+1
     const id='src'+seq
     msgs.push({role:'user',status:'done',id,seq,text,timestampMs:Date.now()-10000+seq})
-    s.recordAgreement('bot','b',id,text,false,undefined,undefined,undefined,'fact',session)
-    return s.evidenceRecords('b',Date.now(),session).find(m=>m.sourceMessageId===id)
+    s.agreements.record('bot','b',id,text,false,undefined,undefined,undefined,'fact',session)
+    return s.sources.records('b',Date.now(),session).find(m=>m.sourceMessageId===id)
   }
   return {a:new AtlasReader(),s,add,audience,msgs}
 }

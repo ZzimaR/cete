@@ -6,7 +6,8 @@ import { assembleAtlas } from './atlas-assembly.ts'
 import type { AtlasRead } from './atlas-reader.ts'
 import type { AtlasSource, MemoryRecord, MessageRecord } from '@cete/contracts/types.ts'
 import { estimateTokens } from '../context/budget.ts'
-import type { CeteMemoryService, MemoryAudience } from './service.ts'
+import type { MemoryAudience } from './records.ts'
+import type { CeteMemoryService } from './service.ts'
 
 /** Content snapshots prevent applying a late relevance decision to an edited record. */
 export type SemanticMatch = { content: string; rank: number; outside?: boolean; version?: number; ignoredPinVersion?: number }
@@ -259,20 +260,20 @@ export function recallCandidates(service: CeteMemoryService, scope: MemoryAudien
   const han = shortTerms.some(t => /\p{Script=Han}/u.test(t))
   const words = terms.allTerms.map(t => t.replace(/^\.+|\.+$/g, '')).filter(Boolean)
   if (!han && (!words.length || words.some(w => !/^[a-z0-9]+$/.test(w)))) {
-    return { records: service.queryScopedMatches(scope, terms, limit, distinct).records }
+    return { records: service.scoped.matches(scope, terms, limit, distinct).records }
   }
   // Bigram coverage is independent of word boundaries. Do not count longer
   // overlapping CJK windows again as independent signals.
   function* rows() {
-    for (const r of service.queryScopedLexicon(scope)) {
+    for (const r of service.scoped.lexicon(scope)) {
       yield { id: r.id, text: r.content.toLowerCase(), aliases: r.tags_json?.toLowerCase(),
         key: distinct ? duplicateKey(r) : undefined }
     }
   }
   const scores = han
     ? bm25(rows(), [...shortTerms, ...longTerms.filter(t => !/\p{Script=Han}/u.test(t))], limit)
-    : service.queryScopedWords(scope, words, limit, distinct)
-  const records = service.queryScopedRecent(scope, limit, [...scores.keys()])
+    : service.scoped.words(scope, words, limit, distinct)
+  const records = service.scoped.recent(scope, limit, [...scores.keys()])
   records.sort((a, b) => scores.get(b.id)! - scores.get(a.id)!)
   return { records, scores }
 }
@@ -325,7 +326,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     nowMs: now,
   }
 
-  const pinned = service.queryScopedPinned(scopeOpts, Math.max(maxPinned * 2, 12))
+  const pinned = service.scoped.pinned(scopeOpts, Math.max(maxPinned * 2, 12))
     .filter(r => !focus || focus.allowNative(r))
     .sort((a, b) => scopePriority(b.scope) - scopePriority(a.scope) || b.importance - a.importance || b.updatedAtMs - a.updatedAtMs)
 
@@ -339,9 +340,9 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const read = options.reminderHistory
     let messages: MessageRecord[] | undefined
     const history = () => messages ??= read()
-    due = service.nextCommitment(options.botId, history, now)
+    due = service.agreements.nextCommitment(options.botId, history, now)
     if (due) {
-      const details = service.commitmentDetails(due, history)
+      const details = service.agreements.commitmentDetails(due, history)
       dueContent = details.length ? `最新原话：${due.content}；原事项摘录（仅补充未变部分）：${details.join('、')}` : due.content
     }
   }
@@ -356,11 +357,11 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const matched = recallCandidates(service, scopeOpts, terms, 120, !options.originalsOnly)
     corpusScores = matched.scores
     for (const rec of matched.records) candidateMap.set(rec.id, rec)
-    for (const pref of service.queryScopedImportantPreferences(scopeOpts, 20)) {
+    for (const pref of service.scoped.preferences(scopeOpts, 20)) {
       if (!candidateMap.has(pref.id)) candidateMap.set(pref.id, pref)
     }
   } else {
-    for (const rec of service.queryScopedRecent(scopeOpts, 40)) {
+    for (const rec of service.scoped.recent(scopeOpts, 40)) {
       candidateMap.set(rec.id, rec)
     }
   }
@@ -370,7 +371,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const excluded = new Set<string>()
   if (!focus && options.semanticMatches?.size) {
     const visible = new Map(candidateMap)
-    for (const rec of service.queryScopedRecent(scopeOpts, options.semanticMatches.size, [...options.semanticMatches.keys()])) visible.set(rec.id, rec)
+    for (const rec of service.scoped.recent(scopeOpts, options.semanticMatches.size, [...options.semanticMatches.keys()])) visible.set(rec.id, rec)
     for (const rec of visible.values()) {
       const match = options.semanticMatches.get(rec.id)
       if (!match || match.ignoredPinVersion !== undefined || match.content !== rec.content) continue
@@ -392,7 +393,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   const supporting: MemoryRecord[] = []
   if (due) {
     const local = { ...scopeOpts, localOnly: true }
-    const linked = service.agreementPeers(local, [due.id]).map(p => p.record)
+    const linked = service.agreements.peers(local, [due.id]).map(p => p.record)
     const matches = recallCandidates(service, local, recallTerms(dueContent ?? due.content, due.tags), maxRegular, true)
     const evidence = new Map<string, MemoryRecord>()
     for (const r of [...linked, ...matches.records]) {
@@ -408,7 +409,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
   } else if (!options.originalsOnly) {
     const hits = [...candidateMap.values(), ...pinned].filter(r =>
       r.type === 'decision' || (r.type === 'fact' && r.sourceMessageId)).map(r => r.id)
-    const peers = service.agreementPeers(scopeOpts, hits.concat(supporting.map(r => r.id)))
+    const peers = service.agreements.peers(scopeOpts, hits.concat(supporting.map(r => r.id)))
     const primary = new Set(peers.filter(p => candidateMap.has(p.record.id) || p.record.pinned).map(p => p.topic))
     for (const { record, topic } of peers) {
       topics.set(record.id, topic)
@@ -646,7 +647,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
       !items.some(item => item.sourceIds || item.truncated)) {
     const free = maxRegular - items.filter(i => !i.record.pinned).length
     if (free > 0) {
-      const local = service.localAgreements(scopeOpts, maxRegular)
+      const local = service.agreements.local(scopeOpts, maxRegular)
       const extra = local.filter(m => !seen.has(duplicateKey(m)))
       const cost = extra.reduce((sum, m) => sum + estimateTokens(m.content) + OVERHEAD_TOKENS, 0)
       if (extra.length && extra.length <= free && cost <= tokenBudget - usedTokens &&
@@ -696,7 +697,7 @@ export function searchMemories(service: CeteMemoryService, options: {
   const candidateMap = new Map<string, MemoryRecord>()
 
   // Include matching pinned records ONLY if they actually match the query
-  for (const p of service.queryScopedPinned(scopeOpts, 50)) {
+  for (const p of service.scoped.pinned(scopeOpts, 50)) {
     const contentLower = p.content.toLowerCase()
     const tagsLower = (p.tags ?? []).map(t => t.toLowerCase())
     const matches = contentLower.includes(queryLower)
@@ -704,7 +705,7 @@ export function searchMemories(service: CeteMemoryService, options: {
     if (matches) candidateMap.set(p.id, p)
   }
 
-  const matched = service.queryScopedMatches(scopeOpts, {
+  const matched = service.scoped.matches(scopeOpts, {
     shortTerms: shortTerms.length > 0 ? shortTerms : [queryLower],
     longTerms,
   }, 100)
