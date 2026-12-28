@@ -379,9 +379,7 @@ export const sessionStyles = `
 }
 .cete_list_menu {
   position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: min(290px, 100vw - 16px);
-  max-height: calc(100dvh - 16px); padding: 8px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
-  background: var(--cete-surface); color: var(--cete-fg); border: 1px solid var(--cete-line);
-  border-radius: 16px; box-shadow: var(--cete-picker-shadow); font-size: 13px;
+  max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; font-size: 13px;
 }
 .cete_list_menu hr { border: 0; border-top: 1px solid var(--cete-line); margin: 5px 0; }
 .cete_list_menu button, .cete_list_menu > div {
@@ -413,7 +411,6 @@ export const sessionStyles = `
 .cete_list_tabs button[aria-pressed=true] { color: var(--cete-fg); font-weight: 550; }
 @media (prefers-reduced-motion: no-preference) {
   .cete_list_tabs::before { transition: transform var(--cete-move) var(--cete-ease); }
-  .cete_list_menu:popover-open { animation: cete_select_in var(--cete-fast) ease-out; }
 }
 @media (hover:none) {
   .cete_item .cete_item_tail :is(.cete_item_new,.cete_item_group,.cete_item_edit) { opacity: 1; }

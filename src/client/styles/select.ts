@@ -170,11 +170,6 @@ export const selectStyles = `
   min-width: 180px;
   max-height: 240px;
   overflow-y: auto;
-  padding: 4px;
-  border-radius: 10px;
-  border: 1px solid var(--cete-line-strong);
-  background: var(--cete-surface);
-  box-shadow: var(--cete-picker-shadow);
   z-index: 60;
   display: flex;
   flex-direction: column;
@@ -182,8 +177,25 @@ export const selectStyles = `
 }
 /* Keep native select semantics and top-layer placement, including inside dialogs. */
 :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) {
-  --cete-picker-shadow: 0 2px 6px #1514110a, 0 12px 34px -8px #15141133;
+  --cete-picker-shadow: 0 1px 2px light-dark(#1018200d, #00000066), 0 6px 16px -4px light-dark(#1018201a, #00000066),
+    0 20px 44px -12px light-dark(#10182033, #000000b3);
 }
+/* Every menu that opens over the page shares one surface. Its rows have a 10px radius, so the corners stay parallel. */
+:is(.cete_menu, .cete_model_menu, .cete_list_menu, .cete_pop_menu, .cete_viewer_options, .cete_select_menu, .cete_mention_pop) {
+  padding: 6px; border: 1px solid var(--cete-line); border-radius: 16px;
+  background: var(--cete-surface); color: var(--cete-fg); box-shadow: var(--cete-picker-shadow);
+}
+/* A theme's swatch pairs its background with its button color, a little stronger than on the page and the same in light and dark.
+   Each new theme needs one more line here. */
+[data-swatch=mist] { --swatch-page: #d3e2ef; --swatch-button: #1d4168; }
+[data-swatch=warm] { --swatch-page: #ece4d3; --swatch-button: #3b362f; }
+.cete_swatch_pick { position: relative; display: flex; min-width: 0; }
+.cete_swatch_pick::before, .cete_swatch_pick option::before {
+  content: ""; box-sizing: border-box; flex: none; width: 18px; height: 18px; box-shadow: 0 0 0 1px var(--cete-line-strong);
+  border-radius: 50%; corner-shape: round; background: linear-gradient(135deg, var(--swatch-page) 50%, var(--swatch-button) 50%);
+}
+.cete_swatch_pick::before { position: absolute; z-index: 1; left: 10px; top: calc(50% - 9px); pointer-events: none; }
+.cete_cfg_shell .cete_swatch_pick select.cete_input { padding-inline-start: 38px; }
 :is(.cete_shell, .cete_cfg_shell) :is(select, .cete_select_trigger):focus-visible {
   outline: 1px solid var(--cete-accent-ring); outline-offset: -1px; box-shadow: none;
 }
@@ -205,18 +217,18 @@ export const selectStyles = `
   }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select:open::picker-icon { transform: translateY(3px) rotate(225deg); }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select::picker(select) {
-    box-sizing: border-box; margin-block: 5px; padding: 4px;
+    box-sizing: border-box; margin-block: 6px; padding: 6px;
     min-width: max(anchor-size(width), 144px); max-width: min(420px, 94vw); max-height: min(330px, 46dvh);
     overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--cete-line-strong) transparent;
     color: var(--cete-fg); background: var(--cete-surface); border: 1px solid var(--cete-line);
-    border-radius: 10px; box-shadow: var(--cete-picker-shadow); font: inherit;
+    border-radius: 16px; box-shadow: var(--cete-picker-shadow); font: inherit;
   }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select optgroup {
     padding: 6px 0 0; border-top: 1px solid var(--cete-line); margin-top: 4px;
     font-size: 12px; font-weight: 500; color: var(--cete-fg-3);
   }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select option {
-    display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px;
+    display: flex; align-items: center; gap: 10px; min-height: 34px; box-sizing: border-box; padding: 6px 10px; border-radius: 10px;
     background: transparent; color: var(--cete-fg); cursor: pointer; font-size: 13px; font-weight: 400;
     line-height: 1.45; white-space: normal; overflow-wrap: anywhere;
   }
@@ -227,7 +239,7 @@ export const selectStyles = `
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select option:checked { font-weight: 550; }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select option:disabled { color: var(--cete-fg-4); cursor: default; }
   :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) select option:is(:hover,:focus-visible):enabled {
-    outline: 0; background: var(--cete-accent-soft);
+    outline: 0; background: var(--cete-hover);
   }
   @media (prefers-reduced-motion: no-preference) {
     :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) select::picker-icon { transition: transform var(--cete-fast); }
@@ -235,10 +247,12 @@ export const selectStyles = `
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cete_select_menu { animation: cete_select_in var(--cete-fast) ease-out; }
+  /* The model menu holds a slider, so it must not move while it opens. Menus that open upward only fade. */
+  :is(.cete_menu, .cete_list_menu):popover-open, .cete_pop_menu, .cete_select_menu { animation: cete_select_in var(--cete-fast) ease-out; }
+  .cete_viewer_options, .cete_tools_menu, .cete_mention_pop { animation: cete_fade var(--cete-fast) ease-out; }
 }
 @keyframes cete_select_in {
-  from { opacity: 0; transform: translateY(-4px) scale(0.99); }
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .cete_select_option {

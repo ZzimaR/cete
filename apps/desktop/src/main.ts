@@ -9,6 +9,7 @@ import { attachPeek } from './tray.ts'
 import { Preferences } from './settings.ts'
 import { checkConnection } from './deepseek.ts'
 import type { Command, Reply } from './transport.ts'
+import { canvasColors } from '../../../src/shared/palette.ts'
 import type { DesktopAppearance, SettingsPatch, TestConnectionInput } from '../../../src/shared/desktop.ts'
 import { isBuiltInProvider, isCustomProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '../../../src/shared/providers.ts'
 
@@ -29,7 +30,7 @@ function isDarkTheme() {
 function syncWindowChrome() {
   if (!window || window.isDestroyed()) return
   const dark = isDarkTheme()
-  window.setBackgroundColor(dark ? '#1f1f1e' : '#f9f8f5')
+  window.setBackgroundColor(canvasColors[appearance.palette][dark ? 1 : 0])
   if (process.platform !== 'darwin' && typeof window.setTitleBarOverlay === 'function') {
     window.setTitleBarOverlay({
       color: '#00000000',
@@ -40,7 +41,7 @@ function syncWindowChrome() {
 }
 let window: BrowserWindow | undefined
 let tray: Tray | undefined
-let appearance: DesktopAppearance = { language: 'zh', theme: 'system' }
+let appearance: DesktopAppearance = { language: 'zh', theme: 'system', palette: 'mist' }
 let peek: ReturnType<typeof attachPeek> | undefined
 let preferences: Preferences
 let worker: UtilityProcess | undefined
@@ -207,7 +208,7 @@ function registerSettings(backups: BackupManager) {
     trusted(event)
     const { language, theme } = value
     if ((language !== 'zh' && language !== 'en') || !['light', 'dark', 'system'].includes(theme)) return
-    appearance = { language, theme }
+    appearance = { language, theme, palette: value.palette === 'warm' ? 'warm' : 'mist' }
     nativeTheme.themeSource = theme
     syncWindowChrome()
     refreshTrayMenu()
@@ -317,7 +318,7 @@ async function start() {
   registerSettings(backups)
   Menu.setApplicationMenu(null)
   window = new BrowserWindow({
-    width: 1290, height: 860, minWidth: 420, minHeight: 530, backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f1f1e' : '#f9f8f5',
+    width: 1290, height: 860, minWidth: 420, minHeight: 530, backgroundColor: canvasColors.mist[nativeTheme.shouldUseDarkColors ? 1 : 0],
     title: 'Cete', icon, show: false,
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 18 } }

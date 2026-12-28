@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
+import { useWorkbenchPreferences } from '../workbenchPreferences.ts'
 import { useShellDialog } from '../workbench/useShellDialog.ts'
 import type { DiagramImage, DrawDiagram } from './asset.ts'
 
@@ -48,17 +49,18 @@ export function Diagram({ code, source }: { code: string; source: (action?: Reac
   const [failed, setFailed] = useState(false)
   const [showSource, setShowSource] = useState(false)
   const dark = useDarkSurface(frame, !showSource)
+  const { palette } = useWorkbenchPreferences()
   const [large, setLarge] = useState(false)
   useEffect(() => {
     if (dark === undefined) return
     let current = true
     setFailed(false)
-    loadDrawing().then(draw => draw(code, dark)).then(
+    loadDrawing().then(draw => draw(code, dark, palette)).then(
       next => { if (current) setImage(next) },
       () => { if (current) setFailed(true) },
     )
     return () => { current = false }
-  }, [code, dark])
+  }, [code, dark, palette])
   if (failed) return <>{source()}<div className="cete_diagram_note">{t("这张图没能画出来，先显示源码。")}</div></>
   if (showSource) return source(<button type="button" className="cete_icon_btn" aria-label={t("查看图表")} title={t("查看图表")}
     onClick={() => setShowSource(false)}><Icon name="image" size={14} /></button>)

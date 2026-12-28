@@ -1,17 +1,18 @@
 import mermaid from 'mermaid'
+import type { Palette } from '../../shared/palette.ts'
 
 /**
  * Built as its own file (lib/diagram.js) and loaded when the first diagram appears.
  * Two optional parts of Mermaid are left out to halve its size: ELK layout and formulas inside labels.
  */
 export interface DiagramImage { url: string; width: number; height: number }
-export type DrawDiagram = (source: string, dark: boolean) => Promise<DiagramImage>
+export type DrawDiagram = (source: string, dark: boolean, palette: Palette) => Promise<DiagramImage>
 
 declare global {
   interface Window { ceteDrawDiagram?: DrawDiagram }
 }
 
-const palettes = {
+const warm = {
   light: {
     background: '#ffffff', primaryColor: '#eef2fd', primaryBorderColor: '#9db3f0', primaryTextColor: '#1d1d1c',
     secondaryColor: '#f3f2ee', secondaryBorderColor: '#c9c7bf', tertiaryColor: '#faf9f6', tertiaryBorderColor: '#d9d7cf',
@@ -24,14 +25,25 @@ const palettes = {
   },
 }
 
+const mist: typeof warm = {
+  light: {
+    ...warm.light, primaryTextColor: '#16212c', textColor: '#16212c', lineColor: '#6b7a89',
+    secondaryColor: '#f0f4f8', secondaryBorderColor: '#bcc8d3', tertiaryColor: '#f7f9fb', tertiaryBorderColor: '#d0d9e1',
+  },
+  dark: {
+    ...warm.dark, background: '#20272f', edgeLabelBackground: '#20272f', primaryTextColor: '#e8edf2', textColor: '#e8edf2', lineColor: '#a1aebb',
+    secondaryColor: '#303b47', secondaryBorderColor: '#556371', tertiaryColor: '#28313b', tertiaryBorderColor: '#455260',
+  },
+}
+
 /** Slices, branches and timelines need colours that can be told apart. */
 const series = {
   light: ['#b3c4f5', '#f5caa6', '#b2dcbc', '#e6bcd9', '#eed993', '#aed5e2'],
   dark: ['#4a62a8', '#96633f', '#47795a', '#85547a', '#80713c', '#437488'],
 }
 
-function variables(dark: boolean) {
-  const mode = dark ? 'dark' : 'light', base = palettes[mode], colors = series[mode]
+function variables(base: typeof warm.light, dark: boolean) {
+  const colors = series[dark ? 'dark' : 'light']
   const text = base.textColor, values: Record<string, string | boolean> = {
     ...base, darkMode: dark, fontSize: '14px', titleColor: text, signalColor: base.lineColor, signalTextColor: text,
     pieStrokeColor: base.background, pieOuterStrokeWidth: '0px', pieStrokeWidth: '2px', pieOpacity: '1', pieTitleTextSize: '16px',
@@ -50,12 +62,13 @@ function variables(dark: boolean) {
 
 let serial = 0
 
-window.ceteDrawDiagram = async (source, dark) => {
+window.ceteDrawDiagram = async (source, dark, palette) => {
+  const base = (palette === 'warm' ? warm : mist)[dark ? 'dark' : 'light']
   mermaid.initialize({
     startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, layout: 'dagre', look: 'classic', htmlLabels: false,
-    theme: 'base', themeVariables: variables(dark),
+    theme: 'base', themeVariables: variables(base, dark),
     themeCSS: `.node rect { rx: 6px; ry: 6px } .pieOuterCircle { stroke: none }
-      .grid .tick line { stroke: ${palettes[dark ? 'dark' : 'light'].tertiaryBorderColor} } .section-root text { fill: ${palettes[dark ? 'dark' : 'light'].textColor} }`,
+      .grid .tick line { stroke: ${base.tertiaryBorderColor} } .section-root text { fill: ${base.textColor} }`,
     fontFamily: "'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif",
     flowchart: { curve: 'basis', padding: 12, nodeSpacing: 34, rankSpacing: 38 }, gantt: { useWidth: 760, axisFormat: '%m-%d' }, maxTextSize: 50_000, maxEdges: 500,
   })

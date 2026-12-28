@@ -26,6 +26,12 @@ export async function openUtility(shell, name) {
   await shell.locator('.cete_viewer_options').getByRole('button', { name, exact: true }).click()
 }
 
+/** Settings sit in the account menu. The shortcut marks the entry in every language. */
+export async function openSettings(shell) {
+  await shell.locator('.cete_viewer').click()
+  await shell.locator('.cete_viewer_options button:has(kbd)').click()
+}
+
 export async function openDock(shell, tab = '招募') {
   await nav(shell).locator('.cete_dock_btn').click()
   await shell.locator('.cete_dock_tabs').getByRole('button', { name: tab, exact: true }).click()

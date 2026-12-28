@@ -219,9 +219,7 @@ export const composerStyles = `
 .cete_model_picker .cete_effort_picker svg { width: 16px; height: 16px; }
 .cete_model_menu {
   position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: min(248px, 100vw - 16px);
-  padding: 6px; max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain;
-  border: 1px solid var(--cete-line); border-radius: 16px; box-shadow: var(--cete-picker-shadow);
-  background: var(--cete-surface); color: var(--cete-fg); font-size: 13px;
+  max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; font-size: 13px;
 }
 .cete_model_menu[data-ready=false] { opacity: 0; }
 .cete_model_heading { padding: 6px 10px 7px; color: var(--cete-fg-3); font-size: 12px; }
@@ -492,11 +490,6 @@ export const composerStyles = `
   bottom: calc(100% + 8px);
   min-width: 240px;
   max-width: 360px;
-  padding: 4px;
-  border-radius: 10px;
-  border: 0.5px solid var(--cete-line-strong);
-  background: var(--dsw-alias-bg-layer-1, #fff);
-  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.28);
   z-index: 10;
   display: flex;
   flex-direction: column;

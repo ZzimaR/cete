@@ -1,5 +1,5 @@
 import { closeBrowser, connectModel, prepareCouncil } from './starter-fixture.mjs'
-import { openMore, openUtility } from './navigation.mjs'
+import { openMore, openSettings, openUtility } from './navigation.mjs'
 // Run against a disposable DSH Web profile with the candidate installed.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -845,7 +845,7 @@ try {
   const details = shell.locator('.cete_process')
   await details.waitFor()
   assert.equal(await details.evaluate(el => el.open), false)
-  await shell.locator('.cete_foot_settings_btn').click()
+  await openSettings(shell)
   // Settings take over the whole workbench. Going back returns to the page they were opened from.
   await shell.locator('.cete_sidebar').waitFor({ state: 'hidden' })
   await shell.getByRole('tab', { name: '数据' }).click()
@@ -856,7 +856,7 @@ try {
   await page.keyboard.press('Escape')
   await shell.locator('.cete_cfg_shell').waitFor({ state: 'detached' })
   await openMore(shell, 'memory')
-  await shell.locator('.cete_foot_settings_btn').click()
+  await openSettings(shell)
   await shell.getByRole('button', { name: '返回', exact: true }).click()
   assert.equal(await shell.getAttribute('data-page'), 'memory')
   await shell.locator('.cete_sidebar').waitFor()

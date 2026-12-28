@@ -1,5 +1,5 @@
 import { prepareCouncil } from './starter-fixture.mjs'
-import { assertCentered, newTarget, openDock, openUtility } from './navigation.mjs'
+import { assertCentered, newTarget, openDock, openSettings, openUtility } from './navigation.mjs'
 // Capture the workbench using a disposable DSH Web profile. Does not call a model.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
@@ -180,7 +180,7 @@ try {
   await responsive('review-team', wizard)
   await escape(wizard)
   await theme('dark')
-  await shell.locator('.cete_foot_settings_btn').click()
+  await openSettings(shell)
   for (const [index, name] of ['models', 'agents', 'appearance', 'input', 'data'].entries()) {
     await settings.getByRole('tab').nth(index).click()
     await responsive('settings-' + name)

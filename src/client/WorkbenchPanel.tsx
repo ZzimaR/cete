@@ -43,7 +43,7 @@ import type { TaskIssue } from '../shared/types.ts'
 import { ensureCeteStyles } from './styles.ts'
 import { ApprovalCard, approvalSummary } from './attention/ApprovalCard.tsx'
 import { useAttention } from './attention/useAttention.ts'
-import { avatarFor, modelLabel, type BotStateFor, type EditorMode } from './workbench/display.tsx'
+import { avatarFor, type BotStateFor, type EditorMode } from './workbench/display.tsx'
 import { DeliveryQueue } from './workbench/DeliveryQueue.tsx'
 import { useConversationState } from './conversation.ts'
 import { Guide } from './workbench/Guide.tsx'
@@ -402,7 +402,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   }, [mainView, openPage])
   const closeSettings = useCallback(() => {
     if (!setMainView(beforeSettings.current)) return
-    requestAnimationFrame(() => shell.current?.querySelector<HTMLElement>('.cete_foot_settings_btn')?.focus({ preventScroll: true }))
+    requestAnimationFrame(() => shell.current?.querySelector<HTMLElement>('.cete_viewer')?.focus({ preventScroll: true }))
   }, [setMainView])
   const openTasks = (view: Partial<TaskView> = {}) => {
     taskView.current = { tab: 'inbox', filter: 'all', scroll: 0, ...view }
@@ -772,8 +772,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {/* ── Sidebar ── */}
       <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={startSession} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
         isUnread={isUnread} isSessionUnread={isSessionUnread} viewer={viewer}
-        statusSummary={disconnected ? window.ceteDesktop ? t("未配置密钥") : t("未连接模型") : status?.defaultSelection ? modelLabel(status.defaultSelection.model) : undefined}
-        statusTone={disconnected ? 'warn' : 'ok'}
+        statusWarning={disconnected ? window.ceteDesktop ? t("未配置密钥") : t("未连接模型") : undefined}
         onCollapseSidebar={() => setSidebarOpen(false)}
         onUsage={() => openPage('usage')} onGuide={() => openPage('guide')}
         botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}

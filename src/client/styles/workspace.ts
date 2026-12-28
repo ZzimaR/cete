@@ -32,7 +32,6 @@ export const workspaceStyles = `
   .cete_workspace_nav [data-page=memory]:hover:not(:disabled) svg { animation: cete-nav-brain var(--cete-slow) ease-out; }
   .cete_workspace_nav .cete_nav_inbox_btn:hover:not(:disabled) svg { animation: cete-nav-mail var(--cete-slow) ease-out; }
   .cete_sidebar_collapse_btn:hover svg { transform: translateX(-1.5px); }
-  .cete_foot_theme_btn:hover svg { transform: rotate(-22deg) scale(1.08); }
 }
 @keyframes cete-nav-write {
   0%, 100% { transform: none; }

@@ -95,6 +95,10 @@ try {
   })
   await boot(profile, async (app, page, shot) => {
     const nav = page.locator('.cete_workspace_nav')
+    const openSettings = async () => {
+      await page.locator('.cete_viewer').click()
+      await page.locator('.cete_viewer_options button:has(kbd)').click()
+    }
     const button = name => nav.getByRole('button', { name, exact: true })
     const editor = page.locator('.cete_composer_input')
     const picker = page.locator('.cete_model_picker')
@@ -317,7 +321,7 @@ try {
     await shot('inbox-switch')
     await list.getByRole('button', { name: '会话列表' }).click()
     await listToggle.click()
-    await page.locator('.cete_foot_settings_btn').click()
+    await openSettings()
     await page.locator('.cete_set_tabs').waitFor()
     await page.keyboard.press('Escape')
     await nav.getByRole('button', { name: '搜索', exact: true }).click()
@@ -464,7 +468,7 @@ try {
       window.fetch = window.testFetch
       await window.ceteDesktop.saveSettings({ apiKey: '', provider: 'deepseek-official', model: 'deepseek-flash', reasoningEffort: 'low' })
     })
-    await page.locator('.cete_foot_status, .cete_viewer').getByText('未配置密钥').waitFor()
+    await page.locator('.cete_viewer').getByText('未配置密钥').waitFor()
     console.log('Key check, waiting draft and automatic send OK')
     await modelButton.click()
     await page.locator('.cete_provider_empty').waitFor()
@@ -545,7 +549,7 @@ try {
     await page.waitForFunction(() => innerWidth > 1000)
     await target('Moby').click()
     await page.waitForFunction(() => document.querySelector('.cete_composer_input').value === '检查权限与上下文')
-    await page.locator('.cete_foot_settings_btn').click()
+    await openSettings()
     const tabs = page.locator('.cete_set_tabs button')
     await tabs.first().waitFor()
     assert.deepEqual(await tabs.allInnerTexts(), ['模型', '智能体默认值', '外观', '输入与通知', '数据'])
@@ -556,7 +560,12 @@ try {
       await shot('settings-' + i)
       if (await tab.innerText() === '外观') {
         const pick = (group, option) => page.getByRole('radiogroup', { name: group, exact: true }).getByRole('radio', { name: option, exact: true }).check()
-        await pick('主题', '深色')
+        await pick('显示模式', '深色')
+        for (const [colors, expected] of [['warm', '#1F1F1E'], ['mist', '#171C22']]) {
+          await page.getByLabel('主题', { exact: true }).selectOption(colors)
+          await page.waitForTimeout(150)
+          assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor()), expected)
+        }
         await pick('消息字号', '较大')
         await pick('界面语言', 'English')
         await page.waitForFunction(() => /[a-z]{5}/i.test(document.querySelector('.cete_set_tabs').innerText))
@@ -601,7 +610,7 @@ try {
         assert.doesNotMatch(await englishPeek.locator('body').innerText(), /[\u4e00-\u9fff]/)
         if (process.env.CETE_SHOTS) await englishPeek.screenshot({ path: join(process.env.CETE_SHOTS, 'tray-en.png') })
         await page.evaluate(() => window.ceteDesktop.saveSettings({ closeToTray: false }))
-        await page.locator('.cete_foot_settings_btn').click()
+        await openSettings()
         await tabs.nth(i).click()
         await pick('Language', '简体中文')
         await pick('侧栏布局', '群聊分栏')
@@ -610,7 +619,7 @@ try {
         await page.getByLabel('减少动效').check()
         await page.waitForFunction(() => document.getAnimations().every(a => a.animationName !== 'cete-fin'))
         await page.getByLabel('减少动效').uncheck()
-        await pick('主题', '跟随系统')
+        await pick('显示模式', '跟随系统')
         await pick('消息字号', '默认')
       }
       if (await tab.innerText() === '输入与通知') {

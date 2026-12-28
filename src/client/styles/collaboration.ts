@@ -43,16 +43,10 @@ export const collaborationStyles = `
   position: absolute;
   top: calc(100% + 6px);
   z-index: 60;
-  background: var(--cete-surface);
-  border: 1px solid var(--cete-line-strong);
-  border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
-  padding: 6px;
-  animation: cete_fade var(--cete-fast) ease both;
 }
 .cete_pop_menu {
   left: 0;
-  width: 232px;
+  width: 272px;
   display: flex;
   flex-direction: column;
   gap: 2px;

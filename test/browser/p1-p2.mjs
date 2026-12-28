@@ -1,5 +1,5 @@
 import { prepareCouncil } from './starter-fixture.mjs'
-import { openUtility } from './navigation.mjs'
+import { openSettings, openUtility } from './navigation.mjs'
 // Comprehensive Browser E2E suite for P1 + P2 features & edge cases.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -160,7 +160,7 @@ try {
   if (!await installed.isVisible()) await install.click()
   await installed.waitFor()
   // Switch to Storage tab and test attachment cleanup via alertdialog
-  await shell.locator('.cete_foot_settings_btn').click()
+  await openSettings(shell)
   const settingsDialog = shell.locator('.cete_cfg_shell')
   await settingsDialog.getByRole('tab', { name: '数据' }).click()
   await settingsDialog.getByRole('button', { name: '清理附件', exact: true }).click()

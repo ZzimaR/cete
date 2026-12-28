@@ -219,8 +219,6 @@ export const sidebarStyles = `
   min-height: 54px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
   position: relative;
   padding: 8px 10px;
   border-top: 1px solid var(--cete-line);
@@ -262,45 +260,24 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   flex: 1;
   gap: 1px;
 }
-.cete_viewer_row {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
 .cete_viewer bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 560; line-height: 1.25; }
-.cete_viewer_row > svg { color: var(--cete-fg-3); flex: none; transition: transform var(--cete-move) ease; }
-.cete_viewer[aria-expanded=true] .cete_viewer_row > svg { transform: rotate(180deg); }
-.cete_viewer_sub {
-  display: inline-flex;
+.cete_viewer > svg { color: var(--cete-fg-3); flex: none; }
+.cete_viewer[aria-expanded=true] > svg { transform: rotate(180deg); }
+.cete_viewer_warning {
+  display: flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
   font-size: 11px;
   line-height: 1.25;
-  color: var(--cete-fg-3);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  color: var(--cete-amber);
 }
-.cete_viewer_sub > i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex: none;
-  background: var(--cete-ok);
-}
-.cete_viewer_sub[data-tone='warn'] { color: var(--cete-amber); }
-.cete_viewer_sub[data-tone='warn'] > i { background: var(--cete-amber); }
+.cete_viewer_warning > i { width: 6px; height: 6px; border-radius: 50%; flex: none; background: currentColor; }
+.cete_viewer_warning > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cete_viewer_options {
   position: absolute;
   inset: auto 12px calc(100% - 4px);
   z-index: 12;
-  padding: 6px;
-  border-radius: 10px;
-  border: 1px solid var(--cete-line);
-  background: var(--cete-surface);
-  box-shadow: var(--cete-picker-shadow);
-  animation: cete_fade var(--cete-fast) ease;
 }
 .cete_viewer_options small { display: block; padding: 6px 10px; color: var(--cete-fg-3); }
 .cete_viewer_options button, .cete_viewer_options form {
@@ -313,11 +290,12 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   color: var(--cete-fg);
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: 10px;
   cursor: pointer;
   font-size: 13px;
 }
 .cete_viewer_options > button { width: 100%; }
+.cete_viewer_options kbd { margin-inline-start: auto; font: inherit; font-size: 12px; color: var(--cete-fg-3); }
 .cete_viewer_options button:hover { background: var(--cete-hover); }
 .cete_viewer_portraits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px 6px 8px; }
 .cete_viewer_options .cete_viewer_portraits button { justify-content: center; padding: 6px 0; border-radius: 10px; }
@@ -325,35 +303,8 @@ button.cete_viewer:hover { background: var(--cete-hover); }
 .cete_viewer_upload { display: grid; place-items: center; width: 36px; height: 36px; border: 1px dashed var(--cete-line-strong); border-radius: 50%; corner-shape: round; color: var(--cete-fg-3); }
 .cete_viewer_options input { min-width: 0; }
 .cete_viewer_options form { gap: 4px; }
-.cete_foot_actions {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-.cete_foot_settings_btn,
-.cete_foot_theme_btn {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  color: var(--cete-fg-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
-}
 @media (prefers-reduced-motion: no-preference) {
-  .cete_viewer > svg, .cete_viewer_avatar, .cete_foot_settings_btn svg { transition: transform var(--cete-move) ease; }
-  .cete_foot_settings_btn:is(:hover,:focus-visible) svg { transform: rotate(32deg); }
+  .cete_viewer > svg, .cete_viewer_avatar { transition: transform var(--cete-move) ease; }
   .cete_viewer:is(:hover,:focus-visible) .cete_viewer_avatar { transform: translateY(-1px) scale(1.04); }
   .cete_tracking::before {
     content: ""; position: absolute; pointer-events: none; z-index: -1;
@@ -367,15 +318,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   }
   .cete_shell .cete_tracking > button:enabled:is(:hover,:focus-visible) { background: transparent; }
 }
-.cete_foot_settings_btn[data-active=true] { background: var(--cete-session-selected); color: var(--cete-accent); box-shadow: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 .5px var(--cete-line); }
-@media (hover: hover) {
-  .cete_foot_settings_btn:hover,
-  .cete_foot_theme_btn:hover {
-    background: var(--cete-hover);
-    color: var(--cete-fg);
-  }
-}
-.cete_foot_settings_btn:focus-visible,
+.cete_viewer:focus-visible,
 .cete_activity_open_btn:focus-visible,
 .cete_segment_opt:focus-visible {
   outline: 2px solid var(--cete-accent-ring);

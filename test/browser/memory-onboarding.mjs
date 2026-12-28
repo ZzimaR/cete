@@ -64,6 +64,12 @@ try {
   await footer.locator('.cete_viewer').click()
   await footer.getByText('本机资料').waitFor()
   await shot('profile-menu')
+  // One row across the footer opens the menu.
+  const inset = await footer.evaluate(el => {
+    const row = el.querySelector('.cete_viewer').getBoundingClientRect(), box = el.getBoundingClientRect()
+    return [row.left - box.left, box.right - row.right].map(Math.round)
+  })
+  assert.ok(Math.abs(inset[0] - inset[1]) <= 1 && inset[1] <= 12, `Account row insets: ${inset}`)
   const portraits = footer.getByRole('group', { name: '我的头像' })
   assert.equal(await button(portraits, '潜水员').getAttribute('aria-pressed'), 'true')
   const before = await footer.locator('.cete_viewer .cete_viewer_avatar').innerHTML()

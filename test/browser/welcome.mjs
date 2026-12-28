@@ -1,4 +1,5 @@
 // Run before other suites, on an empty disposable profile.
+import { openSettings } from './navigation.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { closeBrowser, connectModel } from './starter-fixture.mjs'
@@ -47,7 +48,7 @@ try {
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   await shell.locator('.cete_hero_title').waitFor()
   assert.equal(await welcome.count(), 0)
-  await shell.locator('.cete_sidebar').getByRole('button', { name: '设置', exact: true }).click()
+  await openSettings(shell)
   await shell.getByRole('tab', { name: '输入与通知' }).click()
   await shell.getByRole('switch', { name: '起始提示' }).click()
   await page.keyboard.press('Escape')
@@ -61,6 +62,26 @@ try {
   await page.waitForFunction(() => document.querySelector('.cete_composer_input')?.value.includes('截止日期'))
   assert.equal(await shell.locator('.cete_item').count(), 2)
   assert.equal(await shell.locator('.cete_item[data-channel=true]').count(), 0)
+  await shell.locator('.cete_viewer').click()
+  const menu = shell.locator('.cete_viewer_options')
+  await menu.getByRole('button', { name: '切换到深色' }).click()
+  await menu.getByRole('button', { name: '切换到浅色' }).click()
+  await menu.getByRole('button', { name: '切换到深色' }).waitFor()
+  await page.keyboard.press('Escape')
+  const background = () => shell.evaluate(node => getComputedStyle(node).backgroundColor)
+  assert.equal(await background(), 'rgb(250, 252, 253)')
+  await openSettings(shell)
+  await shell.getByRole('tab', { name: '外观' }).click()
+  const theme = shell.getByRole('combobox', { name: '主题', exact: true })
+  assert.equal(await theme.inputValue(), 'mist')
+  await theme.click()
+  await theme.getByRole('option', { name: '暖白' }).click()
+  assert.equal(await theme.inputValue(), 'warm')
+  assert.equal(await background(), 'rgb(249, 248, 245)')
+  await page.reload()
+  await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
+  await shell.waitFor()
+  assert.equal(await background(), 'rgb(249, 248, 245)')
   assert.deepEqual(sent, [])
   console.log('Task-first onboarding and on-demand roster OK')
 } finally { await closeBrowser(browser) }

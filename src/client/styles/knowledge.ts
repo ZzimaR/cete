@@ -218,9 +218,7 @@ export const knowledgeStyles = `
 }
 .cete_menu {
   position: fixed; inset: auto; margin: 0; box-sizing: border-box; min-width: 168px; max-width: calc(100vw - 16px);
-  max-height: calc(100dvh - 16px); padding: 5px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
-  background: var(--cete-surface); color: var(--cete-fg); border: 1px solid var(--cete-line);
-  border-radius: 16px; box-shadow: var(--cete-picker-shadow); font-size: 13px;
+  max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; font-size: 13px;
 }
 .cete_menu button {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 10px;

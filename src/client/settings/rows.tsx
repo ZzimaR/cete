@@ -42,21 +42,23 @@ export function Toggle({ label, hint, value, onChange, disabled }: {
 }
 
 /** Two or three short options are shown side by side. Longer lists use a select. */
-export function Choice<T extends string | number>({ label, hint, value, options, onChange, disabled, menu, controlRef }: {
+export function Choice<T extends string | number>({ label, hint, value, options, onChange, disabled, menu, swatches, controlRef }: {
   label: string; hint?: ReactNode; value: T; options: ReadonlyArray<readonly [T, string]>
-  onChange: (value: T) => void; disabled?: boolean; menu?: boolean; controlRef?: React.Ref<HTMLSelectElement>
+  onChange: (value: T) => void; disabled?: boolean; menu?: boolean
+  /** Show each option's colors, looked up by its value in the styles. */
+  swatches?: boolean; controlRef?: React.Ref<HTMLSelectElement>
 }) {
   const id = useId()
   const describedBy = hint ? id + '-hint' : undefined
   return <div className="cete_set_row">
     <div className="cete_set_copy"><strong>{label}</strong>{hint && <span id={describedBy}>{hint}</span>}</div>
-    <div className="cete_set_control">
+    <div className={swatches ? 'cete_set_control cete_swatch_pick' : 'cete_set_control'} data-swatch={swatches ? value : undefined}>
       {menu || options.length > 3 ? <select ref={controlRef} className="cete_input" aria-label={label} aria-describedby={describedBy}
         value={value} disabled={disabled} onChange={event => {
           const next = options.find(([option]) => String(option) === event.target.value)
           if (next) onChange(next[0])
         }}>
-        {options.map(([option, name]) => <option key={option} value={option}>{name}</option>)}
+        {options.map(([option, name]) => <option key={option} value={option} data-swatch={swatches ? option : undefined}>{name}</option>)}
       </select> : <div className="cete_set_segments" role="radiogroup" aria-label={label} aria-describedby={describedBy}>
         {options.map(([option, name]) => <label key={option}>
           <input type="radio" name={id} checked={value === option} disabled={disabled} onChange={() => onChange(option)} />

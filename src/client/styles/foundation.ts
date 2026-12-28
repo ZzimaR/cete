@@ -3,28 +3,29 @@ export const foundationStyles = `
 .cete_shell, .cete_cfg_shell, .cete_tool_card {
   /* Inherit the host's active color scheme, including manual theme changes.
      Scope the compatibility colors to Cete and its nested controls. */
-  --cete-canvas: light-dark(#f9f8f5, #1f1f1e);
-  --cete-rail: light-dark(#f1f0ec, #191918);
-  --cete-surface: light-dark(#ffffff, #282826);
-  --cete-surface-2: light-dark(#f3f2ee, #30302e);
-  --cete-session-selected: light-dark(#ffffff, #343431);
-  --cete-accent: light-dark(#1d1d1c, #f5f4ef);
-  --cete-on-accent: light-dark(#ffffff, #1b1b1a);
+  --cete-canvas: light-dark(#fafcfd, #171c22);
+  --cete-rail: light-dark(#edf2f6, #11161b);
+  --cete-surface: light-dark(#ffffff, #20272f);
+  --cete-surface-2: light-dark(#f0f4f8, #28313b);
+  --cete-session-selected: light-dark(#ffffff, #2c3641);
+  --cete-accent: light-dark(#17324f, #e6eef6);
+  --cete-on-accent: light-dark(#ffffff, #12181f);
   --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 7%, transparent);
   --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 55%, transparent);
-  --cete-fg: light-dark(#1d1d1c, #f0efe9);
-  --cete-fg-2: light-dark(#3d3d3a, #d4d3cd);
-  --cete-fg-3: light-dark(#575652, #a8a7a2);
-  --cete-fg-4: light-dark(#757470, #888782);
-  --cete-line: light-dark(#1d1d1a14, #f4f3ed18);
-  --cete-line-strong: light-dark(#1d1d1a29, #f4f3ed30);
-  --cete-hover: light-dark(#1d1d1a0a, #f4f3ed12);
+  --cete-fg: light-dark(#16212c, #e8edf2);
+  --cete-fg-2: light-dark(#354453, #ccd5de);
+  --cete-fg-3: light-dark(#4d5c6b, #a1aebb);
+  --cete-fg-4: light-dark(#5e6c7a, #91a0ad);
+  --cete-line: light-dark(#17324f17, #dcebfa18);
+  --cete-line-strong: light-dark(#17324f2e, #dcebfa30);
+  --cete-hover: light-dark(#17324f0b, #dcebfa12);
   --cete-active: var(--cete-accent-soft);
   --cete-subtle: color-mix(in srgb, var(--cete-fg) 5%, transparent);
   --cete-peach: light-dark(#c25e1e, #f4a261);
   --cete-sky: light-dark(#2563eb, #60a5fa);
   --cete-amber: light-dark(#b45309, #f5bd5c);
   --cete-brand: light-dark(#2e5be8, #709bff);
+  --cete-tip: light-dark(#17222d, #303b47);
   --cete-brand-soft: color-mix(in srgb, var(--cete-brand) 11%, transparent);
   --dsw-alias-bg-base: var(--cete-canvas);
   --dsw-specific-sidebar-fill: var(--cete-rail);
@@ -39,7 +40,7 @@ export const foundationStyles = `
   --dsw-alias-label-secondary: var(--cete-fg-2);
   --dsw-alias-label-tertiary: var(--cete-fg-3);
   --dsw-alias-label-caption: var(--cete-fg-4);
-  /* Code and tables sit on the same warm paper as the text around them. */
+  /* Code and tables sit on the same paper as the text around them. */
   --dsw-alias-markdown-code-block: color-mix(in srgb, var(--cete-fg) 3%, transparent);
   --dsw-alias-markdown-inline-code: color-mix(in srgb, var(--cete-fg) 7%, transparent);
   --dsw-alias-markdown-tag: color-mix(in srgb, var(--cete-fg) 7%, transparent);
@@ -64,6 +65,25 @@ export const foundationStyles = `
   --cete-content-width: 760px;
   --cete-page-width: 920px;
   accent-color: var(--cete-accent);
+}
+
+/* The warm palette replaces only the neutrals. Everything derived from them follows. */
+:is(.cete_shell, .cete_cfg_shell, .cete_tool_card)[data-cete-palette=warm] {
+  --cete-canvas: light-dark(#f9f8f5, #1f1f1e);
+  --cete-rail: light-dark(#f1f0ec, #191918);
+  --cete-surface: light-dark(#ffffff, #282826);
+  --cete-surface-2: light-dark(#f3f2ee, #30302e);
+  --cete-session-selected: light-dark(#ffffff, #343431);
+  --cete-accent: light-dark(#1d1d1c, #f5f4ef);
+  --cete-on-accent: light-dark(#ffffff, #1b1b1a);
+  --cete-fg: light-dark(#1d1d1c, #f0efe9);
+  --cete-fg-2: light-dark(#3d3d3a, #d4d3cd);
+  --cete-fg-3: light-dark(#575652, #a8a7a2);
+  --cete-fg-4: light-dark(#6c6b67, #9f9e98);
+  --cete-line: light-dark(#1d1d1a14, #f4f3ed18);
+  --cete-line-strong: light-dark(#1d1d1a29, #f4f3ed30);
+  --cete-hover: light-dark(#1d1d1a0a, #f4f3ed12);
+  --cete-tip: light-dark(#20201f, #353532);
 }
 
 .cete_shell {
