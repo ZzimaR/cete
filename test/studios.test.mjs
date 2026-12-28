@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate'
+import { createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { deliveryHost } from './fixtures/delivery-host.mjs'
+import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
+
+function host(t, work) {
+  const { runtime, store } = deliveryHost(testTempDir(t, 'cete-studios-'), async () => assert.fail('Unexpected agent'))
+  trackDisposable(t, runtime)
+  const seen = []
+  runtime.teammate.run = async (_sender, owner, prompt) => {
+    seen.push([owner.id, prompt])
+    return { text: prompt.includes('[Goal REVIEW]') ? 'PASS|Checked the named sources.\nThe evidence supports the claim.' : work(prompt), durationMs: 1 }
+  }
+  const route = createCeteFetchRoutes(runtime).find(r => r.path.endsWith('/studios'))
+  const call = (body, query = {}) => route.fetch(new Request('http://local/api/cete/studios?' + new URLSearchParams(query),
+    body && { method: 'POST', body: JSON.stringify(body) }))
+  async function run(body) {
+    const response = await call({ action: 'start', objective: 'Analyze sample', ...body })
+    const data = await response.json()
+    assert.equal(response.status, 200, data.error)
+    const { id, conversationId } = data.goal
+    const scope = { id, conversationId }
+    const deadline = Date.now() + 8000
+    let g
+    do {
+      await delay(10)
+      g = runtime.goals.get(scope)
+    } while (Date.now() < deadline && g.status === 'running')
+    assert.equal(g.status, 'completed', JSON.stringify(g))
+    const archive = await call(null, scope)
+    assert.equal(archive.status, 200)
+    assert.equal(archive.headers.get('content-type'), 'application/zip')
+    const zip = unzipSync(new Uint8Array(await archive.arrayBuffer()))
+    return { g, file: name => strFromU8(zip[name]), scope }
+  }
+  return { run, call, runtime, store, seen }
+}
+
+function xlsx(formula = '') {
+  const xml = '<worksheet><sheetData><row><c r="A1" t="s"><v>0</v></c><c r="B1"><v>before</v></c><c r="C1"><v>after</v></c></row>' +
+    '<row><c r="A2" t="inlineStr"><is><t>foo</t></is></c><c r="B2">' + formula + '<v>13</v></c><c r="C2"><v>11</v></c></row></sheetData></worksheet>'
+  return Buffer.from(zipSync({ 'xl/worksheets/sheet1.xml': strToU8(xml),
+    'xl/sharedStrings.xml': strToU8('<sst><si><t>label</t></si></sst>') })).toString('base64')
+}
+const cols = { label: 'label', value: 'before', compare: 'after' }
+
+test('Research studio rejects invented citations, keeps sources across all stages and scopes its archive', async t => {
+  let count = 0
+  const { run, call, store, seen } = host(t, () => count++ === 0 ? '[S9] fake' : '[S1] verified ' + count + ' <script>alert(1)</script>')
+  const { g, file, scope } = await run({ template: 'research', sources: [{ title: 'Paper', url: 'https://example.org', text: 'Source datum' }] })
+  assert.equal(g.members.length, 5)
+  assert.equal(g.accepted.length, 8)
+  assert.equal(g.attempts.length, 17)
+  assert.equal(g.attempts[0].outcome, 'rejected')
+  assert.ok(seen.every(([, prompt]) => prompt.includes('Source datum')))
+  for (const entry of g.accepted) {
+    assert.notEqual(g.attempts.find(a => a.taskId === entry.taskId).ownerId, g.attempts.find(a => a.taskId === entry.reviewId).ownerId)
+  }
+  assert.match(file('report.md'), /https:\/\/example.org/)
+  assert.match(file('references.csv'), /Paper/)
+  assert.match(file('evidence.csv'), /S1/)
+  assert.doesNotMatch(file('report.html'), /<script>/)
+  assert.equal(JSON.parse(file('audit.json')).reviews.length, 8)
+  const sessionId = store.createSession(g.conversationId, { title: 'Other session' }).id
+  assert.equal((await call(null, { ...scope, sessionId })).status, 404)
+})
+
+test('CSV analysis keeps matched rows, computes paired changes, and escapes markup and spreadsheet formulas', async t => {
+  const { run, seen } = host(t, () => '[D1] result')
+  const { file, g } = await run({ template: 'analysis',
+    table: { ...cols, csv: 'label,before,after\n=foo,10,9\nB,10,8\n<tag>,20,8\nD,40,NA' } })
+  assert.equal(g.accepted.length, 5)
+  assert.ok(seen.every(([, prompt]) => !prompt.includes('[S1]')))
+  const summary = JSON.parse(file('analysis/statistics.json'))
+  assert.equal(summary.omitted, 1)
+  assert.equal(summary.stats[2].median, -2)
+  assert.equal(summary.stats[2].mean, -5)
+  assert.match(file('analysis/clean.csv'), /'=foo/)
+  assert.match(file('figures/comparison.svg'), /&lt;tag&gt;/)
+})
+
+test('XLSX analysis reads shared and inline strings, rejects formulas and invalid studies before saving teams', async t => {
+  const { call, run, store } = host(t, () => '[D1] verified')
+  const initial = store.listBots().length
+  const paper = { title: 'Paper', text: 'excerpt' }
+  for (const extra of [
+    { template: 'analysis', table: { ...cols, xlsxBase64: xlsx('<f>1+12</f>') } },
+    { template: 'research', sources: [paper, paper] },
+    { template: 'research', sources: [{ ...paper, access: 'snippet' }] },
+    { template: 'research', sources: [{ ...paper, url: 'file:///private' }] },
+    { template: 'research', sources: [{ title: 'Paper', pdfBase64: 'YWJj' }] },
+    { template: 'research', sources: [paper], maxTurns: 2 },
+  ]) assert.equal((await call({ action: 'start', objective: 'Study', ...extra })).status, 400)
+  assert.equal(store.listBots().length, initial)
+  const { file } = await run({ template: 'analysis', table: { ...cols, xlsxBase64: xlsx() } })
+  assert.deepEqual(JSON.parse(file('analysis/statistics.json')).firstRows[0], ['foo', 13, 11, -2])
+})
+
+test('Search only sends the explicit query to fixed providers, blocks redirects and never forwards a DeepSeek key to Crossref', async t => {
+  const { call } = host(t)
+  const urls = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    urls.push(url)
+    assert.match(init.headers['User-Agent'], /^cete\//)
+    assert.equal(init.redirect, 'error')
+    if (String(url).startsWith('https://api.crossref.org/works?')) {
+      assert.equal(init.headers.Authorization, undefined)
+      return Response.json({ message: { items: [{ title: ['Title'], DOI: '10.1234/example' }] } })
+    }
+    assert.equal(url, 'https://api.deepseek.com/v1/tools/search')
+    assert.equal(init.headers.Authorization, 'Bearer placeholder')
+    assert.deepEqual(JSON.parse(init.body), { query: 'find paper', count: 5 })
+    return Response.json({ results: [{ url: 'javascript:alert(0)', title: 'invalid' },
+      { url: 'https://example.edu/paper', title: 'Study', snippet: 'Summary' }] })
+  })
+  const previous = process.env.DEEPSEEK_API_KEY
+  process.env.DEEPSEEK_API_KEY = 'placeholder'
+  try {
+    const query = provider => call({ action: 'search', provider, query: 'find paper' })
+    assert.equal((await (await query('crossref')).json()).sources[0].doi, '10.1234/example')
+    const response = await (await query('deepseek')).json()
+    assert.equal(response.sources.length, 1)
+    assert.equal(response.sources[0].access, 'snippet')
+    assert.equal((await query('elsewhere')).status, 400)
+    assert.equal(urls.length, 2)
+  } finally {
+    if (previous === undefined) delete process.env.DEEPSEEK_API_KEY
+    else process.env.DEEPSEEK_API_KEY = previous
+  }
+})
+
+test('Opt-in topic discovery runs once, preserves its manifest and limits claims to accessible material', async t => {
+  const { runtime, call, run, seen } = host(t, () => '[S1] verified')
+  const search = t.mock.method(runtime, 'searchStudio', async () => [
+    { title: 'Article', url: 'https://example.org/1', doi: '10.123/a', text: 'Original abstract', access: 'abstract' },
+    { title: 'Metadata only', url: 'https://example.org/2', doi: '10.123/b' },
+  ])
+  const input = { template: 'research', discovery: { provider: 'crossref', query: 'open question' } }
+  const { file } = await run(input)
+  assert.ok(seen.every(([, prompt]) => prompt.includes('Original abstract')))
+  assert.match(file('discovery.csv'), /Metadata only/)
+  assert.doesNotMatch(file('references.csv'), /Metadata only/)
+  runtime.recoverTasks()
+  assert.equal((await call({ ...input, action: 'start', objective: 'Study', discovery: { provider: 'deepseek', query: 'test' } })).status, 400)
+  assert.equal(search.mock.callCount(), 1)
+})
+

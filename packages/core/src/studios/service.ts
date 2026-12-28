@@ -1,0 +1,115 @@
+import { randomUUID } from 'node:crypto'
+import { strToU8, zipSync } from 'fflate'
+import type { StudioInput, StudioSnapshot } from '@cete/contracts/studios.ts'
+import type { CeteRuntime } from '../engine.ts'
+import { bounded, goalText, requireGoal } from '../tasks/goal-plan.ts'
+import { analyze, csv, escapeHtml } from './analysis.ts'
+import { readSources } from './sources.ts'
+import { studioDraft, studios, studioSteps } from './templates.ts'
+
+export async function startStudio(runtime: CeteRuntime, input: StudioInput, signal: AbortSignal) {
+  const template = input.template
+  requireGoal(template === 'analysis' || template === 'research', '未知的工作室。')
+  const spec = studios[template]
+  const objective = goalText(input.objective, 4000)
+  const maxTurns = bounded(input.maxTurns, 22, spec.stages.length * 2, 24)
+  const maxReworks = bounded(input.maxReworks, 2, 0, 3)
+  const timeoutSec = bounded(input.timeoutSec, 1800, 1, 86400)
+  const analysis = input.table ? analyze(input.table) : undefined
+  requireGoal(template !== 'analysis' || analysis, '数据分析需要提供表格。')
+  const sources = await readSources(input.sources ?? [])
+  const hasEvidence = () => sources.some(s => s.text && !['metadata', 'snippet'].includes(s.access))
+  if (input.conversationId !== undefined) {
+    requireGoal(typeof input.conversationId === 'string' && input.conversationId, '无效的群聊 ID。')
+    const room = runtime.getStore().getBot(input.conversationId)
+    requireGoal(room?.kind === 'room' && room.id === input.conversationId && room.memberIds.length === spec.roles.length,
+      '复用群聊时需按模板角色顺序提供相同数量的成员。')
+    runtime.getStore().resolveSessionId(room.id, input.sessionId, true)
+  } else {
+    requireGoal(input.sessionId === undefined, '新建工作室不接受已有会话 ID。')
+    if (input.name !== undefined) goalText(input.name, 60)
+  }
+  let discovery: StudioSnapshot['discovery']
+  if (input.discovery !== undefined) {
+    requireGoal(template === 'research' && input.discovery, '仅科研工作室支持检索。')
+    const { provider } = input.discovery
+    requireGoal(provider !== 'deepseek' || hasEvidence(), '网页搜索只提供线索，请先添加论文材料或单独调用检索。')
+    const query = goalText(input.discovery.query, 300)
+    const matches = await runtime.searchStudio(provider, query, signal)
+    const hits = matches.map(m => ({ title: goalText(m.title, 400), url: goalText(m.url, 1000) }))
+    discovery = { query, provider, hits }
+    // Only promote abstracts when the user requested a topic-only study.
+    if (!sources.length && provider === 'crossref') {
+      const seen = new Set<string>()
+      const papers = matches.filter(m => {
+        const id = m.title.trim().toLowerCase()
+        if (!m.text || seen.has(id) || !m.doi || seen.has(m.doi)) return false
+        seen.add(id)
+        seen.add(m.doi)
+        return true
+      })
+      sources.push(...await readSources(papers))
+    }
+  }
+  requireGoal(template !== 'research' || hasEvidence(),
+    '请至少提供一份摘要、论文或原文摘录。搜索摘要只能用于发现文献。')
+  signal.throwIfAborted()
+  const store = runtime.getStore()
+  let conversationId = input.conversationId
+  if (conversationId === undefined) {
+    const name = input.name === undefined ? spec.name + ' ' + randomUUID().slice(0, 6) : goalText(input.name, 60)
+    const draft = studioDraft(template, name)
+    for (const role of draft.roles) role.name = name + ' · ' + role.name
+    conversationId = store.saveTeamDraft(draft).at(-1)!.id
+  }
+  requireGoal(typeof conversationId === 'string', '无效的群聊 ID。')
+  const room = store.getBot(conversationId)
+  requireGoal(room?.kind === 'room' && room.id === conversationId && room.memberIds.length === spec.roles.length,
+    '复用群聊时需按模板角色顺序提供相同数量的成员。')
+  return runtime.goals.create({ conversationId, sessionId: input.sessionId, objective, maxTurns, maxReworks,
+    timeoutSec, steps: studioSteps(template, room.memberIds) }, { template, sources, analysis, discovery })
+}
+
+export function studioArchive({ g, snapshot, results }: ReturnType<CeteRuntime['goals']['delivery']>) {
+  const { sources, analysis, template } = snapshot
+  const files: Record<string, Uint8Array> = {}
+  const put = (name: string, value: string) => { files[name] = strToU8((name.endsWith('.csv') ? '\uFEFF' : '') + value) }
+  const spec = studios[template]
+  if (snapshot.discovery) {
+    const { provider, query, hits } = snapshot.discovery
+    put('discovery.csv', csv([['provider', 'query', 'title', 'url'], ...hits.map(h => [provider, query, h.title, h.url])]))
+    put('discovery.json', JSON.stringify(snapshot.discovery, null, 2))
+  }
+  spec.stages.forEach(([file], i) => put(file, results[i]!))
+  const bibliography = sources.map(s => '[' + s.id + '] ' + [s.title, s.authors, s.year, s.url || s.doi, s.access].filter(Boolean).join(' · '))
+  if (analysis) bibliography.push('[D1] ' + analysis.description + ' · analysis/clean.csv · analysis/statistics.json')
+  put('report.md', results.at(-1)! + '\n\n## 资料索引\n\n' + bibliography.join('\n\n'))
+  put('audit.json', JSON.stringify({ goal: g.objective, template, attempts: g.attempts, reviews: g.accepted,
+    stages: spec.stages.map(([file, owner, reviewer]) => ({ file, owner: spec.roles[owner]![0], reviewer: spec.roles[reviewer]![0] })) }, null, 2))
+  if (sources.length) {
+    put('references.csv', csv([['id', 'title', 'authors', 'year', 'doi', 'url', 'access', 'sha256'],
+      ...sources.map(s => [s.id, s.title, s.authors, s.year, s.doi, s.url, s.access, s.sha256])]))
+    if (template === 'research') {
+      const rows = results[3]!.split(/\r?\n/).filter(s => s.trim()).map(s => [s.match(/\[(S\d+)\]/)?.[1] ?? '', s])
+      put('evidence.csv', csv([['source', 'evidence'], ...rows]))
+    }
+  }
+  if (analysis) {
+    put('analysis/clean.csv', analysis.csv)
+    put('analysis/statistics.json', JSON.stringify(JSON.parse(analysis.summary), null, 2))
+    put('figures/comparison.svg', analysis.figure)
+  }
+  // Treat model text as plain text, including Markdown with embedded HTML.
+  const body = results.at(-1)!.split(/\r?\n/).map(line => {
+    const tag = /^#{1,3} /.test(line) ? 'h2' : 'p'
+    return '<' + tag + '>' + escapeHtml(line.replace(/^#{1,3} /, '').replaceAll('**', '')) + '</' + tag + '>'
+  }).join('')
+  put('report.html', `<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
+  <title>${spec.name}</title><style>@page{size:A4;margin:18mm}body{max-width:760px;margin:30px auto;color:#152f40;font:15px/1.7 "Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+  header{color:#117567;letter-spacing:2px;border-bottom:2px solid;padding-bottom:8px}h2{font-size:19px;break-after:avoid;color:#145465}p{white-space:pre-wrap;margin:8px 0;orphans:3;widows:3}
+  section{break-inside:avoid;font-size:12px}svg{width:100%;height:auto} @media print{body{margin:0;font-size:10.5pt}h2{font-size:14pt}}</style>
+  <header>CETE　 /　 ${spec.name}</header><main>${body}</main>
+  ${analysis ? '<section><h2>计算结果　[D1]</h2>' + analysis.figure + '</section>' : ''}
+  <section><h2>资料索引</h2>${bibliography.map(s => '<p>' + escapeHtml(s) + '</p>').join('')}</section></html>`)
+  return zipSync(files)
+}
