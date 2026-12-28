@@ -82,7 +82,7 @@ try {
   await nav.getByRole('button', { name: '技能', exact: true }).click()
   await rows(usual)
   await nav.getByRole('button', { name: '搜索', exact: true }).click()
-  await shell.getByRole('dialog').getByRole('button', { name: '历史搜索', exact: true }).click()
+  await shell.getByRole('dialog').getByRole('tab', { name: '历史搜索', exact: true }).click()
   const toolDialog = shell.getByRole('dialog')
   await toolDialog.waitFor()
   await toolDialog.getByRole('button', { name: '关闭' }).click()
@@ -92,7 +92,7 @@ try {
   await shell.locator('.cete_item').filter({ has: page.getByText('Moby', { exact: true }) }).click()
   await shell.getByText('hello p0', { exact: true }).waitFor()
   await shell.locator('.cete_header_more').click()
-  await shell.getByRole('button', { name: '清空记录', exact: true }).click()
+  await shell.getByRole('menuitem', { name: '清空记录', exact: true }).click()
 
   const confirmDialog = shell.getByRole('alertdialog')
   await confirmDialog.waitFor()

@@ -1,3 +1,4 @@
+import { Tabs } from '../Tabs.tsx'
 import { branchableMessageIds } from '../../shared/sessions/branch.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { MessageRecord, PublicBotRecord } from '../../shared/types.ts'
@@ -96,12 +97,8 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
         stops[Math.max(0, Math.min(stops.length - 1, stops.indexOf(e.target) + step))]?.focus()
       }}>
       <div className="cete_modal_head">
-        <div className="cete_segment">
-          <button type="button" className="cete_segment_opt" aria-pressed={!history} data-active={!history}
-            onClick={() => { resetSearch(); setHistory(false) }}>{t("查找会话")}</button>
-          <button type="button" className="cete_segment_opt" aria-pressed={history} data-active={history}
-            onClick={() => { resetSearch(); setHistory(true) }}>{t("历史搜索")}</button>
-        </div>
+        <Tabs label={t("搜索方式")} value={history ? 'history' : 'sessions'} onChange={view => { resetSearch(); setHistory(view === 'history') }}
+          items={[{ id: 'sessions', label: t("查找会话") }, { id: 'history', label: t("历史搜索") }]} />
         <select className="cete_input cete_session_scope" aria-label={t("搜索范围")} value={scope}
           onChange={event => { resetSearch(); setScope(event.target.value) }}>
           <option value="">{t("全部智能体与群聊")}</option>
@@ -206,10 +203,8 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
   return <Dialog className="cete_sessions_browser" label={t("带交接内容新建")} onClose={close}>
       <DialogHead title={t("带交接内容新建")} onClose={close} />
       <div className="cete_modal_body">
-        <div className="cete_segment">
-          <button type="button" className="cete_segment_opt" data-active={!branch} disabled={busy} onClick={() => setBranch(false)}>{t("交接草稿")}</button>
-          <button type="button" className="cete_segment_opt" data-active={branch} disabled={busy} onClick={() => setBranch(true)}>{t("从消息分支")}</button>
-        </div>
+        <Tabs label={t("新建方式")} value={branch ? 'branch' : 'draft'} disabled={busy} onChange={view => setBranch(view === 'branch')}
+          items={[{ id: 'draft', label: t("交接草稿") }, { id: 'branch', label: t("从消息分支") }]} />
         {branch ? <>
           <p className="cete_hint">{t("在同一智能体或群聊下新建会话，只保留截至所选消息的可用对话文字。")}</p>
           {eligible.size ? <div className="cete_session_excerpt" aria-label={t("选择分支起点")}>

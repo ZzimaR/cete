@@ -18,7 +18,8 @@ import { Icon } from './icons.tsx'
 import { EditorMemory } from './memory/EditorMemory.tsx'
 import { AgentPageFrame, Card, type AgentPage } from './workbench/AgentPage.tsx'
 import { SafeMarkdown } from './markdown.tsx'
-import { CeteSelect, TagChipsInput } from './ui.tsx'
+import { Tabs } from './Tabs.tsx'
+import { CeteSelect, Empty, TagChipsInput } from './ui.tsx'
 import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 
 /** Tile colours: every preset's own ocean tone plus DeepSeek blue. */
@@ -78,7 +79,7 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
           {group.map(model => row(keyOf(model), model.name, model.available ? model.description : t("未配置凭据")))}
         </div>
       })}
-      {!shown.length && <p className="cete_model_empty">{t("没有匹配的模型")}</p>}
+      {!shown.length && <Empty>{t("没有匹配的模型")}</Empty>}
     </>}</Popover>
   </>
 }
@@ -567,7 +568,7 @@ export function BotEditorModal({
   )
   const promptFields = (
     <>
-            <section id="cete-prompt-panel" role="tabpanel" aria-labelledby="cete-prompt-tab" className="cete_prompt_panel">
+            <section className="cete_prompt_panel">
               <div className="cete_template_picker">
                 <select className="cete_input" aria-label={t("职责模板")} value={templateId} onChange={e => setTemplateId(e.target.value)}>
                   <option value="">{t("职责模板")}</option>
@@ -585,10 +586,8 @@ export function BotEditorModal({
                 }}>{t("撤销替换")}</button>}
               </div>
               {template && <div className="cete_hint">{t(template.prompt)}</div>}
-              <div className="cete_segment" role="group" aria-label={t("提示词视图")}>
-                <button type="button" className="cete_segment_opt" data-active={!previewPrompt} aria-pressed={!previewPrompt} onClick={() => setPreviewPrompt(false)}>{t("编辑原文")}</button>
-                <button type="button" className="cete_segment_opt" data-active={previewPrompt} aria-pressed={previewPrompt} onClick={() => setPreviewPrompt(true)}>{t("Markdown 预览")}</button>
-              </div>
+              <Tabs label={t("提示词视图")} value={previewPrompt ? 'preview' : 'edit'} onChange={view => setPreviewPrompt(view === 'preview')}
+                items={[{ id: 'edit', label: t("编辑原文") }, { id: 'preview', label: t("Markdown 预览") }]} />
               {previewPrompt ? (
                 <div className="cete_prompt_preview" role="region" aria-label={t("Markdown 预览")} tabIndex={0}>
                   {systemPrompt.trim()
@@ -612,10 +611,8 @@ export function BotEditorModal({
     <>
                 <div className="cete_field">
                   <span className="cete_label">{t("执行模式")}</span>
-                  <div className="cete_segment">
-                    <button type="button" className="cete_segment_opt" data-active={mode === 'chat'} onClick={() => setMode('chat')}>Chat</button>
-                    <button type="button" className="cete_segment_opt" data-active={mode === 'agent'} onClick={() => { setMode('agent'); setModelSource('dsh') }}>Agent</button>
-                  </div>
+                  <Tabs kind="choice" label={t("执行模式")} value={mode} items={[{ id: 'chat', label: 'Chat' }, { id: 'agent', label: 'Agent' }]}
+                    onChange={next => { setMode(next); if (next === 'agent') setModelSource('dsh') }} />
                   <span className="cete_hint">{mode === 'agent' ? desktop ? t("使用工作区工具，每次修改文件前都需要确认。") : t("使用 DSH 原生 Agent，执行权限可在下方选择。") : t("轻量流式对话，不调用工具。")}</span>
                 </div>
     </>
@@ -624,10 +621,8 @@ export function BotEditorModal({
     <>
                 {!desktop && <div className="cete_field">
                   <span className="cete_label">{t("模型来源")}</span>
-                  <div className="cete_segment">
-                    <button type="button" className="cete_segment_opt" data-active={modelSource === 'dsh'} onClick={() => setModelSource('dsh')}>{t("DSH 模型")}</button>
-                    <button type="button" className="cete_segment_opt" data-active={modelSource === 'custom'} disabled={mode === 'agent'} onClick={() => setModelSource('custom')}>{t("自定义端点")}</button>
-                  </div>
+                  <Tabs kind="choice" label={t("模型来源")} value={modelSource} onChange={setModelSource}
+                    items={[{ id: 'dsh', label: t("DSH 模型") }, { id: 'custom', label: t("自定义端点"), disabled: mode === 'agent' }]} />
                   <span className="cete_hint">{mode === 'agent' ? t("Agent 模式仅支持 DSH 已配置的模型。") : t("可使用任意 OpenAI 兼容接口。")}</span>
                 </div>}
     </>
@@ -740,29 +735,11 @@ export function BotEditorModal({
                   <span className="cete_label cete_label_icon">
                     <Icon name="brain" size={12} /> {t("默认推理强度")}
                   </span>
-                  <div className="cete_segment cete_segment_wrap" role="radiogroup" aria-label={t("默认推理强度")}>
-                    <button
-                      type="button"
-                      className="cete_segment_opt"
-                      data-active={reasoningEffort === ''}
-                      onClick={() => setReasoningEffort('')}
-                    >
-                      {t("默认")}
-                    </button>
-                    {effortOptions.map(opt => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        className="cete_segment_opt"
-                        data-active={reasoningEffort === opt.id}
-                        onClick={() => setReasoningEffort(opt.id)}
-                        title={opt.description}
-                      >
-                        <ReasoningWaves level={opt.id} levels={effortLevels} />
-                        {opt.name}
-                      </button>
-                    ))}
-                  </div>
+                  <Tabs kind="choice" label={t("默认推理强度")} value={reasoningEffort} onChange={setReasoningEffort} items={[
+                    { id: '', label: t("默认") },
+                    ...effortOptions.map(option => ({ id: option.id, label: option.name, title: option.description,
+                      lead: <ReasoningWaves level={option.id} levels={effortLevels} /> })),
+                  ]} />
                   <span className="cete_hint">
                     {(() => {
                       const picked = effortOptions.find(e => e.id === reasoningEffort)
@@ -815,7 +792,7 @@ export function BotEditorModal({
                           >
                             <span className="cete_perm_card_head">
                               <span className="cete_perm_card_title">{card.title}</span>
-                              {card.danger ? <span className="cete_badge" data-tone="error">{t("高权限")}</span> : null}
+                              {card.danger ? <span className="cete_chip" data-tone="error">{t("高权限")}</span> : null}
                               {!available ? <span className="cete_chip">{t("不可用")}</span> : null}
                             </span>
                             <span className="cete_perm_card_desc">{desktop && card.id === 'workspace-write'
@@ -1012,77 +989,23 @@ export function BotEditorModal({
           </button>
         </div>
 
-        <div className="cete_modal_tabs" role="tablist" aria-label={t("编辑分区")}>
-          <button
-            type="button"
-            role="tab"
-            className="cete_modal_tab"
-            aria-selected={activeTab === 'basic'}
-            data-active={activeTab === 'basic'}
-            onClick={() => setActiveTab('basic')}
-          >
-            {kind === 'room' ? t("基础信息") : tabLabel(t("基础与人设"), t("人设"))}
-          </button>
-          {kind === 'bot' ? (
-            <button
-              id="cete-prompt-tab"
-              type="button"
-              role="tab"
-              className="cete_modal_tab"
-              aria-selected={activeTab === 'prompt'}
-              aria-controls="cete-prompt-panel"
-              data-active={activeTab === 'prompt'}
-              onClick={() => setActiveTab('prompt')}
-            >
-              {tabLabel(t("系统提示词"), t("提示词"))}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            role="tab"
-            className="cete_modal_tab"
-            aria-selected={activeTab === 'model'}
-            data-active={activeTab === 'model'}
-            onClick={() => setActiveTab('model')}
-          >
-            {kind === 'room' ? t("成员与协作（{count}）", { count: memberIds.length }) : tabLabel(t("模型与权限"), t("模型"))}
-          </button>
-          <button type="button" role="tab" id="cete-memory-tab" className="cete_modal_tab"
-            aria-selected={activeTab === 'memory'} data-active={activeTab === 'memory'}
-            aria-controls="cete-memory-panel" onClick={() => setActiveTab('memory')}>
-            <Icon name="brain" size={15} />
-            {kind === 'room' ? t("群聊记忆") : tabLabel(t("智能体记忆"), t("记忆"))}
-          </button>
-          {kind === 'bot' ? (
-            <button
-              type="button"
-              role="tab"
-              className="cete_modal_tab"
-              aria-selected={activeTab === 'advanced'}
-              data-active={activeTab === 'advanced'}
-              onClick={() => setActiveTab('advanced')}
-            >
-              <span>{tabLabel(t("高级设置"), t("高级"))}</span>
-              {advancedCount > 0 ? <span className="cete_modal_tab_badge">{advancedCount}</span> : null}
-            </button>
-          ) : null}
-        </div>
+        <Tabs look="line" label={t("编辑分区")} panel="cete-editor" value={activeTab} onChange={setActiveTab} items={[
+          { id: 'basic', label: kind === 'room' ? t("基础信息") : tabLabel(t("基础与人设"), t("人设")) },
+          ...(kind === 'bot' ? [{ id: 'prompt' as const, label: tabLabel(t("系统提示词"), t("提示词")) }] : []),
+          { id: 'model', label: kind === 'room' ? t("成员与协作（{count}）", { count: memberIds.length }) : tabLabel(t("模型与权限"), t("模型")) },
+          { id: 'memory', icon: 'brain', label: kind === 'room' ? t("群聊记忆") : tabLabel(t("智能体记忆"), t("记忆")) },
+          ...(kind === 'bot' ? [{ id: 'advanced' as const, label: tabLabel(t("高级设置"), t("高级")), count: advancedCount }] : []),
+        ]} />
 
-        <div key={activeTab} className="cete_modal_body">
+        <div key={activeTab} className="cete_modal_body" role="tabpanel" id="cete-editor" aria-labelledby={'cete-editor-tab-' + activeTab}>
           {activeTab === 'memory' ? (
             memoryFields
           ) : null}
           {activeTab === 'basic' ? (
             <>
               {!isEdit ? (
-                <div className="cete_segment" role="tablist">
-                  <button type="button" className="cete_segment_opt" data-active={kind === 'bot'} onClick={() => { switchKind('bot'); setActiveTab('basic') }}>
-                    <Icon name="sparkle" size={13} /> {t("智能体")}
-                  </button>
-                  <button type="button" className="cete_segment_opt" data-active={kind === 'room'} onClick={() => { switchKind('room'); setActiveTab('basic') }}>
-                    <Icon name="users" size={13} /> {t("群聊")}
-                  </button>
-                </div>
+                <Tabs kind="choice" label={t("类型")} value={kind} onChange={next => { switchKind(next); setActiveTab('basic') }}
+                  items={[{ id: 'bot', icon: 'sparkle', label: t("智能体") }, { id: 'room', icon: 'users', label: t("群聊") }]} />
               ) : null}
 
               {identityFields}
@@ -1124,20 +1047,10 @@ export function BotEditorModal({
 
               <div className="cete_field">
                 <span className="cete_label">{t("协作模式")}</span>
-                <div className="cete_segment cete_segment_4">
-                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'relay'} onClick={() => setRoomMode('relay')}>
-                    <Icon name="relay" size={12} /> {t("智能协作")}
-                  </button>
-                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'coordinator'} onClick={() => setRoomMode('coordinator')}>
-                    <Icon name="sparkle" size={12} /> {t("总管")}
-                  </button>
-                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'roundtable'} onClick={() => setRoomMode('roundtable')}>
-                    <Icon name="repeat" size={12} /> {t("圆桌")}
-                  </button>
-                  <button type="button" className="cete_segment_opt" data-active={roomMode === 'once'} onClick={() => setRoomMode('once')}>
-                    <Icon name="users" size={12} /> {t("单轮")}
-                  </button>
-                </div>
+                <Tabs kind="choice" fill className="cete_segment_4" label={t("协作模式")} value={roomMode} onChange={setRoomMode} items={[
+                  { id: 'relay', icon: 'relay', label: t("智能协作") }, { id: 'coordinator', icon: 'sparkle', label: t("总管") },
+                  { id: 'roundtable', icon: 'repeat', label: t("圆桌") }, { id: 'once', icon: 'users', label: t("单轮") },
+                ]} />
                 <span className="cete_hint">
                   {roomMode === 'coordinator'
                     ? t("首位成员派工，成员各答一轮后由总管汇总。需要来回质疑时可选圆桌。")

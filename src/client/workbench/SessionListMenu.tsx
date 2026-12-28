@@ -1,3 +1,4 @@
+import { Tabs } from '../Tabs.tsx'
 import { useId, useState } from 'react'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
@@ -33,10 +34,8 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
         // Some embedded hosts only permit the built-in trigger to open the picker.
         try { field.showPicker() } catch { /* Keep keyboard focus on the select. */ }
       }}>
-      <div className="cete_list_tabs">
-        <button type="button" aria-pressed={!inbox} onClick={() => switchList(false)}><Icon name="dshQueue" size={15} />{t("会话列表")}</button>
-        <button type="button" aria-pressed={inbox} onClick={() => switchList(true)}><Icon name="mail" size={15} />{t("收件箱")}</button>
-      </div>
+      <Tabs fill label={t("侧栏内容")} value={inbox ? 'inbox' : 'sessions'} onChange={view => switchList(view === 'inbox')}
+        items={[{ id: 'sessions', icon: 'dshQueue', label: t("会话列表") }, { id: 'inbox', icon: 'mail', label: t("收件箱") }]} />
       <hr />
       {inbox ? <div><Icon name="mail" size={15} />
         <Options label={t("通知状态")} value={Number(unreadOnly)} options={[[0, t("全部")], [1, t("未读")]]}

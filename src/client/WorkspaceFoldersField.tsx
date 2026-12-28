@@ -138,7 +138,7 @@ export function WorkspaceFoldersField({
               <span className="cete_folder_icon"><Icon name="folder" size={15} /></span>
               <span className="cete_folder_path" title={cwd.trim()}>{cwd.trim()}</span>
               <span className="cete_folder_meta">
-                <span className="cete_folder_primary_chip">{t("主目录")}</span>
+                <span className="cete_chip">{t("主目录")}</span>
                 {grantControl(cwd)}
                 <button
                   type="button"

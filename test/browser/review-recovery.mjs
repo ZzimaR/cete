@@ -90,7 +90,7 @@ try{
   await enter()
   const drawer=shell.locator('.cete_proj_drawer')
   await button(shell,'群聊面板').click()
-  await button(drawer,'成果').click()
+  await drawer.getByRole('tab', { name: '成果', exact: true }).click()
   const card=drawer.locator('.cete_product')
   await card.locator('.cete_product_toggle').click()
   await page.setViewportSize({width:375,height:844})

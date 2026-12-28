@@ -1,3 +1,4 @@
+import { Tabs } from './Tabs.tsx'
 import { useState } from 'react'
 import type { CollabTaskRecord } from '../shared/types.ts'
 import type { ConversationTasks } from './BackgroundTasks.tsx'
@@ -65,13 +66,8 @@ export function RoomTasks({ id, state }: { id: string; state: ConversationTasks 
     {(error || state.error) && <div role="alert" className="cete_hint">{error || state.error}</div>}
     {!tasks && !state.error && <span role="status" className="cete_hint">{t("加载任务列表…")}</span>}
     {tasks?.length ? <>
-      <div className="cete_room_filters">
-        {groups.map(g => <button type="button" key={g} className="cete_filter_pill"
-          disabled={!available.includes(g)} data-active={current === g} aria-pressed={current === g}
-          onClick={() => { setOpen(undefined); setFilter(g) }}>
-          {labels[g]} {tasks.filter(task => taskGroup(task) === g).length}
-        </button>)}
-      </div>
+      <Tabs kind="choice" fill label={t("任务状态")} value={current!} onChange={next => { setOpen(undefined); setFilter(next) }}
+        items={groups.map(id => ({ id, label: labels[id], count: tasks.filter(task => taskGroup(task) === id).length, disabled: !available.includes(id) }))} />
       <div className="cete_room_list">
         {!rows.length && <span className="cete_hint">{t("这里暂时没有任务")}</span>}
         {rows.map(task => <div className="cete_room_row" key={task.id}>

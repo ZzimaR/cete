@@ -99,19 +99,6 @@ code.cete_set_value { font-family: var(--cete-mono); font-size: 12px; }
 .cete_set_toggle:has(input:disabled), .cete_set_toggle input:disabled { cursor: default; }
 .cete_set_toggle input:disabled { opacity: .5; }
 
-.cete_set_segments { display: flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--cete-subtle); }
-.cete_set_segments label { position: relative; cursor: pointer; }
-.cete_set_segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.cete_set_segments span {
-  display: block; padding: 5px 15px; border-radius: 999px; font-size: 13px; line-height: 20px; white-space: nowrap; color: var(--cete-fg-3);
-  transition: background var(--cete-fast), color var(--cete-fast);
-}
-.cete_set_segments label:hover span { color: var(--cete-fg); }
-.cete_set_segments input:checked + span {
-  background: light-dark(var(--cete-surface), color-mix(in srgb, var(--cete-fg) 17%, var(--cete-surface))); color: var(--cete-fg); font-weight: 550; box-shadow: 0 1px 3px #0000001c;
-}
-.cete_set_segments input:focus-visible + span { outline: 2px solid var(--cete-accent); outline-offset: 1px; }
-
 .cete_set_radio { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; cursor: pointer; }
 .cete_set_radio:has(input:disabled) { cursor: default; }
 .cete_set_radio input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--cete-brand); cursor: inherit; }
@@ -138,7 +125,6 @@ code.cete_set_value { font-family: var(--cete-mono); font-size: 12px; }
 @media (forced-colors: active) {
   .cete_set_toggle input { appearance: auto; }
   .cete_set_toggle input::before { display: none; }
-  .cete_set_segments input:checked + span { outline: 2px solid; }
 }
 @container settings (max-width: 760px) {
   .cete_set_layout { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }

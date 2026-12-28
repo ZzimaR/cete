@@ -24,19 +24,6 @@ export const taskStyles = `
   gap: 6px;
   flex-shrink: 0;
 }
-.cete_tasks_badge {
-  margin-left: 4px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--cete-accent);
-  color: var(--cete-on-accent);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
-}
-.cete_tasks_badge_run {
-  background: var(--cete-done, #2b8a3e);
-}
 .cete_tasks_err {
   padding: 8px 12px;
   border-radius: 10px;
@@ -88,12 +75,7 @@ export const taskStyles = `
   border-color: var(--cete-accent);
   box-shadow: 0 0 0 2px var(--cete-accent-soft);
 }
-.cete_task_filters {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.cete_task_filters .cete_filter_pill {
+.cete_filter_pill {
   border-color: transparent;
   border-radius: 6px;
   min-height: 30px;
@@ -126,13 +108,6 @@ export const taskStyles = `
   gap: 10px;
   padding: 3px 5px 18px 3px;
   overscroll-behavior: contain;
-}
-.cete_tasks_empty {
-  padding: 32px 16px;
-  text-align: center;
-  color: var(--cete-fg-3);
-  font-size: 13px;
-  display: grid; justify-items: center; gap: 14px;
 }
 .cete_inbox_card, .cete_task_card {
   padding: 14px 12px;
@@ -325,7 +300,6 @@ export const taskStyles = `
   .cete_task_card_meta .cete_task_status { padding-inline: 5px; }
   .cete_tasks_head .cete_segment_opt { padding-inline: 7px; gap: 3px; }
   .cete_tasks_head .cete_segment_opt svg { display: none; }
-  .cete_tasks_head .cete_tasks_badge { margin-left: 0; }
   .cete_tasks_head_actions { gap: 2px; }
 }
 .cete_reviews[data-compact=true] .cete_review_entry { margin: 0; padding: 0 0 8px; }

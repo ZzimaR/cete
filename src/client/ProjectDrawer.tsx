@@ -1,3 +1,4 @@
+import { Tabs } from './Tabs.tsx'
 import { t } from './i18n.ts'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { AgentPermissionPreset, WorkspaceHost, PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
@@ -187,13 +188,9 @@ export function ProjectDrawer({
         </div>
       </div>
 
-      <div className="cete_panel_tabs" role="group" aria-label={t("群聊视图")}>
-        {(['overview', 'flow', 'results'] as const).map(view =>
-          <button key={view} type="button" aria-pressed={tab === view} onClick={() => setTab(view)}>
-            <Icon name={view === 'overview' ? 'layers' : view === 'flow' ? 'relay' : 'file'} size={14} />
-            {view === 'overview' ? t("概览") : view === 'flow' ? t("流程") : t("成果")}
-          </button>)}
-      </div>
+      <Tabs look="line" fill label={t("群聊视图")} value={tab} onChange={setTab} items={[
+        { id: 'overview', icon: 'layers', label: t("概览") }, { id: 'flow', icon: 'relay', label: t("流程") }, { id: 'results', icon: 'file', label: t("成果") },
+      ]} />
       {tab !== 'overview' && <div className="cete_proj_drawer_body cete_work" key={tab}>
         {tab === 'flow' ? <RoomFlow key={room.id} id={room.id} state={taskState} target={target} setTarget={setTarget} onJump={onJump} />
           : <RoomResults key={room.id} id={room.id} state={taskState} onJump={onJump} onFlow={task => { setTarget(task.id); setTab('flow') }} />}
@@ -205,10 +202,7 @@ export function ProjectDrawer({
             <span className="cete_proj_memo_title">
               <span>{t("群备忘")}</span>
               {dirty ? (
-                <span className="cete_proj_dirty_badge">
-                  <span className="cete_proj_dirty_dot" />
-                  {t("未保存")}
-                </span>
+                <span className="cete_chip" data-tone="warn">{t("未保存")}</span>
               ) : null}
             </span>
             <button type="button" className="cete_proj_btn" onClick={onEditMemory}>{t("群聊记忆")}</button>
@@ -299,34 +293,9 @@ export function ProjectDrawer({
           ) : activeDir ? (
             <>
               {workspaceDirs.length > 1 ? (
-                <div className="cete_proj_dir_tabs" role="tablist" aria-label={t("工作目录切换")}>
-                  {workspaceDirs.map((dir, idx) => (
-                    <button
-                      key={dir.workspaceDir}
-                      type="button"
-                      role="tab"
-                      aria-selected={idx === activeDirIdx}
-                      tabIndex={idx === activeDirIdx ? 0 : -1}
-                      onKeyDown={event => {
-                        const last = workspaceDirs.length - 1
-                        const destinations: Record<string, number> = {
-                          ArrowLeft: idx ? idx - 1 : last, ArrowRight: idx === last ? 0 : idx + 1, Home: 0, End: last,
-                        }
-                        const next = destinations[event.key]
-                        if (typeof next !== 'number') return
-                        event.preventDefault()
-                        event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus()
-                        setActiveDirIdx(next)
-                      }}
-                      className="cete_proj_dir_tab"
-                      data-active={idx === activeDirIdx ? 'true' : undefined}
-                      title={dir.workspaceDir}
-                      onClick={() => setActiveDirIdx(idx)}
-                    >
-                      {dir.isPrimary ? t("主") : `+${idx}`} · {dirBaseName(dir.workspaceDir)}
-                    </button>
-                  ))}
-                </div>
+                <Tabs className="cete_proj_dir_tabs" label={t("工作目录切换")} value={activeDirIdx} onChange={setActiveDirIdx}
+                  items={workspaceDirs.map((dir, index) => ({ id: index, title: dir.workspaceDir,
+                    label: `${dir.isPrimary ? t("主") : `+${index}`} · ${dirBaseName(dir.workspaceDir)}` }))} />
               ) : null}
               <div className="cete_proj_drawer_path" title={activeDir.workspaceDir}>
                 <span className="cete_chip">

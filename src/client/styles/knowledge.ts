@@ -558,11 +558,6 @@ export const knowledgeStyles = `
   padding: 0 11px;
   font-size: 12px;
 }
-.cete_center_toolbar .cete_segment {
-  max-width: 100%;
-  flex-wrap: wrap;
-}
-.cete_center_toolbar .cete_segment_opt { height: auto; min-height: 28px; justify-content: center; }
 .cete_center_view .cete_hint { margin: 0; }
 .cete_templates { margin-top: 4px; }
 .cete_templates .cete_skill_card { padding: 16px; }

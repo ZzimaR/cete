@@ -1,3 +1,4 @@
+import { Empty } from '../ui.tsx'
 import { useId, useState } from 'react'
 import type { AvailableModelInfo, CeteStatusSnapshot, PublicBotRecord } from '../../shared/types.ts'
 import { ceteApi } from '../api.ts'
@@ -96,7 +97,7 @@ export function AgentModelPicker({ bot, session, setSessionEffort, status, onSav
               item.id === config.model && provider === config.provider, () => choose(item)))}
           </div>
         })}
-        {!shown.length && <p className="cete_model_empty">{t("没有匹配的模型")}</p>}
+        {!shown.length && <Empty>{t("没有匹配的模型")}</Empty>}
       </div>
       <button type="button" className="cete_menu_row cete_model_settings" disabled={busy} onClick={() => {
         closePopover(modelId)

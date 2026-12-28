@@ -232,9 +232,9 @@ try {
   await checkChips(drawer.locator('.cete_question_meta'), [data.name])
   assert.equal(await shell.locator('.cete_question:visible').count(), 1)
   await drawer.locator('.cete_question_reply input').fill('Draft')
-  await button(drawer, '概览').click()
+  await drawer.getByRole('tab', { name: '概览', exact: true }).click()
   assert.equal(await shell.locator('.cete_bg_tasks_bar .cete_question_reply input').inputValue(), 'Draft')
-  await button(drawer, '流程').click()
+  await drawer.getByRole('tab', { name: '流程', exact: true }).click()
   await drawer.locator('.cete_question_reply input').fill('')
   await drawer.locator('.cete_question_reply input').blur()
   await capture('cete-flow')
@@ -275,14 +275,14 @@ try {
   await capture('feedback-question',drawer.locator('.cete_question'))
   await button(drawer, '按实付用户统计').click()
   await drawer.locator('.cete_flow_map').getByText('已交稿，等待验收').waitFor()
-  await button(drawer, '成果').click()
+  await drawer.getByRole('tab', { name: '成果', exact: true }).click()
   await drawer.locator('.cete_product').getByText('已交稿，等待验收').waitFor()
   assert.equal(await drawer.locator('.cete_product').count(), 3)
   await chatLink(drawer.locator('.cete_product_owner'), study).click()
   await title.filter({ hasText: study.name }).waitFor()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await button(shell, '群聊面板').click()
-  await button(drawer, '成果').click()
+  await drawer.getByRole('tab', { name: '成果', exact: true }).click()
   await drawer.locator('.cete_product').getByText('已交稿，等待验收').waitFor()
   report.status = 'completed'
   report.completedAtMs = now
@@ -509,7 +509,7 @@ try {
   for (const width of [560, 320]) {
     await page.setViewportSize({ width, height: 760 })
     for (const tab of ['成果', '流程']) {
-      await button(drawer, tab).click()
+      await drawer.getByRole('tab', { name: tab, exact: true }).click()
       if (tab === '成果') await drawer.locator('.cete_product_head').filter({ hasText: report.objective }).click()
       else await drawer.locator('.cete_flow_map button').filter({ hasText: report.objective }).click()
       await drawer.locator('.cete_work .cete_findings').waitFor()
@@ -520,7 +520,7 @@ try {
     }
   }
   // Opening a result near the bottom must reveal its heading and actions.
-  await button(drawer, '成果').click()
+  await drawer.getByRole('tab', { name: '成果', exact: true }).click()
   const last = drawer.locator('.cete_product').last()
   await last.locator('.cete_product_head').click()
   await checkVisible(last.locator('.cete_work_actions'), drawer.locator('.cete_work'))
@@ -582,7 +582,7 @@ try {
   await button(page, 'Cete').first().click()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await button(shell, '群聊面板').click()
-  await button(drawer, '流程').click()
+  await drawer.getByRole('tab', { name: '流程', exact: true }).click()
   await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
   await page.setViewportSize({ width: 320, height: 844 })
   const panel = drawer.locator('.cete_inspect_task')
@@ -601,7 +601,7 @@ try {
   await button(page, 'Cete').first().click()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await button(shell, '群聊面板').click()
-  await button(drawer, '流程').click()
+  await drawer.getByRole('tab', { name: '流程', exact: true }).click()
   await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
   await page.setViewportSize({ width: 320, height: 844 })
   await button(panel, '继续验收').waitFor()
@@ -627,7 +627,7 @@ try {
   await button(page, 'Cete').first().click()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await button(shell, '群聊面板').click()
-  await button(drawer, '流程').click()
+  await drawer.getByRole('tab', { name: '流程', exact: true }).click()
   await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
   await page.setViewportSize({ width: 320, height: 844 })
   await button(panel, '核实用例').waitFor()

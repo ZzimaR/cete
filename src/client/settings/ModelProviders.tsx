@@ -1,3 +1,4 @@
+import { Tabs } from '../Tabs.tsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { DesktopSettings, SettingsPatch, TestConnectionResult } from '../../shared/desktop.ts'
 import {
@@ -248,11 +249,8 @@ function CustomForm({ view, settings, onDone }: {
       <input className="cete_input" autoFocus={view.local} spellCheck={false} value={url} disabled={busy}
         placeholder={protocol === 'anthropic' ? 'https://api.example.com/anthropic' : 'https://api.example.com/v1'} onChange={change(setUrl)} /></label>
     {!view.local && <div className="cete_field"><span className="cete_label">{t("接口格式")}</span>
-      <div className="cete_segment" role="radiogroup" aria-label={t("接口格式")}>
-        {([['openai', t("OpenAI 兼容")], ['anthropic', 'Anthropic']] as const).map(([value, label]) =>
-          <button key={value} type="button" role="radio" aria-checked={protocol === value} className="cete_segment_opt" data-active={protocol === value}
-            disabled={busy} onClick={() => setProtocol(value)}>{label}</button>)}
-      </div></div>}
+      <Tabs kind="choice" label={t("接口格式")} value={protocol} onChange={setProtocol} disabled={busy}
+        items={[{ id: 'openai', label: t("OpenAI 兼容") }, { id: 'anthropic', label: 'Anthropic' }]} /></div>}
     {!view.local && <label className="cete_field"><span className="cete_label">{t("API 密钥（可留空）")}</span>
       <input type="password" className="cete_input" autoComplete="off" spellCheck={false} value={key} disabled={busy}
         placeholder={view.id && settings.configuredProviders[view.id] ? moved ? t("地址已改，请重新填写密钥") : t("已保存，留空则不变") : ''}

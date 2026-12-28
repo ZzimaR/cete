@@ -38,7 +38,7 @@ async function shot(name, root = shell) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   if (await root.evaluate(el => el.matches('.cete_modal'))) await assertCentered(root)
   const overflow = await root.evaluate(node => [node, ...node.querySelectorAll(
-    '.cete_modal_body,.cete_center_view,.cete_modal_foot,.cete_page_head,.cete_set_scroll,.cete_set_card,.cete_center_toolbar,.cete_modal_tabs,.cete_cfg_card,.cete_guide,.cete_wizard_cards,.cete_field_grid,.cete_workspace_actions,.cete_usage_toolbar'
+    '.cete_modal_body,.cete_center_view,.cete_modal_foot,.cete_page_head,.cete_set_scroll,.cete_set_card,.cete_center_toolbar,.cete_line_tabs,.cete_segment,.cete_cfg_card,.cete_guide,.cete_wizard_cards,.cete_field_grid,.cete_workspace_actions,.cete_usage_toolbar'
   )].filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 2).map(el => el.className))
   if (overflow.length) errors.push([name, overflow])
   if (CETE_SHOTS) await root.screenshot({ path: CETE_SHOTS + '/' + name + '.png', animations: 'disabled' })
@@ -104,7 +104,7 @@ try {
   await row('鲸群议会').click()
   await button(shell, '项目设置').click()
   for (const [index, name] of ['room-info', 'room-collaboration', 'room-memory'].entries()) {
-    await edit.locator('.cete_modal_tab').nth(index).click()
+    await edit.locator('.cete_line_tab').nth(index).click()
     await responsive(name, edit)
   }
   await escape(edit)
@@ -202,7 +202,7 @@ try {
   await theme('light')
   await button(nav, '搜索').click()
   const searchDialog = shell.locator('.cete_session_search')
-  await button(searchDialog, '历史搜索').click()
+  await searchDialog.getByRole('tab', { name: '历史搜索', exact: true }).click()
   await searchDialog.getByLabel('搜索消息正文').fill('测试')
   await button(searchDialog, '搜索').click()
   await searchDialog.getByText('没有匹配消息。').waitFor()

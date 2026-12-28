@@ -148,3 +148,8 @@ export function SmoothCollapse({
     </div>
   )
 }
+
+/** Said in place of a list that has nothing in it. */
+export function Empty({ lead, title, fill, children }: { lead?: React.ReactNode; title?: string; fill?: boolean; children: React.ReactNode }) {
+  return <div className="cete_empty" role="status" data-fill={fill || undefined}>{lead}{title && <strong>{title}</strong>}<span>{children}</span></div>
+}

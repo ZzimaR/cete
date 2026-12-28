@@ -192,7 +192,7 @@ try {
   await shell.getByRole('listbox', { name: '快捷技能' }).getByText('/深度调研', { exact: true }).waitFor()
   await composer.press('Enter')
   await shell.getByRole('button', { name: '消息工具' }).click()
-  await shell.getByRole('button', { name: /后台并行/ }).click()
+  await shell.getByRole('menuitemradio', { name: /后台并行/ }).click()
   await composer.fill('Second queued message')
   await composer.press('Enter')
   await shell.locator('.cete_queue_bar').getByText('Second queued message', { exact: true }).waitFor()

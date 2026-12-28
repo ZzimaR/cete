@@ -1,3 +1,5 @@
+import { Empty } from '../ui.tsx'
+import { Tabs } from '../Tabs.tsx'
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { fileLocations, recentFiles, type RecentChange } from './recentFiles.ts'
 import type { ApprovalDecision, CollabTaskRecord, FailedConversation, PendingApproval, PublicBotRecord, ScheduledTask } from '../../shared/types.ts'
@@ -47,14 +49,6 @@ export function AgentPageFrame({ page, title, sub, avatar, sections, changed, sa
 }) {
   const body = useRef<HTMLDivElement>(null)
   useEffect(() => { body.current?.scrollTo(0, 0) }, [page.tab])
-  const move = (event: React.KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
-    if (!step) return
-    event.preventDefault()
-    const next = tabs[(tabs.findIndex(tab => tab.id === page.tab) + step + tabs.length) % tabs.length]!
-    page.setTab(next.id)
-    event.currentTarget.querySelector<HTMLElement>(`[data-tab=${next.id}]`)?.focus()
-  }
   return <div className="cete_page cete_agent_page">
     <PageHeader title={title} lead={<>
       <button type="button" className="cete_icon_btn" title={t("返回")} aria-label={t("返回")} onClick={page.onBack}><Icon name="arrowLeft" size={17} /></button>
@@ -62,12 +56,9 @@ export function AgentPageFrame({ page, title, sub, avatar, sections, changed, sa
     </>}>
       <button type="button" className="cete_btn" onClick={page.onMessage}><Icon name="dshQueue" size={14} />{t("发消息")}</button>
     </PageHeader>
-    <div className="cete_modal_tabs cete_agent_tabs" role="tablist" aria-label={t("智能体主页")} onKeyDown={move}>
-      {tabs.map(({ id, label }) => <button key={id} type="button" role="tab" id={'cete-agent-tab-' + id} data-tab={id} className="cete_modal_tab"
-        tabIndex={page.tab === id ? 0 : -1} aria-selected={page.tab === id} aria-controls="cete-agent-panel" data-active={page.tab === id}
-        onClick={() => page.setTab(id)}>{label()}</button>)}
-    </div>
-    <div className="cete_agent_scroll" ref={body} role="tabpanel" id="cete-agent-panel" aria-labelledby={'cete-agent-tab-' + page.tab}>
+    <Tabs look="line" className="cete_agent_tabs" label={t("智能体主页")} panel="cete-agent-panel" value={page.tab} onChange={page.setTab}
+      items={tabs.map(({ id, label }) => ({ id, label: label() }))} />
+    <div className="cete_agent_scroll" ref={body} role="tabpanel" id="cete-agent-panel" aria-labelledby={'cete-agent-panel-tab-' + page.tab}>
       <div className="cete_set_body">
         {page.tab === 'overview' && sub && <p className="cete_agent_about">{sub}</p>}
         {sections[page.tab]}
@@ -203,8 +194,8 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
         <time>{formatTime(item.at)}</time>
       </button>)}
       {state.tasks === 'error' && retry(t("暂时无法读取任务记录。"))}
-      {!work.length && state.tasks === 'loading' && <p className="cete_agent_empty" role="status">{t("加载中…")}</p>}
-      {!work.length && state.tasks === 'ready' && <p className="cete_agent_empty">{t("还没有工作记录。发一条消息就能开始。")}</p>}
+      {!work.length && state.tasks === 'loading' && <Empty>{t("加载中…")}</Empty>}
+      {!work.length && state.tasks === 'ready' && <Empty>{t("还没有工作记录。发一条消息就能开始。")}</Empty>}
     </SettingGroup>
     {(files.length > 0 || filesIncomplete) && <SettingGroup title={t("最近改动的文件")}>
       {filesIncomplete && retry(t("部分会话暂时无法读取，文件列表可能不完整。"))}

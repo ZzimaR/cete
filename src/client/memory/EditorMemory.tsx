@@ -60,7 +60,7 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
     </div>
   )
   return (
-    <div className="cete_editor_memory" id="cete-memory-panel" role="tabpanel" aria-labelledby="cete-memory-tab">
+    <div className="cete_editor_memory">
       {!room && control}
       <div className="cete_field">
         <div className="cete_memory_line">

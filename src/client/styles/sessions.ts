@@ -380,14 +380,11 @@ export const sessionStyles = `
 }
 .cete_list_menu { width: min(290px, 100vw - 16px); }
 .cete_list_menu hr { border: 0; border-top: 1px solid var(--cete-line); margin: 5px 0; }
-.cete_list_menu button, .cete_list_menu > div {
+.cete_list_menu > div:not(.cete_segment) {
   display: flex; align-items: center; gap: 8px; padding: 0 7px; border-radius: 10px; min-height: 34px;
 }
-.cete_list_menu button { background: transparent; color: inherit; font: inherit; border: none; cursor: pointer; }
-.cete_list_menu > button { width: 100%; }
-.cete_list_menu > button svg:last-child { margin-left: auto; }
 .cete_list_menu > :is(div, button) > svg { color: var(--cete-fg-3); }
-.cete_list_menu > :is(div:not(.cete_list_tabs), button):hover { background: var(--cete-hover); }
+.cete_list_menu > div:not(.cete_segment):hover { background: var(--cete-hover); }
 .cete_list_menu > div:has(select) { cursor: pointer; }
 .cete_list_menu .cete_setting_choice { min-width: 0; flex: 1; flex-wrap: nowrap; cursor: pointer; }
 .cete_list_menu .cete_setting_choice span { flex: none; }
@@ -396,20 +393,7 @@ export const sessionStyles = `
   padding: 4px 1px; min-width: 0; min-height: 28px; height: auto; text-align: right; text-align-last: right;
 }
 .cete_list_menu .cete_setting_choice option { text-align: left; text-align-last: auto; }
-.cete_list_menu .cete_list_tabs { margin-bottom: 8px; padding: 3px; gap: 2px; border-radius: 16px; background: var(--cete-subtle); }
-.cete_list_tabs button { flex: 1; gap: 5px; min-height: 27px; border-radius: 16px; justify-content: center; color: var(--cete-fg-3); }
-.cete_list_tabs button:hover { color: var(--cete-fg); }
-.cete_list_tabs { position: relative; isolation: isolate; }
-.cete_list_tabs::before {
-  content: ""; position: absolute; z-index: -1; pointer-events: none;
-  inset: 3px auto 3px 3px; width: calc(50% - 4px); border-radius: 16px;
-  background: var(--cete-session-selected); box-shadow: 0 1px 4px #0002;
-}
-.cete_list_tabs:has(button:last-child[aria-pressed=true])::before { transform: translateX(calc(100% + 2px)); }
-.cete_list_tabs button[aria-pressed=true] { color: var(--cete-fg); font-weight: 550; }
-@media (prefers-reduced-motion: no-preference) {
-  .cete_list_tabs::before { transition: transform var(--cete-move) var(--cete-ease); }
-}
+.cete_list_menu .cete_segment { margin-bottom: 8px; }
 @media (hover:none) {
   .cete_item .cete_item_tail :is(.cete_item_new,.cete_item_group,.cete_item_edit) { opacity: 1; }
   .cete_item .cete_item_tail { min-width: 50px; }

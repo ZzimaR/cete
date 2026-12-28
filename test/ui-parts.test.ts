@@ -26,3 +26,15 @@ test('Dropdowns are native selects and panels beside a button use Popover', () =
   // Only the hover card for usage and the selection button still watch for a press outside.
   assert.deepEqual(using(/addEventListener\('(?:mousedown|pointerdown)'/), ['TooltipLayer.tsx', 'workbench/SelectionQuote.tsx', 'workbench/SessionTelemetry.tsx'])
 })
+
+test('Tabs and short choices use Tabs', () => {
+  // The settings page lists its sections down the side, and previews can be closed like browser tabs.
+  assert.deepEqual(using(/role="tablist"/), ['ConfigPage.tsx', 'DeliveryPreview.tsx'])
+  // The workbench panel still marks up one segment by hand.
+  assert.deepEqual(using(/className="cete_segment[" ]/).filter(file => file !== 'WorkbenchPanel.tsx'), [])
+  assert.deepEqual(using(/cete_(?:badge|modal_tab|tab_badge)\b/), [])
+})
+
+test('"5 minutes ago" is written in one place', () => {
+  assert.deepEqual(using(/分钟前/).filter(file => !file.startsWith('en-')), ['workbench/display.tsx'])
+})

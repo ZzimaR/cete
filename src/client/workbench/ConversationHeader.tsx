@@ -168,7 +168,7 @@ export function ConversationHeader({
             <button type="button" className="cete_icon_btn cete_activity_toggle" aria-label={activityLabel} title={activityLabel}
               aria-expanded={isBotActivityTab} onClick={onToggleActivity}>
               <Icon name="sidebar" size={17} />
-              {activityCount > 0 && !isBotActivityTab && <span className="cete_tab_count">{activityCount}</span>}
+              {activityCount > 0 && !isBotActivityTab && <span className="cete_count">{activityCount}</span>}
             </button>
           )}
           {selectedBot.kind === 'room' ? (

@@ -136,7 +136,7 @@ export function ProjectPicker({ bot, sessions, presets, edit }: {
       <div className="cete_project_choices">
         {chat ? <small>{t("仅对话，不调用文件工具。需要修改文件时请切换到 Agent。")}</small> : locked ? <small>{t("智能体已设为只读，请在高级设置中调整。")}</small> : <>
           {follows && !inherited && <button type="button" className="cete_menu_row" disabled={busy} aria-pressed={!preset} onClick={() => apply()}>
-            <span>{room ? t("按成员各自的权限") : permissionSummary(bot)} <em className="cete_default_mark">{t("默认")}</em>
+            <span>{room ? t("按成员各自的权限") : permissionSummary(bot)} <i className="cete_chip">{t("默认")}</i>
               <small>{room ? t("每位成员使用自己的权限设置。") : t("使用智能体自己的权限设置。")}</small></span>
             {!preset && <Icon name="check" size={15} />}</button>}
           {cards.map(c => {
@@ -144,7 +144,7 @@ export function ProjectPicker({ bot, sessions, presets, edit }: {
             const current = (preset ?? (follows ? inherited : 'read-only')) === c.id
             return <button type="button" className="cete_menu_row" key={c.id} disabled={busy} aria-pressed={current} onClick={() => apply(c.id === inherited ? undefined : c.id)}>
               <span>{warning === c.id ? t("确认启用高权限") : ask ? t("修改前确认") : c.title}
-                {c.id === inherited && <> <em className="cete_default_mark">{t("默认")}</em></>}
+                {c.id === inherited && <> <i className="cete_chip">{t("默认")}</i></>}
                 <small>{ask ? t("每次写入主目录前询问，成员只读限制仍生效。") : c.desc}</small></span>
               {current && <Icon name="check" size={15} />}</button>
           })}

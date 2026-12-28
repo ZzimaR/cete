@@ -1,3 +1,4 @@
+import { Tabs } from '../Tabs.tsx'
 import { t } from '../i18n.ts'
 import React, { useEffect, useState } from 'react'
 import type { PublicBotRecord } from '../../shared/types.ts'
@@ -96,14 +97,8 @@ export function SaveSkillModal({ conversation, sessionId, messageId, fallbackTex
         <form className="cete_modal_body" onSubmit={handleSubmit}>
           <div className="cete_field">
             <span className="cete_label">{t("提取范围")}</span>
-            <div className="cete_segment">
-              <button type="button" className="cete_segment_opt" data-active={scope === 'turn'} disabled={loading} onClick={() => setScope('turn')}>
-                {t("当前任务（推荐）")}
-              </button>
-              <button type="button" className="cete_segment_opt" data-active={scope === 'recent3'} disabled={loading} onClick={() => setScope('recent3')}>
-                {t("最近 3 轮对话")}
-              </button>
-            </div>
+            <Tabs kind="choice" label={t("提取范围")} value={scope} onChange={setScope} disabled={loading}
+              items={[{ id: 'turn', label: t("当前任务（推荐）") }, { id: 'recent3', label: t("最近 3 轮对话") }]} />
           </div>
           {loading ? (
             <p className="cete_hint">{t("已本地脱敏潜在密钥，正在结合选定对话提炼可复用技能草稿…")}</p>

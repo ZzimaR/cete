@@ -176,6 +176,7 @@ export const foundationStyles = `
   padding: 0 7px;
   border-radius: 6px;
   font-size: 11px;
+  font-style: normal;
   font-weight: 500;
   white-space: nowrap;
   flex: none;
@@ -184,6 +185,7 @@ export const foundationStyles = `
 }
 .cete_chip[data-tone='agent'] { background: color-mix(in srgb, var(--cete-ok) 13%, transparent); color: var(--cete-ok); }
 .cete_chip[data-tone='warn'] { background: color-mix(in srgb, var(--cete-amber) 14%, transparent); color: var(--cete-amber); }
+.cete_chip[data-tone='error'] { background: color-mix(in srgb, var(--cete-err) 12%, transparent); color: var(--cete-err); }
 .cete_chip[data-tone='room'] { background: color-mix(in srgb, var(--cete-done) 13%, transparent); color: var(--cete-done); }
 .cete_chip[data-tone='model'] {
   background: transparent;

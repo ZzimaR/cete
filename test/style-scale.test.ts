@@ -41,3 +41,10 @@ test('Transitions and one-off animations share the motion tokens', () => {
 test('Every dialog dims the workbench the same way', () => {
   for (const file of files) assert.doesNotMatch(read(file), /::backdrop[^}]*blur/, file)
 })
+
+test('Every style sheet closes what it opens', () => {
+  for (const file of files.filter(file => file.startsWith('styles'))) {
+    const css = read(file)
+    assert.equal(css.split('{').length, css.split('}').length, file)
+  }
+})

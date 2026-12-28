@@ -16,7 +16,7 @@ const shell = page.locator('.cete_shell')
 const editor = shell.locator('.cete_agent_page, .cete_editor_modal')
 async function checkLayout() {
   assert.deepEqual(await editor.evaluate(root => [root, ...root.querySelectorAll(
-    '.cete_modal_body, .cete_editor_memory, .cete_memory_line, .cete_memory_entry, .cete_memory_control, .cete_mem_suggest, .cete_modal_tabs'
+    '.cete_modal_body, .cete_editor_memory, .cete_memory_line, .cete_memory_entry, .cete_memory_control, .cete_mem_suggest, .cete_line_tabs'
   )].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
 }
 async function shot(name) {

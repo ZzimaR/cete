@@ -42,7 +42,7 @@ try {
   await task.getByRole('button', { name: '现在运行' }).click()
   await schedules.getByText(`${taskName} · 已完成`, { exact: true }).waitFor({ timeout: 120_000 })
   await nav.getByRole('button', { name: '搜索' }).click()
-  await dialog.getByRole('button', { name: '历史搜索' }).click()
+  await dialog.getByRole('tab', { name: '历史搜索' }).click()
   await dialog.getByRole('textbox', { name: '搜索消息正文' }).fill(marker)
   await dialog.getByRole('button', { name: '搜索', exact: true }).click()
   const promptHit = dialog.locator('.cete_workspace_result').filter({ hasText: `请原样输出测试标记 ${marker}。` })

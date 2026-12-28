@@ -1,3 +1,4 @@
+import { Empty } from './ui.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { t } from './i18n.ts'
 import { Icon } from './icons.tsx'
@@ -55,10 +56,6 @@ export function WebPreview({ url, onNavigate, active }: {
         <span>{t("来源地址 · 网页预览")}</span>
         <a href={url.href} target="_blank" rel="noopener noreferrer">{t("无法显示？在浏览器打开")}</a>
       </footer>
-    </> : <div className="cete_web_empty">
-      <Icon name="globe" size={30} />
-      <strong>{t("网页预览")}</strong>
-      <span>{t("输入网址，或点击对话中的网页链接。")}</span>
-    </div>}
+    </> : <Empty fill lead={<Icon name="globe" size={30} />} title={t("网页预览")}>{t("输入网址，或点击对话中的网页链接。")}</Empty>}
   </>
 }

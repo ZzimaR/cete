@@ -20,41 +20,6 @@ export const usageStyles = `
   gap: 10px;
   flex-wrap: wrap;
 }
-.cete_usage_seg {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--cete-subtle);
-  border: 1px solid var(--cete-line);
-  max-width: 100%;
-  flex-wrap: wrap;
-}
-.cete_usage_seg_btn {
-  border: none;
-  border-radius: 6px;
-  padding: 5px 12px;
-  background: transparent;
-  color: var(--cete-fg-3);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
-}
-@media (hover: hover) {
-  .cete_usage_seg_btn:hover:not(:disabled):not([data-active='true']) {
-    color: var(--cete-fg);
-    background: var(--cete-hover);
-  }
-}
-.cete_usage_seg_btn[data-active='true'] {
-  background: var(--cete-surface);
-  color: var(--cete-fg);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), inset 0 0 0 1px var(--cete-line);
-}
 .cete_usage_toolbar_meta {
   display: inline-flex;
   align-items: center;
@@ -235,43 +200,9 @@ export const usageStyles = `
   color: var(--cete-fg-3);
   line-height: 1.5;
 }
-.cete_usage_empty_text { font-size: 13px; }
 
 /* ── Breakdown tabs & rich table ───────────────────────────────────────────── */
 .cete_usage_breakdown { padding: 14px 16px 10px; }
-.cete_usage_tabs {
-  display: flex;
-  flex-wrap: wrap;
-  padding-block: 3px;
-  align-items: center;
-  gap: 6px;
-}
-.cete_usage_tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease, color var(--cete-fast) ease;
-}
-@media (hover: hover) {
-  .cete_usage_tab:hover:not([data-active='true']) {
-    background: var(--cete-hover);
-    color: var(--cete-fg);
-  }
-}
-.cete_usage_tab_count {
-  font-size: 11px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--cete-subtle);
-  color: var(--cete-fg-4);
-  line-height: 16px;
-}
-.cete_usage_tab[data-active='true'] .cete_usage_tab_count {
-  background: color-mix(in srgb, var(--cete-accent) 18%, transparent);
-  color: var(--cete-accent);
-}
-
 .cete_usage_table {
   overflow-x: auto;
   max-height: 360px;
@@ -416,12 +347,6 @@ export const usageStyles = `
   font-size: 11px;
   color: var(--cete-fg-4);
   margin-top: 1px;
-}
-.cete_usage_empty {
-  padding: 26px 12px;
-  text-align: center;
-  color: var(--cete-fg-3);
-  font-size: 13px;
 }
 
 /* ── Collapsible cards (Budgets & Model prices) ────────────────────────────── */
@@ -603,18 +528,5 @@ export const usageStyles = `
 @media (prefers-reduced-motion: no-preference) {
   .cete_usage_bar_stack { animation: cete_usage_rise var(--cete-move) ease-out; }
   @keyframes cete_usage_rise { from { transform: scaleY(0.12); opacity: 0.3; } }
-}
-@container tasks (max-width: 620px) {
-  .cete_usage_tabs { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .cete_usage_tabs .cete_usage_tab {
-    grid-column: span 3;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 3px;
-    padding: 5px 3px;
-    border-radius: 10px;
-    overflow-wrap: anywhere;
-  }
-  .cete_usage_tab:nth-child(n+5) { grid-column: span 4; }
 }
 `

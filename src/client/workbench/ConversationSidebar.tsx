@@ -362,7 +362,7 @@ export function ConversationSidebar({
             {preview && <div className="cete_item_sub" data-live={live.label !== undefined && !live.need} data-need={live.need}>{preview}</div>}
           </div>
           <div className="cete_item_tail">
-            {live.need ? <NeedMark need={live.need} /> : unread ? <span className="cete_unread" role="img" aria-label={t("未读消息")} /> : <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs)}</span>}
+            {live.need ? <NeedMark need={live.need} /> : unread ? <span className="cete_unread" role="img" aria-label={t("未读消息")} /> : <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs, true)}</span>}
             <span className="cete_item_actions">
               <button type="button" className="cete_icon_btn" data-active={pinned || undefined} title={pinned ? t("取消置顶") : t("置顶")}
                 onClick={event => { event.stopPropagation(); togglePinTarget(bot.id) }}>
@@ -410,7 +410,7 @@ export function ConversationSidebar({
                     {prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}
                   </span>
                   {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
-                  <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
+                  <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
                 </button>
               )
             })}
@@ -551,7 +551,7 @@ export function ConversationSidebar({
                       {row.archivedAtMs !== undefined ? <Icon name="archive" size={11} /> : sessions.pins.has(row.id) ? <Icon name="pin" size={11} /> : row.draft || row.hasDraft ? <Icon name="edit" size={11} /> : null}
                       <span className="cete_session_row_title">{titleFor(row)}</span>
                       {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
-                      <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
+                      <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
                     </span>
                     <em className="cete_session_row_sub">{subParts.join(' · ') || '\u00a0'}</em>
                   </span>
@@ -564,7 +564,7 @@ export function ConversationSidebar({
                 <Icon name={row.archivedAtMs !== undefined ? 'archive' : sessions.pins.has(row.id) ? 'pin' : row.draft || row.hasDraft ? 'edit' : 'dshQueue'} size={14} />
                 <span>{titleFor(row)}{row.project && <em>{row.project.cwd || t("托管工作区")}</em>}{prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}</span>
                 {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
-                <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
+                <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
               </button>
             )
           })}

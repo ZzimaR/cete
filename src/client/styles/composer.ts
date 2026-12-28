@@ -6,10 +6,6 @@ export const composerStyles = `
   position: relative;
 }
 .cete_composer_wrap:has(.cete_bg_steer_form) .cete_telemetry { display: none; }
-.cete_default_mark {
-  margin-inline-start: 4px; padding: 1px 6px; border-radius: 6px; background: var(--cete-subtle); color: var(--cete-fg-3);
-  font-size: 11px; font-style: normal; font-weight: 500;
-}
 .cete_telemetry {
   position: relative; max-width: var(--cete-content-width); margin-inline: auto; container-type: inline-size;
   color: var(--cete-fg-3); font-size: 12px; font-variant-numeric: tabular-nums;

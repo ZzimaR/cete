@@ -55,8 +55,8 @@ export const editorStyles = `
 @media (max-width: 540px) {
   .cete_tab_short { display: inline; }
   .cete_tab_full { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  .cete_editor_modal .cete_modal_tabs { flex-wrap: wrap; }
-  .cete_editor_modal .cete_modal_tab { gap: 3px; padding: 7px 5px; font-size: 12px; }
+  .cete_editor_modal .cete_line_tabs { flex-wrap: wrap; }
+  .cete_editor_modal .cete_line_tab { gap: 3px; padding: 7px 5px; font-size: 12px; }
   .cete_memory_control { padding: 10px; }
 }
 
@@ -105,63 +105,9 @@ export const editorStyles = `
   outline-offset: -2px;
 }
 .cete_editor_modal .cete_modal_foot { padding: 14px 22px; }
-.cete_modal_tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-inline: 22px;
-  border-bottom: 1px solid var(--cete-line);
-  overflow-x: auto;
-  flex-shrink: 0;
-}
-.cete_modal_tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 8px;
-  border: none;
-  background: transparent;
-  color: var(--cete-fg-2);
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 500;
-  font-family: inherit;
-  cursor: pointer;
-  transition: color var(--cete-fast) ease;
-}
-.cete_modal_tab:hover {
-  color: var(--cete-fg);
-}
-.cete_modal_tab[data-active="true"] {
-  color: var(--cete-accent);
-  font-weight: 650;
-}
-.cete_modal_tab[data-active="true"]::after {
-  content: '';
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 0;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--cete-accent);
-}
+.cete_editor_modal .cete_line_tabs { margin-inline: 22px; }
 .cete_editor_modal .cete_field > .cete_btn {
   align-self: flex-start;
-}
-.cete_modal_tab_badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--cete-accent-soft);
-  color: var(--cete-accent);
-  font-size: 11px;
-  font-weight: 600;
 }
 
 @media (max-width: 767px) {
@@ -174,7 +120,7 @@ export const editorStyles = `
   .cete_editor_modal .cete_modal_head { padding: 16px; }
   .cete_editor_modal .cete_modal_body { padding: 16px; }
   .cete_editor_modal .cete_modal_foot { padding-inline: 16px; }
-  .cete_modal_tabs { margin-inline: 16px; gap: 2px; }
+  .cete_editor_modal .cete_line_tabs { margin-inline: 16px; gap: 2px; }
 }
 
 .cete_template_picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -250,18 +196,6 @@ export const editorStyles = `
 .cete_folder_row:has(.cete_folder_policy, small) { flex-wrap: wrap; }
 .cete_folder_row:has(.cete_folder_policy, small) .cete_folder_path { flex-basis: 120px; }
 .cete_folder_row:has(.cete_folder_policy, small) .cete_folder_meta { margin-left: auto; max-width: 100%; flex-wrap: wrap; }
-.cete_folder_primary_chip {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 550;
-  background: var(--cete-accent-soft);
-  color: var(--cete-accent);
-  white-space: nowrap;
-}
 .cete_folder_room_chip {
   display: inline-flex;
   align-items: center;

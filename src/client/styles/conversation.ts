@@ -63,7 +63,7 @@ export const conversationStyles = `
 .cete_activity_toggle > svg { transform: scaleX(-1); }
 .cete_archived_notice { display:flex; align-items:center; justify-content:center; gap:14px; padding:14px; }
 .cete_header_actions .cete_activity_toggle[aria-expanded=true] { color: var(--cete-accent); background: var(--cete-accent-soft); }
-.cete_header_actions .cete_tab_count { position: absolute; right: -4px; top: -3px; color: var(--cete-accent); background: var(--cete-accent-soft); }
+.cete_header_actions .cete_count { position: absolute; right: -4px; top: -3px; }
 .cete_title_form { display: flex; min-width: 0; align-items: center; }
 .cete_title_form input { width: min(36cqw, 360px); border-radius: 10px; background: var(--cete-surface);
   border: 1px solid var(--cete-accent); color: var(--cete-fg); font: inherit; padding: 6px 9px; }
