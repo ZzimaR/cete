@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
@@ -215,7 +215,7 @@ test('Task search preserves Unicode offsets, treats punctuation literally and re
   runtime.tasks.markCompleted(task.id, source)
   const ctx = { conversationId: owner.id, reviewOnly: true, taskReadIds: [task.id] }
   const find = (field, offset, term = query) =>
-    JSON.parse(runtime.queryTaskStatusSummary(task.id, ctx, field, offset, term))
+    JSON.parse(runtime.collaboration.queryTaskStatusSummary(task.id, ctx, field, offset, term))
   for (const field of ['objective', 'result']) {
     const first = find(field, 0)
     assert.equal(first.matchOffset, 52001)
@@ -228,9 +228,9 @@ test('Task search preserves Unicode offsets, treats punctuation literally and re
     for (const term of ['   ', '\0', {}, 'a'.repeat(201)]) assert.throws(() => find(field, 0, term))
     assert.throws(() => find(field, -1))
     assert.throws(() =>
-      runtime.queryTaskStatusSummary(task.id, { ...ctx, conversationId: 'unrelated' }, field, 0, query),
+      runtime.collaboration.queryTaskStatusSummary(task.id, { ...ctx, conversationId: 'unrelated' }, field, 0, query),
     )
-    assert.match(runtime.queryTaskStatusSummary(task.id, { ...ctx, taskReadIds: [] }, field, 0, query), /仅可读取/)
+    assert.match(runtime.collaboration.queryTaskStatusSummary(task.id, { ...ctx, taskReadIds: [] }, field, 0, query), /仅可读取/)
   }
 })
 

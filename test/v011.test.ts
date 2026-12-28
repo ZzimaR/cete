@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
 
 function fixture(t: TestContext) {
   const dir = testTempDir(t, 'cete-v011-test-')
@@ -203,7 +203,7 @@ test('four independent writers retain all messages and allocate unique sequence 
   const { dir, store } = fixture(t)
   const bot = store.listBots()[0]!
   const worker = `
-    import { CeteStore } from ${JSON.stringify(new URL('../lib/index.js', import.meta.url).href)}
+    import { CeteStore } from ${JSON.stringify(new URL('../packages/dsh-plugin/lib/index.js', import.meta.url).href)}
     const [directory, botId, writer] = process.argv.slice(1)
     const store = new CeteStore(directory)
     for (let i = 0; i < 50; i++) {

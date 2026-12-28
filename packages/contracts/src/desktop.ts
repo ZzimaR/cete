@@ -1,6 +1,9 @@
-import type { ThemeName } from './themes/index.ts'
+import type { AgentPermissionPreset } from './types.ts'
 import type { Effort } from './reasoning.ts'
 import type { CustomProvider, CustomProviderId, Protocol, ProviderId } from './providers.ts'
+
+/** Display the supported options even while the current host grants are loading. */
+export const desktopPolicies = ['read-only', 'workspace-write'] as const satisfies readonly AgentPermissionPreset[]
 
 export type CredentialStorage = 'system' | 'session' | 'environment' | 'none'
 
@@ -99,7 +102,7 @@ export interface BackupStatus {
   previous?: string
 }
 
-export type DesktopAppearance = { language: 'zh' | 'en'; theme: 'light' | 'dark' | 'system'; palette: ThemeName }
+export type DesktopAppearance = { language: 'zh' | 'en'; theme: 'light' | 'dark' | 'system'; palette: string }
 
 export interface DesktopBridge {
   setAppearance(appearance: DesktopAppearance): Promise<void>

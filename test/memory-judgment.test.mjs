@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CeteMemoryService, CeteRuntime, CeteStore, buildTurnContext, recallMemories } from '../lib/index.js'
-import { judgeObservations, selectForTurn } from '../src/host/memory/judgment.ts'
-import { registerAgentExperienceTools } from '../src/host/agent-tools.ts'
+import { CeteMemoryService, CeteRuntime, CeteStore, buildTurnContext, recallMemories } from '../packages/dsh-plugin/lib/index.js'
+import { judgeObservations, selectForTurn } from '../packages/core/src/memory/judgment.ts'
+import { registerAgentExperienceTools } from '../packages/core/src/agent-tools.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const speaker = { id: 'lee' }

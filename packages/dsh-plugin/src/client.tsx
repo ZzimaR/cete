@@ -1,10 +1,14 @@
 import React from 'react'
-import { ConfigPage, type ConfigPageForm } from './ConfigPage.tsx'
-import { ensureCeteStyles } from './styles.ts'
-import { CeteToolCard } from './ToolCard.tsx'
+import {
+  ConfigPage,
+  type ConfigPageForm,
+  ensureCeteStyles,
+  getLocale,
+  installLocaleBridge,
+  WorkbenchPanel,
+} from '@cete/workbench'
+import { CeteToolCard, toolCardNames } from './ToolCard.tsx'
 import { createDshIdentity, type AccountContext } from './dshIdentity.ts'
-import { getLocale, installLocaleBridge } from './i18n.ts'
-import { WorkbenchPanel } from './WorkbenchPanel.tsx'
 
 export const name = 'dsh-cete'
 export const inject = ['slots']
@@ -12,17 +16,6 @@ export const inject = ['slots']
 const PANEL_ID = 'cete'
 const BUNDLE_NAME = 'dsh-cete'
 const CONFIG_ENTRY_ID = 'cete'
-
-const CETE_TOOL_NAMES = [
-  'cete_status',
-  'cete_bot_list',
-  'cete_bot_manage',
-  'cete_history',
-  'cete_ask',
-  'cete_ask_team',
-  'cete_attachment_upload',
-  'cete_attachment_download',
-] as const
 
 interface LayoutLike {
   selectPanel?: (id: string | null) => void
@@ -274,7 +267,7 @@ export function apply(ctx: ClientContextLike): void {
   }, BoundConfigPage as React.ComponentType<never>)), 'dsh-cete: bundle config')
 
   // 4. Custom compact chat tool cards for all cete_* tools
-  for (const toolName of CETE_TOOL_NAMES) {
+  for (const toolName of toolCardNames) {
     registerSafe(ctx, () => ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
       name: 'tool.call.toolview',
       key: toolName,

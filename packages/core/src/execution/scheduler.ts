@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import type { BotRecord } from '../../shared/types.ts'
+import type { BotRecord } from '@cete/contracts/types.ts'
 import { tryClaimExecution } from '../persistence.ts'
 
 // Native agents share an OS-backed lock scoped by (bot, conversation/session) so

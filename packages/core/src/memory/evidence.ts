@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { CollabTaskRecord, JudgmentRef, ReviewEntry, MemoryRecord } from '../../shared/types.ts'
+import type { CollabTaskRecord, JudgmentRef, ReviewEntry, MemoryRecord } from '@cete/contracts/types.ts'
 import { containsSecretPattern, isOneOff } from './extraction.ts'
 import { DAY_MS } from './lifecycle.ts'
 

@@ -1,13 +1,13 @@
-import { containsSecretPattern } from '../../shared/secret-patterns.ts'
-export { containsSecretPattern } from '../../shared/secret-patterns.ts'
-import { extendRule, readRule } from '../../shared/lesson-rules.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
+export { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
+import { extendRule, readRule } from '@cete/contracts/lesson-rules.ts'
 import type {
   MemoryRecord,
   MemoryScope,
   MemorySuggestionAction,
   MemoryType,
   MessageRecord,
-} from '../../shared/types.ts'
+} from '@cete/contracts/types.ts'
 
 export interface ExtractedMemorySuggestion {
   action: MemorySuggestionAction

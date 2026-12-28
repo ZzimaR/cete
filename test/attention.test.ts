@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test, { after } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { CeteRuntime, CeteStore } from '../lib/index.js'
-import { failureCause } from '../src/client/attention/failure.ts'
-import { activityCounts } from '../src/client/workbench/toolActivity.ts'
-import { ApprovalDesk, type ApprovalOutcome } from '../src/host/approvals.ts'
-import type { ToolStep } from '../src/shared/types.ts'
+import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { failureCause } from '../packages/workbench/src/features/attention/failure.ts'
+import { activityCounts } from '../packages/workbench/src/features/conversation/toolActivity.ts'
+import { ApprovalDesk, type ApprovalOutcome } from '../packages/core/src/approvals.ts'
+import type { ToolStep } from '../packages/contracts/src/types.ts'
 import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 
 // The desk never keeps a host process alive by itself.

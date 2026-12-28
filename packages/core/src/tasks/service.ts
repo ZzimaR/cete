@@ -12,7 +12,7 @@ import type {
   InboxItemKind,
   InboxItemRecord,
   TaskIssue,
-} from '../../shared/types.ts'
+} from '@cete/contracts/types.ts'
 import { prepareDelivery, resultHeading } from './acceptance.ts'
 import { CeteError } from '../errors.ts'
 
@@ -969,20 +969,23 @@ export class CeteTaskInboxService {
   }
 
   markCancelled(id: string, error?: string): CollabTaskRecord | undefined {
+    let task: CollabTaskRecord | undefined
+    this.transaction(() => { task = this.cancelInTransaction(id, error) })
+    return task
+  }
+
+  cancelInTransaction(id: string, error?: string): CollabTaskRecord | undefined {
     const db = this.ensureDb()
     const now = Date.now()
     const clipped = error ? String(error).trim().slice(0, 2000) : null
-    let row: TaskRow | undefined
-    this.transaction(() => {
-      row = db.prepare(`
+    const row = db.prepare(`
         UPDATE collab_tasks
         SET status = 'cancelled', termination_reason = 'user_cancelled', checkpoint = NULL, error = COALESCE(?, error), completed_at_ms = ?, updated_at_ms = ?,
           submission_json=NULL, review_phase=NULL, review_at_ms=NULL, question_json=NULL
         WHERE id = ? AND status IN ('pending', 'running', 'waiting', 'paused')
         RETURNING *
       `).get(clipped, now, now, id) as unknown as TaskRow | undefined
-      if (row) db.prepare("UPDATE inbox_items SET read=1 WHERE task_id=? AND kind='task_question' AND read=0").run(id)
-    })
+    if (row) db.prepare("UPDATE inbox_items SET read=1 WHERE task_id=? AND kind='task_question' AND read=0").run(id)
     return row && rowToTask(row)
   }
 

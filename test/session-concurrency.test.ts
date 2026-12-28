@@ -3,9 +3,9 @@ import test from 'node:test'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CeteRuntime, CeteStore } from '../lib/index.js'
-import { acquireDirectoryWriteLock } from '../src/host/execution/dir-lock.ts'
-import { coordinateFileWrites } from '../src/host/execution/file-writes.ts'
+import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { acquireDirectoryWriteLock } from '../packages/core/src/execution/dir-lock.ts'
+import { coordinateFileWrites } from '../packages/core/src/execution/file-writes.ts'
 
 function deferred<T = void>() {
   let resolve!: (value: T) => void

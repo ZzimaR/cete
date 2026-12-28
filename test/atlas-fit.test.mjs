@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Atlas} from '../src/host/memory/atlas.ts'
-import {atlasIntent} from '../src/host/memory/atlas-evidence.ts'
+import {Atlas} from '../packages/core/src/memory/atlas.ts'
+import {atlasIntent} from '../packages/core/src/memory/atlas-evidence.ts'
 function index(...rows){
  const a=new Atlas()
  rows.forEach((user,seq)=>a.add({seq,user,at:+new Date(2030,9,2,9,seq)}))

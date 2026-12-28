@@ -1,7 +1,7 @@
 import { excerpt } from '../text.ts'
 import type { ResolvedRoute } from '../model-routing.ts'
 
-import { estimateTokens } from '../../shared/token-estimate.ts'
+import { estimateTokens } from '@cete/contracts/token-estimate.ts'
 export { estimateTokens }
 
 const TRUNCATION_SUFFIX = '\n…(已按上下文预算截断)'

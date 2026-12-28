@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { DesktopBridge, DesktopSettings } from '../../../src/shared/desktop.ts'
+import type { DesktopBridge, DesktopSettings } from '@cete/contracts/desktop.ts'
 
 const bridge: DesktopBridge = {
   setAppearance: value => ipcRenderer.invoke('appearance:set', value),

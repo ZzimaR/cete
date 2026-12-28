@@ -7,7 +7,7 @@ import test, { type TestContext } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import { ToolsService, defineTool } from '@deepseek-ai/dsh-tools'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes, nextCronMs } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes, nextCronMs } from '../packages/dsh-plugin/lib/index.js'
 
 function fixture(t: TestContext) {
   const dir = testTempDir(t, 'cete-p1p2-e2e-')

@@ -1,27 +1,16 @@
-import type { Context } from '@deepseek-ai/cordis'
-import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import type { PublicAttachment } from '../../shared/types.ts'
-import { safeGetService } from '../services.ts'
+import type { PublicAttachment } from '@cete/contracts/types.ts'
+import { safeGetService, type Context } from '../services.ts'
 import type { CeteStore } from '../store.ts'
+import type { ContentBlock, ImageAttachment, ImageMediaType } from './protocol.ts'
 
-type DshImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
-const DSH_IMAGE_MEDIA_TYPES = new Set<string>(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+const IMAGE_MEDIA_TYPES = new Set<string>(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 
-interface DshImageRef {
-  attachmentId: string
-  mediaType: DshImageMediaType
-  bytes: number
-  width: number
-  height: number
-  name?: string
+interface AttachmentService {
+  saveImage?: (input: { data: Uint8Array; mediaType: ImageMediaType; name?: string }) => ImageAttachment | Promise<ImageAttachment>
 }
 
-interface DshAttachmentService {
-  saveImage?: (input: { data: Uint8Array; mediaType: DshImageMediaType; name?: string }) => Promise<DshImageRef>
-}
-
-export class DshTurnImages {
-  private readonly admittedImageRefs = new Map<string, DshImageRef>()
+export class TurnImages {
+  private readonly admittedImageRefs = new Map<string, ImageAttachment>()
 
   constructor(
     private readonly ctx: Context,
@@ -30,23 +19,23 @@ export class DshTurnImages {
 
   async resolve(attachments?: PublicAttachment[]): Promise<ContentBlock[]> {
     if (!attachments || attachments.length === 0) return []
-    const svc = safeGetService<DshAttachmentService>(this.ctx, 'attachments')
+    const svc = safeGetService<AttachmentService>(this.ctx, 'attachments')
     if (!svc || typeof svc.saveImage !== 'function') return []
     const blocks: ContentBlock[] = []
     for (const att of attachments) {
-      if (!att.isImage || !DSH_IMAGE_MEDIA_TYPES.has(att.mime)) continue
+      if (!att.isImage || !IMAGE_MEDIA_TYPES.has(att.mime)) continue
       try {
         let ref = this.admittedImageRefs.get(att.id)
         if (!ref) {
           const { buffer } = this.store.readAttachmentBytes(att.id)
           ref = await svc.saveImage({
             data: new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength),
-            mediaType: att.mime as DshImageMediaType,
+            mediaType: att.mime as ImageMediaType,
             name: att.fileName,
           })
           this.admittedImageRefs.set(att.id, ref)
         }
-        blocks.push({ type: 'image', attachment: ref } as unknown as ContentBlock)
+        blocks.push({ type: 'image', attachment: ref })
       } catch {
         // Degrade gracefully to the inline text attachment hint when an image cannot be admitted
       }

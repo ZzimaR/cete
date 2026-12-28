@@ -1,5 +1,5 @@
 import { clip } from '../text.ts'
-import type { CollabTaskRecord } from '../../shared/types.ts'
+import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import type { CeteTaskInboxService, PushInboxInput } from './service.ts'
 
 // Log identifiers and error classes only. Task bodies and provider errors may contain secrets.

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { MemoryRecord } from '../../shared/types.ts'
+import type { MemoryRecord } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
 
 // A release carries only user-authored text. The link lives outside model-visible

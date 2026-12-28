@@ -2,12 +2,12 @@ import { parseChecks, requireCommandSupport } from '../tasks/delivery-audit.ts'
 import { roomCriteria } from '../tasks/acceptance.ts'
 import { CeteError } from '../errors.ts'
 import { getDeniedAgentTools } from '../turns/agent-tool-policy.ts'
-import { shellTools } from '../../shared/permissionIssues.ts'
-import type { BotRecord, MessageRecord } from '../../shared/types.ts'
+import { shellTools } from '@cete/contracts/permissionIssues.ts'
+import type { BotRecord, MessageRecord } from '@cete/contracts/types.ts'
 import { clip } from '../text.ts'
 
-import { afterName, extractExplicitRoomMentions, isDirectAssignment } from '../../shared/mentions.ts'
-import { maskQuotedText } from '../../shared/speaker-plan.ts'
+import { afterName, extractExplicitRoomMentions, isDirectAssignment } from '@cete/contracts/mentions.ts'
+import { maskQuotedText } from '@cete/contracts/speaker-plan.ts'
 export { extractExplicitRoomMentions, isDirectAssignment }
 
 /**

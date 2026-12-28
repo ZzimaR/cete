@@ -1,4 +1,4 @@
-import type { PublicAttachment } from '../../shared/types.ts'
+import type { PublicAttachment } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
 import { excerpt } from '../text.ts'
 import { type CeteStore, toPublicAttachment } from '../store.ts'

@@ -1,34 +1,24 @@
 import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { relative, dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { redactSecrets } from '../../../src/host/memory/extraction.ts'
+import { redactSecrets } from '@cete/core/memory/extraction.ts'
 import { workspaceScope, type WorkspaceScope } from './workspace.ts'
 import { changePreview, headText, partialChange } from './review.ts'
 export { checkedPath, guardProfile } from './workspace.ts'
-import type { ToolSchema } from './deepseek.ts'
+import type { LocalTool as Tool, LocalToolExecution as Execution } from '@cete/core/tools/registry.ts'
+export type { Tool, Execution }
 
 export interface ApprovalInput {
   hostSessionId?: string
   callId?: string
   tool: string
-  kind: 'create' | 'edit' | 'roster'
+  kind: 'create' | 'edit' | 'roster' | 'tool'
   path?: string
   detail: string
   truncated?: boolean
   canRemember?: boolean
 }
 export type Approve = (request: ApprovalInput, signal: AbortSignal) => Promise<boolean>
-export interface Tool extends ToolSchema {
-  execute(args: Record<string, unknown>, context: Execution): Promise<unknown>
-  output?: { render(args: Record<string, unknown>, result: unknown): { text?: string }[] }
-}
-export interface Execution {
-  name: string
-  callId: string
-  arguments: Record<string, unknown>
-  signal: AbortSignal
-  agent: { id: string }
-}
 
 function textFile(path: string): string {
   const stat = lstatSync(path)
@@ -70,6 +60,7 @@ export function workspaceTools(cwd: string | WorkspaceScope, approve: Approve, w
     }, run.signal)
     run.signal.throwIfAborted()
     if (!consent) throw Error('用户未批准本次写入。')
+    run.assertAuthorized?.()
     if (!writable()) throw Error('当前角色仅可读取文件。')
     scope.resolveFile(path, true)
     const current = lstatSync(path, { throwIfNoEntry: false })
@@ -100,6 +91,8 @@ export function workspaceTools(cwd: string | WorkspaceScope, approve: Approve, w
     tool('git_diff', 'Review one existing workspace text file against its committed HEAD version. Use a configured repository root. A ⋯⋯⋯ line marks omitted changes.', ['file_path'], async (args, run) => {
       const { path, root } = scope.resolveFile(args.file_path)
       const before = await headText(root, path, run.signal)
+      run.signal.throwIfAborted()
+      run.assertAuthorized?.()
       return changePreview(before, textFile(pathFor(path)), 16000)
     }),
     tool('write', 'Create or replace a UTF-8 file. Requires explicit local approval.', ['file_path', 'content'], modify),

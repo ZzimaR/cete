@@ -1,24 +1,37 @@
-import { claudeWindow, defaultEffort, effortNames, supportedEfforts, type Effort } from '../../../src/shared/reasoning.ts'
-import { providerUsage } from '../../../src/host/turns/telemetry.ts'
-import type { DesktopSettings } from '../../../src/shared/desktop.ts'
+import { retryStream, temporary, temporaryFault, temporaryStatus } from '@cete/core/runtime/retry.ts'
+import type { Call, Chunk, Input, Message } from '@cete/core/runtime/model.ts'
+export type { Block, Call, Input, Message } from '@cete/core/runtime/model.ts'
+import { claudeWindow, defaultEffort, effortNames, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
+import { providerUsage } from '@cete/core/turns/telemetry.ts'
+import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import { anthropicHeaders, anthropicRequest, anthropicUrl, readAnthropic, ThinkingStore } from './anthropic.ts'
+import manifest from '../../package.json' with { type: 'json' }
 
 import {
-  isBuiltInProvider,
   isCustomProviderId,
-  normalizeProviderBaseUrl,
   isProvider,
   official,
   officialModels,
   providers,
+  resolveProviderEndpoint,
   resolveProviderInfo,
   supportsImages,
   validModel,
   type BuiltInProviderId,
   type CustomProvider,
   type Protocol,
+  type ProviderEndpoint,
   type ProviderId,
-} from '../../../src/shared/providers.ts'
+} from '@cete/contracts/providers.ts'
+
+// Identify the client without sending machine, user or workspace identifiers.
+const clientHeaders = { 'User-Agent': 'cete/' + manifest.version }
+
+function providerHeaders(endpoint: ProviderEndpoint, key: string): Record<string, string> {
+  const auth = endpoint.protocol === 'anthropic' ? anthropicHeaders(key, endpoint.isCustom)
+    : key ? { Authorization: 'Bearer ' + key } : {}
+  return { ...clientHeaders, ...auth }
+}
 
 export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps'> & {
   provider?: ProviderId
@@ -26,22 +39,6 @@ export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 
   providerModels?: Record<string, string[]>
   enabledModels?: Record<string, string[]>
 }
-export type ToolSchema = { name: string; description: string; parameters: unknown }
-export interface Call { type: 'tool-call'; name: string; id: string; arguments: string }
-export type Block = Call | { type: 'text' | 'reasoning'; text: string } | { type: 'image'; attachment: { url: string } }
-export type Message = { role: 'user' | 'assistant' | 'tool' | 'system'; content: Block[]; toolCallId?: string; isError?: boolean }
-export interface Input {
-  model: string
-  provider?: string
-  system?: string
-  messages: Message[]
-  tools?: ToolSchema[]
-  signal?: AbortSignal
-  reasoningEffort?: string
-  maxTokens?: number
-  temperature?: number
-}
-
 function encodeMessage(m: Message, id: ProviderId) {
   const text = m.content.flatMap(b => b.type === 'text' ? [b.text] : []).join('\n')
   if (m.role === 'tool') return { role: m.role, content: text, tool_call_id: m.toolCallId }
@@ -65,17 +62,28 @@ function checkError(status: number, images = false): never {
   throw Error('模型请求失败，HTTP ' + status)
 }
 
+/** Explain a refused request, and mark it when a later attempt may succeed. */
+async function refuse(response: Response, images: boolean): Promise<never> {
+  const { status } = response
+  // Some providers also use 429 for an account without credit. Waiting does not help there.
+  const spent = status === 429 && /insufficient_quota/.test(await response.text().catch(() => ''))
+  if (!spent) await response.body?.cancel().catch(() => {})
+  try {
+    checkError(spent ? 402 : status, images)
+  } catch (error) {
+    throw !spent && temporaryStatus(status) ? temporary(error as Error, response) : error
+  }
+}
+
+const interrupted = () => temporary(Error('模型回复中断，请重试。'))
+
 export async function checkConnection(key: string, model: string, id: ProviderId = official, customUrl?: string,
-  customProtocol: Protocol = 'openai') {
-  const builtIn = isBuiltInProvider(id)
-  const baseUrl = builtIn ? providers[id].url : normalizeProviderBaseUrl(customUrl)
-  if (!baseUrl) throw Error('请检查自定义服务商地址。')
-  if (builtIn && !key) throw Error('请先在设置中添加 API Key。')
-  const protocol = id === 'anthropic' ? 'anthropic' : builtIn ? 'openai' : customProtocol
-  const headers: Record<string, string> = protocol === 'anthropic' ? anthropicHeaders(key, !builtIn)
-    : key ? { Authorization: 'Bearer ' + key } : {}
-  const response = await fetch(protocol === 'anthropic' ? anthropicUrl(baseUrl, 'models') + '?limit=1000' : baseUrl + '/models', {
-    headers, redirect: 'error', signal: AbortSignal.timeout(15000),
+  customProtocol?: Protocol) {
+  const target = resolveProviderEndpoint(id, customUrl, customProtocol)
+  if (!target) throw Error('请检查自定义服务商地址。')
+  if (!target.isCustom && !key) throw Error('请先在设置中添加 API Key。')
+  const response = await fetch(target.protocol === 'anthropic' ? anthropicUrl(target.url, 'models') + '?limit=1000' : target.url + '/models', {
+    headers: providerHeaders(target, key), redirect: 'error', signal: AbortSignal.timeout(15000),
   })
   if (response.status === 404 || response.status === 405) return { status: 'unsupported' as const }
   if (!response.ok) checkError(response.status)
@@ -115,8 +123,17 @@ export async function* parseStream(body: ReadableStream<Uint8Array>) {
         const payload = line.slice(5).trim()
         if (!payload) continue
         if (payload === '[DONE]') return
-        const frame = JSON.parse(payload) as Frame
-        if (frame.error) throw Error('模型返回流式错误。')
+        let frame: Frame
+        try {
+          frame = JSON.parse(payload) as Frame
+        } catch {
+          // A dropped connection usually cuts the last line short.
+          throw interrupted()
+        }
+        if (frame.error) {
+          const error = Error('模型返回流式错误。')
+          throw temporaryFault(frame.error) ? temporary(error) : error
+        }
         yield frame
       }
       if (done) return
@@ -155,7 +172,7 @@ export class DeepSeek {
       : [...(id === settings.provider ? [settings.model] : []), ...(settings.providerModels?.[id] ?? [])])
     return [...new Set(offered)].filter(m => validModel(id, m)).map(model => {
       const known = id === official ? officialModels.find(item => item.id === model) : undefined
-      const images = supportsImages(model)
+      const images = supportsImages(id, model)
       return { id: model, name: known?.name ?? model, provider: id,
         inputModalities: known?.inputModalities ?? (images ? ['text', 'image'] : undefined) }
     })
@@ -180,34 +197,41 @@ export class DeepSeek {
     }
   }
 
-  async *stream(input: Input) {
+  /** One model step. A temporary failure starts the step over and is announced as a `retry` chunk. */
+  stream(input: Input): AsyncIterable<Chunk> {
+    return retryStream(() => this.request(input), input.signal)
+  }
+
+  private async *request(input: Input): AsyncGenerator<Chunk> {
     const settings = this.settings()
-    const id = input.provider || settings.provider || official
-    const target = isProvider(id, settings.customProviders) ? resolveProviderInfo(id, settings.customProviders) : undefined
-    if (!target || !isProvider(id, settings.customProviders)) throw Error('这个模型的服务商已被移除，请重新选择模型。')
+    const requested = input.provider || settings.provider || official
+    const target = isProvider(requested, settings.customProviders) ? resolveProviderInfo(requested, settings.customProviders) : undefined
+    if (!target) throw Error('这个模型的服务商已被移除，请重新选择模型。')
+    const { id } = target
     const model = input.model || (id === settings.provider ? settings.model : target.model)
     const allowedModel = id === official || (id === settings.provider && model === settings.model) ||
       settings.enabledModels?.[id]?.includes(model) || settings.providerModels?.[id]?.includes(model)
     if (!validModel(id, model) || !allowedModel) throw Error('未知的模型。')
     const images = input.messages.some(m => m.content.some(b => b.type === 'image'))
-    if (images && id === official && model !== 'deepseek-flash') throw Error('图片消息请选择 DeepSeek Flash。')
+    if (images && supportsImages(id, model) === false) throw Error('图片消息请选择 DeepSeek Flash。')
     const key = this.key(id)
     if (!target.isCustom && !key) throw Error('请在设置中添加 ' + target.name + ' 的 API Key。')
     const { levels, effort } = this.effortFor(id, model, input.reasoningEffort)
+    const headers = { ...providerHeaders(target, key), 'Content-Type': 'application/json' }
     if (target.protocol === 'anthropic') {
-      const { body, prefix } = anthropicRequest(input, { model, effort, isCustom: target.isCustom, thinking: this.thinking })
+      const { body, prefix } = anthropicRequest(input, {
+        model, adaptiveEffort: effort === 'off' ? undefined : effort, isCustom: target.isCustom, thinking: this.thinking,
+      })
       const response = await fetch(anthropicUrl(target.url, 'messages'), {
         method: 'POST', redirect: 'error', signal: input.signal, body: JSON.stringify(body),
-        headers: { 'Content-Type': 'application/json', ...anthropicHeaders(key, target.isCustom) },
+        headers,
       })
-      if (!response.ok || !response.body) checkError(response.status, images)
+      if (!response.ok || !response.body) return refuse(response, images)
       yield* readAnthropic(parseStream(response.body), (call, blocks) => this.thinking.remember(call, blocks, prefix))
       return
     }
     const messages = input.messages.map(message => encodeMessage(message, id))
     if (input.system) messages.unshift({ role: 'system', content: input.system })
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (key) headers.Authorization = 'Bearer ' + key
     const response = await fetch(target.url + '/chat/completions', {
       method: 'POST', redirect: 'error', signal: input.signal,
       headers,
@@ -225,7 +249,7 @@ export class DeepSeek {
           : { max_tokens: input.maxTokens }),
       }),
     })
-    if (!response.ok || !response.body) checkError(response.status, images)
+    if (!response.ok || !response.body) return refuse(response, images)
     const calls = new Map<number, Call>()
     let finish: string | undefined
     for await (const frame of parseStream(response.body)) {
@@ -247,7 +271,10 @@ export class DeepSeek {
       if (frame.usage) yield { type: 'usage' as const, usage: providerUsage(frame.usage) }
       if (choice?.finish_reason) finish = choice.finish_reason
     }
-    if (!finish || !['stop', 'tool_calls', 'length'].includes(finish)) throw Error('模型回复中断，请重试。')
+    // DeepSeek ends a reply this way when its servers run out of capacity.
+    if (!finish || finish === 'insufficient_system_resource') throw interrupted()
+    if (finish === 'content_filter') throw Error('服务商的内容审核拦截了这次回复。')
+    if (!['stop', 'tool_calls', 'length'].includes(finish)) throw Error('模型提前结束了回复，内容不完整。')
     if (finish === 'tool_calls') {
       if (!calls.size) throw Error('工具请求不完整。')
       for (const [index, block] of calls) {

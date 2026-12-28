@@ -27,7 +27,8 @@ export function combineSignals(parent: AbortSignal | undefined, timeoutMs: numbe
 
 interface ActivityWatchdog {
   controller: AbortController
-  touch: () => void
+  /** Restart the inactivity timer. A planned wait does not count as inactivity. */
+  touch: (plannedWaitMs?: number) => void
   timedOut: () => boolean
   cleanup: () => void
 }
@@ -60,7 +61,7 @@ export function combineSignalsWithWatchdog(
   }
 
   let stallTimer: ReturnType<typeof setTimeout> | null = null
-  const scheduleStall = (): void => {
+  const scheduleStall = (plannedWaitMs = 0): void => {
     if (disposed || controller.signal.aborted) return
     if (stallTimer) clearTimeout(stallTimer)
     stallTimer = setTimeout(() => {
@@ -68,7 +69,7 @@ export function combineSignalsWithWatchdog(
       controller.abort(
         new CeteError(`Bot turn stalled without progress for ${Math.round(inactivityTimeoutMs / 1000)}s.`, 'CETE_ABORTED'),
       )
-    }, inactivityTimeoutMs)
+    }, inactivityTimeoutMs + plannedWaitMs)
   }
 
   let ceilingTimer: ReturnType<typeof setTimeout> | null = null

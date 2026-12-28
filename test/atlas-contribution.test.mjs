@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Atlas} from '../src/host/memory/atlas.ts'
-import {attest} from '../src/host/memory/atlas-contribution.ts'
+import {Atlas} from '../packages/core/src/memory/atlas.ts'
+import {attest} from '../packages/core/src/memory/atlas-contribution.ts'
 
 const at=+new Date(2034,7,10,11)
 function setup(...rows){

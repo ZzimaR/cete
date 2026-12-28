@@ -950,6 +950,31 @@ try {
   deletion.release()
   await completed.click()
   assert.equal(await completed.getAttribute('aria-checked'), 'true')
+  // A slow write must outlive the six-second schedule refresh without freezing the controls.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const schedule = { id: 'schedule-test', name: 'Slow write', botId: dm.id, enabled: false, intervalMinutes: 60, prompt: 'Test' }
+  const started = gate()
+  const finish = gate()
+  await page.route('**/api/cete/schedules', async route => {
+    const write = route.request().method() === 'POST'
+    if (write) {
+      started.release()
+      await finish.promise
+    }
+    await route.fulfill({ json: { tasks: [write ? { ...schedule, name: 'Write completed' } : schedule], runs: [] } })
+  })
+  await openUtility(shell, '定时任务')
+  const row = shell.locator('.cete_cfg_card').filter({ hasText: 'Slow write' })
+  await row.getByRole('button', { name: '现在运行' }).click()
+  await started.promise
+  try {
+    await page.waitForTimeout(6250)
+    assert.equal(await row.getByRole('button', { name: '编辑' }).isDisabled(), true)
+  } finally {
+    finish.release()
+  }
+  const updated = shell.locator('.cete_cfg_card').filter({ hasText: 'Write completed' })
+  await updated.getByRole('button', { name: '编辑' }).click()
   assert.deepEqual(errors, [])
   console.log('DSH Web browser regressions passed')
 } finally {

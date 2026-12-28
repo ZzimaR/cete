@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { combineSignalsWithWatchdog } from '../src/host/watchdog.ts'
+import { combineSignalsWithWatchdog } from '../packages/core/src/watchdog.ts'
 
 test('Activity postpones the stall deadline without moving the absolute ceiling', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })

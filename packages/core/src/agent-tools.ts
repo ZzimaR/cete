@@ -1,6 +1,6 @@
 import { duplicateKey } from './memory/diversity.ts'
-import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { BotRecord, MemoryRecord, MemoryScope, MemoryType, SkillRecord } from '../shared/types.ts'
+import { defineTool, type ToolDefinition } from './tools/index.ts'
+import type { BotRecord, MemoryRecord, MemoryScope, MemoryType, SkillRecord } from '@cete/contracts/types.ts'
 import type { MemoryWritePolicy } from './config.ts'
 import { CeteError } from './errors.ts'
 import { containsSecretPattern } from './memory/extraction.ts'
@@ -9,7 +9,7 @@ import type { CeteMemoryService } from './memory/service.ts'
 import { formatSkillBlock, normalizeSkillBindings } from './skills/resolver.ts'
 
 export interface RegisterAgentExperienceToolsOptions {
-  tools: { register: (tool: unknown) => () => void }
+  tools: { register: (tool: ToolDefinition) => () => void }
   bot: BotRecord
   room?: BotRecord
   deniedTools: Set<string>
@@ -43,7 +43,7 @@ function isMemoryAccessible(mem: MemoryRecord, bot: BotRecord, room: BotRecord |
 
 /**
  * Mount scoped native memory tools (`cete_memory_*`) and on-demand skill reader (`cete_skill_read`)
- * onto a DSH Agent session. Strictly respects `deniedTools`, scope isolation, and secret filtering.
+ * onto an agent session. Strictly respects `deniedTools`, scope isolation, and secret filtering.
  */
 export function registerAgentExperienceTools(options: RegisterAgentExperienceToolsOptions): void {
   const { tools, bot, room, deniedTools, memoryService, allSkills, conversationId, onSkillInvoked } = options
@@ -60,7 +60,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       m.sourceConversationId !== bot.id || (m.sourceSessionId ?? '') === options.privateSession))
   const writePolicy: MemoryWritePolicy = options.memoryWritePolicy ?? 'suggest'
 
-  const registerIfAllowed = (name: string, toolDef: unknown) => {
+  const registerIfAllowed = (name: string, toolDef: ToolDefinition) => {
     if (deniedTools.has(name) || (options.disableMemory && name.startsWith('cete_memory_'))) return
     try {
       tools.register(toolDef)

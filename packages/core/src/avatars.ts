@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { isPhoto } from '../shared/avatars.ts'
+import { isPhoto } from '@cete/contracts/avatars.ts'
 
 /** The editor sends a 256 pixel square, which stays far below this. */
 export const MAX_PHOTO_BYTES = 512 * 1024

@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { branchableMessageIds } from './branch.ts'
-import { summarizeUsage } from './telemetry.ts'
-import type { CompactionSummary, MessageRecord } from '../types.ts'
-import { quoteFields, quotesOf } from '../quote.ts'
-import { latestReplies } from './reply-group.ts'
+import { branchableMessageIds } from '@cete/contracts/sessions/branch.ts'
+import { summarizeUsage } from '@cete/contracts/sessions/telemetry.ts'
+import type { CompactionSummary, MessageRecord } from '@cete/contracts/types.ts'
+import { quoteFields, quotesOf } from '@cete/contracts/quote.ts'
+import { latestReplies } from '@cete/contracts/sessions/reply-group.ts'
 
 /** Flatten markdown into a single readable line for roster subtitles. */
 export function markdownPreview(text: string, max = 90): string {
@@ -64,11 +64,24 @@ export interface HistoryPageOptions {
   maxChars?: number
 }
 
+export interface HistoryPage {
+  messages: MessageRecord[]
+  prefix?: string
+  reset: boolean
+  hasMore: boolean
+  earlierUsage?: ReturnType<typeof summarizeUsage>
+}
+
 /** Bound to one session. Message reads return a private snapshot for editing. */
 export interface HistoryIO {
   cursorScope?: string
   revision(): string | undefined
   readMessages(): MessageRecord[]
+  range?(after: number, before: number): MessageRecord[] | undefined
+  indexedSummary?(): HistorySummary | undefined
+  page?(options: HistoryPageOptions): HistoryPage | undefined
+  search?(needle: string): MessageRecord[] | undefined
+  append?(message: Omit<MessageRecord, 'seq'>): MessageRecord
   writeMessages(messages: MessageRecord[]): string | undefined
   discardVersions?(messages: MessageRecord[]): void
   readSummary(): HistorySummary | null
@@ -123,6 +136,8 @@ export class SessionHistory {
   }
 
   historySummary(): HistorySummary {
+    const indexed = this.io.indexedSummary?.()
+    if (indexed) return indexed
     const revision = this.historyRevision()
     if (!revision) return { revision: '', count: 0 }
     const cached = this.cached
@@ -136,6 +151,10 @@ export class SessionHistory {
       return disk
     }
     return this.persistHistorySummary(revision, this.readAllMessages())
+  }
+
+  range(after: number, before: number) {
+    return this.io.range?.(after, before) ?? this.readAllMessages().filter(m => m.seq > after && m.seq < before)
   }
 
   getResumeContext(messageId: string) {
@@ -190,7 +209,13 @@ export class SessionHistory {
     return this.getMessagePage(options).messages
   }
 
-  getMessagePage(options?: HistoryPageOptions) {
+  search(needle: string): MessageRecord[] {
+    return this.io.search?.(needle) ?? this.readAllMessages().reverse()
+  }
+
+  getMessagePage(options?: HistoryPageOptions): HistoryPage {
+    const indexed = this.io.page?.(options ?? {})
+    if (indexed) return indexed
     if (options?.cursorId && !options.beforeSeq) {
       const summary = this.historySummary()
       if (summary.lastId === options.cursorId && (!options.prefix || options.prefix === summary.prefix)) {
@@ -248,16 +273,14 @@ export class SessionHistory {
   }
 
   appendMessage(msg: MessageInput, options?: { replaceMessageId?: string }): MessageRecord {
-    const all = this.readAllMessages()
-    const nextSeq = (all.at(-1)?.seq ?? 0) + 1
+    const all = this.io.append && options?.replaceMessageId === undefined ? [] : this.readAllMessages()
     const replaceIndex = options?.replaceMessageId === undefined
       ? -1
       : all.findIndex(message => message.id === options.replaceMessageId)
     if (options?.replaceMessageId !== undefined && replaceIndex < 0) {
       throw this.io.error(`Message "${options.replaceMessageId}" not found for resume.`, 'CETE_NOT_FOUND')
     }
-    const record: MessageRecord = {
-      seq: nextSeq,
+    const fields: Omit<MessageRecord, 'seq'> = {
       id: msg.id ?? `msg-${randomUUID().slice(0, 12)}`,
       role: msg.role,
       ...quoteFields(quotesOf(msg)),
@@ -297,6 +320,8 @@ export class SessionHistory {
       ...(msg.error ? { error: msg.error } : {}),
       timestampMs: msg.timestampMs ?? Date.now(),
     }
+    if (this.io.append && replaceIndex < 0) return this.io.append(fields)
+    const record = { ...fields, seq: (all.at(-1)?.seq ?? 0) + 1 }
     const removed: MessageRecord[] = []
     if (replaceIndex >= 0) {
       // Keep the original reply visible until the new history is ready to commit.
@@ -306,10 +331,7 @@ export class SessionHistory {
       removed.push(...all.splice(replaceIndex, 1))
     }
     all.push(record)
-    // Keep up to 1000 messages per session on disk to avoid unbounded growth
-    const trimmed = all.length > 1000 ? all.slice(-1000) : all
-    this.writeMessages(trimmed)
-    if (trimmed !== all) removed.push(...all.slice(0, -1000))
+    this.writeMessages(all)
     if (removed.length) this.io.discardVersions?.(removed)
     return record
   }
@@ -323,8 +345,7 @@ export class SessionHistory {
   getCompactionWindow(keepRecent: number, beforeSeq = Infinity) {
     const revision = this.historyRevision()
     const existing = this.getCompaction()
-    const candidates = this.readAllMessages()
-      .filter(message => message.seq < beforeSeq && message.seq > (existing?.upToSeq ?? 0))
+    const candidates = this.range(existing?.upToSeq ?? 0, beforeSeq)
       .slice(0, -keepRecent)
       .filter(message => message.status === 'done' || message.text.trim())
     return { revision, existing, candidates }

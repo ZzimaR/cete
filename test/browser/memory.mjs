@@ -467,7 +467,7 @@ try {
   await group.waitFor({ state: 'detached' })
   await center.locator('.cete_memory_card').filter({ hasText: '预售订单' }).waitFor()
   if (process.env.CETE_MEMORY_FIXTURE_DIR) {
-    const { CeteMemoryService } = await import('../../lib/index.js')
+    const { CeteMemoryService } = await import('../../packages/dsh-plugin/lib/index.js')
     const db = new CeteMemoryService(process.env.CETE_MEMORY_FIXTURE_DIR)
     const refresh = async () => {
       await selectPlace(center, '所有对话都会用到')
@@ -541,7 +541,7 @@ try {
 
 // Persist a real context trace and read it back through the ordinary message endpoint.
 async function checkJudgment(page, shell, db, bot, room) {
-  const { CeteStore, buildTurnContext } = await import('../../lib/index.js')
+  const { CeteStore, buildTurnContext } = await import('../../packages/dsh-plugin/lib/index.js')
   const store = new CeteStore(process.env.CETE_MEMORY_FIXTURE_DIR, { seedDefaults: false })
   const target = store.saveBot({ kind: 'room', name: '会员运营组', memberIds: room.memberIds, useRoleMemory: false })
   const add = (content, options = {}) => db.create({ scope: 'room', scopeId: target.id, content, type: 'decision', ...options })
@@ -561,7 +561,7 @@ async function checkJudgment(page, shell, db, bot, room) {
   add('本周会员转化率统计覆盖所有门店。\n例外「试营业门店」：单独统计。', {
     lessonKind: 'correction', type: 'constraint', sourceConversationId: target.id })
   const note = add('会员转化率的原始数据来自门店签到表。', { type: 'fact' })
-  const { requestKey } = await import('../../src/host/memory/feedback.ts')
+  const { requestKey } = await import('../../packages/core/src/memory/feedback.ts')
   const key = requestKey({ roomId:target.id, botId:bot.id, queryText:userText, includeBotMemory:false }, false)
   const ref = { id:note.id, updatedAtMs:note.updatedAtMs, key }
   for (const [i, signal] of ['accepted','returned','needed'].entries()) {

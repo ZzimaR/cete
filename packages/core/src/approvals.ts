@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { ApprovalDecision, PendingApproval } from '../shared/types.ts'
+import type { ApprovalDecision, PendingApproval } from '@cete/contracts/types.ts'
 
 export type ApprovalOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'
 
@@ -103,9 +103,9 @@ export class ApprovalDesk {
     if (host) {
       // Automatic reviewers usually answer at once. Do not flash a card for them.
       const early = await Promise.race([host, new Promise<undefined>(resolve => setTimeout(resolve, this.options.settleMs ?? 500))])
+      if (signal?.aborted) return 'cancelled'
       if (early !== undefined && early !== 'unavailable') return this.record(ask, early)
       hostUnavailable = early === 'unavailable'
-      if (signal?.aborted) return 'cancelled'
       if (hostUnavailable && !this.attended()) return 'unavailable'
     }
 

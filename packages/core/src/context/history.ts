@@ -1,5 +1,5 @@
-import { historyTarget } from '../../shared/sessions/catalog.ts'
-import type { MessageRecord, PublicAttachment } from '../../shared/types.ts'
+import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
+import type { MessageRecord, PublicAttachment } from '@cete/contracts/types.ts'
 import { redactSecrets } from '../memory/extraction.ts'
 import type { CeteStore } from '../store.ts'
 import { excerpt } from '../text.ts'
@@ -98,8 +98,7 @@ export async function prepareHistory(
     if (resumeHistory) return { compaction: null, messages: resumeHistory }
     const saved = store.getCompaction(ref)
     const compaction = saved && saved.upToSeq < userMessage.seq ? saved : null
-    const messages = store.readAllMessages(ref).filter(m =>
-      m.seq < beforeSeq && m.seq > (compaction?.upToSeq ?? 0))
+    const messages = store.historyRange(ref, compaction?.upToSeq ?? 0, beforeSeq)
     return { compaction, messages }
   }
   let history = snapshot()

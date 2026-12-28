@@ -1,6 +1,6 @@
-import { extendRule } from '../../shared/lesson-rules.ts'
+import { extendRule } from '@cete/contracts/lesson-rules.ts'
 import { isDisputed } from './evidence.ts'
-import type { CollabTaskRecord, LessonKind, MemoryRecord } from '../../shared/types.ts'
+import type { CollabTaskRecord, LessonKind, MemoryRecord } from '@cete/contracts/types.ts'
 import { containsSecretPattern, isOneOff, isUserCorrection, redactSecrets } from './extraction.ts'
 
 export const TASK_LESSON_SYSTEM = [

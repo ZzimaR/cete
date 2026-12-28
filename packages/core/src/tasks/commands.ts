@@ -1,4 +1,4 @@
-import type { BotRecord } from '../../shared/types.ts'
+import type { BotRecord } from '@cete/contracts/types.ts'
 import type { CeteRuntime } from '../engine.ts'
 import { clip } from '../text.ts'
 

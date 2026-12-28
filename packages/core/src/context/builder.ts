@@ -1,13 +1,13 @@
 import { feedbackEligible, type FeedbackHistory } from '../memory/feedback.ts'
 import { canJudge, selectForTurn, type Judgments, type SelectedMemory } from '../memory/judgment.ts'
 import type { LessonRef } from '../memory/evidence.ts'
-import type { BotRecord, ContextTrace, JudgmentRef, MemoryScope, MessageRecord, SkillRecord } from '../../shared/types.ts'
+import type { BotRecord, ContextTrace, JudgmentRef, MemoryScope, MessageRecord, SkillRecord } from '@cete/contracts/types.ts'
 import { atlasLine } from '../memory/atlas-assembly.ts'
 import { dueLine, recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
 import { estimateTokens, truncateToTokenBudget } from './budget.ts'
-import { countTokens } from '../../shared/token-count.ts'
+import { countTokens } from '@cete/contracts/token-count.ts'
 
 export interface BuildTurnContextInput {
   speaker: BotRecord

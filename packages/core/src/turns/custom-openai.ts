@@ -1,4 +1,5 @@
-import type { PublicAttachment } from '../../shared/types.ts'
+import { requestRetries, temporary, temporaryFault, temporaryStatus } from '../runtime/retry.ts'
+import type { PublicAttachment } from '@cete/contracts/types.ts'
 import { providerUsage, ReplyTelemetry } from './telemetry.ts'
 import { CeteError } from '../errors.ts'
 import type { ResolvedRoute } from '../model-routing.ts'
@@ -16,6 +17,38 @@ export async function runCustomOpenAiTurn(
   callbacks?: TurnStreamCallbacks,
 ): Promise<TurnOutput> {
   const record = route.meter?.()
+  const retries = requestRetries(signal)
+  while (true) {
+    const received = { text: 0, reasoning: 0 }
+    try {
+      return await requestReply(store, route, systemPrompt, history, signal, record, {
+        onTextDelta(delta) {
+          received.text += delta.length
+          callbacks?.onTextDelta?.(delta)
+        },
+        onReasoningDelta(delta) {
+          received.reasoning += delta.length
+          callbacks?.onReasoningDelta?.(delta)
+        },
+      })
+    } catch (error) {
+      const notice = retries.next(error)
+      if (!notice) throw error
+      callbacks?.onRetry?.(notice, received)
+      await retries.wait(notice)
+    }
+  }
+}
+
+async function requestReply(
+  store: Pick<CeteStore, 'readAttachmentBytes'>,
+  route: ResolvedRoute,
+  systemPrompt: string,
+  history: ChatHistoryItem[],
+  signal: AbortSignal,
+  record: ReturnType<NonNullable<ResolvedRoute['meter']>> | undefined,
+  callbacks: Required<Pick<TurnStreamCallbacks, 'onTextDelta' | 'onReasoningDelta'>>,
+): Promise<TurnOutput> {
   const telemetry = new ReplyTelemetry()
   const account = (usage?: OpenAIUsage) => {
     const counts = usage ? providerUsage(usage) : undefined
@@ -64,10 +97,11 @@ export async function runCustomOpenAiTurn(
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '')
-    throw new CeteError(
+    const error = new CeteError(
       `Custom model endpoint returned HTTP ${res.status}: ${errText.slice(0, 300) || res.statusText}`,
       'CETE_RUN_FAILED',
     )
+    throw temporaryStatus(res.status) && !/insufficient_quota/.test(errText) ? temporary(error, res) : error
   }
 
   const contentType = res.headers.get('content-type') || ''
@@ -85,8 +119,8 @@ export async function runCustomOpenAiTurn(
       throw new CeteError('Custom model stopped without a complete text response.', 'CETE_RUN_FAILED')
     }
     const reasoning = choice?.message?.reasoning_content || undefined
-    if (reasoning) callbacks?.onReasoningDelta?.(reasoning)
-    if (text) callbacks?.onTextDelta?.(text)
+    if (reasoning) callbacks.onReasoningDelta(reasoning)
+    if (text) callbacks.onTextDelta(text)
     return {
       text,
       ...(reasoning ? { reasoning } : {}),
@@ -129,19 +163,23 @@ export async function runCustomOpenAiTurn(
         try {
           parsed = JSON.parse(data)
         } catch {
-          throw new CeteError('Custom model returned malformed stream data.', 'CETE_RUN_FAILED')
+          // A dropped connection usually cuts the last line short.
+          throw temporary(new CeteError('Custom model returned malformed stream data.', 'CETE_RUN_FAILED'))
         }
-        if (!parsed || parsed.error) throw new CeteError('Custom model reported a stream error.', 'CETE_RUN_FAILED')
+        if (!parsed || parsed.error) {
+          const error = new CeteError('Custom model reported a stream error.', 'CETE_RUN_FAILED')
+          throw temporaryFault(parsed?.error) ? temporary(error) : error
+        }
         const choice = parsed.choices?.[0]
         const delta = choice?.delta
         if (delta?.reasoning_content || delta?.content) telemetry.delta()
         if (delta?.reasoning_content) {
           reasoning += delta.reasoning_content
-          callbacks?.onReasoningDelta?.(delta.reasoning_content)
+          callbacks.onReasoningDelta(delta.reasoning_content)
         }
         if (delta?.content) {
           text += delta.content
-          callbacks?.onTextDelta?.(delta.content)
+          callbacks.onTextDelta(delta.content)
         }
         if (parsed.usage) rawUsage = parsed.usage
         if (choice?.finish_reason) {
@@ -154,7 +192,8 @@ export async function runCustomOpenAiTurn(
       if (done) break
     }
     if (!stopped || !text.trim()) {
-      throw new CeteError('Custom model stream ended without a complete response.', 'CETE_RUN_FAILED')
+      const error = new CeteError('Custom model stream ended without a complete response.', 'CETE_RUN_FAILED')
+      throw stopped ? error : temporary(error)
     }
   } finally {
     if (!ended) await reader.cancel().catch(() => {})

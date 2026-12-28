@@ -1,63 +1,34 @@
 import { redactSecrets } from '../memory/extraction.ts'
-import type { Context } from '@deepseek-ai/cordis'
-import {
-  createAssistantMessage,
-  createToolResultMessage,
-  createUserMessage,
-  ReasoningEffortId,
-  type ContentBlock,
-  type LlmRuntime,
-  type RequestMessage,
-  type ToolCallBlock,
-  type ToolCallId,
-  type ToolSchema,
-} from '@deepseek-ai/dsh-llm'
-import type { SessionId } from '@deepseek-ai/dsh-session'
-import type { BotRecord, ToolStep } from '../../shared/types.ts'
+import { validateToolArguments, type ToolSchema } from '../tools/index.ts'
+import type { BotRecord, ToolStep } from '@cete/contracts/types.ts'
 import { ReplyTelemetry } from './telemetry.ts'
 import {
-  CETE_ASK_USER_TOOL_SCHEMA, CETE_DELEGATE_ASYNC_TOOL_SCHEMA, createDmToolSchema, CETE_HANDOFF_TOOL_SCHEMA, CETE_TASK_STATUS_TOOL_SCHEMA,
+  askUserTool, chatToolSchema, CONSULTATION_TOOL_NAME, consultationTool, delegationTool, handoffTool, taskStatusTool,
 } from '../collaboration/tool-schemas.ts'
-import { MAX_DM_DEPTH, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
+import { collaborationToolAccess, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { estimateTokens } from '../context/budget.ts'
 import { CeteError, errorMessage } from '../errors.ts'
 import { ACCOUNT_PROVIDER_ROUTE, OFFICIAL_PROVIDER_ROUTE, isMissingCredentialError, type ResolvedRoute } from '../model-routing.ts'
-import { safeGetService } from '../services.ts'
+import { safeGetService, type Context } from '../services.ts'
 import { MAX_DM_CALLS_PER_RUN, type CollaborationContext } from '../tasks/executor.ts'
 import { clip } from '../text.ts'
-import type { DshTurnImages } from './dsh-images.ts'
+import type { TurnImages } from './images.ts'
+import { nativeTurnMessages, type ContentBlock, type LlmRuntime, type RequestMessage, type SessionId, type ToolCallBlock, type ToolCallId } from './protocol.ts'
+import type { ProviderUsage } from './telemetry.ts'
 import type { ChatHistoryItem, TurnOutput, TurnStreamCallbacks } from './types.ts'
 
-// Providers can ignore abort and leave next() pending indefinitely.
-async function* cancellable<T>(stream: AsyncIterable<T>, signal: AbortSignal) {
-  const iterator = stream[Symbol.asyncIterator]()
-  const cancelled = () => new CeteError('Turn cancelled.', 'CETE_ABORTED')
-  let done = false
-  try {
-    while (!signal.aborted) {
-      const pending = Promise.withResolvers<IteratorResult<T>>()
-      const stop = () => pending.reject(cancelled())
-      signal.addEventListener('abort', stop, { once: true })
-      try {
-        void iterator.next().then(pending.resolve, pending.reject)
-        const item = await pending.promise
-        if (item.done) { done = true; return }
-        if (!signal.aborted) yield item.value
-      } finally {
-        signal.removeEventListener('abort', stop)
-      }
-    }
-    throw cancelled()
-  } finally {
-    if (!done) void iterator.return?.().catch(() => {})
-  }
-}
+import { cancellable } from '../runtime/stream.ts'
 
-export class DshChatRunner {
+const askUserSchema = chatToolSchema(askUserTool)
+const delegationSchema = chatToolSchema(delegationTool)
+const handoffSchema = chatToolSchema(handoffTool)
+const taskStatusSchema = chatToolSchema(taskStatusTool)
+
+export class ChatTurnRunner {
   constructor(
     private readonly ctx: Context,
-    private readonly images: DshTurnImages,
+    private readonly images: TurnImages,
     private readonly collaboration: CollaborationTurnTools,
   ) {}
 
@@ -91,30 +62,21 @@ export class DshChatRunner {
       candidateProviders.push(ACCOUNT_PROVIDER_ROUTE)
     }
 
-    const dmPeers = dmToolOpts?.collabContext.peers.filter(
-      p => p.kind === 'bot' && p.id !== dmToolOpts.senderBot.id && !dmToolOpts.dmCallStack.includes(p.id),
-    ) ?? []
-    const dmToolsEnabled = Boolean(
-      dmToolOpts
-      && dmToolOpts.dmCallStack.length < MAX_DM_DEPTH
-      && dmToolOpts.collabContext.dmBudget.remaining > 0
-      && !(dmToolOpts.senderBot.deniedTools ?? []).includes('cete_dm')
-      && dmPeers.length > 0,
-    )
-
-    const taskReader = !!dmToolOpts?.collabContext.taskReadIds?.length &&
-      !dmToolOpts.senderBot.deniedTools?.includes('cete_task_status')
+    const toolAccess = () => dmToolOpts && collaborationToolAccess('chat', dmToolOpts.senderBot, dmToolOpts.collabContext, dmToolOpts.dmCallStack)
+    const initialAccess = toolAccess()
+    const taskReader = initialAccess?.readAssignedTasks ?? false
     let lastError: unknown = null
+    const messages = this.ctx.messageFactory ?? nativeTurnMessages
     for (const activeProvider of candidateProviders) {
       const requestMessages: RequestMessage[] = await Promise.all(history.map(async (item) => {
         if (item.role === 'user') {
           const imageBlocks = await this.images.resolve(item.images)
-          return createUserMessage({
+          return messages.createUserMessage({
             content: [{ type: 'text', text: item.content }, ...imageBlocks],
             source: { kind: 'user' },
           })
         }
-        return createAssistantMessage({
+        return messages.createAssistantMessage({
           content: [{ type: 'text', text: item.content }],
           source: { provider: activeProvider, model: route.model },
         })
@@ -129,45 +91,53 @@ export class DshChatRunner {
       const readBudget = dmToolOpts?.collabContext.taskReadBudget ?? 10000
       const pages: { index: number; tokens: number; callId: ToolCallId }[] = []
       let pageTokens = 0
-      const maxLoops = taskReader ? 64 : dmToolsEnabled || dmToolOpts?.collabContext.allowHandoff || dmToolOpts?.askUser ? MAX_DM_CALLS_PER_RUN + 2 : 1
+      const maxLoops = taskReader ? 64 : initialAccess?.consult || dmToolOpts?.collabContext.allowHandoff || dmToolOpts?.askUser ? MAX_DM_CALLS_PER_RUN + 2 : 1
 
       for (let loopIdx = 0; loopIdx < maxLoops; loopIdx += 1) {
         let finished = false
         let stepText = ''
+        const textBefore = text.length
         let stepReasoning = ''
         const pendingToolCalls = new Map<number, { id: ToolCallId; name: string; arguments: string }>()
         const completedToolCalls: ToolCallBlock[] = []
 
+        const toolsAvailable = toolAccess()
         const activeToolsList: ToolSchema[] = []
-        if (dmToolOpts?.askUser) activeToolsList.push(CETE_ASK_USER_TOOL_SCHEMA)
-        if (dmToolsEnabled && dmToolOpts && dmToolOpts.collabContext.dmBudget.remaining > 0) {
-          activeToolsList.push(createDmToolSchema(dmPeers))
-          if (!dmToolOpts.collabContext.reviewOnly && !dmToolOpts.collabContext.privateConsultation && !dmToolOpts.senderBot.deniedTools?.includes('cete_delegate_async')) {
-            activeToolsList.push(CETE_DELEGATE_ASYNC_TOOL_SCHEMA)
-          }
-          if (!taskReader && !dmToolOpts.collabContext.freshEvidence && !dmToolOpts.senderBot.deniedTools?.includes('cete_task_status')) activeToolsList.push(CETE_TASK_STATUS_TOOL_SCHEMA)
+        if (dmToolOpts?.askUser && toolsAvailable?.askUser) activeToolsList.push(askUserSchema)
+        if (initialAccess?.consult && toolsAvailable?.consult) {
+          activeToolsList.push(chatToolSchema(consultationTool(toolsAvailable.peers, true)))
+          if (toolsAvailable.delegate) activeToolsList.push(delegationSchema)
+          if (!taskReader && toolsAvailable.browseTaskStatus) activeToolsList.push(taskStatusSchema)
         }
-        if (dmToolOpts?.collabContext.room && dmToolOpts.collabContext.allowHandoff) {
-          activeToolsList.push(CETE_HANDOFF_TOOL_SCHEMA)
-        }
-        if (taskReader) activeToolsList.push(CETE_TASK_STATUS_TOOL_SCHEMA)
+        if (toolsAvailable?.handoff) activeToolsList.push(handoffSchema)
+        if (taskReader) activeToolsList.push(taskStatusSchema)
         const activeTools = activeToolsList.length > 0 ? activeToolsList : undefined
 
         const record = route.meter?.(activeProvider)
-        let counters: import('@deepseek-ai/dsh-llm').TokenUsage | undefined
+        let counters: ProviderUsage | undefined
         try {
           for await (const chunk of cancellable(llm.stream({
             provider: activeProvider,
             model: route.model,
-            ...(route.reasoningEffort ? { reasoningEffort: ReasoningEffortId(route.reasoningEffort) } : {}),
+            ...(route.reasoningEffort ? { reasoningEffort: messages.reasoningEffortId(route.reasoningEffort) } : {}),
             ...(systemPrompt ? { system: systemPrompt } : {}),
             messages: requestMessages,
             ...(activeTools ? { tools: activeTools } : {}),
             ...(route.temperature !== undefined ? { temperature: route.temperature } : {}),
             ...(route.maxTokens !== undefined ? { maxTokens: route.maxTokens } : {}),
             signal,
-          }), signal)) {
-            if (chunk.type === 'text-delta') {
+          }), signal, () => new CeteError('Turn cancelled.', 'CETE_ABORTED'))) {
+            if (chunk.type === 'retry') {
+              const discarded = { text: text.length - textBefore, reasoning: stepReasoning.length }
+              text = text.slice(0, textBefore)
+              reasoning = reasoning.slice(0, reasoning.length - stepReasoning.length)
+              stepText = stepReasoning = ''
+              pendingToolCalls.clear()
+              completedToolCalls.length = 0
+              counters = undefined
+              telemetry.start()
+              callbacks?.onRetry?.(chunk.notice, discarded)
+            } else if (chunk.type === 'text-delta') {
               if (chunk.text) telemetry.delta()
               deliveredAny = true
               const prefix = text && !stepText ? '\n\n' : ''
@@ -250,7 +220,7 @@ export class DshChatRunner {
         if (stepReasoning) assistantBlocks.push({ type: 'reasoning', text: stepReasoning })
         if (stepText) assistantBlocks.push({ type: 'text', text: stepText })
         for (const tc of completedToolCalls) assistantBlocks.push(tc)
-        requestMessages.push(createAssistantMessage({
+        requestMessages.push(messages.createAssistantMessage({
           content: assistantBlocks,
           source: { provider: activeProvider, model: route.model },
         }))
@@ -269,17 +239,17 @@ export class DshChatRunner {
           let resultText = ''
           let isError = false
           try {
-            if (!activeToolsList.some(tool => tool.name === tc.name)) throw new CeteError('Tool unavailable for this turn.', 'CETE_INVALID_ARGS')
-            const parsedArgs: Record<string, unknown> = JSON.parse(tc.arguments || '{}')
-            if (!parsedArgs || typeof parsedArgs !== 'object' || Array.isArray(parsedArgs)) {
-              throw new CeteError(`Invalid arguments for ${tc.name}.`, 'CETE_INVALID_ARGS')
-            }
-            if (tc.name === 'cete_ask_user' && dmToolOpts.askUser) {
+            const definition = activeToolsList.find(tool => tool.name === tc.name)
+            if (!definition) throw new CeteError('Tool unavailable for this turn.', 'CETE_INVALID_ARGS')
+            const parsedArgs: unknown = JSON.parse(tc.arguments || '{}')
+            validateToolArguments(definition.parameters, parsedArgs)
+            signal.throwIfAborted()
+            if (tc.name === askUserTool.name && dmToolOpts.askUser) {
               if (completedToolCalls.length !== 1) throw new CeteError('请单独调用提问工具。', 'CETE_INVALID_ARGS')
               signal.throwIfAborted()
               dmToolOpts.askUser(parsedArgs)
               return { text: '', modelUsed: `${activeProvider}/${route.model}` }
-            } else if (tc.name === 'cete_handoff') {
+            } else if (tc.name === handoffTool.name) {
               const hRes = this.collaboration.executeRoomHandoff(
                 dmToolOpts.senderBot,
                 String(parsedArgs.bot ?? ''),
@@ -288,7 +258,7 @@ export class DshChatRunner {
               )
               resultText = `已安排 @${hRes.targetName} 在你之后公开发言（原因：${hRes.reason}）。请简洁结束本轮回复。`
               step.status = 'done'
-            } else if (tc.name === 'cete_delegate_async') {
+            } else if (tc.name === delegationTool.name) {
               const task = this.collaboration.executeDelegateAsync(
                 dmToolOpts.senderBot,
                 String(parsedArgs.bot ?? ''),
@@ -301,10 +271,10 @@ export class DshChatRunner {
               step.status = 'done'
               step.dmTargetId = task.ownerId
               step.dmTargetName = task.ownerName
-            } else if (tc.name === 'cete_task_status') {
+            } else if (tc.name === taskStatusTool.name) {
               resultText = this.collaboration.queryTaskStatusSummary(String(parsedArgs.taskId ?? ''), dmToolOpts.collabContext, parsedArgs.field, parsedArgs.offset, parsedArgs.query)
               step.status = 'done'
-            } else if (tc.name === 'cete_dm') {
+            } else if (tc.name === CONSULTATION_TOOL_NAME) {
               const dmRes = await this.collaboration.executeTeammateDm(
                 dmToolOpts.senderBot,
                 String(parsedArgs.bot ?? ''),
@@ -330,15 +300,15 @@ export class DshChatRunner {
             resultText = errorMessage(err)
             step.status = 'error'
           }
-          step.resultPreview = clip(redactSecrets(resultText), tc.name === 'cete_task_status' ? 300 : 8000)
+          step.resultPreview = clip(redactSecrets(resultText), tc.name === taskStatusTool.name ? 300 : 8000)
           // Keep call/result pairs valid while retiring older pages from the model context.
-          if (taskReader && tc.name === 'cete_task_status' && !isError) {
+          if (taskReader && tc.name === taskStatusTool.name && !isError) {
             const tokens = estimateTokens(resultText)
             pageTokens += tokens
             while (pageTokens > readBudget && pages.length) {
               const old = pages.shift()!
               pageTokens -= old.tokens
-              requestMessages[old.index] = createToolResultMessage({
+              requestMessages[old.index] = messages.createToolResultMessage({
                 callId: old.callId,
                 content: [{ type: 'text', text: '该段已移出上下文，可按原参数重新读取。' }],
                 isError: false,
@@ -349,7 +319,7 @@ export class DshChatRunner {
           step.endedAtMs = Date.now()
           callbacks?.onToolResult?.({ ...step })
 
-          requestMessages.push(createToolResultMessage({
+          requestMessages.push(messages.createToolResultMessage({
             callId: tc.id,
             content: [{ type: 'text', text: resultText }],
             isError,

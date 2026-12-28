@@ -3,15 +3,18 @@ import {
   type IpcMainInvokeEvent, type UtilityProcess,
 } from 'electron'
 import { join } from 'node:path'
-import { readFileSync } from 'node:fs'
+import { exportReport, logFolder, recordFailure, recoveryPage, RestartBudget } from './recovery.ts'
+import { readFileSync, renameSync } from 'node:fs'
 import { BackupManager } from './backup.ts'
+import { createReader } from './browser.ts'
 import { attachPeek } from './tray.ts'
 import { Preferences } from './settings.ts'
-import { checkConnection } from './deepseek.ts'
-import type { Command, Reply } from './transport.ts'
-import { defaultTheme, isThemeName, themes } from '../../../src/shared/themes/index.ts'
-import type { DesktopAppearance, SettingsPatch, TestConnectionInput } from '../../../src/shared/desktop.ts'
-import { isBuiltInProvider, isCustomProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '../../../src/shared/providers.ts'
+import { checkConnection } from '../runtime/deepseek.ts'
+import type { Command, Failure, Reply, TrayAppearance } from '../transport.ts'
+import { defaultTheme, isThemeName, themes } from '@cete/workbench/themes'
+import type { DesktopAppearance, SettingsPatch, TestConnectionInput } from '@cete/contracts/desktop.ts'
+import { CETE_API_PREFIX } from '@cete/contracts/route.ts'
+import { isBuiltInProvider, isCustomProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '@cete/contracts/providers.ts'
 
 const origin = 'cete://app'
 const icon = join(__dirname, 'icon.png')
@@ -42,10 +45,11 @@ function syncWindowChrome() {
 }
 let window: BrowserWindow | undefined
 let tray: Tray | undefined
-let appearance: DesktopAppearance = { language: 'zh', theme: 'system', palette: defaultTheme }
+let appearance: TrayAppearance = { language: 'zh', theme: 'system', palette: defaultTheme }
 let peek: ReturnType<typeof attachPeek> | undefined
 let preferences: Preferences
 let worker: UtilityProcess | undefined
+let reader: ReturnType<typeof createReader> | undefined
 let quitting = false
 let exitPending = false
 let checkTimeout: NodeJS.Timeout | undefined
@@ -105,12 +109,27 @@ async function checkActivity(busy: boolean) {
 }
 
 function receive(message: Reply) {
+  if (message.kind === 'extensions-invalid') {
+    notify('Cete', text('extensions.json 配置无效，已停用扩展。', 'Invalid extensions.json. Extensions disabled.'))
+    return
+  }
+  if (message.kind === 'browse-cancel') return reader?.cancel(message.id)
+  if (message.kind === 'browse') {
+    if (quitting) return
+    const source = worker
+    reader ??= createReader()
+    void reader.read(message.id, message.url).then(
+      text => source === worker && post({ kind: 'page', id: message.id, text }),
+      () => source === worker && post({ kind: 'page', id: message.id }),
+    )
+    return
+  }
   if (message.kind === 'overview') return peek?.update(appearance, message.summary)
   if (message.kind === 'activity') return void checkActivity(message.busy)
-  if (message.kind === 'ready') {
-    if (window && !quitting) void window.loadURL(origin + '/').catch(() => {
-      if (!quitting && window && worker) showFailure()
-    })
+  if (message.kind === 'ready' || message.kind === 'startup-failure') return
+  if (message.kind === 'snapshot-failed') {
+    recordFailure(app.getPath('userData'), 'backup')
+    notify('Cete', text('自动备份失败，请检查数据和可用空间。', 'Automatic backup failed. Check data and free space.'))
     return
   }
   if (message.kind === 'notify') {
@@ -159,9 +178,11 @@ async function handle(request: Request) {
   }
   const asset = assets[url.pathname]
   if (asset) return new Response(readFileSync(join(__dirname, asset[0])), { headers: { 'content-type': asset[1] } })
-  if (!url.pathname.startsWith('/api/cete/')) return new Response(null, { status: 404 })
+  if (!url.pathname.startsWith(CETE_API_PREFIX)) return new Response(null, { status: 404 })
   if (!worker) return new Response(null, { status: 503 })
+  const source = worker
   const body = request.method === 'POST' ? new Uint8Array(await request.arrayBuffer()) : undefined
+  if (source !== worker) return new Response(null, { status: 503 })
   const id = ++serial
   return new Promise<Response>(resolve => {
     streams.set(id, { resolve })
@@ -282,7 +303,7 @@ function registerSettings(backups: BackupManager) {
           : (existing ? preferences.modelFor(existing.id) : '')
         const testId = existing?.id ?? ('custom:preview' as const)
         const protocol = input.protocol ?? existing?.protocol
-        return await checkConnection(key, model, testId, customUrl, protocol === 'anthropic' ? 'anthropic' : 'openai')
+        return await checkConnection(key, model, testId, customUrl, protocol)
       }
       const info = resolveProviderInfo(current.provider, current.customProviders)
       return await checkConnection(preferences.credential(), current.model, current.provider, info?.isCustom ? info.url : undefined, info?.protocol)
@@ -292,22 +313,124 @@ function registerSettings(backups: BackupManager) {
   })
 }
 
-function showFailure() {
+const budget = new RestartBudget()
+let recovering = false
+let failureURL = ''
+
+async function recover(action: string) {
+  if (!window || recovering || worker || window.webContents.getURL() !== failureURL) return
+  recovering = true
+  const profile = app.getPath('userData')
+  try {
+    if (action === 'logs') {
+      await shell.openPath(logFolder(profile))
+      return
+    }
+    if (action === 'report') {
+      const selected = await dialog.showSaveDialog(window, { defaultPath: 'cete-diagnostics-' + Date.now() + '.json' })
+      if (selected.filePath) exportReport(profile, selected.filePath, app.getVersion())
+      return
+    }
+    if (action === 'restore') {
+      const selected = await dialog.showOpenDialog(window, {
+        defaultPath: join(profile, 'recovery'), properties: ['openFile'], filters: [{ name: 'Cete', extensions: ['json'] }],
+      })
+      if (!selected.filePaths[0]) return
+      const backups = new BackupManager(profile)
+      const preview = backups.preview('restore', selected.filePaths[0])
+      const choice = await dialog.showMessageBox(window, {
+        type: 'warning', defaultId: 0, cancelId: 0, buttons: [text('取消', 'Cancel'), text('恢复并重启', 'Restore and restart')],
+        message: text('恢复备份会替换当前资料，原目录将保留。', 'Restore this backup? The previous data folder will be kept.'),
+        detail: text(`${preview.sessions} 个会话，${preview.messages} 条消息。不会重放后台任务。智能体将设为只读，模型和工作目录恢复默认，附件不会恢复。`,
+          `${preview.sessions} sessions, ${preview.messages} messages. No task replay. Agents will be read-only with the default model and folder. Attachments are not restored.`),
+      })
+      if (choice.response !== 1) return
+      backups.queue(preview.token)
+    } else if (action === 'settings') {
+      const choice = await dialog.showMessageBox(window, {
+        type: 'warning', defaultId: 0, cancelId: 0, buttons: [text('取消', 'Cancel'), text('重置', 'Reset')],
+        message: text('保留原设置文件并重置模型连接和偏好设置？', 'Keep the old file and reset model connections and preferences?'),
+      })
+      if (choice.response !== 1) return
+      renameSync(join(profile, 'settings.json'), join(profile, 'settings-' + Date.now() + '.bak'))
+    } else if (action !== 'restart') return
+    app.relaunch()
+    app.quit()
+  } catch {
+    recordFailure(profile, 'restore')
+    dialog.showErrorBox('Cete', text('操作未完成，请检查文件和权限。', 'Operation failed. Check the file and permissions.'))
+  } finally { recovering = false }
+}
+
+function interceptNavigation(target: BrowserWindow) {
+  target.webContents.on('will-navigate', (event, url) => {
+    event.preventDefault()
+    if (failureURL && target === window && url.startsWith(origin + '/recovery/')) {
+      void recover(url.slice((origin + '/recovery/').length))
+    }
+  })
+}
+
+function showFailure(kind: Failure) {
+  recordFailure(app.getPath('userData'), kind)
   setTray(false)
   if (!window || window.isDestroyed()) {
     window = new BrowserWindow({ width: 560, height: 360, title: 'Cete', icon, webPreferences: { sandbox: true } })
+    interceptNavigation(window)
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     window.on('closed', () => app.quit())
   }
-  const page = '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>Cete</title>' +
-    '<body style="display:grid;place-content:center;height:92vh;font:15px system-ui"><main>' +
-    '<h2>工作区暂时无法打开</h2><p>请检查数据目录的读写权限，然后重新打开 Cete。</p>' +
-    '<p>Workspace unavailable. Check folder permissions and reopen Cete.</p></main></body>'
-  void window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page))
+  failureURL = 'data:text/html;charset=utf-8,' + encodeURIComponent(recoveryPage(kind, appearance.language === 'en'))
+  void window.loadURL(failureURL)
   window.show()
 }
 
+function launchWorker() {
+  if (quitting || exitPending || !window || worker) return
+  const workerRoot = app.isPackaged ? join(process.resourcesPath, 'app.asar.unpacked') : __dirname
+  let child: UtilityProcess
+  try {
+    child = utilityProcess.fork(join(workerRoot, 'worker.cjs'), [], { serviceName: 'Cete Workspace', stdio: 'pipe' })
+  } catch { showFailure('start'); return }
+  worker = child
+  let failure: Failure | undefined
+  let ready = false
+  const timeout = setTimeout(() => { failure = 'start'; child.kill() }, 30_000)
+  child.stdout?.resume()
+  child.stderr?.resume()
+  child.on('message', (message: Reply) => {
+    if (worker !== child || failure) return
+    if (message.kind === 'startup-failure') { failure = message.reason; return }
+    if (message.kind === 'ready') {
+      clearTimeout(timeout)
+      ready = true
+      if (window && !quitting) void window.loadURL(origin + '/').catch(() => {
+        if (worker === child && !quitting) { failure = 'view'; child.kill() }
+      })
+      return
+    }
+    receive(message)
+  })
+  child.once('exit', code => {
+    clearTimeout(timeout)
+    if (child !== worker) return
+    worker = undefined
+    reader?.dispose()
+    reader = undefined
+    for (const id of streams.keys()) fail(id)
+    if (quitting || exitPending || !window) { app.quit(); return }
+    if (failure) { showFailure(failure); return }
+    recordFailure(app.getPath('userData'), 'worker', code)
+    const delay = budget.next()
+    if (delay === undefined) showFailure(ready ? 'worker' : 'start')
+    else setTimeout(launchWorker, delay)
+  })
+  try { configure() } catch { failure = 'start'; child.kill() }
+}
+
 async function start() {
-  preferences = new Preferences(app.getPath('userData'), environmentKey)
+  try { preferences = new Preferences(app.getPath('userData'), environmentKey) }
+  catch { showFailure('settings'); return }
   protocol.handle('cete', handle)
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
   const backups = new BackupManager(app.getPath('userData'))
@@ -335,7 +458,7 @@ async function start() {
       nodeIntegration: false, webSecurity: true, webviewTag: false },
   })
   nativeTheme.on('updated', syncWindowChrome)
-  window.webContents.on('will-navigate', event => event.preventDefault())
+  interceptNavigation(window)
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url) && window) {
       void dialog.showMessageBox(window, { message: text('在浏览器中打开外部链接？', 'Open this link in your browser?'), detail: url,
@@ -354,18 +477,7 @@ async function start() {
   })
   window.on('closed', () => { window = undefined; app.quit() })
   setTray(preferences.publicSettings().closeToTray)
-  const workerRoot = app.isPackaged ? join(process.resourcesPath, 'app.asar.unpacked') : __dirname
-  worker = utilityProcess.fork(join(workerRoot, 'worker.cjs'), [], { serviceName: 'Cete Workspace', stdio: 'pipe' })
-  worker.stdout?.resume()
-  worker.stderr?.resume()
-  worker.on('message', receive)
-  worker.on('exit', () => {
-    worker = undefined
-    for (const id of streams.keys()) fail(id)
-    if (quitting || exitPending || !window) app.quit()
-    else showFailure()
-  })
-  configure()
+  launchWorker()
 }
 
 if (app.requestSingleInstanceLock()) {
@@ -379,6 +491,6 @@ if (app.requestSingleInstanceLock()) {
     post({ kind: 'check-exit' })
   })
   void app.whenReady().then(start).catch(() => {
-    showFailure()
+    showFailure('start')
   })
 } else app.quit()

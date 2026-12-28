@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import { collectExceptions, consolidationScope, MAX_SOURCES, MAX_SUMMARY, type Finding } from '../../shared/consolidation.ts'
-import { readRule } from '../../shared/lesson-rules.ts'
-import type { MemoryRecord, MessageRecord } from '../../shared/types.ts'
+import { collectExceptions, consolidationScope, MAX_SOURCES, MAX_SUMMARY, type Finding } from '@cete/contracts/consolidation.ts'
+import { readRule } from '@cete/contracts/lesson-rules.ts'
+import type { MemoryRecord, MessageRecord } from '@cete/contracts/types.ts'
 import { containsSecretPattern } from './extraction.ts'
 import type { CeteMemoryService } from './service.ts'
 

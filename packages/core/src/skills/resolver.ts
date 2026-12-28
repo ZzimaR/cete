@@ -1,4 +1,4 @@
-import type { BotRecord, ContextTraceSkillItem, SkillBinding, SkillLoadMode, SkillRecord } from '../../shared/types.ts'
+import type { BotRecord, ContextTraceSkillItem, SkillBinding, SkillLoadMode, SkillRecord } from '@cete/contracts/types.ts'
 import { extractSearchTerms } from '../memory/retrieval.ts'
 
 export interface ResolvedSkillEntry {

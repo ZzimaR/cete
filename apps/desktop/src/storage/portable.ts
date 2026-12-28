@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { readHistoryDatabase } from '@cete/core/sessions/database.ts'
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { SessionCatalog, type SessionRecord } from '../../../src/shared/sessions/catalog.ts'
-import { AvatarPhotos } from '../../../src/host/avatars.ts'
-import { isPhoto } from '../../../src/shared/avatars.ts'
-import type { BotRecord, MessageRecord, ScheduledTask, SkillRecord } from '../../../src/shared/types.ts'
-import { redactSecrets } from '../../../src/host/memory/extraction.ts'
-import { withoutSharedResult } from '../../../src/host/context/history.ts'
+import { SessionCatalog, type SessionRecord } from '@cete/contracts/sessions/catalog.ts'
+import { AvatarPhotos } from '@cete/core/avatars.ts'
+import { isPhoto } from '@cete/contracts/avatars.ts'
+import { isRoomMode, type BotRecord, type MessageRecord, type ScheduledTask, type SkillRecord } from '@cete/contracts/types.ts'
+import { redactSecrets } from '@cete/core/memory/extraction.ts'
+import { withoutSharedResult } from '@cete/core/context/history.ts'
 import { readTables, writeTables, sanitizeMemory, type Note } from './portable-tables.ts'
 
 export interface Snapshot {
@@ -58,17 +60,21 @@ function bot(b: BotRecord): BotRecord {
     })),
     roleMemory: b.roleMemory && { enabled: b.roleMemory.enabled === true, content: string(b.roleMemory.content) },
     channelMemory: b.channelMemory ? string(b.channelMemory) : undefined, useRoleMemory: b.useRoleMemory !== false,
-    roomMode: b.roomMode && ['once', 'coordinator', 'relay', 'roundtable'].includes(b.roomMode) ? b.roomMode : undefined,
+    roomMode: isRoomMode(b.roomMode) ? b.roomMode : undefined,
     maxTurns: b.maxTurns && Number.isInteger(b.maxTurns) ? Math.max(1, Math.min(16, b.maxTurns)) : undefined,
     createdAtMs: time(b.createdAtMs), updatedAtMs: time(b.updatedAtMs),
   }
 }
 
 function message(m: MessageRecord): MessageRecord {
-  check(m.role === 'user' || m.role === 'bot')
-  check(['done', 'aborted', 'error'].includes(m.status))
+  // Early host clients used the OpenAI assistant role and omitted a success status.
+  const oldAssistant = String(m.role) === 'assistant'
+  const role = oldAssistant ? 'bot' : m.role
+  const status = oldAssistant && m.status === undefined ? 'done' : m.status
+  check(role === 'user' || role === 'bot')
+  check(['done', 'aborted', 'error'].includes(status))
   return {
-    seq: time(m.seq), id: id(m.id), role: m.role, text: string(withoutSharedResult(m).text), status: m.status, timestampMs: time(m.timestampMs),
+    seq: time(m.seq), id: id(m.id), role, text: string(withoutSharedResult(m).text), status, timestampMs: time(m.timestampMs),
     reviewTaskId: m.reviewTaskId ? id(m.reviewTaskId) : undefined,
     replyToBotId: m.replyToBotId ? id(m.replyToBotId) : undefined, replyToBotName: m.replyToBotName ? string(m.replyToBotName) : undefined,
     senderId: m.senderId ? id(m.senderId) : undefined, senderName: m.senderName ? string(m.senderName) : undefined,
@@ -136,10 +142,11 @@ function file(dir: string, session: SessionRecord) {
 
 function reader() {
   let budget = limit
-  return (path: string, fallback?: unknown) => {
+  return (path: string, fallback?: unknown, binary = false) => {
     const stat = lstatSync(path, { throwIfNoEntry: false })
     if (!stat) return fallback
     check(stat.isFile() && stat.nlink === 1 && (budget -= stat.size) >= 0)
+    if (binary) return readFileSync(path)
     return JSON.parse(readFileSync(path, 'utf8'))
   }
 }
@@ -155,13 +162,30 @@ export function readProfile(dir: string, importing: boolean): Snapshot {
   folder(join(dir, 'history'))
   const json = reader()
   const bots = unique((json(join(dir, 'bots.json')) as BotRecord[]).map(bot))
+  function history(path: string) {
+    const database = path.slice(0, -5) + '.sqlite'
+    if (!lstatSync(database, { throwIfNoEntry: false })) {
+      check(!lstatSync(path + '.pre-sqlite', { throwIfNoEntry: false }))
+      return json(path, [])
+    }
+    if (!importing) return readHistoryDatabase(database)
+    // Do not open a database in a user-selected directory, or copy a live journal.
+    for (const suffix of ['-journal', '-wal', '-shm']) check(!lstatSync(database + suffix, { throwIfNoEntry: false }))
+    const copy = json(database, undefined, true)
+    const temp = mkdtempSync(join(tmpdir(), 'cete-history-'))
+    try {
+      const local = join(temp, 'messages.sqlite')
+      writeFileSync(local, copy, { flag: 'wx', mode: 0o600 })
+      return readHistoryDatabase(local)
+    } finally { rmSync(temp, { recursive: true, force: true }) }
+  }
   const sessions = bots.flatMap(b => {
     const root = sessionDir(dir, b.id)
     folder(root)
-    return catalog(b, json(join(root, 'index.json'))).map(session => ({ session, messages: json(file(dir, session), []) }))
+    return catalog(b, json(join(root, 'index.json'))).map(session => ({ session, messages: history(file(dir, session)) }))
   })
   const skills = json(join(dir, 'skills.json'), [])
-  // Never open SQLite from a user-selected directory.
+  // Memory and scheduling tables stay local.
   const tables = importing ? { memories: [], schedules: [] } : readTables(dir, new Set(bots.map(b => b.id)))
   folder(join(dir, 'avatars'))
   const store = new AvatarPhotos(dir)
@@ -178,7 +202,7 @@ export function readSnapshot(path: string) {
 export function saveSnapshot(path: string, value: unknown) {
   const json = JSON.stringify(value)
   check(Buffer.byteLength(json) <= limit)
-  writeFileSync(path, json, { flag: 'wx', mode: 0o600 })
+  writeFileSync(path, json, { flag: 'wx', mode: 0o600, flush: true })
 }
 
 export function writeProfile(dir: string, value: Snapshot) {

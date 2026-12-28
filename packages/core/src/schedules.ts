@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import type { ScheduledRun, ScheduledTask } from '../shared/types.ts'
+import type { ScheduledRun, ScheduledTask } from '@cete/contracts/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
 
@@ -149,16 +149,16 @@ export class CeteSchedules {
   }
 
   start(): void {
-    this.servicesReady = true
     if (this.disposed || this.timer) return
+    this.servicesReady = true
     this.timer = setInterval(() => {
       try { if (this.db || existsSync(this.filename())) this.tick() } catch (error) { console.warn('[cete] unable to check schedules:', errorMessage(error)) }
     }, 15_000)
     this.timer.unref()
   }
 
-  dispose(): void {
-    this.disposed = true
+  pause(): void {
+    this.servicesReady = false
     clearInterval(this.timer)
     this.timer = undefined
     for (const [id, active] of this.activeRuns) {
@@ -172,6 +172,11 @@ export class CeteSchedules {
       try { active.release() } catch {}
     }
     this.activeRuns.clear()
+  }
+
+  dispose(): void {
+    this.disposed = true
+    this.pause()
     try { this.db?.close() } catch {}
     this.db = undefined
   }

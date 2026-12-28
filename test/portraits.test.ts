@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PORTRAITS, portraitFor } from '../src/client/avatars/portraits.ts'
-import { AVATAR_PRESETS } from '../src/client/avatars/presets.ts'
-import { en } from '../src/client/en-strings.ts'
+import { PORTRAITS, portraitFor } from '../packages/workbench/src/components/avatars/portraits.ts'
+import { AVATAR_PRESETS } from '../packages/workbench/src/components/avatars/presets.ts'
+import { en } from '../packages/workbench/src/i18n/en-strings.ts'
 
 test('Every user portrait is a complete drawing with a name in both languages', () => {
   assert.equal(new Set(PORTRAITS.map(item => item.id)).size, PORTRAITS.length)

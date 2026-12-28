@@ -6,6 +6,7 @@ export interface FolderGrants {
   writeCwds: string[]
   managed?: boolean
   role?: string
+  roleId?: string
   room?: string
   current?: () => boolean
 }

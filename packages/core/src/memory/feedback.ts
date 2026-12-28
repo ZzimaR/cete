@@ -1,7 +1,7 @@
 import { assess, type FeedbackEvent } from './reliability.ts'
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { CollabTaskRecord, JudgmentDecision, JudgmentRef, JudgmentSignal, MemoryRecord } from '../../shared/types.ts'
+import type { CollabTaskRecord, JudgmentDecision, JudgmentRef, JudgmentSignal, MemoryRecord } from '@cete/contracts/types.ts'
 import { consolidationEvidence } from './evidence.ts'
 import { containsSecretPattern } from './extraction.ts'
 import { DAY_MS } from './lifecycle.ts'

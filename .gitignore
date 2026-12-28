@@ -1,15 +1,37 @@
 node_modules/
 lib/
-.DS_Store
 *.tgz
 *.log
+*.tsbuildinfo
 
+# System and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+
+# Local reports, research and scratch files
 evals/reports/
+/output/
 /tmp/
-/promo-video/
+/test-results/
+/playwright-report/
 /docs/local-research/
 
-# Local evaluation credentials
-/.env.local
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Desktop builds
 /apps/desktop/dist/
 /apps/desktop/out/
+
+# Generated from repository assets by the DSH plugin build
+/packages/dsh-plugin/icon.svg
+/packages/dsh-plugin/docs/screenshots/
+/packages/dsh-plugin/LICENSE
+/packages/dsh-plugin/README.md
+/packages/dsh-plugin/README.*.md
+/packages/dsh-plugin/CHANGELOG.md

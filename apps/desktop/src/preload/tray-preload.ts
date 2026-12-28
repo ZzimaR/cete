@@ -1,7 +1,6 @@
 import { ipcRenderer } from 'electron'
-import type { DesktopAppearance } from '../../../src/shared/desktop.ts'
-import { defaultTheme, themes, type ThemeColor, type ThemeName } from '../../../src/shared/themes/index.ts'
-import type { TraySummary } from './transport.ts'
+import { defaultTheme, themes, type ThemeColor, type ThemeName } from '@cete/workbench/themes'
+import type { TrayAppearance, TraySummary } from '../transport.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const number = (n: number) => n.toLocaleString('en-US')
@@ -19,7 +18,7 @@ window.addEventListener('DOMContentLoaded', () => {
     el(id).addEventListener('click', () => ipcRenderer.send('tray:action', id))
   }
   window.addEventListener('keydown', e => { if (e.key === 'Escape') ipcRenderer.send('tray:action', 'hide') })
-  ipcRenderer.on('tray:data', (_event, appearance: DesktopAppearance, data?: TraySummary) => {
+  ipcRenderer.on('tray:data', (_event, appearance: TrayAppearance, data?: TraySummary) => {
     const en = appearance.language === 'en'
     document.documentElement.lang = appearance.language
     document.documentElement.style.colorScheme = appearance.theme === 'system' ? 'light dark' : appearance.theme

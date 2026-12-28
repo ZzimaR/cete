@@ -1,4 +1,4 @@
-import { HarnessError } from '@deepseek-ai/dsh-llm'
+import { RuntimeError } from './error-base.ts'
 
 export type CeteErrorCode =
   | 'CETE_NOT_FOUND'
@@ -12,7 +12,8 @@ export type CeteErrorCode =
   | 'CETE_ABORTED'
   | 'CETE_ATTACHMENT_ERROR'
 
-export class CeteError extends HarnessError {
+export class CeteError extends RuntimeError {
+  declare readonly code: CeteErrorCode
   constructor(message: string, code: CeteErrorCode, options?: ErrorOptions) {
     super(message, code, options)
     this.name = 'CeteError'

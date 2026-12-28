@@ -1,10 +1,9 @@
-import type { Context } from '@deepseek-ai/cordis'
-import type { LlmRuntime } from '@deepseek-ai/dsh-llm'
-import type { AvailableModelInfo, BotRecord, CeteStatusSnapshot } from '../shared/types.ts'
+import type { AvailableModelInfo, BotRecord, CeteStatusSnapshot } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from './config.ts'
 import { customModelEndpoint, customModelEnvironmentKey } from './custom-model.ts'
 import { CeteError } from './errors.ts'
-import { safeGetService } from './services.ts'
+import { safeGetService, type Context } from './services.ts'
+import type { LlmRuntime } from './turns/protocol.ts'
 
 export interface ResolvedRoute {
   meter?: import('./usage.ts').Meter
@@ -72,7 +71,7 @@ async function checkProviderAvailability(ctx: Context, providerId: string): Prom
  * Resolve the list of available models from DSH's `ctx.llm` runtime,
  * including live credential/account availability per provider route.
  */
-export async function listDshModels(ctx: Context): Promise<{
+export async function listHostModels(ctx: Context): Promise<{
   models: AvailableModelInfo[]
   defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
 }> {
@@ -235,7 +234,7 @@ export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'mode
     throw new CeteError('DSH LLM runtime (ctx.llm) is not mounted in this profile.', 'CETE_MODEL_UNAVAILABLE')
   }
 
-  const { models, defaultSelection } = await listDshModels(ctx)
+  const { models, defaultSelection } = await listHostModels(ctx)
   const firstReady = models.find(m => m.available) ?? models[0]
   let provider = mc.provider || cfg.defaultProvider || defaultSelection?.provider || firstReady?.provider || ''
 

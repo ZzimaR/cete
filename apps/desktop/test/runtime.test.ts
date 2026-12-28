@@ -1,13 +1,14 @@
-import { claudeWindow } from '../../../src/shared/reasoning.ts'
+import { claudeWindow } from '@cete/contracts/reasoning.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { linkSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { isChatModel, normalizeProviderBaseUrl, providers, suggestedModels, validModel, type CustomProvider } from '../../../src/shared/providers.ts'
-import { checkConnection, DeepSeek, parseStream, type Input } from '../src/deepseek.ts'
-import { workspaceTools, checkedPath, guardProfile } from '../src/files.ts'
-import { localAgents, permissions } from '../src/agent.ts'
+import { isChatModel, normalizeProviderBaseUrl, providers, suggestedModels, validModel, type CustomProvider } from '@cete/contracts/providers.ts'
+import { checkConnection, DeepSeek, parseStream, type Input } from '../src/runtime/deepseek.ts'
+import manifest from '../package.json' with { type: 'json' }
+import { workspaceTools, checkedPath, guardProfile } from '../src/runtime/files.ts'
+import { localAgents, permissions } from '../src/runtime/agent.ts'
 
 function stream(...frames: object[]) {
   const body = ': keepalive\r\n' + frames.map(frame => 'data: ' + JSON.stringify(frame) + '\r\n\r\n').join('') + 'data: [DONE]'
@@ -81,6 +82,7 @@ test('compatible providers use fixed origins and reject stale routes before send
     assert.equal(payload.thinking, undefined)
     assert.equal(payload.reasoning_effort, undefined)
     assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer test-' + payload.model)
+    assert.equal(new Headers(options.headers).get('User-Agent'), 'cete/' + manifest.version)
     return new Response(stream(choice({ content: 'ok' }, 'stop')))
   })
   for (const id of Object.keys(endpoints) as (keyof typeof endpoints)[]) {
@@ -101,6 +103,7 @@ test('connection test lists distinct valid IDs without generating text or passin
     assert.equal(options.redirect, 'error')
     assert.equal(options.body, undefined)
     assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer test-only')
+    assert.equal(new Headers(options.headers).get('User-Agent'), 'cete/' + manifest.version)
     return Response.json({ data: ['gpt-4.1-mini', '../invalid', 'gpt-4.1-mini', '', 'test-only', 'other'].map(id => ({ id })) })
   })
   await assert.rejects(checkConnection('', 'unused', 'openai'))
@@ -215,8 +218,9 @@ test('custom providers normalize URLs, support optional keys, and never override
   })
 
   // Built-in provider ignores customUrl and keeps fixed origin.
-  const builtInCheck = await checkConnection('sk-built-in-key', 'gpt-4.1-mini', 'openai', 'https://evil.example/v1')
+  const builtInCheck = await checkConnection('sk-built-in-key', 'gpt-4.1-mini', 'openai', 'https://evil.example/v1', 'anthropic')
   assert.equal(seenUrls.at(-1), 'https://api.openai.com/v1/models')
+  assert.equal(seenAuth.at(-1), 'Bearer sk-built-in-key')
   assert.equal(builtInCheck.status, 'unlisted')
 
   // Custom local provider works with empty API key (no Authorization header).
@@ -299,6 +303,7 @@ test('Anthropic requests keep signed thinking only while the conversation before
     assert.equal(url, 'https://api.anthropic.com/v1/messages')
     const headers = new Headers(options.headers)
     assert.equal(headers.get('x-api-key'), 'test-anthropic-key')
+    assert.equal(headers.get('User-Agent'), 'cete/' + manifest.version)
     assert.equal(headers.get('Authorization'), null)
     assert.ok(headers.get('anthropic-version'))
     bodies.push(JSON.parse(String(options.body)))
@@ -350,6 +355,53 @@ test('custom Anthropic endpoints accept addresses with and without a version', a
   await checkConnection('k', 'claude-x', 'custom:a', 'https://gateway.example/anthropic', 'anthropic')
   await checkConnection('k', 'claude-x', 'custom:a', 'https://gateway.example/v1', 'anthropic')
   assert.deepEqual(urls, ['https://gateway.example/anthropic/v1/models?limit=1000', 'https://gateway.example/v1/models?limit=1000'])
+})
+
+test('a saved Anthropic gateway uses the same endpoint and credentials for model discovery and replies', async t => {
+  const provider: CustomProvider = {
+    id: 'custom:gateway', name: 'Gateway', baseUrl: 'https://gateway.example/anthropic/',
+    model: providers.anthropic.model, protocol: 'anthropic',
+  }
+  const urls: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    urls.push(url)
+    const headers = new Headers(options.headers)
+    assert.equal(headers.get('x-api-key'), 'gateway-key')
+    assert.equal(headers.get('Authorization'), 'Bearer gateway-key')
+    assert.ok(headers.get('anthropic-version'))
+    assert.equal(options.redirect, 'error')
+    if (options.method !== 'POST') return Response.json({ data: [{ id: provider.model }] })
+    const body = JSON.parse(String(options.body))
+    assert.equal(body.thinking, undefined)
+    assert.equal(body.output_config, undefined)
+    assert.equal(body.max_tokens, 120)
+    return new Response(stream({ type: 'message_delta', delta: { stop_reason: 'end_turn' } }))
+  })
+
+  const settings = () => ({
+    provider: provider.id, model: provider.model, customProviders: [provider], reasoningEffort: 'high' as const, maxToolSteps: 3,
+  })
+  const client = new DeepSeek(settings, () => 'gateway-key')
+  assert.equal((await checkConnection('gateway-key', provider.model, provider.id, provider.baseUrl, provider.protocol)).status, 'listed')
+  assert.deepEqual(client.resolveModelInfo(), {})
+  await Array.fromAsync(client.stream({ messages: [], reasoningEffort: 'max', maxTokens: 120 }))
+  assert.deepEqual(urls, ['https://gateway.example/anthropic/v1/models?limit=1000', 'https://gateway.example/anthropic/v1/messages'])
+})
+
+test('official model image admission follows the model catalog', async t => {
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests += 1
+    return new Response(stream(choice({ content: 'received' }, 'stop')))
+  })
+  const client = new DeepSeek(() => ({ model, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'official-key')
+  const messages: Input['messages'] = [{ role: 'user', content: [{ type: 'image', attachment: { url: 'data:image/png;base64,QUJD' } }] }]
+  for (const offer of client.listModels()) {
+    const reply = Array.fromAsync(client.stream({ model: offer.id, messages }))
+    if (offer.inputModalities?.includes('image')) await reply
+    else await assert.rejects(reply, /图片消息请选择 DeepSeek Flash/)
+  }
+  assert.equal(requests, 1)
 })
 
 test('model lists tick what can chat', () => {

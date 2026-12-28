@@ -1,8 +1,7 @@
 import { BrowserWindow, nativeTheme, ipcMain, screen, type Tray, type Point, type Rectangle } from 'electron'
 import { join } from 'node:path'
-import { defaultTheme, themes } from '../../../src/shared/themes/index.ts'
-import type { DesktopAppearance } from '../../../src/shared/desktop.ts'
-import type { TraySummary } from './transport.ts'
+import { defaultTheme, themes } from '@cete/workbench/themes'
+import type { TrayAppearance, TraySummary } from '../transport.ts'
 
 const inside = ({ x, y }: Point, box: Rectangle) =>
   x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height
@@ -73,7 +72,7 @@ export function attachPeek(tray: Tray, refresh: () => void, open: (settings: boo
   ipcMain.on('tray:action', action)
   return {
     hide,
-    update(appearance: DesktopAppearance, summary?: TraySummary) { if (panel?.isVisible()) panel.webContents.send('tray:data', appearance, summary) },
+    update(appearance: TrayAppearance, summary?: TraySummary) { if (panel?.isVisible()) panel.webContents.send('tray:data', appearance, summary) },
     dispose() {
       hide()
       ipcMain.removeListener('tray:action', action)

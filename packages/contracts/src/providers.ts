@@ -19,6 +19,12 @@ export type ProviderId = BuiltInProviderId | CustomProviderId
 /** The request format an endpoint understands. */
 export type Protocol = 'openai' | 'anthropic'
 
+export interface ProviderEndpoint {
+  url: string
+  protocol: Protocol
+  isCustom: boolean
+}
+
 export interface CustomProvider {
   id: CustomProviderId
   name: string
@@ -75,20 +81,25 @@ export function normalizeProviderBaseUrl(raw: unknown): string | undefined {
   }
 }
 
+/** Resolve either a saved or draft endpoint. Built-in origins and protocols are fixed. */
+export function resolveProviderEndpoint(id: ProviderId, customUrl?: unknown, customProtocol?: unknown): ProviderEndpoint | undefined {
+  if (isBuiltInProvider(id)) {
+    return { url: providers[id].url, protocol: id === 'anthropic' ? 'anthropic' : 'openai', isCustom: false }
+  }
+  const url = normalizeProviderBaseUrl(customUrl)
+  return url ? { url, protocol: customProtocol === 'anthropic' ? 'anthropic' : 'openai', isCustom: true } : undefined
+}
+
 export function resolveProviderInfo(
   id: ProviderId,
   customProviders?: readonly CustomProvider[],
-): { id: ProviderId; name: string; url: string; model: string; isCustom: boolean; protocol: Protocol } | undefined {
-  if (isBuiltInProvider(id)) {
-    const builtIn = providers[id]
-    return { id, name: builtIn.name, url: builtIn.url, model: builtIn.model, isCustom: false,
-      protocol: id === 'anthropic' ? 'anthropic' : 'openai' }
-  }
-  const custom = customProviders?.find(item => item.id === id)
-  if (!custom) return undefined
-  const url = normalizeProviderBaseUrl(custom.baseUrl)
-  if (!url) return undefined
-  return { id: custom.id, name: custom.name, url, model: custom.model, isCustom: true, protocol: custom.protocol ?? 'openai' }
+): (ProviderEndpoint & { id: ProviderId; name: string; model: string }) | undefined {
+  const builtIn = isBuiltInProvider(id) ? providers[id] : undefined
+  const custom = builtIn ? undefined : customProviders?.find(item => item.id === id)
+  const info = builtIn ?? custom
+  if (!info) return undefined
+  const endpoint = resolveProviderEndpoint(id, custom?.baseUrl, custom?.protocol)
+  return endpoint && { id, name: info.name, model: info.model, ...endpoint }
 }
 
 /** Check the shape of a key before it is sent anywhere. An empty key means none. */
@@ -121,6 +132,7 @@ export function suggestedModels(listed: readonly string[], recommended?: string)
 }
 
 /** Models that can read pictures. Undefined means the provider does not say, and the request is allowed. */
-export function supportsImages(model: string): boolean | undefined {
+export function supportsImages(provider: ProviderId, model: string): boolean | undefined {
+  if (provider === official) return officialModels.find(item => item.id === model)?.inputModalities.includes('image')
   return /claude-|gpt-4o|gpt-4\.1|gpt-5|gemini|(?:^|[^a-z])vl(?:[^a-z]|$)|vision|llava|kimi-k[2-9]\.\d|qwen[\d.]*-omni|glm-[\d.]+v/i.test(model) || undefined
 }

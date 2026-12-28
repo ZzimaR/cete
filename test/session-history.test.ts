@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { SessionHistory, type HistoryIO, type HistorySummary } from '../src/shared/sessions/history.ts'
-import type { CompactionSummary, MessageRecord } from '../src/shared/types.ts'
+import { SessionHistory, type HistoryIO, type HistorySummary } from '../packages/core/src/sessions/history.ts'
+import type { CompactionSummary, MessageRecord } from '../packages/contracts/src/types.ts'
 
 function memoryIO(): HistoryIO {
   let messages: MessageRecord[] = []

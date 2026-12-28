@@ -1,47 +1,40 @@
 import { redactSecrets } from '../memory/extraction.ts'
 import { ReplyTelemetry } from './telemetry.ts'
-import type { JobSettledData } from '@deepseek-ai/dsh-jobs'
 import { type ShellJobTracker, trackShellChecks } from './shell-job.ts'
 import { ChangeJournal } from '../execution/changes.ts'
 import { coordinateFileWrites } from '../execution/file-writes.ts'
 import { visibleTools } from './tool-catalog.ts'
-import { permissionIssue } from '../../shared/permissionIssues.ts'
+import { permissionIssue } from '@cete/contracts/permissionIssues.ts'
 import { executionHint } from './shell.ts'
 import { applyAgentPermission, registerAdditionalWritableRoots, type WritableRootsRegistration } from './permissions.ts'
 import { describeBotCapabilities } from '../collaboration/router.ts'
 import { randomUUID } from 'node:crypto'
-import type { Context } from '@deepseek-ai/cordis'
-import type { AgentHandle } from '@deepseek-ai/dsh-agent'
-import { createUserMessage, ReasoningEffortId, type ContentBlock } from '@deepseek-ai/dsh-llm'
-import type { SessionId } from '@deepseek-ai/dsh-session'
-import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { BotRecord, PublicAttachment, ToolStep } from '../../shared/types.ts'
+import { defineTool, type ToolDefinition } from '../tools/index.ts'
+import type { BotRecord, PublicAttachment, RetryNotice, ToolStep } from '@cete/contracts/types.ts'
 import { registerAgentExperienceTools } from '../agent-tools.ts'
-import {
-  CETE_ASK_USER_TOOL_SCHEMA, questionParameters,
-  CETE_DELEGATE_ASYNC_TOOL_SCHEMA, CETE_HANDOFF_TOOL_SCHEMA, CETE_TASK_STATUS_TOOL_SCHEMA, DM_MESSAGE_DESCRIPTION, OBJECTIVE_DESCRIPTION, CONSULT_DESCRIPTION, delegationParameters, taskStatusParameters,
-} from '../collaboration/tool-schemas.ts'
-import type { ApprovalDesk, ApprovalOutcome } from '../approvals.ts'
-import { MAX_DM_DEPTH, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
+import { askUserTool, consultationTool, delegationTool, handoffTool, taskStatusTool } from '../collaboration/tool-schemas.ts'
+import type { ApprovalDesk } from '../approvals.ts'
+import { collaborationToolAccess, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { buildWorkspaceHint, desktopFolderGrants, resolveWorkingDirectory } from '../context/workspace.ts'
 import { CeteError, errorMessage } from '../errors.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import type { ResolvedRoute } from '../model-routing.ts'
-import { safeGetService } from '../services.ts'
+import { safeGetService, type Context } from '../services.ts'
 import type { CeteStore } from '../store.ts'
 import type { ActiveAsyncTaskState, CollaborationContext } from '../tasks/executor.ts'
 import { clip } from '../text.ts'
 import { applyToolDenyList, getDeniedAgentTools } from './agent-tool-policy.ts'
-import type { DshTurnImages } from './dsh-images.ts'
+import type { TurnImages } from './images.ts'
+import { nativeTurnMessages, type AgentHandle, type Agents, type ContentBlock, type JobSettledData, type SessionId } from './protocol.ts'
 import type { TurnOutput, TurnStreamCallbacks } from './types.ts'
 
-interface DshAgentDependencies {
+interface AgentTurnDependencies {
   ctx: Context
   approvals: ApprovalDesk
   store: CeteStore
   memory: CeteMemoryService
-  images: DshTurnImages
+  images: TurnImages
   collaboration: CollaborationTurnTools
   getConfig: () => ResolvedCeteConfig
   recordDiscoveredPresetTools: (defs: readonly { name: string; description?: string }[] | undefined) => void
@@ -61,31 +54,7 @@ function toolResultText(message: unknown): string {
     .join('\n')
 }
 
-const MAX_APPROVAL_DETAIL = 16_000
-
-/** Show a command as typed and other tools as readable JSON. Say so when something is cut. */
-export function describeArguments(raw: string | undefined): { path?: string; detail?: string; truncated?: boolean } {
-  if (!raw) return { truncated: true }
-  let detail = raw
-  let path: string | undefined
-  try {
-    const args = JSON.parse(raw) as Record<string, unknown>
-    if (args && typeof args === 'object') {
-      const file = args.file_path ?? args.path
-      if (typeof file === 'string') path = file
-      const { command, ...rest } = args
-      detail = typeof command !== 'string' ? JSON.stringify(args, null, 2)
-        : [command, ...Object.entries(rest).map(([key, value]) => `# ${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`)].join('\n')
-    }
-  } catch { /* Incomplete JSON is still worth reading. */ }
-  return {
-    ...(path ? { path } : {}),
-    detail: detail.slice(0, MAX_APPROVAL_DETAIL),
-    ...(detail.length > MAX_APPROVAL_DETAIL ? { truncated: true } : {}),
-  }
-}
-
-export class DshAgentRunner {
+export class AgentTurnRunner {
   private readonly historyScopes = new Map<string, { targetId: string; sessionId?: string }>()
 
   canReadHistory(sessionId: string, targetId: string) {
@@ -97,33 +66,7 @@ export class DshAgentRunner {
     return this.historyScopes.get(hostSessionId)?.sessionId
   }
 
-  constructor(private readonly deps: DshAgentDependencies) {}
-
-  private answerApprovals(agentCtx: Context, sessionId: string, signal: AbortSignal, callArguments: ReadonlyMap<string, string>) {
-    type Request = {
-      toolName?: string; callId?: string; reason?: string; signal?: AbortSignal
-      displayReason?: Record<string, string>
-    }
-    const on = agentCtx.on as unknown as (
-      event: 'approval/request',
-      listener: (request: Request, next: () => Promise<ApprovalOutcome>) => Promise<ApprovalOutcome>,
-      options: { prepend: boolean },
-    ) => unknown
-    if (typeof on !== 'function') return
-    on.call(agentCtx, 'approval/request', (request, next) => {
-      const args = request.callId ? callArguments.get(request.callId) : undefined
-      const english = request.displayReason?.en ?? request.reason
-      const chinese = request.displayReason?.zh ?? request.displayReason?.['zh-CN'] ?? request.reason
-      return this.deps.approvals.request({
-        hostSessionId: sessionId,
-        kind: 'tool',
-        tool: request.toolName || 'tool',
-        ...(request.callId ? { callId: request.callId } : {}),
-        ...describeArguments(args),
-        ...(english || chinese ? { reason: { ...(chinese ? { zh: clip(chinese, 600) } : {}), ...(english ? { en: clip(english, 600) } : {}) } } : {}),
-      }, request.signal ?? signal, next)
-    }, { prepend: true })
-  }
+  constructor(private readonly deps: AgentTurnDependencies) {}
 
   async run(
     bot: BotRecord,
@@ -151,10 +94,7 @@ export class DshAgentRunner {
       )
     }
 
-    const agents = safeGetService<{
-      create?: (opts: Record<string, unknown>) => Promise<AgentHandle>
-      currentInitiator?: () => { id?: SessionId } | undefined
-    }>(this.deps.ctx, 'agents')
+    const agents = safeGetService<Agents>(this.deps.ctx, 'agents')
     if (!agents || typeof agents.create !== 'function') {
       throw new CeteError('DSH Agent runtime (ctx.agents) is unavailable in this profile.', 'CETE_AGENT_UNAVAILABLE')
     }
@@ -177,7 +117,7 @@ export class DshAgentRunner {
       }
     }
 
-    const sessionId = `cete-${bot.id}-${randomUUID().slice(0, 8)}` as SessionId
+    const sessionId = `cete-${bot.id}-${randomUUID().slice(0, 8)}`
     let jobs: ShellJobTracker | undefined
     let handle: AgentHandle | undefined
     let writableRoots: WritableRootsRegistration | undefined
@@ -185,8 +125,9 @@ export class DshAgentRunner {
     let streamedText = ''
     let streamedReasoning = ''
     let textStepBreak = false
+    let stepStart = { text: 0, reasoning: 0 }
     // Full arguments of running calls. An approval must not hide the end of a command.
-    const callArguments = new Map<string, string>()
+    const callArguments = this.deps.ctx.bindApprovals ? new Map<string, string>() : undefined
     const leaveApprovals = this.deps.approvals.enter(sessionId, {
       botId: bot.id, botName: bot.name, targetId,
       targetName: collabContext?.room?.name ?? collabContext?.conversationName ?? bot.name,
@@ -203,19 +144,9 @@ export class DshAgentRunner {
     }
     signal.addEventListener('abort', onAbort, { once: true })
 
+    const messages = this.deps.ctx.messageFactory ?? nativeTurnMessages
     try {
-      // DSH's file/shell tools live in agent presets.
-      const presets = safeGetService<{
-        resolve?: (id?: string) => Promise<{ id: string; broken?: unknown }>
-        mount?: (ctx: Context, id?: string) => Promise<unknown>
-      }>(this.deps.ctx, 'agentPresets')
-      let agentPreset: string | undefined
-      if (presets && typeof presets.resolve === 'function' && typeof presets.mount === 'function') {
-        try {
-          const resolved = await presets.resolve()
-          if (resolved.broken === undefined) agentPreset = resolved.id
-        } catch {}
-      }
+      const preset = await this.deps.ctx.agentPresets?.resolveDefault()
 
       const nextDepth = delegationDepth ?? (inheritedParent ? 1 : undefined)
       type DmMeta = { targetId: string; targetName: string; reasoning?: string; steps?: ToolStep[] }
@@ -232,24 +163,24 @@ export class DshAgentRunner {
           cwd: workspace.cwd,
           ...(desktop ? {
             ceteWorkspace: desktopFolderGrants(this.deps.store, workspace, bot, collabContext?.room, liveState?.inspectOnly, session),
+            cetePermission: liveState?.inspectOnly ? 'read-only' : permission,
           } : {}),
           origin: 'subagent' as const,
           ...(inheritedParent ? { parentSession: inheritedParent } : {}),
           ...(nextDepth !== undefined ? { delegationDepth: nextDepth } : {}),
-          ...(agentPreset ? { agentPreset } : {}),
+          ...(preset ? { agentPreset: preset.id } : {}),
         },
         agentOptions: {
           provider: route.provider,
           model: route.model,
-          ...(route.reasoningEffort ? { reasoningEffort: ReasoningEffortId(route.reasoningEffort) } : {}),
+          ...(route.reasoningEffort ? { reasoningEffort: messages.reasoningEffortId(route.reasoningEffort) } : {}),
           ...(route.temperature !== undefined ? { temperature: route.temperature } : {}),
           ...(route.maxTokens !== undefined ? { maxTokens: route.maxTokens } : {}),
         },
         signal,
-        setup: async (agentCtx: Context, agentScope?: object) => {
-          if (agentPreset && presets?.mount) await presets.mount(agentCtx, agentPreset)
-          // DSH keeps its own answerers. Cete shows the same request next to the conversation it blocks.
-          if (!desktop) this.answerApprovals(agentCtx, sessionId, signal, callArguments)
+        setup: async (agentCtx, agentScope) => {
+          if (preset) await preset.mount(agentCtx)
+          if (callArguments) this.deps.ctx.bindApprovals?.(agentCtx, this.deps.approvals, sessionId, signal, callArguments)
           const audit = liveState?.inspectOnly ? undefined : liveState?.audit
           if (audit?.commands.length) jobs = trackShellChecks(agentCtx, sessionId, audit)
           const allowed = liveState?.inspectOnly
@@ -270,7 +201,7 @@ export class DshAgentRunner {
           // Also enforce per-role deniedTools and QA hard read-only write-tool restrictions.
           const tools = agentCtx.get('tools') as {
             restrict?: (f: { deny: string[] }) => () => void
-            register?: (tool: unknown) => () => void
+            register?: (tool: ToolDefinition) => () => void
             getAll?: () => readonly { name: string; description?: string }[]
             definitions?: () => readonly { name: string; description?: string }[]
           } | undefined
@@ -278,11 +209,14 @@ export class DshAgentRunner {
           if (tools && typeof tools.restrict === 'function') {
             applyToolDenyList(tools, getDeniedAgentTools({ ...bot, permissionPreset: permission }))
           }
+          const registerTool = typeof tools?.register === 'function'
+            ? (tool: ToolDefinition) => tools.register!(this.deps.ctx.adaptTool?.(tool) ?? tool)
+            : undefined
 
           // Mount scoped native memory & on-demand skill reader tools on every Agent session
-          if (tools && typeof tools.register === 'function') {
+          if (registerTool) {
             registerAgentExperienceTools({
-              tools: { register: tools.register.bind(tools) },
+              tools: { register: registerTool },
               bot,
               room: collabContext?.room,
               deniedTools: new Set([...(bot.deniedTools ?? []),
@@ -304,9 +238,9 @@ export class DshAgentRunner {
           }
 
           // Mount butler-only workspace tools (skills catalog) directly on the Butler's agentCtx.
-          if (bot.canManageBots && !bot.deniedTools?.includes('cete_skill_list') && tools && typeof tools.register === 'function') {
+          if (bot.canManageBots && !bot.deniedTools?.includes('cete_skill_list') && registerTool) {
             try {
-              tools.register(defineTool({
+              registerTool(defineTool({
                 name: 'cete_skill_list',
                 description: 'List all shared skills in the Cete skill library so you can recommend or attach them to bots.',
                 parameters: {},
@@ -337,26 +271,12 @@ export class DshAgentRunner {
 
           // Mount a non-mutating, depth- and budget-bounded `cete_dm` tool for both Room and 1:1 DM Agent turns.
           let dmEnabled = false
-          const peerBots = collabContext
-            ? collabContext.peers.filter(b => b.kind === 'bot' && b.id !== bot.id && !dmCallStack.includes(b.id))
-            : []
-          if (
-            collabContext
-            && tools
-            && typeof tools.register === 'function'
-            && dmCallStack.length < MAX_DM_DEPTH
-            && collabContext.dmBudget.remaining > 0
-            && !(bot.deniedTools ?? []).includes('cete_dm')
-            && peerBots.length > 0
-          ) {
+          const toolsAvailable = collaborationToolAccess('agent', bot, collabContext, dmCallStack)
+          const peerBots = toolsAvailable.peers
+          if (collabContext && registerTool && toolsAvailable.consult) {
             try {
-              tools.register(defineTool({
-                name: 'cete_dm',
-                description: CONSULT_DESCRIPTION,
-                parameters: {
-                  bot: { type: 'string', required: true, description: `Available teammates (name or ID): ${peerBots.map(p => p.name).join(', ')}. Reply to the requester as text.` },
-                  message: { type: 'string', required: true, description: DM_MESSAGE_DESCRIPTION },
-                },
+              registerTool(defineTool({
+                ...consultationTool(peerBots),
                 timeoutMs: 300_000,
                 output: {
                   schema: {
@@ -397,10 +317,8 @@ export class DshAgentRunner {
                   return { targetId: dmOut.targetId, targetName: dmOut.targetName, reply: dmOut.reply }
                 },
               }))
-              if (!collabContext.reviewOnly && !collabContext.privateConsultation && !bot.deniedTools?.includes('cete_delegate_async')) tools.register(defineTool({
-                name: 'cete_delegate_async',
-                description: CETE_DELEGATE_ASYNC_TOOL_SCHEMA.description,
-                parameters: delegationParameters,
+              if (toolsAvailable.delegate) registerTool(defineTool({
+                ...delegationTool,
                 timeoutMs: 10_000,
                 output: {
                   schema: {
@@ -442,10 +360,10 @@ export class DshAgentRunner {
           }
 
           const askUser = liveState?.quiet ? undefined : liveState?.askUser
-          if (askUser && tools?.register && !bot.deniedTools?.includes('cete_ask_user')) {
-            tools.register(defineTool({
-              name: 'cete_ask_user', description: CETE_ASK_USER_TOOL_SCHEMA.description,
-              parameters: questionParameters, timeoutMs: 10_000,
+          if (askUser && registerTool && toolsAvailable.askUser) {
+            registerTool(defineTool({
+              ...askUserTool,
+              timeoutMs: 10_000,
               output: {
                 schema: { type: 'object', additionalProperties: false, properties: { paused: { type: 'boolean', required: true } } },
                 render: () => [{ type: 'text', text: '等待用户答复。' }],
@@ -457,12 +375,9 @@ export class DshAgentRunner {
               },
             }))
           }
-          if (collabContext && ((dmEnabled && !collabContext.freshEvidence) || collabContext.taskReadIds?.length) &&
-              tools?.register && !bot.deniedTools?.includes('cete_task_status')) {
-            tools.register(defineTool({
-              name: 'cete_task_status',
-              description: CETE_TASK_STATUS_TOOL_SCHEMA.description,
-              parameters: taskStatusParameters,
+          if (collabContext && registerTool && ((dmEnabled && toolsAvailable.browseTaskStatus) || toolsAvailable.readAssignedTasks)) {
+            registerTool(defineTool({
+              ...taskStatusTool,
               timeoutMs: 10_000,
               output: {
                 schema: {
@@ -483,22 +398,10 @@ export class DshAgentRunner {
             }))
           }
 
-          if (
-            collabContext?.room
-            && collabContext.allowHandoff
-            && !bot.deniedTools?.includes('cete_handoff')
-            && tools
-            && typeof tools.register === 'function'
-            && peerBots.length > 0
-          ) {
+          if (collabContext && registerTool && toolsAvailable.handoff) {
             try {
-              tools.register(defineTool({
-                name: 'cete_handoff',
-                description: CETE_HANDOFF_TOOL_SCHEMA.description,
-                parameters: {
-                  bot: { type: 'string', required: true, description: 'Target room teammate Bot name or ID to take the next public turn.' },
-                  reason: { type: 'string', required: true, description: OBJECTIVE_DESCRIPTION },
-                },
+              registerTool(defineTool({
+                ...handoffTool,
                 timeoutMs: 10_000,
                 output: {
                   schema: {
@@ -579,21 +482,29 @@ export class DshAgentRunner {
       let lastFinish: string | undefined
       const telemetry = new ReplyTelemetry()
 
-      const agentBus = agent.ctx as unknown as {
-        on?: (event: string, listener: (...args: unknown[]) => void) => () => void
-      }
+      const agentBus = agent.ctx
 
       const offStream = agentBus.on?.('agent/assistant-stream', (rawPayload) => {
         // DSH emits a single `{ agent, frame }` payload (see dsh-agent runtime-types); dispatch is agent-scoped.
-        const payload = rawPayload as { frame?: { type?: string; chunk?: { type?: string; text?: string; reason?: { kind?: string } } } } | undefined
+        const payload = rawPayload as { frame?: { type?: string; chunk?: { type?: string; text?: string; notice?: RetryNotice; reason?: { kind?: string } } } } | undefined
         const frame = payload?.frame
         if (frame?.type === 'start') {
           telemetry.start()
           textStepBreak = true
+          stepStart = { text: streamedText.length, reasoning: streamedReasoning.length }
           return
         }
         if (frame?.type === 'chunk' && frame.chunk) {
           if (frame.chunk.type === 'finish') lastFinish = frame.chunk.reason?.kind
+          if (frame.chunk.type === 'retry' && frame.chunk.notice) {
+            const discarded = { text: streamedText.length - stepStart.text, reasoning: streamedReasoning.length - stepStart.reasoning }
+            telemetry.start()
+            textStepBreak = true
+            streamedText = streamedText.slice(0, stepStart.text)
+            streamedReasoning = streamedReasoning.slice(0, stepStart.reasoning)
+            callbacks?.onRetry?.(frame.chunk.notice, discarded)
+            return
+          }
           if (frame.chunk.type === 'text-delta' && frame.chunk.text) {
             telemetry.delta()
             // Separate text produced by successive steps (e.g. before and after a tool call).
@@ -634,14 +545,15 @@ export class DshAgentRunner {
         }
         if (anyEv?.type === 'tool/call' && anyEv.data) {
           const callId = String(anyEv.data.callId ?? '')
+          const args = redactSecrets(typeof anyEv.data.arguments === 'string' ? anyEv.data.arguments : JSON.stringify(anyEv.data.arguments ?? {}))
           const step: ToolStep = {
             callId: callId || `call-${steps.length + 1}`,
             name: String(anyEv.data.name ?? 'tool'),
-            argsPreview: clip(redactSecrets(typeof anyEv.data.arguments === 'string' ? anyEv.data.arguments : JSON.stringify(anyEv.data.arguments ?? {})), 1200),
+            argsPreview: clip(args, 1200),
             status: 'running',
             startedAtMs: Date.now(),
           }
-          callArguments.set(step.callId, redactSecrets(typeof anyEv.data.arguments === 'string' ? anyEv.data.arguments : JSON.stringify(anyEv.data.arguments ?? {})))
+          callArguments?.set(step.callId, args)
           steps.push(step)
           callbacks?.onToolCall?.({ ...step })
           return
@@ -652,7 +564,7 @@ export class DshAgentRunner {
           const callId = String(message?.toolCallId ?? '')
           const step = steps.find(st => st.callId === callId) ?? steps.findLast(st => st.status === 'running')
           if (step) {
-            callArguments.delete(step.callId)
+            callArguments?.delete(step.callId)
             step.status = message?.isError || errDetail ? 'error' : 'done'
             if (step.status === 'error' && this.deps.approvals.wasDeclined(sessionId, step.callId)) step.declined = true
             const rawResult = toolResultText(message)
@@ -707,20 +619,23 @@ export class DshAgentRunner {
 
       try {
         const imageBlocks = await this.deps.images.resolve(images)
-        agent.followup(createUserMessage({
+        agent.followup(messages.createUserMessage({
           content: [{ type: 'text', text: promptText }, ...imageBlocks],
           source: { kind: 'user' },
         }))
         if (liveState) {
-          liveState.agent = agent
+          liveState.followup = text => agent.followup(messages.createUserMessage({
+            content: [{ type: 'text', text }],
+            source: { kind: 'user' },
+          }))
           this.deps.forwardGuidance(liveState)
         }
         await agent.whenIdle()
         // Once idle, leave new guidance queued for the next turn while jobs settle.
-        if (liveState) liveState.agent = undefined
+        if (liveState) liveState.followup = undefined
         if (!turnAborted && !agentError && !turnErrorMessage) await jobs?.finish(signal)
       } finally {
-        if (liveState) liveState.agent = undefined
+        if (liveState) liveState.followup = undefined
         try { offStream?.() } catch {}
         try { offAgentError?.() } catch {}
         try { offSessionEvent?.() } catch {}

@@ -1,4 +1,4 @@
-import type { SkillInput, SkillRecord } from '../../shared/types.ts'
+import type { SkillInput, SkillRecord } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
 import type { SaveSkillInput } from '../store.ts'
 

@@ -1,8 +1,8 @@
-import type { SessionRecord } from '../../shared/sessions/catalog.ts'
+import type { SessionRecord } from '@cete/contracts/sessions/catalog.ts'
 import { inspectPhysicalDirectory } from '../workspace-paths.ts'
 import { CeteError } from '../errors.ts'
 import { realpathSync } from 'node:fs'
-import type { AgentPermissionPreset, BotRecord } from '../../shared/types.ts'
+import type { AgentPermissionPreset, BotRecord } from '@cete/contracts/types.ts'
 import { type CeteStore, normalizeAndValidateCwd, normalizeExtraCwds } from '../store.ts'
 import type { SkippedWritableRoot, WritableRootsRegistration } from '../turns/permissions.ts'
 
@@ -40,7 +40,7 @@ export function desktopFolderGrants(store: CeteStore, workspace: ReturnType<type
     : owner.cwd ? owner.workspaceWriteCwds ?? [workspace.cwd]
     : [workspace.cwd, ...(owner.workspaceWriteCwds ?? [])]
   return {
-    role: speaker.name, room: room?.name, managed: !(session?.project ?? owner).cwd,
+    role: speaker.name, roleId: speaker.id, room: room?.name, managed: !(session?.project ?? owner).cwd,
     extraCwds: workspace.extraCwds,
     writeCwds: session?.permission === 'read-only' || speaker.permissionPreset === 'read-only' || inspectOnly ? [] : permitted,
     // A message also updates updatedAtMs. Only permission changes invalidate the running turn.

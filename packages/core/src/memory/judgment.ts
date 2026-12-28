@@ -1,8 +1,8 @@
 import { SelectionCache } from './selection-cache.ts'
 import { fingerprint, type FeedbackHistory } from './feedback.ts'
-import type { JudgmentDecision, JudgmentRef } from '../../shared/types.ts'
+import type { JudgmentDecision, JudgmentRef } from '@cete/contracts/types.ts'
 import { duplicateKey } from './diversity.ts'
-import { defaultUse, type MemoryUse } from '../../shared/memory-use.ts'
+import { defaultUse, type MemoryUse } from '@cete/contracts/memory-use.ts'
 import { containsSecretPattern } from './extraction.ts'
 import type { RecalledMemoryItem, RecallMemoriesOptions } from './retrieval.ts'
 

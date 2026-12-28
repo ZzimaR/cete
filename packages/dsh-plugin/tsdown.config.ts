@@ -39,18 +39,25 @@ function dshClientLoaderWrapper(id: string) {
 /** Diagrams ship without the ELK layout engine and KaTeX, which would double the size of the file. */
 const omitOptionalMermaid = {
   name: 'omit-optional-mermaid',
-  resolveId: (id: string) => id === 'katex' || id.startsWith('elkjs') ? fileURLToPath(new URL('./src/client/diagram/omitted.ts', import.meta.url)) : null,
+  resolveId: (id: string) => id === 'katex' || id.startsWith('elkjs') ? fileURLToPath(import.meta.resolve('@cete/workbench/diagram/omitted')) : null,
 }
 
 export default defineConfig([
   {
-    entry: { index: 'src/host/index.ts' },
+    entry: { index: 'src/index.ts' },
+    // DSH classifies middleware and tool errors by instanceof HarnessError.
+    plugins: [{
+      name: 'dsh-error-identity',
+      resolveId(id: string) {
+        if (id === './error-base.ts') return fileURLToPath(new URL('./src/error-base.ts', import.meta.url))
+      },
+    }],
     inputOptions,
     outDir: 'lib',
     format: ['esm'],
     platform: 'node',
     target: 'node22',
-    dts: true,
+    dts: { resolve: [/^@cete\//] },
     hash: false,
     clean: true,
     sourcemap: false,
@@ -61,7 +68,7 @@ export default defineConfig([
     ],
   },
   {
-    entry: { client: 'src/client/index.tsx' },
+    entry: { client: 'src/client.tsx' },
     inputOptions,
     outDir: 'lib',
     format: ['cjs'],
@@ -87,7 +94,7 @@ export default defineConfig([
     plugins: [dshClientLoaderWrapper(CLIENT_PACKAGE_ID)],
   },
   {
-    entry: { diagram: 'src/client/diagram/asset.ts' },
+    entry: { diagram: fileURLToPath(import.meta.resolve('@cete/workbench/diagram/asset')) },
     inputOptions,
     outputOptions: { codeSplitting: false, entryFileNames: '[name].js' },
     outDir: 'lib',

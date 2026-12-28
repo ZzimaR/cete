@@ -1,5 +1,5 @@
-import type { BotRecord, CompactionSummary, MessageRecord, PublicAttachment } from '../../shared/types.ts'
-import { formatQuotedContext } from '../../shared/quote.ts'
+import type { BotRecord, CompactionSummary, MessageRecord, PublicAttachment } from '@cete/contracts/types.ts'
+import { formatQuotedContext } from '@cete/contracts/quote.ts'
 import type { ChatHistoryItem } from '../turns/types.ts'
 import { buildAttachmentContext } from './attachments.ts'
 import { estimateTokens, fitExcerpts, textBudget } from './budget.ts'

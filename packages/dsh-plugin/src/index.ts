@@ -1,36 +1,44 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { Config, type RawCeteConfig, readCeteConfig } from './config.ts'
-import { CeteRuntime } from './engine.ts'
+import { Config } from './config.ts'
+import { type RawCeteConfig, readCeteConfig, CeteStore } from '@cete/core/host'
+import { CeteRuntime, listDshModels, registerCeteTools } from './adapter.ts'
 import { SKILL_BODY, SKILL_DESCRIPTION, SKILL_NAME, SKILL_WHEN } from './guide.ts'
 import { registerCeteRoutes } from './routes.ts'
-import { CeteStore, migrateLegacyDataDir, resolveCeteDataDir } from './store.ts'
-import { registerCeteTools } from './tools.ts'
+import { migrateLegacyDataDir, resolveCeteDataDir } from './data-dir.ts'
 
 export { Config }
-export type { AcceptancePolicy, Verdict } from './tasks/acceptance.ts'
-export type { TaskVerifier } from './tasks/executor.ts'
-export { CeteError } from './errors.ts'
-export { CeteRuntime, listDshModels } from './engine.ts'
-export { extractExplicitRoomMentions, resolveRoomMentionedMembers } from './collaboration/router.ts'
-export { CeteMemoryService } from './memory/service.ts'
-export { extractSearchTerms, recallMemories, searchMemories } from './memory/retrieval.ts'
+export type { AcceptancePolicy, Verdict } from '@cete/core/tasks/acceptance.ts'
+export type { TaskVerifier } from '@cete/core/tasks/executor.ts'
+export { CeteError } from '@cete/core/errors.ts'
+export { CeteRuntime, registerCeteTools, registerCeteRoutes }
+export { listDshModels }
+export { extractExplicitRoomMentions, resolveRoomMentionedMembers } from '@cete/core/collaboration/router.ts'
+export { CeteMemoryService } from '@cete/core/memory/service.ts'
+export { extractSearchTerms, recallMemories, searchMemories } from '@cete/core/memory/retrieval.ts'
 export {
   buildMemoryExtractionPrompt,
   containsSecretPattern,
   parseExtractionSuggestions,
   redactSecrets,
   shouldAttemptMemoryExtraction,
-} from './memory/extraction.ts'
-export { normalizeSkillBindings, resolveSkillsForTurn } from './skills/resolver.ts'
-export { exportSkillToMarkdown, parseSkillMarkdown } from './skills/importer.ts'
-export { buildTurnContext } from './context/builder.ts'
-export { estimateTokens } from './context/budget.ts'
-export { CeteStore, normalizeAndValidateCwd, normalizeAndValidateExtraCwds, resolveCeteDataDir } from './store.ts'
-export { createCeteFetchRoutes, registerCeteRoutes } from './routes.ts'
-export { nextCronMs } from './schedules.ts'
-export { registerCeteTools } from './tools.ts'
-export type * from '../shared/types.ts'
-export type { CreateSessionInput, HistoryTarget, SessionListItem, SessionRecord, SessionRef } from '../shared/sessions/catalog.ts'
+} from '@cete/core/memory/extraction.ts'
+export { normalizeSkillBindings, resolveSkillsForTurn } from '@cete/core/skills/resolver.ts'
+export { exportSkillToMarkdown, parseSkillMarkdown } from '@cete/core/skills/importer.ts'
+export { buildTurnContext } from '@cete/core/context/builder.ts'
+export { estimateTokens } from '@cete/core/context/budget.ts'
+export { resolveCeteDataDir }
+export {
+  CeteStore,
+  normalizeAndValidateCwd,
+  normalizeAndValidateExtraCwds,
+  createCeteFetchRoutes,
+} from '@cete/core/host'
+export { nextCronMs } from '@cete/core/schedules.ts'
+// Keep the flattened declarations and the runtime exports of shared enums in sync.
+export * from '@cete/contracts/types.ts'
+export type * from '@cete/contracts/goals.ts'
+export type * from '@cete/contracts/studios.ts'
+export type { CreateSessionInput, HistoryTarget, SessionListItem, SessionRecord, SessionRef } from '@cete/contracts/sessions/catalog.ts'
 
 export const name = 'cete'
 export const inject = ['tools']
@@ -41,13 +49,6 @@ export function apply(ctx: Context, config?: RawCeteConfig): void {
   if (!resolved.dataDir) migrateLegacyDataDir(dataDir)
   const store = new CeteStore(dataDir)
   const runtime = new CeteRuntime(ctx, store, config)
-
-  // During boot the tools service can mount before the native factory and presets.
-  // Only resume durable queued work once the standard DSH execution services exist.
-  ctx.inject(['agentLoop' as never, 'agentPresets' as never, 'llm' as never], () => {
-    runtime.startTaskRecovery()
-    runtime.schedules.start()
-  })
 
   ctx.effect(() => () => {
     runtime.dispose()
@@ -60,6 +61,18 @@ export function apply(ctx: Context, config?: RawCeteConfig): void {
       try { dispose() } catch {}
     }
   }, 'dsh-cete: tools')
+
+  // Cordis re-runs this scope when an execution service is replaced.
+  ctx.inject(['agentLoop' as never, 'agentPresets' as never, 'llm' as never], executionCtx => {
+    executionCtx.effect(() => {
+      runtime.startTaskRecovery()
+      runtime.schedules.start()
+      return () => {
+        runtime.stopTaskRecovery()
+        runtime.schedules.pause()
+      }
+    }, 'dsh-cete: queued execution')
+  })
 
   // Conditionally register runtime Skill when ctx.skills is available
   if (typeof ctx.inject === 'function') {

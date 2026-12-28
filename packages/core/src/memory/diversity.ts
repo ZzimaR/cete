@@ -1,4 +1,4 @@
-import type { MemoryRecord } from '../../shared/types.ts'
+import type { MemoryRecord } from '@cete/contracts/types.ts'
 import { fuseRanks } from './hybrid.ts'
 
 // Equality is deliberately stricter than similarity: case, punctuation,

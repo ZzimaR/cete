@@ -1,6 +1,6 @@
 import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 import { DatabaseSync } from 'node:sqlite'
-import { buildSkillDraftPrompt } from '../src/host/skills/generator.ts'
+import { buildSkillDraftPrompt } from '../packages/core/src/skills/generator.ts'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -22,7 +22,7 @@ import {
   resolveSkillsForTurn,
   searchMemories,
   shouldAttemptMemoryExtraction,
-} from '../lib/index.js'
+} from '../packages/dsh-plugin/lib/index.js'
 
 function makeFixture(t: TestContext) {
   const dir = testTempDir(t, 'cete-mem-skill-')

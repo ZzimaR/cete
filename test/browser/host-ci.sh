@@ -13,18 +13,28 @@ dsh="$root/node_modules/.bin/dsh"
 "$dsh" web --help >/dev/null
 profile="$DSH_HOME/profiles/web"
 mkdir -p "$profile/node_modules" "$root/cete/evals"
-cp -R src test lib docs package.json icon.svg cordis.patch.yml locale "$root/cete/"
+cp -R test docs package.json "$root/cete/"
+plugin="$root/cete/packages/dsh-plugin"
+mkdir -p "$plugin"
+archive="$(npm pack ./packages/dsh-plugin --ignore-scripts --silent --pack-destination "$root")"
+tar -xzf "$root/$archive" -C "$plugin" --strip-components=1
+# Source-level tests need the shared packages, but the host must use its own SDK.
+cp -R packages/dsh-plugin/src "$plugin/"
+for name in core contracts workbench; do
+  ln -s "$PWD/packages/$name" "$root/cete/packages/$name"
+done
 cp evals/*.mjs "$root/cete/evals/"
 cp -R evals/roles evals/long "$root/cete/evals/"
 mkdir -p "$root/cete/node_modules"
 ln -s "$PWD/node_modules/react" "$root/cete/node_modules/react"
 ln -s "$PWD/node_modules/temml" "$root/cete/node_modules/temml"
-ln -s "$root/cete" "$profile/node_modules/dsh-cete"
+ln -s "$PWD/node_modules/fflate" "$root/cete/node_modules/fflate"
+ln -s "$plugin" "$profile/node_modules/dsh-cete"
 node - "$profile/package.json" <<'JS'
 const file = process.argv[2]
 const profile = require(file)
 profile.dsh.profile.bundles.push('dsh-cete')
-profile.dependencies['dsh-cete'] = require('./package.json').version
+profile.dependencies['dsh-cete'] = require('./packages/dsh-plugin/package.json').version
 require('node:fs').writeFileSync(file, JSON.stringify(profile))
 JS
 (cd "$root/cete" && node --experimental-strip-types --test test/*.test.mjs test/*.test.ts)

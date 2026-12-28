@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { CollabTaskRecord, ReviewEntry, ReviewFinding, TaskAcceptance } from '../../shared/types.ts'
+import type { CollabTaskRecord, ReviewEntry, ReviewFinding, TaskAcceptance } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
 import { containsSecretPattern, redactSecrets } from '../memory/extraction.ts'
 import { clip } from '../text.ts'

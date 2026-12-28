@@ -1,8 +1,6 @@
-import type { Context } from '@deepseek-ai/cordis'
-import { safeGetService } from '../services.ts'
-import type { JobId, JobRegistry, JobSettledData, JobView } from '@deepseek-ai/dsh-jobs'
-import type { SessionId } from '@deepseek-ai/dsh-session'
+import { safeGetService, type AgentContext } from '../services.ts'
 import type { DeliveryAudit, PendingCommand } from '../tasks/delivery-audit.ts'
+import type { JobRegistry, JobSettledData, JobView, SessionId } from './protocol.ts'
 
 // The session identifies the creating tool call. Only the host registry supplies
 // the numeric exit code. Neither job_output nor the assistant's reply is evidence.
@@ -10,11 +8,11 @@ export class ShellJobTracker {
   private readonly receipts = new Map<string, JobSettledData>()
   private readonly pending = new Map<string, { command: PendingCommand; callId: string; kind: string }>()
 
-  private readonly registry: Pick<JobRegistry, 'get' | 'wait'>
+  private readonly registry: JobRegistry
   private readonly owner: SessionId
   private readonly commands: readonly string[]
 
-  constructor(registry: Pick<JobRegistry, 'get' | 'wait'>, owner: SessionId, commands: readonly string[]) {
+  constructor(registry: JobRegistry, owner: SessionId, commands: readonly string[]) {
     this.registry = registry
     this.owner = owner
     this.commands = commands
@@ -36,7 +34,7 @@ export class ShellJobTracker {
   }
 
   private async verify(command: PendingCommand, callId: string, kind: string, signal: AbortSignal) {
-    const id = command.jobId as JobId
+    const id = command.jobId
     const matches = (view: JobView) => view.id === id && view.owner === this.owner &&
       view.label === command.command && view.kind === kind
     try {
@@ -50,7 +48,7 @@ export class ShellJobTracker {
       signal.throwIfAborted()
       const receipt = this.receipts.get(id)
       // Older hosts can lack structured exit codes. Do not parse a status line.
-      const { exitCode } = view as JobView & { exitCode?: number }
+      const { exitCode } = view
       if (!matches(view) || view.status !== 'completed' || exitCode == null || !Number.isInteger(exitCode) ||
         !receipt || receipt.label !== command.command || !callId || receipt.toolCall?.callId !== callId || receipt.kind !== kind ||
         receipt.cause !== 'producer' || !receipt.producerReported || receipt.status !== 'completed' ||
@@ -65,7 +63,7 @@ export class ShellJobTracker {
   }
 }
 
-export function trackShellChecks(agentCtx: Context, sessionId: SessionId, audit: DeliveryAudit) {
+export function trackShellChecks(agentCtx: AgentContext, sessionId: SessionId, audit: DeliveryAudit) {
   const registry = safeGetService<JobRegistry>(agentCtx, 'jobs')
   const jobs = registry ? new ShellJobTracker(registry, sessionId, audit.commands) : undefined
   agentCtx.on('tools/execute', async (exec, next) => {

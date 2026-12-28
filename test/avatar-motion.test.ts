@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AVATAR_CLIP_NAMES } from '../src/client/avatars/motion.ts'
-import { AVATAR_PRESETS, avatarPresetsFor, LETTER_PRESET, resolvePresetId, spriteFor } from '../src/client/avatars/presets.ts'
-import { FRESH_GROUP_PRESETS, GROUP_AVATAR_PRESETS, ORIGINAL_GROUP_PRESETS } from '../src/shared/avatars.ts'
-import { avatarClip, type SpriteFrame } from '../src/client/avatars/renderer.ts'
+import { AVATAR_CLIP_NAMES } from '../packages/workbench/src/components/avatars/motion.ts'
+import { AVATAR_PRESETS, avatarPresetsFor, LETTER_PRESET, resolvePresetId, spriteFor } from '../packages/workbench/src/components/avatars/presets.ts'
+import { FRESH_GROUP_PRESETS, GROUP_AVATAR_PRESETS, ORIGINAL_GROUP_PRESETS } from '../packages/contracts/src/avatars.ts'
+import { avatarClip, type SpriteFrame } from '../packages/workbench/src/components/avatars/renderer.ts'
 
 test('The butler has its own colours, and no other agent takes them', () => {
   assert.equal(spriteFor('orca', 'bot-researcher'), 'orca')

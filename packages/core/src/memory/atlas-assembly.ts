@@ -1,5 +1,5 @@
-import type { AtlasSource, MemoryRecord } from '../../shared/types.ts'
-import { estimateTokens } from '../../shared/token-estimate.ts'
+import type { AtlasSource, MemoryRecord } from '@cete/contracts/types.ts'
+import { estimateTokens } from '@cete/contracts/token-estimate.ts'
 import type { AtlasRead } from './atlas-reader.ts'
 
 type Quote = { record: MemoryRecord; content: string; atlas: AtlasSource; reviewCue?: string }

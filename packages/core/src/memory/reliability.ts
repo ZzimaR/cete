@@ -1,4 +1,4 @@
-import type { JudgmentDecision, JudgmentHealth, JudgmentSignal } from '../../shared/types.ts'
+import type { JudgmentDecision, JudgmentHealth, JudgmentSignal } from '@cete/contracts/types.ts'
 import { DAY_MS } from './lifecycle.ts'
 
 export interface FeedbackEvent {

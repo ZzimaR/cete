@@ -1,9 +1,8 @@
 import { inspectPhysicalDirectory, type DirectoryIssue } from '../workspace-paths.ts'
-import type { Context } from '@deepseek-ai/cordis'
-import type { AgentHandle } from '@deepseek-ai/dsh-agent'
-import type { AgentPermissionPreset } from '../../shared/types.ts'
+import { AGENT_PERMISSION_PRESETS, type AgentPermissionPreset } from '@cete/contracts/types.ts'
 import { CeteError, errorMessage } from '../errors.ts'
-import { safeGetService } from '../services.ts'
+import { safeGetService, type Context } from '../services.ts'
+import type { AgentHandle } from './protocol.ts'
 
 type AgentSession = AgentHandle['agent']['session']
 
@@ -27,8 +26,6 @@ export interface WritableRootsRegistration {
   skipped: SkippedWritableRoot[]
   dispose(): void
 }
-
-const supported: AgentPermissionPreset[] = ['read-only', 'workspace-write', 'danger-full-access', 'auto']
 
 /**
  * Register additional working directories with DSH's native sandboxPolicy for a live session.
@@ -102,7 +99,7 @@ function availableService(ctx: Context, name: AgentPermissionPreset) {
 }
 
 export function availablePermissionPresets(ctx: Context) {
-  return supported.filter(name => availableService(ctx, name))
+  return AGENT_PERMISSION_PRESETS.filter(name => availableService(ctx, name))
 }
 
 export function applyAgentPermission(ctx: Context, session: AgentSession, name: AgentPermissionPreset) {

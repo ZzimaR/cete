@@ -1,4 +1,4 @@
-import type { CeteStreamEvent } from '../../shared/types.ts'
+import type { CeteStreamEvent } from '@cete/contracts/types.ts'
 
 // A finished reply is in the history. Someone who reconnects still needs the partial
 // replies of members who are answering at the same time.

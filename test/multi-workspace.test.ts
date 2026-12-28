@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, renameSync, unlinkSync, symlinkSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
-import { CeteStore, normalizeAndValidateExtraCwds } from '../src/host/store.ts'
-import { buildWorkspaceHint, resolveWorkingDirectory } from '../src/host/context/workspace.ts'
-import { coordinateFileWrites, isPathWithinRoots } from '../src/host/execution/file-writes.ts'
-import { registerAdditionalWritableRoots } from '../src/host/turns/permissions.ts'
-import { permissionIssue } from '../src/shared/permissionIssues.ts'
+import { CeteStore, normalizeAndValidateExtraCwds } from '../packages/core/src/store.ts'
+import { buildWorkspaceHint, resolveWorkingDirectory } from '../packages/core/src/context/workspace.ts'
+import { coordinateFileWrites, isPathWithinRoots } from '../packages/core/src/execution/file-writes.ts'
+import { registerAdditionalWritableRoots } from '../packages/core/src/turns/permissions.ts'
+import { permissionIssue } from '../packages/contracts/src/permissionIssues.ts'
 
 // Windows needs an explicit directory type and may deny symlinks without
 // Developer Mode. Junctions still exercise real NTFS redirection, loops and

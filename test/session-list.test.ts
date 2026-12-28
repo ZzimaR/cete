@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { visibleSessions, isUnusedOriginal, sessionList, type SessionFilter } from '../src/client/workbench/sessionList.ts'
-import type { WorkSession } from '../src/client/workbench/useWorkSessions.ts'
+import { visibleSessions, isUnusedOriginal, sessionList, type SessionFilter } from '../packages/workbench/src/features/sessions/sessionList.ts'
+import type { WorkSession } from '../packages/workbench/src/features/sessions/useWorkSessions.ts'
 
 function row(id: string, createdAtMs: number, changes: Partial<WorkSession> = {}): WorkSession {
   return { id, targetId: 'moby', legacy: false, title: id, createdAtMs, updatedAtMs: 8, messageCount: 1, ...changes }

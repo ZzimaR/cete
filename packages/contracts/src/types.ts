@@ -4,7 +4,13 @@ export type BotKind = 'bot' | 'room'
 
 export type BotMode = 'chat' | 'agent'
 
-export type RoomMode = 'once' | 'relay' | 'roundtable' | 'coordinator'
+export const ROOM_MODES = ['once', 'relay', 'roundtable', 'coordinator'] as const
+export type RoomMode = typeof ROOM_MODES[number]
+export const DEFAULT_ROOM_MODE = 'relay' satisfies RoomMode
+
+export function isRoomMode(value: unknown): value is RoomMode {
+  return ROOM_MODES.some(mode => mode === value)
+}
 
 export type ModelSource = 'dsh' | 'custom'
 
@@ -187,7 +193,12 @@ export interface ContextTrace {
   estimatedTokens: number
 }
 
-export type AgentPermissionPreset = 'read-only' | 'workspace-write' | 'danger-full-access' | 'auto'
+export const AGENT_PERMISSION_PRESETS = ['read-only', 'workspace-write', 'danger-full-access', 'auto'] as const
+export type AgentPermissionPreset = typeof AGENT_PERMISSION_PRESETS[number]
+
+export function isAgentPermissionPreset(value: unknown): value is AgentPermissionPreset {
+  return AGENT_PERMISSION_PRESETS.some(preset => preset === value)
+}
 
 export interface BotRecord {
   id: string
@@ -458,7 +469,15 @@ export interface WorkspaceHost {
   systemDrive?: string
 }
 
+/** A data file that could not be read. The original is kept in the `damaged` folder. */
+export interface DamagedFile {
+  id: string
+  kind: 'memory' | 'skills' | 'sessions'
+  atMs: number
+}
+
 export interface CeteStatusSnapshot {
+  damaged?: DamagedFile[]
   workspaceHost?: WorkspaceHost
   permissionPresets?: AgentPermissionPreset[]
   ok: true
@@ -530,6 +549,19 @@ export interface ReplyGroup {
   index: number
 }
 
+/** A model request that failed temporarily and will be sent again after `delayMs`. */
+export interface RetryNotice {
+  attempt: number
+  maxAttempts: number
+  delayMs: number
+}
+
+/** What the failed attempt had already streamed, counted from the end of the reply. */
+export interface DiscardedOutput {
+  text: number
+  reasoning: number
+}
+
 export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?: number } & (
   | { type: 'agent-waiting'; runId: string; botId: string; botName: string }
   | { type: 'run-start'; runId: string; botId: string; userMessage: MessageRecord }
@@ -561,6 +593,7 @@ export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?
   | { type: 'tool-call'; runId: string; botId: string; step: ToolStep }
   | { type: 'tool-result'; runId: string; botId: string; step: ToolStep }
   | { type: 'reasoning-delta'; runId: string; botId: string; delta: string }
+  | { type: 'model-retry'; runId: string; botId: string; notice: RetryNotice; discarded: DiscardedOutput }
   | { type: 'text-delta'; runId: string; botId: string; delta: string }
   | { type: 'bot-done'; runId: string; botId: string; message: MessageRecord; replacesMessageId?: string }
   | { type: 'bot-pass'; runId: string; botId: string; botName: string; round?: number; replacesMessageId?: string }

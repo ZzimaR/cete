@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
-import { CeteMemoryService, recallMemories } from '../../lib/index.js'
+import { CeteMemoryService, recallMemories } from '../../packages/dsh-plugin/lib/index.js'
 import { testTempDir, trackDisposable } from '../fixtures/cleanup.ts'
 
 test('Fixed deadline survives real time, recall, restart and a late review', async t => {

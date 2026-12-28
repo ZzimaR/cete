@@ -1,4 +1,4 @@
-import type { CollabTaskLiveProgress, ToolStep } from '../../shared/types.ts'
+import type { CollabTaskLiveProgress, ToolStep } from '@cete/contracts/types.ts'
 import type { TurnStreamCallbacks } from '../turns/types.ts'
 
 export interface TaskProgress {
@@ -32,14 +32,14 @@ export function describeProgress(live: TaskProgress, canSteer: boolean): CollabT
 const secretStart = /\b(?:sk-|gh[pousr]_|AKIA|AIza|Bearer\s)|-----BEGIN|(?:api[_-]?key|secret|passw(?:ord|d)|access[_-]?token)["']?\s*[:=]/i
 
 export function taskActivity(
-  live: TaskProgress | undefined, touch: () => void, record: NonNullable<TurnStreamCallbacks['onToolResult']>,
+  live: TaskProgress | undefined, touch: (plannedWaitMs?: number) => void, record: NonNullable<TurnStreamCallbacks['onToolResult']>,
 ): TurnStreamCallbacks {
   let hidden = false
   let privateBlock = false
   let needsValue = false
   if (live) live.previewText = ''
-  function activity() {
-    touch()
+  function activity(plannedWaitMs = 0) {
+    touch(plannedWaitMs)
     if (live) live.lastActivityAtMs = Date.now()
   }
   function step({ callId, name, status }: ToolStep) {
@@ -51,8 +51,13 @@ export function taskActivity(
     if (live.recentSteps.length > 30) live.recentSteps.shift()
   }
   return {
-    onReasoningDelta: activity,
-    onWaiting: activity,
+    onReasoningDelta: () => activity(),
+    onWaiting: () => activity(),
+    onRetry(notice) {
+      activity(notice.delayMs)
+      hidden = privateBlock = needsValue = false
+      if (live) live.previewText = ''
+    },
     onTextDelta(delta) {
       activity()
       if (!live || live.suppressPreview) return

@@ -1,7 +1,7 @@
 import { inspectPhysicalDirectory, physicalPath } from '../workspace-paths.ts'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import type { Context } from '@deepseek-ai/cordis'
+import type { AgentContext } from '../services.ts'
 import { tryClaimExecution } from '../persistence.ts'
 import { safeGetService } from '../services.ts'
 import { acquireDirectoryWriteLock } from './dir-lock.ts'
@@ -90,7 +90,7 @@ const SHELL_TOOLS = new Set(['bash', 'pwsh'])
 // Lock only the native mutation body. DSH still owns permissions, sandboxing,
 // version checks and patch validation. Never wait while holding a partial set.
 export function coordinateFileWrites(
-  ctx: Context,
+  ctx: AgentContext,
   directory: string,
   defaultCwd: string,
   assertWriteAllowed?: () => void,

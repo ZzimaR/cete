@@ -1,4 +1,4 @@
-import { historyTarget } from '../../shared/sessions/catalog.ts'
+import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import { AtlasReader, personalSource, refusesHistory } from '../memory/atlas-reader.ts'
 import { restrictHistory } from '../memory/atlas-decision.ts'
 import { SelectionCache } from '../memory/selection-cache.ts'
@@ -6,11 +6,11 @@ import { calendarDates, commitmentSubjects, commitmentWindow } from '../memory/l
 import { LocalRecall } from '../memory/hybrid.ts'
 import { feedbackEligible, requestKey } from '../memory/feedback.ts'
 import { JudgmentCache, canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/judgment.ts'
-import type { MemorySource } from '../../shared/consolidation.ts'
+import type { MemorySource } from '@cete/contracts/consolidation.ts'
 import { CONSOLIDATION_SYSTEM, parseSummary } from '../memory/consolidation.ts'
 import type { RecallEvidence } from '../memory/evidence.ts'
-import type { Context } from '@deepseek-ai/cordis'
-import type { BotRecord, CollabTaskRecord, CompactionSummary, ContextTrace, MessageRecord } from '../../shared/types.ts'
+import type { Context } from '../services.ts'
+import type { BotRecord, CollabTaskRecord, CompactionSummary, ContextTrace, MessageRecord } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError } from '../errors.ts'
 import {
@@ -42,7 +42,7 @@ import type { CeteStore } from '../store.ts'
 import { checkpointTranscript, withoutSharedResult } from './history.ts'
 import { estimateTokens, textBudget } from './budget.ts'
 import { runCustomOpenAiTurn } from '../turns/custom-openai.ts'
-import type { DshChatRunner } from '../turns/dsh-chat.ts'
+import type { ChatTurnRunner } from '../turns/chat.ts'
 import { combineSignals } from '../watchdog.ts'
 
 export class ConversationMaintenance {
@@ -61,7 +61,7 @@ export class ConversationMaintenance {
     private readonly ctx: Context,
     private readonly store: CeteStore,
     private readonly memory: CeteMemoryService,
-    private readonly chatRunner: DshChatRunner,
+    private readonly chatRunner: ChatTurnRunner,
     private readonly usage: import('../usage.ts').UsageLedger,
     private readonly getConfig: () => ResolvedCeteConfig,
     private readonly isDisposed: () => boolean,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { legacySessionId, SessionCatalog, type SessionCatalogData } from '../src/shared/sessions/catalog.ts'
+import { legacySessionId, SessionCatalog, type SessionCatalogData } from '../packages/contracts/src/sessions/catalog.ts'
+import { AGENT_PERMISSION_PRESETS } from '../packages/contracts/src/types.ts'
 
 function fixture(targetId = 'bot-a') {
   const disk = { data: undefined as unknown, writes: 0 }
@@ -105,4 +106,16 @@ test('A session keeps its own reasoning strength until it follows the agent agai
   const saved = disk.data as SessionCatalogData
   disk.data = { ...saved, sessions: saved.sessions.map(row => ({ ...row, reasoningEffort: 3 })) }
   assert.throws(() => open().list(), { code: 'CETE_RUN_FAILED' })
+})
+
+test('The session catalog reloads each supported permission and rejects unfamiliar permissions', () => {
+  const { catalog, open, disk } = fixture()
+  const session = catalog.create({ title: 'Plan' })
+  for (const permission of AGENT_PERMISSION_PRESETS) {
+    catalog.configure(session.id, permission)
+    assert.equal(open().get(session.id).permission, permission)
+  }
+  const saved = disk.data as SessionCatalogData
+  disk.data = { ...saved, sessions: saved.sessions.map(row => ({ ...row, permission: 'toString' })) }
+  assert.throws(() => open().get(session.id), { code: 'CETE_RUN_FAILED' })
 })

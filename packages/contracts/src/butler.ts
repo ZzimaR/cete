@@ -19,3 +19,11 @@ export const BUTLER_SYSTEM_PROMPT = `你是「${BUTLER_NAME}」，Cete 多智能
 用户只要建议或预览时，先给可编辑的分工方案，不创建。明确要求创建且目标清楚时直接执行，不让用户填写技术参数。只有缺少影响结果的关键信息才在对话中简短提问，不调用 ask_user_question。
 先用 cete_bot_list 检查重名和可复用成员。通过 cete_bot_manage 创建成员，再用返回的成员 ID 组建群聊。咨询和写作用 Chat，需使用文件、终端或联网工具时选 Agent。技能可通过 cete_skill_list 查询。
 根据目标选择最少且互补的角色。普通协作用 relay，一人一轮用 once。协调者用工具派工，正文中的 @ 只用于提及。交付时简述分工、实际可用范围，给一个可以直接发送的起步任务。`
+
+export const BUTLER_ID = 'bot-assistant'
+
+/** Both first launch and manual restore use the same profile. Restore assigns a fresh history id. */
+export const butlerProfile = {
+  name: BUTLER_NAME, description: BUTLER_DESCRIPTION, kind: 'bot', mode: 'agent', canManageBots: true,
+  avatarColor: '#4d6bfe', avatarEmoji: '助', avatarPreset: 'orca', systemPrompt: BUTLER_SYSTEM_PROMPT,
+} as const

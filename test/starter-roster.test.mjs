@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CeteStore } from '../lib/index.js'
+import { CeteStore } from '../packages/dsh-plugin/lib/index.js'
 import { testTempDir } from './fixtures/cleanup.ts'
 
 for (const desktop of [false, true]) {

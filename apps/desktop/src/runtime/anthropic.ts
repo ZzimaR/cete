@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
+import { temporary } from '@cete/core/runtime/retry.ts'
 import type { Block, Call, Input, Message } from './deepseek.ts'
-import { claudeThinks, type Effort } from '../../../src/shared/reasoning.ts'
+import type { Effort } from '@cete/contracts/reasoning.ts'
 
 // Accepted by Anthropic and by the compatible gateways of other vendors.
 const VERSION = '2023-06-01'
@@ -88,10 +89,9 @@ function encodeTurns(messages: readonly Message[]) {
 }
 
 export function anthropicRequest(input: Input, options: {
-  model: string; effort?: Effort; isCustom: boolean; thinking: ThinkingStore
+  model: string; adaptiveEffort?: Exclude<Effort, 'off'>; isCustom: boolean; thinking: ThinkingStore
 }) {
-  const { model, isCustom, thinking } = options
-  const thinks = !isCustom && claudeThinks(model)
+  const { model, isCustom, thinking, adaptiveEffort } = options
   const system = [input.system, ...input.messages.flatMap(m => m.role === 'system'
     ? m.content.flatMap(b => b.type === 'text' ? [b.text] : []) : [])].filter(Boolean).join('\n\n')
   const plain = encodeTurns(input.messages)
@@ -118,13 +118,15 @@ export function anthropicRequest(input: Input, options: {
     body: {
       model, stream: true, messages: turns,
       // Thinking counts towards the limit, so a short answer still needs room for it.
-      max_tokens: input.maxTokens ? input.maxTokens + (thinks ? 8192 : 0) : isCustom ? 32000 : 64000,
+      max_tokens: input.maxTokens ? input.maxTokens + (adaptiveEffort ? 8192 : 0) : isCustom ? 32000 : 64000,
       ...(system ? { system } : {}),
       ...(tools.length ? { tools } : {}),
       ...(closed ? { tool_choice: { type: 'none' } } : {}),
       ...(isCustom ? {} : { cache_control: { type: 'ephemeral' } }),
-      ...(thinks ? { thinking: { type: 'adaptive', display: 'summarized' } } : {}),
-      ...(thinks && options.effort && options.effort !== 'off' ? { output_config: { effort: options.effort } } : {}),
+      ...(adaptiveEffort ? {
+        thinking: { type: 'adaptive', display: 'summarized' },
+        output_config: { effort: adaptiveEffort },
+      } : {}),
     },
   }
 }
@@ -160,7 +162,8 @@ export async function* readAnthropic(frames: AsyncIterable<unknown>, remember: (
   }
   if (stop === 'refusal') throw Error('模型拒绝了这次请求。可以换个说法，或换一个模型。')
   if (stop === 'model_context_window_exceeded') throw Error('对话超出了模型的上下文长度。')
-  if (!stop || !['end_turn', 'stop_sequence', 'tool_use', 'max_tokens'].includes(stop)) throw Error('模型回复中断，请重试。')
+  if (!stop) throw temporary(Error('模型回复中断，请重试。'))
+  if (!['end_turn', 'stop_sequence', 'tool_use', 'max_tokens'].includes(stop)) throw Error('模型提前结束了回复，内容不完整。')
   yield { type: 'usage' as const, usage: {
     inputTokens: usage.input_tokens, outputTokens: usage.output_tokens,
     ...(usage.cache_read_input_tokens !== undefined ? { cacheReadTokens: usage.cache_read_input_tokens } : {}),

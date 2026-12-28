@@ -1,4 +1,4 @@
-import type { ViewerIdentity } from './workbench/Viewer.tsx'
+import type { ViewerIdentity } from '@cete/workbench'
 
 interface AccountState {
   view?: { status: string }

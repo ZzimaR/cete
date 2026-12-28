@@ -1,4 +1,4 @@
-import type { BotRecord } from '../../shared/types.ts'
+import type { BotRecord } from '@cete/contracts/types.ts'
 
 const AGENT_DENIED_TOOLS = ['cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question', 'wait_agent'] as const
 

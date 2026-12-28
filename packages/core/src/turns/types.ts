@@ -1,4 +1,4 @@
-import type { MessageUsage, PublicAttachment, ToolStep } from '../../shared/types.ts'
+import type { DiscardedOutput, MessageUsage, PublicAttachment, RetryNotice, ToolStep } from '@cete/contracts/types.ts'
 
 export interface TurnStreamCallbacks {
   onChanges?: (changes: NonNullable<TurnOutput['changes']>) => void
@@ -6,12 +6,14 @@ export interface TurnStreamCallbacks {
   onTextDelta?: (delta: string) => void
   /** Keep the turn alive while it waits for the user. */
   onWaiting?: () => void
+  /** The model request failed and will be repeated. Take back what it had streamed. */
+  onRetry?: (notice: RetryNotice, discarded: DiscardedOutput) => void
   onToolCall?: (step: ToolStep) => void
   onToolResult?: (step: ToolStep, errorCode?: string) => void
 }
 
 export interface TurnOutput {
-  changes?: import('../../shared/types.ts').FileChange[]
+  changes?: import('@cete/contracts/types.ts').FileChange[]
   text: string
   reasoning?: string
   steps?: ToolStep[]

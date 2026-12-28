@@ -1,9 +1,9 @@
 import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import type { BotKind, MemoryType, ScheduledTask } from '../../../src/shared/types.ts'
-import { installMemorySchema } from '../../../src/host/memory/schema.ts'
-import { redactSecrets } from '../../../src/host/memory/extraction.ts'
+import type { BotKind, MemoryType, ScheduledTask } from '@cete/contracts/types.ts'
+import { installMemorySchema } from '@cete/core/memory/schema.ts'
+import { redactSecrets } from '@cete/core/memory/extraction.ts'
 
 export interface Note {
   id: string
@@ -44,7 +44,9 @@ function database(dir: string, name: string, readOnly: boolean, run: (db: Databa
   const db = new sqlite.DatabaseSync(path, { readOnly })
   try {
     db.exec('PRAGMA trusted_schema=OFF')
+    if (readOnly) db.exec('BEGIN')
     run(db)
+    if (readOnly) db.exec('COMMIT')
   } finally { db.close() }
 }
 

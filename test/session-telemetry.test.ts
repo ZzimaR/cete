@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ReplyTelemetry, providerUsage } from '../src/host/turns/telemetry.ts'
-import { SessionHistory, type HistoryIO } from '../src/shared/sessions/history.ts'
-import { generationRate, summarizeUsage } from '../src/shared/sessions/telemetry.ts'
-import type { MessageRecord } from '../src/shared/types.ts'
-import { CeteStore, CeteRuntime, createCeteFetchRoutes } from '../lib/index.js'
+import { ReplyTelemetry, providerUsage } from '../packages/core/src/turns/telemetry.ts'
+import { SessionHistory, type HistoryIO } from '../packages/core/src/sessions/history.ts'
+import { generationRate, summarizeUsage } from '../packages/contracts/src/sessions/telemetry.ts'
+import type { MessageRecord } from '../packages/contracts/src/types.ts'
+import { CeteStore, CeteRuntime, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 test('DeepSeek and compatible cache reads are part of the prompt, never counted twice', () => {

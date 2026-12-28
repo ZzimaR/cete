@@ -1,4 +1,4 @@
-import { containsSecretPattern } from '../../shared/secret-patterns.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { AtlasCalendar, conversationalTail } from './atlas-calendar.ts'
 import { DecisionIndex } from './atlas-decision.ts'
 import { AtlasEvidence } from './atlas-evidence.ts'

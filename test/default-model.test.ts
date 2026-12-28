@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { effectiveSelection } from '../src/host/model-routing.ts'
+import { effectiveSelection } from '../packages/core/src/model-routing.ts'
 
 const model = (provider: string, id: string, available = true) => ({ provider, providerName: provider, id, name: id, available })
 const models = [model('official', 'flash'), model('official', 'pro'), model('account', 'flash', false), model('account', 'pro')]

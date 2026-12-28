@@ -1,17 +1,9 @@
-import type { MessageRecord, SkillInput } from '../../shared/types.ts'
+import type { MessageRecord, SkillInput } from '@cete/contracts/types.ts'
+import type { SkillDraftPayload } from '@cete/contracts/requests.ts'
 import { CeteError } from '../errors.ts'
 import { redactSecrets } from '../memory/extraction.ts'
 
-export interface SkillDraft {
-  name: string
-  description: string
-  triggers: string[]
-  tags: string[]
-  instructions: string
-  inputs: SkillInput[]
-  outputFormat: string
-  validation: string[]
-}
+export type SkillDraft = SkillDraftPayload
 
 export const SKILL_DRAFT_SYSTEM_PROMPT = [
   'You are extracting a reusable Skill (standard operating procedure) from a conversation excerpt.',

@@ -1,14 +1,12 @@
-import { historyTarget } from '../../shared/sessions/catalog.ts'
-import type { JudgmentRef } from '../../shared/types.ts'
+import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
+import type { JudgmentRef } from '@cete/contracts/types.ts'
 import type { RecallEvidence } from '../memory/evidence.ts'
 import { describeProgress, type TaskProgress } from './progress.ts'
 import { parseQuestion } from './questions.ts'
 import { reviewWorkspace } from '../context/workspace.ts'
 import { DeliveryAudit, parseReviewPlan, reviewPlanPrompt, windowsPlanHint } from './delivery-audit.ts'
 import { randomUUID } from 'node:crypto'
-import type { AgentHandle } from '@deepseek-ai/dsh-agent'
-import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import type { BotRecord, ReviewEntry, CollabTaskLiveProgress, CollabTaskRecord, ContextTrace, MessageUsage, ToolStep } from '../../shared/types.ts'
+import type { BotRecord, ReviewEntry, CollabTaskLiveProgress, CollabTaskRecord, ContextTrace, MessageUsage, ToolStep } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError, errorMessage, isAbortError } from '../errors.ts'
 import type { CeteStore } from '../store.ts'
@@ -43,7 +41,7 @@ export interface ActiveAsyncTaskState extends TaskProgress {
   audit?: DeliveryAudit
   reviewing?: boolean
   planning?: boolean
-  agent?: AgentHandle['agent']
+  followup?: (text: string) => void
   guidance: string
   runner: string
   inspectOnly?: boolean
@@ -94,14 +92,14 @@ export interface CollaborationContext {
   answeredRefs?: JudgmentRef[]
   /** Separate business inputs from instructions, submissions and other agents' evidence. */
   memoryQueries?: string[]
-  atlasMode?: import('../../shared/types.ts').ContextTrace['atlas']
+  atlasMode?: import('@cete/contracts/types.ts').ContextTrace['atlas']
   excludedMemoryKeys?: ReadonlySet<string>
 }
 
 export interface TeammateResult extends RecallEvidence {
   text: string
   reasoning?: string
-  changes?: import('../../shared/types.ts').FileChange[]
+  changes?: import('@cete/contracts/types.ts').FileChange[]
   steps?: ToolStep[]
   contextTrace?: ContextTrace
   durationMs?: number
@@ -243,7 +241,8 @@ export class TaskExecutor {
     for (const [id, live] of this.activeAsyncTasks) {
       try {
         const progress = this.snapshot(live)
-        if (progress) this.tasks.saveCheckpoint(id, live.runner, progress)
+        if (id.startsWith('task-goal-') && live.inspectOnly) this.tasks.pauseAsync(id, live.runner, progress, 'interrupted')
+        else if (progress) this.tasks.saveCheckpoint(id, live.runner, progress)
       } catch (error) { reportTaskError('checkpoint flush failed', error, id) }
       this.stop(id)
     }
@@ -285,12 +284,9 @@ export class TaskExecutor {
       this.release(live)
       return false
     }
-    if (live.reviewing || !live.agent || current === live.guidance) return false
+    if (live.reviewing || !live.followup || current === live.guidance) return false
     try {
-      live.agent.followup(createUserMessage({
-        content: [{ type: 'text', text: current.slice(live.guidance.length) }],
-        source: { kind: 'user' },
-      }))
+      live.followup(current.slice(live.guidance.length))
       live.guidance = current
       return true
     } catch { return false }
@@ -572,7 +568,8 @@ export class TaskExecutor {
         const checks = acceptance?.checks
         if (checks && workspace) liveState.audit = new DeliveryAudit(workspace, checks, controller.signal)
         return this.runTurn(senderStub, owner,
-          (task.inspectOnly ? '[只读复核] 不得修改文件、执行命令或派发工作。按本次任务要求交付，不额外附加审查报告。\n' : '') + prompt + acceptanceContext(acceptance, owner.mode === 'chat', task.inspectOnly),
+          (task.inspectOnly ? '[只读复核] 不得修改文件、执行命令或派发工作。按本次任务要求交付，不额外附加审查报告。\n' : '') + prompt +
+          (task.id.startsWith('task-goal-') ? '' : acceptanceContext(acceptance, owner.mode === 'chat', task.inspectOnly)),
           { ...collabContext, memoryQueries: taskMemoryQueries(task, liveState.guidance), handoffTargets: [], assignments: new Map() }, cfg, liveState, effectiveTimeoutSec)
       }
       const inherited: NonNullable<RecallEvidence['decisionRefs']> = []
@@ -615,7 +612,7 @@ export class TaskExecutor {
       while (!this.disposed && !controller.signal.aborted) {
         const checkedGuidance = liveState.guidance
         const choices = acceptance?.firstLineChoices
-        if (!submission && owner.mode === 'chat' && usesChatEnvelope(acceptance, task.inspectOnly)) {
+        if (!task.id.startsWith('task-goal-') && !submission && owner.mode === 'chat' && usesChatEnvelope(acceptance, task.inspectOnly)) {
           dmOut.text = renderChatDelivery(dmOut.text)
         }
         if (choices && !choices.includes(resultHeading(dmOut.text))) {
@@ -737,7 +734,7 @@ export class TaskExecutor {
       if (!completed) return
       const reviewer = completed.acceptance?.reviewer
       const receipt = reviewer ? `@${reviewer.name} 已只读验收 · ${completed.acceptance!.reworks.length} 次返工\n\n` : ''
-      deliverTaskNotice(this.tasks, {
+      if (!task.id.startsWith('task-goal-')) deliverTaskNotice(this.tasks, {
         ...notice,
         kind: 'task_completed',
         title: `${owner.name} 完成了后台任务`,
@@ -776,7 +773,7 @@ export class TaskExecutor {
           })
         } catch (error) { reportTaskError('conversation delivery failed', error, task.id) }
       }
-      this.learnAfterCommit(completed, liveState.guidance, { refs: { judgmentRefs: dmOut.judgmentRefs, lessonRefs: dmOut.lessonRefs, consolidationIds: dmOut.consolidationIds } })
+      if (!task.id.startsWith('task-goal-')) this.learnAfterCommit(completed, liveState.guidance, { refs: { judgmentRefs: dmOut.judgmentRefs, lessonRefs: dmOut.lessonRefs, consolidationIds: dmOut.consolidationIds } })
       this.advanceAfterAsyncTask(completed, owner, dmOut, postResultToConversation)
     } catch (err) {
       if (this.disposed || controller.signal.aborted) return

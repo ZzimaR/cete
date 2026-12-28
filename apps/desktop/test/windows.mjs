@@ -58,6 +58,32 @@ async function boot(dir, run) {
 }
 
 try {
+  await boot(join(sandbox, 'guided-team'), async (_app, page, shot) => {
+    await page.locator('.cete_connect').waitFor()
+    await page.evaluate(key => window.ceteDesktop.saveSettings({ apiKey: key }), 'sk-' + 'test'.repeat(6))
+    await page.locator('.cete_dock_btn').click()
+    const wizard = page.locator('.cete_wizard')
+    const button = name => wizard.getByRole('button', { name, exact: true })
+    await button('团队模板').click()
+    await wizard.getByText('科研证据核查', { exact: true }).click()
+    const example = wizard.getByRole('checkbox', { name: '添加后填入示例草稿' })
+    assert.equal(await example.isChecked(), false)
+    await example.check()
+    await button('返回').click()
+    await wizard.getByText('指标复算搭档', { exact: true }).click()
+    assert.equal(await example.isChecked(), false)
+    await example.check()
+    await shot('metric-team')
+    await button('添加').click()
+    await page.waitForFunction(() => document.querySelector('.cete_composer_input')?.value.includes('订单表'))
+    const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
+    const room = bots.find(bot => bot.kind === 'room')
+    assert.equal(room.roomMode, 'once')
+    assert.equal(room.memberIds.length, 2)
+    assert.equal(room.messageCount, 0)
+    assert.doesNotMatch(room.channelMemory, /订单表/)
+    console.log('Team examples stay in an editable, unsent draft')
+  })
   await boot(join(sandbox, 'first-project'), async (app, page, shot) => {
     const welcome = page.locator('.cete_try')
     const editor = page.locator('.cete_composer_input')
@@ -704,22 +730,60 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem('test-source-draft')), null)
     console.log('restore and local storage isolation OK')
   })
+  for (const [file, reason] of [['bots.json', 'roster'], ['tasks.sqlite', 'database']]) {
+    const broken = join(sandbox, 'damaged-' + reason)
+    const path = join(broken, 'data', file)
+    mkdirSync(join(broken, 'data'), { recursive: true })
+    const original = 'bad fixture '.repeat(64)
+    writeFileSync(path, original)
+    await boot(broken, async (app, page) => {
+      await page.getByText('工作区暂时无法打开').waitFor()
+      await page.getByText(new RegExp('[(]' + reason + '[)]')).waitFor()
+      assert.equal(readFileSync(path, 'utf8'), original)
+      assert.equal(await app.evaluate(({ app }) => app.getAppMetrics().some(p => p.name === 'Cete Workspace')), false)
+      await page.getByText('从备份恢复').waitFor()
+      assert.ok(existsSync(join(broken, 'logs', 'recovery.jsonl')))
+    })
+    console.log(file, 'isolated startup recovery OK')
+  }
   const damaged = join(sandbox, 'damaged')
   mkdirSync(damaged)
   writeFileSync(join(damaged, 'settings.json'), '{')
   await boot(damaged, async (_app, page, shot) => {
     await page.getByText('工作区暂时无法打开').waitFor()
+    await page.getByText(/无法读取应用设置/).waitFor()
+    await page.getByText('重置设置并保留原文件').waitFor()
     await shot('startup-failure')
     console.log('inline startup failure OK')
   })
   await boot(join(sandbox, 'empty'), async (app, page) => {
     await page.locator('.cete_composer_input').waitFor()
-    await app.evaluate(({ app }) => {
+    const crash = () => app.evaluate(({ app }) => {
       const worker = app.getAppMetrics().find(p => p.name === 'Cete Workspace')
       if (!worker) throw Error('No local test workspace process')
       process.kill(worker.pid)
     })
+    for (let i = 0; i < 2; i++) {
+      const loaded = page.waitForEvent('load', { timeout: 12000 })
+      await crash()
+      await loaded
+      await page.locator('.cete_composer_input').waitFor()
+    }
+    await crash()
     await page.getByText('工作区暂时无法打开').waitFor()
-    console.log('worker loss OK')
+    await page.getByText(/已停止自动重试/).waitFor()
+    await page.getByText('从备份恢复').waitFor()
+    await page.getByText('重新启动').waitFor()
+    await app.evaluate(({ dialog }) => {
+      dialog.showSaveDialog = async () => {
+        globalThis.reportRequested = true
+        return { canceled: true }
+      }
+    })
+    // These links are intercepted in main. No renderer navigation should complete.
+    await page.getByText('导出诊断报告').click({ noWaitAfter: true })
+    for (let i = 0; i < 40 && !await app.evaluate(() => globalThis.reportRequested); i++) await page.waitForTimeout(50)
+    assert.equal(await app.evaluate(() => globalThis.reportRequested), true)
+    console.log('Two worker restarts, crash-loop protection and independent recovery actions OK')
   })
 } finally { rmSync(sandbox, { recursive: true, force: true, maxRetries: 5 }) }

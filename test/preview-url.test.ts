@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { previewUrl } from '../src/client/workbench/previewUrl.ts'
+import { previewUrl } from '../packages/workbench/src/components/markdown/previewUrl.ts'
 
 const origin = 'https://workbench.example'
 

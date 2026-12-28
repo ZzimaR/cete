@@ -1,6 +1,4 @@
-import { localize, t, useLocaleRefresh } from './i18n.ts'
-import { ensureCeteStyles } from './styles.ts'
-import { useWorkbenchPreferences } from './workbenchPreferences.ts'
+import { localize, t, useLocaleRefresh, ensureCeteStyles, useWorkbenchPreferences } from '@cete/workbench'
 
 interface ToolViewProps {
   toolName: string
@@ -25,6 +23,8 @@ const TOOL_LABELS: Record<string, string> = localize({
   cete_attachment_upload: t("Cete 上传附件"),
   cete_attachment_download: t("Cete 读取附件"),
 })
+
+export const toolCardNames = Object.keys(TOOL_LABELS)
 
 function safeParseJson(raw?: string): Record<string, unknown> {
   if (!raw) return {}

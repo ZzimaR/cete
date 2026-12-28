@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { BotRecord, ReplyGroup, RoomMode } from '../../shared/types.ts'
+import type { BotRecord, ReplyGroup, RoomMode } from '@cete/contracts/types.ts'
 
 export interface QueuedTurn {
   bot: BotRecord

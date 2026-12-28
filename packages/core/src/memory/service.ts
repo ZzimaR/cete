@@ -5,14 +5,16 @@ import { JudgmentFeedback, installFeedback } from './feedback.ts'
 import { conflictTargets, installOrganization, MemoryOrganization } from './organization.ts'
 import { Consolidations, installConsolidations } from './consolidation.ts'
 import { evidenceById, installEvidence, reviewSupport, type LessonRef } from './evidence.ts'
-import type { CollabTaskRecord } from '../../shared/types.ts'
+import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import type { MessageRecord, MemoryRecord, MemoryScope, MemoryStatus, MemorySuggestionAction, MemoryType } from '../../shared/types.ts'
+import type { MessageRecord, MemoryRecord, MemoryScope, MemoryStatus, MemorySuggestionAction, MemoryType } from '@cete/contracts/types.ts'
 import { calendarDates, DAY_MS, installHistory, retention } from './lifecycle.ts'
 import { CeteError } from '../errors.ts'
+import { fileRevision } from '../persistence.ts'
+import { isDamagedDatabase, setDatabaseAside } from '../storage/damaged.ts'
 
 const MAX_MEMORY_CONTENT_CHARS = 4_000
 const MAX_TAGS = 16
@@ -233,7 +235,31 @@ export class CeteMemoryService {
     const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
     if (!sqlite) throw new CeteError('Cete memory requires SQLite in the DSH runtime.', 'CETE_AGENT_UNAVAILABLE')
     mkdirSync(this.dataDir, { recursive: true })
+    const revision = fileRevision(this.filename())
+    try {
+      return this.db = this.open(sqlite)
+    } catch (error) {
+      if (!isDamagedDatabase(error) || !setDatabaseAside(this.dataDir, 'memory', this.filename(), revision)) throw error
+      console.warn('[cete] the memory database is damaged and was replaced')
+      return this.db = this.open(sqlite)
+    }
+  }
+
+  private open(sqlite: typeof import('node:sqlite')): DatabaseSync {
     const db = new sqlite.DatabaseSync(this.filename())
+    try {
+      db.exec('PRAGMA busy_timeout = 5000')
+      const check = db.prepare('PRAGMA quick_check(1)').get()?.quick_check
+      if (check !== 'ok') throw Object.assign(Error('Damaged memory database'), { errcode: 11 })
+      this.install(db)
+      return db
+    } catch (error) {
+      db.close()
+      throw error
+    }
+  }
+
+  private install(db: DatabaseSync): void {
     installMemorySchema(db)
     // Forward-compatible column migration for existing memory.sqlite files
     const cols = new Set(
@@ -261,8 +287,6 @@ export class CeteMemoryService {
       bot TEXT NOT NULL, session TEXT NOT NULL, message TEXT NOT NULL,
       PRIMARY KEY(bot, session, message)
     ) WITHOUT ROWID`)
-    this.db = db
-    return db
   }
 
   private syncFts(db: DatabaseSync, record: MemoryRecord): void {

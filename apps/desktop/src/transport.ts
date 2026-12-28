@@ -1,10 +1,14 @@
-import type { DesktopSettings } from '../../../src/shared/desktop.ts'
+import type { DesktopAppearance, DesktopSettings } from '@cete/contracts/desktop.ts'
+import type { ThemeName } from '@cete/workbench/themes'
+
+export type TrayAppearance = DesktopAppearance & { palette: ThemeName }
 
 export type TraySummary = {
   provider: string; input: number; cached: number; output: number; active: number; tasks: number; unread: number
 }
 
 export type Command =
+  | { kind: 'page'; id: number; text?: string }
   | { kind: 'overview' }
   | { kind: 'configure'; settings: DesktopSettings; keys: Record<string, string> }
   | { kind: 'request'; id: number; url: string; contentType: string; method: string; body?: Uint8Array }
@@ -12,7 +16,13 @@ export type Command =
   | { kind: 'check-exit' }
   | { kind: 'stop' }
 
+export type Failure = 'worker' | 'start' | 'settings' | 'roster' | 'database' | 'permission' | 'view' | 'backup' | 'restore'
 export type Reply =
+  | { kind: 'startup-failure'; reason: Failure }
+  | { kind: 'snapshot-failed' }
+  | { kind: 'browse'; id: number; url: string }
+  | { kind: 'browse-cancel'; id: number }
+  | { kind: 'extensions-invalid' }
   | { kind: 'overview'; summary?: TraySummary }
   | { kind: 'ready' }
   | { kind: 'activity'; busy: boolean }

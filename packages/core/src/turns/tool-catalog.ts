@@ -1,11 +1,10 @@
-import type { Context } from '@deepseek-ai/cordis'
-import type { HostToolInfo } from '../../shared/types.ts'
+import type { Context, ToolInfo } from '../services.ts'
+import type { HostToolInfo } from '@cete/contracts/types.ts'
 import type { CeteStore } from '../store.ts'
 import { safeGetService } from '../services.ts'
 import { getDeniedAgentTools } from './agent-tool-policy.ts'
 
-type Definition = { name: string; description?: string }
-type Registry = { definitions?: (scope?: object) => readonly Definition[]; getAll?: (scope?: object) => readonly Definition[] }
+type Registry = { definitions?: (scope?: object) => readonly ToolInfo[]; getAll?: (scope?: object) => readonly ToolInfo[] }
 
 // DSH 0.3 exposes the selected root registry. A preset can mount it only inside the Agent scope.
 export function visibleTools(tools?: Registry, scope?: object) {
@@ -24,7 +23,7 @@ export class ToolCatalog {
 
   constructor(private readonly ctx: Context, private readonly store: CeteStore) {}
 
-  recordPreset(defs: readonly { name: string; description?: string }[] | undefined): void {
+  recordPreset(defs: readonly ToolInfo[] | undefined): void {
     if (!defs || defs.length === 0) return
     const globalNames = new Set(
       visibleTools(safeGetService<Registry>(this.ctx, 'tools'))
@@ -35,37 +34,6 @@ export class ToolCatalog {
       if (!this.discoveredPresetTools.has(def.name)) {
         this.discoveredPresetTools.set(def.name, def.description ?? '')
       }
-    }
-  }
-
-  private async probePresetTools(): Promise<void> {
-    const presets = safeGetService<{
-      resolve?: (id?: string) => Promise<{ id: string; broken?: unknown }>
-      mount?: (ctx: Context, id?: string) => Promise<unknown>
-    }>(this.ctx, 'agentPresets')
-    if (!presets || typeof presets.resolve !== 'function' || typeof presets.mount !== 'function') return
-    try {
-      const resolved = await presets.resolve()
-      if (!resolved || resolved.broken !== undefined) return
-      const probeTools: Array<{ name: string; description?: string }> = []
-      const fakeTools = {
-        register: (def: { name?: string; description?: string }) => {
-          if (def?.name) probeTools.push({ name: def.name, description: def.description ?? '' })
-          return () => {}
-        },
-        definitions: () => probeTools,
-        getAll: () => probeTools,
-      }
-      const probeCtx = {
-        get: (key: string) => (key === 'tools' ? fakeTools : safeGetService(this.ctx, key)),
-        plugin: () => {},
-        on: () => () => {},
-        effect: () => () => {},
-      } as unknown as Context
-      await presets.mount(probeCtx, resolved.id)
-      this.recordPreset(probeTools)
-    } catch {
-      // Best-effort probe; live Agent turns will also populate discoveredPresetTools.
     }
   }
 
@@ -85,8 +53,9 @@ export class ToolCatalog {
   }
 
   async effective(botId?: string): Promise<HostToolInfo[]> {
-    if (!this.discoveredPresetTools.size && safeGetService(this.ctx, 'agentPresets')) {
-      this.probe ??= this.probePresetTools()
+    const presets = this.ctx.agentPresets
+    if (presets && !this.discoveredPresetTools.size) {
+      this.probe ??= presets.listTools().then(tools => this.recordPreset(tools))
       await this.probe
     }
     const base = this.list()
@@ -96,7 +65,8 @@ export class ToolCatalog {
     const denied = new Set(getDeniedAgentTools(bot))
     return base.map(t => ({
       ...t,
-      denied: bot.mode === 'chat' || bot.modelConfig.source === 'custom' || denied.has(t.name),
+      denied: bot.mode === 'chat' || bot.modelConfig.source === 'custom' || denied.has(t.name) ||
+        this.ctx.canUseTool?.(bot.id, t.name, bot.permissionPreset === 'read-only') === false,
     }))
   }
 }

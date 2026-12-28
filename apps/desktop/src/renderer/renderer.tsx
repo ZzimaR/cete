@@ -1,11 +1,15 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useState } from 'react'
-import { WorkbenchPanel } from '../../../src/client/WorkbenchPanel.tsx'
-import type { ConfigPageForm } from '../../../src/client/ConfigPage.tsx'
-import { useWorkbenchPreferences } from '../../../src/client/workbenchPreferences.ts'
-import { getLocale, installLocaleBridge, useLocaleRefresh } from '../../../src/client/i18n.ts'
-import type { DesktopSettings } from '../../../src/shared/desktop.ts'
-import { isCustomProviderId } from '../../../src/shared/providers.ts'
+import {
+  WorkbenchPanel,
+  type ConfigPageForm,
+  useWorkbenchPreferences,
+  getLocale,
+  installLocaleBridge,
+  useLocaleRefresh,
+} from '@cete/workbench'
+import type { DesktopSettings } from '@cete/contracts/desktop.ts'
+import { isCustomProviderId } from '@cete/contracts/providers.ts'
 
 const host = window.ceteDesktop!
 installLocaleBridge()

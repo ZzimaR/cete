@@ -1,4 +1,4 @@
-import type { MessageUsage } from '../../shared/types.ts'
+import type { MessageUsage } from '@cete/contracts/types.ts'
 
 export interface ProviderUsage {
   /** DSH separates fresh input from cache reads and writes. */

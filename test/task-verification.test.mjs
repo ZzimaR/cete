@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { createCeteFetchRoutes } from '../lib/index.js'
+import { createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
@@ -274,7 +274,7 @@ test('A whole-delivery vocabulary survives takeover, blocks malformed output and
 })
 
 test('Chat delivery preserves the original text, including the header, and ignores unrelated objects', async () => {
-  const { renderChatDelivery, resultHeading } = await import('../src/host/tasks/acceptance.ts')
+  const { renderChatDelivery, resultHeading } = await import('../packages/core/src/tasks/acceptance.ts')
   const body = 'The instrument did not return any readings.\nThe prior PROCEED decision is obsolete.'
   for (const deliverable of [
     'DEFER\n\n' + body, 'PROCEED', 'SEND BACK\r\n  - ' + body,
@@ -319,11 +319,11 @@ test('Long assignments keep their final constraints and every waiting handoff ac
 })
 
 test('Both tool carriers share delegation fields and the plain-task path needs no result protocol', async () => {
-  const { acceptanceContext } = await import('../src/host/tasks/acceptance.ts')
-  const { delegationOptions } = await import('../src/host/collaboration/turn-tools.ts')
-  const { delegationParameters, CETE_DELEGATE_ASYNC_TOOL_SCHEMA } = await import('../src/host/collaboration/tool-schemas.ts')
-  const schema = CETE_DELEGATE_ASYNC_TOOL_SCHEMA.parameters
-  for (const [key, { required, ...field }] of Object.entries(delegationParameters)) {
+  const { acceptanceContext } = await import('../packages/core/src/tasks/acceptance.ts')
+  const { delegationOptions } = await import('../packages/core/src/collaboration/turn-tools.ts')
+  const { chatToolSchema, delegationTool } = await import('../packages/core/src/collaboration/tool-schemas.ts')
+  const schema = chatToolSchema(delegationTool).parameters
+  for (const [key, { required, ...field }] of Object.entries(delegationTool.parameters)) {
     assert.equal(schema.required.includes(key), !!required)
     assert.deepEqual(schema.properties[key], field)
   }

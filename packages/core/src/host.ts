@@ -1,0 +1,10 @@
+/** Shared host composition. Browser code only consumes @cete/contracts and @cete/workbench. */
+export { CeteRuntime } from './engine.ts'
+export { CeteStore, normalizeAndValidateCwd, normalizeAndValidateExtraCwds } from './store.ts'
+export { readCeteConfig, type RawCeteConfig } from './config.ts'
+export { registerCeteTools } from './tools.ts'
+export { createCeteFetchRoutes } from './routes.ts'
+export { listHostModels } from './model-routing.ts'
+export type { AgentContext, AgentPreset, AgentPresets, Context, ToolInfo } from './services.ts'
+export type { TurnMessageFactory } from './turns/protocol.ts'
+export type { ApprovalDesk, ApprovalOutcome } from './approvals.ts'

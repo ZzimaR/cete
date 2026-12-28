@@ -1,5 +1,5 @@
-import { ASSIGNMENT_GUIDANCE, DELIVERY_GUIDANCE } from '../../shared/roles.ts'
-import type { BotRecord, RoomMode } from '../../shared/types.ts'
+import { ASSIGNMENT_GUIDANCE, DELIVERY_GUIDANCE } from '@cete/contracts/roles.ts'
+import type { BotRecord, RoomMode } from '@cete/contracts/types.ts'
 import { communicationProfile, describeBotCapabilities, speakerCapabilityHint } from './router.ts'
 
 function buildCapabilityGuidance(

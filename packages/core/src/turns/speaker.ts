@@ -1,17 +1,17 @@
-import { historyTarget } from '../../shared/sessions/catalog.ts'
+import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import { isUserCorrection } from '../memory/extraction.ts'
-import { updateThinking, type ThinkingTime } from '../../shared/thinking.ts'
-import type { Context } from '@deepseek-ai/cordis'
-import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, RoomMode, ToolStep } from '../../shared/types.ts'
-import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '../../shared/butler.ts'
+import { updateThinking, type ThinkingTime } from '@cete/contracts/thinking.ts'
+import type { Context } from '../services.ts'
+import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, RoomMode, ToolStep } from '@cete/contracts/types.ts'
+import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '@cete/contracts/butler.ts'
 import { buildDmRosterHint, buildRoomContextHint } from '../collaboration/prompts.ts'
 import { forbidsPublicHandoff, isPersonalLookup } from '../collaboration/router.ts'
 import { selectHandoffTargets, type QueuedTurn, type RoomTurnOutcome } from '../collaboration/room-queue.ts'
-import { MAX_DM_DEPTH } from '../collaboration/turn-tools.ts'
+import { collaborationToolAccess } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { buildAgentPrompt, buildChatHistory, buildConversationEntries, fitConversation } from '../context/conversation.ts'
 import { prepareHistory } from '../context/history.ts'
-import { countTokens } from '../../shared/token-count.ts'
+import { countTokens } from '@cete/contracts/token-count.ts'
 import { currentDateHint } from '../context/date.ts'
 import type { ConversationMaintenance } from '../context/maintenance.ts'
 import type { AskOptions } from '../engine.ts'
@@ -24,8 +24,8 @@ import type { CollaborationContext } from '../tasks/executor.ts'
 import type { CeteTaskInboxService } from '../tasks/service.ts'
 import { combineSignalsWithWatchdog } from '../watchdog.ts'
 import { runCustomOpenAiTurn } from './custom-openai.ts'
-import type { DshAgentRunner } from './dsh-agent.ts'
-import type { DshChatRunner } from './dsh-chat.ts'
+import type { AgentTurnRunner } from './agent.ts'
+import type { ChatTurnRunner } from './chat.ts'
 import type { TurnOutput, TurnStreamCallbacks } from './types.ts'
 
 const ROUNDTABLE_PASS_RE = /^`?\[PASS\]`?[.。!！]?$/i
@@ -47,8 +47,8 @@ interface SpeakerServices {
   scheduler: AgentScheduler
   memory: CeteMemoryService
   maintenance: ConversationMaintenance
-  agentRunner: DshAgentRunner
-  chatRunner: DshChatRunner
+  agentRunner: AgentTurnRunner
+  chatRunner: ChatTurnRunner
 }
 
 interface SpeakerRun {
@@ -112,10 +112,7 @@ async function runModel(
   const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
   if (!stack.includes(speaker.id)) stack.push(speaker.id)
   const canUseDmTool = !separateReplies && !personalLookup && route.source === 'dsh'
-    && stack.length < MAX_DM_DEPTH
-    && collabContext.dmBudget.remaining > 0
-    && !(speaker.deniedTools ?? []).includes('cete_dm')
-    && collabContext.peers.some(p => p.kind === 'bot' && p.id !== speaker.id && !stack.includes(p.id))
+    && collaborationToolAccess(speaker.mode, speaker, collabContext, stack).consult
   const roomHint = target.kind === 'room'
     ? buildRoomContextHint(
         speaker,
@@ -325,6 +322,14 @@ export async function executeSpeakerTurn(
         emit({ type: 'text-delta', runId, botId: speaker.id, delta })
       },
       onWaiting: () => { if (!turnController.signal.aborted) turnWatchdog.touch() },
+      onRetry: (notice, discarded) => {
+        if (turnController.signal.aborted) return
+        turnWatchdog.touch(notice.delayMs)
+        thinking = updateThinking(thinking, false)
+        partialText = partialText.slice(0, partialText.length - discarded.text)
+        partialReasoning = partialReasoning.slice(0, partialReasoning.length - discarded.reasoning)
+        emit({ type: 'model-retry', runId, botId: speaker.id, notice, discarded })
+      },
       onToolCall: (step) => {
         if (turnController.signal.aborted) return
         turnWatchdog.touch()

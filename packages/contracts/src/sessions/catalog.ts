@@ -1,4 +1,4 @@
-import type { AgentPermissionPreset } from '../types.ts'
+import { isAgentPermissionPreset, type AgentPermissionPreset } from '../types.ts'
 
 export interface SessionProject {
   /** An empty path explicitly selects the managed workspace. */
@@ -129,7 +129,7 @@ function validCatalog(data: unknown, targetId: string): data is SessionCatalogDa
     if (item.project !== undefined && (item.legacy || typeof item.project?.cwd !== 'string' ||
       (item.project.extraCwds !== undefined && (!Array.isArray(item.project.extraCwds) ||
         item.project.extraCwds.some((path: unknown) => typeof path !== 'string'))))) return false
-    if (item.permission !== undefined && !['read-only', 'workspace-write', 'auto', 'danger-full-access'].includes(item.permission)) return false
+    if (item.permission !== undefined && !isAgentPermissionPreset(item.permission)) return false
     if (item.reasoningEffort !== undefined && !validEffort(item.reasoningEffort)) return false
     if (!validTimestamps(item)) return false
     ids.add(item.id)

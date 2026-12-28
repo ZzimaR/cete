@@ -3,12 +3,12 @@ import test from 'node:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { testCustomModelEndpoint } from '../src/host/custom-model.ts'
-import { buildConversationEntries } from '../src/host/context/conversation.ts'
-import { CeteRuntime, CeteStore } from '../lib/index.js'
-import { addQuote, buildQuotePreview, formatQuotedContext, MAX_QUOTES, quotesOf, sanitizeMessageQuote, sanitizeQuotes } from '../src/shared/quote.ts'
-import { countTokens } from '../src/shared/token-count.ts'
-import type { MessageRecord } from '../src/shared/types.ts'
+import { testCustomModelEndpoint } from '../packages/core/src/custom-model.ts'
+import { buildConversationEntries } from '../packages/core/src/context/conversation.ts'
+import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { addQuote, buildQuotePreview, formatQuotedContext, MAX_QUOTES, quotesOf, sanitizeMessageQuote, sanitizeQuotes } from '../packages/contracts/src/quote.ts'
+import { countTokens } from '../packages/contracts/src/token-count.ts'
+import type { MessageRecord } from '../packages/contracts/src/types.ts'
 
 test('testCustomModelEndpoint scopes saved keys to exact URL and filters invalid/leaked IDs', async t => {
   const calls: Array<{ url: string; auth: string | null }> = []

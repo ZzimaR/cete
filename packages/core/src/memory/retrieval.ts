@@ -1,10 +1,10 @@
 import { diversify, rankCompanions, duplicateKey } from './diversity.ts'
-import { collectExceptions, type Consolidation } from '../../shared/consolidation.ts'
-import { formatRule, readRule } from '../../shared/lesson-rules.ts'
+import { collectExceptions, type Consolidation } from '@cete/contracts/consolidation.ts'
+import { formatRule, readRule } from '@cete/contracts/lesson-rules.ts'
 import { supportBonus } from './evidence.ts'
 import { assembleAtlas } from './atlas-assembly.ts'
 import type { AtlasRead } from './atlas-reader.ts'
-import type { AtlasSource, MemoryRecord, MessageRecord } from '../../shared/types.ts'
+import type { AtlasSource, MemoryRecord, MessageRecord } from '@cete/contracts/types.ts'
 import { estimateTokens } from '../context/budget.ts'
 import type { CeteMemoryService, MemoryAudience } from './service.ts'
 

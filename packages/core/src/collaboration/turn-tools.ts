@@ -1,10 +1,35 @@
-import type { SessionId } from '@deepseek-ai/dsh-session'
-import type { BotRecord, CollabTaskRecord, ToolStep } from '../../shared/types.ts'
+import type { BotRecord, CollabTaskRecord, ToolStep } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import type { CollaborationContext } from '../tasks/executor.ts'
+import type { SessionId } from '../turns/protocol.ts'
+import { askUserTool, CONSULTATION_TOOL_NAME, delegationTool, handoffTool, taskStatusTool } from './tool-schemas.ts'
 
 export const MAX_DM_DEPTH = 3
+
+/** Eligibility when advertising tools. The collaboration service checks access again at dispatch. */
+export function collaborationToolAccess(
+  mode: 'agent' | 'chat',
+  bot: BotRecord,
+  context: CollaborationContext | undefined,
+  dmStack: readonly string[],
+) {
+  const peers = context?.peers.filter(peer => peer.kind === 'bot' && peer.id !== bot.id && !dmStack.includes(peer.id)) ?? []
+  const denied = bot.deniedTools ?? []
+  const consult = peers.length > 0 && dmStack.length < MAX_DM_DEPTH &&
+    (context?.dmBudget.remaining ?? 0) > 0 && !denied.includes(CONSULTATION_TOOL_NAME)
+  const canReadStatus = !denied.includes(taskStatusTool.name)
+  return {
+    peers,
+    consult,
+    delegate: consult && !context?.reviewOnly && !context?.privateConsultation && !denied.includes(delegationTool.name),
+    readAssignedTasks: Boolean(context?.taskReadIds?.length) && canReadStatus,
+    browseTaskStatus: consult && !context?.freshEvidence && canReadStatus,
+    // Chat receives the public handoff and question grants from its caller.
+    handoff: Boolean(context?.room && context.allowHandoff) && (mode === 'chat' || peers.length > 0 && !denied.includes(handoffTool.name)),
+    askUser: mode === 'chat' || !denied.includes(askUserTool.name),
+  }
+}
 
 export interface DelegationOptions {
   dependsOnTaskIds?: string[]

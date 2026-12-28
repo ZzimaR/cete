@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { clampOffset, cropArea } from '../src/client/avatars/crop.ts'
-import { AvatarPhotos, MAX_PHOTO_BYTES } from '../src/host/avatars.ts'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../lib/index.js'
+import { clampOffset, cropArea } from '../packages/workbench/src/components/avatars/crop.ts'
+import { AvatarPhotos, MAX_PHOTO_BYTES } from '../packages/core/src/avatars.ts'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const png = (seed: number) => Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(24, seed)])

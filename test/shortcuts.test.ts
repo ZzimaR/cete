@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { shortcutFor, shortcutKeys } from '../src/client/shortcuts.ts'
-import { holdOrder } from '../src/client/workbench/useSteadyOrder.ts'
+import { shortcutFor, shortcutKeys } from '../packages/workbench/src/components/ui/shortcuts.ts'
+import { holdOrder } from '../packages/workbench/src/components/ui/useSteadyOrder.ts'
 
 const press = (code: string, held: { ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean; shiftKey?: boolean } = {}) => ({
   altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...held, code, key: code.replace(/^(Key|Digit)/, '').toLowerCase(),

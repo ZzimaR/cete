@@ -1,4 +1,4 @@
-import type { Budget, Price, UsageChange, UsageReport, Totals, Breakdown } from '../shared/usage.ts'
+import type { Budget, Price, UsageChange, UsageReport, Totals, Breakdown } from '@cete/contracts/usage.ts'
 import type { CeteTaskInboxService } from './tasks/service.ts'
 import type { ResolvedRoute } from './model-routing.ts'
 import { CeteError } from './errors.ts'

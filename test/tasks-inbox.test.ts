@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { CeteRuntime, CeteStore, createCeteFetchRoutes, registerCeteTools } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes, registerCeteTools } from '../packages/dsh-plugin/lib/index.js'
 
 function createTempDir(): string {
   return mkdtempSync(join(tmpdir(), 'dsh-cete-tasks-test-'))
@@ -93,7 +93,7 @@ test('Phase 4 & 5: explicit cete_handoff, async task delegation, persistent Inbo
       assert.equal(task.mode, 'public')
       assert.equal(task.status, 'completed')
       assert.equal(task.objective, '请 Orca 公开汇报详细数据')
-      const query = (handoffRuntime as unknown as {queryTaskStatusSummary(id: string, ctx: {conversationId:string}):string})
+      const query = (handoffRuntime as unknown as { collaboration: { queryTaskStatusSummary(id: string, ctx: { conversationId: string }): string } }).collaboration
       assert.match(query.queryTaskStatusSummary(task.id, {conversationId: botA.id}), /未找到任务/)
       assert.match(query.queryTaskStatusSummary(task.id, {conversationId: room.id}), /公开汇报详细数据/)
     } finally {

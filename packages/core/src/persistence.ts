@@ -47,7 +47,7 @@ export function fileRevision(filePath: string): string | undefined {
 export function atomicWriteJson(filePath: string, data: unknown, trackRevision = false): string | undefined {
   mkdirSync(resolve(filePath, '..'), { recursive: true })
   const tmpPath = `${filePath}.${randomUUID().slice(0, 8)}.tmp`
-  writeFileSync(tmpPath, JSON.stringify(data, null, 2) + '\n', 'utf8')
+  writeFileSync(tmpPath, JSON.stringify(data, null, 2) + '\n', { encoding: 'utf8', flush: true, flag: 'wx', mode: 0o600 })
   const revision = trackRevision ? fileRevision(tmpPath) : undefined
   renameSync(tmpPath, filePath)
   return revision

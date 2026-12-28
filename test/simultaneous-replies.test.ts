@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../lib/index.js'
-import { unfinishedEvents } from '../src/host/messages/replay.ts'
-import { inAddressedOrder } from '../src/shared/sessions/reply-group.ts'
-import type { CeteStreamEvent, MessageRecord } from '../src/shared/types.ts'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { unfinishedEvents } from '../packages/core/src/messages/replay.ts'
+import { inAddressedOrder } from '../packages/contracts/src/sessions/reply-group.ts'
+import type { CeteStreamEvent, MessageRecord } from '../packages/contracts/src/types.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 interface Call {

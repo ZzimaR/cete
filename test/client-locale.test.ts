@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { displayBotName, displayTaskMessage, installLocaleBridge, t } from '../src/client/i18n.ts'
-import { STARTER_PROMPTS } from '../src/client/workbench/starterPrompts.ts'
+import { displayBotName, displayTaskMessage, installLocaleBridge, t } from '../packages/workbench/src/i18n/index.ts'
+import { STARTER_PROMPTS } from '../packages/workbench/src/features/onboarding/starterPrompts.ts'
 
 test('switching languages updates persisted Butler labels, prompts and completed turn metadata', () => {
   let locale = 'zh-CN'

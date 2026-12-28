@@ -11,12 +11,12 @@ import {
   CeteRuntime,
   nextCronMs,
   estimateTokens,
-} from '../lib/index.js'
-import { truncateToTokenBudget } from '../src/host/context/budget.ts'
-import { createMentionIndex, isDirectAssignment } from '../src/shared/mentions.ts'
-import { parseSpeakers } from '../src/host/collaboration/router.ts'
-import { coordinateFileWrites } from '../src/host/execution/file-writes.ts'
-import { ceteApi } from '../src/client/api.ts'
+} from '../packages/dsh-plugin/lib/index.js'
+import { truncateToTokenBudget } from '../packages/core/src/context/budget.ts'
+import { createMentionIndex, isDirectAssignment } from '../packages/contracts/src/mentions.ts'
+import { parseSpeakers } from '../packages/core/src/collaboration/router.ts'
+import { coordinateFileWrites } from '../packages/core/src/execution/file-writes.ts'
+import { ceteApi } from '../packages/workbench/src/api/index.ts'
 import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 
 test('M5: getAttachment rejects sibling-prefix traversal and current-directory entries', (t) => {

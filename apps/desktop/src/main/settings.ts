@@ -1,8 +1,9 @@
+import { MAX_TOOL_STEPS } from '@cete/contracts/tools.ts'
 import { safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync, existsSync, realpathSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { CredentialStorage, CustomProviderUpsert, DesktopSettings, SettingsPatch } from '../../../src/shared/desktop.ts'
+import type { CredentialStorage, CustomProviderUpsert, DesktopSettings, SettingsPatch } from '@cete/contracts/desktop.ts'
 
 import {
   isBuiltInProvider,
@@ -19,8 +20,8 @@ import {
   type CustomProvider,
   type CustomProviderId,
   type ProviderId,
-} from '../../../src/shared/providers.ts'
-import { defaultEffort, supportedEfforts, type Effort } from '../../../src/shared/reasoning.ts'
+} from '@cete/contracts/providers.ts'
+import { defaultEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
 
 type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort; models?: string[]; enabled?: string[] }
 interface Stored {
@@ -114,7 +115,7 @@ function apply(stored: Stored, patch: SettingsPatch) {
     ...(cachedModels !== undefined ? { models: cachedModels } : {}),
   }
   if (typeof patch.maxToolSteps === 'number' && Number.isFinite(patch.maxToolSteps)) {
-    stored.maxToolSteps = Math.max(1, Math.min(32, Math.floor(patch.maxToolSteps)))
+    stored.maxToolSteps = Math.max(1, Math.min(MAX_TOOL_STEPS, Math.floor(patch.maxToolSteps)))
   }
   for (const name of ['notifications', 'closeToTray', 'startAtLogin'] as const) {
     if (typeof patch[name] === 'boolean') stored[name] = patch[name]
@@ -340,7 +341,7 @@ export class Preferences {
       next.model = next.profiles[official]?.model ?? providers[official].model
     }
 
-    writeFileSync(this.file + '.tmp', JSON.stringify(next, null, 2), { mode: 0o600 })
+    writeFileSync(this.file + '.tmp', JSON.stringify(next, null, 2), { mode: 0o600, flush: true })
     renameSync(this.file + '.tmp', this.file)
     for (const [id, entry] of keyUpdates) {
       if (entry === null || !entry.key) this.keys.delete(id)

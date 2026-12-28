@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
-import type { BackupMode, BackupPreview, BackupStatus } from '../../../src/shared/desktop.ts'
-import { readProfile, readSnapshot, saveSnapshot, writeProfile, type Snapshot } from './portable.ts'
+import type { BackupMode, BackupPreview, BackupStatus } from '@cete/contracts/desktop.ts'
+import { readProfile, readSnapshot, saveSnapshot, writeProfile, type Snapshot } from '../storage/portable.ts'
 
 interface Request {
   token: string
@@ -17,7 +17,7 @@ function validMode(mode: string): mode is BackupMode {
 
 function writeMarker(file: string, value: object) {
   const temp = file + '-' + randomUUID()
-  writeFileSync(temp, JSON.stringify(value), { mode: 0o600, flag: 'wx' })
+  writeFileSync(temp, JSON.stringify(value), { mode: 0o600, flag: 'wx', flush: true })
   renameSync(temp, file)
 }
 
