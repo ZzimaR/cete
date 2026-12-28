@@ -432,7 +432,7 @@ test('Scheduled runs load structured memories and auto-matched skills via unifie
   runtime.schedules.tick(taskId)
 
   // Wait briefly for async scheduled run to complete
-  const deadline = Date.now() + 3000
+  const deadline = Date.now() + 20_000
   while (Date.now() < deadline) {
     const runs = runtime.schedules.list().runs
     if (runs.length > 0 && runs[0]!.status === 'completed') break

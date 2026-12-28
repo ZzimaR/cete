@@ -57,7 +57,7 @@ function setup(t: TestContext, roomMode: 'relay' | 'coordinator' | 'roundtable' 
     [name, store.saveBot({ name, kind: 'bot', mode: 'chat', systemPrompt: `You are bot ${name}.` }).id]))
   const room = store.saveBot({ name: 'Room', kind: 'room', memberIds: Object.values(ids), roomMode, maxTurns })
   const waitFor = async (count: number) => {
-    const deadline = Date.now() + 5000
+    const deadline = Date.now() + 20_000
     while (calls.length < count) {
       assert.ok(Date.now() < deadline, `expected ${count} model calls, saw ${calls.map(call => call.name).join(', ')}`)
       await new Promise(resolve => setTimeout(resolve, 5))

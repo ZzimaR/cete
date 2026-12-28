@@ -1,11 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-/** Core tables shared by the runtime and offline profile restore. */
+/** Connection settings. SQLite refuses them inside a transaction. */
+export function configureMemoryDatabase(db: DatabaseSync) {
+  db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA temp_store = MEMORY')
+}
+
+/** Core tables shared by the runtime and offline profile restore. Run it inside a transaction, so it reaches the disk once. */
 export function installMemorySchema(db: DatabaseSync) {
   db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA temp_store = MEMORY;
-    PRAGMA busy_timeout = 5000;
     CREATE TABLE IF NOT EXISTS memories (
       id TEXT PRIMARY KEY,
       scope TEXT NOT NULL,

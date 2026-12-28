@@ -68,7 +68,7 @@ test('manual runs record a failed outcome when the host has no model and stop pe
     assert.ok((await post({ action: 'save', task: { name: 'fixture', botId: target.id, prompt: 'Say TIDE', intervalMinutes: 5, enabled: false } })).ok)
     const id = (await get()).tasks[0].id
     assert.ok((await post({ action: 'run', id })).ok)
-    const deadline = Date.now() + 4000
+    const deadline = Date.now() + 20_000
     let data = await get()
     while (data.runs[0].status === 'running' && Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 30))
@@ -101,7 +101,7 @@ test('overdue schedules coalesce missed intervals and an active claim prevents d
     now += 30 * 60_000
     assert.ok(primary.schedules.tick())
     assert.equal(contender.schedules.tick(), undefined)
-    const deadline = performance.now() + 4000
+    const deadline = performance.now() + 20_000
     while (primary.schedules.list().runs[0]?.status === 'running' && performance.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 15))
     }

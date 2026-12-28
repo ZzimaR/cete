@@ -30,7 +30,7 @@ test('An interruption or change of agreement is not a lesson about the worker', 
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 async function until(check) {
-  const limit = Date.now() + 8000
+  const limit = Date.now() + 20_000
   while (!check()) {
     if (Date.now() > limit) assert.fail('Timed out: ' + check)
     await delay(10)

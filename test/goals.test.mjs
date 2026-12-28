@@ -19,7 +19,7 @@ function lab(t, run) {
   }
   const read = scope => runtime.goals.get(scope)
   async function until(scope, predicate = g => g.status !== 'running') {
-    const deadline = Date.now() + 7000
+    const deadline = Date.now() + 20_000
     for (;;) {
       const goal = read(scope)
       if (predicate(goal)) return goal

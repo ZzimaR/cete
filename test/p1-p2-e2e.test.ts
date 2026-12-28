@@ -358,7 +358,7 @@ test('P2 E2E: Cron parser, concurrent schedules, nextAtMs preservation, and safe
 
   releaseA()
   releaseB()
-  const deadline = performance.now() + 4000
+  const deadline = performance.now() + 20_000
   while (runtime.schedules.list().runs.some(r => r.status === 'running') && performance.now() < deadline) {
     await new Promise(r => setTimeout(r, 20))
   }

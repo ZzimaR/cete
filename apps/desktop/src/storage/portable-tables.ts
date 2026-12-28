@@ -2,7 +2,7 @@ import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { BotKind, MemoryType, ScheduledTask } from '@cete/contracts/types.ts'
-import { installMemorySchema } from '@cete/core/memory/schema.ts'
+import { configureMemoryDatabase, installMemorySchema } from '@cete/core/memory/schema.ts'
 import { redactSecrets } from '@cete/core/memory/extraction.ts'
 
 export interface Note {
@@ -73,8 +73,9 @@ export function readTables(dir: string, targets: Set<string>) {
 export function writeTables(dir: string, memories: Note[], schedules: ScheduledTask[]) {
   // A restored note is never recalled until the owner reviews it.
   if (memories.length) database(dir, 'memory', false, db => {
-    installMemorySchema(db)
+    configureMemoryDatabase(db)
     db.exec('BEGIN')
+    installMemorySchema(db)
     const insert = db.prepare('INSERT INTO memories (id, scope, scope_id, type, content, importance, pinned, dm_only, created_at_ms, updated_at_ms, expires_at_ms, status, suggested_action) ' +
       "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'add')")
     for (const m of memories) insert.run(m.id, m.scope, m.scope_id, m.type, m.content, m.importance, m.pinned, m.dm_only, m.created_at_ms, m.updated_at_ms, m.expires_at_ms)

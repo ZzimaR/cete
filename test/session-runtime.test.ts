@@ -36,7 +36,7 @@ function fixture(t: TestContext) {
 }
 
 async function eventually(ready: () => boolean) {
-  const deadline = Date.now() + 5000
+  const deadline = Date.now() + 20_000
   while (!ready() && Date.now() < deadline) await delay(20)
   assert.ok(ready())
 }

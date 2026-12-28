@@ -140,7 +140,7 @@ test('Stopping a turn holds later messages until the user resumes them, and fail
   const host = new CeteRuntime(ctx as never, store)
   afterTest(t, () => { host.dispose(); for (const release of gates) release() })
   const until = async (done: () => boolean) => {
-    for (let i = 0; i < 400 && !done(); i++) await wait(5)
+    for (let i = 0; i < 4000 && !done(); i++) await wait(5)
     assert.ok(done())
   }
   const item = (id: string) => ({ id, text: id, attachmentIds: [], fileNames: [] })

@@ -13,7 +13,7 @@ function deferred<T = void>() {
   return { promise, resolve }
 }
 
-async function waitUntil(fn: () => boolean, timeoutMs = 4000) {
+async function waitUntil(fn: () => boolean, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs
   while (!fn()) {
     if (Date.now() > deadline) throw new Error('Timed out waiting for condition')

@@ -1,6 +1,6 @@
 import { annotatePublications, installPublications, isPublished, linkPublication } from './publications.ts'
 import { containsSecretPattern } from './extraction.ts'
-import { installMemorySchema } from './schema.ts'
+import { configureMemoryDatabase, installMemorySchema } from './schema.ts'
 import { JudgmentFeedback, installFeedback } from './feedback.ts'
 import { conflictTargets, installOrganization, MemoryOrganization } from './organization.ts'
 import { Consolidations, installConsolidations } from './consolidation.ts'
@@ -251,7 +251,11 @@ export class CeteMemoryService {
       db.exec('PRAGMA busy_timeout = 5000')
       const check = db.prepare('PRAGMA quick_check(1)').get()?.quick_check
       if (check !== 'ok') throw Object.assign(Error('Damaged memory database'), { errcode: 11 })
+      configureMemoryDatabase(db)
+      // One commit instead of one per table. An interrupted upgrade leaves the old version intact.
+      db.exec('BEGIN IMMEDIATE')
       this.install(db)
+      db.exec('COMMIT')
       return db
     } catch (error) {
       db.close()
