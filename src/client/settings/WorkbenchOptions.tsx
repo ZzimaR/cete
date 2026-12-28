@@ -1,4 +1,5 @@
 import { useContext } from 'react'
+import { themeNames, themes } from '../../shared/themes/index.ts'
 import { BotAvatar } from '../avatars.tsx'
 import { getLocale, setDesktopLocale, t } from '../i18n.ts'
 import { setExpandedReplies, useExpandedReplies } from '../replyPreferences.ts'
@@ -38,7 +39,7 @@ export function AppearanceOptions() {
         <div><strong>Moby</strong><div>{t("我会在这里汇报评审结果。")}</div></div>
       </div>
       <Choice<WorkbenchPreferences['palette']> label={t("主题")} hint={t("每个主题都有浅色和深色。")} value={prefs.palette} menu swatches
-        options={[['mist', t("海雾")], ['warm', t("暖白")]]} onChange={palette => set({ palette })} />
+        options={themeNames.map(name => [name, themes[name].name[getLocale()]] as const)} onChange={palette => set({ palette })} />
       <Choice<WorkbenchPreferences['theme']> label={t("显示模式")} value={prefs.theme}
         options={[['system', window.ceteDesktop ? t("跟随系统") : t("跟随 DSH")], ['light', t("浅色")], ['dark', t("深色")]]}
         onChange={theme => set({ theme })} />

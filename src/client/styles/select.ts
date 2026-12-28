@@ -1,3 +1,5 @@
+import { themeNames, themes } from '../../shared/themes/index.ts'
+
 export const selectStyles = `
 /* ── Inline Bot/Room Mention Chips in Markdown ── */
 .cete_md_bot_chip {
@@ -98,10 +100,8 @@ export const selectStyles = `
 .cete_select_leading { position: absolute; z-index: 1; left: 10px; top: 0; bottom: 0; display: flex; align-items: center; pointer-events: none; }
 :is(.cete_shell, .cete_cfg_shell) .cete_select:has(> .cete_select_leading) > select.cete_input { padding-inline-start: 38px; }
 .cete_inline_select_field { display: inline-flex; align-items: center; gap: 8px; }
-/* A theme's swatch pairs its background with its button color, a little stronger than on the page and the same in light and dark.
-   Each new theme needs one more line here. */
-[data-swatch=mist] { --swatch-page: #d3e2ef; --swatch-button: #1d4168; }
-[data-swatch=warm] { --swatch-page: #ece4d3; --swatch-button: #3b362f; }
+/* A theme's swatch pairs its background with its button color, a little stronger than on the page and the same in light and dark. */
+${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].swatch[0]}; --swatch-button: ${themes[name].swatch[1]}; }`).join('\n')}
 .cete_swatch_pick { position: relative; display: flex; min-width: 0; }
 .cete_swatch_pick::before, .cete_swatch_pick option::before {
   content: ""; box-sizing: border-box; flex: none; width: 18px; height: 18px; box-shadow: 0 0 0 1px var(--cete-line-strong);

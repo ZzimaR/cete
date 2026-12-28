@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react'
-import type { Palette } from '../shared/palette.ts'
+import { defaultTheme, isThemeName, type ThemeName } from '../shared/themes/index.ts'
 
 export interface WorkbenchPreferences {
   theme: 'system' | 'light' | 'dark'
-  /** Neutral colors, each with a light and a dark version. */
-  palette: Palette
+  /** The chosen theme. `theme` above is its light or dark version. */
+  palette: ThemeName
   fontSize: 'small' | 'default' | 'large'
   compact: boolean
   sidebarLayout: 'sections' | 'rail' | 'project'
@@ -27,7 +27,7 @@ export interface WorkbenchPreferences {
 }
 
 export const defaults: WorkbenchPreferences = {
-  theme: 'system', palette: 'mist', fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
+  theme: 'system', palette: defaultTheme, fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
   previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', sessionPreview: false,
   startNewSession: false, showStarters: true, navExpanded: false, defaultContextMode: 'standard', sendShortcut: 'enter', portrait: '',
 }
@@ -43,7 +43,7 @@ function read(): WorkbenchPreferences {
       if (typeof stored[key] === 'boolean') values[key] = stored[key]
     }
     if (['light', 'dark'].includes(stored.theme)) values.theme = stored.theme
-    if (stored.palette === 'warm') values.palette = 'warm'
+    if (isThemeName(stored.palette)) values.palette = stored.palette
     if (['small', 'large'].includes(stored.fontSize)) values.fontSize = stored.fontSize
     if (['rail', 'project'].includes(stored.sidebarLayout)) values.sidebarLayout = stored.sidebarLayout
     if ([1, 3, 5, 8].includes(stored.recentLimit)) values.recentLimit = stored.recentLimit

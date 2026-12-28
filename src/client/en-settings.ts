@@ -8,8 +8,6 @@ export const enSettings: Record<string, string> = {
   "外观": "Appearance",
   "显示模式": "Mode",
   "每个主题都有浅色和深色。": "Each theme has a light and a dark version.",
-  "海雾": "Sea mist",
-  "暖白": "Warm white",
   "输入与通知": "Input & notifications",
   "数据": "Data",
   "工具与工作目录": "Tools & workspace",

@@ -1,39 +1,33 @@
 import mermaid from 'mermaid'
-import type { Palette } from '../../shared/palette.ts'
+import { themes, type ThemeColor, type ThemeName } from '../../shared/themes/index.ts'
 
 /**
  * Built as its own file (lib/diagram.js) and loaded when the first diagram appears.
  * Two optional parts of Mermaid are left out to halve its size: ELK layout and formulas inside labels.
  */
 export interface DiagramImage { url: string; width: number; height: number }
-export type DrawDiagram = (source: string, dark: boolean, palette: Palette) => Promise<DiagramImage>
+export type DrawDiagram = (source: string, dark: boolean, theme: ThemeName) => Promise<DiagramImage>
 
 declare global {
   interface Window { ceteDrawDiagram?: DrawDiagram }
 }
 
-const warm = {
-  light: {
-    background: '#ffffff', primaryColor: '#eef2fd', primaryBorderColor: '#9db3f0', primaryTextColor: '#1d1d1c',
-    secondaryColor: '#f3f2ee', secondaryBorderColor: '#c9c7bf', tertiaryColor: '#faf9f6', tertiaryBorderColor: '#d9d7cf',
-    lineColor: '#77756e', textColor: '#1d1d1c', edgeLabelBackground: '#ffffff', noteBkgColor: '#fdf6e3', noteBorderColor: '#e0cf9c',
-  },
-  dark: {
-    background: '#282826', primaryColor: '#2f3a57', primaryBorderColor: '#5f7bc4', primaryTextColor: '#f0efe9',
-    secondaryColor: '#373735', secondaryBorderColor: '#5c5b56', tertiaryColor: '#30302e', tertiaryBorderColor: '#4c4b47',
-    lineColor: '#a8a7a2', textColor: '#f0efe9', edgeLabelBackground: '#282826', noteBkgColor: '#453f2c', noteBorderColor: '#7a6d42',
-  },
+/** Halfway steps between two theme colors. Mermaid needs plain hex values. */
+function mix(from: string, to: string, share: number) {
+  const part = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16)
+  return '#' + [1, 3, 5].map(at => Math.round(part(from, at) + (part(to, at) - part(from, at)) * share).toString(16).padStart(2, '0')).join('')
 }
 
-const mist: typeof warm = {
-  light: {
-    ...warm.light, primaryTextColor: '#16212c', textColor: '#16212c', lineColor: '#6b7a89',
-    secondaryColor: '#f0f4f8', secondaryBorderColor: '#bcc8d3', tertiaryColor: '#f7f9fb', tertiaryBorderColor: '#d0d9e1',
-  },
-  dark: {
-    ...warm.dark, background: '#20272f', edgeLabelBackground: '#20272f', primaryTextColor: '#e8edf2', textColor: '#e8edf2', lineColor: '#a1aebb',
-    secondaryColor: '#303b47', secondaryBorderColor: '#556371', tertiaryColor: '#28313b', tertiaryBorderColor: '#455260',
-  },
+/** Boxes and notes keep their hue in every theme. Paper, lines and text follow the theme. */
+function baseColors(theme: ThemeName, dark: boolean) {
+  const color = (name: ThemeColor) => themes[theme].colors[name][dark ? 1 : 0]
+  const surface = color('surface'), raised = color('surface-2'), line = color('fg-4'), text = color('fg')
+  return {
+    background: surface, edgeLabelBackground: surface, primaryTextColor: text, textColor: text, lineColor: line,
+    secondaryColor: raised, secondaryBorderColor: mix(raised, line, .4), tertiaryColor: mix(surface, raised, .5), tertiaryBorderColor: mix(raised, line, .22),
+    ...(dark ? { primaryColor: '#2f3a57', primaryBorderColor: '#5f7bc4', noteBkgColor: '#453f2c', noteBorderColor: '#7a6d42' }
+      : { primaryColor: '#eef2fd', primaryBorderColor: '#9db3f0', noteBkgColor: '#fdf6e3', noteBorderColor: '#e0cf9c' }),
+  }
 }
 
 /** Slices, branches and timelines need colours that can be told apart. */
@@ -42,7 +36,7 @@ const series = {
   dark: ['#4a62a8', '#96633f', '#47795a', '#85547a', '#80713c', '#437488'],
 }
 
-function variables(base: typeof warm.light, dark: boolean) {
+function variables(base: ReturnType<typeof baseColors>, dark: boolean) {
   const colors = series[dark ? 'dark' : 'light']
   const text = base.textColor, values: Record<string, string | boolean> = {
     ...base, darkMode: dark, fontSize: '14px', titleColor: text, signalColor: base.lineColor, signalTextColor: text,
@@ -62,8 +56,8 @@ function variables(base: typeof warm.light, dark: boolean) {
 
 let serial = 0
 
-window.ceteDrawDiagram = async (source, dark, palette) => {
-  const base = (palette === 'warm' ? warm : mist)[dark ? 'dark' : 'light']
+window.ceteDrawDiagram = async (source, dark, theme) => {
+  const base = baseColors(theme, dark)
   mermaid.initialize({
     startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, layout: 'dagre', look: 'classic', htmlLabels: false,
     theme: 'base', themeVariables: variables(base, dark),

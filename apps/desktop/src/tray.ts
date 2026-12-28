@@ -1,6 +1,6 @@
 import { BrowserWindow, nativeTheme, ipcMain, screen, type Tray, type Point, type Rectangle } from 'electron'
 import { join } from 'node:path'
-import { canvasColors } from '../../../src/shared/palette.ts'
+import { defaultTheme, themes } from '../../../src/shared/themes/index.ts'
 import type { DesktopAppearance } from '../../../src/shared/desktop.ts'
 import type { TraySummary } from './transport.ts'
 
@@ -50,7 +50,7 @@ export function attachPeek(tray: Tray, refresh: () => void, open: (settings: boo
       if (!panel) {
         panel = new BrowserWindow({
           width: 324, height: 316, show: false, resizable: false, frame: false, skipTaskbar: true,
-          alwaysOnTop: true, fullscreenable: false, backgroundColor: canvasColors.mist[nativeTheme.shouldUseDarkColors ? 1 : 0],
+          alwaysOnTop: true, fullscreenable: false, backgroundColor: themes[defaultTheme].colors.canvas[nativeTheme.shouldUseDarkColors ? 1 : 0],
           webPreferences: { partition: 'cete-peek', sandbox: true, contextIsolation: true, nodeIntegration: false,
             preload: join(__dirname, 'tray-preload.cjs') },
         })

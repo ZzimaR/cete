@@ -9,7 +9,7 @@ import { attachPeek } from './tray.ts'
 import { Preferences } from './settings.ts'
 import { checkConnection } from './deepseek.ts'
 import type { Command, Reply } from './transport.ts'
-import { canvasColors } from '../../../src/shared/palette.ts'
+import { defaultTheme, isThemeName, themes } from '../../../src/shared/themes/index.ts'
 import type { DesktopAppearance, SettingsPatch, TestConnectionInput } from '../../../src/shared/desktop.ts'
 import { isBuiltInProvider, isCustomProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '../../../src/shared/providers.ts'
 
@@ -30,18 +30,19 @@ function isDarkTheme() {
 function syncWindowChrome() {
   if (!window || window.isDestroyed()) return
   const dark = isDarkTheme()
-  window.setBackgroundColor(canvasColors[appearance.palette][dark ? 1 : 0])
+  const { canvas, fg } = themes[appearance.palette].colors
+  window.setBackgroundColor(canvas[dark ? 1 : 0])
   if (process.platform !== 'darwin' && typeof window.setTitleBarOverlay === 'function') {
     window.setTitleBarOverlay({
       color: '#00000000',
-      symbolColor: dark ? '#eeede9' : '#242423',
+      symbolColor: fg[dark ? 1 : 0],
       height: 51,
     })
   }
 }
 let window: BrowserWindow | undefined
 let tray: Tray | undefined
-let appearance: DesktopAppearance = { language: 'zh', theme: 'system', palette: 'mist' }
+let appearance: DesktopAppearance = { language: 'zh', theme: 'system', palette: defaultTheme }
 let peek: ReturnType<typeof attachPeek> | undefined
 let preferences: Preferences
 let worker: UtilityProcess | undefined
@@ -208,7 +209,7 @@ function registerSettings(backups: BackupManager) {
     trusted(event)
     const { language, theme } = value
     if ((language !== 'zh' && language !== 'en') || !['light', 'dark', 'system'].includes(theme)) return
-    appearance = { language, theme, palette: value.palette === 'warm' ? 'warm' : 'mist' }
+    appearance = { language, theme, palette: isThemeName(value.palette) ? value.palette : defaultTheme }
     nativeTheme.themeSource = theme
     syncWindowChrome()
     refreshTrayMenu()
@@ -318,7 +319,7 @@ async function start() {
   registerSettings(backups)
   Menu.setApplicationMenu(null)
   window = new BrowserWindow({
-    width: 1290, height: 860, minWidth: 420, minHeight: 530, backgroundColor: canvasColors.mist[nativeTheme.shouldUseDarkColors ? 1 : 0],
+    width: 1290, height: 860, minWidth: 420, minHeight: 530, backgroundColor: themes[defaultTheme].colors.canvas[nativeTheme.shouldUseDarkColors ? 1 : 0],
     title: 'Cete', icon, show: false,
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 18 } }
