@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Atlas} from '../src/host/memory/atlas.ts'
-import {restrictHistory} from '../src/host/memory/atlas-decision.ts'
+import {Atlas} from '../packages/core/src/memory/atlas.ts'
+import {restrictHistory} from '../packages/core/src/memory/atlas-decision.ts'
 
 const at=new Date(2030,7,21,9).getTime()
 function index(...rows) {

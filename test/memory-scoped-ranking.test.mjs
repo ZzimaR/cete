@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CeteMemoryService, CeteRuntime, CeteStore, recallMemories, searchMemories } from '../lib/index.js'
+import { CeteMemoryService, CeteRuntime, CeteStore, recallMemories, searchMemories } from '../packages/dsh-plugin/lib/index.js'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const setup = t => trackDisposable(t, new CeteMemoryService(testTempDir(t, 'cete-recall-')))

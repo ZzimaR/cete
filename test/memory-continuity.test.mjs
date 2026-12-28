@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { CeteRuntime, CeteStore, buildTurnContext, createCeteFetchRoutes } from '../lib/index.js'
+import { CeteRuntime, CeteStore, buildTurnContext, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
@@ -131,7 +131,7 @@ for (const reviewed of [false, true]) for (const tool of ['cete_memory_search', 
 }
 
 test('Delegated semantic selection cannot send private records to a ranker', async t => {
-  const { selectSemanticMatches } = await import('../src/host/memory/semantic.ts')
+  const { selectSemanticMatches } = await import('../packages/core/src/memory/semantic.ts')
   const { runtime, reviewer, worker, save } = setup(t)
   for (const dmOnly of [true, false]) {
     save(dmOnly ? 'privateCodename' : 'sharedCodename', { scope: 'bot', scopeId: reviewer.id, dmOnly })

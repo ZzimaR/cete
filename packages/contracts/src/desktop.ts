@@ -1,0 +1,125 @@
+import type { AgentPermissionPreset } from './types.ts'
+import type { Effort } from './reasoning.ts'
+import type { CustomProvider, CustomProviderId, Protocol, ProviderId } from './providers.ts'
+
+/** Display the supported options even while the current host grants are loading. */
+export const desktopPolicies = ['read-only', 'workspace-write'] as const satisfies readonly AgentPermissionPreset[]
+
+export type CredentialStorage = 'system' | 'session' | 'environment' | 'none'
+
+export interface DesktopSettings {
+  provider: ProviderId
+  model: string
+  reasoningEffort: Effort
+  hasKey: boolean
+  credentialStorage: CredentialStorage
+  /** Where the key of each provider is kept. */
+  keyStorage: Record<string, CredentialStorage>
+  /** Per-provider boolean map indicating whether a credential is saved (never exposes keys). */
+  configuredProviders: Record<string, boolean>
+  /** Cached model IDs per provider (from connection test / model fetch). */
+  providerModels: Record<string, string[]>
+  /** Models offered to agents, per provider. */
+  enabledModels: Record<string, string[]>
+  /** Endpoints the user added, including local servers. */
+  customProviders: CustomProvider[]
+  defaultWorkspace: string
+  dataDir: string
+  notifications: boolean
+  closeToTray: boolean
+  startAtLogin: boolean
+  maxToolSteps: number
+  config: Record<string, unknown>
+}
+
+export interface CustomProviderUpsert {
+  id?: CustomProviderId
+  name: string
+  baseUrl: string
+  model: string
+  protocol?: Protocol
+  models?: string[]
+  enabled?: string[]
+  /** Empty string clears saved key; undefined preserves existing key when baseUrl is unchanged. */
+  apiKey?: string
+}
+
+export interface TestConnectionInput {
+  provider?: ProviderId
+  /** Only honored for custom providers; built-in providers always use their fixed origin. */
+  baseUrl?: string
+  protocol?: Protocol
+  apiKey?: string
+  model?: string
+}
+
+export interface TestConnectionResult {
+  status: 'listed' | 'unlisted' | 'unsupported' | 'rejected' | 'failed'
+  models?: string[]
+  error?: string
+}
+
+/** Change one provider without making it the default. */
+export interface ProviderUpdate {
+  id: ProviderId
+  /** Empty string clears the saved key. */
+  apiKey?: string
+  models?: string[]
+  enabled?: string[]
+}
+
+export type SettingsPatch = Partial<Omit<DesktopSettings, 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'keyStorage' | 'providerModels' | 'enabledModels' | 'customProviders'>> & {
+  /** Empty string clears the saved key. Never returned to the renderer. */
+  apiKey?: string
+  expectedProvider?: ProviderId
+  /** Save fetched model IDs for the active provider. */
+  models?: string[]
+  updateProvider?: ProviderUpdate
+  /** Create or update a custom provider. */
+  upsertCustomProvider?: CustomProviderUpsert
+  /** When upserting a custom provider, immediately switch to it. */
+  activateCustomProvider?: boolean
+  /** Remove a custom provider by id. */
+  deleteCustomProvider?: CustomProviderId
+}
+
+export type BackupMode = 'export' | 'restore' | 'import'
+export interface BackupPreview {
+  mode: BackupMode
+  token: string
+  path: string
+  targets: number
+  sessions: number
+  messages: number
+  memories: number
+  skills: number
+  schedules: number
+}
+export interface BackupStatus {
+  mode: BackupMode
+  state: 'queued' | 'complete' | 'failed'
+  path: string
+  previous?: string
+}
+
+export type DesktopAppearance = { language: 'zh' | 'en'; theme: 'light' | 'dark' | 'system'; palette: string }
+
+export interface DesktopBridge {
+  setAppearance(appearance: DesktopAppearance): Promise<void>
+  backupStatus(): Promise<BackupStatus | undefined>
+  backupPreview(mode: BackupMode): Promise<BackupPreview | undefined>
+  backupQueue(token: string): Promise<BackupStatus>
+  backupCancel(): Promise<void>
+  getSettings(): Promise<DesktopSettings>
+  saveSettings(patch: SettingsPatch): Promise<DesktopSettings>
+  /** Shows Cete's own data folder in the file manager. */
+  openDataFolder(): Promise<void>
+  chooseFolder(): Promise<string | undefined>
+  testConnection(input?: TestConnectionInput): Promise<TestConnectionResult>
+  onOpenSettings(callback: () => void): () => void
+  onSettings(callback: (settings: DesktopSettings) => void): () => void
+}
+
+declare global {
+  interface Window { ceteDesktop?: DesktopBridge }
+}

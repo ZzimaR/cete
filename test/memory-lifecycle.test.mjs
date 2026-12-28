@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CeteRuntime, CeteStore, CeteMemoryService, recallMemories, searchMemories, buildTurnContext } from '../lib/index.js'
-import { JudgmentCache, judgeObservations, selectForTurn } from '../src/host/memory/judgment.ts'
-import { selectSemanticMatches } from '../src/host/memory/semantic.ts'
-import { memoryExcerpt } from '../src/host/memory/retrieval.ts'
-import { estimateTokens } from '../src/host/context/budget.ts'
+import { CeteRuntime, CeteStore, CeteMemoryService, recallMemories, searchMemories, buildTurnContext } from '../packages/dsh-plugin/lib/index.js'
+import { JudgmentCache, judgeObservations, selectForTurn } from '../packages/core/src/memory/judgment.ts'
+import { selectSemanticMatches } from '../packages/core/src/memory/semantic.ts'
+import { memoryExcerpt } from '../packages/core/src/memory/retrieval.ts'
+import { estimateTokens } from '../packages/core/src/context/budget.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const day = 86_400_000

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { groupSuggestions } from '../src/client/workbench/groupSuggestions.ts'
+import { groupSuggestions } from '../packages/workbench/src/features/conversation/groupSuggestions.ts'
 
 test('suggestions follow paginated messages without duplicates or reordering', () => {
   const first = { id: 'a', sourceMessageId: 'recent' }

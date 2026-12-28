@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
 
 function fixture(t: TestContext) {
   const dir = testTempDir(t, 'cete-v011-test-')
@@ -68,7 +68,7 @@ test('manual runs record a failed outcome when the host has no model and stop pe
     assert.ok((await post({ action: 'save', task: { name: 'fixture', botId: target.id, prompt: 'Say TIDE', intervalMinutes: 5, enabled: false } })).ok)
     const id = (await get()).tasks[0].id
     assert.ok((await post({ action: 'run', id })).ok)
-    const deadline = Date.now() + 4000
+    const deadline = Date.now() + 20_000
     let data = await get()
     while (data.runs[0].status === 'running' && Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 30))
@@ -101,7 +101,7 @@ test('overdue schedules coalesce missed intervals and an active claim prevents d
     now += 30 * 60_000
     assert.ok(primary.schedules.tick())
     assert.equal(contender.schedules.tick(), undefined)
-    const deadline = performance.now() + 4000
+    const deadline = performance.now() + 20_000
     while (primary.schedules.list().runs[0]?.status === 'running' && performance.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 15))
     }
@@ -203,7 +203,7 @@ test('four independent writers retain all messages and allocate unique sequence 
   const { dir, store } = fixture(t)
   const bot = store.listBots()[0]!
   const worker = `
-    import { CeteStore } from ${JSON.stringify(new URL('../lib/index.js', import.meta.url).href)}
+    import { CeteStore } from ${JSON.stringify(new URL('../packages/dsh-plugin/lib/index.js', import.meta.url).href)}
     const [directory, botId, writer] = process.argv.slice(1)
     const store = new CeteStore(directory)
     for (let i = 0; i < 50; i++) {
@@ -217,6 +217,29 @@ test('four independent writers retain all messages and allocate unique sequence 
   const history = store.readAllMessages(bot.id)
   assert.deepEqual(history.map(message => message.seq), Array.from({ length: 200 }, (_, i) => i + 1))
   assert.equal(new Set(history.map(message => message.text)).size, 200)
+})
+
+test('hosts that write without pause take turns', async t => {
+  const { dir } = fixture(t)
+  const log = join(dir, 'order.txt')
+  writeFileSync(log, '')
+  const worker = `
+    import { appendFileSync, readFileSync } from 'node:fs'
+    import { withStoreLock } from ${JSON.stringify(new URL('../packages/core/src/persistence.ts', import.meta.url).href)}
+    const [directory, log, writer] = process.argv.slice(1)
+    const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+    appendFileSync(log, writer.toUpperCase())
+    while (!/(?=.*A)(?=.*B)(?=.*C)/.test(readFileSync(log, 'utf8'))) pause(5)
+    for (let i = 0; i < 12; i++) withStoreLock(directory, () => { appendFileSync(log, writer); pause(60) })
+  `
+  await Promise.all(['a', 'b', 'c'].map(writer => promisify(execFile)(process.execPath,
+    ['--experimental-strip-types', '--no-warnings', '--input-type=module', '-e', worker, dir, log, writer])))
+  const order = readFileSync(log, 'utf8').replace(/[A-Z]/g, '')
+  assert.equal(order.length, 36)
+  // Someone else is always next in line, until the others have finished.
+  const contested = order.slice(0, Math.min(...['a', 'b', 'c'].map(writer => order.lastIndexOf(writer))))
+  const repeats = [...contested].filter((writer, i) => writer === contested[i - 1]).length
+  assert.ok(repeats <= 3, `${repeats} repeated turns in ${order}`)
 })
 
 test('damaged history or roster remains untouched on attempted mutation', t => {

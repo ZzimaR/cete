@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Atlas } from '../src/host/memory/atlas.ts'
-import { atlasIntent, reviewEvidence } from '../src/host/memory/atlas-evidence.ts'
-import { resolveModelRoute } from '../src/host/model-routing.ts'
+import { Atlas } from '../packages/core/src/memory/atlas.ts'
+import { atlasIntent, reviewEvidence } from '../packages/core/src/memory/atlas-evidence.ts'
+import { resolveModelRoute } from '../packages/core/src/model-routing.ts'
 
 const now = +new Date(2028,1,27,12)
 const day = n=>+new Date(2028,1,27+n,10)

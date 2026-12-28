@@ -2,7 +2,7 @@ import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { CeteRuntime, CeteStore, Config, createCeteFetchRoutes } from '../lib/index.js'
+import { CeteRuntime, CeteStore, Config, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
 
 // Valid 1x1 transparent PNG
 const TINY_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='

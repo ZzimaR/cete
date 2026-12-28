@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CeteRuntime, CeteStore } from '../lib/index.js'
+import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 

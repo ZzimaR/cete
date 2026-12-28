@@ -129,7 +129,7 @@ try {
   assert.deepEqual(await bounds(editor), editorSize)
   await editor.getByRole('tab', { name: '基础与人设' }).click()
   assert.equal(await editor.getByTitle('蓝鲸').getAttribute('data-active'), 'true')
-  assert.equal(await editor.getByTitle('珊瑚鱼群').count(), 0)
+  assert.equal(await editor.getByTitle('珊瑚小鱼').count(), 0)
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
 
   await newTarget(shell, 'room')

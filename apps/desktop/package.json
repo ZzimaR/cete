@@ -12,6 +12,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
+    "@cete/contracts": "workspace:*",
+    "@cete/core": "workspace:*",
+    "@cete/workbench": "workspace:*",
     "@electron/packager": "20.3.1",
     "@resvg/resvg-js": "2.6.2",
     "@types/react-dom": "^19.3.0",

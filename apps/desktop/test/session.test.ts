@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
-import { CeteRuntime, CeteStore, registerCeteTools } from '../../../lib/index.js'
+import { CeteRuntime, CeteStore, registerCeteTools } from '../lib/test-runtime.mjs'
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
-import { localAgents, permissions } from '../src/agent.ts'
-import type { Tool } from '../src/files.ts'
-import { DeepSeek } from '../src/deepseek.ts'
-import { official as provider } from '../../../src/shared/providers.ts'
+import { localAgents, permissions } from '../src/runtime/agent.ts'
+import type { Tool } from '../src/runtime/files.ts'
+import { DeepSeek } from '../src/runtime/deepseek.ts'
+import { official as provider } from '@cete/contracts/providers.ts'
 
 test('Desktop honors clean history and effective file permissions on the actual provider request', async t => {
   const store = new CeteStore(testTempDir(t, 'cete-profile-'), { seedDefaults: false })

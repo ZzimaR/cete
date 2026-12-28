@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fileLocations, recentFiles } from '../src/client/workbench/recentFiles.ts'
-import type { MessageRecord } from '../src/shared/types.ts'
+import { fileLocations, recentFiles } from '../packages/workbench/src/features/workspace/recentFiles.ts'
+import type { MessageRecord } from '../packages/contracts/src/types.ts'
 
 function message(id: string, at: number, senderId = 'orca', file = 'README.md'): MessageRecord {
   return { id, timestampMs: at, seq: at, senderId, role: 'bot', status: 'done', text: '',

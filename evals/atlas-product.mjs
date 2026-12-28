@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createInterface } from 'node:readline'
-import * as product from '../lib/index.js'
-import { containsSecretPattern } from '../src/shared/secret-patterns.ts'
-import { Atlas } from '../src/host/memory/atlas.ts'
-import { estimateTokens } from '../src/shared/token-estimate.ts'
+import * as product from '../packages/dsh-plugin/lib/index.js'
+import { containsSecretPattern } from '../packages/contracts/src/secret-patterns.ts'
+import { Atlas } from '../packages/core/src/memory/atlas.ts'
+import { estimateTokens } from '../packages/contracts/src/token-estimate.ts'
 
 const flag = process.argv.indexOf('--baseline')
 const baseline = flag < 0 ? undefined : await import(pathToFileURL(resolve(process.argv[flag + 1])))

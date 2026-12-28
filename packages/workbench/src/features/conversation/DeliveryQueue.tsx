@@ -1,0 +1,131 @@
+import { Notice } from '../../components/ui/Notice.tsx'
+import { t } from '../../i18n/index.ts'
+import { useEffect, useState } from 'react'
+import { quotesOf } from '@cete/contracts/quote.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import type { Conversation } from './useRunStream.ts'
+
+interface Props {
+  conversation: Pick<Conversation,
+    'queuedMessages' | 'removeQueuedMessage' | 'updateQueuedMessage' | 'sendQueuedNow' | 'resumeQueue'>
+}
+
+export function DeliveryQueue({
+  conversation,
+}: Props) {
+  const { queuedMessages, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue } = conversation
+  const held = queuedMessages.filter(item => item.held)
+  const [editingQueue, setEditingQueue] = useState<{ id: string; text: string } | null>(null)
+  useEffect(() => {
+    if (editingQueue && !queuedMessages.some(item => item.id === editingQueue.id)) {
+      setEditingQueue(null)
+    }
+  }, [editingQueue, queuedMessages])
+  if (!queuedMessages.length) return null
+
+  return (
+    <div className="cete_queue_bar" aria-label={t("排队待发消息")}>
+      {held.length > 0 && <Notice tone="warning" actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => void resumeQueue(held[0]!.id)}>{t("继续发送")}</button>}>
+        {t("已暂停 {count} 条待发消息", { count: held.length })}
+      </Notice>}
+      {queuedMessages.map((item) => {
+        const isEditing = editingQueue?.id === item.id
+        const saveEdit = async () => {
+          if (!editingQueue) return
+          const trimmed = editingQueue.text.trim()
+          if (!trimmed && item.attachmentIds.length === 0) return
+          if (await updateQueuedMessage(item.id, trimmed)) {
+            setEditingQueue(current => current === editingQueue ? null : current)
+          }
+        }
+        return (
+          <div key={item.id} className="cete_queue_item">
+            <span className="cete_queue_lead" aria-hidden="true">
+              <Icon name="dshQueue" size={14} />
+            </span>
+            {isEditing ? (
+              <input
+                type="text"
+                className="cete_queue_input"
+                aria-label={t("编辑排队消息")}
+                value={editingQueue.text}
+                autoFocus
+                onChange={(e) => setEditingQueue({ id: item.id, text: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                    e.preventDefault()
+                    saveEdit()
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault()
+                    setEditingQueue(null)
+                  }
+                }}
+              />
+            ) : (
+              <span className="cete_queue_text" title={[...quotesOf(item).map(quote => `${quote.senderName}: ${quote.preview}`), item.text, ...item.fileNames].filter(Boolean).join(' · ')}>
+                {item.error ? `${t(item.error)} · ` : ''}
+                {item.replyTo ? <span className="cete_queue_quote">↩ {[...new Set(quotesOf(item).map(quote => quote.senderName))].join(t("、"))} · </span> : null}
+                {item.text}{item.fileNames.length ? ` [${item.fileNames.join(', ')}]` : ''}
+              </span>
+            )}
+            <div className="cete_queue_actions">
+              {isEditing ? (
+                <>
+                  <button
+                    type="button"
+                    className="cete_queue_action_btn"
+                    data-tooltip={t("保存")}
+                    aria-label={t("保存排队消息")}
+                    disabled={!editingQueue.text.trim() && item.attachmentIds.length === 0}
+                    onClick={saveEdit}
+                  >
+                    <Icon name="check" size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="cete_queue_action_btn"
+                    data-tooltip={t("取消")}
+                    aria-label={t("取消编辑")}
+                    onClick={() => setEditingQueue(null)}
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="cete_queue_action_btn"
+                    data-tooltip={t("编辑")}
+                    aria-label={t("编辑排队消息")}
+                    onClick={() => setEditingQueue({ id: item.id, text: item.text })}
+                  >
+                    <Icon name="dshEdit" size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="cete_queue_action_btn"
+                    data-tooltip={t("删除")}
+                    aria-label={t("删除排队消息")}
+                    onClick={() => removeQueuedMessage(item.id)}
+                  >
+                    <Icon name="dshTrash" size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="cete_queue_action_btn"
+                    data-tooltip={item.error ? t("重新发送") : t("优先发送")}
+                    aria-label={item.error ? t("重新发送") : t("优先发送")}
+                    onClick={() => sendQueuedNow(item.id)}
+                  >
+                    <Icon name="dshSend" size={14} />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}

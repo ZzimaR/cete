@@ -1,0 +1,25 @@
+{
+  "name": "@cete/workbench",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./diagram/asset": "./src/components/diagram/asset.ts",
+    "./diagram/omitted": "./src/components/diagram/omitted.ts",
+    "./themes": "./src/themes/index.ts"
+  },
+  "dependencies": {
+    "@cete/contracts": "workspace:*",
+    "highlight.js": "^11.11.2",
+    "lowlight": "^3.3.0",
+    "mermaid": "12.4.1",
+    "temml": "0.14.1"
+  },
+  "peerDependencies": {
+    "react": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "react": "^19.1.0"
+  }
+}

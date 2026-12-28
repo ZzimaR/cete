@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createDshIdentity, type AccountContext } from '../src/client/dshIdentity.ts'
+import { createDshIdentity, type AccountContext } from '../packages/dsh-plugin/src/dshIdentity.ts'
 
 function harness() {
   const bridge = createDshIdentity(() => 'zh')

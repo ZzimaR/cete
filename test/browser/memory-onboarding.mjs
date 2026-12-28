@@ -1,7 +1,7 @@
 // Run on a disposable Web host with CETE_MEMORY_FIXTURE_DIR set to its Cete data directory.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { CeteRuntime, CeteStore } from '../../lib/index.js'
+import { CeteRuntime, CeteStore } from '../../packages/dsh-plugin/lib/index.js'
 import { openMore, openUtility } from './navigation.mjs'
 
 const { CETE_WEB_URL, CETE_MEMORY_FIXTURE_DIR, CETE_SHOTS } = process.env
@@ -140,7 +140,7 @@ try {
   const memories = () => page.evaluate(async () => (await (await fetch('/api/cete/memories')).json()).memories)
   assert.equal((await memories()).length, 0)
   await button(center, '保存记忆').click()
-  await center.locator('.cete_saved_note').waitFor()
+  await center.locator('.cete_notice[data-tone=success]').waitFor()
   await center.getByText(draft, { exact: true }).first().waitFor()
   await theme('dark')
   await shot('memory-saved')

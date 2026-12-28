@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
-import { supportedEfforts, waveCount } from '../src/shared/reasoning.ts'
+import { supportedEfforts, waveCount } from '../packages/contracts/src/reasoning.ts'
 
 test('waves count only actual levels, independent of the host’s off and max spelling', () => {
   for (const top of ['xhigh', 'x-high', 'max']) {

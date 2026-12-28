@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { groupByPlace, placeOf } from '../src/client/memory/places.ts'
-import type { MemoryRecord } from '../src/shared/types.ts'
+import { groupByPlace, placeOf } from '../packages/workbench/src/features/memory/places.ts'
+import type { MemoryRecord } from '../packages/contracts/src/types.ts'
 
 let count = 0
 const memory = (fields: Partial<MemoryRecord>): MemoryRecord => ({

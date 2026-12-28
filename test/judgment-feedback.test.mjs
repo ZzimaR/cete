@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
-import { CeteRuntime, CeteStore, CeteMemoryService } from '../lib/index.js'
-import { requestKey } from '../src/host/memory/feedback.ts'
-import { JudgmentCache, judgeObservations, selectForTurn } from '../src/host/memory/judgment.ts'
+import { CeteRuntime, CeteStore, CeteMemoryService } from '../packages/dsh-plugin/lib/index.js'
+import { requestKey } from '../packages/core/src/memory/feedback.ts'
+import { JudgmentCache, judgeObservations, selectForTurn } from '../packages/core/src/memory/judgment.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const scope = { roomId:'theatre', botId:'editor', includeBotMemory:true, queryText:'orchestra' }
@@ -300,13 +300,13 @@ test('A gap cannot be filled from unrelated task history, but explicit dependenc
   const disputed = await task()
   const pending = await task()
   const context = { conversationId:room.id,parentTaskId:pending.id,taskReadIds:[upstream.id],freshEvidence:true }
-  const status = id => rt.queryTaskStatusSummary(id,context)
+  const status = id => rt.collaboration.queryTaskStatusSummary(id,context)
   assert.doesNotMatch(status(''),/Larchwood/)
   assert.doesNotMatch(status(disputed.id),/Larchwood/)
   assert.match(status(upstream.id),/Larchwood/)
   assert.ok(status(pending.id).includes(pending.id))
-  assert.match(rt.queryTaskStatusSummary(upstream.id,context,'result'),/Larchwood/)
-  assert.doesNotMatch(rt.queryTaskStatusSummary(upstream.id,{ ...context,reviewOnly:true,taskReadIds:[] }),/Larchwood/)
+  assert.match(rt.collaboration.queryTaskStatusSummary(upstream.id,context,'result'),/Larchwood/)
+  assert.doesNotMatch(rt.collaboration.queryTaskStatusSummary(upstream.id,{ ...context,reviewOnly:true,taskReadIds:[] }),/Larchwood/)
 })
 
 test('Rework sees its current review once, while a separate task learns from the rejection', async t => {

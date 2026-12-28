@@ -1,0 +1,178 @@
+import { parseChecks, requireCommandSupport } from '../tasks/delivery-audit.ts'
+import { roomCriteria } from '../tasks/acceptance.ts'
+import { CeteError } from '../errors.ts'
+import { getDeniedAgentTools } from '../turns/agent-tool-policy.ts'
+import { shellTools } from '@cete/contracts/permissionIssues.ts'
+import type { BotRecord, MessageRecord } from '@cete/contracts/types.ts'
+import { clip } from '../text.ts'
+
+import { afterName, extractExplicitRoomMentions, isDirectAssignment } from '@cete/contracts/mentions.ts'
+import { maskQuotedText } from '@cete/contracts/speaker-plan.ts'
+export { extractExplicitRoomMentions, isDirectAssignment }
+
+/**
+ * Extract `@Name` mentions from a room prompt and match them against member bots.
+ * Falls back to all members when no member is explicitly mentioned.
+ */
+export function resolveRoomMentionedMembers(text: string, members: BotRecord[]): BotRecord[] {
+  if (!text || members.length === 0) return members
+  const mentioned = extractExplicitRoomMentions(text, members)
+  return mentioned.length > 0 ? mentioned : members
+}
+
+interface BotCapabilityProfile {
+  summary: string
+  hasWeb: boolean
+  hasShell: boolean
+}
+
+export function speakerCapabilityHint(bot: BotRecord): string {
+  return bot.mode === 'agent' && bot.modelConfig.source !== 'custom'
+    ? '以本轮实际挂载的工具为准'
+    : 'Chat · 纯对话（无联网搜索/终端/文件工具权限）'
+}
+
+export function describeBotCapabilities(
+  bot: BotRecord,
+  hostToolNames: ReadonlySet<string>,
+): BotCapabilityProfile {
+  if (bot.mode !== 'agent' || bot.modelConfig.source === 'custom') {
+    return {
+      summary: speakerCapabilityHint(bot),
+      hasWeb: false,
+      hasShell: false,
+    }
+  }
+  const denied = new Set(getDeniedAgentTools(bot))
+  const available = (name: string) => hostToolNames.has(name) && !denied.has(name)
+  const hasWeb = available('web_search')
+  const hasShell = shellTools.some(available)
+  const caps: string[] = []
+  if (hasWeb) caps.push('联网搜索')
+  if (available('web_fetch')) caps.push('读取指定网页')
+  if (hasShell) caps.push('终端执行')
+  if (available('glob')) caps.push('查找文件')
+  if (available('read')) caps.push('读取文件')
+  if (available('write')) caps.push('写入文件')
+  if (available('edit')) caps.push('编辑文件')
+  const summary = caps.length > 0
+    ? `Agent · 支持${caps.join('、')}`
+    : 'Agent · 工具能力尚未确认，以当前会话挂载为准'
+  return { summary, hasWeb, hasShell }
+}
+
+export function communicationProfile(bot: BotRecord): string {
+  return bot.modelConfig.source !== 'custom' && !bot.deniedTools?.includes('cete_dm')
+    ? '可用 cete_dm 私信同事；收到委托后也可在剩余深度和预算内继续咨询'
+    : '未启用代问工具'
+}
+
+// Limit this to standalone prohibitions. Quoted examples do not set policy.
+export function forbidsPublicHandoff(text: string): boolean {
+  return /(?:^|[。！；，,.!;\n]|^@[^\s]+\s+)\s*(?:请)?(?:不要|禁止|别)(?:公开)?接力(?=\s*(?:$|[。！；，,.!;\n]))/u.test(maskQuotedText(text))
+}
+
+// Distinguish "let X look up ..." from "let X ask Y ...". Only restrict
+// unambiguous personal lookups. Delegations and follow-ups keep their tools.
+export function isPersonalLookup(text: string, speaker: BotRecord, members: BotRecord[]): boolean {
+  const request = text.trimStart().replace(/^(?:请)?(?:让|叫|由|@)\s*/u, '')
+  const name = speaker.name.toLowerCase()
+  if (!request.toLowerCase().startsWith(name)) return false
+  const body = request.slice(speaker.name.length).replace(/^[\s，,：:]+/u, '')
+  if (!/^(?:请)?(?:帮我|给我|自己|亲自)?(?:查一下|查查|查询|搜索|搜一下|搜搜|联网查|检索)/u.test(body)) return false
+  if (/@|私信|代问|转问|转交|同事|其他人|别人|团队|协作|委托|派发|后台|接力|分工|请教|找人|帮忙|联系|delegate|handoff/i.test(body)) return false
+  return !members.some(member => member.id !== speaker.id && body.toLowerCase().includes(member.name.toLowerCase()))
+}
+
+export function reviewAssignment(text: string, members: BotRecord[], limit = 1) {
+  const mentions = extractExplicitRoomMentions(text, members)
+  const [owner, reviewer] = mentions
+  if (!owner || !reviewer || mentions.length !== 2 || !isDirectAssignment(text, mentions, true)) {
+    throw new CeteError('请在开头依次 @ 执行人和验收人，选择两位不同的群成员。', 'CETE_INVALID_ARGS')
+  }
+  let objective = text.trimStart()
+  for (const member of mentions) objective = afterName(objective.slice(member.name.length + 1)).replace(/^[\s,，:：]+/, '')
+  if (!objective || objective.startsWith('@') || !Number.isInteger(limit) || limit < 0 || limit > 3) {
+    throw new CeteError('请在两位成员后写明任务要求，自动返工可选 0 到 3 次。', 'CETE_INVALID_ARGS')
+  }
+  roomCriteria(objective)
+  requireCommandSupport(parseChecks(objective), owner.mode === 'agent' && owner.modelConfig.source !== 'custom')
+  return { owner, reviewer, objective, limit }
+}
+
+export function validateSequence(text: string, members: BotRecord[]): void {
+  const mentions = extractExplicitRoomMentions(text, members)
+  if (mentions.length < 2 || !isDirectAssignment(text, mentions, true)) {
+    throw new CeteError('请在消息开头按执行顺序 @ 至少两名成员。', 'CETE_INVALID_ARGS')
+  }
+}
+
+export function buildRoutingPrompt(
+  room: BotRecord,
+  allMembers: BotRecord[],
+  hostToolNames: ReadonlySet<string>,
+  userText: string,
+  history: MessageRecord[],
+) {
+  const roster = allMembers.map((m) => {
+    const caps = describeBotCapabilities(m, hostToolNames)
+    const desc = m.description ? ` — ${m.description}` : ''
+    return `- ${m.name} [${m.id}] (${caps.summary})${desc} · ${communicationProfile(m)}`
+  }).join('\n')
+
+  const recent = history
+    .slice(0, -1)
+    .slice(-4)
+    .map(m => `${m.role === 'user' ? 'User' : (m.senderName || 'Bot')}: ${clip(m.text, 160)}`)
+    .join('\n')
+
+  const system = [
+    `You are a silent message router for team room "${room.name}".`,
+    'Return only {"speakers":["BotID"]} using roster IDs in speaking order. Select the smallest set of public speakers that fulfills the request.',
+    'For one deliverable or a follow-up choose one owner with the right capability. Respect direct assignments. For a chain choose the first owner; private consultations, quotes, attribution and exclusions do not invite public replies.',
+    'When distinct contributions are requested, include each relevant specialist, even if identified by role rather than name. For closure needing no reply return {"speakers":[]}.',
+    '',
+    'Roster:',
+    roster,
+  ].join('\n')
+
+  const prompt = recent
+    ? `Recent context:\n${recent}\n\nLatest user message:\n${userText}`
+    : `Latest user message:\n${userText}`
+
+  return { system, prompt }
+}
+
+// An empty array is an explicit decision to stay silent. Undefined triggers the caller's fallback.
+export function parseSpeakers(response: string, allMembers: BotRecord[]): BotRecord[] | undefined {
+  const cleaned = response.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+  const jsonMatch = /\{[\s\S]*\}/.exec(cleaned)
+  if (!jsonMatch) return undefined
+  let parsed: { speakers?: unknown; responseOwner?: unknown; recipients?: unknown }
+  try {
+    parsed = JSON.parse(jsonMatch[0]) as { speakers?: unknown; responseOwner?: unknown; recipients?: unknown }
+  } catch {
+    return undefined
+  }
+  if (!Array.isArray(parsed.speakers)) return undefined
+  if (!parsed.speakers.length) return []
+
+  const picked: BotRecord[] = []
+  const seen = new Set<string>()
+  const recipients = Array.isArray(parsed.recipients) ? parsed.recipients : []
+  const owner = typeof parsed.responseOwner === 'string' && recipients.includes(parsed.responseOwner)
+    && allMembers.some(member => member.id === parsed.responseOwner)
+    ? parsed.responseOwner : undefined
+  const speakers = owner && parsed.speakers.length === 1 ? [owner] : parsed.speakers
+  for (const rawName of speakers) {
+    if (typeof rawName !== 'string') continue
+    const norm = rawName.replace(/^@+/, '').trim().toLowerCase()
+    if (!norm) continue
+    const found = allMembers.find(m => m.name.toLowerCase() === norm || m.id.toLowerCase() === norm)
+    if (found && !seen.has(found.id)) {
+      seen.add(found.id)
+      picked.push(found)
+    }
+  }
+  return picked.length > 0 ? picked : undefined
+}

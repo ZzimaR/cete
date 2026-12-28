@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CeteRuntime, CeteStore } from '../lib/index.js'
+import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
-import { officialPrice } from '../src/host/usage.ts'
+import { officialPrice } from '../packages/core/src/usage.ts'
 
 test('DeepSeek pricing distinguishes UTC peaks, weekends, aliases and unpriced providers', () => {
   const weekday = new Date('2026-12-14T01:00:00Z')

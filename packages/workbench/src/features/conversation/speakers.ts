@@ -1,0 +1,43 @@
+import type { AvatarState } from '../../components/avatars/avatars.tsx'
+
+export interface SpeakerState {
+  phase: AvatarState
+  label: string
+  /** Queued behind another conversation. */
+  waiting?: boolean
+}
+
+export interface RunState extends SpeakerState {
+  /** Room/bot the run was sent to. */
+  targetId: string
+  /** The member who was active last. */
+  speakerId: string
+  recovering?: boolean
+  consultations?: Map<string, string>
+  /** Everyone replying right now. */
+  speakers?: ReadonlyMap<string, SpeakerState>
+}
+
+/** Update one member. The run itself shows whoever was active last. */
+export function withSpeaker(run: RunState | null, targetId: string, botId: string, state: SpeakerState): RunState {
+  const speakers = new Map(run?.speakers).set(botId, state)
+  return summarize({ ...run, ...state, targetId, speakerId: botId, speakers }, speakers)
+}
+
+export function withoutSpeaker(run: RunState | null, botId: string): RunState | null {
+  if (!run?.speakers?.has(botId)) return run
+  const speakers = new Map(run.speakers)
+  speakers.delete(botId)
+  const [next] = [...speakers].reverse()
+  return summarize(next ? { ...run, ...next[1], speakerId: next[0], speakers } : { ...run, speakers }, speakers)
+}
+
+// One waiting member must not hide the others' progress.
+function summarize(run: RunState, speakers: ReadonlyMap<string, SpeakerState>): RunState {
+  const { waiting: _, ...rest } = run
+  const waiting = speakers.size > 0 && [...speakers.values()].every(speaker => speaker.waiting)
+  const busy = [...speakers].reverse().find(([, speaker]) => !speaker.waiting)
+  if (waiting) return { ...rest, waiting }
+  return busy ? { ...rest, speakerId: busy[0], phase: busy[1].phase, label: busy[1].label } : rest
+}
+

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { recallMemories, CeteRuntime, CeteStore, shouldAttemptMemoryExtraction } from '../lib/index.js'
-import { previousExchange } from '../src/host/memory/extraction.ts'
-import { commitmentSubjects, commitmentWindow } from '../src/host/memory/lifecycle.ts'
+import { recallMemories, CeteRuntime, CeteStore, shouldAttemptMemoryExtraction } from '../packages/dsh-plugin/lib/index.js'
+import { previousExchange } from '../packages/core/src/memory/extraction.ts'
+import { commitmentSubjects, commitmentWindow } from '../packages/core/src/memory/lifecycle.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 function fixture(t, config = { memoryWritePolicy: 'auto' }) {

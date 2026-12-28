@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import temml from 'temml'
-import { DISPLAY_MATH, INLINE_MATH, isFormula } from '../src/client/mathRules.ts'
-import { sanitizeMessageQuote } from '../src/shared/quote.ts'
+import { DISPLAY_MATH, INLINE_MATH, isFormula } from '../packages/workbench/src/components/markdown/mathRules.ts'
+import { sanitizeMessageQuote } from '../packages/contracts/src/quote.ts'
 
 const inline = (text: string) => [...text.matchAll(new RegExp(INLINE_MATH, 'g'))].map(m => m[1] ?? m[2]!).filter(isFormula)
 

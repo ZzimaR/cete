@@ -3,12 +3,12 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
-import { parseRoomVerdict, roomCriteria } from '../src/host/tasks/acceptance.ts'
-import { parseReviewPlan } from '../src/host/tasks/delivery-audit.ts'
-import { taskFlows, layoutFlow } from '../src/client/taskFlow.ts'
+import { parseRoomVerdict, roomCriteria } from '../packages/core/src/tasks/acceptance.ts'
+import { parseReviewPlan } from '../packages/core/src/tasks/delivery-audit.ts'
+import { taskFlows, layoutFlow } from '../packages/workbench/src/features/tasks/taskFlow.ts'
 
 function setup(t, run = () => assert.fail('unexpected turn')) {
   const { runtime, store } = deliveryHost(testTempDir(t, 'cete-work-'), run)

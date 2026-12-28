@@ -1,43 +1,240 @@
 # Cete Desktop
 
-[English](#english)
+[English](#english) · [可选的 MCP、网页读取和 Windows 操作](EXTENSIONS.md)
 
-**尚未发布。** 目前正式发布的只有 [DSH 插件](../../README.md)。独立客户端计划支持 Windows 和 macOS，以下说明仅适用于 Windows x64 源码开发版。无需安装 DeepSeek Harness。根包仍是 DSH 插件，两个入口复用 `src/client`、`src/host` 和 `src/shared`。插件由 DSH 注入执行服务，桌面应用通过隔离的工作进程、本地应用协议、受限预加载接口和内置模型适配器运行。两端默认使用独立的数据目录。
+**尚未发布。** 目前正式发布的只有 [DSH 插件](../../README.zh-CN.md#安装-dsh-插件)。独立客户端计划支持 Windows 和 macOS。以下说明适用于 Windows x64 源码开发版，无需安装 DeepSeek Harness。
 
-## 从仓库根目录启动
+[启动](#启动) · [连接模型](#连接模型) · [会话和草稿](#会话和草稿) · [文件权限](#文件权限) · [数据和备份](#数据和备份) · [开发和测试](#开发和测试)
 
-使用 Node.js 24 和 pnpm。在 Windows 上运行以下命令。
+## 启动
+
+需要 Node.js 24 和 pnpm 11 或更新版本。在仓库根目录运行。
 
 ```powershell
 pnpm install --frozen-lockfile
 pnpm run desktop:dev
 ```
 
-- 生成本地目录用 `pnpm run desktop:pack`。打开 `apps/desktop/out/Cete-win32-x64/Cete.exe`，保留整个目录。本地包未签名，没有自动更新。
-- 在首屏「先连接一个模型」里选服务商、粘贴密钥，点「测试并连接」。以后在「设置 → 模型」里修改。没有密钥时直接发送，会弹出同样的输入框，连接成功后草稿自动发出。可以同时连接 DeepSeek、Anthropic、Moonshot AI、阿里云百炼（北京）、智谱 AI、硅基流动、OpenAI、Google Gemini、Groq、OpenRouter，以及本机的 Ollama、LM Studio 和自定义接口。连接后勾选要用的模型，再为每个智能体选择。没有单独选择的智能体和后台任务使用默认模型，更换默认模型会改变它们的上下文发送目的地。不同服务商的密钥互相隔离，环境变量仅用于 DeepSeek。自定义接口需兼容流式 Chat Completions 或 Anthropic Messages，Agent 还需支持工具调用。可用时使用系统加密存储，无法加密时仅在本次运行中保存。没有已保存的密钥时可读入环境变量 `DEEPSEEK_API_KEY`。模型调用可能产生费用。
-- 选智能体或群聊，再按「新会话」。标准模式可使用获授权的记忆，全新上下文关闭长期记忆读写。两种模式仍共享该对象的工作目录。查看历史、分支和交接时留意顶部标题。交接仅将选定的文本带入新草稿，需手动发送。
-- 数据保存在系统规定的应用数据目录：Windows 是 `%APPDATA%\Cete`，macOS 是 `~/Library/Application Support/Cete`，Linux 是 `$XDG_CONFIG_HOME/Cete`（默认 `~/.config/Cete`）。智能体、会话和记忆在其中的 `data` 文件夹，可以从「设置 → 数据」打开。目前只在 Windows 上打包和验证过。
-- 分组保存在本机。普通文本草稿保存在桌面配置中，插件仅保留在当前标签页。检测到敏感模式、本地路径、附件或超长文本时不持久化草稿。请勿把应用当作密码管理器。
-- 私聊右上角可展开群聊动态和工作区文件。桌面 Agent 可在智能体的多个目录中列出、读取和搜索文本，新附加的目录默认只读。写入需同时满足智能体权限、具体目录授权和你的批准。请求显示在对应会话的输入框上方和收件箱，可只允许一次，也可在本会话内都允许。会话授权只免去询问，重启后失效。多个目录重叠时以最具体的授权为准。用 git_diff 可以对比当前文件与本地 HEAD，需安装 Git 并选择普通仓库根目录。工具限制属于应用层，不能隔离其他本地进程。没有通用终端或任意网络工具。同一会话内的运行仍然串行，不同会话可能共用目录。
-- 「鱼才码头」可以离线预览智能体与团队模板。悬停输入框下方的状态栏可查看上下文和会话用量。开启关闭到托盘后，悬停图标可查看 UTC 当日用量与任务概览。
-- 「设置 → 数据」可预览导出、恢复和 DSH 导入。选择 DSH 的 Cete 数据目录，导入智能体、会话文本和技能。便携备份还包含符合条件的记忆和排程。备份是明文，不含凭据配置、附件、工作目录内容或完整后台状态。保管好其中的聊天内容。
-- 完全退出后重新启动才会执行已确认的操作。恢复和导入会替换当前数据，保留旧目录，重置工作台本地状态。智能体改为只读，导入的记忆待复核，排程禁用。请先导出再迁移。
-- 运行 `pnpm run verify` 后执行 `pnpm run desktop:check` 和 `pnpm run desktop:test`。打包后执行 `pnpm run desktop:smoke`。此测试使用临时目录，不使用真实密钥。设置 `CETE_SHOTS` 可在本地保存回归截图。
+想得到一个可以直接打开的程序，运行 `pnpm run desktop:pack`，再打开 `apps/desktop/out/Cete-win32-x64/Cete.exe`。请保留整个目录。这个包没有签名，也不会自动更新。
+
+## 连接模型
+
+1. 在首屏「先连接一个模型」里选服务商，粘贴密钥，点「测试并连接」。
+2. 勾选要用的模型，再为每个智能体选择。
+3. 以后在「设置 → 模型」里修改。
+
+还没有密钥也可以先写消息。发送时会弹出同样的输入框，连接成功后草稿自动发出。模型调用可能产生费用。
+
+- **可以同时连接多家。** DeepSeek、Anthropic、Moonshot AI、阿里云百炼（北京）、智谱 AI、硅基流动、OpenAI、Google Gemini、Groq、OpenRouter，以及本机的 Ollama、LM Studio 和自定义接口。
+- **默认模型。** 没有单独选择模型的智能体和后台任务使用默认模型。更换默认模型后，它们的对话内容会发给新的服务商。
+- **自定义接口** 需兼容流式 Chat Completions 或 Anthropic Messages。Agent 模式还需要支持工具调用。
+- **密钥怎么保存。** 各服务商的密钥互相隔离。系统支持加密时加密保存，不支持时只在本次运行中保留。没有已保存的 DeepSeek 密钥时，会读取环境变量 `DEEPSEEK_API_KEY`，其他服务商不读环境变量。
+
+## 会话和草稿
+
+- **新会话** 有两种模式。标准模式可使用获授权的记忆，全新上下文不读也不写长期记忆。两种模式共用同一个工作目录。
+- **分支和交接** 前先看顶部标题，确认当前会话。交接只把选定的文字带入新草稿，需要你手动发送。
+- **草稿** 保存在桌面配置中。含有疑似密钥、本地路径、附件或文字过长时不保存。请勿把应用当作密码管理器。
+- **鱼才码头** 可以离线预览智能体与团队模板。
+- **用量。** 悬停输入框下方的状态栏可查看上下文和会话用量。开启关闭到托盘后，悬停托盘图标可查看当日用量（按 UTC）和任务概览。
+
+## 文件权限
+
+Agent 可以在它的多个目录中列出、读取和搜索文本。新附加的目录默认只读。
+
+- **写入要同时满足三个条件**：智能体有权限、该目录允许写入、你批准了这次操作。目录重叠时，以最具体的授权为准。
+- **批准** 显示在对应会话的输入框上方和收件箱。可以只允许一次，也可以在本会话内都允许。会话授权只是不再询问，重启后失效。
+- **对比改动。** `git_diff` 可以对比当前文件与本地 HEAD，需要安装 Git，并选择普通仓库的根目录。
+- **限制的范围。** 这些限制由应用执行，不能隔离电脑上的其他程序。默认没有通用终端或任意网络工具。同一会话内依次运行，不同会话可能共用目录。
+
+## 数据和备份
+
+| 系统 | 位置 |
+| --- | --- |
+| Windows | `%APPDATA%\Cete` |
+| macOS | `~/Library/Application Support/Cete` |
+| Linux | `$XDG_CONFIG_HOME/Cete`，默认 `~/.config/Cete` |
+
+智能体、会话和记忆在其中的 `data` 文件夹，可以从「设置 → 数据」打开。目前只在 Windows 上打包和验证过。
+
+在「设置 → 数据」里可以预览导出、恢复和从 DSH 导入。
+
+- **从 DSH 导入** 时选择 DSH 的 Cete 数据目录，会导入智能体、会话文本和技能。
+- **备份是明文。** 含聊天内容、符合条件的记忆和排程，不含凭据配置、附件、工作目录内容和完整的后台状态。请妥善保管。
+- **恢复和导入会替换当前数据，** 请先导出再操作。原目录会保留，工作台的本地状态会重置。智能体改为只读，导入的记忆待复核，排程停用。
+- **确认后要完全退出再重新打开，** 操作才会执行。
+
+## 故障恢复
+
+- 每个会话首次写入时迁移到独立的 SQLite 文件，旧记录保留为 `.json.pre-sqlite`，删除消息或清空聊天时一并删除。本地历史不再限制为 1,000 条。升级前请退出所有共用数据的宿主，备份整个数据目录。旧版本不认识新记录，降级需恢复旧备份。
+- 应用启动约 15 秒后及每小时检查一次，空闲时每天最多创建一份自动快照。Windows 默认位置为 `%APPDATA%\Cete\recovery`。保留最近 3 份，总计不超过 512 MiB。便携数据文件上限为 128 MiB。空间不足、文件过大或数据损坏可能导致备份失败，请保留独立备份。有数据文件损坏时，会另外保留损坏前的最后一份快照。
+- 在恢复页面选择 **从备份恢复**，打开快照内的 `profile.json` 或之前导出的文件，确认后重启。恢复范围与上面的便携备份相同。快照中的 `tasks.sqlite` 是用于本地排查的任务库副本，不会自动重放历史任务。快照可能含敏感原文，删除聊天不会自动抹去备份，请勿公开分享。
+- 工作进程意外退出时，一分钟内最多自动重启两次。连续崩溃、设置损坏或数据库打不开时会显示恢复页。可以查看日志、导出诊断报告或重启。诊断报告只包含版本、系统平台、时间、故障类别和退出码。设置损坏时可先保留原文件并重置设置。
+
+## 开发和测试
+
+类型检查、构建和测试可以独立执行，不要求先构建插件。
+
+```powershell
+pnpm run desktop:check
+pnpm run desktop:build
+pnpm run desktop:test
+```
+
+窗口测试会启动真实的应用，需要先打包。
+
+```powershell
+pnpm run desktop:pack
+pnpm run desktop:smoke
+pnpm run desktop:test:projects
+```
+
+测试使用临时目录，不使用真实密钥。窗口测试运行时请不要移动鼠标，否则模拟的拖动会被打断。设置 `CETE_SHOTS` 可把截图保存到指定的本地目录。
+
+### 独立验证桌面源码
+
+下面的命令把桌面应用、三个共用包和测试所需的文件导出到仓库外的新目录，确认它不依赖插件。第一次安装会从复制的锁文件中移除插件条目，后续可使用冻结的锁文件。
+
+```powershell
+pnpm run desktop:workspace ../cete-standalone
+Set-Location ../cete-standalone
+pnpm install --no-frozen-lockfile
+pnpm run desktop:check
+pnpm run desktop:build
+pnpm run desktop:test
+```
+
+### 源码结构
+
+桌面和插件共用 `packages/contracts` 的协议类型、`packages/core` 的运行时和 `packages/workbench` 的界面。插件由 DSH 注入执行服务。桌面应用使用隔离的工作进程、本地应用协议、受限的预加载接口和内置模型适配器。两端默认使用独立的数据目录。
+
+| `apps/desktop/src` 下 | 内容 |
+| --- | --- |
+| `main`、`preload`、`renderer`、`worker` | Electron 各进程和执行环境 |
+| `runtime` | 原生模型和 Agent 适配器 |
+| `extensions` | 可选的 MCP、网页读取和 Windows 操作 |
+| `transport.ts` | 桌面进程间的消息 |
+
+工具定义与校验在 `packages/core/src/tools`，DSH 适配器在 `packages/dsh-plugin`。边界测试会检查运行时导入和类型导入。
 
 ## English
 
-**Unreleased.** Only the [DSH plugin](../../README.en.md) is officially released. Windows and macOS apps are planned. This unsigned Windows x64 development build runs without DeepSeek Harness. The root package remains the DSH plugin. Both entry points reuse the client, host and shared source trees. DSH injects its services. Electron uses an isolated worker, a private application protocol, a restricted preload bridge and built-in model adapters. Profiles are separate by default.
+[Optional MCP, document reading and Windows controls](EXTENSIONS.md#english)
 
-- From the repository root, use Node.js 24 and pnpm. Run `pnpm install --frozen-lockfile` and `pnpm run desktop:dev`. Use `pnpm run desktop:pack` to create `apps/desktop/out/Cete-win32-x64/Cete.exe`. Keep the entire folder together. There is no updater.
-- On the first screen, find **Connect a model first**, choose a provider, paste the key and select **Test and connect**. Change it later in **Settings → Model**. Sending without a key opens the same form, and the waiting draft goes out once connected. Connect several providers at once: DeepSeek, Anthropic, Moonshot AI, Alibaba Cloud (Beijing), Zhipu AI, SiliconFlow, OpenAI, Google Gemini, Groq, OpenRouter, a local Ollama or LM Studio, or a custom endpoint. Choose the models to offer, then pick one for each agent. Agents without a choice and background tasks use the default model, so changing it changes where they send their context. Each provider has its own key. Only DeepSeek uses the environment fallback. Custom endpoints need streaming Chat Completions or Anthropic Messages and, for Agent mode, tool calling. It uses OS encryption when available and otherwise keeps keys in memory. Without a stored key, it can read `DEEPSEEK_API_KEY` at launch. Requests may incur charges.
-- Pick an agent or room and choose **New session**. Standard sessions may use permitted memories. Clean sessions disable long-term memory reads and writes. Both share the target's working directory. Check the active title before branching or handing off. A handoff copies selected text into an unsent draft.
-- Data lives in each system's standard application data folder: `%APPDATA%\Cete` on Windows, `~/Library/Application Support/Cete` on macOS and `$XDG_CONFIG_HOME/Cete` on Linux (`~/.config/Cete` by default). Agents, sessions and memories are in its `data` folder, which **Settings → Data** can open. Only Windows has been packaged and verified so far.
-- Groups are local. Ordinary text drafts persist in the desktop profile or the current DSH tab. Drafts with detected secrets, paths, attachments or excessive length stay in memory. Avoid entering sensitive material.
-- Open the right panel in a direct chat to see room activity or workspace files. Desktop agents can list, read and search multiple folders. Additional folders default to read-only. Writes need agent permission, the most specific matching folder grant and your approval. Requests appear above the message box of the conversation and in the inbox. Allow one write or every write in the session. A session grant only skips the question and ends on restart. Use git_diff to compare a text file to local HEAD in a regular repository root with Git installed. These application-level limits do not isolate other local processes. Arbitrary commands and network tools are unavailable. Runs within a session are serialized. Different sessions may share a directory.
-- Preview agents and team templates offline in Crew Dock. Hover below the composer for usage details. With close-to-tray enabled, hover over the icon for UTC daily usage and task counts.
-- Under **Settings → Data**, preview and queue an export, restore or DSH import. Select the DSH Cete data folder to import agents, text sessions and skills. Portable backups also support eligible memories and schedules. Backups are plaintext and can contain sensitive conversations. They omit credential settings, attachments, workspace contents and full background state.
-- Quit completely and reopen to apply the operation. Restore and import replace current data, retain the original directory and reset local workbench state. Agents become read-only, memories require review and schedules start disabled. Export before migrating.
-- Run `pnpm run verify`, `pnpm run desktop:check` and `pnpm run desktop:test` in order. After packaging, use `pnpm run desktop:smoke` with an optional local screenshot directory in `CETE_SHOTS`. This smoke test uses disposable profiles without live credentials.
+**Unreleased.** Only the [DSH plugin](../../README.md#install-the-dsh-plugin) is officially released. Standalone apps are planned for Windows and macOS. These notes cover the Windows x64 development build, which runs without DeepSeek Harness.
+
+[Start](#start) · [Connect a model](#connect-a-model) · [Sessions and drafts](#sessions-and-drafts) · [File permissions](#file-permissions) · [Data and backups](#data-and-backups) · [Develop and test](#develop-and-test)
+
+### Start
+
+You need Node.js 24 and pnpm 11 or later. Run these commands from the repository root.
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm run desktop:dev
+```
+
+For an app you can open directly, run `pnpm run desktop:pack`, then open `apps/desktop/out/Cete-win32-x64/Cete.exe`. Keep the entire folder together. The package is unsigned and does not update itself.
+
+### Connect a model
+
+1. On the first screen, find **Connect a model first**, choose a provider, paste the key and select **Test and connect**.
+2. Choose the models to offer, then pick one for each agent.
+3. Change this later in **Settings → Model**.
+
+You can write a message before you have a key. Sending opens the same form, and the draft goes out once connected. Requests may incur charges.
+
+- **Connect several providers at once.** DeepSeek, Anthropic, Moonshot AI, Alibaba Cloud (Beijing), Zhipu AI, SiliconFlow, OpenAI, Google Gemini, Groq, OpenRouter, a local Ollama or LM Studio, or a custom endpoint.
+- **Default model.** Agents without their own choice and background tasks use the default model. Changing it sends their context to the new provider.
+- **Custom endpoints** need streaming Chat Completions or Anthropic Messages. Agent mode also needs tool calling.
+- **How keys are kept.** Each provider has its own key. Keys are encrypted when the system supports it and otherwise kept only for the current run. Without a stored DeepSeek key, Cete reads the `DEEPSEEK_API_KEY` environment variable. Other providers do not use environment variables.
+
+### Sessions and drafts
+
+- **New session** has two modes. Standard sessions may use permitted memories. Clean context neither reads nor writes long-term memory. Both share the same working directory.
+- **Before branching or handing off,** check the title at the top. A handoff copies only the selected text into a new draft, which you send yourself.
+- **Drafts** are kept in the desktop profile. Drafts with suspected secrets, local paths, attachments or excessive length are not saved. Do not use the app as a password manager.
+- **Crew Dock** previews agents and team templates offline.
+- **Usage.** Hover over the status line below the message box for context and session usage. With close-to-tray enabled, hover over the tray icon for the day's usage (UTC) and task counts.
+
+### File permissions
+
+An agent can list, read and search text in its folders. Newly added folders are read-only by default.
+
+- **A write needs all three**: the agent's permission, write access to that folder and your approval. When folders overlap, the most specific grant applies.
+- **Approvals** appear above the message box of the conversation and in the inbox. Allow one write, or every write in the session. A session grant only skips the question and ends on restart.
+- **Compare changes.** `git_diff` compares a file with local HEAD. It needs Git and the root of a regular repository.
+- **What the limits cover.** The app enforces them, so they do not isolate other programs on your computer. There is no general terminal or arbitrary network tool by default. Runs within a session are serialized. Different sessions may share a folder.
+
+### Data and backups
+
+| System | Location |
+| --- | --- |
+| Windows | `%APPDATA%\Cete` |
+| macOS | `~/Library/Application Support/Cete` |
+| Linux | `$XDG_CONFIG_HOME/Cete`, `~/.config/Cete` by default |
+
+Agents, sessions and memories are in its `data` folder, which **Settings → Data** can open. Only Windows has been packaged and verified so far.
+
+Under **Settings → Data** you can preview an export, a restore or an import from DSH.
+
+- **To import from DSH,** select the DSH Cete data folder. Agents, session text and skills are imported.
+- **Backups are plaintext.** They contain conversations, eligible memories and schedules. They omit credential settings, attachments, workspace contents and full background state. Store them safely.
+- **Restore and import replace current data,** so export first. The original folder is kept and local workbench state is reset. Agents become read-only, imported memories need review and schedules are disabled.
+- **After confirming, quit completely and reopen** for the operation to run.
+
+### Recovery
+
+- Each session moves to its own SQLite file on first write. The old history remains as `.json.pre-sqlite` until you delete a message or clear the chat. Local histories no longer stop at 1,000 messages. Stop all hosts sharing the data and back up the entire profile before upgrading. Restore that backup to downgrade.
+- Desktop checks about 15 seconds after startup and hourly thereafter. When idle it creates at most one snapshot per day under `%APPDATA%\Cete\recovery` on Windows. It keeps up to three snapshots within 512 MiB total. The portable file limit is 128 MiB. Large or damaged profiles and disk errors can prevent snapshots. Keep an independent backup. After a data file was damaged, the last snapshot from before the damage is kept as well.
+- On the recovery page, choose **Restore backup** and select a snapshot’s `profile.json` or a previous export. Confirm and restart. The portable restore limits above apply. The local `tasks.sqlite` copy is for inspection only. Restoring does not replay old jobs. Snapshots can contain sensitive plaintext and survive chat deletion. Keep them private.
+- Desktop automatically restarts an unexpectedly stopped workspace process at most twice per minute. Repeated crashes, broken settings or inaccessible databases open recovery controls for restarting, viewing logs and exporting diagnostics. Reports contain only version, platform, time, failure category and exit code. If settings are unreadable, you can reset them and keep the original file.
+
+### Develop and test
+
+Type checks, builds and tests run without building the plugin first.
+
+```powershell
+pnpm run desktop:check
+pnpm run desktop:build
+pnpm run desktop:test
+```
+
+Window tests start the real app and need a packaged build.
+
+```powershell
+pnpm run desktop:pack
+pnpm run desktop:smoke
+pnpm run desktop:test:projects
+```
+
+Tests use disposable profiles without live credentials. Leave the mouse still while window tests run, or the simulated drags are interrupted. Set `CETE_SHOTS` to save screenshots to a local directory.
+
+#### Verify Desktop in isolation
+
+These commands export the app, the three shared packages and the test fixtures to a new directory outside the checkout, to confirm that Desktop does not depend on the plugin. The first installation prunes plugin entries from the copied lockfile. Later installs can use the frozen lockfile.
+
+```powershell
+pnpm run desktop:workspace ../cete-standalone
+Set-Location ../cete-standalone
+pnpm install --no-frozen-lockfile
+pnpm run desktop:check
+pnpm run desktop:build
+pnpm run desktop:test
+```
+
+#### Source layout
+
+Desktop and the plugin share protocol types in `packages/contracts`, the runtime in `packages/core` and the UI in `packages/workbench`. DSH injects its services into the plugin. Desktop uses an isolated worker, a private application protocol, a restricted preload bridge and built-in model adapters. The two keep separate profiles by default.
+
+| Under `apps/desktop/src` | Contents |
+| --- | --- |
+| `main`, `preload`, `renderer`, `worker` | Electron processes and execution contexts |
+| `runtime` | Native model and agent adapters |
+| `extensions` | Optional MCP, document reading and Windows controls |
+| `transport.ts` | Messages between desktop processes |
+
+Tool definitions and validation live in `packages/core/src/tools`, and the DSH adapters in `packages/dsh-plugin`. Boundary tests cover runtime and type-only imports.
 
 ### 品牌素材 / Brand assets
 

@@ -6,19 +6,37 @@
 
 ### 简体中文
 
+- **历史与恢复。** 每个会话首次写入时迁移到 SQLite，保留旧 JSON，取消 1,000 条自动裁剪。升级前关闭所有宿主并备份完整目录，降级需还原原备份。已裁剪的消息无法找回。桌面开发版新增本地轮换快照、有限重启和独立恢复页。恢复不会重放后台任务。
+- **断线自动重连。** 桌面版与插件自定义模型遇到断网、限流、服务繁忙或回复到一半断开时，自动重试最多 5 次，间隔从约 1 秒逐次翻倍到 16 秒，回复上方显示「正在重新连接 2/5」和倒计时。重连会重写这一段，已经执行过的工具不会重复执行。密钥错误、余额不足和证书错误不重试。DSH 原生请求仍由宿主处理。
+- **数据文件损坏时继续可用。** 记忆或技能文件损坏时换成新的空文件，会话列表损坏时根据聊天记录重建，界面会说明。原文件保留在数据目录的 `damaged` 文件夹。
+- **删除就是删除。** 删除消息或清空聊天后，原文会从历史文件里抹掉，迁移时留下的旧 JSON 副本也一并删除。自动快照和你导出的备份不受影响。
+
 - **更干净的左下角。** 只留头像和名字，整行都能点。设置和深浅色切换移进头像菜单，设置仍可用 `Ctrl+,` 打开。不再显示默认模型，未连接模型时才提示。
 - **新的默认主题「海雾」。** 冷白背景配深海蓝按钮。喜欢原来的样子，可以在「设置 → 外观 → 主题」里选「暖白」。每个主题都有浅色和深色，由下面的「显示模式」决定。两个主题里最浅的那档灰字都调深了一些，更容易看清。
 - **统一的弹出菜单。** 所有下拉和弹出菜单用同一套圆角、间距和阴影，深色下也能看清边缘。列表靠近窗口底部时向上展开，不再被截掉，较长的名称也能看全。智能体很多时列表最高 330 像素，超出后滚动，滚动条全软件统一为细圆条。
 - **弹窗都能用键盘操作。** 所有弹窗都能按 `Esc` 关闭，按 `Tab` 不会跑到后面的页面，关闭后回到原来的位置。有未保存的修改时仍会先问。
 - **标签页、数量标记、空白提示和时间统一写法。** 同样的控件在每个页面样子一致，方向键可以切换标签页。时间都写成「5 分钟前」，超过 7 天显示日期。
+- **提示条统一样式。** 出错、提醒和确认都用同一种白色卡片，左侧彩色图标说明轻重，能处理的问题直接带按钮，例如数据损坏时的「恢复备份」。
+- **重画的头像。** 四个旧群聊头像换成结伴鲸鱼、珊瑚小鱼、救生圈和鲸尾浪花，已经在用的群聊会自动换上。章鱼和抹香鲸重画，蓝鲸、独角鲸、海豚和座头鲸补了高光。
+- **两个新的双人团队。** 「科研证据核查」先摘录来源和原始数字，再写可引用的结论。「指标复算搭档」先找出重复和缺失的记录，再复算分子和分母。添加时可勾选「添加后填入示例草稿」，例子只填进输入框，由你决定是否发送。
+- **使用手册更短。** 手册只留日常操作，记忆、分工与验收、工作目录与权限各有单独的说明页。
 
 ### English
+
+- **History and recovery.** Each session migrates to SQLite on its first write, keeping its old JSON and removing the 1,000-message cap. Stop all hosts and back up the full profile first. Downgrading requires that backup. Previously trimmed messages cannot be recovered. Desktop development builds add rotating local snapshots, bounded restarts and independent recovery without replaying background jobs.
+- **Automatic reconnection.** Desktop and custom plugin models retry up to five times when the network drops, the service is busy or throttled, or a reply breaks off halfway. Waits double from about 1 to 16 seconds, and the reply shows “Reconnecting 2/5” with a countdown. Reconnecting rewrites that part of the reply and never repeats a tool that already ran. Rejected keys, spent accounts and certificate errors are not retried. Native DSH calls retain the host policy.
+- **Damaged files no longer stop the app.** A damaged memory or skills file is replaced with an empty one and a damaged session list is rebuilt from the chat history, with a notice in the app. The original stays in the `damaged` folder of the data directory.
+- **Deleted means deleted.** Deleting a message or clearing a chat erases its text from the history file, together with the old JSON copy left by the migration. Automatic snapshots and backups you exported are not affected.
 
 - **A tidier corner.** The bottom left shows just your avatar and name, and the whole row is clickable. Settings and the light and dark switch moved into the profile menu, and `Ctrl+,` still opens Settings. The default model is no longer shown there. A note appears only when no model is connected.
 - **Sea mist, a new default theme.** Cool white backgrounds and deep-sea blue buttons. To keep the earlier look, choose **Warm white** under **Settings → Appearance → Theme**. Each theme has a light and a dark version, set by **Mode** below it. The lightest grey text is easier to read in both themes.
 - **One style for menus.** Every dropdown and popup menu has the same corners, spacing and shadow, and its edge stays visible in dark mode. Lists near the bottom of the window open upward instead of being cut off, and longer names fit. With many agents a list stops at 330 pixels and scrolls, and every scrollbar is now the same thin bar.
 - **Every window works from the keyboard.** `Esc` closes every window, `Tab` no longer reaches the page behind it, and closing it returns you to where you were. Unsaved changes still ask first.
 - **Consistent tabs, counts, empty pages and times.** The same control looks the same on every page, and arrow keys move between tabs. Times read “5 min ago” everywhere, with a date after 7 days.
+- **One style for notices.** Errors, warnings and confirmations share a white card with a colored icon that shows how serious they are. Problems you can act on include a button, such as **Restore a backup** when data is damaged.
+- **Redrawn avatars.** The four earlier room avatars are now a pair of whales, a coral reef, a life ring and a whale tail, and rooms that use them switch over on their own. The octopus and sperm whale are redrawn, and the blue whale, narwhal, dolphin and humpback have new highlights.
+- **Two new two-person teams.** **Research evidence check** extracts sources and raw figures first, then writes a conclusion you can cite. **Metric verification pair** finds duplicate and missing records first, then recalculates numerators and denominators. Tick **Fill in a sample draft after adding** when adding a team to put an example in the message box. You decide whether to send it.
+- **A shorter user guide.** The guide keeps to everyday steps. Memory, assignment and review, and folders and permissions each have their own page.
 
 ## v0.3.2 · 图表、公式、引用与更简单的记忆界面 / Diagrams, formulas, quotes and simpler memory screens
 

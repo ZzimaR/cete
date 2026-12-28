@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { realpathSync, renameSync, existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, symlinkSync } from 'node:fs'
-import { sessionDirectory } from '../src/host/session-files.ts'
+import { sessionDirectory } from '../packages/core/src/session-files.ts'
 import { join } from 'node:path'
-import { createCeteFetchRoutes } from '../lib/index.js'
+import { createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 

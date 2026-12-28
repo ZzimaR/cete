@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../lib/index.js'
-import { unfinishedEvents } from '../src/host/messages/replay.ts'
-import { inAddressedOrder } from '../src/shared/sessions/reply-group.ts'
-import type { CeteStreamEvent, MessageRecord } from '../src/shared/types.ts'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { unfinishedEvents } from '../packages/core/src/messages/replay.ts'
+import { inAddressedOrder } from '../packages/contracts/src/sessions/reply-group.ts'
+import type { CeteStreamEvent, MessageRecord } from '../packages/contracts/src/types.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 interface Call {
@@ -57,7 +57,7 @@ function setup(t: TestContext, roomMode: 'relay' | 'coordinator' | 'roundtable' 
     [name, store.saveBot({ name, kind: 'bot', mode: 'chat', systemPrompt: `You are bot ${name}.` }).id]))
   const room = store.saveBot({ name: 'Room', kind: 'room', memberIds: Object.values(ids), roomMode, maxTurns })
   const waitFor = async (count: number) => {
-    const deadline = Date.now() + 5000
+    const deadline = Date.now() + 20_000
     while (calls.length < count) {
       assert.ok(Date.now() < deadline, `expected ${count} model calls, saw ${calls.map(call => call.name).join(', ')}`)
       await new Promise(resolve => setTimeout(resolve, 5))

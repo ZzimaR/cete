@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, symlinkS
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
-import { BackupManager } from '../src/backup.ts'
-import { CeteMemoryService, CeteStore } from '../../../lib/index.js'
+import { BackupManager } from '../src/main/backup.ts'
+import { CeteMemoryService, CeteStore } from '../lib/test-runtime.mjs'
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
 
 const message = (text: string) => ({ role: 'user', text, status: 'done' } as const)

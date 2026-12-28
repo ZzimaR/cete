@@ -1,70 +1,131 @@
 <div align="center">
 
-<img src="icon.svg" alt="Cete" width="72">
+<img src="docs/screenshots/banner.svg" width="100%" alt="Cete, with a pixel-art crew of whales and sea creatures swimming around the name">
 
-# Cete
+### Cete is an open-source, agent-first desktop harness.
 
-**在 DeepSeek Harness 里给 AI 助手分工，在同一个群聊里看结果、查文件、做验收。**
+[![Release](https://img.shields.io/github/v/release/ZzimaR/cete?style=flat-square&color=3973ed)](https://github.com/ZzimaR/cete/releases)
+[![npm](https://img.shields.io/npm/v/dsh-cete?style=flat-square&color=3973ed)](https://www.npmjs.com/package/dsh-cete)
+[![License](https://img.shields.io/github/license/ZzimaR/cete?style=flat-square&color=3973ed)](LICENSE)
 
-[English](README.en.md) · [安装 DSH 插件](#安装) · [使用手册](docs/guide.md) · [更新日志](CHANGELOG.md) · [反馈](https://github.com/ZzimaR/cete/issues)
+English · [简体中文](README.zh-CN.md)
+
+[Run Desktop](#run-desktop) · [Install the DSH plugin](#install-the-dsh-plugin) · [User guide](docs/guide.en.md) · [Contribute](CONTRIBUTING.en.md)
 
 </div>
 
-> [!NOTE]
-> **Cete 仍在积极开发中。** 记忆系统和多智能体协作将在后续版本中迎来较大更新，相关功能、界面和设置都可能调整。重要变更会记在[更新日志](CHANGELOG.md)里。遇到问题或有建议，欢迎在 [Issues](https://github.com/ZzimaR/cete/issues) 里告诉我们。
+Build persistent AI agents with their own models, memory, skills, and permissions. Work with them individually or bring them together as a team. Cete handles context, coordination, task execution, and review, so your agents can work together across sessions and projects.
 
-![Orca 排查重复邀请，Lumi 复核修复结果，随后在聊天旁查看实现和测试记录](docs/screenshots/software-feature.gif)
+## How Cete runs a team
 
-**一条群消息，从排查到复核。** DSH Web 界面录制，50 帧/秒，使用本地模拟回复和示例文件。[查看动图](docs/screenshots/software-feature.gif) · [查看静态图](docs/screenshots/software-feature.png) · [更多演示](docs/guide.md#功能演示)
+<table>
+<tr>
+<td width="50%" valign="top">
 
-## 有哪些变化
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/readme/en/team-dark.webp">
+  <img src="docs/screenshots/readme/en/team-light.webp" width="100%" alt="A coordinator assigns two agents, collects their findings and recommends an internal rollout">
+</picture>
 
-### v0.3.2
+**One room, many agents**<br>
+Agents can work in parallel, take turns or delegate through a coordinator. You can change the order for a single message before sending it.
 
-- **图表和公式。** 回复里的流程图直接画出来，数学公式按排版显示。
-- **选中就能引用。** 在回复里选中一段话接着追问，一条消息最多引用 5 段。
-- **更简单的记忆界面。** 记忆页、回复下方的来源和记忆设置都重新整理，点一下就能回到原话。
-- **头像。** 可以用照片当头像，群聊多了五个新图案。
-- **群聊更清爽。** 群聊回复去掉外框，链接改为蓝色，小表格不再撑满整行。
-- **推理强度跟着会话走。** 不同会话可以用不同强度，互不影响。
-- **更清楚的反馈。** 思考和调用工具时有像素动画，按钮按下有反馈，图标悬停显示名称。
+[Collaboration modes](docs/guide.en.md#collaboration-modes)
 
-### v0.3.1
+</td>
+<td width="50%" valign="top">
 
-- **修复上文丢失。** 开启 Atlas 后，近期聊天不再从上下文里消失。
-- **知道今天几号。** Chat 模式的请求带上当前日期，不再靠模型猜。
-- **记忆更好查。** 没用到记忆时会说明原因，查看原话会自动翻页定位。
-- **一步开启 Atlas。** 需要同时开启其他选项时会先确认。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/readme/en/review-dark.webp">
+  <img src="docs/screenshots/readme/en/review-light.webp" width="100%" alt="A message that assigns Orca as worker and Lumi as reviewer, with two acceptance checks and one retry">
+</picture>
 
-### v0.3.0
+**A reviewer who can’t touch the files**<br>
+In a delivery review, Cete prevents the reviewer from editing files or running commands. The reviewer can send work back for changes up to the limit you set.
 
-从 v0.2.3 升级后，你可以在同一个群聊里按项目开不同会话，让成员独立分析或接力完成任务，再回到原会话检查交付。
+[Assignment and review](docs/guide.en.md#assignment-and-review)
 
-- **工作台重新设计。** 从管家开始，在鱼才码头挑选智能体和团队。聊天旁可以同时打开代码、文档和测试记录，收件箱集中显示需要你批准或答复的事项。
-- **按项目管理会话。** 为不同任务保留各自的消息和项目约定。可以从一条回复分支，也可以开干净会话，暂停长期记忆读写。不同会话仍可能共用文件目录。
-- **协作与验收。** 同时点名让成员各自作答，写明先后就能接力。也可以指定一人执行、一人只读验收，查看退回原因、返工和复核记录。
-- **记忆与来源。** 区分个人偏好、智能体经验和群聊决定。中文私聊可以自愿试用 Atlas 原话回忆，核对更正和出处。试用与聊天提醒默认关闭。
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-## 发布计划
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/readme/en/memory-dark.webp">
+  <img src="docs/screenshots/readme/en/memory-light.webp" width="100%" alt="An agent answers with the saved travel budget format and shows the memory it used">
+</picture>
 
-**目前正式发布的只有 DSH 插件。** 独立的 Cete 桌面版计划支持 **Windows 和 macOS**，尚未发布，具体时间待定。下面的安装方法适用于插件。
+**Memory you can trace**<br>
+Personal preferences, lessons learned by one agent and team decisions have separate scopes. Each reply can show which memories it used.
 
-## 安装
+[Memory and sources](docs/guide.en.md#trying-atlas-quote-recall)
 
-在 DSH 的 **插件 → 添加插件** 里输入 `dsh-cete`，安装并启用 **Cete**。支持 DSH Web 和 DSH Desktop，兼容范围为 `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`。Web 用户也可以运行以下命令，然后重启宿主。
+</td>
+<td width="50%" valign="top">
 
-```bash
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/readme/en/inbox-dark.webp">
+  <img src="docs/screenshots/readme/en/inbox-light.webp" width="100%" alt="Inbox shows a file edit waiting for approval and a question from a teammate">
+</picture>
+
+**Work that waits for you**<br>
+Questions and approval requests go to **Inbox**. If a room member is interrupted, resume that turn without repeating the work of earlier speakers.
+
+[Tasks and Inbox](docs/guide.en.md#6-resolve-blockers-in-inbox)
+
+</td>
+</tr>
+</table>
+
+<p align="center"><sub>Screenshots from Cete Desktop with sample conversations and files · <a href="docs/guide.en.md#demos">Watch the demos</a></sub></p>
+
+Give each agent its own **model**, hosted or local. Write **skills** once and let agents load them when they’re relevant, and put recurring work on a **schedule**.
+
+## Get started
+
+**Cete Desktop** runs on its own. The Windows x64 development build is available from source. **The DeepSeek Harness (DSH) plugin** is the only published edition. The two apps keep separate profiles by default.
+
+### Run Desktop
+
+On Windows x64, install Git, Node.js 24 and pnpm 11 or later. No DSH installation is required.
+
+```powershell
+git clone https://github.com/ZzimaR/cete.git
+cd cete
+pnpm install --frozen-lockfile
+pnpm run desktop:dev
+```
+
+Choose a provider on the first screen and select **Test and connect**. You can use a hosted model, a local server such as Ollama or LM Studio, or a compatible endpoint. Choose a model that supports tool calls for Agent mode.
+
+[Desktop setup, packaging and data import](apps/desktop/README.md#english) · [Optional MCP tools, browser access and Windows controls](apps/desktop/EXTENSIONS.md#english)
+
+### Install the DSH plugin
+
+In DSH Web or DSH Desktop, open **Plugins → Add plugin**, enter `dsh-cete`, then install and enable **Cete**. For DSH Web, you can also run the command below and restart the host.
+
+```sh
 dsh plugin --profile web add dsh-cete
 ```
 
-**从 v0.2.3 升级** 请先等文件写入完成，停止宿主并备份整个 `$DSH_HOME/cete` 和外部项目目录，再启动宿主、在插件页更新并重启。首次打开会自动升级本地数据结构。需要降级时，使用旧包和升级前备份。[安装包和本地构建](docs/guide.md#安装)
+[Check compatible DSH versions and upgrade steps](docs/guide.en.md#install). If you’re upgrading from v0.2.3, stop the host and back up `$DSH_HOME/cete` and your external projects first.
 
-## 第一次使用
+## Try a two-agent review
 
-1. 打开 **Cete 管家**，按提示连接模型。在 **鱼才码头 → 团队模板** 中预览团队，确认成员和权限后添加。
-2. 进入群聊，把示例中的名字换成本群成员。先试试 `@A、@B 分别分析上线风险`，再试试 `@A 起草通知，然后 @B 复核`。发送前可以在输入框上方切换顺序。
-3. 需要独立把关时，打开 **本条安排 → 交付验收**，写下验收项。需要文件操作时，使用具备相应权限的 Agent，核对工作目录和审批请求。
+Open **Crew Dock → Team templates**, pick a team and check its members and permissions. In the room, choose **This message → Review delivery**. Replace the two names below with mentions of your teammates.
 
-模型会收到本轮上下文。并行回答、后台学习、复核和返工会增加用量。验收只覆盖选定的证据和检查项，发布前请核对实际文件与测试结果。
+> @Writer @Reviewer Write a two-sentence summary of our survey. Of 40 respondents, 12 asked for offline access. Include the percentage and avoid making claims about all users.
 
-[记忆试用](docs/guide.md#试用-atlas-原话回忆) · [协作模式](docs/guide.md#协作模式) · [工具接口](docs/guide.md#工具接口) · [数据与开发](docs/guide.md#数据与开发) · [MIT](LICENSE)
+The first agent drafts the summary. The second reviews it read-only. Open the review history and check two things yourself. Does it say **30%**? Does it say **of respondents**? You can set a revision limit before sending.
+
+Try the same survey in **Parallel** to compare two independent summaries, or choose **Sequence** to have an analyst check the numbers before a writer drafts the summary.
+
+[Collaboration modes](docs/guide.en.md#collaboration-modes) · [Assignment and review](docs/guide.en.md#assignment-and-review) · [Memory and sources](docs/guide.en.md#trying-atlas-quote-recall)
+
+Your model provider receives the context for each turn. Parallel replies, reviews and revisions can add usage. Check folder permissions before granting access and verify the actual files and test results before shipping.
+
+## Contributing
+
+Desktop and the DSH plugin share the same interface and runtime. Start with the [code map](CONTRIBUTING.en.md) to find the right package. Run `pnpm run verify:all` from the repository root to check both editions.
+
+[Report an issue](https://github.com/ZzimaR/cete/issues) · [Changelog](CHANGELOG.md#english) · [MIT license](LICENSE)

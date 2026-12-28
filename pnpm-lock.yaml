@@ -11,6 +11,107 @@ importers:
       '@deepseek-ai/cordis':
         specifier: ~4.1.0
         version: 4.1.0(@deepseek-ai/cordis-plugin-include@1.1.0)(@deepseek-ai/cordis-plugin-loader@1.1.0)
+      '@deepseek-ai/dsh-llm':
+        specifier: 0.2.2-rc.5
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-error@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0))
+      '@deepseek-ai/dsh-tools':
+        specifier: 0.2.2-rc.5
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-agent@0.2.2-rc.5(ace02401f24bb9eeec7666ff73a939e9))(@deepseek-ai/dsh-llm@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-error@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-scope@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-session@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-error@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-scope@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-system-prompt@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-llm@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-error@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-scope@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-user-approval@0.2.2-rc.5(6bc0df7c1c6241d2c25432bbef8b9e21))
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.3.3
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
+      playwright:
+        specifier: 1.62.1
+        version: 1.62.1
+      react:
+        specifier: ^19.1.0
+        version: 19.3.1
+      temml:
+        specifier: 0.14.1
+        version: 0.14.1
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  apps/desktop:
+    devDependencies:
+      '@cete/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@cete/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@cete/workbench':
+        specifier: workspace:*
+        version: link:../../packages/workbench
+      '@electron/packager':
+        specifier: 20.3.1
+        version: 20.3.1
+      '@resvg/resvg-js':
+        specifier: 2.6.2
+        version: 2.6.2
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      electron:
+        specifier: 45.8.2
+        version: 45.8.2
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      react:
+        specifier: 19.2.7
+        version: 19.2.7
+      react-dom:
+        specifier: 19.2.7
+        version: 19.2.7(react@19.2.7)
+
+  packages/contracts: {}
+
+  packages/core:
+    dependencies:
+      '@cete/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@xmldom/xmldom':
+        specifier: ^0.9.12
+        version: 0.9.12
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      csv-parse:
+        specifier: ^7.0.3
+        version: 7.0.3
+      diff:
+        specifier: 8.0.4
+        version: 8.0.4
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
+      unpdf:
+        specifier: ^3.1.0
+        version: 3.1.0
+
+  packages/dsh-plugin:
+    devDependencies:
+      '@cete/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@cete/core':
+        specifier: workspace:*
+        version: link:../core
+      '@cete/workbench':
+        specifier: workspace:*
+        version: link:../workbench
+      '@deepseek-ai/cordis':
+        specifier: ~4.1.0
+        version: 4.1.0(@deepseek-ai/cordis-plugin-include@1.1.0)(@deepseek-ai/cordis-plugin-loader@1.1.0)
       '@deepseek-ai/dsh-agent':
         specifier: 0.2.2-rc.5
         version: 0.2.2-rc.5(ace02401f24bb9eeec7666ff73a939e9)
@@ -44,9 +145,21 @@ importers:
       '@types/react':
         specifier: ^19.1.0
         version: 19.3.3
-      diff:
-        specifier: 8.0.4
-        version: 8.0.4
+      react:
+        specifier: ^19.1.0
+        version: 19.2.7
+      tsdown:
+        specifier: ^0.12.9
+        version: 0.12.9(typescript@5.9.3)
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  packages/workbench:
+    dependencies:
+      '@cete/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       highlight.js:
         specifier: ^11.11.2
         version: 11.11.2
@@ -56,45 +169,16 @@ importers:
       mermaid:
         specifier: 12.4.1
         version: 12.4.1
-      playwright:
-        specifier: 1.62.1
-        version: 1.62.1
-      react:
-        specifier: ^19.1.0
-        version: 19.3.1
       temml:
         specifier: 0.14.1
         version: 0.14.1
-      tsdown:
-        specifier: ^0.12.9
-        version: 0.12.9(typescript@5.9.3)
-      typescript:
-        specifier: ^5.8.3
-        version: 5.9.3
-
-  apps/desktop:
     devDependencies:
-      '@electron/packager':
-        specifier: 20.3.1
-        version: 20.3.1
-      '@resvg/resvg-js':
-        specifier: 2.6.2
-        version: 2.6.2
-      '@types/react-dom':
-        specifier: ^19.3.0
-        version: 19.3.0(@types/react@19.3.3)
-      electron:
-        specifier: 45.8.2
-        version: 45.8.2
-      esbuild:
-        specifier: 0.28.2
-        version: 0.28.2
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.3.3
       react:
-        specifier: 19.2.7
+        specifier: ^19.1.0
         version: 19.2.7
-      react-dom:
-        specifier: 19.2.7
-        version: 19.2.7(react@19.2.7)
 
 packages:
 
@@ -971,6 +1055,9 @@ packages:
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
+  csv-parse@7.0.3:
+    resolution: {integrity: sha512-YFd3QM/yo17vH91L1IOZuvl09zM0zEEtdfTcOCKWcMdM++MNaQSyp09slXyFCLaPXvHstQFx/xC8myiFHSMUvw==}
+
   cytoscape-cose-bilkent@4.1.0:
     resolution: {integrity: sha512-wgQlVIUJF13Quxiv5e1gstZ08rnZj2XaLHGoFMYXz7SkNfCDOOteKBE6SYRfA9WxxI/iBc3ajfDoc6hb/MRAHQ==}
     peerDependencies:
@@ -1210,6 +1297,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   filename-reserved-regex@3.0.0:
     resolution: {integrity: sha512-hn4cQfU6GOT/7cFHXBqeBg2TbrMBgdD0kcjLhvSQYYwm3s4B6cjvBfb7nBALJLAXqmU5xajSa7X2NnUud/VCdw==}
@@ -1617,6 +1707,17 @@ packages:
   undici@7.30.5:
     resolution: {integrity: sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA==}
     engines: {node: '>=20.18.1'}
+
+  unpdf@3.1.0:
+    resolution: {integrity: sha512-QR8UEfSvfKoj6dJ94p9Ao91ozcyGQlUHwYs3/ev0fYXW++WMBo7KFQYQ9VAvnDzbx+WHeaf/ZsacUaUqnWfhYg==}
+    peerDependencies:
+      '@napi-rs/canvas': ^0.1.69 || ^1.0.0
+      pdfjs-dist: '*'
+    peerDependenciesMeta:
+      '@napi-rs/canvas':
+        optional: true
+      pdfjs-dist:
+        optional: true
 
   which@2.0.2:
     resolution: {integrity: sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==}
@@ -2421,6 +2522,8 @@ snapshots:
 
   csstype@3.2.4: {}
 
+  csv-parse@7.0.3: {}
+
   cytoscape-cose-bilkent@4.1.0(cytoscape@3.35.1):
     dependencies:
       cose-base: 1.0.3
@@ -2686,6 +2789,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  fflate@0.8.4: {}
 
   filename-reserved-regex@3.0.0: {}
 
@@ -3074,6 +3179,8 @@ snapshots:
 
   undici@7.30.5:
     optional: true
+
+  unpdf@3.1.0: {}
 
   which@2.0.2:
     dependencies:

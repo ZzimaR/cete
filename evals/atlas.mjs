@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
-import { Atlas } from '../src/host/memory/atlas.ts'
-import { reviewEvidence } from '../src/host/memory/atlas-evidence.ts'
-import { estimateTokens } from '../src/shared/token-estimate.ts'
-import { containsSecretPattern } from '../src/shared/secret-patterns.ts'
+import { Atlas } from '../packages/core/src/memory/atlas.ts'
+import { reviewEvidence } from '../packages/core/src/memory/atlas-evidence.ts'
+import { estimateTokens } from '../packages/contracts/src/token-estimate.ts'
+import { containsSecretPattern } from '../packages/contracts/src/secret-patterns.ts'
 
 const reference = process.argv.indexOf('--reference')
 const Original = reference < 0 ? undefined : (await import(pathToFileURL(resolve(process.argv[reference + 1])))).Atlas

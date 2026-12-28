@@ -4,7 +4,8 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'nod
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
-import { deliveryHost } from '../../../test/fixtures/delivery-host.mjs'
+import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
+import * as native from '../lib/test-runtime.mjs'
 
 const sandbox = mkdtempSync(join(tmpdir(), 'cete-ui-projects-'))
 const profile = join(sandbox, 'profile')
@@ -17,7 +18,7 @@ writeFileSync(file, 'before')
 writeFileSync(join(alpha, 'src/items.csv'), 'Name,Quantity\r\n"tea, black",2')
 let app
 try {
-  const { store, runtime } = deliveryHost(join(profile, 'data'), async ({ tool }) => {
+  const { store, runtime } = createDeliveryHost(native, join(profile, 'data'), async ({ tool }) => {
     await tool('write', { file_path: 'src/demo.ts', content: 'after' }, async () => writeFileSync(file, 'after'))
     return '已更新 ' + String.fromCharCode(96) + 'src/demo.ts' + String.fromCharCode(96) + ' 和 [库存清单](src/items.csv)'
   })

@@ -124,7 +124,7 @@ try {
     if (!zh) assert.ok(texts.every(text => !/\p{Script=Han}/u.test(text)), texts.join('\n'))
     assert.equal(new Set(await endings.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))).size, 1)
     assert.deepEqual(await endings.evaluateAll(nodes => nodes.map(node => node.dataset.tone)), [...failures.map(() => 'error'), 'neutral'])
-    assert.equal(await shell.locator('.cete_banner').count(), 0)
+    assert.equal(await shell.locator('.cete_notices .cete_notice').count(), 0)
     assert.equal(await shell.locator('.cete_remember_btn').count(), 1, 'only the stopped reply with text can be saved')
     await shot('failures')
 

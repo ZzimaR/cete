@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { defaults, preferenceChoices, recentSessionLimits, rosterSorts, sessionScopes, sessionSorts, sidebarLayouts,
+  subscribeWorkbenchPreferences, updatePreferences } from '../packages/workbench/src/preferences/workbenchPreferences.ts'
+
+test('Workbench preference storage accepts the displayed choices and falls back for invalid values', () => {
+  const key = 'cete.workbench.preferences.v1'
+  const storage = new Map<string, string>()
+  const window = new EventTarget()
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: window })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (name: string) => storage.get(name),
+    setItem: (name: string, value: string) => storage.set(name, value),
+  } })
+  const unsubscribe = subscribeWorkbenchPreferences(() => {})
+  const reload = (changes: Record<string, unknown>) => {
+    storage.set(key, JSON.stringify(changes))
+    window.dispatchEvent(Object.assign(new Event('storage'), { key }))
+    assert.equal(updatePreferences({}), true)
+    return JSON.parse(storage.get(key)!)
+  }
+  try {
+    const choices = { recentLimit: recentSessionLimits, sessionScope: sessionScopes,
+      sessionSort: sessionSorts, rosterSort: rosterSorts, sidebarLayout: sidebarLayouts }
+    for (const [name, options] of Object.entries(choices)) {
+      for (const [value] of options) assert.equal(reload({ [name]: value })[name], value)
+    }
+    assert.deepEqual(reload({ recentLimit: 999, sessionScope: 'invalid', sessionSort: 'invalid',
+      rosterSort: 'invalid', sidebarLayout: 'invalid' }), defaults)
+    assert.deepEqual(reload({ recentLimit: '5' }), defaults)
+    assert.deepEqual(preferenceChoices(sessionScopes).map(([value]) => value), ['tree', 'all', 'target'])
+  } finally {
+    reload({})
+    unsubscribe()
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+    if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  }
+})

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CeteMemoryService, buildTurnContext, CeteStore, CeteRuntime } from '../lib/index.js'
+import { CeteMemoryService, buildTurnContext, CeteStore, CeteRuntime } from '../packages/dsh-plugin/lib/index.js'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const room = { scope: 'room', scopeId: 'studio', sourceConversationId: 'studio', lessonKind: 'correction' }

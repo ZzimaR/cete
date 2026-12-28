@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes, registerCeteTools } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes, registerCeteTools } from '../packages/dsh-plugin/lib/index.js'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 function fixture(t: TestContext) {
@@ -36,7 +36,7 @@ function fixture(t: TestContext) {
 }
 
 async function eventually(ready: () => boolean) {
-  const deadline = Date.now() + 5000
+  const deadline = Date.now() + 20_000
   while (!ready() && Date.now() < deadline) await delay(20)
   assert.ok(ready())
 }

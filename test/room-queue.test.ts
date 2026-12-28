@@ -1,14 +1,14 @@
-import { CETE_CSS } from '../src/client/styles.ts'
+import { CETE_CSS } from '../packages/workbench/src/styles/index.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { planRoomContinuation, selectHandoffTargets } from '../src/host/collaboration/room-queue.ts'
-import { buildAgentPrompt, buildChatHistory, fitConversation } from '../src/host/context/conversation.ts'
-import { estimateTokens, textBudget } from '../src/host/context/budget.ts'
-import { buildDmRosterHint, buildRoomContextHint } from '../src/host/collaboration/prompts.ts'
-import type { BotRecord } from '../src/shared/types.ts'
-import { lastBlockedOperation, permissionIssue, showWindowsGrantHint, workspaceAdvice } from '../src/shared/permissionIssues.ts'
-import { executionHint } from '../src/host/turns/shell.ts'
-import { describeBotCapabilities } from '../src/host/collaboration/router.ts'
+import { planRoomContinuation, selectHandoffTargets } from '../packages/core/src/collaboration/room-queue.ts'
+import { buildAgentPrompt, buildChatHistory, fitConversation } from '../packages/core/src/context/conversation.ts'
+import { estimateTokens, textBudget } from '../packages/core/src/context/budget.ts'
+import { buildDmRosterHint, buildRoomContextHint } from '../packages/core/src/collaboration/prompts.ts'
+import type { BotRecord } from '../packages/contracts/src/types.ts'
+import { lastBlockedOperation, permissionIssue, showWindowsGrantHint, workspaceAdvice } from '../packages/contracts/src/permissionIssues.ts'
+import { executionHint } from '../packages/core/src/turns/shell.ts'
+import { describeBotCapabilities } from '../packages/core/src/collaboration/router.ts'
 
 const lead = { id: 'lead', name: 'Lead' } as BotRecord
 const alpha = { id: 'alpha', name: 'Alpha' } as BotRecord

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { extractExplicitRoomMentions, isDirectAssignment } from '../src/shared/mentions.ts'
-import { planSpeakers, type ReplyOrder } from '../src/shared/speaker-plan.ts'
+import { extractExplicitRoomMentions, isDirectAssignment } from '../packages/contracts/src/mentions.ts'
+import { planSpeakers, type ReplyOrder } from '../packages/contracts/src/speaker-plan.ts'
 
 const members = ['Moby', 'Lumi', 'Orca'].map(name => ({ id: name, name }))
 // "Moby+Lumi > Orca" is Moby and Lumi at the same time, then Orca.

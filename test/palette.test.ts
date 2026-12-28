@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { foundationStyles } from '../src/client/styles/foundation.ts'
-import { selectStyles } from '../src/client/styles/select.ts'
-import { defaultTheme, isThemeName, themeNames, themes, themeVariables, type ThemeColor } from '../src/shared/themes/index.ts'
+import { foundationStyles } from '../packages/workbench/src/styles/foundation.ts'
+import { selectStyles } from '../packages/workbench/src/styles/select.ts'
+import { defaultTheme, isThemeName, themeNames, themes, themeVariables, type ThemeColor } from '../packages/workbench/src/themes/index.ts'
 
 function luminance(hex: string) {
   const [r, g, b] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)

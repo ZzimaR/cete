@@ -1,0 +1,174 @@
+import { supportedEfforts } from '@cete/contracts/reasoning.ts'
+import { official, resolveProviderInfo } from '@cete/contracts/providers.ts'
+import { cetePaths } from '@cete/contracts/route.ts'
+import { CeteStore, CeteRuntime, createCeteFetchRoutes, readCeteConfig, registerCeteTools } from '@cete/core/host'
+import manifest from '../../package.json' with { type: 'json' }
+import type { DesktopSettings } from '@cete/contracts/desktop.ts'
+import { desktopTool, localAgents, permissions } from '../runtime/agent.ts'
+import { DeepSeek } from '../runtime/deepseek.ts'
+import type { Command, Reply } from '../transport.ts'
+import { workspaceTools, type Approve, type Tool } from '../runtime/files.ts'
+import { snapshotProfile } from '../storage/snapshots.ts'
+import { dirname } from 'node:path'
+import { realpathSync } from 'node:fs'
+import { browserClient } from '../extensions/browser.ts'
+import { extensionCatalog } from '../extensions/catalog.ts'
+
+const send = (data: Reply) => process.parentPort.postMessage(data)
+const browser = browserClient(send)
+const requests = new Map<number, AbortController>()
+const approve: Approve = async (request, signal) =>
+  await runtime!.approvals.request(request, signal) === 'allowed-once'
+
+let settings: DesktopSettings
+let keys: Record<string, string> = {}
+let runtime: CeteRuntime | undefined
+let extensions: ReturnType<typeof extensionCatalog> | undefined
+let routes: ReturnType<typeof createCeteFetchRoutes>
+const config = readCeteConfig()
+const llm = new DeepSeek(() => settings, id => keys[id] ?? '')
+const sharedTools: Tool[] = []
+function register(tool: Tool) {
+  const selected = desktopTool(tool, approve)
+  if (!selected) return () => {}
+  sharedTools.push(selected)
+  return () => {
+    const index = sharedTools.indexOf(selected)
+    if (index >= 0) sharedTools.splice(index, 1)
+  }
+}
+
+const services: Record<string, unknown> = {
+  ceteDesktop: true,
+  llm,
+  agentDefaultModel: { currentSelection: () => ({ provider: settings.provider, model: settings.model,
+    ...(supportedEfforts(settings.provider, settings.model).length ? { reasoningEffort: settings.reasoningEffort } : {}) }) },
+  credentials: { resolve: (name: string) => name === 'DEEPSEEK_API_KEY' && keys[official] ? { value: keys[official] } : undefined },
+  approval: { approve }, permissionPresets: permissions,
+  attachments: {
+    saveImage: ({ data, mediaType }: { data: Uint8Array; mediaType: string }) => ({
+      url: 'data:' + mediaType + ';base64,' + Buffer.from(data).toString('base64'),
+    }),
+  },
+}
+
+function configure(data: Extract<Command, { kind: 'configure' }>) {
+  settings = data.settings
+  keys = data.keys
+  Object.assign(config, readCeteConfig(settings.config), { dataDir: settings.dataDir, defaultProvider: settings.provider })
+  if (runtime) return
+  const store = new CeteStore(settings.dataDir, { desktop: true })
+  const profile = realpathSync.native(dirname(settings.dataDir))
+  const catalog = extensions = extensionCatalog(profile, approve, browser.read, () => send({ kind: 'extensions-invalid' }))
+  services.agents = localAgents(llm, approve, () => settings.maxToolSteps,
+    { tools: sharedTools, profile: () => profile, ...catalog })
+  // Only tool metadata is global. Execution always goes through the current role's registry.
+  const definitions = workspaceTools(store.dataDir, approve, () => false).map(({ name, description }) => ({ name, description }))
+  services.tools = { getAll: () => [...definitions, ...catalog.extensions().map(({ name, description }) => ({ name, description }))] }
+  const context = {
+    version: manifest.version, tools: { register }, get: (name: string) => services[name],
+    canUseTool: (role: string, name: string, readOnly: boolean) =>
+      !name.startsWith('ext_') || (!readOnly && catalog.allowExtension(role, name)),
+  }
+  runtime = new CeteRuntime(context, store, config)
+  runtime.approvals.onPending(({ botName, path }) => send({ kind: 'attention', name: botName, ...(path ? { path } : {}) }))
+  registerCeteTools(context, runtime)
+  routes = createCeteFetchRoutes(runtime)
+  runtime.startTaskRecovery()
+  runtime.schedules.start()
+  const snapshot = () => {
+    try {
+      if (runtime?.getActiveRunsCount() || runtime?.tasks.listTasks({ status: 'active', preview: true }).some(task => task.status === 'running')) return
+      snapshotProfile(profile)
+    } catch { send({ kind: 'snapshot-failed' }) }
+  }
+  setTimeout(snapshot, 15_000).unref()
+  setInterval(snapshot, 60 * 60_000).unref()
+  send({ kind: 'ready' })
+}
+
+async function dispatch(command: Extract<Command, { kind: 'request' }>, signal: AbortSignal) {
+  const url = new URL(command.url)
+  const route = routes.find(r => r.path === url.pathname && r.methods.includes(command.method as 'GET' | 'POST'))
+  if (!route) return Response.json({ error: 'Unknown Cete route' }, { status: 404 })
+  let body = command.body
+  if (url.pathname === cetePaths.botsSave && body) {
+    const input = JSON.parse(new TextDecoder().decode(body))
+    if (input.modelConfig?.source === 'custom' || input.modelConfig?.apiKey) {
+      return Response.json({ error: '请在桌面设置中配置模型服务商。' }, { status: 400 })
+    }
+    if (!input.id && !input.cwd && settings.defaultWorkspace) input.cwd = settings.defaultWorkspace
+    body = new TextEncoder().encode(JSON.stringify(input))
+  }
+  const request = new Request(command.url, {
+    method: command.method, signal, headers: { 'content-type': command.contentType },
+    ...(body ? { body: new Uint8Array(body) } : {}),
+  })
+  return await route.fetch(request)
+}
+
+async function serve(data: Extract<Command, { kind: 'request' }>) {
+  const { id } = data
+  const controller = new AbortController()
+  requests.set(id, controller)
+  try {
+    const response = await dispatch(data, controller.signal)
+    send({ kind: 'response', id, status: response.status, headers: Object.fromEntries(response.headers) })
+    const reader = response.body?.getReader()
+    if (reader) {
+      controller.signal.addEventListener('abort', () => { void reader.cancel().catch(() => {}) }, { once: true })
+      while (!controller.signal.aborted) {
+        const { done, value } = await reader.read()
+        if (done) break
+        send({ kind: 'chunk', id, value })
+      }
+    }
+    send({ kind: 'end', id })
+    if (new URL(data.url).pathname === cetePaths.send && response.ok && !controller.signal.aborted) {
+      send({ kind: 'notify', event: 'turn-finished' })
+    }
+  } catch {
+    send({ kind: 'error', id })
+  } finally {
+    requests.delete(id)
+  }
+}
+
+process.parentPort.on('message', ({ data }: { data: Command }) => {
+  switch (data.kind) {
+    case 'page': browser.deliver(data.id, data.text); break
+    case 'configure':
+      try { configure(data) }
+      catch (error) {
+        const cause = (error as Error)?.cause ?? error
+        const code = (cause as NodeJS.ErrnoException)?.code ?? ''
+        const reason = ['EACCES', 'EPERM', 'ENOSPC', 'EROFS'].includes(code) ? 'permission'
+          : code.startsWith('ERR_SQLITE') ? 'database'
+          : error instanceof Error && error.message.includes('bots.json') ? 'roster' : 'start'
+        send({ kind: 'startup-failure', reason })
+        setTimeout(() => process.exit(1), 100)
+      }
+      break
+    case 'request': void serve(data); break
+    case 'cancel': requests.get(data.id)?.abort(); break
+    case 'overview': {
+      try {
+        if (!runtime) throw Error('Starting')
+        const { input, cached, output } = runtime.usage.report('today').totals
+        send({ kind: 'overview', summary: {
+          provider: resolveProviderInfo(settings.provider, settings.customProviders)?.name ?? settings.provider, input, cached, output, active: runtime.getActiveRunsCount(),
+          tasks: runtime.tasks.countActiveTasks(), unread: runtime.tasks.getUnreadCount('user'),
+        } })
+      } catch { send({ kind: 'overview' }) }
+      break
+    }
+    case 'check-exit':
+      send({ kind: 'activity', busy: Boolean(runtime?.getActiveRunsCount() ||
+        runtime?.tasks.listTasks({ status: 'active', preview: true }).some(task => task.status === 'running')) })
+      break
+    case 'stop':
+      for (const request of requests.values()) request.abort()
+      runtime?.dispose()
+      void Promise.resolve(extensions?.dispose()).finally(() => process.exit(0))
+  }
+})

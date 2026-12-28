@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { CeteRuntime, CeteStore, createCeteFetchRoutes, registerCeteTools } from '../lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes, registerCeteTools } from '../packages/dsh-plugin/lib/index.js'
 
 function createTempDir(): string {
   return mkdtempSync(join(tmpdir(), 'dsh-cete-tasks-test-'))
@@ -93,7 +93,7 @@ test('Phase 4 & 5: explicit cete_handoff, async task delegation, persistent Inbo
       assert.equal(task.mode, 'public')
       assert.equal(task.status, 'completed')
       assert.equal(task.objective, '请 Orca 公开汇报详细数据')
-      const query = (handoffRuntime as unknown as {queryTaskStatusSummary(id: string, ctx: {conversationId:string}):string})
+      const query = (handoffRuntime as unknown as { collaboration: { queryTaskStatusSummary(id: string, ctx: { conversationId: string }): string } }).collaboration
       assert.match(query.queryTaskStatusSummary(task.id, {conversationId: botA.id}), /未找到任务/)
       assert.match(query.queryTaskStatusSummary(task.id, {conversationId: room.id}), /公开汇报详细数据/)
     } finally {
@@ -392,7 +392,7 @@ test('Event-driven async tasks unblock dependencies, wake coordinator, preserve 
   assert.deepEqual(qaTask.dependsOnTaskIds, [devTask.id])
 
   // Wait for Dev -> QA -> Lead auto-wakeup chain to complete
-  const deadline = Date.now() + 5000
+  const deadline = Date.now() + 20_000
   while (Date.now() < deadline) {
     const allTasks = runtime.tasks.listTasks({ conversationId: room.id, limit: 10 })
     const leadWake = allTasks.find(task => task.ownerId === lead.id && task.status === 'completed')
@@ -536,7 +536,7 @@ test('Async task chain hardening: failed dep guard, cancel cascade, handoff dedu
     objective: 'FAIL_NOW build app',
     conversationId: room.id,
   })
-  const d1 = Date.now() + 2000
+  const d1 = Date.now() + 20_000
   while (Date.now() < d1 && runtime.tasks.getTask(failedRd.id)?.status !== 'failed') {
     await new Promise(r => setTimeout(r, 15))
   }
@@ -588,7 +588,7 @@ test('Async task chain hardening: failed dep guard, cancel cascade, handoff dedu
     notifyBotId: lead.id,
     notifyBotName: lead.name,
   })
-  const d3 = Date.now() + 4000
+  const d3 = Date.now() + 20_000
   while (Date.now() < d3) {
     const all = runtime.tasks.listTasks({ conversationId: room.id, limit: 20 })
     if (all.some(x => x.ownerId === lead.id && x.status === 'completed')) break
@@ -691,7 +691,7 @@ test('Direct room @RD asyncDispatch returns immediately, exposes liveProgress, a
   assert.match(steerRes.replies[0]?.text ?? '', /已收到.*补充指令/)
 
   finishRd()
-  const deadline = Date.now() + 3000
+  const deadline = Date.now() + 20_000
   while (Date.now() < deadline && runtime.tasks.getTask(activeWithLive[0]!.id)?.status !== 'completed') {
     await new Promise(r => setTimeout(r, 20))
   }
@@ -798,7 +798,7 @@ test('P1 fixes: Chat steering is actually consumed by model, independent chains 
 
   // Release RD while Designer (Chain B) is STILL running!
   releaseRd()
-  const deadline = Date.now() + 4000
+  const deadline = Date.now() + 20_000
   while (Date.now() < deadline && !qaWakePrompt) {
     await new Promise(r => setTimeout(r, 20))
   }

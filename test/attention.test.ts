@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test, { after } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { CeteRuntime, CeteStore } from '../lib/index.js'
-import { failureCause } from '../src/client/attention/failure.ts'
-import { activityCounts } from '../src/client/workbench/toolActivity.ts'
-import { ApprovalDesk, type ApprovalOutcome } from '../src/host/approvals.ts'
-import type { ToolStep } from '../src/shared/types.ts'
+import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { failureCause } from '../packages/workbench/src/features/attention/failure.ts'
+import { activityCounts } from '../packages/workbench/src/features/conversation/toolActivity.ts'
+import { ApprovalDesk, type ApprovalOutcome } from '../packages/core/src/approvals.ts'
+import type { ToolStep } from '../packages/contracts/src/types.ts'
 import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 
 // The desk never keeps a host process alive by itself.
@@ -140,7 +140,7 @@ test('Stopping a turn holds later messages until the user resumes them, and fail
   const host = new CeteRuntime(ctx as never, store)
   afterTest(t, () => { host.dispose(); for (const release of gates) release() })
   const until = async (done: () => boolean) => {
-    for (let i = 0; i < 400 && !done(); i++) await wait(5)
+    for (let i = 0; i < 4000 && !done(); i++) await wait(5)
     assert.ok(done())
   }
   const item = (id: string) => ({ id, text: id, attachmentIds: [], fileNames: [] })

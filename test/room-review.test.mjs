@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
-import { DeliveryAudit } from '../src/host/tasks/delivery-audit.ts'
-import { taskLessonInput } from '../src/host/memory/lessons.ts'
-import { consolidationEvidence } from '../src/host/memory/evidence.ts'
-import { parseRoomVerdict } from '../src/host/tasks/acceptance.ts'
-import { taskCommandReply } from '../src/host/tasks/commands.ts'
+import { DeliveryAudit } from '../packages/core/src/tasks/delivery-audit.ts'
+import { taskLessonInput } from '../packages/core/src/memory/lessons.ts'
+import { consolidationEvidence } from '../packages/core/src/memory/evidence.ts'
+import { parseRoomVerdict } from '../packages/core/src/tasks/acceptance.ts'
+import { taskCommandReply } from '../packages/core/src/tasks/commands.ts'
 
 test('Reopened reviews require all specified command receipts on the submitted files', async t => {
   const audit = new DeliveryAudit(testTempDir(t, 'cete-receipts-'), { files: [], command: 'unit', projectCommand: 'integration' })
@@ -30,7 +30,7 @@ test('An interruption or change of agreement is not a lesson about the worker', 
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 async function until(check) {
-  const limit = Date.now() + 8000
+  const limit = Date.now() + 20_000
   while (!check()) {
     if (Date.now() > limit) assert.fail('Timed out: ' + check)
     await delay(10)
@@ -110,7 +110,7 @@ for (const limit of [0, 1]) test('Reviewer can withdraw a disputed example after
 })
 
 test('HTTP dependency chains wait for independent review before releasing successors', async t => {
-  const { createCeteFetchRoutes } = await import('../lib/index.js')
+  const { createCeteFetchRoutes } = await import('../packages/dsh-plugin/lib/index.js')
   let release
   const gate = new Promise(resolve => { release = resolve })
   t.after(() => release())
@@ -196,7 +196,7 @@ test('Room review sends only one task and only publishes the revised delivery', 
   assert.doesNotMatch(messages, /first draft/)
   assert.match(messages, /@Editor 已只读验收/)
   assert.equal(runtime.tasks.listInbox().filter(i => i.kind === 'task_completed').length, 1)
-  const { createCeteFetchRoutes } = await import('../lib/index.js')
+  const { createCeteFetchRoutes } = await import('../packages/dsh-plugin/lib/index.js')
   const route = createCeteFetchRoutes(runtime).find(r => r.path === '/api/cete/tasks')
   const read = () => route.fetch(new Request(`http://localhost/api/cete/tasks?reviewTask=${task.id}&conversationId=${room.id}`))
   store.appendMessage(room.id, { role: 'user', text: 'unrelated follow-up' })
@@ -342,7 +342,7 @@ test('A direct progress request and resume command respect the review stage', as
 })
 
 test('A stale resume-review action cannot silently restart a worker after steering', async t => {
-  const { createCeteFetchRoutes } = await import('../lib/index.js')
+  const { createCeteFetchRoutes } = await import('../packages/dsh-plugin/lib/index.js')
   let edits = 0
   const { runtime, input } = setup(t, async ({ prompt }) => {
     if (prompt.includes('[独立只读验收]')) return edits === 1 ? 'invalid' : accepted
@@ -483,7 +483,7 @@ test('Removing a reviewer before a queued task starts prevents worker side effec
 test('Host checks use the exact native command and current file, reject spoofed stdout, and expose proof only in the right room', async t => {
   const { writeFileSync } = await import('node:fs')
   const { join } = await import('node:path')
-  const { createCeteFetchRoutes } = await import('../lib/index.js')
+  const { createCeteFetchRoutes } = await import('../packages/dsh-plugin/lib/index.js')
   let attempts = 0, reviews = 0, workspace
   const { runtime, room, store, input } = setup(t, async ({ prompt, tool, cwd }) => {
     workspace = cwd

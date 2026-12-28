@@ -1,0 +1,27 @@
+import { t } from '../../i18n/index.ts'
+
+export function modelLabel(id: string): string {
+  switch (id.toLowerCase()) {
+    case 'deepseek-flash': return 'DeepSeek Flash'
+    case 'deepseek-v4-flash': return 'DeepSeek V4 Flash'
+    case 'deepseek-v4-pro': return 'DeepSeek V4 Pro'
+    case 'deepseek-chat': return 'DeepSeek Chat'
+    case 'deepseek-reasoner': return 'DeepSeek Reasoner'
+    default: return id
+  }
+}
+
+/** Prefer the short name used across the app. Fall back to the one the provider gives. */
+export function modelName(model: { id: string; name: string }): string {
+  const label = modelLabel(model.id)
+  return label === model.id ? model.name : label
+}
+
+/** Menus with more models than this get a search box. */
+export const LONG_MODEL_LIST = 8
+
+/** Every typed word has to appear in the model or its provider. */
+export function matchesModel(model: { id: string; name: string; providerName: string }, query: string) {
+  const text = [model.id, modelName(model), model.providerName, t(model.providerName)].join(' ').toLowerCase()
+  return query.toLowerCase().split(/\s+/).every(word => text.includes(word))
+}

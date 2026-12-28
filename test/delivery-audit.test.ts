@@ -3,9 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { truncateSync, mkdirSync, symlinkSync, writeFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
-import { ShellJobTracker } from '../src/host/turns/shell-job.ts'
-import { DeliveryAudit, parseChecks, previewDelivery, previewWorkspaceFile } from '../src/host/tasks/delivery-audit.ts'
-import { suggestReview } from '../src/shared/mentions.ts'
+import { ShellJobTracker } from '../packages/core/src/turns/shell-job.ts'
+import { DeliveryAudit, parseChecks, previewDelivery, previewWorkspaceFile } from '../packages/core/src/tasks/delivery-audit.ts'
+import { suggestReview } from '../packages/contracts/src/mentions.ts'
 import { testTempDir } from './fixtures/cleanup.ts'
 
 test('Suggestions recognize explicit review requests without converting ordinary mentions', () => {

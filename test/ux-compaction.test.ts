@@ -1,10 +1,10 @@
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CeteRuntime, createCeteFetchRoutes, CeteStore } from '../lib/index.js'
-import { readCeteConfig } from '../src/host/config.ts'
-import { estimateTokens } from '../src/host/context/budget.ts'
-import { BUTLER_NAME, BUTLER_SYSTEM_PROMPT } from '../src/shared/butler.ts'
+import { CeteRuntime, createCeteFetchRoutes, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { readCeteConfig } from '../packages/core/src/config.ts'
+import { estimateTokens } from '../packages/core/src/context/budget.ts'
+import { BUTLER_NAME, BUTLER_SYSTEM_PROMPT } from '../packages/contracts/src/butler.ts'
 
 function createMockCtx(replyFn?: (input: { system?: string; messages: unknown[] }) => string) {
   const llm = {

@@ -38,33 +38,32 @@ async function buildIcons() {
 await mkdir('dist', { recursive: true })
 await Promise.all([
   build({
-    entryPoints: ['src/main.ts', 'src/worker.ts'],
+    entryPoints: { main: 'src/main/main.ts', worker: 'src/worker/worker.ts' },
     bundle: true, external: ['electron'], platform: 'node', target: 'node22',
-    alias: { '@deepseek-ai/dsh-llm': join(process.cwd(), 'src/messages.ts') },
     format: 'cjs', outdir: 'dist', outExtension: { '.js': '.cjs' },
     define: { ...prod, 'import.meta.url': 'moduleURL' },
     banner: { js: "const moduleURL = require('node:url').pathToFileURL(__filename).href;" },
     legalComments: 'eof',
   }),
   build({
-    entryPoints: ['src/preload.ts', 'src/tray-preload.ts'], outdir: 'dist', outExtension: { '.js': '.cjs' }, bundle: true,
+    entryPoints: ['src/preload/preload.ts', 'src/preload/tray-preload.ts'], outdir: 'dist', outExtension: { '.js': '.cjs' }, bundle: true,
     external: ['electron'], platform: 'node', target: 'node22', format: 'cjs',
   }),
   build({
-    entryPoints: ['src/renderer.tsx'], outfile: 'dist/renderer.js', bundle: true,
-    // Shared sources resolve React from the plugin root by default. Use one renderer instance.
+    entryPoints: ['src/renderer/renderer.tsx'], outfile: 'dist/renderer.js', bundle: true,
+    // Use the desktop React instance throughout the renderer and shared workbench.
     alias: { react: join(process.cwd(), 'node_modules/react') },
     platform: 'browser', jsx: 'automatic', minify: true, target: 'chrome135', define: prod,
   }),
   build({
-    entryPoints: { diagram: '../../src/client/diagram/asset.ts' }, outdir: 'dist', bundle: true,
-    // Same optional parts are left out as in the plugin. See tsdown.config.ts.
-    alias: { katex: join(process.cwd(), '../../src/client/diagram/omitted.ts'),
-      'elkjs/lib/elk.bundled.js': join(process.cwd(), '../../src/client/diagram/omitted.ts') },
+    entryPoints: { diagram: require.resolve('@cete/workbench/diagram/asset') }, outdir: 'dist', bundle: true,
+    // Keep the same optional diagram parts out of both the desktop and plugin bundles.
+    alias: { katex: require.resolve('@cete/workbench/diagram/omitted'),
+      'elkjs/lib/elk.bundled.js': require.resolve('@cete/workbench/diagram/omitted') },
     platform: 'browser', format: 'iife', minify: true, target: 'chrome135', define: prod, legalComments: 'eof',
   }),
-  copyFile('src/tray.html', 'dist/tray.html'),
-  copyFile('src/index.html', 'dist/index.html'),
+  copyFile('src/renderer/tray.html', 'dist/tray.html'),
+  copyFile('src/renderer/index.html', 'dist/index.html'),
   buildIcons(),
   copyFile('../../LICENSE', 'dist/LICENSE'),
   writeFile('dist/package.json', JSON.stringify({

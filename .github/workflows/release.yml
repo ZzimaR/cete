@@ -30,6 +30,15 @@ jobs:
       - run: pnpm run desktop:check
       - run: pnpm run desktop:build
       - run: pnpm run desktop:test
+      - name: Verify Desktop with the plugin and SDK removed
+        run: |
+          node scripts/desktop-workspace.mjs "$RUNNER_TEMP/cete-desktop"
+          cd "$RUNNER_TEMP/cete-desktop"
+          pnpm install --ignore-scripts --no-frozen-lockfile
+          if grep -q '@deepseek-ai/' pnpm-lock.yaml; then exit 1; fi
+          pnpm run desktop:check
+          pnpm run desktop:build
+          pnpm run desktop:test
       - run: pnpm exec playwright install --with-deps chromium
       - run: bash test/browser/host-ci.sh
 
@@ -71,14 +80,14 @@ jobs:
       - run: pnpm run verify
       - name: Pack and verify the installation bundle
         run: |
-          version="$(node -p 'require("./package.json").version')"
+          version="$(node -p 'require("./packages/dsh-plugin/package.json").version')"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             test "$GITHUB_REF_NAME" = "v$version"
           fi
-          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          npm pack ./packages/dsh-plugin --ignore-scripts --pack-destination "$RUNNER_TEMP"
           archive="$RUNNER_TEMP/dsh-cete.tgz"
           mv "$RUNNER_TEMP/dsh-cete-$version.tgz" "$archive"
-          for entry in package.json cordis.patch.yml lib/index.js lib/client.js lib/diagram.js icon.svg LICENSE; do
+          for entry in package.json cordis.patch.yml locale/zh.json locale/en.json lib/index.js lib/index.d.ts lib/client.js lib/diagram.js lib/dist.js lib/pdfjs.js icon.svg LICENSE; do
             tar -xOf "$archive" "package/$entry" > /dev/null
           done
       - uses: actions/upload-artifact@v6

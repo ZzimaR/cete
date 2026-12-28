@@ -1,0 +1,43 @@
+{
+  "name": "@cete/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./avatars.ts": "./src/avatars.ts",
+    "./collaboration/router.ts": "./src/collaboration/router.ts",
+    "./context/budget.ts": "./src/context/budget.ts",
+    "./context/builder.ts": "./src/context/builder.ts",
+    "./context/history.ts": "./src/context/history.ts",
+    "./errors.ts": "./src/errors.ts",
+    "./host": "./src/host.ts",
+    "./memory/extraction.ts": "./src/memory/extraction.ts",
+    "./memory/retrieval.ts": "./src/memory/retrieval.ts",
+    "./memory/schema.ts": "./src/memory/schema.ts",
+    "./memory/service.ts": "./src/memory/service.ts",
+    "./runtime/agent.ts": "./src/runtime/agent.ts",
+    "./runtime/model.ts": "./src/runtime/model.ts",
+    "./runtime/tool-execution.ts": "./src/runtime/tool-execution.ts",
+    "./sessions/database.ts": "./src/sessions/database.ts",
+    "./runtime/retry.ts": "./src/runtime/retry.ts",
+    "./schedules.ts": "./src/schedules.ts",
+    "./skills/importer.ts": "./src/skills/importer.ts",
+    "./skills/resolver.ts": "./src/skills/resolver.ts",
+    "./storage/damaged.ts": "./src/storage/damaged.ts",
+    "./tasks/acceptance.ts": "./src/tasks/acceptance.ts",
+    "./tasks/executor.ts": "./src/tasks/executor.ts",
+    "./text.ts": "./src/text.ts",
+    "./tools": "./src/tools/index.ts",
+    "./tools/registry.ts": "./src/tools/registry.ts",
+    "./tools/schema.ts": "./src/tools/schema.ts",
+    "./turns/telemetry.ts": "./src/turns/telemetry.ts"
+  },
+  "dependencies": {
+    "@cete/contracts": "workspace:*",
+    "@xmldom/xmldom": "^0.9.12",
+    "ajv": "8.20.0",
+    "csv-parse": "^7.0.3",
+    "diff": "8.0.4",
+    "fflate": "^0.8.4",
+    "unpdf": "^3.1.0"
+  }
+}

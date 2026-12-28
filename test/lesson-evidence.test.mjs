@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CeteMemoryService, buildTurnContext, recallMemories } from '../lib/index.js'
-import { supportBonus } from '../src/host/memory/evidence.ts'
+import { CeteMemoryService, buildTurnContext, recallMemories } from '../packages/dsh-plugin/lib/index.js'
+import { supportBonus } from '../packages/core/src/memory/evidence.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const day = 86400000

@@ -1,0 +1,269 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { legacySessionId, type SessionAccess, type SessionContextMode, type SessionListItem } from '@cete/contracts/sessions/catalog.ts'
+import { ceteApi } from '../../api/index.ts'
+import { t } from '../../i18n/index.ts'
+import type { Submission } from '../conversation/useOutbox.ts'
+import type { WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+
+export type WorkSession = SessionListItem & { draft?: boolean; hasDraft?: boolean; confirmedId?: string; projectSource?: string }
+export type WorkSessions = ReturnType<typeof useWorkSessions>
+
+export function sessionTitle(row: WorkSession) {
+  return row.title || (row.legacy ? t("原有会话") : t("新会话"))
+}
+
+function draftTitle(text: string) {
+  return text.trim().split(/[\r\n]/, 1)[0]?.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) ?? ''
+}
+
+function requestId() {
+  return Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+}
+
+const lastKey = 'cete.work.last.v1'
+function lastSelection() {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(lastKey) ?? '[]')
+    if (Array.isArray(saved)) return new Map<string, string>(saved.filter(pair =>
+      Array.isArray(pair) && typeof pair[0] === 'string' && typeof pair[1] === 'string' && !pair[1].startsWith('draft:')))
+  } catch { /* Use the original conversation when storage is unavailable. */ }
+  return new Map<string, string>()
+}
+
+export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
+  const [catalog, setCatalog] = useState(new Map<string, WorkSession[]>())
+  const [selections, setSelections] = useState(lastSelection)
+  const [drafts, setDrafts] = useState<WorkSession[]>([])
+  const [failed, setFailed] = useState('')
+  const [browser, setBrowserState] = useState(false)
+  const [browserScope, setBrowserScope] = useState('')
+  const [allLoaded, setAllLoaded] = useState(false)
+  const [pending, setPending] = useState(new Set<string>())
+  const creating = useRef(new Set<string>())
+  const revisions = useRef(new Map<string, number>())
+  const setBrowser = useCallback((open: boolean) => {
+    if (open) setBrowserScope('')
+    setBrowserState(open)
+  }, [])
+  const openBrowser = useCallback((scope = '') => {
+    setBrowserScope(scope)
+    setBrowserState(true)
+  }, [])
+  const [pins, setPins] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem('cete.sessions.pins') ?? '[]')) } catch { return new Set() }
+  })
+  const pin = (id: string) => {
+    const next = new Set(pins)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    setPins(next)
+    try { localStorage.setItem('cete.sessions.pins', JSON.stringify([...next])) } catch { /* In-memory only. */ }
+  }
+  const refresh = useCallback(async (id: string) => {
+    if (!id) return
+    const revision = (revisions.current.get(id) ?? 0) + 1
+    revisions.current.set(id, revision)
+    try {
+      const rows = await ceteApi.listSessions(id)
+      if (revision !== revisions.current.get(id)) return
+      if (!rows?.length || rows.some(row => row.targetId !== id)) throw new Error(t("会话列表无法加载"))
+      setCatalog(prev => new Map(prev).set(id, rows))
+      setFailed(prev => prev === id ? '' : prev)
+    } catch {
+      if (revision === revisions.current.get(id)) setFailed(id)
+    }
+  }, [])
+  const refreshAll = useCallback(async () => {
+    const startedAt = new Map(revisions.current)
+    try {
+      const rows = await ceteApi.listAllSessions()
+      if (!Array.isArray(rows)) return
+      const grouped = new Map<string, WorkSession[]>()
+      for (const row of rows) {
+        const list = grouped.get(row.targetId)
+        if (list) list.push(row)
+        else grouped.set(row.targetId, [row])
+      }
+      setCatalog(prev => {
+        const next = new Map(prev)
+        for (const [id, list] of grouped) {
+          if ((revisions.current.get(id) ?? 0) === (startedAt.get(id) ?? 0)) {
+            next.set(id, list)
+          }
+        }
+        return next
+      })
+      setAllLoaded(true)
+    } catch {
+      // Older hosts may not support ?scope=all; per-target refresh still works.
+    }
+  }, [])
+  useEffect(() => {
+    const reload = () => {
+      void refresh(targetId)
+      void refreshAll()
+    }
+    reload()
+    window.addEventListener('focus', reload)
+    return () => window.removeEventListener('focus', reload)
+  }, [targetId, refresh, refreshAll, browser])
+
+  // Never persist a provisional ID separately from its recoverable text.
+  useEffect(() => {
+    const stable = [...selections].filter(([, id]) => !id.startsWith('draft:'))
+    try { localStorage.setItem(lastKey, JSON.stringify(stable)) } catch { /* In-memory only. */ }
+  }, [selections])
+
+  const restoreDrafts = useCallback((rows: WorkSession[], selected: Map<string, string>) => {
+    setDrafts(prev => [...prev, ...rows])
+    if (selected.size) setSelections(prev => new Map([...prev, ...selected]))
+  }, [])
+  const choose = useCallback((id: string, sessionId: string) => {
+    setSelections(prev => new Map(prev).set(id, sessionId))
+    setBrowser(false)
+  }, [])
+  const start = useCallback((id: string, mode: SessionContextMode = prefs.defaultContextMode, projectSource?: string) => {
+    const draftId = 'draft:' + requestId()
+    const now = Date.now()
+    setDrafts(prev => [{
+      targetId: id, id: draftId, title: '', projectSource, contextMode: mode, legacy: false, draft: true,
+      messageCount: 0, createdAtMs: now, updatedAtMs: now,
+    }, ...prev])
+    choose(id, draftId)
+    return draftId
+  }, [choose, prefs.defaultContextMode])
+
+  const key = selections.get(targetId) ?? legacySessionId(targetId)
+  const discardEmpty = useCallback((id: string, target: string) => {
+    if (creating.current.has(id)) return
+    setDrafts(prev => prev.filter(row => row.id !== id))
+    setSelections(prev => {
+      if (prev.get(target) !== id) return prev
+      const next = new Map(prev)
+      next.delete(target)
+      return next
+    })
+  }, [])
+  const selected = [...drafts, ...(catalog.get(targetId) ?? [])].find(row => row.targetId === targetId && row.id === key)
+  const source = selected?.projectSource && catalog.get(targetId)?.find(row => row.id === selected.projectSource)
+  const confirmed = selected?.confirmedId && catalog.get(targetId)?.find(row => row.id === selected.confirmedId)
+  const active = confirmed && selected ? {
+    ...selected, project: confirmed.project, permission: confirmed.permission,
+  } : source && selected ? {
+    ...selected, project: selected.project ?? source.project,
+    permission: Object.hasOwn(selected, 'permission') ? selected.permission : source.permission === 'read-only' ? 'read-only' as const : undefined,
+  } : selected
+  const started = useRef(false)
+  useEffect(() => {
+    if (!targetId || started.current || !catalog.has(targetId)) return
+    started.current = true
+    if (prefs.startNewSession) start(targetId, undefined, active?.project ? active.projectSource ?? active.id : undefined)
+  }, [targetId, catalog, active, prefs.startNewSession, start])
+
+  const sessionId = key === legacySessionId(targetId) || active?.draft ? undefined : key
+  const unavailable = Boolean(sessionId && !active || selected?.projectSource && (!source || !source.project))
+  const configure = async (access: SessionAccess) => {
+    if (!active || active.confirmedId || creating.current.has(key)) throw new Error(t("设置未保存"))
+    if (active.draft) {
+      setDrafts(prev => prev.map(row => row.id === key ? { ...row, ...access } : row))
+      return
+    }
+    const saved = await ceteApi.changeSession({ action: 'configure', botId: targetId, sessionId: key, ...access })
+    revisions.current.set(targetId, (revisions.current.get(targetId) ?? 0) + 1)
+    setCatalog(prev => new Map(prev).set(targetId, (prev.get(targetId) ?? []).map(row =>
+      row.id === key ? { ...row, ...saved, permission: saved.permission } : row)))
+  }
+  /** Reasoning strength of the open session. An empty level follows the agent's default. */
+  const setEffort = async (reasoningEffort: string) => {
+    if (!active || creating.current.has(key)) throw new Error(t("设置未保存"))
+    const change = (row: WorkSession): WorkSession => row.id === key || row.id === active.confirmedId
+      ? { ...row, reasoningEffort: reasoningEffort || undefined } : row
+    const saved = active.confirmedId ?? (active.draft ? undefined : key)
+    if (saved) {
+      await ceteApi.changeSession({ action: 'effort', botId: targetId, sessionId: saved, reasoningEffort })
+      revisions.current.set(targetId, (revisions.current.get(targetId) ?? 0) + 1)
+      setCatalog(prev => new Map(prev).set(targetId, (prev.get(targetId) ?? []).map(change)))
+    }
+    if (active.draft) setDrafts(prev => prev.map(change))
+  }
+  const createProject = async (botId: string, cwd: string, title: string, permission?: SessionAccess['permission']) =>
+    ceteApi.changeSession({
+      action: 'create', botId, title, project: { cwd }, permission,
+      clientRequestId: requestId(), contextMode: prefs.defaultContextMode,
+    })
+  const openProject = async (cwd: string, title: string, permission?: SessionAccess['permission']) => {
+    const rows = await ceteApi.listSessions(targetId)
+    const existing = rows.find(row => row.archivedAtMs === undefined && row.project?.cwd === cwd)
+    const chosen = existing ?? await createProject(targetId, cwd, title, permission)
+    if (chosen.project?.cwd) await ceteApi.recentProjects(chosen.project.cwd).catch(() => undefined)
+    await refresh(targetId)
+    choose(targetId, chosen.id)
+  }
+  const setMode = (mode: SessionContextMode) => {
+    if (!active?.confirmedId && !creating.current.has(key)) setDrafts(prev => prev.map(row => row.id === key ? { ...row, contextMode: mode } : row))
+  }
+
+  const save = async (row: WorkSession, action: 'rename' | 'archive' | 'restore', title = '') => {
+    if (row.draft) {
+      if (action === 'rename') setDrafts(prev => prev.map(item => item.id === row.id ? { ...item, title } : item))
+      else setDrafts(prev => prev.filter(item => item.id !== row.id))
+    } else {
+      await ceteApi.changeSession({ botId: row.targetId, sessionId: row.id, action, title })
+      await refresh(row.targetId)
+    }
+    if (action === 'archive' && selections.get(row.targetId) === row.id) {
+      setSelections(prev => prev.get(row.targetId) === row.id ? new Map(prev).set(row.targetId, legacySessionId(row.targetId)) : prev)
+      setBrowser(false)
+    }
+  }
+
+  // Reuse both request IDs on an ambiguous network retry. Never resolve an in-flight
+  // request from the currently displayed session, which may have changed meanwhile.
+  const sendDraft = active?.draft ? async (submission: Submission) => {
+    if (creating.current.has(key)) throw new Error(t("正在确认上一条消息，请稍后发送。"))
+    creating.current.add(key)
+    setPending(new Set(creating.current))
+    try {
+      const title = active.title || (prefs.previewDraftTitle && draftTitle(submission.text)) || t("新会话")
+      const session = await ceteApi.changeSession({
+        project: active.project, permission: active.permission,
+        action: 'create', botId: targetId, title, clientRequestId: key, contextMode: active.contextMode ?? 'standard',
+        reasoningEffort: active.reasoningEffort,
+      })
+      if (!session.id || session.targetId !== targetId || session.legacy) throw new Error(t("创建会话失败"))
+      // The server has fixed the mode even if submission fails and the draft must be retried.
+      if (active.confirmedId && active.confirmedId !== session.id) throw new Error(t("创建会话失败"))
+      setDrafts(prev => prev.map(row => row.id === key ? { ...row, confirmedId: session.id } : row))
+      await ceteApi.outbox(targetId, { ...submission, action: 'submit', id: key.slice(6) }, session.id)
+      setCatalog(prev => new Map(prev).set(targetId, [
+        { ...session, messageCount: 1 }, ...(prev.get(targetId) ?? []).filter(item => item.id !== session.id),
+      ]))
+      setSelections(prev => prev.get(targetId) === key ? new Map(prev).set(targetId, session.id) : prev)
+      setDrafts(prev => prev.filter(item => item.id !== key))
+      void refresh(targetId)
+    } finally {
+      creating.current.delete(key)
+      setPending(new Set(creating.current))
+    }
+  } : undefined
+
+  const [composing, setComposing] = useState<{ id: string; title: string }>()
+  const titleFor = (row: WorkSession, text: string) => {
+    if (!row.draft || row.title || !prefs.previewDraftTitle) return sessionTitle(row)
+    return (composing?.id === row.id ? composing.title : draftTitle(text)) || t("新会话")
+  }
+  const pendingIds = new Set(drafts.map(row => row.confirmedId).filter(Boolean))
+  const all = [...drafts.map(row => row.projectSource ? {
+    ...row, project: catalog.get(row.targetId)?.find(item => item.id === row.projectSource)?.project,
+  } : row), ...[...catalog.values()].flat().filter(row => !pendingIds.has(row.id))]
+  const sorted = all.sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
+    (b.lastAtMs ?? b.updatedAtMs) - (a.lastAtMs ?? a.updatedAtMs))
+  return {
+    drafts, selections, catalog, allLoaded, restoreDrafts, configure, setEffort, openProject, createProject,
+    key, active, discardEmpty, sorted, refresh, refreshAll, start, choose, setMode, save, pin, pins,
+    browser, browserScope, setBrowser, openBrowser, titleFor,
+    error: failed === targetId && Boolean(targetId), unavailable, pending: pending.has(key),
+    onComposingChange: (isComposing: boolean, text: string) => setComposing(isComposing ? { id: key, title: draftTitle(text) } : undefined),
+    scope: { key, sessionId, sendDraft },
+  }
+}

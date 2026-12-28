@@ -7,7 +7,7 @@ import test from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import { ToolsService, defineTool } from '@deepseek-ai/dsh-tools'
 import { ToolExecutionPipeline } from '@deepseek-ai/dsh-tools/pipeline'
-import { coordinateFileWrites } from '../src/host/execution/file-writes.ts'
+import { coordinateFileWrites } from '../packages/core/src/execution/file-writes.ts'
 import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 
 const req = createRequire(import.meta.resolve('@deepseek-ai/dsh-tools'))

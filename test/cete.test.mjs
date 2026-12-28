@@ -1,6 +1,6 @@
 import { afterTest, testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
@@ -17,9 +17,29 @@ import {
   normalizeAndValidateCwd,
   registerCeteTools,
   resolveRoomMentionedMembers,
-} from '../lib/index.js'
+} from '../packages/dsh-plugin/lib/index.js'
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../packages/dsh-plugin')
+
+test('the plugin ships its own public API without private workspace imports', async () => {
+  const plugin = await import('../packages/dsh-plugin/lib/index.js')
+  const shared = await import('../packages/contracts/src/types.ts')
+  for (const name of Object.keys(shared)) {
+    assert.ok(Object.hasOwn(plugin, name), `Missing runtime export ${name}`)
+    assert.equal(typeof plugin[name], typeof shared[name], name)
+  }
+  const root = resolve(PLUGIN_ROOT, '../..')
+  assert.equal(existsSync(join(root, 'src')), false)
+  assert.equal(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).private, true)
+  const pkg = JSON.parse(readFileSync(join(PLUGIN_ROOT, 'package.json'), 'utf8'))
+  for (const file of pkg.files.filter(name => name.startsWith('lib/'))) {
+    const source = readFileSync(join(PLUGIN_ROOT, file), 'utf8')
+    assert.doesNotMatch(source, /(?:from\s*|(?:import|require)\s*\(?\s*)['"]@cete\//, file)
+  }
+  const declarations = readFileSync(join(PLUGIN_ROOT, pkg.types), 'utf8')
+  assert.match(declarations, /\bAcceptancePolicy\b/)
+  assert.doesNotMatch(declarations, /['"]\.\.\//)
+})
 
 function createMockCtx(overrides = {}) {
   const registeredTools = []
@@ -154,13 +174,13 @@ test('Unavailable or unconfirmed permissions prevent execution without falling b
 })
 
 test('package manifest & cordis.patch.yml match DSH bundle/client contract', () => {
-  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  const pkg = JSON.parse(readFileSync(join(PLUGIN_ROOT, 'package.json'), 'utf8'))
   assert.equal(pkg.name, 'dsh-cete')
   assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh?.client?.platform, 'web')
   assert.equal(pkg.exports?.['./client'], './lib/client.js')
   assert.ok(pkg.engines?.dsh, 'engines.dsh must be declared for dsh plugin add')
-  const patch = readFileSync(join(ROOT, 'cordis.patch.yml'), 'utf8')
+  const patch = readFileSync(join(PLUGIN_ROOT, 'cordis.patch.yml'), 'utf8')
   assert.match(patch, /id:\s*cete/)
   assert.match(patch, /name:\s*dsh-cete/)
   assert.ok(Config, 'Schemastery Config schema must be exported')
@@ -577,8 +597,8 @@ test('smart route selection falls back from unavailable deepseek-official to sig
   }
 })
 
-test('lib/client.js loads via window.__ModuleLoader__ and registers all DSH UI slots', () => {
-  const code = readFileSync(join(ROOT, 'lib', 'client.js'), 'utf8')
+test('lib/client.js loads via window.__ModuleLoader__ and registers all DSH UI slots', t => {
+  const code = readFileSync(join(PLUGIN_ROOT, 'lib', 'client.js'), 'utf8')
   let loaded = null
   const sandbox = {
     window: {
@@ -635,7 +655,10 @@ test('lib/client.js loads via window.__ModuleLoader__ and registers all DSH UI s
   assert.ok(slotRegistrations.some(r => r.name === 'main' && r.key === 'cete'))
   assert.ok(slotRegistrations.some(r => r.name === 'plugins.bundle.config' && r.key === 'dsh-cete'))
   const toolViews = slotRegistrations.filter(r => r.name === 'tool.call.toolview')
-  assert.equal(toolViews.length, 8)
+  const ctx = createMockCtx()
+  const store = new CeteStore(testTempDir(t, 'cete-tool-cards-'))
+  registerCeteTools(ctx, trackDisposable(t, new CeteRuntime(ctx, store)))
+  assert.deepEqual(toolViews.map(slot => slot.key).sort(), ctx.registeredTools.map(tool => tool.name).sort())
 })
 
 test('Only explicit mentions in prose identify members, in order and without duplicates', () => {

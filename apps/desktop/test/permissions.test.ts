@@ -3,11 +3,11 @@ import test, { type TestContext } from 'node:test'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { CeteStore } from '../../../lib/index.js'
+import { CeteStore } from '../lib/test-runtime.mjs'
 import { testTempDir } from '../../../test/fixtures/cleanup.ts'
-import { workspaceTools, type Approve } from '../src/files.ts'
-import { workspaceScope, type FolderGrants } from '../src/workspace.ts'
-import { changePreview, partialChange } from '../src/review.ts'
+import { workspaceTools, type Approve } from '../src/runtime/files.ts'
+import { workspaceScope, type FolderGrants } from '../src/runtime/workspace.ts'
+import { changePreview, partialChange } from '../src/runtime/review.ts'
 
 function folders(t: TestContext) {
   const dir = realpathSync.native(testTempDir(t, 'cete-folders-'))

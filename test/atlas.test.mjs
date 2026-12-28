@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Atlas } from '../src/host/memory/atlas.ts'
-import { AtlasReader } from '../src/host/memory/atlas-reader.ts'
-import { LocalRecall } from '../src/host/memory/hybrid.ts'
-import { CeteMemoryService, recallMemories } from '../lib/index.js'
+import { Atlas } from '../packages/core/src/memory/atlas.ts'
+import { AtlasReader } from '../packages/core/src/memory/atlas-reader.ts'
+import { LocalRecall } from '../packages/core/src/memory/hybrid.ts'
+import { CeteMemoryService, recallMemories } from '../packages/dsh-plugin/lib/index.js'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const at = new Date(2026, 9, 30, 8).getTime()

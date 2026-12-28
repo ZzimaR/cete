@@ -1,0 +1,26 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { DesktopBridge, DesktopSettings } from '@cete/contracts/desktop.ts'
+
+const bridge: DesktopBridge = {
+  setAppearance: value => ipcRenderer.invoke('appearance:set', value),
+  backupStatus: () => ipcRenderer.invoke('backup:status'),
+  backupPreview: mode => ipcRenderer.invoke('backup:preview', mode),
+  backupQueue: token => ipcRenderer.invoke('backup:queue', token),
+  backupCancel: () => ipcRenderer.invoke('backup:cancel'),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: patch => ipcRenderer.invoke('settings:save', patch),
+  testConnection: input => ipcRenderer.invoke('settings:test', input),
+  openDataFolder: () => ipcRenderer.invoke('data:open'),
+  chooseFolder: () => ipcRenderer.invoke('workspace:choose'),
+  onOpenSettings(callback) {
+    const listener = () => callback()
+    ipcRenderer.on('settings:open', listener)
+    return () => { ipcRenderer.removeListener('settings:open', listener) }
+  },
+  onSettings(callback) {
+    const listener = (_event: unknown, value: DesktopSettings) => callback(value)
+    ipcRenderer.on('settings:changed', listener)
+    return () => { ipcRenderer.removeListener('settings:changed', listener) }
+  },
+}
+contextBridge.exposeInMainWorld('ceteDesktop', bridge)
