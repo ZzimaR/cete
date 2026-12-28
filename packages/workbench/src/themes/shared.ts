@@ -12,6 +12,8 @@ export const sharedColors = {
   done: ['#4f46e5', '#a5b4fc'],
   sky: ['#2563eb', '#60a5fa'],
   peach: ['#c25e1e', '#f4a261'],
+  /** The light on the pier. */
+  lamp: ['#eda63a', '#f5bd5c'],
   /** The water in the reasoning effort slider and the swimmers beside a running step. */
   'wave-pale': ['#9ec4ed', '#42639b'],
   wave: ['#477fc7', '#699eec'],
