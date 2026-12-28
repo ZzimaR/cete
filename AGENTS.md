@@ -41,7 +41,7 @@ src/
     api.ts              # Typed client for /api/cete/*
     memory/             # MemoryCenter, inline MemorySuggestion cards, SaveMemoryModal
     skills/             # SkillCenter, SaveSkillModal
-  shared/               # Shared types, avatars, butler prompts, starter templates
+  shared/               # Shared types, avatars, themes/, butler prompts, starter templates
 test/                   # Node built-in test runner (*.test.mjs, *.test.ts) & Playwright (test/browser/)
 evals/                  # Live DeepSeek API evaluation harness (see evals/README.md; reports gitignored)
 locale/                 # Plugin i18n JSON (zh.json, en.json)
@@ -90,7 +90,11 @@ Additional suites:
 4. **Concurrency & lifecycle**:
    - Same-target concurrent `ask` requests are rejected (`409`); distinct targets run concurrently.
    - Schedules only start after DSH execution services (`agentLoop`, `agentPresets`, `llm`) are injected (`src/host/index.ts`), and must release active claims on `runtime.dispose()`.
-5. **Conventions**:
+5. **Shared interface parts**: each one has a single implementation, and `test/ui-parts.test.ts` fails when a second appears.
+   - Windows use `Dialog.tsx`, panels beside a button use `Popover.tsx`, and menus use `Menu.tsx`. Dropdowns are native selects (`CeteSelect` in `ui.tsx` adds a picture or second line).
+   - Tabs and short choices use `Tabs.tsx`, empty pages use `Empty` in `ui.tsx`, and relative times use `relativeTime` in `workbench/display.tsx`.
+   - A theme is one file in `src/shared/themes/`, listed in its `index.ts`. Never write a theme's name or colors anywhere else.
+6. **Conventions**:
    - Keep code identifiers, comments, and commit messages in **English**.
    - Keep user-facing UI source strings in **Simplified Chinese** and add the English in `src/client/en-strings.ts`. The workbench follows DSH's language. `README.md` is Simplified Chinese and `README.en.md` is English.
    - Write release notes, entries in `CHANGELOG.md`, and user-facing release announcements in **Simplified Chinese and English**. Give both languages the same coverage of changes, compatibility, upgrade steps, and known issues. Keep version numbers and links consistent.
