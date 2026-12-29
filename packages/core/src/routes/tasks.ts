@@ -9,7 +9,7 @@ import type { CeteRuntime } from '../engine.ts'
 import { CeteError } from '../errors.ts'
 import { startStudio, studioArchive } from '../studios/service.ts'
 import { studios } from '../studios/templates.ts'
-import { previewDelivery } from '../tasks/delivery-audit.ts'
+import { previewDelivery } from '../tasks/file-preview.ts'
 import { defineRoute, jsonResponse, readJson } from './http.ts'
 
 export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
