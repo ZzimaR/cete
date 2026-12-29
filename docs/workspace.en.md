@@ -41,6 +41,8 @@ If your frontend and backend live in separate repositories, open **Room panel â†
 
 ## Execution permissions
 
+For commands, web access and subagents on Desktop, see [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents). The rest of this section is about the DSH plugin.
+
 On the agent page, open **Files and access** to select a DSH preset for each native Agent. Existing agents follow DSH by default. The page lists supported read-only, workspace-write and full-access presets. Auto review appears only when its integration is active. Full access allows changes outside the workspace without DSH approval. Auto review uses a full-access sandbox with plugin-mediated approvals. Tool restrictions still apply.
 
 Changes affect new sessions for that agent, including DMs, room turns, consultations and background tasks. Members share the room directory but retain individual permissions. If a selected preset becomes unavailable, Cete blocks execution until the integration returns or you select another option.

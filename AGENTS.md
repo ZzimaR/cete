@@ -6,7 +6,7 @@ Rules for AI coding agents working in this repository. [CONTRIBUTING.en.md](CONT
 
 Cete is a desktop app where people work with several AI agents, one to one or in group chats, on real folders. The same interface and runtime also ship as `dsh-cete`, a plugin for DeepSeek Harness (DSH).
 
-**Desktop comes first.** Design and build for the desktop app. The plugin has to keep working, and does not need every new feature.
+**Desktop only for now.** Plugin development is paused since December 2026, and the plugin will be released again on its own later. Do not add plugin features or test on a DSH host. Its code stays until it is moved out, so keep it building, and do not add new DSH-only branches to shared code.
 
 ## Standards
 
@@ -47,7 +47,7 @@ Leave out any element that does not help the user. Each shared part has a single
 | Empty page | `Empty` in `ui.tsx` |
 | Relative time | `relativeTime` in `components/ui/time.ts` |
 
-Colors come from theme variables. `test/palette.test.ts` fails on a hard-coded hue. General settings are defined once in `packages/contracts/src/settings.ts`.
+Colors come from theme variables. `test/palette.test.ts` fails on a hard-coded hue, and `test/style-scale.test.ts` on a font size or corner outside the shared scale. General settings are defined once in `packages/contracts/src/settings.ts`.
 
 ## Safety rules
 
@@ -57,6 +57,7 @@ Never weaken these, and add a test when you touch one.
 - **Secrets.** Run `redactSecrets` or `containsSecretPattern` before text goes to a background model. API keys and `CETE_MODEL_ENV_BINDINGS` belong to one endpoint URL, and custom requests reject redirects.
 - **Memory.** Keep `user`, `bot` and `room` memories apart, and respect `useRoleMemory` and `memoryWritePolicy`.
 - **Desktop extensions.** Their settings stay in the desktop profile, outside agent workspaces. They need an explicit role grant, current permissions and one approval per operation.
+- **Commands, web and subagents (Desktop).** Nothing here is sandboxed, so every command needs an approval. A session grant covers only what `rememberFor` names. Web tools refuse local addresses on the connection itself. A subagent never gets more than the agent that started it.
 - **Runs.** A second `ask` to the same target returns `409`. Different targets run at the same time. Schedules start only after the DSH services are injected, and release their claims in `runtime.dispose()`.
 - **Paid calls.** Live model evaluations and `test:browser:live` spend the user's money. Ask first.
 
@@ -70,7 +71,7 @@ Use Node.js 24 and pnpm 11 or later. Install once at the root with `pnpm install
 | Before every commit | `pnpm run verify:all`: boundaries, types, builds and tests for the plugin and Desktop |
 | Desktop windows, extensions or file tools changed | `pnpm run desktop:pack`, then `pnpm run desktop:smoke` and `pnpm run desktop:test:extensions` |
 | Task recovery, heartbeats or expiry changed | `pnpm run test:long` |
-| Shared interface changed | `CETE_WEB_URL="..." pnpm run test:browser` against a disposable DSH Web host |
+| Shared interface changed | Check it in the packed desktop app. The suites in `test/browser` still need a DSH Web host and are optional while the plugin is paused |
 
 Report what you ran and what you could not run.
 

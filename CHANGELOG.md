@@ -33,6 +33,15 @@
 - **界面语言跟随系统。** 系统是中文时显示中文，其他语言显示英文。可以在设置里固定为简体中文或 English，和系统不同也可以。插件仍跟随 DSH 的语言。
 - **内置智能体和团队模板有中英两版。** 新添加的智能体、大管家和入门示例使用界面当前的语言。已经添加的智能体保留原来的设定。
 - **内部提示词统一为英文。** 群聊规则、记忆说明、任务验收和对话压缩改用英文。识别中文说法的规则没有变，旧聊天照常使用。
+- **桌面版能运行命令。** 智能体可以跑测试、构建和 Git，运行前会显示完整命令和目录等你批准。可以只允许一次，也可以在本会话内一直允许同一个子命令，例如 `git status`。带连接符、重定向或强制参数的命令只会记住原样那一条。命令使用你的系统账户权限，没有沙箱隔离。
+- **后台命令。** 开发服务器这类命令可以在回复结束后继续运行，显示在输入框上方，随时可以停止。私聊里的后台命令结束后，智能体会自动接着处理。退出应用会停止全部命令。
+- **联网搜索和读网页。** 智能体可以搜索并读取公开网页，联网前需要你批准。搜索使用 Parallel 和 Exa 的免费服务，不用密钥，各有次数限制。不能访问本机和局域网地址，含有疑似密钥的内容不会发出去。
+- **计划模式。** 在输入框的「+」里打开，智能体只查资料和列计划，不改文件也不运行命令。计划单独显示成一张卡片，看过后点「按计划开始」。
+- **步骤清单。** 桌面版的智能体做多步任务时会列出步骤，正在做的一步转圈，做完一步勾一步。简单问题不会列。
+- **按钮圆角和输入框一致。** 普通按钮的圆角从 6 像素改为 10 像素。
+- **子智能体。** 智能体可以把互不相关的部分同时交给几个子智能体，等结果回来再汇总。展开执行过程能看到每个子智能体的步骤。子智能体不会得到比主智能体更多的权限，改文件和运行命令同样要你批准。
+- **能连续工作更久。** 每次回复的步数上限默认 100 步，最高 500 步，以前设置的较小数值会改为 100。到了上限时，智能体会说明做到哪里，不再直接报错。内容快装满时自动整理较早的步骤，然后继续。
+- **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
 
@@ -63,6 +72,15 @@
 - **The interface follows the system language.** Chinese systems show Chinese, and all others show English. You can fix it to 简体中文 or English in settings, even when the system uses the other one. The plugin still follows DSH.
 - **Built-in agents and team templates in Chinese and English.** New agents, the Butler and starter examples use the current interface language. Agents you already added keep their settings.
 - **Internal prompts are now in English.** This covers room rules, memory guidance, task acceptance and chat compaction. The rules that recognize Chinese requests are unchanged, and existing chats keep working.
+- **Desktop can run commands.** Agents can run tests, builds and Git. You see the full command and its folder before it runs. Allow it once, or allow the same subcommand such as `git status` for the session. A command with chaining, redirection or a force flag is remembered only word for word. Commands run with your system account and are not sandboxed.
+- **Background commands.** A development server can keep running after the reply. It is shown above the message box, where you can stop it. When a background command in a direct chat ends, the agent picks up from there. Quitting the app stops all commands.
+- **Web search and reading.** Agents can search and read public web pages after you approve. Search uses the free services of Parallel and Exa. It needs no key, and each has its own limits. Addresses of this computer and the local network are blocked, and text with suspected secrets is not sent.
+- **Plan mode.** Turn it on under **+** in the message box. The agent looks things up and writes a plan without changing files or running commands. The plan has its own card. Read it, then select **Start on the plan**.
+- **Step checklist.** Desktop agents list the steps of longer work, show the current one with a spinner and tick off each step as it is done. Simple questions get no list.
+- **Buttons match the text fields.** Regular buttons now have 10-pixel corners instead of 6.
+- **Subagents.** An agent can hand independent parts to several subagents at once and combine their results. Expand the steps to see what each one did. Subagents never get more access than the agent that started them, and you approve their edits and commands too.
+- **Longer work in one reply.** A reply can take 100 steps by default and up to 500. Smaller limits set earlier become 100. At the limit the agent says how far it got instead of failing. When the context is nearly full, earlier steps are summarized and work goes on.
+- **Project `AGENTS.md`.** Agents follow the `AGENTS.md` in their folders, or `CLAUDE.md` when there is none.
 
 ## v0.3.2 · 图表、公式、引用与更简单的记忆界面 / Diagrams, formulas, quotes and simpler memory screens
 
