@@ -39,8 +39,18 @@ export const usageStyles = `
 }
 .cete_usage_chart button:disabled { cursor: default; }
 .cete_usage_chart i { display: flex; align-items: flex-end; justify-content: center; height: 144px; padding-inline: 2px; }
-.cete_usage_chart b { width: 100%; max-width: 22px; border-radius: 3px 3px 0 0; background: var(--cete-wave); transition: background var(--cete-fast) ease; }
-.cete_usage_chart button:enabled:hover b { background: var(--cete-wave-deep); }
+.cete_usage_chart i > span { display: flex; flex-direction: column-reverse; gap: 2px; width: 100%; max-width: 22px; border-radius: 3px 3px 0 0; overflow: hidden; }
+.cete_usage_chart b { flex: 1 1 0; }
+.cete_usage_chart div:has(button:enabled:hover) button:not(:hover) i { opacity: .55; }
+.cete_usage_legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; min-width: 0; color: var(--cete-fg-3); font-size: 12px; }
+.cete_usage_legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.cete_usage_legend i { width: 10px; height: 10px; border-radius: 3px; }
+.cete_usage [data-series='1'] { background: var(--cete-series-1); }
+.cete_usage [data-series='2'] { background: var(--cete-series-2); }
+.cete_usage [data-series='3'] { background: var(--cete-series-3); }
+.cete_usage [data-series='4'] { background: var(--cete-series-4); }
+.cete_usage [data-series='5'] { background: var(--cete-series-5); }
+.cete_usage [data-series='other'] { background: color-mix(in srgb, var(--cete-fg-4) 55%, var(--cete-surface)); }
 .cete_usage_chart small { height: 26px; padding-top: 8px; box-sizing: border-box; color: var(--cete-fg-4); font-size: 11px; line-height: 16px; white-space: nowrap; display: flex; justify-content: center; }
 
 /* ── A year of days ────────────────────────────────────────────────────────── */
@@ -210,7 +220,7 @@ export const usageStyles = `
   .cete_usage_share i { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cete_usage_chart b { transform-origin: bottom; animation: cete_usage_rise var(--cete-move) ease-out; }
+  .cete_usage_chart i > span { transform-origin: bottom; animation: cete_usage_rise var(--cete-move) ease-out; }
   @keyframes cete_usage_rise { from { transform: scaleY(.12); opacity: .3; } }
 }
 `

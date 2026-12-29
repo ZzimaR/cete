@@ -12,6 +12,8 @@ export type UsageReport = {
   legacyDates: boolean
   calendar: { day: string; tokens: number }[]
   trend: { day: string; model: string; tokens: number }[]
+  /** The most used models of the past year. A model keeps its place, and so its color, in every period. */
+  topModels: string[]
   prices: Price[]
   budgets: (Budget & { spent: number })[]
 }

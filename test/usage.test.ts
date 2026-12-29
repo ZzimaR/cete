@@ -31,6 +31,10 @@ test('legacy UTC receipts stay intact and new session totals, calendar and budge
   assert.equal(ledger.report('2026-02-28').totals.input, 7)
   assert.equal(ledger.report('month').totals.cost, .5)
   assert.equal(ledger.report('today').trend[0]?.tokens, 500001)
+  // The order of models, and so their colors, does not depend on the period.
+  runtime.tasks.database.prepare("INSERT INTO cete_usage(day,kind,model,input,cached,output,saved,missing) VALUES('2026-01-05','chat','a/older',900000,0,0,0,0)").run()
+  assert.deepEqual(ledger.report('today').topModels, ['a/older', 'a/b'])
+  assert.deepEqual(ledger.report('all').topModels, ['a/older', 'a/b'])
 })
 
 test('DeepSeek pricing distinguishes UTC peaks, weekends, aliases and unpriced providers', () => {
