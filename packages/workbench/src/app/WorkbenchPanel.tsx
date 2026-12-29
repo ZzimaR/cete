@@ -557,7 +557,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             host: () => setHostTools(true),
           }} />
         ) : mainView === 'usage' ? (
-          <UsageCenter bots={bots} />
+          <UsageCenter bots={bots} sessions={new Map(sessions.sorted.map(row => [row.id, {
+            title: titleFor(row), open: () => openSession(row),
+          }]))} />
         ) : mainView === 'settings' ? (
           <ConfigPage key={settingsSection ?? 'default'} view="page" form={configForm} section={settingsSection} onBack={closeSettings} />
         ) : mainView === 'agent' && agent && agentPage ? (

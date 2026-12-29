@@ -26,7 +26,7 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const problemId = useId()
   const current = settings?.provider
-  const provider = choice ?? (isBuiltInProvider(current) ? current : official)
+  const provider = choice ?? (isBuiltInProvider(current) && current !== 'chatgpt' ? current : official)
   const reset = () => { setProblem(''); setUntested(false) }
   const fail = (text: string) => {
     setProblem(text)
@@ -48,7 +48,7 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
     <div className="cete_connect_fields">
       <select className="cete_input" aria-label={t("模型服务商")} value={provider} disabled={busy}
         onChange={event => { setChoice(event.target.value as BuiltInProviderId); reset() }}>
-        {(Object.keys(providers) as BuiltInProviderId[]).map(id => <option key={id} value={id}>{providerName(id)}</option>)}
+        {(Object.keys(providers) as BuiltInProviderId[]).filter(id => id !== 'chatgpt').map(id => <option key={id} value={id}>{providerName(id)}</option>)}
       </select>
       <input ref={input} type="password" className="cete_input" data-autofocus={autoFocus} autoComplete="off" spellCheck={false}
         aria-label={t("API 密钥")} placeholder={provider === official ? 'sk-…' : t("粘贴 API 密钥")}
@@ -59,7 +59,7 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
     {problem && <Notice id={problemId} tone="error"
       actions={untested && <button type="button" className="cete_btn cete_btn_sm" onClick={() => void connect(true)}>{t("仍然保存")}</button>}>{problem}</Notice>}
     <small>{t("密钥只保存在这台电脑上，模型调用可能产生费用。")}
-      <button type="button" className="cete_text_action" onClick={onMore}>{t("使用自己的接口")}</button></small>
+      <button type="button" className="cete_text_action" onClick={onMore}>{t("登录 ChatGPT 或使用自己的接口")}</button></small>
   </form>
 }
 

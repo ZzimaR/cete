@@ -6,7 +6,7 @@ import { linkSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { isChatModel, normalizeProviderBaseUrl, providers, suggestedModels, validModel, type CustomProvider } from '@cete/contracts/providers.ts'
-import { checkConnection, DeepSeek, parseStream, type Input } from '../src/runtime/deepseek.ts'
+import { checkConnection, ModelClient, parseStream, type Input } from '../src/runtime/providers.ts'
 import manifest from '../package.json' with { type: 'json' }
 import { workspaceTools, checkedPath, guardProfile } from '../src/runtime/files.ts'
 import { localAgents, permissions } from '../src/runtime/agent.ts'
@@ -20,7 +20,7 @@ function stream(...frames: object[]) {
 }
 const choice = (delta: object, finish_reason?: string) => ({ choices: [{ delta, finish_reason }] })
 const model = 'deepseek-flash'
-const llm = new DeepSeek(() => ({ model, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
+const llm = new ModelClient(() => ({ model, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
 const request: Input = { messages: [], model }
 
 test('DeepSeek assembles fragmented SSE, Unicode, indexed tool calls and usage', async t => {
@@ -55,7 +55,7 @@ test('desktop reasoning levels follow the model and send the chosen wire value',
     ['openai', 'gpt-5.4', ['off', 'low', 'medium', 'high', 'xhigh']],
     ['openai', 'gpt-5.2', ['off', 'low', 'medium', 'high', 'xhigh']],
   ] as const) {
-    const client = new DeepSeek(() => ({ model, provider, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
+    const client = new ModelClient(() => ({ model, provider, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
     assert.deepEqual(client.resolveModelInfo().reasoning?.efforts.map(opt => opt.id), levels)
     for (const reasoningEffort of levels) {
       await Array.fromAsync(client.stream({ model, messages: [], reasoningEffort }))
@@ -88,7 +88,7 @@ test('compatible providers use fixed origins and reject stale routes before send
   })
   for (const id of Object.keys(endpoints) as (keyof typeof endpoints)[]) {
     assert.ok(validModel(id, providers[id].model))
-    const client = new DeepSeek(() => ({ provider: id, model: id, reasoningEffort: 'max', maxToolSteps: 3 }), () => 'test-' + id)
+    const client = new ModelClient(() => ({ provider: id, model: id, reasoningEffort: 'max', maxToolSteps: 3 }), () => 'test-' + id)
     assert.equal(client.listProviders()[0]?.id, id)
     assert.equal(client.listModels()[0]?.id, id)
     await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: 'deepseek-official', model: id })))
@@ -179,7 +179,7 @@ test('local agent never executes a denied or read-only tool, even if requested b
       yield { type: 'text-delta', text: 'OK' }
     }
   } }
-  const service = localAgents(modelClient as unknown as DeepSeek, async () => assert.fail('must not prompt'), () => 3, { ripgrep: rgPath })
+  const service = localAgents(modelClient as unknown as ModelClient, async () => assert.fail('must not prompt'), () => 3, { ripgrep: rgPath })
   const { agent, dispose } = await service.create({
     sessionId: 'sample', meta: { cwd: root }, agentOptions: { model }, signal: new AbortController().signal,
     async setup(ctx: any) { ctx.get('tools').restrict({ deny: ['read'] }) },
@@ -230,7 +230,7 @@ test('custom providers normalize URLs, support optional keys, and never override
   assert.equal(seenAuth.at(-1), null)
   assert.deepEqual(localCheck, { status: 'listed', models: ['llama3.3:70b', 'qwen2.5:14b'] })
 
-  const client = new DeepSeek(
+  const client = new ModelClient(
     () => ({
       provider: custom.id,
       model: custom.model,
@@ -258,7 +258,7 @@ test('agents use models of several connected providers at once', async t => {
     return new Response(stream(choice({ content: 'ok' }, 'stop')))
   })
   const keys: Record<string, string> = { 'deepseek-official': 'key-a', moonshot: 'key-b' }
-  const client = new DeepSeek(() => ({
+  const client = new ModelClient(() => ({
     provider: 'deepseek-official', model, reasoningEffort: 'high', maxToolSteps: 3,
     enabledModels: { moonshot: ['kimi-k3.1-pro'], openai: ['gpt-5.4'] },
     providerModels: { moonshot: ['kimi-k3.1-pro', 'kimi-unticked'] },
@@ -311,7 +311,7 @@ test('Anthropic requests keep signed thinking only while the conversation before
     return new Response(stream(...events))
   })
   const name = 'claude-opus-5-6'
-  const client = new DeepSeek(() => ({ provider: 'anthropic', model: name, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-anthropic-key')
+  const client = new ModelClient(() => ({ provider: 'anthropic', model: name, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-anthropic-key')
   const tools = [{ name: 'list', description: 'List', parameters: { type: 'object' } }]
   const user = { role: 'user' as const, content: [
     { type: 'text' as const, text: '看图' }, { type: 'image' as const, attachment: { url: 'data:image/png;base64,QUJD' } }] }
@@ -382,7 +382,7 @@ test('a saved Anthropic gateway uses the same endpoint and credentials for model
   const settings = () => ({
     provider: provider.id, model: provider.model, customProviders: [provider], reasoningEffort: 'high' as const, maxToolSteps: 3,
   })
-  const client = new DeepSeek(settings, () => 'gateway-key')
+  const client = new ModelClient(settings, () => 'gateway-key')
   assert.equal((await checkConnection('gateway-key', provider.model, provider.id, provider.baseUrl, provider.protocol)).status, 'listed')
   assert.deepEqual(client.resolveModelInfo(), {})
   await Array.fromAsync(client.stream({ messages: [], reasoningEffort: 'max', maxTokens: 120 }))
@@ -395,7 +395,7 @@ test('official model image admission follows the model catalog', async t => {
     requests += 1
     return new Response(stream(choice({ content: 'received' }, 'stop')))
   })
-  const client = new DeepSeek(() => ({ model, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'official-key')
+  const client = new ModelClient(() => ({ model, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'official-key')
   const messages: Input['messages'] = [{ role: 'user', content: [{ type: 'image', attachment: { url: 'data:image/png;base64,QUJD' } }] }]
   for (const offer of client.listModels()) {
     const reply = Array.fromAsync(client.stream({ model: offer.id, messages }))

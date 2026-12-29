@@ -1,3 +1,4 @@
+import { ChatGPTAccounts } from './ChatGPTAccounts.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -58,7 +59,7 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
           }}>
           {known.map(id => <optgroup key={id} label={providerName(id, settings.customProviders)}>
             {[...new Set([...(id === settings.provider ? [settings.model] : []), ...(settings.enabledModels[id] ?? [])])].map(model =>
-              <option key={model} value={id + '\n' + model}>{modelLabel(model)}</option>)}
+              <option key={model} value={id + '\n' + model}>{id === 'chatgpt' ? settings.chatGPT?.models.find(m => m.slug === model)?.name ?? model : modelLabel(model)}</option>)}
           </optgroup>)}
         </select>
       </SettingRow>
@@ -110,9 +111,10 @@ function ProviderDialog({ settings, view, setView, onClose }: {
     </DialogHead>
     <div className="cete_modal_body" key={view.kind + (target ?? '')}>
       {view.kind === 'choose' && <ChooseProvider settings={settings} connected={connected} setView={setView} />}
-      {view.kind === 'key' && <KeyForm id={view.id} replace={view.replace} onDone={fresh => setView({ kind: 'models', id: view.id, fresh })} />}
+      {target === 'chatgpt' && <ChatGPTAccounts state={settings.chatGPT} />}
+      {view.kind === 'key' && target !== 'chatgpt' && <KeyForm id={view.id} replace={view.replace} onDone={fresh => setView({ kind: 'models', id: view.id, fresh })} />}
       {view.kind === 'custom' && <CustomForm view={view} settings={settings} onDone={(id, fresh) => setView({ kind: 'models', id, fresh })} />}
-      {view.kind === 'models' && <ProviderModels id={view.id} fresh={view.fresh} settings={settings} setView={setView} onClose={onClose} />}
+      {view.kind === 'models' && target !== 'chatgpt' && <ProviderModels id={view.id} fresh={view.fresh} settings={settings} setView={setView} onClose={onClose} />}
     </div>
   </Dialog>
 }
@@ -128,8 +130,12 @@ function ChooseProvider({ settings, connected, setView }: {
   const saved = (url: string) => settings.customProviders.find(item => item.baseUrl === url)
   return <>
     <section className="cete_provider_group">
+      <h4>{t("使用账号")}</h4>
+      <div>{tile('chatgpt', 'Continue with ChatGPT', '', connected.includes('chatgpt'), () => setView({ kind: 'key', id: 'chatgpt' }))}</div>
+    </section>
+    <section className="cete_provider_group">
       <h4>{t("用 API 密钥连接")}</h4>
-      <div>{builtInIds.map(id => tile(id, providerName(id), '', connected.includes(id),
+      <div>{builtInIds.filter(id => id !== 'chatgpt').map(id => tile(id, providerName(id), '', connected.includes(id),
         () => setView(connected.includes(id) ? { kind: 'models', id } : { kind: 'key', id })))}</div>
     </section>
     <section className="cete_provider_group">

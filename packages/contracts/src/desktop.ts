@@ -27,7 +27,15 @@ export function grantsWrite(permission?: AgentPermissionPreset) {
 
 export type CredentialStorage = 'system' | 'session' | 'environment' | 'none'
 
+export type ChatGPTAction = { kind: 'login'; client?: string } | { kind: 'logout' | 'select'; client: string }
+export interface ChatGPTState {
+  active?: string
+  accounts: { client: string; name: string; signedIn: boolean; direct: boolean }[]
+  models: { slug: string; name: string }[]
+}
+
 export interface DesktopSettings {
+  chatGPT?: ChatGPTState
   provider: ProviderId
   model: string
   reasoningEffort: Effort
@@ -89,7 +97,7 @@ export interface ProviderUpdate {
   enabled?: string[]
 }
 
-export type SettingsPatch = Partial<Omit<DesktopSettings, 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'keyStorage' | 'providerModels' | 'enabledModels' | 'customProviders'>> & {
+export type SettingsPatch = Partial<Omit<DesktopSettings, 'chatGPT' | 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'keyStorage' | 'providerModels' | 'enabledModels' | 'customProviders'>> & {
   /** Empty string clears the saved key. Never returned to the renderer. */
   apiKey?: string
   expectedProvider?: ProviderId
@@ -131,6 +139,7 @@ export interface DesktopBridge {
   backupPreview(mode: BackupMode): Promise<BackupPreview | undefined>
   backupQueue(token: string): Promise<BackupStatus>
   backupCancel(): Promise<void>
+  chatGPT(action: ChatGPTAction): Promise<'ok' | 'local' | 'disabled' | 'error'>
   extensions(input: ExtensionAction): Promise<ExtensionDashboard>
   getSettings(): Promise<DesktopSettings>
   saveSettings(patch: SettingsPatch): Promise<DesktopSettings>

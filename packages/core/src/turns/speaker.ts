@@ -1,4 +1,4 @@
-import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
+import { historyTarget, legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import { isUserCorrection } from '../memory/extraction.ts'
 import { updateThinking, type ThinkingTime } from '@cete/contracts/thinking.ts'
 import type { Context } from '../services.ts'
@@ -286,6 +286,7 @@ export async function executeSpeakerTurn(
     const session = target.kind === 'bot' && !run.options.dmFrom ? services.store.getSession(target.id, collabContext.sessionId) : undefined
     const route = await resolveModelRoute(services.ctx, speaker, cfg, { effort: session?.reasoningEffort })
     route.meter = services.usage.meter(route, {
+      session: collabContext.sessionId ?? legacySessionId(collabContext.conversationId),
       bot: speaker.id, room: collabContext.room?.id, task: publicTask?.id, kind: speaker.mode,
     })
     const modelLabel = route.source === 'custom' ? `custom/${route.model}` : `${route.provider}/${route.model}`

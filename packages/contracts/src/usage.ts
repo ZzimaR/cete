@@ -6,7 +6,12 @@ export type Totals = { input: number; cached: number; output: number; cost: numb
 export type Breakdown = Totals & { label: string }
 export type UsageReport = {
   totals: Totals
-  groups: Record<'day' | 'model' | 'bot' | 'room' | 'task' | 'chain' | 'kind', Breakdown[]>
+  groups: Record<'day' | 'model' | 'bot' | 'room' | 'task' | 'chain' | 'kind' | 'session', Breakdown[]>
+  today: string
+  firstSessionDay?: string
+  legacyDates: boolean
+  calendar: { day: string; tokens: number }[]
+  trend: { day: string; model: string; tokens: number }[]
   prices: Price[]
   budgets: (Budget & { spent: number })[]
 }

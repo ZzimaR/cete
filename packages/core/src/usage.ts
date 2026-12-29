@@ -3,11 +3,11 @@ import type { CeteTaskInboxService } from './tasks/service.ts'
 import type { ResolvedRoute } from './model-routing.ts'
 import { CeteError } from './errors.ts'
 
-type Scope = { bot?: string; room?: string; task?: string; kind: string }
+type Scope = { session?: string; bot?: string; room?: string; task?: string; kind: string }
 type Counts = { inputTokens?: number; outputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number }
 export type Meter = (provider?: string) => (counts?: Counts) => void
 
-const day = (date: Date) => date.toISOString().slice(0, 10)
+const day = (date: Date) => new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())).toISOString().slice(0, 10)
 const validKey = (value: unknown): value is string => typeof value === 'string' && !!value.trim() && value.length <= 512
 const amount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1e9
 const tokens = (value?: number) => Number.isSafeInteger(value) && value! > 0 ? value! : 0
@@ -44,6 +44,11 @@ export class UsageLedger {
       CREATE TABLE IF NOT EXISTS cete_budgets (scope TEXT, period TEXT, cap REAL, block INTEGER, PRIMARY KEY(scope,period));
       CREATE TABLE IF NOT EXISTS cete_alerts (scope TEXT, period TEXT, window TEXT, level INTEGER, PRIMARY KEY(scope,period,window,level));
     `)
+    tasks.transaction(() => {
+      const columns = this.db.prepare('PRAGMA table_info(cete_usage)').all().map(row => row.name)
+      if (!columns.includes('session')) this.db.exec('ALTER TABLE cete_usage ADD COLUMN session TEXT')
+      if (!columns.includes('started')) this.db.exec('ALTER TABLE cete_usage ADD COLUMN started INTEGER')
+    })
   }
 
   change(change: UsageChange) {
@@ -70,9 +75,10 @@ export class UsageLedger {
   }
 
   private spent(b: Budget, window: string) {
-    const time = b.period === 'task' ? 'task=?' : 'day>=?'
+    const time = b.period === 'task' ? 'task=?' : b.period === 'day' ? 'day=?' : 'day BETWEEN ? AND ?'
     const filter = b.scope === '*' ? '' : ' AND (bot=? OR room=?)'
-    const args = b.scope === '*' ? [window] : [window,b.scope,b.scope]
+    const args = b.period === 'month' ? [window + '-01', window + '-31'] : [window]
+    if (b.scope !== '*') args.push(b.scope,b.scope)
     return Number(this.db.prepare('SELECT SUM(cost) n FROM cete_usage WHERE ' + time + filter).get(...args)?.n ?? 0)
   }
 
@@ -97,8 +103,8 @@ export class UsageLedger {
         const missing = counts?.inputTokens == null || counts?.outputTokens == null
         const cost = price && !missing ? (input*price.input + cached*price.cached + output*price.output)/1e6 : null
         const saved = price && !missing ? cached * (price.input-price.cached)/1e6 : 0
-        this.db.prepare('INSERT INTO cete_usage VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
-          .run(date,scope.bot ?? '',scope.room ?? '',scope.task ?? '',chain ?? '',scope.kind,model,input,cached,output,cost,saved,+missing)
+        this.db.prepare('INSERT INTO cete_usage (day,bot,room,task,chain,kind,model,input,cached,output,cost,saved,missing,session,started) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+          .run(date,scope.bot ?? '',scope.room ?? '',scope.task ?? '',chain ?? '',scope.kind,model,input,cached,output,cost,saved,+missing,scope.session ?? null,now.getTime())
         for (const { b, window } of limits) {
           const ratio = this.spent(b,window) / b.limit
           if (ratio < .8) continue
@@ -115,17 +121,28 @@ export class UsageLedger {
   report(range: string | null): UsageReport {
     const now = new Date()
     const date = day(now)
-    now.setUTCDate(now.getUTCDate() - (now.getUTCDay()+6)%7)
-    const since = range === 'all' ? '' : range === 'today' ? date : range === 'week' ? day(now) : date.slice(0,7)
+    const start = new Date(now)
+    start.setDate(start.getDate() - 364)
+    now.setDate(now.getDate() - (now.getDay()+6)%7)
+    const exact = range && /^\d{4}-\d{2}-\d{2}$/.test(range) ? range : undefined
+    const since = exact ?? (range === 'all' ? '' : range === 'today' ? date : range === 'week' ? day(now) : date.slice(0,7))
+    const until = exact ?? (range === 'all' ? '9999-12-31' : date)
     const groups = {} as UsageReport['groups']
-    for (const key of ['day','model','bot','room','task','chain','kind'] as const) {
+    for (const key of ['day','model','bot','room','task','chain','kind','session'] as const) {
       const order = key === 'day' ? 'day DESC LIMIT 30' : 'SUM(input+cached+output) DESC LIMIT 100'
       groups[key] = this.db.prepare(`SELECT ${key} label, ${totals} FROM cete_usage
-        WHERE day>=? AND ${key}!='' GROUP BY ${key} ORDER BY ${order}`).all(since) as Breakdown[]
+        WHERE day BETWEEN ? AND ? AND ${key}!='' GROUP BY ${key} ORDER BY ${order}`).all(since,until) as Breakdown[]
     }
     return {
-      totals: this.db.prepare('SELECT ' + totals + ' FROM cete_usage WHERE day>=?').get(since) as Totals,
+      totals: this.db.prepare('SELECT ' + totals + ' FROM cete_usage WHERE day BETWEEN ? AND ?').get(since,until) as Totals,
       groups,
+      today: date,
+      legacyDates: !!this.db.prepare('SELECT 1 FROM cete_usage WHERE started IS NULL LIMIT 1').get(),
+      firstSessionDay: this.db.prepare('SELECT day FROM cete_usage WHERE session IS NOT NULL ORDER BY day LIMIT 1').get()?.day as string | undefined,
+      calendar: this.db.prepare('SELECT day, SUM(input+cached+output) tokens FROM cete_usage WHERE day BETWEEN ? AND ? GROUP BY day')
+        .all(day(start),date) as UsageReport['calendar'],
+      trend: groups.day.length ? this.db.prepare('SELECT day, model, SUM(input+cached+output) tokens FROM cete_usage WHERE day BETWEEN ? AND ? GROUP BY day,model')
+        .all(groups.day.at(-1)!.label,until) as UsageReport['trend'] : [],
       prices: this.db.prepare('SELECT * FROM cete_prices').all() as Price[],
       budgets: this.budgets().map(b => ({ ...b, spent: b.period === 'task' ? 0 : this.spent(b,b.period === 'day' ? date : date.slice(0,7)) })),
     }

@@ -8,7 +8,7 @@ import manifest from '../../package.json' with { type: 'json' }
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import type { Language } from '@cete/contracts/language.ts'
 import { builtInTools, commandNotice, desktopTool, localAgents, permissions } from '../runtime/agent.ts'
-import { DeepSeek } from '../runtime/deepseek.ts'
+import { ModelClient } from '../runtime/providers.ts'
 import type { Command, Reply } from '../transport.ts'
 import type { Approve, Tool } from '../runtime/files.ts'
 import { snapshotProfile } from '../storage/snapshots.ts'
@@ -35,7 +35,21 @@ let runtime: CeteRuntime | undefined
 let extensions: ReturnType<typeof extensionCatalog> | undefined
 let routes: ReturnType<typeof createCeteFetchRoutes>
 const config = readCeteConfig()
-const llm = new DeepSeek(() => settings, id => keys[id] ?? '')
+let sequence = 0
+const accessRequests = new Map<number, (token?: string) => void>()
+const llm = new ModelClient(() => settings, id => id === 'chatgpt' ? settings.chatGPT?.active ?? '' : keys[id] ?? '',
+  model => new Promise(resolve => {
+    const client = settings.chatGPT?.active
+    if (!client) return resolve(undefined)
+    const id = ++sequence
+    const timer = setTimeout(() => accessRequests.get(id)?.(), 30000)
+    accessRequests.set(id, token => {
+      clearTimeout(timer)
+      accessRequests.delete(id)
+      resolve(client === settings.chatGPT?.active ? token : undefined)
+    })
+    send({ kind: 'access', id, client, model })
+  }))
 const sharedTools: Tool[] = []
 const shell = findShell()
 const commands = new Commands()
@@ -164,6 +178,7 @@ process.parentPort.on('message', ({ data }: { data: Command }) => {
   switch (data.kind) {
     case 'extensions': extensions?.update(data.servers); break
     case 'page': browser.deliver(data.id, data.text); break
+    case 'access': return accessRequests.get(data.id)?.(data.token)
     case 'configure':
       try { configure(data) }
       catch (error) {

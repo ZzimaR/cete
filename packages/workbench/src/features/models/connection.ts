@@ -36,6 +36,7 @@ export const keyPages: Record<BuiltInProviderId, string> = {
   zhipu: 'https://open.bigmodel.cn/usercenter/apikeys',
   siliconflow: 'https://cloud.siliconflow.cn/account/ak',
   anthropic: 'https://platform.claude.com/settings/keys',
+  chatgpt: 'https://chatgpt.com/settings/usage',
   openai: 'https://platform.openai.com/api-keys',
   gemini: 'https://aistudio.google.com/apikey',
   groq: 'https://console.groq.com/keys',

@@ -8,13 +8,13 @@ import { createToolRegistry } from '@cete/core/tools/registry.ts'
 import { requestRetries, temporary, temporaryStatus } from '@cete/core/runtime/retry.ts'
 import { testTempDir } from '../../../test/fixtures/cleanup.ts'
 import { CeteStore } from '../lib/test-runtime.mjs'
-import { DeepSeek } from '../src/runtime/deepseek.ts'
+import { ModelClient } from '../src/runtime/providers.ts'
 import { snapshotProfile } from '../src/storage/snapshots.ts'
 import { BackupManager } from '../src/main/backup.ts'
 import { recordFailure, exportReport, RestartBudget } from '../src/main/recovery.ts'
 
 const model = 'deepseek-flash'
-const provider = () => new DeepSeek(() => ({ model, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
+const provider = () => new ModelClient(() => ({ model, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
 const reply = (...lines: string[]) => new Response(lines.map(line => `data: ${line}\n\n`).join(''))
 const words = (content: string) => JSON.stringify({ choices: [{ delta: { content } }] })
 const stop = JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })

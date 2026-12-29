@@ -1,3 +1,4 @@
+import { legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import { ASSIGNMENT_GUIDANCE, DELIVERY_GUIDANCE } from '@cete/contracts/roles.ts'
 import type { UsageLedger } from '../usage.ts'
 import { estimateTokens } from '../context/budget.ts'
@@ -74,6 +75,7 @@ export class TeammateRunner {
     try {
       const route = await resolveModelRoute(this.services.ctx, targetBot, cfg)
       route.meter = this.services.usage.meter(route, {
+        session: collabContext.sessionId ?? legacySessionId(collabContext.conversationId),
         bot: targetBot.id, room: collabContext.room?.id, task: collabContext.parentTaskId,
         kind: isAsyncTask ? 'task' : 'dm',
       })

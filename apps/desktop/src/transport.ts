@@ -9,6 +9,7 @@ export type TraySummary = {
 }
 
 export type Command =
+  | { kind: 'access'; id: number; token?: string }
   | { kind: 'extensions'; servers: import('./extensions/services.ts').ActiveServer[] }
   | { kind: 'page'; id: number; text?: string }
   | { kind: 'overview' }
@@ -20,6 +21,7 @@ export type Command =
 
 export type Failure = 'worker' | 'start' | 'settings' | 'roster' | 'database' | 'permission' | 'view' | 'backup' | 'restore'
 export type Reply =
+  | { kind: 'access'; id: number; client: string; model: string }
   | { kind: 'startup-failure'; reason: Failure }
   | { kind: 'snapshot-failed' }
   | { kind: 'browse'; id: number; url: string }

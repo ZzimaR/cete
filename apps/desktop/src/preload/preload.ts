@@ -7,6 +7,7 @@ const bridge: DesktopBridge = {
   backupPreview: mode => ipcRenderer.invoke('backup:preview', mode),
   backupQueue: token => ipcRenderer.invoke('backup:queue', token),
   backupCancel: () => ipcRenderer.invoke('backup:cancel'),
+  chatGPT: action => ipcRenderer.invoke('settings:chatgpt', action),
   extensions: input => ipcRenderer.invoke('extensions:manage', input),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: patch => ipcRenderer.invoke('settings:save', patch),

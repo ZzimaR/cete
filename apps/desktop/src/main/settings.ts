@@ -142,6 +142,8 @@ export class Preferences {
   }
   private keys = new Map<ProviderId, { key: string; storage: CredentialStorage }>()
 
+  chatGPT?: () => import('@cete/contracts/desktop.ts').ChatGPTState
+
   constructor(dir: string, environmentKey?: string) {
     this.file = join(dir, 'settings.json')
     this.dataDir = join(dir, 'data')
@@ -173,7 +175,7 @@ export class Preferences {
         const enabled = sanitizeModelList(id, profile.enabled)
         this.stored.profiles[id] = { model, encryptedKey, reasoningEffort, ...(models ? { models } : {}),
           ...(enabled?.length ? { enabled } : {}) }
-        if (encryptedKey) {
+        if (encryptedKey && id !== 'chatgpt') {
           try {
             this.keys.set(id, { key: safeStorage.decryptString(Buffer.from(encryptedKey, 'base64')), storage: 'system' })
           } catch { /* Preserve ciphertext if the system vault is temporarily unavailable. */ }
@@ -203,16 +205,22 @@ export class Preferences {
       if (profiles[id]?.models?.length) providerModels[id] = [...profiles[id]!.models!]
       enabledModels[id] = [...offeredModels(id, profiles[id], this.modelFor(id))]
     }
+    const chatGPT = this.chatGPT?.()
+    const connected = !!chatGPT?.models.length
+    configuredProviders.chatgpt = connected
+    keyStorage.chatgpt = connected ? 'system' : 'none'
+    enabledModels.chatgpt = providerModels.chatgpt = chatGPT?.models.map(m => m.slug) ?? []
     return {
       ...values,
+      chatGPT,
       customProviders: this.stored.customProviders.map(item => ({ ...item })),
       configuredProviders,
       keyStorage,
       providerModels,
       enabledModels,
       dataDir: this.dataDir,
-      credentialStorage: this.keys.get(values.provider)?.storage ?? 'none',
-      hasKey: Boolean(this.credential()),
+      credentialStorage: keyStorage[values.provider] ?? 'none',
+      hasKey: values.provider === 'chatgpt' ? connected : Boolean(this.credential()),
     }
   }
 
@@ -236,7 +244,7 @@ export class Preferences {
     }
     const next = structuredClone(this.stored)
     const keyUpdates = new Map<ProviderId, { key: string; storage: CredentialStorage } | null>()
-    const connected = (id: ProviderId) => isCustomProviderId(id)
+    const connected = (id: ProviderId) => id === 'chatgpt' ? !!this.chatGPT?.().models.length : isCustomProviderId(id)
       ? next.customProviders.some(item => item.id === id)
       : Boolean((keyUpdates.has(id) ? keyUpdates.get(id) : this.keys.get(id))?.key)
     /** Seal a key into its profile. The plain key is only kept in memory. */
