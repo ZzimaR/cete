@@ -150,7 +150,7 @@ export const usageStyles = `
   display: block; border: none; padding: 0; aspect-ratio: 1; width: 100%;
   border-radius: 6px; cursor: pointer; background: var(--cete-line);
 }
-.cete_year span { color: var(--cete-fg-3); font-size: 11px; pointer-events: none; }
+.cete_year span { white-space: nowrap; color: var(--cete-fg-3); font-size: 11px; pointer-events: none; }
 .cete_year button:is(:hover, :focus-visible, [aria-pressed=true]) { outline: 2px solid var(--cete-fg); outline-offset: 1px; }
 .cete_usage_session {
   padding: 0; border: none; background: transparent; color: var(--cete-accent); cursor: pointer;
