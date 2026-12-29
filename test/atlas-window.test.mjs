@@ -34,7 +34,7 @@ function fixture(t) {
   }
   const save = text => {
     const source = store.getMessages(bot.id, { limit: 50 }).filter(m => m.role === 'user' && m.text === text).at(-1)
-    assert.equal(runtime.memory.recordAgreement('bot', bot.id, source.id, text, false, undefined, undefined, undefined, 'fact'), 1)
+    assert.equal(runtime.memory.agreements.record('bot', bot.id, source.id, text, false, undefined, undefined, undefined, 'fact'), 1)
     return runtime.memory.list().find(m => m.sourceMessageId === source.id)
   }
   return { store, cfg, runtime, bot, say, save, db: runtime.memory }

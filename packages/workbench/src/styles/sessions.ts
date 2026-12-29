@@ -1,19 +1,41 @@
 export const sessionStyles = `
-.cete_channel_navigation { display: flex; align-items: flex-start; gap: 5px; }
-.cete_channel_sections { flex: 1; min-width: 0; }
-.cete_group_rail { display: grid; flex: none; gap: 5px; width: 45px; }
-.cete_group_rail button {
-  width: 45px; display: grid; justify-items: center; align-items: center;
-  gap: 4px; padding: 6px 2px; background: transparent; border: 0; cursor: pointer;
-  font: inherit; color: var(--cete-fg-3); font-size: 11px; border-radius: 10px;
+/* Like a server list: rooms down the left edge, the projects and sessions of the open one beside them. */
+.cete_shell:has(.cete_sidebar[data-rail]) { --cete-rail-w: 64px; }
+.cete_sidebar[data-rail] {
+  display: grid; grid-template: auto auto minmax(0, 1fr) auto / var(--cete-rail-w) minmax(0, 1fr);
 }
-.cete_group_rail button:hover { background: var(--cete-hover); }
-.cete_group_rail button[aria-pressed=true] { background: var(--cete-active); color: var(--cete-accent); }
-.cete_group_rail span:not(.cete_av) { max-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cete_channel_project { margin: 4px 0; max-width: 100%; }
+.cete_sidebar[data-rail] > :is(.cete_brand, .cete_sidebar_foot) { grid-column: 1 / -1; }
+.cete_sidebar[data-rail] > .cete_brand { padding-left: max(16px, var(--dsh-frame-leading-clearance, 16px)); }
+.cete_sidebar[data-rail] > .cete_group_rail { grid-area: 2 / 1 / 4 / 2; }
+.cete_sidebar[data-rail] > .cete_sidebar_scroll { grid-area: 3 / 2; }
+.cete_sidebar[data-rail] .cete_viewer { padding-left: 0; }
+.cete_group_rail {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding-bottom: 12px;
+  overflow-y: auto; scrollbar-width: none; border-right: 1px solid var(--cete-line);
+}
+.cete_group_rail hr { flex: none; width: 20px; margin: 2px 0; border: 0; border-top: 1px solid var(--cete-line-strong); }
+.cete_group_rail button {
+  position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--cete-fg-2); cursor: pointer;
+}
+.cete_group_rail button > svg { box-sizing: content-box; padding: 10px; border-radius: 50%; background: var(--cete-hover); }
+.cete_group_rail button:is(:hover, [aria-pressed=true]) > svg { background: var(--cete-active); color: var(--cete-fg); }
+/* A short bar marks the tile under the pointer, a long one the open tile. */
+.cete_group_rail button::before {
+  content: ''; position: absolute; left: -12px; width: 3px; height: 0; border-radius: 0 999px 999px 0; background: var(--cete-fg);
+  transition: height var(--cete-fast) ease;
+}
+.cete_group_rail button:hover::before { height: 14px; }
+.cete_group_rail button[aria-pressed=true]::before { height: 28px; }
+.cete_group_rail button[data-drop]::after {
+  content: ''; position: absolute; inset: -5px 0 auto; height: 2px; border-radius: 999px; background: var(--cete-accent);
+}
+.cete_group_rail button[data-drop=after]::after { inset: auto 0 -5px; }
+.cete_group_rail button > :is(.cete_unread, .cete_need) { position: absolute; top: -2px; right: -2px; margin: 0; }
+.cete_group_rail button > .cete_need { top: -7px; right: -7px; }
 .cete_sessions_recent { margin-bottom: 14px; overflow-anchor: none; }
 .cete_sidebar .cete_sidebar_scroll {
-  padding-inline: 10px 3px; scrollbar-gutter: stable; scrollbar-width: auto;
+  padding-inline: var(--cete-row-x) 3px; scrollbar-gutter: stable; scrollbar-width: auto;
 }
 .cete_shell .cete_sidebar_scroll::-webkit-scrollbar { width: 10px; }
 .cete_shell .cete_sidebar_scroll::-webkit-scrollbar-thumb {
@@ -29,19 +51,17 @@ export const sessionStyles = `
 @media (hover: none), (forced-colors: active) {
   .cete_sidebar .cete_sidebar_scroll { scrollbar-width: thin; }
 }
-.cete_sidebar .cete_brand { gap: 9px; padding-left: max(16px, var(--dsh-frame-leading-clearance, 16px)); }
 .cete_recent_bar { display: flex; align-items: center; padding-right: 4px; gap: 3px; }
-.cete_sidebar .cete_section + .cete_section { margin-top: 14px; }
-.cete_recent_bar, .cete_sidebar .cete_section_head { height: 32px; }
+.cete_recent_bar { height: 32px; }
 .cete_recent_bar .cete_icon_btn { flex: none; width: 26px; height: 26px; }
-.cete_sidebar .cete_section_toggle { font-size: 12px; font-weight: 450; }
 .cete_sidebar .cete_item {
   --cete-item-bg: var(--cete-rail);
   border-radius: 10px;
 }
-.cete_sidebar .cete_item[data-channel=false] { min-height: 38px; padding: 6px 9px; }
 @media (min-width: 768px) {
-  .cete_shell[data-cete-compact=true] .cete_sidebar .cete_item { min-height: 30px; padding-block: 3px; }
+  .cete_shell[data-cete-compact=true] .cete_sidebar { --cete-row-h: 32px; }
+  .cete_shell[data-cete-compact=true] .cete_sidebar .cete_item { padding-block: 2px; }
+  .cete_shell[data-cete-compact=true] .cete_sidebar .cete_item:has(.cete_item_sub) { padding-block: 4px; }
 }
 @media (hover: hover) {
   .cete_sidebar .cete_item:hover {
@@ -54,9 +74,12 @@ export const sessionStyles = `
   background: var(--cete-item-bg);
 }
 /* When its open session is listed below, only that session is highlighted. */
-.cete_sidebar .cete_tree_node:has(.cete_tree_session[aria-current=true]) > .cete_item[data-selected=true]:not(:hover) {
+.cete_sidebar .cete_tree_node:has(.cete_tree_session[aria-current=true]) > .cete_item[data-selected=true] {
   --cete-item-bg: var(--cete-rail);
   background: transparent; box-shadow: none;
+}
+@media (hover: hover) {
+  .cete_sidebar .cete_tree_node:has(.cete_tree_session[aria-current=true]) > .cete_item[data-selected=true]:hover { background: var(--cete-hover); }
 }
 .cete_sidebar .cete_item[data-dragging=true] { opacity: 0.42; }
 .cete_sidebar .cete_item[data-drop=before]::after,
@@ -73,48 +96,46 @@ export const sessionStyles = `
 }
 .cete_sidebar .cete_item[data-drop=before]::after { top: -1px; }
 .cete_sidebar .cete_item[data-drop=after]::after { bottom: -1px; }
-.cete_sidebar .cete_item[data-selected=true] .cete_item_name { font-weight: 550; }
-.cete_sidebar .cete_item_name { font-weight: 450; line-height: 1.25; }
-.cete_sidebar .cete_item[data-channel=true] .cete_item_name { font-size: 13px; }
 @media (hover:hover) {
   .cete_sidebar :is(.cete_recent_bar, .cete_section_head) .cete_icon_btn,
+  .cete_sidebar .cete_project_head .cete_icon_btn,
   .cete_sidebar .cete_item .cete_agent_mark { opacity: 0; transition: opacity var(--cete-fast) ease; }
   .cete_sidebar :is(.cete_sessions_recent,.cete_section):is(:hover,:focus-visible,:has(:focus-visible)) :is(.cete_section_head,.cete_recent_bar) .cete_icon_btn,
   .cete_sidebar .cete_section_head .cete_icon_btn[aria-pressed=true],
+  .cete_sidebar .cete_project_head:is(:hover,:has(:focus-visible)) .cete_icon_btn,
   .cete_sidebar .cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_agent_mark { opacity: 1; }
 }
 @media (max-height: 520px) {
   .cete_sessions_recent { margin-bottom: 5px; }
   .cete_sidebar .cete_section + .cete_section { margin-top: 5px; }
 }
-.cete_recent_head, .cete_session_row, .cete_session_placeholder, .cete_channels_head, .cete_session_select, .cete_session_hit, .cete_session_excerpt button {
+.cete_recent_head, .cete_session_row, .cete_session_placeholder, .cete_session_select, .cete_session_hit, .cete_session_excerpt button {
   border: 0; display: flex; gap: 7px; align-items: center; font: inherit; font-size: 13px;
   text-align: left; background: transparent; color: var(--cete-fg); border-radius: 10px;
   width: 100%; padding: 7px 9px; min-width: 0; cursor: pointer;
 }
 .cete_recent_head span, .cete_session_row small, .cete_session_select svg, .cete_sessions_browser svg { flex: none; }
-.cete_recent_head { flex: 1; font-size: 12px; font-weight: 450; color: var(--cete-fg-3); padding: 7px 8px; gap: 5px; }
+.cete_recent_head { flex: 1; font-size: 12px; font-weight: 450; color: var(--cete-fg-3); padding: 7px var(--cete-row-pad); gap: 5px; }
+.cete_recent_head > svg:first-child { margin-right: calc((var(--cete-row-lead) - 12px) / 2 + var(--cete-row-gap) - 5px); }
 .cete_recent_head small { font-size: inherit; color: var(--cete-fg-4); }
 .cete_session_row small { margin-left: auto; font-size: 11px; color: var(--cete-fg-3); }
-.cete_sessions_recent svg, .cete_channels_head svg { flex: none; }
-.cete_recent_head small, .cete_session_row:not([data-global=true]) > span, .cete_session_select strong, .cete_channels_head span:not(.cete_av),
+.cete_sessions_recent svg { flex: none; }
+.cete_recent_head small, .cete_session_row:not([data-global=true]) > span, .cete_session_select strong,
 .cete_session_hit > *, .cete_session_excerpt span, .cete_session_filters .cete_segment_opt {
   min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
-.cete_session_row, .cete_session_placeholder { min-height: 34px; line-height: 1.4; gap: 11px; padding-inline: 11px; font-size: 14px; }
-.cete_session_row[data-global=true] {
+.cete_session_row, .cete_session_placeholder { min-height: var(--cete-row-h); line-height: 1.4; gap: var(--cete-row-gap); padding: 5px var(--cete-row-pad); font-size: 14px; }
+.cete_session_row > svg:first-child { width: 14px; height: 14px; margin-inline: calc((var(--cete-row-lead) - 14px) / 2); }
+:is(.cete_session_row, .cete_session_placeholder)[data-global=true] {
   height: 46px;
   min-height: 46px;
-  padding: 5px 9px;
-  gap: 9px;
-  align-items: center;
 }
-.cete_shell[data-cete-compact=true] .cete_session_row[data-global=true] {
+.cete_shell[data-cete-compact=true] :is(.cete_session_row, .cete_session_placeholder)[data-global=true] {
   height: 40px;
   min-height: 40px;
-  padding: 3px 8px;
+  padding-block: 3px;
 }
-.cete_session_row[data-global=true] .cete_av { flex: none; }
+.cete_session_row[data-global=true] .cete_av { flex: none; margin-inline: calc((var(--cete-row-lead) - 22px) / 2); }
 .cete_session_row_body {
   flex: 1;
   min-width: 0;
@@ -140,7 +161,6 @@ export const sessionStyles = `
   font-size: 13px;
   font-weight: 500;
 }
-.cete_session_row[aria-current=true] .cete_session_row_title { font-weight: 600; }
 .cete_session_row_top small {
   margin-left: auto;
   flex: none;
@@ -162,28 +182,16 @@ export const sessionStyles = `
   font-weight: 400;
   color: var(--cete-fg-3);
 }
-.cete_session_placeholder { visibility: hidden; }
+.cete_session_placeholder, .cete_tree_sessions[data-loading]::before { visibility: hidden; }
 .cete_recent_head:hover { color: var(--cete-fg); }
 .cete_session_row svg { color: var(--cete-fg-3); }
 .cete_session_row[aria-current=true] {
-  background: var(--cete-session-selected); color: var(--cete-accent); font-weight: 550;
-  box-shadow: 0 1px 2px #00000008;
+  background: var(--cete-session-selected); box-shadow: var(--cete-shadow-selected);
 }
 .cete_session_row[aria-current=true] svg, .cete_session_select > svg:first-child,
 .cete_session_result button[aria-pressed=true] { color: var(--cete-accent); }
-.cete_session_row:not([aria-current=true]):hover, .cete_session_select:hover, .cete_channels_head:hover,
+.cete_session_row:not([aria-current=true]):hover, .cete_session_select:hover,
 .cete_session_result:hover, .cete_session_excerpt button:hover { background: var(--cete-hover); }
-.cete_channels_head { gap: 10px; font-size: 14px; font-weight: 550; padding: 6px 10px; }
-.cete_channels_head > span:nth-child(2) { flex: 1; }
-.cete_channels_head > svg { color: var(--cete-fg-3); }
-.cete_item[data-channel=true] { margin-left: 18px; min-height: 33px; padding: 4px 8px; border-radius: 10px; gap: 8px; }
-.cete_item[data-channel=true]::before {
-  content: ''; position: absolute; top: 0; bottom: 0; left: -6px; width: 1px;
-  background: color-mix(in srgb, var(--cete-fg-3) 19%, transparent);
-}
-.cete_channels[data-plain=true] .cete_item[data-channel=true] { margin-left: 0; padding: 6px 9px; }
-.cete_channels[data-plain=true] .cete_item[data-channel=true]::before { content: none; }
-.cete_channels[data-plain=true] .cete_tree_sessions[data-channel=true] { margin-left: 20px; }
 .cete_tree_node { display: flex; flex-direction: column; }
 .cete_tree_toggle {
   flex: none;
@@ -214,31 +222,45 @@ export const sessionStyles = `
   display: flex;
   flex-direction: column;
   gap: 1px;
-  margin: 1px 0 4px 20px;
-  padding-left: 8px;
-}
-.cete_tree_sessions[data-channel=true] {
-  margin-left: 28px;
+  /* Session titles start below the name they belong to. */
+  --cete-tree-x: calc(var(--cete-row-lead) + var(--cete-row-gap));
+  margin: 1px 0 4px var(--cete-tree-x);
 }
 .cete_tree_sessions::before {
   content: '';
   position: absolute;
   top: 2px;
   bottom: 4px;
-  left: 0;
+  left: calc(var(--cete-row-pad) + var(--cete-row-lead) / 2 - var(--cete-tree-x));
   width: 1px;
   background: color-mix(in srgb, var(--cete-fg-3) 20%, transparent);
 }
+/* A project's folder sits on the line, so its name and its sessions start where every other title does. */
+.cete_project_group { display: flex; flex-direction: column; gap: 1px; }
+.cete_project_group + .cete_project_group { margin-top: 6px; }
+.cete_project_head { position: relative; display: flex; align-items: center; min-height: 26px; padding-right: 4px; }
+.cete_project_toggle {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 3px var(--cete-row-pad); border: 0; border-radius: 6px;
+  background: none; color: var(--cete-fg-3); font: inherit; font-size: 12px; font-weight: 500; text-align: left; cursor: pointer;
+}
+.cete_project_toggle:hover { color: var(--cete-fg); }
+.cete_project_toggle > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cete_project_toggle > svg { flex: none; }
+.cete_project_toggle > svg:first-child {
+  position: absolute; left: calc(var(--cete-row-pad) + var(--cete-row-lead) / 2 - var(--cete-tree-x) - 6.5px);
+  box-sizing: content-box; padding-block: 5px; background: var(--cete-rail);
+}
+.cete_project_head > .cete_icon_btn { flex: none; width: 22px; height: 22px; }
 .cete_tree_session {
   min-height: 28px;
-  padding: 4px 8px;
+  padding: 4px var(--cete-row-pad);
   gap: 7px;
   font-size: 13px;
   border-radius: 6px;
 }
 .cete_shell[data-cete-compact=true] .cete_tree_session {
   min-height: 25px;
-  padding: 2px 7px;
+  padding-block: 2px;
   font-size: 12px;
 }
 .cete_tree_session_text {
@@ -265,7 +287,7 @@ export const sessionStyles = `
   font: inherit;
   font-size: 12px;
   text-align: left;
-  padding: 3px 8px;
+  padding: 3px var(--cete-row-pad);
   border-radius: 6px;
   cursor: pointer;
 }
@@ -287,7 +309,6 @@ export const sessionStyles = `
   padding: 2px 6px;
   font-size: 12px;
 }
-.cete_item[data-channel=true][data-selected=true] .cete_item_name { color: var(--cete-accent); }
 .cete_item .cete_item_tail {
   position: relative;
   display: inline-flex;

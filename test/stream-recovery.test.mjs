@@ -64,7 +64,7 @@ test('Concurrent HTTP streams resume after a break, fail closed on refused outpu
   const deadline = Date.now() + 15000
   while (runtime.tasks.countActiveTasks() && Date.now() < deadline) await delay(20)
   assert.equal(runtime.tasks.countActiveTasks(), 0)
-  const inbox = runtime.tasks.listInbox()
+  const inbox = runtime.tasks.inbox.list()
   const broken = ['eof', 'broken', 'socket']
   for (const [name, id, review] of pairs) {
     const accepted = ['json-ok', 'stop', 'done', ...broken].includes(name)

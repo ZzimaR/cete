@@ -1,24 +1,32 @@
 export const sidebarStyles = `
 /* ── Sidebar ────────────────────────────────────────────────────────────────── */
+/* Every row has the same two columns: a mark centered in the lead, then text. Center a mark of width W
+   with margin-inline: calc((var(--cete-row-lead) - W) / 2). test/browser/sidebar.mjs measures the result. */
 .cete_sidebar {
-  width: var(--cete-sidebar-w);
+  --cete-row-h: 34px;
+  --cete-row-x: 10px;
+  --cete-row-end: 13px;
+  --cete-row-pad: 8px;
+  --cete-row-lead: 28px;
+  --cete-row-gap: 8px;
+  width: calc(var(--cete-sidebar-w) + var(--cete-rail-w, 0px));
   flex: none;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1, #f7f8fa));
+  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1));
   border-right: 0.5px solid var(--cete-line);
   transition: margin-left var(--cete-move) ease, opacity var(--cete-move) ease, visibility var(--cete-move);
 }
 .cete_shell[data-sidebar='false'] .cete_sidebar {
-  margin-left: calc(-1 * var(--cete-sidebar-w));
+  margin-left: calc(-1 * (var(--cete-sidebar-w) + var(--cete-rail-w, 0px)));
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
 }
 
 .cete_sidebar_resize {
-  position: absolute; z-index: 4; inset-block: 0; left: calc(var(--cete-sidebar-w) - 2px); width: 8px;
+  position: absolute; z-index: 4; inset-block: 0; left: calc(var(--cete-sidebar-w) + var(--cete-rail-w, 0px) - 2px); width: 8px;
   cursor: col-resize; touch-action: none; user-select: none;
 }
 .cete_shell[data-sidebar='false'] .cete_sidebar_resize { display: none; }
@@ -32,11 +40,11 @@ export const sidebarStyles = `
 
 .cete_brand {
   height: max(52px, var(--dsh-frame-top-clearance, 52px));
-  padding: 0 10px 0 max(10px, var(--dsh-frame-leading-clearance, 10px));
+  padding: 0 10px 0 max(20px, var(--dsh-frame-leading-clearance, 20px));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 9px;
   flex: none;
 }
 .cete_brand_actions {
@@ -44,7 +52,7 @@ export const sidebarStyles = `
   align-items: center;
   gap: 2px;
 }
-.cete_brand_logo { display: inline-flex; }
+.cete_brand_logo { display: inline-flex; }
 
 .cete_sidebar_scroll {
   flex: 1;
@@ -53,10 +61,10 @@ export const sidebarStyles = `
   padding: 2px 9px 12px;
 }
 
-.cete_section + .cete_section { margin-top: 10px; }
+.cete_section + .cete_section { margin-top: 14px; }
 .cete_section_head {
-  height: 34px;
-  padding: 0 4px 0 8px;
+  height: 32px;
+  padding: 0 4px 0 var(--cete-row-pad);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -82,12 +90,15 @@ export const sidebarStyles = `
   min-height: 24px;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--cete-row-gap);
   color: var(--cete-fg-3);
   font: inherit;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 450;
   cursor: pointer;
+}
+.cete_section_toggle > svg:first-child, .cete_recent_head > svg:first-child {
+  flex: none; width: 12px; height: 12px; margin-inline: calc((var(--cete-row-lead) - 12px) / 2);
 }
 .cete_section_toggle:hover { color: var(--cete-fg); }
 .cete_section_count {
@@ -96,25 +107,27 @@ export const sidebarStyles = `
   font-variant-numeric: tabular-nums;
 }
 .cete_section_list { display: flex; flex-direction: column; gap: 1px; }
-.cete_section_empty { padding: 6px 10px 4px; font-size: 12px; color: var(--cete-fg-4); }
+.cete_section_empty { padding: 6px 10px 4px calc(var(--cete-row-pad) + var(--cete-row-lead) + var(--cete-row-gap)); font-size: 12px; color: var(--cete-fg-4); }
 
 .cete_item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 9px;
+  gap: var(--cete-row-gap);
+  min-height: var(--cete-row-h);
+  padding: 3px var(--cete-row-pad);
   border-radius: 10px;
   cursor: pointer;
   outline: none;
   transition: background var(--cete-fast) ease;
 }
+.cete_item:has(.cete_item_sub) { padding-block: 6px; }
 @media (hover: hover) {
   .cete_item:hover { background: var(--cete-hover); }
 }
 .cete_item[data-selected='true'] {
   background: var(--cete-session-selected);
-  box-shadow: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 .5px var(--cete-line);
+  box-shadow: var(--cete-shadow-selected);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cete_brand_logo:hover .cete_logo_svg { transform: translateY(-1px) rotate(-5deg); }
@@ -127,12 +140,12 @@ export const sidebarStyles = `
   align-items: center;
   gap: 5px;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 450;
+  line-height: 1.25;
   color: var(--cete-fg);
   min-width: 0;
 }
 .cete_item_name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cete_item[data-selected='true'] .cete_item_name { font-weight: 650; color: var(--cete-fg); }
 .cete_agent_mark {
   display: inline-flex;
   flex: none;
@@ -187,7 +200,7 @@ export const sidebarStyles = `
   display: flex;
   align-items: center;
   position: relative;
-  padding: 6px 8px;
+  padding: 6px var(--cete-row-x);
   border-top: 1px solid var(--cete-line);
   background: color-mix(in srgb, var(--cete-surface) 38%, transparent);
 }
@@ -195,13 +208,13 @@ export const sidebarStyles = `
 .cete_viewer {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 6px;
   min-width: 0;
   flex: 1;
   color: var(--cete-fg);
   background: none;
   border: none;
-  padding: 5px 8px;
+  padding: 5px 8px 5px 2px;
   border-radius: 10px;
   font: inherit;
   text-align: start;
@@ -227,7 +240,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   flex: 1;
   gap: 1px;
 }
-.cete_viewer bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 560; line-height: 1.25; }
+.cete_viewer bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 450; line-height: 1.25; }
 .cete_viewer > svg { color: var(--cete-fg-3); flex: none; }
 .cete_viewer[aria-expanded=true] > svg { transform: rotate(180deg); }
 .cete_viewer_warning {

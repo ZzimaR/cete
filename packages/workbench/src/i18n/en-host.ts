@@ -73,6 +73,7 @@ export const enHost: Record<string, string> = {
   "SKILL.md 缺少执行步骤或指令正文。": "SKILL.md has no steps or instructions.",
   "仅原生 Agent 支持有效的 DSH 执行权限预设。": "Only native agents support DSH permission presets.",
   "请选择真实存在且位于 Cete 数据目录外的文件夹。": "Choose an existing folder outside Cete's data folder.",
+  "它原来的项目不在这里。请先编辑，选择用在哪些项目。": "Its project is not on this computer. Edit it and choose the projects first.",
   "项目约定已更新，请重新打开。": "The project notes were updated. Open them again.",
   "验收清单无效或自动返工次数超出范围。": "The checklist is invalid or the number of revisions is out of range.",
   "首行选项必须是互不重复的非空单行文本，最多 32 项。": "First-line options must be unique single lines, 32 at most.",

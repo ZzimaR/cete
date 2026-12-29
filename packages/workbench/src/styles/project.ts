@@ -396,8 +396,8 @@ button.cete_proj_file_name:hover { color: var(--cete-accent); text-decoration: u
   color: var(--cete-ok);
 }
 .cete_perm_pill[data-tone='warn'] {
-  background: color-mix(in srgb, #f59e0b 15%, transparent);
-  color: color-mix(in srgb, #f59e0b 78%, var(--cete-fg));
+  background: color-mix(in srgb, var(--cete-amber) 14%, transparent);
+  color: var(--cete-amber);
 }
 .cete_perm_pill[data-tone='err'] {
   background: color-mix(in srgb, var(--cete-err) 14%, transparent);

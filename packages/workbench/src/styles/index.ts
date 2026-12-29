@@ -27,7 +27,6 @@ import { dockStyles } from './dock.ts'
 import { editorStyles } from './editor.ts'
 import { projectStyles } from './project.ts'
 import { knowledgeStyles } from './knowledge.ts'
-import { inboxBadgeStyles } from './inboxBadge.ts'
 import { previewStyles } from './preview.ts'
 import { taskStyles } from './tasks.ts'
 import { consultationsStyles } from './consultations.ts'
@@ -59,7 +58,6 @@ export const CETE_CSS = [
   dockStyles,
   projectStyles,
   knowledgeStyles,
-  inboxBadgeStyles,
   taskStyles,
   previewStyles,
   usageStyles,

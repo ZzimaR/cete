@@ -3,7 +3,9 @@ import { audienceText } from './MemoryStart.tsx'
 import { t } from '../../i18n/index.ts'
 import React, { useState } from 'react'
 import type { MemoryScope, MemoryType, PublicBotRecord } from '@cete/contracts/types.ts'
+import { canBelongToProject } from '@cete/contracts/projects.ts'
 import { ceteApi } from '../../api/index.ts'
+import { projectAt, projectLabel, useProjects } from '../workspace/projects.ts'
 import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { CeteSelect, TagChipsInput } from '../../components/ui/ui.tsx'
@@ -12,6 +14,8 @@ import { avatarFor } from '../../components/avatars/avatars.tsx'
 export interface SaveMemoryModalProps {
   initialContent: string
   conversation: PublicBotRecord
+  /** The folder of the open session. */
+  folder?: string
   sourceSessionId?: string
   sourceMessageId?: string
   bots: PublicBotRecord[]
@@ -19,7 +23,7 @@ export interface SaveMemoryModalProps {
   onSaved: (name: string) => void
 }
 
-export function SaveMemoryModal({ initialContent, conversation, sourceSessionId, sourceMessageId, bots, onClose, onSaved }: SaveMemoryModalProps) {
+export function SaveMemoryModal({ initialContent, conversation, folder, sourceSessionId, sourceMessageId, bots, onClose, onSaved }: SaveMemoryModalProps) {
   const [scopeId, setScopeId] = useState(conversation.id)
   const [dmOnly, setDmOnly] = useState(true)
   const target = bots.find(b => b.id === scopeId)
@@ -30,6 +34,8 @@ export function SaveMemoryModal({ initialContent, conversation, sourceSessionId,
     type: (scope === 'room' ? 'decision' : 'preference') as MemoryType,
     content: sharing ? '' : initialContent, rationale: '', revisit: '',
     pinned: false, importance: 3, tags: [] as string[],
+    /** Unset until chosen. A preference is rarely about one project, anything else usually is. */
+    onlyHere: undefined as boolean | undefined,
   }
   // Preserve a separate unsaved draft for each audience, including DM-only.
   const [drafts, setDrafts] = useState<Record<string, typeof empty>>({})
@@ -37,6 +43,9 @@ export function SaveMemoryModal({ initialContent, conversation, sourceSessionId,
   const edit = (change: Partial<typeof empty>) => {
     setDrafts(prev => ({ ...prev, [key]: { ...(prev[key] ?? empty), ...change } }))
   }
+  const projects = useProjects()
+  const project = !sharing && canBelongToProject({ scope, dmOnly }) ? projectAt(projects, folder) : undefined
+  const onlyHere = !!project && (drafts[key]?.onlyHere ?? type !== 'preference')
   const roomDecision = scope === 'room' && type === 'decision'
   const savedText = roomDecision ? [
     content.trim(),
@@ -65,6 +74,7 @@ export function SaveMemoryModal({ initialContent, conversation, sourceSessionId,
         scope,
         ...(scope !== 'user' ? { scopeId } : {}),
         ...(scope === 'bot' ? { dmOnly } : {}),
+        ...(onlyHere && { projectId: project!.id }),
         type,
         content: savedText,
         tags,
@@ -125,6 +135,10 @@ export function SaveMemoryModal({ initialContent, conversation, sourceSessionId,
               {t("仅用于你和该智能体的单聊")}
             </label>
           )}
+          {project && <label className="cete_member_row">
+            <input type="checkbox" checked={onlyHere} onChange={e => edit({ onlyHere: e.target.checked })} />
+            {t("只在项目「{name}」里使用", { name: projectLabel(projects, project.id) })}
+          </label>}
           <div className="cete_audience">{scope === 'bot' && !dmOnly
             ? t("该智能体在群聊或回答其他智能体时也能使用这条记忆。") : audienceText(scope, target, dmOnly)}</div>
           <label className="cete_field">

@@ -1,7 +1,7 @@
 import { retryStream, temporary, temporaryFault, temporaryStatus } from '@cete/core/runtime/retry.ts'
 import type { Call, Chunk, Input, Message } from '@cete/core/runtime/model.ts'
 export type { Block, Call, Input, Message } from '@cete/core/runtime/model.ts'
-import { claudeWindow, defaultEffort, effortNames, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
+import { claudeWindow, defaultEffort, effortNames, nearestEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
 import { providerUsage } from '@cete/core/turns/telemetry.ts'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import { anthropicHeaders, anthropicRequest, anthropicUrl, readAnthropic, ThinkingStore } from './anthropic.ts'
@@ -182,7 +182,7 @@ export class DeepSeek {
     const settings = this.settings()
     const levels = supportedEfforts(id, model)
     const inherited = id === (settings.provider ?? official) ? settings.reasoningEffort : undefined
-    return { levels, effort: levels.find(level => level === wanted) ?? levels.find(level => level === inherited) ?? defaultEffort(levels) }
+    return { levels, effort: nearestEffort(levels, wanted) ?? nearestEffort(levels, inherited) ?? defaultEffort(levels) }
   }
 
   resolveModelInfo(provider?: string, model = this.settings().model) {

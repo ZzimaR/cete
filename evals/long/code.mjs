@@ -234,8 +234,8 @@ try {
       await delay(100)
     const final = runtime.tasks.getTask(task.id)
     stage.status = final.status
-    stage.result = final.result ?? final.error ?? runtime.tasks.listInbox()[0]?.body
-    stage.code = runtime.tasks.getAcceptedArtifacts(task.id) ?? load(cwd)
+    stage.result = final.result ?? final.error ?? runtime.tasks.inbox.list()[0]?.body
+    stage.code = runtime.tasks.runs.artifacts(task.id) ?? load(cwd)
     console.log(i, stage.status, stage.checks)
     save()
     if (final.status !== 'completed') throw Error(stage.result)

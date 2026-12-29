@@ -44,6 +44,8 @@ export interface MemorySavePayload {
   id?: string
   scope: MemoryScope
   scopeId?: string
+  /** Null uses the memory in every project. */
+  projectId?: string | null
   type?: MemoryType
   content: string
   tags?: string[]
@@ -125,11 +127,6 @@ export interface SchedulePayload {
   task?: Omit<ScheduledTask, 'id' | 'nextAtMs'> & { id?: string }
 }
 
-export interface RecentProjectPayload {
-  cwd: string
-  remove?: boolean
-}
-
 export type SessionChangePayload = { botId: string } & SessionAccess & (
   | { action: 'configure'; sessionId: string }
   | ({ action: 'create' } & CreateSessionInput)
@@ -138,14 +135,6 @@ export type SessionChangePayload = { botId: string } & SessionAccess & (
   | ({ action: 'branch'; sessionId: string; messageId: string } & Partial<CreateSessionInput>)
   | { action: 'archive' | 'restore'; sessionId: string }
 )
-
-export interface ProjectNotesPayload {
-  botId: string
-  sessionId: string
-  action: 'notes'
-  notes?: string
-  expected?: string
-}
 
 export interface ConversationPayload {
   botId: string
@@ -226,6 +215,7 @@ export interface MemoryConfirmPayload {
   action: 'approve' | 'dismiss' | 'replace'
   scope?: MemoryScope
   scopeId?: string
+  projectId?: string | null
   type?: MemoryType
   content?: string
   pinned?: boolean

@@ -53,7 +53,7 @@ test('Goal auto-plans, checks explicit requirements and reviewer format, and pub
   assert.equal(g.accepted.length, 2)
   runtime.recoverTasks()
   runtime.goals.advance(g.id)
-  assert.deepEqual(runtime.tasks.listInbox().map(item => item.body), [g.result])
+  assert.deepEqual(runtime.tasks.inbox.list().map(item => item.body), [g.result])
 })
 
 test('An independent rejection sends the draft and feedback to the worker; invalid verdicts cannot approve', async t => {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { visibleSessions, isUnusedOriginal, sessionList, type SessionFilter } from '../packages/workbench/src/features/sessions/sessionList.ts'
+import { groupByProject, limitSessions, visibleSessions, isUnusedOriginal, orderedSessions, type SessionFilter } from '../packages/workbench/src/features/sessions/sessionList.ts'
 import type { WorkSession } from '../packages/workbench/src/features/sessions/useWorkSessions.ts'
 
 function row(id: string, createdAtMs: number, changes: Partial<WorkSession> = {}): WorkSession {
@@ -17,6 +17,10 @@ const rows = [
 ]
 const original = structuredClone(rows)
 const pins = new Set(['foreign', 'pinned'])
+function sessionList(rows: readonly WorkSession[], target: string, selected: string, pins: ReadonlySet<string>, filter: SessionFilter,
+  { recentLimit, ...prefs }: { sessionSort: 'activity' | 'created' | 'title'; recentLimit: number }, title: (row: WorkSession) => string) {
+  return limitSessions(orderedSessions(rows, target, selected, pins, filter, prefs, title), selected, recentLimit)
+}
 function list(filter: SessionFilter, sessionSort: 'activity' | 'created' | 'title' = 'activity', recentLimit = 8, selected = '') {
   return sessionList(rows, 'moby', selected, pins, filter, { sessionSort, recentLimit }, r => r.title || 'beta').map(r => r.id)
 }
@@ -64,6 +68,17 @@ test('global recent sessions suppress untouched empty legacy rows and keep row c
     sessionList(emptyRows, '*', 'legacy:moby', new Set(), 'active', { sessionSort: 'activity', recentLimit: 3 }, r => r.title || '原有会话').map(r => r.id),
     ['legacy:moby'],
   )
+})
+
+test('sessions sit under their project, and each project keeps its own limit', () => {
+  const at = (id: string, cwd?: string) => row(id, 1, cwd === undefined ? {} : { project: { cwd, grants: [] } })
+  const ordered = [at('a1', 'D:\\Alpha'), at('b1', 'D:/beta'), at('managed', ''), at('a2', 'd:/alpha/'), at('a3', 'D:/alpha')]
+  const shape = (home: string, selected = '') => groupByProject(ordered, home, selected, 2).map(group => [group.cwd, group.shown.map(r => r.id), group.rows.length])
+  // Different spellings of one folder are one project. Sessions without a project come first.
+  assert.deepEqual(shape(''), [['', ['managed'], 1], ['D:\\Alpha', ['a1', 'a2'], 3], ['D:/beta', ['b1'], 1]])
+  assert.deepEqual(shape('', 'a3')[1], ['D:\\Alpha', ['a1', 'a3'], 3])
+  // A session without its own project works in the default folder.
+  assert.deepEqual(groupByProject([at('own', 'D:/alpha'), at('default')], 'D:/alpha', '', 3).map(group => group.rows.length), [2])
 })
 
 test('an unused original session is hidden only when another one can be shown', () => {

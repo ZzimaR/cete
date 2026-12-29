@@ -512,7 +512,9 @@ export function photoSource(preset: string | undefined): string | undefined {
 
 /** Bots created before avatars existed get a stable preset derived from their id. */
 export function resolvePresetId(preset: string | undefined, seed: string): string | null {
-  if (preset === LETTER_PRESET || photoSource(preset)) return null
+  if (photoSource(preset)) return null
+  // Rooms always show a picture. A letter chosen in an older version becomes the default one.
+  if (preset === LETTER_PRESET && !seed.startsWith('room-')) return null
   if (preset && PRESET_MAP.has(preset)) return preset
   return avatarPresetForDisplay(seed)
 }

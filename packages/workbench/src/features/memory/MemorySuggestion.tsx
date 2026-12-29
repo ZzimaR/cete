@@ -4,10 +4,12 @@ import { RuleEditor, ruleError, RuleText } from './LessonRule.tsx'
 import { MemoryDiff } from './MemoryDetails.tsx'
 import { localize, t } from '../../i18n/index.ts'
 import { useState } from 'react'
+import type { ProjectRecord } from '@cete/contracts/projects.ts'
 import type { MemoryRecord, MemoryScope, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { LessonOrigin } from './LessonOrigin.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
+import { projectLabel, useProjects } from '../workspace/projects.ts'
 
 export interface MemorySuggestionListProps {
   suggestions: MemoryRecord[]
@@ -21,12 +23,14 @@ const SCOPE_LABELS: Record<MemoryScope, string> = localize({
   room: '群聊记忆',
 })
 
-function SuggestionCard({ item, bots, onResolved }: {
+function SuggestionCard({ item, bots, projects, onResolved }: {
   item: MemoryRecord
   bots: PublicBotRecord[]
+  projects: ProjectRecord[]
   onResolved: () => void
 }) {
   const [editing, setEditing] = useState(false)
+  const [onlyHere, setOnlyHere] = useState(true)
   const [text, setText] = useState(item.content)
   const [rule, setRule] = useState(() => item.lessonKind ? readRule(item.content) : undefined)
   const content = rule ? formatRule(rule) : text
@@ -36,6 +40,9 @@ function SuggestionCard({ item, bots, onResolved }: {
 
   const action = item.suggestedAction ?? 'add'
   const alternatives = action === 'add' && !!item.targetMemoryId && !!item.previousContent
+  const project = item.projectId ? projectLabel(projects, item.projectId) : ''
+  // Comes from a restored backup.
+  const lostProject = Boolean(item.projectId) && !projects.some(({ id }) => id === item.projectId)
   const targetName = item.scope === 'user'
     ? t("全部智能体")
     : (bots.find(b => b.id === item.scopeId)?.name ?? SCOPE_LABELS[item.scope])
@@ -59,6 +66,7 @@ function SuggestionCard({ item, bots, onResolved }: {
       const res = await ceteApi.confirmMemory({
         id: item.id,
         action: decision,
+        ...(decision === 'approve' && (!onlyHere || lostProject) && { projectId: null }),
         ...(decision !== 'dismiss' && content.trim() !== item.content.trim() ? { content: content.trim() } : {}),
       })
       if (res.stale) {
@@ -82,7 +90,7 @@ function SuggestionCard({ item, bots, onResolved }: {
           <strong>{title}</strong>
           <span className="cete_chip">{item.scope === 'bot'
             ? item.dmOnly ? t("仅单聊") : t("单聊与群聊")
-            : SCOPE_LABELS[item.scope]} · {targetName}</span>
+            : SCOPE_LABELS[item.scope]} · {targetName}{project && ' · ' + project}</span>
           </>}
         </span>
       </div>
@@ -105,6 +113,12 @@ function SuggestionCard({ item, bots, onResolved }: {
       ) : !item.previousContent ? (
         <div className="cete_mem_suggest_body">{rule ? <RuleText content={content} /> : content}</div>
       ) : null}
+
+      {lostProject ? <div className="cete_hint">{t("原来只用在一个项目里，那个项目不在这里。确认后会用在所有项目里。")}</div>
+        : project && action === 'add' && <label className="cete_member_row">
+        <input type="checkbox" checked={onlyHere} disabled={busy} onChange={e => setOnlyHere(e.target.checked)} />
+        {t("只在项目「{name}」里使用", { name: project })}
+      </label>}
 
       {error ? <Notice tone="error">{error}</Notice> : null}
 
@@ -133,11 +147,12 @@ function SuggestionCard({ item, bots, onResolved }: {
 }
 
 export function MemorySuggestionList({ suggestions, bots, onResolved }: MemorySuggestionListProps) {
+  const projects = useProjects()
   if (suggestions.length === 0) return null
   return (
     <div className="cete_mem_suggest_list" aria-label={t("记忆建议")}>
       {suggestions.slice(0, 3).map(item => (
-        <SuggestionCard key={item.id} item={item} bots={bots} onResolved={onResolved} />
+        <SuggestionCard key={item.id} item={item} bots={bots} projects={projects} onResolved={onResolved} />
       ))}
     </div>
   )

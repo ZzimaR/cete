@@ -163,7 +163,7 @@ test('One message can quote several passages without repeats, up to a limit', ()
   assert.equal(addQuote(full, passage('New')), full)
 })
 
-test('A session strength reaches the model only where the model has it, and never a teammate', async t => {
+test('A session strength reaches the model as its nearest level, and never a teammate', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'cete-effort-test-'))
   const store = new CeteStore(dir)
   const bot = store.saveBot({
@@ -198,9 +198,12 @@ test('A session strength reaches the model only where the model has it, and neve
   await ask(deep.id, { dmFrom })
   store.setSessionEffort(bot.id, deep.id, 'ultra')
   await ask(deep.id)
+  // Chosen on a model with more levels. The nearest one here is High.
+  store.setSessionEffort(bot.id, deep.id, 'max')
+  await ask(deep.id)
   store.setSessionEffort(bot.id, deep.id, '')
   await ask(deep.id)
-  assert.deepEqual(used, ['high', 'low', 'low', 'low', 'low'])
+  assert.deepEqual(used, ['high', 'low', 'low', 'low', 'high', 'low'])
 })
 
 test('The shown token count stays close to real tokenizer counts', () => {

@@ -1,4 +1,5 @@
 import { Notice } from '../../components/ui/Notice.tsx'
+import { settings, type SettingValues } from '@cete/contracts/settings.ts'
 import { useState } from 'react'
 import type { ConfigPageForm } from './ConfigPage.tsx'
 import { t } from '../../i18n/index.ts'
@@ -17,21 +18,21 @@ export function AgentOptions({ form, desktop }: { form?: ConfigPageForm; desktop
 
 function Options({ form, desktop }: { form: ConfigPageForm; desktop?: DesktopState }) {
   const { read, save, saveAll, saving, readOnly } = useConfigForm(form)
-  const policy = read<string>('memoryWritePolicy', 'suggest')
-  const background = read<string>('backgroundModelMode', 'follow_bot')
+  const policy = read('memoryWritePolicy')
+  const background = read('backgroundModelMode')
   const stopped = background === 'off'
   const locked = readOnly || saving
-  const atlas = read<boolean>('memoryAtlas', false)
+  const atlas = read('memoryAtlas')
   // With the background model off, quoting would leave Chinese DMs without any recall, so both stop and resume together.
   const [held, setHeld] = useState(false)
   const quoting = policy === 'learn' && (atlas || (stopped && held))
   const setBackground = async (on: boolean) => {
-    const values = { backgroundModelMode: on ? 'follow_bot' : 'off', ...(on ? held && { memoryAtlas: true } : atlas && { memoryAtlas: false }) }
+    const values: Partial<SettingValues> = { backgroundModelMode: on ? 'follow_bot' : 'off', ...(on ? held && { memoryAtlas: true } : atlas && { memoryAtlas: false }) }
     if (await saveAll(values)) setHeld(!on && atlas)
   }
   // Settings outside the three common choices keep their own wording and stay visible.
   const [more, setMore] = useState(policy === 'auto' || (policy === 'learn' && !atlas) || stopped)
-  const choose = (next: string) => {
+  const choose = (next: SettingValues['memoryWritePolicy']) => {
     setHeld(false)
     void saveAll({
       memoryWritePolicy: next,
@@ -39,12 +40,12 @@ function Options({ form, desktop }: { form: ConfigPageForm; desktop?: DesktopSta
       ...(next === 'learn' ? { memoryAtlas: true, ...(stopped && { backgroundModelMode: 'follow_bot' }) } : atlas && { memoryAtlas: false }),
     })
   }
-  const number = (key: string, fallback: number, label: string, hint: string, unit: string, min: number, max: number) =>
-    <TextSetting label={label} hint={hint} unit={unit} number={{ min, max }} disabled={readOnly}
-      value={String(read(key, fallback))} onSave={value => save(key, Number(value))} />
+  const number = (key: 'defaultTimeoutSec' | 'maxHistoryMessages' | 'maxAttachmentMb', label: string, hint: string, unit: string) =>
+    <TextSetting label={label} hint={hint} unit={unit} number={settings[key]} disabled={readOnly}
+      value={String(read(key))} onSave={value => save(key, Number(value))} />
   return <>
     <SettingGroup title={t("工具与工作目录")} note={t("单个智能体可以在自己的设置里另外指定。")}>
-      <Toggle label={t("允许智能体使用工具")} disabled={readOnly} value={read('enableAgentMode', true)}
+      <Toggle label={t("允许智能体使用工具")} disabled={readOnly} value={read('enableAgentMode')}
         hint={desktop ? t("读写工作目录里的文件。每次修改前仍会先问你。") : t("调用 DSH 的工具和文件，遵循会话的权限与审批设置。")}
         onChange={value => void save('enableAgentMode', value)} />
       {desktop && <DesktopWorkspace desktop={desktop} />}
@@ -57,7 +58,7 @@ function Options({ form, desktop }: { form: ConfigPageForm; desktop?: DesktopSta
           ? { value: 'learn', label: t("自动记住（试用）"), hint: t("按原话记下短消息里的明确约定，拿不准时先问你。会增加模型用量。没有开启引用原话，可在高级选项里打开。") }
           : { value: 'learn', label: t("自动记住，并在中文私聊里引用原话（试用）"),
             hint: t("按原话记下短消息里的明确约定，拿不准时先问你。会增加模型用量。群里的约定，成员都能看到。") },
-        ...(policy === 'auto' ? [{ value: 'auto', label: t("自动保存整理后的内容"), hint: t("由模型整理后直接新增，不会先问你。建议定期到记忆页检查。") }] : []),
+        ...(policy === 'auto' ? [{ value: 'auto' as const, label: t("自动保存整理后的内容"), hint: t("由模型整理后直接新增，不会先问你。建议定期到记忆页检查。") }] : []),
       ]} />
       {stopped && policy !== 'manual' && <div className="cete_set_block"><Notice tone="warning" actions={<button type="button" className="cete_btn cete_btn_sm" disabled={locked}
         onClick={() => void setBackground(true)}>{t("打开")}</button>}>
@@ -67,7 +68,7 @@ function Options({ form, desktop }: { form: ConfigPageForm; desktop?: DesktopSta
         onClick={() => void save('memoryAtlas', false)}>{t("关闭引用原话")}</button>}>
         {t("引用原话已打开，但它需要「自动记住」。现在中文私聊不会用到记忆。")}
       </Notice></div>}
-      {quoting && !stopped && <Toggle label={t("聊天时顺带提醒今天的安排")} disabled={locked} value={read('memoryAtlasProactive', false)}
+      {quoting && !stopped && <Toggle label={t("聊天时顺带提醒今天的安排")} disabled={locked} value={read('memoryAtlasProactive')}
         hint={t("在聊天间隙提起。需要准时通知时，请用定时任务。")}
         onChange={value => void save('memoryAtlasProactive', value)} />}
       <details className="cete_set_more" open={more} onToggle={event => setMore(event.currentTarget.open)}>
@@ -78,7 +79,7 @@ function Options({ form, desktop }: { form: ConfigPageForm; desktop?: DesktopSta
         <Toggle label={t("自动保存整理后的内容")} disabled={locked} value={policy === 'auto'}
           hint={t("由模型整理后直接新增，不会先问你。打开后会替换上面的选择，关闭后改为「先问我」。")}
           onChange={value => choose(value ? 'auto' : 'suggest')} />
-        <Toggle label={t("语义召回")} value={read('semanticRecall', false)} disabled={locked}
+        <Toggle label={t("语义召回")} value={read('semanticRecall')} disabled={locked}
           hint={quoting && !stopped ? t("中文私聊已经会引用原话，这项只影响英文和群聊。会增加模型用量。")
             : policy === 'suggest'
             ? t("后台模型会筛选记忆并核对时效。在建议模式下，还会检查当前短消息中的长期约定，需确认后生效。会增加模型用量，关闭后仍可按关键词查找。")
@@ -90,9 +91,9 @@ function Options({ form, desktop }: { form: ConfigPageForm; desktop?: DesktopSta
       </details>
     </SettingGroup>
     <SettingGroup title={t("限制")}>
-      {number('defaultTimeoutSec', 300, t("单轮超时"), t("一次回复最长等待时间，10 到 1800 秒。"), t("秒"), 10, 1800)}
-      {number('maxHistoryMessages', 40, t("上下文条数上限"), t("每次请求最多携带的历史消息，4 到 200 条。"), t("条"), 4, 200)}
-      {number('maxAttachmentMb', 25, t("单个附件上限"), t("1 到 100 MiB。"), 'MiB', 1, 100)}
+      {number('defaultTimeoutSec', t("单轮超时"), t("一次回复最长等待时间，10 到 1800 秒。"), t("秒"))}
+      {number('maxHistoryMessages', t("上下文条数上限"), t("每次请求最多携带的历史消息，4 到 200 条。"), t("条"))}
+      {number('maxAttachmentMb', t("单个附件上限"), t("1 到 100 MiB。"), 'MiB')}
     </SettingGroup>
   </>
 }

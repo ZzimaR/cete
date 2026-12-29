@@ -3,6 +3,7 @@ import {
   LEGACY_BUTLER_DESCRIPTION, LEGACY_BUTLER_PROMPT,
 } from '@cete/contracts/butler.ts'
 import type { BotSavePayload as SaveBotInput } from '@cete/contracts/requests.ts'
+import { roomTurns, settings, withinLimits } from '@cete/contracts/settings.ts'
 import type { AvatarPhotos } from '../avatars.ts'
 import { customModelEndpoint } from '../custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
@@ -14,7 +15,7 @@ import {
 import { CeteError } from '../errors.ts'
 import { normalizeSkillBindings } from '../skills/resolver.ts'
 import {
-  avatarPresetForAllocation, LETTER_PRESET, namedCreaturePreset, pickFreshAvatarPreset,
+  avatarPresetForAllocation, avatarPresetForDisplay, LETTER_PRESET, namedCreaturePreset, pickFreshAvatarPreset,
 } from '@cete/contracts/avatars.ts'
 import { normalizeAndValidateCwd, normalizeAndValidateExtraCwds, normalizeExtraCwds, writableDirectories } from './grants.ts'
 
@@ -30,7 +31,7 @@ const AVATAR_PALETTE = [
 ]
 
 function effectiveBotPreset(preset: string | undefined, id: string, kind: BotKind): string | null {
-  if (preset === LETTER_PRESET) return null
+  if (preset === LETTER_PRESET) return kind === 'room' ? avatarPresetForDisplay(id) : null
   return preset || avatarPresetForAllocation(id, kind)
 }
 
@@ -88,7 +89,7 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
     } : {}),
     ...(bot.kind === 'room' ? {
       roomMode: bot.roomMode ?? DEFAULT_ROOM_MODE,
-      maxTurns: bot.maxTurns ?? 8,
+      maxTurns: bot.maxTurns ?? roomTurns.default,
       useRoleMemory: bot.useRoleMemory !== false,
       ...(bot.channelMemory ? { channelMemory: bot.channelMemory } : {}),
     } : {}),
@@ -266,6 +267,10 @@ export function applyBotInput(store: { photos: AvatarPhotos; listSkills(): Skill
     const namedPreset = kind === 'bot' ? namedCreaturePreset(name) : undefined
     avatarPreset = namedPreset ?? pickFreshAvatarPreset(kind, bots, effectiveBotPreset)
   }
+  // Rooms always show a picture, never a letter.
+  if (kind === 'room' && avatarPreset === LETTER_PRESET) {
+    avatarPreset = existing ? avatarPresetForDisplay(id) : pickFreshAvatarPreset(kind, bots, effectiveBotPreset)
+  }
   let skillBindings: SkillBinding[] = []
   if (kind === 'bot') {
     if (input.skillBindings !== undefined) {
@@ -320,13 +325,12 @@ export function applyBotInput(store: { photos: AvatarPhotos; listSkills(): Skill
   if (kind === 'room' && !isRoomMode(rawRoomMode)) {
     throw new CeteError(`Invalid roomMode "${String(rawRoomMode)}"; expected "once", "relay", "roundtable", or "coordinator".`, 'CETE_INVALID_ARGS')
   }
-  const rawMaxTurns = input.maxTurns ?? existing?.maxTurns ?? 8
-  const maxTurns = Math.min(Math.max(Math.round(Number(rawMaxTurns) || 8), 1), 16)
+  const maxTurns = withinLimits(input.maxTurns ?? existing?.maxTurns, roomTurns)
   const rawTimeoutSec = input.timeoutSec !== undefined
     ? (input.timeoutSec === null || input.timeoutSec === 0 || String(input.timeoutSec).trim() === '' ? undefined : Number(input.timeoutSec))
     : existing?.timeoutSec
   const timeoutSec = rawTimeoutSec !== undefined && Number.isFinite(rawTimeoutSec) && rawTimeoutSec > 0
-    ? Math.min(Math.max(Math.round(rawTimeoutSec), 10), 1800)
+    ? withinLimits(rawTimeoutSec, settings.defaultTimeoutSec)
     : undefined
 
   if (input.avatarPhoto !== undefined) {

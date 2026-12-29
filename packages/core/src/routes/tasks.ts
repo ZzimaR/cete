@@ -76,7 +76,7 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
           if (!task || task.sessionId !== sessionId || task.conversationId !== params.get('conversationId') || task.status !== 'completed') {
             throw new CeteError('未找到已验收版本。', 'CETE_NOT_FOUND')
           }
-          const artifacts = runtime.tasks.getAcceptedArtifacts(task.id)
+          const artifacts = runtime.tasks.runs.artifacts(task.id)
           if (!artifacts) throw new CeteError('未找到已验收版本。', 'CETE_NOT_FOUND')
           return jsonResponse({ ok: true, taskId: task.id, manifest: task.acceptance?.manifest, artifacts })
         }
@@ -156,26 +156,26 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
         const params = new URL(req.url).searchParams
         const unreadOnly = params.get('unreadOnly') === '1' || params.get('unreadOnly') === 'true'
         const limit = params.get('limit') ? Number(params.get('limit')) : undefined
-        const items = runtime.tasks.listInbox({
+        const items = runtime.tasks.inbox.list({
           preview: params.get('preview') === '1',
           recipientId: params.get('recipientId') ?? 'user',
           unreadOnly,
           ...(Number.isFinite(limit) ? { limit } : {}),
         })
-        return jsonResponse({ ok: true, items, unreadCount: runtime.tasks.getUnreadCount('user') })
+        return jsonResponse({ ok: true, items, unreadCount: runtime.tasks.inbox.unreadCount('user') })
       }
       const body = await readJson<InboxPayload>(req)
       if (body.action === 'read' && body.id) {
-        runtime.tasks.markRead(body.id)
-        return jsonResponse({ ok: true, unreadCount: runtime.tasks.getUnreadCount('user') })
+        runtime.tasks.inbox.markRead(body.id)
+        return jsonResponse({ ok: true, unreadCount: runtime.tasks.inbox.unreadCount('user') })
       }
       if (body.action === 'read_all') {
-        runtime.tasks.markAllRead('user')
+        runtime.tasks.inbox.markAllRead('user')
         return jsonResponse({ ok: true, unreadCount: 0 })
       }
       if (body.action === 'delete' && body.id) {
-        runtime.tasks.deleteInboxItem(body.id)
-        return jsonResponse({ ok: true, unreadCount: runtime.tasks.getUnreadCount('user') })
+        runtime.tasks.inbox.remove(body.id)
+        return jsonResponse({ ok: true, unreadCount: runtime.tasks.inbox.unreadCount('user') })
       }
       throw new CeteError('Invalid inbox action.', 'CETE_INVALID_ARGS')
     }),

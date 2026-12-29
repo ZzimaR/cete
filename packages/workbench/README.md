@@ -12,6 +12,6 @@ Shared React interface for Desktop and DSH. Start with [the contribution guide](
 
 ## Shared layers
 
-Features can use [shared components](src/components), [preferences](src/preferences), [translations](src/i18n) and [API clients](src/api). Keep page navigation in the app and pass callbacks to features. Controls belong in [components/ui](src/components/ui) when multiple surfaces share interaction behavior. [Styles](src/styles/index.ts) preserve cascade order. [Themes](src/themes/index.ts) supply both color schemes.
+Features can use [shared components](src/components), [preferences](src/preferences), [translations](src/i18n) and [API clients](src/api). Keep page navigation in the app and pass callbacks to features. Controls belong in [components/ui](src/components/ui) when multiple surfaces share interaction behavior. [Styles](src/styles/index.ts) preserve cascade order. [Themes](src/themes/index.ts) supply both color schemes. Warning, success and code colors start in [shared.ts](src/themes/shared.ts), and a theme may replace any of them. Style sheets use the variables.
 
 Import React surfaces through [the package entry](src/index.ts). Desktop main and preload use `@cete/workbench/themes` to avoid loading React. Both builds resolve the separately loaded diagram assets through named package exports.

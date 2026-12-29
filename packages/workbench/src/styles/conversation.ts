@@ -73,7 +73,7 @@ export const conversationStyles = `
 .cete_member_stack_item {
   display: inline-flex;
   border-radius: 10px;
-  box-shadow: 0 0 0 2px var(--dsw-alias-bg-base, #fff);
+  box-shadow: 0 0 0 2px var(--dsw-alias-bg-base);
 }
 .cete_member_stack_item + .cete_member_stack_item { margin-left: -6px; }
 
@@ -96,7 +96,7 @@ export const conversationStyles = `
   padding-top: 12px;
 }
 .cete_thread:has(> .cete_hero) { box-sizing: border-box; min-height: 100%; padding: 0; }
-
+
 .cete_guide { max-width: 660px; margin: 22px auto; }
 .cete_guide h3 { display: flex; align-items: center; gap: 7px; }
 .cete_guide_room { margin: 18px 0 0; width: 100%; overflow-wrap: anywhere; }
@@ -151,6 +151,8 @@ export const conversationStyles = `
   text-align: center;
   gap: 10px;
 }
+/* With starters below, the greeting sits just above them instead of floating halfway up. */
+.cete_main:has(.cete_try) .cete_hero { margin-bottom: clamp(0px, 2vh, 16px); }
 .cete_hero > .cete_av { margin-bottom: 6px; }
 .cete_connect {
   width: 100%; display: grid; gap: 14px; padding: 18px; margin-top: 14px; text-align: start;
@@ -253,7 +255,7 @@ export const conversationStyles = `
 .cete_user_text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .cete_selection_quote {
   position: fixed; inset: auto; margin: 0; padding: 7px 12px; gap: 6px; align-items: center;
-  border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface); box-shadow: 0 2px 5px #19181508, 0 10px 30px -10px #19181530;
+  border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface); box-shadow: var(--cete-shadow-card);
   color: var(--cete-fg); font: inherit; font-size: 13px; line-height: 1.3; cursor: pointer;
 }
 .cete_selection_quote:popover-open { display: inline-flex; animation: cete_in var(--cete-fast) ease-out; }
@@ -399,7 +401,7 @@ export const conversationStyles = `
   margin-top: 8px;
 }
 .cete_turn > .cete_process { margin-bottom: 10px; }
-.cete_turn:has(> .cete_process:not([open])) .cete_reply_footer > .cete_msg_meta { display: none; }
+.cete_turn:has(> .cete_process:not([open])) .cete_reply_footer > .cete_msg_meta { display: none; }
 .cete_process { min-width: 0; max-width: 100%; }
 /* Working and finished replies share this line, so nothing moves when a reply ends. */
 .cete_process_line {
@@ -424,7 +426,7 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
   font-family: var(--cete-mono); font-size: 12px;
 }
 /* Whole-pixel steps, like the avatars. */
-.cete_process_line > :is(.cete_bubbles, .cete_swimmer) { overflow: visible; fill: light-dark(#477fc7, #699eec); stroke: none; }
+.cete_process_line > :is(.cete_bubbles, .cete_swimmer) { overflow: visible; fill: var(--cete-wave); stroke: none; }
 .cete_swimmer path:nth-child(3) { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .cete_swimmer { animation: cete-swimmer 1.6s steps(1, end) infinite; }
@@ -585,7 +587,7 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
   height: 28px;
   padding: 0 6px 0 9px;
   border-radius: 10px;
-  background: var(--dsw-alias-bg-base, #fff);
+  background: var(--dsw-alias-bg-base);
   box-shadow: inset 0 0 0 1px var(--cete-line-strong);
   color: var(--cete-fg-2);
   font-size: 12px;

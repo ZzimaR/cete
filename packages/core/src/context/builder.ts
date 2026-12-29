@@ -14,6 +14,7 @@ export interface BuildTurnContextInput {
   room?: BotRecord
   conversationId?: string
   sessionId?: string
+  projectId?: string
   baseSystemPrompt: string
   userText: string
   currentTaskId?: string
@@ -111,7 +112,7 @@ function formatStructuredMemories(items: SelectedMemory[], input: BuildTurnConte
         : use.reason === 'observation' ? '历史观察，不能证明现状'
         : use.reason === 'excerpt' ? '片段，须核对原文'
         : use.action === 'verify' ? '先核对适用条件' : use.reason === 'agreement' ? '默认约定' : '适用时可直接采用'
-      return `[${guidance}] ${record.pinned ? '[置顶] ' : ''}[${label}] ${content}`
+      return `[${guidance}] ${record.projectId ? '[本项目] ' : ''}${record.pinned ? '[置顶] ' : ''}[${label}] ${content}`
     }
     const timeline = agreementTimeline(list, input)
     const lines = list.filter(i => !timeline.has(i)).map(item => `- ${item.atlas ? atlasLine(item.content, item.atlas) : format(item)}`)
@@ -119,12 +120,15 @@ function formatStructuredMemories(items: SelectedMemory[], input: BuildTurnConte
     if (timeline.size) {
       lines.push('以下按本会话用户消息从早到晚排列。根据所问的时间和条件，依次应用变更。新约定只替换相同范围的旧约定，例外只在对应条件下生效。',
         ...Array.from(timeline, ([item, source], index) =>
-          `${index + 1}. [${source}] ${item.record.pinned ? '[置顶] ' : ''}${item.content}`))
+          `${index + 1}. [${source}] ${item.record.projectId ? '[本项目] ' : ''}${item.record.pinned ? '[置顶] ' : ''}${item.content}`))
     }
     sections.push(`### ${SCOPE_LABELS[scope]}\n${lines.join('\n')}`)
   }
   if (items.some(item => item.record.scope === 'room' && item.record.type === 'decision')) {
     sections.push('本群决定是成员共享的项目依据。同一事项有不同说法时，本轮要求优先，其次用本群明确决定，再用个人默认做法。若条件不同或证据冲突，说明还需核实的地方。旧决定不授予新权限。')
+  }
+  if (items.some(item => item.record.projectId)) {
+    sections.push('标有「本项目」的记录只针对当前项目。它与未标明的记录说法不同时，在当前项目里以它为准。')
   }
   if (items.some(item => item.conditional)) {
     sections.push('带例外条件的经验中，首行是默认做法。按语义核对例外条件，保留否定、数量、且与或等逻辑。限定范围的用语并非名称的一部分，无需逐字匹配。条件被否定或属于常规情况时遵循默认做法。满足时只在该条件下采用例外做法。条件冲突或缺少判断所需信息时，先澄清或说明未知。')
@@ -143,6 +147,7 @@ export function recallOptions(input: BuildTurnContextInput): RecallMemoriesOptio
     botId: input.speaker.id,
     roomId: input.room?.id,
     conversationId: input.conversationId,
+    projectId: input.projectId,
     includeBotMemory: input.room?.useRoleMemory !== false,
     queryText: input.memoryQueries?.[0] ?? input.userText,
     additionalQueries: input.memoryQueries?.slice(1),

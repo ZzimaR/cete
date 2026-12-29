@@ -26,6 +26,8 @@ test('New room avatars come first and leave rooms without a stored one unchanged
   assert.deepEqual(rooms, Object.keys(GROUP_AVATAR_PRESETS))
   for (let i = 0; i < 40; i++) assert.ok((ORIGINAL_GROUP_PRESETS as readonly string[]).includes(resolvePresetId(undefined, 'room-' + i)!))
   assert.equal(resolvePresetId('pod-reef', 'room-1'), 'pod-reef')
+  // Rooms never show a letter, even one saved by an older version.
+  assert.equal(resolvePresetId(LETTER_PRESET, 'room-1'), resolvePresetId(undefined, 'room-1'))
 })
 
 function pixels(frame: SpriteFrame) {

@@ -1,6 +1,6 @@
 import { defaultTheme, themeNames, themeVariables } from '../themes/index.ts'
 
-/* A theme replaces only the neutrals. Everything derived from them follows. */
+/* Colors come from the theme. Everything derived from them follows. */
 const otherThemes = themeNames.filter(name => name !== defaultTheme).map(name =>
   `:is(.cete_shell, .cete_cfg_shell, .cete_tool_card)[data-cete-palette=${name}] { ${themeVariables(name)} }`).join('\n')
 
@@ -14,10 +14,6 @@ export const foundationStyles = `
   --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 55%, transparent);
   --cete-active: var(--cete-accent-soft);
   --cete-subtle: color-mix(in srgb, var(--cete-fg) 5%, transparent);
-  --cete-peach: light-dark(#c25e1e, #f4a261);
-  --cete-sky: light-dark(#2563eb, #60a5fa);
-  --cete-amber: light-dark(#b45309, #f5bd5c);
-  --cete-brand: light-dark(#2e5be8, #709bff);
   --cete-brand-soft: color-mix(in srgb, var(--cete-brand) 11%, transparent);
   --dsw-alias-bg-base: var(--cete-canvas);
   --dsw-specific-sidebar-fill: var(--cete-rail);
@@ -41,13 +37,14 @@ export const foundationStyles = `
   --dsw-alias-border-l3: var(--cete-line-strong);
   --dsw-alias-border-l4: var(--cete-line-strong);
   --dsw-alias-state-business-primary: var(--cete-accent);
-  --dsw-alias-state-success-primary: light-dark(#157a49, #52d191);
-  --dsw-alias-state-error-primary: light-dark(#c8233c, #ff8f9f);
-  --dsw-alias-state-done-primary: light-dark(#4f46e5, #a5b4fc);
+  --dsw-alias-state-success-primary: var(--cete-ok);
+  --dsw-alias-state-error-primary: var(--cete-err);
+  --dsw-alias-state-done-primary: var(--cete-done);
   --cete-mono: var(--ds-font-family-code, 'Cascadia Mono', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Microsoft YaHei UI', 'PingFang SC', monospace);
-  --cete-ok: var(--dsw-alias-state-success-primary, #157a49);
-  --cete-err: var(--dsw-alias-state-error-primary, #dc2626);
-  --cete-done: var(--dsw-alias-state-done-primary, #4f46e5);
+  --cete-scrim: var(--dsw-alias-bg-mask-1, #0000005c);
+  /* A raised card, and the selected row or tab. */
+  --cete-shadow-card: 0 2px 5px #19181508, 0 10px 30px -10px #19181530;
+  --cete-shadow-selected: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 .5px var(--cete-line);
   /* Motion: color changes, things that move or open, and small one-off gestures. */
   --cete-fast: .14s;
   --cete-move: .2s;
@@ -66,7 +63,7 @@ ${otherThemes}
   height: 100%;
   min-height: 0;
   display: flex;
-  background: var(--dsw-alias-bg-base, #ffffff);
+  background: var(--dsw-alias-bg-base);
   color: var(--cete-fg);
   font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif);
   font-size: var(--dsh-content-font-size, 14px);
@@ -271,6 +268,7 @@ ${otherThemes}
 }
 .cete_av_status svg { display: block; width: 100%; height: 100%; }
 .cete_av[data-state='working'] .cete_av_status { color: #d3ffc8; }
+.cete_av[data-state='failed'] .cete_av_status { color: #ffd2cc; background: #5a1616; }
 .cete_px {
   display: block;
   overflow: visible;

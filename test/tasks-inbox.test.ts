@@ -157,7 +157,7 @@ test('Phase 4 & 5: explicit cete_handoff, async task delegation, persistent Inbo
       assert.deepEqual(tasks[0]!.acceptance?.firstLineChoices, ['资料齐全', '资料不足'])
       assert.match(tasks[0]!.result ?? '', /^资料齐全\n竞品调研完成/)
 
-      const inbox = asyncRuntime.tasks.listInbox({ recipientId: 'user' })
+      const inbox = asyncRuntime.tasks.inbox.list({ recipientId: 'user' })
       assert.equal(inbox.length, 1)
       assert.equal(inbox[0]!.read, false)
       assert.equal(inbox[0]!.kind, 'task_completed')
@@ -937,7 +937,7 @@ test('Remote steering reaches the model and remote cancellation fences late outp
   await waitUntil(() => !host.getTaskLiveProgress(second.id))
   assert.equal(host.tasks.getTask(second.id)?.status, 'cancelled')
   assert.ok(!store.getMessages(room.id).some(m => m.text.includes(second.id)))
-  assert.ok(!host.tasks.listInbox().some(m => m.taskId === second.id && m.kind === 'task_completed'))
+  assert.ok(!host.tasks.inbox.list().some(m => m.taskId === second.id && m.kind === 'task_completed'))
 })
 
 test('Ambiguous commands require an ID, pause retains dependencies and resume rejects old output', async t => {
@@ -1099,17 +1099,17 @@ test('An unavailable inbox cannot prevent delivery or starting a dependent task'
   const a = dispatch('first')
   const b = host.dispatchAsyncTask({ conversationId: room.id, ownerIdOrName: qa.id, objective: 'next', dependsOnTaskIds: [a.id] })
   await waitUntil(() => turns.length === 1)
-  const failingInbox = t.mock.method(host.tasks, 'pushInbox', () => { throw new Error('injected failure') })
+  const failingInbox = t.mock.method(host.tasks.inbox, 'push', () => { throw new Error('injected failure') })
   turns[0]!.release()
   await waitUntil(() => turns.length === 2)
   assert.ok(store.getMessages(room.id).some(m => m.text.includes(a.id)))
   turns[1]!.release()
   await waitUntil(() => host.tasks.getTask(b.id)?.status === 'completed')
-  assert.equal(host.tasks.listInbox().length, 0)
+  assert.equal(host.tasks.inbox.list().length, 0)
   failingInbox.mock.restore()
   host.recoverTasks()
   host.recoverTasks()
-  assert.deepEqual(host.tasks.listInbox().map(item => item.taskId).sort(), [a.id, b.id].sort())
+  assert.deepEqual(host.tasks.inbox.list().map(item => item.taskId).sort(), [a.id, b.id].sort())
 })
 
 test('Cancelling the last parallel branch triggers exactly one partial review', async t => {
@@ -1154,7 +1154,7 @@ test('Concurrent tasks isolate cancellation, steering and delayed results across
   for (const turn of turns.slice(32)) turn.release()
   await waitUntil(() => host.tasks.countActiveTasks() === 0)
   const messages = store.getMessages(room.id)
-  const notices = host.tasks.listInbox({ limit: 100 })
+  const notices = host.tasks.inbox.list({ limit: 100 })
   for (const [i, task] of batch.entries()) {
     const row = host.tasks.getTask(task.id)!
     const cancelled = i % 4 === 0
@@ -1183,7 +1183,7 @@ test('Repeated pause and resume fences stale turns even when they return in reve
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(host.tasks.getTask(task.id)?.status, 'completed')
   assert.equal(store.getMessages(room.id).filter(m => m.text.includes(task.id)).length, 1)
-  assert.equal(other.tasks.listInbox().length, 1)
+  assert.equal(other.tasks.inbox.list().length, 1)
 })
 
 test('Sequential dispatch waits for the previous assignee across recovery', async t => {
@@ -1622,7 +1622,7 @@ test('A stalled Chat stream cannot complete a task or unlock dependents after th
   await new Promise(resolve => setImmediate(resolve))
   const result = other.tasks.getTask(job.id)
   assert.equal(other.tasks.getTask(child.id)?.status, 'failed')
-  assert.ok(!other.tasks.listInbox().some(item => item.kind === 'task_completed'))
+  assert.ok(!other.tasks.inbox.list().some(item => item.kind === 'task_completed'))
   assert.equal(result?.terminationReason, 'timeout')
   assert.equal(turns.length, 1)
 })
@@ -1644,7 +1644,7 @@ test('Expired checkpoint pauses once across hosts and resumes without replaying 
   assert.equal(other.tasks.getTask(task.id)?.status, 'paused')
   assert.equal(other.tasks.getTask(task.id)?.pauseReason, 'interrupted')
   assert.equal(other.tasks.getTask(next.id)?.status, 'waiting')
-  assert.equal(other.tasks.listInbox().filter(item => item.taskId === task.id && item.kind === 'note').length, 1)
+  assert.equal(other.tasks.inbox.list().filter(item => item.taskId === task.id && item.kind === 'note').length, 1)
   assert.equal(turns.length, 1)
   other.steerAsyncTask(task.id, 'extra-check')
   other.setTaskPaused(task.id, false)
@@ -1652,7 +1652,7 @@ test('Expired checkpoint pauses once across hosts and resumes without replaying 
   assert.equal(other.tasks.getTask(task.id)?.pauseReason, undefined)
   assert.match(turns[1]!.prompt, /phase one complete/)
   assert.match(turns[1]!.prompt, /extra-check/)
-  assert.equal(host.tasks.saveCheckpoint(task.id, runner, 'stale'), false)
+  assert.equal(host.tasks.runs.saveCheckpoint(task.id, runner, 'stale'), false)
   turns[0]!.release()
   turns[1]!.release()
   await waitUntil(() => turns.length === 3)
@@ -1695,7 +1695,7 @@ test('Native write conflict pauses before completion and resumes with redacted p
   await waitUntil(() => host.tasks.getTask(task.id)?.status !== 'running')
   assert.equal(host.tasks.getTask(task.id)?.status, 'paused')
   assert.equal(host.tasks.getTask(task.id)?.pauseReason, 'file_conflict')
-  assert.match(host.tasks.listInbox()[0]!.title, /文件冲突/)
+  assert.match(host.tasks.inbox.list()[0]!.title, /文件冲突/)
   host.setTaskPaused(task.id, false)
   await waitUntil(() => host.tasks.getTask(task.id)?.status === 'completed')
   assert.match(prompts[1]!, /文件冲突/)
@@ -1710,12 +1710,12 @@ test('Active pages prioritize running tasks and count only the requested room', 
     conversationId, ownerId: qa.id, ownerName: qa.name, requesterId: 'user', requesterName: 'User', objective: 'test',
   })
   const first = create(room.id)
-  assert.ok(tasks.claimAsync(first.id, 'runner', Date.now() + 60000))
+  assert.ok(tasks.runs.claim(first.id, 'runner', Date.now() + 60000))
   tasks.transaction(() => {
     for (let i = 0; i < 200; i++) {
       const id = create(room.id).id
-      tasks.claimAsync(id, 'runner', Date.now() + 60000)
-      assert.ok(tasks.pauseAsync(id, 'runner'))
+      tasks.runs.claim(id, 'runner', Date.now() + 60000)
+      assert.ok(tasks.runs.pause(id, 'runner'))
     }
     create(qa.id)
   })

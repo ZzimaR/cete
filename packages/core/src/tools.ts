@@ -1,6 +1,7 @@
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import { attachmentSavePath } from './execution/file-writes.ts'
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
+import { roomTurns } from '@cete/contracts/settings.ts'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { defineTool, type JsonValue, type ToolRunContext } from './tools/index.ts'
@@ -476,14 +477,14 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       avatarPreset: {
         type: 'string',
         enum: [...SEA_CREATURE_PRESET_IDS, ...Object.keys(GROUP_AVATAR_PRESETS), LETTER_PRESET],
-        description: 'Optional avatar. For bots use a sea creature matching the name, or leave this unset for automatic selection. For rooms leave unset to rotate among group avatars, or choose a pod-* preset when the user asks for one. Use letter for a text badge.',
+        description: 'Optional avatar. For bots use a sea creature matching the name, or leave this unset for automatic selection. For rooms leave unset to rotate among group avatars, or choose a pod-* preset when the user asks for one. For bots only, letter shows a text badge.',
       },
       provider: { type: 'string', description: 'Optional DSH provider id (leave empty to inherit DSH default).' },
       model: { type: 'string', description: 'Optional model id (leave empty to inherit DSH default).' },
       memberIds: { type: 'array', items: { type: 'string' }, description: 'Member Bot IDs when kind is "room".' },
       skillIds: { type: 'array', items: { type: 'string' }, description: 'Opt-in private skill IDs from the Cete shared skill library (bots only).' },
       roomMode: { type: 'string', enum: [...ROOM_MODES], description: 'Collaboration mode for a room: relay (default, smart routing + private cete_dm + explicit cete_handoff tool), coordinator (first member acts as Chief of Staff, delegates and synthesizes), roundtable (multi-round discussion), or once (single pass).' },
-      maxTurns: { type: 'integer', description: 'Maximum bot replies per prompt in a room (1..16, default 8).' },
+      maxTurns: { type: 'integer', description: `Maximum bot replies per prompt in a room (${roomTurns.min}..${roomTurns.max}, default ${roomTurns.default}).` },
       timeoutSec: { type: 'integer', description: 'Optional per-turn timeout override in seconds (10..1800, default inherits 300s).' },
       cwd: { type: 'string', description: 'Primary working directory for Agent bots, or explicit shared working directory for Rooms (overrides member bot cwd; empty falls back to managed Cete dir; must be an absolute path; not a security sandbox).' },
       extraCwds: { type: 'array', items: { type: 'string' }, description: 'Optional additional working directories for multi-directory projects (absolute paths or ~/...).' },
@@ -656,7 +657,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       attachmentIds: { type: 'array', items: { type: 'string' }, description: 'Optional already-uploaded Cete attachment IDs.' },
       wait: { type: 'boolean', description: 'Wait synchronously for replies (default true). Set false to dispatch as a DSH background job.' },
       roomMode: { type: 'string', enum: [...ROOM_MODES], description: 'Optional override for room collaboration mode (relay, coordinator, roundtable, or once).' },
-      maxTurns: { type: 'integer', description: 'Optional override for maximum bot replies in a room (1..16).' },
+      maxTurns: { type: 'integer', description: `Optional override for maximum bot replies in a room (${roomTurns.min}..${roomTurns.max}).` },
       timeoutSec: { type: 'number', description: 'Maximum seconds to wait (10..600).' },
     },
     timeoutMs: 300_000,

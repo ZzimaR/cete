@@ -2,7 +2,8 @@ import { isAbsolute } from 'node:path'
 import type { MemoryRecord } from '@cete/contracts/types.ts'
 import { containsSecretPattern } from './extraction.ts'
 import { fingerprint } from './feedback.ts'
-import type { CeteMemoryService, MemoryAudience } from './service.ts'
+import type { MemoryAudience } from './records.ts'
+import type { CeteMemoryService } from './service.ts'
 
 // Equal-weight reciprocal rank fusion. Keep the lexical order on exact ties.
 export function fuseRanks(lexical: string[], dense: string[]) {
@@ -69,11 +70,11 @@ export class LocalRecall {
   // live SQL each time. Never search a global index and filter afterwards.
   async search(service: CeteMemoryService, scope: MemoryAudience, query: string, signal: AbortSignal) {
     if (this.stopped || signal.aborted || !/\p{Script=Han}/u.test(query) || containsSecretPattern(query)) return []
-    const records = service.queryScopedRecent(scope, capacity + 1)
+    const records = service.scoped.recent(scope, capacity + 1)
     if (!records.length || records.length > capacity) return []
     const held = service.pendingChangeIds(records)
     const paths = await this.paths(records.filter(m => !held.has(m.id)), query, signal, false,
-      [scope.botId, scope.roomId, scope.conversationId, scope.privateSession])
+      [scope.botId, scope.roomId, scope.conversationId, scope.privateSession, scope.projectId])
     return paths?.dense.slice(0, 8) ?? []
   }
 
@@ -122,7 +123,7 @@ export class LocalRecall {
 export function hybridCandidates(service: CeteMemoryService, scope: MemoryAudience,
   lexical: MemoryRecord[], dense: MemoryRecord[]) {
   if (!dense.length) return lexical
-  const fresh = service.queryScopedRecent(scope, dense.length, dense.map(m => m.id))
+  const fresh = service.scoped.recent(scope, dense.length, dense.map(m => m.id))
   const valid = dense.filter(m => fresh.some(r => r.id === m.id &&
     r.updatedAtMs === m.updatedAtMs && r.content === m.content))
   const rows = new Map([...valid, ...lexical].map(m => [m.id, m]))

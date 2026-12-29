@@ -43,10 +43,11 @@ test('Project notes, cwd, history, preview, clean sessions and branches use the 
   const botId = bot.id
   const create = (cwd, contextMode) => store.createSession(bot.id, { title: 'X', project: { cwd }, contextMode }).id
   const other = create(b), same = create(a), clean = create(a, 'clean')
-  const notes = { action: 'notes', botId, sessionId: sid, notes: 'PROJECT_ALPHA_ONLY', expected: '' }
-  assert.equal((await request('sessions', notes)).status, 200)
-  assert.equal((await request('sessions', notes)).status, 409)
-  assert.equal((await request('sessions', { ...notes, notes: 'sk-' + 'x'.repeat(45) })).status, 400)
+  const alpha = store.projectFor(botId, sid)
+  const notes = { action: 'notes', id: alpha.id, targetId: botId, notes: 'PROJECT_ALPHA_ONLY', expected: '' }
+  assert.equal((await request('projects', notes)).status, 200)
+  assert.equal((await request('projects', notes)).status, 409)
+  assert.equal((await request('projects', { ...notes, notes: 'sk-' + 'x'.repeat(45) })).status, 400)
   const msg = await send()
   await send(same)
   await send(other)
@@ -75,10 +76,11 @@ test('Project notes, cwd, history, preview, clean sessions and branches use the 
   assert.match(await preview(sid, 'src/logo.png'), /^data:image\/png;base64,/)
   writeFileSync(join(a, 'src/logo.png'), '<svg/>')
   assert.equal(await preview(sid, 'src/logo.png'), null)
-  await request('projects', { cwd: a })
-  assert.deepEqual((await (await request('projects')).json()).paths, [a])
-  await request('projects', { cwd: a, remove: true })
-  assert.deepEqual((await (await request('projects')).json()).paths, [])
+  const recent = async () => (await (await request('projects')).json()).projects.filter(item => item.openedAtMs).map(item => item.cwd)
+  await request('projects', { action: 'open', cwd: a })
+  assert.deepEqual(await recent(), [a])
+  await request('projects', { action: 'hide', id: alpha.id })
+  assert.deepEqual(await recent(), [])
   assert.ok(existsSync(join(a, 'src/demo.ts')))
 })
 

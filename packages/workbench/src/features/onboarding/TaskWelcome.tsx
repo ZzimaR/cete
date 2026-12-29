@@ -4,6 +4,7 @@ import { t } from '../../i18n/index.ts'
 import { ceteApi } from '../../api/index.ts'
 import { StarterList, type Starter } from './StarterList.tsx'
 import type { WorkSessions } from '../sessions/useWorkSessions.ts'
+import { projectName } from '../workspace/projects.ts'
 
 const actions = [
   ['bot-researcher', 'folder', '打开一个项目，先看看它怎么跑起来'],
@@ -41,9 +42,8 @@ export function TaskWelcome({ sessions, begin, canRead, more }: {
       const target = await ceteApi.openStarter(id)
       if (cwd) {
         // Never resume another session's write grant or replace an existing draft.
-        const name = cwd.split(/[/\\]/).filter(Boolean).pop() || cwd
-        const session = await sessions.createProject(id, cwd, name.slice(0, 160), 'read-only')
-        await ceteApi.recentProjects(session.project!.cwd).catch(() => undefined)
+        const session = await sessions.createProject(id, cwd, projectName(cwd).slice(0, 160), 'read-only')
+        await ceteApi.listProjects({ action: 'open', cwd: session.project!.cwd }).catch(() => undefined)
         await begin(id, t("请梳理这个项目的目录结构、启动方法和注意事项，先不要修改文件。"), false, session.id)
       } else if (id === 'bot-scribe') {
         await begin(id, t("请把下面的材料整理成要点和待办，标明负责人和截止日期。") + '\n\n', false)

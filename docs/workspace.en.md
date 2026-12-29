@@ -4,15 +4,24 @@
 
 Where agents work, what they can change and how to undo it.
 
-[Several projects](#use-one-agent-across-projects) · [Undo](#review-files-and-undo-changes) · [Several folders](#work-across-directories) · [Permissions](#execution-permissions) · [Troubleshooting](#troubleshooting)
+[Projects](#rooms-projects-and-sessions) · [Undo](#review-files-and-undo-changes) · [Several folders](#work-across-directories) · [Permissions](#execution-permissions) · [Troubleshooting](#troubleshooting)
 
-## Use one agent across projects
+## Rooms, projects and sessions
+
+- A **room** decides who does the work. Its members, collaboration mode and room agreement apply to all its projects.
+- A **project** is a folder with its own conventions and the decisions that only matter there. One room can work on several projects, and several rooms or agents can share a project.
+- A **session** is one conversation in a project. Sessions without a folder use the directory managed by Cete.
+
+The sidebar follows these three levels. With a single project the project level is left out. **Groups** only tidy the sidebar on this computer. They do not affect members, files or memory.
 
 1. Click the folder in the composer and choose **Open folder…**. Desktop opens the system picker. In DSH enter a path on the host. Opening a folder for the first time creates a project session for this agent or room. Existing conversations keep using the agent or room directory.
-2. Switching projects resumes the latest unarchived session for that agent or room in the selected project. New conversations keep the current project. Filter by project in the sidebar. Removing a shortcut from the 24 recent paths leaves files and sessions intact. Choose **Managed workspace** for the Cete-managed directory.
+2. Switching projects resumes the latest unarchived session for that agent or room in the selected project. New conversations keep the current project. The **+** beside a project in the sidebar starts one there. Removing a recent project only tidies the menu. Its files, sessions and conventions stay. Choose **Managed workspace** for the Cete-managed directory.
 3. To reference another repository in the same task, add it under **Extra** in a saved project session. The primary directory stays the same. Desktop treats additional folders as read-only.
 4. The permission button changes the current session only. Desktop projects offer read-only access or confirmation before writes. DSH lists the presets available on the host. Chat mode has no file tools. Read-only agent restrictions still apply. New sessions and branches do not copy temporary permission increases.
-5. Use **Project memory and conventions** to write up to 2,400 characters of build instructions, delivery conventions or other notes. Standard sessions share notes only within the same agent or room and primary directory. Clean sessions skip these notes. Existing user, agent and room memories retain their own scopes.
+5. Use **Project conventions** for up to 2,400 characters of build instructions, delivery formats or other notes. Every agent and room working in the project shares one copy. Clean sessions skip it. If an earlier version saved different notes for different agents, they are listed when you open it and you decide what to keep.
+6. After renaming or moving the folder, choose **The folder has moved…** and pick its new location. Sessions, conventions and memories follow. No files are moved.
+
+See [memories for one project](memory.en.md#memories-for-one-project) for how memory follows projects.
 
 ## Review files and undo changes
 
@@ -20,7 +29,7 @@ Click a file link such as `reports/result.csv` in a reply to preview the current
 
 - Capture covers supported file tools in the primary directory. Each UTF-8 version is limited to 256 KiB, with up to 64 files and 4 MiB of content per turn. Shell commands, binaries, links, suspected secrets and changes that cannot be fully compared are excluded from undo.
 - Confirm undo or reapply for one file at a time. Undoing a creation deletes the file. Refresh if the current content, permissions or path no longer match. Other repository files are left alone.
-- Versions live in the local Cete data directory and are removed when the corresponding message is cleared. Desktop portable backups exclude project bindings, session permissions, project notes and file snapshots.
+- Versions live in the local Cete data directory and are removed when the corresponding message is cleared. Desktop portable backups exclude project bindings, session permissions, project conventions and file snapshots. Memories that applied to one project wait for you to choose where they apply after a restore.
 
 ## Work across directories
 

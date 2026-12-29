@@ -53,8 +53,9 @@ flowchart TD
 
 ## 常见改动
 
-- **增加一种配色**。在 [themes](packages/workbench/src/themes) 里按现有格式写一个文件，在同目录的 `index.ts` 注册。设置、正文、图表和托盘读取同一份列表。只有修改默认配色的首屏背景或文字色，才需要同步 Desktop 的 [首屏 HTML](apps/desktop/src/renderer/index.html)。
+- **增加一种配色**。在 [themes](packages/workbench/src/themes) 里按现有格式写一个文件，在同目录的 `index.ts` 注册。设置、正文、图表和托盘读取同一份列表。警告、成功、代码高亮这类颜色在 [shared.ts](packages/workbench/src/themes/shared.ts)，主题可以单独替换。样式文件只引用变量，写死颜色会让测试失败。只有修改默认配色的首屏背景或文字色，才需要同步 Desktop 的 [首屏 HTML](apps/desktop/src/renderer/index.html)。
 - **增加一个已有偏好的选项**。例如“最近会话数”，只改 [recentSessionLimits](packages/workbench/src/preferences/workbenchPreferences.ts)。设置和侧栏共用选项，恢复偏好时也从中校验。新增设置分区时在 [settingsSections](packages/workbench/src/features/settings/ConfigPage.tsx) 定义标题、搜索词和渲染函数。
+- **增加一个通用设置**。在 [settings.ts](packages/contracts/src/settings.ts) 写默认值、范围或选项，在 [插件配置](packages/dsh-plugin/src/config.ts) 写说明，在 [AgentOptions](packages/workbench/src/features/settings/AgentOptions.tsx) 放控件。类型、校验和桌面版的保存都从这份定义得出。
 - **增加 API**。在 [route.ts](packages/contracts/src/route.ts) 命名路径，按需在 [requests.ts](packages/contracts/src/requests.ts) 定义请求。在 [服务端](packages/core/src/routes) 和 [客户端](packages/workbench/src/api) 的同名业务模块实现。服务端仍要校验输入、授权和会话范围。已有业务模块内无需重新注册宿主路由。新增业务模块才需要接入两端的组合入口。
 - **增加服务商或工具**。兼容已有协议的服务商先看 [providers.ts](packages/contracts/src/providers.ts)。模型能力见 [reasoning.ts](packages/contracts/src/reasoning.ts)，密钥保留在宿主。协作工具先看 [Core 地图](packages/core/README.md)。外部 MCP 工具走 [Desktop 扩展接口](apps/desktop/EXTENSIONS.md)。
 

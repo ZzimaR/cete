@@ -99,6 +99,7 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
     }),
     defineRoute(cetePaths.memoriesSave, { methods: ['POST'] }, async req => {
       const body = await readJson<MemorySavePayload>(req)
+      if (body?.projectId) store.requireProject(body.projectId)
       const memory = body?.id
         ? runtime.memory.update(body.id, body)
         : runtime.memory.create(body)
@@ -123,6 +124,12 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (!body?.id) throw new CeteError('Missing memory id.', 'CETE_INVALID_ARGS')
       if (body.action !== 'approve' && body.action !== 'dismiss' && body.action !== 'replace') {
         throw new CeteError('action must be "approve", "replace" or "dismiss".', 'CETE_INVALID_ARGS')
+      }
+      if (body.projectId) store.requireProject(body.projectId)
+      // A restored backup names projects this computer does not have. Never widen such a memory without asking.
+      const project = body.action === 'approve' && body.projectId === undefined ? runtime.memory.get(body.id)?.projectId : undefined
+      if (project && !store.listProjects().some(item => item.id === project)) {
+        throw new CeteError('它原来的项目不在这里。请先编辑，选择用在哪些项目。', 'CETE_INVALID_ARGS')
       }
       const result = runtime.memory.confirmPending(body.id, body)
       return jsonResponse({ ok: true, ...result, counts: runtime.memory.counts() })

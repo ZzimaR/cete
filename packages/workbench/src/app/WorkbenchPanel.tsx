@@ -196,11 +196,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const openSession = (row: WorkSession) => {
     if (selectItem(row.targetId)) sessions.choose(row.targetId, row.id)
   }
-  const startSession = (target: string, text?: string) => {
+  const startSession = (target: string, text?: string, source?: string | null) => {
     if (!selectItem(target)) return
     // A handoff starts clean. Only the explicitly selected text crosses targets.
     const draftKey = sessions.start(target, text ? 'clean' : undefined,
-      target === selectedId && !text && sessions.active?.project ? sessions.active.projectSource ?? sessions.active.id : undefined)
+      source ?? (source !== null && target === selectedId && !text && sessions.active?.project ? sessions.active.projectSource ?? sessions.active.id : undefined))
     if (text) conversation.setTextForId(draftKey, text)
     setHandoff(false)
     requestAnimationFrame(() => textareaRef.current?.focus())
@@ -459,7 +459,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       }}>
       {narrow && sidebarOpen ? <div className="cete_scrim" onClick={() => setSidebarOpen(false)} /> : null}
       {/* ── Sidebar ── */}
-      <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={startSession} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
+      <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={(target, source) => startSession(target, undefined, source)} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
         isUnread={isUnread} isSessionUnread={isSessionUnread} viewer={viewer}
         statusWarning={disconnected ? window.ceteDesktop ? t("未配置密钥") : t("未连接模型") : undefined}
         onCollapseSidebar={() => setSidebarOpen(false)}
@@ -642,7 +642,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               <div className="cete_hero"><DivingIndicator label={t("加载中…")} /></div>
             ) : !selectedBot ? (
               <div className="cete_hero">
-                <WelcomeTide><BotAvatar preset="pod" seed="pod" color="#1e3a8a" letter="C" size={72} animate /></WelcomeTide>
+                <WelcomeTide><BotAvatar preset="pod" seed="pod" letter="C" size={72} animate /></WelcomeTide>
                 <div className="cete_hero_title">{t("欢迎来到 Cete")} </div>
                 <div className="cete_hero_desc">{t("在鱼才码头挑选智能体，或添加一组团队模板。")}</div>
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => setWizard('single')}>
@@ -769,14 +769,14 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             <DeliveryQueue conversation={conversation} />
             <fieldset className="cete_compose_scope" disabled={sessions.pending}>
             <MessageComposer sessions={sessions} key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={() => openSettings('models')} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
-              onBotSaved={updateBot}
+              onBotSaved={updateBot} onProjectMoved={() => { void refreshAll(); void sessions.refreshAll() }}
               onMissingKey={() => setKeyPrompt(sessions.key)}
               resume={resumeSend === sessions.key} onResumed={() => setResumeSend('')}
               onEditAccess={() => setEditorMode({ open: true, target: selectedBot, ...(!window.ceteDesktop && selectedBot.kind === 'bot' && selectedBot.mode === 'chat'
                 ? { openModel: true } : { workspace: true }) })}
               onEditModel={() => setEditorMode({ open: true, openModel: true, target: selectedBot })} inlineStop={inlineStop} arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
               onCompact={canCompact ? () => void compactEarlier() : undefined} compacting={compactingKey === sessions.key} onUsage={() => openPage('usage')}
-              roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
+              bots={bots} roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
               selectedSkillIds={selectedSkillIds} setSelectedSkillIds={setSelectedSkillIds}
               textareaRef={textareaRef} selectedIdRef={selectedIdRef} conversation={conversation} />
             </fieldset>
@@ -830,7 +830,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {handoff && <SessionHandoff key={sessions.key} sessions={sessions} bots={bots} targetId={selectedId} messages={messages} close={() => setHandoff(false)} start={startSession} />}
 
       {saveMemoryTarget && selectedBot ? (
-        <SaveMemoryModal sourceSessionId={sessionId}
+        <SaveMemoryModal sourceSessionId={sessionId} folder={sessions.active?.contextMode === 'clean' ? undefined : (sessions.active?.project ?? selectedBot).cwd}
           initialContent={saveMemoryTarget.text}
           conversation={selectedBot}
           sourceMessageId={saveMemoryTarget.messageId}

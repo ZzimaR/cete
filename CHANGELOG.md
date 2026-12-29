@@ -19,6 +19,13 @@
 - **提示条统一样式。** 出错、提醒和确认都用同一种白色卡片，左侧彩色图标说明轻重，能处理的问题直接带按钮，例如数据损坏时的「恢复备份」。
 - **重画的头像。** 四个旧群聊头像换成结伴鲸鱼、珊瑚小鱼、救生圈和鲸尾浪花，已经在用的群聊会自动换上。章鱼和抹香鲸重画，蓝鲸、独角鲸、海豚和座头鲸补了高光。
 - **两个新的双人团队。** 「科研证据核查」先摘录来源和原始数字，再写可引用的结论。「指标复算搭档」先找出重复和缺失的记录，再复算分子和分母。添加时可勾选「添加后填入示例草稿」，例子只填进输入框，由你决定是否发送。
+- **更整齐的侧栏。** 图标、头像和折叠箭头排成一列，文字排成另一列，行高和字号统一。选中时不再加粗，文字不会跳动。「智能体与招募」在鼠标悬停时显示。首页的标题移到建议上方，中间不再空一大片。
+- **群聊 → 项目 → 会话。** 侧栏按项目排列会话，点项目旁的「+」直接在那里新建。只有一个项目时不显示这一层。自定义分组和「我的群聊」并列显示，「按项目筛选」已去掉。
+- **项目约定只有一份。** 在同一个文件夹工作的智能体和群聊共用一份约定。以前各写各的，内容不同时会列出来由你合并，不会覆盖。文件夹搬走后可以指向新位置，会话、约定和记忆会跟过去。升级时自动转换，旧版本读不到转换后的约定，请先备份。
+- **决定跟着项目走。** 在项目里记住的群聊决定默认只在这个项目里用，确认时可以改成用在所有项目。偏好和升级前的记忆仍用在所有项目。
+- **重做「群聊分栏」。** 最左侧一列显示每个群聊的头像，点开后是它的项目和会话，可以拖动排序。未读和待处理的提示标在头像上。侧栏在这种布局下加宽 64 像素。
+- **群聊都有头像。** 群聊不再用一个字当头像，以前选了字母的会自动换成默认头像。照片丢失时也显示默认头像。
+- **换模型时保留推理强度。** 新模型没有你选的档位时，使用最接近的一档，例如 Max 换到最高只有 XHigh 的模型时使用 XHigh，一样近时取较强的一档。以前会退回默认值。
 - **使用手册更短。** 手册只留日常操作，记忆、分工与验收、工作目录与权限各有单独的说明页。
 
 ### English
@@ -36,6 +43,13 @@
 - **One style for notices.** Errors, warnings and confirmations share a white card with a colored icon that shows how serious they are. Problems you can act on include a button, such as **Restore a backup** when data is damaged.
 - **Redrawn avatars.** The four earlier room avatars are now a pair of whales, a coral reef, a life ring and a whale tail, and rooms that use them switch over on their own. The octopus and sperm whale are redrawn, and the blue whale, narwhal, dolphin and humpback have new highlights.
 - **Two new two-person teams.** **Research evidence check** extracts sources and raw figures first, then writes a conclusion you can cite. **Metric verification pair** finds duplicate and missing records first, then recalculates numerators and denominators. Tick **Fill in a sample draft after adding** when adding a team to put an example in the message box. You decide whether to send it.
+- **A tidier sidebar.** Icons, avatars and arrows share one column and text shares another, with one row height and text size. Selecting an item no longer makes it bold, so text stays put. “Crew and hiring” appears when you point at Crew Dock. The home page greeting sits just above its suggestions instead of leaving a large gap.
+- **Rooms, projects, sessions.** The sidebar lists sessions under their projects, and the + beside a project starts a session there. With a single project this level is left out. Your own groups now sit beside **Rooms**, and the project filter is gone.
+- **One set of project conventions.** Agents and rooms working in the same folder share one copy. If they used to have different ones, the versions are listed for you to merge and nothing is overwritten. When a folder moves, point the project to its new place and its sessions, conventions and memories follow. Conventions are converted during the upgrade and older versions cannot read them afterwards, so back up first.
+- **Decisions stay with their project.** A room decision saved from a project applies to that project only, unless you choose all projects when confirming it. Preferences and memories saved before the upgrade still apply everywhere.
+- **A redesigned room rail.** The far left shows every room's avatar. Open one to see its projects and sessions, or drag to reorder. Unread and pending marks sit on the avatar. The sidebar is 64 pixels wider in this layout.
+- **Every room has a picture.** Rooms no longer use a letter, and those that did switch to a default avatar. A missing photo also falls back to the default avatar.
+- **Your thinking level survives a model change.** When the new model lacks the level you chose, the nearest one is used. Max becomes XHigh on a model that stops there, and a tie goes to the stronger level. It used to return to the default.
 - **A shorter user guide.** The guide keeps to everyday steps. Memory, assignment and review, and folders and permissions each have their own page.
 
 ## v0.3.2 · 图表、公式、引用与更简单的记忆界面 / Diagrams, formulas, quotes and simpler memory screens

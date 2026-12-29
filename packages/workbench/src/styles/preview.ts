@@ -37,8 +37,8 @@ export const previewStyles = `
 .cete_preview_tabs .cete_icon_btn { width: 22px; height: 22px; }
 .cete_shell .cete_preview_tabs button:focus-visible { outline-offset: -2px; border-radius: 6px; }
 .cete_file_kind { flex: none; color: var(--cete-fg-3); font: 650 11px/1 var(--cete-mono); }
-.cete_file_kind:is([data-lang=ts],[data-lang=tsx]) { color: light-dark(#2861ae,#8cbfff); }
-.cete_file_kind:is([data-lang=js],[data-lang=jsx],[data-lang=mjs],[data-lang=cjs]) { color: light-dark(#8a5900,#f3cc66); }
+.cete_file_kind:is([data-lang=ts],[data-lang=tsx]) { color: var(--cete-sky); }
+.cete_file_kind:is([data-lang=js],[data-lang=jsx],[data-lang=mjs],[data-lang=cjs]) { color: var(--cete-amber); }
 .cete_preview_pane:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .cete_preview_pane[hidden] { display: none; }
 .cete_web_tools { display: flex; align-items: center; gap: 5px; padding: 8px 12px; border-bottom: 1px solid var(--cete-line); }

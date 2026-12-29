@@ -30,7 +30,7 @@ test('Long study reports survive verifier, failed delivery, peer retry and scope
     verified = input.result
     return { ok: verified === result }
   })
-  runtime.tasks.pushInbox = () => {
+  runtime.tasks.inbox.push = () => {
     throw new Error('simulated inbox outage')
   }
   const { id } = runtime.dispatchAsyncTask({
@@ -44,8 +44,8 @@ test('Long study reports survive verifier, failed delivery, peer retry and scope
   const message = store.getMessages(owner.id).at(-1).text
   assert.ok(message.includes(id) && message.length < 1500)
   const peer = trackDisposable(t, deliveryHost(dir, async () => 'unused').runtime)
-  peer.tasks.retryNotices()
-  peer.tasks.retryNotices()
+  peer.tasks.inbox.retryDeferred()
+  peer.tasks.inbox.retryDeferred()
   const routes = createCeteFetchRoutes(peer)
   const get = (name, params) =>
     routes
@@ -75,7 +75,7 @@ test('Long study reports survive verifier, failed delivery, peer retry and scope
   const query = { id, field: 'result', conversationId: owner.id }
   assert.equal((await get('task-text', { ...query, offset: -1 })).status, 400)
   assert.equal((await get('task-text', { ...query, conversationId: 'other', download: 1 })).status, 404)
-  const privateItem = peer.tasks.pushInbox({ kind: 'note', recipientId: owner.id, title: 'private', body: result })
+  const privateItem = peer.tasks.inbox.push({ kind: 'note', recipientId: owner.id, title: 'private', body: result })
   assert.equal((await get('task-text', { id: privateItem.id, field: 'body', download: 1 })).status, 404)
 })
 

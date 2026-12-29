@@ -197,6 +197,8 @@ test('disposing a host releases its active schedule claim for the next host', as
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(next.schedules.list().runs[0]?.status, 'interrupted')
   assert.ok(next.schedules.tick(task.id))
+  // The second run must release its conversation before the directory is removed.
+  await new Promise(resolve => setImmediate(resolve))
 })
 
 test('four independent writers retain all messages and allocate unique sequence numbers', async t => {

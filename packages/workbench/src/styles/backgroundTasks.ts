@@ -37,7 +37,7 @@ export const backgroundTasksStyles = `
   padding: 8px 12px;
   border-radius: 10px;
   border: 1px solid var(--cete-line);
-  background: var(--cete-surface-2, rgba(127, 127, 127, 0.06));
+  background: var(--cete-surface-2);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -96,7 +96,7 @@ export const backgroundTasksStyles = `
 .cete_bg_task_steer {
   border: none;
   background: transparent;
-  color: var(--cete-accent, #2563eb);
+  color: var(--cete-accent);
   cursor: pointer;
   padding: 0 3px;
   font-size: 12px;

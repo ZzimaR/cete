@@ -9,6 +9,7 @@ import { t } from '../../i18n/index.ts'
 import { lessonLabel } from './LessonOrigin.tsx'
 import { TYPE_LABELS } from './labels.ts'
 import { MemorySuggestionList } from './MemorySuggestion.tsx'
+import { projectLabel, useProjects } from '../workspace/projects.ts'
 
 interface Props {
   kind: 'room' | 'bot'
@@ -23,6 +24,7 @@ interface Props {
 
 export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, setNote, onResolved }: Props) {
   const room = kind === 'room'
+  const projects = useProjects()
   const [revision, setRevision] = useState(0)
   const [records, setRecords] = useState<MemoryRecord[]>()
   const [error, setError] = useState('')
@@ -93,6 +95,7 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
                 {t("仅限{room}", { room: bots.find(b => b.id === m.sourceConversationId)?.name ?? t("原群聊") })}
               </span>}
               <SupportLabel item={m} /> <LifetimeBadge item={m} />
+              {m.projectId && <span className="cete_chip">{projectLabel(projects, m.projectId)}</span>}
               {m.dmOnly && <span className="cete_chip">{t("仅单聊")}</span>}</span>
           </div>)}
           {!active.length && <div className="cete_hint">{t("暂无可引用的记录")}</div>}

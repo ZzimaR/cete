@@ -21,4 +21,6 @@ export const enSessionList: Record<string, string> = {
   "暂无通知": "No notifications",
   "打开收件箱": "Open inbox",
   "无匹配会话，清除筛选": "No matches. Clear filter",
+  "搜索范围": "Search scope",
+  "智能体或群聊已移除": "Agent or room removed",
 }

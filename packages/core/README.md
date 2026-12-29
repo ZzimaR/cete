@@ -5,12 +5,24 @@ Shared execution and persistence for Desktop and DSH. See [the contribution guid
 ## Trace a request
 
 1. The host uses [@cete/core/host](src/host.ts) to create the store and runtime. [routes.ts](src/routes.ts) combines domain handlers once. [routes/http.ts](src/routes/http.ts) handles request parsing, session selectors and error codes.
-2. [CeteRuntime](src/engine.ts) owns service lifetimes, foreground runs and room orchestration. [Speaker turns](src/turns/speaker.ts) and [teammate turns](src/turns/teammate.ts) build context and select a model and execution mode.
+2. [CeteRuntime](src/engine.ts) owns service lifetimes and foreground runs. [ConversationRuns](src/collaboration/conversation.ts) runs a direct message or room from first speaker to last, and [speaker routing](src/collaboration/router.ts) picks who goes next. [Speaker turns](src/turns/speaker.ts) and [teammate turns](src/turns/teammate.ts) build context and select a model and execution mode.
 3. [Collaboration schemas](src/collaboration/tool-schemas.ts) define model-visible names, arguments and descriptions. [Tool access](src/collaboration/turn-tools.ts) determines eligibility. [CollaborationService](src/collaboration/service.ts) resolves teammates and manages private consultations. Chat and Agent retain their own execution and cancellation adapters.
-4. [TaskExecutor](src/tasks/executor.ts) executes durable work. [Continuation](src/tasks/continuation.ts) handles dependent tasks, handoffs and coordinator wakeups. [GoalService](src/tasks/goals.ts) advances multi-step objectives.
+4. [BackgroundTasks](src/tasks/background.ts) claims queued work and hands it to [TaskExecutor](src/tasks/executor.ts). [Continuation](src/tasks/continuation.ts) handles dependent tasks, handoffs and coordinator wakeups. [GoalService](src/tasks/goals.ts) advances multi-step objectives.
+
+## Memory and tasks
+
+[CeteMemoryService](src/memory/service.ts) saves, edits and recalls memories. It holds three narrower parts.
+
+| Part | Owner |
+| --- | --- |
+| `memory.scoped` | [scoped.ts](src/memory/scoped.ts) reads what one user, agent or room may see |
+| `memory.sources` | [sources.ts](src/memory/sources.ts) tracks where a memory came from |
+| `memory.agreements` | [agreements.ts](src/memory/agreements.ts) keeps commitments and decisions between agents |
+
+[CeteTaskInboxService](src/tasks/service.ts) creates and changes tasks. `tasks.runs` in [runs.ts](src/tasks/runs.ts) covers claims, leases, checkpoints and reviews. `tasks.inbox` in [inbox.ts](src/tasks/inbox.ts) covers messages to the user. Each folder keeps its tables and migrations in `schema.ts` and its row types in `records.ts`.
 
 ## Change data safely
 
-[CeteStore](src/store.ts) coordinates cross-domain writes, session history and workspace access. [Roster](src/storage/roster.ts) owns bot edits and public projections. [Grants](src/storage/grants.ts) validate directories and write access. [Attachments](src/storage/attachments.ts) own files and their index. [SkillStore](src/skills/store.ts) keeps version history and removes deleted bindings under the store lock.
+[CeteStore](src/store.ts) coordinates cross-domain writes, session history and workspace access. [Roster](src/storage/roster.ts) owns bot edits and public projections. [Projects](src/storage/projects.ts) give each folder a fixed id and one copy of its notes, and sessions and memories refer to that id. [Grants](src/storage/grants.ts) validate directories and write access. [Attachments](src/storage/attachments.ts) own files and their index. [SkillStore](src/skills/store.ts) keeps version history and removes deleted bindings under the store lock.
 
 Keep SDK and Electron imports in the host adapters. Test permission failures, cancellation, recovery and data isolation alongside successful calls. Use `pnpm run verify:all` from the workspace root.

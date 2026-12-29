@@ -59,7 +59,7 @@ test('An unverified release cannot publish, bypass review on takeover, or mutate
   assert.equal(task(build).result, undefined)
   assert.equal(store.getMessages(room.id).length, 0)
   assert.equal(task(review).inspectOnly, true)
-  assert.match(peer.tasks.listInbox()[0].body, /signature missing/)
+  assert.match(peer.tasks.inbox.list()[0].body, /signature missing/)
   peer.setTaskPaused(build, false)
   await until(() => task(build).pauseReason === 'verification')
   assert.deepEqual(actions, ['build'])
@@ -69,7 +69,7 @@ test('An unverified release cannot publish, bypass review on takeover, or mutate
   await until(() => task(review).status === 'completed')
   assert.equal(task(review).result, 'signed')
   assert.deepEqual(actions, ['build', 'build', 'inspect'])
-  assert.equal(peer.tasks.listInbox().filter(n => n.kind === 'task_completed').length, 2)
+  assert.equal(peer.tasks.inbox.list().filter(n => n.kind === 'task_completed').length, 2)
 })
 
 test('Late verdicts cannot outrun guidance, remote cancellation, or verifier failure', async t => {
@@ -91,7 +91,7 @@ test('Late verdicts cannot outrun guidance, remote cancellation, or verifier fai
     const id = launch()
     await until(() => checks.length > count)
     assert.equal(peer.tasks.markCompleted(id, 'bypass').status, 'running')
-    assert.equal(peer.tasks.finishAsync(id, task(id).runnerId, '', 'bypass'), undefined)
+    assert.equal(peer.tasks.runs.finish(id, task(id).runnerId, '', 'bypass'), undefined)
     peer.steerAsyncTask(id, 'second draft')
     checks[count].gate.resolve({ ok, reason: 'stale' })
     await until(() => checks.length === count + 2)
@@ -109,7 +109,7 @@ test('Late verdicts cannot outrun guidance, remote cancellation, or verifier fai
   checks[5].gate.reject(new Error('sensitive internals'))
   await until(() => task(broken).pauseReason === 'verification')
   assert.equal(task(cancelled).status, 'cancelled')
-  const notices = peer.tasks.listInbox()
+  const notices = peer.tasks.inbox.list()
   assert.equal(notices.filter(n => n.kind === 'task_completed').length, 2)
   assert.doesNotMatch(JSON.stringify(notices), /sensitive internals|stale/)
 })
@@ -152,7 +152,7 @@ test('Acceptance plan, corrections and approved text versions survive takeover w
   assert.equal(accepted.acceptance.manifest[0].bytes, Buffer.byteLength(body))
   assert.equal(accepted.acceptance.evidence, 'Import stock reconciled')
   assert.equal(accepted.acceptance.reworks.length, 1)
-  assert.equal(runtime.tasks.listInbox().length, 1)
+  assert.equal(runtime.tasks.inbox.list().length, 1)
   body = 'bad'
   const next = runtime.dispatchAsyncTask({ ...input, objective: 'Revise stock', dependsOnTaskIds: [initial.id] })
   await until(() => runtime.tasks.getTask(next.id).pauseReason === 'verification')
@@ -160,9 +160,9 @@ test('Acceptance plan, corrections and approved text versions survive takeover w
   peer.registerTaskVerifier(input.verifierId, verify, {
     criteria: () => { throw new Error('must not replan a running task') }, maxReworks: 3,
   })
-  assert.equal(peer.tasks.getAcceptedArtifacts(next.id), undefined)
+  assert.equal(peer.tasks.runs.artifacts(next.id), undefined)
   assert.equal(readFileSync(file, 'utf8'), 'bad')
-  assert.equal(peer.tasks.getAcceptedArtifacts(initial.id)['inventory.csv'], '库存,42')
+  assert.equal(peer.tasks.runs.artifacts(initial.id)['inventory.csv'], '库存,42')
   assert.match(prompts[2], /Import stock reconciled/)
   const route = createCeteFetchRoutes(peer).find(r => r.path === '/api/cete/tasks')
   const download = (taskId, conversationId) => route.fetch(new Request(
@@ -183,14 +183,14 @@ test('Acceptance plan, corrections and approved text versions survive takeover w
   peer.setTaskPaused(next.id, false)
   await until(() => peer.tasks.getTask(next.id).status === 'completed')
   assert.equal(plans, 2)
-  assert.equal(peer.tasks.getAcceptedArtifacts(next.id)['inventory.csv'], '库存,43')
-  assert.equal(runtime.tasks.getAcceptedArtifacts(initial.id)['inventory.csv'], '库存,42')
+  assert.equal(peer.tasks.runs.artifacts(next.id)['inventory.csv'], '库存,43')
+  assert.equal(runtime.tasks.runs.artifacts(initial.id)['inventory.csv'], '库存,42')
   peer.tasks.database.prepare('UPDATE accepted_artifacts SET payload = ? WHERE task_id = ?')
     .run(JSON.stringify({ 'inventory.csv': 'corrupt' }), initial.id)
-  assert.throws(() => runtime.tasks.getAcceptedArtifacts(initial.id), /校验失败/)
+  assert.throws(() => runtime.tasks.runs.artifacts(initial.id), /校验失败/)
   assert.equal(runtime.tasks.deleteTask(initial.id), true)
-  assert.equal(peer.tasks.getAcceptedArtifacts(initial.id), undefined)
-  assert.equal(peer.tasks.getAcceptedArtifacts(next.id)['inventory.csv'], '库存,43')
+  assert.equal(peer.tasks.runs.artifacts(initial.id), undefined)
+  assert.equal(peer.tasks.runs.artifacts(next.id)['inventory.csv'], '库存,43')
 })
 
 test('Archive failure rolls back completion and never publishes secrets or replays non-retryable work', async t => {
@@ -214,10 +214,10 @@ test('Archive failure rolls back completion and never publishes secrets or repla
   runtime.setTaskPaused(id, false)
   await until(paused)
   assert.equal(runs, 3)
-  assert.equal(runtime.tasks.getAcceptedArtifacts(id), undefined)
+  assert.equal(runtime.tasks.runs.artifacts(id), undefined)
   assert.equal(store.getMessages(bot.id).length, 0)
-  assert.equal(runtime.tasks.listInbox().some(n => n.kind === 'task_completed'), false)
-  assert.doesNotMatch(JSON.stringify(runtime.tasks.listInbox()), /private_fixture/)
+  assert.equal(runtime.tasks.inbox.list().some(n => n.kind === 'task_completed'), false)
+  assert.doesNotMatch(JSON.stringify(runtime.tasks.inbox.list()), /private_fixture/)
 })
 
 test('A whole-delivery vocabulary survives takeover, blocks malformed output and never implies factual acceptance', async t => {
@@ -386,17 +386,17 @@ test('An expired runner cannot revive its lease before reconciliation', t => {
   const bot = store.saveBot({ name: 'Dev', kind: 'bot', mode: 'agent' })
   const { id } = runtime.dispatchAsyncTask({ ownerIdOrName: bot.id, objective: 'stage', deferStart: true })
   const { tasks } = runtime
-  tasks.claimAsync(id, 'old', Date.now() + 30000)
-  assert.equal(tasks.renewLease(id, 'old', Date.now() + 60000), true)
-  assert.equal(tasks.saveCheckpoint(id, 'old', 'valid'), true)
+  tasks.runs.claim(id, 'old', Date.now() + 30000)
+  assert.equal(tasks.runs.renewLease(id, 'old', Date.now() + 60000), true)
+  assert.equal(tasks.runs.saveCheckpoint(id, 'old', 'valid'), true)
   tasks.database.prepare('UPDATE collab_tasks SET lease_expires_at_ms = ? WHERE id = ?').run(Date.now() - 1, id)
-  assert.equal(tasks.renewLease(id, 'old', Date.now() + 60000), false)
-  assert.equal(tasks.saveCheckpoint(id, 'old', 'stale'), false)
-  assert.equal(tasks.finishAsync(id, 'old', '', 'stale'), undefined)
+  assert.equal(tasks.runs.renewLease(id, 'old', Date.now() + 60000), false)
+  assert.equal(tasks.runs.saveCheckpoint(id, 'old', 'stale'), false)
+  assert.equal(tasks.runs.finish(id, 'old', '', 'stale'), undefined)
   tasks.reconcileInterruptedTasks()
   assert.equal(tasks.getTask(id).pauseReason, 'interrupted')
-  assert.equal(tasks.enqueueResume(id), true)
-  assert.equal(tasks.claimAsync(id, 'new', Date.now() + 60000).checkpoint, 'valid')
+  assert.equal(tasks.runs.resume(id), true)
+  assert.equal(tasks.runs.claim(id, 'new', Date.now() + 60000).checkpoint, 'valid')
 })
 
 test('Deleting a cancelled sibling preserves read-only review across hosts until chain cleanup', async t => {
@@ -434,7 +434,7 @@ test('Queued handoffs retain the full parent delivery until the child settles', 
   const release = runtime.scheduler.tryAcquire(qa)
   const child = () => runtime.tasks.listTasks({ ownerId: qa.id })[0]
   try {
-    runtime.advanceAfterAsyncTask(parent, dev, { text, handoffTargets: [qa] }, true)
+    runtime.background.advance(parent, dev, { text, handoffTargets: [qa] }, true)
     assert.equal(child().status, 'pending')
     assert.equal(child().parentTaskId, id)
     assert.ok(!child().objective.includes('END'))

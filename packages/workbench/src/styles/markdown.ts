@@ -6,20 +6,20 @@ export const markdownStyles = `
 .cete_md h1 { font-size: 1.18em; }
 .cete_md h2 { font-size: 1.08em; }
 .cete_md h3, .cete_md h4 { font-size: 1em; }
-.cete_md h4 { color: var(--dsw-alias-label-secondary, #4b5563); }
+.cete_md h4 { color: var(--dsw-alias-label-secondary); }
 .cete_md > :first-child { margin-top: 0; }
 .cete_md ul, .cete_md ol { margin: 6px 0; padding-left: 20px; }
 .cete_md li > ul, .cete_md li > ol { margin: 3px 0 0; }
 .cete_md li + li { margin-top: 3px; }
-.cete_md li::marker { color: var(--dsw-alias-label-tertiary, #6b7280); }
+.cete_md li::marker { color: var(--dsw-alias-label-tertiary); }
 .cete_md a, button.cete_md_ref {
   color: var(--cete-brand);
   text-decoration: underline 1px color-mix(in srgb, currentColor 35%, transparent);
   text-underline-offset: .2em;
 }
 :is(.cete_md a, button.cete_md_ref):is(:hover, :focus-visible) { text-decoration-color: currentColor; }
-.cete_md del { color: var(--dsw-alias-label-tertiary, #6b7280); }
-.cete_md hr { border: 0; border-top: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.12)); margin: 14px 0; }
+.cete_md del { color: var(--dsw-alias-label-tertiary); }
+.cete_md hr { border: 0; border-top: 0.5px solid var(--dsw-alias-border-l3); margin: 14px 0; }
 button.cete_md_ref {
   background: none;
   border: 0;
@@ -37,41 +37,41 @@ button.cete_md_ref {
   margin: 12px 0;
   overflow-x: auto;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.12));
+  border: 0.5px solid var(--dsw-alias-border-l3);
 }
 .cete_md_table table { border-collapse: collapse; width: 100%; font-size: 0.94em; }
 .cete_md_table th, .cete_md_table td {
   padding: 7px 12px;
   text-align: left;
   overflow-wrap: normal;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08));
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
   vertical-align: top;
 }
 .cete_md_table th {
   font-weight: 600;
-  color: var(--dsw-alias-label-secondary, #4b5563);
-  background: var(--dsw-alias-markdown-code-block, rgba(128, 128, 128, 0.06));
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-markdown-code-block);
   white-space: normal;
 }
 .cete_md_table tr:last-child td { border-bottom: 0; }
 .cete_md blockquote {
   margin: 8px 0;
   padding: 4px 12px;
-  border-left: 2px solid var(--dsw-alias-border-l4, rgba(0, 0, 0, 0.2));
-  color: var(--dsw-alias-label-secondary, #4b5563);
+  border-left: 2px solid var(--dsw-alias-border-l4);
+  color: var(--dsw-alias-label-secondary);
 }
 .cete_md code {
   font-family: var(--cete-mono);
   font-size: 0.9em;
   padding: 1px 5px;
   border-radius: 6px;
-  background: var(--dsw-alias-markdown-inline-code, rgba(128, 128, 128, 0.12));
+  background: var(--dsw-alias-markdown-inline-code);
 }
 .cete_code_block {
   margin: 8px 0;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08));
-  background: var(--dsw-alias-markdown-code-block, rgba(128, 128, 128, 0.06));
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-markdown-code-block);
   overflow: hidden;
 }
 .cete_code_head {
@@ -82,7 +82,7 @@ button.cete_md_ref {
   padding: 4px 6px 4px 14px;
   font-size: 12px;
   color: var(--cete-fg-3);
-  border-bottom: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.05));
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
 }
 .cete_code_head > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cete_code_head .cete_icon_btn { width: 26px; height: 26px; border-radius: 6px; }
@@ -102,11 +102,11 @@ button.cete_md_ref {
   padding: 0;
   background: transparent;
 }
-.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-meta) { color: color-mix(in srgb, #9652eb 68%, var(--cete-fg)); }
-.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-name, .hljs-attr, .hljs-property, .hljs-variable, .hljs-selector-class, .hljs-attribute) { color: color-mix(in srgb, #3180f7 68%, var(--cete-fg)); }
-.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-string, .hljs-regexp, .hljs-addition) { color: color-mix(in srgb, #e44f27 68%, var(--cete-fg)); }
-.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-title.class_, .hljs-built_in) { color: light-dark(#923968, #efabc9); }
-.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-title, .hljs-function, .hljs-section) { color: color-mix(in srgb, #bd7802 68%, var(--cete-fg)); }
+.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-meta) { color: color-mix(in srgb, var(--cete-code-keyword) 68%, var(--cete-fg)); }
+.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-name, .hljs-attr, .hljs-property, .hljs-variable, .hljs-selector-class, .hljs-attribute) { color: color-mix(in srgb, var(--cete-code-name) 68%, var(--cete-fg)); }
+.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-string, .hljs-regexp, .hljs-addition) { color: color-mix(in srgb, var(--cete-code-string) 68%, var(--cete-fg)); }
+.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-title.class_, .hljs-built_in) { color: var(--cete-code-number); }
+.cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-title, .hljs-function, .hljs-section) { color: color-mix(in srgb, var(--cete-code-title) 68%, var(--cete-fg)); }
 .cete_shell :is(.cete_file_source, .cete_code_pre) :is(.hljs-comment, .hljs-quote) { color: var(--cete-fg-3); }
 
 /* Formulas are native MathML in the reader's own math font. */

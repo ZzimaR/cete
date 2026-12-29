@@ -28,7 +28,7 @@ function fixture(t) {
   const source = (text, sessionId, timestampMs = Date.now() - 1000) => {
     const target = sessionId ? { targetId: bot.id, sessionId } : bot.id
     const message = store.appendMessage(target, { role: 'user', status: 'done', text, timestampMs })
-    db.recordAgreement('bot', bot.id, message.id, text, false, undefined, undefined, undefined, 'fact', sessionId)
+    db.agreements.record('bot', bot.id, message.id, text, false, undefined, undefined, undefined, 'fact', sessionId)
     return db.list().find(m => m.sourceMessageId === message.id)
   }
   const read = (userText, opts = {}, host = runtime) => host.maintenance.buildContext({
@@ -104,7 +104,7 @@ test('Withdrawals, holds, expiry, source deletion and reopening cannot restore c
   const { db, open, read, store, bot, runtime } = fixture(t)
   const id = bot.id
   const row = store.appendMessage(id, { role: 'user', status: 'done', text: old })
-  db.recordAgreement('bot', id, row.id, old, false, undefined, undefined, undefined, 'fact')
+  db.agreements.record('bot', id, row.id, old, false, undefined, undefined, undefined, 'fact')
   const [m] = db.list()
   assert.match((await read(question)).systemPrompt, /320/)
   const hold = db.create({ scope: 'bot', scopeId: id, dmOnly: true, status: 'pending',
@@ -124,7 +124,7 @@ test('Withdrawals, holds, expiry, source deletion and reopening cannot restore c
   const result = await read(question, {}, next)
   assert.doesNotMatch(wireText([result.systemPrompt, result.atlasHistory]), /320/)
   const msg = store.appendMessage(id, { role: 'user', status: 'done', text: correction })
-  next.memory.recordAgreement('bot', id, msg.id, correction, false)
+  next.memory.agreements.record('bot', id, msg.id, correction, false)
   assert.match((await read(question, {}, next)).systemPrompt, /230/)
   store.deleteMessage(id, msg.id)
   assert.doesNotMatch((await read(question, {}, next)).systemPrompt, /230/)
@@ -221,11 +221,11 @@ test('A private commitment written to the existing calendar uses Value timing an
   const day = 86400000
   const text = '明天上午十点约好去看展。'
   const row = store.appendMessage(bot.id, { role: 'user', status: 'done', timestampMs: start - day / 2, text })
-  db.recordAgreement('bot', bot.id, row.id, text, false, undefined, undefined, { start, end: start + 2 * day })
+  db.agreements.record('bot', bot.id, row.id, text, false, undefined, undefined, { start, end: start + 2 * day })
   assert.doesNotMatch((await read('早安')).systemPrompt, /看展/)
   cfg.memoryAtlasProactive = true
   assert.match((await read('早安')).systemPrompt, /看展/)
-  assert.equal(db.commitments(bot.id).length, 1)
+  assert.equal(db.agreements.commitments(bot.id).length, 1)
   cfg.memoryAtlas = false
   assert.match((await read('早安')).systemPrompt, /今天到期.*看展/)
 })

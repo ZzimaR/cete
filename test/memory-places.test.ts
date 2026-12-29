@@ -33,6 +33,8 @@ test('shared memories lead and the places of one agent stay together', () => {
   const groups = groupByPlace(list.map(item => ({ item, value: item.id })))
   assert.deepEqual(groups.map(g => g.place.key), ['everyone', 'session:lin:trip', 'session:lin:home', 'room:team'])
   assert.deepEqual(groups[1]!.values, [list[0]!.id, list[4]!.id])
+  // Another project of the same room is another place.
+  assert.notEqual(placeOf(memory({ scope: 'room', scopeId: 'team', projectId: 'p' })).key, 'room:team')
   // One message was deleted, so only the other knows the session title.
   assert.equal(groups[1]!.place.session?.title, '三亚旅行')
 })

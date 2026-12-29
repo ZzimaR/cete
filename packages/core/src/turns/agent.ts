@@ -1,11 +1,10 @@
 import { redactSecrets } from '../memory/extraction.ts'
 import { ReplyTelemetry } from './telemetry.ts'
-import { type ShellJobTracker, trackShellChecks } from './shell-job.ts'
 import { ChangeJournal } from '../execution/changes.ts'
 import { coordinateFileWrites } from '../execution/file-writes.ts'
 import { visibleTools } from './tool-catalog.ts'
 import { permissionIssue } from '@cete/contracts/permissionIssues.ts'
-import { executionHint } from './shell.ts'
+import { executionHint, type ShellJobTracker, trackShellChecks } from './shell.ts'
 import { applyAgentPermission, registerAdditionalWritableRoots, type WritableRootsRegistration } from './permissions.ts'
 import { describeBotCapabilities } from '../collaboration/router.ts'
 import { randomUUID } from 'node:crypto'
@@ -216,6 +215,7 @@ export class AgentTurnRunner {
           // Mount scoped native memory & on-demand skill reader tools on every Agent session
           if (registerTool) {
             registerAgentExperienceTools({
+              projectId: this.deps.store.projectFor(targetId, collabContext?.sessionId)?.id,
               tools: { register: registerTool },
               bot,
               room: collabContext?.room,

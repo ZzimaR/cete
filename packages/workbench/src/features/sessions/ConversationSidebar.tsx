@@ -5,8 +5,9 @@ import { Viewer, type ViewerIdentity } from './Viewer.tsx'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { rosterSorts, updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { NeedMark, type BotStateFor } from '../attention/NeedMark.tsx'
-import { channelGroupName, readChannelGroups } from './channelGroups.ts'
-import { sessionList, type SessionFilter } from './sessionList.ts'
+import { readChannelGroups, roomsByGroup, saveChannelGroups } from './channelGroups.ts'
+import { groupByProject, limitSessions, orderedSessions, type SessionFilter, type SessionProjectGroup } from './sessionList.ts'
+import { ProjectSessions } from './ProjectSessions.tsx'
 import { SessionListMenu } from './SessionListMenu.tsx'
 import { SidebarInbox } from './SidebarInbox.tsx'
 import { useSteadyOrder } from '../../components/ui/useSteadyOrder.ts'
@@ -17,6 +18,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 import type { EditorMode } from '../agents/BotEditorModal.tsx'
 import type { Conversation } from '../conversation/useRunStream.ts'
 import { relativeTime } from '../../components/ui/time.ts'
+import { projectName } from '../workspace/projects.ts'
 
 const PINNED_TARGETS_KEY = 'cete.pinnedTargets'
 const TREE_EXPANDED_KEY = 'cete.treeExpanded.v1'
@@ -70,27 +72,33 @@ function sortRoster(
 
 /** Agents and rooms in the order the sidebar shows them. Collapsed groups are skipped, like for a reader. */
 export const sidebarTargets = (shell: HTMLElement | null) =>
-  Array.from(shell?.querySelectorAll<HTMLElement>('.cete_channel_sections .cete_item[data-target]') ?? [], row => row.dataset.target!)
+  [...new Set(Array.from(shell?.querySelectorAll<HTMLElement>('.cete_group_rail [data-target], .cete_channel_sections .cete_item[data-target]') ?? [],
+    row => row.dataset.target!))]
 
-// Remember only the number of detail lines, never another target's text or pixel heights.
+// Remember only the shape of the list, never another target's text or pixel heights.
 // An uncached target can be superseded by another one before either request finishes.
-function RecentPlaceholders({ rows, loading, preview }: {
-  rows: WorkSession[]; loading: boolean; preview: boolean
+function RecentPlaceholders({ groups, loading, preview, global }: {
+  groups: ReadonlyArray<{ cwd: string; shown: WorkSession[] }>; loading: boolean; preview: boolean; global: boolean
 }) {
-  const [layout, setLayout] = useState<number[]>([])
+  const [shape, setShape] = useState('[]')
   if (!loading) {
-    const lines = rows.map(row => Number(Boolean(row.project)) + Number(preview && Boolean(row.lastPreview)))
-    if (lines.length !== layout.length || lines.some((count, i) => count !== layout[i])) setLayout(lines)
+    const next = JSON.stringify(groups.map(group => ({
+      head: groups.length > 1 && Boolean(group.cwd), rows: group.shown.map(row => !global && preview && Boolean(row.lastPreview)),
+    })))
+    if (next !== shape) setShape(next)
     return null
   }
-  return layout.map((count, i) => (
-    <div key={i} className="cete_session_placeholder" aria-hidden="true">
-      <span>&nbsp;{Array.from({ length: count }, (_, line) => <em key={line}>&nbsp;</em>)}</span>
+  const list = (JSON.parse(shape) as Array<{ head: boolean; rows: boolean[] }>).map((group, i) => (
+    <div key={i} className={global ? undefined : 'cete_project_group'}>
+      {group.head && <div className="cete_project_head" />}
+      {group.rows.map((second, row) => <div key={row} className={'cete_session_placeholder' + (global ? '' : ' cete_tree_session')} data-global={global || undefined}>
+        <span className="cete_tree_session_text"><span>&nbsp;</span>{second && <em>&nbsp;</em>}</span>
+      </div>)}
     </div>
   ))
+  return <div className={global ? undefined : 'cete_tree_sessions'} data-loading="true" aria-hidden="true">{list}</div>
 }
 
-/** An icon as well as a color, because the state must survive color blindness and grayscale. */
 /** A collapsed group must not hide a request. */
 function GroupMark({ items, botStateFor, isUnread }: {
   items: PublicBotRecord[]; botStateFor: BotStateFor; isUnread: (bot: PublicBotRecord) => boolean
@@ -105,7 +113,8 @@ interface Props {
   sessions: WorkSessions
   titleFor: (row: WorkSession) => string
   openSession: (row: WorkSession) => void
-  startSession: (target: string) => void
+  /** `source` is a session whose project the new one shares. Null starts in the default folder. */
+  startSession: (target: string, source?: string | null) => void
   /** Whether a conversation is on screen. On other pages no agent or session is highlighted. */
   chatting: boolean
   selectedId: string
@@ -180,7 +189,6 @@ export function ConversationSidebar({
       if (selectedId) ensureTreeExpanded(selectedId)
     }
   }, [sessions.key, selectedId])
-  const [project, setProject] = useState('*')
   const [groups, setGroups] = useState(readChannelGroups)
   const [grouping, setGrouping] = useState<PublicBotRecord>()
   const [groupName, setGroupName] = useState('')
@@ -206,7 +214,14 @@ export function ConversationSidebar({
   const allRooms = useSteadyOrder(sortRoster(bots.filter(b => b.kind === 'room'), pinnedTargets, rosterSort, rosterOrder), pointing, intent)
   const sorted = useSteadyOrder(sessions.sorted, pointing, [prefs.sessionSort, ...sessions.pins].join('\n'))
   const botMap = new Map(bots.map(b => [b.id, b]))
-  const groupFor = (room: PublicBotRecord) => channelGroupName(groups, room.id)
+  const groupFor = (room: PublicBotRecord) => groups.get(room.id) ?? ''
+  const moveToGroup = (id: string, name: string) => {
+    const next = new Map(groups)
+    if (name) next.set(id, name)
+    else next.delete(id)
+    setGroups(next)
+    saveChannelGroups(next)
+  }
   const reorderRoster = (dragId: string, targetId: string, pos: 'before' | 'after', kind: 'bot' | 'room') => {
     if (dragId === targetId) return
     const currentList = (kind === 'bot' ? soloBots : allRooms).map(b => b.id)
@@ -229,16 +244,7 @@ export function ConversationSidebar({
     if (kind === 'room') {
       const draggedRoom = botMap.get(dragId)
       const targetRoom = botMap.get(targetId)
-      if (draggedRoom && targetRoom) {
-        const srcGroup = groupFor(draggedRoom)
-        const dstGroup = groupFor(targetRoom)
-        if (srcGroup !== dstGroup) {
-          const nextGroups = new Map(groups)
-          nextGroups.set(dragId, dstGroup === t("已有群聊") ? '' : dstGroup)
-          setGroups(nextGroups)
-          try { localStorage.setItem('cete.channelGroups', JSON.stringify([...nextGroups])) } catch {}
-        }
-      }
+      if (draggedRoom && targetRoom && groupFor(draggedRoom) !== groupFor(targetRoom)) moveToGroup(dragId, groupFor(targetRoom))
     }
     const nextKindIds = currentList.filter(id => id !== dragId)
     const insertAt = nextKindIds.indexOf(targetId) + (pos === 'after' ? 1 : 0)
@@ -249,92 +255,98 @@ export function ConversationSidebar({
     try { localStorage.setItem(ROSTER_ORDER_KEY, JSON.stringify(combined)) } catch {}
     if (rosterSort !== 'default') updatePreferences({ rosterSort: 'default' })
   }
-  const projectOf = (row: WorkSession) => row.project?.cwd ?? botMap.get(row.targetId)?.cwd ?? ''
-  const projects = [...new Set([...bots.map(bot => bot.cwd ?? ''), ...sessions.sorted.map(projectOf)])]
-  const filter = sidebarLayout === 'project' && projects.includes(project) ? project : '*'
   const treeMode = prefs.sessionScope === 'tree'
   const globalRecent = prefs.sessionScope === 'all'
-  const visible = sorted.filter(row => botMap.has(row.targetId) && (filter === '*' || projectOf(row) === filter))
-  const recent = treeMode ? [] : sessionList(visible, globalRecent ? '*' : selectedId, sessions.key, sessions.pins, status, prefs, titleFor)
+  const visible = sorted.filter(row => botMap.has(row.targetId))
+  const listed = (target: string) => orderedSessions(visible, target, sessions.key, sessions.pins, status, prefs, titleFor)
+  const projectsOf = (bot: PublicBotRecord, rows: WorkSession[]) => groupByProject(rows, bot.cwd ?? '', sessions.key, prefs.recentLimit)
+  const selected = bots.find(bot => bot.id === selectedId)
+  const recentProjects = treeMode || globalRecent || !selected ? [] : projectsOf(selected, listed(selected.id))
+  const recent = globalRecent ? limitSessions(listed('*'), sessions.key, prefs.recentLimit) : recentProjects.flatMap(group => group.shown)
   const loadingRecent = treeMode
     ? false
     : globalRecent
       ? (!sessions.allLoaded && !sessions.catalog.has(selectedId) && !sessions.error && !recent.length)
       : (!sessions.catalog.has(selectedId) && !sessions.error && !recent.length)
-  const rooms = allRooms.filter(room => filter === '*' || filter === (room.cwd ?? '') || visible.some(row => row.targetId === room.id))
-
-  const channels = new Map<string, PublicBotRecord[]>()
-  for (const room of rooms) {
-    const group = groupFor(room)
-    channels.set(group, [...(channels.get(group) ?? []), room])
-  }
-  const selected = bots.find(bot => bot.id === selectedId)
+  const roomGroups = roomsByGroup(groups, allRooms)
   const minimal = bots.length === 1 && selected?.id === BUTLER_ID &&
     !sessions.error && !unreadInboxCount && !sessions.sorted.some(row => row.messageCount || !row.legacy)
-  const rail = sidebarLayout === 'rail'
-  // Without a named group there is nothing to fold, so the rooms are listed directly.
-  const plainRooms = channels.size === 1 && channels.has(t("已有群聊"))
-  const selectedGroup = selected?.kind === 'room' ? groupFor(selected) : undefined
+  const rail = sidebarLayout === 'rail' && !minimal && allRooms.length > 0
+  // The rail opens one room at a time, or all agents.
+  const openRoom = rail && selected?.kind === 'room' ? selected : undefined
+  const [lastAgent, setLastAgent] = useState('')
+  if (selected?.kind === 'bot' && selected.id !== lastAgent) setLastAgent(selected.id)
+  const agentTile = botMap.get(lastAgent) ?? soloBots[0]
+  // After the title, so titles start on the same line. A draft says so where the time would be.
+  const statusIcon = (row: WorkSession, size: number) => row.archivedAtMs !== undefined ? <Icon name="archive" size={size} />
+    : sessions.pins.has(row.id) ? <Icon name="pin" size={size} /> : null
   const toggle = (key: string) => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
+  const dragProps = (bot: PublicBotRecord): React.HTMLAttributes<HTMLElement> & { 'data-drop'?: string } => {
+    const position = (e: React.DragEvent) => {
+      const rect = e.currentTarget.getBoundingClientRect()
+      return e.clientY < rect.top + rect.height / 2 ? 'before' as const : 'after' as const
+    }
+    const accepts = dragState !== null && dragState.kind === bot.kind && dragState.id !== bot.id
+    return {
+      draggable: true,
+      'data-drop': dropTarget?.id === bot.id ? dropTarget.pos : undefined,
+      onDragStart: e => {
+        setDragState({ id: bot.id, kind: bot.kind })
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', bot.id)
+      },
+      onDragOver: e => {
+        if (!accepts) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        const pos = position(e)
+        setDropTarget(prev => (prev?.id === bot.id && prev.pos === pos ? prev : { id: bot.id, pos }))
+      },
+      onDragLeave: e => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropTarget(prev => (prev?.id === bot.id ? null : prev))
+      },
+      onDrop: e => {
+        if (!accepts) return
+        e.preventDefault()
+        reorderRoster(dragState.id, bot.id, position(e), bot.kind)
+        setDragState(null)
+        setDropTarget(null)
+      },
+      onDragEnd: () => { setDragState(null); setDropTarget(null) },
+    }
+  }
+  const renderProjects = (bot: PublicBotRecord, list: SessionProjectGroup[]) => {
+    const key = (folder: string) => bot.id + '\n' + folder
+    return <ProjectSessions groups={list} current={chatting && bot.id === selectedId ? sessions.key : undefined} preview={prefs.sessionPreview}
+      titleFor={titleFor} isUnread={isSessionUnread} mark={statusIcon} open={openSession}
+      start={group => startSession(bot.id, group.rows.find(row => row.project && !row.draft)?.id ?? null)}
+      isFolded={folder => treeExpanded[key(folder)] === false}
+      toggle={folder => toggleTreeExpanded(key(folder), treeExpanded[key(folder)] !== false)} />
+  }
   const renderRosterItem = (bot: PublicBotRecord) => {
     const live = botStateFor(bot.id)
     const preview = live.label ?? live.note ?? (displayTaskMessage(bot.lastMessagePreview ?? ''))
     const unread = isUnread(bot)
     const pinned = pinnedTargets.has(bot.id)
-    const allTargetSessions = treeMode
-      ? sessionList(visible, bot.id, sessions.key, sessions.pins, status, { ...prefs, recentLimit: 999 }, titleFor)
-      : []
-    const shownTargetSessions = treeMode
-      ? sessionList(visible, bot.id, sessions.key, sessions.pins, status, prefs, titleFor)
-      : []
+    const allTargetSessions = treeMode ? listed(bot.id) : []
     const hasTreeSessions = treeMode && (status !== 'active'
       ? allTargetSessions.length > 0
       : allTargetSessions.length > 1 || allTargetSessions.some(r => Boolean(r.draft) || Boolean(r.title) || Boolean(r.project) || sessions.pins.has(r.id)))
     const expanded = hasTreeSessions && (bot.id in treeExpanded ? Boolean(treeExpanded[bot.id]) : true)
-    const isDragging = dragState?.id === bot.id
-    const dropPos = dropTarget?.id === bot.id ? dropTarget.pos : undefined
+    const projects = expanded ? projectsOf(bot, allTargetSessions) : []
     return (
-      <div key={bot.id} className="cete_tree_node" data-channel={bot.kind === 'room'}>
+      <div key={bot.id} className="cete_tree_node">
         <div
           role="button"
           tabIndex={0}
-          draggable
+          {...dragProps(bot)}
           className="cete_item" data-channel={bot.kind === 'room'}
           data-pinned={pinned || undefined}
-          data-dragging={isDragging || undefined}
-          data-drop={dropPos}
+          data-dragging={dragState?.id === bot.id || undefined}
           data-target={bot.id}
           data-selected={chatting && bot.id === selectedId}
           data-live={live.label !== undefined && !live.need}
           data-need={live.need}
-          onDragStart={e => {
-            setDragState({ id: bot.id, kind: bot.kind })
-            e.dataTransfer.effectAllowed = 'move'
-            e.dataTransfer.setData('text/plain', bot.id)
-          }}
-          onDragOver={e => {
-            if (!dragState || dragState.kind !== bot.kind || dragState.id === bot.id) return
-            e.preventDefault()
-            e.dataTransfer.dropEffect = 'move'
-            const rect = e.currentTarget.getBoundingClientRect()
-            const pos: 'before' | 'after' = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
-            setDropTarget(prev => (prev?.id === bot.id && prev.pos === pos ? prev : { id: bot.id, pos }))
-          }}
-          onDragLeave={e => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-              setDropTarget(prev => (prev?.id === bot.id ? null : prev))
-            }
-          }}
-          onDrop={e => {
-            if (!dragState || dragState.kind !== bot.kind || dragState.id === bot.id) return
-            e.preventDefault()
-            const rect = e.currentTarget.getBoundingClientRect()
-            const pos: 'before' | 'after' = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
-            reorderRoster(dragState.id, bot.id, pos, bot.kind)
-            setDragState(null)
-            setDropTarget(null)
-          }}
-          onDragEnd={() => { setDragState(null); setDropTarget(null) }}
           onClick={() => selectItem(bot.id)}
           onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectItem(bot.id) } }}
         >
@@ -367,7 +379,7 @@ export function ConversationSidebar({
                 <Icon name="pin" size={13} />
               </button>
               {bot.kind === 'room' && <button type="button" className="cete_icon_btn cete_item_group" title={t("移动到分组")}
-                onClick={event => { event.stopPropagation(); setGrouping(bot); setGroupName(groupFor(bot) === t("已有群聊") ? '' : groupFor(bot)) }}>
+                onClick={event => { event.stopPropagation(); setGrouping(bot); setGroupName(groupFor(bot)) }}>
                 <Icon name="folder" size={13} />
               </button>}
               <button type="button" className="cete_icon_btn cete_item_new" title={t("与 {name} 开新会话", { name: bot.name })}
@@ -386,33 +398,9 @@ export function ConversationSidebar({
           </div>
         </div>
         {expanded && (
-          <div className="cete_tree_sessions" data-channel={bot.kind === 'room'}>
-            {shownTargetSessions.map(row => {
-              const cwdBase = row.project
-                ? (row.project.cwd ? row.project.cwd.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || row.project.cwd : t("托管工作区"))
-                : ''
-              const isCurrent = chatting && row.id === sessions.key && bot.id === selectedId
-              return (
-                <button
-                  type="button"
-                  key={row.id}
-                  className="cete_session_row cete_tree_session"
-                  aria-current={isCurrent}
-                  title={[titleFor(row), row.project?.cwd].filter(Boolean).join('\n')}
-                  onClick={() => openSession(row)}
-                >
-                  <Icon name={row.archivedAtMs !== undefined ? 'archive' : sessions.pins.has(row.id) ? 'pin' : row.draft || row.hasDraft ? 'edit' : 'dshQueue'} size={12} />
-                  <span className="cete_tree_session_text">
-                    <span>{titleFor(row)}</span>
-                    {cwdBase && <em>{cwdBase}</em>}
-                    {prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}
-                  </span>
-                  {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
-                  <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
-                </button>
-              )
-            })}
-            {allTargetSessions.length > shownTargetSessions.length && (
+          <div className="cete_tree_sessions">
+            {renderProjects(bot, projects)}
+            {projects.some(group => group.rows.length > group.shown.length) && (
               <button type="button" className="cete_tree_more" onClick={() => sessions.openBrowser(bot.id)}>
                 {t("查看全部 {count} 个会话…", { count: allTargetSessions.length })}
               </button>
@@ -423,8 +411,8 @@ export function ConversationSidebar({
     )
   }
 
-  const renderSection = (key: string, title: string, items: PublicBotRecord[], kind: 'bot' | 'room') => (
-    <div className="cete_section">
+  const renderSection = (key: string, title: string, items: PublicBotRecord[]) => (
+    <div key={key} className="cete_section">
       <div className="cete_section_head">
         <button type="button" className="cete_section_toggle" aria-expanded={!collapsed[key]} onClick={() => setCollapsed(c => ({ ...c, [key]: !c[key] }))}>
           <Icon name={collapsed[key] ? 'chevronRight' : 'chevronDown'} size={12} />
@@ -447,28 +435,14 @@ export function ConversationSidebar({
       </div>
       {!collapsed[key] ? (
         <div className="cete_section_list">
-          {items.length === 0 ? <div className="cete_section_empty">{t("还没有条目")}</div> : kind === 'bot' ? items.map(renderRosterItem) :
-            [...channels].map(([name, members]) => {
-              if (rail && selectedGroup !== name) return null
-              const group = 'group:' + name
-              if (plainRooms) return <div key={group} className="cete_channels" data-plain="true">{members.map(renderRosterItem)}</div>
-              return <div key={group} className="cete_channels">
-                <button type="button" className="cete_channels_head" aria-expanded={!collapsed[group]} onClick={() => toggle(group)}>
-                  {avatarFor(members[0]!, 23, 'idle', false)}
-                  <span>{name}</span>
-                  {collapsed[group] && <GroupMark items={members} botStateFor={botStateFor} isUnread={isUnread} />}
-                  <Icon name={collapsed[group] ? 'chevronRight' : 'chevronDown'} size={13} />
-                </button>
-                {!collapsed[group] && members.map(renderRosterItem)}
-              </div>
-            })}
+          {items.length === 0 ? <div className="cete_section_empty">{t("还没有条目")}</div> : items.map(renderRosterItem)}
         </div>
       ) : null}
     </div>
   )
 
   return (
-    <aside className="cete_sidebar">
+    <aside className="cete_sidebar" data-rail={rail || undefined}>
       <div className="cete_brand" data-window-drag="">
         <span className="cete_brand_logo"><CeteLogo size={24} active={Boolean(run)} /></span>
         <div className="cete_brand_actions" data-window-drag-controls="">
@@ -483,6 +457,25 @@ export function ConversationSidebar({
           )}
         </div>
       </div>
+      {rail && <nav className="cete_group_rail" aria-label={t("群聊")}>
+        {agentTile && <button type="button" title={t("私聊")} aria-label={t("私聊")} aria-pressed={!openRoom} data-target={agentTile.id}
+          onClick={() => selectItem(agentTile.id)}>
+          <Icon name="user" size={20} />
+          {openRoom && <GroupMark items={soloBots} botStateFor={botStateFor} isUnread={isUnread} />}
+        </button>}
+        {roomGroups.map(([group, rooms]) => <React.Fragment key={group}>
+          <hr title={group || undefined} />
+          {rooms.map(room => {
+            const live = botStateFor(room.id)
+            const name = displayBotName(room.id, room.name)
+            return <button type="button" key={room.id} {...dragProps(room)} title={name} aria-label={name} data-target={room.id}
+              aria-pressed={room === openRoom} onClick={() => selectItem(room.id)}>
+              {avatarFor(room, 40, live.state, live.state !== 'idle' && room !== openRoom)}
+              {room !== openRoom && <GroupMark items={[room]} botStateFor={botStateFor} isUnread={isUnread} />}
+            </button>
+          })}
+        </React.Fragment>)}
+      </nav>}
       {children}
 
       <div ref={roster} className="cete_sidebar_scroll" onPointerEnter={() => setPointing(true)} onPointerLeave={() => setPointing(false)}>
@@ -528,85 +521,55 @@ export function ConversationSidebar({
           </div>
           {!collapsed.recent && inbox && <SidebarInbox unreadCount={unreadInboxCount} unreadOnly={unreadOnly}
             limit={prefs.recentLimit} preview={prefs.sessionPreview} openInbox={openInbox} />}
-          {!collapsed.recent && !inbox && <RecentPlaceholders rows={recent} loading={loadingRecent} preview={prefs.sessionPreview} />}
+          {!collapsed.recent && !inbox && <RecentPlaceholders groups={globalRecent ? [{ cwd: '', shown: recent }] : recentProjects} loading={loadingRecent} preview={prefs.sessionPreview} global={globalRecent} />}
           {!collapsed.recent && !inbox && !loadingRecent && !recent.length && status !== 'active' &&
             <button type="button" className="cete_text_action" onClick={() => setStatus('active')}>{t("无匹配会话，清除筛选")}</button>}
-          {!collapsed.recent && !inbox && recent.map(row => {
+          {!collapsed.recent && !inbox && recentProjects.length > 0 && <div className="cete_tree_sessions">{renderProjects(selected, recentProjects)}</div>}
+          {!collapsed.recent && !inbox && globalRecent && recent.map(row => {
             const owner = botMap.get(row.targetId)
             const ownerName = owner ? displayBotName(owner.id, owner.name) : ''
-            const cwdBase = row.project
-              ? (row.project.cwd ? row.project.cwd.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || row.project.cwd : t("托管工作区"))
-              : ''
-            if (globalRecent) {
-              const ownerLabel = owner?.kind === 'room' ? `# ${ownerName}` : ownerName
-              const subParts = [ownerLabel, cwdBase, prefs.sessionPreview && row.lastPreview ? displayTaskMessage(row.lastPreview) : ''].filter(Boolean)
-              return (
-                <button type="button" key={row.id} className="cete_session_row" data-global="true" aria-current={chatting && row.id === sessions.key}
-                  title={[titleFor(row), ownerName, row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
-                  {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="dshQueue" size={14} />}
-                  <span className="cete_session_row_body">
-                    <span className="cete_session_row_top">
-                      {row.archivedAtMs !== undefined ? <Icon name="archive" size={11} /> : sessions.pins.has(row.id) ? <Icon name="pin" size={11} /> : row.draft || row.hasDraft ? <Icon name="edit" size={11} /> : null}
-                      <span className="cete_session_row_title">{titleFor(row)}</span>
-                      {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
-                      <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
-                    </span>
-                    <em className="cete_session_row_sub">{subParts.join(' · ') || '\u00a0'}</em>
-                  </span>
-                </button>
-              )
-            }
+            const subParts = [owner?.kind === 'room' ? `# ${ownerName}` : ownerName, row.project && projectName(row.project.cwd),
+              prefs.sessionPreview && row.lastPreview && displayTaskMessage(row.lastPreview)].filter(Boolean)
             return (
-              <button type="button" key={row.id} className="cete_session_row" aria-current={chatting && row.id === sessions.key}
-                title={[titleFor(row), row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
-                <Icon name={row.archivedAtMs !== undefined ? 'archive' : sessions.pins.has(row.id) ? 'pin' : row.draft || row.hasDraft ? 'edit' : 'dshQueue'} size={14} />
-                <span>{titleFor(row)}{row.project && <em>{row.project.cwd || t("托管工作区")}</em>}{prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}</span>
-                {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
-                <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
+              <button type="button" key={row.id} className="cete_session_row" data-global="true" aria-current={chatting && row.id === sessions.key}
+                title={[titleFor(row), ownerName, row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
+                {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="dshQueue" size={14} />}
+                <span className="cete_session_row_body">
+                  <span className="cete_session_row_top">
+                    <span className="cete_session_row_title">{titleFor(row)}</span>
+                    {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
+                    {statusIcon(row, 11)}
+                    <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
+                  </span>
+                  <em className="cete_session_row_sub">{subParts.join(' · ') || '\u00a0'}</em>
+                </span>
               </button>
             )
           })}
           {!inbox && sessions.error && <button type="button" className="cete_text_action" onClick={() => void sessions.refresh(selectedId)}>{t("重试加载会话")}</button>}
         </div>}
-        {sidebarLayout === 'project' && <select className="cete_input cete_channel_project" value={filter} aria-label={t("按项目筛选")}
-          onChange={event => setProject(event.target.value)}>
-          <option value="*">{t("全部项目")}</option>
-          {projects.map(dir => <option key={dir} value={dir}>{dir || t("未绑定项目")}</option>)}
-        </select>}
-        <div className="cete_channel_navigation">
-          {rail && <nav className="cete_group_rail" aria-label={t("群聊")}>
-            <button type="button" title={t("私聊")} aria-pressed={chatting && !selectedGroup} disabled={!soloBots.length} onClick={() => selectItem(soloBots[0]!.id)}>
-              <Icon name="mail" size={21} /><span>{t("私聊")}</span>
-            </button>
-            {[...channels].map(([name, members]) => <button type="button" key={name} title={name}
-              aria-pressed={chatting && name === selectedGroup} onClick={() => selectItem(members[0]!.id)}>
-              {avatarFor(members[0]!, 26)}<span>{name}</span>
-            </button>)}
-          </nav>}
-          <div className="cete_channel_sections">
-            {!minimal && (!rail || selectedGroup || !soloBots.length) && renderSection('rooms', t("我的群聊"), rooms, 'room')}
-            {(!rail || !selectedGroup) && renderSection('bots', t("我的智能体"), soloBots, 'bot')}
-          </div>
+        <div className="cete_channel_sections">
+          {openRoom ? renderRosterItem(openRoom) : <>
+            {!minimal && !rail && !allRooms.length && renderSection('rooms', t("我的群聊"), [])}
+            {!rail && roomGroups.map(([group, rooms]) => renderSection('rooms:' + group, group || t("我的群聊"), rooms))}
+            {renderSection('bots', t("我的智能体"), soloBots)}
+          </>}
         </div>
       </div>
 
       {grouping && <Dialog className="cete_group_dialog" label={t("移动到分组")} onClose={() => setGrouping(undefined)}>
         <form onSubmit={event => {
             event.preventDefault()
-            const next = new Map(groups)
-            const name = groupName.trim()
-            next.set(grouping.id, name)
-            setGroups(next)
-            try { localStorage.setItem('cete.channelGroups', JSON.stringify([...next])) } catch { /* In-memory only. */ }
+            moveToGroup(grouping.id, groupName.trim())
             setGrouping(undefined)
           }}>
           <DialogHead title={t("移动到分组") + ' · ' + grouping.name} onClose={() => setGrouping(undefined)} />
           <div className="cete_modal_body cete_group_form">
-          <input className="cete_input" data-autofocus maxLength={48} aria-label={t("分组名称")} value={groupName} onChange={e => setGroupName(e.target.value)} placeholder={t("已有群聊")} />
-          <select className="cete_input" aria-label={t("选择已有分组")} value="" onChange={event => setGroupName(event.target.value)}>
+          <input className="cete_input" data-autofocus maxLength={48} aria-label={t("分组名称")} value={groupName} onChange={e => setGroupName(e.target.value)} placeholder={t("留空就不分组")} />
+          {roomGroups.some(([name]) => name) && <select className="cete_input" aria-label={t("选择已有分组")} value="" onChange={event => setGroupName(event.target.value)}>
             <option disabled value="">{t("选择已有分组")}</option>
-            {[...new Set(allRooms.map(groupFor))].map(value => <option key={value} value={value}>{value}</option>)}
-          </select>
+            {roomGroups.map(([name]) => name && <option key={name} value={name}>{name}</option>)}
+          </select>}
           <small>{t("输入新分组或选择已有分组。仅更改本机侧栏，不改变群聊成员和权限。")}</small>
           </div>
           <div className="cete_modal_foot">

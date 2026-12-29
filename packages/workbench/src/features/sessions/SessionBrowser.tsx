@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MessageRecord, PublicBotRecord } from '@cete/contracts/types.ts'
 import { displayBotDescription, displayBotName, getLocale, t } from '../../i18n/index.ts'
 import { shortcutKeys } from '../../components/ui/shortcuts.ts'
-import { channelGroupName, readChannelGroups } from './channelGroups.ts'
+import { readChannelGroups, roomsByGroup } from './channelGroups.ts'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
 import { HistorySearch } from './HistorySearch.tsx'
 import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
@@ -42,13 +42,7 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
   const targets = new Map(bots.map(bot => [bot.id, displayBotName(bot.id, bot.name)]))
   const needle = query.trim().toLocaleLowerCase()
   const direct = bots.filter(bot => bot.kind === 'bot')
-  const channels = new Map<string, PublicBotRecord[]>()
-  for (const bot of bots) {
-    if (bot.kind !== 'room') continue
-    const group = channelGroupName(groups, bot.id)
-    if (!channels.has(group)) channels.set(group, [])
-    channels.get(group)!.push(bot)
-  }
+  const channels = roomsByGroup(groups, bots.filter(bot => bot.kind === 'room'))
   const timestamp = new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   const roster = new Map(bots.map(bot => [bot.id, bot]))
   const rows = sessions.sorted.filter(row => targets.has(row.targetId) &&
@@ -107,7 +101,7 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
           {!!direct.length && <optgroup label={t("私聊")}>
             {direct.map(bot => <option key={bot.id} value={bot.id}>@ {targets.get(bot.id)}</option>)}
           </optgroup>}
-          {[...channels].map(([group, rooms]) => <optgroup key={group} label={group}>
+          {channels.map(([group, rooms]) => <optgroup key={group} label={group || t("我的群聊")}>
             {rooms.map(room => <option key={room.id} value={room.id}># {targets.get(room.id)}</option>)}
           </optgroup>)}
         </select>

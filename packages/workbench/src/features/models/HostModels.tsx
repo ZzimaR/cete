@@ -15,8 +15,8 @@ export function HostModels({ form, status }: { form?: ConfigPageForm; status?: C
   const { read, saveAll, readOnly, missing } = useConfigForm(form)
   const disconnected = modelsUnavailable(status)
   const reason = status?.models.find(model => model.unavailableReason)?.unavailableReason
-  const provider = read('defaultProvider', '')
-  const model = read('defaultModel', '')
+  const provider = read('defaultProvider')
+  const model = read('defaultModel')
   const saved = provider || model ? JSON.stringify([provider, model]) : ''
   const known = (status?.models ?? []).filter(item => item.available || (item.provider === provider && item.id === model))
   const several = new Set(known.map(item => item.provider)).size > 1

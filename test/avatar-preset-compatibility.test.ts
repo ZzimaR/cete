@@ -24,3 +24,14 @@ test('Fresh preset assignment accounts for legacy avatars on each surface', () =
   assert.equal(pickFreshAvatarPreset('bot', [retired], resolvePresetId), 'sperm-whale')
   assert.equal(applyBotInput(store, [retired], { name: 'New agent' }).avatarPreset, 'blue-whale')
 })
+
+test('A room is always saved with a picture', () => {
+  const store = { photos: new AvatarPhotos('unused'), listSkills: () => [] }
+  const member = createButler(0, false)
+  const room = applyBotInput(store, [member], { name: 'Team', kind: 'room', memberIds: [member.id], avatarPreset: 'letter' })
+  assert.match(room.avatarPreset!, /^pod-/)
+  // One saved with a letter keeps the picture it is shown with.
+  const old = { ...room, avatarPreset: 'letter' }
+  assert.equal(applyBotInput(store, [member, old], { id: old.id, name: 'Team' }).avatarPreset, resolvePresetId('letter', old.id))
+  assert.equal(applyBotInput(store, [member], { name: 'Letters', avatarPreset: 'letter' }).avatarPreset, 'letter')
+})

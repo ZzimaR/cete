@@ -27,7 +27,7 @@ try {
   const session = store.createSession(role.id, { title: 'First project', project: { cwd: alpha } })
   await runtime.ask({ botIdOrName: role.id, sessionId: session.id, text: 'Update the report' })
   store.configureSession(role.id, session.id, { permission: 'workspace-write' })
-  store.recentProjects({ cwd: alpha })
+  store.openProject(alpha)
   await runtime.dispose()
   app = await electron.launch({
     executablePath: resolve('apps/desktop/out/Cete-win32-x64/Cete.exe'), args: [],
@@ -74,7 +74,7 @@ try {
     await popup.getByText('仅可查看').click()
     await popup.waitFor({ state: 'hidden' })
     await folder.click()
-    await popup.getByText('项目记忆与约定').click()
+    await popup.getByText('项目约定').click()
     await popup.locator('textarea').fill('Always use pnpm')
     await popup.getByText('保存').click()
     await popup.waitFor({ state: 'hidden' })
@@ -95,7 +95,7 @@ try {
     await page.reload()
     await change.waitFor()
     await folder.click()
-    await popup.getByText('项目记忆与约定').click()
+    await popup.getByText('项目约定').click()
     await popup.locator('textarea').waitFor()
     assert.equal(await popup.locator('textarea').inputValue(), 'Always use pnpm')
     await page.keyboard.press('Escape')

@@ -72,7 +72,7 @@ try {
   await recent.filter({ hasText: '登录权限评审' }).waitFor()
   await snapshot('session-clean')
   // Hold the first channel response across a resize. No DM titles or actions may survive the switch.
-  const rosterTop = () => shell.locator('.cete_channel_navigation').evaluate(el => el.getBoundingClientRect().top)
+  const rosterTop = () => shell.locator('.cete_channel_sections').evaluate(el => el.getBoundingClientRect().top)
   const wide = page.viewportSize()
   const smaller = { width: 1050, height: 720 }
   const before = await rosterTop()

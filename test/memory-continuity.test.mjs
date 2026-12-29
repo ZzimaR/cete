@@ -446,7 +446,7 @@ test('An unrelated workspace cannot exhaust the visible full-text candidate cap'
   const memory = runtime.memory
   for (let i = 0; i < 210; i++) save('mariner ' + i, { scopeId: 'elsewhere' })
   const local = save('mariner here')
-  const result = memory.queryScopedMatches({ botId: worker.id, roomId: room.id, includeBotMemory: true },
+  const result = memory.scoped.matches({ botId: worker.id, roomId: room.id, includeBotMemory: true },
     { shortTerms: [], longTerms: ['mariner'] }, 1)
   assert.deepEqual([...result.ftsHitIds], [local.id])
   assert.deepEqual(result.records.map(m => m.id), [local.id])

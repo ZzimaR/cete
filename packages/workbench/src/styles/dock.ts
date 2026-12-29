@@ -34,14 +34,15 @@ dialog.cete_wizard[data-browse=true] {
 .cete_pier_water { opacity: .05; }
 .cete_pier_posts { opacity: .3; }
 .cete_pier_deck { opacity: .5; }
-.cete_pier_lamp { color: light-dark(#eda63a, #f5bd5c); }
+.cete_pier_lamp { color: var(--cete-lamp); }
 .cete_pier_ripple { opacity: .18; }
 .cete_pier > span { position: absolute; display: grid; }
 .cete_pier > span:nth-of-type(1) { left: 60%; top: 52%; }
 .cete_pier > span:nth-of-type(2) { left: 30%; top: 64%; }
 .cete_pier > span:nth-of-type(3) { left: 76%; top: 73%; }
 .cete_pier > span:nth-of-type(4) { left: 7%; top: 77%; }
-.cete_workspace_nav button.cete_dock_btn svg { width: 19px; height: 19px; margin-inline: -1px; }
+/* The whale has more air around it than the other icons. */
+.cete_workspace_nav button.cete_dock_btn svg { width: 18px; height: 18px; margin-inline: calc((var(--cete-row-lead) - 18px) / 2); }
 .cete_dock_mobile_filter { display: none; }
 .cete_dock_tabs, .cete_dock_search, .cete_dock_close { grid-area: 1/2; }
 .cete_dock_tabs { display: flex; align-items: stretch; justify-self: start; gap: 22px; margin-left: 24px; }

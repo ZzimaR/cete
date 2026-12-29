@@ -218,7 +218,7 @@ export function MessageList({
     const portrait = <BotAvatar
       preset={known ? known.avatarPreset : msg.senderAvatar}
       seed={msg.senderId || sender.id || senderName}
-      color={known?.avatarColor || msg.senderColor || '#334155'}
+      color={known?.avatarColor || msg.senderColor}
       letter={senderName.slice(0, 1).toUpperCase()}
       size={30}
       state={failed && !stopped ? 'failed' : 'idle'}
@@ -357,7 +357,7 @@ export function MessageList({
     return (
       <div key={'live-' + d.botId} className="cete_turn" data-role="bot" data-live="true">
         <div className="cete_turn_head">
-          <BotAvatar preset={speaker ? speaker.avatarPreset : d.botAvatar} seed={d.botId} color={speaker?.avatarColor || d.botColor || '#334155'} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
+          <BotAvatar preset={speaker ? speaker.avatarPreset : d.botAvatar} seed={d.botId} color={speaker?.avatarColor || d.botColor} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
           <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>
           {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {d.replyToBotName ? (

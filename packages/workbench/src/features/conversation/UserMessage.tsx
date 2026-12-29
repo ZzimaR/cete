@@ -37,7 +37,7 @@ export function UserMessage({
             <BotAvatar
               preset={fromBot ? fromBot.avatarPreset : msg.dmFromAvatar}
               seed={msg.dmFromBotId || msg.dmFromBotName}
-              color={fromBot?.avatarColor || msg.dmFromColor || '#4d6bfe'}
+              color={fromBot?.avatarColor || msg.dmFromColor}
               letter={msg.dmFromBotName.slice(0, 1).toUpperCase()}
               size={18}
               animate={false}

@@ -30,9 +30,10 @@ export const MAX_SUMMARY = 320
 // experience separate. Global preferences and portable roles stay explicit.
 export function consolidationScope(m: MemoryRecord) {
   if (!m.scopeId || m.pinned || m.status !== 'active' || (m.expiresAtMs ?? Infinity) <= Date.now()) return
-  if (m.scope === 'room') return JSON.stringify(['room', m.scopeId])
+  const project = m.projectId ? [m.projectId] : []
+  if (m.scope === 'room') return JSON.stringify(['room', m.scopeId, ...project])
   if (m.scope !== 'bot') return
-  if (m.dmOnly) return JSON.stringify(['dm', m.scopeId])
+  if (m.dmOnly) return JSON.stringify(['dm', m.scopeId, ...project])
   if (m.lessonKind && m.sourceConversationId) return JSON.stringify(['member', m.scopeId, m.sourceConversationId])
 }
 

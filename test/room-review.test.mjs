@@ -188,14 +188,14 @@ test('Room review sends only one task and only publishes the revised delivery', 
   assert.deepEqual(task.acceptance.reviews.map(r => r.outcome), ['returned', 'accepted'])
   assert.equal(task.acceptance.reviews[0].preview, 'first draft')
   assert.equal(task.acceptance.reworks.length, 1)
-  assert.deepEqual(runtime.tasks.getAcceptedArtifacts(task.id), { 'delivery.txt': 'updated memo' })
+  assert.deepEqual(runtime.tasks.runs.artifacts(task.id), { 'delivery.txt': 'updated memo' })
   const request = store.getMessages(room.id).find(m => m.role === 'user')
   assert.equal(task.acceptance.requestMessageId, request.id)
   assert.equal(request.text, message.text)
   const messages = store.getMessages(room.id).map(m => m.text).join('\n')
   assert.doesNotMatch(messages, /first draft/)
   assert.match(messages, /@Editor 已只读验收/)
-  assert.equal(runtime.tasks.listInbox().filter(i => i.kind === 'task_completed').length, 1)
+  assert.equal(runtime.tasks.inbox.list().filter(i => i.kind === 'task_completed').length, 1)
   const { createCeteFetchRoutes } = await import('../packages/dsh-plugin/lib/index.js')
   const route = createCeteFetchRoutes(runtime).find(r => r.path === '/api/cete/tasks')
   const read = () => route.fetch(new Request(`http://localhost/api/cete/tasks?reviewTask=${task.id}&conversationId=${room.id}`))
@@ -256,7 +256,7 @@ test('Malformed votes and exhausted rework pause without unlocking downstream ta
   await until(() => task().acceptance.reviews.length === 2)
   assert.equal(task().status, 'paused')
   assert.equal(runtime.tasks.getTask(next.id).status, 'waiting')
-  assert.equal(runtime.tasks.getAcceptedArtifacts(id), undefined)
+  assert.equal(runtime.tasks.runs.artifacts(id), undefined)
   vote = accepted
   runtime.setTaskPaused(id, false)
   await until(() => runtime.tasks.getTask(next.id).status === 'completed')
@@ -287,7 +287,7 @@ for (const kind of ['malformed', 'offline']) test('Resume just the interrupted r
   assert.equal(paused.reviewPhase, 'review')
   assert.equal(paused.acceptance.reviews[0].interrupted, true)
   assert.equal(paused.acceptance.reviews[0].preview, '')
-  assert.equal(runtime.tasks.getAcceptedArtifacts(id), undefined)
+  assert.equal(runtime.tasks.runs.artifacts(id), undefined)
   assert.equal(paused.result, undefined)
   runtime.setTaskPaused(id, false, paused.reviewQueuedAtMs)
   await until(() => task().status === 'completed')
@@ -390,7 +390,7 @@ test('Interrupted review still checks the sealed file before asking for a new vo
   await until(() => task().status === 'paused')
   assert.match(task().acceptance.reviews.at(-1).reason, /发生变化/)
   assert.equal(task().reviewPhase, undefined)
-  assert.equal(runtime.tasks.getAcceptedArtifacts(id), undefined)
+  assert.equal(runtime.tasks.runs.artifacts(id), undefined)
   assert.equal(edits, 1)
   assert.equal(votes, 2)
 })
@@ -438,7 +438,7 @@ test('Steering invalidates a pending review and cancellation discards a late app
   gates[1].gate.resolve(accepted)
   await delay(50)
   assert.equal(runtime.tasks.getTask(id).status, 'cancelled')
-  assert.equal(runtime.tasks.getAcceptedArtifacts(id), undefined)
+  assert.equal(runtime.tasks.runs.artifacts(id), undefined)
 })
 
 test('Review never forwards suspected credentials or archives them', async t => {
@@ -451,7 +451,7 @@ test('Review never forwards suspected credentials or archives them', async t => 
   await until(() => runtime.tasks.getTask(id).status === 'paused')
   assert.equal(calls, 1)
   assert.doesNotMatch(JSON.stringify(runtime.tasks.getTask(id).acceptance), /not-a-real/)
-  assert.equal(runtime.tasks.getAcceptedArtifacts(id), undefined)
+  assert.equal(runtime.tasks.runs.artifacts(id), undefined)
 })
 
 test('A queued review cannot move its checks to a different workspace', async t => {
@@ -649,7 +649,7 @@ test('A file changed during review invalidates approval and blocks publication',
   const id = runtime.dispatchAsyncTask({ ...input, objective: 'write memo\nDeliverable file: memo.txt' }).id
   await until(() => runtime.tasks.getTask(id).status === 'paused')
   assert.match(runtime.tasks.getTask(id).acceptance.reviews[0].reason, /发生变化/)
-  assert.equal(runtime.tasks.getAcceptedArtifacts(id), undefined)
+  assert.equal(runtime.tasks.runs.artifacts(id), undefined)
 })
 
 test('A project regression returns to the worker before review and blocks dependent work until both checks pass again', async t => {

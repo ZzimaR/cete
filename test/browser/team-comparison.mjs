@@ -64,7 +64,7 @@ try {
   for (const title of titles) {
     await cards.getByText(title, { exact: true }).click()
     presets.push({ title, mode: await wizard.getByLabel('协作模式').inputValue(),
-      agreement: !!(await wizard.getByLabel('项目约定').inputValue()).trim() })
+      agreement: !!(await wizard.getByLabel('群聊约定').inputValue()).trim() })
     await button('返回').click()
   }
   assert.equal((await getBots()).length, initial.length)
@@ -84,7 +84,7 @@ try {
     }
     if (!i) await check('preview')
     const name = await wizard.getByLabel('群聊名称').inputValue()
-    const field = wizard.getByLabel('项目约定')
+    const field = wizard.getByLabel('群聊约定')
     if (direct) assert.match(await field.inputValue(), /独立验证/)
     if (i) {
       if (!await field.isVisible()) await wizard.locator('.cete_agreement summary').click()
@@ -156,7 +156,7 @@ try {
     await open()
     await button('团队模板').click()
     await wizard.getByLabel('沿用已有团队分工').selectOption(room.id)
-    assert.equal(await wizard.getByLabel('项目约定').inputValue(), '')
+    assert.equal(await wizard.getByLabel('群聊约定').inputValue(), '')
     const toggles = wizard.locator('.cete_role_toggle')
     if (await toggles.count()) await toggles.first().click()
     assert.equal(await wizard.getByLabel('工作模式').inputValue(), 'chat')

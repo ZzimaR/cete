@@ -1,5 +1,6 @@
 import { closeBrowser, connectModel, prepareCouncil } from './starter-fixture.mjs'
 import { openMore, openSettings, openUtility } from './navigation.mjs'
+import { checkSidebarLayouts } from './sidebar.mjs'
 // Run against a disposable DSH Web profile with the candidate installed.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -835,6 +836,7 @@ try {
   await page.route('**/api/cete/tasks*', route => route.fulfill({ json: { activeCount: 0, tasks: [
     { ...task, status: 'completed', requesterId: 'user', result: notice.body, createdAtMs: 1, updatedAtMs: 2, completedAtMs: 2 },
   ] } }))
+  await checkSidebarLayouts(page, () => page.getByRole('button', { name: 'Cete', exact: true }).first().click())
   await page.reload()
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
   await select(room.name)

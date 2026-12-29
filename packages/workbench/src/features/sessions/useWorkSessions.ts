@@ -4,6 +4,7 @@ import { ceteApi } from '../../api/index.ts'
 import { t } from '../../i18n/index.ts'
 import type { Submission } from '../conversation/useOutbox.ts'
 import type { WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { folderKey } from '../workspace/projects.ts'
 
 export type WorkSession = SessionListItem & { draft?: boolean; hasDraft?: boolean; confirmedId?: string; projectSource?: string }
 export type WorkSessions = ReturnType<typeof useWorkSessions>
@@ -193,9 +194,9 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     })
   const openProject = async (cwd: string, title: string, permission?: SessionAccess['permission']) => {
     const rows = await ceteApi.listSessions(targetId)
-    const existing = rows.find(row => row.archivedAtMs === undefined && row.project?.cwd === cwd)
+    const existing = rows.find(row => row.archivedAtMs === undefined && row.project && folderKey(row.project.cwd) === folderKey(cwd))
     const chosen = existing ?? await createProject(targetId, cwd, title, permission)
-    if (chosen.project?.cwd) await ceteApi.recentProjects(chosen.project.cwd).catch(() => undefined)
+    if (chosen.project?.cwd) await ceteApi.listProjects({ action: 'open', cwd: chosen.project.cwd }).catch(() => undefined)
     await refresh(targetId)
     choose(targetId, chosen.id)
   }

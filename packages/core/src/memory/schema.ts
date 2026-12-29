@@ -40,3 +40,22 @@ export function installMemorySchema(db: DatabaseSync) {
     );
   `)
 }
+
+/** Add the columns that older memory.sqlite files lack. */
+export function upgradeMemorySchema(db: DatabaseSync) {
+  const cols = new Set(
+    (db.prepare('PRAGMA table_info(memories)').all() as Array<{ name: string }>).map(c => c.name),
+  )
+  if (!cols.has('source_session_id')) db.exec('ALTER TABLE memories ADD COLUMN source_session_id TEXT')
+  if (!cols.has('lesson_kind')) db.exec('ALTER TABLE memories ADD COLUMN lesson_kind TEXT')
+  if (!cols.has('lesson_task_id')) db.exec('ALTER TABLE memories ADD COLUMN lesson_task_id TEXT')
+  db.exec('CREATE INDEX IF NOT EXISTS idx_memory_lessons ON memories(lesson_task_id) WHERE lesson_task_id IS NOT NULL')
+  if (!cols.has('suggested_action')) db.exec('ALTER TABLE memories ADD COLUMN suggested_action TEXT')
+  if (!cols.has('target_memory_id')) db.exec('ALTER TABLE memories ADD COLUMN target_memory_id TEXT')
+  if (!cols.has('previous_content')) db.exec('ALTER TABLE memories ADD COLUMN previous_content TEXT')
+  if (!cols.has('suggested_pinned')) db.exec('ALTER TABLE memories ADD COLUMN suggested_pinned INTEGER')
+  db.exec("CREATE INDEX IF NOT EXISTS idx_memories_target_pending ON memories(target_memory_id) WHERE status = 'pending'")
+  if (!cols.has('idle_days')) db.exec('ALTER TABLE memories ADD COLUMN idle_days INTEGER')
+  // Rows from before projects keep NULL, so they still count everywhere in their scope.
+  if (!cols.has('project_id')) db.exec('ALTER TABLE memories ADD COLUMN project_id TEXT')
+}

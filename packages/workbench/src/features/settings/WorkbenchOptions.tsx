@@ -22,7 +22,7 @@ export function AppearanceOptions() {
   return <>
     <SettingGroup title={t("显示")} action={<Reset label={t("恢复默认")} keys={['palette', 'theme', 'fontSize', 'reduceMotion']} />}>
       <div className="cete_look_preview">
-        <BotAvatar preset="sperm-whale" seed="bot-architect" color="#3b5bdb" letter="M" size={42} animate />
+        <BotAvatar preset="sperm-whale" seed="bot-architect" letter="M" size={42} animate />
         <div><strong>Moby</strong><div>{t("我会在这里汇报评审结果。")}</div></div>
       </div>
       <Choice<WorkbenchPreferences['palette']> label={t("主题")} hint={t("每个主题都有浅色和深色。")} value={prefs.palette} menu swatches

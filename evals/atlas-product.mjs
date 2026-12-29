@@ -43,7 +43,7 @@ async function replay(q, perf = false) {
           text: row.assistant, role: 'bot', senderId: bot.id, status: 'done' })
         if (row.authorized === true) {
           authorized++
-          db.recordAgreement('bot', bot.id, id, row.user.trim(), false, undefined, undefined, undefined, 'fact')
+          db.agreements.record('bot', bot.id, id, row.user.trim(), false, undefined, undefined, undefined, 'fact')
         }
       }
       for (const row of q.tail ?? []) {

@@ -1,3 +1,4 @@
+import { roomTurns } from '@cete/contracts/settings.ts'
 import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
 import { t } from '../../i18n/index.ts'
 import { OpenPage } from '../../components/markdown/WorkspaceLink.tsx'
@@ -13,6 +14,7 @@ import type { BotStateFor } from '../attention/NeedMark.tsx'
 import type { Conversation } from './useRunStream.ts'
 
 import type { WorkSessions } from '../sessions/useWorkSessions.ts'
+import { projectName } from '../workspace/projects.ts'
 
 interface Props {
   archived: boolean
@@ -59,7 +61,7 @@ export function ConversationHeader({
         name: selectedBot.name,
         kind: 'room',
         roomMode: nextMode,
-        maxTurns: selectedBot.maxTurns ?? 8,
+        maxTurns: selectedBot.maxTurns ?? roomTurns.default,
       })
       await refreshAll(selectedBot.id)
     } catch (err) {
@@ -116,7 +118,7 @@ export function ConversationHeader({
               {(() => {
                 const workspace = active?.project ?? selectedBot
                 const cwdBase = (selectedBot.kind === 'room' || selectedBot.mode === 'agent') && workspace.cwd
-                  ? workspace.cwd.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || workspace.cwd
+                  ? projectName(workspace.cwd)
                   : ''
                 const extraCount = workspace.extraCwds?.length ?? 0
                 const cwdPill = cwdBase ? (

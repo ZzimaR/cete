@@ -117,7 +117,7 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, single, disabl
     matches(item.category, [item.name, item.description, item.label])).map(item => {
     const access = 'mode' in item ? item.mode === 'agent' ? t('可用工具') : t('仅对话') : t('{count} 个智能体', { count: item.members.length })
     return <button key={item.id} type="button" data-starter={item.id} disabled={disabled} onClick={() => openStarter(item.id)}>
-      <BotAvatar seed={item.id} preset={item.avatar} color={getPreset(item.avatar)?.color ?? '#545352'} letter={item.name[0]!} size={40} />
+      <BotAvatar seed={item.id} preset={item.avatar} letter={item.name[0]!} size={40} />
       <span className="cete_dock_copy"><strong>{t(item.name)}<i>{t(item.label)}</i></strong>
         <span>{t(item.description)}</span></span>
       <small>{access}</small>
@@ -130,7 +130,7 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, single, disabl
     const info = specialties[item.id]
     return <button key={item.id} data-role={item.id} type="button" disabled={disabled}
       onClick={() => preview({ name: '', description: '', roles: [makeRole(item.id)] }, t(info.output))}>
-      <BotAvatar seed={item.id} preset={info.avatar} color={getPreset(info.avatar)?.color ?? '#545352'} letter={t(item.title)[0]!} size={40} />
+      <BotAvatar seed={item.id} preset={info.avatar} letter={t(item.title)[0]!} size={40} />
       <span className="cete_dock_copy"><strong>{t(item.name)}<i>{t(item.title)}</i></strong><span>{t(item.description)}</span></span>
       <small>{item.mode === 'agent' ? t('可用工具') : t('仅对话')}</small>
       <Icon name="chevronRight" size={15} />
@@ -141,7 +141,7 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, single, disabl
     return <button key={team.id} type="button" disabled={disabled} title={ROOM_MODE_META[team.mode].label + ' · ' + members}
       onClick={() => preview(makeTeam(team), undefined, 'example' in team ? t(team.example) : undefined)}>
       <span className="cete_dock_pair" aria-hidden="true">
-        {team.ids.slice(0, 2).map(id => <BotAvatar key={id} seed={id} preset={specialties[id].avatar} color={getPreset(specialties[id].avatar)?.color ?? '#545352'} letter="" size={23} />)}
+        {team.ids.slice(0, 2).map(id => <BotAvatar key={id} seed={id} preset={specialties[id].avatar} letter="" size={23} />)}
       </span>
       <span className="cete_dock_copy"><strong>{t(team.title)}</strong><span>{t(team.goal)}</span></span>
       <small>{t('{count} 个智能体', { count: team.ids.length })}</small>

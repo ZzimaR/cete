@@ -1,6 +1,7 @@
 import { clip } from '../text.ts'
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
-import type { CeteTaskInboxService, PushInboxInput } from './service.ts'
+import type { PushInboxInput } from './records.ts'
+import type { CeteTaskInboxService } from './service.ts'
 
 // Log identifiers and error classes only. Task bodies and provider errors may contain secrets.
 export function reportTaskError(operation: string, error: unknown, taskId?: string): void {
@@ -9,11 +10,11 @@ export function reportTaskError(operation: string, error: unknown, taskId?: stri
 
 export function deliverTaskNotice(tasks: CeteTaskInboxService, notice: PushInboxInput): void {
   try {
-    tasks.pushInbox(notice)
+    tasks.inbox.push(notice)
   } catch (error) {
     reportTaskError('inbox delivery failed', error, notice.taskId)
     try {
-      tasks.deferNotice(notice)
+      tasks.inbox.defer(notice)
     } catch (storageError) {
       reportTaskError('inbox retry storage failed', storageError, notice.taskId)
     }

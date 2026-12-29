@@ -50,7 +50,7 @@ export const selectStyles = `
   position: absolute; inset: 0; z-index: 1;
   display: grid; place-items: center;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--cete-accent) 40%, #111827);
+  background: color-mix(in srgb, var(--cete-accent) 40%, black);
   color: white;
   font: 600 12px/1 sans-serif;
   pointer-events: none;
@@ -98,8 +98,7 @@ export const selectStyles = `
 .cete_select > select.cete_input { flex: 1; width: 100%; height: 36px; }
 .cete_select_compact { width: auto; min-width: 112px; }
 .cete_select_leading { position: absolute; z-index: 1; left: 10px; top: 0; bottom: 0; display: flex; align-items: center; pointer-events: none; }
-:is(.cete_shell, .cete_cfg_shell) .cete_select:has(> .cete_select_leading) > select.cete_input { padding-inline-start: 38px; }
-/* A theme's swatch pairs its background with its button color, a little stronger than on the page and the same in light and dark. */
+:is(.cete_shell, .cete_cfg_shell) .cete_select:has(> .cete_select_leading) > select.cete_input { padding-inline-start: 38px; }/* A theme's swatch pairs its background with its button color, a little stronger than on the page and the same in light and dark. */
 ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].swatch[0]}; --swatch-button: ${themes[name].swatch[1]}; }`).join('\n')}
 .cete_swatch_pick { position: relative; display: flex; min-width: 0; }
 .cete_swatch_pick::before, .cete_swatch_pick option::before {
@@ -239,7 +238,7 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
   min-height: 36px;
   padding: 4px 8px;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
+  border: 0.5px solid var(--dsw-alias-border-l3);
   background: var(--dsw-alias-bg-base, transparent);
   display: flex;
   flex-wrap: wrap;
@@ -305,7 +304,7 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
   outline: none;
   padding: 0 2px;
 }
-.cete_tag_field::placeholder { color: var(--dsw-alias-label-caption, #9ca3af); }
+.cete_tag_field::placeholder { color: var(--dsw-alias-label-caption); }
 
 .cete_av_stack {
   display: inline-flex;

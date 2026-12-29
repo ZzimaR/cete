@@ -9,7 +9,7 @@ export const activityStyles = `
   padding: 5px 10px;
   border-radius: 10px;
   background: var(--cete-tip);
-  color: #f6f5f0;
+  color: #fff;
   border: 1px solid light-dark(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.14));
   box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.14);
   font-size: 12px;

@@ -17,11 +17,11 @@ Develop with Node.js 24 and pnpm `>=11`. The plugin supports Node.js `>=22`. Onl
 packages/
   core/src/              # Runtime shared by the DSH plugin and standalone Desktop
     host.ts              # Shared entry point for Desktop and the plugin
-    engine.ts            # Foreground DM/room orchestration and service lifetimes
-    collaboration/       # Tool access, schemas, delegation and live consultations
+    engine.ts            # Service lifetimes and foreground runs
+    collaboration/       # DM/room runs, speaker routing, tool access, schemas and live consultations
     routes/              # Domain handlers, composed once in routes.ts
     store.ts             # Session catalog, cross-domain writes and managed workspaces
-    storage/             # Roster, directory grants and attachments
+    storage/             # Roster, projects, directory grants and attachments
     persistence.ts       # Atomic file writes and cross-host locking
     tools.ts             # Host tools (cete_status, cete_bot_*, cete_ask*, cete_attachment_*)
     agent-tools.ts       # Scoped tools mounted inside agent turns
@@ -34,9 +34,9 @@ packages/
     messages/            # Outgoing queue and replay
     sessions/            # Message history for each work session
     context/             # Context builder and token budgets
-    memory/              # SQLite FTS5 memory and background extraction
+    memory/              # SQLite FTS5 memory: scoped reads, sources, agreements and extraction
     skills/              # Skill resolution, drafting and SKILL.md import/export
-    tasks/               # Async tasks, delivery checks, reviews and Inbox
+    tasks/               # Async tasks: runs, background execution, delivery checks and Inbox
     studios/             # Research and data studios (API only, in development)
   workbench/src/         # Shared React workbench
     index.ts             # React entry for host adapters
@@ -45,10 +45,10 @@ packages/
     components/          # UI controls, avatars, diagram and Markdown rendering
     preferences/         # Persisted choices, defaults and parsing
     api/                 # Typed clients matching core routes by domain
-    themes/              # Palette definitions and their registry
+    themes/              # Palettes, colors shared by every theme, and their registry
     styles/              # CSS modules in cascade order
     i18n/                # Locale bridge and English strings
-  contracts/src/         # Shared types, protocol, session catalog, avatars and Butler prompts
+  contracts/src/         # Shared types, general settings, protocol, session catalog, avatars and Butler prompts
   dsh-plugin/            # Published dsh-cete package
     src/index.ts         # Cordis plugin entry and public exports
     src/client.tsx       # DSH workbench, config and tool card slot registration
@@ -116,7 +116,8 @@ Use the code map in [CONTRIBUTING.en.md](CONTRIBUTING.en.md). Import workspace p
    - Windows use `Dialog.tsx`, panels beside a button use `Popover.tsx`, and menus use `Menu.tsx`. Dropdowns are native selects (`CeteSelect` in `ui.tsx` adds a picture or second line).
    - Errors, warnings and confirmations use `Notice.tsx`. Only its icon carries the color, and buttons go into `actions`.
    - Tabs and short choices use `Tabs.tsx`, empty pages use `Empty` in `ui.tsx`, and relative times use `relativeTime` in `components/ui/time.ts`.
-   - Each theme defines its name and colors in a single file in `packages/workbench/src/themes/` and is listed in that directory's `index.ts`.
+   - Each theme defines its name and colors in a single file in `packages/workbench/src/themes/` and is listed in that directory's `index.ts`. Colors with a meaning (warning, success, code) start in `shared.ts`. Style sheets use the variables, and `test/palette.test.ts` fails on a hard-coded hue.
+   - General settings are defined once in `packages/contracts/src/settings.ts`. The plugin form, validation, Desktop saving and input limits follow from it.
 6. **Conventions**:
    - Keep code identifiers, comments, and commit messages in **English**.
    - Keep user-facing UI source strings in **Simplified Chinese** and add the English in `packages/workbench/src/i18n/en-*.ts`. The workbench follows DSH's language. `README.md` is the English homepage. Keep `README.zh-CN.md` in sync and link both languages at the top. Keep the guide to everyday steps. Put details in the topic pages and developer notes in `CONTRIBUTING`, in both languages.

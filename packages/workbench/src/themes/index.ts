@@ -1,7 +1,9 @@
 import { mist } from './mist.ts'
-import type { Theme } from './theme.ts'
+import { sharedColors, type SharedColor } from './shared.ts'
+import type { ColorPair, Theme, ThemeColor } from './theme.ts'
 import { warm } from './warm.ts'
 
+export { diagramColors, type SharedColor } from './shared.ts'
 export type { Theme, ThemeColor } from './theme.ts'
 
 /** To add a theme, write its file and list it here. Settings, the page, diagrams and the desktop windows read this list. */
@@ -14,6 +16,10 @@ export function isThemeName(value: unknown): value is ThemeName {
   return typeof value === 'string' && Object.hasOwn(themes, value)
 }
 
+export function themeColors(name: ThemeName): Record<ThemeColor | SharedColor, ColorPair> {
+  return { ...sharedColors, ...themes[name].colors }
+}
+
 export function themeVariables(name: ThemeName) {
-  return Object.entries(themes[name].colors).map(([color, [light, dark]]) => `--cete-${color}: light-dark(${light}, ${dark});`).join(' ')
+  return Object.entries(themeColors(name)).map(([color, [light, dark]]) => `--cete-${color}: light-dark(${light}, ${dark});`).join(' ')
 }

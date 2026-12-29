@@ -157,7 +157,7 @@ test('An asynchronous worker, its task dependencies and inbox notice stay in the
   assert.match(posted[0]!.text, /checked/)
   assert.equal(store.getMessageCount(targetId), 0)
   assert.equal(store.getMessageCount({ targetId, sessionId: other }), 0)
-  assert.equal(runtime.tasks.listInbox().find(i => i.taskId === task.id)?.sessionId, sessionId)
+  assert.equal(runtime.tasks.inbox.list().find(i => i.taskId === task.id)?.sessionId, sessionId)
   assert.ok(seen.length > 0)
   for (const prompt of seen) assert.doesNotMatch(prompt, /ROLE-MARKER|ROOM-MARKER/)
   const list = 'tasks?conversationId=' + targetId + '&sessionId='

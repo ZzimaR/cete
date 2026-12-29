@@ -2,10 +2,9 @@ import type {
   CompactPayload,
   ConversationPayload,
   MessageDeletePayload,
-  ProjectNotesPayload,
-  RecentProjectPayload,
   SessionChangePayload,
 } from '@cete/contracts/requests.ts'
+import type { ProjectNotes, ProjectNotesPayload, ProjectPayload, ProjectRecord } from '@cete/contracts/projects.ts'
 import { cetePaths } from '@cete/contracts/route.ts'
 import type { SessionListItem, SessionRecord } from '@cete/contracts/sessions/catalog.ts'
 import type { HistorySearchHit, CompactionSummary, MessageRecord, PublicBotRecord } from '@cete/contracts/types.ts'
@@ -20,14 +19,14 @@ export const sessionsApi = {
     return (await fetchJson<{ sessions: SessionListItem[] }>(`${cetePaths.sessions}?scope=all`)).sessions
   },
 
-  recentProjects(cwd?: string, remove = false) {
-    return fetchJson<{ paths: string[] }>(cetePaths.projects, cwd
-      ? { method: 'POST', body: JSON.stringify({ cwd, remove } satisfies RecentProjectPayload) } : {})
+  async listProjects(change?: Exclude<ProjectPayload, { action: 'notes' }>): Promise<ProjectRecord[]> {
+    return (await fetchJson<{ projects: ProjectRecord[] }>(cetePaths.projects,
+      change ? { method: 'POST', body: JSON.stringify(change) } : {})).projects
   },
 
-  projectNotes(botId: string, sessionId: string, notes?: string, expected?: string) {
-    return fetchJson<{ notes: string }>(cetePaths.sessions, {
-      method: 'POST', body: JSON.stringify({ botId, sessionId, action: 'notes', notes, expected } satisfies ProjectNotesPayload),
+  projectNotes(input: ProjectNotesPayload) {
+    return fetchJson<ProjectNotes>(cetePaths.projects, {
+      method: 'POST', body: JSON.stringify({ action: 'notes', ...input } satisfies ProjectPayload),
     })
   },
 

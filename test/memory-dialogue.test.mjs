@@ -39,7 +39,7 @@ function fixture(t, config = { memoryWritePolicy: 'auto' }) {
 test('A private due item can surface once after a successful reply, never during an inspection', async t => {
   const { store, bot, db, run, runtime } = fixture(t, { memoryWritePolicy: 'learn' })
   await run('我今天要给供应商回复交期。', () => '{"authority":false,"decision":"due","date":"今天"}')
-  const [item] = db.commitments(bot.id)
+  const [item] = db.agreements.commitments(bot.id)
   assert.ok(item.record.dmOnly)
   const context = overrides => runtime.maintenance.buildContext({ speaker: bot, allSkills: [], memoryService: db,
     baseSystemPrompt: '', personalTurn: true, userText: '帮我选一首轻音乐', ...overrides }, new AbortController().signal)
@@ -77,7 +77,7 @@ test('A supplement follows a rescheduled item without replacing its deadline or 
   const context = () => runtime.maintenance.buildContext({ speaker: bot, allSkills: [], memoryService: db,
     baseSystemPrompt: '', personalTurn: true, userText: '有什么轻音乐推荐吗' }, new AbortController().signal)
   await run('我今天要核对退票凭证。', () => '{"authority":false,"decision":"due","date":"今天"}')
-  const [old] = db.commitments(bot.id)
+  const [old] = db.agreements.commitments(bot.id)
   const source = '最后确定是21张，负责人姓吴。'
   await run(source, () => JSON.stringify({ authority: false, decision: 'fact', related: 0,
     facts: [{ quote: '21张', keys: ['张数'] }, { quote: '负责人姓吴', keys: ['经办人'] },
@@ -85,14 +85,14 @@ test('A supplement follows a rescheduled item without replacing its deadline or 
   const [fact] = db.list({ type: 'fact' })
   assert.equal(fact.content, source)
   assert.deepEqual(fact.tags, ['张数', '经办人'])
-  assert.equal(db.commitments(bot.id)[0].record.id, old.record.id)
+  assert.equal(db.agreements.commitments(bot.id)[0].record.id, old.record.id)
   assert.match((await context()).systemPrompt, /21张/)
   await run('退票凭证改到明天上午核对。', () =>
     '{"authority":false,"decision":"due","date":"明天上午","subject":"退票凭证","related":0}')
   assert.equal(db.require(old.record.id).status, 'archived')
-  const [current] = db.commitments(bot.id)
+  const [current] = db.agreements.commitments(bot.id)
   assert.equal(current.starts, old.record.expiresAtMs)
-  const peers = options => db.agreementPeers({ botId: bot.id, includeBotMemory: true,
+  const peers = options => db.agreements.peers({ botId: bot.id, includeBotMemory: true,
     omitCommitments: true, ...options }, [current.record.id]).map(p => p.record.id)
   assert.deepEqual(peers({}), [fact.id])
   assert.deepEqual(peers({ roomId: 'room' }), [])
@@ -100,13 +100,13 @@ test('A supplement follows a rescheduled item without replacing its deadline or 
   assert.doesNotMatch((await context()).systemPrompt, /今天到期|退票凭证/)
   await run('退票凭证先不核对了，具体时间待定。', () =>
     '{"authority":false,"decision":"close","subject":"退票凭证","related":1}')
-  assert.equal(db.commitments(bot.id).length, 0)
+  assert.equal(db.agreements.commitments(bot.id).length, 0)
   assert.equal(db.require(fact.id).status, 'active')
 })
 
 test('Compact source history keeps corrected facts together and never returns a partial prefix', async t => {
   const { db, bot, run } = fixture(t, { memoryWritePolicy: 'learn' })
-  const history = (limit, options) => db.localAgreements({ botId: bot.id, includeBotMemory: true,
+  const history = (limit, options) => db.agreements.local({ botId: bot.id, includeBotMemory: true,
     omitCommitments: true, ...options }, limit).map(m => m.content)
   const initial = '调音台放在南侧。'
   const next = '实际搬到东侧了。'
@@ -123,13 +123,13 @@ test('An old source is available for reconciliation after unrelated recent work'
   await run('石版画的装裱材料是竹子。', () => '{"authority":false,"decision":"fact"}')
   for (let i = 0; i < 26; i++) {
     const text = '第' + i + '号仓库需要通风。'
-    db.recordAgreement('bot', bot.id, say(text).id, text, false)
+    db.agreements.record('bot', bot.id, say(text).id, text, false)
   }
   await run('石版画的装裱材料换成木头。', () => '{"authority":false,"decision":"fact","related":0}')
   assert.match(calls.at(-1), /装裱材料是竹子/)
   const records = db.list({ type: 'fact' })
   assert.equal(records.length, 2)
-  assert.equal(db.agreementPeers({ botId: bot.id, includeBotMemory: true }, [records[0].id]).length, 2)
+  assert.equal(db.agreements.peers({ botId: bot.id, includeBotMemory: true }, [records[0].id]).length, 2)
 })
 
 test('An unsegmented name can distinguish two tasks but a shared name cannot', () => {
@@ -148,12 +148,12 @@ test('A reschedule cannot retire either of two commitments on a shared word or d
   const move = subject => () => JSON.stringify({ authority: false, decision: 'due', related: 0, date: '明天', subject })
   await run('今天的报价单改明天发。', move('报价单'))
   await run('今天的事改到明天。', move('今天'))
-  const open = db.commitments(bot.id)
+  const open = db.agreements.commitments(bot.id)
   assert.equal(open.length, 2)
   assert.equal(open[0].starts, open[1].starts)
   await run('维修报价单改成明天发。', move('维修报价单'))
   assert.match(calls.at(-1), /subjects.*维修/)
-  assert.equal(db.commitments(bot.id).length, 2)
+  assert.equal(db.agreements.commitments(bot.id).length, 2)
   assert.equal(db.require(open[0].record.id).status, 'archived')
   assert.equal(db.require(open[1].record.id).status, 'active')
 })
@@ -165,7 +165,7 @@ test('A reschedule keeps only grounded current details and forgets the source on
     userText: '聊聊周末的天气', ...overrides }, new AbortController().signal)).systemPrompt
   const source = await run('明晚我要把木刻样张交给小周，放旧馆。', () =>
     '{"authority":false,"decision":"due","date":"明晚"}')
-  const [old] = db.commitments(bot.id)
+  const [old] = db.agreements.commitments(bot.id)
   await run('木刻样张提前到今天，交接地点改在新馆。', () => JSON.stringify({
     decision: 'due', authority: false, subject: '木刻样张', related: 0, date: '今天',
     retain: ['把木刻样张交给小周', '明晚', '不存在的内容'],
@@ -190,11 +190,11 @@ test('Repeated moves refer to live source ranges, not copies of prior deadlines'
   const move = date => () => JSON.stringify({ authority: false, decision: 'due', related: 0, date,
     subject: '交接单', retain: ['发到档案室', '六点半', '18:30'] })
   await run('明天六点半（18:30）我把交接单发到档案室。', () => '{"authority":false,"decision":"due","date":"明天"}')
-  const [first] = db.commitments(bot.id)
+  const [first] = db.agreements.commitments(bot.id)
   await run('交接单改到后天。', move('后天'))
   await run('交接单提前到今天。', move('今天'))
   assert.match(calls.at(-1), /details.*发到档案室/)
-  assert.equal(db.commitments(bot.id).length, 1)
+  assert.equal(db.agreements.commitments(bot.id).length, 1)
   const prompt = await context()
   assert.match(prompt, /发到档案室/)
   assert.doesNotMatch(prompt, /明天|后天|六点半|18:30/)
@@ -207,13 +207,13 @@ test('An earlier group of successful reminders cannot starve later commitments',
   for (let n = 1; n <= 9; n++) {
     await run('今天要提交第' + n + '份报告。', () => '{"authority":false,"decision":"due","date":"今天"}')
   }
-  const records = db.commitments(bot.id).map(c => c.record)
+  const records = db.agreements.commitments(bot.id).map(c => c.record)
   assert.equal(records.length, 9)
   store.appendMessage(bot.id, { role: 'bot', senderId: bot.id, text: '收到', status: 'done',
     contextTrace: { loadedMemories: records.slice(0, 8).map(r => ({ id: r.id })) } })
   const history = () => store.readAllMessages(bot.id)
-  assert.equal(db.nextCommitment(bot.id, history, Date.now())?.id, records[8].id)
-  assert.equal(db.nextCommitment(bot.id, () => [], Date.now()), undefined)
+  assert.equal(db.agreements.nextCommitment(bot.id, history, Date.now())?.id, records[8].id)
+  assert.equal(db.agreements.nextCommitment(bot.id, () => [], Date.now()), undefined)
 })
 
 test('A day without a month is bounded to the source month, never rolled forward or taken out of another date', () => {
@@ -238,16 +238,16 @@ test('A dated commitment requires a verbatim valid date and can only replace or 
   await run('这个要求不要了。', () => '{"authority":false,"decision":"close","related":0}')
   assert.equal(db.list().length, 1)
   await run('我今天要交销售表。', due('今天'))
-  const [first] = db.commitments(bot.id)
+  const [first] = db.agreements.commitments(bot.id)
   await run('明天的旅行取消了。', () => '{"authority":false,"decision":"close","related":1,"subject":"旅行"}')
   assert.equal(db.require(first.record.id).status, 'active')
   await run('销售表改到明天交。', due('明天', 1))
   assert.equal(db.require(first.record.id).status, 'archived')
-  const [second] = db.commitments(bot.id)
+  const [second] = db.agreements.commitments(bot.id)
   assert.equal(second.starts, first.record.expiresAtMs)
-  assert.equal(db.closeCommitment(first.record), 0)
+  assert.equal(db.agreements.closeCommitment(first.record), 0)
   await run('销售表已经交好了。', () => '{"authority":false,"decision":"close","related":1,"subject":"销售表"}')
-  assert.equal(db.commitments(bot.id).length, 0)
+  assert.equal(db.agreements.commitments(bot.id).length, 0)
   assert.deepEqual(db.list().map(r => r.content), ['所有对账表用欧元。'])
 })
 
@@ -360,7 +360,7 @@ test('Opt-in agreements persist the complete local source, never the model outpu
   assert.equal(saved.scopeId, bot.id)
   assert.equal(saved.dmOnly, true)
   assert.equal(saved.sourceMessageId, source.id)
-  assert.equal(db.recordAgreement('bot', bot.id, source.id, first, false), 0)
+  assert.equal(db.agreements.record('bot', bot.id, source.id, first, false), 0)
   await run(first, () => '{"authority":false,"decision":"keep"}')
   await run('常规清单改用全名。', () => '{"authority":false,"decision":"keep","content":"other"}')
   await run('清单里的姓名怎么写？', () => '{"authority":false,"decision":"skip"}')
@@ -385,7 +385,7 @@ test('Learning respects the consent boundary, redaction and source deletion', as
 test('A restored value has its own source and no inferred edit replaces other time periods', async t => {
   const { db, bot } = fixture(t, { memoryWritePolicy: 'learn' })
   for (const [id, value] of [['one', 3], ['two', 5], ['three', 3]]) {
-    assert.equal(db.recordAgreement('bot', bot.id, id, '每组固定' + value + '人。', false), 1)
+    assert.equal(db.agreements.record('bot', bot.id, id, '每组固定' + value + '人。', false), 1)
   }
   assert.equal(db.list({ status: 'active' }).length, 3)
   for (const queryText of ['每组', '固定']) {
@@ -435,7 +435,7 @@ test('A translated tag can seed a specific exception beyond the compact chat win
   const change = '易碎品单独送去实验室。'
   await run(base, () => '{"authority":false,"decision":"keep"}')
   await run(change, () => '{"authority":false,"decision":"exception","related":0,"tags":["fragile samples"]}')
-  for (let i = 0; i < 12; i++) db.recordAgreement('bot', bot.id, 'other-' + i, '独立安排' + i, false)
+  for (let i = 0; i < 12; i++) db.agreements.record('bot', bot.id, 'other-' + i, '独立安排' + i, false)
   const result = recallMemories(db, { botId: bot.id, queryText: 'Where are fragile samples tested?', includeLocalAgreements: true })
   assert.deepEqual(new Set(result.memories.map(m => m.content)), new Set([base, change]))
 })

@@ -4,14 +4,14 @@ import {
   historyTarget, legacySessionId, type SessionAccess, type SessionProject, type CreateSessionInput,
   type HistoryTarget, type SessionListItem, type SessionRecord,
 } from '@cete/contracts/sessions/catalog.ts'
-import { openCatalog, openHistory, rejectLinks, removeHistory, sessionDirectory } from './session-files.ts'
+import { openCatalog, openHistory, removeHistory, sessionDirectory } from './session-files.ts'
 import type { HistoryPageOptions, HistorySummary, MessageInput, SessionHistory } from './sessions/history.ts'
+import { roomTurns } from '@cete/contracts/settings.ts'
 import { starters } from '@cete/contracts/starters.ts'
 import { imageName, isPreviewName } from '@cete/contracts/workspacePreview.ts'
 import { inspectPhysicalDirectory } from './workspace-paths.ts'
 import { AvatarPhotos } from './avatars.ts'
 import { atomicWriteJson, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
-import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import {
@@ -22,7 +22,9 @@ import {
 } from '@cete/contracts/types.ts'
 import { CeteError } from './errors.ts'
 import { SEA_CREATURE_PRESETS } from '@cete/contracts/avatars.ts'
+import type { ProjectRecord } from '@cete/contracts/projects.ts'
 import { AttachmentStore } from './storage/attachments.ts'
+import { ProjectStore } from './storage/projects.ts'
 import { applyBotInput, createButler, migrateButlerBrand, toPublicBot } from './storage/roster.ts'
 import { normalizeAndValidateCwd, normalizeExtraCwds } from './storage/grants.ts'
 import { SkillStore } from './skills/store.ts'
@@ -38,6 +40,7 @@ export class CeteStore {
   private readonly dir: string
   private readonly botsFile: string
   readonly photos: AvatarPhotos
+  private readonly projects: ProjectStore
   private readonly skills: SkillStore
   private readonly historyDir: string
   private readonly histories = new Map<string, SessionHistory>()
@@ -53,6 +56,7 @@ export class CeteStore {
     this.dir = resolve(dataDir)
     this.botsFile = join(this.dir, 'bots.json')
     this.photos = new AvatarPhotos(this.dir)
+    this.projects = new ProjectStore(this.dir, () => this.listBots())
     this.skills = new SkillStore(this.dir, this.botsFile, () => this.listBots())
     this.historyDir = join(this.dir, 'history')
     this.attachments = new AttachmentStore(this.dir)
@@ -85,6 +89,7 @@ export class CeteStore {
           }
         }
       }
+      this.projects.adopt()
     })
   }
 
@@ -261,6 +266,7 @@ export class CeteStore {
     return withStoreLock(this.dir, () => {
       const bots = this.listBots()
       const saved = applyBotInput(this, bots, input)
+      if (saved.cwd) this.projects.ensure(saved.cwd)
       atomicWriteJson(this.botsFile, bots)
       if (input.avatarPhoto !== undefined || input.avatarPreset !== undefined) this.photos.prune(new Set(bots.map(b => b.avatarPreset)))
       return saved
@@ -284,7 +290,7 @@ export class CeteStore {
           id: item.id, name, description: item.description, avatarPreset: item.avatar,
           modelConfig: { source: 'dsh' }, memberIds, createdAtMs: now, updatedAtMs: now,
           ...('members' in item ? {
-            kind: 'room' as const, mode: 'chat' as const, roomMode: DEFAULT_ROOM_MODE, maxTurns: 8,
+            kind: 'room' as const, mode: 'chat' as const, roomMode: DEFAULT_ROOM_MODE, maxTurns: roomTurns.default,
             systemPrompt: '', avatarColor: '#7c3aed', avatarEmoji: 'P',
           } : {
             kind: 'bot' as const, mode: item.mode, avatarColor: item.color, avatarEmoji: item.name[0]!,
@@ -429,12 +435,12 @@ export class CeteStore {
   }
 
   private catalog(targetId: string) {
-    return openCatalog(this.dir, this.requireSessionTarget(targetId))
+    return openCatalog(this.dir, this.requireSessionTarget(targetId), this.projects.resolver())
   }
 
   /** Only for overviews. One unreadable index must not hide the sessions of everyone else. */
   private readableSessions(bot: BotRecord) {
-    try { return openCatalog(this.dir, bot).list() } catch { return [] }
+    try { return openCatalog(this.dir, bot, this.projects.resolver()).list() } catch { return [] }
   }
 
   listSessions(targetId: string): SessionListItem[] {
@@ -517,19 +523,50 @@ export class CeteStore {
     return session.legacy ? undefined : session.id
   }
 
-  recentProjects(change?: { cwd: string; remove?: boolean }) {
-    const path = join(this.dir, 'recent-projects.json')
-    rejectLinks([path])
-    const read = () => readJsonFile<string[]>(path, [])
-    if (!change) return read()
-    return withStoreLock(this.dir, () => {
-      const cwd = normalizeAndValidateCwd(change.cwd)
-      if (!cwd) throw new CeteError('Missing directory.', 'CETE_INVALID_ARGS')
-      const paths = read().filter(item => relative(item, cwd) !== '')
-      if (!change.remove) paths.unshift(cwd)
-      atomicWriteJson(path, paths.slice(0, 24))
-      return paths.slice(0, 24)
+  listProjects(): ProjectRecord[] {
+    return this.projects.list()
+  }
+
+  requireProject(id: string): ProjectRecord {
+    return this.projects.require(id)
+  }
+
+  /** The project a conversation works in: its own folder, otherwise the default folder of the agent or room. */
+  projectFor(targetId: string, sessionId?: string): ProjectRecord | undefined {
+    const session = this.getSession(targetId, sessionId)
+    return this.projects.at((session.project ?? this.requireSessionTarget(targetId)).cwd)
+  }
+
+  openProject(cwd: string) {
+    const project = this.checkedProject({ cwd })
+    if (!project.cwd) throw new CeteError('Missing directory.', 'CETE_INVALID_ARGS')
+    withStoreLock(this.dir, () => this.projects.open(project.cwd))
+  }
+
+  hideProject(id: string) {
+    withStoreLock(this.dir, () => this.projects.hide(id))
+  }
+
+  /** The folder is somewhere else now. Roles that name the old path follow, and sessions read it from the project. */
+  moveProject(id: string, folder: string) {
+    const { cwd } = this.checkedProject({ cwd: folder })
+    if (!cwd) throw new CeteError('Missing directory.', 'CETE_INVALID_ARGS')
+    withStoreLock(this.dir, () => {
+      const previous = this.projects.require(id).cwd
+      this.projects.move(id, cwd)
+      const follow = (path: string) => relative(path, previous) === '' ? cwd : path
+      atomicWriteJson(this.botsFile, this.listBots().map(bot => ({
+        ...bot, ...(bot.cwd && { cwd: follow(bot.cwd) }),
+        ...(bot.extraCwds && { extraCwds: bot.extraCwds.map(follow) }),
+        ...(bot.workspaceWriteCwds && { workspaceWriteCwds: bot.workspaceWriteCwds.map(follow) }),
+      })))
     })
+  }
+
+  /** One set of notes for everyone who works in the project. */
+  projectNotes(id: string, targetId: string, update?: { notes: string; expected: string }) {
+    if (update) withStoreLock(this.dir, () => this.projects.saveNotes(id, targetId, update.notes, update.expected))
+    return this.projects.notes(id, targetId)
   }
 
   private checkedProject(value: SessionProject): SessionProject {
@@ -559,34 +596,21 @@ export class CeteStore {
     return this.withIdleConversation(historyTarget(targetId, resolved), () => {
       this.resolveSessionId(targetId, id, true)
       const previous = this.getSession(targetId, id)
-      const project = access.project && this.checkedProject(access.project)
-      if (project && (!previous.project || previous.project.cwd !== project.cwd)) {
+      const project = access.project && this.projects.resolver()(this.checkedProject(access.project))
+      if (project && project.cwd !== previous.project?.cwd) {
         throw new CeteError('Open a new session to change project.', 'CETE_INVALID_ARGS')
       }
       return this.catalog(targetId).configure(id, this.checkPermission(access.permission), project?.extraCwds)
     })
   }
 
-  projectNotes(targetId: string, id: string, update?: { notes: string; expected: string }) {
-    const row = this.getSession(targetId, id)
-    if (!row.project || row.contextMode === 'clean') return ''
-    const key = createHash('sha256').update(row.project.cwd).digest('hex')
-    const path = join(sessionDirectory(this.dir, targetId), 'notes-' + key + '.json')
-    rejectLinks([path])
-    const read = () => readJsonFile<string>(path, '')
-    if (!update) return read()
-    return withStoreLock(this.dir, () => {
-      this.resolveSessionId(targetId, id, true)
-      if (read() !== update.expected) throw new CeteError('项目约定已更新，请重新打开。', 'CETE_MESSAGE_CONFLICT')
-      atomicWriteJson(path, update.notes)
-      return update.notes
-    })
-  }
-
   createSession(targetId: string, input: CreateSessionInput): SessionRecord {
     const project = input.project === undefined ? undefined : this.checkedProject(input.project)
     const permission = this.checkPermission(input.permission)
-    return withStoreLock(this.dir, () => this.catalog(targetId).create({ ...input, project, permission }))
+    return withStoreLock(this.dir, () => {
+      if (project?.cwd) this.projects.ensure(project.cwd)
+      return this.catalog(targetId).create({ ...input, project: project && this.projects.resolver()(project), permission })
+    })
   }
 
   branchSession(targetId: string, sessionId: string, messageId: string, input: Partial<CreateSessionInput>): SessionRecord {

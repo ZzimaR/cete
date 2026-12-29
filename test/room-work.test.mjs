@@ -91,7 +91,7 @@ test('A chat work record stays private and the recipient gets the exact JSON the
   assert.equal(JSON.parse(turns[1].match(/^\{"taskId":.*$/m)[0]).submission, original)
   assert.deepEqual(previews, [undefined, undefined])
   assert.equal(runtime.tasks.getTask(id).result, original)
-  assert.equal(runtime.tasks.getAcceptedArtifacts(id)['delivery.txt'], original)
+  assert.equal(runtime.tasks.runs.artifacts(id)['delivery.txt'], original)
   const plain = runtime.dispatchAsyncTask(input)
   await until(() => runtime.tasks.getTask(plain.id).status === 'completed')
   assert.doesNotMatch(turns[2], /交付接口/)
@@ -178,18 +178,18 @@ test('Attention lists room issues, queue age and downstream impact without expos
   const { runtime, room, owner, reviewer, create } = setup(t)
   const tasks = runtime.tasks
   const acceptance = { reviewer: { id: reviewer.id, name: reviewer.name }, criteria: ['inspect'], maxReworks: 2, reworks: [] }
-  const claim = extra => tasks.claimAsync(create(extra).id, 'test', Date.now() + 60000).task
+  const claim = extra => tasks.runs.claim(create(extra).id, 'test', Date.now() + 60000).task
   const queued = claim({ acceptance })
-  tasks.queueReview(queued.id, 'test', '', { text: 'unpublished memo', proofs: [] })
+  tasks.runs.queueReview(queued.id, 'test', '', { text: 'unpublished memo', proofs: [] })
   const planning = claim({ acceptance })
-  tasks.queueReview(planning.id, 'test', '')
+  tasks.runs.queueReview(planning.id, 'test', '')
   const asking = claim({})
-  tasks.askUser(asking, 'test', '', { question: 'private question', options: [] })
+  tasks.runs.askUser(asking, 'test', '', { question: 'private question', options: [] })
   create({ dependsOnTaskIds: [asking.id] })
   const paused = claim({})
-  tasks.pauseAsync(paused.id, 'test')
+  tasks.runs.pause(paused.id, 'test')
   const broken = claim({})
-  tasks.pauseAsync(broken.id, 'test', '', 'verification')
+  tasks.runs.pause(broken.id, 'test', '', 'verification')
   const reworked = create({ acceptance: { ...acceptance, reworks: [{}, {}] } })
   create({ ownerId: 'lost' })
   create({ ownerId: 'lost', conversationId: owner.id })

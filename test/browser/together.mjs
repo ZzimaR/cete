@@ -71,18 +71,15 @@ try {
         modelConfig: { source: 'custom', model: name, baseUrl: `http://127.0.0.1:${server.address().port}/v1` } }))
     }
     const room = 'Pair-room' + suffix
-    await add({ name: room, kind: 'room', memberIds: ids, avatarPreset: zh ? 'pod-reef' : 'letter', avatarEmoji: 'P', roomMode: 'relay', memoryWritePolicy: 'manual' })
+    await add({ name: room, kind: 'room', memberIds: ids, avatarPreset: 'pod-reef', roomMode: 'relay', memoryWritePolicy: 'manual' })
     const enter = async () => {
       await page.reload()
       await open.click()
       await shell.locator('.cete_item').filter({ hasText: room }).first().click()
     }
     await enter()
-    const avatar = zh ? '.cete_av svg' : '.cete_av_letter'
     for (const root of ['.cete_item[data-channel=true][data-selected=true]', '.cete_session_select']) {
-      const tile = shell.locator(root).locator(avatar)
-      await tile.waitFor({ state: 'visible' })
-      if (!zh) assert.equal(await tile.getAttribute('data-text'), 'P')
+      await shell.locator(root).locator('.cete_av svg').waitFor({ state: 'visible' })
     }
 
     const input = shell.locator('.cete_composer_input')

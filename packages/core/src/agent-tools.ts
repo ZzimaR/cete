@@ -1,6 +1,7 @@
 import { duplicateKey } from './memory/diversity.ts'
 import { defineTool, type ToolDefinition } from './tools/index.ts'
 import type { BotRecord, MemoryRecord, MemoryScope, MemoryType, SkillRecord } from '@cete/contracts/types.ts'
+import { defaultProject } from '@cete/contracts/projects.ts'
 import type { MemoryWritePolicy } from './config.ts'
 import { CeteError } from './errors.ts'
 import { containsSecretPattern } from './memory/extraction.ts'
@@ -16,6 +17,7 @@ export interface RegisterAgentExperienceToolsOptions {
   disableMemory?: boolean
   sessionId?: string
   privateSession?: string
+  projectId?: string
   currentRoom?: () => BotRecord | undefined
   excludedMemoryKeys?: ReadonlySet<string>
   memoryService: CeteMemoryService
@@ -56,6 +58,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
     return room.useRoleMemory !== false && current.useRoleMemory !== false
   }
   const accessible = (m: MemoryRecord) => isMemoryAccessible(m, bot, room, allowsRole()) &&
+    (!m.projectId || m.projectId === options.projectId) &&
     (!m.dmOnly || conversationId === bot.id && (options.privateSession === undefined ||
       m.sourceConversationId !== bot.id || (m.sourceSessionId ?? '') === options.privateSession))
   const writePolicy: MemoryWritePolicy = options.memoryWritePolicy ?? 'suggest'
@@ -78,7 +81,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       refs.push({ id: m.id, updatedAtMs: m.updatedAtMs })
     }
     const caution = m.type === 'fact' || m.type === 'summary' ? '，历史记录不能证明现状' : ''
-    return `- [${m.id}] (${m.scope}/${m.type}${m.pinned ? ', 置顶' : ''}${caution}) ${m.content}`
+    return `- [${m.id}] (${m.scope}/${m.type}${m.projectId ? ', 仅本项目' : ''}${m.pinned ? ', 置顶' : ''}${caution}) ${m.content}`
   }
 
   // 1. cete_memory_search
@@ -105,6 +108,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       const limit = Math.min(Math.max(Number(args.limit) || 8, 1), 20)
       const candidates = searchMemories(memoryService, {
         privateSession: options.privateSession,
+        projectId: options.projectId,
         botId: bot.id,
         roomId: room?.id,
         conversationId,
@@ -147,17 +151,10 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 50)
       const allowBotMemory = allowsRole()
       const reqScope = args.scope as MemoryScope | undefined
-      const items: MemoryRecord[] = []
-      if (!reqScope || reqScope === 'user') {
-        items.push(...memoryService.list({ scope: 'user', status: 'active', availability: 'current', limit }))
-      }
-      if ((!reqScope || reqScope === 'bot') && allowBotMemory) {
-        const audience = { privateSession: options.privateSession, botId: bot.id, roomId: room?.id, conversationId, includeBotMemory: allowBotMemory }
-        items.push(...memoryService.list({ scope: 'bot', scopeId: bot.id, audience, limit }))
-      }
-      if ((!reqScope || reqScope === 'room') && room) {
-        items.push(...memoryService.list({ scope: 'room', scopeId: room.id, status: 'active', availability: 'current', limit }))
-      }
+      const audience = { privateSession: options.privateSession, projectId: options.projectId, botId: bot.id, roomId: room?.id,
+        conversationId, includeBotMemory: allowBotMemory }
+      const items = (['user', 'bot', 'room'] as const).filter(scope => !reqScope || scope === reqScope)
+        .flatMap(scope => memoryService.list({ scope, audience, limit }))
       const clipped = visible(items).slice(0, limit)
       if (clipped.length === 0) return { summary: '当前作用域暂无活跃记忆。' }
       return {
@@ -210,11 +207,14 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         const scopeId = requestedScope === 'user' ? undefined : requestedScope === 'room' ? room!.id : bot.id
         // Sharing beyond the originating conversation requires explicit approval.
         const isPending = writePolicy !== 'auto' || requestedScope !== (room ? 'room' : 'bot')
+        const type = (args.type as MemoryType | undefined) ?? 'fact'
+        const dmOnly = requestedScope === 'bot' && !room
         const saved = memoryService.create({
           scope: requestedScope,
-          dmOnly: requestedScope === 'bot' && !room,
+          dmOnly,
           scopeId,
-          type: (args.type as MemoryType | undefined) ?? 'fact',
+          projectId: defaultProject({ scope: requestedScope, dmOnly, type }, options.projectId),
+          type,
           content,
           importance: typeof args.importance === 'number' ? args.importance : 3,
           pinned: Boolean(args.pinned),
@@ -226,8 +226,8 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         })
         return {
           summary: isPending
-            ? `已提交记忆建议 [${saved.id}] (${saved.scope}/${saved.type})，等待用户确认后生效: ${saved.content}`
-            : `已保存记忆 [${saved.id}] (${saved.scope}/${saved.type}): ${saved.content}`,
+            ? `已提交记忆建议 [${saved.id}] (${saved.scope}/${saved.type}${saved.projectId ? ', 仅本项目' : ''})，等待用户确认后生效: ${saved.content}`
+            : `已保存记忆 [${saved.id}] (${saved.scope}/${saved.type}${saved.projectId ? ', 仅本项目' : ''}): ${saved.content}`,
         }
       },
     }))
@@ -265,6 +265,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         const sug = memoryService.create({
           scope: existing.scope,
           scopeId: existing.scopeId,
+          projectId: existing.projectId,
           type: existing.type,
           content,
           importance: existing.importance,
@@ -310,6 +311,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         const sug = memoryService.create({
           scope: existing.scope,
           scopeId: existing.scopeId,
+          projectId: existing.projectId,
           type: existing.type,
           content: `归档记忆：${existing.content}`,
           importance: existing.importance,

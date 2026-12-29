@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -35,6 +36,8 @@ test('desktop portable backup restores isolated session text and reviewed data w
   writeFileSync(join(data, 'bots.json'), JSON.stringify(bots))
   const memory = new CeteMemoryService(data)
   const note = memory.create({ scope: 'bot', scopeId: targetId, content: 'only in DM', dmOnly: true })
+  const projectId = randomUUID()
+  memory.create({ scope: 'room', scopeId: 'room-council', content: 'only in one project', projectId })
   memory.dispose()
   const db = new DatabaseSync(join(data, 'schedules.sqlite'))
   db.exec('CREATE TABLE scheduled_tasks (id TEXT PRIMARY KEY, data TEXT NOT NULL)')
@@ -45,7 +48,7 @@ test('desktop portable backup restores isolated session text and reviewed data w
   const manager = new BackupManager(root)
   const job = manager.preview('export', root)
   assert.equal(job.messages, 3)
-  assert.equal(job.memories, 1)
+  assert.equal(job.memories, 2)
   assert.equal(job.schedules, 1)
   assert.throws(() => manager.queue('wrong-token'))
   manager.queue(job.token)
@@ -76,7 +79,10 @@ test('desktop portable backup restores isolated session text and reviewed data w
   assert.equal(restored.getSession(targetId, session.id).contextMode, 'clean')
   assert.equal(restored.getSession(targetId, session.id).archivedAtMs, archived.archivedAtMs)
   assert.equal(restored.listBots().find(b => b.id === first.id)?.permissionPreset, 'read-only')
-  const restoredNote = trackDisposable(t, new CeteMemoryService(data)).get(note.id)!
+  const restoredMemory = trackDisposable(t, new CeteMemoryService(data))
+  // The owner still sees that it never applied to the whole room.
+  assert.deepEqual(restoredMemory.list({ scope: 'room', status: 'pending' }).map((m: { projectId?: string; status: string }) => [m.projectId, m.status]), [[projectId, 'pending']])
+  const restoredNote = restoredMemory.get(note.id)!
   assert.equal(restoredNote.dmOnly, true)
   assert.equal(restoredNote.status, 'pending')
   const schedules = new DatabaseSync(join(data, 'schedules.sqlite'), { readOnly: true })

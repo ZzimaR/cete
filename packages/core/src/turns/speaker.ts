@@ -14,7 +14,7 @@ import { prepareHistory } from '../context/history.ts'
 import { countTokens } from '@cete/contracts/token-count.ts'
 import { currentDateHint } from '../context/date.ts'
 import type { ConversationMaintenance } from '../context/maintenance.ts'
-import type { AskOptions } from '../engine.ts'
+import type { AskOptions } from '../collaboration/conversation.ts'
 import { CeteError, errorMessage, isAbortError } from '../errors.ts'
 import type { AgentScheduler } from '../execution/scheduler.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
@@ -39,7 +39,7 @@ function isRoundtablePass(item: QueuedTurn, output: TurnOutput, replies: Message
   return previous?.status === 'done' && !previous.steps?.length && previous.text.trim() === text
 }
 
-interface SpeakerServices {
+export interface SpeakerServices {
   ctx: Context
   store: CeteStore
   usage: import('../usage.ts').UsageLedger
@@ -51,7 +51,7 @@ interface SpeakerServices {
   chatRunner: ChatTurnRunner
 }
 
-interface SpeakerRun {
+export interface SpeakerRun {
   runId: string
   target: BotRecord
   userMessage: MessageRecord

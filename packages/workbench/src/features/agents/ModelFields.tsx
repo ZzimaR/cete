@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { effortNames } from '@cete/contracts/reasoning.ts'
-import type { AvailableModelInfo, PublicBotRecord } from '@cete/contracts/types.ts'
+import { effortNames, nearestEffort } from '@cete/contracts/reasoning.ts'
+import type { AvailableModelInfo, ModelSelection, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi, type BotSavePayload } from '../../api/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { localize, t } from '../../i18n/index.ts'
@@ -17,7 +17,7 @@ interface ModelDraftOptions {
   desktop: boolean
   initial?: PublicBotRecord | null
   models: AvailableModelInfo[]
-  defaultSelection: { provider: string; model: string; reasoningEffort?: string } | null
+  defaultSelection: ModelSelection | null
 }
 
 export function useModelDraft({ desktop, initial, models, defaultSelection }: ModelDraftOptions) {
@@ -63,9 +63,7 @@ export function useModelDraft({ desktop, initial, models, defaultSelection }: Mo
       ? models.find(m => `${m.provider}::${m.id}` === nextKey)
       : (defaultSelection ? models.find(m => m.provider === defaultSelection.provider && m.id === defaultSelection.model) : undefined)
     const nextEfforts = nextModel?.reasoning?.efforts ?? []
-    if (!nextEfforts.some(e => e.id === reasoningEffort)) {
-      setReasoningEffort('')
-    }
+    setReasoningEffort(nearestEffort(nextEfforts.map(e => e.id), reasoningEffort) ?? '')
   }
 
   const testCustomModel = async () => {
