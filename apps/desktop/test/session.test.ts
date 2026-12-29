@@ -4,6 +4,8 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { CeteRuntime, CeteStore, registerCeteTools } from '../lib/test-runtime.mjs'
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
+import { desktopPolicies } from '@cete/contracts/desktop.ts'
+import { desktopApproval } from '../src/runtime/policy.ts'
 import { localAgents, permissions } from '../src/runtime/agent.ts'
 import type { Tool } from '../src/runtime/files.ts'
 import type { Input } from '@cete/core/runtime/model.ts'
@@ -108,21 +110,60 @@ function scripted(t: TestContext, script: (input: Input, index: number) => { tex
       yield { type: 'block-end' as const, block: { type: 'tool-call' as const, id: `c${inputs.length}-${index}`, name, arguments: JSON.stringify(args) } }
     }
   }, listModels: async () => [], listProviders: () => [] }
+  const approvals: string[] = []
   const services: Record<string, unknown> = {
-    agents: localAgents(model, async () => true, () => 5), llm: model, ceteDesktop: true, permissionPresets: permissions,
+    agents: localAgents(model, async ask => { approvals.push(ask.kind); return true }, () => 5), llm: model, ceteDesktop: true, permissionPresets: permissions,
     agentDefaultModel: { currentSelection: () => ({ provider, model: 'deepseek-flash' }) },
   }
   const runtime = trackDisposable(t, new CeteRuntime({
     tools: { register: () => () => {} }, get: (name: string) => services[name], effect() {},
   } as never, store, { memoryWritePolicy: 'manual', backgroundModelMode: 'off' }))
   const bot = store.saveBot({ name: 'Worker', mode: 'agent', permissionPreset: 'workspace-write', cwd, workspaceWriteCwds: [cwd] })
-  return { store, cwd, inputs, runtime, bot }
+  return { store, cwd, inputs, runtime, bot, approvals }
 }
+
+test('each desktop policy separates file edits, commands, web, extensions and roster changes', () => {
+  const expected = {
+    'read-only': ['deny', 'deny', 'ask', 'ask', 'ask'],
+    'workspace-write': ['ask', 'ask', 'ask', 'ask', 'ask'],
+    auto: ['allow', 'ask', 'allow', 'ask', 'ask'],
+    'danger-full-access': ['allow', 'allow', 'allow', 'ask', 'ask'],
+  }
+  for (const policy of desktopPolicies) {
+    const check = (kind: Parameters<typeof desktopApproval>[1]['kind'], tool: string) => desktopApproval(policy, { kind, tool })
+    assert.deepEqual([check('edit', 'edit'), check('tool', 'pwsh'), check('web', 'web_fetch'),
+      check('tool', 'ext_demo'), check('roster', 'cete_bot_manage')], expected[policy])
+    assert.equal(check('create', 'write'), check('edit', 'edit'))
+    assert.equal(check('tool', 'bash'), check('tool', 'pwsh'))
+    assert.equal(check('tool', 'unknown'), 'ask')
+  }
+})
+
+for (const permission of desktopPolicies) test(`desktop project grants and restrictions under ${permission}`, async t => {
+  const folder = realpathSync.native(testTempDir(t, 'cete-directory-'))
+  const other = realpathSync.native(testTempDir(t, 'cete-other-'))
+  const f = scripted(t, (_input, index) => index ? { text: 'done' } : { calls: [
+    ['write', { file_path: 'ok.txt', content: 'done' }],
+    ['write', { file_path: join(other, 'outside.txt'), content: 'no' }],
+    ['write', { file_path: '.env', content: 'no' }],
+    ['read', { file_path: '.env' }],
+  ] })
+  assert.deepEqual(new Set(f.runtime.getPermissionPresets()), new Set(desktopPolicies))
+  const session = f.store.createSession(f.bot.id, { title: 'Work', project: { cwd: folder }, permission })
+  await f.runtime.ask({ botIdOrName: f.bot.id, sessionId: session.id, text: 'write' })
+  assert.match(f.inputs[0]!.system!, /Desktop permissions/)
+  assert.equal(existsSync(join(folder, 'ok.txt')), permission !== 'read-only')
+  assert.equal(existsSync(join(other, 'outside.txt')), false)
+  assert.equal(existsSync(join(folder, '.env')), false)
+  assert.deepEqual(f.approvals, permission === 'workspace-write' ? ['create'] : [])
+  const reply = f.store.readAllMessages({ targetId: f.bot.id, sessionId: session.id }).at(-1)!
+  assert.deepEqual(reply.steps!.map(step => step.status), [permission === 'read-only' ? 'error' : 'done', 'error', 'error', 'error'])
+})
 
 test('plan mode refuses every change until the user starts the work', async t => {
   const f = scripted(t, (_input, index) => index % 2 ? { text: index === 1 ? '# Add a file\n\n1. Write a.txt' : '# Done\n\nWrote a.txt.' }
     : { calls: [['write', { file_path: 'a.txt', content: 'x' }], ['list', { path: '.' }]] })
-  const session = f.store.createSession(f.bot.id, { title: 'Work', planMode: true })
+  const session = f.store.createSession(f.bot.id, { title: 'Work', planMode: true, permission: 'danger-full-access' })
   const ask = (text: string) => f.runtime.ask({ botIdOrName: f.bot.id, sessionId: session.id, text })
   await ask('change it')
   const names = f.inputs[0]!.tools!.map(tool => tool.name)

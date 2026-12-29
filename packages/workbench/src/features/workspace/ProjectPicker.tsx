@@ -1,11 +1,12 @@
+import { FullAccessWarning } from '../agents/AccessFields.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { useId, useState } from 'react'
 import { isAgentPermissionPreset, type AgentPermissionPreset, type PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
-import { permissionOptions, permissionOptionOrder } from '../agents/permissionOptions.ts'
+import { defaultPermission, permissionSummary, permissionOptions, permissionOptionOrder } from '../agents/permissionOptions.ts'
 import { displayBotName, t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
-import { defaultPermission, permissionSummary, PickerMenu, ProjectAccess } from '../conversation/ComposerControls.tsx'
+import { PickerMenu, ProjectAccess } from '../conversation/ComposerControls.tsx'
 import type { ProjectNotes, ProjectRecord } from '@cete/contracts/projects.ts'
 import type { WorkSessions } from '../sessions/useWorkSessions.ts'
 import { folderKey, projectAt, projectName } from './projects.ts'
@@ -34,18 +35,19 @@ export function ProjectPicker({ bot, bots, sessions, presets, edit, onMoved }: {
   const recent = projects.filter(item => item.openedAtMs).sort((a, b) => b.openedAtMs! - a.openedAtMs!).slice(0, 24)
   const known = projects.map(item => item.cwd)
   const desktop = !!window.ceteDesktop
+  const options = permissionOptions(desktop)
   const room = bot.kind === 'room'
   const chat = !room && bot.mode === 'chat'
   const locked = !room && bot.permissionPreset === 'read-only'
   const preset = locked ? 'read-only' : row?.permission
   const label = chat ? t("仅对话") : !preset ? desktop && project ? t("只读") : permissionSummary(bot)
-    : desktop && preset === 'workspace-write' ? t("修改前确认")
-    : isAgentPermissionPreset(preset) ? permissionOptions[preset].title : undefined
+    : isAgentPermissionPreset(preset) ? options[preset].title : undefined
   const allowedPresets = permissionOptionOrder.filter(id => presets.includes(id) && (!room || id === 'read-only' ||
     desktop && project && id === 'workspace-write'))
   // A desktop project session starts read-only, so it has no agent default to follow.
   const follows = !desktop || !project
-  const inherited = follows ? allowedPresets.find(id => id === defaultPermission(bot)) : undefined
+  const own = follows ? defaultPermission(bot) : undefined
+  const inherited = own && allowedPresets.includes(own) ? own : undefined
   const close = (key = id) => document.getElementById(key)?.hidePopover()
   const run = async (fn: () => Promise<void>) => {
     if (busy) return
@@ -60,7 +62,7 @@ export function ProjectPicker({ bot, bots, sessions, presets, edit, onMoved }: {
     close()
   }
   const apply = (permission?: AgentPermissionPreset) => run(async () => {
-    if ((permission === 'danger-full-access' || permission === 'auto') && warning !== permission) {
+    if (!desktop && (permission === 'danger-full-access' || permission === 'auto') && warning !== permission) {
       setWarning(permission)
       return
     }
@@ -165,19 +167,22 @@ export function ProjectPicker({ bot, bots, sessions, presets, edit, onMoved }: {
     <ProjectAccess bot={bot} summary={label} menu={accessId} />
     <PickerMenu id={accessId} align="start" label={t("权限 · 仅当前会话")} onDismiss={back}>
       <div className="cete_project_choices">
-        {chat ? <small>{t("仅对话，不调用文件工具。需要修改文件时请切换到 Agent。")}</small> : locked ? <small>{t("智能体已设为只读，请在高级设置中调整。")}</small> : <>
+        {desktop && warning === 'danger-full-access' ? <FullAccessWarning cancel={() => setWarning(undefined)}
+          confirm={() => void apply(warning === inherited ? undefined : warning)} /> : chat ? <small>{t("仅对话，不调用文件工具。需要修改文件时请切换到 Agent。")}</small> : locked ? <small>{t("智能体已设为只读，请在高级设置中调整。")}</small> : <>
           {follows && !inherited && <button type="button" className="cete_menu_row" disabled={busy} aria-pressed={!preset} onClick={() => apply()}>
             <span>{room ? t("按成员各自的权限") : permissionSummary(bot)} <i className="cete_chip">{t("默认")}</i>
               <small>{room ? t("每位成员使用自己的权限设置。") : t("使用智能体自己的权限设置。")}</small></span>
             {!preset && <Icon name="check" size={15} />}</button>}
           {allowedPresets.map(id => {
-            const option = permissionOptions[id]
-            const ask = desktop && id === 'workspace-write'
+            const option = options[id]
             const current = (preset ?? (follows ? inherited : 'read-only')) === id
-            return <button type="button" className="cete_menu_row" key={id} disabled={busy} aria-pressed={current} onClick={() => apply(id === inherited ? undefined : id)}>
-              <span>{warning === id ? t("确认启用高权限") : ask ? t("修改前确认") : option.title}
+            return <button type="button" className="cete_menu_row" key={id} disabled={busy} aria-pressed={current} onClick={() => {
+              if (desktop && option.danger && !current) setWarning(id)
+              else void apply(id === inherited ? undefined : id)
+            }}>
+              <span><span>{warning === id ? t("确认启用高权限") : option.title}</span>
                 {id === inherited && <> <i className="cete_chip">{t("默认")}</i></>}
-                <small>{ask ? t("每次写入主目录前询问，成员只读限制仍生效。") : option.desc}</small></span>
+                <small>{option.desc}</small></span>
               {current && <Icon name="check" size={15} />}</button>
           })}
         </>}

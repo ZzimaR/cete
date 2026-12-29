@@ -1,3 +1,4 @@
+import { grantsWrite } from '@cete/contracts/desktop.ts'
 import { randomUUID } from 'node:crypto'
 import {
   closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync,
@@ -201,8 +202,8 @@ export function inspectChange(store: CeteStore, target: string, sid: string | un
   const owner = store.requireBot(target)
   const writable = session.archivedAtMs === undefined && actor.permissionPreset !== 'read-only' &&
     session.permission !== 'read-only' && (target === actor.id || owner.memberIds.includes(actor.id)) &&
-    (!desktop || (session.project ? session.permission === 'workspace-write' :
-      !owner.cwd || (session.permission === 'workspace-write' && target === actor.id) ||
+    (!desktop || (session.project ? grantsWrite(session.permission) :
+      !owner.cwd || (grantsWrite(session.permission) && target === actor.id) ||
       (owner.workspaceWriteCwds ?? [owner.cwd]).includes(root)))
   const release = tryClaimExecution(store.dataDir, 'file', lockKey(join(root, v.file)))
   if (!release) conflict()

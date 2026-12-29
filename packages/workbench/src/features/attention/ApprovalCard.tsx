@@ -72,7 +72,7 @@ export function ApprovalCard({ item, bot, here, more = 0, onOpen, decide }: {
         {more > 0 && <small>{t("另有 {count} 项等你批准", { count: more })}</small>}
         <button type="button" className="cete_btn" disabled={busy} onClick={() => void answer('deny')}>{t("拒绝")}</button>
         {item.canRemember && <button type="button" className="cete_btn" disabled={busy}
-          title={item.rememberFor !== undefined ? t("{name} 在本会话中再运行「{command}」时不再询问。重启后失效。", { name, command: item.rememberFor })
+          title={item.rememberFor !== undefined ? t("{name} 在本会话的同一目录中再运行「{command}」时不再询问。重启后失效。", { name, command: item.rememberFor })
             : item.kind === 'web' ? t("{name} 在本会话中搜索和读取网页时不再询问。重启后失效。", { name })
             : t("{name} 在本会话中修改已授权目录时不再询问。重启后失效。", { name })}
           onClick={() => void answer('allow-session')}>{item.rememberFor === undefined || item.rememberFor.length > 40 ? t("本会话都允许")

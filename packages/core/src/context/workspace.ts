@@ -1,3 +1,4 @@
+import { grantsWrite } from '@cete/contracts/desktop.ts'
 import type { SessionRecord } from '@cete/contracts/sessions/catalog.ts'
 import { inspectPhysicalDirectory } from '../workspace-paths.ts'
 import { CeteError } from '../errors.ts'
@@ -33,16 +34,16 @@ export function desktopFolderGrants(store: CeteStore, workspace: ReturnType<type
   const owner = room ?? speaker
   const rolePolicy = permissionSnapshot(speaker)
   const roomPolicy = permissionSnapshot(room)
-  const access = (row: SessionRecord) => JSON.stringify([row.project, row.permission, row.archivedAtMs])
+  const access = (row: SessionRecord) => JSON.stringify([row.project, row.permission, row.planMode, row.archivedAtMs])
   const permitted = session?.project
-    ? session.permission === 'workspace-write' ? [workspace.cwd] : []
-    : session?.permission === 'workspace-write' && !room ? [workspace.cwd]
+    ? grantsWrite(session.permission) ? [workspace.cwd] : []
+    : grantsWrite(session?.permission) && !room ? [workspace.cwd]
     : owner.cwd ? owner.workspaceWriteCwds ?? [workspace.cwd]
     : [workspace.cwd, ...(owner.workspaceWriteCwds ?? [])]
   return {
     role: speaker.name, roleId: speaker.id, room: room?.name, managed: !(session?.project ?? owner).cwd,
     extraCwds: workspace.extraCwds,
-    writeCwds: session?.permission === 'read-only' || speaker.permissionPreset === 'read-only' || inspectOnly ? [] : permitted,
+    writeCwds: session?.planMode || session?.permission === 'read-only' || speaker.permissionPreset === 'read-only' || inspectOnly ? [] : permitted,
     // A message also updates updatedAtMs. Only permission changes invalidate the running turn.
     current: () => permissionSnapshot(store.getBot(speaker.id)) === rolePolicy &&
       (!room || permissionSnapshot(store.getBot(room.id)) === roomPolicy) &&

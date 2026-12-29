@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { Chunk, Message } from '@cete/core/runtime/model.ts'
 import { StepLog, type ToolProgress } from '@cete/core/turns/steps.ts'
+import { DEFAULT_SUBAGENTS } from '@cete/contracts/tools.ts'
 import { tool, type Tool } from './files.ts'
 
-/** A subagent may split its own part once more. Deeper trees cost more than they find. */
-export const MAX_DEPTH = 2
 const SHOWN_STEPS = 60
 const PROGRESS_MS = 400
 
@@ -22,7 +21,6 @@ export const subagentPrompt = (kind: SubagentKind) => prompts[kind] +
 /** Runs one child turn on its own record. The host decides about tools, folders and approvals. */
 export type OpenSubagent = (options: {
   kind: SubagentKind
-  depth: number
   history: Message[]
   emit: (type: string, data: unknown) => void
   frame: (value: { type: 'start' } | { type: 'chunk'; chunk: Chunk }) => void
@@ -32,11 +30,13 @@ interface Child {
   kind: SubagentKind
   description: string
   history: Message[]
+  pending?: string[]
   active?: ReturnType<OpenSubagent>
 }
 
 interface SubagentHost {
-  depth: number
+  limit?: () => number
+  changes?: EventTarget
   open: OpenSubagent
   hold(work: Promise<string>): void
   emit: (type: string, data: unknown) => void
@@ -46,7 +46,7 @@ interface SubagentHost {
 const words = (text: string): Message => ({ role: 'user', content: [{ type: 'text', text }] })
 
 /** Every subagent runs beside the reply that started it. Its report arrives as a message. */
-export function subagentTool({ depth, open, hold, emit, signal }: SubagentHost): Tool {
+export function subagentTool({ limit = () => DEFAULT_SUBAGENTS, changes, open, hold, emit, signal }: SubagentHost): Tool {
   const children = new Map<string, Child>()
 
   async function work(id: string, child: Child, callId: string, task: string): Promise<string> {
@@ -59,27 +59,27 @@ export function subagentTool({ depth, open, hold, emit, signal }: SubagentHost):
       emit('tool/progress', { callId, status, steps: log.steps.slice(-SHOWN_STEPS).map(step => ({ ...step })), text } satisfies ToolProgress)
     }
     let reply = ''
-    const run = child.active = open({
-      kind: child.kind, depth: depth + 1, history: child.history,
-      // The parent waits for this, so a sign of life here counts for it too.
-      frame: () => progress('running'),
-      emit(type, data) {
-        const value = data as Record<string, unknown>
-        if (type === 'tool/call') log.call(value)
-        else if (type === 'tool/result') log.result(value, () => false)
-        else if (type === 'tool/progress') log.progress(value as unknown as ToolProgress)
-        else if (type === 'turn/usage' || type === 'turn/waiting') emit(type, data)
-        else if (type === 'assistant/message') {
-          emit('turn/usage', { usage: value.usage })
-          const { content } = value.message as Message
-          const text = content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n')
-          if (text) reply = text
-        }
-        progress('running')
-      },
-    })
     const heading = `[Subagent report] id ${id}, ${child.kind}, "${child.description}"`
     try {
+      const run = child.active = open({
+        kind: child.kind, history: child.history,
+        // The parent waits for this, so a sign of life here counts for it too.
+        frame: () => progress('running'),
+        emit(type, data) {
+          const value = data as Record<string, unknown>
+          if (type === 'tool/call') log.call(value)
+          else if (type === 'tool/result') log.result(value, () => false)
+          else if (type === 'tool/progress') log.progress(value as unknown as ToolProgress)
+          else if (type === 'turn/usage' || type === 'turn/waiting') emit(type, data)
+          else if (type === 'assistant/message') {
+            emit('turn/usage', { usage: value.usage })
+            const { content } = value.message as Message
+            const text = content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n')
+            if (text) reply = text
+          }
+          progress('running')
+        },
+      })
       run.steer(words(task))
       progress('running')
       await run.whenIdle()
@@ -91,13 +91,13 @@ export function subagentTool({ depth, open, hold, emit, signal }: SubagentHost):
       progress('error', reason)
       return `${heading}\nIt stopped early: ${reason}${reply ? '\n\nIts last words:\n' + reply : ''}`
     } finally {
+      child.active?.dispose()
       child.active = undefined
-      run.dispose()
     }
   }
 
   const start = tool('subagent', [
-    'Hand one part of the task to a subagent that works on its own and reports back. Start several at once for independent parts.',
+    'Hand one part of the task to a subagent that works on its own and reports back. Start independent parts together. Extra tasks queue automatically, so do not wait for a free slot. Subagents cannot start other subagents.',
     'explore only reads and searches. general has your tools and permissions.',
     'It knows nothing about this conversation, so the prompt must contain everything it needs: the goal, the paths, what to return, and that it should or should not change files.',
     'Never let two of them change the same files. Do small things yourself.',
@@ -108,6 +108,10 @@ export function subagentTool({ depth, open, hold, emit, signal }: SubagentHost):
     if (args.id !== undefined) {
       const child = children.get(String(args.id))
       if (!child) throw Error('没有找到这个子任务。它只在派出它的这次回复里有效。')
+      if (child.pending) {
+        child.pending.push(text)
+        return `Updated queued task ${String(args.id)}.`
+      }
       if (child.active) {
         if (child.active.steer(words(text))) return `Sent to ${String(args.id)}, which is still working.`
         throw Error('这个子任务正在收尾，请等它的结果再继续。')
@@ -121,7 +125,7 @@ export function subagentTool({ depth, open, hold, emit, signal }: SubagentHost):
     const child: Child = { kind, description: String(args.description).trim().slice(0, 120), history: [] }
     children.set(id, child)
     launch(id, child, exec.callId, text)
-    return `Started ${id}. Its report arrives when it is done.`
+    return `Submitted ${id}. Its report arrives when it is done.`
   }, {
     kind: { type: 'string', description: 'explore or general. Defaults to general.' },
     description: { type: 'string', description: 'The part in a few words. The user sees it, so write it in the language of their request.' },
@@ -129,12 +133,36 @@ export function subagentTool({ depth, open, hold, emit, signal }: SubagentHost):
     id: { type: 'string', description: 'Ask an earlier subagent of this reply to go on. It remembers its work.' },
   })
 
+  // One FIFO per reply, shared by new tasks and follow-ups.
+  const queue: { start(): void; cancel(): void }[] = []
+  let running = 0
+  function drain() {
+    while (!signal.aborted && queue.length && running < limit()) queue.shift()!.start()
+  }
+  changes?.addEventListener('change', drain, { signal })
+  signal.addEventListener('abort', () => {
+    for (const entry of queue.splice(0)) entry.cancel()
+  }, { once: true })
+
   function launch(id: string, child: Child, callId: string, task: string) {
-    // Let the call return first, so its result does not overwrite the progress.
-    hold(new Promise(resolve => setTimeout(resolve, 0)).then(() => {
-      signal.throwIfAborted()
-      return work(id, child, callId, task)
-    }))
+    const pending = child.pending = [task]
+    // Register the wait now, but publish progress only after the launch receipt.
+    hold(new Promise<string>((resolve, reject) => setTimeout(() => {
+      if (signal.aborted) return reject(signal.reason)
+      queue.push({
+        cancel: () => reject(signal.reason),
+        start() {
+          running++
+          child.pending = undefined
+          work(id, child, callId, pending.join('\n\n')).then(resolve, reject).finally(() => {
+            running--
+            drain()
+          })
+        },
+      })
+      drain()
+      if (child.pending) emit('tool/progress', { callId, status: 'running', queued: true } satisfies ToolProgress)
+    }, 0)))
   }
   start.concurrent = true
   return start

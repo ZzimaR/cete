@@ -4,13 +4,13 @@
  */
 export const sharedColors = {
   /** Links, badges and the Cete mark. */
-  brand: ['#2e5be8', '#709bff'],
-  ok: ['#157a49', '#52d191'],
-  err: ['#c8233c', '#ff8f9f'],
+  brand: ['#2955df', '#709bff'],
+  ok: ['#117143', '#52d191'],
+  err: ['#be2036', '#ff8f9f'],
   /** Waiting for the user, or worth a second look. */
-  amber: ['#a34d08', '#f5bd5c'],
+  amber: ['#a04a05', '#f5bd5c'],
   done: ['#4f46e5', '#a5b4fc'],
-  sky: ['#2563eb', '#60a5fa'],
+  sky: ['#2058d9', '#60a5fa'],
   peach: ['#c25e1e', '#f4a261'],
   /** The light on the pier. */
   lamp: ['#eda63a', '#f5bd5c'],

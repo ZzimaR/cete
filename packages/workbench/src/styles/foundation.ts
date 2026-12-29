@@ -44,7 +44,6 @@ export const foundationStyles = `
   --cete-scrim: var(--dsw-alias-bg-mask-1, #0000005c);
   /* A raised card, and the selected row or tab. */
   --cete-shadow-card: 0 2px 5px #19181508, 0 10px 30px -10px #19181530;
-  --cete-shadow-selected: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 .5px var(--cete-line);
   /* Motion: color changes, things that move or open, and small one-off gestures. */
   --cete-fast: .14s;
   --cete-move: .2s;

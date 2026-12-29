@@ -43,7 +43,7 @@ pnpm run desktop:dev
 
 Agent 可以在它的多个目录中列出、读取和搜索 UTF-8 文本。新附加的目录默认只读。
 
-- **写入要同时满足三个条件**：智能体有权限、该目录允许写入、你批准了这次操作。目录重叠时，以最具体的授权为准。
+- **写入要同时满足三个条件**：智能体有权限、该目录允许写入、当前批准规则允许这次操作。目录重叠时，以最具体的授权为准。
 - **批准** 显示在对应会话的输入框上方和收件箱。可以只允许一次，也可以在本会话内都允许。会话授权只是不再询问，重启后失效。
 - **读取和搜索。** 单个文件最大 10 MB，长文件分页读取。按文件名或正则表达式搜索时跳过 Git 忽略的文件。`.env`、私钥等受保护的文件不能读取，也不会出现在搜索结果里。
 - **修改。** 单个文件最大 1 MB，保留原来的换行和 BOM。其他文件里的疑似密钥会先打码再给模型看，写回打码内容会被拒绝。
@@ -52,13 +52,23 @@ Agent 可以在它的多个目录中列出、读取和搜索 UTF-8 文本。新�
 
 ## 命令、联网和子智能体
 
-- **运行命令。** Windows 上使用 PowerShell，macOS 和 Linux 使用 bash 或 zsh。每条命令运行前都要你批准，只读的智能体没有这个工具。
+点输入框旁的盾牌切换当前私聊的权限。新打开的项目只读。群聊沿用成员权限，不能解除成员的只读限制。
+
+| 权限 | 写入已授权目录 | 运行命令 | 联网 |
+| --- | --- | --- | --- |
+| 只读 | 禁止 | 禁止 | 询问 |
+| 每次询问（默认） | 询问 | 询问 | 询问 |
+| 自动改文件 | 允许 | 询问 | 允许 |
+| 完全放行（需确认） | 允许 | 允许 | 允许 |
+
+- **查看文件。** 工作区内读取、列目录和搜索不询问。简单的单路径命令如 `Get-Content README.md`、`cat README.md` 和 `ls` 直接使用文件工具，遵守路径保护、工具禁用和密钥打码规则。管道、重定向、脚本等按命令处理。
+- **运行命令。** Windows 上使用 PowerShell，macOS 和 Linux 使用 bash 或 zsh。只读、计划模式和只读子智能体不能运行命令。扩展和修改名单每次都要单独批准。
 - **没有沙箱。** 命令使用你的系统账户权限，批准后可以读写工作目录以外的文件，也能联网。拿不准的命令请拒绝。
-- **本会话都允许。** 对 Git、npm、pnpm、Cargo 这类程序，记住的是子命令，例如 `git status`。其他程序、连在一起的命令，以及带强制参数的命令，只记住完全相同的一条。重启后失效。
+- **本会话都允许。** 对 Git、npm、pnpm、Cargo 这类程序，只在同一目录、同一终端中记住子命令，例如 `git status`。其他程序、连在一起的命令，以及带强制参数的命令，只记住完全相同的一条。重启后失效。
 - **超时和后台。** 命令默认运行 2 分钟，之后转到后台，智能体最多再等到 10 分钟。标明在后台运行的命令会一直运行，显示在输入框上方，可以随时停止。退出应用会停止全部命令。
 - **环境变量。** 命令能看到你的环境变量，看不到 Cete 自己的设置和 `DEEPSEEK_API_KEY`。输出里的疑似密钥会先打码再给模型看。
 - **联网。** 搜索词会发给 Parallel，它不可用时发给 Exa。两者都不用密钥，次数由对方限制。读网页只支持公开的文字页面，不能登录，也不能访问本机和局域网。选「本会话都允许」后，这个会话里的搜索和所有网页都不再询问。
-- **子智能体。** 数量没有上限，最多嵌套两层，费用计入当前回复。它们和主智能体使用相同的目录和权限，停止回复时一起停止。
+- **子智能体。** 每条回复默认同时运行 3 个，设置中可选 1 到 8 个。其余按顺序排队，群聊中每位成员单独计数。子智能体不能再派子智能体，权限不超过主智能体，费用计入当前回复。停止回复也会取消排队任务。
 - **项目说明。** 每个目录读取一份 `AGENTS.md` 或 `CLAUDE.md`，最多 32 KB，疑似密钥会打码。
 
 ## 数据和备份
@@ -176,7 +186,7 @@ You can write a message before you have a key. Sending opens the same form, and 
 
 An agent can list, read and search UTF-8 text in its folders. Newly added folders are read-only by default.
 
-- **A write needs all three**: the agent's permission, write access to that folder and your approval. When folders overlap, the most specific grant applies.
+- **A write needs all three**: the agent’s permission, write access to that folder and approval under the current policy. When folders overlap, the most specific grant applies.
 - **Approvals** appear above the message box of the conversation and in the inbox. Allow one write, or every write in the session. A session grant only skips the question and ends on restart.
 - **Reading and search.** Files can be up to 10 MB, and long files are read in pages. Searches by name or regular expression skip files ignored by Git. Protected files such as `.env` and private keys cannot be read and never appear in results.
 - **Edits.** Files can be up to 1 MB and keep their line endings and byte order mark. Likely secrets in other files are redacted before the model sees them, and writing the redacted text back is refused.
@@ -185,13 +195,23 @@ An agent can list, read and search UTF-8 text in its folders. Newly added folder
 
 ### Commands, web access and subagents
 
-- **Running commands.** Windows uses PowerShell. macOS and Linux use bash or zsh. You approve every command before it runs, and read-only agents do not have this tool.
+Use the shield by the message box to change access for a direct chat. Newly opened projects start read-only. Rooms respect individual member permissions, including read-only restrictions.
+
+| Access | Write in authorized folders | Run commands | Web access |
+| --- | --- | --- | --- |
+| Read-only | Deny | Deny | Ask |
+| Always ask (default) | Ask | Ask | Ask |
+| Auto-edit | Allow | Ask | Allow |
+| Full access (confirm first) | Allow | Allow | Allow |
+
+- **Inspect files.** Workspace reads, listings and searches need no prompt. Simple single-path commands such as `Get-Content README.md`, `cat README.md` and `ls` use file tools directly, with the same path protections, tool restrictions and secret redaction. Pipelines, redirections and scripts follow command rules.
+- **Running commands.** Windows uses PowerShell. macOS and Linux use bash or zsh. Read-only agents, plan mode and explorers cannot run commands. Extensions and roster changes always need separate approval.
 - **No sandbox.** Commands run with your system account. Once approved, they can read and write outside the workspace and use the network. Decline a command you are unsure about.
-- **Allow in this session.** For programs such as Git, npm, pnpm and Cargo this covers the subcommand, for example `git status`. For other programs, chained commands and force flags it covers that exact command only. It ends on restart.
+- **Allow in this session.** For programs such as Git, npm, pnpm and Cargo this covers the subcommand, for example `git status`. For other programs, chained commands and force flags it covers that exact command only. A grant applies only in the same folder and shell and ends on restart.
 - **Timeouts and background.** A command runs for 2 minutes by default and then moves to the background, where the agent waits until 10 minutes have passed. A command started in the background keeps running and is shown above the message box, where you can stop it. Quitting the app stops all commands.
 - **Environment.** Commands see your environment variables, but not Cete's own settings or `DEEPSEEK_API_KEY`. Likely secrets in the output are redacted before the model sees them.
 - **Web access.** Search terms go to Parallel, or to Exa when Parallel is unavailable. Neither needs a key, and both limit use. Only public text pages can be read, without signing in, and never this computer or the local network. Allowing web access for a session covers all searches and pages in it.
-- **Subagents.** There is no limit on their number. They can nest two levels deep, and their cost counts toward the reply. They share the folders and permissions of the agent that started them and stop when you stop the reply.
+- **Subagents.** Each reply runs up to 3 at once by default. Choose 1–8 in Settings. Others queue in order, separately for each room member. Children cannot start more children or exceed their parent’s access. Their cost counts toward the reply. Stopping the reply cancels queued work too.
 - **Project instructions.** Each folder contributes one `AGENTS.md` or `CLAUDE.md` of up to 32 KB, with likely secrets redacted.
 
 ### Data and backups

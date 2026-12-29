@@ -305,6 +305,8 @@ export interface ToolStep {
   /** Short, truncated preview of the raw JSON arguments. */
   argsPreview: string
   status: 'running' | 'done' | 'error'
+  /** Waiting for an available subagent slot. */
+  queued?: boolean
   /** Short, truncated preview of the tool result text. */
   resultPreview?: string
   permissionIssue?: import('./permissionIssues.ts').PermissionIssue

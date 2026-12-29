@@ -158,7 +158,7 @@ export class ApprovalDesk {
   }
 }
 
-function grantKey(scope: ApprovalScope, { kind, rememberFor }: ApprovalAsk) {
-  const subject = rememberFor !== undefined ? 'command:' + rememberFor : kind === 'web' ? kind : 'files'
+function grantKey(scope: ApprovalScope, { kind, rememberFor, tool, path }: ApprovalAsk) {
+  const subject = rememberFor !== undefined ? JSON.stringify(['command', tool, path, rememberFor]) : kind === 'web' ? kind : 'files'
   return [scope.targetId, scope.sessionId ?? '', scope.botId, subject].join('\0')
 }

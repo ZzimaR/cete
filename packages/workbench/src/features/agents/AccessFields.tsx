@@ -1,10 +1,20 @@
 import { desktopPolicies } from '@cete/contracts/desktop.ts'
-import type { Dispatch, SetStateAction } from 'react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { AgentPermissionPreset } from '@cete/contracts/types.ts'
+import { Notice } from '../../components/ui/Notice.tsx'
 import { TagChipsInput } from '../../components/ui/ui.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { localize, t } from '../../i18n/index.ts'
 import { permissionOptions, permissionOptionOrder } from './permissionOptions.ts'
+
+export function FullAccessWarning({ confirm, cancel }: { confirm(): void; cancel(): void }) {
+  return <Notice tone="warning" title={t("确认完全放行？")} actions={<>
+    <button type="button" className="cete_btn cete_btn_sm" onClick={cancel}>{t("取消")}</button>
+    <button type="button" className="cete_btn cete_btn_sm" onClick={confirm}>{t("确认放行")}</button>
+  </>}>
+    {t("命令没有沙箱，会以你的系统账户运行，可读写工作区外的文件。子智能体也会继承此权限。仅对可信任务开启。")}
+  </Notice>
+}
 
 export function PermissionField({ desktop, permission, permissionPresets, openPermissions, setPermission }: {
   desktop: boolean
@@ -13,6 +23,12 @@ export function PermissionField({ desktop, permission, permissionPresets, openPe
   openPermissions: boolean
   setPermission: (value: AgentPermissionPreset | '') => void
 }) {
+  const [confirming, setConfirming] = useState(false)
+  const options = permissionOptions(desktop)
+  const choose = (id: AgentPermissionPreset | '') => {
+    setConfirming(false)
+    setPermission(id)
+  }
   const missingPermission = Boolean(permission && !permissionPresets.includes(permission))
   const choices: readonly AgentPermissionPreset[] = desktop ? desktopPolicies : permissionOptionOrder
   return (
@@ -24,14 +40,14 @@ export function PermissionField({ desktop, permission, permissionPresets, openPe
           className="cete_filter_pill cete_perm_default_btn"
           data-active={permission === ''}
           disabled={!permissionPresets.length && !permission}
-          onClick={() => setPermission('')}
+          onClick={() => choose('')}
         >
           {desktop ? t("跟随桌面默认设置") : t("跟随 DSH 默认设置")}
         </button>
       </div>
       <div className="cete_perm_grid" role="radiogroup" aria-label={t("执行权限")}>
         {choices.map((id, idx) => {
-          const card = permissionOptions[id]
+          const card = options[id]
           const available = permissionPresets.includes(id)
           const active = permission === id
           return (
@@ -45,23 +61,23 @@ export function PermissionField({ desktop, permission, permissionPresets, openPe
               className="cete_perm_card"
               data-active={active}
               data-danger={card.danger || undefined}
-              onClick={() => setPermission(id)}
+              onClick={() => desktop && card.danger && !active ? setConfirming(true) : choose(id)}
             >
               <span className="cete_perm_card_head">
                 <span className="cete_perm_card_title">{card.title}</span>
                 {card.danger ? <span className="cete_chip" data-tone="error">{t("高权限")}</span> : null}
                 {!available ? <span className="cete_chip">{t("不可用")}</span> : null}
               </span>
-              <span className="cete_perm_card_desc">{desktop && id === 'workspace-write'
-                ? t("可以修改工作区内的文件并运行命令，每次都会先问你。命令不受工作区限制，批准前请看清内容。") : card.desc}</span>
+              <span className="cete_perm_card_desc">{card.desc}</span>
             </button>
           )
         })}
       </div>
-      <span className="cete_hint" role="status" style={missingPermission || permission === 'danger-full-access' ? { color: 'var(--cete-err)' } : undefined}>
-        {desktop ? permission === 'read-only' ? t("只能查看和搜索工作区文件，不能运行命令。联网前会先问你。") : t("可以修改工作区内的文件并运行命令，每次都会先问你。命令不受工作区限制，批准前请看清内容。")
+      {confirming && <FullAccessWarning cancel={() => setConfirming(false)} confirm={() => choose('danger-full-access')} />}
+      <span className="cete_hint" role="status">
+        {desktop ? t("扩展和名单修改始终逐次确认。命令没有沙箱，可访问工作区外的文件。")
           : missingPermission ? t("所选预设已不可用，执行将暂停。请重新选择或恢复对应插件。")
-          : permission ? permissionOptions[permission].hint ?? permissionOptions[permission].desc
+          : permission ? options[permission].hint ?? options[permission].desc
           : permissionPresets.length ? t("沿用 DSH 的会话权限。")
           : t("当前宿主未提供可选权限，将沿用 DSH 的会话设置。")}
       </span>

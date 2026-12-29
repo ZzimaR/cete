@@ -25,6 +25,7 @@ const requests = new Map<number, AbortController>()
 const approve: Approve = async (request, signal) =>
   await runtime!.approvals.request(request, signal) === 'allowed-once'
 
+const subagentChanges = new EventTarget()
 let settings: DesktopSettings
 let keys: Record<string, string> = {}
 let language: Language
@@ -61,7 +62,9 @@ const services: Record<string, unknown> = {
 }
 
 function configure(data: Extract<Command, { kind: 'configure' }>) {
+  const previousLimit = settings?.maxSubagents
   settings = data.settings
+  if (previousLimit !== settings.maxSubagents) subagentChanges.dispatchEvent(new Event('change'))
   keys = data.keys
   language = data.language
   Object.assign(config, readCeteConfig(settings.config), { dataDir: settings.dataDir, defaultProvider: settings.provider })
@@ -70,7 +73,8 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
   const profile = realpathSync.native(dirname(settings.dataDir))
   const catalog = extensions = extensionCatalog(profile, approve, browser.read, () => send({ kind: 'extensions-invalid' }))
   services.agents = localAgents(llm, approve, () => settings.maxToolSteps,
-    { tools: sharedTools, ripgrep, profile: () => profile, ...catalog, web: true, terminal: { shell, commands,
+    { maxSubagents: () => settings.maxSubagents, subagentChanges,
+      tools: sharedTools, ripgrep, profile: () => profile, ...catalog, web: true, terminal: { shell, commands,
       onFinished(run) {
         const { owner, command } = run.input
         if (owner.resumable) void runtime?.resumeAfterCommand(owner, commandNotice(run), { command, exitCode: run.exitCode })

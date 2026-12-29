@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
 import type { Block, Call, Input, Message } from '@cete/core/runtime/model.ts'
+import type { DesktopPolicy } from '@cete/contracts/desktop.ts'
+import { inspection } from '../src/runtime/policy.ts'
 import { localAgents } from '../src/runtime/agent.ts'
 import { Commands, type CommandRun } from '../src/runtime/commands.ts'
 import type { Approve } from '../src/runtime/files.ts'
@@ -18,7 +20,8 @@ interface Step { calls?: [name: string, args: object][]; text?: string }
 /** Plays a fixed script, one entry for each model request. */
 async function run(t: TestContext, script: (Step | ((input: Input) => Step))[], options: {
   approve?: Approve
-  permission?: 'read-only' | 'workspace-write'
+  permission?: DesktopPolicy
+  deny?: string[]
   onFinished?: (run: CommandRun) => void
   cwd?: string
 } = {}) {
@@ -45,7 +48,7 @@ async function run(t: TestContext, script: (Step | ((input: Input) => Step))[], 
   const owner = { targetId: 'bot-1', botId: 'bot-1', sessionId: 's1', resumable: true }
   const { agent } = trackDisposable(t, await service.create({
     sessionId: 'host', meta: { cwd, cetePermission: options.permission, ceteTurn: owner },
-    agentOptions: { model: 'm' }, signal: new AbortController().signal, async setup() {},
+    agentOptions: { model: 'm' }, signal: new AbortController().signal, async setup(ctx: any) { if (options.deny) ctx.get('tools').restrict({ deny: options.deny }) },
   }))
   return { agent, cwd, commands, requests, offered, results: () => requests.at(-1)!.filter(message => message.role === 'tool').map(words) }
 }
@@ -79,6 +82,47 @@ test('each command is approved first, and a refusal or a secret stops it from ru
   assert.doesNotMatch(asked[1]!.detail!, /abcdefghijkl/)
   assert.match(f.results()[0]!, /未批准/)
   assert.equal(f.commands.active, false)
+})
+
+test('only literal reads are translated, never chains, redirections, substitutions or arbitrary flags', () => {
+  assert.deepEqual(inspection('Get-Content -Raw -Encoding utf8 -LiteralPath "src/a b.ts"', 'pwsh'), { tool: 'read', path: 'src/a b.ts' })
+  assert.deepEqual(inspection('cat -- "a b"', 'bash'), { tool: 'read', path: 'a b' })
+  for (const name of ['pwsh', 'bash'] as const) {
+    for (const command of ['cat a > b', 'cat a | echo b', 'cat a && echo b', 'cat a; echo b', 'cat $(echo a)',
+      'cat a\nls', 'cat *.ts', 'ls -l', 'cat a b', 'Get-Content -Wait a']) assert.equal(inspection(command, name), undefined, command)
+  }
+})
+
+test('simple shell reads enforce resource and tool permissions without launching a program', async t => {
+  const asked: string[] = []
+  const f = await run(t, [
+    { calls: ['cat "read me.txt"', 'ls', 'cat .env', 'cat ../outside', 'cat x > y'].map(command => [shell.name, { command }]) },
+    { text: 'done' },
+  ], { approve: async ask => { asked.push(ask.detail); return false } })
+  writeFileSync(join(f.cwd, 'read me.txt'), 'ok sk-abcdefghijklmnopqrstuvwxyz123456')
+  writeFileSync(join(f.cwd, '.env'), 'private')
+  t.mock.method(f.commands, 'start', () => { throw Error('unexpected shell') })
+  await f.agent.whenIdle()
+  assert.deepEqual(asked, ['cat x > y'])
+  assert.match(f.results()[0]!, /^ok .*REDACTED/)
+  assert.doesNotMatch(f.results().join(' '), /abcdef|private/)
+  assert.equal(f.results()[1], 'read me.txt')
+  assert.match(f.results()[2]!, /受保护/)
+  assert.match(f.results()[3]!, /工作区/)
+  const denied = await run(t, [{ calls: [[shell.name, { command: 'cat x' }]] }, { text: 'done' }], { deny: ['read'] })
+  await denied.agent.whenIdle()
+  assert.match(denied.results()[0]!, /未授权/)
+})
+
+test('auto still asks about commands and confirmed full access skips the prompt', async t => {
+  for (const permission of ['auto', 'danger-full-access'] as const) {
+    let asks = 0
+    const f = await run(t, [{ calls: [[shell.name, { command: 'echo hello' }]] }, { text: 'done' }],
+      { permission, approve: async () => { asks++; return true } })
+    await f.agent.whenIdle()
+    assert.match(f.results()[0]!, /hello/)
+    assert.equal(asks, permission === 'auto' ? 1 : 0)
+  }
 })
 
 test('a read-only agent has no terminal', async t => {

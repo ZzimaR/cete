@@ -93,9 +93,15 @@ export class AgentTurnRunner {
     const workspace = resolveWorkingDirectory(this.deps.store, bot, collabContext?.room, session)
     // A room or a delegated turn cannot elevate an individual member's policy.
     const planning = session.planMode === true
-    const permission = planning || bot.permissionPreset === 'read-only' || session.permission === 'read-only' ? 'read-only'
-      : targetId === bot.id ? session.permission ?? bot.permissionPreset : bot.permissionPreset
     const desktop = safeGetService(this.deps.ctx, 'ceteDesktop') === true
+    const grants = desktop
+      ? desktopFolderGrants(this.deps.store, workspace, bot, collabContext?.room, liveState?.inspectOnly, session)
+      : undefined
+    const readOnly = planning || grants?.writeCwds.length === 0 ||
+      bot.permissionPreset === 'read-only' || session.permission === 'read-only'
+    const permission = readOnly ? 'read-only'
+      : targetId === bot.id ? session.permission ?? bot.permissionPreset
+      : desktop && session.permission === 'workspace-write' ? 'workspace-write' : bot.permissionPreset
 
     const journal = new ChangeJournal(this.deps.store, session, workspace.cwd, bot.id, desktop)
     let inheritedParent: SessionId | undefined = parentSessionId
@@ -152,8 +158,8 @@ export class AgentTurnRunner {
         meta: {
           cwd: workspace.cwd,
           ...(desktop ? {
-            ceteWorkspace: desktopFolderGrants(this.deps.store, workspace, bot, collabContext?.room, liveState?.inspectOnly, session),
-            cetePermission: liveState?.inspectOnly ? 'read-only' : permission,
+            ceteWorkspace: grants,
+            cetePermission: permission,
             ceteTurn: {
               targetId, botId: bot.id, contextWindow: route.contextWindow,
               ...(collabContext?.sessionId ? { sessionId: collabContext.sessionId } : {}),
@@ -189,7 +195,7 @@ export class AgentTurnRunner {
           } else coordinateFileWrites(agentCtx, this.deps.store.dataDir, workspace.cwd, liveState?.assertWriteAllowed, {
             journal,
             allowedRoots: [workspace.cwd, ...workspace.extraCwds],
-            enforceRoots: (!!session.project || workspace.extraCwds.length > 0) && permission !== 'danger-full-access',
+            enforceRoots: desktop || ((!!session.project || workspace.extraCwds.length > 0) && permission !== 'danger-full-access'),
           })
           // Cete's own tools are global; without this an Agent bot can cete_ask itself and deadlock/recurse.
           // Also enforce per-role deniedTools and QA hard read-only write-tool restrictions.

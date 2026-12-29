@@ -46,13 +46,18 @@ test('An approval names its conversation, applies once, and reports a refusal by
 
 test('A session grant for a command covers that command only, and web access is separate from files', async () => {
   const approvals = desk()
-  const status = { ...command, detail: 'git status', canRemember: true, rememberFor: 'git status' }
+  const status = { ...command, path: '/first', detail: 'git status', canRemember: true, rememberFor: 'git status' }
   const web = { ...command, tool: 'web_fetch', kind: 'web' as const, detail: 'https://example.com', canRemember: true }
   const first = approvals.request(status)
   assert.equal(approvals.list()[0]!.rememberFor, 'git status')
   approvals.decide(approvals.list()[0]!.id, 'allow-session')
   assert.equal(await first, 'allowed-once')
   assert.equal(await approvals.request({ ...status, detail: 'git status -s' }), 'allowed-once')
+  for (const other of [{ ...status, path: '/second' }, { ...status, tool: 'pwsh' }]) {
+    const request = approvals.request(other)
+    approvals.decide(approvals.list()[0]!.id, 'deny')
+    assert.equal(await request, 'rejected')
+  }
   for (const other of [{ ...status, detail: 'git push', rememberFor: 'git push' }, web, edit]) void approvals.request(other)
   assert.deepEqual(approvals.list().map(item => item.detail), ['git push', 'https://example.com', '+ x'])
   approvals.decide(approvals.list()[1]!.id, 'allow-session')

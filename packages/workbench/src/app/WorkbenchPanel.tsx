@@ -46,6 +46,7 @@ import { useNavigation } from './useNavigation.ts'
 import { ensureCeteStyles } from '../styles/index.ts'
 import { DamageNotice } from '../features/attention/DamageNotice.tsx'
 import { ApprovalCard } from '../features/attention/ApprovalCard.tsx'
+import { TodoList } from '../features/conversation/TodoList.tsx'
 import { RunningCommands } from '../features/conversation/RunningCommands.tsx'
 import { useAttention } from '../features/attention/useAttention.ts'
 import { DeliveryQueue } from '../features/conversation/DeliveryQueue.tsx'
@@ -780,6 +781,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             <RunningCommands commands={attention.commands.filter(item => item.targetId === selectedId &&
               (item.sessionId ?? legacySessionId(selectedId)) === (sessionId ?? legacySessionId(selectedId)))} stop={attention.stopCommand} />
             <DeliveryQueue conversation={conversation} />
+            {selectedBot.kind === 'bot' && run?.targetId === selectedBot.id && drafts.map(draft =>
+              <TodoList key={draft.botId + draft.startedAt} steps={draft.steps} live docked />)}
             <fieldset className="cete_compose_scope" disabled={sessions.pending}>
             <MessageComposer sessions={sessions} key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={() => openSettings('models')} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
               onBotSaved={updateBot} onProjectMoved={() => { void refreshAll(); void sessions.refreshAll() }}

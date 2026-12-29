@@ -89,7 +89,7 @@ export function workspaceScope(cwd: string, profile?: string, access?: FolderGra
     folders: [primary!, ...others].map(r => r.path),
     canWrite: roots.some(r => r.write),
     description: [primary!, ...others].map((r, index) =>
-      (index ? 'Additional' : 'Primary') + (r.write ? ' (writes require approval): ' : ' (read-only): ') + JSON.stringify(r.path)
+      (index ? 'Additional' : 'Primary') + (r.write ? ' (writable): ' : ' (read-only): ') + JSON.stringify(r.path)
     ).join('\n'),
   }
 }

@@ -8,6 +8,7 @@ import { clip } from '../text.ts'
 export interface ToolProgress {
   callId: string
   status: ToolStep['status']
+  queued?: boolean
   steps?: ToolStep[]
   /** The outcome, once there is one. */
   text?: string
@@ -92,10 +93,12 @@ export class StepLog {
     return step
   }
 
-  progress({ callId, status, steps, text }: ToolProgress): ToolStep | undefined {
+  progress({ callId, status, queued, steps, text }: ToolProgress): ToolStep | undefined {
     const step = this.steps.find(item => item.callId === callId)
     if (!step) return
     step.status = status
+    if (queued) step.queued = true
+    else delete step.queued
     if (steps?.length) step.subSteps = steps
     if (text !== undefined) step.resultPreview = clip(redactSecrets(text), 8000)
     if (status === 'running') delete step.endedAtMs

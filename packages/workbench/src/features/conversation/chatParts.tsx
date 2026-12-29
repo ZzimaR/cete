@@ -169,17 +169,17 @@ function StepDetail({ step, live, workspace }: { step: ToolStep; live: boolean; 
       </header>
       {command && <pre className="cete_command_line">$ {command}</pre>}
       {step.subSteps && step.subSteps.length > 0 && <ToolSteps steps={step.subSteps} live={live && step.status === 'running'} workspace={workspace} />}
-      {kind === 'child' && step.status === 'done' && !step.subSteps &&
+      {kind === 'child' && !window.ceteDesktop && step.status === 'done' && !step.subSteps &&
         <div className="cete_hint">{t("已收到派出请求的返回信息，子智能体的完成情况请查看宿主结果。")}</div>}
       {step.subSteps && step.status === 'done' ? <div className="cete_step_report"><SafeMarkdown text={result || t("(空)")} /></div>
-        : result !== undefined && !(step.subSteps && step.status === 'running') && <pre>{result || t("(空)")}</pre>}
+        : result !== undefined && !(kind === 'child' && step.status === 'running') && <pre>{result || t("(空)")}</pre>}
       {raw && raw !== '{}' && (!command || Object.keys(args ?? {}).length > 1) &&
         <details className="cete_raw_args" open={!command && !result || undefined}>
           <summary>{t("参数")}</summary><pre>{raw}</pre>
         </details>}
       <footer>
         {step.status === 'done' && <Icon name="check" size={13} />}
-        {step.status === 'done' ? t("成功") : step.declined ? t("你已拒绝") : step.status === 'error' ? t("失败") : live ? t("执行中") : t("未返回")}
+        {step.status === 'done' ? t("成功") : step.declined ? t("你已拒绝") : step.status === 'error' ? t("失败") : live && step.queued ? t("排队中") : live ? t("执行中") : t("未返回")}
       </footer>
     </div>
   </div>
@@ -217,11 +217,12 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
       {steps.map(step => {
         const isOpen = expanded === step.callId
         const waiting = live && isWaiting(step)
-        const running = live && step.status === 'running' && !waiting
+        const queued = live && step.queued
+        const running = live && step.status === 'running' && !waiting && !queued
         const dur = (step.endedAtMs ?? (running ? now : step.startedAtMs)) - step.startedAtMs
         // Most steps take no time worth reading.
         const time = dur >= 1000 ? formatSeconds(dur) : ''
-        const duration = waiting ? t("等你批准") : step.declined ? t("你已拒绝")
+        const duration = queued ? t("排队中") : waiting ? t("等你批准") : step.declined ? t("你已拒绝")
           : step.status === 'error' ? [t("失败"), time].filter(Boolean).join(' · ')
           : !live && step.status === 'running' ? t("未返回") : time
         const isDm = step.name === 'cete_dm'
@@ -298,7 +299,7 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
         }
 
         return (
-          <div key={step.callId} className="cete_step" data-status={step.declined ? 'declined' : !live && step.status === 'running' ? 'unknown' : step.status} data-waiting={waiting || undefined}>
+          <div key={step.callId} className="cete_step" data-status={queued ? 'queued' : step.declined ? 'declined' : !live && step.status === 'running' ? 'unknown' : step.status} data-waiting={waiting || undefined}>
             <button type="button" className="cete_step_head" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : step.callId)}>
               <span className="cete_step_icon" />
               <span className="cete_step_name" title={step.name}>

@@ -1,3 +1,4 @@
+import { initialWriteCwds } from '../agents/permissionOptions.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { showWindowsGrantHint, workspaceAdvice } from '@cete/contracts/permissionIssues.ts'
@@ -19,10 +20,6 @@ function appendFolder(cwd: string, extraCwds: string[], raw: string) {
 export function readWorkspaceFolders(root: ParentNode, cwd: string, extraCwds: string[]) {
   const input = root.querySelector(`input[name="${pendingPath}"]`)
   return appendFolder(cwd, extraCwds, input instanceof HTMLInputElement ? input.value : '')
-}
-
-export function initialWriteCwds(record?: PublicBotRecord | null) {
-  return record?.workspaceWriteCwds ?? (record?.cwd ? [record.cwd] : [])
 }
 
 export interface WorkspaceFoldersFieldProps {
@@ -58,12 +55,12 @@ export function WorkspaceFoldersField({
   const grantControl = (path: string) => {
     if (!window.ceteDesktop) return null
     const active = permission !== 'read-only' && writeCwds.includes(path)
-    return <select className="cete_folder_policy" data-writable={active} value={active ? 'ask' : 'read'}
+    return <select className="cete_folder_policy" data-writable={active} value={active ? 'write' : 'read'}
       aria-label={t("目录权限 · {path}", { path })} disabled={permission === 'read-only'}
-      onChange={event => update(cwd, extraCwds, event.target.value === 'ask'
+      onChange={event => update(cwd, extraCwds, event.target.value === 'write'
         ? [...writeCwds, path] : writeCwds.filter(dir => dir !== path))}>
       <option value="read">{t("只读")}</option>
-      <option value="ask">{t("修改前确认")}</option>
+      <option value="write">{t("允许修改")}</option>
     </select>
   }
   const [adding, setAdding] = useState(false)
@@ -202,7 +199,7 @@ export function WorkspaceFoldersField({
               <span className="cete_folder_path" title={entry.dir}>{entry.dir}</span>
               <span className="cete_folder_meta">
                 {window.ceteDesktop && <small>{permission !== 'read-only' &&
-                  (entry.isDefault || initialWriteCwds(entry.room).includes(entry.dir)) ? t("修改前确认") : t("只读")}</small>}
+                  (entry.isDefault || initialWriteCwds(entry.room).includes(entry.dir)) ? t("允许修改") : t("只读")}</small>}
                 <span className="cete_folder_room_chip">
                   <BotAvatar
                     preset={entry.room.avatarPreset}

@@ -1,4 +1,4 @@
-import { desktopPolicies } from '@cete/contracts/desktop.ts'
+import { defaultDesktopPolicy, desktopPolicies, grantsWrite, type DesktopPolicy } from '@cete/contracts/desktop.ts'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { createTurnRunner, type LocalTurn } from '@cete/core/runtime/agent.ts'
 import { createToolRegistry } from '@cete/core/tools/registry.ts'
@@ -12,7 +12,8 @@ import { Commands, type CommandRun } from './commands.ts'
 import { projectInstructions } from './instructions.ts'
 import { searchTools } from './search.ts'
 import { commandReport, shellTools, type Shell } from './shell.ts'
-import { exploreTools, MAX_DEPTH, subagentPrompt, subagentTool, type SubagentKind } from './subagents.ts'
+import { exploreTools, subagentPrompt, subagentTool, type SubagentKind } from './subagents.ts'
+import { desktopApproval, permissionHint } from './policy.ts'
 import { todoTool } from './todo.ts'
 import { webTools } from './web.ts'
 
@@ -37,7 +38,6 @@ export function desktopTool(tool: Tool, approve: Approve): Tool | undefined {
   }
 }
 
-type Policy = typeof desktopPolicies[number]
 interface AgentOptions {
   sessionId: string
   meta: { cwd: string; ceteWorkspace?: FolderGrants; cetePermission?: AgentPermissionPreset; ceteTurn?: LocalTurn }
@@ -48,9 +48,8 @@ interface AgentOptions {
 
 export const permissions = {
   names: desktopPolicies,
-  resolve: (sandbox: Policy) => ({ sandbox, approval: 'ask' }),
-  set: (session: { policy: Policy }, policy: Policy) => { session.policy = policy },
-  current: (session: { policy: Policy }) => session.policy,
+  set: (session: { policy: DesktopPolicy }, policy: DesktopPolicy) => { session.policy = policy },
+  current: (session: { policy: DesktopPolicy }) => session.policy,
 }
 
 interface LocalAgentOptions {
@@ -68,6 +67,8 @@ interface LocalAgentOptions {
     onFinished(run: CommandRun): void
   }
   web?: boolean
+  maxSubagents?: () => number
+  subagentChanges?: EventTarget
 }
 
 const KEEP_ALIVE_MS = 20_000
@@ -88,8 +89,8 @@ export function builtInTools(cwd: string, shell: Shell, ripgrep: string) {
   const work = { owner: { targetId: '', botId: '', resumable: false }, hold() {}, keepAlive: <T>(value: Promise<T>) => value }
   return [
     ...workspaceTools(scope, never, () => false), ...searchTools(scope, ripgrep),
-    ...shellTools({ shell, commands: new Commands(), scope, approve: never, work, finished() {} }), ...webTools(never),
-    subagentTool({ depth: 0, hold() {}, emit() {}, signal: AbortSignal.abort(), open() { throw Error('Not available') } }),
+    ...shellTools({ shell, commands: new Commands(), scope, permits: () => false, approve: never, work, finished() {} }), ...webTools(never),
+    subagentTool({ hold() {}, emit() {}, signal: AbortSignal.abort(), open() { throw Error('Not available') } }),
   ].map(({ name, description }) => ({ name, description }))
 }
 
@@ -97,7 +98,7 @@ export function builtInTools(cwd: string, shell: Shell, ripgrep: string) {
 export function localAgents(llm: ModelStream, approve: Approve, limit: () => number, options: LocalAgentOptions = {}) {
   return { async create({ sessionId, meta, agentOptions, signal, setup }: AgentOptions) {
     signal.throwIfAborted()
-    const session: { policy: Policy } = { policy: meta.cetePermission === 'read-only' ? 'read-only' : 'workspace-write' }
+    const session: { policy: DesktopPolicy } = { policy: meta.cetePermission ?? defaultDesktopPolicy }
     const abort = new AbortController()
     const active = AbortSignal.any([signal, abort.signal])
     const events = new EventEmitter()
@@ -107,7 +108,15 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
     const scope = workspaceScope(meta.cwd, options.profile?.(), grants)
     const { terminal } = options
     const owner = meta.ceteTurn ?? { targetId: sessionId, botId: '', resumable: false }
-    const canChange = () => scope.canWrite && session.policy === 'workspace-write'
+    const canChange = () => scope.canWrite && grantsWrite(session.policy)
+    const authorize: Approve = async (request, signal) => {
+      signal.throwIfAborted()
+      if (grants?.current && !grants.current()) throw Error('工作区权限已变动，请重新发起操作。')
+      const action = desktopApproval(session.policy, request)
+      if (action !== 'ask') return action === 'allow'
+      const allowed = await approve(request, signal)
+      return allowed && (grants?.current?.() ?? true)
+    }
     const tools = createToolRegistry((name, denied) => {
       if (name === 'git_diff' || name === 'grep') return !denied.has('read')
       if (name === 'write' || name === 'edit' || name === terminal?.shell.name) return canChange()
@@ -154,15 +163,16 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
       const timer = setInterval(() => emit('turn/waiting', {}), KEEP_ALIVE_MS)
       try { return await work } finally { clearInterval(timer) }
     }
-    const background = [
+    const instructions = projectInstructions(scope)
+    const background = (explore = false) => [
       '[Workspace folders] Relative paths use the primary folder. For other folders use absolute paths. The most specific folder controls access. Never bypass approval or role restrictions.\n' + scope.description,
-      projectInstructions(scope),
+      permissionHint(session.policy, explore),
+      instructions,
     ].filter(Boolean)
 
     /** One model loop with its own tools and record. The reply itself is the first, and its subagents follow the same rules. */
-    function openTurn({ registry, depth, signal, systemPrompt, history, emit, frame, undelivered }: {
+    function openTurn({ registry, signal, systemPrompt, history, emit, frame, undelivered }: {
       registry: Registry
-      depth: number
       signal: AbortSignal
       systemPrompt: () => string
       history?: Message[]
@@ -180,20 +190,23 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
       const finished = (run: CommandRun) => {
         if (!runner.steer(userMessage(commandNotice(run)))) undelivered(run)
       }
-      for (const tool of workspaceTools(scope, approve, () => session.policy === 'workspace-write')) registry.register(tool)
+      for (const tool of workspaceTools(scope, authorize, canChange)) registry.register(tool)
       if (options.ripgrep) for (const tool of searchTools(scope, options.ripgrep)) registry.register(tool)
       if (terminal) {
         const work = { owner, hold, keepAlive }
-        for (const tool of shellTools({ ...terminal, scope, approve, work, finished })) registry.register(tool)
+        for (const tool of shellTools({ ...terminal, scope, permits: registry.permits, approve: authorize, work, finished })) registry.register(tool)
       }
-      if (options.web) for (const tool of webTools(approve)) registry.register(tool)
+      if (options.web) for (const tool of webTools(authorize)) registry.register(tool)
       for (const tool of options.extensions?.() ?? []) {
         if (!tool.name.startsWith('ext_')) throw Error(`Invalid extension tool name: ${tool.name}`)
         registry.register(tool)
       }
-      // Nobody sees the list of a subagent.
-      if (depth === 0) registry.register(todoTool())
-      if (depth < MAX_DEPTH) registry.register(subagentTool({ depth, hold, emit, signal, open: openSubagent }))
+      // Only the parent owns a checklist and a queue. Children cannot wait on their own slots.
+      if (registry === tools) {
+        registry.register(todoTool())
+        registry.register(subagentTool({ hold, emit, signal, open: openSubagent,
+          limit: options.maxSubagents, changes: options.subagentChanges }))
+      }
       const runner = createTurnRunner({
         model: llm, agentOptions, sessionId, signal, tools: registry, maxToolSteps: limit, contextWindow: owner.contextWindow,
         systemPrompt, history, middleware: () => [...rules], frame, emit,
@@ -202,17 +215,17 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
       return runner
     }
 
-    function openSubagent({ kind, depth, history, emit, frame }: {
-      kind: SubagentKind; depth: number; history: Message[]
+    function openSubagent({ kind, history, emit, frame }: {
+      kind: SubagentKind; history: Message[]
       emit: (type: string, data: unknown) => void
       frame: (value: { type: 'start' } | { type: 'chunk'; chunk: Chunk }) => void
     }) {
       const stop = new AbortController()
       // Never more than the agent that started it may use, even if its rules change meanwhile.
       const registry = createToolRegistry(name => tools.permits(name) && (kind === 'general' || exploreTools.has(name)))
-      const prompt = [subagentPrompt(kind), ...background].join('\n\n')
+      const prompt = [subagentPrompt(kind), ...background(kind === 'explore')].join('\n\n')
       const runner = openTurn({
-        registry, depth, history, emit, frame, signal: AbortSignal.any([active, stop.signal]), systemPrompt: () => prompt,
+        registry, history, emit, frame, signal: AbortSignal.any([active, stop.signal]), systemPrompt: () => prompt,
         undelivered: run => { if (!turn.steer(userMessage(commandNotice(run)))) terminal?.onFinished(run) },
       })
       return { ...runner, dispose: () => { stop.abort(); registry.dispose() } }
@@ -221,12 +234,12 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
     let turn: ReturnType<typeof createTurnRunner>
     try {
       turn = openTurn({
-        registry: tools, depth: 0, signal: active, emit, systemPrompt: () => prompts.join('\n\n'),
+        registry: tools, signal: active, emit, systemPrompt: () => prompts.join('\n\n'),
         frame: frame => events.emit('agent/assistant-stream', { frame }),
         undelivered: run => terminal?.onFinished(run),
       })
       for (const tool of options.tools ?? []) tools.register(tool)
-      prompts.push(...background)
+      prompts.push(...background())
       await setup(ctx)
       active.throwIfAborted()
     } catch (error) {

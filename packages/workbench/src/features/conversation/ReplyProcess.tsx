@@ -48,7 +48,8 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, duratio
   const steps = calls.filter(step => step.name !== TODO_TOOL)
   const { active, failed } = activityCounts(steps)
   const waiting = live ? active.find(step => waitingCalls?.has(step.callId)) : undefined
-  const current = waiting ?? active.at(-1)
+  const queued = active.filter(step => step.queued).length
+  const current = waiting ?? active.findLast(step => !step.queued) ?? active.at(-1)
   const working = live && (active.length > 0 || live.reconnect || live.reasoningStartedAt !== undefined || !live.writing)
   const reconnect = live?.reconnect
   const retryIn = reconnect ? Math.ceil((reconnect.retryAt - now) / 1000) : 0
@@ -59,9 +60,10 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, duratio
   const line = working ? <>
     {waiting ? null : current ? <Swimmer /> : <Bubbles />}
     {current ? <>
-      <strong key={current.callId} data-waiting={waiting ? true : undefined}>{waiting ? t("等你批准") : stepSummary(current, workspace?.root).label}</strong>
+      <strong key={current.callId} data-waiting={waiting ? true : undefined}>{waiting ? t("等你批准") : current.queued ? t("排队中") : stepSummary(current, workspace?.root).label}</strong>
       <span key={current.callId + 'target'} className="cete_process_target">{stepSummary(current, workspace?.root).target}</span>
-      {active.length > 1 && <span>{t("等 {count} 项", { count: active.length })}</span>}
+      {queued > 0 ? <span>{t("{running} 项运行中，{queued} 项排队", { running: active.length - queued, queued })}</span>
+        : active.length > 1 && <span>{t("等 {count} 项", { count: active.length })}</span>}
     </> : reconnect ? <>
       <strong key="reconnect">{t("正在重新连接 {attempt}/{max}", { attempt: reconnect.attempt, max: reconnect.maxAttempts })}</strong>
       {retryIn > 0 && <span className="cete_process_target">{t("{seconds} 秒后重试", { seconds: retryIn })}</span>}

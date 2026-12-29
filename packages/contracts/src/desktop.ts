@@ -4,7 +4,15 @@ import type { Effort } from './reasoning.ts'
 import type { CustomProvider, CustomProviderId, Protocol, ProviderId } from './providers.ts'
 
 /** Display the supported options even while the current host grants are loading. */
-export const desktopPolicies = ['read-only', 'workspace-write'] as const satisfies readonly AgentPermissionPreset[]
+export const desktopPolicies = ['read-only', 'workspace-write', 'auto', 'danger-full-access'] as const satisfies readonly AgentPermissionPreset[]
+
+export type DesktopPolicy = typeof desktopPolicies[number]
+export const defaultDesktopPolicy: DesktopPolicy = 'workspace-write'
+
+/** Folder access and approval are separate. A project needs an explicit writable session grant. */
+export function grantsWrite(permission?: AgentPermissionPreset) {
+  return permission !== undefined && desktopPolicies.some(value => value === permission && value !== 'read-only')
+}
 
 export type CredentialStorage = 'system' | 'session' | 'environment' | 'none'
 
@@ -30,6 +38,7 @@ export interface DesktopSettings {
   closeToTray: boolean
   startAtLogin: boolean
   maxToolSteps: number
+  maxSubagents: number
   config: Record<string, unknown>
 }
 

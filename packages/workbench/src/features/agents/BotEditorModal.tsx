@@ -22,7 +22,8 @@ import { AgentPageFrame, Card, type AgentPage } from './AgentPage.tsx'
 import { SafeMarkdown } from '../../components/markdown/markdown.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { CeteSelect, Empty } from '../../components/ui/ui.tsx'
-import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from '../workspace/WorkspaceFoldersField.tsx'
+import { initialWriteCwds } from './permissionOptions.ts'
+import { WorkspaceFoldersField, readWorkspaceFolders } from '../workspace/WorkspaceFoldersField.tsx'
 
 interface ModelSelectProps {
   value: string

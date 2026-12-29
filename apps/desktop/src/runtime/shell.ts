@@ -1,8 +1,9 @@
 import { existsSync, lstatSync } from 'node:fs'
-import { basename, delimiter, join } from 'node:path'
+import { basename, delimiter, join, resolve } from 'node:path'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import type { LocalTurn } from '@cete/core/runtime/agent.ts'
-import { tool, type Approve, type Execution, type Tool } from './files.ts'
+import { inspection } from './policy.ts'
+import { listFolder, READ_LIMIT, textFile, tool, type Approve, type Execution, type Tool } from './files.ts'
 import type { CommandRun, Commands } from './commands.ts'
 import type { WorkspaceScope } from './workspace.ts'
 
@@ -115,29 +116,39 @@ interface ShellTools {
   shell: Shell
   commands: Commands
   scope: WorkspaceScope
+  permits(name: string): boolean
   approve: Approve
   work: TurnWork
   /** Called when a background command ends by itself. */
   finished(run: CommandRun): void
 }
 
-export function shellTools({ shell, commands, scope, approve, work, finished }: ShellTools): Tool[] {
+export function shellTools({ shell, commands, scope, permits, approve, work, finished }: ShellTools): Tool[] {
   const approved = new Map<string, string>()
-  const folder = (args: Record<string, unknown>) => {
-    const { path } = scope.resolveFile(args.workdir ?? '.', true)
+  const folder = (args: Record<string, unknown>, write = true) => {
+    const { path } = scope.resolveFile(args.workdir ?? '.', write)
     if (!lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) throw Error('工作目录不存在。')
     return path
   }
   const request = (args: Record<string, unknown>) => JSON.stringify([folder(args), args.command])
 
   const run = tool(shell.name, [
-    `Run a command in the workspace. ${shell.notes} Every call starts a new shell, so use workdir instead of changing directory.`,
+    `Run a command in the workspace. ${shell.notes} Use workdir instead of changing directory. Simple single-path reads and directory listings use the workspace file tools directly, without starting a shell.`,
     'Prefer read, glob, grep, write and edit for files. Use this for tests, builds, git and other programs.',
-    'The user reads and approves each command. Run one program per call and keep it short, because a familiar command can be allowed for the whole session and a chain of commands cannot. Never put a secret in it. Nothing can answer a prompt, so pass flags such as --yes.',
+    'Run one program per call and keep it short, because a familiar command can be allowed for the whole session and a chain of commands cannot. Never put a secret in it. Nothing can answer a prompt, so pass flags such as --yes.',
     `A command that passes its timeout (${DEFAULT_TIMEOUT / 1000}s unless set, at most ${MAX_TIMEOUT / 1000}s) moves to the background and you are told when it ends.`,
     'Set run_in_background for servers, watchers and anything that should go on after your reply. The user sees these and can stop them, so never detach a process yourself with Start-Process, nohup or &.',
   ].join(' '), ['command'], async (args, exec) => {
     const command = String(args.command)
+    const read = inspection(command, shell.name)
+    if (read) {
+      if (!permits(read.tool)) throw Error('未授权的工具。')
+      const cwd = folder(args, false)
+      const { path } = scope.resolveFile(resolve(cwd, read.path))
+      const output = read.tool === 'list' ? listFolder(scope, path) : redactSecrets(textFile(path, READ_LIMIT))
+      const text = output.length > RESULT_LENGTH ? output.slice(0, RESULT_LENGTH) + '\n[Truncated. Use read for the rest.]' : output
+      return { value: { kind: 'foreground', cwd, exitCode: 0 }, text }
+    }
     if (approved.get(exec.callId) !== request(args)) throw Error('命令在批准后发生了变化。')
     approved.delete(exec.callId)
     const started = commands.start({
@@ -196,6 +207,7 @@ export function shellTools({ shell, commands, scope, approve, work, finished }: 
   run.authorize = async (args, exec: Execution) => {
     const command = String(args.command)
     if (!command.trim()) throw Error('命令不能为空。')
+    if (inspection(command, shell.name)) return
     const wanted = request(args)
     const cwd = folder(args)
     const detail = redactSecrets(command)

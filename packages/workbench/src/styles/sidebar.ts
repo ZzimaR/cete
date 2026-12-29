@@ -127,7 +127,6 @@ export const sidebarStyles = `
 }
 .cete_item[data-selected='true'] {
   background: var(--cete-session-selected);
-  box-shadow: var(--cete-shadow-selected);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cete_brand_logo:hover .cete_logo_svg { transform: translateY(-1px) rotate(-5deg); }

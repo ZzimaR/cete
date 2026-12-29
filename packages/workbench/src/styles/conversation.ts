@@ -451,19 +451,17 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 @keyframes cete-bubble { from { transform: translateY(3px); opacity: 1; } 70% { opacity: .9; } to { transform: translateY(-6px); opacity: 0; } }
 
 /* ── Checklist and plan ─────────────────────────────────────────────────────── */
-.cete_todo, .cete_plan { border: 1px solid var(--cete-line); border-radius: 16px; background: var(--cete-surface); min-width: 0; }
-.cete_todo { margin-bottom: 12px; width: fit-content; max-width: 100%; }
-.cete_todo[open] { min-width: min(100%, 340px); }
+.cete_plan { border: 1px solid var(--cete-line); border-radius: 16px; background: var(--cete-surface); min-width: 0; }
+.cete_todo { margin-bottom: 12px; width: min(100%, 540px); min-width: 0; }
 .cete_todo > summary {
-  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
-  border-radius: inherit; cursor: pointer; list-style: none; font-size: 13px; color: var(--cete-fg-3);
+  display: flex; align-items: center; gap: 8px; min-height: 34px;
+  border-radius: 10px; cursor: pointer; list-style: none; font-size: 13px; color: var(--cete-fg-3);
 }
 .cete_todo > summary::-webkit-details-marker { display: none; }
 .cete_todo > summary > * { flex: none; }
 .cete_todo > summary > strong { color: var(--cete-fg); font-weight: 600; }
 /* Folded, it is one quiet line like the one above it. */
-.cete_todo:not([open]) { border-color: transparent; background: none; }
-.cete_todo:not([open]) > summary { min-height: 28px; padding: 0; }
+.cete_todo:not([open]):not(.cete_todo_docked) { width: fit-content; max-width: 100%; }
 .cete_todo:not([open]) > summary > strong { color: var(--cete-fg-2); font-weight: 550; }
 .cete_todo > summary > .cete_todo_current:empty { display: none; }
 .cete_todo[open] > summary > .cete_todo_current:empty { display: block; }
@@ -471,8 +469,8 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 .cete_todo > summary > .cete_todo_current { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_todo[open] .cete_todo_current { visibility: hidden; }
 .cete_todo > summary > svg:last-child { color: var(--cete-fg-4); transition: transform var(--cete-fast) ease; }
-.cete_todo:not([open]) > summary > svg:last-child { transform: rotate(-90deg); }
-.cete_todo > ol { list-style: none; margin: 0; padding: 0 14px 12px; display: grid; gap: 2px; font-size: 14px; line-height: 1.5; }
+.cete_todo:not(.cete_todo_docked):not([open]) > summary > svg:last-child { transform: rotate(-90deg); }
+.cete_todo > ol { list-style: none; margin: 0; padding: 3px 0; display: grid; gap: 2px; font-size: 14px; line-height: 1.5; }
 .cete_todo li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding-block: 4px; color: var(--cete-fg-2); overflow-wrap: anywhere; }
 .cete_todo li[data-status=in_progress] { color: var(--cete-fg); font-weight: 550; }
 .cete_todo li[data-status=completed] { color: var(--cete-fg-3); }
@@ -483,6 +481,25 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 [data-status=in_progress] > .cete_todo_mark:not(.cete_spinner) { border-style: solid; border-color: var(--cete-accent); }
 [data-status=in_progress] > .cete_spinner { border: 2px solid color-mix(in srgb, var(--cete-accent) 24%, transparent); border-top-color: var(--cete-accent); }
 [data-status=completed] > .cete_todo_mark { border: 0; background: var(--cete-accent); color: var(--cete-on-accent); }
+/* The same list stays by the composer while a direct reply is in progress. */
+.cete_todo_docked {
+  width: auto; margin: 0 auto 5px; max-width: var(--cete-content-width); position: relative;
+  background: var(--cete-surface-2); border-radius: 10px;
+}
+.cete_todo_docked > summary { padding: 0 14px; min-height: 38px; gap: 10px; }
+.cete_todo_docked > summary:hover { background: var(--cete-hover); }
+.cete_todo_docked > summary > :is(.cete_todo_focus, .cete_todo_heading) {
+  display: flex; align-items: center; min-width: 0; flex: 1; gap: 10px; font-weight: 550; color: var(--cete-fg-2);
+}
+.cete_todo_focus strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-weight: 500; }
+.cete_todo_focus .cete_todo_mark { flex: none; margin: 0; height: 16px; width: 16px; }
+.cete_todo_docked[open] > summary > .cete_todo_focus,
+.cete_todo_docked:not([open]) > summary > .cete_todo_heading { display: none; }
+.cete_todo_docked[open] > summary > svg:last-child { transform: rotate(180deg); }
+.cete_todo_docked > ol {
+  max-height: min(30dvh, 280px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 2px 14px 10px; font-size: 13px;
+}
 .cete_plan > header { display: flex; align-items: flex-start; gap: 9px; padding: 13px 16px; border-bottom: 1px solid var(--cete-line); }
 .cete_plan > header > svg { flex: none; margin-top: 3px; color: var(--cete-accent); }
 .cete_plan > header > strong { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.6; color: var(--cete-fg); overflow-wrap: anywhere; }
