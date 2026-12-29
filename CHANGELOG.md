@@ -6,6 +6,12 @@
 
 ### 简体中文
 
+- **文件有了彩色图标。** 文件树、改动、预览和附件按类型显示图标，Markdown、TypeScript、Python、图片和常见文件夹一眼就能分清。图标来自 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme)（MIT 许可）。
+- **重新排版会话侧栏。** 标签放进顶栏，去掉重复的标题和框线。文件树整行可点，层级有引导线。「与 HEAD 比较」可以同时展开多个文件，终端和任务的空白页有统一的提示，追问的输入框固定在底部。
+- **群聊更紧凑。** 回复之间的空白减少约三分之一，操作按钮仍在鼠标悬停时出现。
+- **重做用量页。** 四个总数、每天的用量和过去一年的日历排成一页，日历有星期、月份和颜色说明。下方用一张表查看用在哪里，预算和价格收在最后。
+- **设置里各归各位。** 用量与预算、记忆、关于成为设置里的分区，头像菜单里的「用量与预算」直接打开对应分区。导入对话移到「数据」，检查更新和反馈移到「关于」。群聊概览不再重复列出文件，主目录和附加目录都在「文件」标签里切换查看。
+- **左侧栏更清爽。** 分组之间留白更清楚，展开箭头在鼠标悬停时出现。会话已经列在下面时，上面的智能体不再重复显示未读和时间。
 - **看得清的思考状态。** 气泡和小鱼改为平滑图形，在 125% 和 150% 缩放下形状完整。旁边显示最新一句思考，点开看全文。模型写完一句、正在准备下一步命令时，状态继续更新，不再像卡住。没有步骤的回复不再多出「回复详情」一行，模型和用量在鼠标悬停时显示。
 - **追问更好用。** 回答显示完整格式，过程和停止状态都看得到。关闭侧栏或切换标签后内容还在，接着问会沿用同一个分支。主会话有新消息时，下一个问题从最新处开始。
 - 修复回复结束后文件改动卡片被输入框挡住、侧栏文件名没有对齐、窄窗口用量日历变形、按钮提示盖住菜单，以及插件清单提醒贴边的问题。
@@ -15,7 +21,7 @@
 
 - 桌面版支持从 Codex 和 Claude Code 选择导入本地聊天，调整左上角按钮，截取窗口或区域作为附件。使用指南增加双语手册、快捷键、更新检查和问题反馈。
 
-- 桌面版可在系统浏览器授权 ChatGPT 并使用 Responses。新增年度用量热力图、按模型堆叠的趋势和可跳转的会话排行。新调用和预算按本地日期计算。
+- 桌面版可在系统浏览器授权 ChatGPT 并使用 Responses。新增年度用量热力图、每天的用量和可跳转的会话排行。新调用和预算按本地日期计算。
 
 - 桌面版新增「工具与插件」，可接入本地和远程 MCP，逐项授权、安装和分享插件清单，并在安装前校验市场下载。
 
@@ -63,6 +69,12 @@
 
 ### English
 
+- **Colored file icons.** The file tree, changes, previews and attachments show an icon for each type, so Markdown, TypeScript, Python, images and common folders are easy to tell apart. The icons come from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT license).
+- **A cleaner conversation panel.** Tabs moved into the title bar, and repeated titles and frames are gone. Whole rows open in the file tree, with guide lines for each level. **Compare with HEAD** can keep several files open, empty terminal and task pages look the same, and the side question box stays at the bottom.
+- **Tighter room chats.** The space between replies is about a third smaller. Reply actions still appear on hover.
+- **A redesigned usage page.** Four totals, daily usage and a calendar of the past year share one page, and the calendar now names its weekdays, months and colors. One table shows where usage went, with budgets and prices at the end.
+- **Settings in their right place.** Usage and budgets, Memory and About are now sections of Settings, and the profile menu opens usage there. Importing chats moved to Data, and update checks and feedback moved to About. The room overview no longer repeats the file list. Files switches between the primary and additional directories.
+- **A calmer sidebar.** Groups are easier to tell apart, and arrows for open lists appear on hover. An agent no longer repeats the unread mark and time of the sessions listed below it.
 - **A status line you can read.** The bubbles and the fish are smooth shapes that keep their form at 125% and 150% display scaling. The latest thought appears beside them, and opening the line shows all of it. The status keeps moving while the model prepares its next command, so it no longer looks stuck. Replies without steps lose their extra "Reply details" line. Their model and usage appear on hover.
 - **Better side questions.** Answers show full formatting, with their progress and a note when you stop one. They stay after you close the panel or change tabs, and a follow-up continues the same branch. When the main conversation has moved on, the next question starts from there.
 - Fixed the changed-files card hiding behind the message box after a reply, uneven file names in the side panel, stretched usage days in narrow windows, a button tip covering its open menu, and a plugin notice touching the edge of its card.
@@ -72,7 +84,7 @@
 
 - Desktop can import selected local Codex and Claude Code chats, customize top-left controls and attach a window or region capture. Help includes the bilingual handbook, shortcuts, a manual update check and issue reporting.
 
-- Desktop supports ChatGPT sign-in in the system browser and streaming Responses. Usage adds a yearly calendar, trends by model and linked session rankings. New calls and budgets use local dates.
+- Desktop supports ChatGPT sign-in in the system browser and streaming Responses. Usage adds a yearly calendar, daily totals and linked session rankings. New calls and budgets use local dates.
 
 - Desktop adds Tools and plugins for local and remote MCP, per-tool grants, manifest installation and sharing, and verified marketplace downloads.
 

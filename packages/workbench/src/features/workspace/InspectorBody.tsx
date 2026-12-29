@@ -3,6 +3,7 @@ import { inspectorPath, type ReviewList, type TerminalEntry } from '@cete/contra
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { fetchJson } from '../../api/http.ts'
 import type { WorkspaceLinks } from '../../components/markdown/markdown.tsx'
+import { FileLabel } from '../../components/ui/FileIcon.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
@@ -14,7 +15,8 @@ import type { Conversation } from '../conversation/useRunStream.ts'
 import type { WorkSessions } from '../sessions/useWorkSessions.ts'
 import type { ConversationTasks } from '../tasks/BackgroundTasks.tsx'
 import { RoomTasks } from '../tasks/RoomTasks.tsx'
-import { ChangeCard } from './FileChanges.tsx'
+import { readDiff } from './diffText.ts'
+import { ChangeCard, DiffLine } from './FileChanges.tsx'
 import type { Section } from './useInspector.ts'
 import { SideQuestion } from './SideQuestion.tsx'
 import type { SideQuestions } from './useSideQuestion.ts'
@@ -36,7 +38,6 @@ interface Props {
 
 function useInspection<T>(query: string, poll = false) {
   const [state, setState] = useState<{ query: string; data?: T; error?: string }>()
-  const [revision, setRevision] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
@@ -52,36 +53,35 @@ function useInspection<T>(query: string, poll = false) {
     }
     void load()
     return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [query, revision, poll])
-  return { ...(state?.query === query && state), refresh: () => setRevision(v => v + 1) }
+  }, [query, poll])
+  return { ...(state?.query === query && state) }
 }
 
 function Diff({ query }: { query: string }) {
   const { data, error } = useInspection<{ diff: string }>(query)
   if (error) return <Notice tone="error">{error}</Notice>
   if (!data) return <span className="cete_spinner" />
-  return <pre className="cete_review_code">{data.diff.split('\n').map((line, index) =>
-    <span key={index} data-mark={line[0]}>{line + '\n'}</span>)}</pre>
+  return <div className="cete_diff" data-wrap="true">{readDiff(data.diff).map((row, index) => row.kind === 'note'
+    ? <div key={index} className="cete_diff_note">{row.text}</div> : <DiffLine key={index} row={row} />)}</div>
+}
+
+function HeadFile({ query, file }: { query: string; file: string }) {
+  const [open, setOpen] = useState(false)
+  return <section className="cete_review_file">
+    <button type="button" className="cete_change_entry" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} /><FileLabel path={file} />
+    </button>
+    {open && <Diff query={query + '&file=' + encodeURIComponent(file)} />}
+  </section>
 }
 
 function HeadReview({ query }: { query: string }) {
-  const { data, error, refresh } = useInspection<ReviewList>(query)
-  const [selected, setSelected] = useState('')
+  const { data, error } = useInspection<ReviewList>(query)
   return <>
-    <div className="cete_inspector_heading"><strong>{t("工作区与 HEAD")}</strong>
-      <button type="button" className="cete_icon_btn" title={t("刷新")} onClick={() => { setSelected(''); refresh() }}>
-        <Icon name="refresh" size={15} /></button>
-    </div>
     {error ? <Notice tone="error">{error}</Notice> : !data ? <span className="cete_spinner" /> : <>
       {(data.skipped > 0 || data.truncated) && <Notice>{t("部分文件过大、受保护或无法比较，仅显示已检查的文本文件。")}</Notice>}
-      {!data.files.length && <Empty>{t("没有可显示的文件改动")}</Empty>}
-      {data.files.map(file => <div key={file}>
-        <button type="button" className="cete_change_entry" aria-expanded={selected === file}
-          onClick={() => setSelected(prev => prev === file ? '' : file)}>
-          <Icon name={selected === file ? 'chevronDown' : 'chevronRight'} size={14} /><bdi title={file}>{file}</bdi>
-        </button>
-        {selected === file && <Diff query={query + '&file=' + encodeURIComponent(file)} />}
-      </div>)}
+      {data.files.length ? <div className="cete_review_files">{data.files.map(file => <HeadFile key={file} query={query} file={file} />)}</div>
+        : <Empty lead={<Icon name="check" size={20} />}>{t("没有可显示的文件改动")}</Empty>}
     </>}
   </>
 }
@@ -89,20 +89,35 @@ function HeadReview({ query }: { query: string }) {
 function Terminal({ query, stop }: { query: string; stop: Props['stop'] }) {
   const { data, error } = useInspection<TerminalEntry[]>(query + '&tab=terminal', true)
   return <>
-    <div className="cete_inspector_heading"><strong>{t("最近的命令")}</strong></div>
     {error ? <Notice tone="error">{error}</Notice> : !data ? <span className="cete_spinner" /> :
-      !data.length ? <Empty lead={<Icon name="terminal" />}>{t("本次启动后，这个会话还没有运行命令。")}</Empty> :
+      !data.length ? <Empty lead={<Icon name="terminal" size={20} />}>{t("本次启动后，这个会话还没有运行命令。")}</Empty> :
       data.map(entry => <section className="cete_console_entry" key={entry.id}>
-        <div className="cete_inspector_heading"><code>{entry.command}</code>
+        <header data-state={entry.running ? 'running' : entry.exitCode === 0 ? 'done' : 'failed'}>
+          {entry.running ? <span className="cete_spinner" /> : <Icon name={entry.exitCode === 0 ? 'check' : 'close'} size={13} strokeWidth={2.2} />}
+          <code title={entry.command}>{entry.command}</code>
           {entry.running ? <button className="cete_btn cete_btn_sm" type="button" onClick={() => void stop(entry.id)}>{t("停止")}</button>
-            : <small>{t("退出码 {code}", { code: entry.exitCode ?? '—' })}</small>}</div>
+            : entry.exitCode !== 0 && <small>{t("退出码 {code}", { code: entry.exitCode ?? '—' })}</small>}
+        </header>
         <pre>{entry.output || (entry.running ? t("运行中") : t("无输出"))}</pre>
       </section>)}
   </>
 }
 
-export function InspectorBody({ target, sessions, section, workspace, waitingCalls, conversation, side, tasks, stop, edit, children, bot }: Props) {
+function Review({ query, children }: { query: string; children: ReactNode }) {
   const [source, setSource] = useState<'turn' | 'head'>('turn')
+  const [version, setVersion] = useState(0)
+  return <>
+    <div className="cete_inspector_bar">
+      <Tabs<'turn' | 'head'> kind="choice" label={t("审查来源")} value={source} onChange={setSource}
+        items={[{ id: 'turn', label: t("本轮改动") }, { id: 'head', label: t("与 HEAD 比较") }]} />
+      {source === 'head' && <button type="button" className="cete_icon_btn" title={t("刷新")} aria-label={t("刷新")} onClick={() => setVersion(v => v + 1)}>
+        <Icon name="refresh" size={15} /></button>}
+    </div>
+    {source === 'head' ? <HeadReview key={version} query={query} /> : children}
+  </>
+}
+
+export function InspectorBody({ target, sessions, section, workspace, waitingCalls, conversation, side, tasks, stop, edit, children, bot }: Props) {
   const { messages, drafts } = conversation
   const session = sessions.active
   const sessionId = session?.projectSource ?? sessions.scope.sessionId
@@ -110,22 +125,23 @@ export function InspectorBody({ target, sessions, section, workspace, waitingCal
   const turn = messages.slice(messages.findLastIndex(m => m.role === 'user'))
   const changes = turn.filter(m => m.changes?.length)
   const work = [...messages, ...drafts].flatMap(m => m.steps ?? []).filter(step => step.name === 'subagent')
-  return <div className="cete_side_body" key={section}>
+  const idle = !tasks.error && tasks.page?.tasks.length === 0
+  return <div className="cete_side_body" key={section} data-section={section}>
     {section === 'activity' && children}
     {section === 'files' && <WorkspaceFiles id={target} sessionId={sessionId} edit={edit} />}
-    {section === 'review' && <>
-      <Tabs<'turn' | 'head'> kind="choice" fill label={t("审查来源")} value={source} onChange={setSource}
-        items={[{ id: 'turn', label: t("本轮改动") }, { id: 'head', label: t("与 HEAD 比较") }]} />
-      {source === 'head' ? <HeadReview query={query} /> : changes.length ? changes.map(m =>
-        <ChangeCard key={m.id} message={m.id} changes={m.changes!} target={target} />)
-        : <Empty>{t("本轮没有记录到文件改动")}</Empty>}
-    </>}
-    {section === 'terminal' && (session?.draft ? <Empty>{t("本次启动后，这个会话还没有运行命令。")}</Empty>
+    {section === 'review' && <Review query={query}>
+      {changes.length ? changes.map(m => <ChangeCard key={m.id} message={m.id} changes={m.changes!} target={target} />)
+        : <Empty lead={<Icon name="check" size={20} />}>{t("本轮没有记录到文件改动")}</Empty>}
+    </Review>}
+    {section === 'terminal' && (session?.draft ? <Empty lead={<Icon name="terminal" size={20} />}>{t("本次启动后，这个会话还没有运行命令。")}</Empty>
       : <Terminal query={query} stop={stop} />)}
     {section === 'tasks' && <>
-      <RoomTasks room={bot.kind === 'room'} id={target} state={tasks} />
-      <div className="cete_inspector_heading"><strong>{t("子智能体")}</strong><small>{work.length}</small></div>
-      {work.length ? <ToolSteps workspace={workspace} waitingCalls={waitingCalls} steps={work} live={!!drafts.length} /> : <Empty>{t("当前会话暂无子任务")}</Empty>}
+      {!idle && <RoomTasks room={bot.kind === 'room'} id={target} state={tasks} />}
+      {work.length > 0 && <>
+        <div className="cete_inspector_heading"><strong>{t("子智能体")}</strong></div>
+        <ToolSteps workspace={workspace} waitingCalls={waitingCalls} steps={work} live={!!drafts.length} />
+      </>}
+      {idle && !work.length && <Empty lead={<Icon name="plan" size={20} />}>{bot.kind === 'room' ? t("在群聊里点「＋」安排后台工作，进度会显示在这里。") : t("这里暂时没有任务")}</Empty>}
     </>}
     {section === 'question' && <SideQuestion row={session} bot={bot} latest={messages.at(-1)} side={side} workspace={workspace} />}
   </div>

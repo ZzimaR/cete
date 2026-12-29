@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { DesktopBridge, DesktopSettings } from '@cete/contracts/desktop.ts'
 
 const bridge: DesktopBridge = {
+  version: () => ipcRenderer.invoke('desktop:version'),
   feedback: () => ipcRenderer.invoke('desktop:feedback'),
   checkRelease: () => ipcRenderer.invoke('desktop:check'),
   capture: () => ipcRenderer.invoke('desktop:capture'),

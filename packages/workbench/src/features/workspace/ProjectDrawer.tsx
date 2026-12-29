@@ -1,8 +1,7 @@
-import { Tabs } from '../../components/ui/Tabs.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import type { RoomView } from './useInspector.ts'
 import { t } from '../../i18n/index.ts'
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   isAgentPermissionPreset, type AgentPermissionPreset, type WorkspaceHost, type PublicBotRecord,
   type WorkspaceFilesSnapshot, type TaskIssue, type CollabTaskRecord,
@@ -16,7 +15,7 @@ import type { ConversationTasks } from '../tasks/BackgroundTasks.tsx'
 import { RoomTasks } from '../tasks/RoomTasks.tsx'
 import { RoomFlow, RoomResults } from '../tasks/RoomWork.tsx'
 import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
-import { WorkspaceTree } from '../conversation/ConversationPanel.tsx'
+import { folderProblem, workspaceDirs } from '../conversation/ConversationPanel.tsx'
 
 function memberPermMeta(preset?: AgentPermissionPreset): { label: string; tone: 'muted' | 'warn' | 'ok' | 'err' } {
   if (!isAgentPermissionPreset(preset)) return { label: t("默认权限"), tone: 'muted' }
@@ -67,8 +66,7 @@ export function ProjectDrawer({
   }, [focus, room.id])
   const [saving, setSaving] = useState(false)
   const [saveNotice, setSaveNotice] = useState('')
-  const [workspace, setWorkspace] = useState<WorkspaceFilesSnapshot | null>(null)
-  const [loadingFiles, setLoadingFiles] = useState(false)
+  const [workspace, setWorkspace] = useState<WorkspaceFilesSnapshot | null>()
   const [copyNotice, setCopyNotice] = useState<{ path: string; ok: boolean }>()
   useEffect(() => {
     if (!copyNotice) return
@@ -76,7 +74,6 @@ export function ProjectDrawer({
     return () => clearTimeout(timer)
   }, [copyNotice])
   const [folders, setFolders] = useState<{ cwd: string; extraCwds: string[]; writeCwds: string[] } | null>(null)
-  const [activeDirIdx, setActiveDirIdx] = useState(0)
   const [savingCwd, setSavingCwd] = useState(false)
   const [cwdError, setCwdError] = useState('')
   const extraCwdsKey = (room.extraCwds ?? []).join('\n')
@@ -87,7 +84,6 @@ export function ProjectDrawer({
   }, [room.id, room.channelMemory])
 
   useEffect(() => {
-    setActiveDirIdx(0)
     setFolders(null)
     setCwdError('')
   }, [room.id, room.cwd, extraCwdsKey, writeCwdsKey])
@@ -96,27 +92,13 @@ export function ProjectDrawer({
     setSaveNotice('')
   }, [room.id])
 
-  const filesRequest = useRef<AbortController | null>(null)
-  const loadFiles = useCallback(async () => {
-    filesRequest.current?.abort()
-    const request = new AbortController()
-    filesRequest.current = request
-    setLoadingFiles(true)
-    try {
-      const snapshot = await ceteApi.listWorkspaceFiles(room.id, request.signal, false, sessionId)
-      if (!request.signal.aborted) setWorkspace(snapshot)
-    } catch {
-      if (!request.signal.aborted) setWorkspace(null)
-    } finally {
-      if (!request.signal.aborted) setLoadingFiles(false)
-    }
-  }, [room.id, sessionId])
-
   useEffect(() => {
-    setWorkspace(null)
-    void loadFiles()
-    return () => filesRequest.current?.abort()
-  }, [loadFiles, room.cwd, extraCwdsKey])
+    const request = new AbortController()
+    setWorkspace(undefined)
+    void ceteApi.listWorkspaceFiles(room.id, request.signal, false, sessionId)
+      .then(setWorkspace, () => { if (!request.signal.aborted) setWorkspace(null) })
+    return () => request.abort()
+  }, [room.id, sessionId, room.cwd, extraCwdsKey])
 
   const dirty = memory.trim() !== (room.channelMemory ?? '').trim()
 
@@ -163,21 +145,7 @@ export function ProjectDrawer({
     }
   }
 
-  const workspaceDirs = workspace
-    ? [
-        {
-          workspaceDir: workspace.workspaceDir,
-          isCustomCwd: workspace.isCustomCwd,
-          isPrimary: true,
-          exists: workspace.exists,
-          status: workspace.status,
-          files: workspace.files,
-        },
-        ...(workspace.extraDirs ?? []),
-      ]
-    : []
-  const activeDir = workspaceDirs[activeDirIdx] ?? workspaceDirs[0]
-  const dirBaseName = (dir: string) => dir.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || dir
+  const dirs = workspaceDirs(workspace)
   return (
     <>
       {tab !== 'overview' && <div className="cete_proj_drawer_body cete_work" key={tab}>
@@ -243,19 +211,6 @@ export function ProjectDrawer({
               >
                 {bound ? t("会话项目") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
               </button>}
-              {!folders && activeDir?.workspaceDir ? (
-                <button
-                  type="button"
-                  className="cete_proj_btn"
-                  aria-live="polite"
-                  onClick={() => void copyText(activeDir.workspaceDir).then(ok => setCopyNotice({ path: activeDir.workspaceDir, ok }))}
-                >
-                  {copyNotice?.path === activeDir.workspaceDir ? copyNotice.ok ? t("已复制") : t("复制失败") : t("复制路径")}
-                </button>
-              ) : null}
-              {!folders && <button type="button" className="cete_proj_btn" disabled={loadingFiles} onClick={() => void loadFiles()}>
-                {loadingFiles ? '…' : t("刷新")}
-              </button>}
             </div>
           </div>
           {folders ? (
@@ -279,41 +234,22 @@ export function ProjectDrawer({
                 </div>
               </div>
             </form>
-          ) : activeDir ? (
-            <>
-              {workspaceDirs.length > 1 ? (
-                <Tabs className="cete_proj_dir_tabs" label={t("工作目录切换")} value={activeDirIdx} onChange={setActiveDirIdx}
-                  items={workspaceDirs.map((dir, index) => ({ id: index, title: dir.workspaceDir,
-                    label: `${dir.isPrimary ? t("主") : `+${index}`} · ${dirBaseName(dir.workspaceDir)}` }))} />
-              ) : null}
-              <div className="cete_proj_drawer_path" title={activeDir.workspaceDir}>
-                <span className="cete_chip">
-                  {activeDir.isPrimary
-                    ? (activeDir.isCustomCwd ? t("主目录") : t("托管目录"))
-                    : t("附加目录")}
-                </span>
-                <code>{activeDir.workspaceDir}</code>
+          ) : dirs.length ? dirs.map(dir => {
+            const problem = folderProblem(dir)
+            const copied = copyNotice?.path === dir.workspaceDir ? copyNotice.ok ? t("已复制") : t("复制失败") : t("复制路径")
+            return <React.Fragment key={dir.workspaceDir}>
+              <div className="cete_proj_drawer_path">
+                <span className="cete_chip">{dir.isPrimary ? dir.isCustomCwd ? t("主目录") : t("托管目录") : t("附加目录")}</span>
+                <code>{dir.workspaceDir}</code>
+                <button type="button" className="cete_icon_btn" title={copied} aria-label={copied}
+                  onClick={() => void copyText(dir.workspaceDir).then(ok => setCopyNotice({ path: dir.workspaceDir, ok }))}>
+                  <Icon name={copied === t("已复制") ? 'check' : 'copy'} size={14} />
+                </button>
               </div>
-              {activeDir.status === 'missing' || (!activeDir.status && !activeDir.exists) ? (
-                <div className="cete_hint">
-                  {!activeDir.isCustomCwd
-                    ? t("首次执行 Agent 任务时将自动创建工作目录。")
-                    : t("目录不存在，请检查路径是否正确。")}
-                </div>
-              ) : activeDir.status === 'symlink' ? (
-                <div className="cete_hint">{t("附加目录包含符号链接，已跳过。请改用实际目录路径。")}</div>
-              ) : activeDir.status === 'not_dir' ? (
-                <div className="cete_hint">{t("指定路径不是文件夹，请填写目录路径。")}</div>
-              ) : activeDir.status === 'unreadable' ? (
-                <div className="cete_hint">{t("无法读取目录，请检查当前进程的访问权限。")}</div>
-              ) : activeDir.files.length === 0 ? (
-                <div className="cete_hint">{t("目录中还没有文件。Agent 成员在此群聊中创建或修改的文件会显示在这里。")}</div>
-              ) : (
-                <WorkspaceTree botId={room.id} sessionId={sessionId} files={activeDir.files} canPreview={activeDir.isPrimary} showSize />
-              )}
-            </>
-          ) : (
-            <div className="cete_hint">{loadingFiles ? t("正在读取目录…") : t("未能读取工作区目录。")}</div>
+              {problem && <div className="cete_hint">{problem}</div>}
+            </React.Fragment>
+          }) : (
+            <div className="cete_hint">{workspace === undefined ? t("正在读取目录…") : t("未能读取工作区目录。")}</div>
           )}
         </section>
 

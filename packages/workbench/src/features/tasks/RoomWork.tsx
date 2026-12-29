@@ -4,6 +4,7 @@ import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { getLocale, t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
+import { Empty } from '../../components/ui/ui.tsx'
 import { MemberChip } from '../../components/markdown/markdown.tsx'
 import { GuidanceForm, type ConversationTasks } from './BackgroundTasks.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
@@ -94,7 +95,7 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
 
 function Heading({ title, refresh, error }: { title: string; refresh: () => void; error?: string }) {
   return <>
-    <div className="cete_proj_drawer_sec_head"><span>{title}</span>
+    <div className="cete_inspector_heading"><strong>{title}</strong>
       <button type="button" className="cete_icon_btn" aria-label={t("刷新本群任务")} onClick={refresh}><Icon name="refresh" size={14} /></button>
     </div>
     {error && <Notice tone="error">{error}</Notice>}
@@ -132,6 +133,7 @@ export function RoomFlow({ id, state, target, setTarget, onJump }: Props & { tar
     void load().catch(e => { if (!stopped) setError(String(e)) })
     return () => { stopped = true }
   }, [chain, id, state.sessionId, missing, requested, revision])
+  if (!selected && !error && !state.error && state.page && !target) return <Empty lead={<Icon name="plan" size={20} />}>{t("本群还没有后台任务。")}</Empty>
   return <>
     <Heading title={t("协作流程")} refresh={() => { state.refresh(); reload(n => n + 1) }} error={error || state.error} />
     {(flows.length > 1 || (!flow.length && flows.length > 0)) && <select aria-label={t("切换流程")} className="cete_flow_select" value={flows.indexOf(flow)}
@@ -150,7 +152,7 @@ export function RoomFlow({ id, state, target, setTarget, onJump }: Props & { tar
       <FlowGraph tasks={flow} selected={selected} onSelect={setTarget} />
       {!selected.question && <div className="cete_focus_heading">{subject(selected)}</div>}
       <Inspect key={selected.id} task={selected} tasks={flow} state={state} onJump={onJump} />
-    </> : !error && <span className="cete_hint">{state.page && !target ? t("本群还没有后台任务。") : t("加载任务列表…")}</span>}
+    </> : !error && <span className="cete_hint">{t("加载任务列表…")}</span>}
   </>
 }
 
@@ -198,9 +200,10 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
   }
   const tasks = [...data.values()].sort((a, b) => Number(isActiveTask(b)) - Number(isActiveTask(a))
     || (b.completedAtMs ?? b.updatedAtMs) - (a.completedAtMs ?? a.updatedAtMs))
+  if (!tasks.length && !error && !state.error && !loading) return <Empty lead={<Icon name="book" size={20} />}>{t("交稿或完成后台任务后，成果会出现在这里。")}</Empty>
   return <>
     <Heading title={t("交付成果")} refresh={() => { state.refresh(); setBefore(''); reload(n => n + 1) }} error={error || state.error} />
-    {!tasks.length && !error && <span className="cete_hint">{loading ? t("加载中…") : t("交稿或完成后台任务后，成果会出现在这里。")}</span>}
+    {!tasks.length && loading && <span className="cete_hint">{t("加载中…")}</span>}
     {tasks.map(task => {
       const expanded = open === task.id
       const acceptance = task.acceptance

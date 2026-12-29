@@ -11,7 +11,6 @@ export const pageStyles = `
 .cete_page > .cete_tasks_panel { padding-top: 18px; }
 .cete_page .cete_tasks_schedules { overflow-y: auto; scrollbar-gutter: stable; padding-bottom: 24px; gap: 12px; }
 .cete_page .cete_tasks_schedules > * { flex: none; margin-block: 0; }
-.cete_usage { container: none; }
 @container page-head (max-width: 460px) {
   .cete_page_actions { gap: 6px; }
   .cete_page_actions > .cete_btn { padding-inline: 8px; }

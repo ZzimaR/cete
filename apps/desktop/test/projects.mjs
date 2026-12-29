@@ -91,7 +91,7 @@ try {
 
     await preview.getByText('与 HEAD 比较', { exact: true }).click()
     await preview.locator('.cete_change_entry').filter({ hasText: 'demo.ts' }).click()
-    await preview.locator('.cete_review_code').getByText('+ after', { exact: true }).waitFor()
+    await preview.locator('.cete_diff_row[data-kind=add]').getByText('+ after', { exact: true }).waitFor()
     await shot('head')
     for (const [label, name] of [['终端', 'terminal'], ['任务', 'tasks'], ['追问', 'ask'], ['文件', 'files']]) {
       await section(label)
@@ -209,6 +209,8 @@ try {
     await preview.waitFor({ state: 'hidden' })
     await page.locator('.cete_proj_drawer_toggle').click()
     await preview.locator('.cete_proj_memo_title').waitFor()
+    await preview.locator('.cete_proj_drawer_path code').first().waitFor()
+    assert.equal(await preview.locator('.cete_proj_file_list').count(), 0, 'Files belong to their own tab')
     await shot('overview')
     await section('流程')
     await preview.locator('.cete_work').waitFor()

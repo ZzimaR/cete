@@ -61,7 +61,7 @@ export const sidebarStyles = `
   padding: 2px 9px 12px;
 }
 
-.cete_section + .cete_section { margin-top: 14px; }
+.cete_section + .cete_section { margin-top: 18px; }
 .cete_section_head {
   height: 32px;
   padding: 0 4px 0 var(--cete-row-pad);
@@ -172,8 +172,8 @@ export const sidebarStyles = `
 }
 .cete_item_time { font-size: 11px; color: var(--cete-fg-4); font-variant-numeric: tabular-nums; }
 .cete_unread {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   margin-right: 6px;
   border-radius: 50%;
   corner-shape: round;

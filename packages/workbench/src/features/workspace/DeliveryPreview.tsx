@@ -4,6 +4,7 @@ import { ceteApi } from '../../api/index.ts'
 import { t } from '../../i18n/index.ts'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import type { Inspector, Section } from './useInspector.ts'
+import { FileIcon, FileLabel } from '../../components/ui/FileIcon.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 
 import { ChangePreview, CsvTable } from './FileChanges.tsx'
@@ -21,7 +22,7 @@ export function DeliveryFiles({ task }: { task: CollabTaskRecord }) {
   const ready = task.status === 'completed' && task.acceptance?.reviewer && last?.outcome === 'accepted' && last.proofs?.length
   const list = files.map(file => ready ?
     <button key={file} type="button" onClick={e => open({ taskId: task.id, sessionId: task.sessionId, room: task.conversationId, file, trigger: e.currentTarget })}>
-      <Icon name="file" size={14} /><span title={file}>{file}</span>
+      <FileLabel path={file} />
     </button> : <span key={file}>{file}</span>)
   return <div className="cete_delivery_files">
     {files.length > 3 ? <details><summary><Icon name="chevronRight" size={14} />{t("{count} 个文件", { count: files.length })}</summary>{list}</details> : list}
@@ -36,7 +37,7 @@ type Tab = {
 }
 
 function label(tab: Tab) {
-  return tab.file?.file ?? tab.url?.host ?? t("新网页")
+  return tab.file?.file.split(/[\\/]/).at(-1) ?? tab.url?.host ?? t("新网页")
 }
 
 export function DeliveryPreview({ view, children, sessionId, panel, content }: {
@@ -143,26 +144,24 @@ export function DeliveryPreview({ view, children, sessionId, panel, content }: {
               }
             }} />
           <header className="cete_preview_bar" data-window-drag="">
-            <strong className="cete_inspector_title">{panel.room ? t("群聊面板") : t("会话侧栏")}</strong>
+            <Tabs<Section> look="bar" className="cete_inspector_tabs" label={panel.room ? t("群聊面板") : t("会话侧栏")} value={section} onChange={select}
+              items={currentTab ? [...panel.tabs, { id: 'preview', label: t("预览") }] : panel.tabs} />
             <button className="cete_icon_btn cete_file_expand" type="button" title={expand} aria-label={expand}
               onClick={() => setWide(!wide)}><Icon name={wide ? 'minimize' : 'maximize'} size={16} /></button>
             <button type="button" className="cete_icon_btn" title={t("关闭")} aria-label={showing ? t("关闭预览") : panel.room ? t("关闭群聊面板") : t("关闭")}
               onClick={() => close()}><Icon name="close" size={17} /></button>
           </header>
-          <Tabs<Section> look="line" className="cete_inspector_tabs" label={t("会话侧栏")} value={section} onChange={select}
-            items={currentTab ? [...panel.tabs, { id: 'preview', label: t("预览") }] : panel.tabs} />
           <div className="cete_inspector_content" hidden={showing}>{content}</div>
           {showing && currentTab && <>
           <header className="cete_preview_bar cete_document_tabs">
             <div className="cete_preview_tabs" role="tablist" aria-label={t("预览标签页")}>
               {tabs.map((tab, index) => {
                 const selected = current === tab.id
-                const lang = tab.file && fileInfo(tab.file.file).lang
                 return <div key={tab.id} data-selected={selected} role="presentation">
                   <button role="tab" type="button" ref={selected ? activeTab : undefined}
                     id={id + '-tab-' + tab.id} aria-controls={id + '-pane-' + tab.id}
                     tabIndex={selected ? 0 : -1} aria-selected={selected}
-                    title={tab.url?.href ?? label(tab)} onClick={() => setCurrent(tab.id)}
+                    title={tab.url?.href ?? tab.file?.file ?? label(tab)} onClick={() => setCurrent(tab.id)}
                     onKeyDown={e => {
                       const target = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
                         : e.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
@@ -170,8 +169,7 @@ export function DeliveryPreview({ view, children, sessionId, panel, content }: {
                       if (target >= 0) { e.preventDefault(); setCurrent(tabs[target]!.id) }
                       if (e.key === 'Delete') close(tab)
                     }}>
-                    {lang && lang.length <= 4 ? <span className="cete_file_kind" data-lang={lang} aria-hidden="true">{lang.toUpperCase()}</span>
-                      : <Icon name={tab.file ? 'file' : 'globe'} size={15} />}
+                    {tab.file ? <FileIcon path={tab.file.file} /> : <Icon name="globe" size={15} />}
                     <bdi>{label(tab)}</bdi>
                     {tab.file?.change && <span className="cete_chip">{t("差异")}</span>}
                   </button>
@@ -245,14 +243,9 @@ function FilePreview({ selection }: { selection: Selection }) {
           <button type="button" aria-pressed={rendered} onClick={() => setSource(false)}>{t("预览")}</button>
           <button type="button" aria-pressed={source} onClick={() => setSource(true)}>{t("源码")}</button>
         </div> : <span>{name}</span>}
-        {!rendered && <button type="button" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>
-          <Icon name="wrap" size={15} />{t("自动换行")}
-        </button>}
+        {!rendered && <button type="button" aria-pressed={wrap} aria-label={t("自动换行")} title={t("自动换行")} onClick={() => setWrap(!wrap)}><Icon name="wrap" size={15} /></button>}
         <button type="button" onClick={reload} aria-label={t("刷新")} title={t("刷新")}><Icon name="refresh" size={14} /></button>
-        <button type="button" onClick={copy} title={t("复制原文")}>
-          <Icon name={copied ? 'check' : 'copy'} size={14} />
-          <span aria-live="polite">{copied === undefined ? t("复制") : copyLabel}</span>
-        </button>
+        <button type="button" onClick={copy} aria-label={copyLabel} title={copyLabel}><Icon name={copied ? 'check' : 'copy'} size={14} /></button>
       </div>
       {rendered && csv ? <CsvTable text={text} /> : rendered ? <div className="cete_file_doc" tabIndex={0}>
         <SafeMarkdown text={text} botMentions={false} />

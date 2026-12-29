@@ -1,18 +1,19 @@
-import { fileSize } from '../../components/ui/fileSize.ts'
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import React, { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { imageName, isPreviewName } from '@cete/contracts/workspacePreview.ts'
-import type { WorkspaceFileEntry, WorkspaceFilesSnapshot } from '@cete/contracts/types.ts'
+import type { WorkspaceDirSnapshot, WorkspaceFileEntry, WorkspaceFilesSnapshot } from '@cete/contracts/types.ts'
 import { OpenFile } from '../../components/markdown/WorkspaceLink.tsx'
 import { ceteApi } from '../../api/index.ts'
 import { t } from '../../i18n/index.ts'
+import { FileIcon } from '../../components/ui/FileIcon.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
+import { Empty } from '../../components/ui/ui.tsx'
 
-export function WorkspaceTree({ botId, sessionId, files, canPreview, showSize }: {
+export function WorkspaceTree({ botId, sessionId, files, canPreview }: {
   botId: string
   sessionId?: string
   files: WorkspaceFileEntry[]
   canPreview: boolean
-  showSize?: boolean
 }) {
   const openFile = useContext(OpenFile)
   const [expanded, setExpanded] = useState<Record<string, WorkspaceFileEntry[] | 'loading' | 'error'>>({})
@@ -39,47 +40,62 @@ export function WorkspaceTree({ botId, sessionId, files, canPreview, showSize }:
   }
   const renderEntries = (entries: WorkspaceFileEntry[], prefix: string, depth: number): ReactNode => entries.map(f => {
     const relPath = prefix ? `${prefix}/${f.name}` : f.name
-    const pad = depth * 14
+    // One guide line for each open folder above this row.
+    const row = { className: 'cete_proj_file_item', style: { '--depth': depth } as React.CSSProperties }
     if (f.kind === 'dir') {
       const state = expanded[relPath]
       const open = state !== undefined
+      const status = (text: string) => <div className="cete_tree_status" style={{ '--depth': depth + 1 } as React.CSSProperties}>{text}</div>
       return <div key={relPath} className="cete_tree_node">
-        <div className="cete_proj_file_item" style={pad ? { paddingLeft: 6 + pad } : undefined}>
+        <div {...row}>
           {canPreview ? (
             <button type="button" className="cete_proj_file_name cete_tree_dir_btn" aria-expanded={open} title={relPath}
               onClick={() => toggleDir(relPath)}>
               <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} className="cete_tree_chev" />
-              <span className="cete_proj_file_ico" data-dir="true"><Icon name="folder" size={13} /></span>
+              <FileIcon path={f.name} folder={open ? 'open' : 'closed'} />
               <span>{f.name}</span>
             </button>
           ) : (
             <span className="cete_proj_file_name" title={relPath}>
-              <span className="cete_proj_file_ico" data-dir="true"><Icon name="folder" size={13} /></span>
+              <FileIcon path={f.name} folder="closed" />
               <span>{f.name}</span>
             </span>
           )}
         </div>
-        {state === 'loading' && <div className="cete_tree_status" style={{ paddingLeft: 26 + pad }}>{t("正在读取…")}</div>}
-        {state === 'error' && <div className="cete_tree_status" style={{ paddingLeft: 26 + pad }}>{t("无法读取工作目录")}</div>}
+        {state === 'loading' && status(t("正在读取…"))}
+        {state === 'error' && status(t("无法读取工作目录"))}
         {Array.isArray(state) && (state.length > 0
           ? renderEntries(state, relPath, depth + 1)
-          : <div className="cete_tree_status" style={{ paddingLeft: 26 + pad }}>{t("空文件夹")}</div>)}
+          : status(t("空文件夹")))}
       </div>
     }
     const previewable = canPreview && isPreviewName(f.name)
       && (f.size === undefined || f.size <= (imageName.test(f.name) ? 4 * 1024 * 1024 : 256 * 1024))
     const label = <>
-      <span className="cete_proj_file_ico"><Icon name="file" size={13} /></span>
+      <FileIcon path={f.name} />
       <span>{f.name}</span>
     </>
-    return <div key={relPath} className="cete_proj_file_item" style={pad ? { paddingLeft: 6 + pad } : undefined}>
+    return <div key={relPath} {...row}>
       {previewable ? <button type="button" className="cete_proj_file_name" title={relPath}
         onClick={e => openFile({ room: botId, file: relPath, trigger: e.currentTarget })}>{label}</button>
         : <span className="cete_proj_file_name" title={relPath}>{label}</span>}
-      {showSize && f.size !== undefined ? <span className="cete_proj_file_size">{fileSize(f.size)}</span> : null}
     </div>
   })
   return <div className="cete_proj_file_list">{renderEntries(files, '', 0)}</div>
+}
+
+/** Why a folder has nothing to show. Empty when it can be read. */
+export function folderProblem(dir: Pick<WorkspaceDirSnapshot, 'status' | 'isCustomCwd'>) {
+  switch (dir.status) {
+    case 'missing': return dir.isCustomCwd ? t("目录不存在，请检查路径是否正确。") : t("首次执行 Agent 任务时将自动创建工作目录。")
+    case 'symlink': return t("附加目录包含符号链接，已跳过。请改用实际目录路径。")
+    case 'not_dir': return t("指定路径不是文件夹，请填写目录路径。")
+    case 'unreadable': return t("无法读取目录，请检查当前进程的访问权限。")
+  }
+}
+
+export function workspaceDirs(snapshot?: WorkspaceFilesSnapshot | null): WorkspaceDirSnapshot[] {
+  return snapshot ? [{ ...snapshot, isPrimary: true }, ...snapshot.extraDirs ?? []] : []
 }
 
 export function WorkspaceFiles({ id, edit, sessionId }: { id: string; sessionId?: string; edit: () => void }) {
@@ -93,15 +109,21 @@ export function WorkspaceFiles({ id, edit, sessionId }: { id: string; sessionId?
     }).catch(() => { if (!controller.signal.aborted) setSnapshot(null) })
     return () => controller.abort()
   }, [id, version, sessionId])
+  const [picked, setPicked] = useState(0)
+  const dirs = workspaceDirs(snapshot)
+  const dir = dirs[picked] ?? dirs[0]
+  const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
+  const name = snapshot?.isCustomCwd ? folderName(snapshot.workspaceDir) : t("工作区")
   return <div className="cete_side_files">
-    <div>
-      <button type="button" className="cete_text_action" title={snapshot?.workspaceDir} onClick={edit}>
-        <Icon name="folder" size={15} />
-        <span>{snapshot?.isCustomCwd ? snapshot.workspaceDir : t("工作区")}</span><Icon name="chevronDown" size={12} />
+    <div className="cete_inspector_bar">
+      <button type="button" className="cete_side_folder" title={snapshot?.workspaceDir} onClick={edit}>
+        <strong>{name}</strong><Icon name="chevronDown" size={12} />
       </button>
       <button type="button" className="cete_icon_btn" title={t("刷新")} onClick={() => setVersion(v => v + 1)}><Icon name="refresh" size={15} /></button>
     </div>
-    {snapshot?.files.length ? <WorkspaceTree botId={id} sessionId={sessionId} files={snapshot.files} canPreview /> : <p role="status">{snapshot === undefined ? t("正在读取…") :
-      !snapshot || (snapshot.status !== 'missing' && snapshot.status !== 'ok') ? t("无法读取工作目录") : t("此工作区尚无文件")}</p>}
+    {dirs.length > 1 && <Tabs className="cete_side_dirs" label={t("工作目录切换")} value={dirs.indexOf(dir!)} onChange={setPicked}
+      items={dirs.map((item, index) => ({ id: index, title: item.workspaceDir, label: folderName(item.workspaceDir) }))} />}
+    {dir?.files.length ? <WorkspaceTree botId={id} sessionId={sessionId} files={dir.files} canPreview={dir.isPrimary} /> : <Empty>{snapshot === undefined ? t("正在读取…") :
+      !dir ? t("无法读取工作目录") : folderProblem(dir) ?? t("此工作区尚无文件")}</Empty>}
   </div>
 }

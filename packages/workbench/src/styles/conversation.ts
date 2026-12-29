@@ -419,9 +419,13 @@ export const conversationStyles = `
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 12px;
-  margin-top: 8px;
+  min-height: 26px;
+  margin-top: 4px;
 }
-.cete_turn > .cete_process { margin-bottom: 10px; }
+/* The actions under a message wait in the space before the next one, so they add no height of their own. */
+.cete_turn[data-role=bot]:has(+ .cete_turn[data-role=bot]) { margin-bottom: -14px; }
+.cete_turn[data-role=user]:has(+ .cete_turn) { margin-bottom: -8px; }
+.cete_turn > .cete_process { margin-bottom: 8px; }
 .cete_turn:has(> .cete_process:not([open])) .cete_reply_footer > .cete_msg_meta { display: none; }
 .cete_process { min-width: 0; max-width: 100%; }
 /* Working and finished replies share this line, so nothing moves when a reply ends. */
@@ -736,6 +740,8 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 @container conversation (min-width: 460px) {
   .cete_turn[data-role=bot]:has(> .cete_turn_head > :is(.cete_profile_trigger, .cete_av)) { padding-inline-start: 40px; }
   .cete_turn[data-role=bot] > .cete_turn_head > :is(.cete_profile_trigger, .cete_av) { position: absolute; inset-inline-start: -40px; top: 0; }
+  /* Beside the portrait, the name needs only its own line. */
+  .cete_turn[data-role=bot] > .cete_turn_head:has(> :is(.cete_profile_trigger, .cete_av)) { min-height: 24px; margin-bottom: 3px; }
 }
 @container conversation (max-width: 440px) {
   .cete_shell .cete_edit_inline textarea.cete_textarea { font-size: 16px; }

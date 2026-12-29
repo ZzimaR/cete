@@ -589,7 +589,7 @@ try {
     await openSettings()
     const tabs = page.locator('.cete_set_tabs button')
     await tabs.first().waitFor()
-    assert.deepEqual(await tabs.allInnerTexts(), ['模型', '智能体默认值', '外观', '输入与通知', '工具与插件', '数据'])
+    assert.deepEqual(await tabs.allInnerTexts(), ['模型', '智能体默认值', '记忆', '外观', '输入与通知', '工具与插件', '用量与预算', '数据', '关于'])
     for (const [i, tab] of (await tabs.all()).entries()) {
       await tab.click()
       await page.locator('.cete_set_body').waitFor()

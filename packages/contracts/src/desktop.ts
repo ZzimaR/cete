@@ -141,6 +141,7 @@ export type DesktopAppearance = { language: Language; theme: 'light' | 'dark' | 
 
 export type UpdateCheck = { version: string; tag?: string; url?: string; failed?: boolean }
 export interface DesktopBridge {
+  version(): Promise<string>
   feedback(): Promise<void>
   checkRelease(): Promise<UpdateCheck>
   capture(): Promise<string>

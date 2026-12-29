@@ -176,7 +176,7 @@ try {
   await openPreferences()
   await shell.locator('.cete_cfg_shell').waitFor()
   const settings = shell.locator('.cete_cfg_shell')
-  await settings.getByRole('tab', { name: '智能体默认值', selected: true }).waitFor()
+  await settings.getByRole('tab', { name: '记忆', selected: true }).waitFor()
   await shot('settings-dark')
   await theme('light')
   await shot('settings-light')
