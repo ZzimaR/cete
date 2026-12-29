@@ -15,9 +15,7 @@ import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError } from '../errors.ts'
 import {
   buildMemoryExtractionPrompt,
-  containsSecretPattern,
   isUserCorrection,
-  redactSecrets,
   previousExchange,
   emptyExtraction,
   roomChoiceNumber,
@@ -31,6 +29,7 @@ import {
   parseExtractionSuggestions,
   extractionMode,
 } from '../memory/extraction.ts'
+import { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { revisionPrompt, taskLessonInput, TASK_LESSON_SYSTEM, parseTaskLesson } from '../memory/lessons.ts'
 import { selectSemanticMatches, SEMANTIC_SYSTEM } from '../memory/semantic.ts'
 import { assembleContext, buildTurnContext, recallOptions, type BuildTurnContextInput } from './builder.ts'
@@ -739,7 +738,7 @@ export class ConversationMaintenance {
     const compactPrompt = [
       existing?.summary ? `【已有历史摘要（截至 #${existing.upToSeq}）】\n${previous}\n` : '',
       `【待合并的新增早期对话（共 ${count} 条）】\n${transcript}\n`,
-      '请将上述内容合并压缩为一份精炼的中文结构化上下文检查点（600 字以内），固定包含：',
+      '请将上述内容合并压缩为一份精炼的结构化上下文检查点（600 字以内，使用对话原本的语言），固定包含：',
       '1. 核心目标与背景',
       '2. 当前有效的决策、约束和例外，保留用户纠正，标明已被取代的旧要求',
       '3. 关键文件/产物路径（如有）',

@@ -14,6 +14,7 @@ import { CeteError } from '../errors.ts'
 import { atomicWriteJson, readJsonFile, tryClaimExecution } from '../persistence.ts'
 import { sessionDirectory } from '../session-files.ts'
 import type { CeteStore } from '../store.ts'
+import { lineView, replaceText } from './text-edit.ts'
 
 interface Snapshot {
   text: string | null
@@ -77,6 +78,15 @@ function same(a: Snapshot | undefined, b: Snapshot) {
   return a && a.text === b.text && a.mode === b.mode
 }
 
+/** The text a write or edit call asked for, when its arguments settle it. */
+function requestedText(name: string, args: unknown, before: string | null) {
+  const input = args as { content?: unknown; old_string?: unknown; new_string?: unknown; replace_all?: unknown }
+  if (name === 'write' && typeof input.content === 'string') return input.content
+  if (name === 'edit' && before !== null && typeof input.old_string === 'string' && typeof input.new_string === 'string') {
+    return replaceText(before, input.old_string, input.new_string, input.replace_all === true).text
+  }
+}
+
 function compare(v: Version) {
   return diffLines(v.before.text ?? '', v.after.text ?? '', { maxEditLength: 3000, timeout: 75 })
 }
@@ -107,7 +117,6 @@ export class ChangeJournal {
   lock = (path: string) => lockKey(this.store.physicalWorkspacePath(path))
 
   begin(destinations: string[], name: string, args: unknown) {
-    const input = args as { content?: unknown; old_string?: unknown; new_string?: unknown }
     const { store, session, root, actor, desktop } = this
     const entries = new Map<string, Snapshot>()
     for (const path of destinations) {
@@ -121,11 +130,10 @@ export class ChangeJournal {
       for (const [file, before] of entries) {
         const after = snapshot(root, file)
         const previous = this.versions.get(file)
-        const expected = name === 'write' && typeof input.content === 'string' ? input.content
-          : name === 'edit' && typeof input.old_string === 'string' && input.old_string &&
-            typeof input.new_string === 'string' && before.text?.split(input.old_string).length === 2
-            ? before.text.replace(input.old_string, () => String(input.new_string)) : undefined
-        if (!after || (expected !== undefined && after.text !== expected) || (previous && !same(before, previous.after))) {
+        const expected = requestedText(name, args, before.text)
+        // Hosts may keep or normalize line endings, so compare the text itself.
+        const matches = expected === undefined || (after?.text != null && lineView(after.text) === lineView(expected))
+        if (!after || !matches || (previous && !same(before, previous.after))) {
           // Another writer intervened between two calls. Do not claim its edits.
           this.versions.delete(file)
           this.skipped.add(file)

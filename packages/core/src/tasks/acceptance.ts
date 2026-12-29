@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { CollabTaskRecord, ReviewEntry, ReviewFinding, TaskAcceptance } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
-import { containsSecretPattern, redactSecrets } from '../memory/extraction.ts'
+import { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { clip } from '../text.ts'
 
 // The colon keeps this internal verifier outside the host registration namespace.

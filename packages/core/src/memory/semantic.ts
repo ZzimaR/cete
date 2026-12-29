@@ -3,7 +3,7 @@ import { hybridCandidates, type LocalRecall } from './hybrid.ts'
 import type { SelectionCache } from './selection-cache.ts'
 import { duplicateKey } from './diversity.ts'
 import type { CeteMemoryService } from './service.ts'
-import { containsSecretPattern } from './extraction.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { extractSearchTerms, recallCandidates, memoryExcerpt, type RecallMemoriesOptions, type SemanticMatch, type SemanticSelection } from './retrieval.ts'
 
 export const SEMANTIC_SYSTEM = [

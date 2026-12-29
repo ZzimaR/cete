@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { collectExceptions, consolidationScope, MAX_SOURCES, MAX_SUMMARY, type Finding } from '@cete/contracts/consolidation.ts'
 import { readRule } from '@cete/contracts/lesson-rules.ts'
 import type { MemoryRecord, MessageRecord } from '@cete/contracts/types.ts'
-import { containsSecretPattern } from './extraction.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import type { CeteMemoryService } from './service.ts'
 
 export const ORGANIZATION_SYSTEM = [

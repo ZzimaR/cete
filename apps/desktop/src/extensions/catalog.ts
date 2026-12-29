@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { compileToolSchema } from '@cete/core/tools/schema.ts'
-import { redactSecrets } from '@cete/core/memory/extraction.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import type { Approve, Tool } from '../runtime/files.ts'
 import { callMcp, type StdioPlugin } from './mcp.ts'
 import { controlWindow, type WindowTarget } from './computer.ts'

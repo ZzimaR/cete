@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { BotKind, MemoryType, ScheduledTask } from '@cete/contracts/types.ts'
 import { configureMemoryDatabase, installMemorySchema, upgradeMemorySchema } from '@cete/core/memory/schema.ts'
-import { redactSecrets } from '@cete/core/memory/extraction.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 
 export interface Note {
   id: string

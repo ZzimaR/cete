@@ -8,12 +8,16 @@ import { desktopTool, localAgents, permissions } from '../runtime/agent.ts'
 import { DeepSeek } from '../runtime/deepseek.ts'
 import type { Command, Reply } from '../transport.ts'
 import { workspaceTools, type Approve, type Tool } from '../runtime/files.ts'
+import { searchTools } from '../runtime/search.ts'
+import { workspaceScope } from '../runtime/workspace.ts'
 import { snapshotProfile } from '../storage/snapshots.ts'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { browserClient } from '../extensions/browser.ts'
 import { extensionCatalog } from '../extensions/catalog.ts'
 
+// The build places ripgrep beside the worker.
+const ripgrep = join(__dirname, process.platform === 'win32' ? 'rg.exe' : 'rg')
 const send = (data: Reply) => process.parentPort.postMessage(data)
 const browser = browserClient(send)
 const requests = new Map<number, AbortController>()
@@ -61,9 +65,11 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
   const profile = realpathSync.native(dirname(settings.dataDir))
   const catalog = extensions = extensionCatalog(profile, approve, browser.read, () => send({ kind: 'extensions-invalid' }))
   services.agents = localAgents(llm, approve, () => settings.maxToolSteps,
-    { tools: sharedTools, profile: () => profile, ...catalog })
+    { tools: sharedTools, ripgrep, profile: () => profile, ...catalog })
+  const metadataScope = workspaceScope(store.dataDir)
   // Only tool metadata is global. Execution always goes through the current role's registry.
-  const definitions = workspaceTools(store.dataDir, approve, () => false).map(({ name, description }) => ({ name, description }))
+  const definitions = [...workspaceTools(metadataScope, approve, () => false), ...searchTools(metadataScope, ripgrep)]
+    .map(({ name, description }) => ({ name, description }))
   services.tools = { getAll: () => [...definitions, ...catalog.extensions().map(({ name, description }) => ({ name, description }))] }
   const context = {
     version: manifest.version, tools: { register }, get: (name: string) => services[name],

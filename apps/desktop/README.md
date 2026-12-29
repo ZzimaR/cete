@@ -40,10 +40,12 @@ pnpm run desktop:dev
 
 ## 文件权限
 
-Agent 可以在它的多个目录中列出、读取和搜索文本。新附加的目录默认只读。
+Agent 可以在它的多个目录中列出、读取和搜索 UTF-8 文本。新附加的目录默认只读。
 
 - **写入要同时满足三个条件**：智能体有权限、该目录允许写入、你批准了这次操作。目录重叠时，以最具体的授权为准。
 - **批准** 显示在对应会话的输入框上方和收件箱。可以只允许一次，也可以在本会话内都允许。会话授权只是不再询问，重启后失效。
+- **读取和搜索。** 单个文件最大 10 MB，长文件分页读取。按文件名或正则表达式搜索时跳过 Git 忽略的文件。`.env`、私钥等受保护的文件不能读取，也不会出现在搜索结果里。
+- **修改。** 单个文件最大 1 MB，保留原来的换行和 BOM。其他文件里的疑似密钥会先打码再给模型看，写回打码内容会被拒绝。
 - **对比改动。** `git_diff` 可以对比当前文件与本地 HEAD，需要安装 Git，并选择普通仓库的根目录。
 - **限制的范围。** 这些限制由应用执行，不能隔离电脑上的其他程序。默认没有通用终端或任意网络工具。同一会话内依次运行，不同会话可能共用目录。
 
@@ -159,10 +161,12 @@ You can write a message before you have a key. Sending opens the same form, and 
 
 ### File permissions
 
-An agent can list, read and search text in its folders. Newly added folders are read-only by default.
+An agent can list, read and search UTF-8 text in its folders. Newly added folders are read-only by default.
 
 - **A write needs all three**: the agent's permission, write access to that folder and your approval. When folders overlap, the most specific grant applies.
 - **Approvals** appear above the message box of the conversation and in the inbox. Allow one write, or every write in the session. A session grant only skips the question and ends on restart.
+- **Reading and search.** Files can be up to 10 MB, and long files are read in pages. Searches by name or regular expression skip files ignored by Git. Protected files such as `.env` and private keys cannot be read and never appear in results.
+- **Edits.** Files can be up to 1 MB and keep their line endings and byte order mark. Likely secrets in other files are redacted before the model sees them, and writing the redacted text back is refused.
 - **Compare changes.** `git_diff` compares a file with local HEAD. It needs Git and the root of a regular repository.
 - **What the limits cover.** The app enforces them, so they do not isolate other programs on your computer. There is no general terminal or arbitrary network tool by default. Runs within a session are serialized. Different sessions may share a folder.
 
@@ -240,4 +244,8 @@ Tool definitions and validation live in `packages/core/src/tools`, and the DSH a
 
 [DeepSeek ICON.svg](https://github.com/deepseek-ai/awesome-deepseek-integration/tree/main/docs/_logo%20svg) 仅用于标识已接入的服务。权利归原权利人所有，项目许可证不授予商标权。其他服务商只显示名称。Cete 与服务商无隶属或背书关系。
 
+内容搜索使用随包附带的 [ripgrep](https://github.com/BurntSushi/ripgrep)，由 [@vscode/ripgrep](https://github.com/microsoft/vscode-ripgrep) 打包，许可证见 `ripgrep-LICENSE`。
+
 The original DeepSeek icon identifies the integrated provider. Rights remain with their owners. This project's license grants no trademark rights. Other providers are shown by name only. Cete has no affiliation with or endorsement from the providers.
+
+File search uses the bundled [ripgrep](https://github.com/BurntSushi/ripgrep), packaged by [@vscode/ripgrep](https://github.com/microsoft/vscode-ripgrep). Its license is in `ripgrep-LICENSE`.

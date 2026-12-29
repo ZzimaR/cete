@@ -1,4 +1,4 @@
-import { redactSecrets } from '../memory/extraction.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { ReplyTelemetry } from './telemetry.ts'
 import { ChangeJournal } from '../execution/changes.ts'
 import { coordinateFileWrites } from '../execution/file-writes.ts'

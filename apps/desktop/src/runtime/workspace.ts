@@ -82,6 +82,8 @@ export function workspaceScope(cwd: string, profile?: string, access?: FolderGra
   }
   return {
     resolveFile,
+    /** Relative inside the primary folder, absolute elsewhere, as the tools accept it. */
+    displayPath: (path: string) => (inside(primary!.path, path) ? relative(primary!.path, path) : path).split(sep).join('/'),
     visibleChild: (parent: string, name: string, link: boolean) =>
       !link && !protectedName(name) && (!profile || !inside(profile, resolve(parent, name)) || !!access?.managed),
     canWrite: roots.some(r => r.write),

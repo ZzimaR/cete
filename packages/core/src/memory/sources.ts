@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { MemoryRecord } from '@cete/contracts/types.ts'
-import { containsSecretPattern } from './extraction.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { rowToRecord, type MemoryRow } from './records.ts'
 import { scopeFilter } from './scoped.ts'
 import type { CeteMemoryService } from './service.ts'

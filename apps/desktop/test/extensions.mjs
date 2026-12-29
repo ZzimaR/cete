@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -43,7 +43,9 @@ const server = createServer(async (req, res) => {
   const input = JSON.parse(body)
   const done = input.messages.filter(message => message.role === 'tool')
   const plan = [['ext_reader', { url: origin + '/fixture' }], ['ext_count', { text: 'sample evidence report' }],
-    ['ext_window', {}], ['ext_window', { button: 'Test button' }]]
+    ['ext_window', {}], ['ext_window', { button: 'Test button' }],
+    // Both need the ripgrep binary that is packaged beside the worker.
+    ['glob', { pattern: '*.md' }], ['grep', { pattern: '^evidence \\d+$' }]]
   const step = plan[done.length]
   if (done.length) results.push(done.at(-1).content)
   const enabled = input.tools?.some(tool => tool.function.name === step?.[0])
@@ -79,6 +81,9 @@ try {
     await window.ceteDesktop.saveSettings({ upsertCustomProvider: { name: 'Local fixture', baseUrl: origin + '/v1',
       model: 'local-test', protocol: 'openai', apiKey: 'test-local-fixture' }, activateCustomProvider: true })
   }, origin)
+  const workspace = join(profile, 'data', 'workspaces', 'bots', 'bot-assistant')
+  mkdirSync(workspace, { recursive: true })
+  writeFileSync(join(workspace, 'note.md'), 'title\r\nevidence 316\r\n')
   const outcomes = []
   let finished = false
   const answer = page.evaluate(async () => {
@@ -115,7 +120,9 @@ try {
   assert.match(results[2], /Test button/)
   assert.match(results[3], /Invoked/)
   assert.ok(existsSync(marker))
-  console.log('Packaged desktop: four approved calls, isolated page, MCP plugin, Windows inspection and button OK')
+  assert.equal(results[4], 'note.md')
+  assert.equal(results[5], 'note.md\n2: evidence 316')
+  console.log('Packaged desktop: four approved calls, isolated page, MCP plugin, Windows inspection, button and file search OK')
 } finally {
   await app?.close()
   child.kill()

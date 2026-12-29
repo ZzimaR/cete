@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path'
 import type { MemoryRecord } from '@cete/contracts/types.ts'
-import { containsSecretPattern } from './extraction.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { fingerprint } from './feedback.ts'
 import type { MemoryAudience } from './records.ts'
 import type { CeteMemoryService } from './service.ts'

@@ -157,6 +157,23 @@ test('A turn records only successful file tools, merges writes, preserves pre-ex
   assert.equal((await change(msg)).status, 409)
 })
 
+test('An edit written with LF in a CRLF file is still recorded and can be undone', async t => {
+  const before = '\uFEFFone\r\ntwo\r\nthree\r\n'
+  const after = '\uFEFF1\r\n2\r\nthree\r\n'
+  const { a, change, send } = fixture(t, async ({ cwd, tool }) => {
+    await tool('edit', { file_path: 'src/demo.ts', old_string: 'one\ntwo', new_string: '1\n2' }, async () => {
+      writeFileSync(join(cwd, 'src/demo.ts'), after)
+    })
+    return 'done'
+  })
+  const path = join(a, 'src/demo.ts')
+  writeFileSync(path, before)
+  const msg = await send()
+  assert.deepEqual([msg.changes[0].added, msg.changes[0].removed], [2, 2])
+  assert.equal((await change(msg, 'undo')).status, 200)
+  assert.equal(readFileSync(path, 'utf8'), before)
+})
+
 test('Patch additions and deletions round-trip, a linked parent cannot redirect replay', async t => {
   const { a, b, change, send } = fixture(t, async ({ cwd, tool }) => {
     await tool('apply_patch', { input: '*** Begin Patch\n*** Add File: src/new.md\n+added\n*** Delete File: old.md\n*** End Patch' }, async () => {

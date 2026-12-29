@@ -1,4 +1,4 @@
-import { redactSecrets } from '../memory/extraction.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { validateToolArguments, type ToolSchema } from '../tools/index.ts'
 import type { BotRecord, ToolStep } from '@cete/contracts/types.ts'
 import { ReplyTelemetry } from './telemetry.ts'

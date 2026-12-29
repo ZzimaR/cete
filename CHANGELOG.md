@@ -27,6 +27,9 @@
 - **群聊都有头像。** 群聊不再用一个字当头像，以前选了字母的会自动换成默认头像。照片丢失时也显示默认头像。
 - **换模型时保留推理强度。** 新模型没有你选的档位时，使用最接近的一档，例如 Max 换到最高只有 XHigh 的模型时使用 XHigh，一样近时取较强的一档。以前会退回默认值。
 - **使用手册更短。** 手册只留日常操作，记忆、分工与验收、工作目录与权限各有单独的说明页。
+- **桌面版改文件更可靠。** 修改 Windows 换行的文件不再失败，换行和文件开头的 BOM 保持原样，也能撤销。找不到原文或原文重复时会说明原因，可以一次替换全部。文件里的密钥给模型看时已打码，写回打码内容会被拒绝，不会盖掉真正的密钥。
+- **桌面版读长文件和搜索整个项目。** 读取带行号，长文件分页，没读完会写明还剩多少，上限从 1 MB 提高到 10 MB。新增按文件名查找，内容搜索支持正则表达式和整个文件夹，跳过 Git 忽略的文件。受保护的文件不会出现在结果里。
+- **用你提问的语言回复。** 用英文提问时回复英文，不再受中文提示词、记忆或之前的对话影响。验收方案和对话压缩摘要也使用原来的语言。
 
 ### English
 
@@ -51,6 +54,9 @@
 - **Every room has a picture.** Rooms no longer use a letter, and those that did switch to a default avatar. A missing photo also falls back to the default avatar.
 - **Your thinking level survives a model change.** When the new model lacks the level you chose, the nearest one is used. Max becomes XHigh on a model that stops there, and a tie goes to the stronger level. It used to return to the default.
 - **A shorter user guide.** The guide keeps to everyday steps. Memory, assignment and review, and folders and permissions each have their own page.
+- **More reliable edits on Desktop.** Editing a file with Windows line endings no longer fails. Line endings and the byte order mark stay as they were, and the edit can be undone. The agent learns whether text is missing or repeated and can replace every match. Secrets are redacted before the model reads a file, and writing the redacted text back is refused, so it cannot replace the real secret.
+- **Long files and project search on Desktop.** Reading shows line numbers and pages long files, with a note on how much is left. The limit rises from 1 MB to 10 MB. Agents can find files by name and search whole folders with regular expressions, skipping files ignored by Git. Protected files never appear in the results.
+- **Replies in your language.** A question in English gets an answer in English, whatever the language of the prompts, memories or earlier messages. Acceptance plans and conversation summaries also keep the original language.
 
 ## v0.3.2 · 图表、公式、引用与更简单的记忆界面 / Diagrams, formulas, quotes and simpler memory screens
 

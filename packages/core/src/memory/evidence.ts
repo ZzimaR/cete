@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { CollabTaskRecord, JudgmentRef, ReviewEntry, MemoryRecord } from '@cete/contracts/types.ts'
-import { containsSecretPattern, isOneOff } from './extraction.ts'
+import { isOneOff } from './extraction.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { DAY_MS } from './lifecycle.ts'
 
 export interface RecallEvidence {

@@ -57,6 +57,11 @@ export interface BuildTurnContextOutput {
   catalogSkills: SkillRecord[]
 }
 
+// Role prompts, memories and notes mix Chinese and English, so without this they decide the reply language.
+const REPLY_LANGUAGE = '\n\n[Reply language]\nReply in the language of the request you are answering, unless the user asks for another one. ' +
+  'The instructions, memories and earlier messages here may be in a different language and do not change this. ' +
+  'Keep code, names, quotations and required output formats as written.'
+
 const SCOPE_LABELS: Record<MemoryScope, string> = {
   user: '用户偏好与背景',
   bot: '角色经验',
@@ -306,6 +311,7 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
   const skillsEnd = parts.length
   if (input.roomContextHint) parts.push(input.roomContextHint)
   if (input.workspaceHint) parts.push(input.workspaceHint)
+  parts.push(REPLY_LANGUAGE)
 
   const systemPrompt = parts.join('')
   const trace: ContextTrace = {

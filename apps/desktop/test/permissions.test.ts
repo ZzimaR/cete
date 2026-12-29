@@ -53,7 +53,7 @@ test('A nested read-only folder wins over its parent; a revoked approval cannot 
     current = false
     return true
   }, { ...access, current: () => current })
-  assert.equal(await run('read', related), 'reference')
+  assert.equal(await run('read', related), '1\treference')
   await assert.rejects(run('read', relative(app, related)))
   await assert.rejects(run('write', related), /仅允许读取/)
   await assert.rejects(run('write', join(privateDir, 'secret.txt')), /仅允许读取/)
