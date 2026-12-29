@@ -3,7 +3,7 @@ import { Icon } from '../components/ui/icons.tsx'
 import { withKeys } from '../components/ui/shortcuts.ts'
 import { updatePreferences, useWorkbenchPreferences } from '../preferences/workbenchPreferences.ts'
 
-export type MainView = 'guide' | 'chat' | 'memory' | 'skills' | 'tasks' | 'settings' | 'agent'
+export type MainView = 'guide' | 'chat' | 'memory' | 'skills' | 'plugins' | 'tasks' | 'settings' | 'agent'
 
 type Props = {
   canStart: boolean
@@ -54,6 +54,7 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, mainView, se
       <button type="button" className="cete_dock_btn" aria-haspopup="dialog" onClick={onMarket}>
         <Icon name="fish" size={18} />{t("鱼才码头")}<small>{t("智能体与招募")}</small>
       </button>
+      {window.ceteDesktop && <button {...page('plugins')} data-page="plugins"><Icon name="wrench" size={16} />{t("插件")}</button>}
       <button type="button" className="cete_nav_more" aria-expanded={navExpanded}
         onClick={() => updatePreferences({ navExpanded: !navExpanded })}>
         <Icon name="more" size={16} />{t("更多")}<Icon name={navExpanded ? 'chevronDown' : 'chevronRight'} size={13} />

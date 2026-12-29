@@ -145,6 +145,8 @@ export interface BackupStatus {
 export type DesktopAppearance = { language: Language; theme: 'light' | 'dark' | 'system'; palette: string }
 
 export type UpdateCheck = { version: string; tag?: string; url?: string; failed?: boolean }
+/** Asked by the main process and shown as one of Cete's own dialogs. */
+export type DesktopQuestion = { id: number; kind: 'quit' } | { id: number; kind: 'link'; url: string }
 export interface DesktopBridge {
   version(): Promise<string>
   feedback(): Promise<void>
@@ -165,6 +167,8 @@ export interface DesktopBridge {
   chooseFolder(): Promise<string | undefined>
   testConnection(input?: TestConnectionInput): Promise<TestConnectionResult>
   onOpenSettings(callback: () => void): () => void
+  onQuestion(callback: (question: DesktopQuestion) => void): () => void
+  answer(id: number, yes: boolean): Promise<void>
   onSettings(callback: (settings: DesktopSettings) => void): () => void
 }
 
@@ -172,7 +176,14 @@ declare global {
   interface Window { ceteDesktop?: DesktopBridge }
 }
 
-export type ServiceDraft = { id: string; command: string; args: string[] } | { id: string; url: string }
+export type ServiceDraft = {
+  id: string
+  /** A full path, or the name of an installed program such as `npx`. */
+  command: string
+  args: string[]
+  /** Names of the variables the program needs. Their values are kept encrypted. */
+  env?: string[]
+} | { id: string; url: string }
 export type ServiceSummary = ServiceDraft & {
   tools: { name: string; description: string }[]
   enabled: boolean
@@ -191,7 +202,7 @@ export interface PluginBundle {
 export type MarketItem = Pick<PluginBundle, 'id' | 'name' | 'version'> & { sha256: string; url: string }
 export type ExtensionAction =
   | { action: 'list' | 'market' | 'folder' | 'program' }
-  | { action: 'test'; draft: ServiceDraft; key?: string }
+  | { action: 'test'; draft: ServiceDraft; key?: string; values?: Record<string, string> }
   | { action: 'save'; ticket: string; roles: string[]; selected: string[] }
   | { action: 'set'; id: string; enabled: boolean; roles: string[]; selected: string[] }
   | { action: 'delete' | 'uninstall' | 'download' | 'export'; id: string }
@@ -205,4 +216,6 @@ export interface ExtensionDashboard {
   tested?: ServiceSummary
   preview?: PluginBundle
   error?: string
+  /** What a local program wrote before it failed. */
+  detail?: string
 }

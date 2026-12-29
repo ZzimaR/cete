@@ -57,18 +57,23 @@ const causes: Record<Failure, [string, string]> = {
   restore: ['备份操作失败，请检查文件并重试。', 'Backup operation failed. Check the file and try again.'],
 }
 
-export function recoveryPage(kind: Failure, english: boolean) {
+/** With `confirm` the page asks before it goes on. Without it, the text is added to the page. */
+export type RecoveryNotice = { text: string; title?: string; confirm?: string }
+
+export function recoveryPage(kind: Failure, english: boolean, notice?: RecoveryNotice) {
   const lang = english ? 1 : 0
-  const action = (id: string, zh: string, en: string) =>
-    `<a href="cete://app/recovery/${id}">${english ? en : zh}</a>`
+  const action = (id: string, zh: string, en: string, className = '') =>
+    `<a class="${className}" href="cete://app/recovery/${id}">${english ? en : zh}</a>`
   return `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
     <title>Cete</title><style>body{display:grid;place-content:center;min-height:90vh;font:15px system-ui}
-    main{max-width:530px;margin:18px}a{color:inherit;display:inline-block;padding:9px 12px;border:1px solid #8888;border-radius:9px;text-decoration:none;margin:6px 6px 0 0}a:hover{background:#8882}</style>
-    <main><h2>${english ? 'Workspace unavailable' : '工作区暂时无法打开'}</h2>
-    <p>${causes[kind][lang]} (${kind})</p>
+    main{max-width:530px;margin:18px}a{color:inherit;display:inline-block;padding:9px 12px;border:1px solid #8888;border-radius:9px;text-decoration:none;margin:6px 6px 0 0}a:hover{background:#8882}
+    .main{background:CanvasText;border-color:CanvasText;color:Canvas}.main:hover{background:CanvasText;opacity:.85}</style>
+    <main>${notice?.confirm ? `<h2>${notice.title}</h2><p>${notice.text}</p>
+    ${action('cancel', '取消', 'Cancel')}${action('confirm', notice.confirm, notice.confirm, 'main')}` : `<h2>${english ? 'Workspace unavailable' : '工作区暂时无法打开'}</h2>
+    <p>${causes[kind][lang]} (${kind})</p>${notice ? `<p role="alert">${notice.text}</p>` : ''}
     ${action('restart', '重新启动', 'Restart')}
     ${kind === 'settings' ? action('settings', '重置设置并保留原文件', 'Reset settings and keep original') : action('restore', '从备份恢复', 'Restore backup')}
     ${action('logs', '打开日志目录', 'Open logs')}
-    ${action('report', '导出诊断报告', 'Export diagnostics')}</main>`
+    ${action('report', '导出诊断报告', 'Export diagnostics')}`}</main>`
 }

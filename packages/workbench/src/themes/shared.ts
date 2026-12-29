@@ -18,6 +18,12 @@ export const sharedColors = {
   'wave-pale': ['#9ec4ed', '#42639b'],
   wave: ['#477fc7', '#699eec'],
   'wave-deep': ['#285aa4', '#93bbff'],
+  /** Models in the usage chart. Neighbors stay apart for every kind of color vision, so keep the order. */
+  'series-1': ['#477fc7', '#699eec'],
+  'series-2': ['#e07b39', '#d9752f'],
+  'series-3': ['#12a08c', '#12a48f'],
+  'series-4': ['#7c62d6', '#9a86ea'],
+  'series-5': ['#dd6f9c', '#d9608f'],
   /** Code, softened with the text color on the page. */
   'code-keyword': ['#9652eb', '#9652eb'],
   'code-name': ['#3180f7', '#3180f7'],

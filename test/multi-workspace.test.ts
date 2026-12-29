@@ -172,9 +172,24 @@ test('CeteStore persists extraCwds, distinguishes uncreated managed dir, reports
     assert.equal(snapshot.extraDirs?.[2]?.status, 'not_dir')
     assert.equal(snapshot.extraDirs?.[2]?.exists, true)
 
-    // A full drawer must not prevent a chat link to a source file.
-    for (let i = 0; i < 60; i++) mkdirSync(join(primaryDir, 'folder-' + i))
-    assert.equal(store.listWorkspaceFiles(room.id).files.some(f => f.name === 'index.ts'), false)
+    // An additional folder can be browsed too. Any other folder stays closed.
+    mkdirSync(join(extraDir, 'nested'))
+    writeFileSync(join(extraDir, 'nested', 'deep.ts'), 'export {}')
+    const list = (dir: string, subpath?: string) => store.listWorkspaceFiles(room.id, false, undefined, subpath, dir)
+    assert.deepEqual(list(extraDir, 'nested').files.map(f => f.name), ['deep.ts'])
+    assert.equal(list(extraDir).files.some(f => f.name === 'helper.ts'), true)
+    for (const [dir, subpath] of [[root], [dirname(extraDir)], [join(extraDir, 'nested')], [extraDir, '..'], [extraDir, 'nested/../..']] as const) {
+      const refused = list(dir, subpath)
+      assert.deepEqual([refused.status, refused.files.length], ['unreadable', 0])
+    }
+
+    // A full drawer says what it leaves out, and must not prevent a chat link to a source file.
+    assert.equal(store.listWorkspaceFiles(room.id).omitted, undefined)
+    for (let i = 0; i < 2000; i++) mkdirSync(join(primaryDir, 'folder-' + i))
+    const full = store.listWorkspaceFiles(room.id)
+    assert.equal(full.files.length, 2000)
+    assert.ok(full.omitted! > 0)
+    assert.equal(full.files.some(f => f.name === 'index.ts'), false)
     const preview = store.listWorkspaceFiles(room.id, true)
     assert.equal(preview.files.some(f => f.name === 'index.ts'), true)
     assert.equal(preview.extraDirs, undefined)

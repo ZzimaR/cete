@@ -5,7 +5,7 @@ import { ReasoningWaves } from './ReasoningWaves.tsx'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { closePopover, Popover } from '../../components/ui/Popover.tsx'
-import { deepSeekIcon } from '../models/deepseek-icon.ts'
+import { deepSeekIcon } from '../models/logos.ts'
 
 /** Opens above the message box, with its name on top. */
 export function PickerMenu({ id, label, children, onDismiss, align = 'end' }: {

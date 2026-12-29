@@ -16,7 +16,7 @@ const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
 const db = runtime.tasks.database
 for (let i = 0; i < 365; i++) {
   if (i > 5 && i%4 === 1) continue
-  for (const [j, model] of ['deepseek-official/deepseek-flash', 'openai/gpt-4.1-mini'].entries()) {
+  for (const [j, model] of ['deepseek-official/deepseek-flash', 'openai/gpt-4.1-mini', 'anthropic/claude-sonnet-5-6'].entries()) {
     const amount = Math.floor((1.1 + Math.cos(i*i+j))*7893)
     db.prepare('INSERT INTO cete_usage(day,started,session,bot,kind,model,input,cached,output,cost,saved,missing) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(new Date(today - i*86400000).toISOString().slice(0,10), Date.now()-i*86400000, session.id, role.id,
@@ -46,6 +46,9 @@ try {
   const bars = page.locator('.cete_usage_chart button')
   await bars.nth(29).waitFor()
   assert.equal(await bars.count(), 30)
+  // Every bar is split by model, in the order and colors of the legend.
+  assert.equal(await page.locator('.cete_usage_legend > span').count(), 3)
+  assert.deepEqual(await bars.nth(29).locator('b').evaluateAll(parts => parts.map(part => part.dataset.series)), ['1', '2', '3'])
   await shot('usage')
   // Days stay square in a narrow window, where other buttons grow for touch.
   const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
@@ -56,7 +59,7 @@ try {
   await shot('usage-narrow')
   await page.setViewportSize(size)
   await days.nth(363).click()
-  await page.waitForFunction(() => document.querySelectorAll('.cete_usage_kpi_val')[2]?.textContent === '2')
+  await page.waitForFunction(() => document.querySelectorAll('.cete_usage_kpi_val')[2]?.textContent === '3')
   await page.getByRole('combobox', { name: '分组维度' }).selectOption('session')
   const jump = page.locator('.cete_usage_session')
   await jump.scrollIntoViewIfNeeded()
@@ -68,7 +71,7 @@ try {
   await page.locator('.cete_viewer_options button:has(kbd)').click()
   await page.getByRole('tab', { name: /^模型/ }).click()
   await page.getByRole('button', { name: '添加服务商' }).click()
-  await page.getByRole('button', { name: 'Continue with ChatGPT' }).click()
+  await page.locator('.cete_provider_tile').filter({ hasText: 'ChatGPT' }).click()
   await page.getByText('查看方案用量').waitFor()
   await shot('account')
   assert.deepEqual(errors, [])

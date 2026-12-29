@@ -9,22 +9,29 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { Empty } from '../../components/ui/ui.tsx'
 
-export function WorkspaceTree({ botId, sessionId, files, canPreview }: {
+/** Rows added at a time, so a folder with thousands of files opens at once. */
+const PAGE = 200
+type Folder = Pick<WorkspaceDirSnapshot, 'files' | 'omitted'>
+
+function WorkspaceTree({ botId, sessionId, dir, root }: {
   botId: string
   sessionId?: string
-  files: WorkspaceFileEntry[]
-  canPreview: boolean
+  dir: Folder
+  /** Set for an additional folder. */
+  root?: string
 }) {
   const openFile = useContext(OpenFile)
-  const [expanded, setExpanded] = useState<Record<string, WorkspaceFileEntry[] | 'loading' | 'error'>>({})
+  const [expanded, setExpanded] = useState<Record<string, Folder | 'loading' | 'error'>>({})
+  const [shown, setShown] = useState<Record<string, number>>({})
   const requests = useRef(new Map<string, AbortController>())
   useEffect(() => {
     setExpanded({})
+    setShown({})
     return () => {
       for (const request of requests.current.values()) request.abort()
       requests.current.clear()
     }
-  }, [botId, sessionId, files])
+  }, [botId, sessionId, dir.files, root])
   const toggleDir = (relPath: string) => {
     if (expanded[relPath] !== undefined) {
       requests.current.get(relPath)?.abort()
@@ -34,9 +41,19 @@ export function WorkspaceTree({ botId, sessionId, files, canPreview }: {
     setExpanded(prev => ({ ...prev, [relPath]: 'loading' }))
     const controller = new AbortController()
     requests.current.set(relPath, controller)
-    void ceteApi.listWorkspaceFiles(botId, controller.signal, false, sessionId, relPath)
-      .then(res => setExpanded(prev => controller.signal.aborted || prev[relPath] === undefined ? prev : { ...prev, [relPath]: res.status === 'ok' ? res.files : 'error' }))
+    void ceteApi.listWorkspaceFiles(botId, controller.signal, false, sessionId, relPath, root)
+      .then(res => setExpanded(prev => controller.signal.aborted || prev[relPath] === undefined ? prev : { ...prev, [relPath]: res.status === 'ok' ? res : 'error' }))
       .catch(() => setExpanded(prev => controller.signal.aborted || prev[relPath] === undefined ? prev : { ...prev, [relPath]: 'error' }))
+  }
+  const renderFolder = ({ files, omitted }: Folder, path: string, depth: number): ReactNode => {
+    const limit = shown[path] ?? PAGE
+    const rest = files.length - limit
+    return <>
+      {renderEntries(files.slice(0, limit), path, depth)}
+      {rest > 0 ? <button type="button" className="cete_tree_status" style={{ '--depth': depth } as React.CSSProperties}
+        onClick={() => setShown(prev => ({ ...prev, [path]: limit + PAGE }))}>{t("再显示 {count} 项", { count: Math.min(PAGE, rest) })}</button>
+        : omitted ? <div className="cete_tree_status" style={{ '--depth': depth } as React.CSSProperties}>{t("文件太多，还有 {count} 项没有列出", { count: omitted })}</div> : null}
+    </>
   }
   const renderEntries = (entries: WorkspaceFileEntry[], prefix: string, depth: number): ReactNode => entries.map(f => {
     const relPath = prefix ? `${prefix}/${f.name}` : f.name
@@ -48,28 +65,21 @@ export function WorkspaceTree({ botId, sessionId, files, canPreview }: {
       const status = (text: string) => <div className="cete_tree_status" style={{ '--depth': depth + 1 } as React.CSSProperties}>{text}</div>
       return <div key={relPath} className="cete_tree_node">
         <div {...row}>
-          {canPreview ? (
-            <button type="button" className="cete_proj_file_name cete_tree_dir_btn" aria-expanded={open} title={relPath}
-              onClick={() => toggleDir(relPath)}>
-              <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} className="cete_tree_chev" />
-              <FileIcon path={f.name} folder={open ? 'open' : 'closed'} />
-              <span>{f.name}</span>
-            </button>
-          ) : (
-            <span className="cete_proj_file_name" title={relPath}>
-              <FileIcon path={f.name} folder="closed" />
-              <span>{f.name}</span>
-            </span>
-          )}
+          <button type="button" className="cete_proj_file_name cete_tree_dir_btn" aria-expanded={open} title={relPath}
+            onClick={() => toggleDir(relPath)}>
+            <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} className="cete_tree_chev" />
+            <FileIcon path={f.name} folder={open ? 'open' : 'closed'} />
+            <span>{f.name}</span>
+          </button>
         </div>
         {state === 'loading' && status(t("正在读取…"))}
         {state === 'error' && status(t("无法读取工作目录"))}
-        {Array.isArray(state) && (state.length > 0
-          ? renderEntries(state, relPath, depth + 1)
+        {typeof state === 'object' && (state.files.length > 0
+          ? renderFolder(state, relPath, depth + 1)
           : status(t("空文件夹")))}
       </div>
     }
-    const previewable = canPreview && isPreviewName(f.name)
+    const previewable = isPreviewName(f.name)
       && (f.size === undefined || f.size <= (imageName.test(f.name) ? 4 * 1024 * 1024 : 256 * 1024))
     const label = <>
       <FileIcon path={f.name} />
@@ -77,11 +87,11 @@ export function WorkspaceTree({ botId, sessionId, files, canPreview }: {
     </>
     return <div key={relPath} {...row}>
       {previewable ? <button type="button" className="cete_proj_file_name" title={relPath}
-        onClick={e => openFile({ room: botId, file: relPath, trigger: e.currentTarget })}>{label}</button>
+        onClick={e => openFile({ room: botId, file: relPath, root, trigger: e.currentTarget })}>{label}</button>
         : <span className="cete_proj_file_name" title={relPath}>{label}</span>}
     </div>
   })
-  return <div className="cete_proj_file_list">{renderEntries(files, '', 0)}</div>
+  return <div className="cete_proj_file_list">{renderFolder(dir, '', 0)}</div>
 }
 
 /** Why a folder has nothing to show. Empty when it can be read. */
@@ -123,7 +133,7 @@ export function WorkspaceFiles({ id, edit, sessionId }: { id: string; sessionId?
     </div>
     {dirs.length > 1 && <Tabs className="cete_side_dirs" label={t("工作目录切换")} value={dirs.indexOf(dir!)} onChange={setPicked}
       items={dirs.map((item, index) => ({ id: index, title: item.workspaceDir, label: folderName(item.workspaceDir) }))} />}
-    {dir?.files.length ? <WorkspaceTree botId={id} sessionId={sessionId} files={dir.files} canPreview={dir.isPrimary} /> : <Empty>{snapshot === undefined ? t("正在读取…") :
+    {dir?.files.length ? <WorkspaceTree botId={id} sessionId={sessionId} dir={dir} root={dir.isPrimary ? undefined : dir.workspaceDir} /> : <Empty>{snapshot === undefined ? t("正在读取…") :
       !dir ? t("无法读取工作目录") : folderProblem(dir) ?? t("此工作区尚无文件")}</Empty>}
   </div>
 }

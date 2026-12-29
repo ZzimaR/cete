@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { SettingsSection } from '../features/settings/ConfigPage.tsx'
 import type { TaskView } from '../features/tasks/TasksInboxPanel.tsx'
 import type { MainView } from './WorkspaceNav.tsx'
+import type { PageGuard } from '../components/ui/useDiscardGuard.tsx'
 import type { AgentTab } from '../features/agents/AgentPage.tsx'
 import type { EditorMode } from '../features/agents/BotEditorModal.tsx'
 
@@ -11,12 +12,13 @@ export function useNavigation(shell: RefObject<HTMLDivElement | null>, closePane
   const [inboxRequest, setInboxRequest] = useState<{ id?: string }>()
   const [mainView, changeView] = useState<MainView>('chat')
   useEffect(() => { if (mainView !== 'tasks') setInboxRequest(undefined) }, [mainView])
-  const memoryCloseGuard = useRef<(() => boolean) | undefined>(undefined)
-  // Set while an agent page is open. It asks before dropping unsaved changes, then retries the navigation.
-  const agentCloseGuard = useRef<((retry: () => void) => boolean) | undefined>(undefined)
+  // Set while the page is open. They ask before dropping unsaved changes, then retry the navigation.
+  const memoryCloseGuard = useRef<PageGuard>(undefined)
+  const agentCloseGuard = useRef<PageGuard>(undefined)
   const setMainView = useCallback((next: MainView, retry?: () => void): boolean => {
-    if (next !== 'memory' && memoryCloseGuard.current && !memoryCloseGuard.current()) return false
-    if (agentCloseGuard.current && !agentCloseGuard.current(retry ?? (() => setMainView(next)))) return false
+    const again = retry ?? (() => setMainView(next))
+    if (next !== 'memory' && memoryCloseGuard.current && !memoryCloseGuard.current(again)) return false
+    if (agentCloseGuard.current && !agentCloseGuard.current(again)) return false
     changeView(next)
     return true
   }, [])

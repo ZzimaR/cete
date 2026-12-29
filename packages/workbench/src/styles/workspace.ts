@@ -72,7 +72,7 @@ export const workspaceStyles = `
 button.cete_workspace_result { cursor: pointer; }
 button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-fg) 8%, transparent); }
 .cete_confirm_modal { width: min(400px, calc(100vw - 28px)); }
-.cete_confirm_msg { margin: 0; font-size: 14px; line-height: 1.6; color: var(--cete-fg-2); }
+.cete_confirm_msg { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; color: var(--cete-fg-2); }
 .cete_confirm_foot { justify-content: flex-end; gap: 8px; }
 /* Every button answers a press. Wide rows move less, so their text stays put and the edge stays under the pointer.
    The heading of a disclosure does not move at all: it stays on the page, and only its arrow turns.

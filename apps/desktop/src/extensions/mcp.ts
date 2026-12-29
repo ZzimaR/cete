@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process'
-import { dirname } from 'node:path'
+import { delimiter, dirname, isAbsolute } from 'node:path'
 import manifest from '../../package.json' with { type: 'json' }
 
 export interface StdioPlugin { command: string; args: string[]; tool: string }
-export type Endpoint = Omit<StdioPlugin, 'tool'> | { url: string; key?: string }
+export type Endpoint = (Omit<StdioPlugin, 'tool'> & { env?: Record<string, string> }) | { url: string; key?: string }
 export interface RemoteTool { name: string; description?: string; inputSchema: Record<string, unknown> }
 
 const modern = '2026-07-28'
@@ -21,15 +21,24 @@ export function endpointUrl(raw: string) {
   return url.href
 }
 
+/** What a local program writes for its user, such as a missing setting. */
+type Report = (text: string) => void
+
 /** One outstanding request per channel. Notifications cannot complete a call. */
-function stdio(endpoint: Omit<StdioPlugin, 'tool'>, stop: AbortController) {
+function stdio(endpoint: Extract<Endpoint, { command: string }>, stop: AbortController, report?: Report) {
+  if (!isAbsolute(endpoint.command)) throw failure()
+  // Folders and system settings that launchers such as npx and uvx need. Every other variable, and so every key, stays here.
   const env: NodeJS.ProcessEnv = {}
-  for (const key of ['SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'LANG']) {
+  for (const key of ['SystemRoot', 'WINDIR', 'SystemDrive', 'ComSpec', 'PATHEXT', 'ProgramFiles', 'ProgramData', 'APPDATA', 'LOCALAPPDATA',
+    'USERPROFILE', 'HOME', 'USER', 'LOGNAME', 'TEMP', 'TMP', 'TMPDIR', 'LANG']) {
     if (process.env[key]) env[key] = process.env[key]
   }
+  env.PATH = [dirname(endpoint.command), process.env.PATH].filter(Boolean).join(delimiter)
   const child = spawn(endpoint.command, endpoint.args, {
-    shell: false, windowsHide: true, cwd: dirname(endpoint.command), env, stdio: ['pipe', 'pipe', 'ignore'],
+    shell: false, windowsHide: true, cwd: dirname(endpoint.command), env: { ...env, ...endpoint.env },
+    stdio: 'pipe',
   })
+  child.stderr.setEncoding('utf8').on('data', (text: string) => report?.(text))
   const failed = () => stop.abort(failure())
   child.on('error', failed).on('exit', failed)
   child.stdin.on('error', failed)
@@ -142,8 +151,8 @@ function http(endpoint: { url: string; key?: string }, stop: AbortController) {
   }
 }
 
-function connect(endpoint: Endpoint, stop: AbortController) {
-  const exchange = 'url' in endpoint ? http(endpoint, stop) : stdio(endpoint, stop)
+function connect(endpoint: Endpoint, stop: AbortController, report?: Report) {
+  const exchange = 'url' in endpoint ? http(endpoint, stop) : stdio(endpoint, stop, report)
   let serial = 0, version = modern
   async function request(method: string, params: Record<string, unknown>) {
     const id = ++serial
@@ -153,7 +162,7 @@ function connect(endpoint: Endpoint, stop: AbortController) {
     }
     const frame = await exchange({ id, method, params }, version)
     if (frame?.jsonrpc !== '2.0' || frame.id !== id || frame.method) throw failure()
-    if (method === 'server/discover' && frame.error && [-32601, -32600, -32000].includes(frame.error.code ?? 0)) return {}
+    if (method === 'server/discover' && frame.error && [-32601, -32600, -32602, -32000].includes(frame.error.code ?? 0)) return {}
     if (frame.error || !frame.result || typeof frame.result !== 'object') throw failure()
     return frame.result
   }
@@ -189,8 +198,7 @@ function connect(endpoint: Endpoint, stop: AbortController) {
     const text = Array.isArray(result.content)
       ? result.content.filter(block => block?.type === 'text' && typeof block.text === 'string').map(block => block.text).join('\n') : ''
     if (!text && !result.structuredContent) throw failure()
-    const value = text || JSON.stringify(result.structuredContent)
-    return 'key' in endpoint && endpoint.key ? value.replaceAll(endpoint.key, '[redacted]') : value
+    return text || JSON.stringify(result.structuredContent)
   } }
 }
 
@@ -207,7 +215,8 @@ export class McpPool {
   private queues = new Map<string, Promise<void>>()
   private generation = 0
   private idleMs: number
-  constructor(idleMs = 60_000) { this.idleMs = idleMs }
+  private report?: Report
+  constructor(idleMs = 60_000, report?: Report) { this.idleMs = idleMs; this.report = report }
 
   clear() {
     this.generation++
@@ -230,7 +239,7 @@ export class McpPool {
       if (generation !== this.generation) throw failure()
       if (!channel || channel.stop.signal.aborted) {
         const stop = new AbortController()
-        channel = { stop, client: connect(endpoint, stop) }
+        channel = { stop, client: connect(endpoint, stop, this.report) }
         this.channels.set(id, channel)
       }
       clearTimeout(channel.idle)

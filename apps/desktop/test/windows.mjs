@@ -1,7 +1,7 @@
 import { executablePath } from './packed.mjs'
 // Run from the repository root after desktop:pack. No network or user profile needed.
 import { _electron as electron } from 'playwright'
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -520,15 +520,20 @@ try {
     await dialog.getByRole('button', { name: 'Moonshot AI', exact: true }).click()
     await dialog.locator('input[type=password]').fill('test-' + 'only'.repeat(5))
     await page.keyboard.press('Enter')
-    await dialog.getByRole('checkbox', { name: /^test-id/ }).waitFor()
+    // Its models open beside the list of connections.
+    await dialog.waitFor({ state: 'detached' })
+    const panel = page.locator('.cete_provider_panel')
+    await panel.getByRole('switch', { name: 'test-id', exact: true }).waitFor()
     await shot('provider-models')
-    await dialog.getByRole('button', { name: '完成' }).click()
     // The first working provider becomes the default.
     await page.waitForFunction(async () => (await window.ceteDesktop.getSettings()).provider === 'moonshot')
     await page.evaluate(() => window.ceteDesktop.saveSettings({ model: 'test-id' }))
-    await page.locator('.cete_provider_row').filter({ hasText: 'Moonshot AI' }).click()
-    await dialog.getByRole('button', { name: '断开连接' }).click()
-    await dialog.getByRole('button', { name: '断开', exact: true }).click()
+    assert.equal(await panel.getByRole('switch', { name: 'test-id', exact: true }).isDisabled(), true, 'The default model stays on')
+    await panel.getByRole('switch', { name: 'second-model', exact: true }).uncheck()
+    await page.waitForFunction(async () => (await window.ceteDesktop.getSettings()).enabledModels.moonshot?.join() === 'test-id')
+    await panel.getByRole('button', { name: '管理连接' }).click()
+    await page.getByRole('menuitem', { name: '断开连接' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: '断开', exact: true }).click()
     await page.locator('.cete_provider_empty').waitFor()
     await shot('provider')
     await page.keyboard.press('Escape')
@@ -589,7 +594,7 @@ try {
     await openSettings()
     const tabs = page.locator('.cete_set_tabs button')
     await tabs.first().waitFor()
-    assert.deepEqual(await tabs.allInnerTexts(), ['模型', '智能体默认值', '记忆', '外观', '输入与通知', '工具与插件', '用量与预算', '数据', '关于'])
+    assert.deepEqual(await tabs.allInnerTexts(), ['模型', '智能体默认值', '记忆', '外观', '输入与通知', '插件', '用量与预算', '数据', '关于'])
     for (const [i, tab] of (await tabs.all()).entries()) {
       await tab.click()
       await page.locator('.cete_set_body').waitFor()
@@ -798,11 +803,29 @@ try {
   const damaged = join(sandbox, 'damaged')
   mkdirSync(damaged)
   writeFileSync(join(damaged, 'settings.json'), '{')
-  await boot(damaged, async (_app, page, shot) => {
+  await boot(damaged, async (app, page, shot) => {
     await page.getByText('工作区暂时无法打开').waitFor()
     await page.getByText(/无法读取应用设置/).waitFor()
     await page.getByText('重置设置并保留原文件').waitFor()
     await shot('startup-failure')
+    const press = name => page.getByText(name, { exact: true }).click({ noWaitAfter: true })
+    const kept = () => readdirSync(damaged).filter(name => /^settings-.*bak$/.test(name)).length
+    await app.evaluate(({ app }) => {
+      const { quit } = app
+      app.relaunch = () => { globalThis.relaunched = true }
+      app.quit = () => { app.quit = quit }
+    })
+    await press('重置设置并保留原文件')
+    await page.getByText('重置设置？').waitFor()
+    await shot('startup-question')
+    await press('取消')
+    await page.getByText(/无法读取应用设置/).waitFor()
+    assert.equal(kept(), 0)
+    await press('重置设置并保留原文件')
+    await press('重置并重启')
+    for (let i = 0; i < 40 && !await app.evaluate(() => globalThis.relaunched); i++) await page.waitForTimeout(50)
+    assert.equal(await app.evaluate(() => globalThis.relaunched), true)
+    assert.equal(kept(), 1)
     console.log('inline startup failure OK')
   })
   await boot(join(sandbox, 'empty'), async (app, page) => {

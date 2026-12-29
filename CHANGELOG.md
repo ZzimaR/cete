@@ -6,6 +6,11 @@
 
 ### 简体中文
 
+- **重做模型设置。** 左边列出已连接的服务商，右边直接开关它的模型，不用再打开弹窗。OpenRouter 这类汇集多家的服务按厂商分组。更换密钥和断开连接收进「…」菜单，断开前会先确认。DeepSeek、OpenRouter 和 LM Studio 显示官方图标，其他服务商显示首字母。
+- **接入真实的 MCP 服务。** 常见的官方参考服务现在能直接测试和使用，以前大多数工具会因为参数结构被拒绝。命令可以只写 `npx`、`uvx` 这样的程序名，也可以直接粘贴服务说明里的 JSON 配置。服务需要的密钥作为环境变量加密保存。测试失败时显示程序自己的报错。市场会标出已安装和可更新，更新前显示新增和改动的内容。
+- **文件列表能看完整了。** 以前超过 60 项的文件夹会悄悄少列，现在分批显示，最多 2000 项，再多会写明还有多少没列出。附加目录里的子文件夹和文件也能打开预览。
+- **每天的用量按模型分色。** 用过多个模型时，柱状图把每天的用量按模型叠放并附图例，用得最多的 5 个之外归入「其他」。
+- **询问都用 Cete 自己的窗口。** 退出时仍有任务、打开外部链接、放弃未保存的记忆，以及恢复页上的重置和恢复，都不再弹系统提示框。没有改动过的记忆直接关闭，不再询问。
 - **文件有了彩色图标。** 文件树、改动、预览和附件按类型显示图标，Markdown、TypeScript、Python、图片和常见文件夹一眼就能分清。图标来自 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme)（MIT 许可）。
 - **重新排版会话侧栏。** 标签放进顶栏，去掉重复的标题和框线。文件树整行可点，层级有引导线。「与 HEAD 比较」可以同时展开多个文件，终端和任务的空白页有统一的提示，追问的输入框固定在底部。
 - **群聊更紧凑。** 回复之间的空白减少约三分之一，操作按钮仍在鼠标悬停时出现。
@@ -27,7 +32,7 @@
 
 - 桌面版可在系统浏览器授权 ChatGPT 并使用 Responses。新增年度用量热力图、每天的用量和可跳转的会话排行。新调用和预算按本地日期计算。
 
-- 桌面版新增「工具与插件」，可接入本地和远程 MCP，逐项授权、安装和分享插件清单，并在安装前校验市场下载。
+- 桌面版新增「插件」，从左侧栏或设置都能打开，集中查看已安装的插件、插件市场、技能和 MCP 服务。可接入本地和远程 MCP，逐项授权、安装和分享插件清单，并在安装前校验市场下载。
 
 - 会话侧栏统一文件、分段审查、命令、子任务和只读追问，群聊保留流程与成果。侧栏常显新建智能体和群聊的加号。
 
@@ -73,6 +78,11 @@
 
 ### English
 
+- **New model settings.** Connected providers are listed on the left, and the models of the open one are switched on and off on the right, without a separate window. Services with models from many makers, such as OpenRouter, group them by maker. Replacing a key and disconnecting are in the “…” menu, and disconnecting asks first. DeepSeek, OpenRouter and LM Studio show their official logos. Other providers show their first letter.
+- **Real MCP services connect.** The common official reference servers can now be tested and used. Most of their tools used to be rejected because of their parameter schemas. A command can be a program name such as `npx` or `uvx`, or you can paste the JSON configuration from a service's instructions. Keys a service needs are stored encrypted as environment variables. A failed test shows what the program printed. The marketplace marks installed items and updates, and shows what an update adds or changes.
+- **File lists are complete.** Folders with more than 60 entries used to be cut off without notice. They now load in steps, up to 2,000 entries, and say how many are left out beyond that. Files and folders inside additional directories open too.
+- **Daily usage by model.** With more than one model, each day in the chart is stacked by model with a legend. Everything beyond the five most used is grouped as Other.
+- **Questions appear in Cete's own window.** Quitting while agents work, opening an outside link, discarding an unsaved memory, and resetting or restoring on the recovery page no longer use system prompts. A memory you have not changed closes without asking.
 - **Colored file icons.** The file tree, changes, previews and attachments show an icon for each type, so Markdown, TypeScript, Python, images and common folders are easy to tell apart. The icons come from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT license).
 - **A cleaner conversation panel.** Tabs moved into the title bar, and repeated titles and frames are gone. Whole rows open in the file tree, with guide lines for each level. **Compare with HEAD** can keep several files open, empty terminal and task pages look the same, and the side question box stays at the bottom.
 - **Tighter room chats.** The space between replies is about a third smaller. Reply actions still appear on hover.
@@ -94,7 +104,7 @@
 
 - Desktop supports ChatGPT sign-in in the system browser and streaming Responses. Usage adds a yearly calendar, daily totals and linked session rankings. New calls and budgets use local dates.
 
-- Desktop adds Tools and plugins for local and remote MCP, per-tool grants, manifest installation and sharing, and verified marketplace downloads.
+- Desktop adds Plugins, opened from the sidebar or from Settings, with installed plugins, the marketplace, skills and MCP services in one place. It covers local and remote MCP, per-tool grants, manifest installation and sharing, and verified marketplace downloads.
 
 - The conversation panel brings together files, multi-hunk reviews, commands, subtasks and read-only follow-ups. Rooms keep their workflow and results. Persistent plus buttons create agents and rooms from the sidebar.
 

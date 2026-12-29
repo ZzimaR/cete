@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { DesktopBridge, DesktopSettings } from '@cete/contracts/desktop.ts'
+import type { DesktopBridge, DesktopQuestion, DesktopSettings } from '@cete/contracts/desktop.ts'
 
 const bridge: DesktopBridge = {
   version: () => ipcRenderer.invoke('desktop:version'),
@@ -24,6 +24,14 @@ const bridge: DesktopBridge = {
     ipcRenderer.on('settings:open', listener)
     return () => { ipcRenderer.removeListener('settings:open', listener) }
   },
+  onQuestion(callback) {
+    const listener = (_event: unknown, question: DesktopQuestion) => {
+      void ipcRenderer.invoke('question:shown', question.id).then(open => { if (open) callback(question) })
+    }
+    ipcRenderer.on('question:ask', listener)
+    return () => { ipcRenderer.removeListener('question:ask', listener) }
+  },
+  answer: (id, yes) => ipcRenderer.invoke('question:answer', id, yes),
   onSettings(callback) {
     const listener = (_event: unknown, value: DesktopSettings) => callback(value)
     ipcRenderer.on('settings:changed', listener)

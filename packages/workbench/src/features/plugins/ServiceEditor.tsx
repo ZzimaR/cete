@@ -4,7 +4,9 @@ import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { t } from '../../i18n/index.ts'
-import { SettingGroup, SettingRow, Toggle } from './rows.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { SettingGroup, SettingRow, Toggle } from '../settings/rows.tsx'
+import { readServiceConfig, type ServiceConfig } from './serviceConfig.ts'
 
 export type Manage = (action: ExtensionAction) => Promise<ExtensionDashboard | undefined>
 const toggle = (ids: string[], id: string) => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]
@@ -23,6 +25,9 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
   const [command, setCommand] = useState('command' in initial ? initial.command : '')
   const [args, setArgs] = useState('args' in initial ? initial.args.join('\n') : '')
   const [key, setKey] = useState<string>()
+  const savedNames = existing && 'command' in existing ? existing.env ?? [] : []
+  const [variables, setVariables] = useState(() => ('command' in initial ? initial.env ?? [] : []).map(name => ({ name, value: '' })))
+  const [pasted, setPasted] = useState<ServiceConfig[]>()
   const [roles, setRoles] = useState(existing?.roles ?? [])
   const [selected, setSelected] = useState(existing?.selected ?? [])
   const [result, setResult] = useState<{ server: ServiceSummary; ticket?: string } | undefined>(
@@ -30,9 +35,15 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
   const [confirm, setConfirm] = useState(false)
   const duplicate = !existing && taken.includes(id)
   const valid = !duplicate && /^[a-z][a-z0-9_]{0,19}$/.test(id)
+  const env = variables.filter(item => item.name.trim())
+  // A saved value belongs to one program with its arguments. Changing either asks for it again.
+  const unchanged = existing && 'command' in existing && existing.command === command && existing.args.join('\n') === args
+  const missing = !remote && env.some(item => !item.value && !(unchanged && savedNames.includes(item.name)))
   const probe = async () => {
-    const draft: ServiceDraft = remote ? { id, url: url.trim() } : { id, command: command.trim(), args: args.split('\n').filter(Boolean) }
-    const response = await manage({ action: 'test', draft, key: remote ? key : undefined })
+    const draft: ServiceDraft = remote ? { id, url: url.trim() } : { id, command: command.trim(),
+      args: args.split('\n').map(line => line.trim()).filter(Boolean), env: env.map(item => item.name.trim()) }
+    const response = await manage({ action: 'test', draft, ...(remote ? { key }
+      : { values: Object.fromEntries(env.map(item => [item.name.trim(), item.value])) }) })
     if (response?.tested && response.ticket) {
       const server = response.tested
       setResult({ server, ticket: response.ticket })
@@ -40,6 +51,19 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
       setKey(undefined)
     } else setResult(undefined)
   }
+  const fill = ({ draft, values, key }: ServiceConfig) => {
+    if (!existing) setId(draft.id)
+    setRemote('url' in draft)
+    setUrl('url' in draft ? draft.url : '')
+    setKey(key || undefined)
+    setCommand('command' in draft ? draft.command : '')
+    setArgs('command' in draft ? draft.args.join('\n') : '')
+    setVariables(Object.entries(values).map(([name, value]) => ({ name, value })))
+    setResult(undefined)
+    setPasted(undefined)
+  }
+  const change = (index: number, next: Partial<typeof variables[number]>) =>
+    setVariables(variables.map((item, i) => i === index ? { ...item, ...next } : item))
   const save = async () => {
     if (!result) return
     const action: ExtensionAction = result.ticket ? { action: 'save', ticket: result.ticket, roles, selected }
@@ -51,6 +75,15 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
     <SettingGroup title={existing ? t("管理服务") : t("添加服务")} action={
       <button type="button" className="cete_btn cete_btn_sm" onClick={close}>{t("返回")}</button>}>
       <div className="cete_service_form" onInput={() => setResult(undefined)}>
+        {!existing && <label>{t("从配置粘贴")}<textarea className="cete_textarea" spellCheck={false} value=""
+          placeholder={'{ "mcpServers": { … } }'} onChange={e => {
+            const found = readServiceConfig(e.target.value)
+            if (found.length === 1) fill(found[0]!)
+            else setPasted(found)
+          }} /></label>}
+        {pasted && !pasted.length && <Notice tone="error">{t("没有认出服务配置，请粘贴服务说明里的 JSON。")}</Notice>}
+        {pasted && pasted.length > 0 && <Notice actions={pasted.map(item => <button key={item.name} type="button" className="cete_btn cete_btn_sm"
+          onClick={() => fill(item)}>{item.name}</button>)}>{t("这份配置里有 {count} 个服务，先选一个。", { count: pasted.length })}</Notice>}
         <Tabs<'stdio' | 'http'> label={t("连接方式")} kind="choice" value={remote ? 'http' : 'stdio'}
           onChange={method => { setRemote(method === 'http'); setResult(undefined); setKey(undefined) }}
           items={[{ id: 'stdio', label: t("本地程序") + ' · stdio' }, { id: 'http', label: t("远程服务") + ' · HTTP' }]} />
@@ -66,16 +99,28 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
           {savedKey && <button type="button" className="cete_btn cete_btn_sm" onClick={() => { setKey(''); setResult(undefined) }}>
             {key === '' ? t("保存后移除令牌") : t("移除令牌")}</button>}
         </> : <>
-          <label>{t("程序路径")}<span><input className="cete_input" value={command} placeholder={t("可执行文件的绝对路径")}
+          <label>{t("程序名或完整路径")}<span><input className="cete_input" value={command} placeholder="npx"
             onChange={e => setCommand(e.target.value)} /><button type="button" className="cete_btn" onClick={async () => {
               const path = (await manage({ action: 'program' }))?.program
               if (path) { setCommand(path); setResult(undefined) }
             }}>{t("浏览")}</button></span></label>
-          <label>{t("启动参数（每行一个）")}<textarea rows={3} className="cete_textarea" value={args} onChange={e => setArgs(e.target.value)} /></label>
+          <label>{t("启动参数（每行一个）")}<textarea className="cete_textarea" value={args} onChange={e => setArgs(e.target.value)} /></label>
+          <fieldset className="cete_service_env">
+            <legend>{t("环境变量（可选，值加密保存）")}</legend>
+            {variables.map((item, index) => <div key={index}>
+              <input className="cete_input" aria-label={t("变量名")} placeholder="API_KEY" value={item.name} onChange={e => change(index, { name: e.target.value })} />
+              <input className="cete_input" type="password" autoComplete="off" aria-label={t("{name} 的值", { name: item.name || t("变量") })} value={item.value}
+                placeholder={unchanged && savedNames.includes(item.name) ? t("已加密保存，留空沿用") : t("值")} onChange={e => change(index, { value: e.target.value })} />
+              <button type="button" className="cete_icon_btn" aria-label={t("移除")} title={t("移除")}
+                onClick={() => { setVariables(variables.filter((_, i) => i !== index)); setResult(undefined) }}><Icon name="close" size={14} /></button>
+            </div>)}
+            <button type="button" className="cete_btn cete_btn_sm" onClick={() => { setVariables([...variables, { name: '', value: '' }]); setResult(undefined) }}>
+              <Icon name="plus" size={14} />{t("添加变量")}</button>
+          </fieldset>
         </>}
         <Notice tone={remote ? 'info' : 'warning'} actions={<button type="button" className="cete_btn cete_btn_sm"
-          disabled={!valid || !(remote ? url : command).trim()} onClick={() => void probe()}>{t("测试连接")}</button>}>
-          {remote ? t("只向这个地址发送令牌，不跟随跳转。") : t("测试会立即运行此程序。程序没有沙箱，请确认路径和参数可信。")}
+          disabled={!valid || missing || !(remote ? url : command).trim()} onClick={() => void probe()}>{t("测试连接")}</button>}>
+          {remote ? t("只向这个地址发送令牌，不跟随跳转。") : t("测试会立即运行此程序，第一次可能要等它下载。程序没有沙箱，请确认来源可信。")}
         </Notice>
       </div>
     </SettingGroup>
@@ -95,7 +140,7 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
     {existing && (confirm ? <Notice tone="warning" actions={<>
       <button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(false)}>{t("取消")}</button>
       <button type="button" className="cete_btn cete_btn_sm" onClick={async () => { if (await manage({ action: 'delete', id })) close() }}>{t("删除")}</button>
-    </>}>{t("删除服务、授权和已保存的令牌？")}</Notice> :
+    </>}>{t("删除服务、授权和已保存的密钥？")}</Notice> :
       <button type="button" className="cete_btn" onClick={() => setConfirm(true)}>{t("删除服务")}</button>)}
   </>
 }

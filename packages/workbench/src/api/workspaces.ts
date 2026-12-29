@@ -9,8 +9,9 @@ export const workspacesApi = {
     return res.workspaces
   },
 
-  async listWorkspaceFiles(botId: string, signal?: AbortSignal, previewOnly = false, sessionId?: string, subpath?: string): Promise<WorkspaceFilesSnapshot> {
-    return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(`${cetePaths.workspaceFiles}?botId=${encodeURIComponent(botId)}${previewOnly ? '&preview=1' : ''}${sessionId ? '&sessionId=' + encodeURIComponent(sessionId) : ''}${subpath ? '&subpath=' + encodeURIComponent(subpath) : ''}`, { signal })
+  async listWorkspaceFiles(botId: string, signal?: AbortSignal, previewOnly = false, sessionId?: string, subpath?: string, root?: string): Promise<WorkspaceFilesSnapshot> {
+    const params = new URLSearchParams({ botId, ...(previewOnly && { preview: '1' }), ...(sessionId && { sessionId }), ...(subpath && { subpath }), ...(root && { root }) })
+    return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(cetePaths.workspaceFiles + '?' + params, { signal })
   },
 
   async cleanupStorage(options: StorageCleanupPayload): Promise<{ historyCleared: number; attachmentsCleared: number; workspacesCleared: number }> {
@@ -27,9 +28,8 @@ export const workspacesApi = {
       ? { method: 'POST', body: JSON.stringify({ action, confirm: change } satisfies WorkspaceChangePayload) } : {})
   },
 
-  previewWorkspaceFile(botId: string, file: string, signal: AbortSignal, sessionId?: string) {
-    const params = new URLSearchParams({ botId, file })
-    if (sessionId) params.set('sessionId', sessionId)
+  previewWorkspaceFile(botId: string, file: string, signal: AbortSignal, sessionId?: string, root?: string) {
+    const params = new URLSearchParams({ botId, file, ...(sessionId && { sessionId }), ...(root && { root }) })
     return fetchJson<{ text: string | null }>(cetePaths.workspacePreview + '?' + params, { signal })
   },
 }

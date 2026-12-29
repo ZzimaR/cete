@@ -83,9 +83,9 @@ let app
 try {
   app = await electron.launch({ executablePath, args: ['--lang=zh-CN'],
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile } })
-  await app.evaluate(({ Notification, dialog }) => {
-    // A failed step can leave a reply running. Quit without asking anyone.
-    dialog.showMessageBox = async () => ({ response: 1 })
+  await app.evaluate(({ Notification, dialog, shell }) => {
+    dialog.showMessageBox = async () => { globalThis.system = true; return { response: 0 } }
+    shell.openExternal = async url => { globalThis.opened = url }
     globalThis.shown = 0
     Notification.prototype.show = () => { globalThis.shown++ }
   })
@@ -243,12 +243,40 @@ try {
     await deny.waitFor()
     assert.equal(await shown(), quiet + 1)
     console.log('Sounds and system notifications follow their own switches')
+    const question = page.getByRole('alertdialog')
+    const reply = name => question.getByRole('button', { name, exact: true }).click()
+    const link = 'https://example.com/a/long/address?with=' + 'several-parts-'.repeat(12)
+    for (const [answer, opened] of [['取消', undefined], ['打开', link]]) {
+      await page.evaluate(url => { window.open(url) }, link)
+      await question.getByText(link).waitFor()
+      await shot('open-link')
+      await reply(answer)
+      await question.waitFor({ state: 'hidden' })
+      await page.waitForTimeout(150)
+      assert.equal(await app.evaluate(() => globalThis.opened), opened)
+    }
+    const quit = () => app.evaluate(({ app }) => { setTimeout(() => app.quit()) })
+    await quit()
+    await question.getByText('仍有任务正在运行，退出会中断它们。').waitFor()
+    await shot('quit')
+    await reply('继续运行')
+    await question.waitFor({ state: 'hidden' })
+    await deny.waitFor()
+    assert.equal(await app.evaluate(() => globalThis.system), undefined, 'The system is never asked')
     assert.deepEqual(errors, [])
+    await quit()
+    const closed = app.waitForEvent('close', { timeout: 15000 })
+    await reply('退出 Cete')
+    await closed
+    app = undefined
+    console.log('Links and quitting are asked about in the window')
   } catch (err) {
     await shot('conversation-issue')
     throw err
   }
 } finally {
+  // A failed step can leave a reply running. Leave without asking anyone.
+  await app?.evaluate(({ app }) => { setTimeout(() => app.exit(1)) }).catch(() => {})
   await app?.close()
   server.closeAllConnections()
   server.close()

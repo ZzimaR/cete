@@ -22,6 +22,7 @@ import { TooltipLayer } from '../components/ui/TooltipLayer.tsx'
 import { MemoryCenter } from '../features/memory/MemoryCenter.tsx'
 import { SaveMemoryModal } from '../features/memory/SaveMemoryModal.tsx'
 import { SkillCenter } from '../features/skills/SkillCenter.tsx'
+import { PluginPage } from '../features/plugins/PluginCenter.tsx'
 import { SaveSkillModal } from '../features/skills/SaveSkillModal.tsx'
 import { RelayRibbon } from '../features/conversation/RelayRibbon.tsx'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -33,6 +34,7 @@ import { AgentOverview } from '../features/agents/AgentPage.tsx'
 import { DivingIndicator } from '../features/conversation/chatParts.tsx'
 import { ConfigPage, type ConfigPageForm } from '../features/settings/ConfigPage.tsx'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.tsx'
+import { HostQuestion } from './HostQuestion.tsx'
 import { Tabs } from '../components/ui/Tabs.tsx'
 import { Icon } from '../components/ui/icons.tsx'
 import { BotInlineChip, BotMentionProvider, MemberLabel } from '../components/markdown/markdown.tsx'
@@ -469,6 +471,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     canRead && !sessions.unavailable && !sessions.active?.draft && !sessions.browser && !handoff, scrollRef)
   const { issues, unseenFailures, hereApprovals, waitingCalls, waitingHere, botStateFor, isSessionUnread, isUnread } =
     attentionIndicators({ attention, runs, botById, selectedId, rows: sessions.sorted, showUnread: prefs.showUnread, unread })
+  const skillLibrary = { skills, bots, onChanged: () => void refreshStatusAndSkills() }
   const hiddenUnread = !sidebarOpen && bots.some(bot => isUnread(bot) || botStateFor(bot.id).need)
 
   return (
@@ -571,6 +574,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               sessions: new Map(sessions.sorted.map(row => [row.id, { title: titleFor(row), open: () => openSession(row) }])),
               imports: { targets: new Map(bots.filter(bot => bot.kind === 'bot').map(bot => [bot.id, displayBotName(bot.id, bot.name)])),
                 initial: selectedId, open: openHistory, refresh: sessions.refresh },
+              plugins: skillLibrary,
             }} />
         ) : mainView === 'agent' && agent && agentPage ? (
           <BotEditorModal key={agent.id + ':' + agentPage.revision}
@@ -615,11 +619,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             }}
           />
         ) : mainView === 'skills' ? (
-          <SkillCenter
-            skills={skills}
-            bots={bots}
-            onChanged={() => void refreshStatusAndSkills()}
-          />
+          <SkillCenter {...skillLibrary} />
+        ) : mainView === 'plugins' ? (
+          <PluginPage {...skillLibrary} />
         ) : mainView === 'tasks' ? (
           <TasksInboxPanel
             bots={bots}
@@ -912,6 +914,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       ) : null}
 
       <TooltipLayer containerRef={shell} />
+      <HostQuestion />
 
       {keyPrompt && needsCredential && <ConnectDialog
         onConnected={() => { connected(); setResumeSend(keyPrompt); setKeyPrompt('') }}

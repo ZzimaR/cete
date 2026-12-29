@@ -10,7 +10,8 @@ import { ensureCeteStyles } from '../../styles/index.ts'
 import { AboutOptions } from './AboutOptions.tsx'
 import { AgentOptions } from './AgentOptions.tsx'
 import { BackupOptions } from './BackupOptions.tsx'
-import { Extensions } from './Extensions.tsx'
+import { PluginCenter } from '../plugins/PluginCenter.tsx'
+import type { SkillCenterProps } from '../skills/SkillCenter.tsx'
 import { DesktopWindow } from './DesktopOptions.tsx'
 import { ImportOptions, type ImportTargets } from './ImportOptions.tsx'
 import { MemoryOptions } from './MemoryOptions.tsx'
@@ -46,7 +47,7 @@ export interface ConfigPageProps {
   /** Leave settings. The workbench hides its own sidebar while settings are open. */
   onBack?: () => void
   /** The open workbench. Sections about its chats are hidden without it. */
-  workbench?: React.ComponentProps<typeof UsageCenter> & { imports: ImportTargets }
+  workbench?: React.ComponentProps<typeof UsageCenter> & { imports: ImportTargets; plugins: SkillCenterProps }
 }
 
 function WorkbenchPreview({ openWorkbench, onSettings }: Pick<ConfigPageProps, 'openWorkbench'> & { onSettings: () => void }) {
@@ -160,11 +161,11 @@ const settingsSections = {
     keywords: '输入 发送 快捷键 启动 草稿 上下文 起始提示 通知 提示音 声音 音量 托盘 开机 窗口 sound volume input send shortcuts enter draft starters startup tray notifications login context',
     render: ({ isDesktop, desktop }) => <><InputOptions />{isDesktop && <DesktopWindow desktop={desktop} />}</>,
   },
-  extensions: {
-    label: '工具与插件', icon: 'wrench', lead: true,
-    keywords: 'MCP 服务 插件市场 授权 tools plugins extensions stdio HTTP',
-    confirms: true, shown: ({ isDesktop }) => isDesktop,
-    render: () => <Extensions />,
+  plugins: {
+    label: '插件', icon: 'wrench', lead: true,
+    keywords: '工具 技能 已安装 MCP 服务 插件市场 授权 tools plugins skills installed marketplace extensions stdio HTTP',
+    confirms: true, shown: ({ isDesktop, workbench }) => isDesktop && Boolean(workbench),
+    render: ({ workbench }) => workbench && <PluginCenter {...workbench.plugins} />,
   },
   usage: {
     label: '用量与预算', icon: 'chart',

@@ -249,6 +249,10 @@ export const knowledgeStyles = `
   margin: 0 auto;
   box-sizing: border-box;
 }
+/* Inside the plugin page, which scrolls and has margins of its own. */
+.cete_center_view[data-embedded] { flex: none; overflow: visible; padding: 0; }
+.cete_center_intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.cete_center_intro > .cete_hint { flex: 1 1 320px; }
 .cete_center_toolbar {
   display: flex;
   align-items: center;

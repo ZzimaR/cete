@@ -143,6 +143,8 @@ export class UsageLedger {
         .all(day(start),date) as UsageReport['calendar'],
       trend: groups.day.length ? this.db.prepare('SELECT day, model, SUM(input+cached+output) tokens FROM cete_usage WHERE day BETWEEN ? AND ? GROUP BY day,model')
         .all(groups.day.at(-1)!.label,until) as UsageReport['trend'] : [],
+      topModels: this.db.prepare('SELECT model FROM cete_usage WHERE day BETWEEN ? AND ? GROUP BY model ORDER BY SUM(input+cached+output) DESC, model LIMIT 5')
+        .all(day(start),date).map(row => String(row.model)),
       prices: this.db.prepare('SELECT * FROM cete_prices').all() as Price[],
       budgets: this.budgets().map(b => ({ ...b, spent: b.period === 'task' ? 0 : this.spent(b,b.period === 'day' ? date : date.slice(0,7)) })),
     }

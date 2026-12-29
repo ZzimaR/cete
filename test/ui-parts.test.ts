@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { logos } from '../packages/workbench/src/features/models/logos.ts'
 
 // Each part of the interface has one implementation. These checks name the file that owns it.
 const roots = ['workbench', 'dsh-plugin'].map(name => join(import.meta.dirname, '../packages', name, 'src'))
@@ -36,12 +37,23 @@ test('Tabs and short choices use Tabs', () => {
   assert.deepEqual(using(/cete_(?:badge|modal_tab|tab_badge)\b/), [])
 })
 
+test('Questions never use the browser or system prompt', () => {
+  assert.deepEqual(using(/(?:window|globalThis)\.(?:alert|confirm|prompt)\(/), [])
+  // Every page and window that can lose work asks with the same words.
+  assert.deepEqual(using(/放弃未保存的内容/).filter(file => !file.startsWith('i18n/en-')), ['components/ui/useDiscardGuard.tsx'])
+})
+
+test('Only providers that publish their permission show a logo', () => {
+  // Each entry in logos.ts links to the page that allows it. An icon library cannot give that permission.
+  assert.deepEqual(Object.keys(logos).sort(), ['deepseek-official', 'lmstudio', 'openrouter'])
+})
+
 test('"5 minutes ago" is written in one place', () => {
   assert.deepEqual(using(/分钟前/).filter(file => !file.startsWith('i18n/en-')), ['components/ui/time.ts'])
 })
 
 test('Errors, warnings and confirmations use Notice', () => {
-  // Settings rows show a rejected value under the field. The provider dialog asks before it disconnects.
-  assert.deepEqual(using(/role="alert"/), ['app/WorkbenchPanel.tsx', 'components/avatars/PhotoEditor.tsx', 'features/models/ModelProviders.tsx', 'features/settings/rows.tsx'])
+  // Settings rows show a rejected value under the field.
+  assert.deepEqual(using(/role="alert"/), ['app/WorkbenchPanel.tsx', 'components/avatars/PhotoEditor.tsx', 'features/settings/rows.tsx'])
   assert.deepEqual(using(/cete_(?:banner|modal_error|tasks_err|permission_notice|saved_note|usage_notice|connect_problem)\b/), [])
 })
