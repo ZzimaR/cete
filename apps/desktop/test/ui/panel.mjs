@@ -57,7 +57,13 @@ try {
   // A shell in the folder of the agent.
   await row('terminal').click()
   const screen = panel.locator('.cete_preview_pane:not([hidden]) .xterm-rows')
-  const says = text => page.waitForFunction(text => [...document.querySelectorAll('.cete_preview_pane:not([hidden]) .xterm-rows')].some(rows => rows.textContent.includes(text)), text)
+  const printed = () => page.evaluate(() => document.querySelector('.cete_preview_pane:not([hidden]) .xterm-rows')?.textContent ?? '')
+  const says = async (text, wanted = true) => {
+    for (const end = Date.now() + 10_000; (await printed()).includes(text) !== wanted;) {
+      if (Date.now() > end) assert.fail(`The terminal ${wanted ? 'never shows' : 'still shows'} ${text}:\n${await printed()}`)
+      await page.waitForTimeout(50)
+    }
+  }
   await screen.waitFor()
   await page.keyboard.type('pwd')
   await page.keyboard.press('Enter')
@@ -132,10 +138,9 @@ try {
   await says('README.md')
   await page.keyboard.type('exit 3')
   await page.keyboard.press('Enter')
-  await says('3')
-  await page.waitForFunction(() => /Enter/.test(document.querySelector('.cete_preview_pane:not([hidden]) .xterm-rows').textContent))
+  await says('Enter')
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => !/Enter/.test(document.querySelector('.cete_preview_pane:not([hidden]) .xterm-rows').textContent))
+  await says('Enter', false)
   await page.keyboard.type('pwd')
   await page.keyboard.press('Enter')
   await says(folder.split(/[\\/]/).at(-1))

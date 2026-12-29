@@ -58,7 +58,8 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
   await again()
   assert.equal(await visible(), true)
-  if (!mac) assert.equal(await app.evaluate(() => globalThis.told), 1)
+  // A system without a notification service has no way to say it.
+  if (!mac && await app.evaluate(({ Notification }) => Notification.isSupported())) assert.equal(await app.evaluate(() => globalThis.told), 1)
 
   // Text can be cut, copied and pasted with the mouse.
   await choose('新会话')
@@ -73,11 +74,11 @@ try {
   assert.deepEqual(menuBar, mac ? ['Cete', '文件', '编辑', '窗口'] : undefined)
 
   // A size chosen by hand is there next time.
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 700))
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 600))
   await page.waitForTimeout(600)
   await close();
   ({ app, page, close } = await openApp({ profile }))
-  assert.deepEqual(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getSize()), [1000, 700])
+  assert.deepEqual(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getSize()), [1000, 600])
   console.log('Tray, second launch, text menu and window size OK')
 } finally {
   await close()

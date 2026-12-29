@@ -39,8 +39,13 @@ export function TerminalPane({ id, target, sessionId, active }: { id: string; ta
     const fitter = new FitAddon()
     terminal.loadAddon(fitter)
     terminal.open(box)
-    const fit = () => { if (box.offsetWidth && box.offsetHeight) fitter.fit() }
-    fit()
+    // Behind another tab there is no size to go by, and a shell that is told a wrong one redraws over its own text.
+    let started = false
+    const fit = () => {
+      if (!box.offsetWidth || !box.offsetHeight) return
+      fitter.fit()
+      if (!started) { started = true; void start() }
+    }
     shown.current = { terminal, fit }
     // The shell runs from the first answer until it ends. Text shown again must not be answered twice.
     let state: 'starting' | 'running' | 'ended' = 'starting'
@@ -84,7 +89,7 @@ export function TerminalPane({ id, target, sessionId, active }: { id: string; ta
     let frame = 0
     const observer = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit) })
     observer.observe(box)
-    void start()
+    fit()
     return () => {
       gone = true
       cancelAnimationFrame(frame)
