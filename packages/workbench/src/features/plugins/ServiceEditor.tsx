@@ -5,7 +5,7 @@ import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
-import { SettingGroup, SettingRow, Toggle } from './rows.tsx'
+import { SettingGroup, SettingRow, Toggle } from '../settings/rows.tsx'
 import { readServiceConfig, type ServiceConfig } from './serviceConfig.ts'
 
 export type Manage = (action: ExtensionAction) => Promise<ExtensionDashboard | undefined>

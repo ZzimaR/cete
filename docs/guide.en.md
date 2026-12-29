@@ -266,7 +266,7 @@ See [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents)
 
 **Connect ChatGPT**  In Settings → Models → Add provider, choose ChatGPT, then Continue with ChatGPT. Authorize in your system browser, then choose a default model. Each account and workspace has its own grant. Your ChatGPT plan sets usage limits. Refresh the catalog or sign out from the same panel. Cete keeps the registration for future sign-ins. Secure system storage is required.
 
-In Settings → Tools and plugins, add a service, test it, choose tools and agents, then save and enable. Review the manifest before installing from a folder or the marketplace. See [Extensions](../apps/desktop/EXTENSIONS.md#english).
+Open Plugins in the sidebar to see what is installed, browse the marketplace, and manage skills and MCP services. Settings → Plugins shows the same content. To connect a service, add it under MCP services, test it, choose tools and agents, then save and enable. Review the manifest before installing from a folder or the marketplace. See [Extensions](../apps/desktop/EXTENSIONS.md#english).
 
 Use the plus beside your agents or rooms to start from scratch. Templates remain available in the recruitment dialog.
 

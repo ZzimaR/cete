@@ -26,7 +26,8 @@ const SOURCE_LABELS: Record<SkillSource, string> = localize({
   imported: t("导入"),
 })
 
-export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
+/** A page of its own, or one tab of the plugin page when `embedded`. */
+export function SkillCenter({ skills, bots, onChanged, embedded }: SkillCenterProps & { embedded?: boolean }) {
   const [filter, setFilter] = useState<SourceFilter>('all')
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<SkillSavePayload | null>(null)
@@ -191,19 +192,20 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
     }
   }
 
-
-  return (
-    <section className="cete_page" aria-label={t("技能")}>
-      <PageHeader icon="layers" title={t("技能")}>
-        <button type="button" className="cete_btn" onClick={() => { setImportOpen(v => !v); setEditing(null) }}>
-          {t("导入 SKILL.md")}
-        </button>
-        <button type="button" className="cete_btn cete_btn_primary" onClick={() => { setImportOpen(false); openNew() }}>
-          <Icon name="plus" size={14} /> {t("创建技能")}
-        </button>
-      </PageHeader>
-    <div className="cete_center_view">
-      <p className="cete_hint">{t("沉淀可复用的工作方法。技能支持「始终启用 / 智能匹配 / 手动调用」，也可以在输入框输入 / 直接调用。")}</p>
+  const actions = <>
+    <button type="button" className="cete_btn" onClick={() => { setImportOpen(v => !v); setEditing(null) }}>
+      {t("导入 SKILL.md")}
+    </button>
+    <button type="button" className="cete_btn cete_btn_primary" onClick={() => { setImportOpen(false); openNew() }}>
+      <Icon name="plus" size={14} /> {t("创建技能")}
+    </button>
+  </>
+  const body = (
+    <div className="cete_center_view" data-embedded={embedded}>
+      <div className="cete_center_intro">
+        <p className="cete_hint">{t("沉淀可复用的工作方法。技能支持「始终启用 / 智能匹配 / 手动调用」，也可以在输入框输入 / 直接调用。")}</p>
+        {embedded && actions}
+      </div>
       <div className="cete_center_toolbar">
         <Tabs label={t("技能来源筛选")} value={filter} onChange={setFilter} items={[
           { id: 'all', label: `${t("全部")} (${skills.length})` }, { id: 'manual', label: t("手动创建") },
@@ -476,6 +478,9 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
         />
       ) : null}
     </div>
-    </section>
   )
+  return embedded ? body : <section className="cete_page" aria-label={t("技能")}>
+    <PageHeader icon="layers" title={t("技能")}>{actions}</PageHeader>
+    {body}
+  </section>
 }

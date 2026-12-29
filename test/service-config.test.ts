@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readServiceConfig } from '../packages/workbench/src/features/settings/serviceConfig.ts'
+import { readServiceConfig } from '../packages/workbench/src/features/plugins/serviceConfig.ts'
 
 test('Published configurations fill the form, and gaps for keys stay empty', () => {
   const [github, remote] = readServiceConfig(JSON.stringify({ mcpServers: {

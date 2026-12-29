@@ -32,7 +32,7 @@
 
 - 桌面版可在系统浏览器授权 ChatGPT 并使用 Responses。新增年度用量热力图、每天的用量和可跳转的会话排行。新调用和预算按本地日期计算。
 
-- 桌面版新增「工具与插件」，可接入本地和远程 MCP，逐项授权、安装和分享插件清单，并在安装前校验市场下载。
+- 桌面版新增「插件」，从左侧栏或设置都能打开，集中查看已安装的插件、插件市场、技能和 MCP 服务。可接入本地和远程 MCP，逐项授权、安装和分享插件清单，并在安装前校验市场下载。
 
 - 会话侧栏统一文件、分段审查、命令、子任务和只读追问，群聊保留流程与成果。侧栏常显新建智能体和群聊的加号。
 
@@ -104,7 +104,7 @@
 
 - Desktop supports ChatGPT sign-in in the system browser and streaming Responses. Usage adds a yearly calendar, daily totals and linked session rankings. New calls and budgets use local dates.
 
-- Desktop adds Tools and plugins for local and remote MCP, per-tool grants, manifest installation and sharing, and verified marketplace downloads.
+- Desktop adds Plugins, opened from the sidebar or from Settings, with installed plugins, the marketplace, skills and MCP services in one place. It covers local and remote MCP, per-tool grants, manifest installation and sharing, and verified marketplace downloads.
 
 - The conversation panel brings together files, multi-hunk reviews, commands, subtasks and read-only follow-ups. Rooms keep their workflow and results. Persistent plus buttons create agents and rooms from the sidebar.
 

@@ -4,9 +4,9 @@
 
 默认不启用任何扩展。扩展只属于独立桌面版。DSH 插件继续使用其宿主提供的工具。
 
-## 工具与插件
+## 插件与 MCP 服务
 
-在设置中打开「工具与插件」，添加本地 stdio 或远程 Streamable HTTP 服务。本地程序可以填完整路径，也可以只填 `npx`、`uvx` 这样已安装的程序名，保存时换成找到的完整路径。服务说明里常见的 `mcpServers` JSON 可以用「从配置粘贴」一次填好。测试本地程序会立即以你的账户启动它，首次下载最多等 60 秒，远程服务最多 15 秒。失败时会显示程序的报错，密钥已隐去。远程地址需 HTTPS（回环地址可用 HTTP），不接受重定向、查询参数或内嵌密码。可选的 Bearer 令牌必须能用操作系统加密保存，绑定到服务及完整地址。切换地址需要重新输入。
+在左侧栏或设置中打开「插件」，在「MCP 服务」里添加本地 stdio 或远程 Streamable HTTP 服务。本地程序可以填完整路径，也可以只填 `npx`、`uvx` 这样已安装的程序名，保存时换成找到的完整路径。服务说明里常见的 `mcpServers` JSON 可以用「从配置粘贴」一次填好。测试本地程序会立即以你的账户启动它，首次下载最多等 60 秒，远程服务最多 15 秒。失败时会显示程序的报错，密钥已隐去。远程地址需 HTTPS（回环地址可用 HTTP），不接受重定向、查询参数或内嵌密码。可选的 Bearer 令牌必须能用操作系统加密保存，绑定到服务及完整地址。切换地址需要重新输入。
 
 本地程序需要的密钥填在环境变量里，每个变量单独加密保存，只交给这个程序，不写进配置和清单。除此之外，程序只能收到 `PATH`、用户目录、临时目录等系统位置，收不到你其他的环境变量。
 
@@ -85,9 +85,9 @@ Windows 测试使用自己创建的配置、本地模拟模型、网页和 WPF �
 
 ## English
 
-### Tools and plugins
+### Plugins and MCP services
 
-Add a local stdio program or remote Streamable HTTP service in Settings. A command can be a full path or the name of an installed program such as `npx` or `uvx`, which is saved as the full path found. Use Paste a configuration to fill in the `mcpServers` JSON found in most instructions. Testing launches a local program as your OS user and waits up to 60 seconds, because the first start may download it. Remote services get 15 seconds. A failed test shows what the program printed, with keys removed. Remote services require HTTPS (HTTP is allowed on loopback). Redirects, query strings and embedded credentials are rejected. Optional bearer tokens require OS encryption and are bound to the exact service and URL. Enter keys for a local program as environment variables. Each is encrypted, given only to that program and left out of the configuration and manifest. Apart from those, a program receives only system locations such as `PATH`, your home folder and the temporary folder, and none of your other variables. Configuration and encrypted tokens are stored separately under the profile's `plugins` directory, outside workspaces and backups.
+Open Plugins in the sidebar or in Settings, then add a local stdio program or remote Streamable HTTP service under MCP services. A command can be a full path or the name of an installed program such as `npx` or `uvx`, which is saved as the full path found. Use Paste a configuration to fill in the `mcpServers` JSON found in most instructions. Testing launches a local program as your OS user and waits up to 60 seconds, because the first start may download it. Remote services get 15 seconds. A failed test shows what the program printed, with keys removed. Remote services require HTTPS (HTTP is allowed on loopback). Redirects, query strings and embedded credentials are rejected. Optional bearer tokens require OS encryption and are bound to the exact service and URL. Enter keys for a local program as environment variables. Each is encrypted, given only to that program and left out of the configuration and manifest. Apart from those, a program receives only system locations such as `PATH`, your home folder and the temporary folder, and none of your other variables. Configuration and encrypted tokens are stored separately under the profile's `plugins` directory, outside workspaces and backups.
 
 Test the connection, select tools and agents, then save and enable. Cete inspects up to 128 tools per service and shows the first 32 compatible ones. Across new services, enable at most 32 tools and 64,000 characters of descriptions and schemas. Schemas are simplified for the model: local references are expanded, and patterns and formats move into the description for the service to check. References to outside addresses are still rejected. Each operation needs approval. Connections close after 60 idle seconds and reconnect on the next call after failure. Failed operations are never replayed. Disabling closes existing connections but cannot undo prior effects.
 

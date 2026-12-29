@@ -6,6 +6,7 @@ export const settingsStyles = `
 .cete_extensions .cete_line_tab:first-child { padding-left: 0; }
 .cete_extensions .cete_line_tab:first-child::after { left: 0; }
 .cete_extension_actions { display: flex; justify-content: flex-end; gap: 8px; padding-block: 12px; }
+.cete_extension_actions[data-center] { justify-content: center; flex-wrap: wrap; }
 .cete_service_form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-block: 18px; }
 .cete_service_form > :is(.cete_segment,button) { justify-self: start; max-width: 100%; }
 .cete_service_form label { display: grid; gap: 6px; font-size: 13px; }
@@ -25,6 +26,7 @@ export const settingsStyles = `
 .cete_cfg_shell * { box-sizing: border-box; }
 .cete_shell[data-page=settings] > :is(.cete_sidebar, .cete_sidebar_resize) { display: none; }
 .cete_cfg_shell { container: settings / inline-size; }
+.cete_cfg_shell > .cete_set_scroll { flex: 1; padding-top: 20px; }
 .cete_set_layout { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(220px, 24cqi, 268px) minmax(0, 1fr); }
 /* Settings answer at once. Nothing here slides, fades or shrinks under the pointer. */
 .cete_set_layout, .cete_set_layout *, .cete_set_layout *::before, .cete_set_layout *::after,
@@ -87,7 +89,7 @@ export const settingsStyles = `
 :is(.cete_set_control, .cete_set_group_head) .cete_btn:not(.cete_btn_primary), .cete_cfg_shell :is(.cete_set_control :is(select, .cete_set_field input), .cete_usage_head select).cete_input {
   border: 1px solid transparent; background: var(--cete-fill);
 }
-.cete_set_layout { --cete-fill: color-mix(in srgb, var(--cete-fg) 6%, transparent); --cete-fill-hover: color-mix(in srgb, var(--cete-fg) 11%, transparent); }
+.cete_cfg_shell { --cete-fill: color-mix(in srgb, var(--cete-fg) 6%, transparent); --cete-fill-hover: color-mix(in srgb, var(--cete-fg) 11%, transparent); }
 :is(.cete_set_control, .cete_set_group_head) .cete_btn:not(.cete_btn_primary):hover:enabled, .cete_cfg_shell :is(.cete_set_control, .cete_usage_head) select.cete_input:hover:enabled { background: var(--cete-fill-hover); }
 .cete_set_control .cete_segment { padding: 2px; background: var(--cete-fill); }
 .cete_set_slider { width: 190px; accent-color: var(--cete-brand); cursor: pointer; }
