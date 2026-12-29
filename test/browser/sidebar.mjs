@@ -18,12 +18,17 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
         const range = document.createRange()
         range.selectNode(text)
         const first = row.firstElementChild
+        const box = row.getBoundingClientRect()
+        const all = document.createRange()
+        all.selectNodeContents(row.querySelector('.cete_item_meta, .cete_session_row_body, .cete_tree_session_text') ?? text)
+        const lines = [...all.getClientRects()].filter(line => line.height)
         return {
           name: text.textContent.trim(),
           // Rooms in a named group are indented one step, and so are their sessions.
           depth: row.closest('.cete_channels:not([data-plain])') && !row.matches('.cete_channels_head') ? 1 : 0,
           text: range.getBoundingClientRect().left,
           mark: first?.matches('svg, .cete_av') ? middle(first) : undefined,
+          room: Math.min(...lines.map(line => line.top - box.top), ...lines.map(line => box.bottom - line.bottom)),
           weight: getComputedStyle(text.parentElement).fontWeight,
           height: row.matches('.cete_workspace_nav button, .cete_channels_head, .cete_item:not(:has(.cete_item_sub))')
             ? row.getBoundingClientRect().height : undefined,
@@ -37,6 +42,8 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
       `${label}: ${kind} differs. ${list.map(row => `${row.name} ${value(row)}`).join(', ')}`)
   }
   assert.ok(rows.filter(row => row.main).length > 5, `${label}: too few rows to compare`)
+  const tight = rows.filter(row => row.room < 3)
+  assert.equal(tight.length, 0, `${label}: text touches the edge of its row. ${tight.map(row => `${row.name} ${row.room}`).join(', ')}`)
   for (const depth of [0, 1]) {
     const level = rows.filter(row => row.depth === depth)
     if (!level.length) continue
@@ -66,9 +73,11 @@ export async function checkSidebarLayouts(page, open = async () => {}) {
   }
   const plain = { sidebarLayout: 'sections', sessionScope: 'tree', compact: false }
   await show('sessions under agents', plain)
-  await show('named groups', { ...plain, compact: true }, [[room, 'Finance']])
+  await show('named groups', plain, [[room, 'Finance']])
+  await show('compact named groups', { ...plain, compact: true }, [[room, 'Finance']])
   await show('recent sessions of one agent', { ...plain, sessionScope: 'target' })
   await show('all recent sessions', { ...plain, sessionScope: 'all' })
+  await show('compact recent sessions', { ...plain, sessionScope: 'all', compact: true })
   await show('group rail', { ...plain, sidebarLayout: 'rail' }, [[room, 'Finance']])
   const tile = page.locator('.cete_group_rail').getByRole('button', { name: 'Finance', exact: true })
   await tile.click()

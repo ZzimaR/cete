@@ -53,8 +53,9 @@ export const sessionStyles = `
   border-radius: 10px;
 }
 @media (min-width: 768px) {
-  .cete_shell[data-cete-compact=true] .cete_sidebar { --cete-row-h: 30px; }
-  .cete_shell[data-cete-compact=true] .cete_sidebar .cete_item { padding-block: 1px; }
+  .cete_shell[data-cete-compact=true] .cete_sidebar { --cete-row-h: 32px; }
+  .cete_shell[data-cete-compact=true] .cete_sidebar .cete_item { padding-block: 2px; }
+  .cete_shell[data-cete-compact=true] .cete_sidebar .cete_item:has(.cete_item_sub) { padding-block: 4px; }
 }
 @media (hover: hover) {
   .cete_sidebar .cete_item:hover {
