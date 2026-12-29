@@ -115,7 +115,7 @@ export const projectStyles = `
 .cete_work_text[open] > summary svg { transform: rotate(90deg); }
 .cete_work_text[open] > summary { margin-bottom: 8px; }
 .cete_inspect_task { display: grid; gap: 10px; grid-template-columns: minmax(0,1fr); }
-.cete_main_split:has(.cete_proj_drawer[data-view=flow] .cete_work .cete_question) .cete_bg_tasks_bar .cete_questions:has(> :only-child) { display: none; }
+.cete_inspect:has(> .cete_proj_drawer[data-view=flow] .cete_work .cete_question) .cete_bg_tasks_bar .cete_questions:has(> :only-child) { display: none; }
 .cete_inspect_task .cete_question { border-color: var(--cete-line); border-radius: 10px; padding: 12px; gap: 10px; line-height: 1.55; }
 .cete_inspect_task .cete_question_meta { flex-wrap: wrap; }
 .cete_inspect_task .cete_question_text { text-wrap: balance; }
@@ -188,7 +188,6 @@ export const projectStyles = `
 .cete_focus_heading { font-weight: 600; font-size: 14px; line-height: 1.5; }
 @container room-work (max-height: 700px) {
   .cete_proj_drawer_body.cete_work { gap: 8px; padding-block: 8px; }
-  .cete_proj_drawer_head { padding-block: 7px; }
   .cete_flow_scroll { padding-block: 9px; }
   .cete_inspect_task .cete_question { gap: 8px; padding: 10px; }
 }
