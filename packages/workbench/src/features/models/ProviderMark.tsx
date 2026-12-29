@@ -1,0 +1,24 @@
+import { isBuiltInProvider, localProviders, providers, type BuiltInProviderId } from '@cete/contracts/providers.ts'
+import { logos } from './logos.ts'
+
+const origins = [
+  ...(Object.keys(providers) as BuiltInProviderId[]).map(id => ({ id: id as string, url: providers[id].url as string })), ...localProviders,
+]
+
+/** A custom connection to a known address belongs to that provider, whatever the user named it. */
+function known(id: string, url?: string) {
+  if (isBuiltInProvider(id) || localProviders.some(item => item.id === id)) return id
+  return url && origins.find(item => item.url === url)?.id
+}
+
+/** The provider's logo where its owner allows that, otherwise its first letter on a color of its own. */
+export function ProviderMark({ id, name, url }: { id: string; name: string; url?: string }) {
+  const provider = known(id, url)
+  const logo = provider ? logos[provider] : undefined
+  if (logo) return <span className="cete_provider_mark" data-logo="" aria-hidden="true">
+    <img src={logo.light} alt="" data-swap={logo.dark ? '' : undefined} />
+    {logo.dark && <img src={logo.dark} alt="" data-dark="" />}
+  </span>
+  const at = provider ? origins.findIndex(item => item.id === provider) : [...name].reduce((sum, letter) => sum + letter.codePointAt(0)!, 0)
+  return <span className="cete_provider_mark" data-tone={at % 5 + 1} aria-hidden="true">{[...name.trim()][0]?.toUpperCase()}</span>
+}

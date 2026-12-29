@@ -71,7 +71,7 @@ try {
   await page.locator('.cete_viewer_options button:has(kbd)').click()
   await page.getByRole('tab', { name: /^模型/ }).click()
   await page.getByRole('button', { name: '添加服务商' }).click()
-  await page.getByRole('button', { name: 'Continue with ChatGPT' }).click()
+  await page.locator('.cete_provider_tile').filter({ hasText: 'ChatGPT' }).click()
   await page.getByText('查看方案用量').waitFor()
   await shot('account')
   assert.deepEqual(errors, [])
