@@ -45,6 +45,25 @@ try {
     await click('打开会话')
     await page.getByText('有三条改进建议。').first().waitFor()
     await shot('imported')
+    const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+    for (const width of [458, 420, 320]) {
+      await page.setViewportSize({ width, height: 760 })
+      await page.locator('.cete_session_select').waitFor()
+      const header = page.locator('.cete_header:has(.cete_session_strip)')
+      const buttons = await header.locator('button:visible').evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()))
+      assert.ok(buttons.length >= 5)
+      for (const [i, a] of buttons.entries()) {
+        assert.ok(a.left >= 0 && a.right <= width)
+        for (const b of buttons.slice(i + 1)) {
+          // Adjacent edges differ by ~0.00002 CSS pixels at 125% scaling.
+          const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+          const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+          assert.ok(Math.min(overlapX, overlapY) < 0.001, 'Overlapping header controls')
+        }
+      }
+      await shot('narrow-' + width)
+    }
+    await page.setViewportSize(size)
     console.log('Imported session opened')
     const capture = async () => {
       await page.getByRole('button', { name: '消息工具' }).click()

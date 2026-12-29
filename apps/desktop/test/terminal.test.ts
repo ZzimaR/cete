@@ -79,7 +79,8 @@ test('each command is approved first, and a refusal or a secret stops it from ru
   assert.equal(asked.length, 2, 'a folder outside the workspace is refused without asking')
   assert.deepEqual([asked[0]!.tool, asked[0]!.path, asked[0]!.detail, asked[0]!.canRemember], [shell.name, f.cwd, 'echo no', true])
   assert.equal(asked[1]!.canRemember, false)
-  assert.doesNotMatch(asked[1]!.detail!, /abcdefghijkl/)
+  assert.equal(asked[1]!.rememberFor, undefined)
+  assert.doesNotMatch(JSON.stringify(asked), /abcdefghijkl/)
   assert.match(f.results()[0]!, /未批准/)
   assert.equal(f.commands.active, false)
 })
@@ -197,12 +198,13 @@ test('a command never sees what belongs to Cete itself', () => {
     ['/bin', '/home', undefined, undefined, undefined])
 })
 
-test('allowing a command for the session covers its subcommand and nothing hidden behind it', () => {
-  for (const [command, covered] of [
-    ['git status', 'git status'], ['git commit -m "one two"', 'git commit'], ['pnpm run test --watch', 'pnpm run test'],
-    ['npm install left-pad', 'npm install'], ['cargo build --release', 'cargo build'],
-  ]) assert.equal(rememberFor(command!), covered)
+test('session approvals distinguish command arguments and resources apart from status display switches', () => {
+  for (const command of ['git status', 'git status -s', 'git status --short --branch', 'git status -sb']) {
+    assert.equal(rememberFor(command), 'git status')
+  }
   for (const command of [
+    'git status -- src', 'git status --ignored', 'git commit -m "one two"', 'pnpm run test --watch',
+    'npm install left-pad', 'npm install other', 'cargo build --release', 'pnpm exec node one.js', 'git push origin feature',
     'git status; rm -rf .', 'git log | sh', 'git log $(whoami)', 'git status\nrm x', 'npm test && curl x', 'git log > file',
     'git push --force', 'git push -f origin main', 'git push origin +main', 'git push --force-with-lease', 'git reset --hard', 'git clean -fdx',
     'git branch -D main', 'git rebase --exec "x" main', 'git config core.pager x', 'git -C .. status',
