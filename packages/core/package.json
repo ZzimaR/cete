@@ -9,6 +9,7 @@
     "./context/builder.ts": "./src/context/builder.ts",
     "./context/history.ts": "./src/context/history.ts",
     "./errors.ts": "./src/errors.ts",
+    "./execution/text-edit.ts": "./src/execution/text-edit.ts",
     "./host": "./src/host.ts",
     "./memory/extraction.ts": "./src/memory/extraction.ts",
     "./memory/retrieval.ts": "./src/memory/retrieval.ts",
