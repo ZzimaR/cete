@@ -25,7 +25,7 @@ function setup(t, config = {}, generate = () => lesson, delivery = 'submission-p
       if (req.system.includes('memory curator')) {
         calls.push(JSON.stringify(req.messages))
         text = JSON.stringify(await generate(req))
-      } else if (req.system.includes('[独立只读验收]')) {
+      } else if (req.system.includes('[Independent read-only review]')) {
         text = JSON.stringify({ decision: reviews++ ? 'accept' : 'return', evidence: feedback })
       } else {
         systems.push(req.system)
@@ -158,7 +158,7 @@ test('A correction stays in its conversation even if the model tries to widen it
 test('Task steering and answers yield a rule only after completion, with protected data removed', () => {
   const task = { objective: '有效率 sk-1234567890abcdefghijkl', status: 'completed' }
   const correction = '更正，有效率分母使用签收人数'
-  const input = taskLessonInput(task, '[用户补充指令] ' + correction)
+  const input = taskLessonInput(task, '[User follow-up] ' + correction)
   assert.equal(input.kind, 'correction')
   assert.doesNotMatch(input.prompt, /sk-123/)
   assert.equal(taskLessonInput({ ...task, answers: [{ answer: correction }] }, '').kind, 'correction')

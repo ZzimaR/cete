@@ -337,7 +337,7 @@ for (const change of ['worker', 'reviewer', 'archive', 'other']) {
   test('Room delivery checks decision revisions without replaying work: ' + change, async t => {
     let workers = 0, reviews = 0
     const { runtime, room, worker, reviewer, save } = setup(t, async ({ prompt, system }) => {
-      const review = prompt.includes('[独立只读验收]')
+      const review = prompt.includes('[Independent read-only review]')
       if (review) reviews++
       else workers++
       assert.match(system, /stocktaking limit 42/)
@@ -367,7 +367,7 @@ for (const stage of ['worker', 'review', 'twice', 'tool', 'command', 'lost']) {
   test('A refreshed draft is bounded and read-only: ' + stage, async t => {
     let workers = 0, reviews = 0
     const { runtime, room, worker, reviewer, save } = setup(t, async ({ prompt, system, cwd, tool }) => {
-      const review = prompt.includes('[独立只读验收]')
+      const review = prompt.includes('[Independent read-only review]')
       if (review) reviews++
       else workers++
       if (!review && stage === 'tool') await tool('read', {}, async () => ({ value: 'ok' }))
@@ -401,7 +401,7 @@ test('Project decisions keep their rationale in the room and disappear when arch
   const { runtime, build, save, room } = setup(t)
   const decision = save('stocktaking paused\nReason: missing invoices\nRevisit when: new invoices arrive')
   assert.match(build().systemPrompt, /Revisit when: new invoices arrive/)
-  assert.match(build().systemPrompt, /旧决定不授予新权限/)
+  assert.match(build().systemPrompt, /old decision grants no new permission/)
   assert.doesNotMatch(build({ room: { ...room, id: 'another-room' } }).systemPrompt, /missing invoices/)
   runtime.memory.update(decision.id, { status: 'archived' })
   assert.doesNotMatch(build().systemPrompt, /missing invoices/)
@@ -455,7 +455,7 @@ test('An unrelated workspace cannot exhaust the visible full-text candidate cap'
 test('A reviewer seeing the same lesson supplies no independent support for it', async t => {
   let learned
   const { runtime, worker, reviewer, room, save } = setup(t, async ({ prompt }) =>
-    prompt.includes('[独立只读验收]') ? JSON.stringify({decision:'accept',evidence:'stocktaking pigment indigo'}) : 'indigo')
+    prompt.includes('[Independent read-only review]') ? JSON.stringify({decision:'accept',evidence:'stocktaking pigment indigo'}) : 'indigo')
   const common = save('stocktaking pigment indigo', { type:'fact', lessonKind:'correction', sourceConversationId:room.id })
   const personal = save('stocktaking pigment indigo palette', { scope:'bot', scopeId:worker.id, type:'fact',
     lessonKind:'correction', sourceConversationId:room.id })
@@ -472,7 +472,7 @@ for (const useRoleMemory of [true, false]) {
     const turns = []
     const { runtime, store, worker, reviewer, room, save } = setup(t, async ({ prompt, system }) => {
       turns.push(system)
-      return prompt.includes('[独立只读验收]')
+      return prompt.includes('[Independent read-only review]')
         ? JSON.stringify({ decision: 'accept', evidence: 'The expected marker is ink.' })
         : 'ink submissionbait'
     })
@@ -526,7 +526,7 @@ test('A pending correction holds the old value out of context, usage, trace and 
   const suggestion = change()
   const ok = save('stocktaking valid')
   const result = build({ memoryTokenBudget: 60 })
-  assert.match(result.systemPrompt, /记忆更新待确认/)
+  assert.match(result.systemPrompt, /Memory update pending/)
   assert.doesNotMatch(result.systemPrompt, /OLD|NEW/)
   assert.deepEqual(result.trace.loadedMemories.map(m => m.id), [ok.id])
   await runtime.ask({ botIdOrName: room.id, text: '@' + worker.name + ' stocktaking' })
@@ -540,7 +540,7 @@ test('A pending correction holds the old value out of context, usage, trace and 
   assert.match(build().systemPrompt, /OLD/)
   runtime.memory.confirmPending(change().id, { action: 'approve' })
   assert.match(build().systemPrompt, /NEW/)
-  assert.doesNotMatch(build().systemPrompt, /OLD|记忆更新待确认/)
+  assert.doesNotMatch(build().systemPrompt, /OLD|Memory update pending/)
 })
 
 test('Cross-scope, expired, stale and pin-only proposals cannot suppress active records', t => {
@@ -552,7 +552,7 @@ test('Cross-scope, expired, stale and pin-only proposals cannot suppress active 
   }
   save(old.content, { ...proposal, pinned: true })
   assert.match(build().systemPrompt, /valid/)
-  assert.doesNotMatch(build().systemPrompt, /记忆更新待确认/)
+  assert.doesNotMatch(build().systemPrompt, /Memory update pending/)
   for (const suggestedAction of ['merge', 'archive']) {
     const pending = save('not confirmed', { ...proposal, suggestedAction })
     assert.doesNotMatch(build().systemPrompt, /valid|not confirmed/)

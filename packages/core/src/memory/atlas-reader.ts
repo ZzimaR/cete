@@ -45,7 +45,7 @@ function version(service: CeteMemoryService, audience: Audience) {
 // Same wording the frozen decision module treats as confidential.
 const confidential = /保密|别.{0,4}(?:提起|外传|告诉|说出去)|不(?:想|要|准).{0,4}(?:提起|公开|外传|告诉)|仅限私聊/u
 const revision = /更正|纠正|说错|记错|改正|改成|改到|改为|改在|改期|推迟|延期|提前到|取消|作废|不再/u
-const PLACEHOLDER = '（这条消息的内容已列入本轮记忆，或已被后续消息更正。）'
+const PLACEHOLDER = '(This message is already listed in this turn’s memory or was corrected by a later message.)'
 
 function pairs(text: string) {
   const keys = new Set<string>()

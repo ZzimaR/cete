@@ -79,12 +79,12 @@ export function reviewEvidence(text:string, active:number[], expected:number[], 
   const have=new Set(active)
   const missing=expected.some(i=>!have.has(i))
   const hints:string[]=[]
-  if(agenda)hints.push('下列是可能今天到期的安排。核对原话日期，确为今天且未办，先接话，再主动点明今天正是约定日期、谁答应做什么和具体时间。已完成、取消、条件未满足或不适合打扰时不提，不得声称已代办。')
-  if(!active.length||unrelated.test(text))return hints.join('')
-  if(kind==='aggregate')hints.push('按问题的范围逐项列出相关事件和数值，区分报价、实付、未执行和重复提及，核算合计。')
-  if(kind==='state')hints.push('按发言时间核对同一事项的旧值、后续更正和生效条件，区分曾经与现在；相对日期从原话当天算。')
-  if(missing&&kind!=='simple')hints.push('材料可能不全，区分确定的小计和未知部分，不补造。')
-  if(!agenda||kind!=='simple')hints.push('先核对历史与当前话题直接相关的细节。即使用户没明问，也自然说出记得的具体事实、人物、时间数字和原因，别只给通用建议。区分谁说过什么、确定与未知，纠正错误前提，尊重保密边界。不相关就正常接话。')
-  return hints.join('')
+  if(agenda)hints.push('The arrangements below may be due today. Check the date in the original words. If it really is today and not done yet, answer first, then point out that today is the agreed date, who promised what and the exact time. Say nothing if it is done, cancelled, its condition is not met or the moment is wrong, and never claim to have done it for the user.')
+  if(!active.length||unrelated.test(text))return hints.join(' ')
+  if(kind==='aggregate')hints.push('List every event and amount within the scope of the question, separate quoted prices, actual payments, things that never happened and repeated mentions, and check the total.')
+  if(kind==='state')hints.push('Follow the time of each message to check the old value, later corrections and conditions for the same matter. Separate what was true then from what is true now, and count relative dates from the day they were said.')
+  if(missing&&kind!=='simple')hints.push('The material may be incomplete. Separate confirmed subtotals from what is unknown and make nothing up.')
+  if(!agenda||kind!=='simple')hints.push('First check which past details bear directly on the current topic. Even if the user does not ask, naturally mention the specific facts, people, times, numbers and reasons you remember instead of generic advice. Keep who said what and known versus unknown apart, correct wrong premises and respect confidentiality. If nothing is relevant, just reply normally.')
+  return hints.join(' ')
 }
 
