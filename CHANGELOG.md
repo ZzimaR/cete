@@ -6,6 +6,10 @@
 
 ### 简体中文
 
+- **接入真实的 MCP 服务。** 常见的官方参考服务现在能直接测试和使用，以前大多数工具会因为参数结构被拒绝。命令可以只写 `npx`、`uvx` 这样的程序名，也可以直接粘贴服务说明里的 JSON 配置。服务需要的密钥作为环境变量加密保存。测试失败时显示程序自己的报错。市场会标出已安装和可更新，更新前显示新增和改动的内容。
+- **文件列表能看完整了。** 以前超过 60 项的文件夹会悄悄少列，现在分批显示，最多 2000 项，再多会写明还有多少没列出。附加目录里的子文件夹和文件也能打开预览。
+- **每天的用量按模型分色。** 用过多个模型时，柱状图把每天的用量按模型叠放并附图例，用得最多的 5 个之外归入「其他」。
+- **询问都用 Cete 自己的窗口。** 退出时仍有任务、打开外部链接、放弃未保存的记忆，以及恢复页上的重置和恢复，都不再弹系统提示框。没有改动过的记忆直接关闭，不再询问。
 - **文件有了彩色图标。** 文件树、改动、预览和附件按类型显示图标，Markdown、TypeScript、Python、图片和常见文件夹一眼就能分清。图标来自 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme)（MIT 许可）。
 - **重新排版会话侧栏。** 标签放进顶栏，去掉重复的标题和框线。文件树整行可点，层级有引导线。「与 HEAD 比较」可以同时展开多个文件，终端和任务的空白页有统一的提示，追问的输入框固定在底部。
 - **群聊更紧凑。** 回复之间的空白减少约三分之一，操作按钮仍在鼠标悬停时出现。
@@ -73,6 +77,10 @@
 
 ### English
 
+- **Real MCP services connect.** The common official reference servers can now be tested and used. Most of their tools used to be rejected because of their parameter schemas. A command can be a program name such as `npx` or `uvx`, or you can paste the JSON configuration from a service's instructions. Keys a service needs are stored encrypted as environment variables. A failed test shows what the program printed. The marketplace marks installed items and updates, and shows what an update adds or changes.
+- **File lists are complete.** Folders with more than 60 entries used to be cut off without notice. They now load in steps, up to 2,000 entries, and say how many are left out beyond that. Files and folders inside additional directories open too.
+- **Daily usage by model.** With more than one model, each day in the chart is stacked by model with a legend. Everything beyond the five most used is grouped as Other.
+- **Questions appear in Cete's own window.** Quitting while agents work, opening an outside link, discarding an unsaved memory, and resetting or restoring on the recovery page no longer use system prompts. A memory you have not changed closes without asking.
 - **Colored file icons.** The file tree, changes, previews and attachments show an icon for each type, so Markdown, TypeScript, Python, images and common folders are easy to tell apart. The icons come from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT license).
 - **A cleaner conversation panel.** Tabs moved into the title bar, and repeated titles and frames are gone. Whole rows open in the file tree, with guide lines for each level. **Compare with HEAD** can keep several files open, empty terminal and task pages look the same, and the side question box stays at the bottom.
 - **Tighter room chats.** The space between replies is about a third smaller. Reply actions still appear on hover.

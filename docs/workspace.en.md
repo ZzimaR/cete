@@ -33,7 +33,7 @@ Click a file link such as `reports/result.csv` in a reply to preview the current
 
 ## Work across directories
 
-If your frontend and backend live in separate repositories, open **Room panel → Shared workspace** and select **Link directory** or **Change directory**. Set `~/work/frontend` as the primary directory and add `~/work/backend` as an additional directory. Save, then switch between directories under **Files**. The agent still starts in the primary directory regardless of which one you view. Leave the primary directory blank to have Cete create a managed workspace on the first Agent run.
+If your frontend and backend live in separate repositories, open **Room panel → Shared workspace** and select **Link directory** or **Change directory**. Set `~/work/frontend` as the primary directory and add `~/work/backend` as an additional directory. Save, then switch between directories under **Files** to browse and preview them. The agent still starts in the primary directory regardless of which one you view. Leave the primary directory blank to have Cete create a managed workspace on the first Agent run.
 
 - Add up to 10 directories, one absolute path or `~/` path per line. Use physical paths without symbolic links. If a saved directory becomes unavailable, the panel shows why. Correct the path before starting a new task that needs it.
 - Rooms use their own primary and additional directories. They do not inherit members’ DM directories. Configure those separately under **Agent page → Files and access**.
