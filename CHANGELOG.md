@@ -6,6 +6,7 @@
 
 ### 简体中文
 
+- 在团队模板中选择「推理挑战组」，让三名成员依次提出假设、寻找反例和裁定。工作室暂停后可补充要求再恢复，也能看到剩余回合。报告返工时会提示作者精简超长正文。
 - 招募预览显示当前默认权限与已有成员的实际权限。更新新建角色的交付和复核分工，工作室会退回超过明确字数上限的报告。重复测试 MCP 服务时保留本次令牌和工具选择。
 - 在鱼才码头的团队模板中启动科研或数据分析工作室。提交摘录、指定 PDF 页或表格前可查看成员和回合上限，在群里跟踪复核、暂停或取消，完成后阅读报告并下载包含依据的 ZIP。
 - 对话头像与输入框内的文字左对齐，宽屏下名字、正文和文件卡片另起一列。群聊切换回复顺序时不再叫回明确排除的成员，重试前会检查发言人是否仍在群内。
@@ -94,6 +95,7 @@
 
 ### English
 
+- Try Logic challenge in Team templates. Three agents propose a hypothesis, test it against counterexamples and reach a verdict in turn. Paused studios show the remaining turns and accept new instructions on resume. Authors get more specific guidance when shortening a rejected report.
 - Hiring previews show default access and each returning agent’s access. New roles have clearer delivery and review duties. Studios send overlong reports back for revision when they recognize an explicit limit. Retesting an MCP service preserves the current token and tool choices.
 - Start a research or data analysis studio from Team templates in Crew Dock. Check the roster and turn limit before sharing excerpts, PDF pages or a table. Track reviews, pause or cancel in the room, then read the report and download the ZIP with supporting evidence.
 - Portraits align with the composer text. Names, replies and file cards share a second column on wide screens. Changing reply order keeps explicitly excluded members out, and retry checks that the speaker still belongs to the room.

@@ -6,7 +6,8 @@ export const roleStrings: Record<string, string> = {
     [team.title, team.en.title], [team.goal, team.en.goal], [team.agreement, team.en.agreement],
     ...('example' in team ? [[team.example, team.en.example]] : []),
     ...('briefs' in team ? Object.values(team.briefs).flatMap(brief =>
-      [[brief.description, brief.en.description], [brief.prompt, brief.en.prompt]]) : []),
+      [...('name' in brief ? [[brief.name, brief.en.name]] : []),
+        [brief.description, brief.en.description], [brief.prompt, brief.en.prompt]]) : []),
   ])),
   ...Object.fromEntries(ROLE_TEMPLATES.flatMap(({ en, ...role }) =>
     [[role.name, en.name], [role.description, en.description], [role.prompt, en.prompt]])),

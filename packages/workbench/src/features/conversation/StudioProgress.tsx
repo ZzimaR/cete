@@ -37,6 +37,7 @@ export function StudioProgress({ conversationId, sessionId, archived, onGoal }: 
   const [failed, setFailed] = useState(false)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
+  const [revisionNote, setRevisionNote] = useState<{ id: string; text: string }>()
   useEffect(() => {
     if (busy) return
     const controller = new AbortController()
@@ -67,7 +68,9 @@ export function StudioProgress({ conversationId, sessionId, archived, onGoal }: 
   </div>
   if (!goal) return null
   const active = goal.status === 'running' || goal.status === 'paused'
-  const exhausted = goal.status === 'paused' && goal.attempts.length + goal.recoveries >= goal.maxTurns
+  const remaining = goal.maxTurns - goal.attempts.length - goal.recoveries
+  const exhausted = goal.status === 'paused' && remaining <= 0
+  const guidance = revisionNote?.id === goal.id ? revisionNote.text : goal.guidance ?? ''
   const act = async (action: Action) => {
     if (busy) return
     setBusy(action)
@@ -75,7 +78,8 @@ export function StudioProgress({ conversationId, sessionId, archived, onGoal }: 
     try {
       if (action === 'download') await download(goal)
       else {
-        const { goal: updated } = await ceteApi.controlStudio(goal, action)
+        const { goal: updated } = await ceteApi.controlStudio(goal, action, action === 'resume' ? guidance.trim() : undefined)
+        setRevisionNote(undefined)
         setGoals(rows => rows.map(row => row.id === updated.id ? updated : row))
       }
     } catch (reason) {
@@ -107,6 +111,12 @@ export function StudioProgress({ conversationId, sessionId, archived, onGoal }: 
     </div>
     {goal.status === 'paused' && (exhausted || (goal.pauseReason !== 'user' && goal.detail)) &&
       <div className="cete_notices"><Notice tone="warning">{exhausted ? t("轮次已用完，请新建工作室。") : t(goal.detail!)}</Notice></div>}
+    {goal.status === 'paused' && !exhausted && !archived && <label className="cete_studio_guidance">
+      {t("补充要求（可选） · 剩余 {count} 回合", { count: remaining })}
+      <textarea className="cete_textarea" rows={2} maxLength={1200} disabled={!!busy} value={guidance}
+        placeholder={t("恢复时发送给模型，适用于后续步骤")}
+        onChange={e => setRevisionNote({ id: goal.id, text: e.target.value })} />
+    </label>}
     {error && <div className="cete_notices"><Notice tone="error" onClose={() => setError('')}>{error}</Notice></div>}
     {confirm === goal.id && active && <ConfirmDialog title={t("取消工作室任务？")} message={t("取消后无法继续此任务。")}
       confirmLabel={t("确认取消")} cancelLabel={t("返回")} busy={!!busy}

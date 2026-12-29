@@ -12,7 +12,7 @@ import { relativeTime } from '../../components/ui/time.ts'
 import { ROOM_MODE_META } from './roomModes.ts'
 import { type BotStateFor, NeedMark } from '../attention/NeedMark.tsx'
 import { displayBotDescription, displayRosterName, displayTaskMessage, getLocale, t } from '../../i18n/index.ts'
-import { categories, makeRole, makeTeam, specialties, teams, type CategoryId, type RoleId } from './role-library.ts'
+import { categories, makeRole, makeTeam, specialties, teamBrief, teams, type CategoryId, type RoleId } from './role-library.ts'
 
 // Show a mix of specialties before the full catalog, preserving order within filters.
 const featured: RoleId[] = ['developer', 'analyst', 'video-script', 'daily-qa', 'product', 'reviewer', 'docs']
@@ -149,8 +149,11 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, si
       <Icon name="chevronRight" size={15} />
     </button>
   }) : teams.filter(team => matches(team.category,
-    [team.title, team.goal, team.agreement, ...team.ids.flatMap(roleIndex)])).map(team => {
-    const members = team.ids.map(id => t(ROLE_TEMPLATES.find(item => item.id === id)!.title)).join(' · ')
+    [team.title, team.goal, team.agreement, ...team.ids.flatMap(id => {
+      const brief = teamBrief(team, id)
+      return brief?.name ? [brief.name, brief.description] : roleIndex(id)
+    })])).map(team => {
+    const members = team.ids.map(id => t(teamBrief(team, id)?.name ?? ROLE_TEMPLATES.find(item => item.id === id)!.title)).join(' · ')
     return <button key={team.id} type="button" disabled={disabled} title={ROOM_MODE_META[team.mode].label + ' · ' + members}
       onClick={() => preview(makeTeam(team), undefined, 'example' in team ? t(team.example) : undefined)}>
       <span className="cete_dock_pair" aria-hidden="true">
