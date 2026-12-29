@@ -6,7 +6,6 @@ export const configStyles = `
 .cete_shell:not([data-cete-font=default]) :is(.cete_user_text, .cete_turn_body) { font-size: var(--cete-reading-size); }
 @media (min-width: 768px) {
   .cete_shell:not([data-cete-font=default]) .cete_composer_input { font-size: var(--cete-reading-size); }
-  .cete_shell[data-cete-compact=true] .cete_item { padding-block: 3px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .cete_set_body { animation: cete-settings-open var(--cete-fast) ease-out; }

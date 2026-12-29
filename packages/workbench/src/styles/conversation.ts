@@ -96,7 +96,7 @@ export const conversationStyles = `
   padding-top: 12px;
 }
 .cete_thread:has(> .cete_hero) { box-sizing: border-box; min-height: 100%; padding: 0; }
-
+
 .cete_guide { max-width: 660px; margin: 22px auto; }
 .cete_guide h3 { display: flex; align-items: center; gap: 7px; }
 .cete_guide_room { margin: 18px 0 0; width: 100%; overflow-wrap: anywhere; }
@@ -151,6 +151,8 @@ export const conversationStyles = `
   text-align: center;
   gap: 10px;
 }
+/* With starters below, the greeting sits just above them instead of floating halfway up. */
+.cete_main:has(.cete_try) .cete_hero { margin-bottom: clamp(0px, 2vh, 16px); }
 .cete_hero > .cete_av { margin-bottom: 6px; }
 .cete_connect {
   width: 100%; display: grid; gap: 14px; padding: 18px; margin-top: 14px; text-align: start;
@@ -399,7 +401,7 @@ export const conversationStyles = `
   margin-top: 8px;
 }
 .cete_turn > .cete_process { margin-bottom: 10px; }
-.cete_turn:has(> .cete_process:not([open])) .cete_reply_footer > .cete_msg_meta { display: none; }
+.cete_turn:has(> .cete_process:not([open])) .cete_reply_footer > .cete_msg_meta { display: none; }
 .cete_process { min-width: 0; max-width: 100%; }
 /* Working and finished replies share this line, so nothing moves when a reply ends. */
 .cete_process_line {

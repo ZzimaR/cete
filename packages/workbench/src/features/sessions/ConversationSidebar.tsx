@@ -271,10 +271,14 @@ export function ConversationSidebar({
   const selected = bots.find(bot => bot.id === selectedId)
   const minimal = bots.length === 1 && selected?.id === BUTLER_ID &&
     !sessions.error && !unreadInboxCount && !sessions.sorted.some(row => row.messageCount || !row.legacy)
-  const rail = sidebarLayout === 'rail'
+  const rail = sidebarLayout === 'rail' && !minimal && channels.size > 0
   // Without a named group there is nothing to fold, so the rooms are listed directly.
-  const plainRooms = channels.size === 1 && channels.has(t("已有群聊"))
+  const ungrouped = t("已有群聊")
+  const plainRooms = rail || (channels.size === 1 && channels.has(ungrouped))
   const selectedGroup = selected?.kind === 'room' ? groupFor(selected) : undefined
+  // After the title, so titles start on the same line. A draft says so where the time would be.
+  const statusIcon = (row: WorkSession, size: number) => row.archivedAtMs !== undefined ? <Icon name="archive" size={size} />
+    : sessions.pins.has(row.id) ? <Icon name="pin" size={size} /> : null
   const toggle = (key: string) => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
   const renderRosterItem = (bot: PublicBotRecord) => {
     const live = botStateFor(bot.id)
@@ -401,13 +405,13 @@ export function ConversationSidebar({
                   title={[titleFor(row), row.project?.cwd].filter(Boolean).join('\n')}
                   onClick={() => openSession(row)}
                 >
-                  <Icon name={row.archivedAtMs !== undefined ? 'archive' : sessions.pins.has(row.id) ? 'pin' : row.draft || row.hasDraft ? 'edit' : 'dshQueue'} size={12} />
                   <span className="cete_tree_session_text">
                     <span>{titleFor(row)}</span>
                     {cwdBase && <em>{cwdBase}</em>}
                     {prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}
                   </span>
                   {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
+                  {statusIcon(row, 12)}
                   <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
                 </button>
               )
@@ -468,7 +472,7 @@ export function ConversationSidebar({
   )
 
   return (
-    <aside className="cete_sidebar">
+    <aside className="cete_sidebar" data-rail={rail || undefined}>
       <div className="cete_brand" data-window-drag="">
         <span className="cete_brand_logo"><CeteLogo size={24} active={Boolean(run)} /></span>
         <div className="cete_brand_actions" data-window-drag-controls="">
@@ -483,6 +487,19 @@ export function ConversationSidebar({
           )}
         </div>
       </div>
+      {rail && <nav className="cete_group_rail" aria-label={t("群聊")}>
+        {soloBots.length > 0 && <button type="button" title={t("私聊")} aria-label={t("私聊")} aria-pressed={!selectedGroup} onClick={() => selectItem(soloBots[0]!.id)}>
+          <Icon name="user" size={18} />
+          {selectedGroup && <GroupMark items={soloBots} botStateFor={botStateFor} isUnread={isUnread} />}
+        </button>}
+        <hr />
+        {[...channels].sort(([a], [b]) => Number(b === ungrouped) - Number(a === ungrouped)).map(([name, members]) =>
+          <button type="button" key={name} title={name === ungrouped ? t("我的群聊") : name} aria-label={name === ungrouped ? t("我的群聊") : name}
+            aria-pressed={name === selectedGroup} onClick={() => selectItem(members[0]!.id)}>
+            {name === ungrouped ? <Icon name="users" size={18} /> : [...name][0]}
+            {name !== selectedGroup && <GroupMark items={members} botStateFor={botStateFor} isUnread={isUnread} />}
+          </button>)}
+      </nav>}
       {children}
 
       <div ref={roster} className="cete_sidebar_scroll" onPointerEnter={() => setPointing(true)} onPointerLeave={() => setPointing(false)}>
@@ -546,9 +563,9 @@ export function ConversationSidebar({
                   {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="dshQueue" size={14} />}
                   <span className="cete_session_row_body">
                     <span className="cete_session_row_top">
-                      {row.archivedAtMs !== undefined ? <Icon name="archive" size={11} /> : sessions.pins.has(row.id) ? <Icon name="pin" size={11} /> : row.draft || row.hasDraft ? <Icon name="edit" size={11} /> : null}
                       <span className="cete_session_row_title">{titleFor(row)}</span>
                       {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
+                      {statusIcon(row, 11)}
                       <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
                     </span>
                     <em className="cete_session_row_sub">{subParts.join(' · ') || '\u00a0'}</em>
@@ -573,20 +590,9 @@ export function ConversationSidebar({
           <option value="*">{t("全部项目")}</option>
           {projects.map(dir => <option key={dir} value={dir}>{dir || t("未绑定项目")}</option>)}
         </select>}
-        <div className="cete_channel_navigation">
-          {rail && <nav className="cete_group_rail" aria-label={t("群聊")}>
-            <button type="button" title={t("私聊")} aria-pressed={chatting && !selectedGroup} disabled={!soloBots.length} onClick={() => selectItem(soloBots[0]!.id)}>
-              <Icon name="mail" size={21} /><span>{t("私聊")}</span>
-            </button>
-            {[...channels].map(([name, members]) => <button type="button" key={name} title={name}
-              aria-pressed={chatting && name === selectedGroup} onClick={() => selectItem(members[0]!.id)}>
-              {avatarFor(members[0]!, 26)}<span>{name}</span>
-            </button>)}
-          </nav>}
-          <div className="cete_channel_sections">
-            {!minimal && (!rail || selectedGroup || !soloBots.length) && renderSection('rooms', t("我的群聊"), rooms, 'room')}
-            {(!rail || !selectedGroup) && renderSection('bots', t("我的智能体"), soloBots, 'bot')}
-          </div>
+        <div className="cete_channel_sections">
+          {!minimal && (!rail || selectedGroup || !soloBots.length) && renderSection('rooms', rail && selectedGroup && selectedGroup !== ungrouped ? selectedGroup : t("我的群聊"), rooms, 'room')}
+          {(!rail || !selectedGroup) && renderSection('bots', t("我的智能体"), soloBots, 'bot')}
         </div>
       </div>
 

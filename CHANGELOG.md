@@ -19,6 +19,9 @@
 - **提示条统一样式。** 出错、提醒和确认都用同一种白色卡片，左侧彩色图标说明轻重，能处理的问题直接带按钮，例如数据损坏时的「恢复备份」。
 - **重画的头像。** 四个旧群聊头像换成结伴鲸鱼、珊瑚小鱼、救生圈和鲸尾浪花，已经在用的群聊会自动换上。章鱼和抹香鲸重画，蓝鲸、独角鲸、海豚和座头鲸补了高光。
 - **两个新的双人团队。** 「科研证据核查」先摘录来源和原始数字，再写可引用的结论。「指标复算搭档」先找出重复和缺失的记录，再复算分子和分母。添加时可勾选「添加后填入示例草稿」，例子只填进输入框，由你决定是否发送。
+- **更整齐的侧栏。** 图标、头像和折叠箭头排成一列，文字排成另一列，行高和字号统一。选中时不再加粗，文字不会跳动。「智能体与招募」在鼠标悬停时显示。首页的标题移到建议上方，中间不再空一大片。
+- **重做「群聊分栏」。** 图标列独立放在最左侧，列表恢复完整宽度，侧栏因此加宽 56 像素。每个分组显示名称的第一个字，悬停可看全名，未读和待处理的提示标在角上。
+- **换模型时保留推理强度。** 新模型没有你选的档位时，使用最接近的一档，例如 Max 换到最高只有 XHigh 的模型时使用 XHigh，一样近时取较强的一档。以前会退回默认值。
 - **使用手册更短。** 手册只留日常操作，记忆、分工与验收、工作目录与权限各有单独的说明页。
 
 ### English
@@ -36,6 +39,9 @@
 - **One style for notices.** Errors, warnings and confirmations share a white card with a colored icon that shows how serious they are. Problems you can act on include a button, such as **Restore a backup** when data is damaged.
 - **Redrawn avatars.** The four earlier room avatars are now a pair of whales, a coral reef, a life ring and a whale tail, and rooms that use them switch over on their own. The octopus and sperm whale are redrawn, and the blue whale, narwhal, dolphin and humpback have new highlights.
 - **Two new two-person teams.** **Research evidence check** extracts sources and raw figures first, then writes a conclusion you can cite. **Metric verification pair** finds duplicate and missing records first, then recalculates numerators and denominators. Tick **Fill in a sample draft after adding** when adding a team to put an example in the message box. You decide whether to send it.
+- **A tidier sidebar.** Icons, avatars and arrows share one column and text shares another, with one row height and text size. Selecting an item no longer makes it bold, so text stays put. “Crew and hiring” appears when you point at Crew Dock. The home page greeting sits just above its suggestions instead of leaving a large gap.
+- **A redesigned room rail.** The icons have their own column at the far left and the list is back to its full width, so the sidebar is 56 pixels wider in this layout. Each group shows the first letter of its name, with the full name on hover. Unread and pending marks sit on the corner.
+- **Your thinking level survives a model change.** When the new model lacks the level you chose, the nearest one is used. Max becomes XHigh on a model that stops there, and a tie goes to the stronger level. It used to return to the default.
 - **A shorter user guide.** The guide keeps to everyday steps. Memory, assignment and review, and folders and permissions each have their own page.
 
 ## v0.3.2 · 图表、公式、引用与更简单的记忆界面 / Diagrams, formulas, quotes and simpler memory screens
