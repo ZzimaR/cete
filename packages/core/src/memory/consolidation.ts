@@ -5,7 +5,7 @@ import type { ConsolidationCheck } from '@cete/contracts/consolidation.ts'
 import type { CollabTaskRecord, MemoryRecord } from '@cete/contracts/types.ts'
 import { collectExceptions, consolidationScope, MAX_SOURCES, MAX_SUMMARY, type Consolidation, type MemorySource } from '@cete/contracts/consolidation.ts'
 import { CeteError } from '../errors.ts'
-import { containsSecretPattern } from './extraction.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import type { CeteMemoryService } from './service.ts'
 
 export const CONSOLIDATION_SYSTEM = [

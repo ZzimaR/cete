@@ -1,6 +1,6 @@
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type { MessageRecord, PublicAttachment } from '@cete/contracts/types.ts'
-import { redactSecrets } from '../memory/extraction.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import type { CeteStore } from '../store.ts'
 import { excerpt } from '../text.ts'
 import { fitExcerpts } from './budget.ts'

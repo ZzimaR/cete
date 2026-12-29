@@ -1,5 +1,5 @@
 import { desktopPolicies } from '@cete/contracts/desktop.ts'
-import { redactSecrets } from '@cete/core/memory/extraction.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { createTurnRunner } from '@cete/core/runtime/agent.ts'
 import { createToolRegistry } from '@cete/core/tools/registry.ts'
 import type { Input, ModelStream } from '@cete/core/runtime/model.ts'

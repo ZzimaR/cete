@@ -10,7 +10,7 @@ import type { BotRecord, ReviewEntry, CollabTaskLiveProgress, CollabTaskRecord, 
 import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError, errorMessage, isAbortError } from '../errors.ts'
 import type { CeteStore } from '../store.ts'
-import { containsSecretPattern, redactSecrets } from '../memory/extraction.ts'
+import { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { clip } from '../text.ts'
 import { deliverTaskNotice, reportTaskError } from './lifecycle.ts'
 import { ROOM_REVIEW, upstreamContext, reworkPrompt, parseRoomVerdict, acceptanceContext, renderChatDelivery, usesChatEnvelope, resultHeading, prepareDelivery, type Verdict } from './acceptance.ts'

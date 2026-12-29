@@ -17,11 +17,10 @@ export { CeteMemoryService } from '@cete/core/memory/service.ts'
 export { extractSearchTerms, recallMemories, searchMemories } from '@cete/core/memory/retrieval.ts'
 export {
   buildMemoryExtractionPrompt,
-  containsSecretPattern,
   parseExtractionSuggestions,
-  redactSecrets,
   shouldAttemptMemoryExtraction,
 } from '@cete/core/memory/extraction.ts'
+export { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
 export { normalizeSkillBindings, resolveSkillsForTurn } from '@cete/core/skills/resolver.ts'
 export { exportSkillToMarkdown, parseSkillMarkdown } from '@cete/core/skills/importer.ts'
 export { buildTurnContext } from '@cete/core/context/builder.ts'

@@ -1,7 +1,7 @@
 import type { MessageRecord, SkillInput } from '@cete/contracts/types.ts'
 import type { SkillDraftPayload } from '@cete/contracts/requests.ts'
 import { CeteError } from '../errors.ts'
-import { redactSecrets } from '../memory/extraction.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 
 export type SkillDraft = SkillDraftPayload
 

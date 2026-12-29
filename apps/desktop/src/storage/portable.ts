@@ -8,7 +8,7 @@ import { AvatarPhotos } from '@cete/core/avatars.ts'
 import { isPhoto } from '@cete/contracts/avatars.ts'
 import { roomTurns, withinLimits } from '@cete/contracts/settings.ts'
 import { isRoomMode, type BotRecord, type MessageRecord, type ScheduledTask, type SkillRecord } from '@cete/contracts/types.ts'
-import { redactSecrets } from '@cete/core/memory/extraction.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { withoutSharedResult } from '@cete/core/context/history.ts'
 import { readTables, writeTables, sanitizeMemory, type Note } from './portable-tables.ts'
 

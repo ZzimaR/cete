@@ -15,9 +15,7 @@ import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError } from '../errors.ts'
 import {
   buildMemoryExtractionPrompt,
-  containsSecretPattern,
   isUserCorrection,
-  redactSecrets,
   previousExchange,
   emptyExtraction,
   roomChoiceNumber,
@@ -31,6 +29,7 @@ import {
   parseExtractionSuggestions,
   extractionMode,
 } from '../memory/extraction.ts'
+import { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { revisionPrompt, taskLessonInput, TASK_LESSON_SYSTEM, parseTaskLesson } from '../memory/lessons.ts'
 import { selectSemanticMatches, SEMANTIC_SYSTEM } from '../memory/semantic.ts'
 import { assembleContext, buildTurnContext, recallOptions, type BuildTurnContextInput } from './builder.ts'

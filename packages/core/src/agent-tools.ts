@@ -4,7 +4,7 @@ import type { BotRecord, MemoryRecord, MemoryScope, MemoryType, SkillRecord } fr
 import { defaultProject } from '@cete/contracts/projects.ts'
 import type { MemoryWritePolicy } from './config.ts'
 import { CeteError } from './errors.ts'
-import { containsSecretPattern } from './memory/extraction.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { searchMemories } from './memory/retrieval.ts'
 import type { CeteMemoryService } from './memory/service.ts'
 import { formatSkillBlock, normalizeSkillBindings } from './skills/resolver.ts'

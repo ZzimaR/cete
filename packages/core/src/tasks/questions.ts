@@ -1,5 +1,5 @@
 import { CeteError } from '../errors.ts'
-import { containsSecretPattern } from '../memory/extraction.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 
 function field(value: unknown, limit: number): string {
   if (typeof value !== 'string' || !value.trim() || value.length > limit ||

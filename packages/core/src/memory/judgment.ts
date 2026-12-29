@@ -3,7 +3,7 @@ import { fingerprint, type FeedbackHistory } from './feedback.ts'
 import type { JudgmentDecision, JudgmentRef } from '@cete/contracts/types.ts'
 import { duplicateKey } from './diversity.ts'
 import { defaultUse, type MemoryUse } from '@cete/contracts/memory-use.ts'
-import { containsSecretPattern } from './extraction.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import type { RecalledMemoryItem, RecallMemoriesOptions } from './retrieval.ts'
 
 export const JUDGMENT_SYSTEM = [

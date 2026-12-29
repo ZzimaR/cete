@@ -6,7 +6,7 @@ import { isAbsolute, join, relative } from 'node:path'
 import type { DeliveryChecks, TaskAcceptance } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
 import { roomCriteria } from './acceptance.ts'
-import { containsSecretPattern, redactSecrets } from '../memory/extraction.ts'
+import { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
 
 // Parse only the user's message. Attachment text and model submissions cannot add checks.
 export function parseChecks(text: string): DeliveryChecks | undefined {

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { MemoryRecord, MessageRecord } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
-import { containsSecretPattern } from './extraction.ts'
+import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { calendarDates } from './lifecycle.ts'
 import { indexRecord, rowToRecord, type MemoryAudience, type MemoryRow } from './records.ts'
 import { scopeFilter } from './scoped.ts'

@@ -1,7 +1,7 @@
 import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { relative, dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { redactSecrets } from '@cete/core/memory/extraction.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { workspaceScope, type WorkspaceScope } from './workspace.ts'
 import { changePreview, headText, partialChange } from './review.ts'
 export { checkedPath, guardProfile } from './workspace.ts'
