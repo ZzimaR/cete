@@ -34,8 +34,14 @@ try {
   try {
     await page.locator('.cete_item').filter({ hasText: 'Moby' }).first().click()
     const click = name => page.getByText(name, { exact: true }).first().click()
-    await page.locator('.cete_nav_search').click()
-    await click('导入对话')
+    const viewer = () => page.locator('.cete_viewer').click()
+    const settings = async name => {
+      await viewer()
+      await page.locator('.cete_viewer_options button:has(kbd)').click()
+      await page.getByRole('tab', { name, exact: true }).click()
+    }
+    await settings('数据')
+    await click('选择对话')
     await click('扫描本机记录')
     await page.locator('.cete_import_list label').first().waitFor()
     assert.equal(await page.locator('.cete_import_list label').count(), 1)
@@ -84,10 +90,7 @@ try {
     await page.locator('.cete_att_chip').nth(1).waitFor()
     await shot('attached')
     console.log('Window and selection attached')
-    const viewer = () => page.locator('.cete_viewer').click()
-    await viewer()
-    await page.locator('.cete_viewer_options button:has(kbd)').click()
-    await page.getByRole('tab', { name: /^外观/ }).click()
+    await settings('外观')
     const rows = page.locator('.cete_order_row')
     await rows.last().scrollIntoViewIfNeeded()
     await rows.nth(1).getByRole('button').first().click()
@@ -105,7 +108,8 @@ try {
     await page.getByLabel('指南章节').selectOption({ label: '用量与预算' })
     await page.locator('.cete_handbook').getByText(/过去一年/).first().waitFor()
     await shot('handbook')
-    await page.getByRole('tab', { name: '常用操作' }).click()
+    await settings('关于')
+    await page.getByText('版本 ' + await app.evaluate(({ app }) => app.getVersion()), { exact: true }).waitFor()
     await app.evaluate(({ shell }) => {
       shell.openExternal = async url => { globalThis.opened = url }
       globalThis.fetch = async url => {
@@ -113,7 +117,7 @@ try {
         return Response.json([{ tag_name: 'desktop-v9.0.0', assets: [{ name: 'Cete-9.0.0.exe' }] }])
       }
     })
-    await click('反馈问题')
+    await click('打开 GitHub')
     await click('检查更新')
     await page.getByText('打开下载页').waitFor()
     const link = await app.evaluate(() => globalThis.opened)

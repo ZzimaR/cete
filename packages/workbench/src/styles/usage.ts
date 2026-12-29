@@ -1,16 +1,15 @@
 export const usageStyles = `
-.cete_usage_scroll {
-  min-height: 0;
-  overflow: auto;
-  padding: 2px 6px 28px;
+.cete_usage {
+  container: usage / inline-size;
+  min-width: 0;
   font-variant-numeric: tabular-nums;
   font-size: 13px;
   color: var(--cete-fg);
 }
-.cete_usage_scroll :is(p, small) { color: var(--cete-fg-3); line-height: 1.55; margin: 0; }
+.cete_usage :is(p, small) { color: var(--cete-fg-3); line-height: 1.55; margin: 0; }
 .cete_usage_mono { font-family: var(--cete-mono); }
 
-.cete_usage_scroll > * + * { margin-top: 16px; }
+.cete_usage > * + * { margin-top: 16px; }
 .cete_usage_toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cete_usage_toolbar .cete_filter_pill { display: inline-flex; align-items: center; gap: 6px; }
 
@@ -201,7 +200,7 @@ export const usageStyles = `
 .cete_usage .cete_input { width: 100%; min-width: 0; box-sizing: border-box; }
 .cete_usage .cete_btn { white-space: normal; height: auto; min-height: 32px; max-width: 100%; overflow-wrap: anywhere; }
 
-@container tasks (max-width: 620px) {
+@container usage (max-width: 620px) {
   .cete_usage_totals { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
   .cete_usage_totals > div:nth-child(odd) { padding-left: 2px; border: 0; }
   .cete_usage_form { grid-template-columns: minmax(0, 1fr); }

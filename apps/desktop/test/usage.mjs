@@ -37,6 +37,8 @@ try {
   }
   await page.locator('.cete_viewer').click()
   await page.getByText('用量与预算', { exact: true }).click()
+  // Usage is a settings section, and the profile menu opens it directly.
+  await page.getByRole('tab', { name: '用量与预算', selected: true }).waitFor()
   const days = page.locator('.cete_year button')
   await days.last().waitFor()
   assert.equal(await days.count(), 365)

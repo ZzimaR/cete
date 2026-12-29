@@ -12,7 +12,6 @@ import { ConnectDialog, ConnectModel } from '../features/models/ConnectModel.tsx
 import { modelsUnavailable } from '../features/models/HostModels.tsx'
 import { SessionOperation } from '../features/sessions/SessionActions.tsx'
 import { useReadReceipts } from '../features/sessions/useReadReceipts.ts'
-import { UsageCenter } from '../features/usage/UsageCenter.tsx'
 import { displayBotDescription, displayBotName, getLocale, t, useLocaleRefresh } from '../i18n/index.ts'
 import { WorkspaceNav } from './WorkspaceNav.tsx'
 import { useExpandedReplies } from '../features/conversation/replyPreferences.ts'
@@ -209,6 +208,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const titleFor = (row: WorkSession) => sessions.titleFor(row, conversation.draftTexts.get(row.id) ?? '')
   const openSession = (row: WorkSession) => {
     if (selectItem(row.targetId)) sessions.choose(row.targetId, row.id)
+  }
+  const openHistory = (target: string, session?: string) => {
+    if (!selectItem(target)) return
+    sessions.choose(target, session ?? legacySessionId(target))
+    setHistoryRefresh(value => value + 1)
   }
   const startSession = (target: string, text?: string, source?: string | null) => {
     if (!selectItem(target)) return
@@ -478,7 +482,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         isUnread={isUnread} isSessionUnread={isSessionUnread} viewer={viewer}
         statusWarning={disconnected ? window.ceteDesktop ? t("未配置密钥") : t("未连接模型") : undefined}
         onCollapseSidebar={() => setSidebarOpen(false)}
-        onUsage={() => openPage('usage')} onGuide={() => openPage('guide')}
+        onUsage={() => openSettings('usage')} onGuide={() => openPage('guide')}
         botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
         openSettings={() => openSettings()} unreadInboxCount={status?.unreadInboxCount ?? 0}
         openInbox={id => { if (openTasks({ expanded: id })) setInboxRequest({ id }) }}
@@ -558,12 +562,14 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             schedule: () => openTasks({ tab: 'schedules' }),
             host: () => setHostTools(true),
           }} />
-        ) : mainView === 'usage' ? (
-          <UsageCenter bots={bots} sessions={new Map(sessions.sorted.map(row => [row.id, {
-            title: titleFor(row), open: () => openSession(row),
-          }]))} />
         ) : mainView === 'settings' ? (
-          <ConfigPage key={settingsSection ?? 'default'} view="page" form={configForm} section={settingsSection} onBack={closeSettings} />
+          <ConfigPage key={settingsSection ?? 'default'} view="page" form={configForm} section={settingsSection} onBack={closeSettings}
+            workbench={{
+              bots,
+              sessions: new Map(sessions.sorted.map(row => [row.id, { title: titleFor(row), open: () => openSession(row) }])),
+              imports: { targets: new Map(bots.filter(bot => bot.kind === 'bot').map(bot => [bot.id, displayBotName(bot.id, bot.name)])),
+                initial: selectedId, open: openHistory, refresh: sessions.refresh },
+            }} />
         ) : mainView === 'agent' && agent && agentPage ? (
           <BotEditorModal key={agent.id + ':' + agentPage.revision}
             page={{
@@ -598,7 +604,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             }}
             bots={bots}
             conversation={selectedBot}
-            onSettings={() => openSettings('agents')}
+            onSettings={() => openSettings('memory')}
             revision={memoryRevision}
             onEditBot={bot => setEditorMode({ open: true, target: bot, memory: true })}
             onChanged={() => {
@@ -628,11 +634,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               selectItem(id)
               setMainView('chat')
             }}
-            schedules={<ScheduleEditor bots={bots} skills={skills} onSelect={(id, sid) => {
-              if (!selectItem(id)) return
-              sessions.choose(id, sid ?? legacySessionId(id))
-              setHistoryRefresh(value => value + 1)
-            }} />}
+            schedules={<ScheduleEditor bots={bots} skills={skills} onSelect={openHistory} />}
             onUnreadChange={updateInboxCounts}
           />
         ) : (
@@ -824,7 +826,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               onEditAccess={() => setEditorMode({ open: true, target: selectedBot, ...(!window.ceteDesktop && selectedBot.kind === 'bot' && selectedBot.mode === 'chat'
                 ? { openModel: true } : { workspace: true }) })}
               onEditModel={() => setEditorMode({ open: true, openModel: true, target: selectedBot })} inlineStop={inlineStop} arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
-              onCompact={canCompact ? () => void compactEarlier() : undefined} compacting={compactingKey === sessions.key} onUsage={() => openPage('usage')}
+              onCompact={canCompact ? () => void compactEarlier() : undefined} compacting={compactingKey === sessions.key} onUsage={() => openSettings('usage')}
               bots={bots} roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
               selectedSkillIds={selectedSkillIds} setSelectedSkillIds={setSelectedSkillIds}
               textareaRef={textareaRef} selectedIdRef={selectedIdRef} conversation={conversation} />
@@ -842,11 +844,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         sessions={sessions} open={openSession} error={setBannerError} />}
       {sessions.browser && <SessionBrowser sessions={sessions} titleFor={titleFor} bots={bots} targetId={selectedId} initialScope={sessions.browserScope} choose={openSession}
         order={sidebarTargets(shell.current)} open={id => { sessions.setBrowser(false); selectItem(id) }}
-        onHistorySelect={(id, sourceSession) => {
-          if (!selectItem(id)) return
-          sessions.choose(id, sourceSession ?? legacySessionId(id))
-          setHistoryRefresh(value => value + 1)
-        }} />}
+        onHistorySelect={openHistory} />}
       {handoff && <SessionHandoff key={sessions.key} sessions={sessions} bots={bots} targetId={selectedId} messages={messages} close={() => setHandoff(false)} start={startSession} />}
 
       {saveMemoryTarget && selectedBot ? (

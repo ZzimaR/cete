@@ -248,6 +248,7 @@ function registerSettings(backups: BackupManager) {
     if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame ||
         event.senderFrame.url !== origin + '/') throw Error('Invalid source')
   }
+  ipcMain.handle('desktop:version', event => { trusted(event); return app.getVersion() })
   ipcMain.handle('desktop:feedback', event => { trusted(event); return shell.openExternal(feedbackUrl(app.getVersion())) })
   ipcMain.handle('desktop:check', async event => {
     trusted(event)

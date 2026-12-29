@@ -7,7 +7,6 @@ import { displayBotDescription, displayBotName, getLocale, t } from '../../i18n/
 import { shortcutKeys } from '../../components/ui/shortcuts.ts'
 import { readChannelGroups, roomsByGroup } from './channelGroups.ts'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
-import { ImportHistory } from './ImportHistory.tsx'
 import { HistorySearch } from './HistorySearch.tsx'
 import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -28,7 +27,6 @@ interface BrowserProps {
 }
 
 export function SessionBrowser({ sessions, bots, targetId, initialScope = '', titleFor, choose, onHistorySelect, order, open }: BrowserProps) {
-  const [importing, setImporting] = useState(false)
   const [scope, setScope] = useState(initialScope)
   const [groups] = useState(readChannelGroups)
   const [loading, setLoading] = useState(false)
@@ -83,8 +81,6 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
       setBusy(false)
     }
   }
-  if (importing) return <ImportHistory targets={new Map(direct.map(bot => [bot.id, targets.get(bot.id)!]))}
-    initial={scope || targetId} back={() => setImporting(false)} open={onHistorySelect} refresh={sessions.refresh} />
   return <Dialog className="cete_sessions_browser cete_session_search" label={t("查找会话")}
       onClose={() => { if (editing) setEditing(undefined); else close() }}
       onKeyDown={e => {
@@ -124,7 +120,6 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
             if (people[0]) open(people[0].id)
             else if (filtered[0]) choose(filtered[0])
           }} />
-        {window.ceteDesktop && <button type="button" className="cete_btn cete_btn_sm" onClick={() => setImporting(true)}>{t("导入对话")}</button>}
         <button className="cete_btn cete_btn_sm" data-active={archived} aria-pressed={archived}
           onClick={() => { resetSearch(); setArchived(!archived) }}><Icon name="archive" size={14} />{archived ? t("返回活跃会话") : t("已归档")}</button>
       </div>

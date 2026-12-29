@@ -77,7 +77,7 @@ export function ImportHistory({ targets, initial, back, open, refresh }: {
       </Notice>}
     </div>
     <div className="cete_modal_foot">
-      <button type="button" className="cete_btn" disabled={busy} onClick={back}>{t("返回")}</button>
+      <button type="button" className="cete_btn" disabled={busy} onClick={back}>{t("关闭")}</button>
       <button type="button" className="cete_btn cete_btn_primary" disabled={busy || !targets.has(targetId) || !selected.length}
         onClick={() => void run(true)}>{busy ? t("正在处理…") : t("导入 {count} 个会话", { count: selected.length })}</button>
     </div>

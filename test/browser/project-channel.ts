@@ -105,7 +105,7 @@ try {
   mkdirSync(wsPath, { recursive: true })
   const sampleFile = `e2e-${suffix}.txt`
   writeFileSync(join(wsPath, sampleFile), 'hello from e2e\n')
-  await drawer.getByRole('button', { name: '刷新' }).click()
+  await drawer.getByRole('tab', { name: '文件', exact: true }).click()
   await drawer.locator('.cete_proj_file_list').getByText(sampleFile).waitFor()
 
   // 5. Send a live message in the Project Channel verifying BOTH roleMemory + updated channelMemory

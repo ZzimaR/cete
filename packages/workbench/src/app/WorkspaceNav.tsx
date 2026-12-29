@@ -3,7 +3,7 @@ import { Icon } from '../components/ui/icons.tsx'
 import { withKeys } from '../components/ui/shortcuts.ts'
 import { updatePreferences, useWorkbenchPreferences } from '../preferences/workbenchPreferences.ts'
 
-export type MainView = 'guide' | 'chat' | 'memory' | 'skills' | 'tasks' | 'usage' | 'settings' | 'agent'
+export type MainView = 'guide' | 'chat' | 'memory' | 'skills' | 'tasks' | 'settings' | 'agent'
 
 type Props = {
   canStart: boolean

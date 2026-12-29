@@ -257,7 +257,7 @@ export const taskStyles = `
 }
 @media (max-width: 767px) {
   .cete_tasks_panel { padding: 8px 10px; gap: 6px; overflow-y: auto; }
-  .cete_tasks_panel :is(button:not(.cete_md_bot_chip, .cete_year *, .cete_usage_chart *), select, input:not([type=checkbox])) { min-height: 44px; min-width: 44px; }
+  .cete_tasks_panel :is(button:not(.cete_md_bot_chip), select, input:not([type=checkbox])) { min-height: 44px; min-width: 44px; }
   .cete_task_inspect { min-height: 44px; }
   .cete_task_inspect input { width: 16px; height: 16px; }
   .cete_tasks_list { flex: 1 0 175px; overscroll-behavior: auto; }

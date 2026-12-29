@@ -265,7 +265,6 @@ export const projectStyles = `
   justify-content: space-between;
   gap: 8px;
 }
-.cete_proj_dir_tabs .cete_segment_opt { font-size: 12px; }
 .cete_proj_drawer_path {
   display: flex;
   align-items: center;
@@ -284,6 +283,8 @@ export const projectStyles = `
   overflow-wrap: anywhere;
   user-select: text;
   color: var(--cete-fg-2);
+  flex: 1;
+  min-width: 0;
 }
 .cete_proj_file_list {
   list-style: none;
@@ -377,11 +378,6 @@ span.cete_proj_file_name { color: var(--cete-fg-3); }
     border-color: currentColor;
     filter: brightness(1.06);
   }
-}
-.cete_proj_file_size {
-  font-size: 11px;
-  color: var(--cete-fg-3);
-  flex-shrink: 0;
 }
 .cete_proj_member_list {
   display: flex;

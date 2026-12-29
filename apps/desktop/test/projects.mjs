@@ -209,6 +209,8 @@ try {
     await preview.waitFor({ state: 'hidden' })
     await page.locator('.cete_proj_drawer_toggle').click()
     await preview.locator('.cete_proj_memo_title').waitFor()
+    await preview.locator('.cete_proj_drawer_path code').first().waitFor()
+    assert.equal(await preview.locator('.cete_proj_file_list').count(), 0, 'Files belong to their own tab')
     await shot('overview')
     await section('流程')
     await preview.locator('.cete_work').waitFor()

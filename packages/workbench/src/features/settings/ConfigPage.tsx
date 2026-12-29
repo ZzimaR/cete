@@ -7,12 +7,16 @@ import type { CeteStatusSnapshot } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { ensureCeteStyles } from '../../styles/index.ts'
+import { AboutOptions } from './AboutOptions.tsx'
 import { AgentOptions } from './AgentOptions.tsx'
 import { BackupOptions } from './BackupOptions.tsx'
 import { Extensions } from './Extensions.tsx'
 import { DesktopWindow } from './DesktopOptions.tsx'
+import { ImportOptions, type ImportTargets } from './ImportOptions.tsx'
+import { MemoryOptions } from './MemoryOptions.tsx'
 import { DesktopModels } from '../models/ModelProviders.tsx'
 import { HostModels } from '../models/HostModels.tsx'
+import { UsageCenter } from '../usage/UsageCenter.tsx'
 import { SaveReport, SaveStatus } from './rows.tsx'
 import { StorageOptions } from './StorageOptions.tsx'
 import { useDesktopSettings } from './useDesktopSettings.ts'
@@ -41,6 +45,8 @@ export interface ConfigPageProps {
   section?: SettingsSection
   /** Leave settings. The workbench hides its own sidebar while settings are open. */
   onBack?: () => void
+  /** The open workbench. Sections about its chats are hidden without it. */
+  workbench?: React.ComponentProps<typeof UsageCenter> & { imports: ImportTargets }
 }
 
 function WorkbenchPreview({ openWorkbench, onSettings }: Pick<ConfigPageProps, 'openWorkbench'> & { onSettings: () => void }) {
@@ -101,6 +107,7 @@ interface SettingsContext {
   status?: CeteStatusSnapshot
   statusError: string
   onStorageChanged: () => void
+  workbench?: ConfigPageProps['workbench']
 }
 
 interface SectionDefinition {
@@ -108,6 +115,9 @@ interface SectionDefinition {
   icon: React.ComponentProps<typeof Icon>['name']
   keywords: string | ((context: SettingsContext) => string)
   desktopLoading?: boolean
+  /** Changes here are confirmed by a button of their own. */
+  confirms?: boolean
+  shown?: (context: SettingsContext) => boolean
   render: (context: SettingsContext) => React.ReactNode
 }
 
@@ -129,8 +139,13 @@ const settingsSections = {
   },
   agents: {
     label: '智能体默认值', icon: 'users', desktopLoading: true,
-    keywords: '智能体 默认 工具 步数 工作目录 记忆 语义 召回 原话 atlas 提醒 超时 上下文 附件 执行 agents defaults tools steps workspace folder memory recall timeout context attachments',
+    keywords: '智能体 默认 工具 步数 工作目录 超时 上下文 附件 执行 agents defaults tools steps workspace folder timeout context attachments',
     render: ({ isDesktop, desktop, form }) => <AgentOptions form={form} desktop={isDesktop ? desktop : undefined} />,
+  },
+  memory: {
+    label: '记忆', icon: 'brain',
+    keywords: '记忆 记住 保存 语义 召回 原话 atlas 提醒 后台 学习 memory remember recall quote reminders background',
+    render: ({ form }) => <MemoryOptions form={form} />,
   },
   appearance: {
     label: '外观', icon: 'sun',
@@ -146,20 +161,33 @@ const settingsSections = {
   extensions: {
     label: '工具与插件', icon: 'wrench',
     keywords: 'MCP 服务 插件市场 授权 tools plugins extensions stdio HTTP',
+    confirms: true, shown: ({ isDesktop }) => isDesktop,
     render: () => <Extensions />,
+  },
+  usage: {
+    label: '用量与预算', icon: 'chart',
+    keywords: '用量 费用 花费 预算 价格 上限 统计 缓存 usage tokens cost budget price limit',
+    confirms: true, shown: ({ workbench }) => Boolean(workbench),
+    render: ({ workbench }) => workbench && <UsageCenter bots={workbench.bots} sessions={workbench.sessions} />,
   },
   data: {
     label: '数据', icon: 'archive',
-    keywords: '数据 清理 存储 历史 附件 目录 诊断 状态 备份 迁移 导入 恢复 data storage history diagnostics cleanup backup migration restore import export',
-    render: ({ isDesktop, status, statusError, onStorageChanged }) =>
-      <>{isDesktop && <BackupOptions />}<StorageOptions status={status} statusError={statusError} onChanged={onStorageChanged} /></>,
+    keywords: '数据 清理 存储 历史 附件 目录 诊断 状态 备份 迁移 导入 对话 恢复 Codex Claude data storage history diagnostics cleanup backup migration restore import export',
+    render: ({ isDesktop, status, statusError, onStorageChanged, workbench }) =>
+      <>{isDesktop && workbench && <ImportOptions {...workbench.imports} />}{isDesktop && <BackupOptions />}<StorageOptions status={status} statusError={statusError} onChanged={onStorageChanged} /></>,
+  },
+  about: {
+    label: '关于', icon: 'info',
+    keywords: '关于 版本 更新 反馈 问题 about version update release feedback issue',
+    confirms: true, shown: ({ isDesktop }) => isDesktop,
+    render: () => <AboutOptions />,
   },
 } satisfies Record<string, SectionDefinition>
 
 export type SettingsSection = keyof typeof settingsSections
 const settingsSectionOrder = Object.keys(settingsSections) as SettingsSection[]
 
-export function ConfigPage({ section = 'models', showPreview, view = 'page', form, openWorkbench, onBack }: ConfigPageProps) {
+export function ConfigPage({ section = 'models', showPreview, view = 'page', form, openWorkbench, onBack, workbench }: ConfigPageProps) {
   useLocaleRefresh()
   ensureCeteStyles()
   const [showSettings, setShowSettings] = useState(false)
@@ -204,6 +232,10 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
   useEffect(() => {
     if (replaces) tabList.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus({ preventScroll: true })
   }, [replaces])
+  // In a narrow window the sections are one scrolling row.
+  useEffect(() => {
+    tabList.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [tab])
 
   if (view === 'summary') {
     return <span>{t("DSH 原生多智能体工作台，支持 Chat、Agent、技能和群聊。")}</span>
@@ -212,9 +244,9 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
     return <WorkbenchPreview openWorkbench={openWorkbench} onSettings={() => setShowSettings(true)} />
   }
 
-  const context: SettingsContext = { isDesktop, desktop, form, status, statusError, onStorageChanged: () => void loadStatus() }
+  const context: SettingsContext = { isDesktop, desktop, form, status, statusError, onStorageChanged: () => void loadStatus(), workbench }
   const needle = query.trim().toLowerCase()
-  const sections = settingsSectionOrder.filter(key => isDesktop || key !== 'extensions')
+  const sections = settingsSectionOrder.filter(key => (settingsSections[key] as SectionDefinition).shown?.(context) ?? true)
   const filtered = !needle ? sections : sections.filter(key => {
     const { label, keywords } = settingsSections[key]
     const terms = typeof keywords === 'function' ? keywords(context) : keywords
@@ -271,7 +303,7 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
           </div>
           <SaveReport value={report}>
             <div key={current} className="cete_set_body" role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + current}>
-              <div className="cete_set_head"><h2>{t(currentSection.label)}</h2>{current !== 'extensions' && <SaveStatus state={saved} />}</div>
+              <div className="cete_set_head"><h2>{t(currentSection.label)}</h2>{!currentSection.confirms && <SaveStatus state={saved} />}</div>
               {isDesktop && !desktop.settings && currentSection.desktopLoading &&
                 <div className="cete_hint" role="status">{desktop.error ? t("无法读取桌面设置。") : t("正在读取…")}</div>}
               {currentSection.render(context)}

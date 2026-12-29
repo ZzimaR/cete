@@ -20,7 +20,7 @@ async function capture(name, target) {
     path: process.env.CETE_SHOTS + '/' + name + '.png', animations: 'disabled',
   })
   const overflow = await target.evaluate(root => [root, ...root.querySelectorAll(
-    '.cete_page_head, .cete_task_card, .cete_inbox_card, .cete_task_filters, .cete_task_create, .cete_question, .cete_proj_drawer_sec, .cete_proj_dir_tabs, .cete_proj_drawer_body, .cete_roster_pop_row',
+    '.cete_page_head, .cete_task_card, .cete_inbox_card, .cete_task_filters, .cete_task_create, .cete_question, .cete_proj_drawer_sec, .cete_side_dirs, .cete_proj_drawer_body, .cete_roster_pop_row',
   )].filter(node => node.clientWidth && node.scrollWidth > node.clientWidth + 1)
     .map(node => [node.className, node.clientWidth, node.scrollWidth]))
   if (overflow.length) errors.push([name, overflow])
@@ -79,14 +79,15 @@ try {
   await drawer.getByRole('tab', { name: '流程', exact: true }).click()
   await drawer.locator('.cete_flow_map').waitFor()
   assert.equal((await drawer.boundingBox()).width, drawerWidth)
-  await drawer.getByRole('tab', { name: '概览', exact: true }).click()
-  const directories = drawer.locator('.cete_proj_dir_tabs').getByRole('tab')
+  await drawer.getByRole('tab', { name: '文件', exact: true }).click()
+  const directories = drawer.locator('.cete_side_dirs').getByRole('tab')
   await directories.first().press('ArrowRight')
   assert.equal(await directories.last().getAttribute('aria-selected'), 'true')
-  await drawer.locator('.cete_proj_drawer_path').scrollIntoViewIfNeeded()
-  await capture('long-path', drawer)
   await directories.last().press('Home')
   assert.equal(await directories.first().getAttribute('aria-selected'), 'true')
+  await drawer.getByRole('tab', { name: '概览', exact: true }).click()
+  await drawer.locator('.cete_proj_drawer_path').last().scrollIntoViewIfNeeded()
+  await capture('long-path', drawer)
   await drawer.locator('.cete_proj_member_list').scrollIntoViewIfNeeded()
   await capture('folders', drawer)
   await theme('dark')

@@ -3,7 +3,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
 import { useState } from 'react'
 import { Tabs } from '../../components/ui/Tabs.tsx'
-import { Handbook, Support } from './Handbook.tsx'
+import { Handbook } from './Handbook.tsx'
 import { shortcutKeys, shortcutDescriptions } from '../../components/ui/shortcuts.ts'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
 import { PageHeader } from '../../components/ui/PageFrame.tsx'
@@ -82,7 +82,6 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
             <Icon name="chevronRight" size={14} />
           </button>)}
       </div>
-      {window.ceteDesktop && <Support />}
       </>}
       {(!window.ceteDesktop || section === 'keys') && <>
         {!window.ceteDesktop && <h3>{t("快捷键")}</h3>}
