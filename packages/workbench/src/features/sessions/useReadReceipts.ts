@@ -2,6 +2,20 @@ import { useEffect, useReducer, useRef, type RefObject } from 'react'
 
 const key = (id: string) => 'cete:seen:' + id
 
+const manualKey = (id: string) => 'cete:unread:' + id
+const manualEvent = 'cete:reading-changed'
+export function manuallyUnread(id: string) {
+  try { return localStorage.getItem(manualKey(id)) === '1' } catch { return false }
+}
+
+export function toggleUnread(id: string) {
+  try {
+    if (manuallyUnread(id)) localStorage.removeItem(manualKey(id))
+    else localStorage.setItem(manualKey(id), '1')
+    window.dispatchEvent(new Event(manualEvent))
+  } catch { /* Storage is unavailable. */ }
+}
+
 function stored(id: string) {
   try {
     const value = Number(localStorage.getItem(key(id)))
@@ -17,13 +31,19 @@ export function useReadReceipts(
   const [, update] = useReducer(n => n + 1, 0)
   useEffect(() => {
     const sync = (event: StorageEvent) => {
+      if (event.key?.startsWith('cete:unread:')) return update()
       if (!event.key?.startsWith('cete:seen:')) return
       const target = event.key.slice('cete:seen:'.length)
       seen.current.set(target, Math.max(stored(target), seen.current.get(target) ?? 0))
       update()
     }
     window.addEventListener('storage', sync)
-    return () => window.removeEventListener('storage', sync)
+    const change = () => update()
+    window.addEventListener(manualEvent, change)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener(manualEvent, change)
+    }
   }, [])
 
   useEffect(() => {
@@ -33,6 +53,7 @@ export function useReadReceipts(
     const mark = () => {
       if (!visible || document.hidden || scroll.current !== node || !node.clientHeight ||
         node.scrollHeight - node.scrollTop - node.clientHeight > 4) return
+      if (manuallyUnread(id)) toggleUnread(id)
       if (latest <= Math.max(stored(id), seen.current.get(id) ?? 0)) return
       seen.current.set(id, latest)
       try { localStorage.setItem(key(id), String(latest)) } catch { /* Keep the in-memory receipt. */ }
@@ -55,6 +76,6 @@ export function useReadReceipts(
 
   return (bot: { id: string; messageCount?: number; lastMessageAtMs?: number }) => {
     const last = bot.lastMessageAtMs ?? 0
-    return (bot.messageCount ?? 0) > 0 && last > Math.max(seen.current.get(bot.id) ?? 0, stored(bot.id))
+    return manuallyUnread(bot.id) || (bot.messageCount ?? 0) > 0 && last > Math.max(seen.current.get(bot.id) ?? 0, stored(bot.id))
   }
 }

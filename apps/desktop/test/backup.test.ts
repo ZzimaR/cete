@@ -28,6 +28,7 @@ test('desktop portable backup restores isolated session text and reviewed data w
   store.appendMessage(ref, { ...message('test sk-12345678901234567890'), reasoning: 'private reasoning' })
   store.appendMessage('room-council', { role: 'bot', text: 'withdrawable publication', status: 'done',
     sharedDecisionRefs: [{ id: 'shared', updatedAtMs: 1 }] })
+  store.organizeSession(targetId, session.id, { muted: true, tags: [{ color: 3, name: 'Review' }] })
   const archived = store.archiveSession(targetId, session.id)
   const bots = JSON.parse(readFileSync(join(data, 'bots.json'), 'utf8'))
   const first = bots[0]
@@ -70,6 +71,8 @@ test('desktop portable backup restores isolated session text and reviewed data w
   assert.ok(result.previous)
   assert.equal(new CeteStore(result.previous).getMessages(targetId)[1]?.text, 'keep original profile')
   const restored = new CeteStore(data)
+  assert.equal(restored.getSession(targetId, session.id).muted, true)
+  assert.deepEqual(restored.getSession(targetId, session.id).tags, [{ color: 3, name: 'Review' }])
   assert.equal(restored.getBot(targetId)?.avatarPreset, photo)
   assert.deepEqual(restored.photos.read(photo)?.bytes, picture)
   assert.equal(restored.getMessages(targetId).length, 1)

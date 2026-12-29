@@ -124,6 +124,7 @@ export interface DesktopBridge {
   saveSettings(patch: SettingsPatch): Promise<DesktopSettings>
   /** Shows Cete's own data folder in the file manager. */
   openDataFolder(): Promise<void>
+  saveTranscript(format: 'json' | 'md', content: string): Promise<boolean>
   chooseFolder(): Promise<string | undefined>
   testConnection(input?: TestConnectionInput): Promise<TestConnectionResult>
   onOpenSettings(callback: () => void): () => void

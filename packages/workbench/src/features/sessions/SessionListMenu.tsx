@@ -1,3 +1,4 @@
+import { colorNames } from './SessionActions.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { useId, useState } from 'react'
 import { t } from '../../i18n/index.ts'
@@ -21,7 +22,8 @@ function Options<T extends string | number>({ label, value, options, onChange }:
   </label>
 }
 
-export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOnly, setUnreadOnly }: {
+export function SessionListMenu({ tag, setTag, inbox, switchList, filter, setFilter, unreadOnly, setUnreadOnly }: {
+  tag: number; setTag: (value: number) => void
   inbox: boolean; switchList: (value: boolean) => void
   filter: SessionFilter; setFilter: (value: SessionFilter) => void
   unreadOnly: boolean; setUnreadOnly: (value: boolean) => void
@@ -32,7 +34,7 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
   const title = t("排序与显示")
   return <>
     <button type="button" title={title} aria-label={title} className="cete_icon_btn cete_list_trigger"
-      popoverTarget={id} aria-expanded={open} aria-haspopup="dialog" data-filtered={inbox ? unreadOnly : filter !== 'active'}>
+      popoverTarget={id} aria-expanded={open} aria-haspopup="dialog" data-filtered={inbox ? unreadOnly : tag >= 0 || filter !== 'active'}>
       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
         <path d="M2 4h4m3 0h9M2 10h10m3 0h3M2 16h3m3 0h10M8 2v4m6 2v4m-8 2v4" />
       </svg>
@@ -65,6 +67,10 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
             options={preferenceChoices(sessionSorts)}
             onChange={sessionSort => updatePreferences({ sessionSort })} />
         </div>
+        {window.ceteDesktop && <div><Icon name="grid" size={15} />
+          <Options label={t("颜色标签")} value={tag} onChange={setTag}
+            options={[[-1, t("全部")], ...colorNames.map((name, index) => [index, t(name)] as const)]} />
+        </div>}
         <div><Icon name="archive" size={15} />
           <Options<SessionFilter> label={t("会话状态")} value={filter} onChange={setFilter}
             options={[['active', t("未归档")], ['archived', t("已归档")], ['all', t("全部")], ['pinned', t("仅置顶")], ['drafts', t("仅草稿")]]} />

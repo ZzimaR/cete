@@ -13,6 +13,7 @@ import type { EditorMode } from '../agents/BotEditorModal.tsx'
 import type { BotStateFor } from '../attention/NeedMark.tsx'
 import type { Conversation } from './useRunStream.ts'
 
+import { SessionActions } from '../sessions/SessionActions.tsx'
 import type { WorkSessions } from '../sessions/useWorkSessions.ts'
 import { projectName } from '../workspace/projects.ts'
 
@@ -198,17 +199,8 @@ export function ConversationHeader({
             <Icon name="settings" size={16} />
           </button>}
           <MenuButton key={selectedBot.id} label={t("更多会话操作")} className="cete_icon_btn cete_header_more">{() => <>
-            {sessions && active && <div role="group">
-              {!active.draft && <MenuItem icon="pin" onClick={() => sessions.pin(active.id)}>
-                {sessions.pins.has(active.id) ? t("取消置顶") : t("置顶")}</MenuItem>}
-              <MenuItem icon="edit" disabled={sessions.pending} onClick={() => {
-                setName(sessionTitle)
-                setEditing(true)
-              }}>{t("重命名会话")}</MenuItem>
-              {!active.legacy && !active.draft && <MenuItem icon="archive" disabled={sending} onClick={() => {
-                void sessions.save(active, archived ? 'restore' : 'archive').catch(error => setBannerError(String(error)))
-              }}>{archived ? t("恢复会话") : t("归档会话")}</MenuItem>}
-            </div>}
+            {sessions && active && <SessionActions row={active} sessions={sessions} busy={sending}
+              rename={() => { setName(sessionTitle); setEditing(true) }} />}
             <div role="group">
               <MenuItem icon="settings" onClick={() => setEditorMode({ open: true, target: selectedBot })}>{t("编辑")}</MenuItem>
               {openPage && !window.ceteDesktop && <MenuItem icon="globe" onClick={() => {

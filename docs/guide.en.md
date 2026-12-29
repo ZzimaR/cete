@@ -258,6 +258,10 @@ See [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents)
 
 ## Day-to-day use
 
+**Organize Desktop sessions.** Right-click a sidebar session or focus it and press `Shift+F10`. Select multiple colors and name them within the session. Use the sort menu to filter by color. Locate expands the selected group and offers to clear filters. Backups preserve tags and mute. Muted sessions skip aggregate unread indicators and completion notifications. Approval requests still appear. Manual unread markers are local and clear when you revisit the latest message.
+
+Duplicate branches at the last message or creates a fresh empty session. Choose Markdown or JSON for export. Reasoning and saved tool output previews are opt-in. Recognized secrets are hidden. Check the contents before sharing.
+
 Under **Settings → Appearance**, turn on **Expand execution details and usage by default** to see tools above replies and the model, duration and available token counts below them. This browser remembers your preference for chats and rooms. You can still toggle individual replies.
 
 A line above each reply says what it did. While the agent works, it shows the current action, the step and the time. Afterwards it shows the total time. Select the line to see the thinking and every step, then select a step for its arguments and result. Scrolling up in the list pauses automatic scrolling, and scrolling back to the end resumes it.

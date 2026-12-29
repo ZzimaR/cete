@@ -32,6 +32,7 @@ function lastSelection() {
 }
 
 export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
+  const [operation, setOperation] = useState<{ kind: 'rename' | 'tags' | 'export' | 'copy' | 'mute' | 'archive'; row: WorkSession }>()
   const [catalog, setCatalog] = useState(new Map<string, WorkSession[]>())
   const [selections, setSelections] = useState(lastSelection)
   const [drafts, setDrafts] = useState<WorkSession[]>([])
@@ -265,7 +266,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   const sorted = all.sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
     (b.lastAtMs ?? b.updatedAtMs) - (a.lastAtMs ?? a.updatedAtMs))
   return {
-    drafts, selections, catalog, allLoaded, restoreDrafts, configure, setEffort, setPlanMode, openProject, createProject,
+    operation, setOperation, drafts, selections, catalog, allLoaded, restoreDrafts, configure, setEffort, setPlanMode, openProject, createProject,
     key, active, discardEmpty, sorted, refresh, refreshAll, start, choose, setMode, save, pin, pins,
     browser, browserScope, setBrowser, openBrowser, titleFor,
     error: failed === targetId && Boolean(targetId), unavailable, pending: pending.has(key),

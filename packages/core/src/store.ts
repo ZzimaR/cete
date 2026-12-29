@@ -1,7 +1,7 @@
 import { BUTLER_ID } from '@cete/contracts/butler.ts'
 import type { BotSavePayload as SaveBotInput, SkillSavePayload as SaveSkillInput } from '@cete/contracts/requests.ts'
 import {
-  historyTarget, legacySessionId, type SessionAccess, type SessionProject, type CreateSessionInput,
+  historyTarget, legacySessionId, type SessionOrganization, type SessionAccess, type SessionProject, type CreateSessionInput,
   type HistoryTarget, type SessionListItem, type SessionRecord,
 } from '@cete/contracts/sessions/catalog.ts'
 import { openCatalog, openHistory, removeHistory, sessionDirectory } from './session-files.ts'
@@ -639,6 +639,10 @@ export class CeteStore {
       this.resolveSessionId(targetId, sessionId, true)
       return this.catalog(targetId).setEffort(sessionId, effort)
     })
+  }
+
+  organizeSession(targetId: string, sessionId: string, patch: SessionOrganization) {
+    return withStoreLock(this.dir, () => this.catalog(targetId).organize(sessionId, patch))
   }
 
   setSessionPlanMode(targetId: string, sessionId: string, on: boolean): SessionRecord {

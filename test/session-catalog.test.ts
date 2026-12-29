@@ -1,7 +1,37 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { transcript } from '../packages/workbench/src/features/sessions/transcript.ts'
 import { legacySessionId, SessionCatalog, type SessionCatalogData } from '../packages/contracts/src/sessions/catalog.ts'
 import { AGENT_PERMISSION_PRESETS } from '../packages/contracts/src/types.ts'
+
+test('organization persists without changing activity, validation runs before writing', () => {
+  const { catalog, open } = fixture()
+  const row = catalog.create({ title: 'Source' })
+  const tags = [{ color: 1, name: 'Bug' }, { color: 5, name: 'Later' }]
+  catalog.organize(row.id, { tags })
+  catalog.organize(row.id, { muted: true })
+  assert.deepEqual(open().get(row.id), { ...row, tags, muted: true })
+  for (const invalid of [[...tags, ...tags], [{ color: 7, name: '' }], [{ color: 1, name: 'a'.repeat(33) }]]) {
+    assert.throws(() => catalog.organize(row.id, { tags: invalid }))
+  }
+  assert.deepEqual(catalog.organize(row.id, { tags: [], muted: false }), row)
+})
+
+test('transcripts omit internal fields and redact each included string before JSON serialization', () => {
+  const key = 'sk-' + 'a'.repeat(26)
+  const rows = [{ role: 'bot', timestampMs: 0, id: 'internal', seq: 1, status: 'done', text: key,
+    reasoning: 'thought ' + key, steps: [{ name: 'read', argsPreview: 'private', resultPreview: 'output ' + key,
+      callId: 'x', status: 'done', startedAtMs: 0 }] }] satisfies Parameters<typeof transcript>[1]
+  for (const format of ['md', 'json'] as const) {
+    const basic = transcript(key, rows, { format, reasoning: false, tools: false })
+    assert.doesNotMatch(basic, /sk-|private|thought|output|internal/)
+    const detail = transcript(key, rows, { format, reasoning: true, tools: true })
+    assert.doesNotMatch(detail, /sk-|private|internal/)
+    assert.match(detail, /thought/)
+    assert.match(detail, /output/)
+    if (format === 'json') assert.equal(JSON.parse(detail).messages.length, 1)
+  }
+})
 
 function fixture(targetId = 'bot-a') {
   const disk = { data: undefined as unknown, writes: 0 }
