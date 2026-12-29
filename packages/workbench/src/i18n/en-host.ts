@@ -66,6 +66,8 @@ export const enHost: Record<string, string> = {
   "请至少引用一份含摘要、论文正文或摘录的来源。": "Cite at least one source with an abstract, paper text or an excerpt.",
   "请标注所用计算记录 [D1]。": "Cite the calculation record [D1].",
   "交付长度不符合要求，当前为 {a} 字符。": "The delivery length of {a} characters is outside the required range.",
+  "报告最多 {a} 字，当前为 {b} 字。": "The report has {b} characters. The limit is {a}.",
+  "报告最多 {a} 词，当前为 {b} 词。": "The report has {b} words. The limit is {a}.",
   "目标已完成 · {a}": "Goal completed · {a}",
   "目标已暂停 · {a}": "Goal paused · {a}",
   "ChatGPT 用量受限，可重试时间 {a}": "ChatGPT usage limit reached. Retry after {a}",

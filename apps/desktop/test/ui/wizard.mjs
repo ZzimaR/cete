@@ -1,6 +1,6 @@
 // Building a team from Crew Dock. Only model generation is stubbed.
 import assert from 'node:assert/strict'
-import { openApp } from './app.mjs'
+import { addCouncil, openApp } from './app.mjs'
 import { openDock } from './navigation.mjs'
 
 const { page, close } = await openApp({ height: 860, colorScheme: 'dark', reducedMotion: 'reduce' })
@@ -59,6 +59,12 @@ try {
   await regression.getByText('3 个智能体').waitFor()
   assert.equal(await regression.getAttribute('title'), '智能协作 · 复现测试 · 开发 · 独立复核')
   await regression.click()
+  const access = wizard.locator('.cete_hire dd').nth(1)
+  await access.filter({ hasText: /自动改文件.*改授权目录内的文件和联网免问/ }).waitFor()
+  await page.evaluate(() => window.ceteDesktop.saveSettings({ defaultPermission: 'workspace-write' }))
+  await access.filter({ hasText: /每次询问.*运行命令和联网前询问/ }).waitFor()
+  await page.evaluate(() => window.ceteDesktop.saveSettings({ defaultPermission: 'auto' }))
+  await access.filter({ hasText: /自动改文件/ }).waitFor()
   await wizard.locator('.cete_hire').getByText('3 个智能体和群聊「回归排查组」').waitFor()
   assert.equal(await wizard.getByLabel('群聊约定').isVisible(), false)
   await wizard.locator('.cete_agreement summary').click()
@@ -140,6 +146,10 @@ try {
   assert.match(await field.inputValue(), /不修改文件/)
   await editor.getByRole('button', { name: '撤销替换' }).click()
   assert.equal(await field.inputValue(), analyst.systemPrompt)
+  await addCouncil(page)
+  await openDock(shell, '团队模板')
+  await wizard.locator('[data-starter="room-board"]').click()
+  await access.filter({ hasText: /群工作目录.*Orca（自动改文件）/ }).waitFor()
   assert.deepEqual(pageErrors, [])
   console.log('Butler wizard passed')
 } finally {

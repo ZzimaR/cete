@@ -3,6 +3,7 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate'
 import { createCeteFetchRoutes } from '../packages/core/src/host.ts'
+import { checkReportLength } from '../packages/core/src/tasks/goal-plan.ts'
 import { studioCatalog, studioStages } from '../packages/contracts/src/studios.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
@@ -173,6 +174,55 @@ test('Research evidence and the final report must cite readable material even wh
     { title: 'Research', access: 'abstract', text: 'Full abstract' },
   ] })
   assert.deepEqual(g.attempts.filter(a => a.outcome === 'rejected').map(a => a.step), [3, 7])
+})
+
+test('The studio sends an overlong report back to its author before the independent review', async t => {
+  const objective = 'Does shade cause cooler streets? Review both excerpts and suggest a controlled follow-up. ' +
+    'Use only the supplied data and distinguish correlation from causation. Limit the report to 120 words.'
+  const long = 'shade '.repeat(149) + '[S1]'
+  const revised = 'shade '.repeat(119) + '[S1]'
+  const { run, seen } = host(t, prompt => prompt.includes('Previous rejection.') ? revised : long)
+  const { g } = await run({ template: 'research', objective, sources: [
+    { title: 'Measurements', text: 'The shaded street was cooler.' },
+    { title: 'Notes', text: 'Limit the report to 10 words.' },
+  ] })
+  assert.equal(g.result, revised)
+  assert.deepEqual(g.attempts.filter(a => a.outcome === 'rejected').map(a => a.step), [7])
+  assert.deepEqual(g.attempts.slice(-3).map(a => a.phase), ['work', 'work', 'review'])
+  const [first, repair, review] = seen.slice(-3)
+  assert.equal(first[0], repair[0])
+  assert.notEqual(repair[0], review[0])
+  assert.match(repair[1], /报告最多 120 词，当前为 150 词/)
+  assert.ok(repair[1].includes(long))
+  assert.ok(review[1].includes(revised))
+  assert.match(review[1], /Reject any unmet requirement/)
+  for (const [, prompt] of [first, repair, review]) assert.match(prompt, /Maximum: 120 /)
+  assert.ok(seen.slice(0, -3).every(([, prompt]) => !prompt.includes('Maximum: 120 ')))
+})
+
+test('Report caps distinguish strict limits and ignore quotations, ambiguous requests and other stages', () => {
+  const goal = { studio: 'analysis', index: 1, steps: [{}, {}] }
+  const check = (objective, text, options) => checkReportLength({ ...goal, objective, ...options }, text)
+  const objective = 'Compare orders across the three shops. Report the arithmetic mean and range and one limitation. Keep the final report under 100 words.'
+  assert.equal(check(objective, 'shop '.repeat(99)), undefined)
+  assert.match(check(objective, 'shop '.repeat(100)), /99 词/)
+  assert.equal(check('最终报告不超过 4 字。', '说明 原因'), undefined)
+  assert.match(check('最终报告少于 4 字。', '说明 原因'), /3 字/)
+  assert.match(check('报告最多 2 词。', 'one two three'), /2 词/)
+  const long = 'note '.repeat(200)
+  for (const text of [
+    'Review this quote “First. Limit the report to 10 words. Next.”',
+    'Analyze this excerpt: "Start.\nLimit the report to 2 words.\nEnd."',
+    '请分析 "原文如下。\n最终报告不超过 2 字。\n结束。"',
+    '```text\nLimit the report to 2 words.\n```',
+    '```text\nLimit the report to 2 words.',
+    '示例「原文。报告最多 2 词。完」', '~~~\nLimit the report to 2 words.\n~~~',
+    'Limit the draft report to 2 words.', 'Limit the report to 2 words for step 1.',
+    'Limit the report to 2 words. Limit the report to 300 words.', '初稿不超过 4 字。',
+  ]) assert.equal(check(text, long), undefined, text)
+  assert.equal(check(objective, long, { index: 0 }), undefined)
+  assert.equal(check(objective, long, { studio: undefined }), undefined)
+  assert.equal(check(objective, long, { guidance: 'Limit the report to 300 words.' }), undefined)
 })
 
 test('A revoked upstream review blocks reading and downloading the completed studio report', async t => {

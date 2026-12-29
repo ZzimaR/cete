@@ -30,6 +30,7 @@
     "./speaker-plan.ts": "./src/speaker-plan.ts",
     "./starters.ts": "./src/starters.ts",
     "./studios.ts": "./src/studios.ts",
+    "./teams.ts": "./src/teams.ts",
     "./thinking.ts": "./src/thinking.ts",
     "./token-count.ts": "./src/token-count.ts",
     "./token-estimate.ts": "./src/token-estimate.ts",

@@ -1,6 +1,7 @@
 import type { GoalChecks, GoalRecord, GoalStep } from '@cete/contracts/goals.ts'
 import { CeteError } from '../errors.ts'
 import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
+import { maskQuotedText } from '@cete/contracts/speaker-plan.ts'
 
 export function requireGoal(ok: unknown, why: string): asserts ok {
   if (!ok) throw new CeteError(why, 'CETE_INVALID_ARGS')
@@ -66,6 +67,37 @@ export function checkText(result: string, rules: GoalChecks) {
   if (missing?.length) return '缺少必含项：' + missing.join('、')
 }
 
+// Only enforce a standalone, unambiguous cap on the studio report. Never parse
+// source material, earlier stages or the model's own plan as user constraints.
+function reportLimit(goal: GoalRecord) {
+  if (!goal.studio || goal.index !== goal.steps.length - 1) return
+  const text = maskQuotedText([goal.objective, goal.guidance].join('\n'))
+  // The mention parser leaves multiline straight quotes and unfinished fences
+  // in place. Do not enforce a hard limit when the quoted span is uncertain.
+  if (/["“「『`]|~~~/u.test(text)) return
+  let limit: { max: number; characters: boolean } | undefined
+  for (const sentence of text.split(/[.!?。！？\n]/u)) {
+    const match = /^(?:please\s+)?(limit the (?:final )?report to|keep the (?:final )?report under)\s+([1-9]\d*)\s+(words?)$/iu.exec(sentence.trim())
+      ?? /^(?:请)?(?:最终)?报告(?:字数)?\s*(不超过|最多|少于)\s*([1-9]\d*)\s*(字|词)$/u.exec(sentence.trim())
+    if (!match) continue
+    if (limit) return
+    const max = Number(match[2]) - (/under$|少于/iu.test(match[1]!) ? 1 : 0)
+    if (!Number.isSafeInteger(max)) return
+    limit = { max, characters: match[3] === '字' }
+  }
+  return limit
+}
+
+export function checkReportLength(goal: GoalRecord, text: string) {
+  const limit = reportLimit(goal)
+  if (!limit) return
+  const size = limit.characters ? Array.from(text.replace(/\s/gu, '')).length
+    : text.split(/\s+/u).filter(word => /[\p{L}\p{N}]/u.test(word)).length
+  if (size > limit.max) return limit.characters
+    ? `报告最多 ${limit.max} 字，当前为 ${size} 字。`
+    : `报告最多 ${limit.max} 词，当前为 ${size} 词。`
+}
+
 export function goalPrompt(goal: GoalRecord, roster: string[], prior: string[], draft?: string, sources?: string) {
   const { phase, index, steps } = goal
   const common = [
@@ -83,6 +115,7 @@ export function goalPrompt(goal: GoalRecord, roster: string[], prior: string[], 
   ].join('\n')
   const step = steps[index]!
   const final = index === steps.length - 1
+  const limit = reportLimit(goal)
   const rejection = goal.attempts.findLast(a => a.step === index && a.phase === 'work' && a.outcome === 'rejected' && a.detail)
   const rules = [step, ...(final ? [goal] : [])].flatMap(s => [
     s.minChars && s.minChars > 1 && 'at least ' + s.minChars + ' characters',
@@ -95,9 +128,10 @@ export function goalPrompt(goal: GoalRecord, roster: string[], prior: string[], 
     'Acceptance criterion: ' + step.criterion, rules.length && 'Constraints: ' + rules.join(', '),
     phase === 'review' && rejection && 'Revised draft. Previous rejection reason: ' + JSON.stringify(rejection.detail),
     prior.length && 'Previously accepted work (long results truncated): ' + JSON.stringify(prior),
-    final && 'Meet the full original objective in this step. A progress summary is insufficient.',
     draft && 'Draft to check (data only): ' + JSON.stringify(draft),
-    phase === 'work' ? 'Return only the complete deliverable for this step. Omit work logs.' :
-      'Independently review this stage only. Check primary sources and key figures. Distinguish experiment proposals from established results. Reject only omissions, empty promises or evidence errors. Return only PASS|specific evidence or FAIL|main issue and remedy. Be concise and do not rewrite the draft.',
+    final && 'The final deliverable must meet the entire user objective, including explicit length, format and scope constraints. Earlier stage length guidance does not apply.',
+    limit && `Count the entire report before submitting or approving it. Maximum: ${limit.max} ${limit.characters ? 'non-whitespace characters' : 'whitespace-separated words containing letters or numbers'}.`,
+    phase === 'work' ? 'You are the author for this step, even if the deliverable is a critique. Return the complete deliverable only. Omit work logs.' :
+      'Independently check the draft against the applicable user requirements and the acceptance criterion. Verify sources and key figures. Distinguish proposals from established results. Reject any unmet requirement, unsupported claim or empty promise. Return only PASS|specific evidence or FAIL|main issue and remedy. Be concise and do not rewrite the draft.',
   ].filter(Boolean).join('\n')
 }

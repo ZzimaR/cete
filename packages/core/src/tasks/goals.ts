@@ -7,7 +7,7 @@ import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import type { CeteRuntime } from '../engine.ts'
 import { CeteError } from '../errors.ts'
 import { reportTaskError } from './lifecycle.ts'
-import { bounded, checks, checkText, goalPrompt, goalText, normalized, readPlan, requireGoal, stepPlan } from './goal-plan.ts'
+import { bounded, checks, checkReportLength, checkText, goalPrompt, goalText, normalized, readPlan, requireGoal, stepPlan } from './goal-plan.ts'
 
 type Scope = Pick<GoalInput, 'conversationId' | 'sessionId'>
 type Control = Scope & { id: string; action: 'pause' | 'resume' | 'cancel'; guidance?: string }
@@ -313,7 +313,7 @@ export class GoalService {
     } else if (g.phase === 'work') {
       const step = g.steps[g.index]!
       const why = checkText(text, step) || (g.index === g.steps.length - 1 && checkText(text, g)) ||
-        (studio && validateCitations(g, studio, text))
+        (studio && (checkReportLength(g, text) || validateCitations(g, studio, text)))
       if (why) return reject(why)
       attempt.outcome = 'submitted'
       g.candidateId = task.id
