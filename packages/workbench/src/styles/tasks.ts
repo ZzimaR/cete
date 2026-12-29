@@ -182,7 +182,7 @@ export const taskStyles = `
 .cete_review_request > div { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow: auto; margin-top: 6px; }
 .cete_reviews, .cete_room_tasks { font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif); font-size: 13px; color: var(--cete-fg); }
 .cete_reviews { padding: 16px 18px 12px; border: 1px solid var(--cete-line); background: var(--cete-surface); overflow-wrap: anywhere; line-height: 1.6; }
-.cete_review_team, .cete_review_heading, .cete_review_summary, .cete_review_summary span, .cete_reviews summary { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cete_review_team, .cete_review_heading, .cete_review_summary, .cete_review_summary > span, .cete_reviews summary { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cete_task_card .cete_review_team { display: none; }
 .cete_review_team { color: var(--cete-fg-3); margin-bottom: 16px; }
 .cete_reviews :is(.cete_review_team,.cete_review_heading) time { margin-left: auto; font-size: 12px; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
