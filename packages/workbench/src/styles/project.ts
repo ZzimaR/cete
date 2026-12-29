@@ -81,37 +81,7 @@ export const projectStyles = `
   color: var(--cete-fg-3);
   flex: none;
 }
-.cete_proj_drawer {
-  position: relative;
-  width: min(var(--cete-right-panel-w, 390px), 100%);
-  flex-shrink: 0;
-  border-left: 1px solid var(--cete-line);
-  background: var(--cete-surface);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  animation: cete_panel_in var(--cete-move) ease-out both;
-}
-.cete_proj_drawer_head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--cete-line);
-  flex-shrink: 0;
-}
-.cete_proj_drawer_title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--cete-fg);
-}
-.cete_proj_drawer_head_acts {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.cete_proj_drawer:not([data-view=overview]) { container: room-work / size; }
-.cete_proj_drawer .cete_line_tabs { padding: 0 14px; }
+.cete_proj_drawer:not([data-view=overview]) { container-name: room-work preview; container-type: size; }
 .cete_product_toggle, .cete_flow_action {
   color: var(--cete-fg-2); background: none; border: 0; cursor: pointer; font: inherit; text-align: left;
 }
@@ -145,7 +115,7 @@ export const projectStyles = `
 .cete_work_text[open] > summary svg { transform: rotate(90deg); }
 .cete_work_text[open] > summary { margin-bottom: 8px; }
 .cete_inspect_task { display: grid; gap: 10px; grid-template-columns: minmax(0,1fr); }
-.cete_main_split:has(.cete_proj_drawer[data-view=flow] .cete_work .cete_question) .cete_bg_tasks_bar .cete_questions:has(> :only-child) { display: none; }
+.cete_inspect:has(> .cete_proj_drawer[data-view=flow] .cete_work .cete_question) .cete_bg_tasks_bar .cete_questions:has(> :only-child) { display: none; }
 .cete_inspect_task .cete_question { border-color: var(--cete-line); border-radius: 10px; padding: 12px; gap: 10px; line-height: 1.55; }
 .cete_inspect_task .cete_question_meta { flex-wrap: wrap; }
 .cete_inspect_task .cete_question_text { text-wrap: balance; }
@@ -218,7 +188,6 @@ export const projectStyles = `
 .cete_focus_heading { font-weight: 600; font-size: 14px; line-height: 1.5; }
 @container room-work (max-height: 700px) {
   .cete_proj_drawer_body.cete_work { gap: 8px; padding-block: 8px; }
-  .cete_proj_drawer_head { padding-block: 7px; }
   .cete_flow_scroll { padding-block: 9px; }
   .cete_inspect_task .cete_question { gap: 8px; padding: 10px; }
 }
@@ -418,19 +387,6 @@ button.cete_proj_file_name:hover { color: var(--cete-accent); text-decoration: u
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-.cete_main[data-drawer-suspended=true] .cete_proj_drawer { display: none; }
-@container conversation (max-width: 790px) {
-  .cete_proj_drawer {
-    position: absolute;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    width: min(390px, 100%);
-    z-index: 30;
-    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.16);
-  }
-  .cete_proj_drawer .cete_right_resize { display: none; }
 }
 @media (max-width: 767px) {
   .cete_proj_drawer :is(.cete_proj_btn,.cete_mini_btn,.cete_segment_opt,.cete_perm_pill) { min-height: 34px; }

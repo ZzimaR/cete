@@ -5,7 +5,6 @@ import {
   renameSync, unlinkSync, writeFileSync,
 } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { diffLines } from 'diff'
 import type { SessionRecord } from '@cete/contracts/sessions/catalog.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type { FileChange, ChangeDetail } from '@cete/contracts/types.ts'
@@ -15,7 +14,7 @@ import { CeteError } from '../errors.ts'
 import { atomicWriteJson, readJsonFile, tryClaimExecution } from '../persistence.ts'
 import { sessionDirectory } from '../session-files.ts'
 import type { CeteStore } from '../store.ts'
-import { lineView, replaceText } from './text-edit.ts'
+import { compareLines, lineView, replaceText } from './text-edit.ts'
 
 interface Snapshot {
   text: string | null
@@ -89,7 +88,7 @@ function requestedText(name: string, args: unknown, before: string | null) {
 }
 
 function compare(v: Version) {
-  return diffLines(v.before.text ?? '', v.after.text ?? '', { maxEditLength: 3000, timeout: 75 })
+  return compareLines(v.before.text ?? '', v.after.text ?? '')
 }
 
 function storage(store: CeteStore, target: string, id: string) {

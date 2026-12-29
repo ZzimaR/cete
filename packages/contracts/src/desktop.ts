@@ -1,7 +1,18 @@
+import { CETE_API_PREFIX } from './route.ts'
 import type { AgentPermissionPreset } from './types.ts'
 import type { Language } from './language.ts'
 import type { Effort } from './reasoning.ts'
 import type { CustomProvider, CustomProviderId, Protocol, ProviderId } from './providers.ts'
+
+export const inspectorPath = CETE_API_PREFIX + 'inspector'
+export interface TerminalEntry {
+  id: string
+  command: string
+  running: boolean
+  output: string
+  exitCode?: number
+}
+export interface ReviewList { files: string[]; skipped: number; truncated: boolean }
 
 /** Display the supported options even while the current host grants are loading. */
 export const desktopPolicies = ['read-only', 'workspace-write', 'auto', 'danger-full-access'] as const satisfies readonly AgentPermissionPreset[]

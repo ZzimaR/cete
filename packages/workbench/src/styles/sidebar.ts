@@ -84,6 +84,7 @@ export const sidebarStyles = `
 .cete_section:hover .cete_section_head .cete_icon_btn,
 .cete_section_head .cete_icon_btn:focus-visible { opacity: 1; }
 .cete_section_toggle {
+  min-width: 0;
   border: none;
   background: transparent;
   padding: 0;
@@ -100,6 +101,7 @@ export const sidebarStyles = `
 .cete_section_toggle > svg:first-child, .cete_recent_head > svg:first-child {
   flex: none; width: 12px; height: 12px; margin-inline: calc((var(--cete-row-lead) - 12px) / 2);
 }
+.cete_section_toggle > span:first-of-type { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cete_section_toggle:hover { color: var(--cete-fg); }
 .cete_section_count {
   font-weight: 450;

@@ -1,5 +1,7 @@
 import { supportedEfforts } from '@cete/contracts/reasoning.ts'
 import { official, resolveProviderInfo } from '@cete/contracts/providers.ts'
+import { inspectorPath } from '@cete/contracts/desktop.ts'
+import { inspect } from '../runtime/inspect.ts'
 import { cetePaths } from '@cete/contracts/route.ts'
 import { CeteStore, CeteRuntime, createCeteFetchRoutes, readCeteConfig, registerCeteTools } from '@cete/core/host'
 import manifest from '../../package.json' with { type: 'json' }
@@ -107,6 +109,9 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
 
 async function dispatch(command: Extract<Command, { kind: 'request' }>, signal: AbortSignal) {
   const url = new URL(command.url)
+  if (command.method === 'GET' && url.pathname === inspectorPath && runtime) {
+    return inspect(url, runtime.getStore(), commands, realpathSync.native(dirname(settings.dataDir)), signal)
+  }
   const route = routes.find(r => r.path === url.pathname && r.methods.includes(command.method as 'GET' | 'POST'))
   if (!route) return Response.json({ error: 'Unknown Cete route' }, { status: 404 })
   let body = command.body

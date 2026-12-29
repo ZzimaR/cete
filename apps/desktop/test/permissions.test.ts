@@ -7,6 +7,7 @@ import { CeteStore } from '../lib/test-runtime.mjs'
 import { testTempDir } from '../../../test/fixtures/cleanup.ts'
 import { workspaceTools, type Approve } from '../src/runtime/files.ts'
 import { workspaceScope, type FolderGrants } from '../src/runtime/workspace.ts'
+import { reviewWorkspace } from '../src/runtime/workspace-review.ts'
 import { changePreview, partialChange } from '../src/runtime/review.ts'
 
 function folders(t: TestContext) {
@@ -86,6 +87,10 @@ test('Approval previews focus on the changed lines and bound large redacted edit
   assert.match(diff, /5001/)
   assert.match(diff, /- before\n\+ after/)
   assert.doesNotMatch(diff, /keep/)
+  const split = changePreview('a\n' + before + 'b', 'c\n' + before + 'd')
+  assert.equal(split.match(/@@ L/g)?.length, 2)
+  assert.match(split, /L5002/)
+  assert.doesNotMatch(split, /keep/)
   const huge = changePreview('', 'sk-' + 'a'.repeat(36) + '\n' + 'more'.repeat(5000))
   assert.ok(huge.length < 2200)
   assert.ok(huge.includes(partialChange))
@@ -95,7 +100,7 @@ test('Approval previews focus on the changed lines and bound large redacted edit
 })
 
 test('git_diff reads one local tracked text file and denies ignored or outside targets', async t => {
-  const { app, docs, call } = folders(t)
+  const { app, docs, call, profile } = folders(t)
   const git = process.platform === 'win32' ? join(process.env.ProgramFiles!, 'Git', 'cmd', 'git.exe') : '/usr/bin/git'
   if (!existsSync(git)) return t.skip('No local Git installation')
   const run = (...args: string[]) => execFileSync(git, args, {
@@ -111,6 +116,15 @@ test('git_diff reads one local tracked text file and denies ignored or outside t
   writeFileSync(path, 'revised')
   const invoke = call(async () => assert.fail('read-only'))
   assert.match(String(await invoke('git_diff', 'note.txt')), /- initial\n\+ revised/)
+  writeFileSync(join(app, '.env.local'), 'hidden')
+  const signal = new AbortController().signal
+  const review = await reviewWorkspace(app, profile, signal, null)
+  assert.ok('files' in review)
+  assert.deepEqual(review.files, ['note.txt'])
+  const selected = await reviewWorkspace(app, profile, signal, 'note.txt')
+  assert.ok('diff' in selected && selected.diff.includes('+ revised'))
+  await assert.rejects(reviewWorkspace(app, profile, signal, '../outside'))
+  await assert.rejects(reviewWorkspace(app, profile, signal, '.env.local'))
   writeFileSync(join(app, '.gitignore'), 'note.txt\n')
   await assert.rejects(invoke('git_diff', 'note.txt'), /忽略/)
   await assert.rejects(invoke('git_diff', join(docs, 'note.txt')))

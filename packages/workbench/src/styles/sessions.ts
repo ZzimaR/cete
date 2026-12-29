@@ -97,7 +97,7 @@ export const sessionStyles = `
 .cete_sidebar .cete_item[data-drop=before]::after { top: -1px; }
 .cete_sidebar .cete_item[data-drop=after]::after { bottom: -1px; }
 @media (hover:hover) {
-  .cete_sidebar :is(.cete_recent_bar, .cete_section_head) .cete_icon_btn,
+  .cete_sidebar :is(.cete_recent_bar, .cete_section_head) .cete_icon_btn:not(.cete_roster_create),
   .cete_sidebar .cete_project_head .cete_icon_btn,
   .cete_sidebar .cete_item .cete_agent_mark { opacity: 0; transition: opacity var(--cete-fast) ease; }
   .cete_sidebar :is(.cete_sessions_recent,.cete_section):is(:hover,:focus-visible,:has(:focus-visible)) :is(.cete_section_head,.cete_recent_bar) .cete_icon_btn,

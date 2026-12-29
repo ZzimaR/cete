@@ -233,7 +233,7 @@ export class SessionCatalog {
       throw this.options.error('Branches inherit the source context mode.', 'CETE_INVALID_ARGS')
     }
     return this.insert(data, {
-      project: source.project, permission: source.permission === 'read-only' ? 'read-only' : undefined,
+      project: source.project, permission: source.permission === 'read-only' || input.permission === 'read-only' ? 'read-only' : undefined,
       contextMode: source.contextMode, reasoningEffort: source.reasoningEffort, clientRequestId: input.clientRequestId,
       title: input.title ?? (source.title || new Date().toISOString()),
     }, {

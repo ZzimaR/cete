@@ -3,7 +3,7 @@ import { existsSync, lstatSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
-import { lineView } from '@cete/core/execution/text-edit.ts'
+import { compareLines, lineView } from '@cete/core/execution/text-edit.ts'
 
 const execute = promisify(execFile)
 const git = (process.platform === 'win32'
@@ -16,36 +16,47 @@ export const partialChange = '\n⋯⋯⋯\n'
 /** Render the changed range, not just the beginning of the resulting file. */
 export function changePreview(before: string, after: string, limit = 2000) {
   if (before === after) return 'No changes'
-  const lines = (text: string) => text ? text.split('\n') : []
   const oldText = lineView(before), newText = lineView(after)
   if (oldText === newText) return 'Only line endings or the byte order mark differ'
-  const old = lines(oldText), next = lines(newText)
-  let start = 0, end = 0
-  while (start < old.length && old[start] === next[start]) start++
-  while (end < Math.min(old.length, next.length) - start && old.at(-1 - end) === next.at(-1 - end)) end++
-  const deleted = old.length - start - end
-  const added = next.length - start - end
-  const excerpt = (text: string, count: number, marker: string) => {
-    const changed = redactSecrets(text).split('\n').slice(start, start + count)
-    const segment = changed.map(line => marker + ' ' + line.replace(/[\p{Cc}\p{Cf}]/gu, c =>
-      c === '\t' ? '  ' : '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))).join('\n')
-    const max = deleted && added ? Math.floor(limit / 2) : limit
-    return segment.length <= max ? segment : segment.slice(0, Math.floor(max * .65)) +
-      partialChange + segment.slice(-Math.floor(max * .35))
+  const left = redactSecrets(oldText), right = redactSecrets(newText)
+  if (left === right) return 'Only redacted content changed'
+  const chunks = compareLines(left, right)
+  if (!chunks) return 'Comparison too large' + partialChange
+  const sizes = Buffer.byteLength(before) + ' → ' + Buffer.byteLength(after) + ' B'
+  const sections: string[] = []
+  let line = 1, removed = 0, added = 0
+  let body: string[] = []
+  const flush = () => {
+    if (!body.length) return
+    sections.push('@@ L' + line + ' · −' + removed + ' / +' + added + ' · ' +
+      sizes + ' @@\n' + body.join('\n'))
+    line += removed
+    removed = added = 0
+    body = []
   }
-  return [`@@ L${start + 1} · −${deleted} / +${added} · ${Buffer.byteLength(before)} → ${Buffer.byteLength(after)} B @@`,
-    excerpt(oldText, deleted, '-'), excerpt(newText, added, '+')].filter(Boolean).join('\n')
+  for (const chunk of chunks) {
+    if (!chunk.added && !chunk.removed) { flush(); line += chunk.count; continue }
+    if (chunk.added) added += chunk.count
+    else removed += chunk.count
+    const marker = chunk.added ? '+ ' : '- '
+    for (const text of chunk.value.replace(/\n$/, '').split('\n')) {
+      body.push(marker + text.replace(/[\p{Cc}\p{Cf}]/gu, c =>
+        c === '\t' ? '  ' : '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')))
+    }
+  }
+  flush()
+  const text = sections.join('\n')
+  return text.length <= limit ? text : text.slice(0, Math.floor(limit * .65)) + partialChange + text.slice(-Math.floor(limit * .35))
 }
 
 /** Read one local committed blob. No shell, repository discovery, external diff drivers or text conversion. */
-export async function headText(root: string, path: string, signal: AbortSignal) {
+export function repository(root: string, signal: AbortSignal) {
   const dir = join(root, '.git')
   const metadata = lstatSync(dir, { throwIfNoEntry: false })
   if (!git || !metadata?.isDirectory() || metadata.isSymbolicLink()) {
     throw Error('请在安装 Git 后，将本地仓库根目录添加为工作目录。')
   }
-  const name = relative(root, path).split(sep).join('/')
-  const run = (...args: string[]) => execute(git, [
+  return (...args: string[]) => execute(git, [
     '--no-pager', '--no-replace-objects', '--no-optional-locks',
     '--git-dir=' + dir, '--work-tree=' + root, '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args,
   ], {
@@ -53,6 +64,12 @@ export async function headText(root: string, path: string, signal: AbortSignal) 
     env: { SystemRoot: process.env.SystemRoot, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
       GIT_ALLOW_PROTOCOL: '', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0', GIT_ATTR_NOSYSTEM: '1' },
   })
+}
+
+/** Resolve paths through the caller's workspace grant before reading from HEAD. */
+export async function headText(root: string, path: string, signal: AbortSignal) {
+  const run = repository(root, signal)
+  const name = relative(root, path).split(sep).join('/')
   const visible = await run('check-ignore', '--quiet', '--no-index', '--', name)
     .then(() => false, error => error.code === 1)
   if (!visible) throw Error('无法安全比较此文件，可能被 Git 忽略或仓库不可用。')

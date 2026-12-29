@@ -2,6 +2,8 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type R
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { t } from '../../i18n/index.ts'
+import { Tabs } from '../../components/ui/Tabs.tsx'
+import type { Inspector, Section } from './useInspector.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 
 import { ChangePreview, CsvTable } from './FileChanges.tsx'
@@ -37,28 +39,27 @@ function label(tab: Tab) {
   return tab.file?.file ?? tab.url?.host ?? t("新网页")
 }
 
-export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout }: {
+export function DeliveryPreview({ view, children, sessionId, panel, content }: {
   sessionId?: string
   view: string
   children: ReactNode
-  onPreview: (open: boolean) => void
-  onLayout: (layout: 'closed' | 'split' | 'wide') => void
+  panel: Inspector
+  content: ReactNode
 }) {
   const [tabs, setTabs] = useState<Tab[]>([])
   const [current, setCurrent] = useState<number>()
-  const [wide, setWide] = useState(false)
+  const { wide, setWide, section, select } = panel
+  const showing = section === 'preview'
   const [width, setWidth] = useState(51)
   const nextId = useRef(0)
   const host = useRef<HTMLDivElement>(null)
   const activeTab = useRef<HTMLButtonElement>(null)
   const currentTab = tabs.find(tab => tab.id === current)
   const id = useId()
-  const layout = !currentTab ? 'closed' : wide ? 'wide' : 'split'
-  useLayoutEffect(() => { onLayout(layout) }, [layout, onLayout])
   useLayoutEffect(() => {
     setTabs([])
     setCurrent(undefined)
-    setWide(false)
+    panel.close()
   }, [view])
   useLayoutEffect(() => {
     const button = activeTab.current
@@ -72,10 +73,10 @@ export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout
     observer.observe(list)
     observer.observe(tab)
     return () => observer.disconnect()
-  }, [current])
+  }, [current, showing])
 
   function open(next: Omit<Tab, 'id'>) {
-    onPreview(true)
+    panel.openPreview()
     const file = next.file
     const existing = tabs.find(tab => file
       ? tab.file?.room === file.room && tab.file.taskId === file.taskId && tab.file.change?.id === file.change?.id && tab.file.sessionId === file.sessionId && tab.file.file === file.file
@@ -98,7 +99,8 @@ export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout
       else activeTab.current?.focus()
       return
     }
-    onPreview(false)
+    if (showing && panel.origin) select(panel.origin)
+    else panel.close()
     const trigger = currentTab?.trigger
     setTabs([])
     setCurrent(undefined)
@@ -114,9 +116,10 @@ export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout
     <OpenPage.Provider value={window.ceteDesktop ? undefined : (url, trigger) => open({ url, trigger })}>
       <div className="cete_inspect" ref={host}>
         {children}
-        {currentTab && <aside className="cete_file_preview" data-wide={wide}
+        {section && <aside className={'cete_file_preview' + (panel.roomView ? ' cete_proj_drawer' : '')}
+          data-view={section} data-wide={wide}
           style={{ '--preview-width': width + '%' } as React.CSSProperties}
-          aria-label={currentTab.file ? currentTab.file.taskId ? t("交付文件") : t("工作区文件") : t("网页预览")}
+          aria-label={!showing || !currentTab ? panel.room ? t("群聊面板") : t("会话侧栏") : currentTab.file ? currentTab.file.taskId ? t("交付文件") : t("工作区文件") : t("网页预览")}
           onKeyDown={event => {
             if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
               event.stopPropagation()
@@ -140,6 +143,17 @@ export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout
               }
             }} />
           <header className="cete_preview_bar" data-window-drag="">
+            <strong className="cete_inspector_title">{panel.room ? t("群聊面板") : t("会话侧栏")}</strong>
+            <button className="cete_icon_btn cete_file_expand" type="button" title={expand} aria-label={expand}
+              onClick={() => setWide(!wide)}><Icon name={wide ? 'minimize' : 'maximize'} size={16} /></button>
+            <button type="button" className="cete_icon_btn" title={t("关闭")} aria-label={showing ? t("关闭预览") : panel.room ? t("关闭群聊面板") : t("关闭")}
+              onClick={() => close()}><Icon name="close" size={17} /></button>
+          </header>
+          <Tabs<Section> look="line" className="cete_inspector_tabs" label={t("会话侧栏")} value={section} onChange={select}
+            items={currentTab ? [...panel.tabs, { id: 'preview', label: t("预览") }] : panel.tabs} />
+          <div className="cete_inspector_content" hidden={showing}>{content}</div>
+          {showing && currentTab && <>
+          <header className="cete_preview_bar cete_document_tabs">
             <div className="cete_preview_tabs" role="tablist" aria-label={t("预览标签页")}>
               {tabs.map((tab, index) => {
                 const selected = current === tab.id
@@ -168,10 +182,6 @@ export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout
             </div>
             {!window.ceteDesktop && <button className="cete_icon_btn" type="button" title={t("新网页")} aria-label={t("新网页")}
               onClick={() => open({ trigger: currentTab.trigger })}><Icon name="plus" size={16} /></button>}
-            <button className="cete_icon_btn cete_file_expand" type="button" title={expand} aria-label={expand}
-              onClick={() => setWide(!wide)}><Icon name={wide ? 'minimize' : 'maximize'} size={16} /></button>
-            <button type="button" className="cete_icon_btn" title={t("关闭预览")} aria-label={t("关闭预览")}
-              onClick={() => close()}><Icon name="close" size={17} /></button>
           </header>
           {tabs.map(tab => <div key={tab.id} className="cete_preview_pane" role="tabpanel" hidden={tab.id !== current}
             id={id + '-pane-' + tab.id} aria-labelledby={id + '-tab-' + tab.id}>
@@ -179,6 +189,7 @@ export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout
               <WebPreview url={tab.url} active={tab.id === current} onNavigate={url =>
                 setTabs(items => items.map(item => item.id === tab.id ? { ...item, url } : item))} />}
           </div>)}
+          </>}
         </aside>}
       </div>
     </OpenPage.Provider>

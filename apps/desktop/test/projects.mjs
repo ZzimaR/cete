@@ -2,6 +2,7 @@
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
@@ -16,6 +17,10 @@ mkdirSync(join(alpha, 'src'), { recursive: true })
 mkdirSync(beta)
 writeFileSync(file, 'before')
 writeFileSync(join(alpha, 'src/items.csv'), 'Name,Quantity\r\n"tea, black",2')
+const git = (...args) => execFileSync('git', args, { cwd: alpha, windowsHide: true })
+git('init', '-q')
+git('add', 'src')
+writeFileSync(join(alpha, '.git', 'HEAD'), git('write-tree'))
 let app
 try {
   const { store, runtime } = createDeliveryHost(native, join(profile, 'data'), async ({ tool }) => {
@@ -45,6 +50,17 @@ try {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
     }, beta)
     await page.locator('.cete_item').filter({ hasText: 'Project tester' }).first().click()
+    await page.mouse.move(750, 380)
+    for (const title of ['新建智能体', '新建群聊']) {
+      const create = page.locator('.cete_sidebar').getByRole('button', { name: title, exact: true })
+      await create.waitFor()
+      assert.ok(await create.evaluate(el => Number(getComputedStyle(el).opacity) >= .65))
+      await create.click()
+      await page.locator('.cete_editor_modal').getByText(title, { exact: true }).waitFor()
+      await shot(title === '新建群聊' ? 'new-room' : 'new-agent')
+      await page.keyboard.press('Escape')
+      await page.locator('.cete_editor_modal').waitFor({ state: 'hidden' })
+    }
     const folder = page.locator('.cete_folder_switch')
     const access = page.locator('.cete_project_access:not(.cete_folder_switch)')
     const popup = page.locator('.cete_model_menu:popover-open')
@@ -67,7 +83,23 @@ try {
     assert.equal(readFileSync(file, 'utf8'), 'after')
     await page.locator('.cete_md_ref').filter({ hasText: '库存清单' }).click()
     await preview.getByText('tea, black', { exact: true }).waitFor()
-    assert.equal(await preview.getByRole('tab').count(), 2)
+    assert.equal(await preview.locator('.cete_preview_tabs').getByRole('tab').count(), 2)
+    const section = name => preview.locator('.cete_inspector_tabs').getByRole('tab', { name, exact: true }).click()
+    await section('审查')
+    await preview.locator('.cete_change_entry').waitFor()
+
+    await preview.getByText('与 HEAD 比较', { exact: true }).click()
+    await preview.locator('.cete_change_entry').filter({ hasText: 'demo.ts' }).click()
+    await preview.locator('.cete_review_code').getByText('+ after', { exact: true }).waitFor()
+    await shot('head')
+    for (const [label, name] of [['终端', 'terminal'], ['任务', 'tasks'], ['追问', 'ask'], ['文件', 'files']]) {
+      await section(label)
+      if (label === '任务') assert.equal(await preview.getByText('本群任务').count(), 0)
+      if (label === '追问') await preview.locator('textarea').waitFor()
+      if (label === '终端') await preview.getByText(/本次启动后/).waitFor()
+      await shot(name)
+    }
+    await section('预览')
     await page.keyboard.press('Escape')
     await access.click()
     await shot('permissions')
@@ -172,6 +204,31 @@ try {
     await menu('复制会话')
     await page.locator('.cete_session_select').getByText('First project 副本').waitFor()
     await shot('session-copy')
+    await page.locator('.cete_item').filter({ hasText: 'Project team' }).first().click()
+    await preview.waitFor({ state: 'hidden' })
+    await page.locator('.cete_proj_drawer_toggle').click()
+    await preview.locator('.cete_proj_memo_title').waitFor()
+    await shot('overview')
+    await section('流程')
+    await preview.locator('.cete_work').waitFor()
+    await section('成果')
+    await shot('results')
+    await page.setViewportSize({ width: 1100, height: 840 })
+    await page.evaluate(() => { document.body.style.zoom = '1.5' })
+    await page.waitForFunction(() => document.querySelector('.cete_file_preview').clientWidth >= 700)
+    const zoomed = await page.locator('.cete_composer_input').boundingBox()
+    const stacked = await preview.boundingBox()
+    assert.ok(zoomed.y >= stacked.y + stacked.height - 1 && zoomed.y + zoomed.height <= 840)
+    await shot('room-zoom')
+    await page.evaluate(() => { document.body.style.zoom = '' })
+    await page.setViewportSize({ width: 1290, height: 860 })
+    await preview.locator('.cete_file_expand').click()
+    await page.setViewportSize({ width: 720, height: 720 })
+    await page.locator('.cete_composer_input').waitFor()
+    const input = await page.locator('.cete_composer_input').boundingBox()
+    const bounds = await preview.boundingBox()
+    assert.ok(input.y >= bounds.y + bounds.height && input.y + input.height <= 720)
+    await shot('narrow')
     assert.deepEqual(errors, [])
     console.log('Project switching, permissions, notes, preview, CSV, undo and replay OK')
   } catch (e) {

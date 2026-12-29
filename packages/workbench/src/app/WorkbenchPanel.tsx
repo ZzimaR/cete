@@ -56,7 +56,9 @@ import { Guide } from '../features/onboarding/Guide.tsx'
 import { StarterList, type Starter } from '../features/onboarding/StarterList.tsx'
 import { STARTER_PROMPTS } from '../features/onboarding/starterPrompts.ts'
 import { MessageComposer, type Arrangement } from '../features/conversation/MessageComposer.tsx'
-import { ConversationPanel } from '../features/conversation/ConversationPanel.tsx'
+import { useWorkspaceLinks } from '../features/workspace/useWorkspaceLinks.ts'
+import { useInspector } from '../features/workspace/useInspector.ts'
+import { InspectorBody } from '../features/workspace/InspectorBody.tsx'
 import { TeamActivity } from '../features/teams/TeamActivity.tsx'
 import { SidebarResize } from '../components/ui/SidebarResize.tsx'
 import { ButlerWizard } from '../features/onboarding/ButlerWizard.tsx'
@@ -89,8 +91,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const { status, bots, skills, loaded, selectedId, setSelectedId, globalError, setGlobalError,
     refreshAll, refreshStatusAndSkills, updateInboxCounts, updateBot } = useWorkbenchCatalog()
   const selectedBot = bots.find(bot => bot.id === selectedId) ?? null
-  const { botTab, setBotTab, isBotActivityTab, toggleActivity, activeTeamActivity, activityLoading, activityError, loadTeamActivity,
-    refreshAfterRoomRun } = useTeamActivity(selectedId, selectedBot)
   const { atBottom, setAtBottom, scrollRef, attachScroller, handleScroll, scrollToBottom,
     followHistory, cancelFollow } = useConversationScroll()
   const prefs = useWorkbenchPreferences()
@@ -105,18 +105,17 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const [saveMemoryTarget, setSaveMemoryTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const [saveSkillTarget, setSaveSkillTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const shell = useRef<HTMLDivElement>(null)
-  const [preview, setPreview] = useState<'closed' | 'split' | 'wide'>('closed')
-  const { narrow, covered, sidebarOpen, setSidebarOpen } = usePaneLayout(shell, preview)
-  // Keep the original file button mounted for focus restoration when leaving the preview.
-  const [drawer, setDrawer] = useState<boolean | 'suspended'>(false)
-  const projectDrawerOpen = drawer === true
-  const setProjectDrawerOpen = useCallback((value: React.SetStateAction<boolean>) => {
-    setDrawer(previous => typeof value === 'function' ? value(previous === true) : value)
-  }, [])
-  const onPreview = useCallback((open: boolean) => {
-    setDrawer(previous => previous && (open ? 'suspended' : true))
-    if (open) setBotTab('messages')
-  }, [])
+  const panel = useInspector(sessionState.key, selectedBot?.kind === 'room')
+  const { narrow, covered, sidebarOpen, setSidebarOpen } = usePaneLayout(shell, panel.layout)
+  const botTab = panel.section === 'activity' ? 'activity' : 'messages'
+  const { activeTeamActivity, activityLoading, activityError, loadTeamActivity, refreshAfterRoomRun } =
+    useTeamActivity(selectedId, selectedBot, botTab)
+  const roomView = panel.section === 'preview' ? panel.origin : panel.roomView
+  const projectDrawerOpen = panel.room && !!panel.section
+  const setProjectDrawerOpen = useCallback((open: boolean) => {
+    if (open) panel.select('overview')
+    else panel.close()
+  }, [panel.select, panel.close])
   const [taskFocus, setTaskFocus] = useState<TaskIssue>()
   const closePanels = useCallback(() => {
     setProjectDrawerOpen(false)
@@ -148,7 +147,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     if (!setMainView('chat', () => selectItem(id))) return
     setJump(undefined)
     setAtBottom(true)
-    setBotTab('messages')
+    panel.close()
     setSelectedId(id)
     if (narrow) setSidebarOpen(false)
     return true
@@ -244,7 +243,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const assistant = bots.find(bot => bot.kind === 'bot' && (bot.id === BUTLER_ID || bot.canManageBots))
   const restoreButler = async () => {
     if (openingAssistant || !setMainView('chat')) return
-    setBotTab('messages')
+    panel.close()
     setOpeningAssistant(true)
     try {
       const created = await ceteApi.saveBot({
@@ -337,8 +336,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           requestAnimationFrame(() => textareaRef.current?.focus())
           return
         }
-        setProjectDrawerOpen(false)
-        setBotTab('messages')
+        panel.close()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -350,7 +348,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   }, [selectedId])
 
   useEffect(() => {
-    if (taskFocus?.conversationId === selectedId) setProjectDrawerOpen(true)
+    if (taskFocus?.conversationId === selectedId) panel.select('flow')
     else setTaskFocus(undefined)
   }, [taskFocus, selectedId])
   useEffect(() => {
@@ -444,9 +442,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const showRibbon = Boolean(sending && run && (selectedBot?.kind !== 'bot' || relayQueue || run.waiting || run.recovering))
   // One place to stop, for agents and rooms alike.
   const inlineStop = Boolean(sending && run && !run.recovering)
+  const workspace = useWorkspaceLinks(mainView === 'chat' ? selectedId : '', sessionId,
+    sessions.active?.project?.cwd ?? selectedBot?.cwd, messages.at(-1)?.id)
   const conversationTasks = useConversationTasks(
     mainView === 'chat' && selectedBot && !sessions.active?.draft && !sessions.unavailable ? selectedId : '',
-    projectDrawerOpen, sending, messages.at(-1)?.id, loadMessages, refreshAll, refreshPendingSuggestions, sessionId,
+    projectDrawerOpen || panel.section === 'tasks', sending, messages.at(-1)?.id, loadMessages, refreshAll, refreshPendingSuggestions, sessionId,
   )
   const receivingDm = [...runs.values()].some(r => r?.consultations?.has(selectedId))
   const consultations = useConsultations(
@@ -454,9 +454,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   )
   const queuesBehindDm = (receivingDm || consultations.length > 0)
     && selectedBot?.mode === 'agent' && selectedBot.modelConfig?.source !== 'custom'
-  const canRead = !covered && mainView === 'chat' && !(isBotActivityTab && narrow) && atBottom && historyReady && !historyError &&
+  const canRead = !covered && mainView === 'chat' && atBottom && historyReady && !historyError &&
     !editorMode.open && !wizard && !hostTools && !saveMemoryTarget && !saveSkillTarget &&
-    !keyPrompt && !clearConfirmBot && !lightboxUrl && !(narrow && (sidebarOpen || projectDrawerOpen))
+    !keyPrompt && !clearConfirmBot && !lightboxUrl && !(narrow && sidebarOpen)
   const unread = useReadReceipts(sessionId ?? selectedId, messages.at(-1)?.timestampMs ?? 0,
     canRead && !sessions.unavailable && !sessions.active?.draft && !sessions.browser && !handoff, scrollRef)
   const { issues, unseenFailures, hereApprovals, waitingCalls, waitingHere, botStateFor, isSessionUnread, isUnread } =
@@ -495,16 +495,44 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         />
       </ConversationSidebar>
 
-      {!narrow && <SidebarResize split={preview !== 'closed'} />}
+      {!narrow && <SidebarResize split={!!panel.section} />}
 
       {/* ── Main ── */}
-      <DeliveryPreview sessionId={sessions.active?.projectSource ?? sessionId} view={mainView + sessions.key} onPreview={onPreview} onLayout={setPreview}>
-      <section className="cete_main" data-drawer-suspended={drawer === 'suspended'}>
+      <DeliveryPreview sessionId={sessions.active?.projectSource ?? sessionId} view={mainView + sessions.key} panel={panel}
+        content={selectedBot && panel.section && (panel.section !== 'preview' || roomView) && (roomView ?
+          <ProjectDrawer sessionId={sessions.active?.projectSource ?? sessionId} bound={!!sessions.active?.project}
+            key={sessions.key}
+            focus={taskFocus}
+            onJump={task => {
+              setProjectDrawerOpen(false)
+              sessions.choose(selectedId, task.sessionId ?? legacySessionId(selectedId))
+              startJump({ id: task.id, taskId: task.id, sessionId: task.sessionId, fromBotId: task.ownerId, conversationId: selectedId,
+                createdAtMs: task.createdAtMs, kind: 'task_completed', fromResults: true })
+            }}
+            taskState={conversationTasks}
+            workspaceHost={status?.workspaceHost}
+            room={selectedBot}
+            members={roomMembers}
+            onSaved={updateBot}
+            onEditRoom={() => setEditorMode({ open: true, target: selectedBot, workspace: true })}
+            onEditMemory={() => setEditorMode({ open: true, target: selectedBot, memory: true })}
+            onEditMemberPermissions={member => setEditorMode({ open: true, target: member, permissions: true })}
+            onMention={name => insertMention(name)}
+            onOpenBot={id => selectItem(id)}
+            tab={roomView} setTab={panel.select}
+          />
+          : <InspectorBody workspace={workspace} waitingCalls={waitingCalls} key={sessions.key} section={panel.section} sessions={sessions} conversation={conversation}
+              target={selectedId} tasks={conversationTasks} stop={attention.stopCommand} bot={selectedBot}
+              edit={() => setEditorMode({ open: true, target: selectedBot, workspace: true })}>
+              <TeamActivity activityLoading={activityLoading} activityError={activityError}
+                selectItem={(id: string, sid?: string) => { selectItem(id); sessions.choose(id, sid ?? legacySessionId(id)) }} teammateLink={teammateLink} loadTeamActivity={loadTeamActivity}
+                activeTeamActivity={activeTeamActivity} bot={selectedBot} />
+            </InspectorBody>)} >
+      <section className="cete_main">
         <PageChrome value={{ sidebarOpen, hasUnread: hiddenUnread, openSidebar: () => setSidebarOpen(true) }}>
-        {mainView === 'chat' && <ConversationHeader archived={archived} hasUnread={hiddenUnread} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
-          isBotActivityTab={isBotActivityTab}
+        {mainView === 'chat' && <ConversationHeader archived={archived} hasUnread={hiddenUnread} sidebarOpen={sidebarOpen} panelOpen={!!panel.section}
           setSidebarOpen={setSidebarOpen}
-          setProjectDrawerOpen={setProjectDrawerOpen}
+          openFiles={() => panel.select('files')}
           onCompact={canCompact ? () => void compactEarlier() : undefined} compacting={compactingKey === sessions.key} selectedName={selectedName}
           roomMembers={roomMembers} selectedBot={selectedBot}
           sessions={sessions}
@@ -512,7 +540,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           onNewSession={() => startSession(selectedId)}
           onHandoff={() => setHandoff(true)}
           activityCount={activeTeamActivity?.total ?? 0}
-          onToggleActivity={toggleActivity}
+          onToggleActivity={panel.toggle}
           botStateFor={botStateFor} setEditorMode={setEditorMode}
           handleClearMessages={handleClearMessages} refreshAll={refreshAll}
           conversation={conversation} />}
@@ -713,7 +741,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 )}
               </div>
             ) : (
-              <MessageList key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} planning={sessions.active?.planMode === true} onStartPlan={() => void startPlan()} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
+              <MessageList workspace={workspace} key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} planning={sessions.active?.planMode === true} onStartPlan={() => void startPlan()} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
                 waitingCalls={waitingCalls} waitingHere={waitingHere} onConfigure={window.ceteDesktop ? () => openSettings('models') : undefined}
                 setProjectDrawerOpen={setProjectDrawerOpen}
                 setCompactionExpanded={setCompactionExpanded} selectedId={selectedId} bots={bots}
@@ -800,37 +828,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           </div>
         ) : null}
         </div>
-        {selectedBot && isBotActivityTab && preview === 'closed' && (
-          <ConversationPanel sessionId={sessions.active?.projectSource ?? sessionId} key={sessions.key} id={selectedBot.id} close={() => setBotTab('messages')}
-            edit={() => setEditorMode({ open: true, target: selectedBot, workspace: true })}>
-            <TeamActivity activityLoading={activityLoading} activityError={activityError}
-                selectItem={(id: string, sid?: string) => { selectItem(id); sessions.choose(id, sid ?? legacySessionId(id)) }} teammateLink={teammateLink} loadTeamActivity={loadTeamActivity}
-                activeTeamActivity={activeTeamActivity} bot={selectedBot} />
-          </ConversationPanel>
-        )}
-        {selectedBot?.kind === 'room' && drawer ? (
-          <ProjectDrawer sessionId={sessions.active?.projectSource ?? sessionId} bound={!!sessions.active?.project}
-            key={sessions.key}
-            focus={taskFocus}
-            onJump={task => {
-              setProjectDrawerOpen(false)
-              sessions.choose(selectedId, task.sessionId ?? legacySessionId(selectedId))
-              startJump({ id: task.id, taskId: task.id, sessionId: task.sessionId, fromBotId: task.ownerId, conversationId: selectedId,
-                createdAtMs: task.createdAtMs, kind: 'task_completed', fromResults: true })
-            }}
-            taskState={conversationTasks}
-            workspaceHost={status?.workspaceHost}
-            room={selectedBot}
-            members={roomMembers}
-            onSaved={updateBot}
-            onEditRoom={() => setEditorMode({ open: true, target: selectedBot, workspace: true })}
-            onEditMemory={() => setEditorMode({ open: true, target: selectedBot, memory: true })}
-            onEditMemberPermissions={member => setEditorMode({ open: true, target: member, permissions: true })}
-            onMention={name => insertMention(name)}
-            onOpenBot={id => selectItem(id)}
-            onClose={() => setProjectDrawerOpen(false)}
-          />
-        ) : null}
         </div>
         )}
         </PageChrome>

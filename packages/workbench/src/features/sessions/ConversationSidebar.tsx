@@ -389,6 +389,13 @@ export function ConversationSidebar({
     )
   }
 
+  const createButton = (kind: 'bot' | 'room') => {
+    const label = kind === 'room' ? t("新建群聊") : t("新建智能体")
+    return <button type="button" className="cete_icon_btn cete_roster_create" title={label} aria-label={label}
+      onClick={() => setEditorMode({ open: true, target: null, defaultKind: kind })}>
+      <Icon name="plus" size={16} />
+    </button>
+  }
   const renderSection = (key: string, title: string, items: PublicBotRecord[]) => (
     <div key={key} className="cete_section">
       <div className="cete_section_head">
@@ -409,6 +416,7 @@ export function ConversationSidebar({
           >
             <Icon name="sort" size={13} />
           </button>}
+          {key === 'bots' ? createButton('bot') : key === 'rooms:' && createButton('room')}
         </div>
       </div>
       {!collapsed[key] ? (
@@ -459,6 +467,7 @@ export function ConversationSidebar({
             </button>
           })}
         </React.Fragment>)}
+        {createButton('room')}
       </nav>}
       {children}
 
@@ -535,7 +544,7 @@ export function ConversationSidebar({
         </div>}
         <div className="cete_channel_sections">
           {openRoom ? renderRosterItem(openRoom) : <>
-            {!minimal && !rail && !allRooms.length && renderSection('rooms', t("我的群聊"), [])}
+            {!rail && !roomGroups.some(([group]) => !group) && renderSection('rooms:', t("我的群聊"), [])}
             {!rail && roomGroups.map(([group, rooms]) => renderSection('rooms:' + group, group || t("我的群聊"), rooms))}
             {renderSection('bots', t("我的智能体"), soloBots)}
           </>}

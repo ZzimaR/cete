@@ -1,3 +1,10 @@
+import { diffLines } from 'diff'
+
+/** Use the same bounded line comparison for the change journal and desktop approval previews. */
+export function compareLines(before: string, after: string) {
+  return diffLines(before, after, { maxEditLength: 3000, timeout: 75 })
+}
+
 const BOM = '\uFEFF'
 
 /** File text as models see it: no byte order mark and LF line endings. */
