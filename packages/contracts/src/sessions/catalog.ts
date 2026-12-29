@@ -220,8 +220,13 @@ export class SessionCatalog {
     return publicSession(this.find(this.load(), sessionId))
   }
 
-  create(input: CreateSessionInput): SessionRecord {
-    return this.insert(this.load(), input)
+  byRequest(id: string): SessionRecord | undefined {
+    const existing = this.load().sessions.find(row => row.clientRequestId === id)
+    return existing && publicSession(existing)
+  }
+
+  create(input: CreateSessionInput, initialize?: (destination: SessionRecord) => void): SessionRecord {
+    return this.insert(this.load(), input, initialize && { initialize })
   }
 
   branch(sessionId: string, messageId: string, input: Partial<CreateSessionInput>,
@@ -243,8 +248,8 @@ export class SessionCatalog {
   }
 
   private insert(data: SessionCatalogData, input: CreateSessionInput, branch?: {
-    parentSessionId: string
-    parentMessageId: string
+    parentSessionId?: string
+    parentMessageId?: string
     initialize(destination: SessionRecord): void
   }): SessionRecord {
     const title = this.title(input?.title)

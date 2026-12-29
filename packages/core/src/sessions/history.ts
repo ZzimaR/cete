@@ -251,6 +251,13 @@ export class SessionHistory {
       ...(earlierUsage ? { earlierUsage } : {}) }
   }
 
+  initializeText(messages: Pick<MessageRecord, 'role' | 'text' | 'timestampMs'>[]) {
+    if (this.historyRevision()) throw this.io.error('Destination already exists.', 'CETE_INVALID_ARGS')
+    this.writeMessages(messages.map(({ role, text, timestampMs }, i) => ({
+      role, text, timestampMs, status: 'done', seq: i + 1, id: 'msg-' + randomUUID().slice(0, 12),
+    })))
+  }
+
   /** Copy visible text only. Never replay a turn or carry over side effects and private state. */
   branchInto(destination: SessionHistory, messageId: string) {
     const all = this.readAllMessages()

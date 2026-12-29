@@ -3,6 +3,7 @@ import { MemberChip } from '../../components/markdown/markdown.tsx'
 import { ceteApi } from '../../api/index.ts'
 import { localize, t } from '../../i18n/index.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { WindowCapture } from './WindowCapture.tsx'
 import { ProjectPicker } from '../workspace/ProjectPicker.tsx'
 import { AgentModelPicker } from '../models/AgentModelPicker.tsx'
 import { DEFAULT_ROOM_MODE, type CeteStatusSnapshot, type DispatchMode, type PublicBotRecord, type SkillRecord } from '@cete/contracts/types.ts'
@@ -107,6 +108,7 @@ export function MessageComposer({
 }: Props) {
   const modifier = useWorkbenchPreferences().sendShortcut === 'modifier'
   const { composerText, setComposerText, pendingAtts, setPendingAtts, quotes, setQuotes, uploading, uploadFiles, sending, handleSend } = conversation
+  const [capture, setCapture] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [mentionIdx, setMentionIdx] = useState(0)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -224,6 +226,7 @@ export function MessageComposer({
 
   return (
     <>
+    {capture && <WindowCapture close={() => setCapture(false)} upload={uploadFiles} />}
     <div
       className="cete_composer"
       data-drag={dragging}
@@ -461,6 +464,7 @@ export function MessageComposer({
           <MenuButton label={t("消息工具")} className="cete_icon_btn cete_tools_toggle" side="above" align="start"
             face={uploading ? <span className="cete_spinner" /> : <Icon name="plus" size={17} />}>{() => <>
             <div role="group">
+              {window.ceteDesktop && <MenuItem icon="image" disabled={uploading} onClick={() => setCapture(true)}>{t("窗口截图")}</MenuItem>}
               <MenuItem icon="paperclip" disabled={uploading} onClick={() => fileInputRef.current?.click()}>{t("添加附件")}</MenuItem>
               {selectedBot.kind === 'room' && <MenuItem icon="users" onClick={() => insertShortcut('@')}>{t("点名成员 @")}</MenuItem>}
               {skills.length > 0 && <MenuItem icon="book" onClick={() => insertShortcut('/')}>{t("调用技能 /")}</MenuItem>}

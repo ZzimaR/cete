@@ -31,17 +31,17 @@ export function useSessionMenu(sessions: WorkSessions) {
   </ContextMenu> }
 }
 
-export function SessionNavigation({ collapsed, fold, hidden, locate, clear }: {
-  collapsed: boolean; fold: (collapse: boolean) => void; hidden: boolean; locate: () => void; clear: () => void
+export function SessionNavigation({ action, collapsed, fold, hidden, locate, clear }: {
+  action: 'locate' | 'fold'; collapsed: boolean; fold: (collapse: boolean) => void; hidden: boolean; locate: () => void; clear: () => void
 }) {
   const [explain, setExplain] = useState(false)
   const label = collapsed ? t("展开全部分组") : t("收起全部分组")
+  if (action === 'fold') return <button type="button" className="cete_icon_btn" title={label} aria-label={label} onClick={() => fold(!collapsed)}>
+    <Icon name={collapsed ? 'unfold' : 'fold'} size={16} />
+  </button>
   return <>
     <button type="button" className="cete_icon_btn" title={t("定位当前会话")} aria-label={t("定位当前会话")}
       onClick={() => hidden ? setExplain(true) : locate()}><Icon name="locate" size={16} /></button>
-    <button type="button" className="cete_icon_btn" title={label} aria-label={label} onClick={() => fold(!collapsed)}>
-      <Icon name={collapsed ? 'unfold' : 'fold'} size={16} />
-    </button>
     {explain && hidden && <div className="cete_locate_notice"><Notice onClose={() => setExplain(false)}
       actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => { setExplain(false); clear(); locate() }}>{t("清除筛选")}</button>}>
       {t("当前会话被侧栏筛选条件隐藏。")}</Notice></div>}

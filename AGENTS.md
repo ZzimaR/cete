@@ -30,7 +30,7 @@ Cete is a desktop app where people work with several AI agents, one to one or in
 - **One rule, one place.** Before adding a constant, parser, prompt or control, look for the existing one and extend it. When you replace something, remove the old version in the same change.
 - **Split by responsibility, not by length.** Keep things that change together in one file. Move code out when it does a different job, and never only to make a file shorter.
 - **Respect package boundaries.** Import other packages through their explicit exports. Features do not import from `app/`, and shared components do not import from features. Electron and DSH imports stay in the host adapters.
-- **Learn from other projects without copying them.** Write our own implementation, and check the license before reusing code or assets.
+- **Learn from other projects without copying them.** Study public behavior and protocols. Write original code in Cete’s style. Do not paste, port or adapt another project's implementation. Check licenses before using assets and preserve required notices.
 
 ### Interface
 
@@ -71,6 +71,7 @@ Use Node.js 24 and pnpm 11 or later. Install once at the root with `pnpm install
 | Before every commit | `pnpm run verify:all`: boundaries, types, builds and tests for the plugin and Desktop |
 | Desktop windows, extensions or file tools changed | `pnpm run desktop:pack`, then `pnpm run desktop:smoke` and `pnpm run desktop:test:extensions` |
 | Task recovery, heartbeats or expiry changed | `pnpm run test:long` |
+| Desktop usage, account screens, imports, help, sidebar preferences or capture changed | After packing, run `pnpm run desktop:test:utilities` |
 | Shared interface changed | Check it in the packed desktop app. The suites in `test/browser` still need a DSH Web host and are optional while the plugin is paused |
 
 Set `CETE_TEST_PACKAGE=1` for packaging and desktop tests when the regular build is in use. Tests then use `apps/desktop/out/test` and leave the open app intact.

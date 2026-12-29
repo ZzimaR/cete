@@ -6,6 +6,10 @@
 
 [Get started](#get-started) · [Demos](#demos) · [Atlas trial](#trying-atlas-quote-recall) · [Review](#assignment-and-review) · [Usage](#usage-and-budgets)
 
+## Desktop quick start
+
+Open Settings from your avatar and add a provider under Models. Use the plus beside Agents to create an agent, or pick one from Crew Dock. Open a chat, select a project folder and ask the agent to read a file. Check permissions and the response before requesting changes. Use the plus beside Rooms to choose people for a group chat.
+
 ## Install
 
 Cete supports DSH Web and Desktop with DeepSeek Harness `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`.
@@ -257,6 +261,8 @@ An agent's **Messages** and **Room activity** tabs show its direct messages and 
 See [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents) for permissions and limits.
 
 ## Day-to-day use
+
+**Import and desktop tools**  Open Search → Import chats. Select Codex or Claude Code, scan manually, pick chats and an agent, and confirm. Text is redacted for recognized secrets. Duplicate sessions are skipped. Load older entries as needed. Files over 32 MiB are skipped. Originals stay untouched and new chats use clean context and read-only permissions. In Message tools → Window screenshot, drag a region or attach the whole window. Remove it before sending if needed. Reorder, hide or reset top-left buttons in Appearance. Open Help from your avatar for the handbook, shortcuts, manual update checks and feedback. Updates open a download page without installing. Review version and OS details before submitting a GitHub issue.
 
 **Connect ChatGPT**  In Settings → Models → Add provider, choose Continue with ChatGPT. Authorize in your system browser, then choose a default model. Each account and workspace has its own grant. Your ChatGPT plan sets usage limits. Refresh the catalog or sign out from the same panel. Cete keeps the registration for future sign-ins. Secure system storage is required.
 

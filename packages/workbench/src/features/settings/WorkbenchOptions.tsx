@@ -4,7 +4,8 @@ import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { getLanguageChoice, getLocale, setDesktopLanguage, subscribeLocale, t, type LanguageChoice } from '../../i18n/index.ts'
 import { setExpandedReplies, useExpandedReplies } from '../conversation/replyPreferences.ts'
 import { Choice, SaveReport, SettingGroup, Toggle } from './rows.tsx'
-import { defaults, preferenceChoices, recentSessionLimits, sessionScopes, sidebarLayouts,
+import { Icon } from '../../components/ui/icons.tsx'
+import { defaults, sidebarButtons, preferenceChoices, recentSessionLimits, sessionScopes, sidebarLayouts,
   updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 
 function Reset({ keys, label }: { keys: ReadonlyArray<keyof WorkbenchPreferences>; label: string }) {
@@ -18,6 +19,11 @@ export function AppearanceOptions() {
   const prefs = useWorkbenchPreferences()
   const report = useContext(SaveReport)
   const expanded = useExpandedReplies()
+  function move(index: number, direction: number) {
+    const buttonOrder = prefs.buttonOrder.slice()
+    buttonOrder.splice(index + direction, 0, ...buttonOrder.splice(index, 1))
+    set({ buttonOrder })
+  }
   const language = useSyncExternalStore(subscribeLocale, getLanguageChoice, getLanguageChoice)
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
   return <>
@@ -50,6 +56,20 @@ export function AppearanceOptions() {
       <Toggle label={t("紧凑列表")} value={prefs.compact} onChange={compact => set({ compact })} />
       <Toggle label={t("显示未读提示")} value={prefs.showUnread} onChange={showUnread => set({ showUnread })} />
     </SettingGroup>
+    {window.ceteDesktop && <SettingGroup title={t("左上角按钮")} action={<Reset label={t("恢复默认")} keys={['buttonOrder', 'hiddenButtons']} />}>
+      {prefs.buttonOrder.map((id, index) => {
+        const label = t(sidebarButtons[id])
+        return <div className="cete_order_row" key={id}>
+          <Toggle label={label} value={!prefs.hiddenButtons.includes(id)}
+            onChange={visible => set({ hiddenButtons: visible ? prefs.hiddenButtons.filter(key => key !== id) : [...prefs.hiddenButtons, id] })} />
+          {([-1, 1] as const).map(dir => <button type="button" key={dir} className="cete_icon_btn"
+            aria-label={dir < 0 ? t("上移 {name}", { name: label }) : t("下移 {name}", { name: label })}
+            disabled={index + dir < 0 || index + dir >= prefs.buttonOrder.length} onClick={() => move(index, dir)}>
+            <Icon name={dir < 0 ? 'arrowUp' : 'arrowDown'} size={15} />
+          </button>)}
+        </div>
+      })}
+    </SettingGroup>}
   </>
 }
 

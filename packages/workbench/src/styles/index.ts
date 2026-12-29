@@ -4,6 +4,7 @@ import { settingsStyles } from './settings.ts'
 import { attentionStyles } from './attention.ts'
 import { deliveryStyles } from './delivery.ts'
 import { sessionStyles } from './sessions.ts'
+import { utilityStyles } from './utilities.ts'
 import { usageStyles } from './usage.ts'
 import { foundationStyles } from './foundation.ts'
 import { sidebarStyles } from './sidebar.ts'
@@ -60,7 +61,7 @@ export const CETE_CSS = [
   knowledgeStyles,
   taskStyles,
   previewStyles,
-  usageStyles,
+  usageStyles, utilityStyles,
   consultationsStyles,
   backgroundTasksStyles,
   sessionStyles,

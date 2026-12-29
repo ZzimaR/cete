@@ -24,7 +24,18 @@ function storedChoice<T extends string | number>(choices: readonly (readonly [T,
   return choices.find(([id]) => id === value)?.[0]
 }
 
+export const sidebarButtons = {
+  locate: '定位当前会话', fold: '展开或收起分组', filters: '排序与显示', collapse: '收起侧栏',
+}
+export type SidebarButton = keyof typeof sidebarButtons
+const buttonIds = Object.keys(sidebarButtons) as SidebarButton[]
+function knownButtons(value: unknown): SidebarButton[] {
+  return Array.isArray(value) ? [...new Set(value.filter(id => typeof id === 'string' && Object.hasOwn(sidebarButtons, id)))] : []
+}
+
 export interface WorkbenchPreferences {
+  buttonOrder: SidebarButton[]
+  hiddenButtons: SidebarButton[]
   theme: 'system' | 'light' | 'dark'
   /** The chosen theme. `theme` above is its light or dark version. */
   palette: ThemeName
@@ -50,6 +61,7 @@ export interface WorkbenchPreferences {
 }
 
 export const defaults: WorkbenchPreferences = {
+  buttonOrder: buttonIds, hiddenButtons: [],
   theme: 'system', palette: defaultTheme, fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
   previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', sessionPreview: false,
   startNewSession: false, showStarters: true, navExpanded: false, defaultContextMode: 'standard', sendShortcut: 'enter', portrait: '',
@@ -66,6 +78,8 @@ function read(): WorkbenchPreferences {
       if (typeof stored[key] === 'boolean') values[key] = stored[key]
     }
     if (['light', 'dark'].includes(stored.theme)) values.theme = stored.theme
+    values.buttonOrder = [...new Set([...knownButtons(stored.buttonOrder), ...buttonIds])]
+    values.hiddenButtons = knownButtons(stored.hiddenButtons)
     if (isThemeName(stored.palette)) values.palette = stored.palette
     if (['small', 'large'].includes(stored.fontSize)) values.fontSize = stored.fontSize
     values.sidebarLayout = storedChoice(sidebarLayouts, stored.sidebarLayout) ?? defaults.sidebarLayout

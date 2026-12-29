@@ -4,6 +4,12 @@ import type { Language } from './language.ts'
 import type { Effort } from './reasoning.ts'
 import type { CustomProvider, CustomProviderId, Protocol, ProviderId } from './providers.ts'
 
+export const importPath = CETE_API_PREFIX + 'local-history'
+export type HistorySource = 'codex' | 'claude'
+export type ImportCandidate = { key: string; title: string; count: number; time: number }
+export type ImportScan = { items: ImportCandidate[]; skipped: number; next?: number }
+export type ImportResult = { id: string; targetId: string; duplicate: boolean }
+
 export const inspectorPath = CETE_API_PREFIX + 'inspector'
 export interface TerminalEntry {
   id: string
@@ -133,7 +139,11 @@ export interface BackupStatus {
 
 export type DesktopAppearance = { language: Language; theme: 'light' | 'dark' | 'system'; palette: string }
 
+export type UpdateCheck = { version: string; tag?: string; url?: string; failed?: boolean }
 export interface DesktopBridge {
+  feedback(): Promise<void>
+  checkRelease(): Promise<UpdateCheck>
+  capture(): Promise<string>
   setAppearance(appearance: DesktopAppearance): Promise<void>
   backupStatus(): Promise<BackupStatus | undefined>
   backupPreview(mode: BackupMode): Promise<BackupPreview | undefined>

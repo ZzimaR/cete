@@ -11,7 +11,7 @@ const within = relative(realpathSync(root), output)
 if (!isAbsolute(within) && within !== '..' && !within.startsWith('..' + sep)) throw Error('Use a location outside the checkout.')
 mkdirSync(output)
 for (const name of ['packages/core', 'packages/contracts', 'packages/workbench', 'apps/desktop',
-  'market', 'test/fixtures/cleanup.ts', 'test/fixtures/delivery-runtime.mjs',
+  'market', 'docs/guide.md', 'docs/guide.en.md', 'test/fixtures/cleanup.ts', 'test/fixtures/delivery-runtime.mjs',
   'LICENSE', 'icon.svg', 'tsconfig.base.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml']) {
   cpSync(resolve(root, name), resolve(output, name), {
     recursive: true,
