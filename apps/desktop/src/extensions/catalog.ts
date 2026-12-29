@@ -1,9 +1,10 @@
 import { lstatSync, readFileSync } from 'node:fs'
-import { isAbsolute, join } from 'node:path'
+import { join } from 'node:path'
 import { compileToolSchema } from '@cete/core/tools/schema.ts'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import type { Approve, Tool } from '../runtime/files.ts'
-import { callMcp, type StdioPlugin } from './mcp.ts'
+import { McpPool, type StdioPlugin, type Endpoint } from './mcp.ts'
+import { safe, strings, executable, serviceTool, toolId, type ActiveServer } from './services.ts'
 import { controlWindow, type WindowTarget } from './computer.ts'
 import { pageUrl, type ReadPage } from './browser.ts'
 
@@ -11,14 +12,9 @@ type Grant = { id: string; roles: string[] }
 type Extension = Grant & (
   | { type: 'browser'; origins: string[] }
   | ({ type: 'computer' } & WindowTarget)
+  | { type: 'service'; description: string; parameters: Record<string, unknown>; service: ActiveServer; tool: string }
   | ({ type: 'mcp'; description: string; parameters: Record<string, unknown> } & StdioPlugin)
 )
-
-const safe = (s: unknown): s is string => typeof s === 'string' && !!s.trim() && s.length <= 1024 &&
-  !/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s) && redactSecrets(s) === s
-const strings = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 64 && v.every(safe)
-const executable = (v: unknown): v is string => safe(v) && isAbsolute(v) && !/^[\\/]{2}/.test(v) &&
-  (process.platform !== 'win32' || /^[a-z]:[\\/].*\.exe$/i.test(v))
 
 /** User-controlled profile only. Never discover executable definitions in a chat or workspace. */
 function readConfig(profile: string) {
@@ -57,7 +53,7 @@ function parse(source: string): Extension[] {
   return entries
 }
 
-function describe(entry: Extension, read: ReadPage) {
+function describe(entry: Extension, read: ReadPage, pool: McpPool) {
   switch (entry.type) {
     case 'browser': return {
       description: 'Read a document and its links in an isolated browser. Allowed origins: ' + entry.origins.join(', '),
@@ -78,17 +74,33 @@ function describe(entry: Extension, read: ReadPage) {
         return { target: [entry.executable, entry.title], run: (signal: AbortSignal) => controlWindow(entry, button, signal) }
       },
     }
+    case 'service':
     case 'mcp': return {
       description: entry.description,
       parameters: entry.parameters,
       prepare(args: Record<string, unknown>) {
-        return { target: [entry.command, ...entry.args, entry.tool], run: (signal: AbortSignal) => callMcp(entry, args, signal) }
+        const service = entry.type === 'mcp' ? entry : entry.service
+        const endpoint: Endpoint = 'url' in service ? { url: service.url, key: service.key } : service
+        const target = 'url' in endpoint ? [endpoint.url, entry.tool] : [endpoint.command, ...endpoint.args, entry.tool]
+        return { target, run: (signal: AbortSignal) => pool.use(entry.type + ':' + service.id, endpoint, signal, (tools, client) => {
+          const tool = tools.find(item => item.name === entry.tool)
+          if (!tool) throw Error('Tool unavailable')
+          if (entry.type === 'service') {
+            const current = serviceTool(tool, entry.service.key)
+            if (JSON.stringify(current.parameters) !== JSON.stringify(entry.parameters) ||
+                current.description !== entry.description) throw Error('Tool changed')
+          }
+          return client.call(entry.tool, args)
+        }) }
       },
     }
   }
 }
 
 export function extensionCatalog(profile: string, approve: Approve, read: ReadPage, invalid: () => void) {
+  const pool = new McpPool()
+  let managed: ActiveServer[] = []
+  let grants = new AbortController()
   const shutdown = new AbortController()
   const running = new Set<Promise<string>>()
   let source: string | undefined, warned = false
@@ -99,10 +111,23 @@ export function extensionCatalog(profile: string, approve: Approve, read: ReadPa
       const current = readConfig(profile)
       if (source === current) return
       catalog.clear()
-      for (const entry of parse(current)) {
+      grants.abort()
+      grants = new AbortController()
+      pool.clear()
+      const entries = parse(current)
+      for (const service of managed) {
+        for (const tool of service.tools) {
+          if (!service.selected.includes(tool.name)) continue
+          const id = toolId(service.id, tool.name)
+          if (entries.some(entry => entry.id === id)) throw Error('Duplicate tool name')
+          entries.push({ type: 'service', service, id, roles: service.roles, tool: tool.name,
+            description: tool.description, parameters: tool.parameters })
+        }
+      }
+      for (const entry of entries) {
         if (entry.type === 'computer' && process.platform !== 'win32') continue
         const name = 'ext_' + entry.id
-        const { description, parameters, prepare } = describe(entry, read)
+        const { description, parameters, prepare } = describe(entry, read, pool)
         const tool: Tool = {
           name, description, parameters,
           async execute(input, exec) {
@@ -114,7 +139,7 @@ export function extensionCatalog(profile: string, approve: Approve, read: ReadPa
             if (detail.length > 4800 || detail !== redactSecrets(detail) || /[\u202a-\u202e\u2066-\u2069]/.test(detail)) {
               throw Error('Extension request cannot be safely displayed')
             }
-            const lifetime = AbortSignal.any([exec.signal, shutdown.signal])
+            const lifetime = AbortSignal.any([exec.signal, shutdown.signal, grants.signal])
             lifetime.throwIfAborted()
             if (!await approve({ hostSessionId: exec.agent.id, callId: exec.callId, tool: name, kind: 'tool', detail }, lifetime)) {
               throw Error('Extension request denied')
@@ -144,13 +169,21 @@ export function extensionCatalog(profile: string, approve: Approve, read: ReadPa
       warned = false
     } catch {
       source = undefined
+      grants.abort()
+      pool.clear()
       catalog.clear()
       if (!warned) { warned = true; invalid() }
     }
   }
   refresh()
   return {
+    update(servers: ActiveServer[]) {
+      managed = servers
+      source = undefined
+      refresh()
+    },
     async dispose() {
+      pool.clear()
       catalog.clear()
       shutdown.abort()
       await Promise.allSettled(running)

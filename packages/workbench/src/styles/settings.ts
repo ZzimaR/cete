@@ -1,4 +1,15 @@
 export const settingsStyles = `
+.cete_extensions { display: grid; gap: 22px; padding: 0; margin: 0; border: 0; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.cete_extensions .cete_set_copy strong { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.cete_extensions .cete_set_copy > span { white-space: pre-wrap; }
+.cete_extension_actions { display: flex; justify-content: flex-end; gap: 8px; padding-block: 12px; }
+.cete_service_form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-block: 18px; }
+.cete_service_form > :is(.cete_segment,button) { justify-self: start; max-width: 100%; }
+.cete_service_form label { display: grid; gap: 6px; font-size: 13px; }
+.cete_service_form label > span { display: flex; align-items: center; gap: 8px; }
+.cete_service_form .cete_input { min-width: 0; width: 100%; }
+.cete_service_form small { font-size: 12px; margin-top: -10px; color: var(--cete-fg-3); }
+
 /* ── Settings ─────────────────────────────────────────────────────────────────
    The section list and the cards are centered together, so the page stays balanced at every width. */
 .cete_cfg_shell { background: var(--cete-canvas); color: var(--cete-fg); height: 100%; font-size: 14px; }

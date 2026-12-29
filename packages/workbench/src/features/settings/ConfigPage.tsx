@@ -9,6 +9,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { ensureCeteStyles } from '../../styles/index.ts'
 import { AgentOptions } from './AgentOptions.tsx'
 import { BackupOptions } from './BackupOptions.tsx'
+import { Extensions } from './Extensions.tsx'
 import { DesktopWindow } from './DesktopOptions.tsx'
 import { DesktopModels } from '../models/ModelProviders.tsx'
 import { HostModels } from '../models/HostModels.tsx'
@@ -142,6 +143,11 @@ const settingsSections = {
     keywords: '输入 发送 快捷键 启动 草稿 上下文 起始提示 通知 托盘 开机 窗口 input send shortcuts enter draft starters startup tray notifications login context',
     render: ({ isDesktop, desktop }) => <><InputOptions />{isDesktop && <DesktopWindow desktop={desktop} />}</>,
   },
+  extensions: {
+    label: '工具与插件', icon: 'wrench',
+    keywords: 'MCP 服务 插件市场 授权 tools plugins extensions stdio HTTP',
+    render: () => <Extensions />,
+  },
   data: {
     label: '数据', icon: 'archive',
     keywords: '数据 清理 存储 历史 附件 目录 诊断 状态 备份 迁移 导入 恢复 data storage history diagnostics cleanup backup migration restore import export',
@@ -208,7 +214,8 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
 
   const context: SettingsContext = { isDesktop, desktop, form, status, statusError, onStorageChanged: () => void loadStatus() }
   const needle = query.trim().toLowerCase()
-  const filtered = !needle ? settingsSectionOrder : settingsSectionOrder.filter(key => {
+  const sections = settingsSectionOrder.filter(key => isDesktop || key !== 'extensions')
+  const filtered = !needle ? sections : sections.filter(key => {
     const { label, keywords } = settingsSections[key]
     const terms = typeof keywords === 'function' ? keywords(context) : keywords
     return (t(label) + ' ' + terms).toLowerCase().includes(needle)
@@ -264,7 +271,7 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
           </div>
           <SaveReport value={report}>
             <div key={current} className="cete_set_body" role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + current}>
-              <div className="cete_set_head"><h2>{t(currentSection.label)}</h2><SaveStatus state={saved} /></div>
+              <div className="cete_set_head"><h2>{t(currentSection.label)}</h2>{current !== 'extensions' && <SaveStatus state={saved} />}</div>
               {isDesktop && !desktop.settings && currentSection.desktopLoading &&
                 <div className="cete_hint" role="status">{desktop.error ? t("无法读取桌面设置。") : t("正在读取…")}</div>}
               {currentSection.render(context)}

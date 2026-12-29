@@ -162,6 +162,7 @@ async function serve(data: Extract<Command, { kind: 'request' }>) {
 
 process.parentPort.on('message', ({ data }: { data: Command }) => {
   switch (data.kind) {
+    case 'extensions': extensions?.update(data.servers); break
     case 'page': browser.deliver(data.id, data.text); break
     case 'configure':
       try { configure(data) }

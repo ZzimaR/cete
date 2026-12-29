@@ -77,7 +77,7 @@ await Promise.all([
 if (process.argv.includes('--pack')) {
   const { packager } = await import('@electron/packager')
   const output = await packager({
-    dir: join(process.cwd(), 'dist'), out: 'out', name: 'Cete', platform: 'win32',
+    dir: join(process.cwd(), 'dist'), out: process.env.CETE_TEST_PACKAGE === '1' ? 'out/test' : 'out', name: 'Cete', platform: 'win32',
     arch: 'x64', electronVersion: manifest.devDependencies.electron,
     icon: 'dist/icon.ico', overwrite: true, asar: { unpack: '{worker.cjs,rg.exe}' }, prune: false,
     ...(process.env.ELECTRON_ZIP_DIR ? { electronZipDir: process.env.ELECTRON_ZIP_DIR } : {}),

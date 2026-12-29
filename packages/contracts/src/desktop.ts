@@ -131,6 +131,7 @@ export interface DesktopBridge {
   backupPreview(mode: BackupMode): Promise<BackupPreview | undefined>
   backupQueue(token: string): Promise<BackupStatus>
   backupCancel(): Promise<void>
+  extensions(input: ExtensionAction): Promise<ExtensionDashboard>
   getSettings(): Promise<DesktopSettings>
   saveSettings(patch: SettingsPatch): Promise<DesktopSettings>
   /** Shows Cete's own data folder in the file manager. */
@@ -144,4 +145,39 @@ export interface DesktopBridge {
 
 declare global {
   interface Window { ceteDesktop?: DesktopBridge }
+}
+
+export type ServiceDraft = { id: string; command: string; args: string[] } | { id: string; url: string }
+export type ServiceSummary = ServiceDraft & {
+  tools: { name: string; description: string }[]
+  enabled: boolean
+  selected: string[]
+  roles: string[]
+  hasKey: boolean
+}
+export interface PluginBundle {
+  id: string
+  name: string
+  version: string
+  services: ServiceDraft[]
+  skills: { name: string; instructions: string }[]
+  agents: { name: string; systemPrompt: string }[]
+}
+export type MarketItem = Pick<PluginBundle, 'id' | 'name' | 'version'> & { sha256: string; url: string }
+export type ExtensionAction =
+  | { action: 'list' | 'market' | 'folder' | 'program' }
+  | { action: 'test'; draft: ServiceDraft; key?: string }
+  | { action: 'save'; ticket: string; roles: string[]; selected: string[] }
+  | { action: 'set'; id: string; enabled: boolean; roles: string[]; selected: string[] }
+  | { action: 'delete' | 'uninstall' | 'download' | 'export'; id: string }
+  | { action: 'install'; ticket: string }
+export interface ExtensionDashboard {
+  servers: ServiceSummary[]
+  plugins: PluginBundle[]
+  market?: MarketItem[]
+  program?: string
+  ticket?: string
+  tested?: ServiceSummary
+  preview?: PluginBundle
+  error?: string
 }
