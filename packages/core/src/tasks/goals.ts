@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { GoalInput, GoalRecord } from '@cete/contracts/goals.ts'
+import { studioTurnsLeft, studioTurnsNeeded, type GoalInput, type GoalRecord } from '@cete/contracts/goals.ts'
 import type { StudioSnapshot } from '@cete/contracts/studios.ts'
 import { sourcePrompt, validateCitations } from '../studios/templates.ts'
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
@@ -13,6 +13,10 @@ type Scope = Pick<GoalInput, 'conversationId' | 'sessionId'>
 type Control = Scope & { id: string; action: 'pause' | 'resume' | 'cancel'; guidance?: string }
 type Effects = { start?: CollabTaskRecord; stop?: string }
 type Reason = NonNullable<GoalRecord['pauseReason']>
+
+function exhausted(g: GoalRecord) {
+  return g.studio ? studioTurnsLeft(g) < studioTurnsNeeded(g) : g.attempts.length + g.recoveries >= g.maxTurns
+}
 
 // Older goals recorded the template only in the evidence snapshot. Never return the evidence in a list.
 const selectGoals = `SELECT g.data, coalesce(json_extract(g.data, '$.studio'),
@@ -130,7 +134,7 @@ export class GoalService {
       requireGoal(g.status === 'running' || g.status === 'paused', '目标已结束。')
       if (input.action === 'resume') {
         requireGoal(g.status === 'paused', '目标正在运行。')
-        requireGoal(g.attempts.length + g.recoveries < g.maxTurns, '已用尽轮次，请创建新目标。')
+        requireGoal(!exhausted(g), '已用尽轮次，请创建新目标。')
         if (input.guidance !== undefined) g.guidance = input.guidance === '' ? undefined : goalText(input.guidance, 1200)
         const candidate = g.candidateId && this.usable(g, g.candidateId)
         const why = candidate && checkReportLength(g, candidate)
@@ -228,7 +232,6 @@ export class GoalService {
 
   private tick(g: GoalRecord, effects: Effects, studio?: StudioSnapshot) {
     const pause = (reason: Reason, detail: string) => this.halt(g, effects, reason, detail)
-    const exhausted = () => g.attempts.length + g.recoveries >= g.maxTurns
     if (Date.now() >= g.deadlineMs) return pause('timeout', '目标已超时，已停止执行。')
     try {
       const { room, sessionId } = this.scope(g, true)
@@ -251,7 +254,7 @@ export class GoalService {
       if (!task?.inspectOnly || task.chainId !== g.id || task.conversationId !== g.conversationId ||
         task.sessionId !== g.sessionId || task.ownerId !== g.attempts.at(-1)?.ownerId) return pause('invalidated', '当前任务已失效。')
       if (task.status === 'running' || task.status === 'pending') return
-      if (task.status === 'paused' && task.pauseReason === 'interrupted' && g.recoveries < 2 && !exhausted() &&
+      if (task.status === 'paused' && task.pauseReason === 'interrupted' && g.recoveries < 2 && !exhausted(g) &&
         this.tasks.runs.resume(task.id)) {
         g.recoveries++
         const attempt = g.attempts.at(-1)!
@@ -260,7 +263,7 @@ export class GoalService {
         return
       }
       if (task.status === 'paused') {
-        if (exhausted()) return pause('budget', '已达到目标轮次上限。')
+        if (exhausted(g)) return pause('budget', '已达到目标轮次上限。')
         return pause(task.pauseReason === 'interrupted' ? 'interrupted' : task.pauseReason ? 'invalidated' : 'user',
           '步骤已暂停，请核对后继续。')
       }
@@ -281,7 +284,7 @@ export class GoalService {
       this.consume(g, task, effects, studio)
       if (g.status !== 'running') return
     }
-    if (exhausted()) return pause('budget', '已达到目标轮次上限。')
+    if (exhausted(g)) return pause('budget', (g.studio && g.feedback) || '已达到目标轮次上限。')
     const step = g.steps[g.index]
     const ownerId = g.phase === 'plan' ? g.members[0]! : g.phase === 'review' ? step!.reviewerId! : step!.ownerId
     const roster = g.members.map((id, i) => {

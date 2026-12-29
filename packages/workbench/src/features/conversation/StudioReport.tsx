@@ -33,12 +33,16 @@ function FinalReport({ goal }: { goal: GoalRecord }) {
 }
 
 /** Keep the work in the room, even after the first chat message replaces the welcome screen. */
-export function StudioReport({ goal, compact, bots }: {
+export function StudioReport({ goal, compact, bots, openTask }: {
   goal: GoalRecord; compact: boolean; bots: ReadonlyMap<string, PublicBotRecord>
+  openTask: (taskId: string) => void
 }) {
   if (!goal.studio) return null
   const roles = studioCatalog[goal.studio][getLocale()].roles
   const finished = goal.status === 'completed'
+  const draft = goal.status === 'paused' || goal.status === 'cancelled'
+    ? goal.candidateId ?? goal.attempts.findLast(a => a.step === goal.index && a.phase === 'work' && a.outcome === 'rejected')?.taskId
+    : undefined
   return <details className="cete_studio_report" open={!compact}>
     <summary>{finished ? t('最终报告') : t('工作室进度')}</summary>
     {finished ? <FinalReport goal={goal} /> : <ol className="cete_studio_plan">
@@ -48,10 +52,15 @@ export function StudioReport({ goal, compact, bots }: {
         const reviewing = current && goal.phase === 'review'
         const member = reviewing ? goal.steps[i]?.reviewerId : goal.steps[i]?.ownerId
         const role = roles[reviewing ? reviewer : owner]![0]
+        const taskId = goal.accepted[i]?.taskId ?? (i === goal.index ? draft : undefined)
+        const title = t(stageTitles[file]!)
         return <li key={file} aria-current={current ? 'step' : undefined}>
           <span aria-hidden="true">{done ? <Icon name="check" size={14} /> : i + 1}</span>
-          {t(stageTitles[file]!)}
-          <small>{done ? t('已通过复核') : (member && bots.get(member)?.name) || role}</small>
+          {title}
+          <small>{taskId ? <button type="button" className="cete_btn cete_btn_sm cete_btn_ghost"
+            aria-label={t("查看{stage}的任务记录", { stage: title })} onClick={() => openTask(taskId)}>
+            {done ? t('已通过复核') : t('未验收草稿')}<Icon name="arrowRight" size={14} />
+          </button> : (member && bots.get(member)?.name) || role}</small>
         </li>
       })}
     </ol>}

@@ -396,6 +396,8 @@ export const en: Record<string, string> = {
   "{seconds} 秒后重试": "next try in {seconds}s",
   "用时 {duration}": "Took {duration}",
   "第 {count} 步": "Step {count}",
+  "制定计划": "Planning",
+  "执行任务": "Task work",
   "等 {count} 项": "and others, {count} in total",
   "只用于「{name}」": "Only for {name}",
   "「{name}」使用的模型": "Model for {name}",

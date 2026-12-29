@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { GoalRecord } from '@cete/contracts/goals.ts'
+import { studioTurnsLeft, studioTurnsNeeded, type GoalRecord } from '@cete/contracts/goals.ts'
 import { ceteApi } from '../../api/index.ts'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
@@ -68,8 +68,9 @@ export function StudioProgress({ conversationId, sessionId, archived, onGoal }: 
   </div>
   if (!goal) return null
   const active = goal.status === 'running' || goal.status === 'paused'
-  const remaining = goal.maxTurns - goal.attempts.length - goal.recoveries
-  const exhausted = goal.status === 'paused' && remaining <= 0
+  const remaining = studioTurnsLeft(goal)
+  const needed = studioTurnsNeeded(goal)
+  const exhausted = goal.status === 'paused' && remaining < needed
   const guidance = revisionNote?.id === goal.id ? revisionNote.text : goal.guidance ?? ''
   const act = async (action: Action) => {
     if (busy) return
@@ -110,7 +111,9 @@ export function StudioProgress({ conversationId, sessionId, archived, onGoal }: 
         disabled={!!busy} onClick={() => void act('download')}><Icon name="arrowDown" size={14} />{t("下载 ZIP")}</button>}
     </div>
     {goal.status === 'paused' && (exhausted || (goal.pauseReason !== 'user' && goal.detail)) &&
-      <div className="cete_notices"><Notice tone="warning">{exhausted ? t("轮次已用完，请新建工作室。") : t(goal.detail!)}</Notice></div>}
+      <div className="cete_notices"><Notice tone="warning" title={exhausted && goal.feedback ? t(goal.feedback) : undefined}>{exhausted
+        ? t("剩余 {count} 回合，完成并复核至少还需 {needed} 回合。可在进度中查看已有记录。", { count: remaining, needed })
+        : t(goal.detail!)}</Notice></div>}
     {goal.status === 'paused' && !exhausted && !archived && <label className="cete_studio_guidance">
       {t("补充要求（可选） · 剩余 {count} 回合", { count: remaining })}
       <textarea className="cete_textarea" rows={2} maxLength={1200} disabled={!!busy} value={guidance}

@@ -15,3 +15,17 @@ test('a no-shell sentence narrows only the current turn and keeps existing restr
   }
   assert.deepEqual(bot.deniedTools, ['write'])
 })
+
+test('only a leading address list may precede the command restriction', () => {
+  const members = ['Code', 'Code Reviewer', 'Dr. Patel', 'dev.qa', '甲', '乙'].map(name => ({ name }))
+  for (const line of [
+    '@Dr. Patel Do not run commands.', '@dev.qa Do not run commands.',
+    '@Code: Do not run commands.', '@甲： 不要执行命令。', '@Code Reviewer: Do not run commands.',
+    '@Code Reviewer Do not run commands.', '@Code and @Code Reviewer Do not execute commands.',
+    '@甲 和 @乙 不要执行命令。', '@甲和@乙 请勿使用终端。', '＠乙、＠甲 不要执行命令。',
+  ]) assert.equal(forbidsShell(line, members), true, line)
+  for (const line of [
+    '@Code Reviewer explains why we do not use the shell.', 'Ask @Code Reviewer do not run commands.',
+    '“@甲 和 @乙 不要执行命令。”', '@甲 告诉 @乙 不要执行命令。', '@Code Reviewer do not run commands outside this folder.',
+  ]) assert.equal(forbidsShell(line, members), false, line)
+})

@@ -126,7 +126,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     if (open) panel.select('overview')
     else panel.close()
   }, [panel.select, panel.close])
-  const [taskFocus, setTaskFocus] = useState<TaskIssue>()
+  const [taskFocus, setTaskFocus] = useState<Pick<TaskIssue, 'conversationId' | 'taskId'>>()
   const closePanels = useCallback(() => {
     setProjectDrawerOpen(false)
     if (narrow) setSidebarOpen(false)
@@ -224,6 +224,13 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     sessions.choose(target, session ?? legacySessionId(target))
     setHistoryRefresh(value => value + 1)
   }
+  // A launch from Settings can arrive before React mounts the new session's composer.
+  const focusDraft = useRef<string | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (focusDraft.current !== sessions.key || mainView !== 'chat' || sessions.unavailable || sessions.pending) return
+    focusDraft.current = undefined
+    textareaRef.current?.focus({ preventScroll: true })
+  }, [sessions.key, mainView, sessions.unavailable, sessions.pending])
   const startSession = (target: string, text?: string, source?: string | null) => {
     if (!selectItem(target)) return
     // A handoff starts clean. Only the explicitly selected text crosses targets.
@@ -231,7 +238,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       source ?? (source !== null && target === selectedId && !text && sessions.active?.project ? sessions.active.projectSource ?? sessions.active.id : undefined))
     if (text) conversation.setTextForId(draftKey, text)
     setHandoff(false)
-    requestAnimationFrame(() => textareaRef.current?.focus())
+    focusDraft.current = draftKey
   }
   const { jump, jumpMissing, startJump, startMessage, setJump } = useTaskJump(
     selectedId, sessions.key, mainView === 'chat', scrollRef, setAtBottom, conversation,
@@ -706,7 +713,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           onScroll={readingStudio ? undefined : handleScroll}
         >
           <div className="cete_thread">
-            {roomGoal && historyReady && <StudioReport key={roomGoal.id} bots={botById} goal={roomGoal} compact={!readingStudio} />}
+            {roomGoal && historyReady && <StudioReport key={roomGoal.id} bots={botById} goal={roomGoal} compact={!readingStudio}
+              openTask={taskId => setTaskFocus({ conversationId: selectedId, taskId })} />}
             {!loaded ? (
               <div className="cete_hero"><DivingIndicator label={t("加载中…")} /></div>
             ) : !selectedBot ? (

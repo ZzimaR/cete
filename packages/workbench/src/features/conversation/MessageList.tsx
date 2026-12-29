@@ -203,7 +203,7 @@ export function MessageList({
     const sender = (msg.senderId && botById.get(msg.senderId)) || selectedBot
     // A new avatar also shows on earlier replies. Agents that are gone keep the one they had.
     const known = msg.senderId ? botById.get(msg.senderId) : sender
-    const senderName = displayBotName(msg.senderId ?? sender?.id, msg.senderName || sender?.name || 'Bot')
+    const senderName = displayBotName(msg.senderId ?? sender.id, msg.senderName || sender.name || 'Bot', known)
     const failed = msg.status === 'error' || msg.status === 'aborted'
     const timedOut = msg.abortedReason === 'timeout' || (msg.status === 'error' && failureCause(msg.error) === 'timeout')
     const stopped = msg.status === 'aborted' && !timedOut
@@ -352,7 +352,7 @@ export function MessageList({
       <div key={'live-' + d.botId} className="cete_turn" data-role="bot" data-live="true">
         <div className="cete_turn_head">
           <BotAvatar preset={speaker ? speaker.avatarPreset : d.botAvatar} seed={d.botId} color={speaker?.avatarColor || d.botColor} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
-          <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>
+          <span className="cete_turn_name">{displayBotName(d.botId, d.botName, speaker)}</span>
           {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {d.replyToBotName ? (
             <span className="cete_handoff_pill">
@@ -455,7 +455,8 @@ export function MessageList({
         const msg = messages.find(item => item.id === messageId)
         if (!msg) return
         const senderId = msg.senderId ?? selectedBot.id
-        const senderName = displayBotName(senderId, msg.senderName || botById.get(senderId)?.name || selectedBot.name)
+        const sender = botById.get(senderId)
+        const senderName = displayBotName(senderId, msg.senderName || sender?.name || selectedBot.name, sender)
         quoteMessage({ messageId, role: 'bot', senderId, senderName, preview })
       }} />}
       {profile?.kind === 'bot' && <MemberProfile bot={profile} inRoom={selectedBot.kind === 'room'}

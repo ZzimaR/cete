@@ -39,7 +39,7 @@ export function ProjectDrawer({
   sessionId?: string
   bound?: boolean
   taskState: ConversationTasks
-  focus?: TaskIssue
+  focus?: Pick<TaskIssue, 'conversationId' | 'taskId'>
   onJump: (task: CollabTaskRecord) => void
   room: PublicBotRecord
   members: readonly PublicBotRecord[]

@@ -1,14 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
-import { layoutFlow, links } from './taskFlow.ts'
+import { layoutFlow, links, subject } from './taskFlow.ts'
 import { MemberChip } from '../../components/markdown/markdown.tsx'
 import { taskStatus } from './TaskProgress.tsx'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
-
-export function subject(task: Task) {
-  return task.objective.trim().split('\n')[0] || task.id
-}
 
 const nodeHeight = 106
 const rowGap = 30
@@ -80,7 +76,7 @@ export function FlowGraph({ tasks, selected, onSelect }: {
               {reviewer && <><Icon name="arrowRight" size={12} /><MemberChip {...reviewer} /></>}
             </div>
             <button type="button" className="cete_flow_action" aria-pressed={task.id === selected.id}
-              onClick={() => onSelect(task.id)} title={task.objective}>
+              onClick={() => onSelect(task.id)} title={subject(task, true)}>
               <strong>{subject(task)}</strong>
             </button>
             <small title={taskStatus(task)}><span>{taskStatus(task)}</span></small>

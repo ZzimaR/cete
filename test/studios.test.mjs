@@ -4,12 +4,14 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate'
 import { createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { checkReportLength, goalPrompt } from '../packages/core/src/tasks/goal-plan.ts'
+import { studioTurnsLeft, studioTurnsNeeded } from '../packages/contracts/src/goals.ts'
 import { studioCatalog, studioStages } from '../packages/contracts/src/studios.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 function host(t, work, credentials) {
-  const { runtime, store } = deliveryHost(testTempDir(t, 'cete-studios-'), async () => assert.fail('Unexpected agent'))
+  const dir = testTempDir(t, 'cete-studios-')
+  const { runtime, store } = deliveryHost(dir, async () => assert.fail('Unexpected agent'))
   trackDisposable(t, runtime)
   if (credentials) {
     const { get } = runtime.ctx
@@ -23,19 +25,26 @@ function host(t, work, credentials) {
   const route = createCeteFetchRoutes(runtime).find(r => r.path.endsWith('/studios'))
   const call = (body, query = {}) => route.fetch(new Request('http://local/api/cete/studios?' + new URLSearchParams(query),
     body && { method: 'POST', body: JSON.stringify(body) }))
-  async function run(body) {
+  async function start(body) {
     const response = await call({ action: 'start', objective: 'Analyze sample', ...body })
     const data = await response.json()
     assert.equal(response.status, 200, data.error)
     assert.equal(data.goal.studio, body.template)
     const { id, conversationId } = data.goal
-    const scope = { id, conversationId }
+    return { id, conversationId }
+  }
+  async function until(scope, predicate = g => g.status !== 'running') {
     const deadline = Date.now() + 8000
-    let g
-    do {
+    for (;;) {
+      const g = runtime.goals.get(scope)
+      if (predicate(g)) return g
+      if (Date.now() > deadline || g.status !== 'running') assert.fail(JSON.stringify(g))
       await delay(10)
-      g = runtime.goals.get(scope)
-    } while (Date.now() < deadline && g.status === 'running')
+    }
+  }
+  async function run(body) {
+    const scope = await start(body)
+    const g = await until(scope)
     assert.equal(g.status, 'completed', JSON.stringify(g))
     const archive = await call(null, scope)
     assert.equal(archive.status, 200)
@@ -43,7 +52,7 @@ function host(t, work, credentials) {
     const zip = unzipSync(new Uint8Array(await archive.arrayBuffer()))
     return { g, file: name => strFromU8(zip[name]), scope }
   }
-  return { run, call, runtime, store, seen }
+  return { start, until, run, call, runtime, store, seen, dir }
 }
 
 function xlsx(formula = '') {
@@ -205,8 +214,50 @@ test('The studio sends an overlong report back to its author before the independ
   assert.ok(seen.slice(0, -3).every(([, prompt]) => !prompt.includes('Maximum: 120 ')))
 })
 
-test('A tighter cap on resume sends the pending final report back to its author before review', async t => {
-  const { runtime, call, seen } = host(t, prompt => prompt.includes('Previous rejection.') ? '增加一[D1]' : '本次增加了一个单位[D1]')
+test('A studio reserves enough turns for independent review before spending another turn on a rewrite', async t => {
+  const { start, until, run, runtime, seen } = host(t, prompt => prompt.includes('Previous rejection.') ? '增加一[D1]' : '本次增加了一个单位[D1]')
+  const input = { template: 'analysis', objective: '比较变化。最终报告不超过 8 字。', table: { ...cols, csv: 'label,before,after\nA,1,2' } }
+  const scope = await start({ ...input, maxTurns: 10 })
+  const paused = await until(scope)
+  assert.equal(paused.pauseReason, 'budget')
+  assert.equal(studioTurnsLeft(paused), 1)
+  assert.equal(studioTurnsNeeded(paused), 2)
+  assert.equal(paused.attempts.at(-1).outcome, 'rejected')
+  assert.match(paused.detail, /报告最多 8 字/)
+  assert.throws(() => runtime.goals.control({ ...scope, action: 'resume' }), /已用尽轮次/)
+  runtime.recoverTasks()
+  assert.equal(seen.length, 9)
+  const { g } = await run({ ...input, maxTurns: 11 })
+  assert.equal(g.result, '增加一[D1]')
+  assert.equal(studioTurnsLeft(g), 0)
+  assert.equal(studioTurnsNeeded(g), 0)
+  assert.deepEqual(g.attempts.slice(-2).map(a => a.phase), ['work', 'review'])
+})
+
+test('Pausing after task completion but before goal advancement does not charge for the same work or review twice', async t => {
+  const { start, runtime, until, seen } = host(t, () => '增加一[D1]')
+  const advance = runtime.goals.advance.bind(runtime.goals)
+  // Hold the final two callbacks so pause wins the race after each task settles.
+  runtime.goals.advance = id => { if (seen.length < 9) advance(id) }
+  const scope = await start({ template: 'analysis', objective: '比较变化', maxTurns: 10,
+    table: { ...cols, csv: 'label,before,after\nA,1,2' } })
+  for (const phase of ['work', 'review']) {
+    const pending = await until(scope, g => g.index === 4 && g.phase === phase &&
+      runtime.tasks.getTask(g.currentTaskId)?.status === 'completed')
+    const paused = runtime.goals.control({ ...scope, action: 'pause' })
+    assert.equal(paused.currentTaskId, pending.currentTaskId)
+    assert.equal(studioTurnsNeeded(paused), phase === 'work' ? 1 : 0)
+    assert.equal(studioTurnsLeft(paused), studioTurnsNeeded(paused))
+    runtime.goals.control({ ...scope, action: 'resume' })
+  }
+  const done = runtime.goals.get(scope)
+  assert.equal(done.status, 'completed')
+  assert.equal(done.recoveries, 0)
+  assert.equal(seen.length, 10)
+})
+
+async function pendingReview(t, maxTurns) {
+  const { runtime, start, until, seen, dir } = host(t, prompt => prompt.includes('Previous rejection.') ? '增加一[D1]' : '本次增加了一个单位[D1]')
   const review = Promise.withResolvers()
   t.after(() => review.resolve())
   const respond = runtime.teammate.run
@@ -214,20 +265,31 @@ test('A tighter cap on resume sends the pending final report back to its author 
     if (args[2].includes('[Goal REVIEW]') && args[2].includes('Step 5/5:')) await review.promise
     return respond(...args)
   }
-  const response = await call({ action: 'start', template: 'analysis', objective: '比较变化',
+  const scope = await start({ template: 'analysis', objective: '比较变化', maxTurns,
     table: { ...cols, csv: 'label,before,after\nA,1,2' } })
-  const { goal: { id, conversationId } } = await response.json()
-  const scope = { id, conversationId }
-  async function until(predicate) {
-    const deadline = Date.now() + 8000
-    for (;;) {
-      const g = runtime.goals.get(scope)
-      if (predicate(g)) return g
-      if (Date.now() > deadline || g.status !== 'running') assert.fail(JSON.stringify(g))
-      await delay(10)
-    }
-  }
-  const pending = await until(g => g.index === 4 && g.phase === 'review')
+  const pending = await until(scope, g => g.index === 4 && g.phase === 'review')
+  return { runtime, until, seen, dir, scope, pending, review }
+}
+
+test('An interrupted final review can use the last studio turn without repeating the author', async t => {
+  const { runtime, until, dir, scope, pending } = await pendingReview(t, 11)
+  assert.equal(studioTurnsLeft(pending), 1)
+  assert.equal(studioTurnsNeeded(pending), 1)
+  const peer = trackDisposable(t, deliveryHost(dir, async () => assert.fail('Unexpected agent')).runtime)
+  peer.teammate.run = async () => ({ text: 'PASS|verified the calculation', durationMs: 1 })
+  runtime.scheduler.dispose()
+  runtime.tasks.database.prepare('UPDATE collab_tasks SET lease_expires_at_ms=0 WHERE id=?').run(pending.currentTaskId)
+  peer.recoverTasks()
+  const done = await until(scope)
+  assert.equal(done.status, 'completed', JSON.stringify(done))
+  assert.equal(done.recoveries, 1)
+  assert.equal(studioTurnsLeft(done), 0)
+  assert.equal(done.accepted.at(-1).taskId, pending.candidateId)
+  assert.equal(done.accepted.at(-1).reviewId, pending.currentTaskId)
+})
+
+test('A tighter cap on resume sends the pending final report back to its author before review', async t => {
+  const { runtime, until, seen, scope, pending, review } = await pendingReview(t, 12)
   runtime.goals.control({ ...scope, action: 'pause' })
   const resumed = runtime.goals.control({ ...scope, action: 'resume', guidance: '最终报告不超过 8 字。' })
   review.resolve()
@@ -236,7 +298,7 @@ test('A tighter cap on resume sends the pending final report back to its author 
   const rejected = resumed.attempts.find(a => a.taskId === pending.candidateId)
   assert.equal(rejected.outcome, 'rejected')
   assert.match(rejected.detail, /报告最多 8 字/)
-  const done = await until(g => g.status === 'completed')
+  const done = await until(scope, g => g.status === 'completed')
   assert.equal(done.result, '增加一[D1]')
   assert.deepEqual(done.accepted.slice(0, -1), pending.accepted)
   assert.deepEqual(done.attempts.slice(-2).map(a => a.phase), ['work', 'review'])
@@ -258,6 +320,9 @@ test('Report caps distinguish strict limits and ignore quotations, ambiguous req
   const objective = 'Compare orders across the three shops. Report the arithmetic mean and range and one limitation. Keep the final report under 100 words.'
   assert.equal(check(objective, 'shop '.repeat(99)), undefined)
   assert.match(check(objective, 'shop '.repeat(100)), /99 词/)
+  assert.match(check(objective, 'shop '.repeat(100), { guidance: 'Limit the report to 99 words.' }), /99 词/)
+  assert.match(check('最终报告不超过 4 字。', '一二三四五', { guidance: '最终报告不超过 4 字。' }), /4 字/)
+  assert.equal(check('最终报告不超过 4 字。', '一二三四五', { guidance: '最终报告不超过 4 词。' }), undefined)
   assert.equal(check('最终报告不超过 4 字。', '说明 原因'), undefined)
   assert.match(check('最终报告少于 4 字。', '说明 原因'), /3 字/)
   assert.match(check('报告最多 2 词。', 'one two three'), /2 词/)

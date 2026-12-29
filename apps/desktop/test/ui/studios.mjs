@@ -16,6 +16,8 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     : 'At 2 pm two thermometers on the same block recorded 28°C and 31°C.'
   const report = zh ? '三个门店日订单量均值为 12 单 [D1]。' : 'The three stores averaged 12 orders per day [D1].'
   const phases = []
+  const capped = zh ? '比较日订单量。最终报告不超过 8 字。' : 'Compare daily orders. Limit the report to 4 words.'
+  let attempts = 0
   const research = []
   const errors = []
   const model = createServer(async (req, res) => {
@@ -37,7 +39,8 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     }
     if (phase && prompt.includes(objective)) phases.push(phase)
     const verdict = zh ? 'PASS|核实三行订单之和为 36。' : 'PASS|The three rows sum to 36 orders.'
-    send(phase === 'REVIEW' ? verdict : phase ? report : 'OK', 'stop')
+    const text = phase === 'WORK' && prompt.includes(capped) ? report + ' #' + ++attempts : report
+    send(phase === 'REVIEW' ? verdict : phase ? text : 'OK', 'stop')
     res.end('data: [DONE]\n\n')
   })
   const { app, page, profile, connect, close } = await openApp({ language, colorScheme, reducedMotion: 'reduce' })
@@ -159,6 +162,23 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     assert.equal(research.length, 2)
     assert.equal(await action('download').count(), 0)
     await shot('cancelled')
+    // A rejected report is still readable. A rewrite without room for its review cannot start.
+    await start('analysis', { objective: capped, csv: 'store,orders\nEast,9\nWest,12\nNorth,15', label: 'store', value: 'orders' })
+    await state('paused')
+    await action('resume').click()
+    await action('resume').waitFor({ state: 'detached' })
+    await state('paused')
+    await body.getByText(zh ? '未验收草稿' : 'Unapproved draft').waitFor()
+    assert.equal(attempts, 9)
+    await shell.getByText(zh ? '剩余 1 回合，完成并复核至少还需 2 回合' : 'Turns left: 1. Finishing and reviewing the work requires at least 2').waitFor()
+    assert.equal(await action('resume').count(), 0)
+    assert.equal(await action('download').count(), 0)
+    await checkNarrow(body, 'unapproved')
+    await body.locator('li').last().getByRole('button').click()
+    const delivery = shell.locator('.cete_inspect_task .cete_work_text').first()
+    await delivery.locator('summary').click()
+    await delivery.getByText(report + ' #9', { exact: false }).waitFor()
+    await shot('draft')
     assert.deepEqual(errors, [])
     console.log(language, colorScheme, 'studio export, pause, resume and cancellation OK')
   } catch (error) {

@@ -446,6 +446,7 @@ try {
   await page.mouse.move(0, 0)
   for (const width of [320, 360, 1360]) {
     await page.setViewportSize({ width, height: 960 })
+    await page.locator('.cete_shell[data-narrow=' + (width < 768) + ']').waitFor()
     assert.deepEqual(await group.evaluate(el => [el, ...el.querySelectorAll('.cete_source_choices,label,.cete_rule')]
       .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
     if (process.env.CETE_SHOTS && width !== 320) await group.screenshot({ path: process.env.CETE_SHOTS + '/draft-' + width + '.png', animations: 'disabled' })

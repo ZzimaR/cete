@@ -10,8 +10,8 @@ import { GuidanceForm, type ConversationTasks } from './BackgroundTasks.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
 import { TaskText } from './TaskText.tsx'
 import { canResumeRepair, resumeLabel, TaskTimeline, taskStatus } from './TaskProgress.tsx'
-import { FlowGraph, subject } from './FlowGraph.tsx'
-import { taskFlows } from './taskFlow.ts'
+import { FlowGraph } from './FlowGraph.tsx'
+import { subject, taskFlows } from './taskFlow.ts'
 import { isActiveTask } from './useTaskCenter.ts'
 
 interface Props {

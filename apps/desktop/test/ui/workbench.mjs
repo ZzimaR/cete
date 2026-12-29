@@ -675,6 +675,7 @@ try {
   const inboxQuestion = shell.locator('.cete_inbox_card .cete_question')
   await inboxQuestion.waitFor()
   await page.setViewportSize({ width: 360, height: 800 })
+  await page.locator('.cete_shell[data-narrow=true][data-sidebar=false]').waitFor()
   assert.ok(await inboxQuestion.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
   await inboxQuestion.getByRole('button', { name: 'Orders' }).click()
   await inboxQuestion.waitFor({ state: 'detached' })

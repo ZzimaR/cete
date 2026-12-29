@@ -80,10 +80,11 @@ function reportLimit(goal: GoalRecord) {
     const match = /^(?:please\s+)?(limit the (?:final )?report to|keep the (?:final )?report under)\s+([1-9]\d*)\s+(words?)$/iu.exec(sentence.trim())
       ?? /^(?:请)?(?:最终)?报告(?:字数)?\s*(不超过|最多|少于)\s*([1-9]\d*)\s*(字|词)$/u.exec(sentence.trim())
     if (!match) continue
-    if (limit) return
     const max = Number(match[2]) - (/under$|少于/iu.test(match[1]!) ? 1 : 0)
     if (!Number.isSafeInteger(max)) return
-    limit = { max, characters: match[3] === '字' }
+    const characters = match[3] === '字'
+    if (limit && (limit.max !== max || limit.characters !== characters)) return
+    limit = { max, characters }
   }
   return limit
 }
