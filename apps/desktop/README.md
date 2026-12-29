@@ -111,6 +111,7 @@ pnpm run desktop:test
 pnpm run desktop:pack
 pnpm run desktop:smoke
 pnpm run desktop:test:projects
+pnpm run desktop:test:conversation
 ```
 
 测试使用临时目录，不使用真实密钥。窗口测试运行时请不要移动鼠标，否则模拟的拖动会被打断。设置 `CETE_SHOTS` 可把截图保存到指定的本地目录。
@@ -254,6 +255,7 @@ Window tests start the real app and need a packaged build.
 pnpm run desktop:pack
 pnpm run desktop:smoke
 pnpm run desktop:test:projects
+pnpm run desktop:test:conversation
 ```
 
 Tests use disposable profiles without live credentials. Leave the mouse still while window tests run, or the simulated drags are interrupted. Set `CETE_SHOTS` to save screenshots to a local directory.

@@ -446,23 +446,27 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-family: var(--cete-mono); font-size: 12px;
 }
-/* Whole-pixel steps, like the avatars. */
+/* Pixel art needs more room than a line of text and turns uneven at 125%. Round shapes keep their form. */
 .cete_process_line > :is(.cete_bubbles, .cete_swimmer) { overflow: visible; fill: var(--cete-wave); stroke: none; }
-.cete_swimmer path:nth-child(3) { opacity: 0; }
+.cete_swimmer circle { fill: var(--cete-canvas); }
 @media (prefers-reduced-motion: no-preference) {
-  .cete_swimmer { animation: cete-swimmer 1.6s steps(1, end) infinite; }
-  .cete_swimmer path:nth-child(n+2) { animation: cete-tail .4s steps(1, end) infinite; }
-  .cete_swimmer path:nth-child(3) { animation-delay: -.2s; }
+  .cete_swimmer { animation: cete-swimmer 1.8s ease-in-out infinite; }
+  .cete_swimmer path:first-child { transform-origin: 7px 8px; animation: cete-tail .5s ease-in-out infinite alternate; }
   /* The next step takes the place of the last one instead of just replacing its words. */
   .cete_process[data-live] > .cete_process_line > :is(strong, .cete_process_target) { animation: cete_in var(--cete-move) var(--cete-ease) both; }
   .cete_process[data-live] .cete_step { animation: cete_in var(--cete-move) var(--cete-ease) both; }
-  .cete_bubbles path { animation: cete-bubble 1.6s steps(6, end) infinite; }
-  .cete_bubbles path:nth-child(2) { animation-duration: 1.2s; animation-delay: -.5s; }
-  .cete_bubbles path:nth-child(3) { animation-duration: 1.4s; animation-delay: -.9s; }
+  .cete_bubbles circle { animation: cete-bubble 2.4s cubic-bezier(.3, 0, .5, 1) infinite both; }
+  .cete_bubbles circle:nth-child(2) { animation-delay: -.8s; }
+  .cete_bubbles circle:nth-child(3) { animation-delay: -1.6s; }
 }
-@keyframes cete-swimmer { 0% { translate: 0 0; } 25% { translate: 1px -1px; } 50% { translate: 2px 0; } 75% { translate: 1px 1px; } }
-@keyframes cete-tail { 0% { opacity: 1; } 50% { opacity: 0; } }
-@keyframes cete-bubble { from { transform: translateY(3px); opacity: 1; } 70% { opacity: .9; } to { transform: translateY(-6px); opacity: 0; } }
+@keyframes cete-swimmer { 50% { transform: translate(1.5px, -.8px); } }
+@keyframes cete-tail { from { transform: scaleX(.65); } }
+@keyframes cete-bubble {
+  from { transform: translateY(5px); opacity: 0; }
+  25% { opacity: 1; }
+  75% { opacity: .8; }
+  to { transform: translateY(-9px); opacity: 0; }
+}
 
 /* ── Checklist and plan ─────────────────────────────────────────────────────── */
 .cete_plan { border: 1px solid var(--cete-line); border-radius: 16px; background: var(--cete-surface); min-width: 0; }
@@ -528,7 +532,7 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 .cete_process[open] > .cete_process_line, summary.cete_process_line:hover { color: var(--cete-fg-2); }
 .cete_process_body { display: flex; flex-direction: column; min-width: 0; padding: 2px 0 6px; }
 .cete_process_body .cete_steps > div { max-height: min(48vh, 480px); overflow-y: auto; }
-.cete_msg_actions { transition: opacity var(--cete-fast) ease; }
+.cete_msg_actions, .cete_msg_meta { transition: opacity var(--cete-fast) ease; }
 .cete_msg_actions .cete_icon_btn { width: 26px; height: 26px; }
 .cete_msg_meta {
   display: flex;
@@ -749,7 +753,8 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 
 /* With a mouse, the actions wait for the pointer. Touch screens always show them. */
 @media (hover: hover) and (pointer: fine) {
-  .cete_turn:not(:hover, :focus-within) .cete_msg_actions { opacity: 0; }
+  .cete_turn:not(:hover, :focus-within) .cete_msg_actions,
+  .cete_turn:not(:hover, :focus-within, :has(> .cete_process)) .cete_msg_meta { opacity: 0; }
 }
 
 .cete_jump:has(span) { width: auto; gap: 5px; padding: 0 12px; border-radius: 16px; color: var(--cete-accent); }

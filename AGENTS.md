@@ -70,6 +70,7 @@ Use Node.js 24 and pnpm 11 or later. Install once at the root with `pnpm install
 | While working | `pnpm run typecheck`, and `pnpm run build` before `pnpm run test`, because some tests load the built plugin |
 | Before every commit | `pnpm run verify:all`: boundaries, types, builds and tests for the plugin and Desktop |
 | Desktop windows, extensions or file tools changed | `pnpm run desktop:pack`, then `pnpm run desktop:smoke` and `pnpm run desktop:test:extensions` |
+| Desktop conversation status, scrolling, files or side questions changed | After packing, run `pnpm run desktop:test:conversation` |
 | Task recovery, heartbeats or expiry changed | `pnpm run test:long` |
 | Desktop usage, account screens, imports, help, sidebar preferences or capture changed | After packing, run `pnpm run desktop:test:utilities` |
 | Shared interface changed | Check it in the packed desktop app. The suites in `test/browser` still need a DSH Web host and are optional while the plugin is paused |

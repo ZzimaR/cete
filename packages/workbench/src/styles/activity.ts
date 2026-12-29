@@ -40,11 +40,12 @@ export const activityStyles = `
 .cete_side_body .cete_activity_empty > svg { color: var(--cete-fg-3); margin-bottom: 4px; }
 .cete_side_body .cete_activity_empty .cete_hero_title { font-size: 16px; }
 .cete_side_body .cete_activity_card { box-shadow: none; padding: 12px 0; background: none; border: none; border-radius: 0; border-bottom: 1px solid var(--cete-line); }
-.cete_side_files > div { display: flex; align-items: center; gap: 9px; font-size: 13px; padding: 7px 0; }
-.cete_side_files > div:first-child { justify-content: space-between; border-bottom: 1px solid var(--cete-line); margin-bottom: 8px; }
+.cete_side_files > div:first-child { display: flex; align-items: center; gap: 9px; font-size: 13px; padding: 7px 0; justify-content: space-between; border-bottom: 1px solid var(--cete-line); margin-bottom: 8px; }
 .cete_side_files :is(button, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_side_files .cete_text_action { padding: 0; display: flex; gap: 6px; align-items: center; }
 .cete_side_files svg { flex: none; }
+/* The panel scrolls by itself. */
+.cete_side_files > .cete_proj_file_list { max-height: none; }
 .cete_side_files p { margin: 18px 0; color: var(--cete-fg-3); font-size: 13px; }
 .cete_activity_wrap {
   display: flex;

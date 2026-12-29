@@ -39,19 +39,18 @@ function Plugin({ plugin, approve, cancel, manage, connect, added }: {
       {!approve && <button type="button" className="cete_btn" onClick={() => void create(() =>
         ceteApi.saveBot({ ...bot, mode: 'chat' }))}>{t("创建智能体")}</button>}
     </SettingRow>)}
-    {message && !problem && <Notice tone="success">{message}</Notice>}
-    {problem && <Notice tone="error">{problem}</Notice>}
-    {approve ? <Notice tone="warning" title={t("安装前请核对以上内容")} actions={<>
+    {(message || problem) && <div className="cete_set_block"><Notice tone={problem ? 'error' : 'success'}>{problem || message}</Notice></div>}
+    {approve ? <div className="cete_set_block"><Notice tone="warning" title={t("安装前请核对以上内容")} actions={<>
       <button type="button" className="cete_btn cete_btn_sm" onClick={cancel}>{t("取消")}</button>
       <button type="button" className="cete_btn cete_btn_sm" onClick={approve}>{t("确认安装")}</button>
     </>}>
       {t("安装或替换同名插件不会自动运行程序、访问网络或授权工具。服务需另行配置。")}
       {plugin.services.some(s => 'command' in s) && t("本地程序将以你的系统账户运行。")}
       {plugin.services.some(s => 'url' in s) && t("远程服务会收到你批准的工具参数。")}
-    </Notice> : confirm ? <Notice tone="warning" actions={<>
+    </Notice></div> : confirm ? <div className="cete_set_block"><Notice tone="warning" actions={<>
       <button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(false)}>{t("取消")}</button>
       <button type="button" className="cete_btn cete_btn_sm" onClick={() => void manage({ action: 'uninstall', id: plugin.id })}>{t("卸载")}</button>
-    </>}>{t("移除插件清单？单独配置的服务和已创建的副本会保留。")}</Notice> :
+    </>}>{t("移除插件清单？单独配置的服务和已创建的副本会保留。")}</Notice></div> :
       <div className="cete_extension_actions"><button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(true)}>{t("卸载")}</button></div>}
   </SettingGroup>
 }

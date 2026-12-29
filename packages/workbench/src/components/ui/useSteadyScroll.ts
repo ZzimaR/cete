@@ -3,6 +3,9 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 /** How far below the top edge the reading line sits. */
 const LINE = 40
 
+/** Opening a step takes a moment. Growth right after a click is the reader's own. */
+const OPENING = 600
+
 /** The innermost block on the line, or the next one when the line falls between two blocks. */
 function blockAt(root: Element, line: number): Element | undefined {
   let found: Element | undefined
@@ -23,6 +26,9 @@ function blockAt(root: Element, line: number): Element | undefined {
  * sidebar opens. Text wraps again at the new width, so the same scroll offset would
  * show an earlier part of the conversation.
  *
+ * New content below the last line also stays in view for a reader who was at the end,
+ * for example the changed files, which arrive after the reply.
+ *
  * Returns whether the size is changing right now. A panel that slides open rounds the
  * offset by a pixel between frames, which is not the reader moving up.
  */
@@ -33,6 +39,7 @@ export function useSteadyScroll(el: HTMLDivElement | null, followLatest: RefObje
     const thread = el?.firstElementChild
     if (!el || !thread) return
     size.current = { width: el.clientWidth, height: el.clientHeight }
+    let length = el.scrollHeight, clicked = -OPENING
     let place: { node: Element; at: number } | undefined
     const remember = () => {
       if (el.clientWidth !== size.current.width) return
@@ -50,8 +57,10 @@ export function useSteadyScroll(el: HTMLDivElement | null, followLatest: RefObje
       const wrapped = el.clientWidth !== size.current.width
       const resized = wrapped || el.clientHeight !== size.current.height
       size.current = { width: el.clientWidth, height: el.clientHeight }
+      const wasAtEnd = length - el.scrollTop - el.clientHeight <= 4
+      length = el.scrollHeight
       // Opening a step also changes the height. It must not move the step away.
-      if (!resized) return remember()
+      if (!resized && !(followLatest.current && wasAtEnd && performance.now() - clicked > OPENING)) return remember()
       if (followLatest.current) {
         el.scrollTop = el.scrollHeight
       } else if (wrapped && place?.node.isConnected) {
@@ -60,12 +69,15 @@ export function useSteadyScroll(el: HTMLDivElement | null, followLatest: RefObje
       }
       lastScrollTop.current = el.scrollTop
     })
+    const click = () => { clicked = performance.now() }
     observer.observe(el)
     observer.observe(thread)
     el.addEventListener('scroll', remember, { passive: true })
+    thread.addEventListener('click', click, true)
     return () => {
       observer.disconnect()
       el.removeEventListener('scroll', remember)
+      thread.removeEventListener('click', click, true)
     }
   }, [el, followLatest, lastScrollTop])
   return () => Boolean(el) && (el!.clientWidth !== size.current.width || el!.clientHeight !== size.current.height)

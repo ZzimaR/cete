@@ -236,10 +236,9 @@ export function MessageList({
       {model && <span>{model}</span>}
       {tokens && <span>{tokens}</span>}
     </span> : null
-    const above = Boolean(msg.reasoning || msg.steps?.length)
-    const processDetails = usage || above ? (
+    const processDetails = msg.reasoning || msg.steps?.length ? (
       <ReplyProcess key={String(expandedReplies)} reasoning={msg.reasoning} thinkingMs={msg.thinkingMs} steps={msg.steps ?? []} durationMs={msg.durationMs}
-        open={expandedReplies || (failed && !stopped) || wasWatched(msg)} usage={above ? undefined : usage} workspace={workspace}
+        open={expandedReplies || (failed && !stopped) || wasWatched(msg)} workspace={workspace}
         senderId={msg.senderId ?? (sender?.kind === 'bot' ? sender.id : undefined)} senderName={msg.senderName} />
     ) : null
     return (
@@ -267,7 +266,7 @@ export function MessageList({
           ) : null}
           <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
         </div>
-        {above && processDetails}
+        {processDetails}
         {msg.steps && <TodoList steps={msg.steps} latest={msg.id === lastMessage && !sending} />}
         <div className="cete_turn_body">
           {msg.outdatedBasis && <div className="cete_hint">{t("历史回复 · 共享结论已失效或待确认")}</div>}
@@ -315,8 +314,7 @@ export function MessageList({
               onOpenMemoryCenter={() => setMainView('memory')}
               onOpenSkillCenter={() => setMainView('skills')} />
           )}
-          {!above && processDetails}
-          {above && usage}
+          {usage}
           <MessageActions
             messageId={msg.id}
             text={msg.text}
@@ -364,7 +362,7 @@ export function MessageList({
           <span className="cete_turn_time">{formatTime(d.startedAt)}</span>
         </div>
         <ReplyProcess key={String(expandedReplies)} reasoning={d.reasoning} thinkingMs={d.thinkingMs} steps={d.steps}
-          live={{ startedAt: d.startedAt, reasoningStartedAt: d.reasoningStartedAt, writing: Boolean(d.text), reconnect: d.reconnect }}
+          live={d}
           open={expandedReplies || watched.current.get(d.botId)?.startedAt === d.startedAt}
           onToggle={open => {
             if (open) watched.current.set(d.botId, { startedAt: d.startedAt, known: new Set(messages.map(m => m.id)) })

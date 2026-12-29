@@ -1,4 +1,4 @@
-import { desktopPolicies } from '@cete/contracts/desktop.ts'
+import { defaultDesktopPolicy, desktopPolicies } from '@cete/contracts/desktop.ts'
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { AgentPermissionPreset } from '@cete/contracts/types.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
@@ -35,28 +35,28 @@ export function PermissionField({ desktop, permission, permissionPresets, openPe
     <div className="cete_field">
       <div className="cete_field_head_row">
         <span className="cete_label">{t("执行权限")}</span>
-        <button
+        {!desktop && <button
           type="button"
           className="cete_filter_pill cete_perm_default_btn"
           data-active={permission === ''}
           disabled={!permissionPresets.length && !permission}
           onClick={() => choose('')}
         >
-          {desktop ? t("跟随桌面默认设置") : t("跟随 DSH 默认设置")}
-        </button>
+          {t("跟随 DSH 默认设置")}
+        </button>}
       </div>
       <div className="cete_perm_grid" role="radiogroup" aria-label={t("执行权限")}>
         {choices.map((id, idx) => {
           const card = options[id]
           const available = permissionPresets.includes(id)
-          const active = permission === id
+          const active = (permission || (desktop ? defaultDesktopPolicy : '')) === id
           return (
             <button
               key={id}
               type="button"
               role="radio"
               aria-checked={active}
-              autoFocus={openPermissions && (active || (!permission && idx === 0))}
+              autoFocus={openPermissions && (active || (!desktop && !permission && idx === 0))}
               disabled={!available}
               className="cete_perm_card"
               data-active={active}

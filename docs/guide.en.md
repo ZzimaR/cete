@@ -244,7 +244,7 @@ Before you send, a line above the message box shows who will reply and whether t
 
 Teammates can consult each other with `cete_dm`. The current task can use the result. Write `@name` in a message to link to a teammate’s chat. Matching words in prose, filenames and code examples stay as written.
 
-The workbench supports text and image attachments, queue and handoff status, expandable reasoning and tool steps, cancellation, long-context compaction, and per-turn timeouts from 10 to 1800 seconds. A failed or interrupted speaker can resume without restarting completed speakers. Image input requires a compatible model.
+The workbench supports text and image attachments, queue and handoff status, expandable reasoning and tool steps, cancellation, long-context compaction, and a no-progress timeout that stops a reply with nothing new for 10 to 1800 seconds. A failed or interrupted speaker can resume without restarting completed speakers. Image input requires a compatible model.
 
 An agent's **Messages** and **Room activity** tabs show its direct messages and contributions across rooms. Select an activity item to return to the original room.
 

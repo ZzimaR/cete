@@ -24,10 +24,14 @@ export const previewStyles = `
 .cete_review_code [data-mark="-"] { color: var(--cete-err); }
 .cete_review_code [data-mark="@"] { color: var(--cete-fg-3); }
 .cete_side_question { display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.6; }
-.cete_side_question p { white-space: pre-wrap; margin: 0; }
-.cete_side_question [data-question=true] { align-self: flex-end; background: var(--cete-hover); padding: 9px 12px; border-radius: 10px; }
+.cete_side_question > article { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-bottom: 8px; }
+.cete_side_question > article > p { align-self: flex-end; margin: 0; background: var(--cete-hover); padding: 9px 12px; border-radius: 10px; white-space: pre-wrap; }
+.cete_side_question > form {
+  position: sticky; bottom: -20px; display: flex; flex-direction: column; gap: 10px;
+  padding-block: 8px 20px; background: var(--cete-canvas);
+}
 .cete_side_question textarea.cete_input { min-height: 76px; padding: 10px; resize: vertical; }
-.cete_side_question > button { align-self: flex-end; }
+.cete_side_question > form > button { align-self: flex-end; }
 .cete_file_preview .cete_document_tabs { height: 40px; flex: none; }
 .cete_preview_grip {
   position: absolute; z-index: 2; left: -4px; inset-block: 0; width: 8px;
