@@ -42,7 +42,8 @@ export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 
 }
 function encodeMessage(m: Message, id: ProviderId) {
   const text = m.content.flatMap(b => b.type === 'text' ? [b.text] : []).join('\n')
-  if (m.role === 'tool') return { role: m.role, content: text, tool_call_id: m.toolCallId }
+  // Chat Completions has no separate failure flag for tool results.
+  if (m.role === 'tool') return { role: m.role, content: m.isError ? '[Tool failed]\n' + text : text, tool_call_id: m.toolCallId }
   if (m.role === 'user' && m.content.some(b => b.type === 'image')) {
     return { role: m.role, content: m.content.map(b => b.type === 'image'
       ? { type: 'image_url', image_url: { url: b.attachment.url } } : b) }

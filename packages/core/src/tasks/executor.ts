@@ -57,6 +57,7 @@ function taskMemoryQueries(task: CollabTaskRecord, guidance: string): string[] {
 }
 
 export interface CollaborationContext {
+  noShell?: boolean
   decisionRefs?: RecallEvidence['decisionRefs']
   onDmActivity?: (botId: string, senderName: string, active: boolean) => void
   reviewOnly?: boolean

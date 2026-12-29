@@ -6,6 +6,7 @@
 
 ### 简体中文
 
+- 使用 Chat Completions 时，工具失败会明确告知模型。单独写一句「不要执行命令。」可在当前轮次隐藏终端工具，保留已授权的文件工具。
 - 修复侧栏长名称与置顶按钮重叠、点击个人头像时菜单缩动的问题。管家的默认名称和简介跟随界面语言，删除智能体移到概览。Windows 托盘预览会避开隐藏图标面板。
 - **DSH 插件单独维护。** 插件的代码、测试和发布流程移到 [`dsh-plugin` 分支](https://github.com/ZzimaR/cete/tree/dsh-plugin)，以后单独发布。这里只保留桌面版。已发布的插件不受影响，桌面版仍可从 DSH 导入数据。
 - **重做右侧面板。** 打开时先看到一张清单：文件、审查、终端、浏览器、任务列表、追问、命令记录和动态，群聊还有概览、流程和成果。点开的内容变成带图标、可以关闭的标签，旁边的「+」继续添加。每个会话记住自己的标签。窗口较窄时面板占满对话的位置，不再把页面挤乱。
@@ -90,6 +91,7 @@
 
 ### English
 
+- Chat Completions now marks failed tool results. A standalone “Do not use the shell.” hides shell tools for that turn while keeping permitted file tools available.
 - Long sidebar names now leave room for the pin button, and profile pictures stay still when pressed. The Butler’s default name and description follow the interface language. Delete agent moved to Overview. On Windows, tray previews leave space for hidden icons.
 - **The DSH plugin is maintained separately.** Its code, tests and release workflow moved to the [`dsh-plugin` branch](https://github.com/ZzimaR/cete/tree/dsh-plugin), and it will be released on its own. Only the desktop app remains here. Published plugin versions are not affected, and Desktop can still import data from DSH.
 - **New side panel.** It opens with a list: Files, Review, Terminal, Browser, Tasks, Ask, Command log and Activity, plus Overview, Flow and Results in rooms. What you open becomes a tab with an icon that can be closed, and **+** beside the tabs adds more. Each session keeps its own tabs. In a narrow window the panel takes the place of the conversation instead of squeezing the page.

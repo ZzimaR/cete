@@ -144,6 +144,31 @@ test('crash loops are bounded and reports contain no arbitrary log contents', t 
   assert.doesNotMatch(readFileSync(file, 'utf8'), /private/)
 })
 
+test('chat completions replay failed tool results distinctly even when the text matches a success', async t => {
+  const tools = createToolRegistry(() => true)
+  tools.register({ name: 'probe', description: 'test', parameters: { type: 'object', properties: {} },
+    execute: async () => 'report.txt' })
+  tools.register({ name: 'save', description: 'test', parameters: { type: 'object', properties: {} },
+    execute: async () => { throw Error('report.txt') } })
+  const tool_calls = ['probe', 'save'].map((name, index) => ({ index, id: name, function: { name, arguments: '{}' } }))
+  const requests = t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const { messages } = JSON.parse(String(init.body))
+    if (messages.length === 1) return reply(JSON.stringify({ choices: [{ delta: { tool_calls }, finish_reason: 'tool_calls' }] }), '[DONE]')
+    assert.deepEqual(messages.slice(-2), [
+      { role: 'tool', tool_call_id: 'probe', content: 'report.txt' },
+      { role: 'tool', tool_call_id: 'save', content: '[Tool failed]\nreport.txt' },
+    ])
+    return reply(words('done'), stop, '[DONE]')
+  })
+  const turn = createTurnRunner({
+    model: provider(), agentOptions: { model }, tools, sessionId: 'test',
+    signal: new AbortController().signal, maxToolSteps: () => 2, systemPrompt: () => '', middleware: () => [], emit() {}, frame() {},
+  })
+  turn.followup({ role: 'user', content: [{ type: 'text', text: 'probe and save' }] })
+  await turn.whenIdle()
+  assert.equal(requests.mock.callCount(), 2)
+})
+
 test('a throttled follow-up keeps the tool receipt and never repeats the tool', async t => {
   const tools = createToolRegistry(() => true)
   let writes = 0

@@ -39,7 +39,7 @@ function markNamedSteps(text: string, members: readonly { name: string }[]): str
 }
 
 export function maskQuotedText(text: string): string {
-  return text.replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"|`[^`\n]*`/gu, '…')
+  return text.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~|「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"|`[^`\n]*`/gu, '…')
 }
 
 /**

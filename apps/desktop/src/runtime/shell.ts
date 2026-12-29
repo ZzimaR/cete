@@ -123,7 +123,7 @@ export function shellTools({ shell, commands, scope, permits, approve, work, fin
 
   const run = tool(shell.name, [
     `Run a command in the workspace. ${shell.notes} Use workdir instead of changing directory. `,
-    'Prefer read, glob, grep, write and edit for files. Use this for tests, builds, git and other programs.',
+    'Use read, glob, grep, write and edit for files. Use this for tests, builds, git and other programs. If the user rules out shell commands, do not call this tool, even for inspection.',
     'Looking runs at once, without asking: git status, diff, log, show and branch, and listing or printing workspace files, optionally cut with head, tail or Select-Object. Protected files are left out of it. Variables, wildcards, scripts and redirections make a command need approval, so leave them out when you only look.',
     'Run one program per call and keep it short, so the user can approve each operation separately. The user can allow a kind of command, such as pnpm test, for the session, so call it the same plain way each time. Never put a secret in it. Nothing can answer a prompt, so pass flags such as --yes.',
     `A command that passes its timeout (${DEFAULT_TIMEOUT / 1000}s unless set, at most ${MAX_TIMEOUT / 1000}s) moves to the background and you are told when it ends.`,
