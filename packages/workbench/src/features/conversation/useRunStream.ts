@@ -1,5 +1,6 @@
 import { t } from '../../i18n/index.ts'
 import { failureText } from '../attention/failure.ts'
+import type { Chime } from '../attention/chime.ts'
 import { useEffect, useRef, type RefObject } from 'react'
 import type { ReplyOrder } from '@cete/contracts/speaker-plan.ts'
 import { quoteFields } from '@cete/contracts/quote.ts'
@@ -53,7 +54,8 @@ export function useRunStream(
   scrollRef: RefObject<HTMLDivElement | null>,
   setAtBottom: (value: boolean) => void,
   visible: boolean,
-  onFinish: (target: PublicBotRecord) => Promise<void>,
+  /** `ended` is missing when the user stopped the reply. */
+  onFinish: (target: PublicBotRecord, sessionKey: string, ended?: Chime) => Promise<void>,
 ) {
   const { key: sessionKey, sessionId, sendDraft } = scope
   const [sending, , , setSendingForId] = useConversationState(sessionKey, false)
@@ -120,6 +122,8 @@ export function useRunStream(
     let targetErrorSeen = false
     // A failed reply explains itself in the conversation. Repeat it in the banner only without one.
     let failureShown = false
+    let ended: Chime | undefined
+    let stopped = false
     let lastEvent = -1
     activeRequests.current.set(sessionKey, request)
     try {
@@ -205,6 +209,7 @@ export function useRunStream(
               if (ev.botId === targetId) targetErrorSeen = true
               if (message) failureShown = true
               if (message?.status !== 'aborted') playAvatarCue(ev.botId, 'error')
+              else stopped = true
             } else if (message?.status === 'done') {
               playAvatarCue(ev.botId, 'done')
             }
@@ -218,10 +223,12 @@ export function useRunStream(
             setDraftsForId(sessionKey, NO_DRAFTS)
             setRelayQueueForId(sessionKey, null)
             if (!failureShown) setBannerErrorForId(sessionKey, failureText(ev.error))
+            if (!stopped) ended = 'need'
             if (!targetErrorSeen && !request.controller.signal.aborted) playAvatarCue(targetId, 'error')
           } else if (ev.type === 'run-done') {
             setDraftsForId(sessionKey, NO_DRAFTS)
             setRelayQueueForId(sessionKey, null)
+            if (!ev.replies.some(reply => reply.status === 'aborted')) ended = ev.replies.some(reply => reply.status === 'error') ? 'need' : 'done'
             if (target.kind === 'room') {
               playAvatarCue(targetId, ev.replies.some(reply => reply.status === 'error') ? 'error' : 'done')
             }
@@ -238,7 +245,7 @@ export function useRunStream(
       setDraftsForId(sessionKey, NO_DRAFTS)
       setRelayQueueForId(sessionKey, null)
       setRunForId(sessionKey, null)
-      await onFinish(target)
+      await onFinish(target, sessionKey, ended)
     }
   }
 
@@ -265,7 +272,7 @@ export function useRunStream(
         setRunForId(id, { targetId: target.id, speakerId: target.id, phase: 'thinking', waiting: Boolean(next.active.waitingFor), label })
         setSendingForId(id, true)
       } else if (previous?.active || submitted || (previous && previous.revision !== next.revision)) {
-        void onFinish(target)
+        void onFinish(target, id)
         setRunForId(id, null)
         setSendingForId(id, false)
       }

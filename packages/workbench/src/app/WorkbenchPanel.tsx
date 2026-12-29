@@ -42,6 +42,7 @@ import { TasksInboxPanel } from '../features/tasks/TasksInboxPanel.tsx'
 import { DeliveryPreview } from '../features/workspace/DeliveryPreview.tsx'
 import { ProjectDrawer } from '../features/workspace/ProjectDrawer.tsx'
 import { attentionIndicators } from '../features/attention/indicators.ts'
+import { playChime } from '../features/attention/chime.ts'
 import { useNavigation } from './useNavigation.ts'
 import { ensureCeteStyles } from '../styles/index.ts'
 import { DamageNotice } from '../features/attention/DamageNotice.tsx'
@@ -172,7 +173,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const { pendingSuggestions, refreshPendingSuggestions } = usePendingSuggestions(mainView === 'chat' && !sessionState.unavailable && sessionState.active?.contextMode !== 'clean' && !sessionState.active?.draft ? selectedId : '', sessionId)
 
   const conversation = useRunStream(selectedId, sessionState.scope, selectedBot, scrollRef,
-    setAtBottom, !sessionState.unavailable, async target => {
+    setAtBottom, !sessionState.unavailable, async (target, session, ended) => {
+      if (ended && window.ceteDesktop && !sessionState.sorted.find(row => row.id === session)?.muted) playChime(ended)
       await refreshAll()
       void sessionState.refresh(target.id)
       void refreshPendingSuggestions(target.id)
@@ -412,7 +414,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const attention = useAttention([...runs.values()].filter(Boolean).length, () => {
     void refreshAll()
     void sessions.refresh(selectedIdRef.current)
-  })
+  }, () => { if (window.ceteDesktop) playChime('need') })
   const openAttention = (target: string, session?: string) => {
     if (selectItem(target)) sessions.choose(target, session ?? legacySessionId(target))
   }

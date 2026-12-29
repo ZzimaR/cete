@@ -66,6 +66,22 @@ export function Choice<T extends string | number>({ label, hint, value, options,
   </div>
 }
 
+/** Dragging only previews the number. The value is saved when the handle is released. */
+export function Slider({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  const [draft, setDraft] = useState<number>()
+  const commit = () => {
+    if (draft === undefined) return
+    setDraft(undefined)
+    onChange(draft)
+  }
+  const shown = draft ?? value
+  return <SettingRow label={label}>
+    <input type="range" className="cete_set_slider" aria-label={label} min={0} max={100} step={5} value={shown}
+      onChange={event => setDraft(Number(event.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+    <output className="cete_set_value">{shown}%</output>
+  </SettingRow>
+}
+
 /** Choices that need a sentence each, one per line. */
 export function RadioList<T extends string>({ label, value, options, onChange, disabled }: {
   label: string; value: T; options: ReadonlyArray<{ value: T; label: string; hint: ReactNode }>
