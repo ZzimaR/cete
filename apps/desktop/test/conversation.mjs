@@ -132,6 +132,9 @@ try {
     const bottomOf = locator => locator.evaluate(el => el.getBoundingClientRect().bottom)
     const composerTop = () => page.locator('.cete_composer').evaluate(el => el.getBoundingClientRect().top)
     assert.ok(await bottomOf(card) <= await composerTop(), 'The changed files hide behind the composer')
+    const edges = locator => locator.evaluate(el => { const { left, right } = el.getBoundingClientRect(); return [Math.round(left), Math.round(right)] })
+    assert.deepEqual(await edges(card), await edges(page.locator('.cete_composer')), 'The changed files share their edges with the composer')
+    assert.equal((await edges(page.locator('.cete_turn_body > .cete_md').last()))[0], (await edges(card))[0])
     await shot('changes')
     // Content that grows after the reply stays in view, but a step the reader opens does not move away.
     const grow = height => page.locator('.cete_changes').evaluate((el, value) => { el.style.minHeight = value }, height)

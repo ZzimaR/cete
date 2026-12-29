@@ -56,6 +56,8 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, duratio
   const time = elapsed && elapsed >= 1000 ? formatSeconds(elapsed) : ''
   const errors = failed.length > 0 && <span className="cete_process_failed">{t("{count} 项失败", { count: failed.length })}</span>
 
+  const summary = processSummary(steps)
+
   const line = live ? <>
     {waiting ? null : current ? <Swimmer /> : <Bubbles />}
     {current ? <>
@@ -75,7 +77,7 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, duratio
   </> : <>
     {steps.length ? <>
       {time && <strong>{t("用时 {duration}", { duration: time })}</strong>}
-      <span>{processSummary(steps)}</span>
+      {summary && <span>{summary}</span>}
       {errors}
     </> : <span>{thinkingMs ? t("思考了 {duration}", { duration: formatDuration(thinkingMs) }) : t("思考过程")}</span>}
   </>

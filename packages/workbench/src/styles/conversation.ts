@@ -368,6 +368,7 @@ export const conversationStyles = `
 .cete_edit_inline_acts .cete_btn:not(.cete_btn_primary):hover { background: var(--cete-hover); }
 .cete_user_bubble .cete_att_list:first-child { margin-top: 0; }
 
+/* The portrait sits in this line, so everything below shares its left edge with the message box. */
 .cete_turn_head {
   position: relative;
   padding-inline-end: 0;
@@ -393,8 +394,6 @@ export const conversationStyles = `
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
-.cete_turn_body > .cete_md,
-.cete_streaming { padding-left: 1px; }
 .cete_streaming > .cete_md { display: inline; }
 .cete_streaming > .cete_md > p:last-child { display: inline; }
 /* Block markdown must not push the cursor onto its own empty line. */
@@ -737,12 +736,6 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 .cete_profile p { font-size: 13px; line-height: 1.6; color: var(--cete-fg-2); overflow-wrap: anywhere; }
 .cete_profile .cete_workspace_actions { justify-content: flex-start; margin-top: 16px; gap: 7px; flex-wrap: wrap; }
 .cete_profile .cete_btn { padding-inline: 9px; }
-@container conversation (min-width: 460px) {
-  .cete_turn[data-role=bot]:has(> .cete_turn_head > :is(.cete_profile_trigger, .cete_av)) { padding-inline-start: 40px; }
-  .cete_turn[data-role=bot] > .cete_turn_head > :is(.cete_profile_trigger, .cete_av) { position: absolute; inset-inline-start: -40px; top: 0; }
-  /* Beside the portrait, the name needs only its own line. */
-  .cete_turn[data-role=bot] > .cete_turn_head:has(> :is(.cete_profile_trigger, .cete_av)) { min-height: 24px; margin-bottom: 3px; }
-}
 @container conversation (max-width: 440px) {
   .cete_shell .cete_edit_inline textarea.cete_textarea { font-size: 16px; }
   .cete_process_line { min-height: 36px; }
