@@ -258,6 +258,8 @@ See [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents)
 
 ## Day-to-day use
 
+In Settings → Tools and plugins, add a service, test it, choose tools and agents, then save and enable. Review the manifest before installing from a folder or the marketplace. See [Extensions](../apps/desktop/EXTENSIONS.md#english).
+
 Use the plus beside your agents or rooms to start from scratch. Templates remain available in the recruitment dialog.
 
 Open the panel at the top right of a chat for files, changes from this turn and subtasks. On desktop, compare a Git root with HEAD, including new files that Git does not ignore. Only readable UTF-8 text files up to 1 MB are compared, with up to 300 entries. Terminal shows retained commands and output since startup and lets you stop running commands. Ask creates a read-only branch on first send. Switching tabs stops an active follow-up. Continue saved conversations from the session list.

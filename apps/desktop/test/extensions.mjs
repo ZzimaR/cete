@@ -1,3 +1,4 @@
+import { executablePath } from './packed.mjs'
 // End-to-end extension test. Only the local fixture page, private test window and example MCP process are used.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -72,7 +73,7 @@ const child = spawn(executable, ['-NoProfile', '-NonInteractive', '-STA', '-Comm
 let app
 try {
   app = await electron.launch({
-    executablePath: resolve('apps/desktop/out/Cete-win32-x64/Cete.exe'), args: ['--lang=zh-CN'],
+    executablePath, args: ['--lang=zh-CN'],
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile },
   })
   const page = await app.firstWindow()

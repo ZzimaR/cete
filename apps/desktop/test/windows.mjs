@@ -1,3 +1,4 @@
+import { executablePath } from './packed.mjs'
 // Run from the repository root after desktop:pack. No network or user profile needed.
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
@@ -9,7 +10,6 @@ import assert from 'node:assert/strict'
 
 const sandbox = mkdtempSync(join(tmpdir(), 'cete-electron-'))
 const profile = join(sandbox, 'profile')
-const executablePath = resolve('apps/desktop/out/Cete-win32-x64/Cete.exe')
 const errors = []
 async function reopen(app) {
   const original = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].id)
@@ -580,7 +580,7 @@ try {
     await openSettings()
     const tabs = page.locator('.cete_set_tabs button')
     await tabs.first().waitFor()
-    assert.deepEqual(await tabs.allInnerTexts(), ['模型', '智能体默认值', '外观', '输入与通知', '数据'])
+    assert.deepEqual(await tabs.allInnerTexts(), ['模型', '智能体默认值', '外观', '输入与通知', '工具与插件', '数据'])
     for (const [i, tab] of (await tabs.all()).entries()) {
       await tab.click()
       await page.locator('.cete_set_body').waitFor()

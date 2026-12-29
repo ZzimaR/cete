@@ -9,6 +9,7 @@ export type TraySummary = {
 }
 
 export type Command =
+  | { kind: 'extensions'; servers: import('./extensions/services.ts').ActiveServer[] }
   | { kind: 'page'; id: number; text?: string }
   | { kind: 'overview' }
   | { kind: 'configure'; settings: DesktopSettings; keys: Record<string, string>; language: Language }

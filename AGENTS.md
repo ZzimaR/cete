@@ -73,6 +73,8 @@ Use Node.js 24 and pnpm 11 or later. Install once at the root with `pnpm install
 | Task recovery, heartbeats or expiry changed | `pnpm run test:long` |
 | Shared interface changed | Check it in the packed desktop app. The suites in `test/browser` still need a DSH Web host and are optional while the plugin is paused |
 
+Set `CETE_TEST_PACKAGE=1` for packaging and desktop tests when the regular build is in use. Tests then use `apps/desktop/out/test` and leave the open app intact.
+
 Report what you ran and what you could not run.
 
 ## Commits, PRs and releases

@@ -1,5 +1,5 @@
 import {
-  app, BrowserWindow, nativeTheme, dialog, ipcMain, Menu, Notification, protocol, session, shell, Tray, utilityProcess,
+  app, safeStorage, BrowserWindow, nativeTheme, dialog, ipcMain, Menu, Notification, protocol, session, shell, Tray, utilityProcess,
   type IpcMainInvokeEvent, type UtilityProcess,
 } from 'electron'
 import { writeFile } from 'node:fs/promises'
@@ -9,7 +9,8 @@ import { readFileSync, renameSync } from 'node:fs'
 import { BackupManager } from './backup.ts'
 import { createReader } from './browser.ts'
 import { attachPeek } from './tray.ts'
-import { Preferences } from './settings.ts'
+import { ExtensionRegistry } from '../extensions/registry.ts'
+import { Preferences, encryptKey } from './settings.ts'
 import { checkConnection } from '../runtime/deepseek.ts'
 import type { Command, Failure, Reply, TrayAppearance } from '../transport.ts'
 import { defaultTheme, isThemeName, themes } from '@cete/workbench/themes'
@@ -50,6 +51,7 @@ let tray: Tray | undefined
 let appearance: TrayAppearance = { language: 'zh', theme: 'system', palette: defaultTheme }
 let peek: ReturnType<typeof attachPeek> | undefined
 let preferences: Preferences
+let integrations: ExtensionRegistry
 let worker: UtilityProcess | undefined
 let reader: ReturnType<typeof createReader> | undefined
 let quitting = false
@@ -252,6 +254,20 @@ function registerSettings(backups: BackupManager) {
     if (result.canceled || !result.filePaths[0]) return
     return backups.preview(mode, result.filePaths[0])
   })
+  integrations = new ExtensionRegistry(app.getPath('userData'), {
+    choose: async program => {
+      const choice = await dialog.showOpenDialog(window!, { properties: [program ? 'openFile' : 'openDirectory'] })
+      return choice.canceled ? undefined : choice.filePaths[0]
+    },
+    share: async plugin => {
+      const choice = await dialog.showSaveDialog(window!, { defaultPath: 'manifest.json' })
+      if (!choice.canceled && choice.filePath) await writeFile(choice.filePath, JSON.stringify(plugin, null, 2), { mode: 0o600 })
+    },
+    seal: value => encryptKey(value).encryptedKey,
+    open: value => safeStorage.decryptString(Buffer.from(value, 'base64')),
+    update: servers => post({ kind: 'extensions', servers }),
+  })
+  ipcMain.handle('extensions:manage', (event, input) => { trusted(event); return integrations.manage(input) })
   ipcMain.handle('settings:get', event => { trusted(event); return preferences.publicSettings() })
   ipcMain.handle('settings:save', (event, patch: SettingsPatch) => {
     trusted(event)
@@ -441,7 +457,7 @@ function launchWorker() {
     if (delay === undefined) showFailure(ready ? 'worker' : 'start')
     else setTimeout(launchWorker, delay)
   })
-  try { configure() } catch { failure = 'start'; child.kill() }
+  try { configure(); post({ kind: 'extensions', servers: integrations.active() }) } catch { failure = 'start'; child.kill() }
 }
 
 async function start() {

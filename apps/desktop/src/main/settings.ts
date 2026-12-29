@@ -73,7 +73,7 @@ function setOffered(id: ProviderId, profile: Profile, raw: unknown) {
   if (!enabled.includes(profile.model)) profile.model = enabled[0]!
 }
 
-function encryptKey(key: string): { encryptedKey?: string; storage: CredentialStorage } {
+export function encryptKey(key: string): { encryptedKey?: string; storage: CredentialStorage } {
   if (!key) return { storage: 'none' }
   if (safeStorage.isEncryptionAvailable() &&
     (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text')) {

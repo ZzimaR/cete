@@ -42,13 +42,15 @@ test('an approved MCP tool starts a real plugin and returns its result, invalid 
   const profile = testTempDir(t, 'cete-extensions-')
   writeFileSync(join(profile, 'extensions.json'), JSON.stringify([plugin]))
   let approvals = 0
-  const [tool] = extensionCatalog(profile, async ask => {
+  const catalog = extensionCatalog(profile, async ask => {
     assert.equal(ask.kind, 'tool')
     assert.equal(ask.canRemember, undefined)
     assert.ok(ask.detail.includes('count_words'))
     approvals++
     return true
-  }, async () => '', invalid).extensions()
+  }, async () => '', invalid)
+  t.after(() => catalog.dispose())
+  const [tool] = catalog.extensions()
   await assert.rejects(invoke(tool!, { text: 4 }))
   await assert.rejects(invoke(tool!, { text: 'sk-' + 'x'.repeat(24) }))
   assert.equal(approvals, 0)

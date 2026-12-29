@@ -1,3 +1,4 @@
+import { executablePath } from './packed.mjs'
 // Exercise the packaged renderer, preload, worker routes and real on-disk versions.
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
@@ -35,7 +36,7 @@ try {
   store.openProject(alpha)
   await runtime.dispose()
   app = await electron.launch({
-    executablePath: resolve('apps/desktop/out/Cete-win32-x64/Cete.exe'), args: ['--lang=zh-CN'],
+    executablePath, args: ['--lang=zh-CN'],
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile },
   })
   const page = await app.firstWindow()

@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 桌面版新增「工具与插件」，可接入本地和远程 MCP，逐项授权、安装和分享插件清单，并在安装前校验市场下载。
+
 - 会话侧栏统一文件、分段审查、命令、子任务和只读追问，群聊保留流程与成果。侧栏常显新建智能体和群聊的加号。
 
 - **桌面会话管理。** 右键或按 `Shift+F10` 管理标签、未读、免打扰、复制与导出。侧栏可按颜色筛选、收起全部和定位会话。
@@ -49,6 +51,8 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Desktop adds Tools and plugins for local and remote MCP, per-tool grants, manifest installation and sharing, and verified marketplace downloads.
 
 - The conversation panel brings together files, multi-hunk reviews, commands, subtasks and read-only follow-ups. Rooms keep their workflow and results. Persistent plus buttons create agents and rooms from the sidebar.
 
