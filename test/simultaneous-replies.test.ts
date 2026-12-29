@@ -12,6 +12,7 @@ interface Call {
   tools: string[]
   reply: (text: string) => void
   fail: (message: string) => void
+  handoff: (bot: string) => void
 }
 
 /** Every model call waits until the test answers it, so overlap is observed instead of timed. */
@@ -30,14 +31,20 @@ function setup(t: TestContext, roomMode: 'relay' | 'coordinator' | 'roundtable' 
       }
       const name = /You are bot (\w+)\./.exec(input.system ?? '')![1]!
       yield { type: 'text-delta', index: 0, text: `${name} partial` }
-      const answer = await new Promise<{ text?: string; error?: string }>(resolve => {
+      const answer = await new Promise<{ text?: string; error?: string; handoff?: string }>(resolve => {
         input.signal?.addEventListener('abort', () => resolve({}), { once: true })
         calls.push({
           name, input: JSON.stringify(input.messages), tools: (input.tools ?? []).map(tool => tool.name),
-          reply: text => resolve({ text }), fail: error => resolve({ error }),
+          reply: text => resolve({ text }), fail: error => resolve({ error }), handoff: bot => resolve({ handoff: bot }),
         })
       })
       if (answer.error) throw new Error(answer.error)
+      if (answer.handoff) {
+        yield { type: 'block-end', index: 1, block: { type: 'tool-call', id: 'transfer', name: 'cete_handoff',
+          arguments: JSON.stringify({ bot: answer.handoff, reason: 'Please review' }) } }
+        yield { type: 'finish', reason: { kind: 'tool-calls' } }
+        return
+      }
       if (input.signal?.aborted) {
         yield { type: 'finish', reason: { kind: 'aborted' } }
         return
@@ -97,6 +104,57 @@ for (const mode of ['relay', 'coordinator', 'once', 'roundtable'] as const) {
     assert.equal(routed(), 0, 'mentions never go through the router')
   })
 }
+
+test('room routing cannot fall back to a member the user excluded', async t => {
+  const { runtime, room, waitFor } = setup(t)
+  const asked = runtime.ask({ botIdOrName: room.id, text: 'Fix login without @Moby and @Lumi' })
+  const [call] = await waitFor(1)
+  assert.equal(call!.name, 'Orca')
+  call!.reply('done')
+  assert.deepEqual((await asked).replies.map(reply => reply.senderName), ['Orca'])
+})
+
+test('a public handoff cannot bring back an excluded teammate, even on retry', async t => {
+  const { runtime, room, calls, waitFor } = setup(t)
+  const asked = runtime.ask({ botIdOrName: room.id, text: '@Moby fix login without @Lumi', signal: AbortSignal.timeout(5000) })
+  const attempt = async (offset: number) => {
+    await waitFor(offset + 1)
+    const call = calls[offset]!
+    assert.equal(call.name, 'Moby')
+    assert.ok(call.tools.includes('cete_handoff'))
+    call.handoff('Lumi')
+    await waitFor(offset + 2)
+    assert.match(calls[offset + 1]!.input, /teammate not found/)
+    return calls[offset + 1]!
+  }
+  ;(await attempt(0)).fail('HTTP 503')
+  const failed = (await asked).replies[0]!
+  const retry = runtime.ask({ botIdOrName: room.id, text: '', resumeFromMessageId: failed.id, signal: AbortSignal.timeout(5000) })
+  ;(await attempt(2)).reply('done')
+  assert.deepEqual((await retry).replies.map(m => m.senderName), ['Moby'])
+})
+
+test('retrying a reply does not invite an excluded coordinator to summarize', async t => {
+  const { runtime, room, calls, waitFor } = setup(t, 'coordinator')
+  const asked = runtime.ask({ botIdOrName: room.id, text: '@Lumi fix login without @Moby' })
+  await waitFor(1)
+  calls[0]!.fail('HTTP 503')
+  const failed = (await asked).replies[0]!
+  const retry = runtime.ask({ botIdOrName: room.id, text: '', resumeFromMessageId: failed.id, signal: AbortSignal.timeout(5000) })
+  await waitFor(2)
+  calls[1]!.reply('done')
+  assert.deepEqual((await retry).replies.map(m => m.senderName), ['Lumi'])
+})
+
+test('excluding the entire room fails before saving or routing', async t => {
+  const { runtime, store, room, calls, routed } = setup(t)
+  await assert.rejects(runtime.ask({
+    botIdOrName: room.id, text: '不要让 @Moby、@Lumi 和 @Orca 参与', signal: AbortSignal.timeout(2000),
+  }), { code: 'CETE_INVALID_ARGS' })
+  assert.equal(routed(), 0)
+  assert.equal(calls.length, 0)
+  assert.equal(store.getMessages(room.id).length, 0)
+})
 
 test('a stated order runs in stages and later members read earlier results', async t => {
   const { runtime, room, waitFor } = setup(t)
@@ -164,6 +222,26 @@ test('one failure keeps the other reply, is reported, and retries without the si
   assert.deepEqual(replies[0]!.together, failed.together)
   assert.deepEqual(inAddressedOrder(saved()).map(message => [message.senderName, message.status]), [['Moby', 'done'], ['Lumi', 'done']])
   assert.equal(store.listFailures().length, 0)
+})
+
+test('retry rejects a former room member without replacing the original failure', async t => {
+  const { runtime, store, room, ids, waitFor, saved, calls } = setup(t)
+  const asked = runtime.ask({ botIdOrName: room.id, text: '@Moby @Lumi 比较方案' })
+  await waitFor(2)
+  calls.find(call => call.name === 'Lumi')!.reply('kept')
+  calls.find(call => call.name === 'Moby')!.fail('HTTP 503')
+  await asked
+  const before = saved()
+  const failed = before.find(reply => reply.status === 'error')!
+  assert.equal(failed.senderId, ids.Moby)
+  store.saveBot({ ...room, memberIds: room.memberIds.filter(id => id !== failed.senderId) })
+  assert.ok(store.getBot(ids.Moby!))
+
+  await assert.rejects(runtime.ask({
+    botIdOrName: room.id, text: '', resumeFromMessageId: failed.id, signal: AbortSignal.timeout(2000),
+  }), { code: 'CETE_NOT_FOUND' })
+  assert.equal(calls.length, 2)
+  assert.deepEqual(saved(), before)
 })
 
 test('stopping ends every live reply and keeps what each had written', async t => {

@@ -6,6 +6,7 @@
 
 ### 简体中文
 
+- 对话头像与输入框内的文字左对齐，宽屏下名字、正文和文件卡片另起一列。群聊切换回复顺序时不再叫回明确排除的成员，重试前会检查发言人是否仍在群内。
 - 使用 Chat Completions 时，工具失败会明确告知模型。单独写一句「不要执行命令。」可在当前轮次隐藏终端工具，保留已授权的文件工具。
 - 修复侧栏长名称与置顶按钮重叠、点击个人头像时菜单缩动的问题。管家的默认名称和简介跟随界面语言，删除智能体移到概览。Windows 托盘预览会避开隐藏图标面板。
 - **DSH 插件单独维护。** 插件的代码、测试和发布流程移到 [`dsh-plugin` 分支](https://github.com/ZzimaR/cete/tree/dsh-plugin)，以后单独发布。这里只保留桌面版。已发布的插件不受影响，桌面版仍可从 DSH 导入数据。
@@ -91,6 +92,7 @@
 
 ### English
 
+- Portraits align with the composer text. Names, replies and file cards share a second column on wide screens. Changing reply order keeps explicitly excluded members out, and retry checks that the speaker still belongs to the room.
 - Chat Completions now marks failed tool results. A standalone “Do not use the shell.” hides shell tools for that turn while keeping permitted file tools available.
 - Long sidebar names now leave room for the pin button, and profile pictures stay still when pressed. The Butler’s default name and description follow the interface language. Delete agent moved to Overview. On Windows, tray previews leave space for hidden icons.
 - **The DSH plugin is maintained separately.** Its code, tests and release workflow moved to the [`dsh-plugin` branch](https://github.com/ZzimaR/cete/tree/dsh-plugin), and it will be released on its own. Only the desktop app remains here. Published plugin versions are not affected, and Desktop can still import data from DSH.

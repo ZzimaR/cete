@@ -3,7 +3,7 @@ import { formatQuotedContext, sanitizeQuotes } from '@cete/contracts/quote.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import { inAddressedOrder } from '@cete/contracts/sessions/reply-group.ts'
 import { roomTurns, settings, withinLimits } from '@cete/contracts/settings.ts'
-import { planSpeakers, type ReplyOrder } from '@cete/contracts/speaker-plan.ts'
+import { planRoomReply, type ReplyOrder } from '@cete/contracts/speaker-plan.ts'
 import {
   DEFAULT_ROOM_MODE, type BotRecord, type CeteStreamEvent, type DispatchMode,
   type MessageQuote, type MessageRecord, type OutgoingMessage, type RoomMode,
@@ -107,6 +107,7 @@ interface Opening {
   speakers: BotRecord[]
   queue: QueuedTurn[]
   pendingSynthesis: boolean
+  excluded?: ReadonlySet<BotRecord>
   resume?: { messageId: string; history: MessageRecord[]; context: MessageRecord['resumeContext'] }
 }
 
@@ -306,14 +307,15 @@ export class ConversationRuns {
     const { store } = this.host.services
     const checkpoint = store.getResumeContext(historyTarget(target.id, sessionId), messageId)
     const { failedMsg, prevUser, preceding } = checkpoint
+    const excluded = target.kind === 'room' ? planRoomReply(prevUser.text, members).excluded : undefined
     const speaker = target.kind === 'room'
-      ? (members.find(m => m.id === failedMsg.senderId) ?? (failedMsg.senderId ? store.getBot(failedMsg.senderId) : undefined))
+      ? members.find(m => m.id === failedMsg.senderId && !excluded?.has(m))
       : target
     if (!speaker || speaker.kind !== 'bot') {
-      throw new CeteError('Original speaker is no longer available to resume.', 'CETE_NOT_FOUND')
+      throw new CeteError('原发言人已无法参与本轮对话，请重新指定成员。', 'CETE_NOT_FOUND')
     }
     const opening: Opening = {
-      userMessage: prevUser,
+      userMessage: prevUser, excluded,
       taskContent: this.taskContent(prevUser),
       speakers: [speaker],
       queue: [{
@@ -335,6 +337,10 @@ export class ConversationRuns {
   /** Save the user message, then choose the speakers or hand the work to background tasks. */
   private async open(request: Request): Promise<Opening | { userMessage: MessageRecord; reply: MessageRecord }> {
     const { runId, sessionId, target, review, text, attachments, options, signal, emit } = request
+    const plan = target.kind === 'room' ? planRoomReply(text, request.members, options.replyOrder) : undefined
+    if (plan && request.dispatch === 'chat' && plan.excluded.size === request.members.length) {
+      throw new CeteError('所有群成员都被排除了，请至少保留一位成员回复。', 'CETE_INVALID_ARGS')
+    }
     const skills = [...new Set((options.explicitSkillIds ?? []).map(s => String(s).trim()).filter(Boolean))]
     const userMessage = this.host.services.store.appendMessage(historyTarget(target.id, sessionId), {
       role: 'user',
@@ -357,22 +363,23 @@ export class ConversationRuns {
     const hostToolNames = new Set(this.host.catalog.list().map(t => t.name))
     signal.throwIfAborted()
     const mentions = target.kind === 'room' ? extractExplicitRoomMentions(text, request.members) : []
-    const { speakers, stages } = await this.chooseSpeakers(request, mentions, hostToolNames)
+    const { speakers, stages } = plan ? await this.chooseSpeakers(request, mentions, hostToolNames, plan)
+      : { speakers: [target], stages: [[target]] }
     if (signal.aborted) throw new CeteError('Run cancelled.', 'CETE_ABORTED')
     const taskContent = this.taskContent(review ? { ...userMessage, text: review.objective } : userMessage)
     const reply = this.handOver(request, userMessage, taskContent, speakers, mentions)
     return reply ? { userMessage, reply }
-      : { userMessage, taskContent, speakers, queue: openingTurns(stages), pendingSynthesis: false }
+      : { userMessage, taskContent, speakers, queue: openingTurns(stages), pendingSynthesis: false,
+        excluded: request.dispatch === 'chat' ? plan?.excluded : undefined }
   }
 
   /** Members in one stage answer together. Stages answer in turn. */
   private async chooseSpeakers(
-    { sessionId, target, members, roomMode, dispatch, review, text, options, cfg, signal }: Request,
+    { sessionId, target, members, roomMode, dispatch, review, text, cfg, signal }: Request,
     mentions: BotRecord[], hostToolNames: ReadonlySet<string>,
+    { stages: planned, excluded }: ReturnType<typeof planRoomReply<BotRecord>>,
   ): Promise<{ speakers: BotRecord[]; stages: BotRecord[][] }> {
-    if (target.kind !== 'room') return { speakers: [target], stages: [[target]] }
     // The user's own choice of speakers. A router could return fewer and drop someone silently.
-    const planned = planSpeakers(text, members, options.replyOrder)
     const addressed = [...new Set(planned.flat())]
     const together = (speakers: BotRecord[]) => ({ speakers, stages: [speakers] })
     const inPlannedOrder = (speakers: BotRecord[]) => ({ speakers, stages: planned.length ? planned : [speakers] })
@@ -381,8 +388,10 @@ export class ConversationRuns {
     if (addressed.length) return inPlannedOrder(addressed)
     if (roomMode === 'coordinator' && !mentions.length) return together([members[0]!])
     if (roomMode === 'relay' || mentions.length) {
+      // Both semantic routing and the local fallback must respect the same exclusions.
+      const eligible = (bot: BotRecord) => dispatch !== 'chat' || !excluded.has(bot)
       return together(await routeRoomSpeakers(
-        this.host.services, target, members, text, hostToolNames, cfg, signal, mentions, sessionId,
+        this.host.services, target, members.filter(eligible), text, hostToolNames, cfg, signal, mentions.filter(eligible), sessionId,
       ))
     }
     // Independent first views, then a discussion. Single-round members answer in turn.
@@ -435,6 +444,13 @@ export class ConversationRuns {
   private async takeAllTurns(
     request: Request, opening: Opening, cleanContext: boolean, removePassedReply: SpeakerRun['removePassedReply'],
   ): Promise<MessageRecord[]> {
+    // A handoff, private consultation or final summary uses the same roster as the opening reply.
+    const { excluded } = opening
+    if (excluded?.size) request = {
+      ...request,
+      members: request.members.filter(member => !excluded.has(member)),
+      coordinator: request.coordinator && excluded.has(request.coordinator) ? undefined : request.coordinator,
+    }
     const { runId, target, roomMode, coordinator, options, cfg, signal, emit } = request
     const { userMessage, speakers, queue, resume } = opening
     const room = target.kind === 'room'

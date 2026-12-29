@@ -1,6 +1,8 @@
 /** Messages written by the host. `{a}`, `{b}` and `{c}` stand for the parts it fills in. */
 export const enHost: Record<string, string> = {
   "ChatGPT 用量受限，可重试时间 {a}": "ChatGPT usage limit reached. Retry after {a}",
+  "原发言人已无法参与本轮对话，请重新指定成员。": "The original speaker can no longer take this turn. Choose another member.",
+  "所有群成员都被排除了，请至少保留一位成员回复。": "You excluded everyone in the room. Leave at least one member to reply.",
   "请在开头依次 @ 执行人和验收人，选择两位不同的群成员。": "Start with @ for the worker, then @ for the reviewer. They must be two different members.",
   "请在两位成员后写明任务要求，自动返工可选 0 到 3 次。": "Write the task after the two members. Automatic revisions can be 0 to 3.",
   "请在消息开头按执行顺序 @ 至少两名成员。": "Start the message with @ for at least two members, in working order.",

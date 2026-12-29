@@ -81,6 +81,12 @@ try {
     await shot('plan')
     await plan.getByRole('button').click()
     await plan.getByText(inOrder, { exact: true }).waitFor()
+    // Editing an existing plan must not keep a member who was explicitly excluded.
+    await input.fill(zh ? `@${first} 修复，不要让 @${second} 参与` : `@${first} fix it without @${second}`)
+    await plan.getByText(zh ? `只有 ${first} 会回复` : `Only ${first} will reply`, { exact: true }).waitFor()
+    assert.equal(await plan.getByRole('button').count(), 0)
+    await input.fill(zh ? `@${first} 写方案，然后 @${second} 复核` : `@${first} draft it, then @${second} review it`)
+    await plan.getByText(inOrder, { exact: true }).waitFor()
     await plan.getByRole('button').click()
     await plan.getByText(together, { exact: true }).waitFor()
     await input.press('Enter')
@@ -108,6 +114,13 @@ try {
     await shell.locator('.cete_turn').getByText('First is done.').waitFor()
     await live.waitFor({ state: 'detached' })
     assert.deepEqual(await turns.allTextContents(), names)
+    const left = locator => locator.evaluate(el => Math.round(el.getBoundingClientRect().left))
+    const portraits = shell.locator('.cete_turn_head > .cete_profile_trigger')
+    const inset = await left(shell.locator('.cete_composer textarea'))
+    for (const i of [0, 1]) {
+      assert.equal(await left(portraits.nth(i)), inset, 'Both members start at the composer text')
+      assert.equal(await left(turns.nth(i)), await left(shell.locator('.cete_turn_body .cete_md').nth(i)))
+    }
 
     // "Then" makes the second member wait and read the first result.
     await input.fill(zh ? `@${first} 写方案，然后 @${second} 复核` : `@${first} draft it, then @${second} review it`)
@@ -136,6 +149,8 @@ try {
 
     // The plan fits on a phone.
     await page.setViewportSize({ width: 375, height: 800 })
+    assert.equal(await left(portraits.first()), await left(shell.locator('.cete_turn_body .cete_md').first()),
+      'Narrow windows give the full width back to the message')
     await input.fill(`@${first} @${second} once more`)
     await plan.waitFor()
     assert.ok(await plan.evaluate(node => node.scrollWidth <= node.clientWidth + 1))

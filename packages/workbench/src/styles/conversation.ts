@@ -716,11 +716,15 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 .cete_profile p { font-size: 13px; line-height: 1.6; color: var(--cete-fg-2); overflow-wrap: anywhere; }
 .cete_profile .cete_workspace_actions { justify-content: flex-start; margin-top: 16px; gap: 7px; flex-wrap: wrap; }
 .cete_profile .cete_btn { padding-inline: 9px; }
-/* The portrait hangs beside the text, a little past the message box. The name, text and cards stay in the centered column.
-   On a small screen there is no margin to hang in, so it stays in the name line. */
+/* Keep the portrait inside the thread. On narrow screens it shares the name line
+   so the reply and file cards can use the full width. */
 @media (min-width: 768px) {
   @container conversation (min-width: 460px) {
-    .cete_turn_head > :is(.cete_profile_trigger, .cete_av) { position: absolute; inset-inline-start: -38px; top: -3px; }
+    .cete_turn:has(> .cete_turn_head > :is(.cete_profile_trigger, .cete_av)) {
+      --portrait-column: 40px;
+      padding-inline-start: var(--portrait-column);
+    }
+    .cete_turn_head > :is(.cete_profile_trigger, .cete_av) { position: absolute; inset-inline-start: calc(-1 * var(--portrait-column)); top: -3px; }
     .cete_turn_head:has(> :is(.cete_profile_trigger, .cete_av)) { min-height: 24px; margin-bottom: 3px; }
   }
 }
