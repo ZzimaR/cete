@@ -1,6 +1,7 @@
 // Room work, reviews and questions with deterministic snapshots.
 import assert from 'node:assert/strict'
 import { addCouncil, openApp } from './app.mjs'
+import { openSection } from './navigation.mjs'
 
 const desktop = { width: 1440, height: 920 }
 const { page, close } = await openApp(desktop)
@@ -220,9 +221,9 @@ try {
   await checkChips(drawer.locator('.cete_question_meta'), [data.name])
   assert.equal(await shell.locator('.cete_question:visible').count(), 1)
   await drawer.locator('.cete_question_reply input').fill('Draft')
-  await drawer.getByRole('tab', { name: '概览', exact: true }).click()
+  await openSection(page, '概览')
   assert.equal(await shell.locator('.cete_bg_tasks_bar .cete_question_reply input').inputValue(), 'Draft')
-  await drawer.getByRole('tab', { name: '流程', exact: true }).click()
+  await openSection(page, '流程')
   await drawer.locator('.cete_question_reply input').fill('')
   await drawer.locator('.cete_question_reply input').blur()
   await capture('cete-flow')
@@ -263,14 +264,14 @@ try {
   await capture('feedback-question',drawer.locator('.cete_question'))
   await button(drawer, '按实付用户统计').click()
   await drawer.locator('.cete_flow_map').getByText('已交稿，等待验收').waitFor()
-  await drawer.getByRole('tab', { name: '成果', exact: true }).click()
+  await openSection(page, '成果')
   await drawer.locator('.cete_product').getByText('已交稿，等待验收').waitFor()
   assert.equal(await drawer.locator('.cete_product').count(), 3)
   await chatLink(drawer.locator('.cete_product_owner'), study).click()
   await title.filter({ hasText: study.name }).waitFor()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await button(shell, '群聊面板').click()
-  await drawer.getByRole('tab', { name: '成果', exact: true }).click()
+  await openSection(page, '成果')
   await drawer.locator('.cete_product').getByText('已交稿，等待验收').waitFor()
   report.status = 'completed'
   report.completedAtMs = now
@@ -325,7 +326,7 @@ try {
   }
   await drawer.locator('.cete_delivery_files button').click()
   await shell.locator('.cete_file_preview :is(.cete_file_source, .cete_file_doc)').waitFor()
-  await button(shell, '关闭预览').click()
+  await shell.locator('.cete_preview_tabs [data-selected=true] .cete_icon_btn').click()
   await button(drawer, '查看流程').click()
   await drawer.locator('.cete_flow_map [aria-pressed=true]').getByText(report.objective).waitFor()
   await button(drawer, '定位群消息').click()
@@ -496,7 +497,7 @@ try {
   for (const width of [560, 320]) {
     await page.setViewportSize({ width, height: 760 })
     for (const tab of ['成果', '流程']) {
-      await drawer.getByRole('tab', { name: tab, exact: true }).click()
+      await openSection(page, tab)
       if (tab === '成果') await drawer.locator('.cete_product_head').filter({ hasText: report.objective }).click()
       else await drawer.locator('.cete_flow_map button').filter({ hasText: report.objective }).click()
       await drawer.locator('.cete_work .cete_findings').waitFor()
@@ -507,7 +508,7 @@ try {
     }
   }
   // Opening a result near the bottom must reveal its heading and actions.
-  await drawer.getByRole('tab', { name: '成果', exact: true }).click()
+  await openSection(page, '成果')
   const last = drawer.locator('.cete_product').last()
   await last.locator('.cete_product_head').click()
   await checkVisible(last.locator('.cete_work_actions'), drawer.locator('.cete_work'))
@@ -567,7 +568,7 @@ try {
   await page.reload()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await button(shell, '群聊面板').click()
-  await drawer.getByRole('tab', { name: '流程', exact: true }).click()
+  await openSection(page, '流程')
   await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
   await page.setViewportSize({ width: 320, height: 844 })
   const panel = drawer.locator('.cete_inspect_task')
@@ -585,7 +586,7 @@ try {
   await page.reload()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await button(shell, '群聊面板').click()
-  await drawer.getByRole('tab', { name: '流程', exact: true }).click()
+  await openSection(page, '流程')
   await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
   await page.setViewportSize({ width: 320, height: 844 })
   await button(panel, '继续验收').waitFor()
@@ -610,7 +611,7 @@ try {
   await page.reload()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await button(shell, '群聊面板').click()
-  await drawer.getByRole('tab', { name: '流程', exact: true }).click()
+  await openSection(page, '流程')
   await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
   await page.setViewportSize({ width: 320, height: 844 })
   await button(panel, '核实用例').waitFor()

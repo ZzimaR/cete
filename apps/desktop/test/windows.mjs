@@ -1,6 +1,7 @@
 import { executablePath } from './packed.mjs'
 // Run from the repository root after desktop:pack. No network or user profile needed.
 import { launch } from './launch.mjs'
+import { openSection } from './ui/navigation.mjs'
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { execFile } from 'node:child_process'
@@ -569,10 +570,10 @@ try {
     const toggle = page.locator('.cete_activity_toggle')
     await toggle.click()
     await page.locator('.cete_file_preview').waitFor()
-    await page.locator('.cete_activity_empty').waitFor()
+    await page.locator('.cete_panel_list').waitFor()
     await page.waitForTimeout(250)
     await shot('side-panel')
-    await page.locator('.cete_inspector_tabs').getByRole('tab', { name: '文件', exact: true }).click()
+    await openSection(page, '文件')
     await page.locator('.cete_side_files').waitFor()
     assert.equal(await editor.inputValue(), '检查权限与上下文')
     await toggle.click()

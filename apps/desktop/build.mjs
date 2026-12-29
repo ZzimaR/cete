@@ -1,9 +1,9 @@
 import { build } from 'esbuild'
 import { Resvg } from '@resvg/resvg-js'
-import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises'
+import { chmod, copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 import { rgPath } from '@vscode/ripgrep'
 import { collectLicenses } from './licenses.mjs'
 
@@ -70,12 +70,30 @@ async function buildIcons() {
   ])
 }
 
+const terminalFolder = dirname(require.resolve('node-pty/package.json'))
+/** Only what this computer needs. The package brings every platform and large debugging files. */
+async function copyTerminal() {
+  const to = 'dist/node_modules/node-pty'
+  await rm(to, { recursive: true, force: true })
+  const wanted = path => {
+    const file = relative(terminalFolder, path).replaceAll('\\', '/')
+    // Windows brings its own console host, so the bundled one and the library for older versions stay out.
+    if (/\.(?:test\.js|map|pdb)$|winpty|^prebuilds\/win32-\w+\/(?:conpty|pty\.node)$/.test(file)) return false
+    return /^(?:$|package\.json$|LICENSE$|lib(?:\/|$)|prebuilds$|build$|build\/Release(?:$|\/(?:pty\.node|spawn-helper)$))/.test(file)
+      || new RegExp(`^prebuilds/${process.platform}-${process.arch}(?:/|$)`).test(file)
+  }
+  await cp(terminalFolder, to, { recursive: true, dereference: true, filter: wanted })
+  // The package loses this permission when it is published.
+  if (process.platform === 'darwin') await chmod(join(to, `prebuilds/darwin-${process.arch}/spawn-helper`), 0o755)
+}
+
 await mkdir('dist', { recursive: true })
 const bundle = options => build({ ...options, bundle: true, metafile: true, define: { ...prod, ...options.define } })
 const bundles = await Promise.all([
   bundle({
-    entryPoints: { main: 'src/main/main.ts', worker: 'src/worker/worker.ts' },
-    external: ['electron'], platform: 'node', target: 'node22',
+    entryPoints: { main: 'src/main/main.ts', worker: 'src/worker/worker.ts', terminal: 'src/terminal/host.ts' },
+    // The terminal library loads a compiled part from its own folder, so it is copied below.
+    external: ['electron', 'node-pty'], platform: 'node', target: 'node22',
     format: 'cjs', outdir: 'dist', outExtension: { '.js': '.cjs' },
     define: { 'import.meta.url': 'moduleURL' },
     banner: { js: "const moduleURL = require('node:url').pathToFileURL(__filename).href;" },
@@ -89,7 +107,7 @@ const bundles = await Promise.all([
     entryPoints: ['src/renderer/renderer.tsx'], outfile: 'dist/renderer.js',
     // Use the desktop React instance throughout the renderer and shared workbench.
     alias: { react: join(process.cwd(), 'node_modules/react') },
-    platform: 'browser', jsx: 'automatic', minify: true, target: 'chrome135',
+    platform: 'browser', jsx: 'automatic', minify: true, target: 'chrome135', loader: { '.css': 'text' },
   }),
   bundle({
     entryPoints: { diagram: require.resolve('@cete/workbench/diagram/asset') }, outdir: 'dist',
@@ -107,7 +125,8 @@ await Promise.all([
   buildIcons(),
   copyFile('../../LICENSE', 'dist/LICENSE'),
   copyFile(rgPath, join('dist', basename(rgPath))),
-  writeFile('dist/licenses.txt', collectLicenses(bundles.map(result => result.metafile), join(dirname(rgPath), '..'))),
+  copyTerminal(),
+  writeFile('dist/licenses.txt', collectLicenses(bundles.map(result => result.metafile), join(dirname(rgPath), '..'), [terminalFolder])),
   writeFile('dist/package.json', JSON.stringify({
     name: manifest.name, productName: 'Cete', main: 'main.cjs',
     version: manifest.version, description: manifest.description, private: true,
@@ -119,7 +138,7 @@ if (process.argv.includes('--pack')) {
     dir: join(process.cwd(), 'dist'), out: process.env.CETE_TEST_PACKAGE === '1' ? 'out/test' : 'out', name: 'Cete',
     // The bundled search program only fits the computer that builds it.
     platform: process.platform, arch: process.arch, electronVersion: manifest.devDependencies.electron,
-    icon: process.platform === 'darwin' ? 'dist/icon.icns' : 'dist/icon.ico', overwrite: true, asar: { unpack: '{worker.cjs,rg,rg.exe}' }, prune: false,
+    icon: process.platform === 'darwin' ? 'dist/icon.icns' : 'dist/icon.ico', overwrite: true, asar: { unpack: '{worker.cjs,terminal.cjs,rg,rg.exe,**/node_modules/node-pty/**}' }, prune: false,
     ...(process.env.ELECTRON_ZIP_DIR ? { electronZipDir: process.env.ELECTRON_ZIP_DIR } : {}),
     appBundleId: 'org.cete.desktop', appCategoryType: 'public.app-category.productivity',
     win32metadata: { ProductName: 'Cete', FileDescription: manifest.description },

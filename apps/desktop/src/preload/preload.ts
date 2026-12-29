@@ -1,6 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { DesktopBridge, DesktopQuestion, DesktopSettings, WindowCommand } from '@cete/contracts/desktop.ts'
 
+function listen<T>(channel: string, callback: (id: string, value: T) => void) {
+  const listener = (_event: unknown, id: string, value: T) => callback(id, value)
+  ipcRenderer.on(channel, listener)
+  return () => { ipcRenderer.removeListener(channel, listener) }
+}
+
 const bridge: DesktopBridge = {
   version: () => ipcRenderer.invoke('desktop:version'),
   feedback: () => ipcRenderer.invoke('desktop:feedback'),
@@ -24,6 +30,14 @@ const bridge: DesktopBridge = {
     ipcRenderer.on('window:command', collect)
     collect()
     return () => { ipcRenderer.removeListener('window:command', collect) }
+  },
+  terminal: {
+    open: input => ipcRenderer.invoke('terminal:open', input),
+    write: (id, data) => ipcRenderer.send('terminal:write', id, data),
+    resize: (id, cols, rows) => ipcRenderer.send('terminal:resize', id, cols, rows),
+    close: id => ipcRenderer.send('terminal:close', id),
+    onOutput: callback => listen('terminal:data', callback),
+    onExit: callback => listen('terminal:exit', callback),
   },
   onQuestion(callback) {
     const listener = (_event: unknown, question: DesktopQuestion) => {

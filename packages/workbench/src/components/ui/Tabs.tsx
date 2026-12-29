@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Icon } from './icons.tsx'
 
 export interface TabItem<T> {
@@ -24,8 +24,8 @@ export function Tabs<T extends string | number>({ label, describedBy, value, ite
   items: ReadonlyArray<TabItem<T>>
   onChange: (value: T) => void
   kind?: 'tabs' | 'choice'
-  /** A raised pill, an underline across a page or window, or plain words inside a title bar. */
-  look?: 'segment' | 'line' | 'bar'
+  /** A raised pill, or an underline across a page or window. */
+  look?: 'segment' | 'line'
   /** Share the full width equally. */
   fill?: boolean
   disabled?: boolean
@@ -34,13 +34,8 @@ export function Tabs<T extends string | number>({ label, describedBy, value, ite
   className?: string
 }) {
   const tabs = kind === 'tabs'
-  const host = useRef<HTMLDivElement>(null)
-  // A bar can hold more tabs than fit, and the open one may be chosen from elsewhere.
-  useLayoutEffect(() => {
-    if (look === 'bar') host.current?.querySelector('[data-active=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [look, value])
-  const [row, option] = { segment: ['cete_segment', 'cete_segment_opt'], line: ['cete_line_tabs', 'cete_line_tab'], bar: ['cete_bar_tabs', 'cete_bar_tab'] }[look]
-  return <div ref={host} className={[row, className].join(' ').trim()} data-fill={fill || undefined}
+  const [row, option] = { segment: ['cete_segment', 'cete_segment_opt'], line: ['cete_line_tabs', 'cete_line_tab'] }[look]
+  return <div className={[row, className].join(' ').trim()} data-fill={fill || undefined}
     role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} aria-describedby={describedBy}
     onKeyDown={event => {
       const buttons = Array.from(event.currentTarget.querySelectorAll('button')).filter(button => !button.disabled)

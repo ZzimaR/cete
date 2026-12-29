@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { launch } from './launch.mjs'
+import { openSection } from './ui/navigation.mjs'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
 
@@ -161,14 +162,14 @@ try {
     const panel = page.locator('.cete_file_preview')
     const toggle = page.locator('.cete_header_actions').getByRole('button', { name: /侧栏/ }).last()
     if (!await panel.isVisible()) await toggle.click()
-    await panel.getByRole('tab', { name: '文件', exact: true }).click()
+    await openSection(page, '文件')
     const rows = panel.locator('.cete_proj_file_item')
     await rows.nth(2).waitFor()
     const lefts = await rows.evaluateAll(items => items.map(item => Math.round(item.firstElementChild.getBoundingClientRect().left)))
     assert.equal(new Set(lefts).size, 1, 'File names start at different places: ' + lefts)
     await shot('files')
 
-    const open = () => panel.getByRole('tab', { name: '追问', exact: true }).click()
+    const open = () => openSection(page, '追问')
     const ask = async text => {
       await panel.locator('.cete_side_question textarea').fill(text)
       await panel.getByRole('button', { name: '发送' }).click()

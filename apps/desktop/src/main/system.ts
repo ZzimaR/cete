@@ -1,4 +1,4 @@
-import { app, clipboard, Menu, shell, type BrowserWindow, type ContextMenuParams, type MenuItemConstructorOptions } from 'electron'
+import { app, clipboard, Menu, shell, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -98,12 +98,12 @@ export function setMenuBar(text: Text, run: Run) {
 }
 
 /** A right click on text offers what the system offers everywhere else. */
-export function textMenu(window: BrowserWindow, params: ContextMenuParams, text: Text): MenuItemConstructorOptions[] {
+export function textMenu(page: WebContents, params: ContextMenuParams, text: Text): MenuItemConstructorOptions[] {
   const { editFlags: can, isEditable } = params
   const items: MenuItemConstructorOptions[] = []
   if (isEditable) {
     for (const word of params.dictionarySuggestions.slice(0, 3)) {
-      items.push({ label: word, click: () => window.webContents.replaceMisspelling(word) })
+      items.push({ label: word, click: () => page.replaceMisspelling(word) })
     }
     if (items.length) items.push({ type: 'separator' })
     items.push({ role: 'cut', label: text('剪切', 'Cut'), enabled: can.canCut })

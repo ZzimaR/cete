@@ -1,6 +1,6 @@
 import {
   app, safeStorage, BrowserWindow, nativeTheme, dialog, ipcMain, Menu, Notification, protocol, screen, session, shell, Tray, utilityProcess,
-  type IpcMainInvokeEvent, type UtilityProcess,
+  type IpcMainEvent, type IpcMainInvokeEvent, type UtilityProcess,
 } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -13,6 +13,8 @@ import { attachPeek } from './tray.ts'
 import { commandFrom, hiddenArgument } from './launch.ts'
 import { minimum, placeWindow, WindowMemory } from './placement.ts'
 import { claimShortcut, openAtLogin, setLaunchTasks, setMenuBar, textMenu, trayMenu } from './system.ts'
+import { guardPages } from './pages.ts'
+import { Terminals } from './terminals.ts'
 import { ExtensionRegistry } from '../extensions/registry.ts'
 import { feedbackUrl, checkRelease } from './releases.ts'
 import { ChatGPTAccounts } from './chatgpt.ts'
@@ -20,7 +22,8 @@ import { Preferences, encryptKey } from './settings.ts'
 import { checkConnection } from '../runtime/providers.ts'
 import type { Command, Failure, Reply, TrayAppearance } from '../transport.ts'
 import { defaultTheme, isThemeName, themes } from '@cete/workbench/themes'
-import type { DesktopAppearance, SettingsPatch, TestConnectionInput, WindowCommand } from '@cete/contracts/desktop.ts'
+import { inspectorPath } from '@cete/contracts/desktop.ts'
+import type { DesktopAppearance, SettingsPatch, TerminalOpen, TestConnectionInput, WindowCommand } from '@cete/contracts/desktop.ts'
 import { languageOf } from '@cete/contracts/language.ts'
 import { CETE_API_PREFIX } from '@cete/contracts/route.ts'
 import { official, isBuiltInProvider, isCustomProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '@cete/contracts/providers.ts'
@@ -131,6 +134,7 @@ function stop() {
   if (quitting) return
   quitting = true
   setTray(false)
+  terminals.dispose()
   if (!worker) return app.quit()
   post({ kind: 'stop' })
   setTimeout(() => worker?.kill(), 3500).unref()
@@ -274,6 +278,14 @@ async function handle(request: Request) {
   })
 }
 
+/** Helper processes start from files outside the archive. */
+const helper = (name: string) => join(app.isPackaged ? join(process.resourcesPath, 'app.asar.unpacked') : __dirname, name)
+const terminals = new Terminals(helper('terminal.cjs'), async (target, session) => {
+  const query = new URLSearchParams({ target, tab: 'folder', ...(session && { session }) })
+  const response = await handle(new Request(origin + inspectorPath + '?' + query))
+  return response.ok ? (await response.json() as { folder?: string }).folder : undefined
+}, (channel, id, value) => { if (window && !window.isDestroyed()) window.webContents.send(channel, id, value) })
+
 function setTray(enabled: boolean) {
   if (!enabled) {
     peek?.dispose()
@@ -404,6 +416,13 @@ function registerSettings(backups: BackupManager) {
     trusted(event)
     return saveSettings(patch)
   })
+  const only = <T extends unknown[]>(run: (...input: T) => void) => (event: IpcMainEvent, ...input: T) => {
+    if (window && event.senderFrame === window.webContents.mainFrame) run(...input)
+  }
+  ipcMain.handle('terminal:open', (event, input: TerminalOpen) => { trusted(event); return terminals.attach(input) })
+  ipcMain.on('terminal:write', only((id: string, data: string) => terminals.write(id, data)))
+  ipcMain.on('terminal:resize', only((id: string, cols: number, rows: number) => terminals.resize(id, cols, rows)))
+  ipcMain.on('terminal:close', only((id: string) => terminals.close(id)))
   ipcMain.handle('window:pending', event => {
     trusted(event)
     const command = pending
@@ -560,10 +579,9 @@ function showRecovery(notice?: RecoveryNotice) {
 
 function launchWorker() {
   if (quitting || exitPending || !window || worker) return
-  const workerRoot = app.isPackaged ? join(process.resourcesPath, 'app.asar.unpacked') : __dirname
   let child: UtilityProcess
   try {
-    child = utilityProcess.fork(join(workerRoot, 'worker.cjs'), [], { serviceName: 'Cete Workspace', stdio: 'pipe' })
+    child = utilityProcess.fork(helper('worker.cjs'), [], { serviceName: 'Cete Workspace', stdio: 'pipe' })
   } catch { showFailure('start'); return }
   worker = child
   let failure: Failure | undefined
@@ -645,8 +663,11 @@ async function start() {
           },
         }),
     webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true,
-      nodeIntegration: false, webSecurity: true, webviewTag: false },
+      nodeIntegration: false, webSecurity: true,
+      // Pages in the side panel. guardPages decides what may be shown there.
+      webviewTag: true },
   })
+  guardPages(window, text)
   nativeTheme.on('updated', syncWindowChrome)
   interceptNavigation(window)
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -658,7 +679,7 @@ async function start() {
   })
   window.webContents.on('render-process-gone', () => questions.lost())
   window.webContents.on('context-menu', (_event, params) => {
-    const items = window ? textMenu(window, params, text) : []
+    const items = window ? textMenu(window.webContents, params, text) : []
     if (items.length) Menu.buildFromTemplate(items).popup({ window })
   })
   const remember = () => {

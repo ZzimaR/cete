@@ -86,7 +86,7 @@ function HeadReview({ query }: { query: string }) {
   </>
 }
 
-function Terminal({ query, stop }: { query: string; stop: Props['stop'] }) {
+function CommandLog({ query, stop }: { query: string; stop: Props['stop'] }) {
   const { data, error } = useInspection<TerminalEntry[]>(query + '&tab=terminal', true)
   return <>
     {error ? <Notice tone="error">{error}</Notice> : !data ? <span className="cete_spinner" /> :
@@ -133,8 +133,8 @@ export function InspectorBody({ target, sessions, section, workspace, waitingCal
       {changes.length ? changes.map(m => <ChangeCard key={m.id} message={m.id} changes={m.changes!} target={target} />)
         : <Empty lead={<Icon name="check" size={20} />}>{t("本轮没有记录到文件改动")}</Empty>}
     </Review>}
-    {section === 'terminal' && (session?.draft ? <Empty lead={<Icon name="terminal" size={20} />}>{t("本次启动后，这个会话还没有运行命令。")}</Empty>
-      : <Terminal query={query} stop={stop} />)}
+    {section === 'commands' && (session?.draft ? <Empty lead={<Icon name="terminal" size={20} />}>{t("本次启动后，这个会话还没有运行命令。")}</Empty>
+      : <CommandLog query={query} stop={stop} />)}
     {section === 'tasks' && <>
       {!idle && <RoomTasks room={bot.kind === 'room'} id={target} state={tasks} />}
       {work.length > 0 && <>

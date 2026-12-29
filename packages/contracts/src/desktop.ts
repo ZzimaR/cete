@@ -144,6 +144,39 @@ export interface BackupStatus {
 
 export type DesktopAppearance = { language: Language; theme: 'light' | 'dark' | 'system'; palette: string }
 
+export interface TerminalOpen { id: string; target: string; session?: string; cols: number; rows: number }
+/** `text` is what a terminal showed before its panel was closed, `code` is set once it has ended. */
+export interface TerminalState { text?: string; code?: number; failed?: boolean }
+export interface TerminalBridge {
+  open(input: TerminalOpen): Promise<TerminalState>
+  write(id: string, data: string): void
+  resize(id: string, cols: number, rows: number): void
+  close(id: string): void
+  onOutput(callback: (id: string, data: string) => void): () => void
+  onExit(callback: (id: string, code: number) => void): () => void
+}
+
+/** Storage for pages in the side panel, apart from everything of Cete's own. */
+export const browserPartition = 'persist:cete-pages'
+/** The only addresses those pages may use. */
+export const webAddress = (url: string) => {
+  try { return /^https?:$/.test(new URL(url).protocol) } catch { return false }
+}
+/** Paths and addresses of other programs. They may be private, so they never become a search. */
+const elsewhere = /^(?:[a-z][a-z\d+.-]*:\/\/|(?:file|data|blob|about|javascript|chrome|view-source):|[a-z]:[\\/]|\\\\|~?\/|\.{1,2}[\\/])/i
+/** Turns what someone typed into a web address. Other words are searched for, and local paths are refused. */
+export function pageAddress(typed: string): string | undefined {
+  const text = typed.trim()
+  if (!text) return
+  if (/^https?:\/\//i.test(text)) return webAddress(text) ? new URL(text).href : undefined
+  if (elsewhere.test(text)) return
+  const host = /^(localhost|\[[\da-f:]+\]|(?:\d{1,3}\.){3}\d{1,3}|(?:[\p{L}\d-]+\.)+[\p{L}]{2,})(?::\d{1,5})?(?:[/?#]\S*)?$/iu.exec(text)?.[1]
+  // Programs on this computer rarely offer a secure connection.
+  const local = host && /^(?:localhost|\[|\d)/i.test(host)
+  const url = host ? (local ? 'http://' : 'https://') + text : 'https://www.bing.com/search?q=' + encodeURIComponent(text)
+  return webAddress(url) ? new URL(url).href : undefined
+}
+
 /** What the menus outside the window can ask the workbench to do. */
 export type WindowCommand = 'new' | 'settings'
 
@@ -171,6 +204,7 @@ export interface DesktopBridge {
   testConnection(input?: TestConnectionInput): Promise<TestConnectionResult>
   /** Asked for from the tray, the taskbar or the menu bar. */
   onCommand(callback: (command: WindowCommand) => void): () => void
+  terminal: TerminalBridge
   onQuestion(callback: (question: DesktopQuestion) => void): () => void
   answer(id: number, yes: boolean): Promise<void>
   onSettings(callback: (settings: DesktopSettings) => void): () => void

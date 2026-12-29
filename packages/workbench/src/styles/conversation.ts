@@ -44,9 +44,6 @@ export const conversationStyles = `
     & .cete_quick_new { margin-right: auto; }
   }
 }
-:root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_preview_bar:not(.cete_document_tabs) {
-  padding-right: 148px;
-}
 :root[data-cete-desktop='true'][data-cete-mac='true'] .cete_shell {
   --cete-frame-leading: 78px;
 }

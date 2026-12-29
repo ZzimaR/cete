@@ -1,6 +1,7 @@
 import { executablePath } from './packed.mjs'
 // Exercise the packaged renderer, preload, worker routes and real on-disk versions.
 import { launch } from './launch.mjs'
+import { openSection } from './ui/navigation.mjs'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -89,19 +90,19 @@ try {
     await page.locator('.cete_md_ref').filter({ hasText: '库存清单' }).click()
     await preview.getByText('tea, black', { exact: true }).waitFor()
     assert.equal(await preview.locator('.cete_preview_tabs').getByRole('tab').count(), 2)
-    const section = name => preview.locator('.cete_inspector_tabs').getByRole('tab', { name, exact: true }).click()
+    const section = name => openSection(page, name)
     await section('审查')
     await preview.locator('.cete_change_entry').waitFor()
 
     await preview.getByText('与 HEAD 比较', { exact: true }).click()
     await preview.locator('.cete_change_entry').filter({ hasText: 'demo.ts' }).click()
-    await preview.locator('.cete_diff_row[data-kind=add]').getByText('+ after', { exact: true }).waitFor()
+    await preview.locator('.cete_inspector_content .cete_diff_row[data-kind=add]').getByText('+ after', { exact: true }).waitFor()
     await shot('head')
-    for (const [label, name] of [['终端', 'terminal'], ['任务', 'tasks'], ['追问', 'ask'], ['文件', 'files']]) {
+    for (const [label, name] of [['命令记录', 'commands'], ['任务列表', 'tasks'], ['追问', 'ask'], ['文件', 'files']]) {
       await section(label)
-      if (label === '任务') assert.equal(await preview.getByText('本群任务').count(), 0)
+      if (label === '任务列表') assert.equal(await preview.getByText('本群任务').count(), 0)
       if (label === '追问') await preview.locator('textarea').waitFor()
-      if (label === '终端') await preview.getByText(/本次启动后/).waitFor()
+      if (label === '命令记录') await preview.getByText(/本次启动后/).waitFor()
       await shot(name)
     }
     await preview.locator('.cete_side_dirs').getByRole('tab').filter({ hasText: 'shared' }).click()
@@ -113,8 +114,11 @@ try {
     await preview.getByText('notes', { exact: true }).click()
     await preview.getByText('plan.md', { exact: true }).click()
     await preview.getByText('Plan from the shared folder').waitFor()
-    await section('预览')
+    await preview.getByRole('tab', { name: 'plan.md' }).click()
     await page.keyboard.press('Escape')
+    // The file closes, and what was open before it stays.
+    assert.equal(await preview.getByRole('tab', { selected: true }).getAttribute('data-section'), 'files')
+    await preview.getByRole('button', { name: '关闭侧栏' }).click()
     await access.click()
     await shot('permissions')
     await popup.getByText('完全放行', { exact: true }).click()
@@ -221,6 +225,7 @@ try {
     await page.locator('.cete_item').filter({ hasText: 'Project team' }).first().click()
     await preview.waitFor({ state: 'hidden' })
     await page.locator('.cete_proj_drawer_toggle').click()
+    await section('概览')
     await preview.locator('.cete_proj_memo_title').waitFor()
     await preview.locator('.cete_proj_drawer_path code').first().waitFor()
     assert.equal(await preview.locator('.cete_proj_file_list').count(), 0, 'Files belong to their own tab')
@@ -232,18 +237,14 @@ try {
     await page.setViewportSize({ width: 1100, height: 840 })
     await page.evaluate(() => { document.body.style.zoom = '1.5' })
     await page.waitForFunction(() => document.querySelector('.cete_file_preview').clientWidth >= 700)
-    const zoomed = await page.locator('.cete_composer_input').boundingBox()
-    const stacked = await preview.boundingBox()
-    assert.ok(zoomed.y >= stacked.y + stacked.height - 1 && zoomed.y + zoomed.height <= 840)
+    assert.equal(await page.locator('.cete_composer_input').isVisible(), false)
+    assert.ok((await preview.boundingBox()).height >= 838)
     await shot('room-zoom')
     await page.evaluate(() => { document.body.style.zoom = '' })
     await page.setViewportSize({ width: 1290, height: 860 })
     await preview.locator('.cete_file_expand').click()
     await page.setViewportSize({ width: 720, height: 720 })
-    await page.locator('.cete_composer_input').waitFor()
-    const input = await page.locator('.cete_composer_input').boundingBox()
-    const bounds = await preview.boundingBox()
-    assert.ok(input.y >= bounds.y + bounds.height && input.y + input.height <= 720)
+    assert.ok((await preview.boundingBox()).height >= 718)
     await shot('narrow')
     assert.deepEqual(errors, [])
     console.log('Project switching, permissions, notes, preview, CSV, undo and replay OK')

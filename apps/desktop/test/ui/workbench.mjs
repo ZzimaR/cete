@@ -1,7 +1,7 @@
 // Conversations, the queue, task controls, settings and the inbox, with fixed API answers.
 import assert from 'node:assert/strict'
 import { addCouncil, openApp } from './app.mjs'
-import { openSettings, openUtility } from './navigation.mjs'
+import { openSection, openSettings, openUtility } from './navigation.mjs'
 import { checkSidebarLayouts } from './sidebar.mjs'
 
 function gate() {
@@ -433,6 +433,7 @@ try {
   await shell.getByText('后台并行', { exact: true }).click()
   await shell.getByTitle('取消本次安排，恢复群聊默认').click()
   await panel.click()
+  await openSection(page, '概览')
   const project = shell.locator('.cete_room_tasks')
   waiting = { ...task, id: 'next', status: 'waiting', objective: 'Publish', dependsOnTaskIds: [task.id] }
   await project.getByRole('button', { name: '刷新本群任务' }).click()
@@ -503,21 +504,19 @@ try {
     const available = await shell.evaluate(el => el.clientWidth)
     if (available <= 790) {
       assert.ok(await preview.evaluate(el => el.clientWidth >= el.parentElement.clientWidth - 2))
-      const header = await shell.locator('.cete_header').boundingBox()
-      const pane = await preview.boundingBox()
-      assert.ok(header && pane && header.y >= pane.y + pane.height - 1)
-      assert.ok(await shell.locator('.cete_composer_input').isVisible())
+      assert.ok(await preview.evaluate(el => el.clientHeight >= el.parentElement.clientHeight - 2))
+      assert.equal(await shell.locator('.cete_header').isVisible(), false)
     } else {
       assert.ok(await shell.locator('.cete_main_chat_col').evaluate(el => el.clientWidth >= 390))
       assert.ok(await shell.locator('.cete_header').isVisible())
       assert.ok(await preview.evaluate(el => el.clientWidth >= 358 && el.clientWidth <= el.parentElement.clientWidth - 390))
     }
-    await preview.getByRole('button', { name: '关闭预览' }).click({ trial: true })
+    await preview.locator('[data-selected=true] .cete_icon_btn').click({ trial: true })
     assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
   }
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
-    await preview.getByRole('button', { name: '关闭预览' }).click({ trial: true })
+    await preview.locator('[data-selected=true] .cete_icon_btn').click({ trial: true })
     assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
   }
   await page.setViewportSize({ width: 1360, height: 850 })

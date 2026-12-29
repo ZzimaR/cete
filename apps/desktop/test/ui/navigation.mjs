@@ -26,6 +26,17 @@ export async function openSettings(shell) {
   await shell.locator('.cete_viewer_options button:has(kbd)').click()
 }
 
+/** Shows a section of the side panel: from the list of an empty panel, and from the + menu beside open tabs. */
+export async function openSection(page, name) {
+  const panel = page.locator('.cete_file_preview')
+  const row = panel.locator('.cete_panel_list button').filter({ has: page.getByText(name, { exact: true }) })
+  const more = panel.locator('.cete_preview_bar button[aria-haspopup]')
+  await row.or(more).first().waitFor()
+  if (await row.isVisible()) return row.click()
+  await more.click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
+}
+
 export async function openDock(shell, tab = '招募') {
   await nav(shell).locator('.cete_dock_btn').click()
   await shell.locator('.cete_dock_tabs').getByRole('button', { name: tab, exact: true }).click()

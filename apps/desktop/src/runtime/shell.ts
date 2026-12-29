@@ -60,10 +60,15 @@ export function findShell(platform = process.platform): Shell {
   return { name: 'bash', file, notes: `The shell is ${basename(file)}.`, args: command => ['-c', command] }
 }
 
-/** Commands get the user's own environment, without what belongs to Cete itself. */
+/** The user's own environment, without what belongs to Cete itself. */
+export function userEnvironment(source = process.env): Record<string, string> {
+  return Object.fromEntries(Object.entries(source).filter((entry): entry is [string, string] =>
+    entry[1] !== undefined && !/^(?:CETE_|ELECTRON_|DEEPSEEK_API_KEY$)/i.test(entry[0])))
+}
+
 export function commandEnvironment(source = process.env): NodeJS.ProcessEnv {
   return {
-    ...Object.fromEntries(Object.entries(source).filter(([name]) => !/^(?:CETE_|ELECTRON_|DEEPSEEK_API_KEY$)/i.test(name))),
+    ...userEnvironment(source),
     // Nobody can answer a pager or a prompt.
     PAGER: 'cat', GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', PYTHONIOENCODING: 'utf-8',
   }

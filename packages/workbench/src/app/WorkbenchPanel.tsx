@@ -41,7 +41,7 @@ import { BotInlineChip, BotMentionProvider, MemberLabel } from '../components/ma
 import { ConsultationCard, useConsultations } from '../features/conversation/ConsultationCard.tsx'
 import { BackgroundTasks, useConversationTasks } from '../features/tasks/BackgroundTasks.tsx'
 import { TasksInboxPanel } from '../features/tasks/TasksInboxPanel.tsx'
-import { DeliveryPreview } from '../features/workspace/DeliveryPreview.tsx'
+import { SidePanel } from '../features/workspace/SidePanel.tsx'
 import { ProjectDrawer } from '../features/workspace/ProjectDrawer.tsx'
 import { attentionIndicators } from '../features/attention/indicators.ts'
 import { playChime } from '../features/attention/chime.ts'
@@ -59,7 +59,7 @@ import { StarterList, type Starter } from '../features/onboarding/StarterList.ts
 import { STARTER_PROMPTS } from '../features/onboarding/starterPrompts.ts'
 import { MessageComposer, type Arrangement } from '../features/conversation/MessageComposer.tsx'
 import { useWorkspaceLinks } from '../features/workspace/useWorkspaceLinks.ts'
-import { useInspector } from '../features/workspace/useInspector.ts'
+import { isRoomView, useInspector } from '../features/workspace/useInspector.ts'
 import { useSideQuestion } from '../features/workspace/useSideQuestion.ts'
 import { InspectorBody } from '../features/workspace/InspectorBody.tsx'
 import { TeamActivity } from '../features/teams/TeamActivity.tsx'
@@ -114,8 +114,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const botTab = panel.section === 'activity' ? 'activity' : 'messages'
   const { activeTeamActivity, activityLoading, activityError, loadTeamActivity, refreshAfterRoomRun } =
     useTeamActivity(selectedId, selectedBot, botTab)
-  const roomView = panel.section === 'preview' ? panel.origin : panel.roomView
-  const projectDrawerOpen = panel.room && !!panel.section
+  const { roomView } = panel
+  const projectDrawerOpen = isRoomView(panel.section)
   const setProjectDrawerOpen = useCallback((open: boolean) => {
     if (open) panel.select('overview')
     else panel.close()
@@ -513,9 +513,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {!narrow && <SidebarResize split={!!panel.section} />}
 
       {/* ── Main ── */}
-      <DeliveryPreview sessionId={sessions.active?.projectSource ?? sessionId} view={mainView + sessions.key} panel={panel}
-        content={selectedBot && panel.section && (panel.section !== 'preview' || roomView) && (roomView ?
-          <ProjectDrawer sessionId={sessions.active?.projectSource ?? sessionId} bound={!!sessions.active?.project}
+      <SidePanel target={selectedId} sessionId={sessions.active?.projectSource ?? sessionId} view={mainView + sessions.key} panel={panel}
+        counts={{ activity: activeTeamActivity?.total }}
+        content={selectedBot && <>
+          {roomView && <div className="cete_inspector_content" hidden={!isRoomView(panel.section)}><ProjectDrawer sessionId={sessions.active?.projectSource ?? sessionId} bound={!!sessions.active?.project}
             key={sessions.key}
             focus={taskFocus}
             onJump={task => {
@@ -531,17 +532,18 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             onEditRoom={() => setEditorMode({ open: true, target: selectedBot, workspace: true })}
             onEditMemory={() => setEditorMode({ open: true, target: selectedBot, memory: true })}
             onEditMemberPermissions={member => setEditorMode({ open: true, target: member, permissions: true })}
-            onMention={name => insertMention(name)}
+            onMention={name => { if (covered) panel.close(); insertMention(name) }}
             onOpenBot={id => selectItem(id)}
             tab={roomView} setTab={panel.select}
-          />
-          : <InspectorBody workspace={workspace} waitingCalls={waitingCalls} key={sessions.key} section={panel.section} sessions={sessions} conversation={conversation} side={side}
+          /></div>}
+          {panel.section && panel.section !== 'list' && !isRoomView(panel.section) && <InspectorBody workspace={workspace} waitingCalls={waitingCalls} key={sessions.key} section={panel.section} sessions={sessions} conversation={conversation} side={side}
               target={selectedId} tasks={conversationTasks} stop={attention.stopCommand} bot={selectedBot}
               edit={() => setEditorMode({ open: true, target: selectedBot, workspace: true })}>
               <TeamActivity activityLoading={activityLoading} activityError={activityError}
                 selectItem={(id: string, sid?: string) => { selectItem(id); sessions.choose(id, sid ?? legacySessionId(id)) }} teammateLink={teammateLink} loadTeamActivity={loadTeamActivity}
                 activeTeamActivity={activeTeamActivity} bot={selectedBot} />
-            </InspectorBody>)} >
+            </InspectorBody>}
+        </>} >
       <section className="cete_main">
         <PageChrome value={{ sidebarOpen, hasUnread: hiddenUnread, openSidebar: () => setSidebarOpen(true) }}>
         {mainView === 'chat' && <ConversationHeader archived={archived} hasUnread={hiddenUnread} sidebarOpen={sidebarOpen} panelOpen={!!panel.section}
@@ -841,7 +843,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         )}
         </PageChrome>
       </section>
-      </DeliveryPreview>
+      </SidePanel>
 
       {sessions.operation && <SessionOperation key={sessions.operation.row.id + sessions.operation.kind}
         sessions={sessions} open={openSession} error={setBannerError} />}

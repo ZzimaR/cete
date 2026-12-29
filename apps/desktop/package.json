@@ -22,6 +22,7 @@
     "@vscode/ripgrep": "1.18.0",
     "electron": "45.8.2",
     "esbuild": "0.28.2",
+    "node-pty": "1.1.0",
     "react": "19.2.7",
     "react-dom": "19.2.7"
   }

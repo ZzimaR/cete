@@ -1,0 +1,162 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { t } from '../../i18n/index.ts'
+import { OpenFile } from '../../components/markdown/WorkspaceLink.tsx'
+import { FileIcon } from '../../components/ui/FileIcon.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
+import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
+import { BrowserPane } from './BrowserPane.tsx'
+import { ChangePreview } from './FileChanges.tsx'
+import { FilePreview } from './FilePreview.tsx'
+import { TerminalPane } from './TerminalPane.tsx'
+import { sectionInfo, type Inspector, type PanelTab, type Section } from './useInspector.ts'
+
+const usualWidth = 48
+/** Sections that keep running while another tab is showing. */
+const isPane = (tab: PanelTab) => tab.section === 'preview' || tab.section === 'terminal' || tab.section === 'browser'
+
+/** What the panel can show, before anything is open. */
+function SectionList({ panel, counts }: { panel: Inspector; counts: Partial<Record<Section, number>> }) {
+  return <nav className="cete_panel_list" aria-label={t("打开")}>
+    {sectionInfo(panel.room).map(({ id, icon, label, hint }) => <button key={id} type="button" data-section={id} onClick={() => panel.select(id)}>
+      <Icon name={icon} size={17} /><span><strong>{label}</strong><small>{hint}</small></span>
+      {!!counts[id] && <span className="cete_count">{counts[id]}</span>}<Icon name="chevronRight" size={14} />
+    </button>)}
+  </nav>
+}
+
+/** The conversation and the panel beside it: files, terminals, pages and everything else about the work. */
+export function SidePanel({ children, sessionId, target, view, panel, counts = {}, content }: {
+  target: string
+  sessionId?: string
+  /** Changes when another conversation or page is shown. */
+  view: string
+  panel: Inspector
+  counts?: Partial<Record<Section, number>>
+  children: ReactNode
+  content: ReactNode
+}) {
+  const { tabs, current, section, wide } = panel
+  const [width, setWidth] = useState(usualWidth)
+  const host = useRef<HTMLDivElement>(null)
+  const strip = useRef<HTMLDivElement>(null)
+  const id = useId()
+  const shown = useRef(view)
+  useLayoutEffect(() => {
+    if (shown.current !== view) panel.close()
+    shown.current = view
+  }, [view])
+  // A new tab may start outside the visible part of a full row.
+  useLayoutEffect(() => {
+    const row = strip.current
+    if (!row) return
+    const reveal = () => row.querySelector('[data-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [current?.id, tabs.length, !!section])
+  const focusTab = () => strip.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus({ preventScroll: true })
+  const previewing = current?.section === 'preview' ? current.id : undefined
+  useEffect(() => { if (previewing) focusTab() }, [previewing, current?.file])
+
+  const names = new Map(sectionInfo(panel.room).map(item => [item.id as Section, item]))
+  const nameOf = (tab: PanelTab) => {
+    if (tab.file) return tab.file.file.split(/[\\/]/).at(-1)!
+    const alike = tabs.filter(other => other.section === tab.section)
+    return tab.title || names.get(tab.section)!.label + (alike.length > 1 ? ' ' + (alike.indexOf(tab) + 1) : '')
+  }
+  const giveBack = (trigger?: HTMLElement) => requestAnimationFrame(() => {
+    if (trigger?.isConnected) trigger.focus()
+    else host.current?.querySelector<HTMLElement>('.cete_composer_input, .cete_header_more')?.focus()
+  })
+  const closeTab = (tab: PanelTab) => {
+    if (tab.section === 'terminal') window.ceteDesktop.terminal.close(tab.id)
+    panel.closeTab(tab.id)
+    if (tab.id !== current?.id) return
+    if (tab.file) giveBack(tab.file.trigger)
+    else if (tabs.length > 1) requestAnimationFrame(focusTab)
+    else if (!panel.listed) giveBack()
+  }
+  const close = () => { panel.close(); giveBack(current?.file?.trigger) }
+  const resize = (n: number) => setWidth(Math.max(32, Math.min(68, Math.round(n))))
+  const expand = wide ? t("恢复分栏") : t("放大面板")
+  const title = panel.room ? t("群聊面板") : t("会话侧栏")
+  return <OpenFile.Provider value={file => panel.openFile(file.taskId ? file : { ...file, sessionId })}>
+    <div className="cete_inspect" ref={host}>
+      {children}
+      {section && <aside className={'cete_file_preview' + (panel.roomView && section === panel.roomView ? ' cete_proj_drawer' : '')}
+        data-view={section} data-wide={wide} style={{ '--preview-width': width + '%' } as React.CSSProperties} aria-label={title}
+        onKeyDown={event => {
+          // Programs in a terminal and pages use Escape themselves.
+          if (event.key !== 'Escape' || event.nativeEvent.isComposing || (event.target as HTMLElement).closest('[data-own-keys]')) return
+          event.stopPropagation()
+          if (current?.file) closeTab(current)
+          else close()
+        }}>
+        <div className="cete_preview_grip" role="separator" tabIndex={0}
+          aria-orientation="vertical" aria-label={t("调整面板宽度")}
+          aria-valuemin={32} aria-valuemax={68} aria-valuenow={width}
+          onPointerDown={e => { if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId) }}
+          onPointerMove={e => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+            const bounds = host.current!.getBoundingClientRect()
+            resize((bounds.right - e.clientX) * 100 / bounds.width)
+          }}
+          onDoubleClick={() => resize(usualWidth)}
+          onKeyDown={e => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+              e.preventDefault()
+              resize(width + (e.key === 'ArrowLeft' ? 3 : -3))
+            }
+          }} />
+        <header className="cete_preview_bar" data-window-drag="">
+          {tabs.length ? <>
+            <div className="cete_preview_tabs" role="tablist" aria-label={title} ref={strip}>
+              {tabs.map((tab, index) => {
+                const selected = tab.id === current?.id
+                const name = nameOf(tab)
+                return <div key={tab.id} data-selected={selected} role="presentation"
+                  onAuxClick={event => { if (event.button === 1) closeTab(tab) }}>
+                  <button role="tab" type="button" id={id + tab.id} aria-controls={id + 'pane'} data-section={tab.section}
+                    tabIndex={selected ? 0 : -1} aria-selected={selected} title={tab.file?.file ?? tab.url ?? names.get(tab.section)?.hint}
+                    onClick={() => panel.activate(tab.id)}
+                    onKeyDown={e => {
+                      const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
+                        : e.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+                        : e.key === 'ArrowRight' ? (index + 1) % tabs.length : -1
+                      if (next >= 0) { e.preventDefault(); panel.activate(tabs[next]!.id); requestAnimationFrame(focusTab) }
+                      if (e.key === 'Delete') closeTab(tab)
+                    }}>
+                    {tab.file ? <FileIcon path={tab.file.file} /> : <Icon name={names.get(tab.section)!.icon} size={14} />}
+                    <bdi>{name}</bdi>
+                    {tab.file?.change && <span className="cete_chip">{t("差异")}</span>}
+                  </button>
+                  <button className="cete_icon_btn" type="button" tabIndex={-1}
+                    aria-label={t("关闭标签页 {name}", { name })} onClick={() => closeTab(tab)}><Icon name="close" size={12} /></button>
+                </div>
+              })}
+            </div>
+            <MenuButton label={t("打开更多")} icon="plus" align="start">
+              {() => sectionInfo(panel.room).map(({ id: next, icon, label }) =>
+                <MenuItem key={next} icon={icon} onClick={() => panel.select(next, next === 'terminal' || next === 'browser')}>{label}</MenuItem>)}
+            </MenuButton>
+          </> : <strong className="cete_panel_title">{title}</strong>}
+          <span className="cete_panel_space" />
+          <button className="cete_icon_btn cete_file_expand" type="button" title={expand} aria-label={expand}
+            onClick={() => panel.setWide(!wide)}><Icon name={wide ? 'minimize' : 'maximize'} size={16} /></button>
+          <button type="button" className="cete_icon_btn" title={t("关闭")} aria-label={panel.room ? t("关闭群聊面板") : t("关闭侧栏")}
+            onClick={close}><Icon name="close" size={17} /></button>
+        </header>
+        <div className="cete_panel_body" id={id + 'pane'} {...(current ? { role: 'tabpanel', 'aria-labelledby': id + current.id } : {})}>
+          {section === 'list' && <SectionList panel={panel} counts={counts} />}
+          <div className="cete_inspector_content" hidden={section === 'list' || (current && isPane(current))}>{content}</div>
+          {tabs.filter(isPane).map(tab => <div key={tab.id} className="cete_preview_pane" hidden={tab !== current}>
+            {tab.section === 'terminal' ? <TerminalPane id={tab.id} target={target} sessionId={sessionId} active={tab === current} />
+              : tab.section === 'browser' ? <BrowserPane url={tab.url} active={tab === current} onPage={page => panel.update(tab.id, page)} />
+              : tab.file!.change ? <ChangePreview selection={tab.file!} /> : <FilePreview selection={tab.file!} />}
+          </div>)}
+        </div>
+      </aside>}
+    </div>
+  </OpenFile.Provider>
+}

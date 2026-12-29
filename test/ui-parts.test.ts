@@ -43,8 +43,8 @@ test('Buttons share one set of styles', () => {
 })
 
 test('Tabs and short choices use Tabs', () => {
-  // The settings page lists its sections down the side, and previews can be closed like browser tabs.
-  assert.deepEqual(using(/role="tablist"/), ['features/settings/ConfigPage.tsx', 'features/workspace/DeliveryPreview.tsx'])
+  // The settings page lists its sections down the side, and what is open in the side panel can be closed like browser tabs.
+  assert.deepEqual(using(/role="tablist"/), ['features/settings/ConfigPage.tsx', 'features/workspace/SidePanel.tsx'])
   assert.deepEqual(using(/className="cete_segment[" ]/), [])
   assert.deepEqual(using(/cete_(?:badge|modal_tab|tab_badge)\b/), [])
 })

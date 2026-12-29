@@ -33,10 +33,10 @@ function notice(folder) {
   return { name, version, source, text: texts.join('\n\n') }
 }
 
-/** `metafiles` come from esbuild, `ripgrep` is the folder of the bundled program. */
-export function collectLicenses(metafiles, ripgrep) {
+/** `metafiles` come from esbuild, `ripgrep` is the folder of the bundled program, `copied` are packages shipped as they are. */
+export function collectLicenses(metafiles, ripgrep, copied = []) {
   const folders = new Set(metafiles.flatMap(meta => Object.keys(meta.inputs)).map(packageOf).filter(Boolean))
-  const found = new Map([...folders].map(notice).map(item => [item.name + '@' + item.version, item]))
+  const found = new Map([...folders, ...copied].map(notice).map(item => [item.name + '@' + item.version, item]))
   // The file icons carry their notice in a comment.
   const icons = read(join(import.meta.dirname, '../../packages/workbench/src/components/ui/fileIcons.data.ts'))
   const items = [...found.values(),
