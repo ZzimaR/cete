@@ -65,6 +65,8 @@ export interface AskOptions {
   dmCallStack?: string[]
   /** A scheduled prompt is not a new user statement. */
   scheduled?: boolean
+  /** Nobody wrote this message. It tells the agent how its background command ended. */
+  finishedCommand?: MessageRecord['finishedCommand']
 }
 
 export interface AskResult {
@@ -351,6 +353,8 @@ export class ConversationRuns {
         dmFromColor: options.dmFrom.color,
         ...(options.dmFrom.avatar ? { dmFromAvatar: options.dmFrom.avatar } : {}),
       } : {}),
+      // The origin keeps the text out of memories and quotes of the user.
+      ...(options.finishedCommand ? { finishedCommand: options.finishedCommand, dmFromBotId: target.id } : {}),
       status: 'done',
     })
     emit({ type: 'run-start', runId, botId: target.id, userMessage })

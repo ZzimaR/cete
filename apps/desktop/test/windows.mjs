@@ -681,7 +681,7 @@ try {
     await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }) }, exported)
     const data = await page.evaluate(async () => {
       const host = window.ceteDesktop
-      const settings = await host.saveSettings({ notifications: true, maxToolSteps: 100, apiKey: 'sk-' + 'test'.repeat(6) })
+      const settings = await host.saveSettings({ notifications: true, maxToolSteps: 200, apiKey: 'sk-' + 'test'.repeat(6) })
       const other = await host.saveSettings({ provider: 'moonshot' })
       if (other.hasKey || other.model !== 'test-id' || 'profiles' in other) throw Error('Credential isolation failed')
       for (const provider of ['qwen', 'zhipu', 'siliconflow', 'openai', 'gemini', 'groq', 'openrouter']) {
@@ -699,7 +699,7 @@ try {
       await host.backupQueue(next.token)
       return { settings, preview, status }
     })
-    assert.equal(data.settings.maxToolSteps, 32)
+    assert.equal(data.settings.maxToolSteps, 200)
     assert.equal(data.settings.credentialStorage, 'system')
     assert.equal('encryptedKey' in data.settings || 'apiKey' in data.settings, false)
     assert.equal(data.status, undefined)

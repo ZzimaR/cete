@@ -4,6 +4,7 @@ export const cetePaths = {
   attachmentFile: `${CETE_API_PREFIX}attachment-file`,
   attachmentUpload: `${CETE_API_PREFIX}attachment-upload`,
   attention: `${CETE_API_PREFIX}attention`,
+  commands: `${CETE_API_PREFIX}commands`,
   avatar: `${CETE_API_PREFIX}avatar`,
   botTeamActivity: `${CETE_API_PREFIX}bot-team-activity`,
   bots: `${CETE_API_PREFIX}bots`,

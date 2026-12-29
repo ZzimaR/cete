@@ -13,11 +13,13 @@ export interface ApprovalInput {
   hostSessionId?: string
   callId?: string
   tool: string
-  kind: 'create' | 'edit' | 'roster' | 'tool'
+  kind: 'create' | 'edit' | 'roster' | 'web' | 'tool'
   path?: string
   detail: string
   truncated?: boolean
   canRemember?: boolean
+  /** What a remembered answer covers when it is a command. */
+  rememberFor?: string
 }
 export type Approve = (request: ApprovalInput, signal: AbortSignal) => Promise<boolean>
 

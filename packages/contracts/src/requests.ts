@@ -121,6 +121,11 @@ export interface ApprovalPayload {
   decision: ApprovalDecision
 }
 
+export interface CommandPayload {
+  /** Id of the background command to stop. */
+  stop: string
+}
+
 export interface SchedulePayload {
   action: 'save' | 'remove' | 'run'
   id?: string
@@ -131,6 +136,7 @@ export type SessionChangePayload = { botId: string } & SessionAccess & (
   | { action: 'configure'; sessionId: string }
   | ({ action: 'create' } & CreateSessionInput)
   | { action: 'effort'; sessionId: string; reasoningEffort: string }
+  | { action: 'plan'; sessionId: string; planMode: boolean }
   | { action: 'rename'; sessionId: string; title: string }
   | ({ action: 'branch'; sessionId: string; messageId: string } & Partial<CreateSessionInput>)
   | { action: 'archive' | 'restore'; sessionId: string }

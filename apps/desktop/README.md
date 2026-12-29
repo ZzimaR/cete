@@ -48,7 +48,18 @@ Agent 可以在它的多个目录中列出、读取和搜索 UTF-8 文本。新�
 - **读取和搜索。** 单个文件最大 10 MB，长文件分页读取。按文件名或正则表达式搜索时跳过 Git 忽略的文件。`.env`、私钥等受保护的文件不能读取，也不会出现在搜索结果里。
 - **修改。** 单个文件最大 1 MB，保留原来的换行和 BOM。其他文件里的疑似密钥会先打码再给模型看，写回打码内容会被拒绝。
 - **对比改动。** `git_diff` 可以对比当前文件与本地 HEAD，需要安装 Git，并选择普通仓库的根目录。
-- **限制的范围。** 这些限制由应用执行，不能隔离电脑上的其他程序。默认没有通用终端或任意网络工具。同一会话内依次运行，不同会话可能共用目录。
+- **限制的范围。** 这些限制由应用执行，不能隔离电脑上的其他程序。同一会话内依次运行，不同会话可能共用目录。
+
+## 命令、联网和子智能体
+
+- **运行命令。** Windows 上使用 PowerShell，macOS 和 Linux 使用 bash 或 zsh。每条命令运行前都要你批准，只读的智能体没有这个工具。
+- **没有沙箱。** 命令使用你的系统账户权限，批准后可以读写工作目录以外的文件，也能联网。拿不准的命令请拒绝。
+- **本会话都允许。** 对 Git、npm、pnpm、Cargo 这类程序，记住的是子命令，例如 `git status`。其他程序、连在一起的命令，以及带强制参数的命令，只记住完全相同的一条。重启后失效。
+- **超时和后台。** 命令默认运行 2 分钟，之后转到后台，智能体最多再等到 10 分钟。标明在后台运行的命令会一直运行，显示在输入框上方，可以随时停止。退出应用会停止全部命令。
+- **环境变量。** 命令能看到你的环境变量，看不到 Cete 自己的设置和 `DEEPSEEK_API_KEY`。输出里的疑似密钥会先打码再给模型看。
+- **联网。** 搜索词会发给 Parallel，它不可用时发给 Exa。两者都不用密钥，次数由对方限制。读网页只支持公开的文字页面，不能登录，也不能访问本机和局域网。选「本会话都允许」后，这个会话里的搜索和所有网页都不再询问。
+- **子智能体。** 数量没有上限，最多嵌套两层，费用计入当前回复。它们和主智能体使用相同的目录和权限，停止回复时一起停止。
+- **项目说明。** 每个目录读取一份 `AGENTS.md` 或 `CLAUDE.md`，最多 32 KB，疑似密钥会打码。
 
 ## 数据和备份
 
@@ -126,7 +137,7 @@ pnpm run desktop:test
 
 **Unreleased.** Only the [DSH plugin](../../README.md#install-the-dsh-plugin) is officially released. Standalone apps are planned for Windows and macOS. These notes cover the Windows x64 development build, which runs without DeepSeek Harness.
 
-[Start](#start) · [Connect a model](#connect-a-model) · [Sessions and drafts](#sessions-and-drafts) · [File permissions](#file-permissions) · [Data and backups](#data-and-backups) · [Develop and test](#develop-and-test)
+[Start](#start) · [Connect a model](#connect-a-model) · [Sessions and drafts](#sessions-and-drafts) · [File permissions](#file-permissions) · [Commands and web](#commands-web-access-and-subagents) · [Data and backups](#data-and-backups) · [Develop and test](#develop-and-test)
 
 ### Start
 
@@ -170,7 +181,18 @@ An agent can list, read and search UTF-8 text in its folders. Newly added folder
 - **Reading and search.** Files can be up to 10 MB, and long files are read in pages. Searches by name or regular expression skip files ignored by Git. Protected files such as `.env` and private keys cannot be read and never appear in results.
 - **Edits.** Files can be up to 1 MB and keep their line endings and byte order mark. Likely secrets in other files are redacted before the model sees them, and writing the redacted text back is refused.
 - **Compare changes.** `git_diff` compares a file with local HEAD. It needs Git and the root of a regular repository.
-- **What the limits cover.** The app enforces them, so they do not isolate other programs on your computer. There is no general terminal or arbitrary network tool by default. Runs within a session are serialized. Different sessions may share a folder.
+- **What the limits cover.** The app enforces them, so they do not isolate other programs on your computer. Runs within a session are serialized. Different sessions may share a folder.
+
+### Commands, web access and subagents
+
+- **Running commands.** Windows uses PowerShell. macOS and Linux use bash or zsh. You approve every command before it runs, and read-only agents do not have this tool.
+- **No sandbox.** Commands run with your system account. Once approved, they can read and write outside the workspace and use the network. Decline a command you are unsure about.
+- **Allow in this session.** For programs such as Git, npm, pnpm and Cargo this covers the subcommand, for example `git status`. For other programs, chained commands and force flags it covers that exact command only. It ends on restart.
+- **Timeouts and background.** A command runs for 2 minutes by default and then moves to the background, where the agent waits until 10 minutes have passed. A command started in the background keeps running and is shown above the message box, where you can stop it. Quitting the app stops all commands.
+- **Environment.** Commands see your environment variables, but not Cete's own settings or `DEEPSEEK_API_KEY`. Likely secrets in the output are redacted before the model sees them.
+- **Web access.** Search terms go to Parallel, or to Exa when Parallel is unavailable. Neither needs a key, and both limit use. Only public text pages can be read, without signing in, and never this computer or the local network. Allowing web access for a session covers all searches and pages in it.
+- **Subagents.** There is no limit on their number. They can nest two levels deep, and their cost counts toward the reply. They share the folders and permissions of the agent that started them and stop when you stop the reply.
+- **Project instructions.** Each folder contributes one `AGENTS.md` or `CLAUDE.md` of up to 32 KB, with likely secrets redacted.
 
 ### Data and backups
 

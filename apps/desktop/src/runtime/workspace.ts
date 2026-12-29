@@ -86,6 +86,7 @@ export function workspaceScope(cwd: string, profile?: string, access?: FolderGra
     displayPath: (path: string) => (inside(primary!.path, path) ? relative(primary!.path, path) : path).split(sep).join('/'),
     visibleChild: (parent: string, name: string, link: boolean) =>
       !link && !protectedName(name) && (!profile || !inside(profile, resolve(parent, name)) || !!access?.managed),
+    folders: [primary!, ...others].map(r => r.path),
     canWrite: roots.some(r => r.write),
     description: [primary!, ...others].map((r, index) =>
       (index ? 'Additional' : 'Primary') + (r.write ? ' (writes require approval): ' : ' (read-only): ') + JSON.stringify(r.path)

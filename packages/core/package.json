@@ -30,6 +30,7 @@
     "./tools": "./src/tools/index.ts",
     "./tools/registry.ts": "./src/tools/registry.ts",
     "./tools/schema.ts": "./src/tools/schema.ts",
+    "./turns/steps.ts": "./src/turns/steps.ts",
     "./turns/telemetry.ts": "./src/turns/telemetry.ts"
   },
   "dependencies": {

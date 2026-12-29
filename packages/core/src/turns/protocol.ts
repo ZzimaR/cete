@@ -1,6 +1,7 @@
 import type { ToolSchema } from '../tools/index.ts'
 import type { AgentPermissionPreset, RetryNotice } from '@cete/contracts/types.ts'
 import type { AgentContext } from '../services.ts'
+import type { LocalTurn } from '../runtime/agent.ts'
 import type { ProviderUsage } from './telemetry.ts'
 
 export type SessionId = string
@@ -115,6 +116,7 @@ interface AgentCreationOptions {
       current: () => boolean
     }
     cetePermission?: AgentPermissionPreset
+    ceteTurn?: LocalTurn
     origin: 'subagent'
     parentSession?: SessionId
     delegationDepth?: number

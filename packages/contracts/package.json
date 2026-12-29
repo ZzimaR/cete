@@ -13,6 +13,7 @@
     "./memory-use.ts": "./src/memory-use.ts",
     "./mentions.ts": "./src/mentions.ts",
     "./permissionIssues.ts": "./src/permissionIssues.ts",
+    "./plan.ts": "./src/plan.ts",
     "./projects.ts": "./src/projects.ts",
     "./providers.ts": "./src/providers.ts",
     "./quote.ts": "./src/quote.ts",

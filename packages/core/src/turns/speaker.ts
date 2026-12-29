@@ -253,7 +253,7 @@ export async function executeSpeakerTurn(
   const turnWatchdog = combineSignalsWithWatchdog(
     signal,
     speakerTimeoutSec * 1000,
-    Math.max(speakerTimeoutSec * 1000 * 3, 1_800_000),
+    Math.max(speakerTimeoutSec * 1000 * 3, 4 * 3_600_000),
   )
   const turnController = turnWatchdog.controller
   const cleanupTurn = turnWatchdog.cleanup
@@ -345,6 +345,7 @@ export async function executeSpeakerTurn(
         else partialSteps.push({ ...step })
         emit({ type: 'tool-result', runId, botId: speaker.id, step })
       },
+      onToolProgress: step => callbacks.onToolResult?.(step),
     }
 
     const { output, trace } = await runModel(services, run, collabContext, earlierReplies, item, turnsExecuted, route, turnController.signal, callbacks)
@@ -400,6 +401,7 @@ export async function executeSpeakerTurn(
       sharedDecisionRefs: services.memory.publicationRefs(collabContext.decisionRefs),
       ...(output.reasoning ? { reasoning: output.reasoning } : {}),
       ...(output.steps ? { steps: output.steps } : {}),
+      ...(output.plan ? { plan: output.plan } : {}),
       modelUsed: output.modelUsed,
       ...(output.usage ? { usage: output.usage } : {}),
       ...(trace.atlas || trace.memoryGap || trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0

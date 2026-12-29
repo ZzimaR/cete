@@ -101,6 +101,7 @@ export interface TeammateResult extends RecallEvidence {
   reasoning?: string
   changes?: import('@cete/contracts/types.ts').FileChange[]
   steps?: ToolStep[]
+  plan?: true
   contextTrace?: ContextTrace
   durationMs?: number
   modelUsed?: string

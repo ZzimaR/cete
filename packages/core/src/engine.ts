@@ -1,8 +1,9 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { MemorySource } from '@cete/contracts/consolidation.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type {
   AttentionSnapshot, BotRecord, CeteStatusSnapshot, CollabTaskLiveProgress, CollabTaskRecord,
-  CompactionSummary, HostToolInfo, MessageRecord, TeamDraft,
+  CompactionSummary, HostToolInfo, MessageRecord, RunningCommand, TeamDraft,
 } from '@cete/contracts/types.ts'
 import { ApprovalDesk } from './approvals.ts'
 import { startBackgroundJob } from './background-job.ts'
@@ -37,6 +38,8 @@ import type { SessionId } from './turns/protocol.ts'
 import { TeammateRunner } from './turns/teammate.ts'
 import { ToolCatalog } from './turns/tool-catalog.ts'
 import { UsageLedger } from './usage.ts'
+
+const MAX_COMMAND_ROUNDS = 8
 
 /** Builds the services once and is the single entry point for the plugin, Desktop and routes. */
 export class CeteRuntime {
@@ -191,6 +194,33 @@ export class CeteRuntime {
 
   ask(options: AskOptions): Promise<AskResult> {
     return this.conversations.ask(options)
+  }
+
+  /**
+   * Let an agent pick its conversation up again after a background command. Waits while the conversation is busy.
+   * A chain of these without a word from the user ends after a few rounds, because each one costs money.
+   */
+  async resumeAfterCommand(ref: { targetId: string; sessionId?: string }, text: string,
+    finishedCommand: NonNullable<MessageRecord['finishedCommand']>): Promise<void> {
+    while (!this.disposed) {
+      if (this.store.getBot(ref.targetId)?.kind !== 'bot') return
+      if (!this.conversations.find(ref.targetId, ref.sessionId, true)) {
+        const said = this.store.getMessages(historyTarget(ref.targetId, ref.sessionId)).filter(m => m.role === 'user').slice(-MAX_COMMAND_ROUNDS)
+        if (said.length === MAX_COMMAND_ROUNDS && said.every(m => m.finishedCommand)) return
+        try {
+          await this.ask({ botIdOrName: ref.targetId, sessionId: ref.sessionId, text, scheduled: true, finishedCommand })
+          return
+        } catch (error) {
+          if (!(error instanceof CeteError) || error.code !== 'CETE_RUN_ACTIVE') throw error
+        }
+      }
+      await sleep(2000)
+    }
+  }
+
+  /** Commands that go on without a reply. Only a host with its own terminal has any. */
+  get commands() {
+    return safeGetService<{ list(): RunningCommand[]; stop(id: string): boolean }>(this.ctx, 'commands')
   }
 
   /** Run a turn as a DSH job. Returns `null` when the host has no job controller. */
@@ -406,7 +436,7 @@ export class CeteRuntime {
     const running = new Set([...this.executor.busyOwners(), ...this.conversations.speakingBots()])
     const rooms = new Map(this.store.listBots().filter(bot => bot.kind === 'room').map(room => [room.id, new Set(room.memberIds)]))
     return {
-      approvals: this.approvals.list(), failures: this.store.listFailures(),
+      approvals: this.approvals.list(), commands: this.commands?.list() ?? [], failures: this.store.listFailures(),
       tasks: rooms.size ? this.tasks.issues(rooms) : [], running: [...running],
     }
   }

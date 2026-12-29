@@ -3,10 +3,27 @@ import type { Block, Call, Chunk, Input, Message, ModelStream } from './model.ts
 import { executeTool, type ToolMiddleware } from './tool-execution.ts'
 
 import { MAX_TOOL_STEPS } from '@cete/contracts/tools.ts'
-import { cancellable } from './stream.ts'
+import { compactable, compactionLimit, compactMessages, estimateMessages, usedTokens } from './compaction.ts'
+import { isContextOverflow } from './model.ts'
+import { cancellable, untilAborted } from './stream.ts'
 
-const MAX_CALLS_PER_STEP = 16
+const MAX_CALLS_PER_STEP = 64
 const MAX_RESULT_LENGTH = 60_000
+/** A model that keeps repeating one call learns nothing new from it. */
+const MAX_REPEATS = 3
+
+const lastStep = '[Step limit] This is your last step and no more tools will run. Reply to the user now: what you did, what is left, and what to do next.'
+const repeatedCall = 'You made this exact call several times in a row, so it was not run again. Use the earlier result, change the approach, or tell the user what blocks you.'
+
+/** Which conversation a turn on this machine belongs to, and what its model can read. */
+export interface LocalTurn {
+  targetId: string
+  sessionId?: string
+  botId: string
+  contextWindow?: number
+  /** The conversation can be picked up again after the turn has ended. */
+  resumable: boolean
+}
 
 interface TurnOptions {
   model: ModelStream
@@ -15,27 +32,60 @@ interface TurnOptions {
   signal: AbortSignal
   maxToolSteps: () => number
   systemPrompt: () => string
+  /** What the model can read at once. */
+  contextWindow?: number
+  /** Continue an earlier turn. The caller keeps the array, and it grows with this turn. */
+  history?: Message[]
+  /** Work started by this turn that must report back before the turn may end. */
+  outstanding?: () => Promise<unknown> | undefined
   tools: ReturnType<typeof createToolRegistry>
   middleware: () => readonly ToolMiddleware[]
   frame: (value: { type: 'start' } | { type: 'chunk'; chunk: Chunk }) => void
   emit: (type: string, data: unknown) => void
 }
 
+type Offered = ReturnType<TurnOptions['tools']['snapshot']>
+
 /** Executes one turn, sharing its completion across callers waiting for idle. */
 export function createTurnRunner(options: TurnOptions) {
   const { model, agentOptions, sessionId, signal, frame, emit } = options
-  const messages: Message[] = []
+  const messages: Message[] = options.history ?? []
   const pending: Message[] = []
   let completion: Promise<void> | undefined
   let finished = false
   let completed = false
+  let lastCall = ''
+  let repeats = 0
+  let compactions = 0
 
-  async function invoke(call: Call, offered: ReturnType<TurnOptions['tools']['snapshot']>) {
+  /** Shown as a step, because it takes time and changes what the model remembers. */
+  async function compact() {
+    const callId = `compact-${sessionId}-${++compactions}`
+    emit('tool/call', { name: 'compact_context', arguments: '{}', callId })
+    let failure: string | undefined
+    try {
+      const result = await compactMessages(messages, { model, agentOptions, window: options.contextWindow, signal })
+      messages.splice(0, messages.length, ...result.messages)
+      emit('turn/usage', { usage: result.usage })
+    } catch (error) {
+      signal.throwIfAborted()
+      failure = error instanceof Error ? error.message : 'Compaction failed'
+    }
+    emit('tool/result', { message: { role: 'tool', toolCallId: callId, isError: failure !== undefined,
+      content: [{ type: 'text', text: failure ?? 'Earlier steps were summarized.' }] } })
+    return failure === undefined
+  }
+
+  async function invoke(call: Call, offered: Offered) {
     signal.throwIfAborted()
     emit('tool/call', { name: call.name, arguments: call.arguments, callId: call.id })
     let text: string
     let failed = false
     try {
+      const signature = call.name + '\0' + call.arguments
+      repeats = signature === lastCall ? repeats + 1 : 0
+      lastCall = signature
+      if (repeats >= MAX_REPEATS) throw Error(repeatedCall)
       const { tool, assertAuthorized } = offered.resolve(call.name)
       text = await executeTool(tool, call, sessionId, signal, options.middleware(), assertAuthorized)
     } catch (error) {
@@ -46,8 +96,21 @@ export function createTurnRunner(options: TurnOptions) {
     signal.throwIfAborted()
     const message: Message = { role: 'tool', toolCallId: call.id, isError: failed,
       content: [{ type: 'text', text: text.slice(0, MAX_RESULT_LENGTH) || '(empty)' }] }
-    messages.push(message)
     emit('tool/result', { message })
+    return message
+  }
+
+  /** Neighboring calls that only read run together. Everything else keeps the order the model chose. */
+  async function invokeAll(calls: readonly Call[], offered: Offered) {
+    const reads = new Set(offered.tools.filter(tool => tool.concurrent).map(tool => tool.name))
+    const results: Message[] = []
+    for (let index = 0; index < calls.length;) {
+      let end = index + 1
+      if (reads.has(calls[index]!.name)) while (end < calls.length && reads.has(calls[end]!.name)) end++
+      results.push(...await Promise.all(calls.slice(index, end).map(call => invoke(call, offered))))
+      index = end
+    }
+    return results
   }
 
   async function run() {
@@ -55,62 +118,92 @@ export function createTurnRunner(options: TurnOptions) {
     const configuredLimit = options.maxToolSteps()
     const max = Number.isFinite(configuredLimit) ? Math.min(MAX_TOOL_STEPS, Math.max(0, Math.floor(configuredLimit))) : 0
     const callIds = new Set<string>()
+    // Counted by the provider when it reports usage, estimated otherwise.
+    let size: number | undefined
+    let canCompact = true
 
-    for (let step = 0; step <= max; step++) {
+    for (let step = 0; ; step++) {
       signal.throwIfAborted()
       messages.push(...pending.splice(0))
+      if (canCompact && (size ?? estimateMessages(messages)) > compactionLimit(options.contextWindow) &&
+          compactable(messages, options.contextWindow)) canCompact = await compact()
       const offered = step < max ? options.tools.snapshot() : undefined
-      frame({ type: 'start' })
+      const reply = await respond(offered, callIds).catch(async error => {
+        // The provider knows its own limit best. Shrink the record and ask once more.
+        if (!isContextOverflow(error) || !canCompact || !compactable(messages, options.contextWindow) || !await compact()) throw error
+        return respond(offered, callIds)
+      })
+      const { text, calls, usage } = reply
+      if (text || calls.length) messages.push({ role: 'assistant', content: reply.content })
+      emit('assistant/message', { message: { role: 'assistant', content: reply.content }, usage })
       signal.throwIfAborted()
-      let text = '', thinking = ''
-      let usage
-      const calls: Call[] = []
-      for await (const chunk of cancellable(model.stream({
-        ...agentOptions, system: options.systemPrompt(), messages: [...messages], tools: offered?.tools ?? [], signal,
-      }), signal)) {
-        frame({ type: 'chunk', chunk })
-        signal.throwIfAborted()
-        if (chunk.type === 'retry') {
-          // Tools only run after a complete response, so nothing from this attempt took effect.
-          text = thinking = ''
-          usage = undefined
-          for (const call of calls.splice(0)) callIds.delete(call.id)
+      if (!calls.length) {
+        while (offered && !pending.length) {
+          const work = options.outstanding?.()
+          if (!work) break
+          await untilAborted(work, signal)
         }
-        if (chunk.type === 'text-delta') text += chunk.text
-        if (chunk.type === 'reasoning-delta') thinking += chunk.text
-        if (chunk.type === 'usage') usage = chunk.usage
-        if (chunk.type === 'finish' && chunk.reason.kind === 'max-tokens') throw Error('模型达到输出上限。')
-        if (chunk.type === 'finish' && chunk.reason.kind === 'error') throw Error(chunk.reason.failure?.message ?? '模型请求失败。')
-        if (chunk.type !== 'block-end' || chunk.block.type !== 'tool-call') continue
-        const call = chunk.block
-        if (typeof call.id !== 'string' || !call.id.trim() || typeof call.name !== 'string' || !call.name.trim() ||
-            typeof call.arguments !== 'string') throw Error('模型返回了无效的工具调用。')
-        if (callIds.has(call.id)) throw Error('模型返回了重复的工具调用。')
-        if (!offered || calls.length >= MAX_CALLS_PER_STEP) throw Error('已达到工具调用上限。')
-        callIds.add(call.id)
-        calls.push(call)
+        if (!pending.length || !offered) {
+          if (!text) throw Error(offered ? '模型没有返回文本。' : '已达到工具调用上限。')
+          finished = true
+          emit('turn/end', { reason: { kind: 'stop' } })
+          return
+        }
       }
-      signal.throwIfAborted()
-      const content: Block[] = []
-      if (thinking) content.push({ type: 'reasoning', text: thinking })
-      if (text) content.push({ type: 'text', text })
-      content.push(...calls)
-      const message: Message = { role: 'assistant', content }
-      messages.push(message)
-      emit('assistant/message', { message, usage })
-      signal.throwIfAborted()
-      if (!calls.length && !pending.length) {
-        if (!text) throw Error('模型没有返回文本。')
-        emit('turn/end', { reason: { kind: 'stop' } })
-        return
-      }
-      if (!offered) throw Error('已达到工具调用上限。')
-      for (const call of calls) await invoke(call, offered)
+      const results = offered ? await invokeAll(calls, offered) : []
+      messages.push(...results)
+      const used = usedTokens(usage)
+      size = used === undefined ? undefined : used + estimateMessages([...results, ...pending])
     }
   }
 
+  async function respond(offered: Offered | undefined, callIds: Set<string>) {
+    frame({ type: 'start' })
+    signal.throwIfAborted()
+    let text = '', thinking = ''
+    let usage
+    const calls: Call[] = []
+    // Without tools a model may still try to call them, so say plainly that this is the end.
+    const request: Message[] = offered || messages.length < 2 ? [...messages]
+      : [...messages, { role: 'user', content: [{ type: 'text', text: lastStep }] }]
+    for await (const chunk of cancellable(model.stream({
+      ...agentOptions, system: options.systemPrompt(), messages: request, tools: offered?.tools ?? [], signal,
+    }), signal)) {
+      frame({ type: 'chunk', chunk })
+      signal.throwIfAborted()
+      if (chunk.type === 'retry') {
+        // Tools only run after a complete response, so nothing from this attempt took effect.
+        text = thinking = ''
+        usage = undefined
+        for (const call of calls.splice(0)) callIds.delete(call.id)
+      }
+      if (chunk.type === 'text-delta') text += chunk.text
+      if (chunk.type === 'reasoning-delta') thinking += chunk.text
+      if (chunk.type === 'usage') usage = chunk.usage
+      if (chunk.type === 'finish' && chunk.reason.kind === 'max-tokens') throw Error('模型达到输出上限。')
+      if (chunk.type === 'finish' && chunk.reason.kind === 'error') throw Error(chunk.reason.failure?.message ?? '模型请求失败。')
+      if (chunk.type !== 'block-end' || chunk.block.type !== 'tool-call') continue
+      const call = chunk.block
+      if (typeof call.id !== 'string' || !call.id.trim() || typeof call.name !== 'string' || !call.name.trim() ||
+          typeof call.arguments !== 'string') throw Error('模型返回了无效的工具调用。')
+      if (callIds.has(call.id)) throw Error('模型返回了重复的工具调用。')
+      if (!offered || calls.length >= MAX_CALLS_PER_STEP) throw Error('已达到工具调用上限。')
+      callIds.add(call.id)
+      calls.push(call)
+    }
+    signal.throwIfAborted()
+    const content: Block[] = []
+    if (thinking) content.push({ type: 'reasoning', text: thinking })
+    if (text) content.push({ type: 'text', text })
+    content.push(...calls)
+    return { text, calls, usage, content }
+  }
+
+  /** False when the turn is over, so the message has to reach the model some other way. */
   const enqueue = (message: Message) => {
-    if (!finished && !signal.aborted) pending.push(message)
+    if (finished || signal.aborted) return false
+    pending.push(message)
+    return true
   }
   return {
     followup: enqueue,
@@ -119,7 +212,8 @@ export function createTurnRunner(options: TurnOptions) {
       if (completed && signal.aborted) return Promise.reject(signal.reason)
       return completion ??= Promise.resolve().then(run).then(() => { completed = true }).finally(() => {
         finished = true
-        messages.length = pending.length = 0
+        pending.length = 0
+        if (!options.history) messages.length = 0
       })
     },
   }
