@@ -727,7 +727,7 @@ try {
   await project.locator('.cete_review_plan summary').click()
   assert.equal(await project.locator('.cete_delivery_files button').count(), 1)
   await record.getByRole('button', { name: 'login.ts' }).click()
-  const preview = shell.locator('.cete_file_preview')
+  const preview = shell.locator('.cete_file_preview[data-view=preview]')
   assert.equal(await preview.locator('pre').innerText(), '<b>plain text</b>')
   assert.ok(await shell.locator('.cete_main_chat_col').evaluate(el => el.clientWidth >= 320))
   for (const zoom of [1.25, 1.5, 1]) {
@@ -736,7 +736,10 @@ try {
     const available = await shell.evaluate(el => el.clientWidth)
     if (available <= 790) {
       assert.ok(await preview.evaluate(el => el.clientWidth >= el.parentElement.clientWidth - 2))
-      assert.equal(await shell.locator('.cete_header').isVisible(), false)
+      const header = await shell.locator('.cete_header').boundingBox()
+      const pane = await preview.boundingBox()
+      assert.ok(header && pane && header.y >= pane.y + pane.height - 1)
+      assert.ok(await shell.locator('.cete_composer_input').isVisible())
     } else {
       assert.ok(await shell.locator('.cete_main_chat_col').evaluate(el => el.clientWidth >= 390))
       assert.ok(await shell.locator('.cete_header').isVisible())
@@ -753,6 +756,7 @@ try {
   await page.setViewportSize({ width: 1360, height: 850 })
   await page.keyboard.press('Escape')
   await preview.waitFor({ state: 'detached' })
+  await shell.locator('.cete_proj_drawer[data-view=overview]').waitFor()
   await record.locator('.cete_delivery_files button:focus').waitFor()
   await record.getByText('验收详情', { exact: true }).click()
   assert.equal(await record.locator('.cete_review_full').isVisible(), true)
