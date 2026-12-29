@@ -6,6 +6,7 @@
 
 ### 简体中文
 
+- 在鱼才码头的团队模板中启动科研或数据分析工作室。提交摘录、指定 PDF 页或表格前可查看成员和回合上限，在群里跟踪复核、暂停或取消，完成后阅读报告并下载包含依据的 ZIP。
 - 对话头像与输入框内的文字左对齐，宽屏下名字、正文和文件卡片另起一列。群聊切换回复顺序时不再叫回明确排除的成员，重试前会检查发言人是否仍在群内。
 - 使用 Chat Completions 时，工具失败会明确告知模型。单独写一句「不要执行命令。」可在当前轮次隐藏终端工具，保留已授权的文件工具。
 - 修复侧栏长名称与置顶按钮重叠、点击个人头像时菜单缩动的问题。管家的默认名称和简介跟随界面语言，删除智能体移到概览。Windows 托盘预览会避开隐藏图标面板。
@@ -92,6 +93,7 @@
 
 ### English
 
+- Start a research or data analysis studio from Team templates in Crew Dock. Check the roster and turn limit before sharing excerpts, PDF pages or a table. Track reviews, pause or cancel in the room, then read the report and download the ZIP with supporting evidence.
 - Portraits align with the composer text. Names, replies and file cards share a second column on wide screens. Changing reply order keeps explicitly excluded members out, and retry checks that the speaker still belongs to the room.
 - Chat Completions now marks failed tool results. A standalone “Do not use the shell.” hides shell tools for that turn while keeping permitted file tools available.
 - Long sidebar names now leave room for the pin button, and profile pictures stay still when pressed. The Butler’s default name and description follow the interface language. Delete agent moved to Overview. On Windows, tray previews leave space for hidden icons.

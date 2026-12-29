@@ -53,6 +53,45 @@ export const collaborationStyles = `
   flex-direction: column;
   gap: 6px;
 }
+.cete_studio_report { padding: 12px 0; line-height: 1.6; overflow-wrap: anywhere; }
+.cete_studio_report > summary { font-weight: 600; font-size: 14px; cursor: pointer; }
+.cete_studio_report[open] > summary { margin-bottom: 16px; }
+.cete_studio_plan { list-style: none; margin: 0; padding: 0; }
+.cete_studio_plan li { display: flex; gap: 12px; align-items: center; min-height: 44px; border-top: 1px solid var(--cete-line); color: var(--cete-fg-2); font-size: 14px; }
+.cete_studio_plan li > span { width: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.cete_studio_plan li[aria-current=step] { font-weight: 600; color: var(--cete-fg); }
+.cete_studio_plan small { margin-inline-start: auto; font-size: 12px; font-weight: 400; text-align: end; }
+.cete_studio_progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--cete-line);
+  background: var(--cete-surface);
+}
+.cete_studio_subject {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 4px 12px;
+}
+.cete_studio_subject > :is(strong, select) {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cete_studio_subject > span {
+  color: var(--cete-fg-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 /* Live Pod Relay Ribbon */
 .cete_relay_ribbon {
   display: flex;

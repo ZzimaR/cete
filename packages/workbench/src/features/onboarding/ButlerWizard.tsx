@@ -14,12 +14,15 @@ import type { BotStateFor } from '../attention/NeedMark.tsx'
 import { makeRole, type Role } from '../teams/role-library.ts'
 import { CrewDock, MyCrew, type Specialty } from '../teams/CrewDock.tsx'
 import { starters, type StarterId } from '@cete/contracts/starters.ts'
+import type { StudioKind } from '@cete/contracts/studios.ts'
+import { StudioForm } from '../teams/StudioForm.tsx'
 
 type DockTab = 'mine' | 'single' | 'team'
 const wizardRoomModes = ['coordinator', ...ROOM_MODE_ORDER.filter(mode => mode !== 'coordinator')] as const
 
 interface Props {
   initialMode: DockTab
+  disconnected: boolean
   botStateFor: BotStateFor
   onOpenAgent: (id: string) => void
   bots: PublicBotRecord[]
@@ -63,11 +66,13 @@ function HirePreview({ does, output, members, room, children }: {
   </div>
 }
 
-export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onClose, onBlank, onButler, onCreated }: Props) {
+export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAgent, bots, onClose, onBlank, onButler, onCreated }: Props) {
   const [tab, setTab] = useState<DockTab>(initialMode === 'mine' && !bots.some(bot => bot.kind === 'bot') ? 'single' : initialMode)
   const single = tab !== 'team'
   // Built-in agents keep fixed identities, so they are previewed as they are.
   const [starter, setStarter] = useState<StarterId | 'butler'>()
+  const [studio, setStudio] = useState<StudioKind>()
+  const [studioDirty, setStudioDirty] = useState(false)
   const dialog = useShellDialog()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<Specialty>('all')
@@ -75,7 +80,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
   const [draft, setDraft] = useState<TeamDraft>()
   // An untouched template can be picked again. Generated or edited text cannot.
   const [pristine, setPristine] = useState<string>()
-  const guard = useDiscardGuard(draft ? JSON.stringify(draft) !== pristine : Boolean(prompt.trim()))
+  const guard = useDiscardGuard(studio ? studioDirty : draft ? JSON.stringify(draft) !== pristine : Boolean(prompt.trim()))
   const [index, setIndex] = useState(-1)
   const expanded = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -204,10 +209,12 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
         // Browsers may refuse to cancel a second close request, so handle Escape before it becomes one.
         if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
         e.preventDefault()
-        if (!(draft && busy) && !guard.asking) guard.leave(onClose)
-      }} className="cete_modal cete_wizard" data-browse={!draft && !starter} aria-labelledby="cete-wizard-title"
-      onCancel={e => { e.preventDefault(); if (!(draft && busy) && !guard.asking) guard.leave(onClose) }}>
-      {starter ? <>
+        if (!((studio || draft) && busy) && !guard.asking) guard.leave(onClose)
+      }} className="cete_modal cete_wizard" data-browse={!draft && !starter && !studio} aria-labelledby="cete-wizard-title"
+      onCancel={e => { e.preventDefault(); if (!((studio || draft) && busy) && !guard.asking) guard.leave(onClose) }}>
+      {studio ? <StudioForm kind={studio} disconnected={disconnected} busy={busy} setBusy={setBusy} onDirty={() => setStudioDirty(true)}
+        back={() => guard.leave(() => { setStudio(undefined); setStudioDirty(false) })}
+        close={() => guard.leave(onClose)} created={onCreated} /> : starter ? <>
         <div className="cete_modal_head">
           {preset && 'members' in preset ? <Icon name="users" size={22} />
             : <BotAvatar seed={starter} preset={presetMembers[0]?.avatar} size={34} letter={presetTitle[0] ?? ''} />}
@@ -236,7 +243,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
           <input type="search" aria-label={t('搜索鱼才码头')} placeholder={tab === 'mine' ? t('搜索') : t('搜索职责')}
             value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-        <CrewDock onButler={onButler && (() => setStarter('butler'))} bots={bots} stateFor={botStateFor} openStarter={setStarter} single={single} disabled={busy}
+        <CrewDock onButler={onButler && (() => setStarter('butler'))} bots={bots} stateFor={botStateFor} openStarter={setStarter} openStudio={setStudio} single={single} disabled={busy}
           category={category} select={next => { setCategory(next); if (tab === 'mine') setTab('single') }}
           query={query} clear={() => { setQuery(''); setCategory('all') }} preview={(next, result, sample) => preview(next, false, false, result, sample)}
           mine={tab === 'mine' && <MyCrew bots={bots} query={query} stateFor={botStateFor} open={onOpenAgent} hire={() => setTab('single')} />} />

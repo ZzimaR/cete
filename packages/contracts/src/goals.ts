@@ -1,3 +1,5 @@
+import type { StudioKind } from './studios.ts'
+
 /** A room goal is a series of durable, read-only tasks with a separate reviewer. */
 export interface GoalChecks {
   mustInclude?: string[]
@@ -39,6 +41,7 @@ export interface GoalAttempt {
 }
 
 export interface GoalRecord extends GoalInput {
+  studio?: StudioKind
   id: string
   status: GoalStatus
   phase: GoalPhase

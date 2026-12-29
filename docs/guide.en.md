@@ -52,6 +52,22 @@ For example, give an analyst ongoing responsibility for checking denominators an
 
 The agent page distinguishes changes to identically named files in different projects. It samples recent replies and lists up to five files. If a source is unavailable, you can still inspect the rest and retry.
 
+### Run a studio
+
+In **Crew Dock → Team templates**, choose a studio under **Data & research**. Open the member count to see responsibilities or name the room. **Create and start** adds a new room and new agents, then immediately sends work to your default model. Use material you can share with that provider.
+
+- **Research Studio** accepts abstracts, excerpts and selected PDF pages. Give each source a distinct title. Use PDFs with selectable text and list up to eight page numbers per file. Five members work through eight stages, including screening, evidence extraction and peer review. The limit is 20 turns.
+- **Data Analysis Studio** accepts CSV or XLSX. Use a header row and replace formulas with values. Enter the exact column names. For example, paste the table below, use `Shop` as the label and `Orders` as the value, then ask for the mean and range. Expect 12 and 6. Three members work through five stages with a limit of 14 turns.
+
+```csv
+Shop,Orders
+East,9
+North,15
+West,12
+```
+
+Each stage has a separate reviewer. Turns include reviews and retries. They do not cap tokens or charges. Pause and resume from the room, or cancel permanently. When the report is ready, download the ZIP and compare its source IDs and calculations against the originals. A passed review does not guarantee accuracy.
+
 ## Demos
 
 These recordings show the web interface of v0.3.2. The desktop app works the same way and looks slightly different. The conversations, files, approvals and tasks are samples in an isolated profile. The opening demo streams scripted replies from a local model fixture. Its test results illustrate the workflow.

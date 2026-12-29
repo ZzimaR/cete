@@ -14,6 +14,16 @@ type Control = Scope & { id: string; action: 'pause' | 'resume' | 'cancel'; guid
 type Effects = { start?: CollabTaskRecord; stop?: string }
 type Reason = NonNullable<GoalRecord['pauseReason']>
 
+// Older goals recorded the template only in the evidence snapshot. Never return the evidence in a list.
+const selectGoals = `SELECT g.data, coalesce(json_extract(g.data, '$.studio'),
+  (SELECT json_extract(data, '$.template') FROM studio_inputs WHERE goal_id=g.id)) AS studio FROM goal_runs g`
+
+function readGoal(row: Record<string, unknown>) {
+  const goal = JSON.parse(String(row.data)) as GoalRecord
+  if (row.studio === 'research' || row.studio === 'analysis') goal.studio = row.studio
+  return goal
+}
+
 export class GoalService {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
   private get tasks() { return this.runtime.tasks }
@@ -47,8 +57,8 @@ export class GoalService {
 
   private load(id: string) {
     requireGoal(typeof id === 'string' && id, '缺少目标 ID。')
-    const row = this.db.prepare('SELECT data FROM goal_runs WHERE id=?').get(id)
-    return row ? JSON.parse(String(row.data)) as GoalRecord : undefined
+    const row = this.db.prepare(selectGoals + ' WHERE g.id=?').get(id)
+    return row && readGoal(row)
   }
 
   private scoped(input: Scope & { id: string }, write = false) {
@@ -61,13 +71,13 @@ export class GoalService {
   get(input: Scope & { id: string }) {
     const g = this.scoped(input)
     if (g.status !== 'completed') return g
-    return { ...g, result: this.tasks.getTask(g.accepted.at(-1)!.taskId)?.result }
+    return { ...g, result: g.studio ? this.studioResults(g).at(-1) : this.tasks.getTask(g.accepted.at(-1)!.taskId)?.result }
   }
 
   list(input: Scope) {
     const { room, sessionId } = this.scope(input)
-    return this.db.prepare(`SELECT data FROM goal_runs WHERE conversation_id=? AND session_id IS ?
-      ORDER BY updated_at_ms DESC LIMIT 50`).all(room.id, sessionId ?? null).map(row => JSON.parse(String(row.data)) as GoalRecord)
+    return this.db.prepare(selectGoals + ` WHERE conversation_id=? AND session_id IS ?
+      ORDER BY updated_at_ms DESC LIMIT 50`).all(room.id, sessionId ?? null).map(readGoal)
   }
 
   private snapshot(id: string) {
@@ -79,12 +89,16 @@ export class GoalService {
     const g = this.scoped(input)
     const snapshot = this.snapshot(g.id)
     requireGoal(snapshot && g.status === 'completed', '尚无已完成的工作室交付。')
-    const results = g.accepted.map(entry => {
+    return { g, snapshot, results: this.studioResults(g) }
+  }
+
+  private studioResults(g: GoalRecord) {
+    requireGoal(g.accepted.length === g.steps.length, '成果或复核记录已失效。')
+    return g.accepted.map(entry => {
       const text = this.usable(g, entry.taskId)
       requireGoal(text && this.usable(g, entry.reviewId), '成果或复核记录已失效。')
       return text
     })
-    return { g, snapshot, results }
   }
 
   create(input: GoalInput, studio?: StudioSnapshot) {
@@ -98,6 +112,7 @@ export class GoalService {
     const timeoutSec = bounded(input.timeoutSec, 1800, 1, 86400)
     const g: GoalRecord = {
       id: 'goal-' + randomUUID(), conversationId: room.id, sessionId, members, steps, planSize,
+      ...(studio && { studio: studio.template }),
       objective: goalText(input.objective, 4000), ...checks(input),
       status: 'running', phase: steps.length ? 'work' : 'plan', index: 0,
       accepted: [], attempts: [], maxTurns: bounded(input.maxTurns, 20, 1, 24),

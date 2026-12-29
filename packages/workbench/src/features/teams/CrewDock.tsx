@@ -1,6 +1,7 @@
 import { BUTLER_ID, butlerProfile, BUTLER_NAME, BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { starters, type StarterId } from '@cete/contracts/starters.ts'
+import { studioCatalog, studioStages, type StudioKind } from '@cete/contracts/studios.ts'
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
 import type { CollabTaskRecord, PublicBotRecord, TeamDraft } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -10,7 +11,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { relativeTime } from '../../components/ui/time.ts'
 import { ROOM_MODE_META } from './roomModes.ts'
 import { type BotStateFor, NeedMark } from '../attention/NeedMark.tsx'
-import { displayBotDescription, displayRosterName, displayTaskMessage, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayRosterName, displayTaskMessage, getLocale, t } from '../../i18n/index.ts'
 import { categories, makeRole, makeTeam, specialties, teams, type CategoryId, type RoleId } from './role-library.ts'
 
 // Show a mix of specialties before the full catalog, preserving order within filters.
@@ -55,6 +56,7 @@ type Props = {
   bots: PublicBotRecord[]
   stateFor: BotStateFor
   openStarter: (id: StarterId) => void
+  openStudio: (kind: StudioKind) => void
   single: boolean
   disabled: boolean
   category: Specialty
@@ -102,7 +104,7 @@ export function MyCrew({ bots, query, stateFor, open, hire }: {
   </>
 }
 
-export function CrewDock({ onButler, bots, stateFor, openStarter, single, disabled, category, select, query, clear, preview, mine }: Props) {
+export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, single, disabled, category, select, query, clear, preview, mine }: Props) {
   const list = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { list.current?.scrollTo(0, 0) }, [category, query, single, Boolean(mine)])
   const words = query.trim().toLowerCase().split(/\s+/)
@@ -112,6 +114,17 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, single, disabl
     const text = [label, ...values].flatMap(value => [value, t(value)]).join(' ').toLowerCase()
     return words.every(word => text.includes(word))
   }
+  const studios = single ? [] : (Object.keys(studioCatalog) as StudioKind[]).filter(kind =>
+    matches('research', Object.values(studioCatalog[kind]).flatMap(spec => [spec.name, spec.description, ...spec.roles.map(([name]) => name)]))
+  ).map(kind => {
+    const spec = studioCatalog[kind][getLocale()]
+    return <button key={kind} type="button" data-studio={kind} disabled={disabled} onClick={() => openStudio(kind)}>
+      <span className="cete_studio_symbol"><Icon name={kind === 'research' ? 'book' : 'chart'} size={21} /></span>
+      <span className="cete_dock_copy"><strong>{spec.name}</strong><span>{spec.description}</span></span>
+      <small>{t('{count} 个阶段', { count: studioStages[kind] })}</small>
+      <Icon name="chevronRight" size={15} />
+    </button>
+  })
   // What was added already is under the user's own agents.
   const presets = starters.filter(item => single === !('members' in item) && !bots.some(bot => bot.id === item.id) &&
     matches(item.category, [item.name, item.description, item.label])).map(item => {
@@ -171,8 +184,8 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, single, disabl
       </select>
     </div>
     <div className="cete_dock_list" ref={list}>
-      {mine || <div className="cete_wizard_cards">{butler}{presets}{results}</div>}
-      {!mine && !butler && !presets.length && results.length === 0 && <div className="cete_dock_empty" role="status">
+      {mine || <div className="cete_wizard_cards">{butler}{studios}{presets}{results}</div>}
+      {!mine && !butler && !presets.length && !studios.length && results.length === 0 && <div className="cete_dock_empty" role="status">
         <Icon name="search" size={23} />
         {single ? t('没有符合条件的智能体') : t('没有符合条件的团队')}
         <button type="button" className="cete_btn" onClick={clear}>{t('清除筛选')}</button>

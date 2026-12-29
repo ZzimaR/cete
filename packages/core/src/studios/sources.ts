@@ -23,7 +23,8 @@ export async function readSources(items: ResearchSource[]) {
   const seen = new Set<string>()
   let remaining = 34000
   for (const item of items) {
-    requireGoal(item && typeof item === 'object', '来源无效。')
+    requireGoal(item && typeof item === 'object' && (item.access === undefined ||
+      ['abstract', 'snippet', 'excerpt', 'metadata'].includes(item.access)), '来源无效。')
     const title = goalText(item.title, 400)
     const url = httpLink(optional(item.url, 1000))
     requireGoal(!item.url || url, '来源链接必须是无凭据的 HTTP(S) 地址。')
@@ -33,7 +34,7 @@ export async function readSources(items: ResearchSource[]) {
     requireGoal(!keys.some(key => seen.has(key)), '来源重复，请合并同一论文的材料。')
     for (const key of keys) seen.add(key)
     let text = optional(item.text, 16000)
-    let access = text ? (item.access === 'abstract' ? 'abstract' : item.access === 'snippet' ? 'snippet' : 'excerpt') : 'metadata'
+    let access: string = text ? item.access ?? 'excerpt' : 'metadata'
     const hash = createHash('sha256')
     if (item.pdfBase64) {
       const bytes = decodeFile(item.pdfBase64)

@@ -2,6 +2,7 @@ import { parse } from 'csv-parse/sync'
 import { Unzip, UnzipInflate } from 'fflate'
 import { DOMParser } from '@xmldom/xmldom'
 import type { StudioTable } from '@cete/contracts/studios.ts'
+import type { Language } from '@cete/contracts/language.ts'
 import { CeteError } from '../errors.ts'
 import { goalText, requireGoal } from '../tasks/goal-plan.ts'
 import { decodeFile } from './sources.ts'
@@ -79,7 +80,7 @@ function chart(rows: [string, number][], title: string) {
   }).join('')}</svg>`
 }
 
-export function analyze(table: StudioTable) {
+export function analyze(table: StudioTable, language: Language) {
   requireGoal(table && Boolean(table.csv) !== Boolean(table.xlsxBase64), '请提供 CSV 或 XLSX 其中一种。')
   const labels = [goalText(table.label, 60), goalText(table.value, 60)]
   if (table.compare) labels.push(goalText(table.compare, 60))
@@ -112,9 +113,11 @@ export function analyze(table: StudioTable) {
   const metric = table.compare ? labels[2] + ' − ' + labels[1] : labels[1]!
   const columns = table.compare ? [...labels, metric] : labels
   const summary = JSON.stringify({ description, inputRows: rows.length, omitted: rows.length - values.length,
-    method: '保留标签和所选数值均有效的完整行，逐行等权。' + (table.compare ? '对每行用后一列减前一列，再统计差值。' : ''),
+    method: language === 'en'
+      ? 'Weight complete rows equally. Require a label and valid selected numbers.' + (table.compare ? ' Subtract the first value from the second for each row before aggregation.' : '')
+      : '保留标签和所选数值均有效的完整行，逐行等权。' + (table.compare ? '对每行用后一列减前一列，再统计差值。' : ''),
     stats: columns.slice(1).map((column, i) => ({ column, ...stats(values.map(v => Number(v[i + 1]))) })),
     columns, firstRows: values.slice(0, 30) })
   return { description, summary, csv: csv([columns, ...values.map(v => v.map(x => x!))]),
-    figure: chart(values.slice(0, 30).map(v => [v[0], v[3] ?? v[1]]), metric + (values.length > 30 ? ' · 前 30 行' : '')) }
+    figure: chart(values.slice(0, 30).map(v => [v[0], v[3] ?? v[1]]), metric + (values.length > 30 ? language === 'en' ? ' · First 30 rows' : ' · 前 30 行' : '')) }
 }
