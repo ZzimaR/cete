@@ -280,7 +280,8 @@ async function handle(request: Request) {
 
 /** Helper processes start from files outside the archive. */
 const helper = (name: string) => join(app.isPackaged ? join(process.resourcesPath, 'app.asar.unpacked') : __dirname, name)
-const terminals = new Terminals(helper('terminal.cjs'), async (target, session) => {
+// On macOS the terminal library looks for its own helper next to the archive, so it has to start inside it.
+const terminals = new Terminals(process.platform === 'darwin' ? join(__dirname, 'terminal.cjs') : helper('terminal.cjs'), async (target, session) => {
   const query = new URLSearchParams({ target, tab: 'folder', ...(session && { session }) })
   const response = await handle(new Request(origin + inspectorPath + '?' + query))
   return response.ok ? (await response.json() as { folder?: string }).folder : undefined

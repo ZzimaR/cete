@@ -9,6 +9,7 @@
     "desktop:build": "pnpm --filter cete-desktop run build",
     "desktop:dev": "pnpm --filter cete-desktop run start",
     "desktop:pack": "pnpm --filter cete-desktop run pack",
+    "desktop:release": "pnpm --filter cete-desktop run release",
     "desktop:test": "node apps/desktop/test/build.mjs && node --experimental-strip-types --test apps/desktop/test/*.test.ts",
     "desktop:test:conversation": "node apps/desktop/test/build.mjs && node apps/desktop/test/conversation.mjs",
     "desktop:test:projects": "node apps/desktop/test/build.mjs && node apps/desktop/test/projects.mjs",

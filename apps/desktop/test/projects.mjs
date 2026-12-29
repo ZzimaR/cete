@@ -117,7 +117,7 @@ try {
     await preview.getByRole('tab', { name: 'plan.md' }).click()
     await page.keyboard.press('Escape')
     // The file closes, and what was open before it stays.
-    assert.equal(await preview.getByRole('tab', { selected: true }).getAttribute('data-section'), 'files')
+    assert.equal(await preview.locator('.cete_preview_tabs [aria-selected=true]').getAttribute('data-section'), 'files')
     await preview.getByRole('button', { name: '关闭侧栏' }).click()
     await access.click()
     await shot('permissions')

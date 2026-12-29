@@ -74,6 +74,10 @@ flowchart TD
 - **增加 API**。在 [route.ts](packages/contracts/src/route.ts) 命名路径，按需在 [requests.ts](packages/contracts/src/requests.ts) 定义请求。在 [服务端](packages/core/src/routes) 和 [客户端](packages/workbench/src/api) 的同名业务模块实现。服务端仍要校验输入、授权和会话范围。已有业务模块内无需另外注册路由。
 - **增加服务商或工具**。兼容已有协议的服务商先看 [providers.ts](packages/contracts/src/providers.ts)。模型能力见 [reasoning.ts](packages/contracts/src/reasoning.ts)，密钥保留在宿主。协作工具先看 [Core 地图](packages/core/README.md)。外部 MCP 工具走 [Desktop 扩展接口](apps/desktop/EXTENSIONS.md)。
 
+## 界面规范
+
+按钮、尺寸、间距、状态和文案的写法见 [DESIGN.md](packages/workbench/DESIGN.md)（英文）。改界面前先读一遍。
+
 ## 测试界面
 
 界面测试会用临时数据目录和预设回复打开构建好的桌面应用，不需要密钥，也不会碰你自己的数据。可以全部运行，也可以在构建后只跑指定的几项。

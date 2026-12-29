@@ -1,6 +1,6 @@
 # @cete/workbench
 
-React interface of Cete. Start with [the contribution guide](../../CONTRIBUTING.en.md) or [中文代码地图](../../CONTRIBUTING.md).
+React interface of Cete. See [DESIGN.md](DESIGN.md) for how it looks and behaves. Start with [the contribution guide](../../CONTRIBUTING.en.md) or [中文代码地图](../../CONTRIBUTING.md).
 
 ## Follow a user action
 

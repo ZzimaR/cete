@@ -1,9 +1,9 @@
 import { build } from 'esbuild'
 import { Resvg } from '@resvg/resvg-js'
-import { chmod, copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { basename, dirname, join, relative } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { rgPath } from '@vscode/ripgrep'
 import { collectLicenses } from './licenses.mjs'
 
@@ -132,10 +132,11 @@ await Promise.all([
     version: manifest.version, description: manifest.description, private: true,
   }, null, 2)),
 ])
-if (process.argv.includes('--pack')) {
+const release = process.argv.includes('--release')
+if (release || process.argv.includes('--pack')) {
   const { packager } = await import('@electron/packager')
-  const output = await packager({
-    dir: join(process.cwd(), 'dist'), out: process.env.CETE_TEST_PACKAGE === '1' ? 'out/test' : 'out', name: 'Cete',
+  const [output] = await packager({
+    dir: join(process.cwd(), 'dist'), out: release ? 'out/release' : process.env.CETE_TEST_PACKAGE === '1' ? 'out/test' : 'out', name: 'Cete',
     // The bundled search program only fits the computer that builds it.
     platform: process.platform, arch: process.arch, electronVersion: manifest.devDependencies.electron,
     icon: process.platform === 'darwin' ? 'dist/icon.icns' : 'dist/icon.ico', overwrite: true, asar: { unpack: '{worker.cjs,terminal.cjs,rg,rg.exe,**/node_modules/node-pty/**}' }, prune: false,
@@ -143,5 +144,16 @@ if (process.argv.includes('--pack')) {
     appBundleId: 'org.cete.desktop', appCategoryType: 'public.app-category.productivity',
     win32metadata: { ProductName: 'Cete', FileDescription: manifest.description },
   })
-  console.log(output)
+  if (release) {
+    // One place to start the newest build from. The old one is only removed once the new one is there.
+    const [to, old] = ['../../release/Cete', '../../release/old']
+    await mkdir('../../release', { recursive: true })
+    await rm(old, { recursive: true, force: true })
+    await rename(to, old).catch(error => {
+      if (error.code !== 'ENOENT') throw Error('Cete is still running from release/Cete. Quit it from the tray and try again.', { cause: error })
+    })
+    await rename(output, to)
+    await rm(old, { recursive: true, force: true })
+    console.log(resolve(to))
+  } else console.log(output)
 }

@@ -27,3 +27,4 @@ evals/reports/
 # Desktop builds
 /apps/desktop/dist/
 /apps/desktop/out/
+/release/

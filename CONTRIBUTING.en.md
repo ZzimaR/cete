@@ -74,6 +74,10 @@ The workbench calls the Runtime in the worker process through `/api/cete/*` and 
 - **Add an API** by naming its path in [route.ts](packages/contracts/src/route.ts) and defining any request type in [requests.ts](packages/contracts/src/requests.ts). Implement the matching [server](packages/core/src/routes) and [client](packages/workbench/src/api) modules. Validate inputs, authority and session scope on the server. Routes in an existing domain need no extra registration.
 - **Add providers or tools**. Start with [providers.ts](packages/contracts/src/providers.ts) for compatible providers. See [reasoning.ts](packages/contracts/src/reasoning.ts) for model capabilities. Keep credentials in the host. See the [Core map](packages/core/README.md) for collaboration tools and [Desktop extensions](apps/desktop/EXTENSIONS.md) for external MCP tools.
 
+## How the interface looks
+
+[DESIGN.md](packages/workbench/DESIGN.md) covers buttons, sizes, spacing, states and wording. Read it before you change the interface.
+
 ## Test the interface
 
 The interface tests open the built desktop app with a temporary profile and scripted replies. They need no key and never touch your own data. Run all of them, or name the ones you need after a build.

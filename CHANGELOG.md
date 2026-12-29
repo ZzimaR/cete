@@ -7,6 +7,13 @@
 ### 简体中文
 
 - **DSH 插件单独维护。** 插件的代码、测试和发布流程移到 [`dsh-plugin` 分支](https://github.com/ZzimaR/cete/tree/dsh-plugin)，以后单独发布。这里只保留桌面版。已发布的插件不受影响，桌面版仍可从 DSH 导入数据。
+- **重做右侧面板。** 打开时先看到一张清单：文件、审查、终端、浏览器、任务列表、追问、命令记录和动态，群聊还有概览、流程和成果。点开的内容变成带图标、可以关闭的标签，旁边的「+」继续添加。每个会话记住自己的标签。窗口较窄时面板占满对话的位置，不再把页面挤乱。
+- **自带终端。** 在当前会话的工作目录里打开你自己的命令行，可以同时开几个，关上面板程序也继续运行。智能体看不到也用不了它。智能体运行过的命令改到「命令记录」。
+- **自带浏览器。** 在面板里打开网页，或预览本机正在运行的项目，例如 `localhost:3000`。网页和 Cete 的数据隔开，不能读取本机文件，也不能使用摄像头和麦克风。地址栏里的普通文字会用必应搜索，本机路径不会发出去。
+- **常驻系统托盘。** 右键托盘图标可以打开 Cete、新建会话、进设置、开关开机启动和退出。有请求等你批准而窗口收起时，图标显示红点。第一次使用时，关闭窗口默认收到托盘，可在设置里改。以前保存过的选择不变，Linux 默认直接退出。
+- **更贴合系统。** Cete 记住窗口的位置和大小。任务栏图标的右键菜单可以新建会话和打开设置，macOS 有完整的菜单栏和程序坞菜单，输入框和选中的文字支持右键剪切、复制和粘贴。开机启动支持 Windows、macOS 和 Linux。
+- **按钮统一样式。** 任务、项目和会话里的小按钮用同一套高度、圆角和颜色，文字按钮不再带下划线。
+- 修复数据目录经过链接或联接时 Cete 无法启动的问题。
 - **侧栏入口不再重复。** 「记忆」直接显示在左侧栏，不用先点「更多」。技能统一放在「插件」里。
 - **可以查看开源许可。** 「设置 → 关于 → 开源许可」列出安装包里用到的开源组件和它们的许可证全文。
 - 修复桌面版智能体在使用工具时不知道今天日期的问题。查看回复用到的记忆时，带例外的规则显示你自己的原话。英文界面的记忆页显示内置智能体的英文名。
@@ -83,6 +90,13 @@
 ### English
 
 - **The DSH plugin is maintained separately.** Its code, tests and release workflow moved to the [`dsh-plugin` branch](https://github.com/ZzimaR/cete/tree/dsh-plugin), and it will be released on its own. Only the desktop app remains here. Published plugin versions are not affected, and Desktop can still import data from DSH.
+- **New side panel.** It opens with a list: Files, Review, Terminal, Browser, Tasks, Ask, Command log and Activity, plus Overview, Flow and Results in rooms. What you open becomes a tab with an icon that can be closed, and **+** beside the tabs adds more. Each session keeps its own tabs. In a narrow window the panel takes the place of the conversation instead of squeezing the page.
+- **A terminal inside Cete.** Open your own shell in the working folder of the session. You can have several, and programs keep running while the panel is closed. Agents can neither see nor use it. The commands agents ran are now under Command log.
+- **A browser inside Cete.** Open web pages in the panel, or preview a project running on this computer, such as `localhost:3000`. Pages are kept apart from Cete's data and cannot read local files or use the camera and microphone. Ordinary words in the address bar are searched for with Bing. Local paths are never sent.
+- **Always in the system tray.** Right-click the tray icon to open Cete, start a session, open settings, switch start at login on or off, or quit. The icon shows a red dot when a request waits for your approval and the window is hidden. On first use, closing the window keeps Cete in the tray, which you can change in settings. Saved choices stay as they are, and Linux quits by default.
+- **Closer to your system.** Cete remembers where its window was and how big. The taskbar menu starts a session or opens settings, macOS has a full menu bar and Dock menu, and right-clicking text offers cut, copy and paste. Start at login works on Windows, macOS and Linux.
+- **One set of button styles.** Small buttons in tasks, projects and sessions share the same height, corners and colors, and text buttons are no longer underlined.
+- Fixed Cete not starting when its data folder is reached through a link or junction.
 - **No more duplicate entries in the sidebar.** Memory has its own row instead of sitting under More. Skills are found in Plugins.
 - **See the open source licenses.** **Settings → About → Open source licenses** lists the open source components in the app with their full license texts.
 - Fixed Desktop agents not knowing today's date when they use tools. When you look at the memories behind a reply, rules with an exception now show your own wording. The memory page uses the English names of built-in agents in English.

@@ -241,7 +241,13 @@ Open Plugins in the sidebar to see what is installed, browse the marketplace, an
 
 Use the plus beside your agents or rooms to start from scratch. Templates remain available in the recruitment dialog.
 
-Open the panel at the top right of a chat for files, changes from this turn and subtasks. On desktop, compare a Git root with HEAD, including new files that Git does not ignore. Only readable UTF-8 text files up to 1 MB are compared, with up to 300 entries. Terminal shows retained commands and output since startup and lets you stop running commands. Ask creates a read-only branch on first send. Switching tabs stops an active follow-up. Continue saved conversations from the session list.
+Use the panel button at the top right of a chat and choose what to open. Everything opens as a tab, **+** adds more, and each session keeps its own tabs.
+
+- **Terminal** opens your own shell in the working folder of this session. Programs keep running while the panel is closed and end when you close the tab or quit Cete. Agents can neither see nor use it.
+- **Browser** opens web pages, or a project running on this computer such as `localhost:3000`. Ordinary words are searched for with Bing.
+- **Command log** shows the commands agents ran since startup with their output, and lets you stop running ones.
+
+Review compares a Git root with HEAD, including new files that Git does not ignore. Only readable UTF-8 text files up to 1 MB are compared, with up to 300 entries. Ask creates a read-only branch on first send. Switching tabs stops an active follow-up. Continue saved conversations from the session list.
 
 **Sounds (Desktop).** Cete plays a sound when a reply finishes, fails or needs your approval. Under **Settings → Input & notifications** you can set the volume, turn it off, or also turn on system notifications.
 
