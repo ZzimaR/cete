@@ -76,7 +76,7 @@ export const composerStyles = `
   position: relative;
   max-width: var(--cete-content-width);
   margin: 0 auto;
-  padding: 14px 12px 11px 18px;
+  padding: 14px 12px 11px calc(var(--cete-content-inset) - 1px);
   border-radius: 16px;
   border: 1px solid color-mix(in srgb, var(--cete-fg) 14%, transparent);
   background: var(--cete-surface);
@@ -177,7 +177,8 @@ export const composerStyles = `
 .cete_shell .cete_composer_input:focus-visible { outline: none; }
 .cete_composer_input::placeholder { color: color-mix(in srgb, var(--cete-fg-3) 92%, var(--cete-surface)); }
 .cete_composer_foot { display: flex; align-items: center; gap: 6px; margin-left: -6px; min-height: 36px; }
-.cete_composer_tools { display: flex; align-items: center; gap: 4px; min-width: 0; }
+/* The first button's icon, not its empty edge, lines up with the text above. */
+.cete_composer_tools { display: flex; align-items: center; gap: 4px; min-width: 0; margin-inline-start: -8px; }
 .cete_composer_foot:has(.cete_model_picker) .cete_composer_tools { flex: none; }
 .cete_composer_tools:has(.cete_dispatch_tag) { flex-wrap: wrap; row-gap: 4px; }
 .cete_composer_foot > .cete_composer_right { margin-inline-start: auto; flex: none; }

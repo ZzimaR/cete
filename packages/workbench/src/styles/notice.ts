@@ -38,7 +38,7 @@ export const noticeStyles = `
 .cete_notice_actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cete_notice > .cete_icon_btn { flex: none; align-self: flex-start; width: 24px; height: 24px; color: var(--cete-fg-3); }
 /* Notices about the whole conversation line up with its messages. */
-.cete_notices { display: grid; gap: 8px; flex: none; box-sizing: border-box; width: min(var(--cete-content-width), calc(100% - 32px)); margin: 10px auto 0; }
+.cete_notices { display: grid; gap: 8px; flex: none; box-sizing: border-box; width: min(var(--cete-content-width), calc(100% - 32px)); padding-inline: var(--cete-content-inset); margin: 10px auto 0; }
 .cete_notices:empty { display: none; }
 .cete_composer_wrap > .cete_notice { max-width: var(--cete-content-width); margin: 0 auto 10px; }
 @media (prefers-reduced-motion: no-preference) {

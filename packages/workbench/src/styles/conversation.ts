@@ -97,7 +97,7 @@ export const conversationStyles = `
   min-height: 0;
   overflow-y: auto;
   overflow-anchor: none;
-  /* With the 8px gutters, the thread keeps the same edges as the composer whether or not it scrolls. */
+  /* With the 8px gutters, the thread stays centered over the composer whether or not it scrolls. */
   scrollbar-gutter: stable both-edges;
   padding: 8px 16px 24px;
 }
@@ -107,9 +107,10 @@ export const conversationStyles = `
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding-top: 12px;
+  box-sizing: border-box;
+  padding: 12px var(--cete-content-inset) 0;
 }
-.cete_thread:has(> .cete_hero) { box-sizing: border-box; min-height: 100%; padding: 0; }
+.cete_thread:has(> .cete_hero) { min-height: 100%; padding: 0; }
 
 .cete_guide { max-width: 660px; margin: 22px auto; }
 .cete_guide h3 { display: flex; align-items: center; gap: 7px; }
