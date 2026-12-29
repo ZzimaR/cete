@@ -268,7 +268,7 @@ test('unique avatars for AI-created team bots and rooms, plus 300s default timeo
 
   const butler = store.getBot('bot-assistant')
   assert.ok(butler, 'Seeded Cete 管家 must exist')
-  assert.equal(butler.systemPrompt, BUTLER_SYSTEM_PROMPT)
+  assert.equal(butler.systemPrompt, BUTLER_SYSTEM_PROMPT.zh)
   assert.match(butler.systemPrompt, /cete_bot_manage/)
   assert.match(butler.systemPrompt, /群聊/)
   assert.match(butler.systemPrompt, /ask_user_question/)
@@ -278,7 +278,7 @@ test('renames the previous Butler branding without replacing its history or cust
   const dir = testTempDir(t, 'cete-ux-compaction-')
   const store = new CeteStore(dir)
   const oldName = '鲸歌管家'
-  const oldPrompt = BUTLER_SYSTEM_PROMPT.replace('Cete 管家」，Cete ', `${oldName}（Cete Butler）」，鲸歌（Cete）`)
+  const oldPrompt = BUTLER_SYSTEM_PROMPT.zh.replace('Cete 管家」，Cete ', `${oldName}（Cete Butler）」，鲸歌（Cete）`)
     .replace('（Cete 面板内', '（鲸歌面板内')
   const butler = store.saveBot({ id: 'bot-assistant', name: oldName, systemPrompt: oldPrompt })
   const message = store.appendMessage(butler.id, { role: 'user', text: 'Keep this conversation', status: 'done' })
@@ -288,7 +288,7 @@ test('renames the previous Butler branding without replacing its history or cust
   const reopened = new CeteStore(dir)
   const migrated = reopened.requireBot(butler.id)
   assert.equal(migrated.name, BUTLER_NAME)
-  assert.equal(migrated.systemPrompt, BUTLER_SYSTEM_PROMPT)
+  assert.equal(migrated.systemPrompt, BUTLER_SYSTEM_PROMPT.zh)
   assert.equal(reopened.getMessages(butler.id)[0]?.id, message.id)
   assert.deepEqual(reopened.requireBot(room.id).memberIds, [butler.id])
   assert.deepEqual(reopened.requireBot(custom.id), custom)

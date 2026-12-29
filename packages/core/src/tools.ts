@@ -524,7 +524,8 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
         : undefined
 
       const kind = args.kind ?? existing?.kind ?? 'bot'
-      const template = ROLE_TEMPLATES.find(r => r.id === args.roleTemplate)
+      const role = ROLE_TEMPLATES.find(r => r.id === args.roleTemplate)
+      const template = role && { mode: role.mode, ...(store.language() === 'en' ? role.en : role) }
       if (template && (existing || kind === 'room')) {
         throw new CeteError('职责模板只适用于新建智能体。', 'CETE_INVALID_ARGS')
       }

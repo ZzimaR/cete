@@ -127,7 +127,7 @@ async function runModel(
       )
     : buildDmRosterHint(speaker, collabContext.peers, hostToolNames, canUseDmTool)
   const basePrompt = speaker.canManageBots && (!speaker.systemPrompt.trim() || speaker.systemPrompt.trim() === LEGACY_BUTLER_PROMPT)
-    ? BUTLER_SYSTEM_PROMPT
+    ? BUTLER_SYSTEM_PROMPT[services.store.language()]
     : speaker.systemPrompt
   // Apply creation guidance to existing Butler records as well as newly seeded ones.
   const creationGuidance = speaker.canManageBots ? `\n\n${BUTLER_CREATION_GUIDANCE}` : ''

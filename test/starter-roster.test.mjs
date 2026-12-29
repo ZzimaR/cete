@@ -43,3 +43,18 @@ test('Existing teams, customized settings and history survive a restart without 
   assert.equal(reopened.getMessages(room.id)[0].text, 'keep this')
   assert.equal(roster(), before)
 })
+
+test('roles created on the host are written in the interface language', t => {
+  const dir = testTempDir(t, 'cete-starters-')
+  let language = 'en'
+  const store = new CeteStore(dir, { desktop: true, language: () => language })
+  const han = /\p{Script=Han}/u
+  assert.doesNotMatch(store.requireBot('bot-assistant').systemPrompt, han)
+  const orca = store.openStarter('bot-researcher')
+  assert.doesNotMatch(orca.systemPrompt, han)
+  assert.match(orca.systemPrompt, /Cete Desktop/)
+  language = 'zh'
+  assert.match(store.openStarter('bot-scribe').systemPrompt, han)
+  // Switching language never rewrites a role the user already has.
+  assert.equal(store.openStarter('bot-researcher').systemPrompt, orca.systemPrompt)
+})

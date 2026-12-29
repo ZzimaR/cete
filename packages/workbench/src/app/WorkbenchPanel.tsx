@@ -1,5 +1,5 @@
 import { Notice } from '../components/ui/Notice.tsx'
-import { BUTLER_ID, butlerProfile } from '@cete/contracts/butler.ts'
+import { BUTLER_ID, BUTLER_SYSTEM_PROMPT, butlerProfile } from '@cete/contracts/butler.ts'
 import { visibleSessions } from '../features/sessions/sessionList.ts'
 import { legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import { useWorkbenchPreferences } from '../preferences/workbenchPreferences.ts'
@@ -12,7 +12,7 @@ import { ConnectDialog, ConnectModel } from '../features/models/ConnectModel.tsx
 import { modelsUnavailable } from '../features/models/HostModels.tsx'
 import { useReadReceipts } from '../features/sessions/useReadReceipts.ts'
 import { UsageCenter } from '../features/usage/UsageCenter.tsx'
-import { displayBotDescription, displayBotName, t, useLocaleRefresh } from '../i18n/index.ts'
+import { displayBotDescription, displayBotName, getLocale, t, useLocaleRefresh } from '../i18n/index.ts'
 import { WorkspaceNav } from './WorkspaceNav.tsx'
 import { useExpandedReplies } from '../features/conversation/replyPreferences.ts'
 import { useRunStream } from '../features/conversation/useRunStream.ts'
@@ -235,7 +235,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     setOpeningAssistant(true)
     try {
       const created = await ceteApi.saveBot({
-        ...butlerProfile, avatarEmoji: t(butlerProfile.avatarEmoji),
+        ...butlerProfile, avatarEmoji: t(butlerProfile.avatarEmoji), systemPrompt: BUTLER_SYSTEM_PROMPT[getLocale()],
       })
       await refreshAll(created.id)
       selectItem(created.id)

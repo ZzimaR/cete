@@ -36,7 +36,7 @@ async function captureTray(app) {
 async function boot(dir, run) {
   mkdirSync(dir, { recursive: true })
   const app = await electron.launch({
-    executablePath, args: [], timeout: 20000,
+    executablePath, args: ['--lang=zh-CN'], timeout: 20000,
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: dir },
   })
   try {
@@ -595,6 +595,11 @@ try {
           assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor()), expected)
         }
         await pick('消息字号', '较大')
+        const language = page.getByRole('radiogroup', { name: '界面语言', exact: true })
+        assert.ok(await language.getByRole('radio', { name: '跟随系统', exact: true }).isChecked())
+        await pick('界面语言', 'English')
+        await pick('Language', 'Match system')
+        await language.waitFor()
         await pick('界面语言', 'English')
         await page.waitForFunction(() => /[a-z]{5}/i.test(document.querySelector('.cete_set_tabs').innerText))
         assert.doesNotMatch((await page.locator('.cete_set_body').innerText()).replace('简体中文', ''), /[\u4e00-\u9fff]/)

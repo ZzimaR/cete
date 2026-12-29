@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { displayBotName, displayTaskMessage, installLocaleBridge, t } from '../packages/workbench/src/i18n/index.ts'
+import { languageOf } from '../packages/contracts/src/language.ts'
 import { STARTER_PROMPTS } from '../packages/workbench/src/features/onboarding/starterPrompts.ts'
+
+test('the interface follows Chinese systems in Chinese and every other one in English', () => {
+  for (const tag of ['zh', 'zh-CN', 'zh-Hant-TW', 'ZH-hk', undefined, '']) assert.equal(languageOf(tag), 'zh', tag)
+  for (const tag of ['en', 'en-US', 'ja-JP', 'de', 'zha']) assert.equal(languageOf(tag), 'en', tag)
+})
 
 test('switching languages updates persisted Butler labels, prompts and completed turn metadata', () => {
   let locale = 'zh-CN'
