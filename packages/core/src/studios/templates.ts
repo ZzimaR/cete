@@ -15,7 +15,7 @@ export function studioDraft(template: StudioKind, name: string, language: Langua
     const [title, responsibility] = studioCatalog[template].en.roles[index]!
     return {
       name: role, description, mode: 'chat',
-      systemPrompt: `You are the ${title}. ${responsibility} Follow the current stage. As a reviewer, return only the review verdict and its basis.`,
+      systemPrompt: `You are the ${title}. ${responsibility} Follow the current stage. When assigned a verdict, return only that verdict and its basis.`,
     }
   }) }
 }
