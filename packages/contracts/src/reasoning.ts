@@ -1,6 +1,6 @@
 import { official, type ProviderId } from './providers.ts'
 
-/** Level names are the same in every language, as the providers and DSH write them. */
+/** Level names are the same in every language, as the providers write them. */
 export const effortNames = {
   off: 'Off', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max',
 } as const
@@ -48,7 +48,7 @@ export function nearestEffort<T extends string>(levels: readonly T[], wanted?: s
     .sort((a, b) => distance(a) - distance(b) || ladder.indexOf(b) - ladder.indexOf(a))[0]
 }
 
-/** DSH may supply its own IDs and labels. Count only enabled levels, in catalog order. */
+/** Count only enabled levels, in catalog order. */
 export function waveCount(level: string, levels: readonly string[]): number {
   const enabled = levels.filter(id => !['', 'default', 'auto', 'off', 'none', 'disabled'].includes(id.toLowerCase()))
   return Math.min(4, enabled.indexOf(level) + 1)

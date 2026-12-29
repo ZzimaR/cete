@@ -1,42 +1,37 @@
 import type { BotRecord } from '@cete/contracts/types.ts'
+import { createMentionIndex, NAME_JOINER } from '@cete/contracts/mentions.ts'
+import { shellTools } from '@cete/contracts/permissionIssues.ts'
+import { maskQuotedText } from '@cete/contracts/speaker-plan.ts'
 
-const AGENT_DENIED_TOOLS = ['cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question', 'wait_agent'] as const
+// Only a standalone instruction in the current request narrows the tool list.
+// Examples, quoted text and history must not change subsequent turns.
+const noShellEn = /^(?:(?:please\s+)?(?:do not|don['’]t|never)\s+(?:use|run|execute)\s+(?:the\s+|any\s+)?|no\s+)(?:shell(?: commands?)?|terminal|commands?|powershell|bash)$/iu
+const noShellZh = /^请?(?:不要|勿|别|禁止)(?:使用|用|执行|运行)\s*(?:任何\s*)?(?:终端|命令行|命令|shell(?:\s*命令)?|powershell|bash)$/iu
 
-export function getDeniedAgentTools(bot: Pick<BotRecord, 'canManageBots' | 'deniedTools' | 'permissionPreset'>): string[] {
-  const base = bot.canManageBots ? AGENT_DENIED_TOOLS.filter(name => name !== 'cete_bot_manage') : AGENT_DENIED_TOOLS
-  // Discovery and the system prompt run before the host applies its session policy.
-  const writes = bot.permissionPreset === 'read-only' ? ['write', 'edit'] : []
-  return [...base, ...writes, ...(bot.deniedTools ?? [])]
-}
+const addresses = new RegExp('^@(?:(?:' + NAME_JOINER + ')+@)*(?:\\s*[:：]\\s*|\\s+)', 'iu')
 
-/**
- * Apply a tool deny list onto a scoped DSH `tools` service.
- *
- * DSH `ToolsService.restrict()` validates every name in a single call atomically and
- * throws if any name is unknown in the current host, scope-local, or reserved (e.g.
- * `run_code`). Try the batch call first for the common fast path; if it throws,
- * fall back to per-tool `restrict({ deny: [name] })` calls (which intersect in DSH)
- * so one unrecognized or unrestrictable name never silently disables the rest of the
- * deny list (including built-in recursion/permission guards).
- */
-export function applyToolDenyList(
-  tools: { restrict?: (f: { deny: string[] }) => () => void } | undefined,
-  deny: readonly string[],
-): void {
-  if (!tools || typeof tools.restrict !== 'function' || deny.length === 0) return
-  const unique = [...new Set(deny)]
-  try {
-    tools.restrict({ deny: unique })
-    return
-  } catch {
-    // Fall back to individual restrictions so valid entries still take effect.
-  }
-  if (unique.length === 1) return
-  for (const name of unique) {
-    try {
-      tools.restrict({ deny: [name] })
-    } catch {
-      // Skip unknown, scope-local, or reserved tool names without breaking the rest.
+export function forbidsShell(text: string, members: readonly { name: string }[] = []): boolean {
+  const source = maskQuotedText(text).replaceAll('＠', '@')
+  // Collapse known names before splitting sentences so punctuation in a name is never a boundary.
+  let masked = ''
+  let start = 0
+  if (source.includes('@')) {
+    for (const { index, end } of createMentionIndex(members).matchNames(source)) {
+      masked += source.slice(start, index) + '@'
+      start = end
     }
   }
+  return (masked + source.slice(start)).split(/[.!?。！？;；，,\n]/u).some(part => {
+    const instruction = part.trim().replace(addresses, '').replace(/^@\S+\s+/u, '')
+    return noShellEn.test(instruction) || noShellZh.test(instruction)
+  })
+}
+
+export function getDeniedAgentTools(bot: Pick<BotRecord, 'canManageBots' | 'deniedTools' | 'permissionPreset'>, noShell = false): string[] {
+  return [
+    ...(noShell ? shellTools : []),
+    ...(bot.canManageBots ? [] : ['cete_bot_manage']),
+    ...(bot.permissionPreset === 'read-only' ? ['write', 'edit'] : []),
+    ...(bot.deniedTools ?? []),
+  ]
 }

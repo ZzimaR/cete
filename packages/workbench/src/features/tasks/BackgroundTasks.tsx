@@ -1,3 +1,4 @@
+import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 import { resumeLabel, taskGroup, stepSummary } from './TaskProgress.tsx'
@@ -92,13 +93,15 @@ export function useConversationTasks(
 
 export type ConversationTasks = ReturnType<typeof useConversationTasks>
 
-export function BackgroundTasks({ state, onError, onOpen }: {
+export function BackgroundTasks({ state, studioId, onError, onOpen }: {
   state: ConversationTasks
+  studioId?: string
   onError: (message: string) => void
   onOpen: () => void
 }) {
   const { page, pending, change } = state
-  const tasks = page?.tasks.filter(isActiveTask) ?? []
+  // The studio controls the whole workflow. Keep unrelated tasks and requests for input here.
+  const tasks = page?.tasks.filter(task => isActiveTask(task) && (!studioId || task.chainId !== studioId || task.question)) ?? []
   const [expanded, setExpanded] = useState(false)
   const [recipient, setRecipient] = useState<CollabTaskRecord>()
   const [draft, setDraft] = useState('')
@@ -128,7 +131,7 @@ export function BackgroundTasks({ state, onError, onOpen }: {
       {tasks.length > 0 && <div className="cete_bg_tasks_head">
         {tasks.some(t => t.status === 'running') ? <span className="cete_spinner" /> : null}
         <button type="button" className="cete_bg_tasks_title" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {t("后台任务 {count}", { count: tasks.length })} · {summary} {expanded ? '⌃' : '⌄'}
+          {t("后台任务 {count}", { count: tasks.length })} · {summary} <Icon name={expanded ? 'chevronDown' : 'chevronUp'} size={13} />
         </button>
         <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>{t("查看任务")}</button>
       </div>}
@@ -147,17 +150,17 @@ export function BackgroundTasks({ state, onError, onOpen }: {
               <span>{stepSummary(task)}</span>
               {task.notifyBotName ? <span className="cete_bg_task_next">→ <MemberChip id={task.notifyBotId} name={task.notifyBotName} /></span> : null}
               {!task.question && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) ? (
-                <button type="button" className="cete_bg_task_steer" disabled={disabled}
+                <button type="button" className="cete_btn cete_btn_sm" disabled={disabled}
                   title={task.status === 'paused' ? t("从现有工作区继续执行") : t("中断当前执行，保留任务和下游依赖")}
                   onClick={() => void control(task, 'toggle')}>
                   {task.status === 'paused' ? resumeLabel(task) : t("暂停")}
                 </button>
               ) : null}
-              {!task.question && <button type="button" className="cete_bg_task_steer" disabled={disabled || !!recipient}
+              {!task.question && <button type="button" className="cete_btn cete_btn_sm" disabled={disabled || !!recipient}
                 onClick={() => { setRecipient(task); setDraft(''); setExpanded(false) }}>{t("补充指令")}</button>}
-              <button type="button" className="cete_bg_task_cancel" disabled={disabled}
+              <button type="button" className="cete_icon_btn" disabled={disabled}
                 aria-label={t("取消 {name} 的后台任务 {id}", { name: task.ownerName, id: task.id })} title={t("取消任务")}
-                onClick={() => void control(task, 'cancel')}>×</button>
+                onClick={() => void control(task, 'cancel')}><Icon name="close" size={14} /></button>
             </span>
           )
         })}

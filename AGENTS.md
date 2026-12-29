@@ -4,9 +4,9 @@ Rules for AI coding agents working in this repository. [CONTRIBUTING.en.md](CONT
 
 ## What Cete is
 
-Cete is a desktop app where people work with several AI agents, one to one or in group chats, on real folders. The same interface and runtime also ship as `dsh-cete`, a plugin for DeepSeek Harness (DSH).
+Cete is a desktop app where people work with several AI agents, one to one or in group chats, on real folders.
 
-**Desktop only for now.** Plugin development is paused since December 2026, and the plugin will be released again on its own later. Do not add plugin features or test on a DSH host. Its code stays until it is moved out, so keep it building, and do not add new DSH-only branches to shared code.
+**Desktop only.** The DeepSeek Harness (DSH) plugin `dsh-cete` lives on the `dsh-plugin` branch with its own copy of the code, tests and release workflow, and is released on its own. Do not add DSH code or tests here, and do not merge the two branches. Data saved by older versions, including DSH values such as `modelConfig.source: 'dsh'`, must keep loading.
 
 ## Standards
 
@@ -29,25 +29,17 @@ Cete is a desktop app where people work with several AI agents, one to one or in
 
 - **One rule, one place.** Before adding a constant, parser, prompt or control, look for the existing one and extend it. When you replace something, remove the old version in the same change.
 - **Split by responsibility, not by length.** Keep things that change together in one file. Move code out when it does a different job, and never only to make a file shorter.
-- **Respect package boundaries.** Import other packages through their explicit exports. Features do not import from `app/`, and shared components do not import from features. Electron and DSH imports stay in the host adapters.
-- **Learn from other projects without copying them.** Study public behavior and protocols. Write original code in Cete’s style. Do not paste, port or adapt another project's implementation. Check licenses before using assets and preserve required notices.
+- **Respect package boundaries.** Import other packages through their explicit exports. Features do not import from `app/`, and shared components do not import from features. Electron imports stay in `apps/desktop`.
+- **Learn from other projects without copying them.** Study public behavior and protocols. Write original code in Cete’s style. Do not paste, port or adapt another project's implementation. Check licenses before using assets and preserve required notices. `apps/desktop/licenses.mjs` collects the notices the app ships, and the build fails when a bundled package has no license text. Add a missing one under `apps/desktop/licenses`.
 
 ### Interface
 
-Leave out any element that does not help the user. Each shared part has a single implementation, and `test/ui-parts.test.ts` fails when a second one appears.
+Read [DESIGN.md](packages/workbench/DESIGN.md) before you add or change something a person sees. In short:
 
-| Need | Use |
-| --- | --- |
-| Window | `Dialog.tsx` |
-| Panel beside a button | `Popover.tsx` |
-| Menu | `Menu.tsx` |
-| Dropdown | Native select, or `CeteSelect` in `ui.tsx` for a picture or second line |
-| Error, warning or confirmation | `Notice.tsx`. Only the icon carries color, and buttons go into `actions` |
-| Tabs and short choices | `Tabs.tsx` |
-| Empty page | `Empty` in `ui.tsx` |
-| Relative time | `relativeTime` in `components/ui/time.ts` |
-
-Colors come from theme variables. `test/palette.test.ts` fails on a hard-coded hue, and `test/style-scale.test.ts` on a font size or corner outside the shared scale. General settings are defined once in `packages/contracts/src/settings.ts`.
+- Leave out any element that does not help the user.
+- Each shared part has one implementation: windows, menus, notices, tabs, buttons and the side panel. Use it, or extend it.
+- Colors, font sizes and corners come from the shared scale. General settings are defined once in `packages/contracts/src/settings.ts`.
+- `test/ui-parts.test.ts`, `test/style-scale.test.ts` and `test/palette.test.ts` check this.
 
 ## Safety rules
 
@@ -58,8 +50,9 @@ Never weaken these, and add a test when you touch one.
 - **Memory.** Keep `user`, `bot` and `room` memories apart, and respect `useRoleMemory` and `memoryWritePolicy`.
 - **Desktop extensions.** Their settings stay in the desktop profile, outside agent workspaces. They need an explicit role grant, current permissions and one approval per operation.
 - **Commands, web and subagents (Desktop).** Shell commands run without a sandbox. A command may skip the prompt only when `inspection.ts` recognizes every part of it as looking at the workspace. It is then answered by the file tools and the isolated Git runner, never by the user's shell. Never trust a command prefix to establish read-only access. A repository that names its own filter or signature program has to ask. Agents without a saved choice follow the default permission, which is Auto and can be set to always ask, never to full access. Read-only and plan mode forbid writes and commands. Auto allows permitted file writes and web access but still asks about all other commands. Only explicitly confirmed full access may skip command prompts. A remembered command approval is limited to the same agent, session, directory and shell and covers only what `rememberFor` names: a kind from the list in `command-grants.ts`, or else the exact command. Deleting, publishing, rewriting Git history and inline code are never remembered. Always enforce file-tool roots, protected files, denied tools and per-operation approval for roster changes and extensions. Web tools refuse local addresses on the connection itself. A subagent never gets more than the agent that started it.
-- **Runs.** A second `ask` to the same target returns `409`. Different targets run at the same time. Schedules start only after the DSH services are injected, and release their claims in `runtime.dispose()`.
-- **Paid calls.** Live model evaluations and `test:browser:live` spend the user's money. Ask first.
+- **Terminal and pages (Desktop).** The terminal and browser in the side panel belong to the user. No agent, tool, prompt or export reads or controls them. Pages are untrusted: they open only `http` and `https`, keep their own storage, get no device permissions and never reach the preload bridge. `main/pages.ts` and `main/terminals.ts` check this in the main process.
+- **Runs.** A second `ask` to the same target returns `409`. Different targets run at the same time. Schedules start only after the model and agent services are injected, and release their claims in `runtime.dispose()`.
+- **Paid calls.** Live model evaluations spend the user's money. Ask first.
 
 ## Checks
 
@@ -67,13 +60,14 @@ Use Node.js 24 and pnpm 11 or later. Install once at the root with `pnpm install
 
 | When | Run |
 | --- | --- |
-| While working | `pnpm run typecheck`, and `pnpm run build` before `pnpm run test`, because some tests load the built plugin |
-| Before every commit | `pnpm run verify:all`: boundaries, types, builds and tests for the plugin and Desktop |
+| While working | `pnpm run typecheck`, `pnpm run test`, `pnpm run desktop:check` and `pnpm run desktop:test` |
+| Before every commit | `pnpm run verify`: boundaries, types, the build and all unit tests |
 | Desktop windows, extensions or file tools changed | `pnpm run desktop:pack`, then `pnpm run desktop:smoke` and `pnpm run desktop:test:extensions` |
 | Desktop conversation status, scrolling, files or side questions changed | After packing, run `pnpm run desktop:test:conversation` |
 | Task recovery, heartbeats or expiry changed | `pnpm run test:long` |
 | Desktop usage, account screens, imports, help, sidebar preferences or capture changed | After packing, run `pnpm run desktop:test:utilities` |
-| Shared interface changed | Check it in the packed desktop app. The suites in `test/browser` still need a DSH Web host and are optional while the plugin is paused |
+| A build for the user to try is wanted | `pnpm run desktop:release`, which replaces `release/Cete` |
+| Interface changed | `pnpm run desktop:test:ui`, which opens the built app with a temporary profile and scripted replies. Look at the changed pages in light, dark and English |
 
 Set `CETE_TEST_PACKAGE=1` for packaging and desktop tests when the regular build is in use. Tests then use `apps/desktop/out/test` and leave the open app intact.
 
@@ -88,15 +82,13 @@ Report what you ran and what you could not run.
 
 ## Fixed contracts
 
-- **Plugin bundles** (`packages/dsh-plugin/tsdown.config.ts`). The host keeps `@deepseek-ai/*` and `node:*` external. The client keeps `react`, `react/jsx-runtime`, `react-dom`, `zod` and `@deepseek-ai/*` external, and wraps its output in `window.__ModuleLoader__.load({ id: "dsh-cete", ... })`.
-- **Plugin support.** Node.js 22 or later, and DeepSeek Harness `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`.
-- **Release.** `.github/workflows/release.yml` checks the tag against the version in `packages/dsh-plugin/package.json` and the files in the archive. GitHub and npm receive the same archive.
-- **DSH Market.** Keep `icon.svg` and `screenshots.json` at the root, and keep the path `docs/screenshots/market-icon.png`, which outside entries link to.
+- **DSH Market.** Keep `icon.svg` and `screenshots.json` at the root, and keep the path `docs/screenshots/market-icon.png`, which outside entries link to. They serve the plugin, but the market reads them from `main`.
 
 ## Where to look
 
 - [CONTRIBUTING.en.md](CONTRIBUTING.en.md): folders, how a message flows, common changes and plugin debugging
 - [packages/core/README.md](packages/core/README.md): runtime, tasks, memory and storage
 - [packages/workbench/README.md](packages/workbench/README.md): interface
+- [packages/workbench/DESIGN.md](packages/workbench/DESIGN.md): buttons, sizes, states and wording
 - [apps/desktop/README.md](apps/desktop/README.md) and [EXTENSIONS.md](apps/desktop/EXTENSIONS.md): Desktop setup, permissions and tests
 - [evals/README.md](evals/README.md): live model evaluations

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CeteMemoryService, recallMemories } from '../packages/dsh-plugin/lib/index.js'
+import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
+import { recallMemories } from '../packages/core/src/memory/retrieval.ts'
 import { fuseRanks, LocalRecall } from '../packages/core/src/memory/hybrid.ts'
 import { selectSemanticMatches } from '../packages/core/src/memory/semantic.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'

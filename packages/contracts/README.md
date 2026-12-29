@@ -1,6 +1,6 @@
 # @cete/contracts
 
-Shared data and pure helpers for the browser, workers and host adapters. Keep these modules independent of React, Node APIs, Core, Electron and DSH.
+Shared data and pure helpers for the renderer, workers and desktop app. Keep these modules independent of React, Node APIs, Core and Electron.
 
 | Topic | Owner |
 | --- | --- |

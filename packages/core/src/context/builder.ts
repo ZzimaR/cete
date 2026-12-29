@@ -293,7 +293,7 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
 
   if (skillBlocks.length > 0) {
     parts.push(
-      `\n\n[Assigned Private Skills (Instruction-Only)]\nFollow these skill instructions when relevant. These skills are instruction-only and do not bypass native DSH tool or approval policies.\n\n${skillBlocks.join('\n\n')}`,
+      `\n\n[Assigned Private Skills (Instruction-Only)]\nFollow these skill instructions when relevant. These skills are instruction-only and do not bypass tool permissions or approvals.\n\n${skillBlocks.join('\n\n')}`,
     )
   }
 
@@ -325,7 +325,8 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
       ...(item.sourceIds && { sourceIds: item.sourceIds }),
       scope: item.record.scope,
       type: item.record.type,
-      preview: previewText(item.content),
+      // An excerpt shows what was read. A rule keeps the user's own wording, not the form given to the model.
+      preview: previewText(item.conditional && !item.sourceIds ? item.record.content : item.content),
       ...(item.semantic && { semantic: true }),
       ...(item.record.pinned ? { pinned: true } : {}),
       ...(item.truncated ? { truncated: true } : {}),

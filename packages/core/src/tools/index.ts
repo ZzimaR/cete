@@ -14,7 +14,6 @@ export interface ToolSchema {
   name: string
   description: string
   parameters: Record<string, unknown>
-  deferLoading?: true
 }
 
 export interface ToolRunContext {
@@ -22,7 +21,7 @@ export interface ToolRunContext {
   readonly callId: string
   readonly arguments: unknown
   readonly signal: AbortSignal
-  readonly agent?: { readonly id: string; readonly ctx?: unknown; readonly session?: unknown }
+  readonly agent?: { readonly id: string }
 }
 
 export interface ToolText {
@@ -34,23 +33,19 @@ export interface ToolDefinition extends ToolSchema {
   readonly output: {
     readonly schema: JsonSchema
     render(args: unknown, value: JsonValue): ToolText[]
-    presentationMeta?(args: unknown, value: JsonValue): JsonValue
   }
   timeoutMs?: number
   execute(args: unknown, context: ToolRunContext): Promise<JsonValue>
-  isConcurrencySafe?(args: unknown): boolean
 }
 
 type DefineToolOptions<Parameters extends ParameterSpec, Output extends ValueSpec> = Pick<ToolDefinition,
-  'name' | 'description' | 'timeoutMs' | 'deferLoading'> & {
+  'name' | 'description' | 'timeoutMs'> & {
   parameters: Parameters
   output: {
     schema: Output
     render(args: ToolArgs<Parameters>, value: ToolValue<NoInfer<Output>>): ToolText[]
-    presentationMeta?(args: ToolArgs<Parameters>, value: ToolValue<NoInfer<Output>>): JsonValue
   }
   execute(args: ToolArgs<Parameters>, context: ToolRunContext): Promise<ToolValue<NoInfer<Output>>>
-  isConcurrencySafe?(args: ToolArgs<Parameters>): boolean
 }
 
 export class ToolArgsError extends Error {
@@ -89,7 +84,7 @@ export function validateToolOutput(toolName: string, schema: Record<string, unkn
 export function defineTool<const Parameters extends ParameterSpec, const Output extends ValueSpec>(
   options: DefineToolOptions<Parameters, Output>,
 ): ToolDefinition {
-  const { name, description, timeoutMs, deferLoading, execute, isConcurrencySafe } = options
+  const { name, description, timeoutMs, execute } = options
   if (timeoutMs !== undefined && (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) {
     throw new Error(`defineTool(${name}): timeoutMs must be a positive finite number`)
   }
@@ -99,27 +94,19 @@ export function defineTool<const Parameters extends ParameterSpec, const Output 
   const schema = projectSchema(options.output.schema)
   const validateArgs = compileToolSchema(parameters)
   compileToolSchema(schema)
-  const { render, presentationMeta } = options.output
+  const { render } = options.output
 
   return {
     name, description, parameters,
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
-    ...(deferLoading === true ? { deferLoading } : {}),
     output: {
       schema,
       render: (args, value) => render(args as ToolArgs<Parameters>, value as ToolValue<Output>),
-      ...(presentationMeta && {
-        presentationMeta: (args: unknown, value: JsonValue) => presentationMeta(args as ToolArgs<Parameters>, value as ToolValue<Output>),
-      }),
     },
     async execute(args, context) {
       const violations = schemaViolations(validateArgs, args, 'arguments')
       if (violations.length) throw new ToolArgsError(violations)
       return execute(args as ToolArgs<Parameters>, context) as Promise<JsonValue>
     },
-    ...(isConcurrencySafe && {
-      isConcurrencySafe: (args: unknown) => schemaViolations(validateArgs, args, 'arguments').length === 0
-        && isConcurrencySafe(args as ToolArgs<Parameters>),
-    }),
   }
 }

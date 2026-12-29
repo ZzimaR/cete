@@ -32,16 +32,28 @@ const starterDescriptions: Record<string, string[]> = {
   'bot-scribe': ['白鲸 · 文案润色与总结'],
 }
 
-export function displayBotDescription(bot?: { id: string; description?: string }) {
+// A restored Butler keeps its role but has a new history ID.
+function profileId(bot: { id: string; canManageBots?: boolean }) {
+  return bot.canManageBots ? BUTLER_ID : bot.id
+}
+
+export function displayRosterName(bot?: { id: string; name: string; canManageBots?: boolean } | null) {
+  return bot ? displayBotName(bot.id, bot.name, bot) : ''
+}
+
+export function displayBotDescription(bot?: { id: string; description?: string; canManageBots?: boolean }) {
   if (!bot?.description) return ''
-  return starters.some(item => item.id === bot.id && item.description === bot.description) ||
-    Object.hasOwn(starterDescriptions, bot.id) && starterDescriptions[bot.id]!.includes(bot.description)
+  const id = profileId(bot)
+  return starters.some(item => item.id === id && item.description === bot.description) ||
+    Object.hasOwn(starterDescriptions, id) && starterDescriptions[id]!.includes(bot.description)
     ? t(bot.description) : bot.description
 }
 
-export function displayBotName(id: string | undefined, name: string): string {
-  if (starters.some(item => item.id === id && item.name === name)) return t(name)
-  return id === BUTLER_ID && name === BUTLER_NAME ? t(BUTLER_NAME) : name
+// Keep the name saved with a message. Only use the matching profile to identify built-in labels.
+export function displayBotName(id: string | undefined, name: string, profile?: { id: string; canManageBots?: boolean }) {
+  const key = profile && profile.id === id ? profileId(profile) : id
+  if (starters.some(item => item.id === key && item.name === name)) return t(name)
+  return key === BUTLER_ID && name === BUTLER_NAME ? t(BUTLER_NAME) : name
 }
 
 export function displayTaskMessage(text: string): string {
@@ -70,7 +82,7 @@ export function subscribeLocale(listener: () => void): () => void {
   return () => { listeners.delete(listener) }
 }
 
-/** Where the language comes from until one is chosen: DSH Settings → General, or the computer on Desktop. */
+/** The computer's language, used until one is chosen. */
 let hostLanguage = (): string | undefined => undefined
 
 function apply(choice = getLanguageChoice()): void {
@@ -144,7 +156,7 @@ export function localize<T>(value: T): T {
   }) as T
 }
 
-/** Re-render this tree when DSH changes language. Call once at each mounted root. */
+/** Re-render this tree when the language changes. Call once at each mounted root. */
 export function useLocaleRefresh(): void {
   useSyncExternalStore(subscribeLocale, getLocale, getLocale)
 }

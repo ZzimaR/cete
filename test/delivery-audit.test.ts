@@ -3,7 +3,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { truncateSync, mkdirSync, symlinkSync, writeFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
-import { ShellJobTracker } from '../packages/core/src/turns/shell.ts'
 import { DeliveryAudit, parseChecks } from '../packages/core/src/tasks/delivery-audit.ts'
 import { previewDelivery, previewWorkspaceFile } from '../packages/core/src/tasks/file-preview.ts'
 import { suggestReview } from '../packages/contracts/src/mentions.ts'
@@ -98,12 +97,12 @@ test('Check command requires a matching final foreground result in this workspac
   writeFileSync(join(cwd, 'out.txt'), 'one')
   const success = { kind: 'foreground', cwd, exitCode: 0 }
   assert.equal(await audit.observe('bash', { command: 'echo ok' }), undefined)
-  for (const override of [{ kind: 'promoted' }, { cwd: join(cwd, 'other') }, { sandbox: { denied: true } }, { timedOut: true }, { exitCode: null }]) {
+  for (const override of [{ kind: 'background' }, { cwd: join(cwd, 'other') }, { stopped: true }, { exitCode: null }]) {
     (await audit.observe('bash', { command }))!({ value: { ...success, ...override } })
     assert.ok((await audit.verify()).reason)
   }
-  ;(await audit.observe('pwsh', { command }))!({ value: { kind: 'promoted', cwd, jobId: 'example' } })
-  assert.equal(await audit.observe('job_output', { job_id: 'example' }), undefined)
+  ;(await audit.observe('pwsh', { command }))!({ value: { kind: 'background', cwd, jobId: 'example' } })
+  assert.equal(await audit.observe('command_output', { id: 'example' }), undefined)
   const pending = await audit.verify()
   assert.equal(pending.blocked, true)
   assert.match(pending.reason!, /已转到后台/)
@@ -133,77 +132,22 @@ test('Check up to 64 files under a shared budget, including a multi-chunk file',
   await assert.rejects(pending, { name: 'AbortError' })
 })
 
-test('Background receipts require the same shell invocation, producer and numeric exit', async t => {
-  const cwd = realpathSync.native(testTempDir(t, 'cete-job-receipt-'))
-  const command = 'node check.js'
-  const owner = 'session'
-  const job = { owner, kind: 'pwsh', label: command, startedAt: 12, finishedAt: 34,
-    status: 'completed', id: 'job', detail: 'exit code: 0', exitCode: 0 }
-  const receipt = { ...job, jobId: 'job', toolCall: { callId: 'call' }, cause: 'producer', producerReported: true }
-  async function run(view = {}, event: object | null = {}, before = false) {
-    const audit = new DeliveryAudit(cwd, { files: [], command })
-    const tracker = new ShellJobTracker({
-      get: () => ({ ...job, ...view }), wait: () => assert.fail('unexpected wait'),
-    } as never, owner as never, [command])
-    const pending = (await audit.observe('pwsh', { command }))!({ value: { kind: 'promoted', cwd, jobId: 'job' } })!
-    if (before) tracker.track(pending, 'call', 'pwsh')
-    if (event) tracker.settled({ ...receipt, ...event } as never)
-    if (!before) tracker.track(pending, 'call', 'pwsh')
-    await tracker.finish(new AbortController().signal)
-    return audit.verify()
-  }
-  assert.deepEqual((await run()).proofs, ['DSH job · job', command + ' · exit 0'])
-  assert.equal((await run({}, {}, true)).reason, undefined)
-  for (const view of [{ owner: 'other' }, { id: 'other' }, { label: 'other' }, { kind: 'bash' },
-    { status: 'killed' }, { status: 'failed' }, { status: 'stopping' }, { exitCode: undefined },
-    { exitCode: '0' }, { detail: 'exit code: 0; sandbox denied' }, { finishedAt: 35 }]) {
-    assert.equal((await run(view)).blocked, true)
-  }
-  for (const event of [null, { owner: 'other' }, { label: 'other' }, { jobId: 'other' }, { cause: 'kill' },
-    { cause: 'teardown' }, { toolCall: { callId: 'other' } }, { status: 'failed' }, { producerReported: false }]) {
-    assert.equal((await run({}, event)).blocked, true)
-  }
-  const bad = await run({ exitCode: 7, detail: 'exit code: 7' }, { detail: 'exit code: 7' })
-  assert.match(bad.reason!, /退出码为 7/)
-})
-
-test('Waiting for the host is cancellable and never validates a changed or superseded submission', async t => {
-  const cwd = realpathSync.native(testTempDir(t, 'cete-job-wait-'))
+test('A run never validates files that changed or a run that was replaced', async t => {
+  const cwd = realpathSync.native(testTempDir(t, 'cete-late-run-'))
   const command = 'node check.js'
   const file = join(cwd, 'out.txt')
-  for (const mode of ['ok', 'changed', 'superseded', 'aborted', 'evicted']) {
+  for (const mode of ['ok', 'changed', 'superseded']) {
     writeFileSync(file, 'before')
-    const controller = new AbortController()
     const audit = new DeliveryAudit(cwd, { files: ['out.txt'], command })
-    const pending = (await audit.observe('bash', { command, run_in_background: true }))!({
-      value: { kind: 'background', cwd, jobId: 'job' },
-    })!
-    const job = { id: 'job', owner: 'session', label: command, kind: 'bash', startedAt: 1 }
-    const tracker = new ShellJobTracker({
-      get: () => ({ ...job, status: 'running' }),
-      async wait(id: string, _timeout: number, owner: string, signal: AbortSignal) {
-        assert.equal(id, job.id)
-        assert.equal(owner, job.owner)
-        assert.equal(signal, controller.signal)
-        if (mode === 'evicted') throw new Error('missing')
-        if (mode === 'aborted') controller.abort()
-        if (mode === 'changed') writeFileSync(file, 'after')
-        if (mode === 'superseded') await audit.observe('bash', { command })
-        const terminal = { ...job, status: 'completed', finishedAt: 3, exitCode: 0, detail: 'exit code: 0' }
-        tracker.settled({ ...terminal, jobId: id, cause: 'producer', producerReported: true, toolCall: { callId: 'c' } } as never)
-        return terminal
-      },
-    } as never, 'session' as never, [command])
-    tracker.track(pending, 'c', 'bash')
-    if (mode === 'aborted') await assert.rejects(tracker.finish(controller.signal), /abort/i)
-    else await tracker.finish(controller.signal)
-    const result = await audit.verify()
-    if (mode === 'ok') assert.equal(result.reason, undefined)
-    else assert.ok(result.reason)
+    const finish = (await audit.observe('bash', { command }))!
+    if (mode === 'changed') writeFileSync(file, 'after')
+    if (mode === 'superseded') await audit.observe('bash', { command })
+    finish({ value: { kind: 'foreground', cwd, exitCode: 0 } })
+    assert.equal((await audit.verify()).reason === undefined, mode === 'ok', mode)
   }
 })
 
-test('Project checks bind both commands to the same delivery and separate background receipts', async t => {
+test('Project checks bind both commands to the same delivery', async t => {
   const cwd = realpathSync.native(testTempDir(t, 'cete-project-proof-'))
   const file = join(cwd, 'module.js')
   const checks = parseChecks('Deliverable file: module.js\nCheck command: unit\nProject check: integration')!
@@ -217,12 +161,11 @@ test('Project checks bind both commands to the same delivery and separate backgr
   writeFileSync(file, 'v2')
   ;(await audit.observe('bash', { command: 'integration' }))!(pass)
   assert.match((await audit.verify()).reason!, /发生变化/)
-  const pending = await Promise.all(audit.commands.map(async command =>
-    (await audit.observe('bash', { command }))!({ value: { cwd, kind: 'promoted', jobId: command + '-job' } })!))
-  pending[1]!.settle(0)
+  const runs = await Promise.all(audit.commands.map(command => audit.observe('bash', { command })))
+  runs[1]!(pass)
   assert.equal((await audit.verify()).blocked, true)
-  pending[0]!.settle(0)
-  assert.deepEqual((await audit.verify()).proofs.slice(1), ['DSH job · unit-job', 'unit · exit 0', 'DSH job · integration-job', 'integration · exit 0'])
+  runs[0]!(pass)
+  assert.deepEqual((await audit.verify()).proofs.slice(1), ['unit · exit 0', 'integration · exit 0'])
   const reverse = new DeliveryAudit(cwd, checks)
   ;(await reverse.observe('bash', { command: 'integration' }))!(pass)
   ;(await reverse.observe('bash', { command: 'unit' }))!(pass)
@@ -234,13 +177,12 @@ test('A second project invocation cannot replace an outstanding background check
   const cwd = realpathSync.native(testTempDir(t, 'cete-pending-gate-'))
   writeFileSync(join(cwd, 'module.js'), 'project')
   const audit = new DeliveryAudit(cwd, { files: ['module.js'], projectCommand: 'suite' })
-  const pending = (await audit.observe('bash', { command: 'suite' }))!({
-    value: { kind: 'background', cwd, jobId: 'original' },
-  })!
+  ;(await audit.observe('bash', { command: 'suite' }))!({ value: { kind: 'background', cwd, jobId: 'original' } })
   const repeated = await audit.observe('bash', { command: 'suite' })
   repeated?.({ value: { kind: 'foreground', cwd, exitCode: 0 } })
-  pending.settle(1)
-  assert.match((await audit.verify()).reason!, /工程验收退出码为 1/)
+  const result = await audit.verify()
+  assert.equal(result.blocked, true)
+  assert.match(result.reason!, /已转到后台/)
 })
 
 test('A failed project gate cannot be cleared by a second invocation within the same submission', async t => {

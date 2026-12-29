@@ -1,7 +1,7 @@
 import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
 import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 import { getLocale, localize, t } from '../../i18n/index.ts'
-import { DeliveryFiles } from '../workspace/DeliveryPreview.tsx'
+import { DeliveryFiles } from '../workspace/FilePreview.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 
 const labels: Record<Task['status'], string> = localize({

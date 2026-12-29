@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
 import { afterTest, testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 test('Concurrent HTTP streams resume after a break, fail closed on refused output and only complete deliveries reach review', { timeout: 30000 }, async t => {

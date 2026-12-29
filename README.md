@@ -4,13 +4,11 @@
 
 ### Cete is an open-source, agent-first desktop harness.
 
-[![Release](https://img.shields.io/github/v/release/ZzimaR/cete?style=flat-square&color=3973ed)](https://github.com/ZzimaR/cete/releases)
-[![npm](https://img.shields.io/npm/v/dsh-cete?style=flat-square&color=3973ed)](https://www.npmjs.com/package/dsh-cete)
 [![License](https://img.shields.io/github/license/ZzimaR/cete?style=flat-square&color=3973ed)](LICENSE)
 
 English · [简体中文](README.zh-CN.md)
 
-[Run Desktop](#run-desktop) · [Install the DSH plugin](#install-the-dsh-plugin) · [User guide](docs/guide.en.md) · [Contribute](CONTRIBUTING.en.md)
+[Get started](#get-started) · [User guide](docs/guide.en.md) · [Contribute](CONTRIBUTING.en.md)
 
 </div>
 
@@ -83,11 +81,7 @@ Give each agent its own **model**, hosted or local. Write **skills** once and le
 
 ## Get started
 
-**Cete Desktop** runs on its own. The Windows x64 development build is available from source. **The DeepSeek Harness (DSH) plugin** is the only published edition. The two apps keep separate profiles by default.
-
-### Run Desktop
-
-On Windows x64, install Git, Node.js 24 and pnpm 11 or later. No DSH installation is required.
+Cete Desktop has no public release yet. You can run the Windows x64 development build from source. Install Git, Node.js 24 and pnpm 11 or later first.
 
 ```powershell
 git clone https://github.com/ZzimaR/cete.git
@@ -100,15 +94,7 @@ Choose a provider on the first screen and select **Test and connect**. You can u
 
 [Desktop setup, packaging and data import](apps/desktop/README.md#english) · [Optional MCP tools, browser access and Windows controls](apps/desktop/EXTENSIONS.md#english)
 
-### Install the DSH plugin
-
-In DSH Web or DSH Desktop, open **Plugins → Add plugin**, enter `dsh-cete`, then install and enable **Cete**. For DSH Web, you can also run the command below and restart the host.
-
-```sh
-dsh plugin --profile web add dsh-cete
-```
-
-[Check compatible DSH versions and upgrade steps](docs/guide.en.md#install). If you’re upgrading from v0.2.3, stop the host and back up `$DSH_HOME/cete` and your external projects first.
+Looking for the **DeepSeek Harness (DSH) plugin**? It has moved to the [`dsh-plugin` branch](https://github.com/ZzimaR/cete/tree/dsh-plugin#install-the-dsh-plugin) and is released on its own. Published versions stay available on npm.
 
 ## Try a two-agent review
 
@@ -126,6 +112,6 @@ Your model provider receives the context for each turn. Parallel replies, review
 
 ## Contributing
 
-Desktop and the DSH plugin share the same interface and runtime. Start with the [code map](CONTRIBUTING.en.md) to find the right package. Run `pnpm run verify:all` from the repository root to check both editions.
+Start with the [code map](CONTRIBUTING.en.md) to find the right package. Run `pnpm run verify` from the repository root to check your changes.
 
 [Report an issue](https://github.com/ZzimaR/cete/issues) · [Changelog](CHANGELOG.md#english) · [MIT license](LICENSE)

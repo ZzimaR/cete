@@ -3,10 +3,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 
-const roots = ['workbench', 'dsh-plugin'].map(name => join(import.meta.dirname, '../packages', name, 'src'))
-const files = roots.flatMap(root => readdirSync(root, { recursive: true, encoding: 'utf8' })
+const root = join(import.meta.dirname, '../packages/workbench/src')
+const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
   .filter(file => /\.tsx?$/.test(file))
-  .map(file => ({ name: file.replaceAll('\\', '/'), path: join(root, file) })))
+  .map(file => ({ name: file.replaceAll('\\', '/'), path: join(root, file) }))
 const read = (file: (typeof files)[number]) => readFileSync(file.path, 'utf8')
 
 test('Text and corners use one short scale', () => {

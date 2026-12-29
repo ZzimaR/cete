@@ -83,9 +83,9 @@ export function taskActivity(
       if (live) live.stepCount++
       step(call)
     },
-    onToolResult(result, code) {
+    onToolResult(result) {
       step(result)
-      record(result, code)
+      record(result)
     },
     onToolProgress: step,
   }

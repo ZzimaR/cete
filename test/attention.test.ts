@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
 import { failureCause } from '../packages/workbench/src/features/attention/failure.ts'
 import { activityCounts } from '../packages/workbench/src/features/conversation/toolActivity.ts'
 import { ApprovalDesk, type ApprovalOutcome } from '../packages/core/src/approvals.ts'
@@ -16,8 +16,8 @@ const scope = { botId: 'bot-moby', botName: 'Moby', targetId: 'room-web', target
 const edit = { hostSessionId: 'host-1', callId: 'call-1', tool: 'write', kind: 'edit' as const, path: '/a.ts', detail: '+ x', canRemember: true }
 const command = { hostSessionId: 'host-1', callId: 'call-2', tool: 'bash', kind: 'tool' as const, detail: 'rm -rf build' }
 
-function desk(options = {}) {
-  const value = new ApprovalDesk({ settleMs: 5, tickMs: 5, attendedMs: 40, ...options })
+function desk() {
+  const value = new ApprovalDesk({ tickMs: 5 })
   value.enter('host-1', scope)
   return value
 }
@@ -87,30 +87,6 @@ test('A session grant covers file edits of that agent and conversation only', as
   assert.deepEqual(new Set(await Promise.all(others)), new Set(['cancelled']))
 })
 
-test('Host answerers win when they decide, and an unattended request fails closed', async () => {
-  // Wide enough that a busy machine still looks inside the attended window.
-  const approvals = desk({ attendedMs: 500 })
-  assert.equal(await approvals.request(command, undefined, async () => 'allowed-once'), 'allowed-once')
-  assert.equal(await approvals.request(command, undefined, async () => 'unavailable'), 'unavailable')
-  assert.equal(await approvals.request(command, undefined, async () => { throw Error('host') }), 'unavailable')
-  assert.equal(approvals.list().length, 0)
-
-  const answer = Promise.withResolvers<ApprovalOutcome>()
-  const late = approvals.request(command, undefined, () => answer.promise)
-  await wait(15)
-  assert.equal(approvals.list().length, 1)
-  answer.resolve('rejected')
-  assert.equal(await late, 'rejected')
-  assert.equal(approvals.list().length, 0)
-  assert.equal(approvals.wasDeclined('host-1', 'call-2'), true)
-
-  approvals.markSeen()
-  const shown = approvals.request(command, undefined, async () => 'unavailable')
-  await wait(15)
-  assert.equal(approvals.list().length, 1, 'an open workbench can answer without a host dialog')
-  assert.equal(await shown, 'unavailable', 'the request ends when the workbench goes away')
-})
-
 test('Cancelling the turn withdraws its request, and waiting counts as progress', async () => {
   const approvals = new ApprovalDesk({ tickMs: 5 })
   let alive = 0
@@ -144,7 +120,7 @@ test('Stopping a turn holds later messages until the user resumes them, and fail
   const gates: Array<() => void> = []
   let fail = false
   const ctx = { get(key: string) {
-    if (key === 'tools') return { definitions: () => [] }
+    if (key === 'tools') return { getAll: () => [] }
     if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
     if (key === 'llm') return {
       listProviders: () => [{ id: 'mock', name: 'Mock' }],

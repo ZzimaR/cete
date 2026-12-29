@@ -27,11 +27,4 @@ evals/reports/
 # Desktop builds
 /apps/desktop/dist/
 /apps/desktop/out/
-
-# Generated from repository assets by the DSH plugin build
-/packages/dsh-plugin/icon.svg
-/packages/dsh-plugin/docs/screenshots/
-/packages/dsh-plugin/LICENSE
-/packages/dsh-plugin/README.md
-/packages/dsh-plugin/README.*.md
-/packages/dsh-plugin/CHANGELOG.md
+/release/

@@ -3,9 +3,9 @@ import { LONG_MODEL_LIST, matchesModel } from '../models/modelLabels.ts'
 import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
 import { roomTurns, settings, withinLimits } from '@cete/contracts/settings.ts'
-import { displayBotDescription, displayBotName, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayRosterName, t } from '../../i18n/index.ts'
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { DEFAULT_ROOM_MODE, type AgentPermissionPreset, type WorkspaceHost, type AvailableModelInfo, type ModelSelection, type PublicBotRecord,
+import { DEFAULT_ROOM_MODE, type AgentPermissionPreset, type AvailableModelInfo, type ModelSelection, type PublicBotRecord,
   type RoomMode, type SkillBinding, type SkillLoadMode, type SkillRecord } from '@cete/contracts/types.ts'
 import type { BotSavePayload } from '../../api/index.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
@@ -42,7 +42,7 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
   const providers = [...new Set(shown.map(model => model.provider))]
   const keyOf = (model: AvailableModelInfo) => `${model.provider}::${model.id}`
   const selected = models.find(model => keyOf(model) === value)
-  const inherited = defaultSelection?.model ?? (window.ceteDesktop ? t("桌面默认模型") : t("自动使用 DSH 当前默认模型"))
+  const inherited = defaultSelection?.model ?? t("桌面默认模型")
   const pick = (key: string) => { onChange(key); closePopover(id) }
   const row = (key: string, name: string, note?: string) =>
     <button type="button" key={key} role="option" aria-selected={key === value} className="cete_menu_row" onClick={() => pick(key)}>
@@ -82,12 +82,10 @@ interface BotEditorModalProps {
   /** Show an existing agent as a full page instead of a dialog. */
   page?: AgentPage
   openModel?: boolean
-  workspaceHost?: WorkspaceHost
   openWorkspace?: boolean
   openPermissions?: boolean
   openMemory?: boolean
   onMemoryResolved?: () => void
-  permissionPresets?: AgentPermissionPreset[]
   initial?: PublicBotRecord | null
   defaultKind?: 'bot' | 'room'
   allBots: PublicBotRecord[]
@@ -106,12 +104,10 @@ function tabLabel(full: string, short: string) {
 export function BotEditorModal({
   page,
   openModel = false,
-  workspaceHost,
   openWorkspace = false,
   openPermissions = false,
   openMemory = false,
   onMemoryResolved,
-  permissionPresets = [],
   initial,
   defaultKind = 'bot',
   allBots,
@@ -122,12 +118,13 @@ export function BotEditorModal({
   onDelete,
   onClose,
 }: BotEditorModalProps) {
-  const desktop = !!window.ceteDesktop
   const isEdit = Boolean(initial)
   const [kind, setKind] = useState<'bot' | 'room'>(initial?.kind ?? defaultKind)
   const [activeTab, setActiveTab] = useState<'basic' | 'prompt' | 'model' | 'memory' | 'advanced'>(openMemory ? 'memory' : (openPermissions || openWorkspace || openModel) ? 'model' : 'basic')
-  const [name, setName] = useState(initial?.name ?? '')
-  const [description, setDescription] = useState(initial?.description ?? '')
+  const initialName = displayRosterName(initial)
+  const initialDescription = displayBotDescription(initial ?? undefined)
+  const [name, setName] = useState(initialName)
+  const [description, setDescription] = useState(initialDescription)
   const [mode, setMode] = useState<'chat' | 'agent'>(initial?.mode ?? 'chat')
   const [permission, setPermission] = useState<AgentPermissionPreset | ''>(initial?.permissionPreset ?? '')
 
@@ -149,8 +146,8 @@ export function BotEditorModal({
   }
   const [timeoutSecText, setTimeoutSecText] = useState(initial?.timeoutSec ? String(initial.timeoutSec) : '')
 
-  const modelDraft = useModelDraft({ desktop, initial, models, defaultSelection })
-  const { modelSource, setModelSource, temperature, setTemperature, maxTokens, setMaxTokens } = modelDraft
+  const modelDraft = useModelDraft({ initial, models, defaultSelection })
+  const { temperature, setTemperature, maxTokens, setMaxTokens } = modelDraft
   const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? [])
   const [skillBindings, setSkillBindings] = useState<SkillBinding[]>(() =>
     initial?.skillBindings && initial.skillBindings.length > 0
@@ -204,21 +201,18 @@ export function BotEditorModal({
       nameRef.current?.focus()
       return
     }
-    if (kind === 'bot' && modelDraft.customEndpointIncomplete) {
-      setError(t("自定义端点需要填写 Base URL 和 Model ID。"))
-      return
-    }
     setSaving(true)
     setError('')
     try {
       const mergedFolders = readWorkspaceFolders(root, cwd, extraCwds)
       await onSave({
         ...(initial ? { id: initial.id } : {}),
-        ...(desktop && (kind === 'room' || mode === 'agent') ? { workspaceWriteCwds: writeCwds } : {}),
-        name: name.trim(),
+        ...((kind === 'room' || mode === 'agent') ? { workspaceWriteCwds: writeCwds } : {}),
+        // Keep the stored labels when saving unrelated edits, so they still follow language changes.
+        name: initial && name.trim() === initialName ? initial.name : name.trim(),
         kind,
         mode: kind === 'room' ? 'chat' : mode,
-        description: description.trim(),
+        description: initial && description.trim() === initialDescription ? initial.description : description.trim(),
         systemPrompt: kind === 'room' ? '' : systemPrompt.trim(),
         avatarColor,
         avatarEmoji: letter,
@@ -273,9 +267,9 @@ export function BotEditorModal({
 
   const room = kind === 'room'
   const title = isEdit ? t(room ? "编辑群聊" : "编辑智能体") : t(room ? "新建群聊" : "新建智能体")
-  const previewSub = displayBotDescription({ id: initial?.id ?? '', description: description.trim() })
+  const previewSub = description.trim()
     || (room ? t("{count} 名成员", { count: memberIds.length }) : mode === 'agent'
-      ? desktop ? t("Agent · 可调用工作区工具") : t("Agent · 可调用 DSH 工具") : t("Chat · 轻量流式对话"))
+      ? t("Agent · 可调用工作区工具") : t("Chat · 轻量流式对话"))
   const advancedCount = [
     mode === 'agent' && deniedTools.length > 0,
     timeoutSecText.trim(),
@@ -361,54 +355,41 @@ export function BotEditorModal({
                 <div className="cete_field">
                   <span className="cete_label">{t("执行模式")}</span>
                   <Tabs kind="choice" label={t("执行模式")} value={mode} items={[{ id: 'chat', label: 'Chat' }, { id: 'agent', label: 'Agent' }]}
-                    onChange={next => { setMode(next); if (next === 'agent') setModelSource('dsh') }} />
-                  <span className="cete_hint">{mode === 'agent' ? desktop ? t("可以读写文件、运行命令和联网。哪些操作先问你，由下面的执行权限决定。") : t("使用 DSH 原生 Agent，执行权限可在下方选择。") : t("轻量流式对话，不调用工具。")}</span>
+                    onChange={setMode} />
+                  <span className="cete_hint">{mode === 'agent' ? t("可以读写文件、运行命令和联网。哪些操作先问你，由下面的执行权限决定。") : t("轻量流式对话，不调用工具。")}</span>
                 </div>
     </>
   )
-  const sourceField = (
-    <>
-                {!desktop && <div className="cete_field">
-                  <span className="cete_label">{t("模型来源")}</span>
-                  <Tabs kind="choice" label={t("模型来源")} value={modelSource} onChange={setModelSource}
-                    items={[{ id: 'dsh', label: t("DSH 模型") }, { id: 'custom', label: t("自定义端点"), disabled: mode === 'agent' }]} />
-                  <span className="cete_hint">{mode === 'agent' ? t("Agent 模式仅支持 DSH 已配置的模型。") : t("可使用任意 OpenAI 兼容接口。")}</span>
-                </div>}
-    </>
-  )
-  const modelFields = <ModelFields draft={modelDraft} dshPicker={
-    <ModelSelect value={modelDraft.dshRouteKey} models={models} defaultSelection={defaultSelection}
-      onChange={modelDraft.handleSelectDshRoute} />
+  const modelFields = <ModelFields draft={modelDraft} picker={
+    <ModelSelect value={modelDraft.routeKey} models={models} defaultSelection={defaultSelection}
+      onChange={modelDraft.handleSelectRoute} />
   } />
   const permissionField = mode === 'agent'
-    ? <PermissionField desktop={desktop} permission={permission} permissionPresets={permissionPresets}
-        openPermissions={openPermissions} setPermission={setPermission} />
+    ? <PermissionField permission={permission} openPermissions={openPermissions} setPermission={setPermission} />
     : null
   const folderFields = mode === 'agent' ? (
                   <WorkspaceFoldersField
                     label={t("工作目录")}
-                    hint={desktop ? t("私聊使用此目录，群聊中使用群聊的工作区。") : t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群聊目录在对应群内自动生效，自定义目录用于 1:1 私聊。")}
+                    hint={t("私聊使用此目录，群聊中使用群聊的工作区。")}
                     cwd={cwd}
                     extraCwds={extraCwds}
                     writeCwds={writeCwds}
                     onChange={changeFolders}
                     inheritedRooms={joinedRooms}
-                    host={workspaceHost}
                     permission={permission}
-                    onSelectAuto={permissionPresets.includes('auto') ? () => setPermission('auto') : undefined}
                   />
-  ) : desktop ? (
+  ) : (
                 <div className="cete_field">
                   <span className="cete_label">{t("项目目录与权限")}</span>
                   <span className="cete_hint">{t("Chat 无法访问文件。切换为 Agent 后，可以添加多个项目并分别设置权限。")}</span>
-                  <button type="button" className="cete_btn" onClick={() => { setMode('agent'); setModelSource('dsh') }}>
+                  <button type="button" className="cete_btn" onClick={() => setMode('agent')}>
                     {t("切换为 Agent 并配置目录")}
                   </button>
                 </div>
-  ) : null
+  )
   const skillFields = <SkillBindings skills={skills} skillBindings={skillBindings} setSkillBindings={setSkillBindings} />
   const toolFields = mode === 'agent'
-    ? <DeniedToolsField desktop={desktop} deniedTools={deniedTools} setDeniedTools={setDeniedTools} />
+    ? <DeniedToolsField deniedTools={deniedTools} setDeniedTools={setDeniedTools} />
     : null
   const limitFields = (
     <>
@@ -441,8 +422,8 @@ export function BotEditorModal({
         <ConfirmDialog
           title={t(room ? "删除群聊" : "删除智能体")}
           message={initial.canManageBots
-            ? t("确定删除「{name}」及其聊天记录吗？删除后可从侧栏创建新的管家，原配置和聊天记录无法恢复。", { name: initial.name })
-            : t("确定删除「{name}」及其聊天记录吗？此操作无法撤销。", { name: initial.name })}
+            ? t("确定删除「{name}」及其聊天记录吗？删除后可从侧栏创建新的管家，原配置和聊天记录无法恢复。", { name: initialName })
+            : t("确定删除「{name}」及其聊天记录吗？此操作无法撤销。", { name: initialName })}
           confirmLabel={t("确认删除")}
           busy={saving}
           checkboxLabel={t("同时清理 Cete 托管工作目录（workspace，不影响外部自定义路径）")}
@@ -464,20 +445,8 @@ export function BotEditorModal({
       avatar={<BotAvatar preset={avatarPreset} seed={avatarSeed} color={avatarColor} letter={letter} size={30} state={saving ? 'thinking' : 'idle'} animate />}
       onSave={root => void submit(root)} onDiscard={page.onReset}
       sections={{
-        overview: page.overview,
-        memory: <Card title={t("长期说明和经验")}>{memoryFields}</Card>,
-        files: <>
-          <Card title={t("工具与权限")}>{modeField}{permissionField}</Card>
-          {folderFields && <Card title={t("文件夹")}>{folderFields}</Card>}
-          {mode === 'agent' && <Card title={t("不允许使用的工具")}>{toolFields}</Card>}
-        </>,
-        schedule: page.schedule,
-        instructions: <>
-          <Card title={t("名称和简介")}>{identityFields}</Card>
-          <Card title={t("系统提示词")}>{promptFields}</Card>
-          <Card title={t("模型和技能")}>{sourceField}{modelFields}{skillFields}</Card>
-          <Card title={t("头像")}>{avatarFields}</Card>
-          <Card title={t("回复限制")}>{limitFields}</Card>
+        overview: <>
+          {page.overview}
           {onDelete && <Card title={t("删除")}>
             <div className="cete_agent_delete">
               <span className="cete_hint">{t("删除智能体和它的聊天记录。此操作无法撤销。")}</span>
@@ -487,6 +456,20 @@ export function BotEditorModal({
               </button>
             </div>
           </Card>}
+        </>,
+        memory: <Card title={t("长期说明和经验")}>{memoryFields}</Card>,
+        files: <>
+          <Card title={t("工具与权限")}>{modeField}{permissionField}</Card>
+          <Card title={t("文件夹")}>{folderFields}</Card>
+          {mode === 'agent' && <Card title={t("不允许使用的工具")}>{toolFields}</Card>}
+        </>,
+        schedule: page.schedule,
+        instructions: <>
+          <Card title={t("名称和简介")}>{identityFields}</Card>
+          <Card title={t("系统提示词")}>{promptFields}</Card>
+          <Card title={t("模型和技能")}>{modelFields}{skillFields}</Card>
+          <Card title={t("头像")}>{avatarFields}</Card>
+          <Card title={t("回复限制")}>{limitFields}</Card>
         </>,
       }}>
       {guard.prompt}
@@ -560,11 +543,12 @@ export function BotEditorModal({
                     {soloBots.map(bot => {
                       const order = memberIds.indexOf(bot.id)
                       const on = order >= 0
+                      const description = displayBotDescription(bot)
                       return (
                         <button key={bot.id} type="button" className="cete_member_pick" aria-pressed={on} data-active={on} onClick={() => toggleMember(bot.id)} title={on ? t("第 {order} 位发言", { order: order + 1 }) : undefined}>
                           <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} />
-                          <span>{displayBotName(bot.id, bot.name)}
-                            {bot.description && <small title={bot.description}>{bot.description}</small>}
+                          <span>{displayRosterName(bot)}
+                            {description && <small title={description}>{description}</small>}
                           </span>
                           <span className="cete_check">{on ? order + 1 : null}</span>
                         </button>
@@ -611,9 +595,8 @@ export function BotEditorModal({
               </div>
 
               <WorkspaceFoldersField
-                host={workspaceHost}
                 label={t("共享工作目录")}
-                hint={desktop ? t("群聊中的智能体共用这个工作区。") : t("首个自定义目录为主目录，其余作为附加目录注册到 DSH；群内所有 Agent 成员共享此目录列表。")}
+                hint={t("群聊中的智能体共用这个工作区。")}
                 cwd={cwd}
                 extraCwds={extraCwds}
                 writeCwds={writeCwds}
@@ -624,9 +607,7 @@ export function BotEditorModal({
 
           {activeTab === 'model' && kind === 'bot' ? (
             <>
-              <div className="cete_field_grid">
-                {modeField}{sourceField}
-              </div>
+              {modeField}
 
               {modelFields}
 

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
 import { correctedQuotes } from '../packages/core/src/memory/atlas-reader.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 import { wireText } from './fixtures/wire.ts'

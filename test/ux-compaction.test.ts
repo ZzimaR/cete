@@ -1,7 +1,7 @@
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CeteRuntime, createCeteFetchRoutes, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, createCeteFetchRoutes, CeteStore } from '../packages/core/src/host.ts'
 import { readCeteConfig } from '../packages/core/src/config.ts'
 import { estimateTokens } from '../packages/core/src/context/budget.ts'
 import { BUTLER_NAME, BUTLER_SYSTEM_PROMPT } from '../packages/contracts/src/butler.ts'
@@ -271,7 +271,6 @@ test('unique avatars for AI-created team bots and rooms, plus 300s default timeo
   assert.equal(butler.systemPrompt, BUTLER_SYSTEM_PROMPT.zh)
   assert.match(butler.systemPrompt, /cete_bot_manage/)
   assert.match(butler.systemPrompt, /群聊/)
-  assert.match(butler.systemPrompt, /ask_user_question/)
 })
 
 test('renames the previous Butler branding without replacing its history or custom roles', t => {

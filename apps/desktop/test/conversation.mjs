@@ -3,12 +3,13 @@ import { executablePath } from './packed.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import { _electron as electron } from 'playwright'
+import { launch } from './launch.mjs'
+import { openSection } from './ui/navigation.mjs'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
 
@@ -16,6 +17,9 @@ const temp = mkdtempSync(join(tmpdir(), 'cete-conversation-'))
 const profile = join(temp, 'profile'), work = join(temp, 'shop')
 mkdirSync(join(work, 'docs'), { recursive: true })
 for (const name of ['a.md', 'a-much-longer-name.md']) writeFileSync(join(work, name), 'text')
+const broken = 'module.exports = (a, b) => a - b\n'
+const fixed = 'module.exports = (a, b) => a + b\n'
+writeFileSync(join(work, 'sum.cjs'), broken)
 const { store, runtime } = createDeliveryHost(native, join(profile, 'data'), async () => '')
 const bot = store.saveBot({ name: 'Moby', mode: 'agent', cwd: work, workspaceWriteCwds: [work] })
 execFileSync('git', ['init', '-q'], { cwd: work })
@@ -31,6 +35,20 @@ const server = createServer(async (req, res) => {
   const end = reason => { send({}, reason); res.end('data: [DONE]\n\n') }
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
   const asked = JSON.stringify(messages.findLast(m => m.role === 'user')?.content ?? '')
+  if (/Inspect only/.test(asked) && !/Fix the sum/.test(asked)) {
+    const names = tools.map(tool => tool.function.name)
+    assert.ok(names.includes('read') && names.includes('edit'))
+    assert.ok(!names.includes('pwsh') && !names.includes('bash') && !names.includes('command_output'))
+    if (messages.at(-1).role !== 'tool') {
+      send({ tool_calls: [{ id: 'blocked', index: 0, type: 'function', function: {
+        name: process.platform === 'win32' ? 'pwsh' : 'bash', arguments: JSON.stringify({ command: 'node --version' }),
+      } }] })
+      return end('tool_calls')
+    }
+    assert.match(messages.at(-1).content, /^\[Tool failed\]/)
+    send({ content: 'File tools only' })
+    return end('stop')
+  }
   if (/Side/.test(asked)) {
     send({ content: '**Yes.** See `a.md`.' })
     return end('stop')
@@ -44,15 +62,18 @@ const server = createServer(async (req, res) => {
     const terminal = process.platform === 'win32' ? 'pwsh' : 'bash'
     const step = [
       [terminal, { command: 'git status --short; git diff' }],
-      ['write', { file_path: 'sum.test.js', content: "require('node:test')('sum', () => {})\n" }],
+      ['write', { file_path: 'sum.test.js', content: "require('node:test')('sum', () => require('node:assert/strict').equal(require('./sum.cjs')(7, 2), 9))\n" }],
       [terminal, { command: 'node --test' }],
+      ['read', { file_path: 'sum.cjs' }],
+      ['write', { file_path: 'sum.cjs', content: fixed }],
       [terminal, { command: 'node --test sum.test.js' }],
+      [terminal, { command: 'node --test' }],
     ][messages.slice(messages.findLastIndex(m => m.role === 'user')).filter(m => m.role === 'tool').length]
     if (step) {
       send({ tool_calls: [{ id: 'fix-' + messages.length, index: 0, type: 'function', function: { name: step[0], arguments: JSON.stringify(step[1]) } }] })
       return end('tool_calls')
     }
-    outcomes = messages.filter(m => m.role === 'tool').slice(-4).map(m => m.content)
+    outcomes = messages.filter(m => m.role === 'tool').slice(-7).map(m => m.content)
     send({ content: 'The sum is fixed' })
     return end('stop')
   }
@@ -81,7 +102,7 @@ server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 let app
 try {
-  app = await electron.launch({ executablePath, args: ['--lang=zh-CN'],
+  app = await launch({ executablePath, args: ['--lang=zh-CN'],
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile } })
   await app.evaluate(({ Notification, dialog, shell }) => {
     dialog.showMessageBox = async () => { globalThis.system = true; return { response: 0 } }
@@ -135,11 +156,12 @@ try {
     const edges = locator => locator.evaluate(el => { const { left, right } = el.getBoundingClientRect(); return [Math.round(left), Math.round(right)] })
     const [boxLeft, boxRight] = await edges(page.locator('.cete_composer'))
     const [cardLeft, cardRight] = await edges(card)
-    assert.equal(cardLeft - boxLeft, boxRight - cardRight, 'The changed files are centered over the composer')
-    assert.ok(cardLeft - boxLeft >= 12 && cardLeft - boxLeft <= 20, 'The changed files sit a little inside the composer')
-    assert.equal((await edges(page.locator('.cete_composer textarea')))[0], cardLeft, 'Typed text starts on the same line as the replies')
     const portrait = await edges(page.locator('.cete_turn_head > :is(.cete_profile_trigger, .cete_av)').last())
-    assert.ok(portrait[1] < cardLeft && portrait[0] < boxLeft, 'The portrait hangs outside the column of text')
+    assert.equal(portrait[0] - boxLeft, boxRight - cardRight, 'The portrait and file card balance over the composer')
+    assert.ok(portrait[0] - boxLeft >= 12 && portrait[0] - boxLeft <= 20)
+    assert.equal((await edges(page.locator('.cete_composer textarea')))[0], portrait[0])
+    assert.ok(cardLeft - portrait[1] >= 8, 'Leave space between the portrait and reply')
+    assert.equal((await edges(page.locator('.cete_turn_name').last()))[0], cardLeft)
     assert.equal((await edges(page.locator('.cete_turn_body > .cete_md').last()))[0], (await edges(card))[0])
     await shot('changes')
     // Content that grows after the reply stays in view, but a step the reader opens does not move away.
@@ -161,14 +183,14 @@ try {
     const panel = page.locator('.cete_file_preview')
     const toggle = page.locator('.cete_header_actions').getByRole('button', { name: /侧栏/ }).last()
     if (!await panel.isVisible()) await toggle.click()
-    await panel.getByRole('tab', { name: '文件', exact: true }).click()
+    await openSection(page, '文件')
     const rows = panel.locator('.cete_proj_file_item')
     await rows.nth(2).waitFor()
     const lefts = await rows.evaluateAll(items => items.map(item => Math.round(item.firstElementChild.getBoundingClientRect().left)))
     assert.equal(new Set(lefts).size, 1, 'File names start at different places: ' + lefts)
     await shot('files')
 
-    const open = () => panel.getByRole('tab', { name: '追问', exact: true }).click()
+    const open = () => openSection(page, '追问')
     const ask = async text => {
       await panel.locator('.cete_side_question textarea').fill(text)
       await panel.getByRole('button', { name: '发送' }).click()
@@ -211,6 +233,9 @@ try {
       const note = () => document.querySelectorAll('[data-approval]').forEach(card => window.asked.add(card.dataset.approval))
       new MutationObserver(note).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-approval'] })
     })
+    await say('Inspect only. Do not use the shell.')
+    await page.locator('.cete_turn_body').getByText('File tools only', { exact: true }).waitFor()
+    assert.equal(await page.evaluate(() => window.asked.size), 0)
     await say('Fix the sum')
     const always = page.getByRole('button', { name: '本会话都允许 node --test …', exact: true })
     await always.waitFor()
@@ -218,9 +243,12 @@ try {
     await shot('approval')
     await always.click()
     await page.locator('.cete_turn_body').getByText('The sum is fixed', { exact: true }).waitFor({ timeout: 30000 })
-    assert.equal(await page.evaluate(() => window.asked.size), 1, 'Looking, editing and testing twice ask once')
+    assert.equal(await page.evaluate(() => window.asked.size), 1, 'One session grant covers the failing test and both reruns')
     assert.match(outcomes[0], /\?\? a\.md/)
-    for (const outcome of outcomes.slice(2)) assert.match(outcome, /pass 1[\s\S]*exit code 0/)
+    assert.match(outcomes[2], /fail 1[\s\S]*exit code 1/)
+    assert.ok(outcomes[3].includes(broken.trim()))
+    assert.equal(readFileSync(join(work, 'sum.cjs'), 'utf8'), fixed)
+    for (const outcome of outcomes.slice(5)) assert.match(outcome, /pass 1[\s\S]*exit code 0/)
     console.log('A whole small task asks once')
     await page.waitForTimeout(1200)
     heard = await chimes()

@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CeteMemoryService, buildTurnContext, recallMemories } from '../packages/dsh-plugin/lib/index.js'
+import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
+import { buildTurnContext } from '../packages/core/src/context/builder.ts'
+import { recallMemories } from '../packages/core/src/memory/retrieval.ts'
 import { supportBonus } from '../packages/core/src/memory/evidence.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 

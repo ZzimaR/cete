@@ -35,7 +35,13 @@ export class CeteMemoryService {
   private db?: DatabaseSync
   private disposed = false
 
-  constructor(private readonly dataDir: string, private readonly atlasEnabled = () => false) {}
+  private readonly dataDir: string
+  private readonly atlasEnabled: () => boolean
+
+  constructor(dataDir: string, atlasEnabled = () => false) {
+    this.dataDir = dataDir
+    this.atlasEnabled = atlasEnabled
+  }
 
   readonly feedback = new JudgmentFeedback(() => this.database(), this)
   readonly organization = new MemoryOrganization(() => this.database(), this)
@@ -52,7 +58,7 @@ export class CeteMemoryService {
     if (this.disposed) throw new CeteError('Memory service is disposed.', 'CETE_ABORTED')
     if (this.db) return this.db
     const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
-    if (!sqlite) throw new CeteError('Cete memory requires SQLite in the DSH runtime.', 'CETE_AGENT_UNAVAILABLE')
+    if (!sqlite) throw new CeteError('Cete memory requires SQLite.', 'CETE_AGENT_UNAVAILABLE')
     mkdirSync(this.dataDir, { recursive: true })
     const revision = fileRevision(this.filename())
     try {

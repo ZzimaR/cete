@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { cetePaths } from '@cete/contracts/route.ts'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../ui/icons.tsx'
 import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
@@ -12,7 +11,7 @@ let loading: Promise<DrawDiagram> | undefined
 function loadDrawing() {
   loading ??= new Promise<DrawDiagram>((resolve, reject) => {
     const script = document.createElement('script')
-    script.src = window.ceteDesktop ? '/diagram.js' : cetePaths.diagram
+    script.src = '/diagram.js'
     script.onload = () => window.ceteDrawDiagram ? resolve(window.ceteDrawDiagram) : reject(new Error('Diagram code unavailable'))
     script.onerror = () => reject(new Error('Diagram code unavailable'))
     document.head.append(script)
@@ -20,7 +19,7 @@ function loadDrawing() {
   return loading
 }
 
-/** Follow the colour the page really has. The theme may come from Cete, DSH or the system. */
+/** Follow the colour the page really has. The theme may come from Cete or the system. */
 function useDarkSurface(ref: React.RefObject<HTMLElement | null>, shown: boolean) {
   const [dark, setDark] = useState<boolean>()
   useEffect(() => {

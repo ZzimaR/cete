@@ -157,8 +157,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: {
       ))}
   </>
   const content = <>
-      <p className="cete_hint">{window.ceteDesktop ? t("应用运行期间按间隔或 Cron 执行定时任务，多次错过的执行会合并。")
-        : t("宿主运行期间按分钟间隔或 Cron 表达式定时执行（支持最多 4 路并发），错过的多次执行会合并。")}</p>
+      <p className="cete_hint">{t("应用运行期间按间隔或 Cron 执行定时任务，多次错过的执行会合并。")}</p>
       {only ? <>
         {list}
         {!tasks.length && <p className="cete_hint">{t("还没有定时任务。")}</p>}

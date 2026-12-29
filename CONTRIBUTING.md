@@ -2,7 +2,7 @@
 
 [English](CONTRIBUTING.en.md) · [Desktop 开发环境](apps/desktop/README.md) · [扩展与授权](apps/desktop/EXTENSIONS.md)
 
-开发请用 Node.js 24 和 pnpm 11 或更新版本。插件最低支持 Node.js 22，自动检查会两个版本都跑。
+开发请用 Node.js 24 和 pnpm 11 或更新版本。
 
 在仓库根目录运行以下命令。要一次装好整个工作区，只装某个子包会找不到本地模块。
 
@@ -16,31 +16,31 @@ pnpm run desktop:dev
 | 目录 | 内容 |
 | --- | --- |
 | `packages/contracts` | 共用的类型、设置、请求定义和内置智能体 |
-| `packages/core` | 桌面版和插件共用的运行时 |
-| `packages/workbench` | 两端共用的 React 界面 |
-| `packages/dsh-plugin` | 对外发布的 `dsh-cete` 包 |
-| `apps/desktop` | Electron 应用，有自己的构建和测试 |
-| `test` | 单元测试，浏览器测试在 `browser/`，耗时较长的在 `long/` |
+| `packages/core` | 运行时：智能体、群聊、任务、记忆和存储 |
+| `packages/workbench` | React 界面 |
+| `apps/desktop` | Electron 应用，有自己的构建和测试，界面测试在 `test/ui/` |
+| `test` | 各个包的单元测试，耗时较长的在 `long/` |
 | `evals` | 调用付费模型的评测 |
 | `docs` | 使用手册、专题说明和截图 |
 
-根目录的 `package.json` 不发布，只放工作区命令。发布用的清单是 `packages/dsh-plugin/package.json`。DSH 市场读取根目录的 `icon.svg` 和 `screenshots.json`。
+根目录的 `package.json` 不发布，只放工作区命令。
+
+DeepSeek Harness（DSH）插件在 [`dsh-plugin` 分支](https://github.com/ZzimaR/cete/tree/dsh-plugin)，那里有它自己的一份代码包、测试和发布流程。插件的改动和 `v*` 标签都放到那个分支。DSH 市场读取 `main` 根目录的 `icon.svg` 和 `screenshots.json`，所以这两个文件留在这里。
 
 ## 从哪里开始
 
 | 想改的功能 | 入口 |
 | --- | --- |
 | Windows 窗口、托盘、进程通信、电脑操作 | [Desktop](apps/desktop/src) 的 `main/`、`preload/`、`worker/`、`extensions/` |
-| DSH 的注入服务、工具卡、插件打包 | [dsh-plugin](packages/dsh-plugin) 的 `src/adapter.ts`、`src/ToolCard.tsx` 和 `tsdown.config.ts` |
 | 消息、会话、团队、角色、任务、记忆和技能页面 | [Workbench 地图](packages/workbench/README.md) 和 [features](packages/workbench/src/features) |
 | 公共数据、请求参数、权限与服务商 | [Contracts](packages/contracts/src) |
 | 群聊调度、后台交付、存储、授权 | [Core 地图](packages/core/README.md) |
 
-两端共用一套 React 界面和一套运行时。宿主从 `@cete/workbench` 和 `@cete/core/host` 接入。界面与运行时通过 [共享契约](packages/contracts/src) 交流。只有宿主适配器负责接入 Electron 或 DSH。跨包使用显式导出，包内使用相对路径。添加内部文件无需改包的导出表。
+桌面应用从 `@cete/workbench` 接入界面，从 `@cete/core/host` 接入运行时。界面与运行时通过 [共享契约](packages/contracts/src) 交流。只有 `apps/desktop` 接触 Electron。跨包使用显式导出，包内使用相对路径。添加内部文件无需改包的导出表。
 
 ## 一条消息怎么走
 
-Cete 会为每位发言者组装本轮上下文。记忆提供相关信息，技能提供可复用的步骤，Agent 模式调用 DSH 工具。
+Cete 会为每位发言者组装本轮上下文。记忆提供相关信息，技能提供可复用的步骤，Agent 模式可以使用工具。
 
 ```mermaid
 flowchart TD
@@ -51,7 +51,7 @@ flowchart TD
     Skills["技能选择<br/>始终启用 · 智能匹配 · 手动调用"]
     Context["本轮上下文"]
     Run["Chat 或 Agent 执行"]
-    Tools["DSH 工具<br/>工作区文件 · 命令 · 审批"]
+    Tools["工具<br/>工作区文件 · 命令 · 审批"]
     Replies["会话回复<br/>查看本轮加载的记忆和技能"]
     Inbox["后台任务结果<br/>任务中心 · 收件箱"]
     Entry --> Routing --> Context
@@ -64,32 +64,27 @@ flowchart TD
     Run -->|"后台任务"| Inbox
 ```
 
-工作台通过 `/api/cete/*` 连接宿主上的 Runtime，并通过 SSE 接收运行事件。私信、群聊和定时运行共用同一个上下文构建器。结构化记忆由 SQLite FTS5 按作用域检索，后台委派和定时任务分别由任务服务和调度器管理。
+工作台通过 `/api/cete/*` 连接工作进程里的 Runtime，并通过 SSE 接收运行事件。私信、群聊和定时运行共用同一个上下文构建器。结构化记忆由 SQLite FTS5 按作用域检索，后台委派和定时任务分别由任务服务和调度器管理。
 
 ## 常见改动
 
 - **增加一种配色**。在 [themes](packages/workbench/src/themes) 里按现有格式写一个文件，在同目录的 `index.ts` 注册。设置、正文、图表和托盘读取同一份列表。警告、成功、代码高亮这类颜色在 [shared.ts](packages/workbench/src/themes/shared.ts)，主题可以单独替换。样式文件只引用变量，写死颜色会让测试失败。只有修改默认配色的首屏背景或文字色，才需要同步 Desktop 的 [首屏 HTML](apps/desktop/src/renderer/index.html)。
 - **增加一个已有偏好的选项**。例如“最近会话数”，只改 [recentSessionLimits](packages/workbench/src/preferences/workbenchPreferences.ts)。设置和侧栏共用选项，恢复偏好时也从中校验。新增设置分区时在 [settingsSections](packages/workbench/src/features/settings/ConfigPage.tsx) 定义标题、搜索词和渲染函数。
-- **增加一个通用设置**。在 [settings.ts](packages/contracts/src/settings.ts) 写默认值、范围或选项，在 [插件配置](packages/dsh-plugin/src/config.ts) 写说明，在 [AgentOptions](packages/workbench/src/features/settings/AgentOptions.tsx) 放控件。类型、校验和桌面版的保存都从这份定义得出。
-- **增加 API**。在 [route.ts](packages/contracts/src/route.ts) 命名路径，按需在 [requests.ts](packages/contracts/src/requests.ts) 定义请求。在 [服务端](packages/core/src/routes) 和 [客户端](packages/workbench/src/api) 的同名业务模块实现。服务端仍要校验输入、授权和会话范围。已有业务模块内无需重新注册宿主路由。新增业务模块才需要接入两端的组合入口。
+- **增加一个通用设置**。在 [settings.ts](packages/contracts/src/settings.ts) 写默认值、范围或选项，在 [AgentOptions](packages/workbench/src/features/settings/AgentOptions.tsx) 放控件。类型、校验和保存都从这份定义得出。
+- **增加 API**。在 [route.ts](packages/contracts/src/route.ts) 命名路径，按需在 [requests.ts](packages/contracts/src/requests.ts) 定义请求。在 [服务端](packages/core/src/routes) 和 [客户端](packages/workbench/src/api) 的同名业务模块实现。服务端仍要校验输入、授权和会话范围。已有业务模块内无需另外注册路由。
 - **增加服务商或工具**。兼容已有协议的服务商先看 [providers.ts](packages/contracts/src/providers.ts)。模型能力见 [reasoning.ts](packages/contracts/src/reasoning.ts)，密钥保留在宿主。协作工具先看 [Core 地图](packages/core/README.md)。外部 MCP 工具走 [Desktop 扩展接口](apps/desktop/EXTENSIONS.md)。
 
-## 调试 DSH 插件
+## 界面规范
 
-先构建，再把插件链接到一个独立的 DSH Web 环境。改动代码后重新构建并重启 DSH。
+按钮、尺寸、间距、状态和文案的写法见 [DESIGN.md](packages/workbench/DESIGN.md)（英文）。改界面前先读一遍。
 
-```bash
-pnpm run build
-dsh plugin --profile web add "link:$(pwd)/packages/dsh-plugin"
-dsh web
-```
+## 测试界面
 
-浏览器回归要用单独的测试环境，不要用自己日常的数据。安装一次 Chromium，再填入 DSH 启动时显示的本地地址。
+界面测试会用临时数据目录和预设回复打开构建好的桌面应用，不需要密钥，也不会碰你自己的数据。可以全部运行，也可以在构建后只跑指定的几项。
 
-```bash
-pnpm exec playwright install chromium
-CETE_WEB_URL="..." pnpm run test:browser
-CETE_WEB_URL="..." node test/browser/wizard.mjs
+```sh
+pnpm run desktop:test:ui
+node apps/desktop/test/ui/run.mjs wizard memory
 ```
 
 [真实模型评测](evals/README.md)会调用付费 API，不包含在 `pnpm run verify` 中。
@@ -106,7 +101,7 @@ CETE_WEB_URL="..." node test/browser/wizard.mjs
 
 ## 提交前
 
-运行 `pnpm run verify:all` 检查包边界、类型、插件与 Desktop 构建和测试。改动任务恢复、心跳或过期逻辑时，再运行 `pnpm run test:long`。插件测试会加载构建产物，单独运行测试前需要先构建。浏览器和 Windows 测试的环境见 [AGENTS.md](AGENTS.md#checks) 和 [Desktop 说明](apps/desktop/README.md)。
+运行 `pnpm run verify` 检查包边界、类型、构建和测试。改了界面时再运行 `pnpm run desktop:test:ui`。改动任务恢复、心跳或过期逻辑时，再运行 `pnpm run test:long`。各个部分要跑的检查见 [AGENTS.md](AGENTS.md#checks)，打包后的测试见 [Desktop 说明](apps/desktop/README.md)。
 
 界面文案使用简体中文，英语翻译放在 [i18n](packages/workbench/src/i18n) 对应的词表。提示词、工具说明和工具返回结果使用英文。完整标准见 [AGENTS.md](AGENTS.md#standards)。
 

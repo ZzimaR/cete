@@ -11,7 +11,6 @@ export const workspaceStyles = `
 }
 .cete_workspace_nav button svg { flex: none; width: 16px; height: 16px; margin-inline: calc((var(--cete-row-lead) - 16px) / 2); color: var(--cete-fg-2); }
 .cete_workspace_nav button small { margin-left: auto; color: var(--cete-fg-3); font-size: 12px; white-space: nowrap; }
-.cete_workspace_nav .cete_nav_more svg:last-child { width: 13px; height: 13px; margin: 0 0 0 auto; color: var(--cete-fg-4); }
 .cete_workspace_nav .cete_nav_badge {
   margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
   background: var(--cete-brand); color: var(--cete-canvas); font-size: 11px; font-weight: 600; line-height: 14px;
@@ -77,23 +76,23 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
 /* Every button answers a press. Wide rows move less, so their text stays put and the edge stays under the pointer.
    The heading of a disclosure does not move at all: it stays on the page, and only its arrow turns.
    Buttons whose ::after covers a whole card must not scale: that would shrink the card's hit area to the button mid-click. */
-:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) :where(button, [role=button]) { user-select: none; transition: scale var(--cete-fast) ease; }
-:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) :where(summary) { user-select: none; }
-:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) :is(button, [role=button]):active:not(:disabled, [aria-disabled=true], .cete_product_toggle, .cete_flow_action, .cete_dm_toggle, :has(:is(button, [role=button]):active)) { scale: .96; }
-:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) :is(
+:where(.cete_shell, .cete_cfg_shell) :where(button, [role=button]) { user-select: none; transition: scale var(--cete-fast) ease; }
+:where(.cete_shell, .cete_cfg_shell) :where(summary) { user-select: none; }
+:where(.cete_shell, .cete_cfg_shell) :is(button, [role=button]):active:not(:disabled, [aria-disabled=true], .cete_product_toggle, .cete_flow_action, .cete_dm_toggle, .cete_viewer_wrap button, :has(:is(button, [role=button]):active)) { scale: .96; }
+:is(.cete_shell, .cete_cfg_shell) :is(
   .cete_item, .cete_workspace_nav button, .cete_menu_row,
   .cete_session_row, .cete_session_hit, .cete_recent_head, .cete_provider_row, .cete_provider_add, .cete_process_line, .cete_step_head,
   .cete_wizard_cards button, .cete_model_select, .cete_diagram_image, .cete_starter, .cete_agent_row
-):active:not(:disabled, :has(:is(button, [role=button]):active)) { scale: .99; }
+):active:not(:disabled, .cete_viewer_wrap button, :has(:is(button, [role=button]):active)) { scale: .99; }
 /* A disclosure without its own icon gets the same chevron as the others, not the browser's triangle. */
-:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) summary:not(:has(svg)) { list-style: none; cursor: pointer; }
-:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) summary:not(:has(svg))::-webkit-details-marker { display: none; }
-:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) summary:not(:has(svg))::before {
+:where(.cete_shell, .cete_cfg_shell) summary:not(:has(svg)) { list-style: none; cursor: pointer; }
+:where(.cete_shell, .cete_cfg_shell) summary:not(:has(svg))::-webkit-details-marker { display: none; }
+:where(.cete_shell, .cete_cfg_shell) summary:not(:has(svg))::before {
   content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 8px 2px 2px; border: solid currentColor; border-width: 0 1.4px 1.4px 0;
   opacity: .6; rotate: -45deg; transition: rotate var(--cete-fast) ease;
 }
-:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) details[open] > summary:not(:has(svg))::before { rotate: 45deg; }
-:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) summary:not(:has(svg)):hover { color: var(--cete-fg); }
+:where(.cete_shell, .cete_cfg_shell) details[open] > summary:not(:has(svg))::before { rotate: 45deg; }
+:where(.cete_shell, .cete_cfg_shell) summary:not(:has(svg)):hover { color: var(--cete-fg); }
 .cete_collapse {
   display: grid;
   grid-template-rows: 0fr;
@@ -147,17 +146,6 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
 @media (pointer: coarse) {
   .cete_workspace_nav :is(button, summary) { height: 44px; }
 }
-.cete_subagent_guide { border-bottom: 1px solid var(--cete-line); padding-bottom: 10px; font-size: 13px; }
-.cete_subagent_guide > summary {
-  display: flex; align-items: center; gap: 9px; cursor: pointer; padding: 6px 0;
-  list-style: none; overflow-wrap: anywhere;
-}
-.cete_subagent_guide > summary::-webkit-details-marker { display: none; }
-.cete_subagent_guide > summary > b { flex: none; }
-.cete_subagent_guide > summary > span { flex: 1; color: var(--cete-fg-2); }
-.cete_subagent_guide > summary > svg { flex: none; }
-.cete_subagent_guide[open] > summary > svg { transform: rotate(90deg); }
-.cete_subagent_guide > p { margin: 6px 0; color: var(--cete-fg-2); line-height: 1.55; }
 .cete_host_tools > div { display: grid; gap: 4px; padding: 12px 2px; overflow-wrap: anywhere; }
 .cete_host_tools > div + div { border-top: 1px solid var(--cete-line); }
 .cete_host_tools > div > span { color: var(--cete-fg-2); font-size: 13px; line-height: 1.55; }

@@ -1,7 +1,6 @@
 import type {
   BotDeletePayload,
   BotSavePayload,
-  CustomModelTestPayload,
   StarterPayload,
   TeamDraftRequest,
 } from '@cete/contracts/requests.ts'
@@ -27,13 +26,6 @@ export const botsApi = {
       body: JSON.stringify(payload),
     })
     return res.bot
-  },
-
-  async testCustomModel(payload: CustomModelTestPayload): Promise<{ status: 'listed' | 'unlisted' | 'unsupported'; models?: string[] }> {
-    return fetchJson<{ ok: true; status: 'listed' | 'unlisted' | 'unsupported'; models?: string[] }>(cetePaths.customModelTest, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    })
   },
 
   async deleteBot(id: string, deleteWorkspace = false): Promise<{ workspaceRemoved?: boolean }> {
@@ -69,9 +61,9 @@ export const botsApi = {
     return res.bots
   },
 
-  async listHostTools(botId?: string): Promise<Array<{ name: string; description: string; source?: 'global' | 'preset'; denied?: boolean }>> {
+  async listHostTools(botId?: string): Promise<Array<{ name: string; description: string; denied?: boolean }>> {
     const qs = botId ? `?botId=${encodeURIComponent(botId)}` : ''
-    const res = await fetchJson<{ tools: Array<{ name: string; description: string; source?: 'global' | 'preset'; denied?: boolean }> }>(`${cetePaths.hostTools}${qs}`)
+    const res = await fetchJson<{ tools: Array<{ name: string; description: string; denied?: boolean }> }>(`${cetePaths.hostTools}${qs}`)
     return res.tools
   },
 }

@@ -1,3 +1,5 @@
+import type { StudioKind } from './studios.ts'
+
 /** A room goal is a series of durable, read-only tasks with a separate reviewer. */
 export interface GoalChecks {
   mustInclude?: string[]
@@ -39,6 +41,7 @@ export interface GoalAttempt {
 }
 
 export interface GoalRecord extends GoalInput {
+  studio?: StudioKind
   id: string
   status: GoalStatus
   phase: GoalPhase
@@ -61,4 +64,17 @@ export interface GoalRecord extends GoalInput {
   createdAtMs: number
   updatedAtMs: number
   deadlineMs: number
+}
+
+/** Minimum turns to finish from this phase, including the next dispatch. */
+export function studioTurnsNeeded(goal: GoalRecord) {
+  if (goal.index >= goal.steps.length) return 0
+  // Pause cancels active tasks. A retained task settled before the pause and
+  // will be consumed on resume. Recovering a running goal still costs a turn.
+  const settled = goal.status === 'paused' && goal.currentTaskId
+  return (goal.steps.length - goal.index) * 2 - (goal.phase === 'review' ? 1 : 0) - (settled ? 1 : 0)
+}
+
+export function studioTurnsLeft(goal: GoalRecord) {
+  return goal.maxTurns - goal.attempts.length - goal.recoveries
 }

@@ -33,9 +33,6 @@ import { taskStyles } from './tasks.ts'
 import { consultationsStyles } from './consultations.ts'
 import { backgroundTasksStyles } from './backgroundTasks.ts'
 
-const STYLE_PLUGIN_ID = 'dsh-cete'
-const STYLE_CSS_ID = 'dsh-cete/styles.css'
-
 // Preserve cascade order across the workbench, settings and embedded cards.
 export const CETE_CSS = [
   foundationStyles,
@@ -75,15 +72,9 @@ export const CETE_CSS = [
 
 export function ensureCeteStyles(): void {
   if (typeof document === 'undefined') return
-  const existing = document.querySelector<HTMLStyleElement>(`style[data-plugin-css=${JSON.stringify(STYLE_CSS_ID)}]`)
-  if (existing) {
-    // Refresh after a plugin hot-reload so stale rules never linger.
-    if (existing.textContent !== CETE_CSS) existing.textContent = CETE_CSS
-    return
-  }
+  if (document.querySelector('style[data-cete-styles]')) return
   const el = document.createElement('style')
-  el.dataset.plugin = STYLE_PLUGIN_ID
-  el.dataset.pluginCss = STYLE_CSS_ID
+  el.dataset.ceteStyles = ''
   el.textContent = CETE_CSS
   document.head.appendChild(el)
 }

@@ -54,7 +54,7 @@ export async function connectProvider(id: BuiltInProviderId, raw: string, force:
   Promise<{ problem?: string; untested?: boolean }> {
   const apiKey = raw.trim()
   const wrong = apiKey ? keyProblem(id, apiKey) : t("请先填写 API 密钥。")
-  if (wrong || !window.ceteDesktop) return { problem: wrong || t("未能保存密钥，请重试。") }
+  if (wrong) return { problem: wrong }
   let models: string[] = []
   if (!force) {
     const result: TestConnectionResult = await window.ceteDesktop.testConnection({ provider: id, apiKey }).catch(() => ({ status: 'failed' }))

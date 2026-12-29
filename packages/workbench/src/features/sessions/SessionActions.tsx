@@ -33,7 +33,7 @@ export function SessionActions({ row, sessions, rename, busy }: {
     {!row.draft && <MenuItem icon="pin" onClick={() => sessions.pin(row.id)}>
       {sessions.pins.has(row.id) ? t("取消置顶") : t("置顶")}</MenuItem>}
     <MenuItem icon="edit" disabled={row.id === sessions.key && sessions.pending} onClick={rename ?? request('rename')}>{t("重命名会话")}</MenuItem>
-    {!row.draft && window.ceteDesktop && <>
+    {!row.draft && <>
       <MenuItem icon="grid" onClick={request('tags')}>{t("颜色标签")}</MenuItem>
       {!!row.messageCount && !row.archivedAtMs && <MenuItem icon="mail" onClick={() => toggleUnread(id)}>
         {manuallyUnread(id) ? t("标为已读") : t("标为未读")}</MenuItem>}
@@ -66,7 +66,7 @@ async function exportSession(row: WorkSession, format: 'md' | 'json', reasoning:
     if (!result.messages.length || result.messages.at(-1)!.seq >= before) throw Error(t("会话已改变，请重试。"))
     pages.push(result.messages)
   }
-  return window.ceteDesktop!.saveTranscript(format, transcript(sessionTitle(row), pages.reverse().flat(), { format, reasoning, tools }))
+  return window.ceteDesktop.saveTranscript(format, transcript(sessionTitle(row), pages.reverse().flat(), { format, reasoning, tools }))
 }
 
 export function SessionOperation({ sessions, open, error }: {

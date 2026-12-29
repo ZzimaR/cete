@@ -55,9 +55,9 @@ export const responsiveStyles = `
   to { transform: none; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) *,
-  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) *::before,
-  :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) *::after {
+  :is(.cete_shell, .cete_cfg_shell) *,
+  :is(.cete_shell, .cete_cfg_shell) *::before,
+  :is(.cete_shell, .cete_cfg_shell) *::after {
     transition-duration: 0s !important;
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;

@@ -146,7 +146,6 @@ export function createTurnRunner(options: TurnOptions) {
         if (!pending.length || !offered) {
           if (!text) throw Error(offered ? '模型没有返回文本。' : '已达到工具调用上限。')
           finished = true
-          emit('turn/end', { reason: { kind: 'stop' } })
           return
         }
       }

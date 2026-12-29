@@ -2,9 +2,9 @@
 
 [English](#english) · [可选的 MCP、网页读取和 Windows 操作](EXTENSIONS.md)
 
-**尚未发布。** 目前正式发布的只有 [DSH 插件](../../README.zh-CN.md#安装-dsh-插件)。独立客户端计划支持 Windows 和 macOS。以下说明适用于 Windows x64 源码开发版，无需安装 DeepSeek Harness。
+**尚未发布。** 计划支持 Windows 和 macOS。以下说明适用于 Windows x64 源码开发版。
 
-[启动](#启动) · [连接模型](#连接模型) · [会话和草稿](#会话和草稿) · [文件权限](#文件权限) · [数据和备份](#数据和备份) · [开发和测试](#开发和测试)
+[启动](#启动) · [连接模型](#连接模型) · [会话和草稿](#会话和草稿) · [托盘和窗口](#托盘任务栏和窗口) · [终端和浏览器](#终端和浏览器) · [文件权限](#文件权限) · [数据和备份](#数据和备份) · [开发和测试](#开发和测试)
 
 ## 启动
 
@@ -15,7 +15,11 @@ pnpm install --frozen-lockfile
 pnpm run desktop:dev
 ```
 
-想得到一个可以直接打开的程序，运行 `pnpm run desktop:pack`，再打开 `apps/desktop/out/Cete-win32-x64/Cete.exe`。请保留整个目录。这个包没有签名，也不会自动更新。
+想得到一个可以直接打开的程序，先退出正在运行的 Cete，再运行下面的命令。新版本总是放在仓库根目录的 `release/Cete`，Windows 上打开其中的 `Cete.exe`。请保留整个目录。这个包没有签名，也不会自动更新。
+
+```powershell
+pnpm run desktop:release
+```
 
 ## 连接模型
 
@@ -37,7 +41,22 @@ pnpm run desktop:dev
 - **草稿** 保存在桌面配置中。含有疑似密钥、本地路径、附件或文字过长时不保存。请勿把应用当作密码管理器。
 - **界面语言** 默认跟随系统，可以在「设置 → 外观」里固定为简体中文或 English。
 - **鱼才码头** 可以离线预览智能体与团队模板。
-- **用量。** 悬停输入框下方的状态栏可查看上下文和会话用量。开启关闭到托盘后，悬停托盘图标可查看当日用量（按 UTC）和任务概览。
+- **用量。** 悬停输入框下方的状态栏可查看上下文和会话用量。悬停托盘图标可查看当日用量（按 UTC）和任务概览。
+
+## 托盘、任务栏和窗口
+
+- **托盘。** 右键图标可以打开 Cete、新建会话、进设置、开关开机启动和退出。有请求等你批准而窗口收起时显示红点。Windows 可能把图标收进任务栏的「^」里，拖出来即可一直显示。
+- **关闭窗口。** Windows 上默认继续在后台运行，Linux 上默认退出，都可以在「设置 → 输入与通知」修改。macOS 上按系统习惯继续运行。
+- **任务栏和程序坞。** 右键图标可以新建会话和打开设置。macOS 另有完整的菜单栏。
+- **开机启动。** 开机后直接进托盘，不打开窗口。
+- **窗口。** 记住上次的位置和大小。原来的显示器不在时，回到主屏幕。
+
+## 终端和浏览器
+
+点聊天右上角的侧栏按钮打开。两者只给你用，智能体看不到也不能操作。
+
+- **终端** 在会话的工作目录里运行系统的命令行，Windows 上是 PowerShell。使用你的系统账户权限，和自己打开的终端一样，不经过 Cete 的审批。最多同时开 16 个，关闭面板后继续运行，退出应用时结束。
+- **浏览器** 只能打开 `http` 和 `https` 地址，登录状态与 Cete 的数据分开保存。网页不能使用摄像头、麦克风和定位。网页要新开的窗口会在原标签里打开。
 
 ## 文件权限
 
@@ -91,20 +110,21 @@ Agent 可以在它的多个目录中列出、读取和搜索 UTF-8 文本。新�
 
 ## 故障恢复
 
-- 每个会话首次写入时迁移到独立的 SQLite 文件，旧记录保留为 `.json.pre-sqlite`，删除消息或清空聊天时一并删除。本地历史不再限制为 1,000 条。升级前请退出所有共用数据的宿主，备份整个数据目录。旧版本不认识新记录，降级需恢复旧备份。
+- 每个会话首次写入时迁移到独立的 SQLite 文件，旧记录保留为 `.json.pre-sqlite`，删除消息或清空聊天时一并删除。本地历史不再限制为 1,000 条。升级前请完全退出 Cete，备份整个数据目录。旧版本不认识新记录，降级需恢复旧备份。
 - 应用启动约 15 秒后及每小时检查一次，空闲时每天最多创建一份自动快照。Windows 默认位置为 `%APPDATA%\Cete\recovery`。保留最近 3 份，总计不超过 512 MiB。便携数据文件上限为 128 MiB。空间不足、文件过大或数据损坏可能导致备份失败，请保留独立备份。有数据文件损坏时，会另外保留损坏前的最后一份快照。
 - 在恢复页面选择 **从备份恢复**，打开快照内的 `profile.json` 或之前导出的文件，确认后重启。恢复范围与上面的便携备份相同。快照中的 `tasks.sqlite` 是用于本地排查的任务库副本，不会自动重放历史任务。快照可能含敏感原文，删除聊天不会自动抹去备份，请勿公开分享。
 - 工作进程意外退出时，一分钟内最多自动重启两次。连续崩溃、设置损坏或数据库打不开时会显示恢复页。可以查看日志、导出诊断报告或重启。诊断报告只包含版本、系统平台、时间、故障类别和退出码。设置损坏时可先保留原文件并重置设置。
 
 ## 开发和测试
 
-类型检查、构建和测试可以独立执行，不要求先构建插件。
-
 ```powershell
 pnpm run desktop:check
 pnpm run desktop:build
 pnpm run desktop:test
+pnpm run desktop:test:ui
 ```
+
+最后一项打开构建好的应用，逐个检查界面，约一分钟。
 
 窗口测试会启动真实的应用，需要先打包。
 
@@ -115,41 +135,29 @@ pnpm run desktop:test:projects
 pnpm run desktop:test:conversation
 ```
 
-测试使用临时目录，不使用真实密钥。窗口测试运行时请不要移动鼠标，否则模拟的拖动会被打断。设置 `CETE_SHOTS` 可把截图保存到指定的本地目录。
-
-### 独立验证桌面源码
-
-下面的命令把桌面应用、三个共用包和测试所需的文件导出到仓库外的新目录，确认它不依赖插件。第一次安装会从复制的锁文件中移除插件条目，后续可使用冻结的锁文件。
-
-```powershell
-pnpm run desktop:workspace ../cete-standalone
-Set-Location ../cete-standalone
-pnpm install --no-frozen-lockfile
-pnpm run desktop:check
-pnpm run desktop:build
-pnpm run desktop:test
-```
+测试使用临时目录，不使用真实密钥。测试窗口是透明的，不抢焦点，也不挡住你的鼠标。设置 `CETE_SHOTS` 可把截图保存到指定的本地目录。
 
 ### 源码结构
 
-桌面和插件共用 `packages/contracts` 的协议类型、`packages/core` 的运行时和 `packages/workbench` 的界面。插件由 DSH 注入执行服务。桌面应用使用隔离的工作进程、本地应用协议、受限的预加载接口和内置模型适配器。两端默认使用独立的数据目录。
+协议类型在 `packages/contracts`，运行时在 `packages/core`，界面在 `packages/workbench`。桌面应用使用隔离的工作进程、本地应用协议、受限的预加载接口和内置模型适配器。
 
 | `apps/desktop/src` 下 | 内容 |
 | --- | --- |
 | `main`、`preload`、`renderer`、`worker` | Electron 各进程和执行环境 |
+| `terminal` | 侧栏终端的独立进程 |
 | `runtime` | 原生模型和 Agent 适配器 |
 | `extensions` | 可选的 MCP、网页读取和 Windows 操作 |
 | `transport.ts` | 桌面进程间的消息 |
 
-工具定义与校验在 `packages/core/src/tools`，DSH 适配器在 `packages/dsh-plugin`。边界测试会检查运行时导入和类型导入。
+工具定义与校验在 `packages/core/src/tools`。边界测试会检查运行时导入和类型导入。
 
 ## English
 
 [Optional MCP, document reading and Windows controls](EXTENSIONS.md#english)
 
-**Unreleased.** Only the [DSH plugin](../../README.md#install-the-dsh-plugin) is officially released. Standalone apps are planned for Windows and macOS. These notes cover the Windows x64 development build, which runs without DeepSeek Harness.
+**Unreleased.** Windows and macOS are planned. These notes cover the Windows x64 development build.
 
-[Start](#start) · [Connect a model](#connect-a-model) · [Sessions and drafts](#sessions-and-drafts) · [File permissions](#file-permissions) · [Commands and web](#commands-web-access-and-subagents) · [Data and backups](#data-and-backups) · [Develop and test](#develop-and-test)
+[Start](#start) · [Connect a model](#connect-a-model) · [Sessions and drafts](#sessions-and-drafts) · [Tray and window](#tray-taskbar-and-window) · [Terminal and browser](#terminal-and-browser) · [File permissions](#file-permissions) · [Commands and web](#commands-web-access-and-subagents) · [Data and backups](#data-and-backups) · [Develop and test](#develop-and-test)
 
 ### Start
 
@@ -160,7 +168,11 @@ pnpm install --frozen-lockfile
 pnpm run desktop:dev
 ```
 
-For an app you can open directly, run `pnpm run desktop:pack`, then open `apps/desktop/out/Cete-win32-x64/Cete.exe`. Keep the entire folder together. The package is unsigned and does not update itself.
+For an app you can open directly, quit Cete and run the command below. The newest build is always in `release/Cete` at the root of the repository. On Windows, open `Cete.exe` inside it. Keep the entire folder together. The package is unsigned and does not update itself.
+
+```powershell
+pnpm run desktop:release
+```
 
 ### Connect a model
 
@@ -182,7 +194,22 @@ You can write a message before you have a key. Sending opens the same form, and 
 - **Drafts** are kept in the desktop profile. Drafts with suspected secrets, local paths, attachments or excessive length are not saved. Do not use the app as a password manager.
 - **Interface language** follows the system. You can fix it to 简体中文 or English in **Settings → Appearance**.
 - **Crew Dock** previews agents and team templates offline.
-- **Usage.** Hover over the status line below the message box for context and session usage. With close-to-tray enabled, hover over the tray icon for the day's usage (UTC) and task counts.
+- **Usage.** Hover over the status line below the message box for context and session usage. Hover over the tray icon for the day's usage (UTC) and task counts.
+
+### Tray, taskbar and window
+
+- **Tray.** Right-click the icon to open Cete, start a session, open settings, switch start at login on or off, or quit. It shows a red dot when a request waits for approval and the window is hidden. Windows may tuck the icon behind **^** on the taskbar. Drag it out to keep it visible.
+- **Closing the window** keeps Cete running on Windows and quits it on Linux. Change either in **Settings → Input & notifications**. On macOS it keeps running, as apps there usually do.
+- **Taskbar and Dock.** Right-click the icon to start a session or open settings. macOS also has a full menu bar.
+- **Start at login** goes straight to the tray without opening a window.
+- **Window.** Cete remembers its last position and size, and returns to the main screen when the other one is gone.
+
+### Terminal and browser
+
+Open them with the panel button at the top right of a chat. Both are yours alone. Agents can neither see nor control them.
+
+- **Terminal** runs the system shell in the session's working folder, which is PowerShell on Windows. It has the rights of your system account, like any terminal you open yourself, and does not go through Cete's approvals. Up to 16 can be open. They keep running while the panel is closed and end when you quit.
+- **Browser** opens `http` and `https` addresses only and keeps its sign-ins apart from Cete's data. Pages cannot use the camera, microphone or location. A window that a page wants to open replaces the page in the same tab.
 
 ### File permissions
 
@@ -243,13 +270,14 @@ Under **Settings → Data** you can preview an export, a restore or an import fr
 
 ### Develop and test
 
-Type checks, builds and tests run without building the plugin first.
-
 ```powershell
 pnpm run desktop:check
 pnpm run desktop:build
 pnpm run desktop:test
+pnpm run desktop:test:ui
 ```
+
+The last one opens the built app and goes through the interface in about a minute.
 
 Window tests start the real app and need a packaged build.
 
@@ -260,40 +288,28 @@ pnpm run desktop:test:projects
 pnpm run desktop:test:conversation
 ```
 
-Tests use disposable profiles without live credentials. Leave the mouse still while window tests run, or the simulated drags are interrupted. Set `CETE_SHOTS` to save screenshots to a local directory.
-
-#### Verify Desktop in isolation
-
-These commands export the app, the three shared packages and the test fixtures to a new directory outside the checkout, to confirm that Desktop does not depend on the plugin. The first installation prunes plugin entries from the copied lockfile. Later installs can use the frozen lockfile.
-
-```powershell
-pnpm run desktop:workspace ../cete-standalone
-Set-Location ../cete-standalone
-pnpm install --no-frozen-lockfile
-pnpm run desktop:check
-pnpm run desktop:build
-pnpm run desktop:test
-```
+Tests use disposable profiles without live credentials. Test windows are transparent, never take the focus and let the mouse through. Set `CETE_SHOTS` to save screenshots to a local directory.
 
 #### Source layout
 
-Desktop and the plugin share protocol types in `packages/contracts`, the runtime in `packages/core` and the UI in `packages/workbench`. DSH injects its services into the plugin. Desktop uses an isolated worker, a private application protocol, a restricted preload bridge and built-in model adapters. The two keep separate profiles by default.
+Protocol types are in `packages/contracts`, the runtime in `packages/core` and the UI in `packages/workbench`. Desktop uses an isolated worker, a private application protocol, a restricted preload bridge and built-in model adapters.
 
 | Under `apps/desktop/src` | Contents |
 | --- | --- |
 | `main`, `preload`, `renderer`, `worker` | Electron processes and execution contexts |
+| `terminal` | The process behind the terminals in the side panel |
 | `runtime` | Native model and agent adapters |
 | `extensions` | Optional MCP, document reading and Windows controls |
 | `transport.ts` | Messages between desktop processes |
 
-Tool definitions and validation live in `packages/core/src/tools`, and the DSH adapters in `packages/dsh-plugin`. Boundary tests cover runtime and type-only imports.
+Tool definitions and validation live in `packages/core/src/tools`. Boundary tests cover runtime and type-only imports.
 
 ### 品牌素材 / Brand assets
 
 [DeepSeek ICON.svg](https://github.com/deepseek-ai/awesome-deepseek-integration/tree/main/docs/_logo%20svg) 仅用于标识已接入的服务。权利归原权利人所有，项目许可证不授予商标权。其他服务商只显示名称。Cete 与服务商无隶属或背书关系。
 
-内容搜索使用随包附带的 [ripgrep](https://github.com/BurntSushi/ripgrep)，由 [@vscode/ripgrep](https://github.com/microsoft/vscode-ripgrep) 打包，许可证见 `ripgrep-LICENSE`。
+内容搜索使用随包附带的 [ripgrep](https://github.com/BurntSushi/ripgrep)，由 [@vscode/ripgrep](https://github.com/microsoft/vscode-ripgrep) 打包。随包附带的开源组件及许可证可以在「设置 → 关于 → 开源许可」查看，由 [licenses.mjs](licenses.mjs) 在构建时生成。
 
 The original DeepSeek icon identifies the integrated provider. Rights remain with their owners. This project's license grants no trademark rights. Other providers are shown by name only. Cete has no affiliation with or endorsement from the providers.
 
-File search uses the bundled [ripgrep](https://github.com/BurntSushi/ripgrep), packaged by [@vscode/ripgrep](https://github.com/microsoft/vscode-ripgrep). Its license is in `ripgrep-LICENSE`.
+File search uses the bundled [ripgrep](https://github.com/BurntSushi/ripgrep), packaged by [@vscode/ripgrep](https://github.com/microsoft/vscode-ripgrep). The licenses of all bundled components are listed under **Settings → About → Open source licenses**. [licenses.mjs](licenses.mjs) collects them during the build.

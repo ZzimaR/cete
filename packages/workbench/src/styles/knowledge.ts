@@ -172,7 +172,7 @@ export const knowledgeStyles = `
 .cete_place { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 0 4px; font-size: 13px; font-weight: 400; line-height: 1.6; color: var(--cete-fg-3); min-width: 0; overflow-wrap: anywhere; }
 .cete_place strong { font-size: 14px; font-weight: 600; color: var(--cete-fg); min-width: 0; }
 .cete_place button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-.cete_place button:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: 3px; }
+.cete_place button:hover strong { color: var(--cete-accent); }
 .cete_place > strong::before { content: '·'; margin-inline-end: 8px; color: var(--cete-fg-3); }
 .cete_place > svg + strong::before { content: none; }
 /* A memory reads as one line. Its actions take the place of the date while you point at it. */
@@ -329,7 +329,7 @@ export const knowledgeStyles = `
 }
 .cete_skill_card { display: flex; flex-direction: column; justify-content: space-between; }
 .cete_memory_scope_chip > span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.cete_memory_scope_chip:is(:hover, :focus-visible) > span:last-child { text-decoration: underline; text-underline-offset: 2px; }
+.cete_memory_scope_chip:hover > span:last-child { color: var(--cete-accent); }
 .cete_memory_scope_chip {
   font-family: inherit;
   cursor: pointer;
@@ -464,19 +464,6 @@ export const knowledgeStyles = `
   .cete_trace_wrap .cete_trace_toggle { min-height: 38px; }
   .cete_use_from .cete_icon_btn { width: 38px; height: 38px; }
 }
-.cete_link_btn {
-  border: none;
-  background: none;
-  padding: 0;
-  color: var(--cete-accent);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.cete_link_btn:hover {
-  text-decoration: underline;
-}
-
 /* ─── Inline Memory Suggestion Cards (inside chat thread) ─── */
 .cete_mem_suggest_list {
   display: flex;
@@ -489,8 +476,8 @@ export const knowledgeStyles = `
   overflow-wrap: anywhere;
   min-width: 0;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3);
-  background: var(--dsw-alias-bg-secondary);
+  border: 0.5px solid var(--cete-line-strong);
+  background: var(--cete-rail);
   padding: 10px 14px;
   display: flex;
   flex-direction: column;
@@ -510,16 +497,16 @@ export const knowledgeStyles = `
   gap: 6px;
   flex-wrap: wrap;
   font-size: 13px;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--cete-fg-2);
 }
 .cete_mem_suggest_title strong {
-  color: var(--dsw-alias-label-primary);
+  color: var(--cete-fg);
   font-weight: 600;
 }
 .cete_mem_suggest_body {
   line-height: 1.5;
   white-space: pre-wrap;
-  color: var(--dsw-alias-label-primary);
+  color: var(--cete-fg);
 }
 .cete_mem_suggest_diff {
   container-type: inline-size;

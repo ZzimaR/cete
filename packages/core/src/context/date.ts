@@ -1,5 +1,5 @@
 /**
- * Today's date on this host, for turns DSH does not give a clock.
+ * Today's date on this computer. A model has no clock of its own.
  * Day precision keeps the prompt prefix cacheable until midnight.
  */
 export function currentDateHint(now = new Date()): string {

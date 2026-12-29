@@ -48,10 +48,6 @@ export const reviewPlanPrompt = [
   'Without a reliable regression entry point return {"scope":"limited","files":["relative path"],"summary":"what is missing and what can be checked"}. Never invent a test or downgrade a development task to plain text.',
 ].join('\n')
 
-// The DSH sandbox on Windows refuses piped child processes, and `node --test` starts one for every file.
-// Without this a correct delivery is paused, because its check can never run.
-export const windowsPlanHint = 'The host may run Windows commands in a sandbox that refuses child processes started by a test runner. Do not use plain node --test for Node tests. Run a single file with node and its path, and several files with node --test --test-isolation=none followed by their paths. For other languages also choose a way to run in the same process.'
-
 export function parseReviewPlan(reply: string, fixed = false): Pick<TaskAcceptance, 'plan' | 'checks'> & Partial<Pick<TaskAcceptance, 'itemized' | 'criteria'>> | undefined {
   try {
     const { scope, summary, files, command, projectCommand, criteria } = JSON.parse(reply.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'))
@@ -120,17 +116,11 @@ export async function fingerprint(root: string, file: string, budget: { left: nu
 
 export function requireCommandSupport(checks: DeliveryChecks | undefined, native: boolean) {
   if ((checks?.command || checks?.projectCommand) && !native) {
-    throw new CeteError('验收命令需要可执行命令的 DSH 原生 Agent，请更换执行人或移除该行。', 'CETE_INVALID_ARGS')
+    throw new CeteError('验收命令需要能执行命令的智能体，请更换执行人或移除该行。', 'CETE_INVALID_ARGS')
   }
 }
 
-export interface PendingCommand {
-  command: string
-  jobId: string
-  settle(exitCode: number): void
-}
-
-type Attempt = { blocked?: string; exitCode?: number; snapshot?: string; jobId?: string; diagnostic?: string }
+type Attempt = { blocked?: string; exitCode?: number; snapshot?: string; diagnostic?: string }
 
 export class DeliveryAudit {
   readonly root: string
@@ -147,7 +137,7 @@ export class DeliveryAudit {
     this.root = realpathSync.native(cwd)
   }
 
-  // Both execution paths bind the exit status to the same pre-command snapshot.
+  // The exit status belongs to the files as they were before the command.
   async observe(name: string, args: unknown) {
     if (name !== 'bash' && name !== 'pwsh') return
     const input = args as { command?: string; run_in_background?: boolean } | undefined
@@ -156,44 +146,29 @@ export class DeliveryAudit {
     // A pending or failed project gate must not be displaced by a faster retry.
     const previous = this.attempts.get(command)
     if (command === this.checks.projectCommand && previous && previous.exitCode !== 0) return
-    // Replacing the entry detaches any late callback from a superseded run.
+    // Replacing the entry detaches a superseded run that ends later.
     const attempt: Attempt = { blocked: '未取得主工作区内验收命令的执行结果。请确认命令可以安全重跑后恢复。' }
     this.attempts.delete(command)
     this.attempts.set(command, attempt)
     const snapshot = await this.snapshot()
     this.signal?.throwIfAborted()
-    const settle = (exitCode: number, jobId?: string) => {
-      if (!Number.isInteger(exitCode)) return
-      attempt.blocked = undefined
-      if (snapshot.reason) return
-      attempt.exitCode = exitCode
-      attempt.snapshot = JSON.stringify(snapshot.proofs)
-      attempt.jobId = jobId
-    }
-    return (result: unknown): PendingCommand | undefined => {
+    return (result: unknown) => {
       if (this.attempts.get(command) !== attempt) return
       const output = result as { isError?: boolean; value?: {
-        kind?: string; cwd?: string; jobId?: string; exitCode?: number; signal?: unknown; timedOut?: boolean
+        kind?: string; cwd?: string; exitCode?: number; stopped?: boolean
         stdout?: { text?: string }; stderr?: { text?: string }
-        aborted?: boolean; stopped?: unknown; sandbox?: { denied?: boolean; runnerFailed?: boolean }
       } } | undefined
       const value = output?.value
       if (!value?.cwd || !isAbsolute(value.cwd)) return
       try {
         if (realpathSync.native(value.cwd) !== this.root) return
       } catch { return } // A missing working directory cannot certify a command.
-      if (value.sandbox?.denied || value.sandbox?.runnerFailed) {
-        attempt.blocked = '验收命令受沙箱限制或沙箱启动失败。请检查执行环境后恢复。'
-        return
-      }
-      if (output?.isError || value.signal || value.aborted || value.timedOut || value.stopped) return
-      if (value.kind === 'promoted' || value.kind === 'background') {
+      if (output?.isError || value.stopped) return
+      if (value.kind === 'background') {
         attempt.blocked = '验收命令已转到后台，未能核实原任务的退出码。请先核对后台结果，避免重复运行。'
-        const id = value.jobId
-        if (typeof id === 'string' && id) return { command, jobId: id, settle: code => settle(code, id) }
         return
       }
-      if (value.kind !== 'foreground' || input.run_in_background || value.exitCode == null) return
+      if (value.kind !== 'foreground' || input.run_in_background || !Number.isInteger(value.exitCode)) return
       // Output may explain a failed run, but it can never certify success.
       if (value.exitCode && [value.stdout, value.stderr].some(stream =>
         typeof stream?.text === 'string' && /\bspawn(?:Sync)?(?: [^\r\n]{1,256})? (?:EPERM|EACCES)\b/.test(stream.text))) {
@@ -208,7 +183,10 @@ export class DeliveryAudit {
           attempt.diagnostic = log.length > 600 ? log.slice(0, 300) + ' … ' + log.slice(-300) : log
         }
       }
-      settle(value.exitCode)
+      attempt.blocked = undefined
+      if (snapshot.reason) return
+      attempt.exitCode = value.exitCode
+      attempt.snapshot = JSON.stringify(snapshot.proofs)
     }
   }
 
@@ -248,7 +226,6 @@ export class DeliveryAudit {
       const attempt = this.attempts.get(command)
       const label = command === this.checks.projectCommand ? '工程验收' : '验收命令'
       if (attempt?.exitCode == null) return { proofs, blocked: true, reason: '未取得主工作区内' + label + '的执行结果。请确认命令可以安全重跑后恢复。' }
-      if (attempt.jobId) proofs.push('DSH job · ' + attempt.jobId)
       proofs.push(command + ' · exit ' + attempt.exitCode)
       if (attempt.exitCode !== 0) {
         if (attempt.snapshot !== snapshot) return { proofs, blocked: true, reason: '测试失败后交付文件发生变化，请核对当前版本再恢复。' }

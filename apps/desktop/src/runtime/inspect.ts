@@ -9,6 +9,9 @@ export async function inspect(url: URL, store: CeteStore, commands: Commands, pr
   const owner = store.requireBot(target)
   if (params.get('tab') === 'terminal') return Response.json(commands.history(target, id))
   const project = store.getSession(target, id).project ?? owner
+  if (params.get('tab') === 'folder') {
+    return Response.json({ folder: normalizeAndValidateCwd(project.cwd) ?? store.physicalWorkspacePath(store.ensureManagedWorkspaceDir(owner.kind, owner.id)) })
+  }
   try {
     const root = normalizeAndValidateCwd(project.cwd)
     if (!root) throw Error('No repository')

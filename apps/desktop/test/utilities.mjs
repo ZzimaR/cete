@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { _electron as electron } from 'playwright'
+import { launch } from './launch.mjs'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
 
@@ -21,7 +21,7 @@ writeFileSync(join(folder, 'rollout-2026-11-03-12345678-1111-4444-aaaa-123456789
   })).join('\n'))
 let app
 try {
-  app = await electron.launch({ executablePath, args: ['--lang=zh-CN'],
+  app = await launch({ executablePath, args: ['--lang=zh-CN'],
     env: { ...process.env, HOME: temp, USERPROFILE: temp, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile } })
   assert.equal(await app.evaluate(({ app }) => app.getPath('userData')), profile)
   const page = await app.firstWindow()
@@ -108,8 +108,6 @@ try {
     await page.getByLabel('指南章节').selectOption({ label: '用量与预算' })
     await page.locator('.cete_handbook').getByText(/过去一年/).first().waitFor()
     await shot('handbook')
-    const more = page.locator('.cete_nav_more')
-    if (await more.getAttribute('aria-expanded') === 'false') await more.click()
     await page.locator('[data-page=memory]').click()
     await click('新增记忆')
     await viewer()
@@ -118,11 +116,11 @@ try {
     await page.keyboard.press('Escape')
     const note = page.locator('.cete_center_editor textarea')
     await note.fill('先问重点，再写周报')
-    await page.locator('[data-page=skills]').click()
+    await page.locator('[data-page=plugins]').click()
     await shot('discard')
     await discard.getByText('继续编辑').click()
     assert.equal(await note.inputValue(), '先问重点，再写周报')
-    await page.locator('[data-page=skills]').click()
+    await page.locator('[data-page=plugins]').click()
     await discard.getByText('放弃内容').click()
     await note.waitFor({ state: 'hidden' })
     await settings('关于')
@@ -141,6 +139,10 @@ try {
     assert.match(link, /^https:\/\/github.com\/ZzimaR\/cete\/issues\/new\?body=/)
     assert.ok(!link.includes('Moby') && !link.includes('cete-utilities'))
     await shot('support')
+    await page.locator('.cete_set_row').filter({ hasText: '开源许可' }).getByRole('button').click()
+    await page.locator('.cete_licenses').getByText(/Meta Platforms/).waitFor()
+    await shot('licenses')
+    await page.keyboard.press('Escape')
     assert.deepEqual(errors, [])
     console.log('Order, hidden actions, handbook, shortcuts, version check and feedback passed')
   } catch (err) {

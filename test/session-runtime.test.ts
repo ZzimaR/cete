@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes, registerCeteTools } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes, registerCeteTools } from '../packages/core/src/host.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 function fixture(t: TestContext) {
@@ -234,7 +234,7 @@ test('Branch takes a bounded public transcript without replaying work, copying p
   assert.doesNotMatch(seen[0]!, /hidden|Later|ROLE-MARKER/)
 })
 
-test('Native agent history is bound to the work session and clean turns expose no memory tools', async t => {
+test('Agent history is bound to the work session and clean turns expose no memory tools', async t => {
   const { bot, store } = fixture(t)
   const skill = store.saveSkill({ name: 'Style', description: 'Writing', instructions: 'Be concise.' })
   store.saveBot({ ...bot, mode: 'agent', skillBindings: [{ skillId: skill.id, mode: 'manual' }] })
@@ -255,8 +255,8 @@ test('Native agent history is bound to the work session and clean turns expose n
       if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
       if (key === 'agents') return {
         async create(options: { sessionId: string; setup(ctx: unknown): Promise<void> }) {
-          await options.setup({ get: (name: string) => name === 'tools' ? {
-            definitions: () => [], register(tool: { name: string }) { registered.add(tool.name); return () => {} },
+          await options.setup({ on() {}, get: (name: string) => name === 'tools' ? {
+            getAll: () => [], register(tool: { name: string }) { registered.add(tool.name); return () => {} },
           } : undefined })
           agentCreated.resolve(options.sessionId)
           return {

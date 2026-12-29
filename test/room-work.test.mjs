@@ -3,12 +3,27 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 import { parseRoomVerdict, roomCriteria } from '../packages/core/src/tasks/acceptance.ts'
 import { parseReviewPlan } from '../packages/core/src/tasks/delivery-audit.ts'
-import { taskFlows, layoutFlow } from '../packages/workbench/src/features/tasks/taskFlow.ts'
+import { taskFlows, layoutFlow, subject } from '../packages/workbench/src/features/tasks/taskFlow.ts'
+import { installLocaleBridge } from '../packages/workbench/src/i18n/index.ts'
+
+test('Flow titles localize goal phases and keep ordinary objectives intact', () => {
+  const task = { id: 'task-1', chainId: 'goal-1', objective: '[Goal WORK]\nUser objective: Check totals\nStep 2/5: Add rows' }
+  assert.equal(subject(task), '执行任务 · 第 2/5 步')
+  assert.equal(subject(task, true), subject(task))
+  assert.equal(subject({ ...task, objective: '[Goal REVIEW]\nTruncated sources' }), '复核')
+  assert.equal(subject({ ...task, chainId: 'other' }), '[Goal WORK]')
+  assert.equal(subject({ ...task, chainId: 'other' }, true), task.objective)
+  const off = installLocaleBridge({ getLocale: () => 'en', subscribe: () => () => {} })
+  try {
+    assert.equal(subject({ ...task, objective: '[Goal PLAN]\nPlan the work' }), 'Planning')
+    assert.equal(subject({ ...task, objective: task.objective.replace('WORK', 'REVIEW') }), 'Review · Step 2/5')
+  } finally { off() }
+})
 
 function setup(t, run = () => assert.fail('unexpected turn')) {
   const { runtime, store } = deliveryHost(testTempDir(t, 'cete-work-'), run)

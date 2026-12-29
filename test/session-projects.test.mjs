@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { realpathSync, renameSync, existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, symlinkSync } from 'node:fs'
+import { realpathSync, renameSync, existsSync, mkdirSync, readFileSync, writeFileSync, symlinkSync } from 'node:fs'
 import { sessionDirectory } from '../packages/core/src/session-files.ts'
 import { join } from 'node:path'
-import { createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
@@ -11,10 +11,12 @@ function fixture(t, run) {
   const root = realpathSync.native(testTempDir(t, 'cete-project-'))
   const a = join(root, 'alpha'), b = join(root, 'beta')
   for (const dir of [a,b]) mkdirSync(join(dir, 'src'), { recursive: true })
-  const { store, runtime } = deliveryHost(join(root, 'data'), run)
+  // Projects beside Cete's own data are refused, so the data gets a directory of its own.
+  const { store, runtime } = deliveryHost(join(testTempDir(t, 'cete-project-data-'), 'data'), run)
   trackDisposable(t, runtime)
   const bot = store.saveBot({ name: 'Writer', mode: 'agent', cwd: b })
   const sid = store.createSession(bot.id, { title: 'One', project: { cwd: a } }).id
+  store.configureSession(bot.id, sid, { permission: 'workspace-write' })
   const routes = createCeteFetchRoutes(runtime)
   const request = (path, body) => {
     const route = routes.find(r => r.path === '/api/cete/' + path.split('?')[0])
@@ -62,7 +64,7 @@ test('Project notes, cwd, history, preview, clean sessions and branches use the 
   assert.equal(store.requireBot(bot.id).cwd, b)
   const configure = { action: 'configure', botId, sessionId: sid }
   assert.equal((await request('sessions', { ...configure, project: { cwd: b } })).status, 400)
-  assert.equal((await request('sessions', { ...configure, permission: 'auto' })).status, 400)
+  assert.equal((await request('sessions', { ...configure, permission: 'unknown' })).status, 400)
   assert.equal((await request('sessions', { ...configure, project: { cwd: a, extraCwds: [b] } })).status, 200)
   assert.equal(store.getSession(botId, sid).project.extraCwds[0], b)
   assert.deepEqual(store.getSession(botId, same).project.extraCwds, [])
@@ -175,22 +177,17 @@ test('An edit written with LF in a CRLF file is still recorded and can be undone
   assert.equal(readFileSync(path, 'utf8'), before)
 })
 
-test('Patch additions and deletions round-trip, a linked parent cannot redirect replay', async t => {
+test('Additions round-trip and a linked parent cannot redirect replay', async t => {
   const { a, b, change, send } = fixture(t, async ({ cwd, tool }) => {
-    await tool('apply_patch', { input: '*** Begin Patch\n*** Add File: src/new.md\n+added\n*** Delete File: old.md\n*** End Patch' }, async () => {
-      writeFileSync(join(cwd, 'src/new.md'), 'added\n')
-      unlinkSync(join(cwd, 'old.md'))
-    })
+    await tool('write', { file_path: 'src/new.md', content: 'added\n' }, async () => writeFileSync(join(cwd, 'src/new.md'), 'added\n'))
     return 'updated'
   })
-  writeFileSync(join(a, 'old.md'), 'old')
   const msg = await send()
-  assert.deepEqual(msg.changes.map(c => c.kind), ['add', 'delete'])
-  for (const c of msg.changes) assert.equal((await change(msg, 'undo', undefined, c)).status, 200)
-  assert.equal(readFileSync(join(a, 'old.md'), 'utf8'), 'old')
+  assert.deepEqual(msg.changes.map(c => c.kind), ['add'])
+  assert.equal((await change(msg, 'undo')).status, 200)
   assert.equal(existsSync(join(a, 'src/new.md')), false)
-  for (const c of msg.changes) assert.equal((await change(msg, 'redo', undefined, c)).status, 200)
-  assert.equal(existsSync(join(a, 'old.md')), false)
+  assert.equal((await change(msg, 'redo')).status, 200)
+  assert.equal(readFileSync(join(a, 'src/new.md'), 'utf8'), 'added\n')
   assert.equal((await change(msg, 'undo')).status, 200)
   renameSync(join(a,'src'), join(a,'archived'))
   symlinkSync(b, join(a,'src'), process.platform === 'win32' ? 'junction' : 'dir')

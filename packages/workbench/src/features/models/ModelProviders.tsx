@@ -224,7 +224,7 @@ function CustomForm({ view, settings, onDone }: {
     try {
       let models: string[] = []
       if (!manual) {
-        const result: TestConnectionResult = await window.ceteDesktop!.testConnection({
+        const result: TestConnectionResult = await window.ceteDesktop.testConnection({
           provider: view.id, baseUrl, protocol, ...(apiKey ? { apiKey } : {}),
         }).catch(() => ({ status: 'failed' }))
         models = result.models ?? []
@@ -243,7 +243,7 @@ function CustomForm({ view, settings, onDone }: {
       const kept = view.id ? settings.enabledModels[view.id] ?? [] : []
       const enabled = kept.length ? [...new Set([...kept, ...(typed ? [typed] : [])])] : typed ? [typed] : suggestedModels(models)
       const chosen = enabled.length ? enabled : models.slice(0, 1)
-      const next = await window.ceteDesktop!.saveSettings({ upsertCustomProvider: {
+      const next = await window.ceteDesktop.saveSettings({ upsertCustomProvider: {
         ...(view.id ? { id: view.id } : {}), name: name.trim(), baseUrl, protocol,
         model: saved && chosen.includes(saved.model) ? saved.model : chosen[0]!, enabled: chosen,
         ...(models.length ? { models } : typed ? { models: [...new Set([...(view.id ? settings.providerModels[view.id] ?? [] : []), typed])] } : {}),
@@ -286,7 +286,7 @@ type PanelProps = { id: ProviderId; settings: DesktopSettings; setView: (view: D
 /** One provider: how it is connected, and which of its models agents may use. */
 function ProviderPanel({ fresh, ...props }: PanelProps & { fresh?: boolean }) {
   const { id, settings, setView } = props
-  const bridge = window.ceteDesktop!
+  const bridge = window.ceteDesktop
   const [leaving, setLeaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -333,7 +333,7 @@ function ProviderPanel({ fresh, ...props }: PanelProps & { fresh?: boolean }) {
 
 /** Every change is saved at once. */
 function ProviderModels({ id, fresh, settings, queue }: PanelProps & { fresh?: boolean; queue: React.RefObject<Promise<unknown>> }) {
-  const bridge = window.ceteDesktop!
+  const bridge = window.ceteDesktop
   const [ticked, setTicked] = useState(() => settings.enabledModels[id] ?? [])
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState(() => fresh ? t("已连接。打开智能体可以使用的模型。") : '')

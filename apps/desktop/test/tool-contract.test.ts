@@ -12,7 +12,7 @@ const context: ToolRunContext = {
 
 test('tool definitions preserve schema, output and execution metadata', async () => {
   const tool = defineTool({
-    name: 'probe', description: 'Test tool', timeoutMs: 12_000, deferLoading: true,
+    name: 'probe', description: 'Test tool', timeoutMs: 12_000,
     parameters: {
       target: { type: 'string', required: true, description: 'Target id' },
       action: { type: 'string', enum: ['read', 'write'], default: 'read' },
@@ -20,14 +20,12 @@ test('tool definitions preserve schema, output and execution metadata', async ()
         type: 'object', additionalProperties: false, properties: { limit: { type: 'integer', required: true } },
       } },
     },
-    isConcurrencySafe: args => args.action === 'read',
     output: {
       schema: {
         type: 'object', additionalProperties: false,
         properties: { summary: { type: 'string', required: true } },
       },
       render: (_args, value) => [{ type: 'text', text: value.summary }],
-      presentationMeta: (args, value) => ({ target: args.target, text: value.summary }),
     },
     async execute(args, run) {
       assert.equal(run, context)
@@ -53,16 +51,11 @@ test('tool definitions preserve schema, output and execution metadata', async ()
     type: 'object', additionalProperties: false, properties: { summary: { type: 'string' } }, required: ['summary'],
   })
   assert.equal(tool.timeoutMs, 12_000)
-  assert.equal(tool.deferLoading, true)
-  assert.equal(tool.isConcurrencySafe?.({ target: 'a', action: 'read', legacyExtra: true }), true)
-  assert.equal(tool.isConcurrencySafe?.({ action: 'read' }), false)
-  assert.equal(tool.isConcurrencySafe?.({ target: 'a', action: 'write' }), false)
 
   const args = { target: 'a', filters: [{ limit: 3 }], legacyExtra: ['kept'] }
   const result = await tool.execute(args, context)
   validateToolOutput(tool.name, tool.output.schema, result)
   assert.deepEqual(tool.output.render(args, result), [{ type: 'text', text: 'a:3:undefined' }])
-  assert.deepEqual(tool.output.presentationMeta?.(args, result), { target: 'a', text: 'a:3:undefined' })
   assert.deepEqual(args.legacyExtra, ['kept'])
 })
 

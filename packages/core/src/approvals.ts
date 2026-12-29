@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { ApprovalDecision, PendingApproval } from '@cete/contracts/types.ts'
 
-export type ApprovalOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'
+export type ApprovalOutcome = 'allowed-once' | 'rejected' | 'cancelled'
 
-/** The Cete conversation that owns a host agent session. */
+/** The conversation that owns an agent session. */
 export interface ApprovalScope {
   botId: string
   botName: string
@@ -31,8 +31,8 @@ const unknownScope: ApprovalScope = { botId: '', botName: 'Cete', targetId: '', 
 /**
  * Collects tool calls that wait for the user, for every conversation at once.
  * Nothing here grants a permission: each answer applies to one call, except an explicit
- * session grant, which stays in memory and only covers one kind of request: file edits the host
- * already scopes, web access, or the command or kind of command named by `rememberFor`.
+ * session grant, which stays in memory and only covers one kind of request: file edits inside
+ * the allowed folders, web access, or the command or kind of command named by `rememberFor`.
  */
 export class ApprovalDesk {
   private readonly pending = new Map<string, Entry>()
@@ -40,11 +40,9 @@ export class ApprovalDesk {
   private readonly grants = new Set<string>()
   private readonly declined = new Map<string, Set<string>>()
   private readonly listeners = new Set<(entry: PendingApproval) => void>()
-  private lastSeenAt = 0
-  private readonly options: { attendedMs?: number; settleMs?: number; tickMs?: number }
+  private readonly options: { tickMs?: number }
 
-  /** `attendedMs` is how long a client may stay silent before a delegated request fails closed. */
-  constructor(options: { attendedMs?: number; settleMs?: number; tickMs?: number } = {}) {
+  constructor(options: { tickMs?: number } = {}) {
     this.options = options
   }
 
@@ -60,9 +58,6 @@ export class ApprovalDesk {
     this.listeners.add(listener)
     return () => { this.listeners.delete(listener) }
   }
-
-  /** A client that polls can show the request. */
-  markSeen() { this.lastSeenAt = Date.now() }
 
   list(): PendingApproval[] {
     return [...this.pending.values()].map(entry => entry.view)
@@ -89,27 +84,12 @@ export class ApprovalDesk {
     return true
   }
 
-  /**
-   * Ask the user. With `delegate`, the host's own answerers run at the same time and the first
-   * real answer wins. Without anyone to answer, the request fails closed as it did before.
-   */
-  async request(ask: ApprovalAsk, signal?: AbortSignal, delegate?: () => Promise<ApprovalOutcome>): Promise<ApprovalOutcome> {
+  async request(ask: ApprovalAsk, signal?: AbortSignal): Promise<ApprovalOutcome> {
     if (signal?.aborted) return 'cancelled'
     const scope = (ask.hostSessionId !== undefined && this.scopes.get(ask.hostSessionId)) || unknownScope
     const canRemember = Boolean(ask.canRemember && scope.botId)
     const grant = grantKey(scope, ask)
     if (canRemember && this.grants.has(grant)) return 'allowed-once'
-
-    let hostUnavailable = false
-    const host = delegate && Promise.resolve().then(delegate).catch((): ApprovalOutcome => 'unavailable')
-    if (host) {
-      // Automatic reviewers usually answer at once. Do not flash a card for them.
-      const early = await Promise.race([host, new Promise<undefined>(resolve => setTimeout(resolve, this.options.settleMs ?? 500))])
-      if (signal?.aborted) return 'cancelled'
-      if (early !== undefined && early !== 'unavailable') return this.record(ask, early)
-      hostUnavailable = early === 'unavailable'
-      if (hostUnavailable && !this.attended()) return 'unavailable'
-    }
 
     const outcome = await new Promise<ApprovalOutcome>(resolve => {
       const id = randomUUID()
@@ -125,15 +105,10 @@ export class ApprovalDesk {
       const view: PendingApproval = { ...details, ...owner, id, canRemember, createdAtMs: Date.now() }
       const timer = setInterval(() => {
         keepAlive?.()
-        if (hostUnavailable && !this.attended()) finish('unavailable')
       }, this.options.tickMs ?? 5000)
       timer.unref?.()
       this.pending.set(id, { view, grant, finish })
       signal?.addEventListener('abort', cancel, { once: true })
-      void host?.then(value => {
-        if (value === 'unavailable') hostUnavailable = true
-        else finish(value)
-      })
       for (const listener of this.listeners) listener(view)
     })
     return this.record(ask, outcome)
@@ -142,10 +117,6 @@ export class ApprovalDesk {
   dispose() {
     for (const entry of [...this.pending.values()]) entry.finish('cancelled')
     this.listeners.clear()
-  }
-
-  private attended() {
-    return Date.now() - this.lastSeenAt <= (this.options.attendedMs ?? 90_000)
   }
 
   private record(ask: ApprovalAsk, outcome: ApprovalOutcome) {

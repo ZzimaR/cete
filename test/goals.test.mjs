@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
@@ -49,7 +49,7 @@ test('Goal auto-plans, checks explicit requirements and reviewer format, and pub
   assert.deepEqual(g.attempts.map(a => a.ownerId), [members[0], members[0], members[1], members[1], members[1], members[1], members[0]])
   assert.match(prompts[4], /A=12, B=8/)
   assert.match(prompts[5], /缺少必含项/)
-  assert.match(prompts[6], /上次未通过的原因/)
+  assert.match(prompts[6], /Previous rejection reason/)
   assert.equal(g.accepted.length, 2)
   runtime.recoverTasks()
   runtime.goals.advance(g.id)
@@ -123,7 +123,11 @@ test('User guidance resumes only a blocked step; manual pause and cancellation f
   runtime.recoverTasks()
   assert.equal(read(second).pauseReason, 'user')
   assert.equal(runtime.tasks.getTask(previous).status, 'cancelled')
-  runtime.goals.control({ ...second, action: 'resume' })
+  runtime.goals.control({ ...second, action: 'resume', guidance: 'Use the new observations.' })
+  assert.equal(read(second).guidance, 'Use the new observations.')
+  runtime.goals.control({ ...second, action: 'pause' })
+  runtime.goals.control({ ...second, action: 'resume', guidance: '' })
+  assert.equal(read(second).guidance, undefined)
   runtime.goals.control({ ...second, action: 'cancel' })
   wait.resolve('late answer')
   await delay(30)

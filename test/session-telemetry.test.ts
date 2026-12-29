@@ -4,7 +4,7 @@ import { ReplyTelemetry, providerUsage } from '../packages/core/src/turns/teleme
 import { SessionHistory, type HistoryIO } from '../packages/core/src/sessions/history.ts'
 import { generationRate, summarizeUsage } from '../packages/contracts/src/sessions/telemetry.ts'
 import type { MessageRecord } from '../packages/contracts/src/types.ts'
-import { CeteStore, CeteRuntime, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { CeteStore, CeteRuntime, createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 test('DeepSeek and compatible cache reads are part of the prompt, never counted twice', () => {

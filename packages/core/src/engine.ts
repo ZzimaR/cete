@@ -6,7 +6,6 @@ import type {
   CompactionSummary, HostToolInfo, MessageRecord, RunningCommand, TeamDraft,
 } from '@cete/contracts/types.ts'
 import { ApprovalDesk } from './approvals.ts'
-import { startBackgroundJob } from './background-job.ts'
 import { ConversationRuns, type AskOptions, type AskResult } from './collaboration/conversation.ts'
 import { CollaborationService } from './collaboration/service.ts'
 import { draftTeam } from './collaboration/team-draft.ts'
@@ -16,9 +15,9 @@ import { CeteError } from './errors.ts'
 import { AgentScheduler } from './execution/scheduler.ts'
 import { CeteMemoryService } from './memory/service.ts'
 import { MessageOutbox } from './messages/outbox.ts'
-import { effectiveSelection, listHostModels } from './model-routing.ts'
+import { effectiveSelection, listModels } from './model-routing.ts'
 import { CeteSchedules } from './schedules.ts'
-import { type BackgroundJobs, type Context, safeGetService } from './services.ts'
+import { type Context, safeGetService } from './services.ts'
 import type { SkillDraft } from './skills/generator.ts'
 import { damagedFiles } from './storage/damaged.ts'
 import type { CeteStore } from './store.ts'
@@ -33,15 +32,13 @@ import { CeteTaskInboxService } from './tasks/service.ts'
 import { AgentTurnRunner } from './turns/agent.ts'
 import { ChatTurnRunner } from './turns/chat.ts'
 import { TurnImages } from './turns/images.ts'
-import { availablePermissionPresets } from './turns/permissions.ts'
-import type { SessionId } from './turns/protocol.ts'
 import { TeammateRunner } from './turns/teammate.ts'
 import { ToolCatalog } from './turns/tool-catalog.ts'
 import { UsageLedger } from './usage.ts'
 
 const MAX_COMMAND_ROUNDS = 8
 
-/** Builds the services once and is the single entry point for the plugin, Desktop and routes. */
+/** Builds the services once and is the single entry point for the app and its routes. */
 export class CeteRuntime {
   readonly usage: UsageLedger
   private recoveryTimer?: ReturnType<typeof setInterval>
@@ -63,11 +60,18 @@ export class CeteRuntime {
   readonly goals: GoalService
   readonly approvals = new ApprovalDesk()
 
+  private readonly ctx: Context
+  private readonly store: CeteStore
+  private readonly rawConfig?: RawCeteConfig
+
   constructor(
-    private readonly ctx: Context,
-    private readonly store: CeteStore,
-    private readonly rawConfig?: RawCeteConfig,
+    ctx: Context,
+    store: CeteStore,
+    rawConfig?: RawCeteConfig,
   ) {
+    this.ctx = ctx
+    this.store = store
+    this.rawConfig = rawConfig
     this.memory = new CeteMemoryService(this.store.dataDir, () => this.getConfig().memoryAtlas)
     this.tasks = new CeteTaskInboxService(this.store.dataDir,
       (room, refs) => this.memory.revisedRoomDecisions(room, refs))
@@ -88,7 +92,7 @@ export class CeteRuntime {
       this.tasks, store, () => this.getConfig(),
       (sender, owner, prompt, context, config, live, timeoutSec) => this.teammate.run(
         sender, owner, prompt, context, config, live.controller.signal, [sender.id, owner.id],
-        undefined, undefined, { isAsyncTask: true, timeoutSec, allowHandoff: context.allowHandoff, liveState: live },
+        { isAsyncTask: true, timeoutSec, allowHandoff: context.allowHandoff, liveState: live },
       ),
       (task, owner, output, post) => this.background.advance(task, owner, output, post),
       (task, guidance, refs) => {
@@ -108,7 +112,7 @@ export class CeteRuntime {
       runTeammate: (...args) => this.teammate.run(...args),
     })
     const collaboration = this.collaboration
-    const images = new TurnImages(ctx, store)
+    const images = new TurnImages(store)
     this.chatRunner = new ChatTurnRunner(ctx, images, collaboration)
     this.maintenance = new ConversationMaintenance(
       ctx, store, this.memory, this.chatRunner, this.usage, () => this.getConfig(), () => this.disposed,
@@ -122,13 +126,12 @@ export class CeteRuntime {
       images,
       collaboration,
       getConfig: () => this.getConfig(),
-      recordDiscoveredPresetTools: defs => this.catalog.recordPreset(defs),
       forwardGuidance: live => this.executor.forwardGuidance(live),
     })
     this.teammate = new TeammateRunner({
       ctx, store, usage: this.usage, memory: this.memory, maintenance: this.maintenance,
       executor: this.executor, agentRunner: this.agentRunner, chatRunner: this.chatRunner,
-      listEffectiveHostTools: () => this.listEffectiveHostTools(),
+      catalog: this.catalog,
     })
     this.background = new BackgroundTasks({
       tasks: this.tasks, store, memory: this.memory, scheduler: this.scheduler, executor: this.executor,
@@ -218,17 +221,9 @@ export class CeteRuntime {
     }
   }
 
-  /** Commands that go on without a reply. Only a host with its own terminal has any. */
+  /** Commands that go on without a reply. */
   get commands() {
     return safeGetService<{ list(): RunningCommand[]; stop(id: string): boolean }>(this.ctx, 'commands')
-  }
-
-  /** Run a turn as a DSH job. Returns `null` when the host has no job controller. */
-  tryStartBackgroundJob(options: AskOptions & { owner?: SessionId; callId?: string; rootCallId?: string }) {
-    const jobs = safeGetService<BackgroundJobs>(this.ctx, 'jobs')
-    if (!jobs || typeof jobs.start !== 'function') return null
-    return startBackgroundJob(jobs, this.store.requireBot(options.botIdOrName),
-      request => this.ask(request), runId => this.cancelRun(runId), options)
   }
 
   draftTeam(instruction: string, singleRole: boolean, signal: AbortSignal): Promise<TeamDraft> {
@@ -294,28 +289,24 @@ export class CeteRuntime {
     }
   }
 
-  listHostTools(): Array<{ name: string; description: string }> {
-    return this.catalog.list().map(({ name, description }) => ({ name, description }))
-  }
-
-  listEffectiveHostTools(botId?: string): Promise<HostToolInfo[]> {
-    return this.catalog.effective(botId)
+  listTools(botId?: string): HostToolInfo[] {
+    return this.catalog.list(botId)
   }
 
   getConfig(): ResolvedCeteConfig {
     return readCeteConfig(this.rawConfig)
   }
 
-  canReadHistory(sessionId: string, targetId: string) {
-    return this.agentRunner.canReadHistory(sessionId, targetId)
-  }
-
-  historySessionId(hostSessionId: string) {
-    return this.agentRunner.historySessionId(hostSessionId)
+  historyScope(agentSessionId: string) {
+    return this.agentRunner.historyScope(agentSessionId)
   }
 
   getStore(): CeteStore {
     return this.store
+  }
+
+  get isDisposed() {
+    return this.disposed
   }
 
   private get version() {
@@ -327,7 +318,7 @@ export class CeteRuntime {
     if (provider !== 'deepseek') return searchSources(provider, query, signal, version)
     const credentials = safeGetService<{ resolve?: (ref: string) => Promise<{ value?: string } | undefined> }>(this.ctx, 'credentials')
     const hit = await credentials?.resolve?.('DEEPSEEK_API_KEY')
-    return searchSources(provider, query, signal, version, hit?.value || (this.desktop ? undefined : process.env.DEEPSEEK_API_KEY))
+    return searchSources(provider, query, signal, version, hit?.value)
   }
 
   deleteBot(idOrName: string, deleteWorkspace = false) {
@@ -392,24 +383,14 @@ export class CeteRuntime {
     return this.maintenance.draftSkillFromConversation(botId, options)
   }
 
-  get desktop() { return safeGetService(this.ctx, 'ceteDesktop') === true }
-
-  getPermissionPresets() {
-    return availablePermissionPresets(this.ctx)
-  }
-
   async getStatus(): Promise<CeteStatusSnapshot> {
     const bots = this.store.listBots()
     const skills = this.store.listSkills()
     const memCounts = this.memory.counts()
-    const { models, defaultSelection } = await listHostModels(this.ctx)
+    const { models, defaultSelection } = await listModels(this.ctx)
     return {
       ok: true,
       version: this.version,
-      workspaceHost: {
-        platform: process.platform,
-        systemDrive: process.platform === 'win32' ? process.env.SystemDrive?.match(/^[a-z]:$/i)?.[0] : undefined,
-      },
       dataDir: this.store.dataDir,
       damaged: damagedFiles(this.store.dataDir),
       botsCount: bots.filter(b => b.kind === 'bot').length,
@@ -420,19 +401,13 @@ export class CeteRuntime {
       activeTasksCount: this.tasks.countActiveTasks(),
       unreadInboxCount: this.tasks.inbox.unreadCount('user'),
       activeRunsCount: this.conversations.count,
-      hasLlm: Boolean(safeGetService(this.ctx, 'llm')),
-      hasAgents: Boolean(safeGetService(this.ctx, 'agents')),
-      hasJobs: Boolean(safeGetService(this.ctx, 'jobs')),
-      hasApproval: Boolean(safeGetService(this.ctx, 'approval')),
-      permissionPresets: this.getPermissionPresets(),
       defaultSelection: effectiveSelection(this.getConfig(), models, defaultSelection),
       models,
     }
   }
 
-  /** Everything that needs the user, across conversations. Polling also proves someone can answer. */
+  /** Everything that needs the user, across conversations. */
   attention(): AttentionSnapshot {
-    this.approvals.markSeen()
     const running = new Set([...this.executor.busyOwners(), ...this.conversations.speakingBots()])
     const rooms = new Map(this.store.listBots().filter(bot => bot.kind === 'room').map(room => [room.id, new Set(room.memberIds)]))
     return {

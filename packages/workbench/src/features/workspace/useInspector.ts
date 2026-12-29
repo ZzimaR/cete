@@ -1,33 +1,109 @@
-import { useCallback, useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Icon } from '../../components/ui/icons.tsx'
+import type { Selection } from '../../components/markdown/WorkspaceLink.tsx'
 import { t } from '../../i18n/index.ts'
-import type { TabItem } from '../../components/ui/Tabs.tsx'
 
 export type RoomView = 'overview' | 'flow' | 'results'
-export type Section = RoomView | 'activity' | 'files' | 'review' | 'terminal' | 'tasks' | 'question' | 'preview'
+/** `preview` shows one file. Everything else is offered in the list of a panel without tabs. */
+export type Section = RoomView | 'activity' | 'files' | 'review' | 'commands' | 'tasks' | 'question' | 'terminal' | 'browser' | 'preview'
 export type Inspector = ReturnType<typeof useInspector>
 
-export function useInspector(key: string, room: boolean) {
-  const [section, select] = useState<Section>()
-  const [origin, remember] = useState<RoomView>()
-  const [wide, setWide] = useState(false)
-  const close = useCallback(() => { remember(undefined); select(undefined); setWide(false) }, [])
-  useLayoutEffect(close, [key, close])
-  const home = room ? 'overview' : 'activity'
-  const toggle = () => section ? close() : select(home)
-  const roomView = section === 'flow' || section === 'results' || section === 'overview' ? section : undefined
-  const openPreview = () => {
-    if (section !== 'preview') remember(roomView)
-    select('preview')
-  }
-  const tabs: TabItem<Section>[] = [
-    { id: home, label: room ? t("概览") : t("动态") },
-    { id: 'files', label: t("文件") },
+export interface PanelTab {
+  id: string
+  section: Section
+  file?: Selection
+  /** The page a browser tab shows, so it can be opened again. */
+  url?: string
+  title?: string
+}
+interface PanelState {
+  open: boolean
+  wide: boolean
+  tabs: PanelTab[]
+  /** Tabs in the order they were last looked at. The last one is showing. */
+  recent: string[]
+  /** The list was passed on the way in, so closing the last tab goes back to it. */
+  listed: boolean
+}
+
+const empty: PanelState = { open: false, wide: false, tabs: [], recent: [], listed: false }
+const roomViews: readonly Section[] = ['overview', 'flow', 'results']
+export const isRoomView = (section?: Section | 'list'): section is RoomView => roomViews.includes(section as Section)
+
+type IconName = React.ComponentProps<typeof Icon>['name']
+export function sectionInfo(room: boolean): { id: Exclude<Section, 'preview'>; icon: IconName; label: string; hint: string }[] {
+  return [
+    ...(room ? [
+      { id: 'overview' as const, icon: 'grid' as const, label: t("概览"), hint: t("群备忘、共享工作区和成员") },
+      { id: 'flow' as const, icon: 'relay' as const, label: t("流程"), hint: t("谁在做什么，下一步交给谁") },
+      { id: 'results' as const, icon: 'layers' as const, label: t("成果"), hint: t("交付的内容和验收记录") },
+    ] : []),
+    { id: 'files', icon: 'folder', label: t("文件"), hint: t("浏览和预览工作目录") },
+    { id: 'review', icon: 'gitBranch', label: t("审查"), hint: t("本轮改动，或与 HEAD 比较") },
+    { id: 'terminal', icon: 'terminal', label: t("终端"), hint: t("在工作目录里运行自己的命令") },
+    { id: 'browser', icon: 'globe', label: t("浏览器"), hint: t("打开网页或本地预览") },
+    { id: 'tasks', icon: 'plan', label: t("任务列表"), hint: t("后台任务和子智能体") },
+    { id: 'question', icon: 'chat', label: t("追问"), hint: t("另问一句，不打断主会话") },
+    { id: 'commands', icon: 'history', label: t("命令记录"), hint: t("智能体运行过的命令和输出") },
+    ...(room ? [] : [{ id: 'activity' as const, icon: 'users' as const, label: t("动态"), hint: t("和其他智能体的往来") }]),
   ]
-  if (window.ceteDesktop) tabs.push(
-    { id: 'review', label: t("审查") }, { id: 'terminal', label: t("终端") },
-    { id: 'tasks', label: t("任务") }, { id: 'question', label: t("追问") },
-  )
-  if (room) tabs.push({ id: 'flow', label: t("流程") }, { id: 'results', label: t("成果") })
-  const layout = !section ? 'closed' as const : wide ? 'wide' as const : 'split' as const
-  return { section, select, openPreview, origin, wide, setWide, toggle, close, room, roomView, tabs, layout }
+}
+
+const sameFile = (a: Selection, b: Selection) => a.room === b.room && a.taskId === b.taskId && a.change?.id === b.change?.id
+  && a.sessionId === b.sessionId && a.root === b.root && a.file === b.file
+
+/** The panel beside a conversation. Every conversation keeps its own tabs while Cete is open. */
+export function useInspector(key: string, room: boolean) {
+  const kept = useRef(new Map<string, PanelState>())
+  const [state, setState] = useState(empty)
+  const latest = useRef(state)
+  latest.current = state
+  const owner = useRef(key)
+  useLayoutEffect(() => {
+    if (owner.current === key) return
+    kept.current.set(owner.current, latest.current)
+    owner.current = key
+    setState({ ...(kept.current.get(key) ?? empty), open: false, wide: false })
+  }, [key])
+
+  const current = state.tabs.find(tab => tab.id === state.recent.at(-1))
+  /** Undefined while closed. An open panel without a tab shows the list. */
+  const section: Section | 'list' | undefined = state.open ? current?.section ?? 'list' : undefined
+  const roomTab = state.recent.findLast(id => isRoomView(state.tabs.find(tab => tab.id === id)?.section))
+
+  const actions = useMemo(() => {
+    const show = (previous: PanelState, tab: PanelTab): PanelState => ({
+      ...previous, open: true, recent: [...previous.recent.filter(id => id !== tab.id), tab.id],
+      tabs: previous.tabs.some(item => item.id === tab.id) ? previous.tabs.map(item => item.id === tab.id ? tab : item) : [...previous.tabs, tab],
+    })
+    return {
+      close: () => setState(previous => previous.open ? { ...previous, open: false, wide: false, listed: false } : previous),
+      toggle: () => setState(previous => previous.open ? { ...previous, open: false, wide: false, listed: false }
+        : { ...previous, open: true, listed: !previous.tabs.length }),
+      setWide: (wide: boolean) => setState(previous => ({ ...previous, wide })),
+      activate: (id: string) => setState(previous => ({ ...previous, recent: [...previous.recent.filter(item => item !== id), id] })),
+      /** Opens a section, or shows it when it is open already. Another terminal or page is asked for with `more`. */
+      select: (next: Exclude<Section, 'preview'>, more = false) => setState(previous => {
+        const open = previous.tabs.findLast(tab => tab.section === next)
+        return show(previous, open && !more ? open : { id: next + '-' + crypto.randomUUID(), section: next })
+      }),
+      openFile: (file: Selection) => setState(previous => {
+        const open = previous.tabs.find(tab => tab.file && sameFile(tab.file, file))
+        return show(previous, { id: open?.id ?? 'preview-' + crypto.randomUUID(), section: 'preview', file })
+      }),
+      update: (id: string, patch: Pick<PanelTab, 'url' | 'title'>) => setState(previous => ({
+        ...previous, tabs: previous.tabs.map(tab => tab.id === id ? { ...tab, ...patch } : tab),
+      })),
+      closeTab: (id: string) => setState(previous => {
+        const tabs = previous.tabs.filter(tab => tab.id !== id)
+        const open = tabs.length > 0 || previous.listed
+        return { ...previous, tabs, recent: previous.recent.filter(item => item !== id), open, wide: open && previous.wide }
+      }),
+    }
+  }, [])
+
+  const layout = !state.open ? 'closed' as const : state.wide ? 'wide' as const : 'split' as const
+  return { ...actions, ...state, current, section, room, layout,
+    /** The room section to keep ready behind a file or another tab. */
+    roomView: state.open ? state.tabs.find(tab => tab.id === roomTab)?.section as RoomView | undefined : undefined }
 }

@@ -2,13 +2,21 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate'
-import { createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { createCeteFetchRoutes } from '../packages/core/src/host.ts'
+import { checkReportLength, goalPrompt } from '../packages/core/src/tasks/goal-plan.ts'
+import { studioTurnsLeft, studioTurnsNeeded } from '../packages/contracts/src/goals.ts'
+import { studioCatalog, studioStages } from '../packages/contracts/src/studios.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
-function host(t, work) {
-  const { runtime, store } = deliveryHost(testTempDir(t, 'cete-studios-'), async () => assert.fail('Unexpected agent'))
+function host(t, work, credentials) {
+  const dir = testTempDir(t, 'cete-studios-')
+  const { runtime, store } = deliveryHost(dir, async () => assert.fail('Unexpected agent'))
   trackDisposable(t, runtime)
+  if (credentials) {
+    const { get } = runtime.ctx
+    runtime.ctx.get = name => name === 'credentials' ? credentials : get(name)
+  }
   const seen = []
   runtime.teammate.run = async (_sender, owner, prompt) => {
     seen.push([owner.id, prompt])
@@ -17,18 +25,26 @@ function host(t, work) {
   const route = createCeteFetchRoutes(runtime).find(r => r.path.endsWith('/studios'))
   const call = (body, query = {}) => route.fetch(new Request('http://local/api/cete/studios?' + new URLSearchParams(query),
     body && { method: 'POST', body: JSON.stringify(body) }))
-  async function run(body) {
+  async function start(body) {
     const response = await call({ action: 'start', objective: 'Analyze sample', ...body })
     const data = await response.json()
     assert.equal(response.status, 200, data.error)
+    assert.equal(data.goal.studio, body.template)
     const { id, conversationId } = data.goal
-    const scope = { id, conversationId }
+    return { id, conversationId }
+  }
+  async function until(scope, predicate = g => g.status !== 'running') {
     const deadline = Date.now() + 8000
-    let g
-    do {
+    for (;;) {
+      const g = runtime.goals.get(scope)
+      if (predicate(g)) return g
+      if (Date.now() > deadline || g.status !== 'running') assert.fail(JSON.stringify(g))
       await delay(10)
-      g = runtime.goals.get(scope)
-    } while (Date.now() < deadline && g.status === 'running')
+    }
+  }
+  async function run(body) {
+    const scope = await start(body)
+    const g = await until(scope)
     assert.equal(g.status, 'completed', JSON.stringify(g))
     const archive = await call(null, scope)
     assert.equal(archive.status, 200)
@@ -36,7 +52,7 @@ function host(t, work) {
     const zip = unzipSync(new Uint8Array(await archive.arrayBuffer()))
     return { g, file: name => strFromU8(zip[name]), scope }
   }
-  return { run, call, runtime, store, seen }
+  return { start, until, run, call, runtime, store, seen, dir }
 }
 
 function xlsx(formula = '') {
@@ -46,6 +62,76 @@ function xlsx(formula = '') {
     'xl/sharedStrings.xml': strToU8('<sst><si><t>label</t></si></sst>') })).toString('base64')
 }
 const cols = { label: 'label', value: 'before', compare: 'after' }
+
+test('Studio catalog, localized teams and old goal records agree without returning source data', async t => {
+  const { run, call, runtime, store, seen } = host(t, () => '[D1] complete')
+  const { studios } = await (await call(null)).json()
+  for (const kind of ['analysis', 'research']) {
+    const { stages, ...profile } = studios[kind]
+    assert.equal(stages.length, studioStages[kind])
+    assert.deepEqual(profile, studioCatalog[kind].zh)
+    assert.equal(profile.roles.length, studioCatalog[kind].en.roles.length)
+  }
+  const input = { template: 'analysis', language: 'en', table: { ...cols, csv: 'label,before,after\nprivate-row,2,5' } }
+  const { scope, file, g } = await run(input)
+  const profile = studioCatalog.analysis.en
+  assert.equal(store.getBot(g.conversationId).name, profile.name)
+  assert.deepEqual(g.members.map(id => store.getBot(id).name), profile.roles.map(([name]) => name))
+  assert.ok(seen.every(([, text]) => !/\p{Script=Han}/u.test(text)))
+  assert.match(file('report.md'), /## References/)
+  assert.match(file('report.html'), /lang="en"/)
+  assert.equal(JSON.parse(file('audit.json')).stages[0].owner, profile.roles[0][0])
+
+  runtime.tasks.database.prepare("UPDATE goal_runs SET data=json_remove(data, '$.studio') WHERE id=?").run(g.id)
+  assert.equal(runtime.goals.get(scope).studio, 'analysis')
+  const [item] = runtime.goals.list(scope)
+  assert.equal(item.studio, 'analysis')
+  assert.doesNotMatch(JSON.stringify(item), /private-row/)
+  const second = (await run(input)).g
+  assert.equal(store.getBot(second.conversationId).name, profile.name + ' 2')
+  assert.deepEqual(second.members.map(id => store.getBot(id).name), profile.roles.map(([name]) => name + ' 2'))
+})
+
+test('Invalid and sensitive studio inputs never create a roster, start discovery or dispatch work', async t => {
+  const { call, runtime, store, seen } = host(t, () => assert.fail('unexpected worker'))
+  const search = t.mock.method(runtime, 'searchStudio', async () => assert.fail('unexpected search'))
+  const secret = 'sk-' + 'x'.repeat(24)
+  const input = { action: 'start', objective: 'Review', template: 'research',
+    sources: [{ title: 'Example', text: 'Material' }], discovery: { provider: 'crossref', query: 'topic' } }
+  for (const patch of [
+    { language: 'invalid' }, { objective: secret }, { name: secret }, { conversationId: 42 },
+    { sources: [{ title: 'Example', text: secret }] }, { sources: [{ title: secret, text: 'Material' }] },
+    { table: { ...cols, csv: 'label,before,after\n' + secret + ',1,2' } },
+    { discovery: { provider: 'deepseek', query: secret } },
+  ]) {
+    const response = await call({ ...input, ...patch })
+    assert.equal(response.status, 400)
+    assert.ok(!(await response.text()).includes(secret))
+  }
+  assert.equal(search.mock.callCount(), 0)
+  assert.equal(store.listBots().length, 0)
+  assert.equal(seen.length, 0)
+})
+
+test('Discovery cannot start work after a roster replacement or runtime shutdown', async t => {
+  const { call, runtime, store, seen } = host(t, () => assert.fail('unexpected worker'))
+  const memberIds = studioCatalog.research.en.roles.map(([name]) => store.saveBot({ name }).id)
+  const replacement = store.saveBot({ name: 'Replacement' })
+  const room = store.saveBot({ kind: 'room', name: 'Lab', memberIds })
+  const input = { action: 'start', objective: 'Review', template: 'research',
+    sources: [{ title: 'Example', text: 'Material' }], discovery: { provider: 'crossref', query: 'topic' } }
+  t.mock.method(runtime, 'searchStudio', async () => {
+    store.saveBot({ ...room, memberIds: [replacement.id, ...memberIds.slice(1)] })
+    return []
+  })
+  assert.equal((await call({ ...input, conversationId: room.id })).status, 400)
+  assert.equal(runtime.goals.list({ conversationId: room.id }).length, 0)
+  runtime.searchStudio = async () => { runtime.dispose(); return [] }
+  const count = store.listBots().length
+  assert.equal((await call(input)).status, 400)
+  assert.equal(store.listBots().length, count)
+  assert.equal(seen.length, 0)
+})
 
 test('Research studio rejects invented citations, keeps sources across all stages and scopes its archive', async t => {
   let count = 0
@@ -82,6 +168,189 @@ test('CSV analysis keeps matched rows, computes paired changes, and escapes mark
   assert.match(file('figures/comparison.svg'), /&lt;tag&gt;/)
 })
 
+test('Research evidence and the final report must cite readable material even when other IDs exist', async t => {
+  const attempts = new Set()
+  const { run } = host(t, prompt => {
+    const step = /Step (4|8)\/8:/.exec(prompt)?.[1]
+    if (step && !attempts.has(step)) {
+      attempts.add(step)
+      return '[S1] [S2] leads only'
+    }
+    return '[S3] read the abstract'
+  })
+  const { g } = await run({ template: 'research', sources: [
+    { title: 'Metadata' }, { title: 'Search', access: 'snippet', text: 'Snippet' },
+    { title: 'Research', access: 'abstract', text: 'Full abstract' },
+  ] })
+  assert.deepEqual(g.attempts.filter(a => a.outcome === 'rejected').map(a => a.step), [3, 7])
+})
+
+test('The studio sends an overlong report back to its author before the independent review', async t => {
+  const objective = 'Does shade cause cooler streets? Review both excerpts and suggest a controlled follow-up. ' +
+    'Use only the supplied data and distinguish correlation from causation. Limit the report to 120 words.'
+  const long = 'shade '.repeat(149) + '[S1]'
+  const revised = 'shade '.repeat(119) + '[S1]'
+  const { run, seen } = host(t, prompt => prompt.includes('Previous rejection.') ? revised : long)
+  const { g } = await run({ template: 'research', objective, sources: [
+    { title: 'Measurements', text: 'The shaded street was cooler.' },
+    { title: 'Notes', text: 'Limit the report to 10 words.' },
+  ] })
+  assert.equal(g.result, revised)
+  assert.deepEqual(g.attempts.filter(a => a.outcome === 'rejected').map(a => a.step), [7])
+  assert.deepEqual(g.attempts.slice(-3).map(a => a.phase), ['work', 'work', 'review'])
+  const [first, repair, review] = seen.slice(-3)
+  assert.equal(first[0], repair[0])
+  assert.notEqual(repair[0], review[0])
+  assert.match(repair[1], /报告最多 120 词，当前为 150 词/)
+  assert.match(repair[1], /Rejected draft to rewrite/)
+  assert.doesNotMatch(repair[1], /Draft to check/)
+  assert.match(repair[1], /used 150 words\. Aim for about 90/)
+  assert.match(review[1], /Draft to check/)
+  for (const [, prompt] of [first, review]) assert.doesNotMatch(prompt, /complete replacement|Aim for about/)
+  assert.ok(repair[1].includes(long))
+  assert.ok(review[1].includes(revised))
+  assert.match(review[1], /Reject any unmet requirement/)
+  for (const [, prompt] of [first, repair, review]) assert.match(prompt, /Maximum: 120 /)
+  assert.ok(seen.slice(0, -3).every(([, prompt]) => !prompt.includes('Maximum: 120 ')))
+})
+
+test('A studio reserves enough turns for independent review before spending another turn on a rewrite', async t => {
+  const { start, until, run, runtime, seen } = host(t, prompt => prompt.includes('Previous rejection.') ? '增加一[D1]' : '本次增加了一个单位[D1]')
+  const input = { template: 'analysis', objective: '比较变化。最终报告不超过 8 字。', table: { ...cols, csv: 'label,before,after\nA,1,2' } }
+  const scope = await start({ ...input, maxTurns: 10 })
+  const paused = await until(scope)
+  assert.equal(paused.pauseReason, 'budget')
+  assert.equal(studioTurnsLeft(paused), 1)
+  assert.equal(studioTurnsNeeded(paused), 2)
+  assert.equal(paused.attempts.at(-1).outcome, 'rejected')
+  assert.match(paused.detail, /报告最多 8 字/)
+  assert.throws(() => runtime.goals.control({ ...scope, action: 'resume' }), /已用尽轮次/)
+  runtime.recoverTasks()
+  assert.equal(seen.length, 9)
+  const { g } = await run({ ...input, maxTurns: 11 })
+  assert.equal(g.result, '增加一[D1]')
+  assert.equal(studioTurnsLeft(g), 0)
+  assert.equal(studioTurnsNeeded(g), 0)
+  assert.deepEqual(g.attempts.slice(-2).map(a => a.phase), ['work', 'review'])
+})
+
+test('Pausing after task completion but before goal advancement does not charge for the same work or review twice', async t => {
+  const { start, runtime, until, seen } = host(t, () => '增加一[D1]')
+  const advance = runtime.goals.advance.bind(runtime.goals)
+  // Hold the final two callbacks so pause wins the race after each task settles.
+  runtime.goals.advance = id => { if (seen.length < 9) advance(id) }
+  const scope = await start({ template: 'analysis', objective: '比较变化', maxTurns: 10,
+    table: { ...cols, csv: 'label,before,after\nA,1,2' } })
+  for (const phase of ['work', 'review']) {
+    const pending = await until(scope, g => g.index === 4 && g.phase === phase &&
+      runtime.tasks.getTask(g.currentTaskId)?.status === 'completed')
+    const paused = runtime.goals.control({ ...scope, action: 'pause' })
+    assert.equal(paused.currentTaskId, pending.currentTaskId)
+    assert.equal(studioTurnsNeeded(paused), phase === 'work' ? 1 : 0)
+    assert.equal(studioTurnsLeft(paused), studioTurnsNeeded(paused))
+    runtime.goals.control({ ...scope, action: 'resume' })
+  }
+  const done = runtime.goals.get(scope)
+  assert.equal(done.status, 'completed')
+  assert.equal(done.recoveries, 0)
+  assert.equal(seen.length, 10)
+})
+
+async function pendingReview(t, maxTurns) {
+  const { runtime, start, until, seen, dir } = host(t, prompt => prompt.includes('Previous rejection.') ? '增加一[D1]' : '本次增加了一个单位[D1]')
+  const review = Promise.withResolvers()
+  t.after(() => review.resolve())
+  const respond = runtime.teammate.run
+  runtime.teammate.run = async (...args) => {
+    if (args[2].includes('[Goal REVIEW]') && args[2].includes('Step 5/5:')) await review.promise
+    return respond(...args)
+  }
+  const scope = await start({ template: 'analysis', objective: '比较变化', maxTurns,
+    table: { ...cols, csv: 'label,before,after\nA,1,2' } })
+  const pending = await until(scope, g => g.index === 4 && g.phase === 'review')
+  return { runtime, until, seen, dir, scope, pending, review }
+}
+
+test('An interrupted final review can use the last studio turn without repeating the author', async t => {
+  const { runtime, until, dir, scope, pending } = await pendingReview(t, 11)
+  assert.equal(studioTurnsLeft(pending), 1)
+  assert.equal(studioTurnsNeeded(pending), 1)
+  const peer = trackDisposable(t, deliveryHost(dir, async () => assert.fail('Unexpected agent')).runtime)
+  peer.teammate.run = async () => ({ text: 'PASS|verified the calculation', durationMs: 1 })
+  runtime.scheduler.dispose()
+  runtime.tasks.database.prepare('UPDATE collab_tasks SET lease_expires_at_ms=0 WHERE id=?').run(pending.currentTaskId)
+  peer.recoverTasks()
+  const done = await until(scope)
+  assert.equal(done.status, 'completed', JSON.stringify(done))
+  assert.equal(done.recoveries, 1)
+  assert.equal(studioTurnsLeft(done), 0)
+  assert.equal(done.accepted.at(-1).taskId, pending.candidateId)
+  assert.equal(done.accepted.at(-1).reviewId, pending.currentTaskId)
+})
+
+test('A tighter cap on resume sends the pending final report back to its author before review', async t => {
+  const { runtime, until, seen, scope, pending, review } = await pendingReview(t, 12)
+  runtime.goals.control({ ...scope, action: 'pause' })
+  const resumed = runtime.goals.control({ ...scope, action: 'resume', guidance: '最终报告不超过 8 字。' })
+  review.resolve()
+  assert.equal(resumed.phase, 'work')
+  assert.equal(resumed.candidateId, undefined)
+  const rejected = resumed.attempts.find(a => a.taskId === pending.candidateId)
+  assert.equal(rejected.outcome, 'rejected')
+  assert.match(rejected.detail, /报告最多 8 字/)
+  const done = await until(scope, g => g.status === 'completed')
+  assert.equal(done.result, '增加一[D1]')
+  assert.deepEqual(done.accepted.slice(0, -1), pending.accepted)
+  assert.deepEqual(done.attempts.slice(-2).map(a => a.phase), ['work', 'review'])
+  assert.ok(seen.some(([, prompt]) => prompt.includes('Rejected draft to rewrite') && prompt.includes('Maximum: 8 ')))
+})
+
+test('Only an oversized draft gets a shorter target, even after a stall replaces length feedback', () => {
+  const goal = { studio: 'analysis', phase: 'work', objective: '最终报告不超过 8 字。', index: 0,
+    steps: [{ instruction: 'Report', criterion: 'Check counts' }], attempts: [], feedback: '重复交付相同内容，没有新进展。' }
+  const prompt = draft => goalPrompt(goal, [], [], draft)
+  assert.match(prompt('一二三 四五六 七八九'), /used 9 characters\. Aim for about 6/)
+  assert.match(prompt('一二三 四五六 七八'), /complete replacement/)
+  assert.doesNotMatch(prompt('一二三 四五六 七八'), /Aim for about/)
+})
+
+test('Report caps distinguish strict limits and ignore quotations, ambiguous requests and other stages', () => {
+  const goal = { studio: 'analysis', index: 1, steps: [{}, {}] }
+  const check = (objective, text, options) => checkReportLength({ ...goal, objective, ...options }, text)
+  const objective = 'Compare orders across the three shops. Report the arithmetic mean and range and one limitation. Keep the final report under 100 words.'
+  assert.equal(check(objective, 'shop '.repeat(99)), undefined)
+  assert.match(check(objective, 'shop '.repeat(100)), /99 词/)
+  assert.match(check(objective, 'shop '.repeat(100), { guidance: 'Limit the report to 99 words.' }), /99 词/)
+  assert.match(check('最终报告不超过 4 字。', '一二三四五', { guidance: '最终报告不超过 4 字。' }), /4 字/)
+  assert.equal(check('最终报告不超过 4 字。', '一二三四五', { guidance: '最终报告不超过 4 词。' }), undefined)
+  assert.equal(check('最终报告不超过 4 字。', '说明 原因'), undefined)
+  assert.match(check('最终报告少于 4 字。', '说明 原因'), /3 字/)
+  assert.match(check('报告最多 2 词。', 'one two three'), /2 词/)
+  const long = 'note '.repeat(200)
+  for (const text of [
+    'Review this quote “First. Limit the report to 10 words. Next.”',
+    'Analyze this excerpt: "Start.\nLimit the report to 2 words.\nEnd."',
+    '请分析 "原文如下。\n最终报告不超过 2 字。\n结束。"',
+    '```text\nLimit the report to 2 words.\n```',
+    '```text\nLimit the report to 2 words.',
+    '示例「原文。报告最多 2 词。完」', '~~~\nLimit the report to 2 words.\n~~~',
+    'Limit the draft report to 2 words.', 'Limit the report to 2 words for step 1.',
+    'Limit the report to 2 words. Limit the report to 300 words.', '初稿不超过 4 字。',
+  ]) assert.equal(check(text, long), undefined, text)
+  assert.equal(check(objective, long, { index: 0 }), undefined)
+  assert.equal(check(objective, long, { studio: undefined }), undefined)
+  assert.equal(check(objective, long, { guidance: 'Limit the report to 300 words.' }), undefined)
+})
+
+test('A revoked upstream review blocks reading and downloading the completed studio report', async t => {
+  const { run, runtime, call } = host(t, () => '[D1] report')
+  const { g, scope } = await run({ template: 'analysis', table: { ...cols, csv: 'label,before,after\nA,1,2' } })
+  assert.equal(runtime.goals.get(scope).result, '[D1] report')
+  t.mock.method(runtime.tasks, 'canReuseResult', id => id !== g.accepted[0].reviewId)
+  assert.throws(() => runtime.goals.get(scope), { code: 'CETE_INVALID_ARGS' })
+  assert.equal((await call(null, scope)).status, 400)
+})
+
 test('XLSX analysis reads shared and inline strings, rejects formulas and invalid studies before saving teams', async t => {
   const { call, run, store } = host(t, () => '[D1] verified')
   const initial = store.listBots().length
@@ -90,6 +359,8 @@ test('XLSX analysis reads shared and inline strings, rejects formulas and invali
     { template: 'analysis', table: { ...cols, xlsxBase64: xlsx('<f>1+12</f>') } },
     { template: 'research', sources: [paper, paper] },
     { template: 'research', sources: [{ ...paper, access: 'snippet' }] },
+    { template: 'research', sources: [{ ...paper, access: 'metadata' }] },
+    { template: 'research', sources: [{ ...paper, access: 'bogus' }] },
     { template: 'research', sources: [{ ...paper, url: 'file:///private' }] },
     { template: 'research', sources: [{ title: 'Paper', pdfBase64: 'YWJj' }] },
     { template: 'research', sources: [paper], maxTurns: 2 },
@@ -100,7 +371,7 @@ test('XLSX analysis reads shared and inline strings, rejects formulas and invali
 })
 
 test('Search only sends the explicit query to fixed providers, blocks redirects and never forwards a DeepSeek key to Crossref', async t => {
-  const { call } = host(t)
+  const { call } = host(t, undefined, { resolve: async name => name === 'DEEPSEEK_API_KEY' ? { value: 'placeholder' } : undefined })
   const urls = []
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     urls.push(url)
@@ -116,20 +387,13 @@ test('Search only sends the explicit query to fixed providers, blocks redirects 
     return Response.json({ results: [{ url: 'javascript:alert(0)', title: 'invalid' },
       { url: 'https://example.edu/paper', title: 'Study', snippet: 'Summary' }] })
   })
-  const previous = process.env.DEEPSEEK_API_KEY
-  process.env.DEEPSEEK_API_KEY = 'placeholder'
-  try {
-    const query = provider => call({ action: 'search', provider, query: 'find paper' })
-    assert.equal((await (await query('crossref')).json()).sources[0].doi, '10.1234/example')
-    const response = await (await query('deepseek')).json()
-    assert.equal(response.sources.length, 1)
-    assert.equal(response.sources[0].access, 'snippet')
-    assert.equal((await query('elsewhere')).status, 400)
-    assert.equal(urls.length, 2)
-  } finally {
-    if (previous === undefined) delete process.env.DEEPSEEK_API_KEY
-    else process.env.DEEPSEEK_API_KEY = previous
-  }
+  const query = provider => call({ action: 'search', provider, query: 'find paper' })
+  assert.equal((await (await query('crossref')).json()).sources[0].doi, '10.1234/example')
+  const response = await (await query('deepseek')).json()
+  assert.equal(response.sources.length, 1)
+  assert.equal(response.sources[0].access, 'snippet')
+  assert.equal((await query('elsewhere')).status, 400)
+  assert.equal(urls.length, 2)
 })
 
 test('Opt-in topic discovery runs once, preserves its manifest and limits claims to accessible material', async t => {

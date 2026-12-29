@@ -29,14 +29,22 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
   const [variables, setVariables] = useState(() => ('command' in initial ? initial.env ?? [] : []).map(name => ({ name, value: '' })))
   const [pasted, setPasted] = useState<ServiceConfig[]>()
   const [roles, setRoles] = useState(existing?.roles ?? [])
-  const [selected, setSelected] = useState(existing?.selected ?? [])
+  const [selection, setSelected] = useState(existing?.selected)
+  const selected = selection ?? []
   const [result, setResult] = useState<{ server: ServiceSummary; ticket?: string } | undefined>(
     existing && initial === existing ? { server: existing } : undefined)
   const [confirm, setConfirm] = useState(false)
   const duplicate = !existing && taken.includes(id)
   const valid = !duplicate && /^[a-z][a-z0-9_]{0,19}$/.test(id)
   const env = variables.filter(item => item.name.trim())
-  // A saved value belongs to one program with its arguments. Changing either asks for it again.
+  // Bind both saved and in-progress values to the program and arguments they were entered for.
+  const editProgram = (program: string, parameters: string) => {
+    if (program === command && parameters === args) return
+    setCommand(program)
+    setArgs(parameters)
+    setVariables(items => items.map(({ name }) => ({ name, value: '' })))
+    setResult(undefined)
+  }
   const unchanged = existing && 'command' in existing && existing.command === command && existing.args.join('\n') === args
   const missing = !remote && env.some(item => !item.value && !(unchanged && savedNames.includes(item.name)))
   const probe = async () => {
@@ -47,12 +55,12 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
     if (response?.tested && response.ticket) {
       const server = response.tested
       setResult({ server, ticket: response.ticket })
-      setSelected(existing ? server.selected.filter(name => existing.selected.includes(name)) : server.selected)
-      setKey(undefined)
+      // Only the first test of a new service selects all tools. Retests keep the current restrictions.
+      setSelected(server.selected.filter(name => !selection || selection.includes(name)))
     } else setResult(undefined)
   }
   const fill = ({ draft, values, key }: ServiceConfig) => {
-    if (!existing) setId(draft.id)
+    if (!existing) { setId(draft.id); setSelected(undefined); setRoles([]) }
     setRemote('url' in draft)
     setUrl('url' in draft ? draft.url : '')
     setKey(key || undefined)
@@ -100,11 +108,11 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
             {key === '' ? t("保存后移除令牌") : t("移除令牌")}</button>}
         </> : <>
           <label>{t("程序名或完整路径")}<span><input className="cete_input" value={command} placeholder="npx"
-            onChange={e => setCommand(e.target.value)} /><button type="button" className="cete_btn" onClick={async () => {
+            onChange={e => editProgram(e.target.value, args)} /><button type="button" className="cete_btn" onClick={async () => {
               const path = (await manage({ action: 'program' }))?.program
-              if (path) { setCommand(path); setResult(undefined) }
+              if (path) editProgram(path, args)
             }}>{t("浏览")}</button></span></label>
-          <label>{t("启动参数（每行一个）")}<textarea className="cete_textarea" value={args} onChange={e => setArgs(e.target.value)} /></label>
+          <label>{t("启动参数（每行一个）")}<textarea className="cete_textarea" value={args} onChange={e => editProgram(command, e.target.value)} /></label>
           <fieldset className="cete_service_env">
             <legend>{t("环境变量（可选，值加密保存）")}</legend>
             {variables.map((item, index) => <div key={index}>

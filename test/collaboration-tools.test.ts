@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { BotRecord } from '../packages/contracts/src/types.ts'
 import { chatToolSchema, consultationTool } from '../packages/core/src/collaboration/tool-schemas.ts'
+import { CollaborationService } from '../packages/core/src/collaboration/service.ts'
 import { collaborationToolAccess, MAX_DM_DEPTH } from '../packages/core/src/collaboration/turn-tools.ts'
 import type { CollaborationContext } from '../packages/core/src/tasks/executor.ts'
 import { toolParameters } from '../packages/core/src/tools/index.ts'
@@ -31,6 +32,12 @@ test('chat and agent share consultation and task eligibility', () => {
     assert.equal(collaborationToolAccess(mode, sender, context, Array(MAX_DM_DEPTH).fill(sender.id)).consult, false)
     assert.equal(collaborationToolAccess(mode, { ...sender, deniedTools: ['cete_dm'] }, context, stack).consult, false)
 
+    context.noShell = true
+    assert.equal(access().consult, true)
+    assert.equal(access().delegate, false)
+    context.noShell = false
+    assert.equal(access().delegate, true)
+
     context.freshEvidence = true
     context.privateConsultation = true
     assert.equal(access().consult, true)
@@ -57,4 +64,13 @@ test('consultation uses shared fields and chat constrains recipient and extra ar
     properties: { ...fields.properties, bot: { ...fields.properties?.bot, enum: ['PEER', 'peer'] } },
     additionalProperties: false,
   })
+})
+
+test('a direct delegation attempt cannot escape a no-shell turn', () => {
+  const sender = bot('sender')
+  const peer = bot('peer')
+  const service = new CollaborationService({ dispatchAsyncTask: () => assert.fail('Unexpected dispatch') } as never)
+  assert.throws(() => service.executeDelegateAsync(sender, peer.name, 'Fix the sum', {
+    conversationId: sender.id, peers: [peer], dmBudget: { remaining: 1 }, noShell: true,
+  }), { code: 'CETE_INVALID_ARGS', message: /commands/ })
 })

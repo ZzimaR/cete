@@ -36,7 +36,7 @@ export const taskStyles = `
   height: 32px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3);
+  border: 0.5px solid var(--cete-line-strong);
   background: var(--cete-surface);
   color: var(--cete-fg);
   font: inherit;
@@ -123,23 +123,6 @@ export const taskStyles = `
   color: var(--cete-fg-2);
 }
 .cete_task_result,.cete_inbox_body { min-width: 0; font-size: 14px; line-height: 1.65; }
-.cete_text_action {
-  font: inherit;
-  font-size: 13px;
-  min-height: 30px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  border: none;
-  padding: 0;
-  margin-right: auto;
-  background: transparent;
-  color: var(--cete-accent);
-}
-.cete_text_action:hover { text-decoration: underline; }
-.cete_text_action svg { transition: transform var(--cete-fast) ease; }
-.cete_text_action[aria-expanded=true] svg { transform: rotate(180deg); }
 @keyframes cete_notice_in {
   from { transform: scale(0.65); box-shadow: 0 0 0 5px var(--cete-accent-soft); }
   to { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
@@ -180,7 +163,7 @@ export const taskStyles = `
 .cete_review_request { margin-top: 8px; font-size: 13px; }
 .cete_review_request summary { cursor: pointer; }
 .cete_review_request > div { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow: auto; margin-top: 6px; }
-.cete_reviews, .cete_room_tasks { font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif); font-size: 13px; color: var(--cete-fg); }
+.cete_reviews, .cete_room_tasks { font-family: var(--cete-font); font-size: 13px; color: var(--cete-fg); }
 .cete_reviews { padding: 16px 18px 12px; border: 1px solid var(--cete-line); background: var(--cete-surface); overflow-wrap: anywhere; line-height: 1.6; }
 .cete_review_team, .cete_review_heading, .cete_review_summary, .cete_review_summary > span, .cete_reviews summary { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cete_task_card .cete_review_team { display: none; }

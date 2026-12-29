@@ -13,31 +13,20 @@ const actions = [
 ] as const
 
 /** The first three starters open the agent or room that does the work. */
-export function TaskWelcome({ sessions, begin, canRead, more }: {
-  canRead: boolean
+export function TaskWelcome({ sessions, begin, more }: {
   more: readonly Starter[]
   sessions: WorkSessions
   begin: (id: string, text: string, review: boolean, projectSession?: string) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [path, setPath] = useState<string>()
   const start = async (id: typeof actions[number][0]) => {
     if (busy) return
     setBusy(true)
     setError('')
     try {
       // Cancelling the native dialog should leave the roster untouched.
-      if (id === 'bot-researcher' && !canRead) {
-        setError(t("当前宿主未提供只读权限，请在智能体设置中选择工作目录。"))
-        return
-      }
-      if (id === 'bot-researcher' && !window.ceteDesktop && path === undefined) {
-        setPath('')
-        return
-      }
-      const cwd = id === 'bot-researcher' ? window.ceteDesktop
-        ? await window.ceteDesktop.chooseFolder() : path?.trim() : undefined
+      const cwd = id === 'bot-researcher' ? await window.ceteDesktop.chooseFolder() : undefined
       if (id === 'bot-researcher' && !cwd) return
       const target = await ceteApi.openStarter(id)
       if (cwd) {
@@ -59,16 +48,6 @@ export function TaskWelcome({ sessions, begin, canRead, more }: {
       setError(e instanceof Error ? e.message : t("暂时无法打开，请重试。"))
     } finally { setBusy(false) }
   }
-  if (path !== undefined) return <>
-    <form className="cete_start_path" onSubmit={event => { event.preventDefault(); void start('bot-researcher') }}>
-      <label>{t("输入 DSH 宿主上的文件夹绝对路径")}
-        <input autoFocus className="cete_input" value={path} disabled={busy} onChange={e => setPath(e.target.value)} />
-      </label>
-      <button className="cete_btn" type="button" disabled={busy} onClick={() => { setPath(undefined); setError('') }}>{t("取消")}</button>
-      <button className="cete_btn cete_btn_primary" disabled={busy || !path.trim()}>{t("只读打开")}</button>
-    </form>
-    {error && <Notice tone="error">{error}</Notice>}
-  </>
   return <>
     <StarterList busy={busy} items={[...actions.map(([id, icon, label]) => ({ icon, label, run: () => void start(id) })), ...more]} />
     {error && <Notice tone="error">{error}</Notice>}

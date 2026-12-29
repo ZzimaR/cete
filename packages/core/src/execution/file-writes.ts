@@ -6,19 +6,19 @@ import { tryClaimExecution } from '../persistence.ts'
 import { safeGetService } from '../services.ts'
 import { acquireDirectoryWriteLock } from './dir-lock.ts'
 
-interface DshFsTarget {
+interface FileTarget {
   targetKey: string
-  displayPath?: string
+  /** Absolute path of the file. */
+  displayPath: string
 }
 
 interface FileResolver {
-  resolve(path: string, options: { cwd: string; signal: AbortSignal }): Promise<DshFsTarget>
-  processPath?(target: DshFsTarget): string
+  resolve(path: string): FileTarget
 }
 
 export interface FileWriteCoordinationOptions {
+  /** Without these, only the write itself decides where it may go. */
   allowedRoots?: readonly string[]
-  enforceRoots?: boolean
   journal?: import('./changes.ts').ChangeJournal
 }
 
@@ -30,7 +30,7 @@ function expandTilde(rawPath: string): string {
   return rawPath
 }
 
-function resolveFallbackPath(cwd: string, rawPath: string): string {
+function resolvePath(cwd: string, rawPath: string): string {
   const expanded = expandTilde(rawPath)
   return isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded)
 }
@@ -60,10 +60,6 @@ export function isPathWithinRoots(candidatePath: string, physicalRoots: readonly
   })
 }
 
-export function attachmentSavePath(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : ''
-}
-
 function throwWorkspaceDenied(rawPath: string): never {
   throw Object.assign(
     new Error(`FS_WORKSPACE_DENIED: 写入路径 "${rawPath}" 不在当前配置的工作目录范围内。请在工作目录设置中添加该目录或调整权限。`),
@@ -71,72 +67,40 @@ function throwWorkspaceDenied(rawPath: string): never {
   )
 }
 
-function destinations(name: string, args: unknown): string[] {
-  if (!args || typeof args !== 'object') return []
-  const input = args as Record<string, unknown>
-  if (name === 'apply_patch' && typeof input.input === 'string') {
-    const headers = /^\*\*\* (?:Add File|Update File|Delete File|Move to):[ \t]*(.+)$/gm
-    return Array.from(input.input.matchAll(headers), match => match[1]!.trim()).filter(Boolean)
-  }
-  let path: unknown
-  if (name === 'write' || name === 'edit') path = input.file_path
-  if (name === 'str_replace_editor' && input.command !== 'view') path = input.path
-  if (name === 'cete_attachment_download') path = attachmentSavePath(input.saveTo)
-  return typeof path === 'string' && path.trim() ? [path] : []
-}
-
+const FILE_TOOLS = new Set(['write', 'edit'])
 const SHELL_TOOLS = new Set(['bash', 'pwsh'])
 
-// Lock only the native mutation body. DSH still owns permissions, sandboxing,
-// version checks and patch validation. Never wait while holding a partial set.
+/** Hold the locks only while the change itself runs. Never wait while holding a partial set. */
 export function coordinateFileWrites(
   ctx: AgentContext,
   directory: string,
-  defaultCwd: string,
+  cwd: string,
   assertWriteAllowed?: () => void,
   options?: FileWriteCoordinationOptions,
 ): void {
-  const allowedRoots = options?.enforceRoots ? captureRoots(defaultCwd, options.allowedRoots ?? []) : undefined
+  const allowedRoots = options?.allowedRoots && captureRoots(cwd, options.allowedRoots)
+  const journal = options?.journal
 
-  ctx.on?.('tools/execute', async (exec, next) => {
-    const paths = destinations(exec.name, exec.arguments)
-    const wd = safeGetService<{ ensure(agent: object, signal: AbortSignal): Promise<string> }>(ctx, 'workingDirectory')
-    const signal = exec.signal
-    if (!paths.length) {
-      if (SHELL_TOOLS.has(exec.name)) {
+  ctx.on('tools/execute', async (exec, next) => {
+    const { signal } = exec
+    if (SHELL_TOOLS.has(exec.name)) {
+      signal.throwIfAborted()
+      assertWriteAllowed?.()
+      const release = await acquireDirectoryWriteLock(directory, cwd, signal, { mode: 'exclusive' })
+      try {
         signal.throwIfAborted()
         assertWriteAllowed?.()
-        const cwd = exec.agent && wd?.ensure ? await wd.ensure(exec.agent, signal) : defaultCwd
-        const releaseDir = await acquireDirectoryWriteLock(directory, cwd, signal, { mode: 'exclusive' })
-        try {
-          signal.throwIfAborted()
-          assertWriteAllowed?.()
-          return await next()
-        } finally {
-          releaseDir()
-        }
-      }
-      return next()
-    }
-    signal.throwIfAborted()
-    const cwd = exec.agent && wd?.ensure ? await wd.ensure(exec.agent, signal) : defaultCwd
-
-    const fs = safeGetService<FileResolver>(ctx, 'fs')
-    const keys = new Set<string>()
-    const destinationsToCheck: Array<[string, string]> = []
-    for (const path of new Set(paths)) {
-      signal.throwIfAborted()
-      const target = await fs?.resolve?.(path, { cwd, signal })
-      if (target) keys.add(target.targetKey)
-      if (allowedRoots || options?.journal) {
-        const destination = target && fs?.processPath
-          ? fs.processPath(target)
-          : resolveFallbackPath(cwd, target?.displayPath ?? path)
-        destinationsToCheck.push([path, destination])
-        if (options?.journal) keys.add(options.journal.lock(destination))
+        return await next()
+      } finally {
+        release()
       }
     }
+    const path = FILE_TOOLS.has(exec.name) ? exec.arguments.file_path : undefined
+    if (typeof path !== 'string' || !path.trim()) return next()
     signal.throwIfAborted()
+    const target = safeGetService<FileResolver>(ctx, 'fs')?.resolve(path)
+    const destination = target?.displayPath ?? resolvePath(cwd, path)
+    const keys = new Set([target?.targetKey ?? destination, ...(journal ? [journal.lock(destination)] : [])])
     const releases: Array<() => void> = []
     try {
       for (const key of keys) {
@@ -146,24 +110,17 @@ export function coordinateFileWrites(
         }
         releases.push(release)
       }
-      // Acquire shared workspace directory lock so distinct files remain concurrently
-      // writable while coordinating cleanly with exclusive shell commands (bash/pwsh).
-      const releaseDir = await acquireDirectoryWriteLock(directory, cwd, signal, { mode: 'shared' })
-      releases.push(releaseDir)
-      // Resolution or waiting can yield to a remote pause, cancellation or lease takeover.
-      // Recheck after acquiring every target and immediately before dispatch.
-      if (allowedRoots) {
-        for (const [path, destination] of destinationsToCheck) {
-          if (!isPathWithinRoots(destination, allowedRoots)) throwWorkspaceDenied(path)
-        }
-      }
+      // Different files in one folder are written at the same time, but never beside a shell command.
+      releases.push(await acquireDirectoryWriteLock(directory, cwd, signal, { mode: 'shared' }))
+      // Waiting can yield to a pause, a cancellation or a lease takeover, so check again right before the write.
+      if (allowedRoots && !isPathWithinRoots(destination, allowedRoots)) throwWorkspaceDenied(path)
       assertWriteAllowed?.()
-      const capture = options?.journal?.begin(destinationsToCheck.map(([, path]) => path), exec.name, exec.arguments)
+      const capture = journal?.begin([destination], exec.name, exec.arguments)
       const result = await next()
       if (!(result as { isError?: boolean } | undefined)?.isError) capture?.()
       return result
     } finally {
-      for (let i = releases.length - 1; i >= 0; i--) releases[i]!()
+      for (const release of releases.reverse()) release()
     }
   })
 }

@@ -1,6 +1,5 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { useId, useRef, useState } from 'react'
-import type { CeteStatusSnapshot } from '@cete/contracts/types.ts'
 import { isBuiltInProvider, official, providers, type BuiltInProviderId } from '@cete/contracts/providers.ts'
 import { t } from '../../i18n/index.ts'
 import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
@@ -64,16 +63,14 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
 }
 
 /** The first card of an empty conversation until a model works. */
-export function ConnectModel({ status, onCheck, ...form }: Props & { status?: CeteStatusSnapshot | null; onCheck: () => void }) {
-  const reason = status?.models.find(model => model.unavailableReason)?.unavailableReason
+export function ConnectModel(form: Props) {
   return <section className="cete_connect" aria-label={t("连接一个模型")}>
     <header>
       <span className="cete_guide_icon"><Icon name="key" size={18} /></span>
       <div><b>{t("先连接一个模型")}</b>
-        <small>{window.ceteDesktop ? t("填入服务商的 API 密钥，智能体就能开始回复。") : t("模型和密钥由 DSH 管理。请在 DSH 的「设置 → 模型」中填写密钥或登录账号。")}</small></div>
-      {!window.ceteDesktop && <button type="button" className="cete_btn" onClick={onCheck}><Icon name="refresh" size={14} />{t("重新检查")}</button>}
+        <small>{t("填入服务商的 API 密钥，智能体就能开始回复。")}</small></div>
     </header>
-    {window.ceteDesktop ? <ConnectForm {...form} /> : reason && <small className="cete_connect_reason">{t(reason)}</small>}
+    <ConnectForm {...form} />
   </section>
 }
 

@@ -1,13 +1,12 @@
 import type { AgentScheduler } from '../execution/scheduler.ts'
 import { clip } from '../text.ts'
-import type { SessionId } from '../turns/protocol.ts'
 import type { BotRecord, CollabTaskLiveProgress, CollabTaskRecord, ToolStep } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError, errorMessage } from '../errors.ts'
 import { MAX_STEER_FOLLOWUPS, type CollaborationContext } from '../tasks/executor.ts'
 import type { CeteTaskInboxService } from '../tasks/service.ts'
 import type { CeteStore } from '../store.ts'
-import { MAX_DM_DEPTH, type CollaborationTurnTools, type DelegationOptions } from './turn-tools.ts'
+import { delegationBlock, MAX_DM_DEPTH, type CollaborationTurnTools, type DelegationOptions } from './turn-tools.ts'
 import { describeProgress, type TaskProgress } from '../tasks/progress.ts'
 import type { DispatchTaskInput } from '../tasks/continuation.ts'
 import type { TeammateRunner } from '../turns/teammate.ts'
@@ -33,7 +32,11 @@ export class CollaborationService implements CollaborationTurnTools {
     rounds: number
   }>()
 
-  constructor(private readonly services: CollaborationServices) {}
+  private readonly services: CollaborationServices
+
+  constructor(services: CollaborationServices) {
+    this.services = services
+  }
 
   getTaskLiveProgress(taskId: string): CollabTaskLiveProgress | undefined {
     const dm = this.consultations.get(taskId)
@@ -77,10 +80,8 @@ export class CollaborationService implements CollaborationTurnTools {
         'CETE_INVALID_ARGS',
       )
     }
-    if (collabContext.reviewOnly) throw new CeteError('只读复核不能重新派发任务。', 'CETE_INVALID_ARGS')
-    if (collabContext.privateConsultation || senderBot.deniedTools?.includes('cete_delegate_async')) {
-      throw new CeteError('Private consultations cannot spawn independent background tasks.', 'CETE_INVALID_ARGS')
-    }
+    const blocked = delegationBlock(senderBot, collabContext)
+    if (blocked) throw new CeteError(blocked, 'CETE_INVALID_ARGS')
     if (targetBot.id === senderBot.id) {
       throw new CeteError('Cannot delegate an async task to yourself.', 'CETE_INVALID_ARGS')
     }
@@ -202,8 +203,6 @@ export class CollaborationService implements CollaborationTurnTools {
     cfg: ResolvedCeteConfig,
     signal: AbortSignal,
     dmCallStack: string[],
-    parentSessionId?: SessionId,
-    delegationDepth?: number,
   ): Promise<{ targetId: string; targetName: string; reply: string; reasoning?: string; steps?: ToolStep[] }> {
     const rawTarget = rawTargetInput.replace(/^@+/, '').trim()
     if (!rawTarget) {
@@ -290,7 +289,7 @@ export class CollaborationService implements CollaborationTurnTools {
       collabContext.onDmActivity?.(targetBot.id, senderBot.name, true)
       const run = (prompt: string) => this.services.runTeammate(
         senderBot, targetBot, prompt, childCollab, cfg, signal,
-        [...dmCallStack, targetBot.id], parentSessionId, delegationDepth, { progress },
+        [...dmCallStack, targetBot.id], { progress },
       )
       let dmOut = await run(dmText)
       // Keep the same scheduler slot until the requester receives the revised answer.

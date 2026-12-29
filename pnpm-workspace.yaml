@@ -4,3 +4,5 @@ packages:
 allowBuilds:
   electron: true
   esbuild: true
+  # Compiles its terminal support on Linux. Windows and macOS use the binaries in the package.
+  node-pty: true

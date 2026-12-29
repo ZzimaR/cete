@@ -21,7 +21,7 @@ export function WindowCapture({ close, upload }: { close: () => void; upload: (f
     // Wait for the menu to close and paint before capturing this window.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        void window.ceteDesktop!.capture().then(setSrc).catch(() => setError(true))
+        void window.ceteDesktop.capture().then(setSrc).catch(() => setError(true))
       })
     })
     return () => cancelAnimationFrame(frame)

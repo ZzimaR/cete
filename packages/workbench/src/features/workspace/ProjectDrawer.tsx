@@ -3,7 +3,7 @@ import type { RoomView } from './useInspector.ts'
 import { t } from '../../i18n/index.ts'
 import React, { useEffect, useState } from 'react'
 import {
-  isAgentPermissionPreset, type AgentPermissionPreset, type WorkspaceHost, type PublicBotRecord,
+  isAgentPermissionPreset, type AgentPermissionPreset, type PublicBotRecord,
   type WorkspaceFilesSnapshot, type TaskIssue, type CollabTaskRecord,
 } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -19,14 +19,13 @@ import { folderProblem, workspaceDirs } from '../conversation/ConversationPanel.
 
 function memberPermMeta(preset?: AgentPermissionPreset): { label: string; tone: 'muted' | 'warn' | 'ok' | 'err' } {
   if (!isAgentPermissionPreset(preset)) return { label: t("默认权限"), tone: 'muted' }
-  const option = permissionOptions(!!window.ceteDesktop)[preset]
-  return { label: option.memberLabel ?? option.title, tone: option.tone }
+  const { title, tone } = permissionOptions[preset]
+  return { label: title, tone }
 }
 
 export function ProjectDrawer({
   focus, onJump, sessionId, bound,
   taskState,
-  workspaceHost,
   room,
   members,
   onSaved,
@@ -40,9 +39,8 @@ export function ProjectDrawer({
   sessionId?: string
   bound?: boolean
   taskState: ConversationTasks
-  focus?: TaskIssue
+  focus?: Pick<TaskIssue, 'conversationId' | 'taskId'>
   onJump: (task: CollabTaskRecord) => void
-  workspaceHost?: WorkspaceHost
   room: PublicBotRecord
   members: readonly PublicBotRecord[]
   onSaved: (updated: PublicBotRecord) => void
@@ -134,7 +132,7 @@ export function ProjectDrawer({
         name: room.name,
         kind: 'room',
         ...readWorkspaceFolders(e.currentTarget, folders.cwd, folders.extraCwds),
-        ...(window.ceteDesktop && { workspaceWriteCwds: folders.writeCwds }),
+        workspaceWriteCwds: folders.writeCwds,
       })
       onSaved(updated)
       setFolders(null)
@@ -162,7 +160,7 @@ export function ProjectDrawer({
                 <span className="cete_chip" data-tone="warn">{t("未保存")}</span>
               ) : null}
             </span>
-            <button type="button" className="cete_proj_btn" onClick={onEditMemory}>{t("群聊记忆")}</button>
+            <button type="button" className="cete_btn cete_btn_sm" onClick={onEditMemory}>{t("群聊记忆")}</button>
           </div>
           <p className="cete_hint">{t("记录群聊目标、约定或已确认结论，本群每位成员回复时都会自动参考。")}</p>
           <textarea
@@ -201,7 +199,7 @@ export function ProjectDrawer({
             <div className="cete_proj_drawer_sec_acts">
               {!folders && <button
                 type="button"
-                className="cete_proj_btn"
+                className="cete_btn cete_btn_sm"
                 disabled={bound || savingCwd}
                 onClick={() => {
                   setCwdError('')
@@ -217,15 +215,14 @@ export function ProjectDrawer({
             <form className="cete_proj_cwd_form" onSubmit={handleSaveCwd}>
               <WorkspaceFoldersField
                 compact
-                host={workspaceHost}
                 {...folders}
                 onChange={(cwd, extraCwds, writeCwds) => setFolders({ cwd, extraCwds, writeCwds })}
               />
               {cwdError ? <Notice tone="error">{cwdError}</Notice> : null}
               <div className="cete_proj_drawer_row">
-                <span className="cete_hint">{window.ceteDesktop ? t("群聊中的智能体共用这个工作区。") : t("附加目录会同步注册到 DSH 权限，终端与最终执行仍由 DSH 控制")}</span>
+                <span className="cete_hint">{t("群聊中的智能体共用这个工作区。")}</span>
                 <div className="cete_workspace_actions">
-                  <button type="button" className="cete_btn cete_proj_btn" disabled={savingCwd} onClick={() => { setFolders(null); setCwdError('') }}>
+                  <button type="button" className="cete_btn" disabled={savingCwd} onClick={() => { setFolders(null); setCwdError('') }}>
                     {t("取消")}
                   </button>
                   <button type="submit" className="cete_btn cete_btn_primary" disabled={savingCwd}>
@@ -256,7 +253,7 @@ export function ProjectDrawer({
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
             <span>{t("群成员")} · {members.length}</span>
-            <button type="button" className="cete_proj_btn" onClick={onEditRoom}>{t("增减成员")}</button>
+            <button type="button" className="cete_btn cete_btn_sm" onClick={onEditRoom}>{t("增减成员")}</button>
           </div>
           <div className="cete_proj_member_list">
             {members.map(m => {
@@ -289,10 +286,10 @@ export function ProjectDrawer({
                     <div className="cete_roster_pop_desc">{m.description || t("群成员")}</div>
                   </div>
                   <div className="cete_roster_pop_acts">
-                    <button type="button" className="cete_mini_btn" title={t("点击在输入框 @{name}", { name: m.name })}
+                    <button type="button" className="cete_icon_btn" title={t("点击在输入框 @{name}", { name: m.name })}
                       aria-label={t("点击在输入框 @{name}", { name: m.name })} onClick={() => onMention(m.name)}>@</button>
-                    <button type="button" className="cete_mini_btn" title={t("私信 {name}", { name: m.name })} onClick={() => onOpenBot(m.id)}>
-                      <Icon name="mail" size={12} />
+                    <button type="button" className="cete_icon_btn" title={t("私信 {name}", { name: m.name })} onClick={() => onOpenBot(m.id)}>
+                      <Icon name="mail" size={15} />
                     </button>
                   </div>
                 </div>

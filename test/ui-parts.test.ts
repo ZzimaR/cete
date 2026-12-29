@@ -5,10 +5,10 @@ import test from 'node:test'
 import { logos } from '../packages/workbench/src/features/models/logos.ts'
 
 // Each part of the interface has one implementation. These checks name the file that owns it.
-const roots = ['workbench', 'dsh-plugin'].map(name => join(import.meta.dirname, '../packages', name, 'src'))
-const files = roots.flatMap(root => readdirSync(root, { recursive: true, encoding: 'utf8' })
+const root = join(import.meta.dirname, '../packages/workbench/src')
+const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
   .filter(file => /\.tsx?$/.test(file) && !file.startsWith('styles'))
-  .map(file => ({ name: file.replaceAll('\\', '/'), path: join(root, file) })))
+  .map(file => ({ name: file.replaceAll('\\', '/'), path: join(root, file) }))
 const using = (pattern: RegExp) => files.filter(file => pattern.test(readFileSync(file.path, 'utf8')))
   .map(file => file.name).sort()
 
@@ -30,9 +30,21 @@ test('Dropdowns are native selects and panels beside a button use Popover', () =
   assert.deepEqual(using(/addEventListener\('(?:mousedown|pointerdown)'/), ['components/ui/TooltipLayer.tsx', 'features/conversation/SelectionQuote.tsx', 'features/sessions/SessionTelemetry.tsx'])
 })
 
+test('Buttons share one set of styles', () => {
+  // A framed button, a quiet text button and an icon button. Only links in text are underlined.
+  const styles = readdirSync(join(root, 'styles')).map(name => ({ name, css: readFileSync(join(root, 'styles', name), 'utf8') }))
+  assert.deepEqual(styles.filter(({ css }) => /(?:\.cete_\w*(?:btn|action)|\bbutton)(?::[^{},\s]*)?(?: \w+)?\s*\{[^}]*text-decoration:\s*underline/.test(css)).map(file => file.name), [])
+  // The rest are half of a card: two rows that fill its width, a member, and a name inside a message.
+  assert.deepEqual([...new Set(styles.flatMap(({ css }) => css.match(/^\.cete_\w*btn\w*(?= \{)/gm) ?? []))].sort(), [
+    '.cete_btn', '.cete_btn_danger', '.cete_btn_ghost', '.cete_btn_primary', '.cete_btn_sm',
+    '.cete_folders_add_btn', '.cete_hero_dm_btn', '.cete_hero_member_btn',
+    '.cete_icon_btn', '.cete_icon_btn_xs', '.cete_md_bot_chip_btn',
+  ])
+})
+
 test('Tabs and short choices use Tabs', () => {
-  // The settings page lists its sections down the side, and previews can be closed like browser tabs.
-  assert.deepEqual(using(/role="tablist"/), ['features/settings/ConfigPage.tsx', 'features/workspace/DeliveryPreview.tsx'])
+  // The settings page lists its sections down the side, and what is open in the side panel can be closed like browser tabs.
+  assert.deepEqual(using(/role="tablist"/), ['features/settings/ConfigPage.tsx', 'features/workspace/SidePanel.tsx'])
   assert.deepEqual(using(/className="cete_segment[" ]/), [])
   assert.deepEqual(using(/cete_(?:badge|modal_tab|tab_badge)\b/), [])
 })

@@ -211,7 +211,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
         setTypeFilter('')
       }
       setNotice({
-        text: t("已保存到「{name}」", { name: memory.scope === 'user' ? t("全局偏好") : target?.name ?? '' }),
+        text: t("已保存到「{name}」", { name: memory.scope === 'user' ? t("全局偏好") : displayBotName(target?.id, target?.name ?? '') }),
         targetId: memory.scope === 'user' ? conversation?.id : memory.scopeId,
       })
       changed()
@@ -359,7 +359,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
                     placeholder={editing.scope === 'bot' ? t("选择智能体") : t("选择群聊")}
                     options={(editing.scope === 'bot' ? soloBots : rooms).map(b => ({
                       value: b.id,
-                      label: b.name,
+                      label: displayBotName(b.id, b.name),
                       sub: b.description || undefined,
                       leading: avatarFor(b, 20),
                     }))}
@@ -503,7 +503,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
           <div>
             {soloBots.filter(b => b.roleMemory?.content?.trim()).map(bot => (
               <button type="button" className="cete_workspace_result" key={bot.id} onClick={() => onEditBot(bot)}>
-                <strong>{t("{name}（智能体说明）", { name: bot.name })}</strong>
+                <strong>{t("{name}（智能体说明）", { name: displayBotName(bot.id, bot.name) })}</strong>
                 <span>{bot.roleMemory?.enabled ? t("已启用") : t("已关闭")} · {t("点击编辑")}</span>
               </button>
             ))}

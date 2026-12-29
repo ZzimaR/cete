@@ -4,25 +4,15 @@ import { buildSkillDraftPrompt } from '../packages/core/src/skills/generator.ts'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import {
-  buildMemoryExtractionPrompt,
-  buildTurnContext,
-  CeteMemoryService,
-  CeteRuntime,
-  CeteStore,
-  containsSecretPattern,
-  createCeteFetchRoutes,
-  estimateTokens,
-  exportSkillToMarkdown,
-  normalizeSkillBindings,
-  parseSkillMarkdown,
-  parseExtractionSuggestions,
-  recallMemories,
-  redactSecrets,
-  resolveSkillsForTurn,
-  searchMemories,
-  shouldAttemptMemoryExtraction,
-} from '../packages/dsh-plugin/lib/index.js'
+import { buildMemoryExtractionPrompt, parseExtractionSuggestions, shouldAttemptMemoryExtraction } from '../packages/core/src/memory/extraction.ts'
+import { buildTurnContext } from '../packages/core/src/context/builder.ts'
+import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/core/src/host.ts'
+import { containsSecretPattern, redactSecrets } from '../packages/contracts/src/secret-patterns.ts'
+import { estimateTokens } from '../packages/core/src/context/budget.ts'
+import { exportSkillToMarkdown, parseSkillMarkdown } from '../packages/core/src/skills/importer.ts'
+import { normalizeSkillBindings, resolveSkillsForTurn } from '../packages/core/src/skills/resolver.ts'
+import { recallMemories, searchMemories } from '../packages/core/src/memory/retrieval.ts'
 
 function makeFixture(t: TestContext) {
   const dir = testTempDir(t, 'cete-mem-skill-')

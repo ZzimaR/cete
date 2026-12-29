@@ -57,55 +57,6 @@ export const queueStyles = `
   align-items: center;
   gap: 4px;
 }
-.cete_queue_action_btn {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--cete-fg-3);
-  cursor: pointer;
-  transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
-}
-.cete_queue_action_btn[data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%) translateY(2px);
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--dsw-alias-bg-layer-3);
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  color: var(--dsw-alias-label-primary);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.2;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
-  transition: opacity var(--cete-fast) ease var(--cete-fast), transform var(--cete-fast) ease var(--cete-fast);
-  z-index: 30;
-}
-.cete_queue_action_btn[data-tooltip]:hover:not(:disabled)::after,
-.cete_queue_action_btn[data-tooltip]:focus-visible::after {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-.cete_queue_action_btn:hover:not(:disabled) {
-  background: var(--cete-hover);
-  color: var(--cete-fg);
-}
-.cete_queue_action_btn:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
 .cete_dm_sub {
   margin-top: 8px;
   padding-top: 8px;

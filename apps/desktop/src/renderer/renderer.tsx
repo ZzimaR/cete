@@ -12,7 +12,7 @@ import {
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import { isCustomProviderId } from '@cete/contracts/providers.ts'
 
-const host = window.ceteDesktop!
+const host = window.ceteDesktop
 installLocaleBridge({ getLocale: () => navigator.language, subscribe: () => () => {} })
 document.documentElement.dataset.ceteDesktop = 'true'
 if (/Mac/i.test(navigator.platform || navigator.userAgent)) {

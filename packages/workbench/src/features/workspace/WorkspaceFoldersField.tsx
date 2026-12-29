@@ -1,8 +1,7 @@
 import { initialWriteCwds } from '../agents/permissionOptions.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { showWindowsGrantHint, workspaceAdvice } from '@cete/contracts/permissionIssues.ts'
-import type { AgentPermissionPreset, PublicBotRecord, WorkspaceHost } from '@cete/contracts/types.ts'
+import type { AgentPermissionPreset, PublicBotRecord } from '@cete/contracts/types.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -30,9 +29,7 @@ export interface WorkspaceFoldersFieldProps {
   onChange: (nextCwd: string, nextExtraCwds: string[], writeCwds: string[]) => void
   writeCwds?: string[]
   inheritedRooms?: readonly PublicBotRecord[]
-  host?: WorkspaceHost
   permission?: AgentPermissionPreset | ''
-  onSelectAuto?: () => void
   compact?: boolean
 }
 
@@ -44,16 +41,13 @@ export function WorkspaceFoldersField({
   onChange: update,
   writeCwds = [],
   inheritedRooms = [],
-  host,
   permission,
-  onSelectAuto,
   compact = false,
 }: WorkspaceFoldersFieldProps) {
   const onChange = (primary: string, extra: string[]) => {
     update(primary, extra, writeCwds.filter(path => path === primary || extra.includes(path)))
   }
   const grantControl = (path: string) => {
-    if (!window.ceteDesktop) return null
     const active = permission !== 'read-only' && writeCwds.includes(path)
     return <select className="cete_folder_policy" data-writable={active} value={active ? 'write' : 'read'}
       aria-label={t("目录权限 · {path}", { path })} disabled={permission === 'read-only'}
@@ -67,7 +61,7 @@ export function WorkspaceFoldersField({
   const [pickerFailed, setPickerFailed] = useState(false)
   const [picking, setPicking] = useState(false)
   const selectFolder = async () => {
-    if (!window.ceteDesktop || picking) return
+    if (picking) return
     setPicking(true)
     setPickerFailed(false)
     try {
@@ -122,9 +116,6 @@ export function WorkspaceFoldersField({
   })
 
   const showDefaultManaged = !cwd.trim()
-  const paths = [cwd.trim(), ...extraCwds, ...inheritedEntries.filter(e => !e.isDefault).map(e => e.dir)].filter(Boolean)
-  const expand = host && showWindowsGrantHint(host, paths, permission)
-  const help = !window.ceteDesktop && host && workspaceAdvice.get(host.platform)
 
   return (
     <div className="cete_field">
@@ -198,8 +189,8 @@ export function WorkspaceFoldersField({
               <span className="cete_folder_icon"><Icon name="folder" size={15} /></span>
               <span className="cete_folder_path" title={entry.dir}>{entry.dir}</span>
               <span className="cete_folder_meta">
-                {window.ceteDesktop && <small>{permission !== 'read-only' &&
-                  (entry.isDefault || initialWriteCwds(entry.room).includes(entry.dir)) ? t("允许修改") : t("只读")}</small>}
+                <small>{permission !== 'read-only' &&
+                  (entry.isDefault || initialWriteCwds(entry.room).includes(entry.dir)) ? t("允许修改") : t("只读")}</small>
                 <span className="cete_folder_room_chip">
                   <BotAvatar
                     preset={entry.room.avatarPreset}
@@ -216,7 +207,7 @@ export function WorkspaceFoldersField({
         </div>
 
         <div className="cete_folders_footer">
-          {window.ceteDesktop && !adding && (
+          {!adding && (
             <button type="button" className="cete_folders_add_btn" disabled={picking} onClick={() => void selectFolder()}>
               <Icon name="folder" size={14} />{cwd ? t("添加工作目录") : t("选择目录")}
             </button>
@@ -255,30 +246,17 @@ export function WorkspaceFoldersField({
           ) : (
             <button type="button" className="cete_folders_add_btn" disabled={picking} onClick={() => setAdding(true)}>
               <Icon name="plus" size={14} />
-              <span>{window.ceteDesktop ? t("输入路径") : t("添加工作目录")}</span>
+              <span>{t("输入路径")}</span>
             </button>
           )}
         </div>
       </div>
       {pickerFailed && <Notice tone="error">{t("无法选择工作目录。")}</Notice>}
-      {window.ceteDesktop && <span className="cete_hint">
+      <span className="cete_hint">
         {permission === 'read-only' ? t("智能体为只读，所有目录都禁止修改。")
           : t("新添加的目录默认只读。设为主目录不会改变权限，子目录遵循各自的设置。")}
-      </span>}
+      </span>
       {hint ? <span className="cete_hint">{hint}</span> : null}
-      {paths.length && help ? (
-        <details className="cete_folder_help cete_hint" open={expand} key={expand ? 'grant' : 'help'}>
-          <summary>{expand ? t("Windows 非系统盘权限提示") : t("工作目录权限说明")}</summary>
-          <div>{t(help)}</div>
-          {expand && permission === undefined ? <div>{t("群内成员可能受影响。可在群聊面板点击成员的权限标签查看设置。")}</div> : null}
-          {expand && onSelectAuto ? (
-            <>
-              <div>{t("自动审批使用完全访问沙箱，保存后影响该智能体的私聊和所有群聊，仍受系统权限限制。")}</div>
-              <button type="button" className="cete_btn" onClick={onSelectAuto}>{t("切换为自动审批")}</button>
-            </>
-          ) : null}
-        </details>
-      ) : null}
     </div>
   )
 }

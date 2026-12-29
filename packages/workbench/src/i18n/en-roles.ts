@@ -1,6 +1,14 @@
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
+import { teams } from '@cete/contracts/teams.ts'
 
 export const roleStrings: Record<string, string> = {
+  ...Object.fromEntries(teams.flatMap(team => [
+    [team.title, team.en.title], [team.goal, team.en.goal], [team.agreement, team.en.agreement],
+    ...('example' in team ? [[team.example, team.en.example]] : []),
+    ...('briefs' in team ? Object.values(team.briefs).flatMap(brief =>
+      [...('name' in brief ? [[brief.name, brief.en.name]] : []),
+        [brief.description, brief.en.description], [brief.prompt, brief.en.prompt]]) : []),
+  ])),
   ...Object.fromEntries(ROLE_TEMPLATES.flatMap(({ en, ...role }) =>
     [[role.name, en.name], [role.description, en.description], [role.prompt, en.prompt]])),
   "工程开发": "Engineering",
@@ -14,21 +22,6 @@ export const roleStrings: Record<string, string> = {
   "数据核对": "Data quality",
   "日常问答": "Everyday questions",
   "日常规划": "Everyday planning",
-  "访谈剪辑组": "Interview editing",
-  "从访谈逐字稿整理出短片剪辑单": "Turn an interview transcript into a short-form cut list",
-  "剪辑师按目标时长挑选片段并标注原片位置。编辑检查衔接和字幕，调研员对照上下文核实引语和限定条件。交付有序剪辑单和待核对段落。没有时间码时按段落定位，不虚构时间或渲染结果。": "The cut planner selects passages for the target length and identifies their source locations. The editor checks continuity and captions. The researcher verifies quotes and qualifications against context. Deliver an ordered cut list and passages to check. Use paragraph references if there are no timecodes. Never invent timings or claim a render.",
-  "短视频策划组": "Short video planning",
-  "从选题到分镜，列出拍摄与剪辑安排": "Plan the shots and edit for a short video",
-  "编导先确定受众和核心信息。调研员核对脚本中的数字与事实，剪辑师检查节奏、素材缺口和转场。编导汇总分镜、口播、预估时长和补拍清单，注明哪些素材尚未拍摄。": "The scriptwriter sets the audience and central idea. The researcher checks claims and figures. The cut planner reviews pacing, missing footage and transitions. The scriptwriter assembles shots, narration, estimated durations and a pickup list, identifying material still to shoot.",
-  "数据复盘组": "Data review",
-  "核对表格、重算关键指标并解释差异": "Audit a table, recalculate metrics and explain discrepancies",
-  "核数员先说明表格范围、单位和异常行。分析师保留原值，列出每个指标的分母、公式和结果。复核员用独立样例验算并记录分歧。交付异常表、指标对照表和未解决的问题。": "The data checker records table scope, units and suspect rows. The analyst preserves source values and documents each metric's denominator, formula and result. The reviewer independently checks examples and records disagreements. Return issue and metric comparison tables with unresolved questions.",
-  "生活答疑组": "Everyday answers",
-  "弄懂生活中的疑问，比较可行的做法": "Explain a practical question and compare options",
-  "问答助手先简明解释并提出可行做法。调研员按提供的材料核对关键事实和例外。最后给出适用条件、下一步操作和需要用户自行确认的时效信息。": "The explainer gives a short answer and proposes practical options. The researcher checks important facts and exceptions against the available material. Finish with the conditions for each option, the next step and any time-sensitive details to confirm.",
-  "日程搭档": "Day planning",
-  "安排一天的待办和出行，准备延误预案": "Schedule errands and travel with a backup plan",
-  "计划助手根据固定安排、地点和预算给出时间表。问答助手检查冲突、遗漏和延误时的选择。交付一份留有缓冲的日程和准备清单，不代替用户预约、下单或修改日历。": "The day planner builds a schedule around commitments, places and budget. The explainer checks conflicts, omissions and alternatives for delays. Deliver a buffered schedule and preparation checklist. Do not book, purchase or modify a calendar.",
   "逐字稿剪辑单与转场建议": "Transcript cut list and transitions",
   "分镜脚本与补拍清单": "Shot script and pickup list",
   "异常行与核查规则": "Flagged rows and validation rules",

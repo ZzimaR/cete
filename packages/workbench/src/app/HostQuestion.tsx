@@ -6,12 +6,12 @@ import { t } from '../i18n/index.ts'
 /** Questions the desktop app asks before it quits or opens a link outside Cete. */
 export function HostQuestion() {
   const [questions, setQuestions] = useState<DesktopQuestion[]>([])
-  useEffect(() => window.ceteDesktop?.onQuestion(question => setQuestions(list => [...list, question])), [])
+  useEffect(() => window.ceteDesktop.onQuestion(question => setQuestions(list => [...list, question])), [])
   const question = questions[0]
   if (!question) return null
   const answer = (yes: boolean) => {
     setQuestions(list => list.filter(item => item !== question))
-    void window.ceteDesktop?.answer(question.id, yes)
+    void window.ceteDesktop.answer(question.id, yes)
   }
   return question.kind === 'quit'
     ? <ConfirmDialog key={question.id} title={t("退出 Cete？")} message={t("仍有任务正在运行，退出会中断它们。")}

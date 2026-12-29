@@ -48,7 +48,7 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
 }) {
   const [section, setSection] = useState<'home' | 'book' | 'keys'>('home')
   const links = [
-    ['host', 'layers', window.ceteDesktop ? '工作区工具' : 'DSH 子智能体', window.ceteDesktop ? '查看可用的文件、终端、网页与协作工具' : '检查当前智能体的委派工具'],
+    ['host', 'layers', '工作区工具', '查看可用的文件、终端、网页与协作工具'],
     ['team', 'users', '组建群聊', '请管家帮你搭配成员'],
     ['workspace', 'folder', '关联本地项目', '选择当前会话的工作目录'],
     ['tasks', 'check', '查看交付进度', '跟进任务、返工和验收'],
@@ -59,9 +59,9 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
   return <section className="cete_page" aria-label={t("使用指南")}>
     <PageHeader icon="book" title={t("使用指南")} />
     <div className="cete_scroll"><div className="cete_guide">
-      {window.ceteDesktop && <Tabs label={t("使用指南")} value={section} onChange={setSection} items={[
+      <Tabs label={t("使用指南")} value={section} onChange={setSection} items={[
         { id: 'home', label: t("常用操作") }, { id: 'book', label: t("使用手册") }, { id: 'keys', label: t("快捷键") },
-      ]} />}
+      ]} />
       {section === 'book' && <Handbook />}
       {section === 'home' && <>
       {members.length >= 2 && bot && <>
@@ -73,7 +73,6 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
         <span><b>{t("去群里试试协作")}</b><small>{room.name} · {t("讨论、分工与验收")}</small></span>
         <Icon name="arrowRight" size={15} />
       </button>}
-      {!window.ceteDesktop && <h3>{t("常用操作")}</h3>}
       <div className="cete_guide_grid">
         {links.map(([key, icon, label, hint]) => key === 'workspace' && !bot ? null :
           <button key={key} type="button" className="cete_starter" onClick={actions[key]}>
@@ -83,14 +82,11 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
           </button>)}
       </div>
       </>}
-      {(!window.ceteDesktop || section === 'keys') && <>
-        {!window.ceteDesktop && <h3>{t("快捷键")}</h3>}
-        <dl className="cete_guide_keys">
+      {section === 'keys' && <dl className="cete_guide_keys">
           {shortcutDescriptions.map(([key, label]) => <div key={key}>
             <dt>{t(label)}</dt><dd><kbd>{shortcutKeys(key)}</kbd>{key === 1 && <> – <kbd>9</kbd></>}</dd>
           </div>)}
-        </dl>
-      </>}
+        </dl>}
     </div></div>
   </section>
 }

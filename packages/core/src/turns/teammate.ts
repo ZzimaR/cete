@@ -2,10 +2,11 @@ import { legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import { ASSIGNMENT_GUIDANCE, DELIVERY_GUIDANCE } from '@cete/contracts/roles.ts'
 import type { UsageLedger } from '../usage.ts'
 import { estimateTokens } from '../context/budget.ts'
+import type { ToolCatalog } from './tool-catalog.ts'
 import { currentDateHint } from '../context/date.ts'
 import { type Context, safeGetService } from '../services.ts'
-import type { LlmRuntime, SessionId } from './protocol.ts'
-import type { BotRecord, HostToolInfo } from '@cete/contracts/types.ts'
+import type { LlmRuntime } from './protocol.ts'
+import type { BotRecord } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { speakerCapabilityHint } from '../collaboration/router.ts'
@@ -31,12 +32,16 @@ interface TeammateServices {
   executor: Pick<TaskExecutor, 'recordStep'>
   agentRunner: AgentTurnRunner
   chatRunner: ChatTurnRunner
-  listEffectiveHostTools(): Promise<HostToolInfo[]>
+  catalog: ToolCatalog
 }
 
 /** Run one teammate turn for a private consultation or a durable background task. */
 export class TeammateRunner {
-  constructor(private readonly services: TeammateServices) {}
+  private readonly services: TeammateServices
+
+  constructor(services: TeammateServices) {
+    this.services = services
+  }
 
   async run(
     senderBot: BotRecord,
@@ -46,8 +51,6 @@ export class TeammateRunner {
     cfg: ResolvedCeteConfig,
     signal: AbortSignal,
     dmCallStack: string[],
-    parentSessionId?: SessionId,
-    delegationDepth?: number,
     turnOptions?: {
       isAsyncTask?: boolean
       timeoutSec?: number
@@ -79,7 +82,7 @@ export class TeammateRunner {
         bot: targetBot.id, room: collabContext.room?.id, task: collabContext.parentTaskId,
         kind: isAsyncTask ? 'task' : 'dm',
       })
-      const hostToolNames = new Set((await this.services.listEffectiveHostTools()).map(t => t.name))
+      const hostToolNames = new Set(this.services.catalog.list().map(t => t.name))
       const selfCaps = speakerCapabilityHint(targetBot)
       const whereHint = collabContext.room
         ? `room teammate "${senderBot.name}" inside project channel "${collabContext.room.name}"`
@@ -106,7 +109,7 @@ export class TeammateRunner {
         try {
           const info = await llm?.resolveModelInfo?.(route.provider, route.model, watchdog.controller.signal)
           window = info?.context?.contextWindow ?? window
-        } catch { /* Some hosts do not expose model metadata. */ }
+        } catch { /* Not every model reports its window. */ }
         const budget = Math.max(512, Math.floor((window - (route.maxTokens ?? 0)) / 3))
         childCollab.taskReadBudget = budget
         const size = estimateTokens(source)
@@ -171,7 +174,7 @@ export class TeammateRunner {
         if (turnOptions.liveState.quiet) askUser = undefined
       }
       const nativeAgent = targetBot.mode === 'agent' && route.source === 'dsh'
-      const effectiveSystem = built.systemPrompt.trim() + (nativeAgent ? '' : currentDateHint()) + (askUser ? '\nIf a necessary user decision or missing fact blocks this task, call cete_ask_user alone before any dependent actions. Do not ask in a final reply. Answers resume the task. Never request secrets or use this for tool permissions.' : '')
+      const effectiveSystem = built.systemPrompt.trim() + currentDateHint() + (askUser ? '\nIf a necessary user decision or missing fact blocks this task, call cete_ask_user alone before any dependent actions. Do not ask in a final reply. Answers resume the task. Never request secrets or use this for tool permissions.' : '')
       const dmPrompt = isAsyncTask
         ? (collabContext.room
             ? `[Background task from teammate ${senderBot.name} in the project channel “${collabContext.room.name}”]:\n${dmText}`
@@ -180,8 +183,8 @@ export class TeammateRunner {
             ? `[Private message from teammate ${senderBot.name} in the room “${collabContext.room.name}”. Reply in plain text and it is delivered automatically. If necessary information is missing, write the question in your reply and do not call cete_dm to ask the sender]:\n${dmText}`
             : `[Private message from teammate ${senderBot.name}. Reply in plain text and it is delivered automatically. If necessary information is missing, write the question in your reply and do not call cete_dm to ask the sender]:\n${dmText}`)
 
-      const activityCallbacks = taskActivity(liveState, watchdog.touch, (step, code) => {
-        if (turnOptions?.liveState) this.services.executor.recordStep(turnOptions.liveState, step, code)
+      const activityCallbacks = taskActivity(liveState, watchdog.touch, step => {
+        if (turnOptions?.liveState) this.services.executor.recordStep(turnOptions.liveState, step)
       })
 
       let output: TurnOutput
@@ -195,8 +198,6 @@ export class TeammateRunner {
           activityCallbacks,
           dmCallStack,
           childCollab,
-          parentSessionId,
-          delegationDepth,
           undefined,
           turnOptions?.liveState,
         )
@@ -223,8 +224,6 @@ export class TeammateRunner {
                 collabContext: childCollab,
                 cfg,
                 dmCallStack,
-                parentSessionId,
-                delegationDepth,
               }
             : undefined,
         )

@@ -41,7 +41,7 @@ export function DeliveryQueue({
         return (
           <div key={item.id} className="cete_queue_item">
             <span className="cete_queue_lead" aria-hidden="true">
-              <Icon name="dshQueue" size={14} />
+              <Icon name="chat" size={14} />
             </span>
             {isEditing ? (
               <input
@@ -73,8 +73,8 @@ export function DeliveryQueue({
                 <>
                   <button
                     type="button"
-                    className="cete_queue_action_btn"
-                    data-tooltip={t("保存")}
+                    className="cete_icon_btn"
+                    title={t("保存")}
                     aria-label={t("保存排队消息")}
                     disabled={!editingQueue.text.trim() && item.attachmentIds.length === 0}
                     onClick={saveEdit}
@@ -83,8 +83,8 @@ export function DeliveryQueue({
                   </button>
                   <button
                     type="button"
-                    className="cete_queue_action_btn"
-                    data-tooltip={t("取消")}
+                    className="cete_icon_btn"
+                    title={t("取消")}
                     aria-label={t("取消编辑")}
                     onClick={() => setEditingQueue(null)}
                   >
@@ -95,30 +95,30 @@ export function DeliveryQueue({
                 <>
                   <button
                     type="button"
-                    className="cete_queue_action_btn"
-                    data-tooltip={t("编辑")}
+                    className="cete_icon_btn"
+                    title={t("编辑")}
                     aria-label={t("编辑排队消息")}
                     onClick={() => setEditingQueue({ id: item.id, text: item.text })}
                   >
-                    <Icon name="dshEdit" size={14} />
+                    <Icon name="edit" size={14} />
                   </button>
                   <button
                     type="button"
-                    className="cete_queue_action_btn"
-                    data-tooltip={t("删除")}
+                    className="cete_icon_btn"
+                    title={t("删除")}
                     aria-label={t("删除排队消息")}
                     onClick={() => removeQueuedMessage(item.id)}
                   >
-                    <Icon name="dshTrash" size={14} />
+                    <Icon name="trash" size={14} />
                   </button>
                   <button
                     type="button"
-                    className="cete_queue_action_btn"
-                    data-tooltip={item.error ? t("重新发送") : t("优先发送")}
+                    className="cete_icon_btn"
+                    title={item.error ? t("重新发送") : t("优先发送")}
                     aria-label={item.error ? t("重新发送") : t("优先发送")}
                     onClick={() => sendQueuedNow(item.id)}
                   >
-                    <Icon name="dshSend" size={14} />
+                    <Icon name="arrowUp" size={14} />
                   </button>
                 </>
               )}

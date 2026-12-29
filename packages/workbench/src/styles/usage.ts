@@ -80,7 +80,7 @@ export const usageStyles = `
 .cete_usage_name, .cete_usage_session { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cete_usage_name small { margin-left: 8px; font-size: 12px; }
 .cete_usage_session { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-.cete_usage_session:enabled:hover { text-decoration: underline; }
+.cete_usage_session:enabled:hover { color: var(--cete-accent); }
 .cete_usage_session:disabled { color: var(--cete-fg-3); cursor: default; }
 .cete_usage_share { display: flex; align-items: center; gap: 10px; flex: none; width: 150px; justify-content: flex-end; color: var(--cete-fg-3); font-size: 12px; }
 .cete_usage_share i { flex: 1; height: 6px; border-radius: 999px; overflow: hidden; }

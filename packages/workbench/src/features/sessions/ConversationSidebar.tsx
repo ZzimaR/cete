@@ -1,5 +1,5 @@
 import { BUTLER_ID } from '@cete/contracts/butler.ts'
-import { displayBotName, displayTaskMessage, t } from '../../i18n/index.ts'
+import { displayRosterName, displayTaskMessage, t } from '../../i18n/index.ts'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Viewer, type ViewerIdentity } from './Viewer.tsx'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
@@ -51,7 +51,7 @@ function sortRoster(
     const bp = pins.has(b.id) ? 1 : 0
     if (ap !== bp) return bp - ap
     if (mode === 'activity') return (b.lastMessageAtMs ?? 0) - (a.lastMessageAtMs ?? 0)
-    if (mode === 'name') return displayBotName(a.id, a.name).localeCompare(displayBotName(b.id, b.name), undefined, { sensitivity: 'base' })
+    if (mode === 'name') return displayRosterName(a).localeCompare(displayRosterName(b), undefined, { sensitivity: 'base' })
     const ai = orderIdx.get(a.id)
     const bi = orderIdx.get(b.id)
     if (ai !== undefined && bi !== undefined) return ai - bi
@@ -302,6 +302,7 @@ export function ConversationSidebar({
       toggle={folder => toggleTreeExpanded(key(folder), treeExpanded[key(folder)] !== false)} />
   }
   const renderRosterItem = (bot: PublicBotRecord) => {
+    const name = displayRosterName(bot)
     const live = botStateFor(bot.id)
     const preview = live.label ?? live.note ?? (displayTaskMessage(bot.lastMessagePreview ?? ''))
     const unread = isUnread(bot)
@@ -309,7 +310,7 @@ export function ConversationSidebar({
     const allTargetSessions = treeMode ? listed(bot.id) : []
     const hasTreeSessions = treeMode && (status !== 'active'
       ? allTargetSessions.length > 0
-      : allTargetSessions.length > 1 || (Boolean(window.ceteDesktop) && allTargetSessions.some(r => r.messageCount)) || allTargetSessions.some(r => Boolean(r.draft) || Boolean(r.title) || Boolean(r.tags?.length) || r.muted || Boolean(r.project) || sessions.pins.has(r.id)))
+      : allTargetSessions.length > 1 || allTargetSessions.some(r => r.messageCount) || allTargetSessions.some(r => Boolean(r.draft) || Boolean(r.title) || Boolean(r.tags?.length) || r.muted || Boolean(r.project) || sessions.pins.has(r.id)))
     const expanded = hasTreeSessions && (bot.id in treeExpanded ? Boolean(treeExpanded[bot.id]) : true)
     const projects = expanded ? projectsOf(bot, allTargetSessions) : []
     // The sessions below already show their own marks and times.
@@ -335,8 +336,7 @@ export function ConversationSidebar({
           {avatarFor(bot, 28, live.state, live.state !== 'idle' && bot.id !== selectedId)}
           <div className="cete_item_meta">
             <div className="cete_item_name">
-              <span>{displayBotName(bot.id, bot.name)}</span>
-              {pinned && <span className="cete_pin_mark" title={t("已置顶")}><Icon name="pin" size={10} /></span>}
+              <span title={name}>{name}</span>
               {hasTreeSessions && (
                 <button
                   type="button"
@@ -354,17 +354,18 @@ export function ConversationSidebar({
             {preview && <div className="cete_item_sub" data-live={live.label !== undefined && !live.need} data-need={live.need}>{preview}</div>}
           </div>
           <div className="cete_item_tail">
+            {pinned && <span className="cete_pin_mark" title={t("已置顶")}><Icon name="pin" size={10} /></span>}
             {live.need ? <NeedMark need={live.need} /> : unread && !unreadBelow ? <span className="cete_unread" role="img" aria-label={t("未读消息")} /> : !shownBelow && <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs, true)}</span>}
             <span className="cete_item_actions">
-              <button type="button" className="cete_icon_btn" data-active={pinned || undefined} title={pinned ? t("取消置顶") : t("置顶")}
+              <button type="button" className="cete_icon_btn" data-active={pinned || undefined} title={pinned ? t("取消置顶") : t("置顶")} aria-label={pinned ? t("取消置顶") : t("置顶")}
                 onClick={event => { event.stopPropagation(); togglePinTarget(bot.id) }}>
                 <Icon name="pin" size={13} />
               </button>
-              {bot.kind === 'room' && <button type="button" className="cete_icon_btn cete_item_group" title={t("移动到分组")}
+              {bot.kind === 'room' && <button type="button" className="cete_icon_btn cete_item_group" title={t("移动到分组")} aria-label={t("移动到分组")}
                 onClick={event => { event.stopPropagation(); setGrouping(bot); setGroupName(groupFor(bot)) }}>
                 <Icon name="folder" size={13} />
               </button>}
-              <button type="button" className="cete_icon_btn cete_item_new" title={t("与 {name} 开新会话", { name: bot.name })}
+              <button type="button" className="cete_icon_btn cete_item_new" title={t("与 {name} 开新会话", { name })} aria-label={t("与 {name} 开新会话", { name })}
                 onClick={event => { event.stopPropagation(); ensureTreeExpanded(bot.id); startSession(bot.id) }}>
                 <Icon name="plus" size={14} />
               </button>
@@ -372,6 +373,7 @@ export function ConversationSidebar({
                 type="button"
                 className="cete_icon_btn cete_item_edit"
                 title={t("编辑")}
+                aria-label={t("编辑")}
                 onClick={(e) => { e.stopPropagation(); setEditorMode({ open: true, target: bot }) }}
               >
                 <Icon name="more" size={14} />
@@ -448,7 +450,7 @@ export function ConversationSidebar({
             if (action === 'filters') return <SessionListMenu key={action} tag={tag} setTag={setTag} inbox={inbox}
               switchList={value => { setInbox(value); setCollapsed(c => ({ ...c, recent: false })) }}
               filter={status} setFilter={setStatus} unreadOnly={unreadOnly} setUnreadOnly={setUnreadOnly} />
-            return window.ceteDesktop && <SessionNavigation key={action} action={action} collapsed={!!collapsed.bots && !!collapsed.recent} fold={fold}
+            return <SessionNavigation key={action} action={action} collapsed={!!collapsed.bots && !!collapsed.recent} fold={fold}
               hidden={!listed(globalRecent ? '*' : selectedId).some(row => row.id === sessions.key)}
               clear={() => { clearFilters(); if (sessions.active?.archivedAtMs) setStatus('all') }} locate={locate} />
           })}
@@ -464,7 +466,7 @@ export function ConversationSidebar({
           <hr title={group || undefined} />
           {rooms.map(room => {
             const live = botStateFor(room.id)
-            const name = displayBotName(room.id, room.name)
+            const name = displayRosterName(room)
             return <button type="button" key={room.id} {...dragProps(room)} title={name} aria-label={name} data-target={room.id}
               aria-pressed={room === openRoom} onClick={() => selectItem(room.id)}>
               {avatarFor(room, 40, live.state, live.state !== 'idle' && room !== openRoom)}
@@ -508,7 +510,7 @@ export function ConversationSidebar({
               {inbox ? <span>{unreadOnly ? t("未读通知") : t("收件箱")}</span> : <>
                 <span>{status === 'archived' ? t("已归档") : status === 'drafts' ? t("仅草稿") : status === 'pinned' ? t("仅置顶")
                   : status === 'active' && prefs.sessionSort === 'activity' ? t("最近会话") : t("会话列表")}</span>
-                {!globalRecent && <small>· {displayBotName(selected.id, selected.name)}</small>}
+                {!globalRecent && <small>· {displayRosterName(selected)}</small>}
               </>}
             </button>
             {inbox ? <button type="button" className="cete_icon_btn" title={t("打开收件箱")} aria-label={t("打开收件箱")} onClick={() => openInbox()}>
@@ -525,13 +527,13 @@ export function ConversationSidebar({
           {!collapsed.recent && !inbox && recentProjects.length > 0 && <div className="cete_tree_sessions">{renderProjects(selected, recentProjects)}</div>}
           {!collapsed.recent && !inbox && globalRecent && recent.map(row => {
             const owner = botMap.get(row.targetId)
-            const ownerName = owner ? displayBotName(owner.id, owner.name) : ''
+            const ownerName = owner ? displayRosterName(owner) : ''
             const subParts = [owner?.kind === 'room' ? `# ${ownerName}` : ownerName, row.project && projectName(row.project.cwd),
               prefs.sessionPreview && row.lastPreview && displayTaskMessage(row.lastPreview)].filter(Boolean)
             return (
               <button type="button" key={row.id} {...bindings(row)} className="cete_session_row" data-global="true" aria-current={chatting && row.id === sessions.key}
                 title={[titleFor(row), ownerName, row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
-                {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="dshQueue" size={14} />}
+                {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="chat" size={14} />}
                 <span className="cete_session_row_body">
                   <span className="cete_session_row_top">
                     <span className="cete_session_row_title">{titleFor(row)}</span>

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { GoalInput, GoalRecord } from '@cete/contracts/goals.ts'
+import { studioTurnsLeft, studioTurnsNeeded, type GoalInput, type GoalRecord } from '@cete/contracts/goals.ts'
 import type { StudioSnapshot } from '@cete/contracts/studios.ts'
 import { sourcePrompt, validateCitations } from '../studios/templates.ts'
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
@@ -7,12 +7,26 @@ import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import type { CeteRuntime } from '../engine.ts'
 import { CeteError } from '../errors.ts'
 import { reportTaskError } from './lifecycle.ts'
-import { bounded, checks, checkText, goalPrompt, goalText, normalized, readPlan, requireGoal, stepPlan } from './goal-plan.ts'
+import { bounded, checks, checkReportLength, checkText, goalPrompt, goalText, normalized, readPlan, requireGoal, stepPlan } from './goal-plan.ts'
 
 type Scope = Pick<GoalInput, 'conversationId' | 'sessionId'>
 type Control = Scope & { id: string; action: 'pause' | 'resume' | 'cancel'; guidance?: string }
 type Effects = { start?: CollabTaskRecord; stop?: string }
 type Reason = NonNullable<GoalRecord['pauseReason']>
+
+function exhausted(g: GoalRecord) {
+  return g.studio ? studioTurnsLeft(g) < studioTurnsNeeded(g) : g.attempts.length + g.recoveries >= g.maxTurns
+}
+
+// Older goals recorded the template only in the evidence snapshot. Never return the evidence in a list.
+const selectGoals = `SELECT g.data, coalesce(json_extract(g.data, '$.studio'),
+  (SELECT json_extract(data, '$.template') FROM studio_inputs WHERE goal_id=g.id)) AS studio FROM goal_runs g`
+
+function readGoal(row: Record<string, unknown>) {
+  const goal = JSON.parse(String(row.data)) as GoalRecord
+  if (row.studio === 'research' || row.studio === 'analysis') goal.studio = row.studio
+  return goal
+}
 
 export class GoalService {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -20,7 +34,14 @@ export class GoalService {
   private get db() { return this.tasks.database }
   private get store() { return this.runtime.getStore() }
 
-  constructor(private runtime: CeteRuntime, private stop: (id: string) => void, private start: (task: CollabTaskRecord) => void) {
+  private runtime: CeteRuntime
+  private stop: (id: string) => void
+  private start: (task: CollabTaskRecord) => void
+
+  constructor(runtime: CeteRuntime, stop: (id: string) => void, start: (task: CollabTaskRecord) => void) {
+    this.runtime = runtime
+    this.stop = stop
+    this.start = start
     this.db.exec(`CREATE TABLE IF NOT EXISTS goal_runs (
       id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, session_id TEXT, status TEXT NOT NULL,
       updated_at_ms INTEGER NOT NULL, data TEXT NOT NULL
@@ -40,8 +61,8 @@ export class GoalService {
 
   private load(id: string) {
     requireGoal(typeof id === 'string' && id, '缺少目标 ID。')
-    const row = this.db.prepare('SELECT data FROM goal_runs WHERE id=?').get(id)
-    return row ? JSON.parse(String(row.data)) as GoalRecord : undefined
+    const row = this.db.prepare(selectGoals + ' WHERE g.id=?').get(id)
+    return row && readGoal(row)
   }
 
   private scoped(input: Scope & { id: string }, write = false) {
@@ -54,13 +75,13 @@ export class GoalService {
   get(input: Scope & { id: string }) {
     const g = this.scoped(input)
     if (g.status !== 'completed') return g
-    return { ...g, result: this.tasks.getTask(g.accepted.at(-1)!.taskId)?.result }
+    return { ...g, result: g.studio ? this.studioResults(g).at(-1) : this.tasks.getTask(g.accepted.at(-1)!.taskId)?.result }
   }
 
   list(input: Scope) {
     const { room, sessionId } = this.scope(input)
-    return this.db.prepare(`SELECT data FROM goal_runs WHERE conversation_id=? AND session_id IS ?
-      ORDER BY updated_at_ms DESC LIMIT 50`).all(room.id, sessionId ?? null).map(row => JSON.parse(String(row.data)) as GoalRecord)
+    return this.db.prepare(selectGoals + ` WHERE conversation_id=? AND session_id IS ?
+      ORDER BY updated_at_ms DESC LIMIT 50`).all(room.id, sessionId ?? null).map(readGoal)
   }
 
   private snapshot(id: string) {
@@ -72,12 +93,16 @@ export class GoalService {
     const g = this.scoped(input)
     const snapshot = this.snapshot(g.id)
     requireGoal(snapshot && g.status === 'completed', '尚无已完成的工作室交付。')
-    const results = g.accepted.map(entry => {
+    return { g, snapshot, results: this.studioResults(g) }
+  }
+
+  private studioResults(g: GoalRecord) {
+    requireGoal(g.accepted.length === g.steps.length, '成果或复核记录已失效。')
+    return g.accepted.map(entry => {
       const text = this.usable(g, entry.taskId)
       requireGoal(text && this.usable(g, entry.reviewId), '成果或复核记录已失效。')
       return text
     })
-    return { g, snapshot, results }
   }
 
   create(input: GoalInput, studio?: StudioSnapshot) {
@@ -91,6 +116,7 @@ export class GoalService {
     const timeoutSec = bounded(input.timeoutSec, 1800, 1, 86400)
     const g: GoalRecord = {
       id: 'goal-' + randomUUID(), conversationId: room.id, sessionId, members, steps, planSize,
+      ...(studio && { studio: studio.template }),
       objective: goalText(input.objective, 4000), ...checks(input),
       status: 'running', phase: steps.length ? 'work' : 'plan', index: 0,
       accepted: [], attempts: [], maxTurns: bounded(input.maxTurns, 20, 1, 24),
@@ -108,8 +134,19 @@ export class GoalService {
       requireGoal(g.status === 'running' || g.status === 'paused', '目标已结束。')
       if (input.action === 'resume') {
         requireGoal(g.status === 'paused', '目标正在运行。')
-        requireGoal(g.attempts.length + g.recoveries < g.maxTurns, '已用尽轮次，请创建新目标。')
-        if (input.guidance !== undefined) g.guidance = goalText(input.guidance, 1200)
+        requireGoal(!exhausted(g), '已用尽轮次，请创建新目标。')
+        if (input.guidance !== undefined) g.guidance = input.guidance === '' ? undefined : goalText(input.guidance, 1200)
+        const candidate = g.candidateId && this.usable(g, g.candidateId)
+        const why = candidate && checkReportLength(g, candidate)
+        if (why) {
+          // A review may have finished just before pause, under the old guidance.
+          if (g.currentTaskId) {
+            g.attempts.at(-1)!.outcome = 'cancelled'
+            g.currentTaskId = undefined
+          }
+          this.rejectCandidate(g, why)
+          g.feedback = why
+        }
         g.status = 'running'
         g.pauseReason = g.detail = undefined
         g.deadlineMs = Date.now() + g.timeoutSec * 1000
@@ -195,7 +232,6 @@ export class GoalService {
 
   private tick(g: GoalRecord, effects: Effects, studio?: StudioSnapshot) {
     const pause = (reason: Reason, detail: string) => this.halt(g, effects, reason, detail)
-    const exhausted = () => g.attempts.length + g.recoveries >= g.maxTurns
     if (Date.now() >= g.deadlineMs) return pause('timeout', '目标已超时，已停止执行。')
     try {
       const { room, sessionId } = this.scope(g, true)
@@ -218,7 +254,7 @@ export class GoalService {
       if (!task?.inspectOnly || task.chainId !== g.id || task.conversationId !== g.conversationId ||
         task.sessionId !== g.sessionId || task.ownerId !== g.attempts.at(-1)?.ownerId) return pause('invalidated', '当前任务已失效。')
       if (task.status === 'running' || task.status === 'pending') return
-      if (task.status === 'paused' && task.pauseReason === 'interrupted' && g.recoveries < 2 && !exhausted() &&
+      if (task.status === 'paused' && task.pauseReason === 'interrupted' && g.recoveries < 2 && !exhausted(g) &&
         this.tasks.runs.resume(task.id)) {
         g.recoveries++
         const attempt = g.attempts.at(-1)!
@@ -227,7 +263,7 @@ export class GoalService {
         return
       }
       if (task.status === 'paused') {
-        if (exhausted()) return pause('budget', '已达到目标轮次上限。')
+        if (exhausted(g)) return pause('budget', '已达到目标轮次上限。')
         return pause(task.pauseReason === 'interrupted' ? 'interrupted' : task.pauseReason ? 'invalidated' : 'user',
           '步骤已暂停，请核对后继续。')
       }
@@ -248,7 +284,7 @@ export class GoalService {
       this.consume(g, task, effects, studio)
       if (g.status !== 'running') return
     }
-    if (exhausted()) return pause('budget', '已达到目标轮次上限。')
+    if (exhausted(g)) return pause('budget', (g.studio && g.feedback) || '已达到目标轮次上限。')
     const step = g.steps[g.index]
     const ownerId = g.phase === 'plan' ? g.members[0]! : g.phase === 'review' ? step!.reviewerId! : step!.ownerId
     const roster = g.members.map((id, i) => {
@@ -265,6 +301,14 @@ export class GoalService {
     g.currentTaskId = task.id
     g.attempts.push({ taskId: task.id, phase: g.phase, step: g.index, ownerId, atMs: Date.now() })
     effects.start = task
+  }
+
+  private rejectCandidate(g: GoalRecord, why: string) {
+    const work = g.attempts.find(a => a.taskId === g.candidateId)!
+    work.outcome = 'rejected'
+    work.detail = why.slice(0, 600)
+    g.phase = 'work'
+    g.candidateId = undefined
   }
 
   private consume(g: GoalRecord, task: CollabTaskRecord, effects: Effects, studio?: StudioSnapshot) {
@@ -291,7 +335,7 @@ export class GoalService {
     } else if (g.phase === 'work') {
       const step = g.steps[g.index]!
       const why = checkText(text, step) || (g.index === g.steps.length - 1 && checkText(text, g)) ||
-        (studio && validateCitations(g, studio, text))
+        (studio && (checkReportLength(g, text) || validateCitations(g, studio, text)))
       if (why) return reject(why)
       attempt.outcome = 'submitted'
       g.candidateId = task.id
@@ -303,15 +347,12 @@ export class GoalService {
       if (!verdict || normalized(verdict[2]!).length < 4 || /^(?:PASS|FAIL)\s*[|｜]/im.test(verdict[2]!)) {
         return reject('复核须给出唯一判定 PASS|核实依据 或 FAIL|问题及修正建议。')
       }
-      const work = g.attempts.find(a => a.taskId === g.candidateId)!
       const evidence = verdict[2]!.trim().slice(0, 2000)
       if (verdict[1]!.toUpperCase() === 'FAIL') {
-        work.outcome = 'rejected'
-        work.detail = evidence.slice(0, 600)
-        g.phase = 'work'
-        g.candidateId = undefined
+        this.rejectCandidate(g, evidence)
         return reject(evidence)
       }
+      const work = g.attempts.find(a => a.taskId === g.candidateId)!
       work.outcome = attempt.outcome = 'accepted'
       g.accepted.push({ taskId: g.candidateId!, reviewId: task.id, evidence })
       g.candidateId = undefined

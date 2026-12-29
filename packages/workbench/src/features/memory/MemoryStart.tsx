@@ -1,4 +1,4 @@
-import { t } from '../../i18n/index.ts'
+import { displayBotName, t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
 import type { MemoryScope, PublicBotRecord } from '@cete/contracts/types.ts'
@@ -6,7 +6,7 @@ import type { MemoryScope, PublicBotRecord } from '@cete/contracts/types.ts'
 export function audienceText(scope: MemoryScope, target?: PublicBotRecord, dmOnly = true) {
   if (scope === 'user') return t("所有智能体都可以参考，包括群聊中的成员。")
   if (!target) return t("先选择保存到哪个智能体或群聊。")
-  const name = target.name
+  const name = displayBotName(target.id, target.name)
   if (scope === 'room') return t("仅「{name}」的成员在这个群里可以参考。", { name })
   return dmOnly ? t("只在你和「{name}」的单聊中使用。", { name })
     : t("「{name}」在单聊、群聊和回答其他智能体时都可以参考。", { name })
@@ -29,7 +29,7 @@ export function MemoryStart({ bot, room, onUse }: {
       {examples.map(({ scope, title, example, target }) => (scope === 'user' || target) &&
         <button key={scope} type="button" onClick={() => onUse(scope, example)}>
           {target ? avatarFor(target, 28) : <Icon name="users" size={20} />}
-          <span><b>{title} · {target?.name ?? t("全部智能体")}</b><span>{example}</span></span>
+          <span><b>{title} · {target ? displayBotName(target.id, target.name) : t("全部智能体")}</b><span>{example}</span></span>
           <Icon name="chevronRight" size={15} />
         </button>)}
     </div>

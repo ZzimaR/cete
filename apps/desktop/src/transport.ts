@@ -19,6 +19,18 @@ export type Command =
   | { kind: 'check-exit' }
   | { kind: 'stop' }
 
+/** Characters a terminal keeps, so it can be shown again after its panel was closed. */
+export const terminalHistory = 200_000
+export type TerminalCommand = { id: string } & (
+  | { kind: 'open'; folder: string; cols: number; rows: number }
+  | { kind: 'write'; data: string }
+  | { kind: 'resize'; cols: number; rows: number }
+  | { kind: 'close' })
+export type TerminalReply = { id: string } & (
+  | { kind: 'opened'; text?: string; code?: number; failed?: boolean }
+  | { kind: 'data'; data: string }
+  | { kind: 'exit'; code: number })
+
 export type Failure = 'worker' | 'start' | 'settings' | 'roster' | 'database' | 'permission' | 'view' | 'backup' | 'restore'
 export type Reply =
   | { kind: 'access'; id: number; client: string; model: string }

@@ -2,7 +2,7 @@
 
 [English](#english)
 
-默认不启用任何扩展。扩展只属于独立桌面版。DSH 插件继续使用其宿主提供的工具。
+默认不启用任何扩展。
 
 ## 插件与 MCP 服务
 
@@ -95,7 +95,7 @@ Installed reads `manifest.json` from a manually selected folder. See the [exampl
 
 ### Legacy configuration
 
-Desktop extensions are off by default. DSH uses its host tools separately. Open the data directory in Settings → Data and put a UTF-8 `extensions.json` without a BOM beside `settings.json`, one level above the data directory. Use the first example above with absolute paths to Node and the example script. Start a writable agent session with the Butler and request `ext_count` on “one two three”. Check the executable, script, tool and arguments before approval. The expected result is `Words: 3`.
+Desktop extensions are off by default. Open the data directory in Settings → Data and put a UTF-8 `extensions.json` without a BOM beside `settings.json`, one level above the data directory. Use the first example above with absolute paths to Node and the example script. Start a writable agent session with the Butler and request `ext_count` on “one two three”. Check the executable, script, tool and arguments before approval. The expected result is `Words: 3`.
 
 Names use `ext_` plus a unique lowercase ID of up to 44 letters, digits and underscores starting with a letter. Configure up to 24 entries. Use stable bot IDs in `roles`. Each action needs fresh consent and a writable, authorized role. A file editing grant cannot approve extensions. The configuration is checked at the next turn and after consent. Invalid configuration disables all entries. Delete the file or replace it with `[]` to disable them. This cannot undo actions already taken.
 

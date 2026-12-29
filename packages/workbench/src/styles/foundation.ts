@@ -2,46 +2,20 @@ import { defaultTheme, themeNames, themeVariables } from '../themes/index.ts'
 
 /* Colors come from the theme. Everything derived from them follows. */
 const otherThemes = themeNames.filter(name => name !== defaultTheme).map(name =>
-  `:is(.cete_shell, .cete_cfg_shell, .cete_tool_card)[data-cete-palette=${name}] { ${themeVariables(name)} }`).join('\n')
+  `:is(.cete_shell, .cete_cfg_shell)[data-cete-palette=${name}] { ${themeVariables(name)} }`).join('\n')
 
 export const foundationStyles = `
 /* ── Tokens ─────────────────────────────────────────────────────────────────── */
-.cete_shell, .cete_cfg_shell, .cete_tool_card {
-  /* Inherit the host's active color scheme, including manual theme changes.
-     Scope the compatibility colors to Cete and its nested controls. */
+.cete_shell, .cete_cfg_shell {
   ${themeVariables(defaultTheme)}
   --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 7%, transparent);
   --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 55%, transparent);
   --cete-active: var(--cete-accent-soft);
   --cete-subtle: color-mix(in srgb, var(--cete-fg) 5%, transparent);
   --cete-brand-soft: color-mix(in srgb, var(--cete-brand) 11%, transparent);
-  --dsw-alias-bg-base: var(--cete-canvas);
-  --dsw-specific-sidebar-fill: var(--cete-rail);
-  --dsw-specific-bubble: color-mix(in srgb, var(--cete-accent) 9%, var(--cete-surface));
-  --dsw-alias-bg-layer-1: var(--cete-surface);
-  --dsw-alias-bg-layer-2: var(--cete-surface);
-  --dsw-alias-bg-layer-3: var(--cete-surface-2);
-  --dsw-alias-bg-secondary: var(--cete-rail);
-  --dsw-alias-button-elevated-fill: var(--cete-surface);
-  --dsw-alias-interactive-bg-hover: var(--cete-hover);
-  --dsw-alias-label-primary: var(--cete-fg);
-  --dsw-alias-label-secondary: var(--cete-fg-2);
-  --dsw-alias-label-tertiary: var(--cete-fg-3);
-  --dsw-alias-label-caption: var(--cete-fg-4);
-  /* Code and tables sit on the same paper as the text around them. */
-  --dsw-alias-markdown-code-block: color-mix(in srgb, var(--cete-fg) 3%, transparent);
-  --dsw-alias-markdown-inline-code: color-mix(in srgb, var(--cete-fg) 7%, transparent);
-  --dsw-alias-markdown-tag: color-mix(in srgb, var(--cete-fg) 7%, transparent);
-  --dsw-alias-border-l1: var(--cete-line);
-  --dsw-alias-border-l2: var(--cete-line);
-  --dsw-alias-border-l3: var(--cete-line-strong);
-  --dsw-alias-border-l4: var(--cete-line-strong);
-  --dsw-alias-state-business-primary: var(--cete-accent);
-  --dsw-alias-state-success-primary: var(--cete-ok);
-  --dsw-alias-state-error-primary: var(--cete-err);
-  --dsw-alias-state-done-primary: var(--cete-done);
-  --cete-mono: var(--ds-font-family-code, 'Cascadia Mono', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Microsoft YaHei UI', 'PingFang SC', monospace);
-  --cete-scrim: var(--dsw-alias-bg-mask-1, #0000005c);
+  --cete-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif;
+  --cete-mono: 'Cascadia Mono', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Microsoft YaHei UI', 'PingFang SC', monospace;
+  --cete-scrim: #0000005c;
   /* A raised card, and the selected row or tab. */
   --cete-shadow-card: 0 2px 5px #19181508, 0 10px 30px -10px #19181530;
   /* Motion: color changes, things that move or open, and small one-off gestures. */
@@ -64,10 +38,10 @@ ${otherThemes}
   height: 100%;
   min-height: 0;
   display: flex;
-  background: var(--dsw-alias-bg-base);
+  background: var(--cete-canvas);
   color: var(--cete-fg);
-  font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif);
-  font-size: var(--dsh-content-font-size, 14px);
+  font-family: var(--cete-font);
+  font-size: 14px;
   overflow: hidden;
   position: relative;
   -webkit-font-smoothing: antialiased;
@@ -101,15 +75,15 @@ ${otherThemes}
   -webkit-text-fill-color: var(--cete-fg);
 }
 /* One scrollbar everywhere: thin, round and without arrows. Setting scrollbar-width or scrollbar-color brings the system's back. */
-:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar { width: 8px; height: 8px; }
-:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar-thumb {
+:is(.cete_shell, .cete_cfg_shell) ::-webkit-scrollbar { width: 8px; height: 8px; }
+:is(.cete_shell, .cete_cfg_shell) ::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--cete-fg) 18%, transparent);
   border-radius: 10px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--cete-fg) 34%, transparent); }
-:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) ::-webkit-scrollbar-track { background: transparent; }
+:is(.cete_shell, .cete_cfg_shell) ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--cete-fg) 34%, transparent); }
+:is(.cete_shell, .cete_cfg_shell) ::-webkit-scrollbar-track { background: transparent; }
 
 /* ── Generic controls ───────────────────────────────────────────────────────── */
 .cete_icon_btn {

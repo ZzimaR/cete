@@ -100,18 +100,6 @@ export const backgroundTasksStyles = `
   color: var(--cete-fg-3);
   font-size: 12px;
 }
-.cete_bg_task_steer {
-  border: none;
-  background: transparent;
-  color: var(--cete-accent);
-  cursor: pointer;
-  padding: 0 3px;
-  font-size: 12px;
-  font-weight: 500;
-}
-.cete_bg_task_steer:hover {
-  text-decoration: underline;
-}
 .cete_composer_wrap:has(.cete_bg_steer_form) > :is(.cete_composer, .cete_compose_scope) { display: none; }
 .cete_steer_recipient {
   flex: 0 0 100%;
@@ -153,17 +141,5 @@ export const backgroundTasksStyles = `
     min-height: 44px;
     min-width: 44px;
   }
-}
-.cete_bg_task_cancel {
-  border: none;
-  background: transparent;
-  color: var(--cete-fg-3);
-  cursor: pointer;
-  padding: 0 2px;
-  font-size: 13px;
-  line-height: 1;
-}
-.cete_bg_task_cancel:hover {
-  color: var(--cete-err);
 }
 `

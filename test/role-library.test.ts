@@ -67,13 +67,31 @@ test('Changing locale translates the draft itself without mutating existing role
   assert.deepEqual(makeRole('video-editor'), original)
 })
 
-test('Guided checks run two chat roles in order and keep the example out of long-term instructions', () => {
+test('Guided checks run chat roles in order and keep examples out of long-term instructions', () => {
   const guided = teams.filter(team => 'example' in team)
-  assert.deepEqual(guided.map(team => team.id).sort(), ['evidence-check', 'metric-check'])
+  assert.deepEqual(guided.map(team => team.id).sort(), ['evidence-check', 'logic-challenge', 'metric-check'])
   for (const team of guided) {
     const draft = makeTeam(team)
     assert.equal(draft.roomMode, 'once')
-    assert.deepEqual(draft.roles.map(role => role.mode), ['chat', 'chat'])
+    assert.deepEqual(draft.roles.map(role => role.mode), team.ids.map(() => 'chat'))
     assert.ok(!JSON.stringify(draft).includes(team.example))
+  }
+})
+
+test('Logic challenge assigns three localized roles without binding their names or the puzzle to the prompts', () => {
+  const team = teams.find(item => item.id === 'logic-challenge')!
+  assert.deepEqual(team.ids, ['daily-qa', 'researcher', 'editor'])
+  for (const language of ['zh', 'en']) {
+    const off = installLocaleBridge({ getLocale: () => language, subscribe: () => () => {} })
+    try {
+      const draft = makeTeam(team)
+      const briefs = team.ids.map(id => language === 'en' ? team.briefs[id].en : team.briefs[id])
+      assert.deepEqual(draft.roles.map(role => role.name), briefs.map(brief => brief.name))
+      assert.deepEqual(draft.roles.map(role => role.systemPrompt), briefs.map(brief => brief.prompt))
+      const instructions = [draft.channelMemory, ...draft.roles.map(role => role.systemPrompt)].join(' ')
+      for (const role of draft.roles) assert.ok(!instructions.includes(role.name))
+      assert.doesNotMatch(instructions, /金币|盒子|gold coin|boxes/i)
+      assert.match(t(team.example), language === 'en' ? /gold coin/ : /金币/)
+    } finally { off() }
   }
 })

@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
-import { _electron as electron } from 'playwright'
+import { launch } from './launch.mjs'
 
 const profile = mkdtempSync(join(tmpdir(), 'cete-devices-'))
 const title = 'Cete test ' + randomUUID()
@@ -72,7 +72,7 @@ const child = spawn(executable, ['-NoProfile', '-NonInteractive', '-STA', '-Comm
 })
 let app
 try {
-  app = await electron.launch({
+  app = await launch({
     executablePath, args: ['--lang=zh-CN'],
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile },
   })

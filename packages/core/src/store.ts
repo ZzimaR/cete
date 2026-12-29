@@ -38,6 +38,12 @@ export { normalizeAndValidateCwd, normalizeAndValidateExtraCwds, normalizeExtraC
 export { normalizeAvatarPreset, toPublicBot } from './storage/roster.ts'
 export type { SaveBotInput, SaveSkillInput }
 
+function availableName(bots: BotRecord[], base: string) {
+  let name = base
+  for (let n = 2; bots.some(bot => bot.name.toLowerCase() === name.toLowerCase()); n++) name = base + ' ' + n
+  return name
+}
+
 export class CeteStore {
   private readonly dir: string
   private readonly botsFile: string
@@ -51,13 +57,10 @@ export class CeteStore {
   private readonly workspacesDir: string
   readonly physicalDataDir: string
 
-  private readonly desktop: boolean
-
   /** Interface language, used for the text of roles created on the host. */
   readonly language: () => Language
 
-  constructor(dataDir: string, options?: { seedDefaults?: boolean; desktop?: boolean; language?: () => Language }) {
-    this.desktop = options?.desktop === true
+  constructor(dataDir: string, options?: { seedDefaults?: boolean; language?: () => Language }) {
     this.language = options?.language ?? (() => 'zh')
     this.dir = resolve(dataDir)
     this.botsFile = join(this.dir, 'bots.json')
@@ -299,8 +302,7 @@ export class CeteStore {
       if (current) return current
       const now = Date.now()
       const add = (item: typeof starters[number], memberIds: string[]): BotRecord => {
-        let name: string = item.name
-        for (let n = 2; bots.some(bot => bot.name.toLowerCase() === name.toLowerCase()); n++) name = item.name + ' ' + n
+        const name = availableName(bots, item.name)
         const bot: BotRecord = {
           id: item.id, name, description: item.description, avatarPreset: item.avatar,
           modelConfig: { source: 'dsh' }, memberIds, createdAtMs: now, updatedAtMs: now,
@@ -309,7 +311,7 @@ export class CeteStore {
             systemPrompt: '', avatarColor: '#7c3aed', avatarEmoji: 'P',
           } : {
             kind: 'bot' as const, mode: item.mode, avatarColor: item.color, avatarEmoji: item.name[0]!,
-            systemPrompt: this.desktop ? item.prompt[this.language()].replaceAll('DeepSeek Harness', 'Cete Desktop') : item.prompt[this.language()],
+            systemPrompt: item.prompt[this.language()],
           }),
         }
         bots.unshift(bot)
@@ -325,7 +327,7 @@ export class CeteStore {
     })
   }
 
-  saveTeamDraft(draft: TeamDraft): BotRecord[] {
+  saveTeamDraft(draft: TeamDraft, options?: { numberDuplicates: boolean }): BotRecord[] {
     return withStoreLock(this.dir, () => {
       if (!Array.isArray(draft?.roles) || draft.roles.length < 1 || draft.roles.length > 8) {
         throw new CeteError('A draft needs between one and eight roles.', 'CETE_INVALID_ARGS')
@@ -338,14 +340,15 @@ export class CeteStore {
           throw new CeteError('Each role needs a name, description of its responsibilities, and an execution mode.', 'CETE_INVALID_ARGS')
         }
         return applyBotInput(this, bots, {
-          kind: 'bot', name: role.name, description: role.description,
+          kind: 'bot', name: options?.numberDuplicates ? availableName(bots, role.name) : role.name, description: role.description,
           mode: role.mode, systemPrompt: role.systemPrompt,
           ...(typeof role.avatarPreset === 'string' && Object.hasOwn(SEA_CREATURE_PRESETS, role.avatarPreset)
             ? { avatarPreset: role.avatarPreset } : {}),
         })
       })
       const team = draft.name?.trim() ? applyBotInput(this, bots, {
-        kind: 'room', name: draft.name, description: draft.description, roomMode: draft.roomMode,
+        kind: 'room', name: options?.numberDuplicates ? availableName(bots, draft.name) : draft.name,
+        description: draft.description, roomMode: draft.roomMode,
         channelMemory: draft.channelMemory, memberIds: roles.map(role => role.id),
       }) : undefined
       atomicWriteJson(this.botsFile, bots)

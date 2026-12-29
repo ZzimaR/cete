@@ -57,7 +57,7 @@ export function AgentPageFrame({ page, title, sub, avatar, sections, changed, sa
       <button type="button" className="cete_icon_btn" title={t("返回")} aria-label={t("返回")} onClick={page.onBack}><Icon name="arrowLeft" size={17} /></button>
       {avatar}
     </>}>
-      <button type="button" className="cete_btn" onClick={page.onMessage}><Icon name="dshQueue" size={14} />{t("发消息")}</button>
+      <button type="button" className="cete_btn" onClick={page.onMessage}><Icon name="chat" size={14} />{t("发消息")}</button>
     </PageHeader>
     <Tabs look="line" className="cete_agent_tabs" label={t("智能体主页")} panel="cete-agent-panel" value={page.tab} onChange={page.setTab}
       items={tabs.map(({ id, label }) => ({ id, label: label() }))} />
@@ -78,7 +78,7 @@ export function AgentPageFrame({ page, title, sub, avatar, sections, changed, sa
   </div>
 }
 
-type Work = { id: string; at: number; title: string; note?: string; icon: 'dshQueue' | 'layers'; tone?: 'busy' | 'error'; open: () => void }
+type Work = { id: string; at: number; title: string; note?: string; icon: 'chat' | 'layers'; tone?: 'busy' | 'error'; open: () => void }
 
 const taskNote = (task: CollabTaskRecord) => ({
   pending: t("排队中"), running: t("进行中"), waiting: t("等待前置任务"), paused: t("已暂停，等你处理"),
@@ -155,7 +155,7 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
   const paused = tasks.filter(task => task.status === 'paused')
   const work: Work[] = [
     ...sessions.filter(row => row.targetId === bot.id && row.messageCount > 0).map(row => ({
-      id: row.id, at: row.lastAtMs ?? row.createdAtMs, title: titleFor(row), note: row.lastPreview, icon: 'dshQueue' as const, open: () => openSession(row),
+      id: row.id, at: row.lastAtMs ?? row.createdAtMs, title: titleFor(row), note: row.lastPreview, icon: 'chat' as const, open: () => openSession(row),
     })),
     ...tasks.map(task => ({
       id: task.id, at: task.updatedAtMs, title: task.objective, icon: 'layers' as const,

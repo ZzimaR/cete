@@ -1,4 +1,4 @@
-import { defaultDesktopPolicy, desktopPolicies, grantsWrite, type DesktopPolicy } from '@cete/contracts/desktop.ts'
+import { defaultDesktopPolicy, grantsWrite, type DesktopPolicy } from '@cete/contracts/desktop.ts'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { createTurnRunner, type LocalTurn } from '@cete/core/runtime/agent.ts'
 import { createToolRegistry } from '@cete/core/tools/registry.ts'
@@ -22,7 +22,7 @@ export function desktopTool(tool: Tool, approve: Approve): Tool | undefined {
   if (tool.name === 'cete_bot_list' || tool.name === 'cete_history') return tool
   if (tool.name !== 'cete_bot_manage') return
   // The host deadline covers the store operation alone. Human approval uses the turn's cancellation signal.
-  return { ...tool, timeoutMs: undefined, description: 'Create or update a Cete bot or team. Use default model and managed workspace.',
+  return { ...tool, timeoutMs: undefined,
     async execute(args, exec) {
       if (!['create', 'update'].includes(String(args.action)) || args.cwd !== undefined || args.extraCwds !== undefined ||
           args.workspaceWriteCwds !== undefined || args.model || args.provider) throw Error('请在角色编辑器中执行此操作。')
@@ -44,12 +44,6 @@ interface AgentOptions {
   agentOptions: Omit<Input, 'messages'>
   signal: AbortSignal
   setup: (ctx: unknown) => Promise<void>
-}
-
-export const permissions = {
-  names: desktopPolicies,
-  set: (session: { policy: DesktopPolicy }, policy: DesktopPolicy) => { session.policy = policy },
-  current: (session: { policy: DesktopPolicy }) => session.policy,
 }
 
 interface LocalAgentOptions {

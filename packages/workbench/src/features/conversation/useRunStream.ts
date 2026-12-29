@@ -264,7 +264,7 @@ export function useRunStream(
         const seconds = Math.ceil(next.active.recoveryRemainingMs / 1000)
         const label = seconds > 0
           ? t("正在核对执行状态，{seconds} 秒后重新检查。", { seconds })
-          : t("正在核对原宿主状态，待发消息将按顺序继续。")
+          : t("正在核对任务状态，待发消息将按顺序继续。")
         setRunForId(id, { targetId: target.id, speakerId: target.id, phase: 'waiting', waiting: true, recovering: true, label })
         setSendingForId(id, true)
       } else if (next.active) {

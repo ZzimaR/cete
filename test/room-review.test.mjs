@@ -37,9 +37,9 @@ async function until(check) {
   }
 }
 
-function setup(t, execute, jobs) {
+function setup(t, execute) {
   const dir = testTempDir(t, 'cete-room-review-')
-  const { runtime, store } = deliveryHost(dir, execute, jobs)
+  const { runtime, store } = deliveryHost(dir, execute)
   trackDisposable(t, runtime)
   const [worker, reviewer, other] = ['Writer', 'Editor', 'Reader'].map(name =>
     store.saveBot({ name, kind: 'bot', mode: 'agent' }))
@@ -110,7 +110,7 @@ for (const limit of [0, 1]) test('Reviewer can withdraw a disputed example after
 })
 
 test('HTTP dependency chains wait for independent review before releasing successors', async t => {
-  const { createCeteFetchRoutes } = await import('../packages/dsh-plugin/lib/index.js')
+  const { createCeteFetchRoutes } = await import('../packages/core/src/host.ts')
   let release
   const gate = new Promise(resolve => { release = resolve })
   t.after(() => release())
@@ -196,7 +196,7 @@ test('Room review sends only one task and only publishes the revised delivery', 
   assert.doesNotMatch(messages, /first draft/)
   assert.match(messages, /@Editor 已只读验收/)
   assert.equal(runtime.tasks.inbox.list().filter(i => i.kind === 'task_completed').length, 1)
-  const { createCeteFetchRoutes } = await import('../packages/dsh-plugin/lib/index.js')
+  const { createCeteFetchRoutes } = await import('../packages/core/src/host.ts')
   const route = createCeteFetchRoutes(runtime).find(r => r.path === '/api/cete/tasks')
   const read = () => route.fetch(new Request(`http://localhost/api/cete/tasks?reviewTask=${task.id}&conversationId=${room.id}`))
   store.appendMessage(room.id, { role: 'user', text: 'unrelated follow-up' })
@@ -342,7 +342,7 @@ test('A direct progress request and resume command respect the review stage', as
 })
 
 test('A stale resume-review action cannot silently restart a worker after steering', async t => {
-  const { createCeteFetchRoutes } = await import('../packages/dsh-plugin/lib/index.js')
+  const { createCeteFetchRoutes } = await import('../packages/core/src/host.ts')
   let edits = 0
   const { runtime, input } = setup(t, async ({ prompt }) => {
     if (prompt.includes('[Independent read-only review]')) return edits === 1 ? 'invalid' : accepted
@@ -393,29 +393,6 @@ test('Interrupted review still checks the sealed file before asking for a new vo
   assert.equal(runtime.tasks.runs.artifacts(id), undefined)
   assert.equal(edits, 1)
   assert.equal(votes, 2)
-})
-
-test('Guidance during background settlement reaches the next worker turn', async t => {
-  const waiting = Promise.withResolvers()
-  const done = Promise.withResolvers()
-  const jobs = {
-    get: (id, owner) => ({ id, owner, label: 'check', kind: 'bash', status: 'running' }),
-    wait() { waiting.resolve(); return done.promise },
-  }
-  const { runtime, input } = setup(t, async ({ prompt, tool, cwd }) => {
-    if (prompt.includes('[Independent read-only review]')) return accepted
-    const revised = prompt.includes('new condition')
-    await tool('bash', { command: 'check' }, async () => ({ value: revised
-      ? { cwd, kind: 'foreground', exitCode: 0 }
-      : { cwd, kind: 'background', jobId: 'first' } }))
-    return revised ? 'revised' : 'original'
-  }, jobs)
-  const { id } = runtime.dispatchAsyncTask({ ...input, objective: 'write memo\nCheck command: check' })
-  await waiting.promise
-  runtime.steerAsyncTask(id, 'new condition')
-  done.resolve({ status: 'cancelled' })
-  await until(() => ['completed', 'paused'].includes(runtime.tasks.getTask(id).status))
-  assert.equal(runtime.tasks.getTask(id).result, 'revised')
 })
 
 test('Steering invalidates a pending review and cancellation discards a late approval', async t => {
@@ -483,7 +460,7 @@ test('Removing a reviewer before a queued task starts prevents worker side effec
 test('Host checks use the exact native command and current file, reject spoofed stdout, and expose proof only in the right room', async t => {
   const { writeFileSync } = await import('node:fs')
   const { join } = await import('node:path')
-  const { createCeteFetchRoutes } = await import('../packages/dsh-plugin/lib/index.js')
+  const { createCeteFetchRoutes } = await import('../packages/core/src/host.ts')
   let attempts = 0, reviews = 0, workspace
   const { runtime, room, store, input } = setup(t, async ({ prompt, tool, cwd }) => {
     workspace = cwd
@@ -575,7 +552,7 @@ test('An uncertain parallel check blocks repair even if another check failed fir
     const {join} = await import('node:path')
     writeFileSync(join(cwd,'app.js'),'revision')
     for (const command of ['unit','full']) await tool('pwsh',{command},async()=>({
-      value:{cwd,kind:'foreground',exitCode:1,timedOut:command==='full'}
+      value:{cwd,kind:'foreground',exitCode:1,stopped:command==='full'}
     }))
     return 'not verified'
   })

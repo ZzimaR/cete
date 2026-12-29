@@ -1,3 +1,4 @@
+import type { CeteStatusSnapshot } from '@cete/contracts/types.ts'
 import { t } from '../../i18n/index.ts'
 
 export function modelLabel(id: string): string {
@@ -24,4 +25,9 @@ export const LONG_MODEL_LIST = 8
 export function matchesModel(model: { id: string; name: string; providerName: string }, query: string) {
   const text = [model.id, modelName(model), model.providerName, t(model.providerName)].join(' ').toLowerCase()
   return query.toLowerCase().split(/\s+/).every(word => text.includes(word))
+}
+
+/** Models are listed but none of them can be used yet. */
+export function modelsUnavailable(status: CeteStatusSnapshot | null | undefined) {
+  return Boolean(status?.models.length && status.models.every(model => model.available === false))
 }

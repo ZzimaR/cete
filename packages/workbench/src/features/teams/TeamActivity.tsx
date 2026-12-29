@@ -94,7 +94,7 @@ export function TeamActivity({
                   </div>
                   <button
                     type="button"
-                    className="cete_activity_open_btn"
+                    className="cete_btn cete_btn_sm"
                     onClick={() => selectItem(item.roomId, item.sessionId)}
                     title={t("打开来源群聊「{name}」", { name: item.roomName })}
                   >

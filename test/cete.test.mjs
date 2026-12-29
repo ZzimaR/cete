@@ -2,44 +2,12 @@ import { afterTest, testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
-import vm from 'node:vm'
 
-import {
-  CeteError,
-  CeteRuntime,
-  CeteStore,
-  Config,
-  createCeteFetchRoutes,
-  extractExplicitRoomMentions,
-  normalizeAndValidateCwd,
-  registerCeteTools,
-  resolveRoomMentionedMembers,
-} from '../packages/dsh-plugin/lib/index.js'
-
-const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../packages/dsh-plugin')
-
-test('the plugin ships its own public API without private workspace imports', async () => {
-  const plugin = await import('../packages/dsh-plugin/lib/index.js')
-  const shared = await import('../packages/contracts/src/types.ts')
-  for (const name of Object.keys(shared)) {
-    assert.ok(Object.hasOwn(plugin, name), `Missing runtime export ${name}`)
-    assert.equal(typeof plugin[name], typeof shared[name], name)
-  }
-  const root = resolve(PLUGIN_ROOT, '../..')
-  assert.equal(existsSync(join(root, 'src')), false)
-  assert.equal(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).private, true)
-  const pkg = JSON.parse(readFileSync(join(PLUGIN_ROOT, 'package.json'), 'utf8'))
-  for (const file of pkg.files.filter(name => name.startsWith('lib/'))) {
-    const source = readFileSync(join(PLUGIN_ROOT, file), 'utf8')
-    assert.doesNotMatch(source, /(?:from\s*|(?:import|require)\s*\(?\s*)['"]@cete\//, file)
-  }
-  const declarations = readFileSync(join(PLUGIN_ROOT, pkg.types), 'utf8')
-  assert.match(declarations, /\bAcceptancePolicy\b/)
-  assert.doesNotMatch(declarations, /['"]\.\.\//)
-})
+import { CeteError } from '../packages/core/src/errors.ts'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes, normalizeAndValidateCwd, registerCeteTools } from '../packages/core/src/host.ts'
+import { extractExplicitRoomMentions, resolveRoomMentionedMembers } from '../packages/core/src/collaboration/router.ts'
 
 function createMockCtx(overrides = {}) {
   const registeredTools = []
@@ -66,8 +34,6 @@ function createMockCtx(overrides = {}) {
       currentSelection: () => ({ provider: 'mock-provider', model: 'mock-1' }),
     },
     agents: overrides.agents,
-    permissionPresets: overrides.permissionPresets,
-    jobs: overrides.jobs,
   }
 
   return {
@@ -85,47 +51,21 @@ function createMockCtx(overrides = {}) {
   }
 }
 
-function permissionFixture(t) {
+test('An agent permission is checked when saved and handed to each new session', async t => {
   const dir = testTempDir(t, 'cete-permissions-')
   const store = new CeteStore(dir, { seedDefaults: false })
   const started = []
-  const disposed = []
-  const presets = {
-    names: ['read-only', 'workspace-write', 'danger-full-access', 'custom'],
-    resolve(name) {
-      return { sandbox: name === 'auto' ? 'danger-full-access' : name, approval: name === 'danger-full-access' ? 'never' : 'ask' }
-    },
-    set(session, name) { session.permission = name },
-    current(session) { return session.permission },
-  }
-  const ctx = createMockCtx({
-    permissionPresets: presets,
-    agents: {
-      async create(opts) {
-        const session = { id: opts.sessionId, permission: 'host-default' }
-        return {
-          agent: {
-            session, ctx: {},
-            followup() { started.push({ ...session }) },
-            async whenIdle() {},
-          },
-          dispose() { disposed.push(session.id) },
-        }
-      },
-    },
-  })
+  const ctx = createMockCtx({ agents: { async create({ sessionId, meta }) {
+    started.push({ id: sessionId, permission: meta.cetePermission })
+    return { agent: { id: sessionId, ctx: {}, session: {}, followup() {}, async whenIdle() {}, cancel() {} }, dispose() {} }
+  } } })
   const runtime = trackDisposable(t, new CeteRuntime(ctx, store, { backgroundModelMode: 'off' }))
   const saveRoute = createCeteFetchRoutes(runtime).find(route => route.path === '/api/cete/bots-save')
-  const save = body => saveRoute.fetch(new Request('http://localhost/api/cete/bots-save', {
-    method: 'POST', body: JSON.stringify(body),
-  }))
-  return { store, runtime, presets, started, disposed, save, dir }
-}
-
-test('Agent permissions are host-advertised, persisted, scoped to each new session and resettable', async t => {
-  const { store, runtime, presets, started, save, dir } = permissionFixture(t)
-  assert.deepEqual((await runtime.getStatus()).permissionPresets, ['read-only', 'workspace-write', 'danger-full-access'])
+  const save = body => saveRoute.fetch(new Request('http://localhost/api/cete/bots-save', { method: 'POST', body: JSON.stringify(body) }))
   const input = { name: 'Reader', mode: 'agent', permissionPreset: 'read-only' }
+  for (const bad of [{ permissionPreset: 'custom' }, { mode: 'chat' }, { kind: 'room' }]) {
+    assert.equal((await save({ ...input, ...bad })).status, 400)
+  }
   const saved = await save(input)
   assert.equal(saved.status, 200)
   const { bot } = await saved.json()
@@ -137,53 +77,13 @@ test('Agent permissions are host-advertised, persisted, scoped to each new sessi
   await runtime.ask({ botIdOrName: room.id, text: 'Use your own settings' })
   assert.deepEqual(started.map(s => s.permission), ['read-only', 'workspace-write'])
   assert.notEqual(started[0].id, started[1].id)
-  presets.names.push('auto')
-  assert.ok((await runtime.getStatus()).permissionPresets.includes('auto'))
   for (const permissionPreset of ['danger-full-access', 'auto', null]) {
-    const result = await save({ ...input, id: bot.id, permissionPreset })
-    assert.equal(result.status, 200)
+    assert.equal((await save({ ...input, id: bot.id, permissionPreset })).status, 200)
     await runtime.ask({ botIdOrName: bot.id, text: 'Check' })
-    assert.equal(started.at(-1).permission, permissionPreset ?? 'host-default')
+    assert.equal(started.at(-1).permission, permissionPreset ?? undefined)
   }
   assert.equal(store.requireBot(bot.id).permissionPreset, undefined)
   assert.equal(store.requireBot(writer.id).permissionPreset, 'workspace-write')
-})
-
-test('Unavailable or unconfirmed permissions prevent execution without falling back to broader access', async t => {
-  const { store, runtime, presets, started, disposed, save } = permissionFixture(t)
-  const input = { name: 'Review', mode: 'agent', permissionPreset: 'auto' }
-  assert.equal((await save(input)).status, 400)
-  assert.equal((await save({ ...input, permissionPreset: 'custom' })).status, 400)
-  assert.equal((await save({ ...input, mode: 'chat', permissionPreset: 'read-only' })).status, 400)
-  assert.equal((await save({ ...input, kind: 'room', permissionPreset: 'workspace-write' })).status, 400)
-  presets.names.push('auto')
-  assert.equal((await save(input)).status, 200)
-  presets.names.pop()
-  const bot = store.requireBot('Review')
-  const ask = () => runtime.ask({ botIdOrName: bot.id, text: 'Check' })
-  await assert.rejects(ask, { code: 'CETE_AGENT_UNAVAILABLE' })
-  presets.names.push('auto')
-  presets.set = () => {}
-  await assert.rejects(ask, { code: 'CETE_AGENT_UNAVAILABLE' })
-  assert.equal(started.length, 0)
-  presets.set = () => { throw new Error('service failed') }
-  await assert.rejects(ask, /智能体的执行权限/)
-  assert.equal(disposed.length, 3)
-  presets.resolve = () => ({ sandbox: 'danger-full-access', approval: 'never' })
-  assert.deepEqual(runtime.getPermissionPresets(), ['danger-full-access'])
-})
-
-test('package manifest & cordis.patch.yml match DSH bundle/client contract', () => {
-  const pkg = JSON.parse(readFileSync(join(PLUGIN_ROOT, 'package.json'), 'utf8'))
-  assert.equal(pkg.name, 'dsh-cete')
-  assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
-  assert.equal(pkg.dsh?.client?.platform, 'web')
-  assert.equal(pkg.exports?.['./client'], './lib/client.js')
-  assert.ok(pkg.engines?.dsh, 'engines.dsh must be declared for dsh plugin add')
-  const patch = readFileSync(join(PLUGIN_ROOT, 'cordis.patch.yml'), 'utf8')
-  assert.match(patch, /id:\s*cete/)
-  assert.match(patch, /name:\s*dsh-cete/)
-  assert.ok(Config, 'Schemastery Config schema must be exported')
 })
 
 test('CeteStore starts with the butler, redacts secrets, and manages history & attachments', t => {
@@ -245,7 +145,7 @@ test('CeteStore starts with the butler, redacts secrets, and manages history & a
   assert.deepEqual(updatedRoom?.memberIds, [])
 })
 
-test('CeteRuntime runs DSH chat turns, room @mentions, custom OpenAI SSE, agent mode, and ctx.jobs', async t => {
+test('CeteRuntime runs chat turns, room @mentions, custom OpenAI SSE and agent mode', async t => {
   const dir = testTempDir(t, 'dsh-cete-test-')
   let customServer
   try {
@@ -314,21 +214,7 @@ test('CeteRuntime runs DSH chat turns, room @mentions, custom OpenAI SSE, agent 
       },
     }
 
-    const startedJobs = []
-    const mockJobs = {
-      start(spec) {
-        const jobId = `cete-test-${startedJobs.length + 1}`
-        const hooks = spec.run({
-          id: jobId,
-          append() {},
-          updateProgress() {},
-        })
-        startedJobs.push({ jobId, spec, hooks })
-        return jobId
-      },
-    }
-
-    const ctx = createMockCtx({ agents: mockAgents, jobs: mockJobs })
+    const ctx = createMockCtx({ agents: mockAgents })
     const store = new CeteStore(dir, { seedDefaults: false })
     const runtime = trackDisposable(t, new CeteRuntime(ctx, store))
 
@@ -342,7 +228,7 @@ test('CeteRuntime runs DSH chat turns, room @mentions, custom OpenAI SSE, agent 
     const botAgent = store.saveBot({ name: 'Worker', kind: 'bot', mode: 'agent', systemPrompt: 'Use tools.' })
     const room = store.saveBot({ name: 'Council', kind: 'room', memberIds: [botA.id, botB.id] })
 
-    // 1. DSH chat mode
+    // 1. Chat mode
     const res1 = await runtime.ask({ botIdOrName: botA.id, text: 'hello alpha' })
     assert.equal(res1.replies.length, 1)
     assert.equal(res1.replies[0].text, 'Echo(mock-1): hello alpha')
@@ -360,7 +246,7 @@ test('CeteRuntime runs DSH chat turns, room @mentions, custom OpenAI SSE, agent 
     assert.equal(agentEvents.filter(e => e.type === 'text-delta').map(e => e.delta).join(''), 'Working\n\nDone')
     assert.equal(agentEvents.filter(e => e.type === 'reasoning-delta').map(e => e.delta).join(''), 'inspect')
     assert.equal(agentDisposed, true)
-    assert.deepEqual(agentRestrictions, [{ deny: ['cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question', 'wait_agent'] }])
+    assert.deepEqual(agentRestrictions, [{ deny: ['cete_bot_manage'] }])
 
     // 4. Room targeted @mention vs broadcast
     assert.deepEqual(resolveRoomMentionedMembers('问一下 @Beta 这个怎么看', [botA, botB]).map(b => b.name), ['Beta'])
@@ -370,13 +256,6 @@ test('CeteRuntime runs DSH chat turns, room @mentions, custom OpenAI SSE, agent 
 
     const roomAll = await runtime.ask({ botIdOrName: room.id, text: '大家怎么看？' })
     assert.deepEqual(roomAll.replies.map(r => r.senderName), ['Alpha'], 'invalid router response falls back to one member')
-
-    // 5. Background ctx.jobs dispatch
-    const bg = runtime.tryStartBackgroundJob({ botIdOrName: botA.id, text: 'async task' })
-    assert.ok(bg?.jobId)
-    const outcome = await startedJobs[0].hooks.done
-    assert.equal(outcome.status, 'completed')
-    assert.match(outcome.result, /Echo\(mock-1\): async task/)
   } finally {
     if (customServer?.listening) {
       await new Promise((resolve, reject) => {
@@ -387,71 +266,21 @@ test('CeteRuntime runs DSH chat turns, room @mentions, custom OpenAI SSE, agent 
   }
 })
 
-test('all 8 cete_* tools execute cleanly and produce structured outputs & presentationMeta', async t => {
-  const dir = testTempDir(t, 'dsh-cete-test-')
+test('the shared cete_* tools execute cleanly and produce structured outputs', async t => {
   const ctx = createMockCtx()
-  const store = new CeteStore(dir)
-  const runtime = trackDisposable(t, new CeteRuntime(ctx, store))
-  registerCeteTools(ctx, runtime)
-
-  assert.equal(ctx.registeredTools.length, 8)
-  const byName = new Map(ctx.registeredTools.map(t => [t.name, t]))
-
-  const status = await byName.get('cete_status').execute({}, { signal: new AbortController().signal })
-  assert.equal(status.ok, true)
-  assert.equal(status.botsCount, 1)
-
-  const created = await byName.get('cete_bot_manage').execute({
-    action: 'create',
-    name: 'QA Bot',
-    mode: 'chat',
-    description: 'Test engineer',
-  }, { signal: new AbortController().signal })
-  assert.equal(created.name, 'QA Bot')
-
-  const asked = await byName.get('cete_ask').execute({
-    bot: 'QA Bot',
-    text: 'write a test',
-    wait: true,
-  }, { signal: new AbortController().signal })
-  assert.equal(asked.status, 'done')
-  assert.match(asked.reply, /Echo\(mock-1\): write a test/)
-
-  const meta = byName.get('cete_ask').output.presentationMeta({ text: 'write a test' }, asked)
-  assert.equal(meta.card, 'cete_ask')
-  assert.equal(meta.botName, 'QA Bot')
-
-  const tmpFile = join(dir, 'sample.txt')
-  writeFileSync(tmpFile, 'sample file body', 'utf8')
-  const uploaded = await byName.get('cete_attachment_upload').execute({ filePath: tmpFile }, { signal: new AbortController().signal })
-  assert.equal(uploaded.fileName, 'sample.txt')
-
-  const downloaded = await byName.get('cete_attachment_download').execute({ attachmentId: uploaded.id }, { signal: new AbortController().signal })
-  assert.equal(downloaded.previewText, 'sample file body')
-})
-
-test('attachment saves reject local collisions and preserve native version checks', async t => {
-  const dir = testTempDir(t, 'dsh-cete-files-')
-  const ctx = createMockCtx()
-  const store = new CeteStore(dir)
+  const store = new CeteStore(testTempDir(t, 'cete-test-'))
   registerCeteTools(ctx, trackDisposable(t, new CeteRuntime(ctx, store)))
-  const attachment = store.saveAttachmentBuffer('example.txt', Buffer.from('first'), 100)
-  const download = ctx.registeredTools.find(tool => tool.name === 'cete_attachment_download')
-  const args = { attachmentId: attachment.id, saveTo: join(dir, 'target.txt') }
-  await download.execute(args, {})
-  writeFileSync(args.saveTo, 'someone else')
-  await assert.rejects(download.execute(args, {}), /文件冲突/)
-  assert.equal(readFileSync(args.saveTo, 'utf8'), 'someone else')
-  const intents = []
-  const fs = {
-    async resolve(displayPath) { return { displayPath } },
-    async writeText(_path, _content, intent) { intents.push(intent) },
-  }
-  const exec = { agent: { ctx: { get: key => key === 'fs' ? fs : undefined }, session: { meta: { cwd: dir } } } }
-  await download.execute(args, exec)
-  ctx.waterfall = async () => ({ kind: 'replaceIfVersion', version: 'v1' })
-  await download.execute(args, exec)
-  assert.deepEqual(intents, [{ kind: 'createIfAbsent' }, { kind: 'replaceIfVersion', version: 'v1' }])
+  const byName = new Map(ctx.registeredTools.map(tool => [tool.name, tool]))
+  assert.deepEqual([...byName.keys()].sort(), ['cete_bot_list', 'cete_bot_manage', 'cete_history'])
+  const signal = new AbortController().signal
+  const manage = byName.get('cete_bot_manage')
+  const created = await manage.execute({ action: 'create', name: 'QA Bot', mode: 'chat', description: 'Test engineer' }, { signal })
+  assert.equal(created.name, 'QA Bot')
+  await manage.execute({ action: 'update', id: created.id, description: 'Writes tests' }, { signal })
+  await assert.rejects(manage.execute({ action: 'delete', id: created.id }, { signal }))
+  assert.equal(store.requireBot(created.id).description, 'Writes tests')
+  const { bots } = await byName.get('cete_bot_list').execute({ kind: 'bot' }, { signal })
+  assert.ok(bots.some(bot => bot.id === created.id))
 })
 
 test('Connection Fetch routes serve JSON, SSE streaming, and safe SVG attachment headers', async t => {
@@ -468,18 +297,6 @@ test('Connection Fetch routes serve JSON, SSE streaming, and safe SVG attachment
   assert.equal(statusRes.status, 200)
   const statusJson = await statusRes.json()
   assert.equal(statusJson.ok, true)
-
-  const preview = byPath.get('/api/cete/workbench-preview')
-  for (const lang of ['zh', 'en']) {
-    const response = await preview.fetch(new Request(`http://localhost/api/cete/workbench-preview?lang=${lang}`))
-    assert.equal(response.headers.get('content-type'), 'image/png')
-    const file = new URL(`../docs/screenshots/${lang === 'en' ? 'en/' : ''}butler-home.png`, import.meta.url)
-    assert.deepEqual(Buffer.from(await response.arrayBuffer()), readFileSync(file))
-  }
-
-  const diagram = await byPath.get('/api/cete/diagram').fetch(new Request('http://localhost/api/cete/diagram'))
-  assert.match(diagram.headers.get('content-type'), /^text\/javascript/)
-  assert.match(await diagram.text(), /ceteDrawDiagram/)
 
   // Upload SVG and verify sandbox CSP + nosniff + attachment disposition
   const svgBase64 = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>').toString('base64')
@@ -537,128 +354,6 @@ test('a provider override chooses a model from that provider', async t => {
   }))
   const result = await runtime.ask({ botIdOrName: bot.id, text: 'Check the override' })
   assert.equal(result.replies[0].modelUsed, 'beta/beta-chat')
-})
-
-test('smart route selection falls back from unavailable deepseek-official to signed-in deepseek-account', async t => {
-  const dir = testTempDir(t, 'dsh-cete-test-')
-  const prevKey = process.env.DEEPSEEK_API_KEY
-  delete process.env.DEEPSEEK_API_KEY
-  try {
-    const calledProviders = []
-    const ctx = {
-      tools: { register: () => () => {} },
-      effect() {},
-      get(key) {
-        if (key === 'deepseekAccount') {
-          return { getState: async () => ({ status: 'credential-stored' }) }
-        }
-        if (key === 'credentials') {
-          return { resolve: async () => undefined }
-        }
-        if (key === 'agentDefaultModel') {
-          return { currentSelection: () => ({ provider: 'deepseek-official', model: 'deepseek-flash' }) }
-        }
-        if (key === 'llm') {
-          return {
-            listProviders: () => [
-              { id: 'deepseek-official', name: 'DeepSeek' },
-              { id: 'deepseek-account', name: 'DeepSeek Account' },
-            ],
-            listModels: async (provider) => [
-              { provider, id: 'deepseek-flash', name: 'DeepSeek-V4.1-Flash' },
-            ],
-            async *stream(opts) {
-              calledProviders.push(opts.provider)
-              yield { type: 'text-delta', index: 0, text: `ok via ${opts.provider}` }
-              yield { type: 'finish', reason: { kind: 'stop' } }
-            },
-          }
-        }
-        return undefined
-      },
-    }
-
-    const store = new CeteStore(dir, { seedDefaults: false })
-    const bot = store.saveBot({ name: 'SmartBot', kind: 'bot', mode: 'chat' })
-    const runtime = trackDisposable(t, new CeteRuntime(ctx, store))
-
-    const status = await runtime.getStatus()
-    assert.equal(status.defaultSelection?.provider, 'deepseek-account')
-    const officialModel = status.models.find(m => m.provider === 'deepseek-official')
-    const accountModel = status.models.find(m => m.provider === 'deepseek-account')
-    assert.equal(officialModel?.available, false)
-    assert.equal(accountModel?.available, true)
-
-    const res = await runtime.ask({ botIdOrName: bot.id, text: 'hi' })
-    assert.deepEqual(calledProviders, ['deepseek-account'])
-    assert.equal(res.replies[0].text, 'ok via deepseek-account')
-  } finally {
-    if (prevKey !== undefined) process.env.DEEPSEEK_API_KEY = prevKey
-  }
-})
-
-test('lib/client.js loads via window.__ModuleLoader__ and registers all DSH UI slots', t => {
-  const code = readFileSync(join(PLUGIN_ROOT, 'lib', 'client.js'), 'utf8')
-  let loaded = null
-  const sandbox = {
-    window: {
-      __ModuleLoader__: {
-        load(reg) { loaded = reg },
-      },
-    },
-    console,
-    setTimeout,
-    clearTimeout,
-  }
-  vm.runInNewContext(code, sandbox)
-  assert.ok(loaded, 'window.__ModuleLoader__.load should be called')
-  assert.equal(loaded.id, 'dsh-cete')
-  assert.equal(typeof loaded.factory, 'function')
-
-  const fakeReact = {
-    Fragment: Symbol('Fragment'),
-    createElement: () => null,
-    createContext: value => ({ Provider: () => null, value }),
-    useState: (init) => [init, () => {}],
-    useEffect: () => {},
-    useCallback: (fn) => fn,
-    useRef: (init) => ({ current: init }),
-  }
-  const fakeJsx = {
-    Fragment: fakeReact.Fragment,
-    jsx: () => null,
-    jsxs: () => null,
-  }
-
-  const exportsObj = loaded.factory((id) => {
-    if (id === 'react') return fakeReact
-    if (id === 'react/jsx-runtime') return fakeJsx
-    throw new Error(`Unexpected require in client bundle: ${id}`)
-  })
-
-  assert.equal(exportsObj.name, 'dsh-cete')
-  assert.deepEqual([...exportsObj.inject], ['slots'])
-  assert.equal(typeof exportsObj.apply, 'function')
-
-  const slotRegistrations = []
-  const fakeClientCtx = {
-    slots: {
-      inject(_name, cb) { return cb() },
-      register(opts) { slotRegistrations.push(opts); return () => {} },
-    },
-    effect(fn) { fn() },
-    inject() {},
-  }
-  exportsObj.apply(fakeClientCtx)
-
-  assert.ok(slotRegistrations.some(r => r.name === 'sidebar.panellist' && r.id === 'cete'))
-  assert.ok(slotRegistrations.some(r => r.name === 'main' && r.key === 'cete'))
-  assert.ok(slotRegistrations.some(r => r.name === 'plugins.bundle.config' && r.key === 'dsh-cete'))
-  const toolViews = slotRegistrations.filter(r => r.name === 'tool.call.toolview')
-  const ctx = createMockCtx()
-  const store = new CeteStore(testTempDir(t, 'cete-tool-cards-'))
-  registerCeteTools(ctx, trackDisposable(t, new CeteRuntime(ctx, store)))
-  assert.deepEqual(toolViews.map(slot => slot.key).sort(), ctx.registeredTools.map(tool => tool.name).sort())
 })
 
 test('Only explicit mentions in prose identify members, in order and without duplicates', () => {
@@ -1197,7 +892,6 @@ test('room explicit shared cwd overrides bot cwd, managed Cete dir fallback, and
   // 3. Room with explicit cwd overrides bot's own cwd
   await runtime.ask({ botIdOrName: roomWithCwd.id, text: 'hi' })
   assert.equal(seenMetas[2].cwd, resolve(roomCwd))
-  assert.match(seenSystems[2], /not a security sandbox/i)
 
   // 4. Room without explicit cwd falls back to managed Cete room dir (overrides bot cwd)
   await runtime.ask({ botIdOrName: roomManaged.id, text: 'hi' })
@@ -1444,96 +1138,6 @@ test('route errors stay per-speaker in rooms, DM budget & depth are bounded, can
   await assert.rejects(
     () => rootDmTool.execute({ bot: 'DmAgent2', message: 'over budget' }, { signal: new AbortController().signal }),
     (err) => err instanceof CeteError && err.code === 'CETE_INVALID_ARGS',
-  )
-})
-
-test('native DSH approval compatibility: parentSession forwarding, agent/error surfacing, and ApprovalError step detail', async t => {
-  const dir = testTempDir(t, 'dsh-cete-test-')
-  const seenMetas = []
-  let mode = 'approval-denied'
-  const ctx = createMockCtx({
-    agents: {
-      async create(opts) {
-        seenMetas.push(opts.meta)
-        const listeners = new Map()
-        const agent = {
-          id: opts.sessionId,
-          ctx: {
-            on(event, fn) { listeners.set(event, fn); return () => listeners.delete(event) },
-            get(k) {
-              if (k === 'systemPrompt') return { section: () => () => {} }
-              if (k === 'tools') return { restrict: () => () => {}, register: () => () => {} }
-              return undefined
-            },
-          },
-          followup() {},
-          async whenIdle() {
-            const onEvent = listeners.get('session/event')
-            if (mode === 'approval-denied') {
-              onEvent?.(null, { type: 'tool/call', data: { callId: 'c1', name: 'bash', arguments: '{"cmd":"rm -rf"}' } })
-              onEvent?.(null, {
-                type: 'tool/result',
-                data: {
-                  message: { toolCallId: 'c1', isError: true, content: [] },
-                  error: { name: 'ApprovalError', code: 'APPROVAL_REJECTED', reason: 'the user rejected tool "bash"' },
-                },
-              })
-              onEvent?.(null, {
-                type: 'assistant/message',
-                data: { message: { content: [{ type: 'text', text: 'Stopped because user rejected approval.' }] } },
-              })
-            } else if (mode === 'acl') {
-              onEvent(null, { type: 'tool/call', data: { callId: 'acl', name: 'pwsh', arguments: '{}' } })
-              onEvent(null, {
-                type: 'tool/result',
-                data: {
-                  message: { toolCallId: 'acl', isError: true, content: 'x'.repeat(600) },
-                  error: { code: 'SANDBOX_PREPARATION_FAILED', message: 'SetNamedSecurityInfoW failed (Win32 5): grantWrite' },
-                },
-              })
-              onEvent(null, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Done' }] } } })
-            } else if (mode === 'turn-error') {
-              onEvent?.(null, {
-                type: 'turn/end',
-                data: { turn: 1, reason: { kind: 'error', error: { message: 'Upstream 503' } } },
-              })
-            }
-          },
-          cancel() {},
-        }
-        await opts.setup?.(agent.ctx, agent)
-        return { agent, async dispose() {} }
-      },
-    },
-  })
-  const store = new CeteStore(dir, { seedDefaults: false })
-  const runtime = trackDisposable(t, new CeteRuntime(ctx, store))
-  registerCeteTools(ctx, runtime)
-  const bot = store.saveBot({ name: 'OpsBot', kind: 'bot', mode: 'agent' })
-
-  // 1. cete_ask forwards exec.agent.id as parentSession for DSH native approval routing
-  const askTool = ctx.registeredTools.find(t => t.name === 'cete_ask')
-  const out = await askTool.execute(
-    { bot: 'OpsBot', text: 'run task', wait: true },
-    { signal: new AbortController().signal, agent: { id: 'parent-session-42' } },
-  )
-  assert.equal(out.status, 'done')
-  assert.equal(seenMetas[0].parentSession, 'parent-session-42')
-  assert.equal(seenMetas[0].delegationDepth, 1)
-  const savedMsg = store.getMessages(bot.id, { limit: 5 }).at(-1)
-  assert.equal(savedMsg?.steps?.[0]?.status, 'error')
-  assert.match(savedMsg?.steps?.[0]?.resultPreview || '', /APPROVAL_REJECTED/)
-
-  assert.equal(savedMsg.steps[0].permissionIssue, undefined)
-  mode = 'acl'
-  await runtime.ask({ botIdOrName: bot.id, text: 'show directory' })
-  assert.equal(store.getMessages(bot.id, { limit: 5 }).at(-1).steps[0].permissionIssue, 'workspace')
-
-  // 2. turn/end error must throw CETE_RUN_FAILED instead of silently returning empty completion
-  mode = 'turn-error'
-  await assert.rejects(
-    () => runtime.ask({ botIdOrName: bot.id, text: 'trigger turn error' }),
-    (err) => err instanceof CeteError && err.code === 'CETE_RUN_FAILED' && /Upstream 503/.test(err.message),
   )
 })
 

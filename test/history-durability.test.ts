@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { CeteStore } from '../packages/core/src/host.ts'
 import { testTempDir } from './fixtures/cleanup.ts'
 
 const msg = (text: string) => ({ role: 'user', text, status: 'done' } as const)

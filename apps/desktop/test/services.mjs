@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { _electron as electron } from 'playwright'
+import { launch } from './launch.mjs'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
 
@@ -16,10 +16,15 @@ await runtime.dispose()
 const credential = 'fixture-only-987654'
 const names = []
 let calls = 0
+const otherRequests = []
 const server = createServer(async (req, res) => {
   let text = ''
   for await (const part of req) text += part
   const body = JSON.parse(text)
+  if (req.url === '/other') {
+    otherRequests.push(Boolean(req.headers.authorization))
+    return res.writeHead(401).end()
+  }
   if (req.url === '/mcp') {
     if (req.headers.authorization !== 'Bearer ' + credential) return res.writeHead(401).end()
     res.setHeader('Content-Type', 'text/event-stream')
@@ -46,7 +51,7 @@ await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + server.address().port
 let app
 try {
-  app = await electron.launch({
+  app = await launch({
     executablePath,
     args: ['--lang=zh-CN'], env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile },
   })
@@ -84,14 +89,46 @@ try {
     await panel.getByRole('tab', { name: 'MCP 服务' }).click()
     const button = name => panel.getByRole('button', { name, exact: true }).click()
     const change = name => panel.getByRole('switch', { name, exact: true }).click()
+    const checkNewEndpoint = async () => {
+      const before = otherRequests.length
+      await panel.getByLabel('服务地址').fill(origin + '/other')
+      assert.equal(await panel.locator('[type=password]').inputValue(), '')
+      await button('测试连接')
+      await page.locator('.cete_extensions[aria-busy=false]').waitFor()
+      assert.ok(otherRequests.length > before && !otherRequests.some(Boolean))
+    }
     const list = () => page.evaluate(() => window.ceteDesktop.extensions({ action: 'list' }))
     await button('添加服务')
     // A published configuration fills the form. The missing value has to be entered before the program runs.
-    await panel.getByLabel('从配置粘贴').fill(JSON.stringify({ mcpServers: { Words: { command: process.execPath,
-      args: [resolve(import.meta.dirname, '../examples/word-count.mjs')], env: { WORDS_KEY: '<your key>' } } } }))
+    const pasteWords = value => panel.getByLabel('从配置粘贴').fill(JSON.stringify({ mcpServers: { Words: { command: process.execPath,
+      args: [resolve(import.meta.dirname, '../examples/word-count.mjs')], env: { WORDS_KEY: value } } } }))
+    const variable = panel.getByLabel('WORDS_KEY 的值')
+    const testButton = panel.getByRole('button', { name: '测试连接' })
+    const needsValue = async () => {
+      assert.equal(await variable.inputValue(), '')
+      assert.ok(await testButton.isDisabled())
+    }
+    await pasteWords('<your key>')
     assert.equal(await panel.getByLabel('服务标识').inputValue(), 'words')
-    assert.ok(await panel.getByRole('button', { name: '测试连接' }).isDisabled())
-    await panel.getByLabel('WORDS_KEY 的值').fill(credential)
+    await needsValue()
+    // Neither manual nor pasted values may follow a change of program or arguments.
+    await variable.fill(credential)
+    await panel.getByLabel('启动参数（每行一个）').fill('--version')
+    await needsValue()
+    await pasteWords(credential)
+    assert.equal(await variable.inputValue(), credential)
+    const program = panel.getByPlaceholder('npx')
+    await program.fill('different-program')
+    await needsValue()
+    await variable.fill(credential)
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+    }, process.execPath)
+    await button('浏览')
+    await page.locator('.cete_extensions[aria-busy=false]').waitFor()
+    assert.equal(await program.inputValue(), process.execPath)
+    await needsValue()
+    await variable.fill(credential)
     await shot('paste')
     await button('测试连接')
     await change('Moby')
@@ -112,6 +149,17 @@ try {
     await button('测试连接')
     await change('write')
     await change('Moby')
+    // Retesting the same endpoint keeps the entered token and explicit tool restrictions.
+    await button('测试连接')
+    await page.locator('.cete_extensions[aria-busy=false]').waitFor()
+    assert.equal(await panel.getByRole('switch', { name: 'write', exact: true }).isChecked(), false)
+    assert.equal(await panel.getByRole('switch', { name: 'Moby', exact: true }).isChecked(), true)
+    // A change of endpoint must clear the in-progress credential.
+    await checkNewEndpoint()
+    await panel.getByLabel('服务地址').fill(origin + '/mcp')
+    await panel.locator('[type=password]').fill(credential)
+    await button('测试连接')
+    await panel.getByRole('switch', { name: 'write', exact: true }).waitFor()
     await shot('grant')
     await button('保存并启用')
     await panel.getByText('服务列表').waitFor()
@@ -143,6 +191,8 @@ try {
     await row.getByText('启用', { exact: true }).waitFor()
     assert.equal((await list()).servers.find(s => s.id === 'orders').enabled, false)
     await row.getByText('管理', { exact: true }).click()
+    // The stored credential is also bound to its original endpoint.
+    await checkNewEndpoint()
     await button('删除服务')
     await button('删除')
     await panel.getByText('服务列表').waitFor()

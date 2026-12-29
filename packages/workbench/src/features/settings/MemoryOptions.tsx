@@ -4,15 +4,10 @@ import { useState } from 'react'
 import type { ConfigPageForm } from './ConfigPage.tsx'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
-import { FormReady } from './FormReady.tsx'
 import { RadioList, SettingGroup, Toggle } from './rows.tsx'
 import { useConfigForm } from './useConfigForm.ts'
 
-export function MemoryOptions({ form }: { form?: ConfigPageForm }) {
-  return <FormReady form={form}>{ready => <Options form={ready} />}</FormReady>
-}
-
-function Options({ form }: { form: ConfigPageForm }) {
+export function MemoryOptions({ form }: { form: ConfigPageForm }) {
   const { read, save, saveAll, saving, readOnly } = useConfigForm(form)
   const policy = read('memoryWritePolicy')
   const background = read('backgroundModelMode')

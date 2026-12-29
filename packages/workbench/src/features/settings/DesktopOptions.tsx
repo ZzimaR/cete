@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react'
 import { standingPolicies, type SettingsPatch } from '@cete/contracts/desktop.ts'
+import { onMac } from '../../components/ui/shortcuts.ts'
 import { subagentChoices, toolStepChoices } from '@cete/contracts/tools.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
@@ -19,13 +20,13 @@ export function DesktopWorkspace({ desktop }: { desktop: DesktopState }) {
   const pick = async () => {
     setPicking(true)
     try {
-      const folder = await window.ceteDesktop!.chooseFolder()
+      const folder = await window.ceteDesktop.chooseFolder()
       if (folder) await report(desktop.save({ defaultWorkspace: folder }))
     } catch { await report(Promise.resolve(false)) } finally { setPicking(false) }
   }
   return <>
     <Choice label={t("默认权限")} hint={t("没有单独设置权限的智能体都按这一项。除了查看，运行命令始终先问你。")} value={settings.defaultPermission} disabled={disabled}
-      options={standingPolicies.map(policy => [policy, permissionOptions(true)[policy].title] as const)}
+      options={standingPolicies.map(policy => [policy, permissionOptions[policy].title] as const)}
       onChange={defaultPermission => void report(desktop.save({ defaultPermission }))} />
     <TextSetting stacked label={t("默认工作目录")} hint={t("仅用于新建的智能体和群聊，已有工作区不受影响。")} value={settings.defaultWorkspace}
       disabled={disabled} placeholder={t("输入绝对路径或点击右侧选择目录")} onSave={folder => report(desktop.save({ defaultWorkspace: folder }))}>
@@ -58,6 +59,6 @@ export function DesktopWindow({ desktop }: { desktop: DesktopState }) {
     {sound && <Slider label={t("音量")} value={soundVolume} onChange={value => change({ soundVolume: value })} />}
     <Toggle label={t("系统通知")} hint={t("Cete 不在前台时，回复完成或等你批准会弹出系统通知。")} value={settings.notifications} disabled={desktop.busy} onChange={notifications => set({ notifications })} />
     <Toggle label={t("开机时启动 Cete")} value={settings.startAtLogin} disabled={desktop.busy} onChange={startAtLogin => set({ startAtLogin })} />
-    <Toggle label={t("关闭窗口时最小化到托盘")} hint={t("定时任务和正在进行的回复会继续运行。")} value={settings.closeToTray} disabled={desktop.busy} onChange={closeToTray => set({ closeToTray })} />
+    {!onMac() && <Toggle label={t("关闭窗口时最小化到托盘")} hint={t("定时任务和正在进行的回复会继续运行。")} value={settings.closeToTray} disabled={desktop.busy} onChange={closeToTray => set({ closeToTray })} />}
   </SettingGroup>
 }

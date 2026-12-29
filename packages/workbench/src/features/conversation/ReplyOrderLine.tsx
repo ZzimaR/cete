@@ -30,6 +30,7 @@ export function ReplyOrderLine({ text, members, roomMode, chosen, onChoose }: {
     .format(stage.map(member => displayBotName(member.id, member.name)))
   const together = stages.length === 1
   const only = together && stages[0]!.length === 1
+  const canChange = !only || (planSpeakers(text, members, 'together')[0]?.length ?? 0) > 1
   const plan = only ? t("只有 {name} 会回复", { name: names(stages[0]!) })
     : !together ? t("依次回复：{order}", { order: stages.map(names).join(' → ') })
       : roomMode === 'roundtable' ? t("{names} 先同时回复，再轮流讨论", { names: names(stages[0]!) })
@@ -39,9 +40,9 @@ export function ReplyOrderLine({ text, members, roomMode, chosen, onChoose }: {
     <div className="cete_review_roles cete_reply_order">
       <Icon name={together ? 'users' : 'arrowRight'} size={13} />
       <span role="status">{plan}</span>
-      <button type="button" className="cete_text_action" onClick={() => onChoose({ value: next, members: key })}>
+      {canChange && <button type="button" className="cete_text_action" onClick={() => onChoose({ value: next, members: key })}>
         {only ? t("让点名的成员都回复") : together ? t("改为依次回复") : t("改为同时回复")}
-      </button>
+      </button>}
     </div>
   )
 }

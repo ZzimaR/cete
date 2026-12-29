@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import type { ApprovalPayload, CommandPayload, SchedulePayload } from '@cete/contracts/requests.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import type { CeteRuntime } from '../engine.ts'
@@ -11,17 +10,6 @@ export function systemRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (req.method === 'POST') runtime.usage.change(await readJson(req))
       return jsonResponse(runtime.usage.report(new URL(req.url).searchParams.get('range')))
     }),
-    defineRoute(cetePaths.workbenchPreview, { methods: ['GET'] }, async req => {
-      const params = new URL(req.url).searchParams
-      const folder = params.get('lang') === 'en' ? 'en/' : ''
-      const asset = new URL(`../docs/screenshots/${folder}butler-home.png`, import.meta.url)
-      return new Response(new Uint8Array(await readFile(asset)), {
-        headers: { 'content-type': 'image/png', 'cache-control': 'private, max-age=3600' },
-      })
-    }),
-    defineRoute(cetePaths.diagram, { methods: ['GET'] }, async () => new Response(new Uint8Array(await readFile(new URL('./diagram.js', import.meta.url))), {
-      headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' },
-    })),
     defineRoute(cetePaths.status, { methods: ['GET'] }, async () => {
       const status = await runtime.getStatus()
       return jsonResponse(status)

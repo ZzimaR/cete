@@ -8,7 +8,7 @@ import { CeteStore, CeteRuntime, createCeteFetchRoutes, readCeteConfig, register
 import manifest from '../../package.json' with { type: 'json' }
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import type { Language } from '@cete/contracts/language.ts'
-import { builtInTools, commandNotice, desktopTool, localAgents, permissions } from '../runtime/agent.ts'
+import { builtInTools, commandNotice, desktopTool, localAgents } from '../runtime/agent.ts'
 import { ModelClient } from '../runtime/providers.ts'
 import type { Command, Reply } from '../transport.ts'
 import type { Approve, Tool } from '../runtime/files.ts'
@@ -65,17 +65,11 @@ function register(tool: Tool) {
 }
 
 const services: Record<string, unknown> = {
-  ceteDesktop: true,
   llm,
   agentDefaultModel: { currentSelection: () => ({ provider: settings.provider, model: settings.model,
     ...(supportedEfforts(settings.provider, settings.model).length ? { reasoningEffort: settings.reasoningEffort } : {}) }) },
   credentials: { resolve: (name: string) => name === 'DEEPSEEK_API_KEY' && keys[official] ? { value: keys[official] } : undefined },
-  approval: { approve }, permissionPresets: permissions, commands,
-  attachments: {
-    saveImage: ({ data, mediaType }: { data: Uint8Array; mediaType: string }) => ({
-      url: 'data:' + mediaType + ';base64,' + Buffer.from(data).toString('base64'),
-    }),
-  },
+  commands,
 }
 
 function configure(data: Extract<Command, { kind: 'configure' }>) {
@@ -86,7 +80,7 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
   language = data.language
   Object.assign(config, readCeteConfig(settings.config), { dataDir: settings.dataDir, defaultProvider: settings.provider })
   if (runtime) return
-  const store = new CeteStore(settings.dataDir, { desktop: true, language: () => language })
+  const store = new CeteStore(settings.dataDir, { language: () => language })
   const profile = realpathSync.native(dirname(settings.dataDir))
   const catalog = extensions = extensionCatalog(profile, approve, browser.read, () => send({ kind: 'extensions-invalid' }))
   services.agents = localAgents(llm, approve, () => settings.maxToolSteps,

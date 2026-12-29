@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
+import { legacySessionId } from '../packages/contracts/src/sessions/catalog.ts'
 import { cetePaths } from '../packages/contracts/src/route.ts'
 import type { CeteRuntime } from '../packages/core/src/engine.ts'
 import { createCeteFetchRoutes } from '../packages/core/src/routes.ts'
@@ -83,4 +84,41 @@ test('Task text pages and downloads preserve encoded scope and enforce session q
   const wrongMethod = await request(cetePaths.tasks + '?sessionId=s1', { method: 'POST' })
   assert.equal(wrongMethod.status, 400)
   assert.equal(calls.length, 3)
+})
+
+test('studio progress, controls and archives stay in the selected room session', async t => {
+  const conversationId = 'room + 项目'
+  const sessionId = 'session&1'
+  const original = { id: 'first', studio: 'analysis', conversationId }
+  const current = { ...original, id: 'second', sessionId }
+  const goals = [original, current, { ...current, studio: undefined }, { ...current, conversationId: 'other' }]
+  const signal = new AbortController().signal
+  const requests: Request[] = []
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    const request = new Request(new URL(path, 'http://cete.invalid'), init)
+    requests.push(request)
+    const url = new URL(request.url)
+    if (url.pathname === cetePaths.goals) {
+      if (!url.searchParams.has('id')) return Response.json({ goals })
+      return Response.json({ goal: url.searchParams.get('id') === current.id
+        ? { ...current, status: 'completed', result: 'Report' } : { ...original, status: 'paused' } })
+    }
+    assert.equal(url.pathname, cetePaths.studios)
+    if (url.searchParams.get('id') === current.id) return new Response('PK', { headers: { 'content-type': 'application/zip' } })
+    return Response.json({ error: 'Unavailable' }, { status: 409 })
+  })
+  assert.deepEqual(await ceteApi.studioGoals(conversationId, undefined, signal), [original])
+  assert.deepEqual(await ceteApi.studioGoals(conversationId, legacySessionId(conversationId), signal), [original])
+  assert.deepEqual(await ceteApi.studioGoals(conversationId, sessionId, signal), [current])
+  assert.deepEqual(Object.fromEntries(new URL(requests.at(-1)!.url).searchParams), { conversationId, sessionId })
+  await ceteApi.controlStudio(current, 'pause')
+  assert.deepEqual(await requests.at(-1)!.json(), { action: 'pause', id: current.id, conversationId, sessionId })
+  await ceteApi.controlStudio(current, 'resume', 'Preserve units')
+  assert.deepEqual(await requests.at(-1)!.json(), { action: 'resume', id: current.id, conversationId, sessionId, guidance: 'Preserve units' })
+  assert.equal(await ceteApi.studioResult(current, signal), 'Report')
+  assert.deepEqual(Object.fromEntries(new URL(requests.at(-1)!.url).searchParams), { id: current.id, conversationId, sessionId })
+  await assert.rejects(ceteApi.studioResult(original, signal), /无法读取/)
+  assert.equal(await (await ceteApi.studioArchive(current)).text(), 'PK')
+  assert.deepEqual(Object.fromEntries(new URL(requests.at(-1)!.url).searchParams), { id: current.id, conversationId, sessionId })
+  await assert.rejects(ceteApi.studioArchive(original), /无法下载/)
 })

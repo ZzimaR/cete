@@ -141,7 +141,7 @@ export class Preferences {
   private dataDir: string
   private stored: Stored = {
     provider: official, profiles: {}, customProviders: [], model: 'deepseek-flash', reasoningEffort: 'off', defaultWorkspace: '',
-    notifications: false, closeToTray: false, startAtLogin: false, defaultPermission: defaultDesktopPolicy, maxToolSteps: DEFAULT_TOOL_STEPS, maxSubagents: DEFAULT_SUBAGENTS,
+    notifications: false, closeToTray: process.platform !== 'linux', startAtLogin: false, defaultPermission: defaultDesktopPolicy, maxToolSteps: DEFAULT_TOOL_STEPS, maxSubagents: DEFAULT_SUBAGENTS,
     config: { memoryWritePolicy: 'suggest', backgroundModelMode: 'off' },
   }
   private keys = new Map<ProviderId, { key: string; storage: CredentialStorage }>()

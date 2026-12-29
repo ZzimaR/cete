@@ -1,5 +1,6 @@
 import { historyTarget, legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import { isUserCorrection } from '../memory/extraction.ts'
+import { forbidsShell } from './agent-tool-policy.ts'
 import { updateThinking, type ThinkingTime } from '@cete/contracts/thinking.ts'
 import type { Context } from '../services.ts'
 import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, RoomMode, ToolStep } from '@cete/contracts/types.ts'
@@ -108,6 +109,7 @@ async function runModel(
       (roomMode === 'coordinator' && speaker.id === coordinatorBot?.id && !item.isSynthesis && turnsRemaining >= 3)
     )
   collabContext.handoffTargets = []
+  collabContext.noShell = forbidsShell(userMessage.text, [speaker, ...collabContext.peers])
   collabContext.assignments = new Map()
   const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
   if (!stack.includes(speaker.id)) stack.push(speaker.id)
@@ -138,16 +140,15 @@ async function runModel(
     baseSystemPrompt: `${basePrompt}${creationGuidance}`,
     userText: originalTaskContent || userMessage.text,
     beforeSeq: userMessage.seq,
-    personalTurn: target.kind === 'bot' && !options.scheduled && !options.dmFrom && !userMessage.dmFromBotId && !options.parentSessionId,
+    personalTurn: target.kind === 'bot' && !options.scheduled && !options.dmFrom && !userMessage.dmFromBotId,
     explicitSkillIds: userMessage.explicitSkillIds ?? options.explicitSkillIds,
     allSkills: services.store.listSkills(),
     memoryService: services.memory,
     roomContextHint: roomHint || undefined,
   }, signal)
   collabContext.decisionRefs = builtContext.decisionRefs
-  // DSH presets already give Agent turns the time in the user's zone.
   const nativeAgent = speaker.mode === 'agent' && route.source === 'dsh'
-  const effectiveSystem = builtContext.systemPrompt.trim() + (nativeAgent ? '' : currentDateHint()) + (personalLookup
+  const effectiveSystem = builtContext.systemPrompt.trim() + currentDateHint() + (personalLookup
     ? '\nThis lookup was assigned directly to you. Explain your tool permissions and recommend an eligible teammate if you cannot perform it. Wait for the user to authorize contact.'
     : '')
 
@@ -185,8 +186,6 @@ async function runModel(
       callbacks,
       stack,
       separateReplies ? { ...collabContext, peers: [] } : collabContext,
-      options.parentSessionId,
-      options.delegationDepth,
       turnImages.length > 0 ? turnImages : undefined,
     )
   } else {
@@ -207,8 +206,6 @@ async function runModel(
               collabContext,
               cfg,
               dmCallStack: stack,
-              parentSessionId: options.parentSessionId,
-              delegationDepth: options.delegationDepth,
             }
           : undefined,
       )

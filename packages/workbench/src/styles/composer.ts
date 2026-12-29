@@ -68,7 +68,7 @@ export const composerStyles = `
   right: 0;
   top: -24px;
   height: 24px;
-  background: linear-gradient(180deg, transparent, var(--dsw-alias-bg-base));
+  background: linear-gradient(180deg, transparent, var(--cete-canvas));
   pointer-events: none;
 }
 .cete_composer {

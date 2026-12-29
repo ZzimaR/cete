@@ -57,7 +57,7 @@ const delegationParameters = {
 
 export const delegationTool = {
   name: 'cete_delegate_async',
-  description: 'Dispatch background work and return immediately. Results go to the Inbox. Never use wait_agent for Cete tasks.',
+  description: 'Dispatch background work and return immediately. Results go to the Inbox.',
   parameters: delegationParameters,
 } as const
 

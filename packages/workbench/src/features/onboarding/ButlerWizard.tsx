@@ -8,18 +8,22 @@ import { useShellDialog } from '../../components/ui/useShellDialog.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { ceteApi } from '../../api/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
-import { displayBotName, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayBotName, getLocale, t } from '../../i18n/index.ts'
 import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
 import type { BotStateFor } from '../attention/NeedMark.tsx'
 import { makeRole, type Role } from '../teams/role-library.ts'
 import { CrewDock, MyCrew, type Specialty } from '../teams/CrewDock.tsx'
 import { starters, type StarterId } from '@cete/contracts/starters.ts'
+import type { StudioKind } from '@cete/contracts/studios.ts'
+import { StudioForm } from '../teams/StudioForm.tsx'
+import { permissionOptions, useStandingPolicy } from '../agents/permissionOptions.ts'
 
 type DockTab = 'mine' | 'single' | 'team'
 const wizardRoomModes = ['coordinator', ...ROOM_MODE_ORDER.filter(mode => mode !== 'coordinator')] as const
 
 interface Props {
   initialMode: DockTab
+  disconnected: boolean
   botStateFor: BotStateFor
   onOpenAgent: (id: string) => void
   bots: PublicBotRecord[]
@@ -31,10 +35,7 @@ interface Props {
   onCreated: (id: string, example?: string) => void
 }
 
-interface Member { id: string; name: string; note?: string; avatar?: string; mode: 'chat' | 'agent'; existing?: boolean }
-
-const accessText = (agent: boolean) => !agent ? t('只能读你发来的内容，不碰你的文件')
-  : window.ceteDesktop ? t('可以读取工作文件夹。改文件、运行命令和联网前都会先问你') : t('可以读写工作文件夹、运行命令，受执行权限限制')
+interface Member { id: string; name: string; note?: string; avatar?: string; mode: 'chat' | 'agent'; existing?: PublicBotRecord }
 
 /** The same three answers before anything is added: what it does, what it can touch, what will appear. */
 function HirePreview({ does, output, members, room, children }: {
@@ -43,14 +44,21 @@ function HirePreview({ does, output, members, room, children }: {
   children?: ReactNode
 }) {
   const tools = members.filter(member => member.mode === 'agent')
+  const standing = useStandingPolicy()
+  const defaults = permissionOptions[standing]
+  const reused = tools.flatMap(member => member.existing ? [member.existing] : [])
   const added = members.filter(member => !member.existing).length
   return <div className="cete_hire">
     <dl>
       <dt>{t('做什么')}</dt>
       <dd>{does}{output && <small>{t('会交给你：{output}', { output })}</small>}</dd>
       <dt>{t('能接触什么')}</dt>
-      <dd>{accessText(tools.length > 0)}{tools.length > 0 && tools.length < members.length &&
-        <small>{t('只有 {names} 可以使用工具，其他成员仅对话', { names: tools.map(member => member.name).join(t('、')) })}</small>}</dd>
+      <dd>{!tools.length ? t('仅对话，不能直接读写工作目录。') : <>
+        {tools.length > reused.length && <>{t('新成员默认权限为「{access}」。', { access: defaults.title })}{defaults.desc}</>}
+        {reused.length > 0 && <div>{t('已有成员在群工作目录中沿用各自的权限。')}{reused.map(member =>
+          t('{name}（{access}）', { name: member.name, access: permissionOptions[member.permissionPreset ?? standing].title })).join(t('、'))}</div>}
+      </>}{tools.length > 0 && tools.length < members.length &&
+        <small>{t('只有 {names} 可以使用工作区工具。', { names: new Intl.ListFormat(getLocale()).format(tools.map(member => member.name)) })}</small>}</dd>
       <dt>{t('会添加')}</dt>
       <dd>{!room && members.length === 1 ? t('智能体「{name}」', { name: members[0]!.name }) : [added === 1 ? t('1 个智能体') : added ? t('{count} 个智能体', { count: added }) : '', room ? t('群聊「{name}」', { name: room }) : ''].filter(Boolean).join(t('和'))}
         {members.length > added && <small>{t('已有的智能体会直接加入，不会重复创建')}</small>}</dd>
@@ -63,11 +71,13 @@ function HirePreview({ does, output, members, room, children }: {
   </div>
 }
 
-export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onClose, onBlank, onButler, onCreated }: Props) {
+export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAgent, bots, onClose, onBlank, onButler, onCreated }: Props) {
   const [tab, setTab] = useState<DockTab>(initialMode === 'mine' && !bots.some(bot => bot.kind === 'bot') ? 'single' : initialMode)
   const single = tab !== 'team'
   // Built-in agents keep fixed identities, so they are previewed as they are.
   const [starter, setStarter] = useState<StarterId | 'butler'>()
+  const [studio, setStudio] = useState<StudioKind>()
+  const [studioDirty, setStudioDirty] = useState(false)
   const dialog = useShellDialog()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<Specialty>('all')
@@ -75,7 +85,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
   const [draft, setDraft] = useState<TeamDraft>()
   // An untouched template can be picked again. Generated or edited text cannot.
   const [pristine, setPristine] = useState<string>()
-  const guard = useDiscardGuard(draft ? JSON.stringify(draft) !== pristine : Boolean(prompt.trim()))
+  const guard = useDiscardGuard(studio ? studioDirty : draft ? JSON.stringify(draft) !== pristine : Boolean(prompt.trim()))
   const [index, setIndex] = useState(-1)
   const expanded = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -183,8 +193,8 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
     : !preset ? [] : ('members' in preset ? preset.members : [preset.id]).map(id => {
       const item = starters.find(entry => entry.id === id)!
       const existing = bots.find(bot => bot.id === id)
-      return { id, name: existing?.name ?? t(item.name), note: t(item.description), avatar: existing?.avatarPreset ?? item.avatar,
-        mode: existing?.mode ?? ('mode' in item ? item.mode : 'chat'), existing: Boolean(existing) }
+      return { id, name: existing?.name ?? t(item.name), note: existing ? displayBotDescription(existing) : t(item.description), avatar: existing?.avatarPreset ?? item.avatar,
+        mode: existing?.mode ?? ('mode' in item ? item.mode : 'chat'), existing }
     })
   const presetTitle = starter === 'butler' ? t(BUTLER_NAME) : preset ? t(preset.name) : ''
   const fields = role && <>
@@ -204,10 +214,12 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
         // Browsers may refuse to cancel a second close request, so handle Escape before it becomes one.
         if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
         e.preventDefault()
-        if (!(draft && busy) && !guard.asking) guard.leave(onClose)
-      }} className="cete_modal cete_wizard" data-browse={!draft && !starter} aria-labelledby="cete-wizard-title"
-      onCancel={e => { e.preventDefault(); if (!(draft && busy) && !guard.asking) guard.leave(onClose) }}>
-      {starter ? <>
+        if (!((studio || draft) && busy) && !guard.asking) guard.leave(onClose)
+      }} className="cete_modal cete_wizard" data-browse={!draft && !starter && !studio} aria-labelledby="cete-wizard-title"
+      onCancel={e => { e.preventDefault(); if (!((studio || draft) && busy) && !guard.asking) guard.leave(onClose) }}>
+      {studio ? <StudioForm kind={studio} disconnected={disconnected} busy={busy} setBusy={setBusy} onDirty={() => setStudioDirty(true)}
+        back={() => guard.leave(() => { setStudio(undefined); setStudioDirty(false) })}
+        close={() => guard.leave(onClose)} created={onCreated} /> : starter ? <>
         <div className="cete_modal_head">
           {preset && 'members' in preset ? <Icon name="users" size={22} />
             : <BotAvatar seed={starter} preset={presetMembers[0]?.avatar} size={34} letter={presetTitle[0] ?? ''} />}
@@ -236,7 +248,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
           <input type="search" aria-label={t('搜索鱼才码头')} placeholder={tab === 'mine' ? t('搜索') : t('搜索职责')}
             value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-        <CrewDock onButler={onButler && (() => setStarter('butler'))} bots={bots} stateFor={botStateFor} openStarter={setStarter} single={single} disabled={busy}
+        <CrewDock onButler={onButler && (() => setStarter('butler'))} bots={bots} stateFor={botStateFor} openStarter={setStarter} openStudio={setStudio} single={single} disabled={busy}
           category={category} select={next => { setCategory(next); if (tab === 'mine') setTab('single') }}
           query={query} clear={() => { setQuery(''); setCategory('all') }} preview={(next, result, sample) => preview(next, false, false, result, sample)}
           mine={tab === 'mine' && <MyCrew bots={bots} query={query} stateFor={botStateFor} open={onOpenAgent} hire={() => setTab('single')} />} />

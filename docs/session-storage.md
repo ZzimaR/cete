@@ -1,6 +1,6 @@
-# Session storage for host implementers
+# Session storage
 
-A target is an agent or a room. A work session owns one history within that target. A run consumes one turn. The temporary session used by a DSH agent is a separate execution identifier.
+A target is an agent or a room. A work session owns one history within that target. A run consumes one turn. The temporary session of an agent run is a separate execution identifier.
 
 ## Store contract
 
@@ -20,7 +20,7 @@ Use an exact roster ID. The caller must authorize access to the target before ca
 
 ## Storage and locking
 
-The reusable catalog lives in `packages/contracts/src/sessions/catalog.ts`. Use it in either host and run `packages/core/src/sessions/history.ts` in a Node process. The host supplies I/O, errors, authorization and locks. Use `packages/core/src/session-files.ts` as the file adapter reference.
+The reusable catalog lives in `packages/contracts/src/sessions/catalog.ts`. Run `packages/core/src/sessions/history.ts` in a Node process. The host supplies I/O, errors, authorization and locks. Use `packages/core/src/session-files.ts` as the file adapter reference.
 
 Opening an old profile preserves its JSON histories. Listing may rebuild derived preview indexes. The first metadata mutation writes `sessions/<sha256(targetId)>/index.json`. Default histories live under `history/`, named histories beside their catalog. Each session owns a SQLite database and a separate compaction checkpoint. A catalog that is not valid JSON is copied to `damaged/` and rebuilt from the histories beside it, with read-only permission and no project folder. A catalog with an unknown version or invalid records remains an error for its own target only.
 

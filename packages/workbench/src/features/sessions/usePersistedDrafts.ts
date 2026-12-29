@@ -27,9 +27,9 @@ function safe(text: string) {
     !/(?:[a-z]:[\\/]|\\\\|file:\/|(?:^|[\s"'(])(?:~|\.\.?)?\/[^\s/])/i.test(text)
 }
 
-function read(bot: PublicBotRecord, storage: Storage): SavedDraft[] {
+function read(bot: PublicBotRecord): SavedDraft[] {
   try {
-    const entries = JSON.parse(storage.getItem(storageKey(bot)) ?? '[]')
+    const entries = JSON.parse(localStorage.getItem(storageKey(bot)) ?? '[]')
     if (!Array.isArray(entries)) return []
     return entries.filter(row => row && typeof row.key === 'string' &&
       (temporary.test(row.key) || named.test(row.key) || row.key === legacySessionId(bot.id)) &&
@@ -40,8 +40,7 @@ function read(bot: PublicBotRecord, storage: Storage): SavedDraft[] {
   } catch { return [] }
 }
 
-// Desktop has an isolated app profile. In DSH a draft lives only in this tab,
-// never across browser profiles/tabs. Recreated targets get a fresh namespace.
+// Drafts stay in the app's own profile. A target that was deleted and made again starts with a new key.
 export function usePersistedDrafts(
   bots: PublicBotRecord[], sessions: WorkSessions,
   conversation: Pick<Conversation, 'draftTexts' | 'setTextForId' | 'attachmentsById'>,
@@ -54,7 +53,6 @@ export function usePersistedDrafts(
   useLayoutEffect(() => {
     if (!bots.length) return
     try {
-      const storage = window.ceteDesktop ? localStorage : sessionStorage
       const restored: WorkSession[] = []
       const selected = new Map<string, string>()
       const byTarget = new Map<string, SavedDraft[]>()
@@ -63,7 +61,7 @@ export function usePersistedDrafts(
         const key = storageKey(bot)
         if (loaded.current.has(key)) continue
         loaded.current.add(key)
-        for (const row of read(bot, storage)) {
+        for (const row of read(bot)) {
           owners.current.set(row.key, bot.id)
           setTextForId(row.key, row.text)
           if (!temporary.test(row.key)) continue
@@ -98,8 +96,8 @@ export function usePersistedDrafts(
         const key = storageKey(bot)
         const value = JSON.stringify(byTarget.get(bot.id) ?? [])
         if (value === (previous.current.get(key) ?? '[]')) continue
-        if (value === '[]') storage.removeItem(key)
-        else storage.setItem(key, value)
+        if (value === '[]') localStorage.removeItem(key)
+        else localStorage.setItem(key, value)
         previous.current.set(key, value)
       }
     } catch { /* Storage disabled/full. Keep the in-memory draft. */ }

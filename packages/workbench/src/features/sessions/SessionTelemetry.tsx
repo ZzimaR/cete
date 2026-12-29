@@ -116,7 +116,7 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
           onClick={() => { close(); onCompact?.() }}>{compacting ? t("正在整理…") : t("整理较早的内容")}</button>}
         {total !== undefined && <footer>
           <span>{t("本会话共 {count} tokens", { count: compact(total) })}</span>
-          <button type="button" className="cete_link_btn" onClick={() => { close(); onUsage() }}>{t("用量明细")}<Icon name="chevronRight" size={12} /></button>
+          <button type="button" className="cete_text_action" onClick={() => { close(); onUsage() }}>{t("用量明细")}<Icon name="chevronRight" size={12} /></button>
         </footer>}
       </div>}
     </div>

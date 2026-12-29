@@ -1,6 +1,5 @@
 /** A plan and the steps of carrying it out, as a model writes them and the interface shows them. */
 
-/** DSH gives its own tool the same name and arguments, so one reader covers both hosts. */
 export const TODO_TOOL = 'todo_write'
 export const todoStatuses = ['pending', 'in_progress', 'completed'] as const
 

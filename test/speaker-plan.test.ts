@@ -94,3 +94,43 @@ test('A chosen order overrides the wording', () => {
   assert.equal(plan('@Moby @Lumi compare this with @Orca', 'in-order'), 'Moby > Lumi')
   assert.equal(plan('大家怎么看？', 'together'), '')
 })
+
+test('choosing a reply order never invites explicitly excluded members', () => {
+  for (const order of ['together', 'in-order'] as const) {
+    for (const text of [
+      '@Moby fix login without @Lumi',
+      '@Moby 修复，不要让 @Lumi 参与',
+      '@Moby fix login without @Lumi and @Orca',
+      '@Moby review what @Lumi wrote without @Lumi',
+      '@Moby 修复，不要让 @Lumi 和 @Orca 参与',
+    ]) assert.equal(plan(text, order), 'Moby', text)
+    assert.equal(plan('不要让 @Lumi 和 @Orca 参与', order), '')
+  }
+  assert.equal(plan('@Moby review what @Lumi wrote without @Orca', 'together'), 'Moby+Lumi')
+  assert.equal(plan('@Moby 看看 @Lumi 写的方案，不要让 @Orca 参与', 'in-order'), 'Moby > Lumi')
+  assert.equal(plan('@Moby and @Lumi fix login without @Orca', 'in-order'), 'Moby > Lumi')
+})
+
+test('a later exclusion removes earlier assignments and empty stages', () => {
+  for (const order of [undefined, 'together', 'in-order'] as const) {
+    assert.equal(plan('@Moby @Lumi fix login without @Lumi', order), 'Moby')
+    assert.equal(plan('@Moby 写方案，然后 @Lumi 复核，不要让 @Lumi 参与', order), 'Moby')
+    assert.equal(plan('问问 @Lumi，不要让 @Lumi 参与', order), '')
+  }
+})
+
+test('a request after a comma ends an exclusion while linked alternatives stay excluded', () => {
+  for (const order of [undefined, 'together', 'in-order'] as const) {
+    for (const text of [
+      'Without @Moby, @Lumi please review',
+      '除了 @Moby，@Lumi 来复核',
+      'Without @Moby or @Orca, @Lumi please fix login',
+    ]) assert.equal(plan(text, order), 'Lumi', text)
+    for (const text of [
+      '@Moby fix without @Lumi or @Orca',
+      '@Moby 修复，不要让 @Lumi 或 @Orca 参与',
+      '@Moby fix without @Lumi, @Orca',
+      '@Moby 修复，不要让 @Lumi，@Orca 参与',
+    ]) assert.equal(plan(text, order), 'Moby', text)
+  }
+})
