@@ -11,6 +11,21 @@ pnpm install --frozen-lockfile
 pnpm run desktop:dev
 ```
 
+## Repository layout
+
+| Folder | Contents |
+| --- | --- |
+| `packages/contracts` | Shared types, settings, request definitions and built-in agents |
+| `packages/core` | Runtime shared by Desktop and the plugin |
+| `packages/workbench` | React interface shared by both |
+| `packages/dsh-plugin` | The published `dsh-cete` package |
+| `apps/desktop` | Electron app, with its own build and tests |
+| `test` | Unit tests, with browser tests in `browser/` and slow tests in `long/` |
+| `evals` | Paid evaluations with a live model |
+| `docs` | User guides, topic pages and screenshots |
+
+The root `package.json` is private and only holds the workspace commands. The published manifest is `packages/dsh-plugin/package.json`. The DSH Market reads `icon.svg` and `screenshots.json` at the root.
+
 ## Where to start
 
 | Change | Entry point |
@@ -91,6 +106,6 @@ The [live model evaluations](evals/README.md) make paid API calls and are not pa
 
 ## Before opening a PR
 
-Run `pnpm run verify:all` for boundaries, type checks, builds and tests for both targets. Run `pnpm run test:long` after changes to recovery, heartbeats or expiry. Plugin tests load the built artifacts, so build first when running them separately. See [AGENTS.md](AGENTS.md) and the [Desktop guide](apps/desktop/README.md) for browser and Windows fixtures.
+Run `pnpm run verify:all` for boundaries, type checks, builds and tests for both targets. Run `pnpm run test:long` after changes to recovery, heartbeats or expiry. Plugin tests load the built artifacts, so build first when running them separately. See [AGENTS.md](AGENTS.md#checks) and the [Desktop guide](apps/desktop/README.md) for browser and Windows fixtures.
 
-Write interface copy in Simplified Chinese and place English translations in the appropriate [i18n](packages/workbench/src/i18n) dictionary. Use a bilingual PR title and summary covering behavior, compatibility and verification. Keep credentials, personal profiles and generated test workspaces out of commits.
+Write interface copy in Simplified Chinese and place English translations in the appropriate [i18n](packages/workbench/src/i18n) dictionary. Write prompts, tool descriptions and tool results in English. [AGENTS.md](AGENTS.md#standards) lists the full standards. Use a bilingual PR title and summary covering behavior, compatibility and verification. Keep credentials, personal profiles and generated test workspaces out of commits.

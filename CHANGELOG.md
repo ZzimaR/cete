@@ -30,6 +30,9 @@
 - **桌面版改文件更可靠。** 修改 Windows 换行的文件不再失败，换行和文件开头的 BOM 保持原样，也能撤销。找不到原文或原文重复时会说明原因，可以一次替换全部。文件里的密钥给模型看时已打码，写回打码内容会被拒绝，不会盖掉真正的密钥。
 - **桌面版读长文件和搜索整个项目。** 读取带行号，长文件分页，没读完会写明还剩多少，上限从 1 MB 提高到 10 MB。新增按文件名查找，内容搜索支持正则表达式和整个文件夹，跳过 Git 忽略的文件。受保护的文件不会出现在结果里。
 - **用你提问的语言回复。** 用英文提问时回复英文，不再受中文提示词、记忆或之前的对话影响。验收方案和对话压缩摘要也使用原来的语言。
+- **界面语言跟随系统。** 系统是中文时显示中文，其他语言显示英文。可以在设置里固定为简体中文或 English，和系统不同也可以。插件仍跟随 DSH 的语言。
+- **内置智能体和团队模板有中英两版。** 新添加的智能体、大管家和入门示例使用界面当前的语言。已经添加的智能体保留原来的设定。
+- **内部提示词统一为英文。** 群聊规则、记忆说明、任务验收和对话压缩改用英文。识别中文说法的规则没有变，旧聊天照常使用。
 
 ### English
 
@@ -57,6 +60,9 @@
 - **More reliable edits on Desktop.** Editing a file with Windows line endings no longer fails. Line endings and the byte order mark stay as they were, and the edit can be undone. The agent learns whether text is missing or repeated and can replace every match. Secrets are redacted before the model reads a file, and writing the redacted text back is refused, so it cannot replace the real secret.
 - **Long files and project search on Desktop.** Reading shows line numbers and pages long files, with a note on how much is left. The limit rises from 1 MB to 10 MB. Agents can find files by name and search whole folders with regular expressions, skipping files ignored by Git. Protected files never appear in the results.
 - **Replies in your language.** A question in English gets an answer in English, whatever the language of the prompts, memories or earlier messages. Acceptance plans and conversation summaries also keep the original language.
+- **The interface follows the system language.** Chinese systems show Chinese, and all others show English. You can fix it to 简体中文 or English in settings, even when the system uses the other one. The plugin still follows DSH.
+- **Built-in agents and team templates in Chinese and English.** New agents, the Butler and starter examples use the current interface language. Agents you already added keep their settings.
+- **Internal prompts are now in English.** This covers room rules, memory guidance, task acceptance and chat compaction. The rules that recognize Chinese requests are unchanged, and existing chats keep working.
 
 ## v0.3.2 · 图表、公式、引用与更简单的记忆界面 / Diagrams, formulas, quotes and simpler memory screens
 
