@@ -13,9 +13,9 @@ export const workspaceStyles = `
 .cete_workspace_nav button small { margin-left: auto; color: var(--cete-fg-3); font-size: 12px; white-space: nowrap; }
 .cete_workspace_nav .cete_nav_more svg:last-child { width: 13px; height: 13px; margin: 0 0 0 auto; color: var(--cete-fg-4); }
 .cete_workspace_nav .cete_nav_badge {
-  position: static; margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-  background: var(--cete-brand); color: var(--cete-canvas); font-size: 11px; font-weight: 600;
-  display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; box-shadow: none;
+  margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--cete-brand); color: var(--cete-canvas); font-size: 11px; font-weight: 600; line-height: 14px;
+  display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; pointer-events: none;
 }
 .cete_workspace_nav .cete_nav_badge_run { background: var(--cete-ok); }
 .cete_workspace_nav button:hover { background: var(--cete-hover); }

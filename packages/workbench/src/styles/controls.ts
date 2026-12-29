@@ -91,4 +91,5 @@ select.cete_input { padding-right: 28px; }
 .cete_field_grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .cete_member_row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 
+.cete_btn_sm { height: 27px; padding: 0 10px; border-radius: 6px; font-size: 12px; font-weight: 500; }
 `

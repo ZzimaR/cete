@@ -18,9 +18,8 @@ import type { SessionId } from '../turns/protocol.ts'
 import { executeSpeakerTurn, type SpeakerRun, type SpeakerServices } from '../turns/speaker.ts'
 import type { ToolCatalog } from '../turns/tool-catalog.ts'
 import { openingTurns, planRoomContinuation, takeTurns, type QueuedTurn } from './room-queue.ts'
-import { extractExplicitRoomMentions, reviewAssignment, validateSequence } from './router.ts'
+import { extractExplicitRoomMentions, reviewAssignment, routeRoomSpeakers, validateSequence } from './router.ts'
 import type { CollaborationService } from './service.ts'
-import { routeRoomSpeakers } from './speaker-routing.ts'
 
 interface ActiveRun {
   sessionId?: string

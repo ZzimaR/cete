@@ -1,6 +1,4 @@
 import { enSessionList } from './en-session-list.ts'
-import { sessionFilterStrings } from './en-session-filter.ts'
-import { enPermissions } from './en-permissions.ts'
 import { enAttention } from './en-attention.ts'
 import { enTelemetry } from './en-telemetry.ts'
 import { navStrings } from './en-nav.ts'
@@ -107,10 +105,8 @@ export const en: Record<string, string> = {
   "选择文件夹后，将打开独立的项目会话。": "Choose a folder to open a separate project session.",
   "项目约定": "Project conventions",
   "会话项目": "Session project",
-  ...sessionFilterStrings,
   ...enSessionList,
   ...enTelemetry,
-  ...enPermissions,
   ...enAttention,
   "群聊权限": "Room access",
   "按 Enter 确认，Esc 取消": "Enter to apply, Esc to cancel",

@@ -1,5 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { menuHighlight } from './menuHighlight.ts'
+import { useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 
 /** Closes an open popover from anywhere, for example after a choice. */
 export const closePopover = (id: string) => document.getElementById(id)?.hidePopover()
@@ -12,6 +11,16 @@ function anchorOf(id: string) {
 
 const rows = (panel: HTMLElement) =>
   Array.from(panel.querySelectorAll('button')).filter(item => !item.disabled && item.offsetParent)
+
+// Use the real row bounds so wrapped text, separators and scroll don't shift the highlight.
+function followRow(event: SyntheticEvent<HTMLElement>) {
+  const menu = event.currentTarget
+  const row = (event.target as Element).closest<HTMLElement>('.cete_menu_row:enabled')
+  // Rows inside a list of their own scroll apart from the menu, so they keep a plain highlight.
+  if (!row || row.offsetParent !== menu || row.closest('.cete_model_list')) return
+  menu.style.setProperty('--row-top', row.offsetTop + 'px')
+  menu.style.setProperty('--row-height', row.offsetHeight + 'px')
+}
 
 /**
  * The one way to open a panel next to a button. Give the button `popoverTarget={id}`.
@@ -68,7 +77,7 @@ export function Popover({ id, label, role = 'dialog', className = '', side = 'be
     }
   }, [open])
   return <div ref={ref} id={id} popover="auto" role={role} aria-label={label} className={'cete_popover ' + className}
-    data-ready={open} {...menuHighlight} onClick={onClick}
+    data-ready={open} onPointerOver={followRow} onFocus={followRow} onClick={onClick}
     onToggle={event => {
       if (event.target !== event.currentTarget) return
       const shown = event.currentTarget.matches(':popover-open')
