@@ -51,7 +51,6 @@ export const enSettings: Record<string, string> = {
   "跟随 DSH": "Follow DSH",
   "请输入 {min} 到 {max} 之间的整数。": "Enter a whole number from {min} to {max}.",
   "未能保存，请检查后重试。": "Could not save. Check the value and try again.",
-  "修改会自动保存": "Changes save automatically",
   "未能保存，已恢复原来的设置。": "Could not save. The previous setting was restored.",
   "将清空所有智能体与群聊的历史对话记录（不会删除智能体本身）。此操作无法撤销。": "This clears the history of every agent and room. The agents themselves are kept. This cannot be undone.",
   "清理": "Clean up",

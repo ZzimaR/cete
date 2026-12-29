@@ -74,14 +74,16 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
 .cete_confirm_modal { width: min(400px, calc(100vw - 28px)); }
 .cete_confirm_msg { margin: 0; font-size: 14px; line-height: 1.6; color: var(--cete-fg-2); }
 .cete_confirm_foot { justify-content: flex-end; gap: 8px; }
-/* Every control answers a press. Wide rows move less, so their text stays put and the edge stays under the pointer.
+/* Every button answers a press. Wide rows move less, so their text stays put and the edge stays under the pointer.
+   The heading of a disclosure does not move at all: it stays on the page, and only its arrow turns.
    Buttons whose ::after covers a whole card must not scale: that would shrink the card's hit area to the button mid-click. */
-:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) :where(button, summary, [role=button]) { user-select: none; transition: scale var(--cete-fast) ease; }
-:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) :is(button, summary, [role=button]):active:not(:disabled, [aria-disabled=true], .cete_product_toggle, .cete_flow_action, .cete_dm_toggle, :has(:is(button, [role=button]):active)) { scale: .96; }
+:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) :where(button, [role=button]) { user-select: none; transition: scale var(--cete-fast) ease; }
+:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) :where(summary) { user-select: none; }
+:where(.cete_shell, .cete_cfg_shell, .cete_tool_card) :is(button, [role=button]):active:not(:disabled, [aria-disabled=true], .cete_product_toggle, .cete_flow_action, .cete_dm_toggle, :has(:is(button, [role=button]):active)) { scale: .96; }
 :is(.cete_shell, .cete_cfg_shell, .cete_tool_card) :is(
   .cete_item, .cete_workspace_nav button, .cete_menu_row,
   .cete_session_row, .cete_session_hit, .cete_recent_head, .cete_provider_row, .cete_provider_add, .cete_process_line, .cete_step_head,
-  .cete_wizard_cards button, .cete_set_nav button, .cete_model_select, .cete_diagram_image, .cete_starter, .cete_usage_summary, .cete_agent_row
+  .cete_wizard_cards button, .cete_model_select, .cete_diagram_image, .cete_starter, .cete_agent_row
 ):active:not(:disabled, :has(:is(button, [role=button]):active)) { scale: .99; }
 /* A disclosure without its own icon gets the same chevron as the others, not the browser's triangle. */
 :where(.cete_shell, .cete_cfg_shell, .cete_tool_card) summary:not(:has(svg)) { list-style: none; cursor: pointer; }

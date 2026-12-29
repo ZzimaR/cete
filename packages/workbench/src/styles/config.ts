@@ -8,14 +8,11 @@ export const configStyles = `
   .cete_shell:not([data-cete-font=default]) .cete_composer_input { font-size: var(--cete-reading-size); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cete_set_body { animation: cete-settings-open var(--cete-fast) ease-out; }
-  .cete_set_tabs button:is(:hover, :focus-visible) > svg,
   .cete_item:is(:hover, :focus-visible) .cete_px,
   .cete_av_pick:is(:hover, :focus-visible) .cete_px { animation: cete-fin var(--cete-slow) ease-out; }
   .cete_tools_toggle > svg { transition: transform var(--cete-move) ease-out; }
   .cete_tools_toggle[aria-expanded=true] > svg { transform: rotate(45deg); }
 }
-@keyframes cete-settings-open { from { transform: translateY(3px); } }
 @keyframes cete-fin { 40% { transform: rotate(-8deg) translateY(-1px); } 75% { transform: rotate(3deg); } }
 :is(.cete_shell, .cete_cfg_shell)[data-cete-still=true] *,
 :is(.cete_shell, .cete_cfg_shell)[data-cete-still=true] *::before,

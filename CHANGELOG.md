@@ -18,6 +18,7 @@
 - 修复回复结束后文件改动卡片被输入框挡住、侧栏文件名没有对齐、窄窗口用量日历变形、按钮提示盖住菜单，以及插件清单提醒贴边的问题。
 - **少打断你。** 没有单独设置权限的智能体现在默认「自动改文件」，授权目录里的修改和联网不再逐次询问，可在「设置 → 智能体默认值」改回「每次询问」。`git status`、`git diff`、读文件这类只看不改的命令直接给出结果。测试、构建等常见命令选「本会话都允许」后，换参数也不再问。删除、推送、发布和直接带代码的命令每次都问。
 - **聊天内容居中，比输入框略窄。** 头像挂在正文左侧，不再把内容挤向右边。名字、正文、代码、改动文件和你的消息在输入框两侧各收进一点，正文与输入框里的文字从同一条线开始。
+- **重新设计设置页。** 搜索框和选中的分区用同样大小的框，分区按类别用细线隔开。内容去掉一层层卡片，改用标题、留白和细线区分，按钮、下拉、输入框和开关统一高度与底色。设置里不再有动画，按下「高级选项」时文字不会晃动，切换分区后从顶部开始。
 - 智能体权限里不存在的「跟随桌面默认设置」已移除，未设置时直接显示实际生效的权限。「单轮超时」改名为「无进展超时」，并说明它在多久没有新内容时停止回复。
 
 - 修复窄窗口会话标题与按钮重叠的问题。等待 ChatGPT 浏览器授权时，已登录账号仍能继续对话。取消导入后不再写入会话。
@@ -84,6 +85,7 @@
 - Fixed the changed-files card hiding behind the message box after a reply, uneven file names in the side panel, stretched usage days in narrow windows, a button tip covering its open menu, and a plugin notice touching the edge of its card.
 - **Fewer interruptions.** Agents without a permission of their own now use Auto-edit, so changes in authorized folders and web access no longer ask each time. Settings → Agent defaults switches back to Always ask. Commands that only look, such as `git status`, `git diff` and printing a file, answer at once. After you allow a test or build for the session, other arguments no longer ask. Deleting, pushing, publishing and inline code ask every time.
 - **Messages are centered a little inside the message box.** The portrait hangs to the left of a reply instead of pushing it to the right. Names, text, code, changed files and your own messages sit slightly inside the message box on both sides, and replies start on the same line as the text you type.
+- **Redesigned settings.** The search field and the open section are boxes of the same size, and hairlines group the sections by topic. Headings, space and hairlines replace the stacked cards, and buttons, lists, fields and switches share one height and fill. Nothing in settings is animated any more, the words of **Advanced** stay put when pressed, and every section opens at its top.
 - Removed "Use desktop default" from agent permissions, which pointed to a setting that does not exist. The page now shows the permission in effect. "Reply timeout" is now "No progress timeout" and says when it stops a reply.
 
 - Fixed overlapping conversation controls in narrow windows. The current ChatGPT account stays available during browser sign-in. Cancelling an import before it is saved leaves no new conversation.

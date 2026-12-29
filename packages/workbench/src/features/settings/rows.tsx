@@ -6,7 +6,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 /** Rows report each saved change here, so the page can confirm it in one place. */
 export const SaveReport = createContext<(saved: boolean | 'saving') => void>(() => {})
 
-/** A heading above one card. Every settings section is built from these. */
+/** A heading above its rows. Every settings section is built from these. */
 export function SettingGroup({ title, note, action, children }: {
   title: string; note?: ReactNode; action?: ReactNode; children: ReactNode
 }) {
@@ -37,9 +37,15 @@ export function Toggle({ label, hint, value, onChange, disabled }: {
   const id = useId()
   return <label className="cete_set_row cete_set_toggle">
     <span className="cete_set_copy"><strong>{label}</strong>{hint && <span id={id}>{hint}</span>}</span>
-    <input type="checkbox" role="switch" aria-label={label} aria-describedby={hint ? id : undefined}
-      checked={value} disabled={disabled} onChange={event => onChange(event.target.checked)} />
+    <Switch label={label} describedBy={hint ? id : undefined} value={value} onChange={onChange} disabled={disabled} />
   </label>
+}
+
+export function Switch({ label, describedBy, value, onChange, disabled }: {
+  label: string; describedBy?: string; value: boolean; onChange: (value: boolean) => void; disabled?: boolean
+}) {
+  return <input type="checkbox" role="switch" className="cete_set_switch" aria-label={label} aria-describedby={describedBy}
+    checked={value} disabled={disabled} onChange={event => onChange(event.target.checked)} />
 }
 
 /** Two or three short options are shown side by side. Longer lists use a select. */
@@ -152,6 +158,6 @@ export function useReported() {
 
 export function SaveStatus({ state }: { state?: boolean | 'saving' }) {
   return <span className="cete_set_status" role="status" data-state={state}>
-    {state === 'saving' ? t("正在保存…") : state === undefined ? t("修改会自动保存") : state ? <><Icon name="check" size={14} />{t("已保存")}</> : t("未能保存，已恢复原来的设置。")}
+    {state === 'saving' ? t("正在保存…") : state === undefined ? null : state ? <><Icon name="check" size={14} />{t("已保存")}</> : t("未能保存，已恢复原来的设置。")}
   </span>
 }

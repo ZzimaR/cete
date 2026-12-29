@@ -3,15 +3,15 @@ import { themeNames, themes } from '../../themes/index.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { getLanguageChoice, getLocale, setDesktopLanguage, subscribeLocale, t, type LanguageChoice } from '../../i18n/index.ts'
 import { setExpandedReplies, useExpandedReplies } from '../conversation/replyPreferences.ts'
-import { Choice, SaveReport, SettingGroup, Toggle } from './rows.tsx'
+import { Choice, SaveReport, SettingGroup, Switch, Toggle } from './rows.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { defaults, sidebarButtons, preferenceChoices, recentSessionLimits, sessionScopes, sidebarLayouts,
   updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 
 function Reset({ keys, label }: { keys: ReadonlyArray<keyof WorkbenchPreferences>; label: string }) {
   const prefs = useWorkbenchPreferences()
-  const changed = keys.some(key => prefs[key] !== defaults[key])
-  return <button type="button" className="cete_btn cete_btn_sm" disabled={!changed}
+  const changed = keys.some(key => JSON.stringify(prefs[key]) !== JSON.stringify(defaults[key]))
+  return changed && <button type="button" className="cete_btn"
     onClick={() => updatePreferences(Object.fromEntries(keys.map(key => [key, defaults[key]])))}>{label}</button>
 }
 
@@ -29,7 +29,7 @@ export function AppearanceOptions() {
   return <>
     <SettingGroup title={t("显示")} action={<Reset label={t("恢复默认")} keys={['palette', 'theme', 'fontSize', 'reduceMotion']} />}>
       <div className="cete_look_preview">
-        <BotAvatar preset="sperm-whale" seed="bot-architect" letter="M" size={42} animate />
+        <BotAvatar preset="sperm-whale" seed="bot-architect" letter="M" size={42} />
         <div><strong>Moby</strong><div>{t("我会在这里汇报评审结果。")}</div></div>
       </div>
       <Choice<WorkbenchPreferences['palette']> label={t("主题")} hint={t("每个主题都有浅色和深色。")} value={prefs.palette} menu swatches
@@ -59,14 +59,16 @@ export function AppearanceOptions() {
     {window.ceteDesktop && <SettingGroup title={t("左上角按钮")} action={<Reset label={t("恢复默认")} keys={['buttonOrder', 'hiddenButtons']} />}>
       {prefs.buttonOrder.map((id, index) => {
         const label = t(sidebarButtons[id])
-        return <div className="cete_order_row" key={id}>
-          <Toggle label={label} value={!prefs.hiddenButtons.includes(id)}
-            onChange={visible => set({ hiddenButtons: visible ? prefs.hiddenButtons.filter(key => key !== id) : [...prefs.hiddenButtons, id] })} />
-          {([-1, 1] as const).map(dir => <button type="button" key={dir} className="cete_icon_btn"
+        return <div className="cete_set_row cete_order_row" key={id}>
+          <div className="cete_set_copy"><strong>{label}</strong></div>
+          <div className="cete_set_control">{([-1, 1] as const).map(dir => <button type="button" key={dir} className="cete_icon_btn"
             aria-label={dir < 0 ? t("上移 {name}", { name: label }) : t("下移 {name}", { name: label })}
             disabled={index + dir < 0 || index + dir >= prefs.buttonOrder.length} onClick={() => move(index, dir)}>
             <Icon name={dir < 0 ? 'arrowUp' : 'arrowDown'} size={15} />
           </button>)}
+            <Switch label={label} value={!prefs.hiddenButtons.includes(id)}
+              onChange={visible => set({ hiddenButtons: visible ? prefs.hiddenButtons.filter(key => key !== id) : [...prefs.hiddenButtons, id] })} />
+          </div>
         </div>
       })}
     </SettingGroup>}

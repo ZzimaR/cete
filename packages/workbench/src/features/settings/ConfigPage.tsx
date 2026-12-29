@@ -113,6 +113,8 @@ interface SettingsContext {
 interface SectionDefinition {
   label: string
   icon: React.ComponentProps<typeof Icon>['name']
+  /** Starts a new block in the list, below a hairline. */
+  lead?: boolean
   keywords: string | ((context: SettingsContext) => string)
   desktopLoading?: boolean
   /** Changes here are confirmed by a button of their own. */
@@ -148,7 +150,7 @@ const settingsSections = {
     render: ({ form }) => <MemoryOptions form={form} />,
   },
   appearance: {
-    label: '外观', icon: 'sun',
+    label: '外观', icon: 'sun', lead: true,
     keywords: () => themeNames.map(name => Object.values(themes[name].name).join(' ')).join(' ') +
       ' 外观 导航 字号 主题 配色 颜色 显示模式 深色 浅色 语言 侧栏 动画 动效 未读 展开 执行过程 appearance theme mode color colour palette dark light font text size language sidebar animation motion unread',
     render: () => <AppearanceOptions />,
@@ -159,7 +161,7 @@ const settingsSections = {
     render: ({ isDesktop, desktop }) => <><InputOptions />{isDesktop && <DesktopWindow desktop={desktop} />}</>,
   },
   extensions: {
-    label: '工具与插件', icon: 'wrench',
+    label: '工具与插件', icon: 'wrench', lead: true,
     keywords: 'MCP 服务 插件市场 授权 tools plugins extensions stdio HTTP',
     confirms: true, shown: ({ isDesktop }) => isDesktop,
     render: () => <Extensions />,
@@ -177,7 +179,7 @@ const settingsSections = {
       <>{isDesktop && workbench && <ImportOptions {...workbench.imports} />}{isDesktop && <BackupOptions />}<StorageOptions status={status} statusError={statusError} onChanged={onStorageChanged} /></>,
   },
   about: {
-    label: '关于', icon: 'info',
+    label: '关于', icon: 'info', lead: true,
     keywords: '关于 版本 更新 反馈 问题 about version update release feedback issue',
     confirms: true, shown: ({ isDesktop }) => isDesktop,
     render: () => <AboutOptions />,
@@ -232,8 +234,9 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
   useEffect(() => {
     if (replaces) tabList.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus({ preventScroll: true })
   }, [replaces])
-  // In a narrow window the sections are one scrolling row.
+  // What was saved belongs to the section it was saved in. In a narrow window the sections are one scrolling row.
   useEffect(() => {
+    setSaved(undefined)
     tabList.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [tab])
 
@@ -261,11 +264,11 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
         <aside className="cete_set_nav">
           <div className="cete_set_top" data-window-drag="">
             {back && <button type="button" className="cete_set_back" data-window-drag-controls="" onClick={back}>
-              <Icon name="arrowLeft" size={17} /><span>{showPreview ? t("返回预览") : t("返回")}</span>
+              <Icon name="arrowLeft" size={16} /><span>{showPreview ? t("返回预览") : t("返回")}</span>
             </button>}
           </div>
           <label className="cete_set_search">
-            <Icon name="search" size={15} />
+            <Icon name="search" size={16} />
             <input type="search" value={query} aria-label={t("搜索设置")} placeholder={t("搜索设置")}
               onChange={event => setQuery(event.target.value)}
               onKeyDown={event => {
@@ -290,20 +293,22 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
               button?.focus()
               button?.click()
             }}>
-            {filtered.map(key => <button key={key} type="button" role="tab" id={panelId + '-' + key}
+            {filtered.map((key, index) => <button key={key} type="button" role="tab" id={panelId + '-' + key}
+              data-lead={!needle && index > 0 && (settingsSections[key] as SectionDefinition).lead || undefined}
               aria-selected={current === key} aria-controls={panelId} tabIndex={current === key ? 0 : -1}
               onClick={() => { setTab(key); setQuery('') }}>
-              <Icon name={settingsSections[key].icon} size={17} /><span>{t(settingsSections[key].label)}</span>
+              <Icon name={settingsSections[key].icon} size={16} /><span>{t(settingsSections[key].label)}</span>
             </button>)}
           </div>
         </aside>
-        <div className="cete_set_scroll">
-          <div className="cete_set_strip" data-window-drag="">
-            {showPreview && openWorkbench && <button type="button" className="cete_btn cete_btn_primary" onClick={openWorkbench}>{t("打开工作台")}</button>}
-          </div>
+        <div key={current} className="cete_set_scroll">
           <SaveReport value={report}>
-            <div key={current} className="cete_set_body" role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + current}>
-              <div className="cete_set_head"><h2>{t(currentSection.label)}</h2>{!currentSection.confirms && <SaveStatus state={saved} />}</div>
+            <div className="cete_set_body" role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + current}>
+              <div className="cete_set_head" data-window-drag="">
+                <h2>{t(currentSection.label)}</h2>
+                {!currentSection.confirms && <SaveStatus state={saved} />}
+                {showPreview && openWorkbench && <button type="button" className="cete_btn cete_btn_primary" onClick={openWorkbench}>{t("打开工作台")}</button>}
+              </div>
               {isDesktop && !desktop.settings && currentSection.desktopLoading &&
                 <div className="cete_hint" role="status">{desktop.error ? t("无法读取桌面设置。") : t("正在读取…")}</div>}
               {currentSection.render(context)}

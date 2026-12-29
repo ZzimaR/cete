@@ -38,11 +38,10 @@ export const pageStyles = `
 .cete_agent_approval { padding: 14px 0; }
 .cete_agent_approval .cete_approval { max-width: none; margin: 0; }
 .cete_agent_row {
-  display: flex; align-items: center; gap: 14px; width: calc(100% + 40px); min-height: 56px; margin-inline: -20px; padding: 9px 20px;
+  display: flex; align-items: center; gap: 14px; width: calc(100% + 20px); min-height: 56px; margin-inline: -10px; padding: 9px 10px;
   border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: start; cursor: pointer; transition: background var(--cete-fast);
 }
 .cete_agent_row:hover { background: var(--cete-hover); }
-.cete_agent_page .cete_set_card { overflow: hidden; }
 .cete_agent_row > svg { flex: none; color: var(--cete-fg-3); }
 .cete_agent_row > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .cete_agent_row :is(strong, small, em) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -77,7 +76,6 @@ export const pageStyles = `
 .cete_agent_save > span[data-error=true] { color: var(--cete-err); }
 .cete_agent_save .cete_btn { flex: none; }
 @container agent-page (max-width: 560px) {
-  .cete_agent_row { width: calc(100% + 32px); margin-inline: -16px; padding-inline: 16px; }
   .cete_agent_tabs { padding-inline: 12px; gap: 4px; }
   .cete_agent_tabs .cete_line_tab { font-size: 13px; }
   .cete_agent_scroll { padding: 18px 12px 84px; }
