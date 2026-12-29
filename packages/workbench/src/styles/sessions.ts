@@ -186,7 +186,7 @@ export const sessionStyles = `
 .cete_recent_head:hover { color: var(--cete-fg); }
 .cete_session_row svg { color: var(--cete-fg-3); }
 .cete_session_row[aria-current=true] {
-  background: var(--cete-session-selected); box-shadow: var(--cete-shadow-selected);
+  background: var(--cete-session-selected);
 }
 .cete_session_row[aria-current=true] svg, .cete_session_select > svg:first-child,
 .cete_session_result button[aria-pressed=true] { color: var(--cete-accent); }

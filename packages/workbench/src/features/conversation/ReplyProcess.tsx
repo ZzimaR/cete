@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ToolStep } from '@cete/contracts/types.ts'
+import { TODO_TOOL } from '@cete/contracts/plan.ts'
 import { formatDuration, formatSeconds, processSummary, stepSummary, ThinkingBlock, ToolSteps, useTicker } from './chatParts.tsx'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -26,7 +27,7 @@ function Swimmer() {
  * One line that says how a reply came about, with the steps behind it.
  * A reply keeps this line in the same place while it is being written and after it is done.
  */
-export function ReplyProcess({ reasoning = '', thinkingMs, steps, durationMs, live, open, onToggle, usage, workspace, waitingCalls, senderId, senderName }: {
+export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, durationMs, live, open, onToggle, usage, workspace, waitingCalls, senderId, senderName }: {
   reasoning?: string
   thinkingMs?: number
   steps: ToolStep[]
@@ -43,9 +44,12 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps, durationMs, li
   senderName?: string
 }) {
   const now = useTicker(Boolean(live), 1000)
+  // The checklist shows these itself.
+  const steps = calls.filter(step => step.name !== TODO_TOOL)
   const { active, failed } = activityCounts(steps)
   const waiting = live ? active.find(step => waitingCalls?.has(step.callId)) : undefined
-  const current = waiting ?? active.at(-1)
+  const queued = active.filter(step => step.queued).length
+  const current = waiting ?? active.findLast(step => !step.queued) ?? active.at(-1)
   const working = live && (active.length > 0 || live.reconnect || live.reasoningStartedAt !== undefined || !live.writing)
   const reconnect = live?.reconnect
   const retryIn = reconnect ? Math.ceil((reconnect.retryAt - now) / 1000) : 0
@@ -56,9 +60,10 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps, durationMs, li
   const line = working ? <>
     {waiting ? null : current ? <Swimmer /> : <Bubbles />}
     {current ? <>
-      <strong key={current.callId} data-waiting={waiting ? true : undefined}>{waiting ? t("等你批准") : stepSummary(current, workspace?.root).label}</strong>
+      <strong key={current.callId} data-waiting={waiting ? true : undefined}>{waiting ? t("等你批准") : current.queued ? t("排队中") : stepSummary(current, workspace?.root).label}</strong>
       <span key={current.callId + 'target'} className="cete_process_target">{stepSummary(current, workspace?.root).target}</span>
-      {active.length > 1 && <span>{t("等 {count} 项", { count: active.length })}</span>}
+      {queued > 0 ? <span>{t("{running} 项运行中，{queued} 项排队", { running: active.length - queued, queued })}</span>
+        : active.length > 1 && <span>{t("等 {count} 项", { count: active.length })}</span>}
     </> : reconnect ? <>
       <strong key="reconnect">{t("正在重新连接 {attempt}/{max}", { attempt: reconnect.attempt, max: reconnect.maxAttempts })}</strong>
       {retryIn > 0 && <span className="cete_process_target">{t("{seconds} 秒后重试", { seconds: retryIn })}</span>}

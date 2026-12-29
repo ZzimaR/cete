@@ -11,6 +11,7 @@ export function approvalTitle(item: PendingApproval, name: string) {
     case 'create': return t("{name} 想新建文件", { name })
     case 'edit': return t("{name} 想修改文件", { name })
     case 'roster': return t("{name} 想更改智能体或群聊", { name })
+    case 'web': return item.tool === 'web_search' ? t("{name} 想搜索网页", { name }) : t("{name} 想读取网页", { name })
     default: return toolActivity(item.tool) === 'command' ? t("{name} 想运行命令", { name }) : t("{name} 想使用 {tool}", { name, tool: item.tool })
   }
 }
@@ -71,8 +72,11 @@ export function ApprovalCard({ item, bot, here, more = 0, onOpen, decide }: {
         {more > 0 && <small>{t("另有 {count} 项等你批准", { count: more })}</small>}
         <button type="button" className="cete_btn" disabled={busy} onClick={() => void answer('deny')}>{t("拒绝")}</button>
         {item.canRemember && <button type="button" className="cete_btn" disabled={busy}
-          title={t("{name} 在本会话中修改已授权目录时不再询问。重启后失效。", { name })}
-          onClick={() => void answer('allow-session')}>{t("本会话都允许")}</button>}
+          title={item.rememberFor !== undefined ? t("{name} 在本会话的同一目录中再运行「{command}」时不再询问。重启后失效。", { name, command: item.rememberFor })
+            : item.kind === 'web' ? t("{name} 在本会话中搜索和读取网页时不再询问。重启后失效。", { name })
+            : t("{name} 在本会话中修改已授权目录时不再询问。重启后失效。", { name })}
+          onClick={() => void answer('allow-session')}>{item.rememberFor === undefined || item.rememberFor.length > 40 ? t("本会话都允许")
+            : t("本会话都允许 {command}", { command: item.rememberFor })}</button>}
         <button type="button" className="cete_btn cete_btn_primary" disabled={busy} onClick={() => void answer('allow')}>{t("允许这一次")}</button>
       </footer>
     </section>

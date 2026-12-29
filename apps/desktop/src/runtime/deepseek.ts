@@ -1,5 +1,5 @@
 import { retryStream, temporary, temporaryFault, temporaryStatus } from '@cete/core/runtime/retry.ts'
-import type { Call, Chunk, Input, Message } from '@cete/core/runtime/model.ts'
+import { contextOverflow, type Call, type Chunk, type Input, type Message } from '@cete/core/runtime/model.ts'
 export type { Block, Call, Input, Message } from '@cete/core/runtime/model.ts'
 import { claudeWindow, defaultEffort, effortNames, nearestEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
 import { providerUsage } from '@cete/core/turns/telemetry.ts'
@@ -62,12 +62,17 @@ function checkError(status: number, images = false): never {
   throw Error('模型请求失败，HTTP ' + status)
 }
 
+/** The wording differs between providers, and only a few send a stable code. */
+const tooLong = /context_length_exceeded|(?:maximum|max) context|context (?:length|window|size)|prompt is too long|too many (?:input )?tokens|input (?:is )?too long/i
+
 /** Explain a refused request, and mark it when a later attempt may succeed. */
 async function refuse(response: Response, images: boolean): Promise<never> {
   const { status } = response
+  const reason = [400, 413, 422, 429].includes(status) ? await response.text().catch(() => '') : ''
+  if (!response.bodyUsed) await response.body?.cancel().catch(() => {})
+  if (status === 413 || (status !== 429 && tooLong.test(reason))) throw contextOverflow('对话内容超过了这个模型能读取的长度。')
   // Some providers also use 429 for an account without credit. Waiting does not help there.
-  const spent = status === 429 && /insufficient_quota/.test(await response.text().catch(() => ''))
-  if (!spent) await response.body?.cancel().catch(() => {})
+  const spent = status === 429 && /insufficient_quota/.test(reason)
   try {
     checkError(spent ? 402 : status, images)
   } catch (error) {

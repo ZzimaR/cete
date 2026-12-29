@@ -5,17 +5,17 @@ import { CeteStore, CeteRuntime, createCeteFetchRoutes, readCeteConfig, register
 import manifest from '../../package.json' with { type: 'json' }
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import type { Language } from '@cete/contracts/language.ts'
-import { desktopTool, localAgents, permissions } from '../runtime/agent.ts'
+import { builtInTools, commandNotice, desktopTool, localAgents, permissions } from '../runtime/agent.ts'
 import { DeepSeek } from '../runtime/deepseek.ts'
 import type { Command, Reply } from '../transport.ts'
-import { workspaceTools, type Approve, type Tool } from '../runtime/files.ts'
-import { searchTools } from '../runtime/search.ts'
-import { workspaceScope } from '../runtime/workspace.ts'
+import type { Approve, Tool } from '../runtime/files.ts'
 import { snapshotProfile } from '../storage/snapshots.ts'
 import { dirname, join } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { browserClient } from '../extensions/browser.ts'
 import { extensionCatalog } from '../extensions/catalog.ts'
+import { Commands } from '../runtime/commands.ts'
+import { findShell } from '../runtime/shell.ts'
 
 // The build places ripgrep beside the worker.
 const ripgrep = join(__dirname, process.platform === 'win32' ? 'rg.exe' : 'rg')
@@ -25,6 +25,7 @@ const requests = new Map<number, AbortController>()
 const approve: Approve = async (request, signal) =>
   await runtime!.approvals.request(request, signal) === 'allowed-once'
 
+const subagentChanges = new EventTarget()
 let settings: DesktopSettings
 let keys: Record<string, string> = {}
 let language: Language
@@ -34,6 +35,8 @@ let routes: ReturnType<typeof createCeteFetchRoutes>
 const config = readCeteConfig()
 const llm = new DeepSeek(() => settings, id => keys[id] ?? '')
 const sharedTools: Tool[] = []
+const shell = findShell()
+const commands = new Commands()
 function register(tool: Tool) {
   const selected = desktopTool(tool, approve)
   if (!selected) return () => {}
@@ -50,7 +53,7 @@ const services: Record<string, unknown> = {
   agentDefaultModel: { currentSelection: () => ({ provider: settings.provider, model: settings.model,
     ...(supportedEfforts(settings.provider, settings.model).length ? { reasoningEffort: settings.reasoningEffort } : {}) }) },
   credentials: { resolve: (name: string) => name === 'DEEPSEEK_API_KEY' && keys[official] ? { value: keys[official] } : undefined },
-  approval: { approve }, permissionPresets: permissions,
+  approval: { approve }, permissionPresets: permissions, commands,
   attachments: {
     saveImage: ({ data, mediaType }: { data: Uint8Array; mediaType: string }) => ({
       url: 'data:' + mediaType + ';base64,' + Buffer.from(data).toString('base64'),
@@ -59,7 +62,9 @@ const services: Record<string, unknown> = {
 }
 
 function configure(data: Extract<Command, { kind: 'configure' }>) {
+  const previousLimit = settings?.maxSubagents
   settings = data.settings
+  if (previousLimit !== settings.maxSubagents) subagentChanges.dispatchEvent(new Event('change'))
   keys = data.keys
   language = data.language
   Object.assign(config, readCeteConfig(settings.config), { dataDir: settings.dataDir, defaultProvider: settings.provider })
@@ -68,11 +73,15 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
   const profile = realpathSync.native(dirname(settings.dataDir))
   const catalog = extensions = extensionCatalog(profile, approve, browser.read, () => send({ kind: 'extensions-invalid' }))
   services.agents = localAgents(llm, approve, () => settings.maxToolSteps,
-    { tools: sharedTools, ripgrep, profile: () => profile, ...catalog })
-  const metadataScope = workspaceScope(store.dataDir)
+    { maxSubagents: () => settings.maxSubagents, subagentChanges,
+      tools: sharedTools, ripgrep, profile: () => profile, ...catalog, web: true, terminal: { shell, commands,
+      onFinished(run) {
+        const { owner, command } = run.input
+        if (owner.resumable) void runtime?.resumeAfterCommand(owner, commandNotice(run), { command, exitCode: run.exitCode })
+          .catch(error => console.warn('[cete] resume after command failed', error instanceof Error ? error.name : 'unknown'))
+      } } })
   // Only tool metadata is global. Execution always goes through the current role's registry.
-  const definitions = [...workspaceTools(metadataScope, approve, () => false), ...searchTools(metadataScope, ripgrep)]
-    .map(({ name, description }) => ({ name, description }))
+  const definitions = builtInTools(store.dataDir, shell, ripgrep)
   services.tools = { getAll: () => [...definitions, ...catalog.extensions().map(({ name, description }) => ({ name, description }))] }
   const context = {
     version: manifest.version, tools: { register }, get: (name: string) => services[name],
@@ -172,12 +181,12 @@ process.parentPort.on('message', ({ data }: { data: Command }) => {
       break
     }
     case 'check-exit':
-      send({ kind: 'activity', busy: Boolean(runtime?.getActiveRunsCount() ||
+      send({ kind: 'activity', busy: Boolean(commands.active || runtime?.getActiveRunsCount() ||
         runtime?.tasks.listTasks({ status: 'active', preview: true }).some(task => task.status === 'running')) })
       break
     case 'stop':
       for (const request of requests.values()) request.abort()
       runtime?.dispose()
-      void Promise.resolve(extensions?.dispose()).finally(() => process.exit(0))
+      void Promise.allSettled([extensions?.dispose(), commands.dispose()]).finally(() => process.exit(0))
   }
 })

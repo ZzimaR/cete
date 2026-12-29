@@ -45,7 +45,6 @@ export const settingsStyles = `
 .cete_set_tabs button:hover { background: var(--cete-hover); color: var(--cete-fg); }
 .cete_set_tabs button[aria-selected=true] {
   background: var(--cete-session-selected); color: var(--cete-fg); font-weight: 600;
-  box-shadow: var(--cete-shadow-selected);
 }
 .cete_set_tabs button[aria-selected=true] svg { color: var(--cete-fg); }
 

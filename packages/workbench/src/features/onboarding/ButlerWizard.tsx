@@ -34,7 +34,7 @@ interface Props {
 interface Member { id: string; name: string; note?: string; avatar?: string; mode: 'chat' | 'agent'; existing?: boolean }
 
 const accessText = (agent: boolean) => !agent ? t('只能读你发来的内容，不碰你的文件')
-  : window.ceteDesktop ? t('可以读取工作文件夹。每次修改文件前都会先问你') : t('可以读写工作文件夹、运行命令，受执行权限限制')
+  : window.ceteDesktop ? t('可以读取工作文件夹。改文件、运行命令和联网前都会先问你') : t('可以读写工作文件夹、运行命令，受执行权限限制')
 
 /** The same three answers before anything is added: what it does, what it can touch, what will appear. */
 function HirePreview({ does, output, members, room, children }: {

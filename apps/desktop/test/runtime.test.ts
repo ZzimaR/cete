@@ -171,7 +171,7 @@ test('local agent never executes a denied or read-only tool, even if requested b
   const root = workspace(t)
   let step = 0
   const modelClient = { async *stream(input: Input) {
-    assert.deepEqual(input.tools?.map(t => t.name).sort(), ['glob', 'list'], 'grep and git_diff show file contents, so they need read')
+    assert.deepEqual(input.tools?.map(t => t.name).sort(), ['glob', 'list', 'subagent', 'todo_write'], 'grep and git_diff show file contents, so they need read')
     if (!step++) {
       for (const name of ['write', 'read']) yield { type: 'block-end', block: { name, id: name, type: 'tool-call', arguments: '{}' } }
     } else {

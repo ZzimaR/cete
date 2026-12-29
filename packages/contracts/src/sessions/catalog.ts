@@ -39,6 +39,8 @@ export interface SessionRecord extends SessionAccess {
   contextMode?: SessionContextMode
   /** Reasoning strength of this session. Missing means the agent's default. */
   reasoningEffort?: string
+  /** Agents only read and propose until the user starts the work. */
+  planMode?: boolean
   parentSessionId?: string
   parentMessageId?: string
   id: string
@@ -55,6 +57,7 @@ export interface CreateSessionInput extends SessionAccess {
   contextMode?: SessionContextMode
   title: string
   reasoningEffort?: string
+  planMode?: boolean
   clientRequestId?: string
 }
 
@@ -97,12 +100,13 @@ function validEffort(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9._-]{1,40}$/.test(value)
 }
 
-function publicSession({ project, permission, reasoningEffort, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
+function publicSession({ project, permission, reasoningEffort, planMode, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
   return {
     id, targetId, title, legacy, createdAtMs, updatedAtMs,
     ...(project && { project }), ...(permission && { permission }),
     ...(contextMode ? { contextMode } : {}),
     ...(reasoningEffort ? { reasoningEffort } : {}),
+    ...(planMode ? { planMode } : {}),
     ...(parentSessionId ? { parentSessionId, parentMessageId } : {}),
     ...(archivedAtMs !== undefined ? { archivedAtMs } : {}),
   }
@@ -136,6 +140,7 @@ function validCatalog(data: unknown, targetId: string): data is SessionCatalogDa
         item.project.extraCwds.some((path: unknown) => typeof path !== 'string'))))) return false
     if (item.permission !== undefined && !isAgentPermissionPreset(item.permission)) return false
     if (item.reasoningEffort !== undefined && !validEffort(item.reasoningEffort)) return false
+    if (item.planMode !== undefined && typeof item.planMode !== 'boolean') return false
     if (!validTimestamps(item)) return false
     ids.add(item.id)
     if (item.clientRequestId !== undefined) {
@@ -252,6 +257,7 @@ export class SessionCatalog {
       ...(input.project && { project: input.project }), ...(input.permission && { permission: input.permission }),
       id: globalThis.crypto.randomUUID(), targetId: data.targetId, legacy: false, title, ...(contextMode ? { contextMode } : {}),
       ...(reasoningEffort ? { reasoningEffort } : {}),
+      ...(input.planMode === true ? { planMode: true } : {}),
       createdAtMs: now, updatedAtMs: now, ...(clientRequestId ? { clientRequestId } : {}),
       ...(branch ? { parentSessionId: branch.parentSessionId, parentMessageId: branch.parentMessageId } : {}),
     }
@@ -298,6 +304,15 @@ export class SessionCatalog {
     const row = this.find(data, id)
     if (effort) row.reasoningEffort = effort
     else delete row.reasoningEffort
+    this.options.write(data)
+    return publicSession(row)
+  }
+
+  setPlanMode(id: string, on: boolean): SessionRecord {
+    const data = this.load()
+    const row = this.find(data, id)
+    if (on) row.planMode = true
+    else delete row.planMode
     this.options.write(data)
     return publicSession(row)
   }

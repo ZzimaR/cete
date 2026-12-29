@@ -310,7 +310,7 @@ test('repeated IDs, missing IDs and oversized batches are rejected before dispat
   const cases = [
     { calls: [call('1', tool.name), call('1', tool.name)], error: /重复/ },
     { calls: [call('1', tool.name), call('', tool.name)], error: /无效/ },
-    { calls: Array.from({ length: 17 }, (_, i) => call(String(i), tool.name)), error: /上限/ },
+    { calls: Array.from({ length: 65 }, (_, i) => call(String(i), tool.name)), error: /上限/ },
   ]
   for (const entry of cases) {
     const { agent, visible } = await turn(t, entry.calls, { tools: [tool] })

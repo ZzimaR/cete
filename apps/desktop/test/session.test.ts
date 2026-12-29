@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { CeteRuntime, CeteStore, registerCeteTools } from '../lib/test-runtime.mjs'
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
+import { desktopPolicies } from '@cete/contracts/desktop.ts'
+import { desktopApproval } from '../src/runtime/policy.ts'
 import { localAgents, permissions } from '../src/runtime/agent.ts'
 import type { Tool } from '../src/runtime/files.ts'
+import type { Input } from '@cete/core/runtime/model.ts'
 import { DeepSeek } from '../src/runtime/deepseek.ts'
 import { official as provider } from '@cete/contracts/providers.ts'
 
@@ -92,4 +95,126 @@ test('Desktop honors clean history and effective file permissions on the actual 
   assert.deepEqual(steps(shared)?.map(step => step.status), ['done', 'done', 'error'])
   assert.match(requests[3]!.messages.at(-2)!.content, /Write now/)
   assert.doesNotMatch(JSON.stringify(requests[3]!.messages), /CLEAN-MARKER|LEGACY-MARKER/)
+})
+
+/** A Desktop runtime whose model plays a script, one entry for each request. */
+function scripted(t: TestContext, script: (input: Input, index: number) => { text?: string; calls?: [string, object][] }) {
+  const store = new CeteStore(testTempDir(t, 'cete-profile-'), { seedDefaults: false })
+  const cwd = realpathSync.native(testTempDir(t, 'cete-files-'))
+  const inputs: Input[] = []
+  const model = { async *stream(input: Input) {
+    inputs.push({ ...input, messages: structuredClone(input.messages) })
+    const { text, calls } = script(input, inputs.length - 1)
+    if (text) yield { type: 'text-delta' as const, text }
+    for (const [index, [name, args]] of (calls ?? []).entries()) {
+      yield { type: 'block-end' as const, block: { type: 'tool-call' as const, id: `c${inputs.length}-${index}`, name, arguments: JSON.stringify(args) } }
+    }
+  }, listModels: async () => [], listProviders: () => [] }
+  const approvals: string[] = []
+  const services: Record<string, unknown> = {
+    agents: localAgents(model, async ask => { approvals.push(ask.kind); return true }, () => 5), llm: model, ceteDesktop: true, permissionPresets: permissions,
+    agentDefaultModel: { currentSelection: () => ({ provider, model: 'deepseek-flash' }) },
+  }
+  const runtime = trackDisposable(t, new CeteRuntime({
+    tools: { register: () => () => {} }, get: (name: string) => services[name], effect() {},
+  } as never, store, { memoryWritePolicy: 'manual', backgroundModelMode: 'off' }))
+  const bot = store.saveBot({ name: 'Worker', mode: 'agent', permissionPreset: 'workspace-write', cwd, workspaceWriteCwds: [cwd] })
+  return { store, cwd, inputs, runtime, bot, approvals }
+}
+
+test('each desktop policy separates file edits, commands, web, extensions and roster changes', () => {
+  const expected = {
+    'read-only': ['deny', 'deny', 'ask', 'ask', 'ask'],
+    'workspace-write': ['ask', 'ask', 'ask', 'ask', 'ask'],
+    auto: ['allow', 'ask', 'allow', 'ask', 'ask'],
+    'danger-full-access': ['allow', 'allow', 'allow', 'ask', 'ask'],
+  }
+  for (const policy of desktopPolicies) {
+    const check = (kind: Parameters<typeof desktopApproval>[1]['kind'], tool: string) => desktopApproval(policy, { kind, tool })
+    assert.deepEqual([check('edit', 'edit'), check('tool', 'pwsh'), check('web', 'web_fetch'),
+      check('tool', 'ext_demo'), check('roster', 'cete_bot_manage')], expected[policy])
+    assert.equal(check('create', 'write'), check('edit', 'edit'))
+    assert.equal(check('tool', 'bash'), check('tool', 'pwsh'))
+    assert.equal(check('tool', 'unknown'), 'ask')
+  }
+})
+
+for (const permission of desktopPolicies) test(`desktop project grants and restrictions under ${permission}`, async t => {
+  const folder = realpathSync.native(testTempDir(t, 'cete-directory-'))
+  const other = realpathSync.native(testTempDir(t, 'cete-other-'))
+  const f = scripted(t, (_input, index) => index ? { text: 'done' } : { calls: [
+    ['write', { file_path: 'ok.txt', content: 'done' }],
+    ['write', { file_path: join(other, 'outside.txt'), content: 'no' }],
+    ['write', { file_path: '.env', content: 'no' }],
+    ['read', { file_path: '.env' }],
+  ] })
+  assert.deepEqual(new Set(f.runtime.getPermissionPresets()), new Set(desktopPolicies))
+  const session = f.store.createSession(f.bot.id, { title: 'Work', project: { cwd: folder }, permission })
+  await f.runtime.ask({ botIdOrName: f.bot.id, sessionId: session.id, text: 'write' })
+  assert.match(f.inputs[0]!.system!, /Desktop permissions/)
+  assert.equal(existsSync(join(folder, 'ok.txt')), permission !== 'read-only')
+  assert.equal(existsSync(join(other, 'outside.txt')), false)
+  assert.equal(existsSync(join(folder, '.env')), false)
+  assert.deepEqual(f.approvals, permission === 'workspace-write' ? ['create'] : [])
+  const reply = f.store.readAllMessages({ targetId: f.bot.id, sessionId: session.id }).at(-1)!
+  assert.deepEqual(reply.steps!.map(step => step.status), [permission === 'read-only' ? 'error' : 'done', 'error', 'error', 'error'])
+})
+
+test('plan mode refuses every change until the user starts the work', async t => {
+  const f = scripted(t, (_input, index) => index % 2 ? { text: index === 1 ? '# Add a file\n\n1. Write a.txt' : '# Done\n\nWrote a.txt.' }
+    : { calls: [['write', { file_path: 'a.txt', content: 'x' }], ['list', { path: '.' }]] })
+  const session = f.store.createSession(f.bot.id, { title: 'Work', planMode: true, permission: 'danger-full-access' })
+  const ask = (text: string) => f.runtime.ask({ botIdOrName: f.bot.id, sessionId: session.id, text })
+  await ask('change it')
+  const names = f.inputs[0]!.tools!.map(tool => tool.name)
+  assert.ok(names.includes('read') && names.includes('subagent') && !names.includes('write') && !names.includes('edit') && !names.includes('todo_write'))
+  assert.match(f.inputs[0]!.system!, /\[Plan mode\]/)
+  assert.equal(existsSync(join(f.cwd, 'a.txt')), false)
+  const reply = () => f.store.readAllMessages({ targetId: f.bot.id, sessionId: session.id }).at(-1)!
+  assert.deepEqual(reply().steps!.map(step => step.status), ['error', 'done'])
+  assert.equal(reply().plan, true)
+
+  f.store.setSessionPlanMode(f.bot.id, session.id, false)
+  await ask('go')
+  assert.doesNotMatch(f.inputs[2]!.system!, /\[Plan mode\]/)
+  assert.equal(readFileSync(join(f.cwd, 'a.txt'), 'utf8'), 'x')
+  assert.equal(reply().plan, undefined, 'a title outside plan mode is only a title')
+})
+
+test('the agent ticks off its own checklist, and a subagent has none', async t => {
+  const list = (done: number) => ['todo_write', { todos: ['Read', 'Write', 'Check'].map((content, index) =>
+    ({ content, status: index < done ? 'completed' : index === done ? 'in_progress' : 'pending' })) }] as [string, object]
+  const f = scripted(t, input => {
+    if (/You are a subagent/.test(input.system ?? '')) return { text: 'report' }
+    const calls = input.messages.filter(message => message.role === 'assistant').length
+    return calls === 0 ? { calls: [list(0), ['list', { path: '.' }]] }
+      : calls === 1 ? { calls: [['subagent', { kind: 'general', description: 'x', prompt: 'y' }], ['todo_write', { todos: 'Read' }]] }
+      : calls === 2 ? { calls: [list(3)] } : { text: 'finished' }
+  })
+  const session = f.store.createSession(f.bot.id, { title: 'Work' })
+  await f.runtime.ask({ botIdOrName: f.bot.id, sessionId: session.id, text: 'do it' })
+  const { steps } = f.store.readAllMessages({ targetId: f.bot.id, sessionId: session.id }).at(-1)!
+  const lists = steps!.filter(step => step.name === 'todo_write')
+  assert.deepEqual(lists.map(step => step.status), ['done', 'error', 'done'])
+  assert.deepEqual(lists.map(step => step.todos?.map(item => item.status)), [undefined, undefined, ['completed', 'completed', 'completed']])
+  assert.match(lists[2]!.resultPreview!, /3 of 3/)
+  const offered = (sub: boolean) => f.inputs.filter(input => /You are a subagent/.test(input.system ?? '') === sub)
+    .map(input => input.tools?.some(tool => tool.name === 'todo_write'))
+  assert.ok(offered(false)[0])
+  assert.deepEqual([...new Set(offered(true))], [false])
+})
+
+test('a finished command continues its conversation, but not forever without the user', async t => {
+  const f = scripted(t, () => ({ text: 'seen' }))
+  const session = f.store.createSession(f.bot.id, { title: 'Work' })
+  const ref = { targetId: f.bot.id, sessionId: session.id }
+  const finish = () => f.runtime.resumeAfterCommand(ref, '[Background command finished] npm test', { command: 'npm test', exitCode: 1 })
+  await f.runtime.ask({ botIdOrName: f.bot.id, sessionId: session.id, text: 'run the tests' })
+  await finish()
+  const messages = f.store.readAllMessages(ref)
+  assert.deepEqual(messages.map(message => message.finishedCommand), [undefined, undefined, { command: 'npm test', exitCode: 1 }, undefined])
+  assert.match(JSON.stringify(f.inputs[1]!.messages), /Background command finished/)
+  for (let index = 0; index < 10; index++) await finish()
+  assert.equal(f.store.readAllMessages(ref).filter(message => message.finishedCommand).length, 8)
+  await f.runtime.resumeAfterCommand({ targetId: 'gone' }, 'x', { command: 'x' })
 })

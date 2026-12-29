@@ -87,5 +87,6 @@ export function taskActivity(
       step(result)
       record(result, code)
     },
+    onToolProgress: step,
   }
 }

@@ -49,6 +49,13 @@ export const backgroundTasksStyles = `
   font-size: 12px;
   color: var(--cete-fg-2);
 }
+.cete_bg_command {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .cete_bg_tasks_title {
   flex: 1;
   min-width: 0;

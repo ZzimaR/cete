@@ -1,9 +1,11 @@
-import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
-import { ReplyTelemetry } from './telemetry.ts'
+import { ReplyTelemetry, type ProviderUsage } from './telemetry.ts'
 import { ChangeJournal } from '../execution/changes.ts'
 import { coordinateFileWrites } from '../execution/file-writes.ts'
+import { readPlan, TODO_TOOL } from '@cete/contracts/plan.ts'
+import { checklistPrompt, inspectTools, planPrompt, planTools } from './plan.ts'
 import { visibleTools } from './tool-catalog.ts'
-import { permissionIssue } from '@cete/contracts/permissionIssues.ts'
+import type { LocalTurn } from '../runtime/agent.ts'
+import { StepLog, type ToolProgress } from './steps.ts'
 import { executionHint, type ShellJobTracker, trackShellChecks } from './shell.ts'
 import { applyAgentPermission, registerAdditionalWritableRoots, type WritableRootsRegistration } from './permissions.ts'
 import { describeBotCapabilities } from '../collaboration/router.ts'
@@ -39,19 +41,6 @@ interface AgentTurnDependencies {
   getConfig: () => ResolvedCeteConfig
   recordDiscoveredPresetTools: (defs: readonly { name: string; description?: string }[] | undefined) => void
   forwardGuidance: (live: ActiveAsyncTaskState) => void
-}
-
-function toolResultText(message: unknown): string {
-  const content = (message as { content?: unknown } | undefined)?.content
-  if (typeof content === 'string') return content
-  if (!Array.isArray(content)) return ''
-  return content
-    .map((b) => {
-      const block = b as { type?: string; text?: string }
-      return block?.type === 'text' && typeof block.text === 'string' ? block.text : ''
-    })
-    .filter(Boolean)
-    .join('\n')
 }
 
 export class AgentTurnRunner {
@@ -103,9 +92,16 @@ export class AgentTurnRunner {
     const session = this.deps.store.getSession(targetId, collabContext?.sessionId)
     const workspace = resolveWorkingDirectory(this.deps.store, bot, collabContext?.room, session)
     // A room or a delegated turn cannot elevate an individual member's policy.
-    const permission = bot.permissionPreset === 'read-only' || session.permission === 'read-only' ? 'read-only'
-      : targetId === bot.id ? session.permission ?? bot.permissionPreset : bot.permissionPreset
+    const planning = session.planMode === true
     const desktop = safeGetService(this.deps.ctx, 'ceteDesktop') === true
+    const grants = desktop
+      ? desktopFolderGrants(this.deps.store, workspace, bot, collabContext?.room, liveState?.inspectOnly, session)
+      : undefined
+    const readOnly = planning || grants?.writeCwds.length === 0 ||
+      bot.permissionPreset === 'read-only' || session.permission === 'read-only'
+    const permission = readOnly ? 'read-only'
+      : targetId === bot.id ? session.permission ?? bot.permissionPreset
+      : desktop && session.permission === 'workspace-write' ? 'workspace-write' : bot.permissionPreset
 
     const journal = new ChangeJournal(this.deps.store, session, workspace.cwd, bot.id, desktop)
     let inheritedParent: SessionId | undefined = parentSessionId
@@ -162,8 +158,14 @@ export class AgentTurnRunner {
         meta: {
           cwd: workspace.cwd,
           ...(desktop ? {
-            ceteWorkspace: desktopFolderGrants(this.deps.store, workspace, bot, collabContext?.room, liveState?.inspectOnly, session),
-            cetePermission: liveState?.inspectOnly ? 'read-only' : permission,
+            ceteWorkspace: grants,
+            cetePermission: permission,
+            ceteTurn: {
+              targetId, botId: bot.id, contextWindow: route.contextWindow,
+              ...(collabContext?.sessionId ? { sessionId: collabContext.sessionId } : {}),
+              // Only a one-to-one chat can be picked up again when a background command ends.
+              resumable: targetId === bot.id && !liveState && dmCallStack.length === 1,
+            } satisfies LocalTurn,
           } : {}),
           origin: 'subagent' as const,
           ...(inheritedParent ? { parentSession: inheritedParent } : {}),
@@ -183,19 +185,17 @@ export class AgentTurnRunner {
           if (callArguments) this.deps.ctx.bindApprovals?.(agentCtx, this.deps.approvals, sessionId, signal, callArguments)
           const audit = liveState?.inspectOnly ? undefined : liveState?.audit
           if (audit?.commands.length) jobs = trackShellChecks(agentCtx, sessionId, audit)
-          const allowed = liveState?.inspectOnly
-            ? new Set(['read', 'glob', 'grep', 'list', 'cete_history', 'cete_task_status'])
-            : undefined
+          const allowed = liveState?.inspectOnly ? inspectTools : planning ? planTools(desktop) : undefined
           if (allowed) {
             // An allowlist also excludes shell, unknown plugins and indirect delegation.
             agentCtx.on('tools/execute', async (exec, next) => {
-              if (!allowed.has(exec.name)) throw new CeteError('只读复核任务禁止执行此工具。', 'CETE_INVALID_ARGS')
+              if (!allowed.has(exec.name)) throw new CeteError(liveState?.inspectOnly ? '只读复核任务禁止执行此工具。' : '计划模式下不能使用这个工具。', 'CETE_INVALID_ARGS')
               return next()
             })
           } else coordinateFileWrites(agentCtx, this.deps.store.dataDir, workspace.cwd, liveState?.assertWriteAllowed, {
             journal,
             allowedRoots: [workspace.cwd, ...workspace.extraCwds],
-            enforceRoots: (!!session.project || workspace.extraCwds.length > 0) && permission !== 'danger-full-access',
+            enforceRoots: desktop || ((!!session.project || workspace.extraCwds.length > 0) && permission !== 'danger-full-access'),
           })
           // Cete's own tools are global; without this an Agent bot can cete_ask itself and deadlock/recurse.
           // Also enforce per-role deniedTools and QA hard read-only write-tool restrictions.
@@ -428,7 +428,7 @@ export class AgentTurnRunner {
             } catch {}
           }
 
-          const subagentHint = executionHint(process.platform)
+          const subagentHint = executionHint(process.platform, desktop) + (planning ? planPrompt : '')
           const dmHint = dmEnabled
             ? (collabContext!.room
                 ? `\n\n[Private Room DM Tool]\nYou can privately consult or delegate to teammates in room "${collabContext!.room.name}" via the \`cete_dm\` tool without cluttering the room or mutating standalone histories (remaining room DM budget: ${collabContext!.dmBudget.remaining}). Available room teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`
@@ -438,6 +438,7 @@ export class AgentTurnRunner {
           if (allowed) applyToolDenyList(tools, names.filter(name => !allowed.has(name)))
           const actualTools = new Set(names.filter(name => !allowed || allowed.has(name)))
           const capabilities = describeBotCapabilities(bot, actualTools)
+          const checklistHint = desktop && actualTools.has(TODO_TOOL) ? checklistPrompt : ''
           const toolHint = `\n\n[Current session tools] ${capabilities.summary}. Use the mounted tools as authoritative. History access is limited to this conversation. Distinguish shell launch errors from missing tools.`
           const sp = agentCtx.get('systemPrompt') as {
             section?: (def: { name: string; order: number; interpolate: boolean; text: string }) => () => void
@@ -450,7 +451,7 @@ export class AgentTurnRunner {
               permission,
               registration,
             )
-            const fullSystem = `${effectiveSystem}${toolHint}${workspaceHint}${subagentHint}${dmHint}`.trim()
+            const fullSystem = `${effectiveSystem}${toolHint}${workspaceHint}${subagentHint}${checklistHint}${dmHint}`.trim()
             if (fullSystem && sp && typeof sp.section === 'function') {
               sp.section({
                 name: `cete:bot:${bot.id}`,
@@ -473,7 +474,8 @@ export class AgentTurnRunner {
         writableRoots = registerAdditionalWritableRoots(this.deps.ctx, agent.session, workspace.extraCwds)
       }
       registerSystemPrompt?.(writableRoots)
-      const steps: ToolStep[] = []
+      const log = new StepLog()
+      const { steps } = log
       let lastAssistantText = ''
       let lastAssistantReasoning = ''
       let agentError: unknown = null
@@ -531,6 +533,20 @@ export class AgentTurnRunner {
           jobs?.settled(anyEv.data as unknown as JobSettledData)
           return
         }
+        if (anyEv?.type === 'turn/waiting') {
+          callbacks?.onWaiting?.()
+          return
+        }
+        if (anyEv?.type === 'turn/usage') {
+          // Model requests outside the reply itself, such as a subagent. They cost the same.
+          record?.(anyEv.data?.usage as ProviderUsage | undefined)
+          return
+        }
+        if (anyEv?.type === 'tool/progress' && anyEv.data) {
+          const step = log.progress(anyEv.data as unknown as ToolProgress)
+          if (step) callbacks?.onToolProgress?.({ ...step })
+          return
+        }
         if (anyEv?.type === 'turn/end' && anyEv.data) {
           const reason = anyEv.data.reason as { kind?: string; error?: { message?: string } } | undefined
           if (reason?.kind === 'aborted') {
@@ -544,41 +560,19 @@ export class AgentTurnRunner {
           return
         }
         if (anyEv?.type === 'tool/call' && anyEv.data) {
-          const callId = String(anyEv.data.callId ?? '')
-          const args = redactSecrets(typeof anyEv.data.arguments === 'string' ? anyEv.data.arguments : JSON.stringify(anyEv.data.arguments ?? {}))
-          const step: ToolStep = {
-            callId: callId || `call-${steps.length + 1}`,
-            name: String(anyEv.data.name ?? 'tool'),
-            argsPreview: clip(args, 1200),
-            status: 'running',
-            startedAtMs: Date.now(),
-          }
+          const { step, args } = log.call(anyEv.data)
           callArguments?.set(step.callId, args)
-          steps.push(step)
           callbacks?.onToolCall?.({ ...step })
           return
         }
         if (anyEv?.type === 'tool/result' && anyEv.data) {
-          const message = anyEv.data.message as { toolCallId?: string; isError?: boolean } | undefined
-          const errDetail = anyEv.data.error as { name?: string; code?: string; reason?: string; message?: string } | undefined
-          const callId = String(message?.toolCallId ?? '')
-          const step = steps.find(st => st.callId === callId) ?? steps.findLast(st => st.status === 'running')
+          const step = log.result(anyEv.data, id => this.deps.approvals.wasDeclined(sessionId, id))
           if (step) {
-            callArguments?.delete(step.callId)
-            step.status = message?.isError || errDetail ? 'error' : 'done'
-            if (step.status === 'error' && this.deps.approvals.wasDeclined(sessionId, step.callId)) step.declined = true
-            const rawResult = toolResultText(message)
-            const fallbackErr = errDetail
-              ? [errDetail.code, errDetail.reason || errDetail.message].filter(Boolean).join(': ')
-              : ''
-            const result = rawResult || fallbackErr
-            if (step.status === 'error') {
-              step.permissionIssue = permissionIssue(step.name, fallbackErr + '\n' + rawResult)
-            }
-            step.resultPreview = clip(redactSecrets(result), step.name === 'cete_dm' ? 8000 : 400)
+            const { callId } = step
+            callArguments?.delete(callId)
             if (step.name === 'cete_dm' && step.status !== 'error') {
               let dmMeta: DmMeta | undefined
-              if (callId && dmMetaByCallId.has(callId)) {
+              if (dmMetaByCallId.has(callId)) {
                 dmMeta = dmMetaByCallId.get(callId)
                 dmMetaByCallId.delete(callId)
               } else {
@@ -591,8 +585,7 @@ export class AgentTurnRunner {
                 if (dmMeta.steps && dmMeta.steps.length > 0) step.subSteps = dmMeta.steps
               }
             }
-            step.endedAtMs = Date.now()
-            callbacks?.onToolResult?.({ ...step }, errDetail?.code)
+            callbacks?.onToolResult?.({ ...step }, (anyEv.data.error as { code?: string } | undefined)?.code)
           }
           return
         }
@@ -657,6 +650,7 @@ export class AgentTurnRunner {
         text: text.trim() ? text : '(Agent completed without text output.)',
         ...(finalReasoning ? { reasoning: finalReasoning } : {}),
         ...(steps.length > 0 ? { steps } : {}),
+        ...(planning && readPlan(text) ? { plan: true as const } : {}),
         ...(invokedSkillIds.size > 0 ? { invokedSkillIds: [...invokedSkillIds] } : {}),
         ...(usage ? { usage } : {}),
         modelUsed: `${route.provider}/${route.model}`,

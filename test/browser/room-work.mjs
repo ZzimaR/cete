@@ -157,7 +157,7 @@ try {
     const rows = q.get('conversationId') === room.id || (!q.has('conversationId') && !q.has('ownerId')) ? tasks : []
     return send({ tasks: rows, activeCount: rows.filter(t => t.status !== 'completed').length })
   })
-  await page.route('**/api/cete/attention', r => r.fulfill({ json: { approvals: [], failures: [], running: [], tasks: stats.question ? [
+  await page.route('**/api/cete/attention', r => r.fulfill({ json: { approvals: [], commands: [], failures: [], running: [], tasks: stats.question ? [
     { taskId: stats.id, conversationId: room.id, ownerId: data.id, ownerName: '原数据员',
       objective: stats.objective, reason: 'answer', minutes: 1, blocked: 1 },
     { taskId: 'task-summary', conversationId: bots.find(bot => bot.name === '鲸群议会').id, ownerId: template.id, ownerName: 'Moby',

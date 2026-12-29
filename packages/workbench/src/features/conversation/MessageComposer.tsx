@@ -177,7 +177,10 @@ export function MessageComposer({
   const direct = isDirectAssignment(composerText, mentions, true)
   const parallel = sending && direct && dispatchMode === 'parallel'
   const worker = mentions[0]
-  const canTest = !window.ceteDesktop && dispatchMode === 'review' && worker?.mode === 'agent' && worker.modelConfig.source !== 'custom'
+  const canPlan = selectedBot.kind === 'room' || selectedBot.mode === 'agent'
+  const planning = canPlan && sessions.active?.planMode === true
+  const setPlanning = (on: boolean) => void sessions.setPlanMode(on).catch(() => {})
+  const canTest = dispatchMode === 'review' && worker?.mode === 'agent' && worker.modelConfig.source !== 'custom'
   const hasTest = canTest && /^\s*(?:验收命令|Check command)\s*[:：]/im.test(composerText)
   const hasFile = canTest && /^\s*(?:交付文件|Deliverable file)\s*[:：][^\S\r\n]*\S/im.test(composerText)
   const hasProject = canTest && /^\s*(?:工程验收|Project check)\s*[:：]/im.test(composerText)
@@ -380,7 +383,7 @@ export function MessageComposer({
           <details className="cete_check_help">
             <summary>{t("如何验收")}</summary>
             <p>{t("复核人只检查结果，不能修改文件或执行命令。")}</p>
-            {!window.ceteDesktop && <p>{t("需要跑测试时，选能执行命令的成员来动手。每个交付文件写一行相对路径。")}</p>}
+            <p>{t("需要跑测试时，选能执行命令的成员来动手。每个交付文件写一行相对路径。")}</p>
             <p>{t("返工会重新验证。验收中断时可保留原稿，补充要求会交回执行人。")}</p>
           </details>
         </div>
@@ -461,6 +464,8 @@ export function MessageComposer({
               <MenuItem icon="paperclip" disabled={uploading} onClick={() => fileInputRef.current?.click()}>{t("添加附件")}</MenuItem>
               {selectedBot.kind === 'room' && <MenuItem icon="users" onClick={() => insertShortcut('@')}>{t("点名成员 @")}</MenuItem>}
               {skills.length > 0 && <MenuItem icon="book" onClick={() => insertShortcut('/')}>{t("调用技能 /")}</MenuItem>}
+              {canPlan && <MenuItem icon="plan" checked={planning} hint={t("先查资料、列计划，不改文件也不运行命令")}
+                onClick={() => setPlanning(!planning)}>{t("计划模式")}</MenuItem>}
             </div>
             {arrangements}
           </>}</MenuButton>
@@ -479,6 +484,11 @@ export function MessageComposer({
             {() => arrangements}
           </MenuButton>}
           <ProjectPicker bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} onMoved={onProjectMoved} presets={modelStatus?.permissionPresets ?? []} />
+          {planning && (
+            <button type="button" className="cete_dispatch_tag" title={t("退出计划模式")} onClick={() => setPlanning(false)}>
+              <Icon name="plan" size={13} />{t("计划模式")}<Icon name="close" size={12} />
+            </button>
+          )}
           {selectedBot.kind === 'room' && dispatchOption ? (
             <button type="button" className="cete_dispatch_tag" title={t("取消本次安排，恢复群聊默认")} onClick={() => {
               const original = arrangement.original

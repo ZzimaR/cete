@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ApprovalDecision, AttentionSnapshot } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 
-const EMPTY: AttentionSnapshot = { approvals: [], failures: [], tasks: [], running: [] }
+const EMPTY: AttentionSnapshot = { approvals: [], commands: [], failures: [], tasks: [], running: [] }
 
 /** Follow every conversation, including rooms and background tasks without an open stream. */
 export function useAttention(runs: number, onChanged: () => void) {
@@ -31,7 +31,7 @@ export function useAttention(runs: number, onChanged: () => void) {
     } catch { /* Keep the last known requests while reconnecting. */ }
   }, [accept])
 
-  const busy = runs > 0 || snapshot.approvals.length > 0 || snapshot.running.length > 0
+  const busy = runs > 0 || snapshot.approvals.length > 0 || snapshot.running.length > 0 || snapshot.commands.length > 0
   useEffect(() => {
     let stopped = false
     let timer: number | undefined
@@ -63,5 +63,11 @@ export function useAttention(runs: number, onChanged: () => void) {
     }
   }, [accept, refresh])
 
-  return { ...snapshot, decide, refresh }
+  const stopCommand = useCallback(async (id: string) => {
+    current.current.version++
+    // It may have ended by itself a moment ago. The next poll shows the truth either way.
+    try { accept(await ceteApi.stopCommand(id)) } catch { void refresh() }
+  }, [accept, refresh])
+
+  return { ...snapshot, decide, stopCommand, refresh }
 }

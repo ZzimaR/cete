@@ -1,38 +1,12 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { isAgentPermissionPreset, type AgentPermissionPreset, type PublicBotRecord } from '@cete/contracts/types.ts'
-import { initialWriteCwds } from '../workspace/WorkspaceFoldersField.tsx'
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { ReasoningWaves } from './ReasoningWaves.tsx'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { closePopover, Popover } from '../../components/ui/Popover.tsx'
 import { deepSeekIcon } from '../models/deepseek-icon.ts'
-import { permissionOptions } from '../agents/permissionOptions.ts'
-
-/** The session choice that means the same as the agent's own setting, when there is one. */
-export function defaultPermission(bot: PublicBotRecord): AgentPermissionPreset | undefined {
-  if (bot.kind === 'room') return
-  if (!window.ceteDesktop || bot.permissionPreset === 'read-only') return bot.permissionPreset
-  const { writable, total } = folderAccess(bot)
-  return writable === 0 ? 'read-only' : writable === total ? 'workspace-write' : undefined
-}
-
-function folderAccess(bot: PublicBotRecord) {
-  const folders = [bot.cwd, ...(bot.extraCwds ?? [])]
-  const permitted = initialWriteCwds(bot)
-  return { writable: folders.filter(path => !path || permitted.includes(path)).length, total: folders.length }
-}
-
-export function permissionSummary(bot: PublicBotRecord) {
-  if (bot.kind === 'room') return t("群聊权限")
-  if (bot.mode === 'chat') return t("仅对话")
-  if (bot.permissionPreset === 'read-only') return t("只读")
-  if (window.ceteDesktop) {
-    const { writable, total } = folderAccess(bot)
-    return writable === 0 ? t("只读") : writable === total ? t("修改前确认") : t("按目录授权")
-  }
-  return isAgentPermissionPreset(bot.permissionPreset) ? permissionOptions[bot.permissionPreset].title : t("默认权限")
-}
+import { permissionSummary } from '../agents/permissionOptions.ts'
 
 /** Opens above the message box, with its name on top. */
 export function PickerMenu({ id, label, children, onDismiss, align = 'end' }: {

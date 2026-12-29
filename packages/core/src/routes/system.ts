@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import type { ApprovalPayload, SchedulePayload } from '@cete/contracts/requests.ts'
+import type { ApprovalPayload, CommandPayload, SchedulePayload } from '@cete/contracts/requests.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import type { CeteRuntime } from '../engine.ts'
 import { CeteError } from '../errors.ts'
@@ -36,6 +36,11 @@ export function systemRoutes(runtime: CeteRuntime): FetchRoute[] {
           throw new CeteError('这次请求已处理或已取消。', 'CETE_NOT_FOUND')
         }
       }
+      return jsonResponse(runtime.attention())
+    }),
+    defineRoute(cetePaths.commands, { methods: ['POST'] }, async req => {
+      const { stop } = await readJson<CommandPayload>(req, true)
+      if (typeof stop !== 'string' || !runtime.commands?.stop(stop)) throw new CeteError('这条命令已经结束。', 'CETE_NOT_FOUND')
       return jsonResponse(runtime.attention())
     }),
     defineRoute(cetePaths.schedules, { methods: ['GET', 'POST'] }, async req => {

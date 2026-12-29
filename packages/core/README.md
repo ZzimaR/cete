@@ -28,7 +28,8 @@ Shared execution and persistence for Desktop and DSH. See [the contribution guid
 | Folder | Contents |
 | --- | --- |
 | `context` | Builds the context of each turn, keeps it within the token budget and compacts long chats |
-| `runtime`, `tools` | Model streams, the agent loop, tool definitions and validation |
+| `runtime`, `tools` | Model streams, the agent loop and its compaction, tool definitions and validation |
+| `turns` | One reply: its prompt, permissions, plan mode and the steps people see |
 | `execution` | Run queue, folder locks, file writes, text edits and change history |
 | `messages`, `sessions` | Outgoing queue and the message history of each session |
 | `skills` | Choosing, drafting, importing and exporting skills |

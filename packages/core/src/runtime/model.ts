@@ -30,3 +30,8 @@ export type Chunk =
 export interface ModelStream {
   stream(input: Input): AsyncIterable<Chunk>
 }
+
+const overflow = 'context-overflow'
+/** Adapters mark a request the model could not read in full, so the turn can shrink it. */
+export const contextOverflow = (message: string) => Error(message, { cause: overflow })
+export const isContextOverflow = (error: unknown) => error instanceof Error && error.cause === overflow

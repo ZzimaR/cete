@@ -13,6 +13,8 @@ import { ceteApi } from '../../api/index.ts'
 import { BotAvatar, type AvatarState } from '../../components/avatars/avatars.tsx'
 import { ContextTraceBar, formatDuration, MessageActions } from './chatParts.tsx'
 import { ReplyProcess } from './ReplyProcess.tsx'
+import { TodoList } from './TodoList.tsx'
+import { PlanCard } from './PlanCard.tsx'
 import { SelectionQuote } from './SelectionQuote.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { failureCause, failureText } from '../attention/failure.ts'
@@ -28,6 +30,9 @@ import { groupSuggestions } from './groupSuggestions.ts'
 interface Props {
   archived: boolean
   clean: boolean
+  planning: boolean
+  /** Accepts the plan in the last reply. */
+  onStartPlan: () => void
   expandedReplies: boolean
   compactionExpanded: boolean
   waitingCalls: ReadonlySet<string>
@@ -60,7 +65,7 @@ interface Props {
 }
 
 export function MessageList({
-  archived, clean, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
+  archived, clean, planning, onStartPlan, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
   setMainView, textareaRef, conversation, onMention, waitingCalls, waitingHere, onConfigure, onOpenMessage,
@@ -84,6 +89,9 @@ export function MessageList({
 
   const [links, setLinks] = useState<WorkspaceLinks>()
   const lastMessage = messages.at(-1)?.id
+  // Only the newest plan can be accepted, and only until the user says something else.
+  const openPlan = archived || sending ? undefined
+    : messages.slice(messages.findLastIndex(m => m.role === 'user') + 1).findLast(m => m.plan)?.id
   useEffect(() => {
     if (!lastMessage) return
     const controller = new AbortController()
@@ -277,10 +285,13 @@ export function MessageList({
           <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
         </div>
         {above && processDetails}
+        {msg.steps && <TodoList steps={msg.steps} latest={msg.id === lastMessage && !sending} />}
         <div className="cete_turn_body">
           {msg.outdatedBasis && <div className="cete_hint">{t("历史回复 · 共享结论已失效或待确认")}</div>}
           {renderPermissionNotice(sender, msg.steps, msg.error)}
-          {body ? <SafeMarkdown workspace={workspace} text={body} /> : null}
+          {!body ? null : msg.plan
+            ? <PlanCard workspace={workspace} text={body} onStart={msg.id === openPlan ? onStartPlan : undefined} />
+            : <SafeMarkdown workspace={workspace} text={body} />}
           {!!msg.changes?.length && <ChangeCard changes={msg.changes} target={selectedId} message={msg.id} />}
           {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId} sessionId={conversation.sessionId}
             reviewer={review?.[1]} reviewerId={msg.reviewerBotId} revisions={review?.[2]} />}
@@ -349,6 +360,7 @@ export function MessageList({
   }
 
   const renderDraft = (d: StreamingDraft) => {
+    const caret = d.reasoningStartedAt === undefined && !d.reconnect && <span className="cete_caret" />
     const speaker = botById.get(d.botId)
     const state = run?.speakers?.get(d.botId)
     const phase: AvatarState = waitingHere(d.botId) ? 'waiting' : state
@@ -376,10 +388,12 @@ export function MessageList({
             else watched.current.delete(d.botId)
           }}
           workspace={workspace} waitingCalls={waitingCalls} senderId={d.botId} senderName={d.botName} />
+        {selectedBot.kind === 'room' && <TodoList steps={d.steps} live />}
         <div className="cete_turn_body">
           {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (
-            <div className="cete_streaming"><SafeMarkdown workspace={workspace} text={d.text} />{d.reasoningStartedAt === undefined && !d.reconnect && <span className="cete_caret" />}</div>
+            <div className="cete_streaming">{planning ? <PlanCard workspace={workspace} text={d.text} caret={caret} />
+              : <><SafeMarkdown workspace={workspace} text={d.text} />{caret}</>}</div>
           ) : null}
         </div>
       </div>

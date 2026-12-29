@@ -10,17 +10,17 @@ import { ceteApi } from '../../api/index.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { copyText } from '../conversation/chatParts.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
-import { permissionOptions } from '../agents/permissionOptions.ts'
+import { initialWriteCwds, permissionOptions } from '../agents/permissionOptions.ts'
 import type { ConversationTasks } from '../tasks/BackgroundTasks.tsx'
 import { RoomTasks } from '../tasks/RoomTasks.tsx'
 import { RoomFlow, RoomResults } from '../tasks/RoomWork.tsx'
-import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
+import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 import { WorkspaceTree } from '../conversation/ConversationPanel.tsx'
 import { RightPanelResize } from '../../components/ui/SidebarResize.tsx'
 
 function memberPermMeta(preset?: AgentPermissionPreset): { label: string; tone: 'muted' | 'warn' | 'ok' | 'err' } {
   if (!isAgentPermissionPreset(preset)) return { label: t("默认权限"), tone: 'muted' }
-  const option = permissionOptions[preset]
+  const option = permissionOptions(!!window.ceteDesktop)[preset]
   return { label: option.memberLabel ?? option.title, tone: option.tone }
 }
 

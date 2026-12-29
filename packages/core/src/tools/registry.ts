@@ -11,6 +11,10 @@ export interface LocalToolExecution {
 
 export interface LocalTool extends ToolSchema {
   timeoutMs?: number
+  /** Only reads, so it may run beside other reading calls of the same step. */
+  concurrent?: boolean
+  /** Ask for consent before the call starts. Throw to refuse it. */
+  authorize?(args: Record<string, unknown>, context: LocalToolExecution): Promise<void>
   execute(args: Record<string, unknown>, context: LocalToolExecution): Promise<unknown>
   output?: {
     schema?: Record<string, unknown>
@@ -64,6 +68,8 @@ export function createToolRegistry(allowed: (name: string, denied: ReadonlySet<s
       if (!disposed) for (const name of deny) denied.add(name)
       return () => {}
     },
+    /** Whether a tool of this name may run now, for registries that must not allow more than this one. */
+    permits: (name: string) => !disposed && !denied.has(name) && allowed(name, denied),
     getAll: () => snapshot().tools,
     snapshot,
     dispose() {

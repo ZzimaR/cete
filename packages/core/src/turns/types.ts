@@ -10,6 +10,8 @@ export interface TurnStreamCallbacks {
   onRetry?: (notice: RetryNotice, discarded: DiscardedOutput) => void
   onToolCall?: (step: ToolStep) => void
   onToolResult?: (step: ToolStep, errorCode?: string) => void
+  /** A step that works on after its call returned, such as a subagent. */
+  onToolProgress?: (step: ToolStep) => void
 }
 
 export interface TurnOutput {
@@ -17,6 +19,7 @@ export interface TurnOutput {
   text: string
   reasoning?: string
   steps?: ToolStep[]
+  plan?: true
   invokedSkillIds?: string[]
   modelUsed: string
   usage?: MessageUsage

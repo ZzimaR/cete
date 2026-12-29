@@ -44,7 +44,7 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
   actions: Record<'team' | 'workspace' | 'memory' | 'skills' | 'tasks' | 'schedule' | 'host', () => void>
 }) {
   const links = [
-    ['host', 'layers', window.ceteDesktop ? '工作区工具' : 'DSH 子代理', window.ceteDesktop ? '查看可用的文件与协作工具' : '检查当前智能体的委派工具'],
+    ['host', 'layers', window.ceteDesktop ? '工作区工具' : 'DSH 子智能体', window.ceteDesktop ? '查看可用的文件、终端、网页与协作工具' : '检查当前智能体的委派工具'],
     ['team', 'users', '组建群聊', '请管家帮你搭配成员'],
     ['workspace', 'folder', '关联本地项目', '选择当前会话的工作目录'],
     ['tasks', 'check', '查看交付进度', '跟进任务、返工和验收'],

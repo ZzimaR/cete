@@ -305,6 +305,8 @@ export interface ToolStep {
   /** Short, truncated preview of the raw JSON arguments. */
   argsPreview: string
   status: 'running' | 'done' | 'error'
+  /** Waiting for an available subagent slot. */
+  queued?: boolean
   /** Short, truncated preview of the tool result text. */
   resultPreview?: string
   permissionIssue?: import('./permissionIssues.ts').PermissionIssue
@@ -315,6 +317,8 @@ export interface ToolStep {
   dmTargetName?: string
   subReasoning?: string
   subSteps?: ToolStep[]
+  /** The checklist this call wrote. Only the newest one of a reply is kept. */
+  todos?: import('./plan.ts').TodoItem[]
   startedAtMs: number
   endedAtMs?: number
 }
@@ -385,10 +389,14 @@ export interface MessageRecord extends QuotedMessage {
   dmFromBotName?: string
   dmFromColor?: string
   dmFromAvatar?: string
+  /** Written by the app when a background command ended. The text is for the model. */
+  finishedCommand?: { command: string; exitCode?: number }
   text: string
   reasoning?: string
   /** Agent-mode tool steps performed during this reply. */
   steps?: ToolStep[]
+  /** This reply is a plan the user can accept. */
+  plan?: true
   /** Milliseconds spent in the reasoning phase (first reasoning token → first answer token). */
   thinkingMs?: number
   /** Total wall-clock milliseconds for this reply. */
@@ -521,15 +529,17 @@ export interface PendingApproval {
   callId?: string
   tool: string
   /** What the user is deciding, so each client can word it in its own language. */
-  kind: 'create' | 'edit' | 'roster' | 'tool'
+  kind: 'create' | 'edit' | 'roster' | 'web' | 'tool'
   path?: string
   /** Redacted diff, command or arguments. */
   detail?: string
   /** The host could not show everything. Never offer a silent approval of hidden content. */
   truncated?: boolean
   reason?: { zh?: string; en?: string }
-  /** The host can remember this kind of edit for the current session. */
+  /** The host can remember this kind of request for the current session. */
   canRemember: boolean
+  /** The commands a remembered answer covers, such as `npm test`. */
+  rememberFor?: string
   createdAtMs: number
 }
 
@@ -544,7 +554,19 @@ export interface FailedConversation {
   error?: string
 }
 
+/** A command that goes on after the reply that started it. */
+export interface RunningCommand {
+  id: string
+  command: string
+  description?: string
+  targetId: string
+  sessionId?: string
+  botId: string
+  startedAtMs: number
+}
+
 export interface AttentionSnapshot {
+  commands: RunningCommand[]
   approvals: PendingApproval[]
   failures: FailedConversation[]
   tasks: TaskIssue[]

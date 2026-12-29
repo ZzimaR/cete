@@ -31,6 +31,22 @@ const first = { id: 'u', role: 'user', status: 'done', text: userText, timestamp
 const second = { id: 'r', role: 'bot', status: 'done', senderId: 'bot-architect', senderName: 'Moby', seq: 2, modeUsed: 'agent',
   timestampMs: now, reasoning, text, steps, durationMs: 4800, thinkingMs: 2230, usage: { inputTokens: 4216, outputTokens: 319 },
   modelUsed: 'demo/example-chat' }
+const checklist = done => ({ callId: 'list' + done, name: 'todo_write', status: 'done', argsPreview: '{}', startedAtMs: now - 600, endedAtMs: now - 600,
+  todos: ['复现重复发送并找到触发位置', '发送期间禁用邀请按钮', '服务端按邀请编号去重，重复请求返回第一次的结果', '补上连点和重试的测试', '运行全部测试']
+    .map((content, index) => ({ content, status: index < done ? 'completed' : index === done ? 'in_progress' : 'pending' })) })
+const plan = `看过了表单和接口，问题出在两处。
+
+# 修复重复发送的邀请邮件
+
+改完后，连点发送按钮或网络重试都只会发出一封邮件。
+
+1. 在 \`src/ui/InvitationForm.tsx\` 里，发送期间禁用按钮。
+2. 在 \`src/api/invitations.ts\` 里按邀请编号去重，重复请求返回第一次的结果。
+3. 在 \`test/invitation.test.ts\` 里加上连点和重试两个用例。
+
+## 怎么检查
+
+运行 \`pnpm test\`，再手动连点三次，确认只收到一封邮件。`
 let messages = [first, second]
 const layoutIssues = []
 async function shot(name) {
@@ -140,17 +156,54 @@ try {
   })) }]
   await appearance('dark', desktop)
   await open()
-  await details.getByText(/执行命令 3 次.*查询网页 1 次.*编辑 1 次.*已派出子代理 2 次.*查看图片 1 次/).waitFor()
+  await details.getByText(/执行命令 3 次.*查询网页 1 次.*编辑 1 次.*已派出子智能体 2 次.*查看图片 1 次/).waitFor()
   await shot('desktop-14-dispatch')
   await appearance('light', phone)
   await shot('phone-14-dispatch')
   await details.locator(':scope > summary').click()
   await details.locator('.cete_step .cete_step_head').nth(5).click()
-  await main.getByText(/子代理的完成情况/).first().waitFor()
-  await main.getByText(/子代理的完成情况/).first().scrollIntoViewIfNeeded()
+  await main.getByText(/子智能体的完成情况/).first().waitFor()
+  await main.getByText(/子智能体的完成情况/).first().scrollIntoViewIfNeeded()
   await shot('phone-15-dispatch-detail')
-  messages = []
+  const list = main.locator('.cete_todo')
+  messages = [first, { ...second, steps: [...steps, checklist(2)] }]
+  await appearance('light', desktop)
+  await open()
+  await list.getByText('已完成 2/5', { exact: true }).waitFor()
+  assert.equal(await list.evaluate(el => el.open), true, 'unfinished steps stay in view')
+  assert.equal(await list.locator('.cete_spinner').count(), 0, 'nothing spins once the reply is over')
+  assert.equal(await details.getByText(/更新步骤|调用工具/).count(), 0)
+  await shot('desktop-17-steps-left')
+  messages = [first, { ...second, steps: [...steps, checklist(5)] }]
+  await open()
+  await list.getByText('已完成 5/5', { exact: true }).waitFor()
+  assert.equal(await list.evaluate(el => el.open), true, 'the newest reply shows every tick')
+  assert.equal(await list.locator('li[data-status=completed] svg').count(), 5)
+  await shot('desktop-18-steps-ticked')
+  messages = [...messages, { ...first, id: 'u2', seq: 3, text: '谢谢，再看看重试的情况。' }]
+  await open()
+  await list.getByText('已完成 5/5', { exact: true }).waitFor()
+  assert.equal(await list.evaluate(el => el.open), false, 'a finished list folds once the chat moves on')
+  await shot('desktop-18-steps-done')
+  const planned = main.locator('.cete_plan')
+  messages = [first, { ...second, plan: true, text: plan }]
+  await open()
+  await button(planned, '按计划开始').waitFor()
+  await shot('desktop-19-plan')
   await appearance('dark', desktop)
+  await shot('desktop-19-plan-dark')
+  await appearance('dark', phone)
+  await button(planned, '按计划开始').scrollIntoViewIfNeeded()
+  await shot('phone-19-plan')
+  const accepted = page.waitForRequest(request => request.postData()?.includes('我同意这个计划，按它开始做。') ?? false)
+  await button(planned, '按计划开始').click()
+  await accepted
+  await appearance('dark', desktop)
+  messages = [first, { ...second, plan: true, text: plan }, { ...first, id: 'u2', seq: 3, text: '先不改服务端。' }]
+  await open()
+  await planned.waitFor()
+  assert.equal(await button(planned, '按计划开始').count(), 0, 'an answered plan can no longer be started')
+  messages = []
   await open()
   await page.route('**/api/cete/outbox?*', route => {
     const body = route.request().method() === 'POST' ? route.request().postDataJSON() : {}
@@ -203,6 +256,15 @@ try {
   await shot('phone-09-running')
   await appearance('dark', desktop)
   await shot('desktop-09-running')
+  await emit({ type: 'tool-call', botId: 'bot-architect', step: checklist(1) })
+  await list.getByText('已完成 1/5', { exact: true }).waitFor()
+  assert.equal(await list.locator('li .cete_spinner').count(), 1)
+  await shot('desktop-09-steps')
+  await emit({ type: 'tool-call', botId: 'bot-architect', step: checklist(2) })
+  await list.getByText('已完成 2/5', { exact: true }).waitFor()
+  await appearance('light', phone)
+  await shot('phone-09-steps')
+  await appearance('dark', desktop)
   await input.fill('下一条排队发送')
   await button(main, '排队发送').waitFor()
   await shot('desktop-09-queue')

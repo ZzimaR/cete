@@ -22,7 +22,8 @@ import { AgentPageFrame, Card, type AgentPage } from './AgentPage.tsx'
 import { SafeMarkdown } from '../../components/markdown/markdown.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { CeteSelect, Empty } from '../../components/ui/ui.tsx'
-import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from '../workspace/WorkspaceFoldersField.tsx'
+import { initialWriteCwds } from './permissionOptions.ts'
+import { WorkspaceFoldersField, readWorkspaceFolders } from '../workspace/WorkspaceFoldersField.tsx'
 
 interface ModelSelectProps {
   value: string
@@ -371,7 +372,7 @@ export function BotEditorModal({
                   <span className="cete_label">{t("执行模式")}</span>
                   <Tabs kind="choice" label={t("执行模式")} value={mode} items={[{ id: 'chat', label: 'Chat' }, { id: 'agent', label: 'Agent' }]}
                     onChange={next => { setMode(next); if (next === 'agent') setModelSource('dsh') }} />
-                  <span className="cete_hint">{mode === 'agent' ? desktop ? t("使用工作区工具，每次修改文件前都需要确认。") : t("使用 DSH 原生 Agent，执行权限可在下方选择。") : t("轻量流式对话，不调用工具。")}</span>
+                  <span className="cete_hint">{mode === 'agent' ? desktop ? t("可以读写文件、运行命令和联网，改动、命令和联网都会先问你。") : t("使用 DSH 原生 Agent，执行权限可在下方选择。") : t("轻量流式对话，不调用工具。")}</span>
                 </div>
     </>
   )

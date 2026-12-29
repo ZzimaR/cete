@@ -6,10 +6,10 @@ import type { AgentHandle } from './protocol.ts'
 
 type AgentSession = AgentHandle['agent']['session']
 
-// Optional DSH service. Only advertise presets matching the semantics shown in the editor.
+// Only DSH supplies sandbox metadata. Both hosts verify the applied preset.
 interface PermissionPresets {
   readonly names: readonly string[]
-  resolve(name: string): { sandbox: string; approval: string }
+  resolve?(name: string): { sandbox: string; approval: string }
   set(session: AgentSession, name: string): void
   current(session: AgentSession): string
 }
@@ -89,10 +89,12 @@ function availableService(ctx: Context, name: AgentPermissionPreset) {
   const service = safeGetService<PermissionPresets>(ctx, 'permissionPresets')
   try {
     if (!service?.names.includes(name) || typeof service.set !== 'function' || typeof service.current !== 'function') return
-    const spec = service.resolve(name)
+    // Desktop uses per-tool approvals and has no DSH sandbox to resolve.
+    if (safeGetService(ctx, 'ceteDesktop') === true) return service
+    const spec = service.resolve?.(name)
     const sandbox = name === 'auto' ? 'danger-full-access' : name
     const approval = name === 'danger-full-access' ? 'never' : 'ask'
-    if (spec.sandbox === sandbox && spec.approval === approval) return service
+    if (spec?.sandbox === sandbox && spec.approval === approval) return service
   } catch {
     // A profile or plugin may withdraw an option while the workbench is open.
   }

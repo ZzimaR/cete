@@ -89,6 +89,9 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (action === 'effort' && typeof body.reasoningEffort === 'string') {
         return jsonResponse({ ok: true, session: store.setSessionEffort(botId, sessionId, body.reasoningEffort) })
       }
+      if (action === 'plan' && typeof body.planMode === 'boolean') {
+        return jsonResponse({ ok: true, session: store.setSessionPlanMode(botId, sessionId, body.planMode) })
+      }
       if (action === 'rename') return jsonResponse({ ok: true, session: store.renameSession(botId, sessionId, body.title) })
       if (action === 'restore') return jsonResponse({ ok: true, session: store.restoreSession(botId, sessionId) })
       throw new CeteError('Invalid session action.', 'CETE_INVALID_ARGS')

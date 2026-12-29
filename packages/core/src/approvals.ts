@@ -15,14 +15,14 @@ export interface ApprovalScope {
   keepAlive?: () => void
 }
 
-export interface ApprovalAsk extends Pick<PendingApproval, 'tool' | 'kind' | 'callId' | 'path' | 'detail' | 'truncated' | 'reason'> {
+export interface ApprovalAsk extends Pick<PendingApproval, 'tool' | 'kind' | 'callId' | 'path' | 'detail' | 'truncated' | 'reason' | 'rememberFor'> {
   hostSessionId?: string
   canRemember?: boolean
 }
 
 interface Entry {
   view: PendingApproval
-  scope: ApprovalScope
+  grant: string
   finish: (outcome: ApprovalOutcome) => void
 }
 
@@ -31,7 +31,8 @@ const unknownScope: ApprovalScope = { botId: '', botName: 'Cete', targetId: '', 
 /**
  * Collects tool calls that wait for the user, for every conversation at once.
  * Nothing here grants a permission: each answer applies to one call, except an explicit
- * session grant, which stays in memory and only covers file edits the host already scopes.
+ * session grant, which stays in memory and only covers one kind of request: file edits the host
+ * already scopes, web access, or the commands named by `rememberFor`.
  */
 export class ApprovalDesk {
   private readonly pending = new Map<string, Entry>()
@@ -76,11 +77,11 @@ export class ApprovalDesk {
     if (!entry) return false
     if (decision === 'allow-session') {
       if (!entry.view.canRemember) return false
-      const grant = grantKey(entry.scope)
+      const { grant } = entry
       this.grants.add(grant)
       // Settle parallel requests that the new grant already covers.
       for (const other of [...this.pending.values()]) {
-        if (other.view.canRemember && grantKey(other.scope) === grant) other.finish('allowed-once')
+        if (other.view.canRemember && other.grant === grant) other.finish('allowed-once')
       }
       return true
     }
@@ -96,7 +97,8 @@ export class ApprovalDesk {
     if (signal?.aborted) return 'cancelled'
     const scope = (ask.hostSessionId !== undefined && this.scopes.get(ask.hostSessionId)) || unknownScope
     const canRemember = Boolean(ask.canRemember && scope.botId)
-    if (canRemember && this.grants.has(grantKey(scope))) return 'allowed-once'
+    const grant = grantKey(scope, ask)
+    if (canRemember && this.grants.has(grant)) return 'allowed-once'
 
     let hostUnavailable = false
     const host = delegate && Promise.resolve().then(delegate).catch((): ApprovalOutcome => 'unavailable')
@@ -126,7 +128,7 @@ export class ApprovalDesk {
         if (hostUnavailable && !this.attended()) finish('unavailable')
       }, this.options.tickMs ?? 5000)
       timer.unref?.()
-      this.pending.set(id, { view, scope, finish })
+      this.pending.set(id, { view, grant, finish })
       signal?.addEventListener('abort', cancel, { once: true })
       void host?.then(value => {
         if (value === 'unavailable') hostUnavailable = true
@@ -156,6 +158,7 @@ export class ApprovalDesk {
   }
 }
 
-function grantKey(scope: ApprovalScope) {
-  return [scope.targetId, scope.sessionId ?? '', scope.botId].join('\0')
+function grantKey(scope: ApprovalScope, { kind, rememberFor, tool, path }: ApprovalAsk) {
+  const subject = rememberFor !== undefined ? JSON.stringify(['command', tool, path, rememberFor]) : kind === 'web' ? kind : 'files'
+  return [scope.targetId, scope.sessionId ?? '', scope.botId, subject].join('\0')
 }

@@ -13,11 +13,13 @@ export interface ApprovalInput {
   hostSessionId?: string
   callId?: string
   tool: string
-  kind: 'create' | 'edit' | 'roster' | 'tool'
+  kind: 'create' | 'edit' | 'roster' | 'web' | 'tool'
   path?: string
   detail: string
   truncated?: boolean
   canRemember?: boolean
+  /** What a remembered answer covers when it is a command. */
+  rememberFor?: string
 }
 export type Approve = (request: ApprovalInput, signal: AbortSignal) => Promise<boolean>
 
@@ -85,6 +87,13 @@ function editedText(source: string, args: Record<string, unknown>) {
   throw Error('文件里没有找到这段原文。请重新读取文件，原文不要带行号。')
 }
 
+export function listFolder(scope: WorkspaceScope, parent: string) {
+  const names = readdirSync(parent, { withFileTypes: true })
+    .filter(d => scope.visibleChild(parent, d.name, d.isSymbolicLink())).map(d => d.name + (d.isDirectory() ? '/' : ''))
+  const hidden = names.length - LIST_ENTRIES
+  return names.slice(0, LIST_ENTRIES).join('\n') + (hidden > 0 ? `\n[${hidden} more entries. Use glob to narrow them down.]` : '')
+}
+
 export function workspaceTools(cwd: string | WorkspaceScope, approve: Approve, writable: () => boolean, profile?: string): Tool[] {
   const scope = typeof cwd === 'string' ? workspaceScope(cwd, profile) : cwd
   const pathFor = (raw: unknown) => scope.resolveFile(raw).path
@@ -133,10 +142,7 @@ export function workspaceTools(cwd: string | WorkspaceScope, approve: Approve, w
   return [
     tool('list', 'List workspace files. Use . for the primary or an absolute path for other folders.', ['path'], async args => {
       const parent = pathFor(args.path)
-      const names = readdirSync(parent, { withFileTypes: true })
-        .filter(d => scope.visibleChild(parent, d.name, d.isSymbolicLink())).map(d => d.name + (d.isDirectory() ? '/' : ''))
-      const hidden = names.length - LIST_ENTRIES
-      return names.slice(0, LIST_ENTRIES).join('\n') + (hidden > 0 ? `\n[${hidden} more entries. Use glob to narrow them down.]` : '')
+      return listFolder(scope, parent)
     }),
     tool('read', 'Read a UTF-8 text file. Each line starts with its number and a tab, which are not part of the file. ' +
       `Returns up to ${PAGE_LINES} lines. Use offset and limit for the rest of a long file. Secrets appear as [REDACTED…].`,
@@ -152,10 +158,10 @@ export function workspaceTools(cwd: string | WorkspaceScope, approve: Approve, w
       run.assertAuthorized?.()
       return changePreview(before, textFile(pathFor(path), WRITE_LIMIT), 16000)
     }),
-    tool('write', 'Create or replace a UTF-8 file. Prefer edit for existing files. Line endings are kept. Requires explicit local approval.',
+    tool('write', 'Create or replace a UTF-8 file. Prefer edit for existing files. Line endings are kept.',
       ['file_path', 'content'], modify),
     tool('edit', 'Replace text in a UTF-8 file. old_string must match the file exactly, without line numbers, and occur once ' +
-      'unless replace_all is set. Line endings are kept. Requires local approval.',
+      'unless replace_all is set. Line endings are kept.',
     ['file_path', 'old_string', 'new_string'], modify, {
       replace_all: { type: 'boolean', description: 'Replace every occurrence.' },
     }),

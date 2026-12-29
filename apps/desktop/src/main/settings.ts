@@ -1,4 +1,4 @@
-import { MAX_TOOL_STEPS } from '@cete/contracts/tools.ts'
+import { DEFAULT_SUBAGENTS, DEFAULT_TOOL_STEPS, subagentChoices, toolStepChoices } from '@cete/contracts/tools.ts'
 import { safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync, existsSync, realpathSync, statSync } from 'node:fs'
@@ -36,6 +36,7 @@ interface Stored {
   closeToTray: boolean
   startAtLogin: boolean
   maxToolSteps: number
+  maxSubagents: number
   config: Record<string, unknown>
 }
 
@@ -114,8 +115,12 @@ function apply(stored: Stored, patch: SettingsPatch) {
     ...(previous?.enabled && !previous.enabled.includes(stored.model) ? { enabled: [...previous.enabled, stored.model] } : {}),
     ...(cachedModels !== undefined ? { models: cachedModels } : {}),
   }
-  if (typeof patch.maxToolSteps === 'number' && Number.isFinite(patch.maxToolSteps)) {
-    stored.maxToolSteps = Math.max(1, Math.min(MAX_TOOL_STEPS, Math.floor(patch.maxToolSteps)))
+  if (patch.maxSubagents !== undefined) {
+    stored.maxSubagents = subagentChoices.find(count => count === patch.maxSubagents) ?? DEFAULT_SUBAGENTS
+  }
+  if (patch.maxToolSteps !== undefined) {
+    // Limits of 32 and below come from versions without a terminal. They are too low for real work.
+    stored.maxToolSteps = toolStepChoices.find(steps => steps === patch.maxToolSteps) ?? DEFAULT_TOOL_STEPS
   }
   for (const name of ['notifications', 'closeToTray', 'startAtLogin'] as const) {
     if (typeof patch[name] === 'boolean') stored[name] = patch[name]
@@ -132,7 +137,7 @@ export class Preferences {
   private dataDir: string
   private stored: Stored = {
     provider: official, profiles: {}, customProviders: [], model: 'deepseek-flash', reasoningEffort: 'off', defaultWorkspace: '',
-    notifications: false, closeToTray: false, startAtLogin: false, maxToolSteps: 8,
+    notifications: false, closeToTray: false, startAtLogin: false, maxToolSteps: DEFAULT_TOOL_STEPS, maxSubagents: DEFAULT_SUBAGENTS,
     config: { memoryWritePolicy: 'suggest', backgroundModelMode: 'off' },
   }
   private keys = new Map<ProviderId, { key: string; storage: CredentialStorage }>()

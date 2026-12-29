@@ -107,7 +107,7 @@ try {
     assert.match(await editor.inputValue(), /先不要修改文件/)
     assert.equal(await page.locator('.cete_item').count(), 2)
     await page.locator('.cete_project_access:not(.cete_folder_switch)').click()
-    await page.locator('.cete_project_choices [aria-pressed=true]').getByText('仅可查看').waitFor()
+    await page.locator('.cete_project_choices [aria-pressed=true]').getByText('只读', { exact: true }).waitFor()
     await page.keyboard.press('Escape')
     await shot('starter-project')
     await page.locator('.cete_item').filter({ hasText: 'Cete 管家' }).click()
@@ -681,7 +681,7 @@ try {
     await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }) }, exported)
     const data = await page.evaluate(async () => {
       const host = window.ceteDesktop
-      const settings = await host.saveSettings({ notifications: true, maxToolSteps: 100, apiKey: 'sk-' + 'test'.repeat(6) })
+      const settings = await host.saveSettings({ notifications: true, maxToolSteps: 200, maxSubagents: 6, apiKey: 'sk-' + 'test'.repeat(6) })
       const other = await host.saveSettings({ provider: 'moonshot' })
       if (other.hasKey || other.model !== 'test-id' || 'profiles' in other) throw Error('Credential isolation failed')
       for (const provider of ['qwen', 'zhipu', 'siliconflow', 'openai', 'gemini', 'groq', 'openrouter']) {
@@ -699,7 +699,8 @@ try {
       await host.backupQueue(next.token)
       return { settings, preview, status }
     })
-    assert.equal(data.settings.maxToolSteps, 32)
+    assert.equal(data.settings.maxToolSteps, 200)
+    assert.equal(data.settings.maxSubagents, 6)
     assert.equal(data.settings.credentialStorage, 'system')
     assert.equal('encryptedKey' in data.settings || 'apiKey' in data.settings, false)
     assert.equal(data.status, undefined)
@@ -714,6 +715,7 @@ try {
     const moby = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots.find(bot => bot.name === 'Moby').modelConfig)
     assert.deepEqual([settings.model, settings.reasoningEffort, moby.model, moby.reasoningEffort], ['deepseek-v4-pro', 'high', 'deepseek-v4-pro', undefined])
     assert.equal(settings.notifications, true)
+    assert.equal(settings.maxSubagents, 6)
     assert.equal(settings.hasKey, false)
     assert.equal(backup.state, 'complete')
     assert.ok(existsSync(backup.path))

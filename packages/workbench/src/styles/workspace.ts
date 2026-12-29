@@ -20,7 +20,7 @@ export const workspaceStyles = `
 .cete_workspace_nav .cete_nav_badge_run { background: var(--cete-ok); }
 .cete_workspace_nav button:hover { background: var(--cete-hover); }
 .cete_workspace_nav button[data-active=true] {
-  background: var(--cete-session-selected); box-shadow: var(--cete-shadow-selected);
+  background: var(--cete-session-selected);
 }
 .cete_workspace_nav button:focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: 1px; }
 .cete_workspace_nav button:is(:hover, :focus-visible, [data-active=true]) svg { color: var(--cete-accent); }

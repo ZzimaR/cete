@@ -50,7 +50,7 @@ export const reviewPlanPrompt = [
 
 // The DSH sandbox on Windows refuses piped child processes, and `node --test` starts one for every file.
 // Without this a correct delivery is paused, because its check can never run.
-export const windowsPlanHint = 'This is a Windows sandbox that refuses child processes started by a test runner. Do not use plain node --test for Node tests. Run a single file with node and its path, and several files with node --test --test-isolation=none followed by their paths. For other languages also choose a way to run in the same process.'
+export const windowsPlanHint = 'The host may run Windows commands in a sandbox that refuses child processes started by a test runner. Do not use plain node --test for Node tests. Run a single file with node and its path, and several files with node --test --test-isolation=none followed by their paths. For other languages also choose a way to run in the same process.'
 
 export function parseReviewPlan(reply: string, fixed = false): Pick<TaskAcceptance, 'plan' | 'checks'> & Partial<Pick<TaskAcceptance, 'itemized' | 'criteria'>> | undefined {
   try {

@@ -66,6 +66,8 @@ export async function executeTool(
   }
 
   try {
+    // Ask the user before a rule takes a lock, so nobody else waits for the answer.
+    await tool.authorize?.(args, exec)
     const result = await run(0)
     signal.throwIfAborted()
     if (tool.output?.schema) validateToolOutput(exec.name, tool.output.schema, result)

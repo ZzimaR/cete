@@ -1,5 +1,6 @@
-import type { AgentPermissionPreset } from '@cete/contracts/types.ts'
-import { localize } from '../../i18n/index.ts'
+import { defaultDesktopPolicy } from '@cete/contracts/desktop.ts'
+import { isAgentPermissionPreset, type AgentPermissionPreset, type PublicBotRecord } from '@cete/contracts/types.ts'
+import { localize, t } from '../../i18n/index.ts'
 
 interface PermissionOption {
   title: string
@@ -10,7 +11,7 @@ interface PermissionOption {
   danger?: boolean
 }
 
-export const permissionOptions: Record<AgentPermissionPreset, PermissionOption> = localize({
+const hostOptions: Record<AgentPermissionPreset, PermissionOption> = localize({
   'read-only': {
     title: '仅可查看', desc: '只读文件与检索，不可修改文件', tone: 'muted', memberLabel: '仅查看',
     hint: 'DSH 沙箱默认禁止修改文件。仍可读取系统允许访问的文件。',
@@ -28,4 +29,50 @@ export const permissionOptions: Record<AgentPermissionPreset, PermissionOption> 
   },
 })
 
-export const permissionOptionOrder = Object.keys(permissionOptions) as AgentPermissionPreset[]
+const desktopOptions: Record<AgentPermissionPreset, PermissionOption> = localize({
+  'read-only': {
+    title: '只读', desc: '可查看和搜索文件，联网前询问。', tone: 'muted',
+  },
+  'workspace-write': {
+    title: '每次询问', desc: '读取免问，修改文件、运行命令和联网前询问。', tone: 'warn',
+  },
+  auto: {
+    title: '自动改文件', desc: '授权目录内改文件、联网免问，命令先询问。', tone: 'ok',
+  },
+  'danger-full-access': {
+    title: '完全放行', desc: '文件、命令和联网免问。命令没有沙箱。', tone: 'err', danger: true,
+  },
+})
+
+export const permissionOptions = (desktop: boolean) => desktop ? desktopOptions : hostOptions
+export const permissionOptionOrder = Object.keys(hostOptions) as AgentPermissionPreset[]
+
+export function initialWriteCwds(record?: PublicBotRecord | null) {
+  return record?.workspaceWriteCwds ?? (record?.cwd ? [record.cwd] : [])
+}
+
+/** The session choice that means the same as the agent's own setting, when there is one. */
+export function defaultPermission(bot: PublicBotRecord): AgentPermissionPreset | undefined {
+  if (bot.kind === 'room') return
+  if (!window.ceteDesktop || bot.permissionPreset === 'read-only') return bot.permissionPreset
+  const { writable, total } = folderAccess(bot)
+  return writable === 0 ? 'read-only' : writable === total ? bot.permissionPreset ?? defaultDesktopPolicy : undefined
+}
+
+function folderAccess(bot: PublicBotRecord) {
+  const folders = [bot.cwd, ...(bot.extraCwds ?? [])]
+  const permitted = initialWriteCwds(bot)
+  return { writable: folders.filter(path => !path || permitted.includes(path)).length, total: folders.length }
+}
+
+export function permissionSummary(bot: PublicBotRecord) {
+  if (bot.kind === 'room') return t("群聊权限")
+  if (bot.mode === 'chat') return t("仅对话")
+  if (bot.permissionPreset === 'read-only') return t("只读")
+  if (window.ceteDesktop) {
+    const { writable, total } = folderAccess(bot)
+    const label = permissionOptions(true)[bot.permissionPreset ?? defaultDesktopPolicy].title
+    return writable === 0 ? t("只读") : writable === total ? label : [t("按目录授权"), label].join(' · ')
+  }
+  return isAgentPermissionPreset(bot.permissionPreset) ? permissionOptions(false)[bot.permissionPreset].title : t("默认权限")
+}

@@ -23,3 +23,16 @@ export async function* cancellable<T>(stream: AsyncIterable<T>, signal: AbortSig
     if (!done) void Promise.resolve().then(() => iterator.return?.()).catch(() => {})
   }
 }
+
+/** Stop waiting for work that does not watch the signal itself. */
+export async function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  signal.throwIfAborted()
+  const { promise, reject } = Promise.withResolvers<never>()
+  const stop = () => reject(signal.reason)
+  signal.addEventListener('abort', stop, { once: true })
+  try {
+    return await Promise.race([work, promise])
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
+}

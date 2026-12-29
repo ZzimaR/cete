@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { SettingsPatch } from '@cete/contracts/desktop.ts'
-import { MAX_TOOL_STEPS } from '@cete/contracts/tools.ts'
+import { subagentChoices, toolStepChoices } from '@cete/contracts/tools.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
 import { Choice, SettingGroup, TextSetting, Toggle, useReported } from './rows.tsx'
@@ -27,9 +27,12 @@ export function DesktopWorkspace({ desktop }: { desktop: DesktopState }) {
       {settings.defaultWorkspace && <button type="button" className="cete_btn" disabled={disabled}
         onClick={() => void report(desktop.save({ defaultWorkspace: '' }))}>{t("重置")}</button>}
     </TextSetting>
-    <Choice label={t("每轮最大工具步数")} hint={t("一次回复中最多连续使用多少次工具。")} value={settings.maxToolSteps} disabled={disabled}
-      options={Array.from({ length: MAX_TOOL_STEPS }, (_, index) => [index + 1, String(index + 1)] as const)}
+    <Choice label={t("每轮最大工具步数")} hint={t("一次回复里最多连续工作多少步。到了上限，智能体会说明做到哪里，你可以让它继续。")} value={settings.maxToolSteps} disabled={disabled}
+      options={toolStepChoices.map(steps => [steps, String(steps)] as const)}
       onChange={maxToolSteps => void report(desktop.save({ maxToolSteps }))} />
+    <Choice label={t("同时运行的子智能体")} hint={t("每条回复单独计数，超出的子任务按顺序排队。")} value={settings.maxSubagents} disabled={disabled}
+      options={subagentChoices.map(count => [count, String(count)] as const)}
+      onChange={maxSubagents => void report(desktop.save({ maxSubagents }))} />
   </>
 }
 

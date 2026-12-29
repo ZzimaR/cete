@@ -244,6 +244,18 @@ The workbench supports text and image attachments, queue and handoff status, exp
 
 An agent's **Messages** and **Room activity** tabs show its direct messages and contributions across rooms. Select an activity item to return to the original room.
 
+### Let an agent do the work (Desktop)
+
+- **See a plan first.** Select **+** in the message box, turn on **Plan mode** and describe the task. The agent only looks things up and writes a plan, which appears as a card. Select **Start on the plan** when you agree, or reply to change it.
+- **Follow the steps.** In direct chats, select the current step above the message box to see the checklist. Steps are checked off as they finish. Review the list in the final reply. In rooms each list stays with its author.
+- **Approve commands.** Use the shield to choose Read-only, Always ask, Auto-edit or Full access. Simple workspace reads need no prompt. By default, when an agent wants to run tests, a build or Git, you see the full command first. For familiar ones choose to allow them in this session. Commands are not sandboxed, so decline when unsure.
+- **Background commands.** Ask it to start the development server in the background. It is shown above the message box, and **Stop** ends it.
+- **Web access.** Ask it to look something up online. By default it asks first, then searches, reads pages and gives its sources.
+- **Subagents.** When a task has independent parts, ask it to send several subagents. Each reply runs up to 3 at once by default. Choose 1–8 in Settings. Select the line above the reply to see progress and queued tasks. Stopping the reply cancels queued work.
+- **Project rules.** Put build commands and code conventions in `AGENTS.md` at the project root. Agents read it every time.
+
+See [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents) for permissions and limits.
+
 ## Day-to-day use
 
 Under **Settings → Appearance**, turn on **Expand execution details and usage by default** to see tools above replies and the model, duration and available token counts below them. This browser remembers your preference for chats and rooms. You can still toggle individual replies.

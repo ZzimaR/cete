@@ -206,7 +206,8 @@ export function useRunStream(
           } else if (ev.type === 'tool-result') {
             updateDraft(ev.botId, draft => ({ steps: draft.steps.map(s => s.callId === ev.step.callId ? ev.step : s) }))
             const pending = pendingTools.get(ev.botId)
-            pending?.delete(ev.step.callId)
+            if (ev.step.status === 'running' && !ev.step.queued) pending?.set(ev.step.callId, speakerToolLabel(ev.step.name))
+            else pending?.delete(ev.step.callId)
             const next = pending?.values().next().value
             updateSpeaker(ev.botId, { phase: next ? 'working' : 'thinking', label: next ?? t("整理结果…") })
           } else if (ev.type === 'bot-pass') {

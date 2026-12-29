@@ -27,7 +27,7 @@ dialog.cete_wizard[data-browse=true] {
 .cete_dock_filters { padding: 8px 12px; display: grid; gap: 3px; overflow-y: auto; }
 .cete_wizard .cete_dock_filters button { padding: 10px 12px; gap: 12px; border-radius: 10px; color: var(--cete-fg-2); text-align: left; }
 .cete_wizard .cete_dock_filters button:hover { background: var(--cete-hover); }
-.cete_wizard .cete_dock_filters button[aria-pressed=true] { background: var(--cete-session-selected); color: var(--cete-fg); font-weight: 600; box-shadow: 0 1px 3px #0000000c; }
+.cete_wizard .cete_dock_filters button[aria-pressed=true] { background: var(--cete-session-selected); color: var(--cete-fg); font-weight: 600; }
 .cete_dock_filters svg { flex: none; }
 .cete_pier { position: relative; margin-top: auto; width: 100%; flex: 0 0 auto; aspect-ratio: 96 / 72; color: var(--cete-fg); }
 .cete_pier > svg { display: block; width: 100%; height: 100%; }
@@ -96,7 +96,7 @@ dialog.cete_wizard[data-browse=true] {
 .cete_dock_generate {
   display: flex; align-items: center; gap: 12px; color: var(--cete-fg-3); min-height: 54px; padding: 9px 10px 9px 16px;
   border-radius: 16px; border: 1px solid var(--cete-line-strong); box-sizing: border-box; box-shadow: 0 2px 5px #00000005;
-  background: var(--cete-session-selected);
+  background: var(--cete-surface);
 }
 .cete_dock_generate textarea { resize: none; field-sizing: content; line-height: 22px; max-height: 88px; min-height: 22px; }
 .cete_dock_generate button {
