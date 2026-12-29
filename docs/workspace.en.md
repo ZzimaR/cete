@@ -29,7 +29,7 @@ Click a file link such as `reports/result.csv` in a reply to preview the current
 
 - Capture covers supported file tools in the primary directory. Each UTF-8 version is limited to 256 KiB, with up to 64 files and 4 MiB of content per turn. Shell commands, binaries, links, suspected secrets and changes that cannot be fully compared are excluded from undo.
 - Confirm undo or reapply for one file at a time. Undoing a creation deletes the file. Refresh if the current content, permissions or path no longer match. Other repository files are left alone.
-- Versions live in the local Cete data directory and are removed when the corresponding message is cleared. Desktop portable backups exclude project bindings, session permissions, project notes and file snapshots.
+- Versions live in the local Cete data directory and are removed when the corresponding message is cleared. Desktop portable backups exclude project bindings, session permissions, project conventions and file snapshots. Memories that applied to one project wait for you to choose where they apply after a restore.
 
 ## Work across directories
 

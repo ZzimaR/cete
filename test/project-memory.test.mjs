@@ -3,7 +3,7 @@ import { mkdirSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
-import { CeteMemoryService, CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { CeteMemoryService, CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
 import { registerAgentExperienceTools } from '../packages/core/src/agent-tools.ts'
 import { recallMemories, searchMemories } from '../packages/core/src/memory/retrieval.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
@@ -134,4 +134,17 @@ test('Memory saved before projects existed still counts everywhere', t => {
   for (const projectId of [undefined, 'p1']) {
     assert.equal(recallMemories(db, { botId: 'b', roomId: 'r', projectId, queryText: '旧决定' }).memories.length, 1)
   }
+})
+
+test('A restored memory of a missing project is never widened without asking', async t => {
+  const { runtime, db, room } = fixture(t)
+  const memory = db.create({ scope: 'room', scopeId: room.id, content: '只用在旧项目', projectId: 'gone', status: 'pending' })
+  const route = createCeteFetchRoutes(runtime).find(item => item.path === '/api/cete/memories-confirm')
+  const confirm = async body => (await route.fetch(new Request('http://127.0.0.1' + route.path, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: memory.id, action: 'approve', ...body }),
+  }))).json()
+  assert.match(JSON.stringify(await confirm()), /原来的项目不在这里/)
+  assert.equal(db.get(memory.id).status, 'pending')
+  assert.equal((await confirm({ projectId: null })).ok, true)
+  assert.deepEqual([db.get(memory.id).status, db.get(memory.id).projectId], ['active', undefined])
 })

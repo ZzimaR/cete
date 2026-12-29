@@ -146,7 +146,7 @@ export function ProjectPicker({ bot, bots, sessions, presets, edit, onMoved }: {
           {panel === 'notes' && others.length > 0 && <Notice tone="info">
             {t("以前每个群聊和智能体各写一份。保存后，大家都用下面这一份。")}
           </Notice>}
-          <textarea rows={path ? 2 : 6} className="cete_input" value={value} maxLength={panel === 'notes' ? 2400 : 4096}
+          <textarea rows={path ? 2 : 6} className="cete_textarea" value={value} maxLength={panel === 'notes' ? 2400 : 4096}
             aria-label={panel === 'notes' ? t("项目约定") : t("工作目录")} onChange={e => setValue(e.target.value)} />
           {panel === 'notes' && others.map(copy => {
             const owner = bots.find(item => item.id === copy.targetId)

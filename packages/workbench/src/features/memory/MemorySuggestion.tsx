@@ -41,6 +41,8 @@ function SuggestionCard({ item, bots, projects, onResolved }: {
   const action = item.suggestedAction ?? 'add'
   const alternatives = action === 'add' && !!item.targetMemoryId && !!item.previousContent
   const project = item.projectId ? projectLabel(projects, item.projectId) : ''
+  // Comes from a restored backup.
+  const lostProject = Boolean(item.projectId) && !projects.some(({ id }) => id === item.projectId)
   const targetName = item.scope === 'user'
     ? t("全部智能体")
     : (bots.find(b => b.id === item.scopeId)?.name ?? SCOPE_LABELS[item.scope])
@@ -64,7 +66,7 @@ function SuggestionCard({ item, bots, projects, onResolved }: {
       const res = await ceteApi.confirmMemory({
         id: item.id,
         action: decision,
-        ...(decision === 'approve' && !onlyHere && { projectId: null }),
+        ...(decision === 'approve' && (!onlyHere || lostProject) && { projectId: null }),
         ...(decision !== 'dismiss' && content.trim() !== item.content.trim() ? { content: content.trim() } : {}),
       })
       if (res.stale) {
@@ -112,7 +114,8 @@ function SuggestionCard({ item, bots, projects, onResolved }: {
         <div className="cete_mem_suggest_body">{rule ? <RuleText content={content} /> : content}</div>
       ) : null}
 
-      {project && action === 'add' && <label className="cete_member_row">
+      {lostProject ? <div className="cete_hint">{t("原来只用在一个项目里，那个项目不在这里。确认后会用在所有项目里。")}</div>
+        : project && action === 'add' && <label className="cete_member_row">
         <input type="checkbox" checked={onlyHere} disabled={busy} onChange={e => setOnlyHere(e.target.checked)} />
         {t("只在项目「{name}」里使用", { name: project })}
       </label>}

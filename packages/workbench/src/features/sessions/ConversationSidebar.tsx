@@ -75,22 +75,28 @@ export const sidebarTargets = (shell: HTMLElement | null) =>
   [...new Set(Array.from(shell?.querySelectorAll<HTMLElement>('.cete_group_rail [data-target], .cete_channel_sections .cete_item[data-target]') ?? [],
     row => row.dataset.target!))]
 
-// Remember only the number of detail lines, never another target's text or pixel heights.
+// Remember only the shape of the list, never another target's text or pixel heights.
 // An uncached target can be superseded by another one before either request finishes.
-function RecentPlaceholders({ rows, loading, preview, global }: {
-  rows: WorkSession[]; loading: boolean; preview: boolean; global: boolean
+function RecentPlaceholders({ groups, loading, preview, global }: {
+  groups: ReadonlyArray<{ cwd: string; shown: WorkSession[] }>; loading: boolean; preview: boolean; global: boolean
 }) {
-  const [layout, setLayout] = useState<number[]>([])
+  const [shape, setShape] = useState('[]')
   if (!loading) {
-    const lines = rows.map(row => Number(global || preview && Boolean(row.lastPreview)))
-    if (lines.length !== layout.length || lines.some((count, i) => count !== layout[i])) setLayout(lines)
+    const next = JSON.stringify(groups.map(group => ({
+      head: groups.length > 1 && Boolean(group.cwd), rows: group.shown.map(row => !global && preview && Boolean(row.lastPreview)),
+    })))
+    if (next !== shape) setShape(next)
     return null
   }
-  return layout.map((count, i) => (
-    <div key={i} className="cete_session_placeholder" aria-hidden="true">
-      <span>&nbsp;{Array.from({ length: count }, (_, line) => <em key={line}>&nbsp;</em>)}</span>
+  const list = (JSON.parse(shape) as Array<{ head: boolean; rows: boolean[] }>).map((group, i) => (
+    <div key={i} className={global ? undefined : 'cete_project_group'}>
+      {group.head && <div className="cete_project_head" />}
+      {group.rows.map((second, row) => <div key={row} className={'cete_session_placeholder' + (global ? '' : ' cete_tree_session')} data-global={global || undefined}>
+        <span className="cete_tree_session_text"><span>&nbsp;</span>{second && <em>&nbsp;</em>}</span>
+      </div>)}
     </div>
   ))
+  return <div className={global ? undefined : 'cete_tree_sessions'} data-loading="true" aria-hidden="true">{list}</div>
 }
 
 /** A collapsed group must not hide a request. */
@@ -515,7 +521,7 @@ export function ConversationSidebar({
           </div>
           {!collapsed.recent && inbox && <SidebarInbox unreadCount={unreadInboxCount} unreadOnly={unreadOnly}
             limit={prefs.recentLimit} preview={prefs.sessionPreview} openInbox={openInbox} />}
-          {!collapsed.recent && !inbox && <RecentPlaceholders rows={recent} loading={loadingRecent} preview={prefs.sessionPreview} global={globalRecent} />}
+          {!collapsed.recent && !inbox && <RecentPlaceholders groups={globalRecent ? [{ cwd: '', shown: recent }] : recentProjects} loading={loadingRecent} preview={prefs.sessionPreview} global={globalRecent} />}
           {!collapsed.recent && !inbox && !loadingRecent && !recent.length && status !== 'active' &&
             <button type="button" className="cete_text_action" onClick={() => setStatus('active')}>{t("无匹配会话，清除筛选")}</button>}
           {!collapsed.recent && !inbox && recentProjects.length > 0 && <div className="cete_tree_sessions">{renderProjects(selected, recentProjects)}</div>}

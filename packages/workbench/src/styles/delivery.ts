@@ -9,7 +9,7 @@ export const deliveryStyles = `
 .cete_project_choices > small, .cete_changes > small { padding: 6px 10px; }
 .cete_project_choice { display: flex; align-items: center; }
 .cete_project_choice > button + button { width: 34px; }
-.cete_project_choices textarea { resize: vertical; width: 100%; }
+.cete_project_choices textarea { width: 100%; margin-block: 6px; }
 .cete_changes { border: 1px solid var(--cete-line); border-radius: 16px; padding: 4px; margin-block: 14px 6px; font-size: 13px; }
 .cete_changes header, .cete_change_entry { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
 .cete_changes header { border-bottom: 1px solid var(--cete-line); flex-wrap: wrap; }

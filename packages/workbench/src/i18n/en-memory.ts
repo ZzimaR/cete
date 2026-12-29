@@ -10,6 +10,7 @@ export const enMemory: Record<string, string> = {
   "只在项目「{name}」里使用": "Use only in the project {name}",
   "用在哪些项目": "Projects",
   "所有项目": "All projects",
+  "原来只用在一个项目里，那个项目不在这里。确认后会用在所有项目里。": "Used in one project that is not on this computer. If you confirm, it applies to all projects.",
   "使用中": "In use",
   "全部记忆": "All memories",
   "所有对话都会用到": "Used in every conversation",

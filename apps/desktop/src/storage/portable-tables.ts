@@ -2,7 +2,7 @@ import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { BotKind, MemoryType, ScheduledTask } from '@cete/contracts/types.ts'
-import { configureMemoryDatabase, installMemorySchema } from '@cete/core/memory/schema.ts'
+import { configureMemoryDatabase, installMemorySchema, upgradeMemorySchema } from '@cete/core/memory/schema.ts'
 import { redactSecrets } from '@cete/core/memory/extraction.ts'
 
 export interface Note {
@@ -17,17 +17,21 @@ export interface Note {
   created_at_ms: number
   updated_at_ms: number
   expires_at_ms: number | null
+  /** The backup leaves projects out. The id only tells the owner that this note did not apply everywhere. */
+  project_id?: string | null
 }
 
 export function sanitizeMemory(note: Note, targets: Map<string, BotKind>): Note {
-  const { id, scope, scope_id, type, content, importance, pinned, dm_only, created_at_ms, updated_at_ms, expires_at_ms } = note
+  const { id, scope, scope_id, type, content, importance, pinned, dm_only, created_at_ms, updated_at_ms, expires_at_ms, project_id = null } = note
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(id) || redactSecrets(id) !== id ||
       !(scope === 'user' ? scope_id === null : scope_id && targets.get(scope_id) === scope) ||
       !['fact', 'decision', 'preference', 'summary', 'constraint'].includes(type) || typeof content !== 'string' ||
       ![0, 1].includes(dm_only) || ![0, 1].includes(pinned) || ![1, 2, 3, 4, 5].includes(importance) ||
       !Number.isSafeInteger(created_at_ms) || !Number.isSafeInteger(updated_at_ms) ||
-      !(expires_at_ms === null || Number.isSafeInteger(expires_at_ms))) throw Error('Invalid memory')
-  return { id, scope, scope_id, type, content: redactSecrets(content), importance, pinned, dm_only, created_at_ms, updated_at_ms, expires_at_ms }
+      !(expires_at_ms === null || Number.isSafeInteger(expires_at_ms)) ||
+      !(project_id === null || typeof project_id === 'string' && /^[a-f0-9-]{36}$/.test(project_id))) throw Error('Invalid memory')
+  return { id, scope, scope_id, type, content: redactSecrets(content), importance, pinned, dm_only, created_at_ms, updated_at_ms, expires_at_ms,
+    ...(project_id && { project_id }) }
 }
 
 function database(dir: string, name: string, readOnly: boolean, run: (db: DatabaseSync) => void) {
@@ -56,8 +60,10 @@ export function readTables(dir: string, targets: Set<string>) {
   const memories: Note[] = []
   const schedules: ScheduledTask[] = []
   database(dir, 'memory', true, db => {
-    const notes = db.prepare('SELECT id, scope, scope_id, type, content, importance, pinned, dm_only, created_at_ms, updated_at_ms, expires_at_ms ' +
-      "FROM memories WHERE status='active' AND lesson_kind IS NULL AND id NOT IN (SELECT id FROM memory_publications) " +
+    // A profile last opened by an older version has no projects yet.
+    const project = db.prepare("SELECT 1 FROM pragma_table_info('memories') WHERE name='project_id'").get() ? ', project_id' : ''
+    const notes = db.prepare('SELECT id, scope, scope_id, type, content, importance, pinned, dm_only, created_at_ms, updated_at_ms, expires_at_ms' + project +
+      " FROM memories WHERE status='active' AND lesson_kind IS NULL AND id NOT IN (SELECT id FROM memory_publications) " +
       'AND (expires_at_ms IS NULL OR expires_at_ms>?)').all(Date.now()) as unknown as Note[]
     for (const note of notes) if (note.scope === 'user' || targets.has(note.scope_id!)) memories.push(note)
   })
@@ -76,9 +82,10 @@ export function writeTables(dir: string, memories: Note[], schedules: ScheduledT
     configureMemoryDatabase(db)
     db.exec('BEGIN')
     installMemorySchema(db)
-    const insert = db.prepare('INSERT INTO memories (id, scope, scope_id, type, content, importance, pinned, dm_only, created_at_ms, updated_at_ms, expires_at_ms, status, suggested_action) ' +
-      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'add')")
-    for (const m of memories) insert.run(m.id, m.scope, m.scope_id, m.type, m.content, m.importance, m.pinned, m.dm_only, m.created_at_ms, m.updated_at_ms, m.expires_at_ms)
+    upgradeMemorySchema(db)
+    const insert = db.prepare('INSERT INTO memories (id, scope, scope_id, type, content, importance, pinned, dm_only, created_at_ms, updated_at_ms, expires_at_ms, project_id, status, suggested_action) ' +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'add')")
+    for (const m of memories) insert.run(m.id, m.scope, m.scope_id, m.type, m.content, m.importance, m.pinned, m.dm_only, m.created_at_ms, m.updated_at_ms, m.expires_at_ms, m.project_id ?? null)
     db.exec('COMMIT')
   })
   if (schedules.length) database(dir, 'schedules', false, db => {

@@ -126,6 +126,11 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
         throw new CeteError('action must be "approve", "replace" or "dismiss".', 'CETE_INVALID_ARGS')
       }
       if (body.projectId) store.requireProject(body.projectId)
+      // A restored backup names projects this computer does not have. Never widen such a memory without asking.
+      const project = body.action === 'approve' && body.projectId === undefined ? runtime.memory.get(body.id)?.projectId : undefined
+      if (project && !store.listProjects().some(item => item.id === project)) {
+        throw new CeteError('它原来的项目不在这里。请先编辑，选择用在哪些项目。', 'CETE_INVALID_ARGS')
+      }
       const result = runtime.memory.confirmPending(body.id, body)
       return jsonResponse({ ok: true, ...result, counts: runtime.memory.counts() })
     }),

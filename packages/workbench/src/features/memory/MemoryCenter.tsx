@@ -372,13 +372,15 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
               {t("仅用于你和该智能体的单聊")}
             </label>
           ) : null}
-          {!editing.rule && projects.length > 0 && canBelongToProject(editing) && (
+          {!editing.rule && (projects.length > 0 || editing.projectId) && canBelongToProject(editing) && (
             <div className="cete_field">
               <span className="cete_label">{t("用在哪些项目")}</span>
               <CeteSelect ariaLabel={t("用在哪些项目")} value={editing.projectId ?? ''}
                 onChange={id => { setApprovedMove(false); setEditing({ ...editing, projectId: id || null }) }}
                 options={[
                   { value: '', label: t("所有项目") },
+                  ...(editing.projectId && !projects.some(({ id }) => id === editing.projectId)
+                    ? [{ value: editing.projectId, label: projectLabel(projects, editing.projectId), leading: <Icon name="folder" size={16} /> }] : []),
                   ...projects.map(({ id, cwd }) => ({ value: id, label: projectLabel(projects, id), sub: cwd, leading: <Icon name="folder" size={16} /> })),
                 ]} />
             </div>
