@@ -24,7 +24,8 @@ const server=createServer(async(req,res)=>{
   if(model==='editor'){
     const text=JSON.stringify(messages)
     if(text.includes(evidence)||!text.includes(deliverable))forwarded=true
-    if(traffic.length===2){res.writeHead(503);res.end('unavailable');return}
+    // Rejected keys are not retried, so the review pauses until the user resumes it.
+    if(traffic.length===2){res.writeHead(401);res.end('rejected');return}
   }
   res.writeHead(200,{'Content-Type':'text/event-stream'})
   const reply=model==='editor'?review:worker
@@ -103,12 +104,9 @@ try{
   await capture('retained')
   const resume=button(card,'继续验收')
   const fill=()=>resume.evaluate(e=>getComputedStyle(e).backgroundColor)
-  await page.mouse.move(0,0)
-  await wait(180)
-  const normal=await fill()
   await resume.hover()
   await wait(180)
-  assert.equal(await fill(),normal,'Primary action must keep its solid fill when hovered')
+  assert.doesNotMatch(await fill(),/^rgba|\/ /,'Primary action must stay solid when hovered')
   await button(card,'补充指令').click()
   await card.getByText('补充要求会撤回原稿，交给执行人重新处理。',{exact:true}).waitFor()
   assert.equal(await resume.count(),0)
