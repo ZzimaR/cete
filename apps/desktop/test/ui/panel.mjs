@@ -78,6 +78,8 @@ try {
   // Escape belongs to the program in the terminal.
   await page.keyboard.press('Escape')
   assert.equal(await tabs.count(), 1)
+  // Bash and zsh take Escape and the next letter as one key, so start on a fresh line.
+  await page.keyboard.press('Control+c')
 
   // A page keeps its state while another tab is in front.
   await add(3)
