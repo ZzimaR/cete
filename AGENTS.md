@@ -77,7 +77,7 @@ Report what you ran and what you could not run.
 
 ## Commits, PRs and releases
 
-- Write a short bilingual PR title. Describe behavior, compatibility and checks in Chinese and English, because GitHub builds the release notes from PR titles.
+- Use a short bilingual PR title, e.g. `feat(sessions): export chats / 导出会话`. Pick one type and a focused scope. Follow [CONTRIBUTING.en.md](CONTRIBUTING.en.md). Describe behavior, compatibility and checks in English then Chinese. GitHub builds release notes from these titles.
 - Add user-visible changes to `CHANGELOG.md` in both languages. When publishing, add a bilingual summary if the PR list alone does not explain the changes.
 - Keep `README.md` and `README.zh-CN.md` in sync. Guides cover everyday steps, topic pages hold the details, and developer notes go into `CONTRIBUTING`.
 - Do not commit keys, personal profiles or generated workspaces.

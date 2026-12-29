@@ -385,6 +385,14 @@ export const sessionStyles = `
 .cete_sessions_browser .cete_modal_body > .cete_segment { margin-bottom: 12px; }
 .cete_session_excerpt svg { flex: none; }
 .cete_sessions_browser textarea.cete_input { display: block; margin: 8px 0; min-height: 110px; resize: vertical; }
+.cete_session_dots { display: inline-flex; align-items: center; flex: none; gap: 3px; }
+.cete_label_dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.cete_action_subject { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cete_session_tag_edit, .cete_session_tag_edit label { display: flex; align-items: center; gap: 8px; }
+.cete_session_tag_edit label { min-width: 96px; cursor: pointer; }
+.cete_session_tag_edit .cete_input { min-width: 0; flex: 1; }
+.cete_sidebar > .cete_brand { position: relative; }
+.cete_locate_notice { position: absolute; inset: 100% 6px auto; z-index: 5; }
 .cete_group_dialog { width: min(360px, 100%); }
 .cete_modal .cete_group_form { gap: 12px; }
 .cete_group_dialog .cete_modal_foot { justify-content: flex-end; }

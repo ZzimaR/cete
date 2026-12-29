@@ -35,7 +35,21 @@ export function historyTarget(targetId: string, sessionId?: string): HistoryTarg
   return sessionId === undefined ? targetId : { targetId, sessionId }
 }
 
-export interface SessionRecord extends SessionAccess {
+export interface SessionTag { color: number; name: string }
+export interface SessionOrganization {
+  tags?: SessionTag[]
+  muted?: boolean
+}
+
+function validOrganization({ tags, muted }: SessionOrganization) {
+  return (muted === undefined || typeof muted === 'boolean') &&
+    (tags === undefined || (Array.isArray(tags) && tags.length <= 7 &&
+      tags.every(tag => tag && Number.isInteger(tag.color) && tag.color >= 0 && tag.color < 7 &&
+        typeof tag.name === 'string' && tag.name.length <= 32 && !/[\x00-\x1f]/.test(tag.name)) &&
+      new Set(tags.map(tag => tag.color)).size === tags.length))
+}
+
+export interface SessionRecord extends SessionAccess, SessionOrganization {
   contextMode?: SessionContextMode
   /** Reasoning strength of this session. Missing means the agent's default. */
   reasoningEffort?: string
@@ -100,12 +114,14 @@ function validEffort(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9._-]{1,40}$/.test(value)
 }
 
-function publicSession({ project, permission, reasoningEffort, planMode, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
+function publicSession({ tags, muted, project, permission, reasoningEffort, planMode, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
   return {
     id, targetId, title, legacy, createdAtMs, updatedAtMs,
     ...(project && { project }), ...(permission && { permission }),
     ...(contextMode ? { contextMode } : {}),
     ...(reasoningEffort ? { reasoningEffort } : {}),
+    ...(tags?.length ? { tags: tags.map(({ color, name }) => ({ color, name })) } : {}),
+    ...(muted ? { muted } : {}),
     ...(planMode ? { planMode } : {}),
     ...(parentSessionId ? { parentSessionId, parentMessageId } : {}),
     ...(archivedAtMs !== undefined ? { archivedAtMs } : {}),
@@ -140,6 +156,7 @@ function validCatalog(data: unknown, targetId: string): data is SessionCatalogDa
         item.project.extraCwds.some((path: unknown) => typeof path !== 'string'))))) return false
     if (item.permission !== undefined && !isAgentPermissionPreset(item.permission)) return false
     if (item.reasoningEffort !== undefined && !validEffort(item.reasoningEffort)) return false
+    if (!validOrganization(item)) return false
     if (item.planMode !== undefined && typeof item.planMode !== 'boolean') return false
     if (!validTimestamps(item)) return false
     ids.add(item.id)
@@ -304,6 +321,16 @@ export class SessionCatalog {
     const row = this.find(data, id)
     if (effort) row.reasoningEffort = effort
     else delete row.reasoningEffort
+    this.options.write(data)
+    return publicSession(row)
+  }
+
+  organize(id: string, patch: SessionOrganization): SessionRecord {
+    const data = this.load()
+    const row = this.find(data, id)
+    if (!validOrganization(patch)) throw this.options.error('Invalid session preferences.', 'CETE_INVALID_ARGS')
+    if (patch.tags !== undefined) row.tags = patch.tags.map(({ color, name }) => ({ color, name: name.trim() }))
+    if (patch.muted !== undefined) row.muted = patch.muted
     this.options.write(data)
     return publicSession(row)
   }

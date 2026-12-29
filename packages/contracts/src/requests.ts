@@ -136,6 +136,7 @@ export type SessionChangePayload = { botId: string } & SessionAccess & (
   | { action: 'configure'; sessionId: string }
   | ({ action: 'create' } & CreateSessionInput)
   | { action: 'effort'; sessionId: string; reasoningEffort: string }
+  | ({ action: 'organize'; sessionId: string } & import('./sessions/catalog.ts').SessionOrganization)
   | { action: 'plan'; sessionId: string; planMode: boolean }
   | { action: 'rename'; sessionId: string; title: string }
   | ({ action: 'branch'; sessionId: string; messageId: string } & Partial<CreateSessionInput>)

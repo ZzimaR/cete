@@ -8,6 +8,8 @@ import { NeedMark, type BotStateFor } from '../attention/NeedMark.tsx'
 import { readChannelGroups, roomsByGroup, saveChannelGroups } from './channelGroups.ts'
 import { groupByProject, limitSessions, orderedSessions, type SessionFilter, type SessionProjectGroup } from './sessionList.ts'
 import { ProjectSessions } from './ProjectSessions.tsx'
+import { SessionNavigation, useSessionMenu, useSessionTree } from './SessionNavigation.tsx'
+import { colorNames, SessionMarks } from './SessionActions.tsx'
 import { SessionListMenu } from './SessionListMenu.tsx'
 import { SidebarInbox } from './SidebarInbox.tsx'
 import { useSteadyOrder } from '../../components/ui/useSteadyOrder.ts'
@@ -21,7 +23,6 @@ import { relativeTime } from '../../components/ui/time.ts'
 import { projectName } from '../workspace/projects.ts'
 
 const PINNED_TARGETS_KEY = 'cete.pinnedTargets'
-const TREE_EXPANDED_KEY = 'cete.treeExpanded.v1'
 const ROSTER_ORDER_KEY = 'cete.rosterOrder.v1'
 
 function readPinnedTargets(): Set<string> {
@@ -36,16 +37,6 @@ function readRosterOrder(): string[] {
     const raw = JSON.parse(localStorage.getItem(ROSTER_ORDER_KEY) || '[]')
     return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : []
   } catch { return [] }
-}
-
-function readTreeExpanded(): Record<string, boolean> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(TREE_EXPANDED_KEY) || '{}')
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
-    const out: Record<string, boolean> = {}
-    for (const [k, v] of Object.entries(raw)) if (typeof v === 'boolean') out[k] = v
-    return out
-  } catch { return {} }
 }
 
 function sortRoster(
@@ -142,29 +133,16 @@ export function ConversationSidebar({
   selectItem, setEditorMode, openSettings, openInbox, unreadInboxCount, children, conversation,
 }: Props) {
   const { run } = conversation
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
-  const [treeExpanded, setTreeExpanded] = useState<Record<string, boolean>>(readTreeExpanded)
+  const [groups, setGroups] = useState(readChannelGroups)
+  const roster = useRef<HTMLDivElement>(null)
+  const { collapsed, setCollapsed, treeExpanded, toggleTreeExpanded, ensureTreeExpanded, inbox, setInbox, fold, locate } =
+    useSessionTree(roster, sessions, selectedId, bots, groups)
   const [pinnedTargets, setPinnedTargets] = useState<Set<string>>(readPinnedTargets)
   const [rosterOrder, setRosterOrder] = useState<string[]>(readRosterOrder)
   const [dragState, setDragState] = useState<{ id: string; kind: 'bot' | 'room' } | null>(null)
   const [dropTarget, setDropTarget] = useState<{ id: string; pos: 'before' | 'after' } | null>(null)
   const prefs = useWorkbenchPreferences()
   const { sidebarLayout, rosterSort } = prefs
-  const toggleTreeExpanded = (id: string, current: boolean) => {
-    setTreeExpanded(prev => {
-      const next = { ...prev, [id]: !current }
-      try { localStorage.setItem(TREE_EXPANDED_KEY, JSON.stringify(next)) } catch {}
-      return next
-    })
-  }
-  const ensureTreeExpanded = (id: string) => {
-    setTreeExpanded(prev => {
-      if (prev[id] === true) return prev
-      const next = { ...prev, [id]: true }
-      try { localStorage.setItem(TREE_EXPANDED_KEY, JSON.stringify(next)) } catch {}
-      return next
-    })
-  }
   const togglePinTarget = (id: string) => {
     setPinnedTargets(prev => {
       const next = new Set(prev)
@@ -179,20 +157,20 @@ export function ConversationSidebar({
   const rosterSortLabel = t((rosterSorts[rosterSortIndex] ?? rosterSorts[0])[1])
   const isDarkUi = prefs.theme === 'dark' || (prefs.theme === 'system' && typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
   const toggleTheme = () => updatePreferences({ theme: isDarkUi ? 'light' : 'dark' })
-  const [inbox, setInbox] = useState(false)
   const [unreadOnly, setUnreadOnly] = useState(false)
+  const { bindings, menu } = useSessionMenu(sessions)
+  const [tag, setTag] = useState(-1)
   const [status, setStatus] = useState<SessionFilter>('active')
+  const clearFilters = () => { setStatus('active'); setTag(-1) }
   useLayoutEffect(() => {
     if (sessions.key.startsWith('draft:')) {
       setInbox(false)
-      setStatus('active')
+      clearFilters()
       if (selectedId) ensureTreeExpanded(selectedId)
     }
   }, [sessions.key, selectedId])
-  const [groups, setGroups] = useState(readChannelGroups)
   const [grouping, setGrouping] = useState<PublicBotRecord>()
   const [groupName, setGroupName] = useState('')
-  const roster = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const list = roster.current
     const current = list?.querySelector<HTMLElement>('.cete_item[data-selected=true]')
@@ -257,7 +235,7 @@ export function ConversationSidebar({
   }
   const treeMode = prefs.sessionScope === 'tree'
   const globalRecent = prefs.sessionScope === 'all'
-  const visible = sorted.filter(row => botMap.has(row.targetId))
+  const visible = sorted.filter(row => botMap.has(row.targetId) && (tag < 0 || row.tags?.some(item => item.color === tag)))
   const listed = (target: string) => orderedSessions(visible, target, sessions.key, sessions.pins, status, prefs, titleFor)
   const projectsOf = (bot: PublicBotRecord, rows: WorkSession[]) => groupByProject(rows, bot.cwd ?? '', sessions.key, prefs.recentLimit)
   const selected = bots.find(bot => bot.id === selectedId)
@@ -317,7 +295,7 @@ export function ConversationSidebar({
   }
   const renderProjects = (bot: PublicBotRecord, list: SessionProjectGroup[]) => {
     const key = (folder: string) => bot.id + '\n' + folder
-    return <ProjectSessions groups={list} current={chatting && bot.id === selectedId ? sessions.key : undefined} preview={prefs.sessionPreview}
+    return <ProjectSessions bindings={bindings} groups={list} current={chatting && bot.id === selectedId ? sessions.key : undefined} preview={prefs.sessionPreview}
       titleFor={titleFor} isUnread={isSessionUnread} mark={statusIcon} open={openSession}
       start={group => startSession(bot.id, group.rows.find(row => row.project && !row.draft)?.id ?? null)}
       isFolded={folder => treeExpanded[key(folder)] === false}
@@ -331,7 +309,7 @@ export function ConversationSidebar({
     const allTargetSessions = treeMode ? listed(bot.id) : []
     const hasTreeSessions = treeMode && (status !== 'active'
       ? allTargetSessions.length > 0
-      : allTargetSessions.length > 1 || allTargetSessions.some(r => Boolean(r.draft) || Boolean(r.title) || Boolean(r.project) || sessions.pins.has(r.id)))
+      : allTargetSessions.length > 1 || (Boolean(window.ceteDesktop) && allTargetSessions.some(r => r.messageCount)) || allTargetSessions.some(r => Boolean(r.draft) || Boolean(r.title) || Boolean(r.tags?.length) || r.muted || Boolean(r.project) || sessions.pins.has(r.id)))
     const expanded = hasTreeSessions && (bot.id in treeExpanded ? Boolean(treeExpanded[bot.id]) : true)
     const projects = expanded ? projectsOf(bot, allTargetSessions) : []
     return (
@@ -443,12 +421,18 @@ export function ConversationSidebar({
 
   return (
     <aside className="cete_sidebar" data-rail={rail || undefined}>
+      {menu}
       <div className="cete_brand" data-window-drag="">
         <span className="cete_brand_logo"><CeteLogo size={24} active={Boolean(run)} /></span>
         <div className="cete_brand_actions" data-window-drag-controls="">
           {selected && !minimal && (
-            <SessionListMenu inbox={inbox} switchList={value => { setInbox(value); setCollapsed(c => ({ ...c, recent: false })) }}
+            <>
+            {window.ceteDesktop && <SessionNavigation collapsed={!!collapsed.bots && !!collapsed.recent} fold={fold}
+              hidden={!listed(globalRecent ? '*' : selectedId).some(row => row.id === sessions.key)}
+              clear={() => { clearFilters(); if (sessions.active?.archivedAtMs) setStatus('all') }} locate={locate} />}
+            <SessionListMenu tag={tag} setTag={setTag} inbox={inbox} switchList={value => { setInbox(value); setCollapsed(c => ({ ...c, recent: false })) }}
               filter={status} setFilter={setStatus} unreadOnly={unreadOnly} setUnreadOnly={setUnreadOnly} />
+            </>
           )}
           {onCollapseSidebar && (
             <button type="button" className="cete_icon_btn cete_sidebar_collapse_btn" title={t("收起侧栏")} aria-label={t("收起侧栏")} onClick={onCollapseSidebar}>
@@ -497,10 +481,10 @@ export function ConversationSidebar({
               limit={prefs.recentLimit} preview={prefs.sessionPreview} openInbox={openInbox} />}
           </div>
         )}
-        {treeMode && selected && !minimal && !inbox && status !== 'active' && (
+        {treeMode && selected && !minimal && !inbox && (tag >= 0 || status !== 'active') && (
           <div className="cete_tree_filter_bar">
-            <span>{status === 'archived' ? t("已归档") : status === 'drafts' ? t("仅草稿") : status === 'pinned' ? t("仅置顶") : t("全部会话")}</span>
-            <button type="button" className="cete_text_action" onClick={() => setStatus('active')}>{t("清除筛选")}</button>
+            <span>{tag >= 0 ? t(colorNames[tag]!) + ' · ' : ''}{status === 'archived' ? t("已归档") : status === 'drafts' ? t("仅草稿") : status === 'pinned' ? t("仅置顶") : t("全部会话")}</span>
+            <button type="button" className="cete_text_action" onClick={clearFilters}>{t("清除筛选")}</button>
           </div>
         )}
         {!treeMode && selected && !minimal && <div className="cete_sessions_recent" aria-busy={!collapsed.recent && !inbox && loadingRecent}>
@@ -522,8 +506,8 @@ export function ConversationSidebar({
           {!collapsed.recent && inbox && <SidebarInbox unreadCount={unreadInboxCount} unreadOnly={unreadOnly}
             limit={prefs.recentLimit} preview={prefs.sessionPreview} openInbox={openInbox} />}
           {!collapsed.recent && !inbox && <RecentPlaceholders groups={globalRecent ? [{ cwd: '', shown: recent }] : recentProjects} loading={loadingRecent} preview={prefs.sessionPreview} global={globalRecent} />}
-          {!collapsed.recent && !inbox && !loadingRecent && !recent.length && status !== 'active' &&
-            <button type="button" className="cete_text_action" onClick={() => setStatus('active')}>{t("无匹配会话，清除筛选")}</button>}
+          {!collapsed.recent && !inbox && !loadingRecent && !recent.length && (status !== 'active' || tag >= 0) &&
+            <button type="button" className="cete_text_action" onClick={clearFilters}>{t("无匹配会话，清除筛选")}</button>}
           {!collapsed.recent && !inbox && recentProjects.length > 0 && <div className="cete_tree_sessions">{renderProjects(selected, recentProjects)}</div>}
           {!collapsed.recent && !inbox && globalRecent && recent.map(row => {
             const owner = botMap.get(row.targetId)
@@ -531,12 +515,13 @@ export function ConversationSidebar({
             const subParts = [owner?.kind === 'room' ? `# ${ownerName}` : ownerName, row.project && projectName(row.project.cwd),
               prefs.sessionPreview && row.lastPreview && displayTaskMessage(row.lastPreview)].filter(Boolean)
             return (
-              <button type="button" key={row.id} className="cete_session_row" data-global="true" aria-current={chatting && row.id === sessions.key}
+              <button type="button" key={row.id} {...bindings(row)} className="cete_session_row" data-global="true" aria-current={chatting && row.id === sessions.key}
                 title={[titleFor(row), ownerName, row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
                 {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="dshQueue" size={14} />}
                 <span className="cete_session_row_body">
                   <span className="cete_session_row_top">
                     <span className="cete_session_row_title">{titleFor(row)}</span>
+                    <SessionMarks row={row} />
                     {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
                     {statusIcon(row, 11)}
                     <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>

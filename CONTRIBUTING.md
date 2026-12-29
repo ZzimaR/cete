@@ -108,4 +108,4 @@ CETE_WEB_URL="..." node test/browser/wizard.mjs
 
 运行 `pnpm run verify:all` 检查包边界、类型、插件与 Desktop 构建和测试。改动任务恢复、心跳或过期逻辑时，再运行 `pnpm run test:long`。插件测试会加载构建产物，单独运行测试前需要先构建。浏览器和 Windows 测试的环境见 [AGENTS.md](AGENTS.md#checks) 和 [Desktop 说明](apps/desktop/README.md)。
 
-界面文案使用简体中文，英语翻译放在 [i18n](packages/workbench/src/i18n) 对应的词表。提示词、工具说明和工具返回结果使用英文。完整标准见 [AGENTS.md](AGENTS.md#standards)。请在 PR 中使用中英双语标题与摘要，说明行为变化、兼容性和验证方式。不要提交密钥、真实用户配置或测试生成的工作区。
+界面文案使用简体中文，英语翻译放在 [i18n](packages/workbench/src/i18n) 对应的词表。提示词、工具说明和工具返回结果使用英文。完整标准见 [AGENTS.md](AGENTS.md#standards)。PR 短标题示例为 `feat(sessions): export chats / 导出会话`。用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/v1.0.0/) 的类型（`feat`、`fix`、`refactor`、`test`、`docs`、`ci` 或 `chore`）标明主要改动，括号内写涉及的模块。正文先英文后中文，说明行为变化、兼容性、验证方式和未跑的检查。界面改动附截图。不要提交密钥、真实用户配置或测试生成的工作区。

@@ -1,6 +1,7 @@
 import React from 'react'
 
 export type IconName =
+  | 'locate' | 'fold' | 'unfold'
   | 'fish' | 'code' | 'video' | 'home' | 'chart' | 'grid' | 'globe' | 'external' | 'maximize' | 'minimize' | 'wrap' | 'plus' | 'search' | 'edit' | 'trash' | 'refresh' | 'copy' | 'check' | 'thumbUp' | 'thumbDown'
   | 'paperclip' | 'arrowUp' | 'stop' | 'chevronDown' | 'chevronRight' | 'sidebar' | 'close'
   | 'wrench' | 'x' | 'sparkle' | 'user' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'folder' | 'brain' | 'clock' | 'terminal' | 'layers'
@@ -41,6 +42,9 @@ const DSH_ICONS_16: Partial<Record<IconName, React.ReactNode>> = {
 }
 
 const PATHS: Partial<Record<IconName, React.ReactNode>> = {
+  locate: <><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /></>,
+  fold: <path d="M6 4l6 5 6-5M6 20l6-5 6 5" />,
+  unfold: <path d="M6 9l6-5 6 5M6 15l6 5 6-5" />,
   globe: <><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18" /></>,
   external: <path d="M14 4h6v6m0-6-9 9m-1-8H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4" />,
   plus: <path d="M12 5v14M5 12h14" />,

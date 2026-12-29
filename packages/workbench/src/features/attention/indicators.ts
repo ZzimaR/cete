@@ -27,8 +27,9 @@ export function attentionIndicators({
   const isSessionUnread = (row: WorkSession) => showUnread && !row.draft && row.archivedAtMs === undefined &&
     unread({ id: row.legacy ? row.targetId : row.id, lastMessageAtMs: row.lastAtMs, messageCount: row.messageCount })
   const unseenFailures = attention.failures.filter(failure => botById.has(failure.targetId) && failureUnread(failure))
-  const unreadTargets = new Set(rows.filter(isSessionUnread).map(row => row.targetId))
-  const isUnread = (bot: PublicBotRecord) => showUnread && (unread(bot) || unreadTargets.has(bot.id))
+  const unreadTargets = new Set(rows.filter(row => !row.muted && isSessionUnread(row)).map(row => row.targetId))
+  const mutedTargets = new Set(rows.filter(row => row.muted && row.legacy).map(row => row.targetId))
+  const isUnread = (bot: PublicBotRecord) => showUnread && (unreadTargets.has(bot.id) || (!mutedTargets.has(bot.id) && unread(bot)))
   const issues = attention.tasks.filter(issue => botById.get(issue.conversationId)?.kind === 'room')
   const hereApprovals = attention.approvals.filter(item => item.botId === selectedId || item.targetId === selectedId)
   const waitingCalls = new Set(attention.approvals.map(item => item.callId).filter((id): id is string => Boolean(id)))

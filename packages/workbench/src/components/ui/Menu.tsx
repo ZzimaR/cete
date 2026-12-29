@@ -33,6 +33,20 @@ export function MenuButton({ label, text, icon = 'more', className = 'cete_icon_
   </>
 }
 
+export interface MenuPoint { x: number; y: number; anchor: HTMLElement }
+
+export function ContextMenu({ point, label, close, children }: {
+  point: MenuPoint; label: string; close: () => void; children: ReactNode
+}) {
+  const id = useId()
+  return <Popover id={id} point={point} label={label} role="menu" className="cete_menu"
+    onChange={open => { if (!open) close() }}
+    onKeyDown={event => { if (event.key === 'Escape') point.anchor.focus({ preventScroll: true }) }}
+    onClick={event => { if ((event.target as HTMLElement).closest('button')) event.currentTarget.hidePopover() }}>
+    {children}
+  </Popover>
+}
+
 export function MenuItem({ icon, checked, touch, disabled, hint, onClick, children }: {
   icon?: IconName
   /** Set for a choice in a group. */

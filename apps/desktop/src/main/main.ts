@@ -2,6 +2,7 @@ import {
   app, BrowserWindow, nativeTheme, dialog, ipcMain, Menu, Notification, protocol, session, shell, Tray, utilityProcess,
   type IpcMainInvokeEvent, type UtilityProcess,
 } from 'electron'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { exportReport, logFolder, recordFailure, recoveryPage, RestartBudget } from './recovery.ts'
 import { readFileSync, renameSync } from 'node:fs'
@@ -267,6 +268,17 @@ function registerSettings(backups: BackupManager) {
     trusted(event)
     const problem = await shell.openPath(join(app.getPath('userData'), 'data'))
     if (problem) throw Error('Folder unavailable')
+  })
+  ipcMain.handle('session:export', async (event, format: string, content: string) => {
+    trusted(event)
+    if (!['md', 'json'].includes(format) || typeof content !== 'string') throw Error('Invalid export')
+    const selected = await dialog.showSaveDialog(window!, {
+      defaultPath: 'Cete-' + new Date().toISOString().slice(0, 10) + '.' + format,
+      filters: [{ name: format === 'md' ? 'Markdown' : 'JSON', extensions: [format] }],
+    })
+    if (selected.canceled || !selected.filePath) return false
+    await writeFile(selected.filePath, content, { mode: 0o600 })
+    return true
   })
   ipcMain.handle('workspace:choose', async event => {
     trusted(event)

@@ -10,6 +10,7 @@ import { sidebarTargets, ConversationSidebar } from '../features/sessions/Conver
 import { shortcutFor, type Shortcut } from '../components/ui/shortcuts.ts'
 import { ConnectDialog, ConnectModel } from '../features/models/ConnectModel.tsx'
 import { modelsUnavailable } from '../features/models/HostModels.tsx'
+import { SessionOperation } from '../features/sessions/SessionActions.tsx'
 import { useReadReceipts } from '../features/sessions/useReadReceipts.ts'
 import { UsageCenter } from '../features/usage/UsageCenter.tsx'
 import { displayBotDescription, displayBotName, getLocale, t, useLocaleRefresh } from '../i18n/index.ts'
@@ -836,6 +837,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       </section>
       </DeliveryPreview>
 
+      {sessions.operation && <SessionOperation key={sessions.operation.row.id + sessions.operation.kind}
+        sessions={sessions} open={openSession} error={setBannerError} />}
       {sessions.browser && <SessionBrowser sessions={sessions} titleFor={titleFor} bots={bots} targetId={selectedId} initialScope={sessions.browserScope} choose={openSession}
         order={sidebarTargets(shell.current)} open={id => { sessions.setBrowser(false); selectItem(id) }}
         onHistorySelect={(id, sourceSession) => {

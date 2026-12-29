@@ -87,7 +87,8 @@ function catalog(b: BotRecord, data: unknown) {
   return new SessionCatalog({
     targetId: b.id, createdAtMs: b.createdAtMs, read: () => data, write: () => {}, error: reason => Error(reason),
   }).list().map(s => ({
-    ...s, title: string(s.title).slice(0, 160).trim(), parentMessageId: s.parentMessageId ? id(s.parentMessageId) : undefined,
+    ...s, tags: s.tags?.map(tag => ({ color: tag.color, name: string(tag.name).slice(0, 32) })),
+    title: string(s.title).slice(0, 160).trim(), parentMessageId: s.parentMessageId ? id(s.parentMessageId) : undefined,
   }))
 }
 

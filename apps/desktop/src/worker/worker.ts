@@ -143,6 +143,9 @@ async function serve(data: Extract<Command, { kind: 'request' }>) {
     }
     send({ kind: 'end', id })
     if (new URL(data.url).pathname === cetePaths.send && response.ok && !controller.signal.aborted) {
+      // Approval notifications use a separate channel and must never be muted.
+      const { botId, sessionId } = JSON.parse(new TextDecoder().decode(data.body))
+      if (runtime?.getStore().getSession(botId, sessionId).muted) return
       send({ kind: 'notify', event: 'turn-finished' })
     }
   } catch {

@@ -27,7 +27,8 @@ function followRow(event: SyntheticEvent<HTMLElement>) {
  * The browser keeps the panel above everything else, closes it on Escape or a click outside,
  * and returns the focus to the button.
  */
-export function Popover({ id, label, role = 'dialog', className = '', side = 'below', align = 'start', fit, onChange, onClick, onKeyDown, children }: {
+export function Popover({ point, id, label, role = 'dialog', className = '', side = 'below', align = 'start', fit, onChange, onClick, onKeyDown, children }: {
+  point?: { x: number; y: number; anchor: HTMLElement }
   id: string
   label: string
   role?: 'dialog' | 'menu' | 'listbox'
@@ -47,10 +48,10 @@ export function Popover({ id, label, role = 'dialog', className = '', side = 'be
   const [open, setOpen] = useState(false)
   useLayoutEffect(() => {
     const panel = ref.current!
-    const anchor = anchorOf(id)
+    const anchor = point?.anchor ?? anchorOf(id)
     if (!open || !anchor) return
     const place = () => {
-      const at = anchor.getBoundingClientRect()
+      const at = point ? new DOMRect(point.x, point.y) : anchor.getBoundingClientRect()
       if (fit) panel.style.minWidth = at.width + 'px'
       const { offsetWidth: width, offsetHeight: height } = panel
       const below = at.bottom + 6, above = at.top - height - 6
@@ -75,7 +76,10 @@ export function Popover({ id, label, role = 'dialog', className = '', side = 'be
       window.removeEventListener('scroll', scrolled, true)
       window.removeEventListener('resize', place)
     }
-  }, [open])
+  }, [open, point])
+  useLayoutEffect(() => {
+    if (point) ref.current?.showPopover()
+  }, [point])
   return <div ref={ref} id={id} popover="auto" role={role} aria-label={label} className={'cete_popover ' + className}
     data-ready={open} onPointerOver={followRow} onFocus={followRow} onClick={onClick}
     onToggle={event => {
