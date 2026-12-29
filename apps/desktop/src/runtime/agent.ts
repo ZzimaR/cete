@@ -67,6 +67,8 @@ interface LocalAgentOptions {
     onFinished(run: CommandRun): void
   }
   web?: boolean
+  /** For agents without a permission of their own. */
+  defaultPolicy?: () => DesktopPolicy
   maxSubagents?: () => number
   subagentChanges?: EventTarget
 }
@@ -98,7 +100,7 @@ export function builtInTools(cwd: string, shell: Shell, ripgrep: string) {
 export function localAgents(llm: ModelStream, approve: Approve, limit: () => number, options: LocalAgentOptions = {}) {
   return { async create({ sessionId, meta, agentOptions, signal, setup }: AgentOptions) {
     signal.throwIfAborted()
-    const session: { policy: DesktopPolicy } = { policy: meta.cetePermission ?? defaultDesktopPolicy }
+    const session: { policy: DesktopPolicy } = { policy: meta.cetePermission ?? options.defaultPolicy?.() ?? defaultDesktopPolicy }
     const abort = new AbortController()
     const active = AbortSignal.any([signal, abort.signal])
     const events = new EventEmitter()

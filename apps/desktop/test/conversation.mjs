@@ -1,8 +1,9 @@
 import { executablePath } from './packed.mjs'
 // A scripted local model drives the packaged app: live status, scrolling and side questions.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,9 +17,11 @@ const profile = join(temp, 'profile'), work = join(temp, 'shop')
 mkdirSync(join(work, 'docs'), { recursive: true })
 for (const name of ['a.md', 'a-much-longer-name.md']) writeFileSync(join(work, name), 'text')
 const { store, runtime } = createDeliveryHost(native, join(profile, 'data'), async () => '')
-const bot = store.saveBot({ name: 'Moby', mode: 'agent', cwd: work, workspaceWriteCwds: [work], permissionPreset: 'auto' })
+const bot = store.saveBot({ name: 'Moby', mode: 'agent', cwd: work, workspaceWriteCwds: [work] })
+execFileSync('git', ['init', '-q'], { cwd: work })
 await runtime.dispose()
 
+let outcomes = []
 const server = createServer(async (req, res) => {
   let raw = ''
   for await (const part of req) raw += part
@@ -35,6 +38,22 @@ const server = createServer(async (req, res) => {
   if (/Stop me/.test(asked) && !/Run the check/.test(asked)) {
     send({ content: 'Working' })
     await wait(15000)
+    return end('stop')
+  }
+  if (/Fix the sum/.test(asked) && !/Run the check/.test(asked)) {
+    const terminal = process.platform === 'win32' ? 'pwsh' : 'bash'
+    const step = [
+      [terminal, { command: 'git status --short; git diff' }],
+      ['write', { file_path: 'sum.test.js', content: "require('node:test')('sum', () => {})\n" }],
+      [terminal, { command: 'node --test' }],
+      [terminal, { command: 'node --test sum.test.js' }],
+    ][messages.slice(messages.findLastIndex(m => m.role === 'user')).filter(m => m.role === 'tool').length]
+    if (step) {
+      send({ tool_calls: [{ id: 'fix-' + messages.length, index: 0, type: 'function', function: { name: step[0], arguments: JSON.stringify(step[1]) } }] })
+      return end('tool_calls')
+    }
+    outcomes = messages.filter(m => m.role === 'tool').slice(-4).map(m => m.content)
+    send({ content: 'The sum is fixed' })
     return end('stop')
   }
   if (/Run the check/.test(asked)) {
@@ -173,11 +192,29 @@ try {
     await shot('list-menu')
     await page.keyboard.press('Escape')
 
-    const heard = await chimes()
+    let heard
     const say = async text => {
       await page.locator('.cete_composer_input').fill(text)
       await page.locator('.cete_composer_input').press('Enter')
     }
+    await page.evaluate(() => {
+      window.asked = new Set()
+      const note = () => document.querySelectorAll('[data-approval]').forEach(card => window.asked.add(card.dataset.approval))
+      new MutationObserver(note).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-approval'] })
+    })
+    await say('Fix the sum')
+    const always = page.getByRole('button', { name: '本会话都允许 node --test …', exact: true })
+    await always.waitFor()
+    assert.ok(existsSync(join(work, 'sum.test.js')), 'The file was written without asking')
+    await shot('approval')
+    await always.click()
+    await page.locator('.cete_turn_body').getByText('The sum is fixed', { exact: true }).waitFor({ timeout: 30000 })
+    assert.equal(await page.evaluate(() => window.asked.size), 1, 'Looking, editing and testing twice ask once')
+    assert.match(outcomes[0], /\?\? a\.md/)
+    for (const outcome of outcomes.slice(2)) assert.match(outcome, /pass 1[\s\S]*exit code 0/)
+    console.log('A whole small task asks once')
+    await page.waitForTimeout(1200)
+    heard = await chimes()
     await say('Stop me')
     await page.getByText('Working', { exact: true }).first().waitFor()
     await page.getByTitle('停止', { exact: true }).click()

@@ -211,7 +211,7 @@ test('cancelling a desktop turn fences a late write approval and stops subsequen
   const decision = Promise.withResolvers<boolean>()
   const probe = customTool('probe', async () => assert.fail('cancelled turn called another tool'))
   const { agent, visible } = await turn(t, [call('1', 'write', '{"file_path":"new.txt","content":"new"}'), call('2', 'probe')], {
-    cwd, tools: [probe], async approve(_request, signal) {
+    cwd, permission: 'workspace-write', tools: [probe], async approve(_request, signal) {
       approval.resolve(signal)
       return decision.promise
     },
@@ -230,7 +230,7 @@ test('a write approval cannot commit after a tool is denied', async t => {
   const cwd = realpathSync.native(testTempDir(t, 'cete-revoke-'))
   let tools: Tools
   const { agent, results } = await turn(t, [call('1', 'write', '{"file_path":"new.txt","content":"new"}')], {
-    cwd, setup(ctx) { tools = ctx.get('tools') }, async approve() {
+    cwd, permission: 'workspace-write', setup(ctx) { tools = ctx.get('tools') }, async approve() {
       tools.restrict({ deny: ['write'] })
       return true
     },

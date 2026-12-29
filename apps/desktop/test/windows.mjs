@@ -690,7 +690,9 @@ try {
     await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }) }, exported)
     const data = await page.evaluate(async () => {
       const host = window.ceteDesktop
-      const settings = await host.saveSettings({ notifications: true, maxToolSteps: 200, maxSubagents: 6, apiKey: 'sk-' + 'test'.repeat(6) })
+      const settings = await host.saveSettings({ notifications: true, maxToolSteps: 200, maxSubagents: 6, defaultPermission: 'workspace-write', apiKey: 'sk-' + 'test'.repeat(6) })
+      const { defaultPermission: refused } = await host.saveSettings({ defaultPermission: 'danger-full-access' })
+      await host.saveSettings({ defaultPermission: 'workspace-write' })
       const other = await host.saveSettings({ provider: 'moonshot' })
       if (other.hasKey || other.model !== 'test-id' || 'profiles' in other) throw Error('Credential isolation failed')
       for (const provider of ['qwen', 'zhipu', 'siliconflow', 'openai', 'gemini', 'groq', 'openrouter']) {
@@ -706,10 +708,12 @@ try {
       const status = await host.backupStatus()
       const next = await host.backupPreview('export')
       await host.backupQueue(next.token)
-      return { settings, preview, status }
+      return { settings, refused, preview, status }
     })
     assert.equal(data.settings.maxToolSteps, 200)
     assert.equal(data.settings.maxSubagents, 6)
+    assert.equal(data.settings.defaultPermission, 'workspace-write')
+    assert.equal(data.refused, 'auto', 'Full access is never a default')
     assert.equal(data.settings.credentialStorage, 'system')
     assert.equal('encryptedKey' in data.settings || 'apiKey' in data.settings, false)
     assert.equal(data.status, undefined)
@@ -725,6 +729,7 @@ try {
     assert.deepEqual([settings.model, settings.reasoningEffort, moby.model, moby.reasoningEffort], ['deepseek-v4-pro', 'high', 'deepseek-v4-pro', undefined])
     assert.equal(settings.notifications, true)
     assert.equal(settings.maxSubagents, 6)
+    assert.equal(settings.defaultPermission, 'workspace-write')
     assert.equal(settings.hasKey, false)
     assert.equal(backup.state, 'complete')
     assert.ok(existsSync(backup.path))

@@ -1,9 +1,10 @@
 import { existsSync, lstatSync } from 'node:fs'
-import { basename, delimiter, join, resolve } from 'node:path'
+import { basename, delimiter, join } from 'node:path'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import type { LocalTurn } from '@cete/core/runtime/agent.ts'
-import { inspection } from './policy.ts'
-import { listFolder, READ_LIMIT, textFile, tool, type Approve, type Execution, type Tool } from './files.ts'
+import { rememberFor } from './command-grants.ts'
+import { inspect } from './inspection.ts'
+import { tool, type Approve, type Execution, type Tool } from './files.ts'
 import type { CommandRun, Commands } from './commands.ts'
 import type { WorkspaceScope } from './workspace.ts'
 
@@ -68,11 +69,6 @@ export function commandEnvironment(source = process.env): NodeJS.ProcessEnv {
   }
 }
 
-/** Only the display switches of git status share a grant. Other arguments may change the operation or its target. */
-export function rememberFor(command: string): string {
-  return /^git status(?: (?:-s|-b|-sb|--short|--branch|--porcelain))*$/.test(command) ? 'git status' : command
-}
-
 /** The beginning says what ran and the end says how it went, so cut the middle. */
 function shortened(run: CommandRun) {
   const text = redactSecrets(run.text).trimEnd()
@@ -112,33 +108,31 @@ interface ShellTools {
 }
 
 export function shellTools({ shell, commands, scope, permits, approve, work, finished }: ShellTools): Tool[] {
-  const approved = new Map<string, string>()
+  const approved = new Map<string, { request: string; view?: Awaited<ReturnType<typeof inspect>> }>()
   const folder = (args: Record<string, unknown>, write = true) => {
     const { path } = scope.resolveFile(args.workdir ?? '.', write)
     if (!lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) throw Error('工作目录不存在。')
     return path
   }
-  const request = (args: Record<string, unknown>) => JSON.stringify([folder(args), args.command])
+  const request = (args: Record<string, unknown>) => JSON.stringify([folder(args, false), args.command])
 
   const run = tool(shell.name, [
-    `Run a command in the workspace. ${shell.notes} Use workdir instead of changing directory. Simple single-path reads and directory listings use the workspace file tools directly, without starting a shell.`,
+    `Run a command in the workspace. ${shell.notes} Use workdir instead of changing directory. `,
     'Prefer read, glob, grep, write and edit for files. Use this for tests, builds, git and other programs.',
-    'Run one program per call and keep it short, so the user can approve each operation separately. Never put a secret in it. Nothing can answer a prompt, so pass flags such as --yes.',
+    'Looking runs at once, without asking: git status, diff, log, show and branch, and listing or printing workspace files, optionally cut with head, tail or Select-Object. Protected files are left out of it. Variables, wildcards, scripts and redirections make a command need approval, so leave them out when you only look.',
+    'Run one program per call and keep it short, so the user can approve each operation separately. The user can allow a kind of command, such as pnpm test, for the session, so call it the same plain way each time. Never put a secret in it. Nothing can answer a prompt, so pass flags such as --yes.',
     `A command that passes its timeout (${DEFAULT_TIMEOUT / 1000}s unless set, at most ${MAX_TIMEOUT / 1000}s) moves to the background and you are told when it ends.`,
     'Set run_in_background for servers, watchers and anything that should go on after your reply. The user sees these and can stop them, so never detach a process yourself with Start-Process, nohup or &.',
   ].join(' '), ['command'], async (args, exec) => {
     const command = String(args.command)
-    const read = inspection(command, shell.name)
-    if (read) {
-      if (!permits(read.tool)) throw Error('未授权的工具。')
-      const cwd = folder(args, false)
-      const { path } = scope.resolveFile(resolve(cwd, read.path))
-      const output = read.tool === 'list' ? listFolder(scope, path) : redactSecrets(textFile(path, READ_LIMIT))
-      const text = output.length > RESULT_LENGTH ? output.slice(0, RESULT_LENGTH) + '\n[Truncated. Use read for the rest.]' : output
-      return { value: { kind: 'foreground', cwd, exitCode: 0 }, text }
-    }
-    if (approved.get(exec.callId) !== request(args)) throw Error('命令在批准后发生了变化。')
+    const consent = approved.get(exec.callId)
     approved.delete(exec.callId)
+    if (consent?.request !== request(args)) throw Error('命令在批准后发生了变化。')
+    if (consent.view) {
+      const { text, exitCode } = await consent.view()
+      return { value: { kind: 'foreground', cwd: folder(args, false), exitCode },
+        text: text.length > RESULT_LENGTH ? text.slice(0, RESULT_LENGTH) + '\n[Truncated. Ask for a smaller part.]' : text }
+    }
     const started = commands.start({
       file: shell.file, args: shell.args(command), env: commandEnvironment(), command: redactSecrets(command),
       ...(typeof args.description === 'string' ? { description: redactSecrets(args.description) } : {}), cwd: folder(args), owner: work.owner,
@@ -195,15 +189,20 @@ export function shellTools({ shell, commands, scope, permits, approve, work, fin
   run.authorize = async (args, exec: Execution) => {
     const command = String(args.command)
     if (!command.trim()) throw Error('命令不能为空。')
-    if (inspection(command, shell.name)) return
     const wanted = request(args)
+    const view = await inspect(command, shell.name, { scope, permits, cwd: folder(args, false), signal: exec.signal })
+    if (view) {
+      approved.set(exec.callId, { request: wanted, view })
+      return
+    }
     const cwd = folder(args)
     const detail = redactSecrets(command)
+    const kind = detail === command ? rememberFor(command, shell.name) : undefined
     if (!await approve({
       hostSessionId: exec.agent.id, callId: exec.callId, tool: shell.name, kind: 'tool', path: cwd, detail,
-      truncated: detail !== command, canRemember: detail === command, rememberFor: detail === command ? rememberFor(command) : undefined,
+      truncated: detail !== command, canRemember: kind !== undefined, rememberFor: kind,
     }, exec.signal)) throw Error('用户未批准运行这条命令。')
-    approved.set(exec.callId, wanted)
+    approved.set(exec.callId, { request: wanted })
   }
 
   return [run, tool('command_output', 'Read what a command of this conversation has printed so far, or stop it. You are told when a command ends, so do not call this in a loop.', ['id'], async args => {

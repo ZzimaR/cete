@@ -1,5 +1,5 @@
 import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { relative, dirname } from 'node:path'
+import { relative, dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { lineView, overwriteText, replaceText } from '@cete/core/execution/text-edit.ts'
@@ -87,11 +87,15 @@ function editedText(source: string, args: Record<string, unknown>) {
   throw Error('文件里没有找到这段原文。请重新读取文件，原文不要带行号。')
 }
 
-export function listFolder(scope: WorkspaceScope, parent: string) {
+export function listFolder(scope: WorkspaceScope, parent: string, details = false) {
   const names = readdirSync(parent, { withFileTypes: true })
     .filter(d => scope.visibleChild(parent, d.name, d.isSymbolicLink())).map(d => d.name + (d.isDirectory() ? '/' : ''))
   const hidden = names.length - LIST_ENTRIES
-  return names.slice(0, LIST_ENTRIES).join('\n') + (hidden > 0 ? `\n[${hidden} more entries. Use glob to narrow them down.]` : '')
+  const line = (name: string) => {
+    const stat = details ? lstatSync(join(parent, name), { throwIfNoEntry: false }) : undefined
+    return stat ? `${stat.mtime.toISOString().slice(0, 16)}\t${stat.isFile() ? stat.size : '-'}\t${name}` : name
+  }
+  return names.slice(0, LIST_ENTRIES).map(line).join('\n') + (hidden > 0 ? `\n[${hidden} more entries. Use glob to narrow them down.]` : '')
 }
 
 export function workspaceTools(cwd: string | WorkspaceScope, approve: Approve, writable: () => boolean, profile?: string): Tool[] {

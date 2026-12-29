@@ -90,7 +90,7 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
   const profile = realpathSync.native(dirname(settings.dataDir))
   const catalog = extensions = extensionCatalog(profile, approve, browser.read, () => send({ kind: 'extensions-invalid' }))
   services.agents = localAgents(llm, approve, () => settings.maxToolSteps,
-    { maxSubagents: () => settings.maxSubagents, subagentChanges,
+    { defaultPolicy: () => settings.defaultPermission, maxSubagents: () => settings.maxSubagents, subagentChanges,
       tools: sharedTools, ripgrep, profile: () => profile, ...catalog, web: true, terminal: { shell, commands,
       onFinished(run) {
         const { owner, command } = run.input

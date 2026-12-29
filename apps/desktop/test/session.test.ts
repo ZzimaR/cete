@@ -4,7 +4,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { CeteRuntime, CeteStore, registerCeteTools } from '../lib/test-runtime.mjs'
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
-import { desktopPolicies } from '@cete/contracts/desktop.ts'
+import { defaultDesktopPolicy, desktopPolicies, type DesktopPolicy } from '@cete/contracts/desktop.ts'
 import { desktopApproval } from '../src/runtime/policy.ts'
 import { localAgents, permissions } from '../src/runtime/agent.ts'
 import type { Tool } from '../src/runtime/files.ts'
@@ -111,15 +111,16 @@ function scripted(t: TestContext, script: (input: Input, index: number) => { tex
     }
   }, listModels: async () => [], listProviders: () => [] }
   const approvals: string[] = []
+  let standing: DesktopPolicy | undefined
   const services: Record<string, unknown> = {
-    agents: localAgents(model, async ask => { approvals.push(ask.kind); return true }, () => 5), llm: model, ceteDesktop: true, permissionPresets: permissions,
+    agents: localAgents(model, async ask => { approvals.push(ask.kind); return true }, () => 5, { defaultPolicy: () => standing ?? defaultDesktopPolicy }), llm: model, ceteDesktop: true, permissionPresets: permissions,
     agentDefaultModel: { currentSelection: () => ({ provider, model: 'deepseek-flash' }) },
   }
   const runtime = trackDisposable(t, new CeteRuntime({
     tools: { register: () => () => {} }, get: (name: string) => services[name], effect() {},
   } as never, store, { memoryWritePolicy: 'manual', backgroundModelMode: 'off' }))
   const bot = store.saveBot({ name: 'Worker', mode: 'agent', permissionPreset: 'workspace-write', cwd, workspaceWriteCwds: [cwd] })
-  return { store, cwd, inputs, runtime, bot, approvals }
+  return { store, cwd, inputs, runtime, bot, approvals, standing: (policy: DesktopPolicy) => { standing = policy } }
 }
 
 test('each desktop policy separates file edits, commands, web, extensions and roster changes', () => {
@@ -158,6 +159,20 @@ for (const permission of desktopPolicies) test(`desktop project grants and restr
   assert.deepEqual(f.approvals, permission === 'workspace-write' ? ['create'] : [])
   const reply = f.store.readAllMessages({ targetId: f.bot.id, sessionId: session.id }).at(-1)!
   assert.deepEqual(reply.steps!.map(step => step.status), [permission === 'read-only' ? 'error' : 'done', 'error', 'error', 'error'])
+})
+
+test('an agent without a choice of its own follows the default permission', async t => {
+  let index = 0
+  const f = scripted(t, () => index++ % 2 ? { text: 'done' } : { calls: [['write', { file_path: `${index}.txt`, content: 'x' }]] })
+  f.store.saveBot({ ...f.bot, permissionPreset: null })
+  await f.runtime.ask({ botIdOrName: f.bot.id, text: 'write' })
+  assert.deepEqual(f.approvals, [])
+  f.standing('workspace-write')
+  await f.runtime.ask({ botIdOrName: f.bot.id, text: 'write' })
+  assert.deepEqual(f.approvals, ['create'])
+  f.store.saveBot({ ...f.bot, permissionPreset: 'auto' })
+  await f.runtime.ask({ botIdOrName: f.bot.id, text: 'write' })
+  assert.deepEqual(f.approvals, ['create'], 'a saved choice wins')
 })
 
 test('plan mode refuses every change until the user starts the work', async t => {

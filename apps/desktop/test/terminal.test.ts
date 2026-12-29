@@ -5,11 +5,10 @@ import test, { type TestContext } from 'node:test'
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
 import type { Block, Call, Input, Message } from '@cete/core/runtime/model.ts'
 import type { DesktopPolicy } from '@cete/contracts/desktop.ts'
-import { inspection } from '../src/runtime/policy.ts'
 import { localAgents } from '../src/runtime/agent.ts'
 import { Commands, type CommandRun } from '../src/runtime/commands.ts'
 import type { Approve } from '../src/runtime/files.ts'
-import { commandEnvironment, findShell, rememberFor } from '../src/runtime/shell.ts'
+import { commandEnvironment, findShell } from '../src/runtime/shell.ts'
 
 const shell = findShell()
 const node = `& "${process.execPath}"`.slice(process.platform === 'win32' ? 0 : 2)
@@ -72,26 +71,17 @@ test('a command runs in the chosen folder and reports its output and exit code',
 test('each command is approved first, and a refusal or a secret stops it from running or being remembered', { timeout: 30_000 }, async t => {
   const asked: Parameters<Approve>[0][] = []
   const f = await run(t, [
-    { calls: [[shell.name, { command: 'echo no' }], [shell.name, { command: 'echo sk-abcdefghijklmnopqrstuvwxyz123456' }], [shell.name, { command: 'echo out', workdir: '../..' }]] },
+    { calls: [[shell.name, { command: 'node no' }], [shell.name, { command: 'node sk-abcdefghijklmnopqrstuvwxyz123456' }], [shell.name, { command: 'node out', workdir: '../..' }]] },
     { text: 'done' },
   ], { approve: async ask => { asked.push(ask); return false } })
   await f.agent.whenIdle()
   assert.equal(asked.length, 2, 'a folder outside the workspace is refused without asking')
-  assert.deepEqual([asked[0]!.tool, asked[0]!.path, asked[0]!.detail, asked[0]!.canRemember], [shell.name, f.cwd, 'echo no', true])
+  assert.deepEqual([asked[0]!.tool, asked[0]!.path, asked[0]!.detail, asked[0]!.canRemember], [shell.name, f.cwd, 'node no', true])
   assert.equal(asked[1]!.canRemember, false)
   assert.equal(asked[1]!.rememberFor, undefined)
   assert.doesNotMatch(JSON.stringify(asked), /abcdefghijkl/)
   assert.match(f.results()[0]!, /未批准/)
   assert.equal(f.commands.active, false)
-})
-
-test('only literal reads are translated, never chains, redirections, substitutions or arbitrary flags', () => {
-  assert.deepEqual(inspection('Get-Content -Raw -Encoding utf8 -LiteralPath "src/a b.ts"', 'pwsh'), { tool: 'read', path: 'src/a b.ts' })
-  assert.deepEqual(inspection('cat -- "a b"', 'bash'), { tool: 'read', path: 'a b' })
-  for (const name of ['pwsh', 'bash'] as const) {
-    for (const command of ['cat a > b', 'cat a | echo b', 'cat a && echo b', 'cat a; echo b', 'cat $(echo a)',
-      'cat a\nls', 'cat *.ts', 'ls -l', 'cat a b', 'Get-Content -Wait a']) assert.equal(inspection(command, name), undefined, command)
-  }
 })
 
 test('simple shell reads enforce resource and tool permissions without launching a program', async t => {
@@ -118,7 +108,7 @@ test('simple shell reads enforce resource and tool permissions without launching
 test('auto still asks about commands and confirmed full access skips the prompt', async t => {
   for (const permission of ['auto', 'danger-full-access'] as const) {
     let asks = 0
-    const f = await run(t, [{ calls: [[shell.name, { command: 'echo hello' }]] }, { text: 'done' }],
+    const f = await run(t, [{ calls: [[shell.name, { command: `${node} -p "'hello'"` }]] }, { text: 'done' }],
       { permission, approve: async () => { asks++; return true } })
     await f.agent.whenIdle()
     assert.match(f.results()[0]!, /hello/)
@@ -196,18 +186,4 @@ test('a command never sees what belongs to Cete itself', () => {
   const env = commandEnvironment({ PATH: '/bin', CETE_MODEL_ENV_BINDINGS: 'x', DEEPSEEK_API_KEY: 'x', ELECTRON_RUN_AS_NODE: '1', HOME: '/home' })
   assert.deepEqual([env.PATH, env.HOME, env.CETE_MODEL_ENV_BINDINGS, env.DEEPSEEK_API_KEY, env.ELECTRON_RUN_AS_NODE],
     ['/bin', '/home', undefined, undefined, undefined])
-})
-
-test('session approvals distinguish command arguments and resources apart from status display switches', () => {
-  for (const command of ['git status', 'git status -s', 'git status --short --branch', 'git status -sb']) {
-    assert.equal(rememberFor(command), 'git status')
-  }
-  for (const command of [
-    'git status -- src', 'git status --ignored', 'git commit -m "one two"', 'pnpm run test --watch',
-    'npm install left-pad', 'npm install other', 'cargo build --release', 'pnpm exec node one.js', 'git push origin feature',
-    'git status; rm -rf .', 'git log | sh', 'git log $(whoami)', 'git status\nrm x', 'npm test && curl x', 'git log > file',
-    'git push --force', 'git push -f origin main', 'git push origin +main', 'git push --force-with-lease', 'git reset --hard', 'git clean -fdx',
-    'git branch -D main', 'git rebase --exec "x" main', 'git config core.pager x', 'git -C .. status',
-    'rm -rf build', 'node script.js', 'python -c x', 'npx thing', 'npm run "a b"',
-  ]) assert.equal(rememberFor(command), command)
 })

@@ -49,8 +49,10 @@ export function changePreview(before: string, after: string, limit = 2000) {
   return text.length <= limit ? text : text.slice(0, Math.floor(limit * .65)) + partialChange + text.slice(-Math.floor(limit * .35))
 }
 
-/** Read one local committed blob. No shell, repository discovery, external diff drivers or text conversion. */
-export function repository(root: string, signal: AbortSignal) {
+interface RepositoryOptions { cwd?: string; config?: string[]; timeout?: number }
+
+/** Run Git on one local repository. No shell, repository discovery, hooks, network or settings from outside the repository. */
+export function repository(root: string, signal: AbortSignal, { cwd = root, config = [], timeout = 5000 }: RepositoryOptions = {}) {
   const dir = join(root, '.git')
   const metadata = lstatSync(dir, { throwIfNoEntry: false })
   if (!git || !metadata?.isDirectory() || metadata.isSymbolicLink()) {
@@ -58,11 +60,32 @@ export function repository(root: string, signal: AbortSignal) {
   }
   return (...args: string[]) => execute(git, [
     '--no-pager', '--no-replace-objects', '--no-optional-locks',
-    '--git-dir=' + dir, '--work-tree=' + root, '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args,
+    '--git-dir=' + dir, '--work-tree=' + root,
+    ...['core.fsmonitor=false', 'core.hooksPath=/dev/null', ...config].flatMap(setting => ['-c', setting]), ...args,
   ], {
-    cwd: root, signal, windowsHide: true, timeout: 5000, maxBuffer: 1024 * 1024, encoding: 'buffer',
+    cwd, signal, windowsHide: true, timeout, maxBuffer: 1024 * 1024, encoding: 'buffer',
     env: { SystemRoot: process.env.SystemRoot, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
       GIT_ALLOW_PROTOCOL: '', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0', GIT_ATTR_NOSYSTEM: '1' },
+  })
+}
+
+/** The settings that decide how files compare, and whether the repository names programs of its own. Reading them runs nothing. */
+export async function gitSettings(root: string, signal: AbortSignal) {
+  if (!git) throw Error('没有找到 Git。')
+  const { stdout } = await execute(git, [
+    '--git-dir=' + join(root, '.git'), 'config', '--includes', '--show-scope', '-z', '--get-regexp', '^(core|filter|gpg|pretty)\\.',
+  ], {
+    cwd: root, signal, windowsHide: true, timeout: 5000, maxBuffer: 1024 * 1024, encoding: 'utf8',
+    env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name))),
+  }).catch(error => {
+    // Nothing matched.
+    if (error.code === 1) return { stdout: '' }
+    throw error
+  })
+  const fields = stdout.split('\0')
+  return Array.from({ length: Math.floor(fields.length / 2) }, (_, i) => {
+    const [key = '', ...value] = fields[i * 2 + 1]!.split('\n')
+    return { scope: fields[i * 2]!, key, value: value.join('\n') }
   })
 }
 
